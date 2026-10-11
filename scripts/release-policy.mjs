@@ -229,12 +229,10 @@ async function main(command) {
     const expected = JSON.parse(fs.readFileSync('package.json', 'utf8'))
     const receipt = verifiedNpmPackage('artifacts/npm', expected)
     output('published', await npmPackageStatus(receipt) ? 'true' : 'false')
-  } else if (command === 'core-version') {
-    output('version', stableVersion(process.env.CORE_VERSION))
   } else if (command === 'stable-promotion') {
     const allowRollback = process.env.ALLOW_STABLE_ROLLBACK === 'true'
     const result = await stablePromotion({ repository, version: process.env.PROMOTE_VERSION, allowRollback })
     output('tag', result.tag); output('version', result.version); output('sha', result.sha)
-  } else throw new Error('Usage: release-policy.mjs tag|ci|desktop-admission|client-artifact|main-current|latest|npm-status|core-version|stable-promotion')
+  } else throw new Error('Usage: release-policy.mjs tag|ci|desktop-admission|client-artifact|main-current|latest|npm-status|stable-promotion')
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv[2]).catch(error => { console.error(error.message); process.exitCode = 1 })
