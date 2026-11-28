@@ -94,7 +94,7 @@ Test in Mobile Device SHALL be listed in Loops with the built-ins while Core run
 - **THEN** the build gets the Android SDK (ANDROID_HOME) and a JDK 17+ (JAVA_HOME, else Android Studio's) unless the person set their own
 
 ### Requirement: Agent runs the app
-In a mission with an active Intent session, when the person asks to run the app on iOS or Android, the agent SHALL start Test in Mobile Device on the Intent worktree through the Specrails MCP (`mobile_test`, target `mission`) instead of building or booting devices itself, wait for the run and report the device or the failure. The mission SHALL come from the agent's capability, never from arguments, and the call SHALL be admitted at any permission level inside the agent's own active Intent.
+In a mission with an active Intent session, when the person asks to run the app on iOS or Android, the agent SHALL start Test in Mobile Device on the Intent worktree through the Specrails MCP (`mobile_test`, target `mission`) instead of building or booting devices itself, wait for the run and report the device or the failure. The mission SHALL come from the agent's capability, never from arguments, and the call SHALL be admitted at any permission level inside the agent's own active Intent. Without an Intent the agent SHALL build the project as it is (the default when no target is named). Every request to run the app SHALL start the mission's own run, even when another run has the app on a device, so the mission shows its card, opens the device window and lists the run in its Processes.
 
 #### Scenario: Run on iOS
 - **WHEN** the person says "run it on the iPhone" in an Intent session

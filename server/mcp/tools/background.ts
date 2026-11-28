@@ -37,7 +37,7 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
 
 const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.yaml (inside your Intent worktree during an Intent, so they go with its delivery; outside an Intent you may save or delete them only when flows says writable, a setting the person turns on). flow_save validates with Tapflow\'s own parser and writes it (same name = overwrite); its description becomes the comment at the top. Run them with flows_run after mobile_test put the app on a device; results come back in flows (lastResult) and the mission\'s Processes.'
 
-const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device). Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. The build and Tapflow\'s log are in the mission\'s Processes.'
+const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device); the mission shows its card and opens the device window for the person. Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. The build and Tapflow\'s log are in the mission\'s Processes.'
 
 /**
  * The ACTIVE Intent of the authenticated conversation in this project, through
@@ -124,7 +124,7 @@ export function backgroundTool(): McpToolSpec {
       limit: z.number().int().positive().max(200).optional().describe('list: page size (default 50); logs: last N lines (default 100)'),
       offset: z.number().int().nonnegative().optional().describe('list: page offset'),
       platforms: z.array(z.enum(['ios', 'android'])).optional().describe('mobile_test: ["ios"], ["android"] or both'),
-      target: z.enum(['mission', 'checkout', 'branch']).optional().describe('mobile_test: mission (your Intent worktree, default), checkout, branch'),
+      target: z.enum(['mission', 'checkout', 'branch']).optional().describe('mobile_test: mission (your Intent worktree), checkout (the project as it is), branch; default: mission in an Intent, else checkout'),
       branch: z.string().max(250).optional().describe('mobile_test: the branch, with target branch'),
       devices: z.object({ ios: z.string().max(128).optional(), android: z.string().max(128).optional() }).optional().describe('mobile_test: Tapflow device id per platform (else Tapflow picks)'),
       runId: z.string().max(100).optional().describe('mobile_status: the runId mobile_test returned'),
@@ -171,12 +171,15 @@ export function backgroundTool(): McpToolSpec {
         case 'mobile_test': {
           const chatId = requireFirstPartyConversation(ctx, 'background mobile_test')
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
-          const kind = (args.target as string | undefined) ?? 'mission'
+          const kind = args.target as string | undefined
           const branch = typeof args.branch === 'string' ? args.branch.trim() : ''
           if (kind === 'branch' && !branch) throw new Error('mobile_test with target "branch" needs "branch".')
           const target = kind === 'checkout' ? { kind: 'checkout' as const } : kind === 'branch' ? { kind: 'branch' as const, branch } : { kind: 'mission' as const }
           const devices = (args.devices ?? {}) as { ios?: string; android?: string }
-          const started = await startMobileTest(projectCtx, { target, platforms: (args.platforms as Array<'ios' | 'android'> | undefined) ?? [], devices, conversationId: chatId }, mobileOfferEnv)
+          const request = { platforms: (args.platforms as Array<'ios' | 'android'> | undefined) ?? [], devices, conversationId: chatId }
+          let started = await startMobileTest(projectCtx, { ...request, target }, mobileOfferEnv)
+          // No target named: the mission's Intent worktree when it has one, else the project as it is.
+          if (!kind && !started.ok && started.code === 'no_intent_session') started = await startMobileTest(projectCtx, { ...request, target: { kind: 'checkout' } }, mobileOfferEnv)
           if (!started.ok) throw new Error(started.error)
           return { ok: true, runId: started.runId, loopRunId: started.runId, hint: MOBILE_HINT }
         }

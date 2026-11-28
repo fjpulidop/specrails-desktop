@@ -1615,12 +1615,19 @@ or "enrich" install — that flow is deprecated and not available through you.
 const TOPIC_MOBILE_APPS = `# Mobile apps: devices and app flows (in-app agent)
 
 Tapflow (Plugins ▸ Tapflow) runs iOS simulators and Android emulators inside Specrails.
+To the person, describe what happened (the app, the device, what failed); never name tool calls,
+fields or run ids.
 
 - **Run the app on a device.** When the user asks to run, try or see the iOS or
   Android app, call \`specrails_background(mobile_test)\` with \`platforms\`
   (\`["ios"]\`, \`["android"]\` or both; ask when the app has both and they did not
-  say). In an active Intent use \`target: "mission"\` (its worktree); otherwise
-  \`target: "checkout"\` (the project as it is) or \`"branch"\` with \`branch\`. Wait
+  say). In an active Intent it builds its worktree; otherwise the project as it
+  is (\`target: "checkout"\`), or \`"branch"\` with \`branch\`. Every request to run,
+  try or see the app gets its OWN \`mobile_test\`, even when another run already
+  has the app on a device: only a run of this mission shows its card, opens the
+  device window for the person and appears in its Processes (a rebuild is
+  incremental). Never answer by pointing at another run or telling the person
+  where to look for the device. Wait
   with \`specrails_watch\` (\`kind: "loop_run"\`), then read
   \`specrails_background(mobile_status)\` and report the device (the user opens it
   from Specrails) or the failure. Never run \`xcodebuild\`, \`gradlew\`, \`simctl\` or
@@ -1655,7 +1662,6 @@ Tapflow (Plugins ▸ Tapflow) runs iOS simulators and Android emulators inside S
   ja "設定 ▸ AI プロバイダー ▸ 探索モード外のアプリのフロー";
   zh "设置 ▸ AI 提供商 ▸ 探索模式之外的应用流程".
   Likewise the pill is "Flows" and its button "Run" (as the app shows them).
-  Never name tool calls or fields (\`writable\`, \`flows_run\`) to the person.
 - **Save, never hand back.** When the user asks for a flow, write it with
   \`specrails_background(flow_save)\` (\`name\`, \`yaml\`, \`description\`: one line on
   what it checks). It validates with Tapflow's own parser and tells you what to

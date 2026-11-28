@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const startMobileTest = vi.fn(async () => ({ ok: true as const, runId: 'run-9' }))
+const startMobileTest = vi.fn(async (..._args: unknown[]): Promise<Record<string, unknown>> => ({ ok: true as const, runId: 'run-9' }))
 vi.mock('../../modules/tapflow', () => ({
   startMobileTest: (...args: unknown[]) => startMobileTest(...(args as [])),
   mobileTestRunView: (_c: unknown, runId: string) => (runId === 'run-9' ? { runId, state: 'launched', summary: 'iOS on iPhone 17 Pro', devices: [] } : null),
@@ -29,6 +29,17 @@ describe('specrails_background mobile_test (in-app agents)', () => {
     expect(out).toMatchObject({ ok: true, runId: 'run-9', loopRunId: 'run-9' })
     expect(startMobileTest).toHaveBeenCalledWith(projectCtx, { target: { kind: 'mission' }, platforms: ['ios'], devices: {}, conversationId: 'conv-1' }, expect.anything())
     expect(await spec.handler(ctx(), { action: 'mobile_status', runId: 'run-9' })).toMatchObject({ state: 'launched', summary: 'iOS on iPhone 17 Pro' })
+  })
+
+  it('[spec:mobile-device-testing/agent-runs-the-app] without a target, builds the project as it is when the mission has no Intent', async () => {
+    startMobileTest.mockClear()
+    startMobileTest.mockResolvedValueOnce({ ok: false, status: 409, error: 'This mission has no active Intent session', code: 'no_intent_session' })
+    const out = await spec.handler(ctx(), { action: 'mobile_test', platforms: ['ios'] }) as Record<string, unknown>
+    expect(out).toMatchObject({ ok: true, runId: 'run-9' })
+    expect(startMobileTest).toHaveBeenLastCalledWith(projectCtx, { target: { kind: 'checkout' }, platforms: ['ios'], devices: {}, conversationId: 'conv-1' }, expect.anything())
+    // A target the agent named is never swapped.
+    startMobileTest.mockResolvedValueOnce({ ok: false, status: 409, error: 'This mission has no active Intent session', code: 'no_intent_session' })
+    await expect(spec.handler(ctx(), { action: 'mobile_test', target: 'mission', platforms: ['ios'] })).rejects.toThrow(/no active Intent/)
   })
 
   it('is for in-app agents, and outside an active Intent the exception does not apply', async () => {
