@@ -36,6 +36,16 @@ describe('durable background process history', () => {
     if (process.platform !== 'win32') expect(fs.statSync(dbFile).mode & 0o777).toBe(0o600)
   })
 
+  it('follows an observed process across the pids that do its work, but never another owner', () => {
+    const store = open(), started = processInfo('observed-a', { pid: 0, observed: true })
+    store.write({ process: started, nextSequence: 0, clipped: false, lines: [] })
+    store.write({ process: { ...started, pid: 555 }, nextSequence: 1, clipped: false, lines: [line(0, 'running flows')] })
+    store.write({ process: { ...started, pid: 0, status: 'exited', exitCode: 0, endedAt: Date.now() }, nextSequence: 2, clipped: false, lines: [line(1, '1 of 1 flows passed.')] })
+    const [row] = store.list({ includeFinished: true, projectId: 'project', chatId: 'chat' })
+    expect(row).toMatchObject({ processId: 'observed-a', pid: 0, status: 'exited' })
+    expect(() => store.write({ process: { ...started, chatId: 'other' }, nextSequence: 3, clipped: false, lines: [] })).toThrow(/original owner/)
+  })
+
   it('upserts partial lines, keeps stdout/stderr sequence order and retains terminal metadata', () => {
     const store = open(), process = processInfo()
     store.write({ process, nextSequence: 1, clipped: false, lines: [line(1, 'build', true)] })

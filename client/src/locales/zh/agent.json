@@ -1757,5 +1757,23 @@
       "in_progress": "进行中",
       "completed": "已完成"
     }
+  },
+  "missionFlows": {
+    "button": "流程",
+    "title": "应用流程",
+    "description": ".tapflow/flows/ 中的应用界面测试，由智能体维护。仅在需要时运行。",
+    "open": "应用流程：{{count}}",
+    "where": "位于仓库中（.tapflow/flows/）。在最后打开应用的设备上运行。",
+    "runAll": "全部运行",
+    "run": "运行 {{name}}",
+    "runFailed": "无法启动流程。",
+    "noDescription": "没有描述。",
+    "result": {
+      "passed": "上次通过",
+      "failed": "上次失败",
+      "skipped": "上次跳过",
+      "none": "尚未运行",
+      "invalid": "Tapflow 无法运行它"
+    }
   }
 }

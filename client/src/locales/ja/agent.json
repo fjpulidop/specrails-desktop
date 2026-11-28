@@ -1757,5 +1757,23 @@
       "in_progress": "進行中",
       "completed": "完了"
     }
+  },
+  "missionFlows": {
+    "button": "フロー",
+    "title": "アプリのフロー",
+    "description": ".tapflow/flows/ にあるアプリの UI テストで、エージェントが管理します。依頼されたときだけ実行します。",
+    "open": "アプリのフロー: {{count}}",
+    "where": "リポジトリ内（.tapflow/flows/）。アプリを最後に開いたデバイスで実行します。",
+    "runAll": "すべて実行",
+    "run": "{{name}} を実行",
+    "runFailed": "フローを開始できませんでした。",
+    "noDescription": "説明なし。",
+    "result": {
+      "passed": "前回は成功",
+      "failed": "前回は失敗",
+      "skipped": "前回はスキップ",
+      "none": "未実行",
+      "invalid": "Tapflow で実行できません"
+    }
   }
 }

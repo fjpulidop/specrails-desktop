@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { MOBILE_FLOWS_CHANGED_EVENT } from '../lib/mobile-flows-api'
 import { useState } from 'react'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
@@ -1031,6 +1032,17 @@ describe('self-healing mission cards (missed broadcasts)', () => {
     persisted = settled
     await act(async () => { wsHandler?.({ type: 'rail.pr_state', projectId: 'p1', prDeliveryId: 'd1', decision: 'on_review' }) })
     await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
+  })
+
+  it('[spec:mobile-flows/pill] re-emits mobile_flows.changed for the Flows pill', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    const seen: unknown[] = []
+    const listener = (event: Event) => seen.push((event as CustomEvent).detail)
+    window.addEventListener(MOBILE_FLOWS_CHANGED_EVENT, listener)
+    await act(async () => { wsHandler?.({ type: 'mobile_flows.changed', projectId: 'p1', conversationId: 'c1' }) })
+    await act(async () => { wsHandler?.({ type: 'mobile_flows.changed' }) })
+    window.removeEventListener(MOBILE_FLOWS_CHANGED_EVENT, listener)
+    expect(seen).toEqual([{ projectId: 'p1', conversationId: 'c1' }])
   })
 
   it('keeps a card broadcast that lands while the conversation load is in flight', async () => {

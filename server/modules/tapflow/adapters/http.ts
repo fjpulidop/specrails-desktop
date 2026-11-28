@@ -6,6 +6,7 @@
 import type { Request, Response, Router } from 'express'
 import type { TapflowPlugin } from '../application'
 import type { ProjectContext } from '../../../project-registry'
+import type { createFlowsService } from './flows-service'
 import { dismissMobileTestOffer, mobileTestOptions, mobileTestRunView, runDevice, startMobileTest, type MobileOfferEnv, type MobileTestTargetRequest } from './mobile-offer'
 import { validDeviceTarget, type createDeviceWindows } from './device-window'
 
@@ -50,8 +51,9 @@ export function registerTapflowRoutes(router: Router, tapflow: TapflowPlugin, de
  * - `POST /runs/:runId/release-device` `{ platform?, now? }`: shut the device down after the grace period, or now.
  * - `POST /dismiss` `{ deliveryId }`.
  */
-export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv): void {
+export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService): void {
   const ctx = (req: Request) => (req as Request & { projectCtx?: ProjectContext }).projectCtx!
+  if (flows) registerFlowRoutes(router, ctx, flows)
   router.post('/start', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { deliveryId?: unknown; target?: unknown; platforms?: unknown; devices?: unknown; conversationId?: unknown }
     const target = parseTarget(body.target, body.deliveryId)
@@ -108,4 +110,41 @@ function parseTarget(target: unknown, deliveryId: unknown): MobileTestTargetRequ
   if (t.kind === 'delivery' && typeof t.deliveryId === 'string' && t.deliveryId) return { kind: 'delivery', deliveryId: t.deliveryId }
   if (t.kind === 'branch' && typeof t.branch === 'string' && t.branch.trim() && t.branch.length <= 250) return { kind: 'branch', branch: t.branch.trim() }
   return null
+}
+
+type FlowsService = ReturnType<typeof createFlowsService>
+const conversationOf = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+
+/**
+ * App flows of the project, as the mission (`conversationId`) sees them (its Intent worktree, else the
+ * repository): `GET /flows`, `GET|PUT|DELETE /flows/:file`, `POST /flows/run` `{ files?, conversationId? }`.
+ */
+function registerFlowRoutes(router: Router, ctx: (req: Request) => ProjectContext, flows: FlowsService): void {
+  router.get('/flows', (req: Request, res: Response) => {
+    res.json(flows.list(ctx(req), conversationOf(req.query.conversationId)))
+  })
+  router.get('/flows/:file', (req: Request, res: Response) => {
+    const flow = flows.read(ctx(req), String(req.params.file), conversationOf(req.query.conversationId))
+    if (!flow) { res.status(404).json({ error: 'No such flow.', code: 'flow_not_found' }); return }
+    res.json(flow)
+  })
+  router.put('/flows/:file', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { yaml?: unknown; description?: unknown; name?: unknown; conversationId?: unknown }
+    if (typeof body.yaml !== 'string' || !body.yaml.trim()) { res.status(400).json({ error: 'yaml is required', code: 'invalid_input' }); return }
+    const name = typeof body.name === 'string' && body.name.trim() ? body.name : String(req.params.file).replace(/\.ya?ml$/, '')
+    const out = await flows.save(ctx(req), { name, yaml: body.yaml, description: typeof body.description === 'string' ? body.description : null }, conversationOf(body.conversationId))
+    if (!out.ok) { res.status(422).json({ error: out.error, code: 'invalid_flow' }); return }
+    res.status(out.created ? 201 : 200).json(out)
+  })
+  router.delete('/flows/:file', (req: Request, res: Response) => {
+    if (!flows.delete(ctx(req), String(req.params.file), conversationOf(req.query.conversationId))) { res.status(404).json({ error: 'No such flow.', code: 'flow_not_found' }); return }
+    res.json({ ok: true })
+  })
+  router.post('/flows/run', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { files?: unknown; conversationId?: unknown }
+    const files = Array.isArray(body.files) ? body.files.filter((file): file is string => typeof file === 'string') : undefined
+    const out = await flows.run(ctx(req), { ...(files ? { files } : {}), conversationId: conversationOf(body.conversationId) })
+    if (!out.ok) { res.status(out.status).json({ error: out.error, code: out.code }); return }
+    res.status(202).json(out)
+  })
 }

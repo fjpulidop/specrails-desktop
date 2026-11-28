@@ -103,6 +103,26 @@ The Resources view lists a `tapflow` category (service tree, one root per booted
 `launchd_sim` and per emulator) through `listAppResourceRoots` in
 [app-resources-router.ts](../../app-resources-router.ts), only while a Tapflow service runs.
 
+## App flows (OpenSpec change `add-mobile-flows`)
+
+A project's flows are Tapflow YAML files at `.tapflow/flows/<name>.yaml` in its repository (a mission with an
+active Intent: its worktree, `flowsRoot` in [adapters/flows-service.ts](adapters/flows-service.ts)). Tapflow's
+schema rejects extra keys, so a flow's description is its top comment ([flows.ts](flows.ts)).
+
+- Save: [adapters/flows.ts](adapters/flows.ts) `createFlows().save` names the file from the flow name (same name
+  overwrites), validates with the managed install's `@tapflowio/flow-runner` `parseFlow` (falls back to YAML +
+  steps when Tapflow is not installed) and writes atomically. Saving or deleting forgets the stored result and
+  broadcasts `mobile_flows.changed`.
+- Run: `runFlows` spawns `tapflow flow run <files> --relay … --build … --device … --junit <tmp>` with
+  `TAPFLOW_TOKEN` in the environment (never argv), on the build of the latest launched Test in Mobile Device
+  (`latestLaunchedRun`: the mission's, else the project's). Output goes to an observed process of the mission;
+  per-flow results from the JUnit report go to `mobile_flow_results` (migration 101).
+- Surfaces: HTTP `/api/projects/:id/mobile-test/flows` (list, `/:file` get/put/delete, `/run`), MCP v1
+  `specrails_background` `flows|flow_get|flow_save|flow_delete|flows_run`, v2 `specrails_integrations`
+  `mobile_flows|mobile_flow_get|mobile_flow_save|mobile_flow_delete|mobile_flows_run`, the client
+  `MissionFlowsPill` (hidden without flows).
+- A Tapflow upgrade: re-check the flow schema keys and the JUnit shape (`<testcase name>` per flow).
+
 ## Facts measured in the spike (2026-11-28, Apple Silicon, Xcode 26.4, Tapflow 0.33.0)
 
 - Install with the bundled Node: 5 s, 80 MB. The Node that installs runs it (`better-sqlite3` ABI).

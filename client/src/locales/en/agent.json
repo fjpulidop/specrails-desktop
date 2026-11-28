@@ -1757,5 +1757,23 @@
       "in_progress": "in progress",
       "completed": "done"
     }
+  },
+  "missionFlows": {
+    "button": "Flows",
+    "title": "App flows",
+    "description": "UI tests of the app in .tapflow/flows/, kept by the agent. They run only when asked.",
+    "open": "App flows: {{count}}",
+    "where": "In the repository (.tapflow/flows/). Run on the last device the app was opened on.",
+    "runAll": "Run all",
+    "run": "Run {{name}}",
+    "runFailed": "The flows could not start.",
+    "noDescription": "No description.",
+    "result": {
+      "passed": "Passed last time",
+      "failed": "Failed last time",
+      "skipped": "Skipped last time",
+      "none": "Not run yet",
+      "invalid": "Tapflow cannot run it"
+    }
   }
 }

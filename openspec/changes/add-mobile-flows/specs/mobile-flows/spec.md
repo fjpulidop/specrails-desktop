@@ -1,0 +1,37 @@
+## ADDED Requirements
+
+### Requirement: Where flows live
+A project's app flows SHALL be Tapflow YAML files in its repository at `.tapflow/flows/<name>.yaml`. A mission with an active Intent SHALL read and write the flows in its Intent worktree; otherwise the project's repository. A flow's description SHALL be the comment at the top of its file.
+
+#### Scenario: Mission in Intent
+- **WHEN** the agent of a mission with an active Intent saves a flow
+- **THEN** the file is written under `.tapflow/flows/` in the Intent worktree and travels with its delivery
+
+### Requirement: Agent manages flows
+The mission's agent SHALL know the flow format and location, list the flows before writing one, save a flow by name (the same name, in any case, overwriting the same file), and delete flows that no longer apply. A save SHALL be validated with the installed Tapflow's own parser; a flow Tapflow would not run SHALL not be written and the reason SHALL be returned. Saving a flow SHALL clear its stored last result.
+
+#### Scenario: Overwrite
+- **WHEN** the agent saves "Add Task" after "Add task" exists
+- **THEN** `add-task.yaml` is replaced and no second file is created
+
+#### Scenario: Invalid flow
+- **WHEN** the agent saves a flow with an unknown step
+- **THEN** nothing is written and the agent gets Tapflow's reason
+
+### Requirement: Flows pill
+When the project has flows, the mission composer SHALL show a Flows pill with their count; hovering or focusing it SHALL list each flow with its name, description, last result, and on click its steps, tags, failure detail and path. Without flows no pill SHALL show. The pill SHALL refresh when a flow is saved or deleted, and its badge SHALL show failure when any flow last failed.
+
+#### Scenario: First flow
+- **WHEN** a project has no flows and the agent saves one
+- **THEN** the Flows pill appears with 1
+
+### Requirement: Run on demand
+Flows SHALL run only when asked, from the pill or by the agent at the person's request, with `tapflow flow run` against the build and device of the latest launched Test in Mobile Device (the mission's, else the project's). The Tapflow token SHALL not appear on the command line. The run SHALL show in the mission's Processes with the runner's output and a summary, and each flow's result SHALL be kept as its last result. Without a launched build the run SHALL be refused with a reason.
+
+#### Scenario: Run all
+- **WHEN** the person presses Run all after Test in Mobile Device launched the app
+- **THEN** a "Tapflow flows" process appears in Processes and each flow shows passed or failed
+
+#### Scenario: No build
+- **WHEN** a flow run is asked before any Test in Mobile Device
+- **THEN** it is refused, saying to run Test in Mobile Device first

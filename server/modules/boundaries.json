@@ -4285,6 +4285,26 @@
         "node:child_process",
         "node:crypto"
       ],
+      "adapters/flows-service.ts": [
+        "../../../project-registry",
+        "../../../project-repositories",
+        "../../terminals/runtime/background-process-service",
+        "./flows",
+        "node:fs"
+      ],
+      "adapters/flows.ts": [
+        "../../../db",
+        "../../../transient-children",
+        "../flows",
+        "./mobile-runs-store",
+        "<dynamic dependency>",
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:url"
+      ],
       "adapters/footprint.ts": [
         "../domain",
         "node:child_process"
@@ -4293,6 +4313,7 @@
         "../../../project-registry",
         "../application",
         "./device-window",
+        "./flows-service",
         "./mobile-offer",
         "express"
       ],
@@ -4381,6 +4402,9 @@
         "./domain"
       ],
       "domain.ts": [],
+      "flows.ts": [
+        "js-yaml"
+      ],
       "index.ts": [
         "./adapters/http",
         "./application",
@@ -4396,6 +4420,8 @@
         "../terminals/runtime/terminal-manager",
         "./adapters/delivery",
         "./adapters/device-window",
+        "./adapters/flows",
+        "./adapters/flows-service",
         "./adapters/footprint",
         "./adapters/mobile-build",
         "./adapters/mobile-handlers",

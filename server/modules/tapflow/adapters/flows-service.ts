@@ -1,0 +1,90 @@
+/**
+ * App flows for a project (and the mission asking): where they live, the list with last results, saving,
+ * deleting and running. Shared by the HTTP routes and the in-app agent's MCP tool.
+ */
+import fs from 'node:fs'
+import type { ProjectContext } from '../../../project-registry'
+import { resolveProjectRepository } from '../../../project-repositories'
+import { backgroundProcessHooks } from '../../terminals/runtime/background-process-service'
+import { createFlows, createFlowsStore, latestLaunchedRun, runFlows, type FlowRunTarget, type FlowView, type FlowsDeps } from './flows'
+
+export interface FlowsEnv extends FlowsDeps {
+  /** Tapflow's runner, relay and token while Specrails runs Tapflow; null otherwise. */
+  runTarget: () => Promise<FlowRunTarget | null>
+}
+
+type Ctx = Pick<ProjectContext, 'db' | 'project' | 'flow' | 'broadcast'>
+
+/**
+ * The working copy whose flows a mission sees: its ACTIVE Intent worktree (the agent writes there and the
+ * flows go with its delivery), else the project's repository.
+ */
+export function flowsRoot(c: Pick<ProjectContext, 'project' | 'flow'>, conversationId?: string | null): { root: string; kind: 'intent' | 'repository' } {
+  if (conversationId) {
+    try {
+      const flow = c.flow?.getByConversation(conversationId)
+      if (flow && flow.state === 'active' && flow.step === null && flow.worktreePath && fs.existsSync(flow.worktreePath)) return { root: flow.worktreePath, kind: 'intent' }
+    } catch { /* no Intent */ }
+  }
+  return { root: resolveProjectRepository(c.project).path, kind: 'repository' }
+}
+
+const changed = (c: Ctx, conversationId?: string | null) => {
+  try { c.broadcast({ type: 'mobile_flows.changed', projectId: c.project.id, ...(conversationId ? { conversationId } : {}) } as never) } catch { /* advisory */ }
+}
+
+export function createFlowsService(env: FlowsEnv) {
+  const flows = createFlows(env)
+  return {
+    list(c: Ctx, conversationId?: string | null): { root: string; kind: 'intent' | 'repository'; flows: FlowView[] } {
+      const where = flowsRoot(c, conversationId)
+      return { ...where, flows: flows.list(where.root, createFlowsStore(c.db).results(c.project.id)) }
+    },
+    read(c: Ctx, file: string, conversationId?: string | null) {
+      return flows.read(flowsRoot(c, conversationId).root, file)
+    },
+    async save(c: Ctx, input: { name: string; yaml: string; description?: string | null }, conversationId?: string | null) {
+      const out = await flows.save(flowsRoot(c, conversationId).root, input)
+      if (out.ok) { createFlowsStore(c.db).forget(c.project.id, out.file); changed(c, conversationId) }
+      return out
+    },
+    delete(c: Ctx, file: string, conversationId?: string | null): boolean {
+      const removed = flows.delete(flowsRoot(c, conversationId).root, file)
+      if (removed) { createFlowsStore(c.db).forget(c.project.id, file); changed(c, conversationId) }
+      return removed
+    },
+
+    /**
+     * Runs the given flows (all when none) on the build and device of the latest launched Test in Mobile
+     * Device of the mission (else of the project). Starts it and returns; the outcome lands in each flow's
+     * last result, and the run's output in the mission's Processes.
+     */
+    async run(c: Ctx, input: { files?: string[]; conversationId?: string | null }): Promise<{ ok: true; runId: string; files: string[]; device: string } | { ok: false; status: number; error: string; code: string }> {
+      const target = await env.runTarget()
+      if (!target) return { ok: false, status: 409, error: 'Tapflow is off or not set up by Specrails. Turn it on in Plugins ▸ Tapflow.', code: 'tapflow_off' }
+      const launched = latestLaunchedRun(c.db, input.conversationId ?? null)
+      if (!launched) return { ok: false, status: 409, error: 'No app is installed on a device yet: run Test in Mobile Device first, then run the flows.', code: 'no_build' }
+      const where = flowsRoot(c, input.conversationId)
+      const all = flows.list(where.root, new Map())
+      const wanted = input.files?.length ? all.filter((flow) => input.files!.includes(flow.file)) : all
+      const runnable = wanted.filter((flow) => !flow.error)
+      if (!runnable.length) return { ok: false, status: 404, error: all.length ? 'None of those flows exists or can run.' : 'This project has no flows yet (.tapflow/flows/).', code: 'no_flows' }
+      const store = createFlowsStore(c.db)
+      const byName = new Map(runnable.map((flow) => [flow.name, flow.file]))
+      const started = runFlows({
+        target, root: where.root, files: runnable.map((flow) => flow.file), buildId: launched.buildId, device: launched.device,
+        projectId: c.project.id, chatId: input.conversationId ?? null, hooks: backgroundProcessHooks(c.broadcast),
+        onResults: (results, runId) => {
+          const at = new Date().toISOString()
+          for (const result of results) {
+            const file = byName.get(result.name)
+            if (file) store.record(c.project.id, file, { status: result.status, detail: result.detail, runId, at })
+          }
+          changed(c, input.conversationId)
+        },
+      })
+      void started.done
+      return { ok: true, runId: started.runId, files: runnable.map((flow) => flow.file), device: launched.device }
+    },
+  }
+}

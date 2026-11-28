@@ -242,6 +242,30 @@ describe('plugins and Headroom', () => {
     expect((await tool({ action: 'mobile_status' })).envelope.error.code).toBe('invalid_input')
   })
 
+  it('[spec:mobile-flows/agent-manages-flows] manages a mission\'s flows by its ref, with the mission\'s project', async () => {
+    // A mission pinned to another project than the session's: its ref alone names the project.
+    h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'phone-app', name: 'Phone App', path: '/tmp/v2-phone-app' }] })
+    h.ctx.desktopPort = port
+    h.ctx.sessionState = { activeProjectId: null, sessionKey: 'session-a' } as never
+    registerV2Tool(h.server, h.ctx, integrationsTool, { catalog: v2Catalog() })
+    client = await h.connect()
+    const P2 = '/api/projects/p2'
+    route('GET /api/agent/conversations/m-1', { body: { conversation: { id: 'm-1', pinned_project_id: 'p2' } } })
+    route(`GET ${P2}/flow/f-9`, { body: { flow: { id: 'f-9', conversationId: 'm-1' } } })
+    route(`GET ${P2}/mobile-test/flows`, { body: { flows: [{ file: 'add-task.yaml', name: 'Add task', description: 'Adds a task', tags: [], steps: ['launchApp'], error: null, lastResult: { status: 'failed', detail: 'x', at: 't' } }] } })
+    route(`PUT ${P2}/mobile-test/flows/Add%20task`, { status: 201, body: { ok: true, file: 'add-task.yaml', created: true } })
+    route(`POST ${P2}/mobile-test/flows/run`, { status: 202, body: { ok: true, files: ['add-task.yaml'], device: 'tapflow-phone' } })
+    route(`DELETE ${P2}/mobile-test/flows/add-task.yaml`, { body: { ok: true } })
+    const listed = await tool({ action: 'mobile_flows', options: { mission: 'mission:m-1' } })
+    expect(listed.envelope.ok).toBe(true)
+    expect(calls(`GET ${P2}/mobile-test/flows`)[0].query).toEqual({ conversationId: 'm-1' })
+    expect((await tool({ action: 'mobile_flow_save', options: { mission: 'intent:phone-app/f-9', name: 'Add task', yaml: 'steps: [launchApp]', description: 'Adds a task' } })).envelope.ok).toBe(true)
+    expect(calls(`PUT ${P2}/mobile-test/flows/`)[0].body).toEqual({ name: 'Add task', yaml: 'steps: [launchApp]', description: 'Adds a task', conversationId: 'm-1' })
+    expect((await tool({ action: 'mobile_flows_run', options: { mission: 'mission:m-1', files: ['add-task.yaml'] } })).envelope.ok).toBe(true)
+    expect(calls(`POST ${P2}/mobile-test/flows/run`)[0].body).toEqual({ files: ['add-task.yaml'], conversationId: 'm-1' })
+    expect((await tool({ action: 'mobile_flow_delete', options: { mission: 'mission:m-1', file: 'add-task.yaml' } })).envelope.ok).toBe(true)
+  })
+
   it('refuses the mission target to a client that is not a mission agent', async () => {
     expect((await tool({ action: 'mobile_test', options: { target: 'mission', platforms: ['ios'] } })).envelope.error.code).toBe('invalid_input')
   })

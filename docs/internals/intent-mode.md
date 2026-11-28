@@ -372,6 +372,15 @@ the agent's own active Intent. The agent waits with `specrails_watch`
 observed entry with the build and Tapflow's log) and its device in the
 mission's Resources (server/modules/tapflow/README.md).
 
+**App flows.** The persona's "App flows (Tapflow)" section tells the agent that
+flows are Tapflow YAML in `.tapflow/flows/<name>.yaml` of the Intent worktree
+(they travel with the delivery): it lists them (`specrails_background(flows)`)
+before writing, saves by name with a description (`flow_save`, validated by
+Tapflow's parser; the same name overwrites), deletes obsolete ones
+(`flow_delete`) and runs them only when asked (`flows_run`, on the latest
+launched build). The composer's Flows pill lists them when there are any
+(OpenSpec change `add-mobile-flows`).
+
 The `stopProcesses` effect runs first on pause, discard and hand-off
 (`IntentProcesses.stop` → `stopBackgroundProcessesForFlow`, which requests stop
 and waits up to 4 s for exit) because the worktree is about to be frozen,

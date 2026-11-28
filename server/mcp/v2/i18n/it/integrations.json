@@ -78,5 +78,11 @@
   "summary.mobile_status": "Prova su mobile {{state}}: {{detail}}",
   "summary.mobile_open_device": "Apertura di {{device}} nella sua finestra Specrails.",
   "summary.mobile_device_released": "{{device}} si spegnerà dopo il periodo di grazia se non viene riaperto.",
-  "summary.mobile_device_stopped": "{{device}} si sta spegnendo ora."
+  "summary.mobile_device_stopped": "{{device}} si sta spegnendo ora.",
+  "summary.mobile_flows": "{{count}} flow dell'app; {{failed}} falliti l'ultima volta.",
+  "summary.mobile_flow_get": "Contenuto del flow {{file}}.",
+  "summary.mobile_flow_created": "Flow {{file}} creato.",
+  "summary.mobile_flow_saved": "Flow {{file}} aggiornato.",
+  "summary.mobile_flow_deleted": "Flow {{file}} eliminato.",
+  "summary.mobile_flows_run": "Esecuzione di {{count}} flow su {{device}}; risultati in mobile_flows."
 }

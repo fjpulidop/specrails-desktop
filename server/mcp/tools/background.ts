@@ -7,7 +7,7 @@ import { resolveBackgroundCwd, backgroundProcessHooks, backgroundStartBusyReason
 import { withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
-import { mobileOfferEnv, mobileTestRunView, startMobileTest } from '../../modules/tapflow'
+import { mobileFlows, mobileOfferEnv, mobileTestRunView, startMobileTest } from '../../modules/tapflow'
 
 /**
  * `specrails_background`: long-running application processes (dev servers,
@@ -19,7 +19,7 @@ const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give th
 
 const FLOW_APP_HINT = 'Started in the Intent worktree. Read specrails_background(logs) now for the listening URL or a startup failure, then give the user the appUrls as clickable links. The Intent bar shows Preview and Stop while it runs; Specrails stops it when the Intent is paused, discarded or handed off.'
 
-export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_test', 'mobile_status'] as const
+export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_test', 'mobile_status', 'flows', 'flow_get', 'flow_save', 'flow_delete', 'flows_run'] as const
 
 export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   start: { required: ['command', 'confirmed'], optional: ['repositoryId', 'cwd', 'allowWhileBusy'] },
@@ -28,7 +28,14 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   kill: { required: ['pid'], optional: ['processId'] },
   mobile_test: { required: ['platforms'], optional: ['target', 'branch', 'devices'] },
   mobile_status: { required: ['runId'] },
+  flows: {},
+  flow_get: { required: ['flowFile'] },
+  flow_save: { required: ['name', 'yaml'], optional: ['description'] },
+  flow_delete: { required: ['flowFile'] },
+  flows_run: { optional: ['files'] },
 }
+
+const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.yaml (inside your Intent worktree during an Intent, so they go with its delivery). flow_save validates with Tapflow\'s own parser and writes it (same name = overwrite); its description becomes the comment at the top. Run them with flows_run after mobile_test put the app on a device; results come back in flows (lastResult) and the mission\'s Processes.'
 
 const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device). Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. The build and Tapflow\'s log are in the mission\'s Processes.'
 
@@ -58,6 +65,10 @@ export function activeFlowWorkspace(projectCtx: Pick<ProjectContext, 'flow'>, co
 function flowBackgroundException(ctx: McpToolContext, args: Record<string, unknown>): boolean {
   const action = args.action
   // Running the app of its own active Intent on a device is the same grant as its dev server.
+  // Its own Intent's flows are files of its worktree: the same grant as editing them.
+  if (action === 'flow_save' || action === 'flow_delete' || action === 'flows_run') {
+    try { return activeFlowWorkspace(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
+  }
   if (action === 'mobile_test' || action === 'mobile_status') {
     if (action === 'mobile_test' && (args.target ?? 'mission') !== 'mission') return false
     try { return activeFlowWorkspace(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
@@ -92,9 +103,10 @@ export function backgroundTool(): McpToolSpec {
       'list (read; running first, then recent history), logs (read; bounded stdout/stderr and lifecycle), ' +
       'kill (destructive, in-app agent only; stopping is not yet stopped), ' +
       'mobile_test (write, in-app agent only: build the iOS/Android app and open it on a simulator/emulator inside Specrails through Tapflow; target "mission" = your active Intent worktree (default), "checkout", or "branch" with branch; platforms ["ios"]/["android"]/both; devices {ios?, android?}; allowed below the Autonomous level inside your active Intent; returns runId/loopRunId), ' +
-      'mobile_status (read: a mobile test run\'s state, device and failure reason). Arguments per action: specrails_describe.',
+      'mobile_status (read: a mobile test run\'s state, device and failure reason), ' +
+      'flows (read: the app flows in .tapflow/flows/ with what each does and its last result), flow_get (read), flow_save (write: create or overwrite, validated), flow_delete (write), flows_run (write: run flows on the device of the last mobile_test). Arguments per action: specrails_describe.',
     hintTier: 'read',
-    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : a.action === 'mobile_test' ? 'write' : 'read'),
+    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : a.action === 'mobile_test' || a.action === 'flow_save' || a.action === 'flow_delete' || a.action === 'flows_run' ? 'write' : 'read'),
     tierException: flowBackgroundException,
     actionFields: BACKGROUND_ACTION_FIELDS,
     inputSchema: {
@@ -116,6 +128,11 @@ export function backgroundTool(): McpToolSpec {
       branch: z.string().max(250).optional().describe('mobile_test: the branch, with target branch'),
       devices: z.object({ ios: z.string().max(128).optional(), android: z.string().max(128).optional() }).optional().describe('mobile_test: Tapflow device id per platform (else Tapflow picks)'),
       runId: z.string().max(100).optional().describe('mobile_status: the runId mobile_test returned'),
+      flowFile: z.string().max(100).optional().describe('flow_get/flow_delete: the file from flows (e.g. add-task.yaml)'),
+      name: z.string().max(120).optional().describe('flow_save: the flow name (its file name)'),
+      yaml: z.string().max(200_000).optional().describe('flow_save: the flow YAML (name, appId, tags, steps)'),
+      description: z.string().max(500).optional().describe('flow_save: what the flow checks, in one line'),
+      files: z.array(z.string().max(100)).max(100).optional().describe('flows_run: flow files to run (all when absent)'),
     },
     async handler(ctx, args) {
       const action = args.action as string
@@ -169,6 +186,42 @@ export function backgroundTool(): McpToolSpec {
           const view = mobileTestRunView(projectCtx, String(args.runId ?? ''))
           if (!view) throw new Error('No mobile test run with that runId in this project.')
           return view
+        }
+
+        case 'flows': {
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          const out = mobileFlows.list(projectCtx, ctx.originConversationId ?? null)
+          return { ...out, hint: FLOWS_HINT }
+        }
+
+        case 'flow_get': {
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          const flow = mobileFlows.read(projectCtx, String(args.flowFile ?? ''), ctx.originConversationId ?? null)
+          if (!flow) throw new Error('No such flow: list them with specrails_background(flows).')
+          return flow
+        }
+
+        case 'flow_save': {
+          requireFirstPartyConversation(ctx, 'background flow_save')
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          const out = await mobileFlows.save(projectCtx, { name: String(args.name ?? ''), yaml: String(args.yaml ?? ''), description: typeof args.description === 'string' ? args.description : null }, ctx.originConversationId ?? null)
+          if (!out.ok) throw new Error(out.error)
+          return { ...out, hint: FLOWS_HINT }
+        }
+
+        case 'flow_delete': {
+          requireFirstPartyConversation(ctx, 'background flow_delete')
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          if (!mobileFlows.delete(projectCtx, String(args.flowFile ?? ''), ctx.originConversationId ?? null)) throw new Error('No such flow: list them with specrails_background(flows).')
+          return { ok: true }
+        }
+
+        case 'flows_run': {
+          const chatId = requireFirstPartyConversation(ctx, 'background flows_run')
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          const out = await mobileFlows.run(projectCtx, { ...(Array.isArray(args.files) ? { files: args.files as string[] } : {}), conversationId: chatId })
+          if (!out.ok) throw new Error(out.error)
+          return { ...out, hint: 'Running in the mission\'s Processes. When it ends, specrails_background(flows) shows each flow\'s lastResult; tell the user which passed and, for a failure, its reason.' }
         }
 
         case 'list': {

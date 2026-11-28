@@ -78,5 +78,11 @@
   "summary.mobile_status": "Teste em móvel {{state}}: {{detail}}",
   "summary.mobile_open_device": "A abrir {{device}} na sua janela do Specrails.",
   "summary.mobile_device_released": "{{device}} desliga-se após o período de tolerância, salvo se for reaberto.",
-  "summary.mobile_device_stopped": "{{device}} está a desligar-se agora."
+  "summary.mobile_device_stopped": "{{device}} está a desligar-se agora.",
+  "summary.mobile_flows": "{{count}} flow(s) da app; {{failed}} falharam da última vez.",
+  "summary.mobile_flow_get": "Conteúdo do flow {{file}}.",
+  "summary.mobile_flow_created": "Flow {{file}} criado.",
+  "summary.mobile_flow_saved": "Flow {{file}} atualizado.",
+  "summary.mobile_flow_deleted": "Flow {{file}} eliminado.",
+  "summary.mobile_flows_run": "A executar {{count}} flow(s) em {{device}}; resultados em mobile_flows."
 }

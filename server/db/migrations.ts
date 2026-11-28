@@ -2300,6 +2300,23 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_mobile_test_runs_conversation ON mobile_test_runs(conversation_id);
     `)
   },
+
+  // Migration 101: mobile_flow_results — the last outcome of each app flow (`.tapflow/flows/<file>`) a run
+  // of `tapflow flow run` reported (server/modules/tapflow/adapters/flows.ts). The flows themselves live in
+  // the repository; only their last result is Specrails'.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS mobile_flow_results (
+        project_id  TEXT NOT NULL,
+        file        TEXT NOT NULL,
+        status      TEXT NOT NULL CHECK (status IN ('passed', 'failed', 'skipped')),
+        detail      TEXT,
+        run_id      TEXT NOT NULL,
+        at          TEXT NOT NULL,
+        PRIMARY KEY (project_id, file)
+      );
+    `)
+  },
 ]
 
 export function applyMigrations(db: DbInstance): void {

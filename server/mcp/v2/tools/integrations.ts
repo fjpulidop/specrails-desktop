@@ -301,6 +301,29 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
 const constantsOp = (args: Row) => str(optionsOf(args).op) ?? 'list'
 
 /** WP10. Jira, plugins (and global Headroom), the loops library, code exploration, read-only git, webhooks and the mobile gateway. */
+/**
+ * Whose flows a call means: an in-app agent's own mission, else options.mission (a mission ref, whose project is
+ * its pin, or an intent ref, whose project and mission it names), else the project's repository.
+ */
+async function flowsScope(ctx: V2CallContext, args: Row): Promise<{ base: string; conversationId: string | null; query: string }> {
+  const scoped = (base: string, conversationId: string | null) => ({ base, conversationId, query: conversationId ? `?conversationId=${enc(conversationId)}` : '' })
+  if (ctx.firstPartyAgent && ctx.originConversationId) return scoped(projectBase(ctx, args).base, ctx.originConversationId)
+  const mission = optionsOf(args).mission
+  const parsed = parseRef(mission)
+  if (parsed?.kind === 'intent') {
+    const { row, base } = projectBase(ctx, parsed.project && args.project === undefined ? { ...args, project: parsed.project } : args)
+    const flow = asRecord(asRecord(await apiCall(ctx, 'GET', `/projects/${enc(row.id)}/flow/${enc(parsed.id)}`)).flow)
+    if (typeof flow.conversationId !== 'string') throw new V2ToolError('not_found', `No Intent session ${String(mission)}.`)
+    return scoped(base, flow.conversationId)
+  }
+  const conversationId = parsed?.kind === 'mission' ? parsed.id : str(mission) ?? null
+  if (!conversationId) return scoped(projectBase(ctx, args).base, null)
+  if (args.project !== undefined) return scoped(projectBase(ctx, args).base, conversationId)
+  const pin = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(conversationId)}`)).conversation).pinned_project_id
+  const row = typeof pin === 'string' ? ctx.v2.projects().find((project) => project.id === pin) : undefined
+  return scoped(row ? `/projects/${enc(row.id)}` : projectBase(ctx, args).base, conversationId)
+}
+
 /** The project and run id of a mobile test run ref (`run:<project>/<id>`), or a bare id in the session project. */
 function mobileRun(ctx: V2CallContext, args: Record<string, unknown>): { row: { id: string; slug: string }; base: string; runId: string } {
   const parsed = parseRef(args.ref)
@@ -647,6 +670,59 @@ export const integrationsTool = defineTool({
         const platform = str(options.platform)
         const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/release-device`, { ...(platform ? { platform } : {}), now: options.now === true }))
         return result(out, writeMeta(ctx.v2.t(options.now === true ? 'integrations.summary.mobile_device_stopped' : 'integrations.summary.mobile_device_released', { device: String(asRecord(out.device).name ?? '') }), { refs: { run: formatRef('run', runId, row.slug) } }))
+      },
+    },
+    mobile_flows: {
+      tier: 'read',
+      doc: 'The app flows of a project (Tapflow YAML UI tests in .tapflow/flows/ of its repository): name, what each checks (its top comment), tags, steps and last result. options.mission (a mission ref) reads its Intent worktree\'s flows; a mission agent sees its own.',
+      handler: async (ctx, args) => {
+        const { base, query } = await flowsScope(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/flows${query}`))
+        const flows = asArray(out.flows)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_flows', { count: flows.length, failed: flows.filter((flow) => asRecord(asRecord(flow).lastResult).status === 'failed').length }), untrusted: untrusted('/data/flows/*/description', '/data/flows/*/name', '/data/flows/*/steps', '/data/flows/*/lastResult/detail') })
+      },
+    },
+    mobile_flow_get: {
+      tier: 'read',
+      required: ['options.file'],
+      doc: 'One app flow\'s YAML (options.file from mobile_flows).',
+      handler: async (ctx, args) => {
+        const { base, query } = await flowsScope(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/flows/${enc(String(optionsOf(args).file))}${query}`))
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_flow_get', { file: String(out.file ?? '') }), untrusted: untrusted('/data/yaml') })
+      },
+    },
+    mobile_flow_save: {
+      tier: 'write',
+      required: ['options.name', 'options.yaml'],
+      doc: 'Creates or overwrites an app flow (options.name, options.yaml, options.description: what it checks). Validated with Tapflow\'s own parser before it is written to .tapflow/flows/<name>.yaml; refused with the reason otherwise.',
+      handler: async (ctx, args) => {
+        const { base, conversationId } = await flowsScope(ctx, args)
+        const options = optionsOf(args)
+        const name = String(options.name)
+        const out = asRecord(await apiCall(ctx, 'PUT', `${base}/mobile-test/flows/${enc(name)}`, { name, yaml: String(options.yaml), ...(typeof options.description === 'string' ? { description: options.description } : {}), ...(conversationId ? { conversationId } : {}) }))
+        return result(out, writeMeta(ctx.v2.t(out.created ? 'integrations.summary.mobile_flow_created' : 'integrations.summary.mobile_flow_saved', { file: String(out.file ?? '') }), {}))
+      },
+    },
+    mobile_flow_delete: {
+      tier: 'write',
+      required: ['options.file'],
+      doc: 'Deletes an app flow file (options.file). It stays in the repository\'s history if it was committed.',
+      handler: async (ctx, args) => {
+        const { base, query } = await flowsScope(ctx, args)
+        const file = String(optionsOf(args).file)
+        await apiCall(ctx, 'DELETE', `${base}/mobile-test/flows/${enc(file)}${query}`)
+        return result({ ok: true, file }, writeMeta(ctx.v2.t('integrations.summary.mobile_flow_deleted', { file }), {}))
+      },
+    },
+    mobile_flows_run: {
+      tier: 'write',
+      doc: 'Runs app flows (options.files, all when absent) with Tapflow\'s deterministic runner on the build and device of the latest Test in Mobile Device (no AI). Results land in mobile_flows (lastResult); a mission\'s run shows in its Processes.',
+      handler: async (ctx, args) => {
+        const { base, conversationId } = await flowsScope(ctx, args)
+        const files = asArray(optionsOf(args).files).filter((file): file is string => typeof file === 'string')
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/flows/run`, { ...(files.length ? { files } : {}), ...(conversationId ? { conversationId } : {}) }))
+        return result(out, writeMeta(ctx.v2.t('integrations.summary.mobile_flows_run', { count: asArray(out.files).length, device: String(out.device ?? '') }), {}))
       },
     },
     plugins_deactivate: { tier: 'write', required: ['id'], doc: 'Turns a plugin off without uninstalling (Headroom: options.provider).', handler: (ctx, args) => pluginOp(ctx, args, 'deactivate') },

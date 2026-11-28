@@ -1757,5 +1757,23 @@
       "in_progress": "en cours",
       "completed": "fait"
     }
+  },
+  "missionFlows": {
+    "button": "Flows",
+    "title": "Flows de l'app",
+    "description": "Tests d'interface de l'app dans .tapflow/flows/, tenus par l'agent. Exécutés seulement sur demande.",
+    "open": "Flows de l'app : {{count}}",
+    "where": "Dans le dépôt (.tapflow/flows/). Exécutés sur le dernier appareil où l'app a été ouverte.",
+    "runAll": "Tout exécuter",
+    "run": "Exécuter {{name}}",
+    "runFailed": "Les flows n'ont pas pu démarrer.",
+    "noDescription": "Sans description.",
+    "result": {
+      "passed": "Réussi la dernière fois",
+      "failed": "Échoué la dernière fois",
+      "skipped": "Ignoré la dernière fois",
+      "none": "Pas encore exécuté",
+      "invalid": "Tapflow ne peut pas l’exécuter"
+    }
   }
 }

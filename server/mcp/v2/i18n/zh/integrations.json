@@ -78,5 +78,11 @@
   "summary.mobile_status": "移动测试 {{state}}：{{detail}}",
   "summary.mobile_open_device": "正在 Specrails 窗口中打开 {{device}}。",
   "summary.mobile_device_released": "{{device}} 将在宽限期后关闭，除非再次打开。",
-  "summary.mobile_device_stopped": "{{device}} 正在立即关闭。"
+  "summary.mobile_device_stopped": "{{device}} 正在立即关闭。",
+  "summary.mobile_flows": "{{count}} 个应用流程；上次有 {{failed}} 个失败。",
+  "summary.mobile_flow_get": "流程 {{file}} 的内容。",
+  "summary.mobile_flow_created": "已创建流程 {{file}}。",
+  "summary.mobile_flow_saved": "已更新流程 {{file}}。",
+  "summary.mobile_flow_deleted": "已删除流程 {{file}}。",
+  "summary.mobile_flows_run": "正在 {{device}} 上运行 {{count}} 个流程；结果见 mobile_flows。"
 }

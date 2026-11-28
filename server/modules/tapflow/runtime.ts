@@ -20,6 +20,8 @@ export { mobileTestRunView, refreshMissionRunCard, startMobileTest } from './ada
 import { createMobileRunsStore } from './adapters/mobile-runs-store'
 import { mobileRunActivePid, mobileRunActivePids, mobileRunLine, mobileRunPid } from './adapters/mobile-run-process'
 import { createSimulatorNames } from './adapters/simulator-names'
+import { managedFlowParser } from './adapters/flows'
+import { createFlowsService } from './adapters/flows-service'
 import { observeDeliveries } from '../delivery/runtime/delivery-observers'
 import { createDeviceWindows } from './adapters/device-window'
 import { createTapflowSecrets } from './adapters/relay'
@@ -65,6 +67,17 @@ export function missionTapflowRoots(db: DbInstance, conversationId: string, tabl
   if (service && roots.length) roots.push({ id: 'tapflow-service', kind: 'tapflow-service', label: service.label, pid: service.pid })
   return roots
 }
+
+/** App flows (`.tapflow/flows/`): validated with the installed Tapflow's parser, run with its CLI. */
+export const mobileFlows = createFlowsService({
+  loadParser: (() => { let parser: ReturnType<typeof managedFlowParser> | null = null; return () => (parser ??= managedFlowParser(tapflowPaths().toolsDir))() })(),
+  runTarget: async () => {
+    const target = managedTarget()
+    if (!target || !(await managedAnswering(target.port))) return null
+    const token = createTapflowSecrets(tapflowPaths().secretsDir).token()
+    return token ? { nodePath: target.nodePath, tapflowCli: tapflowPaths().tapflowCli, port: target.port, token } : null
+  },
+})
 
 /** Mobile test builds in progress (the app-wide Resources' Tapflow category). */
 export function mobileBuildRoots(): Array<{ runId: string; pid: number }> {

@@ -112,7 +112,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_insights` |  | 12 |
 | `specrails_settings` |  | 5 |
 | `specrails_providers` |  | 21 |
-| `specrails_integrations` |  | 49 |
+| `specrails_integrations` |  | 54 |
 | `specrails_system` |  | 15 |
 
 ### `specrails_overview`
@@ -423,6 +423,11 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 | `mobile_status` | read | — | Requires `ref`. A Test in Mobile Device run (ref: the run ref mobile_test returned): state running \| launched \| failed, the devices it runs on, or why it stopped (with the build command). specrails_wait on the run ref first. |
 | `mobile_open_device` | write | — | Requires `ref`. Opens the device of a launched run in its native Specrails window (the person sees and uses it; the window releases the device when closed). ref: the run ref; options.platform picks one of a both-platform run. |
 | `mobile_release_device` | write | — | Requires `ref`. Releases the device of a run so it stops costing CPU and memory: shut down after the grace period (as closing its window does), or at once with options.now true. ref: the run ref; options.platform for a both-platform run. |
+| `mobile_flows` | read | — | The app flows of a project (Tapflow YAML UI tests in .tapflow/flows/ of its repository): name, what each checks (its top comment), tags, steps and last result. options.mission (a mission ref) reads its Intent worktree's flows; a mission agent sees its own. |
+| `mobile_flow_get` | read | — | Requires `options.file`. One app flow's YAML (options.file from mobile_flows). |
+| `mobile_flow_save` | write | — | Requires `options.name`, `options.yaml`. Creates or overwrites an app flow (options.name, options.yaml, options.description: what it checks). Validated with Tapflow's own parser before it is written to .tapflow/flows/<name>.yaml; refused with the reason otherwise. |
+| `mobile_flow_delete` | write | — | Requires `options.file`. Deletes an app flow file (options.file). It stays in the repository's history if it was committed. |
+| `mobile_flows_run` | write | — | Runs app flows (options.files, all when absent) with Tapflow's deterministic runner on the build and device of the latest Test in Mobile Device (no AI). Results land in mobile_flows (lastResult); a mission's run shows in its Processes. |
 | `plugins_deactivate` | write | — | Requires `id`. Turns a plugin off without uninstalling (Headroom: options.provider). |
 | `plugins_update` | write | — | Requires `id`. Applies manifest drift (Headroom: options.port changes the relay port). |
 | `plugins_health` | read | — | On-demand verify of one installed plugin (id), or Headroom diagnostics (id: headroom). |
