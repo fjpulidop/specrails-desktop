@@ -31,7 +31,7 @@ window script is re-reviewed for the new version: bump `REVIEWED_FOR_TAPFLOW` in
 | --- | --- | --- |
 | Loopback preload (`LOOPBACK_PRELOAD`, `NODE_OPTIONS=--require`) | the relay binds every interface, no host option | lets us choose the bind address (e.g. `TAPFLOW_HOST`) |
 | Device window script: confirm "Start again", press Launch | a person cannot take over an automation session; a new session reinstalls and waits for Launch | hands a session to a person keeping the app, or relaunches after "Start again" |
-| Device window script: collapsed Comments / Recordings, device fitted (CSS zoom) | fixed-size device, no collapsible side panel | has a collapsible panel and "fit to window" (or an embed mode) |
+| Device window script: collapsed Comments / Recordings, device fitted (page zoom asked through the title) | fixed-size device, no collapsible side panel | has a collapsible panel and "fit to window" (or an embed mode) |
 | Admission retry in delivery (`ADMISSION_REFUSAL`) | refuses sessions while the Mac is over 80 % CPU/memory | — (keep; mirrors its own runner) |
 | Android SDK on the service PATH, `TAPFLOW_MAX_AUTOMATED_DEVICES=2` | the Android agent needs `which adb`; one automated device by default | — (configuration) |
 
@@ -84,8 +84,10 @@ the host into device windows only, `127.0.0.1` pages): Tapflow cannot hand an au
 (a held session is a read-only watch; "Take over" only exists once its holder dropped, losing the app state),
 and a person's session reinstalls the build and waits for Launch. So the window confirms "Start again",
 presses Launch once the reinstall finished, keeps the Comments / Recordings column collapsed (a button
-brings it back, remembered) and fits the device to the window (CSS zoom; taps map through the element's
-rect, verified). Written for the pinned 0.33: review it when Tapflow is upgraded; proposed upstream.
+brings it back, remembered) and fits the device to the window by PAGE zoom: it measures the device column and
+sets its title to `specrails-fit:<zoom>`, which the host (no bridge to the page) turns into `set_zoom` within
+0.4–1. CSS zoom (the first version) drew Tapflow's pointer marker off the pointer, since Tapflow places it at
+the pointer's offset inside the scaled device. Written for the pinned 0.33: review it when Tapflow is upgraded; proposed upstream.
 
 **MCP control** (everything above, for Claude, Codex or any client): `specrails_integrations` `plugins_*`
 for the plugin, `mobile_options` (what can be tested, Tapflow's devices), `mobile_test` (delivery,

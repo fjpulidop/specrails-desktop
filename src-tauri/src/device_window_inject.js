@@ -4,7 +4,8 @@
 // - "Start again" after Specrails installed and launched the app: confirmed for the person, and the app is
 //   launched once Tapflow has reinstalled it (Tapflow installs and then waits for the Launch button).
 // - The Comments / Recordings column starts collapsed, with a button to show it again (remembered).
-// - The device fits the window (Tapflow draws it at a fixed size, cut off in a short window).
+// - The device fits the window by page zoom, asked of the host through the title (Tapflow draws it at a fixed
+//   size, cut off in a short window).
 // Reviewed against this Tapflow version (a test compares it with TAPFLOW_VERSION: an upgrade must re-check
 // the selectors and texts below, then bump this).
 const REVIEWED_FOR_TAPFLOW = '0.33.0'
@@ -56,17 +57,51 @@ const REVIEWED_FOR_TAPFLOW = '0.33.0'
     return true
   }
 
-  /** The device column (toolbar, device, its controls) scaled so the whole device shows. */
+  /**
+   * The whole device fits the window by PAGE zoom (the host's, like the browser's own zoom), never CSS zoom or
+   * transforms: Tapflow places its pointer marker at the pointer's offset inside the scaled device, so a scaled
+   * element drew it off the pointer (lower = farther). This asks the host through the document title
+   * (`specrails-fit:<zoom>`; the window has no host bridge), remembers what it asked for, and restores the title.
+   */
+  const ZOOM_KEY = 'specrails.deviceWindow.zoom'
+  const FIT_TITLE = 'specrails-fit:'
+  const currentZoom = () => { try { const z = Number(sessionStorage.getItem(ZOOM_KEY)); return z > 0 ? z : 1 } catch { return 1 } }
+  let titleTimer = 0
+  let titleBefore = null
+  const requestZoom = (zoom) => {
+    try { sessionStorage.setItem(ZOOM_KEY, String(zoom)) } catch { /* private mode */ }
+    if (titleBefore === null) titleBefore = document.title
+    document.title = FIT_TITLE + zoom
+    clearTimeout(titleTimer)
+    titleTimer = setTimeout(() => {
+      if (document.title.startsWith(FIT_TITLE)) document.title = titleBefore || ''
+      titleBefore = null
+    }, 400)
+  }
   const fit = () => {
     const canvas = [...document.querySelectorAll('canvas')].find((c) => c.parentElement && c.parentElement.classList.contains('cursor-default'))
     const wrapper = canvas && canvas.closest('.min-h-full')
     const main = wrapper && wrapper.closest('main')
     if (!wrapper || !main) return
-    wrapper.style.zoom = '1'
-    const natural = wrapper.getBoundingClientRect()
-    const room = { width: main.clientWidth, height: main.clientHeight }
-    const scale = Math.min(1, (room.height - 8) / natural.height, (room.width - 8) / natural.width)
-    wrapper.style.zoom = String(Math.max(0.4, Math.round(scale * 1000) / 1000))
+    if (wrapper.style.zoom) wrapper.style.zoom = ''
+    // The device column's own content (the wrapper itself stretches to the main area).
+    const top = wrapper.getBoundingClientRect().top
+    let height = 0
+    let width = 0
+    for (const child of wrapper.children) {
+      const rect = child.getBoundingClientRect()
+      height = Math.max(height, rect.bottom - top)
+      width = Math.max(width, rect.width)
+    }
+    if (!height || !width) return
+    const zoom = currentZoom()
+    // In CSS px at the current zoom; window.inner* × zoom is the window in points.
+    const chromeH = window.innerHeight - main.clientHeight
+    const chromeW = window.innerWidth - main.clientWidth
+    const fitH = (window.innerHeight * zoom) / (height + chromeH + 16)
+    const fitW = (window.innerWidth * zoom) / (width + chromeW + 16)
+    const next = Math.max(0.4, Math.min(1, Math.floor(Math.min(fitH, fitW) * 100) / 100))
+    if (Math.abs(next - zoom) >= 0.02) requestZoom(next)
   }
 
   const pressButton = (predicate) => {
@@ -97,7 +132,8 @@ const REVIEWED_FOR_TAPFLOW = '0.33.0'
   const tick = () => {
     queued = false
     style()
-    if (markPanel()) fit()
+    markPanel()
+    fit()
     handOver()
   }
   const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(tick) } }

@@ -56,7 +56,7 @@ After Implement delivers code for a project with a mobile app, while Tapflow is 
 - **THEN** no mobile offer appears
 
 ### Requirement: Device window
-Once the app runs, the offer SHALL open the device in a native Specrails window showing Tapflow's interactive device view, signed in without asking the person; the window SHALL have no host command access, navigate only within loopback HTTP, and closing it SHALL shut the device down after a grace period unless it is reopened.
+Once the app runs, the offer SHALL open the device in a native Specrails window showing Tapflow's interactive device view, signed in without asking the person; the window SHALL have no host command access, navigate only within loopback HTTP, and closing it SHALL shut the device down after a grace period unless it is reopened. There SHALL be one window per device (opening it again focuses it; a window closed late never unregisters the one that replaced it), and the device SHALL fit the window by page zoom so the pointer and Tapflow's pointer marker coincide.
 
 #### Scenario: Open the device
 - **WHEN** the person presses Open <device> on a launched offer

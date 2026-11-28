@@ -40,4 +40,31 @@ describe('device window adjustments (Tapflow viewer)', () => {
     expect(localStorage.getItem('specrails.deviceWindow.panel')).toBe('open')
     vi.useRealTimers()
   }, 20_000)
+
+  it('[spec:mobile-device-testing/device-window] fits the device by asking the host for page zoom, never by scaling the page itself', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => setTimeout(fn, 0))
+    sessionStorage.clear()
+    delete (window as unknown as { __specrailsDeviceWindow?: boolean }).__specrailsDeviceWindow
+    document.title = 'Tapflow'
+    document.body.innerHTML = `<main id="m"><div class="min-h-full" id="w"><div id="bar"></div><div class="cursor-default"><canvas></canvas></div></div></main>`
+    // A short window: 800 px tall, a 100 px header above the main area, the device column 1100 px tall.
+    vi.stubGlobal('innerHeight', 800); vi.stubGlobal('innerWidth', 1200)
+    Object.defineProperty(document.getElementById('m')!, 'clientHeight', { value: 700 })
+    Object.defineProperty(document.getElementById('m')!, 'clientWidth', { value: 1200 })
+    const rect = (top: number, bottom: number, width: number) => () => ({ top, bottom, width, height: bottom - top, left: 0, right: width, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    document.getElementById('w')!.getBoundingClientRect = rect(100, 800, 1200)
+    document.getElementById('bar')!.getBoundingClientRect = rect(100, 150, 400)
+    document.querySelector('.cursor-default')!.getBoundingClientRect = rect(150, 1200, 400)
+    new Function(SCRIPT)()
+    await vi.advanceTimersByTimeAsync(10)
+    // 800 / (1100 + 100 header + 16) → 0.65, asked through the title; the page itself is never scaled.
+    expect(document.title).toBe('specrails-fit:0.65')
+    expect(sessionStorage.getItem('specrails.deviceWindow.zoom')).toBe('0.65')
+    expect((document.getElementById('w') as HTMLElement).style.zoom).toBe('')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(document.title).toBe('Tapflow')
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }, 20_000)
 })
