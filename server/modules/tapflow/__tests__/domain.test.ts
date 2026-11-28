@@ -1,4 +1,6 @@
 import { TAPFLOW_PINNED_FILES } from '../adapters/pinned'
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   deriveStatus, EMPTY_TAPFLOW_STATE, installerScript, isTapflowServiceCommand, nodeMajor, platformIssue,
@@ -186,5 +188,13 @@ describe('Tapflow MCP for mission agents', () => {
       id: 'managed:tapflow', name: 'tapflow',
       config: { command: '/n/node', args: ['/t/node_modules/@tapflowio/mcp-server/dist/index.js'], env: { TAPFLOW_RELAY_URL: 'ws://127.0.0.1:4310', TAPFLOW_TOKEN: 'tflw_pat_x' } },
     })
+  })
+})
+
+describe('upgrading Tapflow', () => {
+  it('[spec:tapflow-plugin/pinned-version] the device window script was reviewed for the pinned Tapflow (README: what to review on an upgrade)', () => {
+    const script = fs.readFileSync(path.resolve(__dirname, '../../../../src-tauri/src/device_window_inject.js'), 'utf8')
+    const reviewed = /const REVIEWED_FOR_TAPFLOW = '([^']+)'/.exec(script)?.[1]
+    expect(reviewed, 'Tapflow was upgraded: re-check device_window_inject.js against the new viewer (selectors, "Start again", "Launch app", the side panel), then bump REVIEWED_FOR_TAPFLOW. See server/modules/tapflow/README.md').toBe(TAPFLOW_VERSION)
   })
 })

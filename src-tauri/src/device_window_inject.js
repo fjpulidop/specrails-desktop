@@ -5,8 +5,12 @@
 //   launched once Tapflow has reinstalled it (Tapflow installs and then waits for the Launch button).
 // - The Comments / Recordings column starts collapsed, with a button to show it again (remembered).
 // - The device fits the window (Tapflow draws it at a fixed size, cut off in a short window).
-(() => {
+// Reviewed against this Tapflow version (a test compares it with TAPFLOW_VERSION: an upgrade must re-check
+// the selectors and texts below, then bump this).
+const REVIEWED_FOR_TAPFLOW = '0.33.0'
+;(() => {
   if (location.hostname !== '127.0.0.1' || window.__specrailsDeviceWindow) return
+  window.__specrailsReviewedForTapflow = REVIEWED_FOR_TAPFLOW
   window.__specrailsDeviceWindow = true
   const PANEL_KEY = 'specrails.deviceWindow.panel'
   const state = { startedAgain: false, launched: false, sawInstalling: false, sessionSince: 0 }

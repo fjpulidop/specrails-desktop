@@ -23,6 +23,24 @@ Node (`npm install --package-lock-only` there, then copy `package-lock.json` int
 tapflow tests (they check the lockfile matches the version and that every package has an integrity hash),
 and verify iOS and Android live before shipping it.
 
+**What Specrails works around in Tapflow 0.33, to review on every upgrade** (a test fails until the device
+window script is re-reviewed for the new version: bump `REVIEWED_FOR_TAPFLOW` in
+[device_window_inject.js](../../../src-tauri/src/device_window_inject.js) once checked):
+
+| Workaround in Specrails | Why (Tapflow 0.33) | Remove when Tapflow… |
+| --- | --- | --- |
+| Loopback preload (`LOOPBACK_PRELOAD`, `NODE_OPTIONS=--require`) | the relay binds every interface, no host option | lets us choose the bind address (e.g. `TAPFLOW_HOST`) |
+| Device window script: confirm "Start again", press Launch | a person cannot take over an automation session; a new session reinstalls and waits for Launch | hands a session to a person keeping the app, or relaunches after "Start again" |
+| Device window script: collapsed Comments / Recordings, device fitted (CSS zoom) | fixed-size device, no collapsible side panel | has a collapsible panel and "fit to window" (or an embed mode) |
+| Admission retry in delivery (`ADMISSION_REFUSAL`) | refuses sessions while the Mac is over 80 % CPU/memory | — (keep; mirrors its own runner) |
+| Android SDK on the service PATH, `TAPFLOW_MAX_AUTOMATED_DEVICES=2` | the Android agent needs `which adb`; one automated device by default | — (configuration) |
+
+**Phase 4 — proposals to Tapflow upstream** (MIT, github.com/jo-duchan/tapflow; each published from the
+person's GitHub account only with their OK): "Start again" relaunches the app; collapsible side panel and
+fit-to-window zoom in the device viewer; an embed mode for showing a device inside another app; handing an
+automation session to a person without losing the app state; a bind-address option. When one ships, delete the
+matching workaround above.
+
 ## Where to change behavior
 
 | Change | Owner |
