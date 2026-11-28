@@ -81,25 +81,26 @@ const REVIEWED_FOR_TAPFLOW = '0.33.0'
   const fit = () => {
     const canvas = [...document.querySelectorAll('canvas')].find((c) => c.parentElement && c.parentElement.classList.contains('cursor-default'))
     const wrapper = canvas && canvas.closest('.min-h-full')
-    const main = wrapper && wrapper.closest('main')
-    if (!wrapper || !main) return
+    // Tapflow 0.33: the device column (.min-h-full, padded) sits in its own scrolling box, beside the panel.
+    const scroller = wrapper && wrapper.parentElement
+    if (!wrapper || !scroller || !scroller.clientHeight) return
     if (wrapper.style.zoom) wrapper.style.zoom = ''
-    // The device column's own content (the wrapper itself stretches to the main area).
+    const style = getComputedStyle(wrapper)
     const top = wrapper.getBoundingClientRect().top
-    let height = 0
-    let width = 0
-    for (const child of wrapper.children) {
-      const rect = child.getBoundingClientRect()
-      height = Math.max(height, rect.bottom - top)
-      width = Math.max(width, rect.width)
-    }
-    if (!height || !width) return
+    let bottom = 0
+    for (const child of wrapper.children) bottom = Math.max(bottom, child.getBoundingClientRect().bottom - top)
+    if (!bottom) return
+    // Height: the column's content and padding in the scroller; width: the device with its toolbar (Tapflow's
+    // Focus / Steps panel beside it may scroll).
+    const height = bottom + (parseFloat(style.paddingBottom) || 0)
+    const device = canvas.parentElement.parentElement && canvas.parentElement.parentElement.parentElement
+    const width = (device ? device.getBoundingClientRect().width : canvas.getBoundingClientRect().width) + (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
     const zoom = currentZoom()
-    // In CSS px at the current zoom; window.inner* × zoom is the window in points.
-    const chromeH = window.innerHeight - main.clientHeight
-    const chromeW = window.innerWidth - main.clientWidth
-    const fitH = (window.innerHeight * zoom) / (height + chromeH + 16)
-    const fitW = (window.innerWidth * zoom) / (width + chromeW + 16)
+    // CSS px at the current zoom; the window in points is window.inner* × zoom, and everything scales with it.
+    const chromeH = window.innerHeight - scroller.clientHeight
+    const chromeW = window.innerWidth - scroller.clientWidth
+    const fitH = (window.innerHeight * zoom) / (height + chromeH)
+    const fitW = (window.innerWidth * zoom) / (width + chromeW)
     const next = Math.max(0.4, Math.min(1, Math.floor(Math.min(fitH, fitW) * 100) / 100))
     if (Math.abs(next - zoom) >= 0.02) requestZoom(next)
   }

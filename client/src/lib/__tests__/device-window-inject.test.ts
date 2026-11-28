@@ -47,20 +47,21 @@ describe('device window adjustments (Tapflow viewer)', () => {
     sessionStorage.clear()
     delete (window as unknown as { __specrailsDeviceWindow?: boolean }).__specrailsDeviceWindow
     document.title = 'Tapflow'
-    document.body.innerHTML = `<main id="m"><div class="min-h-full" id="w"><div id="bar"></div><div class="cursor-default"><canvas></canvas></div></div></main>`
-    // A short window: 800 px tall, a 100 px header above the main area, the device column 1100 px tall.
-    vi.stubGlobal('innerHeight', 800); vi.stubGlobal('innerWidth', 1200)
-    Object.defineProperty(document.getElementById('m')!, 'clientHeight', { value: 700 })
-    Object.defineProperty(document.getElementById('m')!, 'clientWidth', { value: 1200 })
+    // Tapflow 0.33 (measured): a scrolling box holds the padded device column; the device row holds toolbar + device.
+    document.body.innerHTML = `<main><div id="scroller"><div class="min-h-full" id="w" style="padding: 24px 32px"><div id="row"><div id="device"><div><div class="cursor-default"><canvas></canvas></div></div></div></div></div></div></main>`
+    vi.stubGlobal('innerHeight', 768); vi.stubGlobal('innerWidth', 1024)
+    Object.defineProperty(document.getElementById('scroller')!, 'clientHeight', { value: 656 })
+    Object.defineProperty(document.getElementById('scroller')!, 'clientWidth', { value: 900 })
     const rect = (top: number, bottom: number, width: number) => () => ({ top, bottom, width, height: bottom - top, left: 0, right: width, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
-    document.getElementById('w')!.getBoundingClientRect = rect(100, 800, 1200)
-    document.getElementById('bar')!.getBoundingClientRect = rect(100, 150, 400)
-    document.querySelector('.cursor-default')!.getBoundingClientRect = rect(150, 1200, 400)
+    document.getElementById('w')!.getBoundingClientRect = rect(88, 886, 888)
+    document.getElementById('row')!.getBoundingClientRect = rect(112, 862, 824)
+    document.getElementById('device')!.getBoundingClientRect = rect(112, 862, 714)
+    document.querySelector('canvas')!.getBoundingClientRect = rect(127, 847, 331)
     new Function(SCRIPT)()
     await vi.advanceTimersByTimeAsync(10)
-    // 800 / (1100 + 100 header + 16) → 0.65, asked through the title; the page itself is never scaled.
-    expect(document.title).toBe('specrails-fit:0.65')
-    expect(sessionStorage.getItem('specrails.deviceWindow.zoom')).toBe('0.65')
+    // Height: 768 / (774 content + 24 padding + 112 chrome) → 0.84, asked through the title; never CSS zoom.
+    expect(document.title).toBe('specrails-fit:0.84')
+    expect(sessionStorage.getItem('specrails.deviceWindow.zoom')).toBe('0.84')
     expect((document.getElementById('w') as HTMLElement).style.zoom).toBe('')
     await vi.advanceTimersByTimeAsync(500)
     expect(document.title).toBe('Tapflow')
