@@ -120,6 +120,51 @@ describe('flows of a mission and their runs', () => {
     expect(service.delete(c as never, 'gone.yaml')).toMatchObject({ ok: false, code: 'outside_intent' })
   })
 
+  it('[spec:mobile-flows/run-on-demand] holds the device and asks for its window to close during the run, then frees it', async () => {
+    const repo = temp()
+    const c = ctxFor(repo, null)
+    setDesktopSetting(c.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, 'true')
+    const runs = createMobileRunsStore(c.db)
+    runs.create({ runId: 'm1', projectId: 'p1', platforms: ['ios'], targetPath: repo, targetKind: 'checkout', deliveryId: null, conversationId: 'mission-1' })
+    runs.finish('m1', 'launched', { devices: [{ platform: 'ios', name: 'iPhone 17 Pro', id: 'D656', buildId: 8, sessionId: 's' }] })
+    const held: string[] = []
+    let child!: EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; pid: number }
+    const service = createFlowsService({
+      loadParser: tapflowParser, runTarget: async () => ({ nodePath: '/n/node', tapflowCli: '/t/tapflow.js', port: 4310, token: 't' }),
+      holdDevice: (id) => { held.push(id); return { release: () => { held.push(`-${id}`) } } },
+      spawnImpl: (() => { child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), pid: 77 }); return child }) as never,
+    })
+    await service.save(c as never, { name: 'Add task', yaml: FLOW })
+    expect(await service.run(c as never, { conversationId: 'mission-1' })).toMatchObject({ ok: true, device: 'iPhone 17 Pro' })
+    expect(held).toEqual(['D656'])
+    const busy = c.broadcast.mock.calls.map(([m]) => m as { type: string; holdId?: string }).find((m) => m.type === 'mobile_test.device_busy')
+    expect(busy).toMatchObject({ projectId: 'p1', deviceId: 'D656', holdId: expect.any(String) })
+    child.emit('close', 1)
+    await vi.waitFor(() => expect(held).toEqual(['D656', '-D656']))
+    expect(c.broadcast).toHaveBeenCalledWith({ type: 'mobile_test.device_free', projectId: 'p1', deviceId: 'D656', holdId: busy!.holdId })
+  })
+
+  it('[spec:mobile-flows/run-on-demand] waits for a device its window still holds, then runs', async () => {
+    const repo = temp()
+    const children: Array<EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; pid: number }> = []
+    const spawnImpl = vi.fn(() => { const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), pid: 900 + children.length }); children.push(child); return child })
+    const results: unknown[] = []
+    const run = runFlows({
+      target: { nodePath: '/n/node', tapflowCli: '/t/tapflow.js', port: 4310, token: 't' }, root: repo, files: ['a.yaml'], buildId: 1, device: 'iPhone 17 Pro',
+      projectId: 'p1', chatId: 'mission-busy', hooks: {}, onResults: (r) => results.push(r), spawnImpl: spawnImpl as never, retryDelayMs: 1,
+    })
+    children[0]!.stderr.emit('data', Buffer.from('✗ device "iPhone 17 Pro" is busy (another session is active)\n'))
+    children[0]!.emit('close', 2)
+    await vi.waitFor(() => expect(children).toHaveLength(2))
+    const args = spawnImpl.mock.calls[1]![1] as string[]
+    fs.writeFileSync(args[args.indexOf('--junit') + 1]!, '<testsuite><testcase name="A" classname="x"></testcase></testsuite>')
+    children[1]!.emit('close', 0)
+    await run.done
+    expect(results).toEqual([[{ name: 'A', status: 'passed', detail: null }]])
+    const [entry] = listBackgroundProcesses({ projectId: 'p1', chatId: 'mission-busy', includeFinished: true })
+    expect(getBackgroundProcessLogs(0, { processId: entry!.processId })?.lines.map((line) => line.line)).toContain('The device is still open in its window; waiting for it to be free…')
+  })
+
   it('[spec:mobile-flows/run-on-demand] runs flows on the last launched build and records each result, in the mission\'s Processes', async () => {
     const repo = temp()
     const c = ctxFor(repo, null)

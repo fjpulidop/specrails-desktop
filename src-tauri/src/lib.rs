@@ -982,6 +982,7 @@ pub fn run() {
             loop_windows::loop_window_open,
             loop_windows::plugin_window_open,
             device_windows::device_window_open,
+            device_windows::device_window_close,
             loop_windows::loop_window_open_mission,
             loop_windows::loop_window_open_device,
             surface_windows::surface_window_open,

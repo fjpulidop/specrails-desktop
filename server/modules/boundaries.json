@@ -4291,6 +4291,7 @@
         "../../../project-repositories",
         "../../terminals/runtime/background-process-service",
         "./flows",
+        "node:crypto",
         "node:fs"
       ],
       "adapters/flows.ts": [

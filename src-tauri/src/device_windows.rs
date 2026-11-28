@@ -80,6 +80,22 @@ pub async fn device_window_open(app: tauri::AppHandle, webview: Webview, url: St
     Ok(())
 }
 
+/// Closes a device's window, if open: a run takes the device (app flows), and Tapflow allows one session per
+/// device. Its `Destroyed` handler releases it as usual (the server keeps a device a run holds booted).
+/// True when a window was open. The lock is not held while closing (the handler takes it).
+#[tauri::command]
+pub async fn device_window_close(app: tauri::AppHandle, webview: Webview, key: String) -> Result<bool, String> {
+    if webview.label() != webview.window().label() || !crate::mission_windows::is_trusted_interface(webview.label()) {
+        return Err("This action belongs to a registered Specrails interface.".into());
+    }
+    if !valid_key(&key) { return Err("Invalid device.".into()); }
+    let label = registry().lock().map_err(|_| "Device window state is unavailable.")?.get(&key).cloned();
+    match label.and_then(|label| app.get_webview_window(&label)) {
+        Some(window) => { window.close().map_err(|err| err.to_string())?; Ok(true) }
+        None => Ok(false),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

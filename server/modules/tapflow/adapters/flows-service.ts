@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 /**
  * App flows for a project (and the mission asking): where they live, the list with last results, saving,
  * deleting and running. Shared by the HTTP routes and the in-app agent's MCP tool.
@@ -12,6 +13,13 @@ import { createFlows, createFlowsStore, latestLaunchedRun, runFlows, type FlowRu
 export interface FlowsEnv extends FlowsDeps {
   /** Tapflow's runner, relay and token while Specrails runs Tapflow; null otherwise. */
   runTarget: () => Promise<FlowRunTarget | null>
+  /**
+   * The device is Tapflow's for the run: keep it booted (its window closing must not shut it down) until
+   * `release`. Tapflow allows one session per device, and an open device window holds one.
+   */
+  holdDevice?: (deviceId: string) => { release: () => void }
+  /** Tests: the runner's spawn. */
+  spawnImpl?: Parameters<typeof runFlows>[0]['spawnImpl']
 }
 
 type Ctx = Pick<ProjectContext, 'db' | 'desktopDb' | 'project' | 'flow' | 'broadcast'>
@@ -34,6 +42,10 @@ export function flowsRoot(c: Pick<ProjectContext, 'project' | 'flow'>, conversat
 export const OUTSIDE_INTENT_ERROR = 'App flows are saved inside an Intent (Explore), so they go with its delivery. Outside an Intent they would land uncommitted on the checked-out branch: start an Intent to write flows, or allow it in Settings ▸ AI providers ▸ App flows outside Explore.'
 function writeRefusal(c: Ctx, kind: 'intent' | 'repository'): string | null {
   return kind === 'repository' && !getMobileFlowsOutsideIntent(c.desktopDb) ? OUTSIDE_INTENT_ERROR : null
+}
+
+const device = (c: Ctx, message: { type: 'mobile_test.device_busy' | 'mobile_test.device_free'; deviceId: string; holdId: string }) => {
+  try { c.broadcast({ ...message, projectId: c.project.id } as never) } catch { /* advisory */ }
 }
 
 const changed = (c: Ctx, conversationId?: string | null) => {
@@ -86,9 +98,14 @@ export function createFlowsService(env: FlowsEnv) {
       if (!runnable.length) return { ok: false, status: 404, error: all.length ? 'None of those flows exists or can run.' : 'This project has no flows yet (.tapflow/flows/).', code: 'no_flows' }
       const store = createFlowsStore(c.db)
       const byName = new Map(runnable.map((flow) => [flow.name, flow.file]))
+      // An open device window holds the device's only session: the main window closes it for the run and
+      // opens it again after (`mobile_test.device_busy` / `mobile_test.device_free`); the device stays booted.
+      const hold = launched.deviceId ? env.holdDevice?.(launched.deviceId) : undefined
+      const holdId = crypto.randomUUID()
+      if (launched.deviceId) device(c, { type: 'mobile_test.device_busy', deviceId: launched.deviceId, holdId })
       const started = runFlows({
         target, root: where.root, files: runnable.map((flow) => flow.file), buildId: launched.buildId, device: launched.device,
-        projectId: c.project.id, chatId: input.conversationId ?? null, hooks: backgroundProcessHooks(c.broadcast),
+        projectId: c.project.id, chatId: input.conversationId ?? null, hooks: backgroundProcessHooks(c.broadcast), spawnImpl: env.spawnImpl,
         onResults: (results, runId) => {
           const at = new Date().toISOString()
           for (const result of results) {
@@ -98,7 +115,10 @@ export function createFlowsService(env: FlowsEnv) {
           changed(c, input.conversationId)
         },
       })
-      void started.done
+      void started.done.finally(() => {
+        hold?.release()
+        if (launched.deviceId) device(c, { type: 'mobile_test.device_free', deviceId: launched.deviceId, holdId })
+      })
       return { ok: true, runId: started.runId, files: runnable.map((flow) => flow.file), device: launched.device }
     },
   }

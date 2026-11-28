@@ -26,11 +26,15 @@ When the project has flows, the mission composer SHALL show a Flows pill with th
 - **THEN** the Flows pill appears with 1
 
 ### Requirement: Run on demand
-Flows SHALL run only when asked, from the pill or by the agent at the person's request, with `tapflow flow run` against the build and device of the latest launched Test in Mobile Device (the mission's, else the project's). The Tapflow token SHALL not appear on the command line. The run SHALL show in the mission's Processes with the runner's output and a summary, and each flow's result SHALL be kept as its last result. Without a launched build the run SHALL be refused with a reason.
+Flows SHALL run only when asked, from the pill or by the agent at the person's request, with `tapflow flow run` against the build and device of the latest launched Test in Mobile Device (the mission's, else the project's). The Tapflow token SHALL not appear on the command line. The run SHALL show in the mission's Processes with the runner's output and a summary, and each flow's result SHALL be kept as its last result. Without a launched build the run SHALL be refused with a reason. Tapflow allows one session per device: while the run uses the device, an open device window for it SHALL close, the device SHALL stay booted, the run SHALL wait while Tapflow still reports the device busy, and the window SHALL open again when the run ends.
 
 #### Scenario: Run all
 - **WHEN** the person presses Run all after Test in Mobile Device launched the app
 - **THEN** a "Tapflow flows" process appears in Processes and each flow shows passed or failed
+
+#### Scenario: Device open in its window
+- **WHEN** the person runs a flow from the pill while the device is open in its window
+- **THEN** the window closes, the flow runs on that device, and the window opens again afterwards
 
 #### Scenario: No build
 - **WHEN** a flow run is asked before any Test in Mobile Device

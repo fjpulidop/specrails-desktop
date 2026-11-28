@@ -129,14 +129,14 @@ export function createFlows(deps: FlowsDeps) {
 export interface FlowRunTarget { nodePath: string; tapflowCli: string; port: number; token: string }
 
 /** The build and device of the latest launched Test in Mobile Device: the mission's, else the project's. */
-export function latestLaunchedRun(db: DbInstance, conversationId: string | null): { runId: string; buildId: number; device: string; platform: string } | null {
+export function latestLaunchedRun(db: DbInstance, conversationId: string | null): { runId: string; buildId: number; device: string; deviceId: string | null; platform: string } | null {
   const store = createMobileRunsStore(db)
   const runs = conversationId ? store.listForConversation(conversationId) : []
   const candidates = runs.length ? runs : (db.prepare("SELECT run_id FROM mobile_test_runs WHERE state = 'launched' ORDER BY created_at DESC LIMIT 20").all() as Array<{ run_id: string }>).map((row) => store.get(row.run_id)).filter((run): run is NonNullable<typeof run> => Boolean(run))
   for (const run of candidates) {
     if (run.state !== 'launched') continue
-    const device = (Array.isArray(run.result?.devices) ? run.result.devices as Array<{ name?: unknown; buildId?: unknown; platform?: unknown }> : [])[0]
-    if (device && typeof device.buildId === 'number' && typeof device.name === 'string') return { runId: run.runId, buildId: device.buildId, device: device.name, platform: String(device.platform ?? '') }
+    const device = (Array.isArray(run.result?.devices) ? run.result.devices as Array<{ name?: unknown; id?: unknown; buildId?: unknown; platform?: unknown }> : [])[0]
+    if (device && typeof device.buildId === 'number' && typeof device.name === 'string') return { runId: run.runId, buildId: device.buildId, device: device.name, deviceId: typeof device.id === 'string' ? device.id : null, platform: String(device.platform ?? '') }
   }
   return null
 }
@@ -150,20 +150,43 @@ export function runFlows(input: {
   projectId: string; chatId: string | null; hooks: BackgroundProcessHooks
   onResults: (results: ReturnType<typeof parseJUnitResults>, runId: string) => void
   spawnImpl?: typeof spawn
+  /** While Tapflow says the device is busy (its window letting go of it), retry this long. */
+  busyRetryMs?: number
+  retryDelayMs?: number
 }): { runId: string; done: Promise<void> } {
   const runId = crypto.randomUUID()
   const junit = path.join(os.tmpdir(), `specrails-flows-${runId}.xml`)
   const files = input.files.map((file) => path.join(FLOWS_DIR, file))
   const args = [input.target.tapflowCli, 'flow', 'run', ...files, '--relay', `ws://127.0.0.1:${input.target.port}`, '--build', String(input.buildId), '--device', input.device, '--junit', junit]
   const watch = input.chatId ? registerObservedProcess({ projectId: input.projectId, chatId: input.chatId, label: `Tapflow flows · ${input.files.length} on ${input.device}`, cwd: input.root }, input.hooks) : null
+  const retryUntil = Date.now() + (input.busyRetryMs ?? 45_000)
   const done = new Promise<void>((resolve) => {
-    // The token goes by environment, never on the command line (visible to every process).
-    const child = (input.spawnImpl ?? spawn)(input.target.nodePath, args, { cwd: input.root, env: { ...process.env, TAPFLOW_TOKEN: input.target.token }, stdio: ['ignore', 'pipe', 'pipe'] })
-    if (child.pid) watch?.setPid(child.pid)
-    const feed = (source: 'stdout' | 'stderr') => (chunk: Buffer) => { for (const line of chunk.toString('utf8').split('\n')) if (line.trim()) watch?.appendLine(line, source) }
-    child.stdout?.on('data', feed('stdout'))
-    child.stderr?.on('data', feed('stderr'))
     let settled = false
+    const attempt = () => {
+      let busy = false
+      // The token goes by environment, never on the command line (visible to every process).
+      const child = (input.spawnImpl ?? spawn)(input.target.nodePath, args, { cwd: input.root, env: { ...process.env, TAPFLOW_TOKEN: input.target.token }, stdio: ['ignore', 'pipe', 'pipe'] })
+      if (child.pid) watch?.setPid(child.pid)
+      const feed = (source: 'stdout' | 'stderr') => (chunk: Buffer) => {
+        for (const line of chunk.toString('utf8').split('\n')) {
+          if (!line.trim()) continue
+          if (/is busy \(another session is active\)/i.test(line)) busy = true
+          watch?.appendLine(line, source)
+        }
+      }
+      child.stdout?.on('data', feed('stdout'))
+      child.stderr?.on('data', feed('stderr'))
+      child.on('error', (err) => finish(null, err.message))
+      child.on('close', (code) => {
+        // The device's window is still letting go of its session: wait and run again.
+        if (busy && code !== 0 && !fs.existsSync(junit) && Date.now() < retryUntil) {
+          watch?.appendLine('The device is still open in its window; waiting for it to be free…', 'stdout')
+          setTimeout(attempt, input.retryDelayMs ?? 3_000)
+          return
+        }
+        finish(code)
+      })
+    }
     const finish = (code: number | null, error?: string) => {
       if (settled) return
       settled = true
@@ -178,8 +201,7 @@ export function runFlows(input: {
       watch?.finish(code === 0 ? 'exited' : 'failed', code === 0 ? undefined : summary)
       resolve()
     }
-    child.on('error', (err) => finish(null, err.message))
-    child.on('close', (code) => finish(code))
+    attempt()
   })
   return { runId, done }
 }

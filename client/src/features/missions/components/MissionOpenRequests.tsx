@@ -5,7 +5,7 @@ import { OPEN_MISSION_EVENT, OPEN_MISSION_NATIVE_EVENT, requestOpenMission, type
 import { isTauri } from '../../../lib/tauri-shell'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useOpenMission } from '../hooks/useOpenMission'
-import { openDeviceWindow, type DeviceTarget } from '../lib/device-windows'
+import { closeDeviceWindow, openDeviceWindow, type DeviceTarget } from '../lib/device-windows'
 
 /** A loop editor window asks the main window to open a device (Loops ▸ Test in Mobile Device). */
 const OPEN_DEVICE_NATIVE_EVENT = 'specrails://open-device'
@@ -26,10 +26,23 @@ export function MissionOpenRequests() {
   latest.current = { uiMode, selectConversation, open, openMission }
   const { registerHandler, unregisterHandler } = useSharedWebSocket()
   useEffect(() => {
+    // App flows take the device for their run (Tapflow allows one session per device): its window closes
+    // and opens again when the run ends (server/modules/tapflow/adapters/flows-service.ts).
+    const heldWindows = new Map<string, Promise<DeviceTarget | null>>()
     registerHandler('mission-open-device', (raw: unknown) => {
-      const msg = raw as { type?: string; target?: DeviceTarget }
-      if (msg.type !== 'mobile_test.open_device' || !msg.target || !isTauri()) return
-      void openDeviceWindow(msg.target).catch(() => {})
+      const msg = raw as { type?: string; target?: DeviceTarget; deviceId?: string; holdId?: string }
+      if (!isTauri()) return
+      if (msg.type === 'mobile_test.open_device' && msg.target) { void openDeviceWindow(msg.target).catch(() => {}); return }
+      if (msg.type === 'mobile_test.device_busy' && msg.deviceId && msg.holdId) {
+        heldWindows.set(msg.holdId, closeDeviceWindow(msg.deviceId).catch(() => null))
+        return
+      }
+      if (msg.type === 'mobile_test.device_free' && msg.holdId) {
+        // Waits for the close it asked for (a run can end before the window is closed).
+        const closing = heldWindows.get(msg.holdId)
+        heldWindows.delete(msg.holdId)
+        void closing?.then((target) => { if (target) void openDeviceWindow(target).catch(() => {}) })
+      }
     })
     return () => unregisterHandler('mission-open-device')
   }, [registerHandler, unregisterHandler])

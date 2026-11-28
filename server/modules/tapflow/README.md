@@ -115,7 +115,7 @@ schema rejects extra keys, so a flow's description is its top comment ([flows.ts
   overwrites), validates with the managed install's `@tapflowio/flow-runner` `parseFlow` (falls back to YAML +
   steps when Tapflow is not installed) and writes atomically. Saving or deleting forgets the stored result and
   broadcasts `mobile_flows.changed`.
-- Run: `runFlows` spawns `tapflow flow run <files> --relay … --build … --device … --junit <tmp>` with
+- Run: an open device window holds the device's only Tapflow session, so the run holds the device (`holdDevice`: its window closing does not shut it down), broadcasts `mobile_test.device_busy` (the main window closes it, `device_window_close`) and `mobile_test.device_free` (reopens it), and retries while Tapflow says "busy". `runFlows` spawns `tapflow flow run <files> --relay … --build … --device … --junit <tmp>` with
   `TAPFLOW_TOKEN` in the environment (never argv), on the build of the latest launched Test in Mobile Device
   (`latestLaunchedRun`: the mission's, else the project's). Output goes to an observed process of the mission;
   per-flow results from the JUnit report go to `mobile_flow_results` (migration 101).

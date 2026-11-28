@@ -90,6 +90,8 @@ export function createDeviceWindows(deps: DeviceWindowDeps) {
   const now = deps.now ?? Date.now
   const tickets = new Map<string, { target: DeviceTarget; expires: number }>()
   const pendingShutdowns = new Map<string, unknown>()
+  /** Devices Tapflow is using for a run (app flows): their window closing must not shut them down. */
+  const holds = new Map<string, number>()
   const setTimer = deps.setTimer ?? ((fn, ms) => { const handle = setTimeout(fn, ms); handle.unref?.(); return handle })
   const clearTimer = deps.clearTimer ?? ((handle) => clearTimeout(handle as NodeJS.Timeout))
 
@@ -141,8 +143,27 @@ export function createDeviceWindows(deps: DeviceWindowDeps) {
       return (deps.shutdown ?? shutdownDevice)(target).catch(() => undefined)
     },
 
+    /**
+     * Keeps a device booted while a run uses it (its window may close meanwhile): a pending shutdown is
+     * cancelled and none is scheduled until every hold is released.
+     */
+    hold(deviceId: string): { release: () => void } {
+      const pending = pendingShutdowns.get(deviceId)
+      if (pending !== undefined) { clearTimer(pending); pendingShutdowns.delete(deviceId) }
+      holds.set(deviceId, (holds.get(deviceId) ?? 0) + 1)
+      let released = false
+      return { release: () => {
+        if (released) return
+        released = true
+        const left = (holds.get(deviceId) ?? 1) - 1
+        if (left > 0) holds.set(deviceId, left)
+        else holds.delete(deviceId)
+      } }
+    },
+
     /** The window closed: shut the device down after the grace period unless it is reopened. */
     release(target: DeviceTarget): void {
+      if (holds.has(target.deviceId)) return
       const previous = pendingShutdowns.get(target.deviceId)
       if (previous !== undefined) clearTimer(previous)
       pendingShutdowns.set(target.deviceId, setTimer(() => {

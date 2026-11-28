@@ -73,6 +73,20 @@ describe('device windows', () => {
     expect(h.shutdown).toHaveBeenCalledWith(target)
   })
 
+  it('[spec:mobile-flows/run-on-demand] keeps a device booted while a run holds it, though its window closes', () => {
+    const h = setup()
+    h.windows.release(target)
+    const hold = h.windows.hold(target.deviceId)
+    expect(h.timers[0]!.cleared).toBe(true)
+    // The window closed for the run: no shutdown is scheduled while held.
+    h.windows.release(target)
+    expect(h.timers).toHaveLength(1)
+    hold.release()
+    hold.release()
+    h.windows.release(target)
+    expect(h.timers).toHaveLength(2)
+  })
+
   it('shuts a device down now on request (MCP), cancelling a pending release', async () => {
     const h = setup()
     h.windows.release(target)

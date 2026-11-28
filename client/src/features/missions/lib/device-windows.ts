@@ -50,3 +50,15 @@ export async function openDeviceWindow(target: DeviceTarget): Promise<void> {
   const opened = window.open(url, `specrails-device-${target.deviceId}`, 'popup,width=1180,height=900,resizable=yes')
   if (!opened) throw new Error('The device window could not be opened. Allow pop-up windows and retry.')
 }
+
+/**
+ * Closes a device's window when one is open in this app, for a run that takes the device (app flows: Tapflow
+ * allows one session per device). Returns its target, to open it again when the run ends, or null.
+ */
+export async function closeDeviceWindow(deviceId: string): Promise<DeviceTarget | null> {
+  const target = openTargets.get(deviceId)
+  if (!target || !isTauri()) return null
+  const { invoke } = await import('@tauri-apps/api/core')
+  const closed = await invoke<boolean>('device_window_close', { key: deviceId }).catch(() => false)
+  return closed ? target : null
+}

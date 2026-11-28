@@ -75,6 +75,7 @@ export function missionTapflowRoots(db: DbInstance, conversationId: string, tabl
 
 /** App flows (`.tapflow/flows/`): validated with the installed Tapflow's parser, run with its CLI. */
 export const mobileFlows = createFlowsService({
+  holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId),
   loadParser: (() => { let parser: ReturnType<typeof managedFlowParser> | null = null; return () => (parser ??= managedFlowParser(tapflowPaths().toolsDir))() })(),
   runTarget: async () => {
     const target = managedTarget()
