@@ -4319,10 +4319,12 @@
         "express"
       ],
       "adapters/mobile-build.ts": [
+        "../../../util/specrails-home",
         "../domain",
         "../mobile-project",
         "./android-toolchain",
         "node:child_process",
+        "node:crypto",
         "node:fs",
         "node:path",
         "tree-kill"

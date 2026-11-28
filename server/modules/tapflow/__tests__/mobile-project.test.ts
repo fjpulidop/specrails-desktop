@@ -91,17 +91,20 @@ describe('choosePlatforms', () => {
 })
 
 describe('buildPlan', () => {
-  it('builds a native iOS app for the simulator, unsigned, into Specrails\' build folder', () => {
-    const plan = buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcworkspace' }, { scheme: 'Shop' })
+  const DD = '/Users/me/.specrails/mobile-build/0123456789abcdef/ios'
+  it('builds a native iOS app for the simulator, unsigned, into Specrails\' build folder outside the repository', () => {
+    const plan = buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcworkspace' }, { scheme: 'Shop', derivedDataPath: DD })
     expect(plan.steps).toEqual([['xcodebuild', '-workspace', 'Shop.xcworkspace', '-scheme', 'Shop', '-configuration', 'Debug', '-sdk', 'iphonesimulator',
-      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', '.specrails/mobile-build/ios', 'CODE_SIGNING_ALLOWED=NO', 'build']])
-    expect(plan).toMatchObject({ cwd: '', artifactDir: '.specrails/mobile-build/ios/Build/Products/Debug-iphonesimulator', artifactExtension: '.app' })
+      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DD, 'CODE_SIGNING_ALLOWED=NO', 'build']])
+    expect(plan).toMatchObject({ cwd: '', artifactDir: `${DD}/Build/Products/Debug-iphonesimulator`, artifactExtension: '.app' })
+    // Never a path inside the working copy (it would join a loop's or an Intent's change set).
+    expect(() => buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcodeproj' }, { scheme: 'Shop', derivedDataPath: '.specrails/mobile-build/ios' })).toThrow(/outside the working copy/)
   })
 
-  it('keeps derived data at the repository root when the build runs in a subfolder', () => {
-    const plan = buildPlan({ platform: 'ios', stack: 'react-native', root: 'ios', xcodeContainer: 'App.xcworkspace' }, { scheme: 'App' })
+  it('uses the same derived data when the build runs in a subfolder', () => {
+    const plan = buildPlan({ platform: 'ios', stack: 'react-native', root: 'ios', xcodeContainer: 'App.xcworkspace' }, { scheme: 'App', derivedDataPath: DD })
     expect(plan.steps[0]).toEqual(['pod', 'install'])
-    expect(plan.steps[1]).toContain('../.specrails/mobile-build/ios')
+    expect(plan.steps[1]).toContain(DD)
     expect(plan.cwd).toBe('ios')
   })
 

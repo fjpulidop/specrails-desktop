@@ -33,13 +33,29 @@ describe('mobile builder', () => {
     return { argv, run: async (step) => { argv.push([...step]); if (artifact && code === 0) { fs.mkdirSync(path.dirname(path.join(repo, artifact)), { recursive: true }); fs.mkdirSync(path.join(repo, artifact), { recursive: true }) } return { code, tail: code ? 'error: Build input file cannot be found' : '' } } }
   }
 
-  it('resolves the scheme, builds the iOS app and returns the simulator .app', async () => {
-    const repo = tempRepo(IOS)
-    const runner = fakeRunner(repo, '.specrails/mobile-build/ios/Build/Products/Debug-iphonesimulator/Shop.app')
-    const result = await createMobileBuilder({ runner, schemes: async () => ['ShopTests', 'Shop'] })(repo, ['ios'], () => {})
-    expect(result).toEqual({ outcome: 'built', artifacts: [{ platform: 'ios', path: path.join(repo, '.specrails/mobile-build/ios/Build/Products/Debug-iphonesimulator/Shop.app') }] })
-    expect(runner.argv[0]).toContain('-scheme')
-    expect(runner.argv[0]).toContain('Shop')
+  it('[spec:mobile-device-testing/build-outside-repo] resolves the scheme, builds the iOS app outside the working copy and returns the simulator .app', async () => {
+    const repo = tempRepo({ ...IOS, '.specrails/mobile-build/ios/SourcePackages/checkouts/Pkg/.git/HEAD': 'ref' })
+    const buildRoot = tempRepo({})
+    // An old output of another working copy, unused for weeks, is pruned; this copy's leftover inside it is removed.
+    const stale = path.join(buildRoot, 'stale0000000000')
+    fs.mkdirSync(stale)
+    fs.utimesSync(stale, new Date(Date.now() - 30 * 86_400_000), new Date(Date.now() - 30 * 86_400_000))
+    const argv: string[][] = []
+    const runner: StepRunner = { run: async (step) => {
+      argv.push([...step])
+      fs.mkdirSync(path.join(step[step.indexOf('-derivedDataPath') + 1]!, 'Build/Products/Debug-iphonesimulator/Shop.app'), { recursive: true })
+      return { code: 0, tail: '' }
+    } }
+    const result = await createMobileBuilder({ runner, schemes: async () => ['ShopTests', 'Shop'], buildRoot })(repo, ['ios'], () => {})
+    const derived = argv[0]![argv[0]!.indexOf('-derivedDataPath') + 1]!
+    expect(derived.startsWith(buildRoot)).toBe(true)
+    expect(result).toEqual({ outcome: 'built', artifacts: [{ platform: 'ios', path: path.join(derived, 'Build/Products/Debug-iphonesimulator/Shop.app') }] })
+    expect(argv[0]).toEqual(expect.arrayContaining(['-scheme', 'Shop']))
+    expect(fs.existsSync(path.join(repo, '.specrails/mobile-build'))).toBe(false)
+    expect(fs.existsSync(stale)).toBe(false)
+    // The same working copy reuses its output (incremental builds).
+    await createMobileBuilder({ runner, schemes: async () => ['Shop'], buildRoot })(repo, ['ios'], () => {})
+    expect(argv[1]![argv[1]!.indexOf('-derivedDataPath') + 1]).toBe(derived)
   })
 
   it('reports a failing build with its command and log tail, and a missing artifact', async () => {

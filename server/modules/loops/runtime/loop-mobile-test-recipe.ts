@@ -60,7 +60,8 @@ export function mobileTestGraph(): LoopGraph {
     for (const [outcome, target] of Object.entries(outcomes)) edges.push({ id: `e-${id}-${outcome}`, source: id, target, label: outcome })
   }
   const E = MOBILE_TEST_ENDS
-  // `write`: the build writes its output under .specrails/mobile-build/ in the working copy.
+  // `write`: a Gradle or Flutter build writes its own (ignored) build/ directories in the working copy;
+  // Xcode's DerivedData goes outside it (~/.specrails/mobile-build).
   node('build', 'Build for the simulator', 'host-task', { task: 'mobile.build', input: {}, outcomes: ['built', 'none', 'error'], effect: 'write', timeoutMs: MOBILE_BUILD_TIMEOUT_MS },
     { built: 'deliver', none: E.noApp, error: E.buildFailed, failed: E.failed })
   node('deliver', 'Install and launch on the device', 'host-task', { task: 'tapflow.deliver', input: {}, outcomes: ['launched', 'unavailable', 'error'], effect: 'read', timeoutMs: MOBILE_DELIVER_TIMEOUT_MS },

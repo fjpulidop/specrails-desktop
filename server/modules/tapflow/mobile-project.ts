@@ -142,15 +142,19 @@ export interface MobileBuildPlan {
   artifactExtension: '.app' | '.apk'
 }
 
-/** Build output stays out of the source tree's tracked files (`.specrails/` is ignored by Specrails projects). */
-export const MOBILE_BUILD_DIR = '.specrails/mobile-build'
+/**
+ * Where earlier builds wrote Xcode's DerivedData INSIDE the working copy. Not every repository ignores
+ * `.specrails/`, and DerivedData holds Swift package checkouts with their own `.git`: a loop's change set
+ * (or an Intent's hand-off) then picked them up. Builds now write outside (`derivedDataPath`); this leftover
+ * is removed from a working copy before a build.
+ */
+export const LEGACY_MOBILE_BUILD_DIR = '.specrails/mobile-build'
 
 /**
  * The simulator/emulator build of one app. `scheme` comes from `xcodebuild -list` (an effect, resolved by
  * the caller). Debug builds, no code signing, arm64 (Apple Silicon simulators and emulators).
  */
-export function buildPlan(app: MobileApp, opts: { scheme?: string } = {}): MobileBuildPlan {
-  const derivedData = join(MOBILE_BUILD_DIR, 'ios')
+export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string } = {}): MobileBuildPlan {
   if (app.platform === 'ios') {
     if (app.stack === 'flutter') {
       return { platform: 'ios', cwd: app.root, steps: [['flutter', 'build', 'ios', '--simulator', '--debug']], artifactDir: join(app.root, 'build/ios/iphonesimulator'), artifactExtension: '.app' }
@@ -161,10 +165,12 @@ export function buildPlan(app: MobileApp, opts: { scheme?: string } = {}): Mobil
     const container = app.xcodeContainer
     if (app.stack === 'react-native' && container?.endsWith('.xcworkspace')) steps.push(['pod', 'install'])
     if (!opts.scheme) throw new Error('An Xcode build needs its scheme (xcodebuild -list).')
+    // Absolute and outside the working copy: Xcode's output never becomes part of a change.
+    const derivedData = opts.derivedDataPath
+    if (!derivedData || !derivedData.startsWith('/')) throw new Error('An Xcode build needs an absolute DerivedData path outside the working copy.')
     const target = container ? [container.endsWith('.xcworkspace') ? '-workspace' : '-project', container] : []
-    const dd = cwd ? join(...cwd.split('/').map(() => '..'), derivedData) : derivedData
     steps.push(['xcodebuild', ...target, '-scheme', opts.scheme, '-configuration', 'Debug', '-sdk', 'iphonesimulator',
-      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', dd, 'CODE_SIGNING_ALLOWED=NO', 'build'])
+      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', derivedData, 'CODE_SIGNING_ALLOWED=NO', 'build'])
     return { platform: 'ios', cwd, steps, artifactDir: join(derivedData, 'Build/Products/Debug-iphonesimulator'), artifactExtension: '.app' }
   }
   if (app.stack === 'flutter') {

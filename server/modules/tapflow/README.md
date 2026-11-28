@@ -56,7 +56,9 @@ matching workaround above.
 ## Test in Mobile Device (`factory:mobile-test`, OpenSpec change `add-mobile-device-testing`)
 
 Two Desktop host tasks build the app (`mobile.build`, [adapters/mobile-build.ts](adapters/mobile-build.ts):
-the project's own tools; a Gradle build gets ANDROID_HOME and a JDK 17+ from
+the project's own tools; Xcode's DerivedData goes to `~/.specrails/mobile-build/<working-copy hash>/ios`, never the
+repository (Swift package checkouts carry their own `.git` and broke a loop's change set), pruned after 7 days unused;
+a Gradle build gets ANDROID_HOME and a JDK 17+ from
 [adapters/android-toolchain.ts](adapters/android-toolchain.ts), since a worktree has no `local.properties`)
 and put it on a device (`tapflow.deliver`, [adapters/delivery.ts](adapters/delivery.ts): upload, pick or the
 chosen device, boot, install, launch, always disconnect). The run's target lives in `mobile_test_runs`

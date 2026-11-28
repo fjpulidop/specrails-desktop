@@ -33,6 +33,23 @@ const toRun = (row: Row): MobileTestRun => ({
 
 export function createMobileRunsStore(db: DbInstance) {
   const now = () => new Date().toISOString()
+  /**
+   * A run still `running` whose loop already ended (refused at start, cancelled, a restart mid-run) never gets
+   * a handler to settle it: it is failed here with the loop's own reason, so nothing waits on it forever.
+   */
+  const settleOrphan = (row: Row): Row => {
+    if (row.state !== 'running') return row
+    try {
+      const loop = db.prepare('SELECT status, final_outcome, failure_diagnosis FROM loop_runs WHERE id = ?').get(row.run_id) as { status: string; final_outcome: string | null; failure_diagnosis: string | null } | undefined
+      if (!loop || (!loop.final_outcome && !['completed', 'failed', 'cancelled', 'stopped'].includes(loop.status))) return row
+      let detail: unknown = null
+      try { detail = loop.failure_diagnosis ? (JSON.parse(loop.failure_diagnosis) as { detail?: unknown }).detail : null } catch { /* not JSON */ }
+      const result = JSON.stringify({ detail: typeof detail === 'string' && detail.trim() ? detail.trim().slice(0, 1000) : 'The mobile test stopped before the app was running; the run log has the details.' })
+      db.prepare("UPDATE mobile_test_runs SET state = 'failed', result = ?, updated_at = ? WHERE run_id = ? AND state = 'running'").run(result, now(), row.run_id)
+      return { ...row, state: 'failed', result }
+    } catch { return row }
+  }
+
   return {
     create(run: Pick<MobileTestRun, 'runId' | 'projectId' | 'platforms' | 'targetPath' | 'targetKind' | 'deliveryId' | 'conversationId'> & { devices?: MobileTestRun['devices'] }): void {
       const devices = run.devices && Object.keys(run.devices).length ? JSON.stringify(run.devices) : null
@@ -41,11 +58,11 @@ export function createMobileRunsStore(db: DbInstance) {
     },
     get(runId: string): MobileTestRun | null {
       const row = db.prepare('SELECT * FROM mobile_test_runs WHERE run_id = ?').get(runId) as Row | undefined
-      return row ? toRun(row) : null
+      return row ? toRun(settleOrphan(row)) : null
     },
     /** The mission's runs, newest first (bounded): its devices and live runs for Resources. */
     listForConversation(conversationId: string, limit = 20): MobileTestRun[] {
-      return (db.prepare('SELECT * FROM mobile_test_runs WHERE conversation_id = ? ORDER BY created_at DESC LIMIT ?').all(conversationId, limit) as Row[]).map(toRun)
+      return (db.prepare('SELECT * FROM mobile_test_runs WHERE conversation_id = ? ORDER BY created_at DESC LIMIT ?').all(conversationId, limit) as Row[]).map((row) => toRun(settleOrphan(row)))
     },
     /** Conversations with a run still building or installing (the resource recorder samples them). */
     runningConversations(): string[] {

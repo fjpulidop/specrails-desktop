@@ -33,7 +33,7 @@ import { resolveBuiltinLoop } from '../../loops/runtime/builtin-loops'
 import { MOBILE_TEST_LOOP_ID, mobileTestGraph } from '../../loops/runtime/loop-mobile-test-recipe'
 import { getAgentChatManager } from '../../missions/runtime/agent-chat-registry'
 import { choosePlatforms, detectMobileApps, type MobilePlatform } from '../mobile-project'
-import { projectFilesAt } from './mobile-build'
+import { projectFilesAt, removeLegacyBuildOutput } from './mobile-build'
 import { withRepoLock } from '../../../repo-lock'
 import { backgroundProcessHooks } from '../../terminals/runtime/background-process-service'
 import { finishMobileRun, trackMobileRun } from './mobile-run-process'
@@ -241,6 +241,15 @@ async function sweepScratchWorktrees(c: Pick<ProjectContext, 'db' | 'project'>, 
 }
 
 /** Records the run's target, remembers the platform choice and launches `factory:mobile-test`. */
+/** Why the loop run failed, as Core reported it (`failure_diagnosis.detail`), or null. */
+function loopFailureDetail(c: Pick<ProjectContext, 'db'>, runId: string): string | null {
+  try {
+    const row = c.db.prepare('SELECT failure_diagnosis FROM loop_runs WHERE id = ?').get(runId) as { failure_diagnosis: string | null } | undefined
+    const detail = row?.failure_diagnosis ? (JSON.parse(row.failure_diagnosis) as { detail?: unknown }).detail : null
+    return typeof detail === 'string' && detail.trim() ? detail.trim().slice(0, 1000) : null
+  } catch { return null }
+}
+
 export async function startMobileTest(c: ProjectContext, request: MobileStartRequest, env: MobileOfferEnv): Promise<MobileStartResult> {
   const delivery = request.target.kind === 'delivery' ? getPrDelivery(c.db, request.target.deliveryId) : undefined
   if (request.target.kind === 'delivery' && !delivery) return { ok: false, status: 404, error: 'Delivery not found', code: 'delivery_not_found' }
@@ -277,6 +286,7 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
     if (!added.ok) return { ok: false, status: 500, error: `Could not check out ${branch} to build it: ${added.out}`, code: 'branch_checkout_failed' }
     target = { path: scratch, kind: 'branch' }
   }
+  removeLegacyBuildOutput(target.path)
   const apps = detectMobileApps(projectFilesAt(target.path))
   const missing = platforms.filter((platform) => !apps.some((app) => app.platform === platform))
   if (missing.length === platforms.length) {
@@ -313,6 +323,9 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
     .then((result) => c.onLoopRunFinished(result.runId, result.outcome, result.stallReason ? { stallReason: result.stallReason } : undefined))
     .catch((error) => { console.error('[tapflow] mobile test run failed:', error); c.onLoopRunFinished(runId, 'failed') })
     .finally(() => {
+      // A run that ended before its build or delivery settled it (refused at start, cancelled, crashed) is failed
+      // with the loop's own reason, never left running.
+      if (store.get(runId)?.state === 'running') store.finish(runId, 'failed', { detail: loopFailureDetail(c, runId) ?? 'The mobile test stopped before the app was running; the run log has the details.' })
       // The mission's Processes entry ends with the run's outcome (the store has it once a handler settled).
       const settled = store.get(runId)
       const summary = typeof settled?.result?.summary === 'string' ? settled.result.summary : null

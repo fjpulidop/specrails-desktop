@@ -4,12 +4,14 @@
  * streams its lines to the run log, keeps a bounded tail for the failure reason, and finds the artifact.
  */
 import { execFile, spawn } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import treeKill from 'tree-kill'
 import { androidBuildEnvironment } from '../domain'
-import { buildPlan, detectMobileApps, pickArtifact, type MobileApp, type MobilePlatform, type ProjectFiles } from '../mobile-project'
+import { LEGACY_MOBILE_BUILD_DIR, buildPlan, detectMobileApps, pickArtifact, type MobileApp, type MobilePlatform, type ProjectFiles } from '../mobile-project'
 import { findAndroidSdk, findGradleJdk } from './android-toolchain'
+import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
 const READ_LIMIT = 512 * 1024
 
@@ -92,11 +94,49 @@ const STEP_TIMEOUT_MS = 30 * 60_000
 export interface AndroidToolchain { sdk: string | null; jdk: string | null }
 const localAndroidToolchain = (): AndroidToolchain => ({ sdk: findAndroidSdk(), jdk: process.env.JAVA_HOME ? null : findGradleJdk() })
 
-export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd: string, container?: string) => Promise<string[]>; files?: (root: string) => ProjectFiles; android?: () => AndroidToolchain } = {}) {
+/** `<SPECRAILS_REGISTRY_HOME or ~>/.specrails/mobile-build`: Xcode's output, outside every repository. */
+const defaultBuildRoot = (env: NodeJS.ProcessEnv = process.env) => path.join(resolveSpecrailsHome(env.SPECRAILS_REGISTRY_HOME || undefined), '.specrails', 'mobile-build')
+
+/** Build outputs unused this long are removed (DerivedData of a deleted worktree is gigabytes). */
+const BUILD_OUTPUT_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * Xcode's DerivedData for one working copy, under Specrails' own data (never inside the repository): one
+ * directory per working copy, so a rebuild of the same copy is incremental. Outputs untouched for a week are
+ * pruned, and the leftover of builds that wrote inside the working copy is removed.
+ */
+export function derivedDataFor(buildRoot: string, targetPath: string, now = Date.now()): string {
+  let real = targetPath
+  try { real = fs.realpathSync(targetPath) } catch { /* not there yet */ }
+  const id = crypto.createHash('sha256').update(real).digest('hex').slice(0, 16)
+  try {
+    for (const entry of fs.readdirSync(buildRoot)) {
+      if (entry === id) continue
+      const dir = path.join(buildRoot, entry)
+      try { if (now - fs.statSync(dir).mtimeMs > BUILD_OUTPUT_TTL_MS) fs.rmSync(dir, { recursive: true, force: true }) } catch { /* in use or gone */ }
+    }
+  } catch { /* no outputs yet */ }
+  const own = path.join(buildRoot, id)
+  fs.mkdirSync(own, { recursive: true })
+  try { fs.utimesSync(own, new Date(now), new Date(now)) } catch { /* best effort */ }
+  removeLegacyBuildOutput(real)
+  return path.join(own, 'ios')
+}
+
+/**
+ * Removes the Xcode output earlier builds left INSIDE a working copy (`.specrails/mobile-build`, Specrails'
+ * own folder). Done before a mobile test starts: a loop's change set is checked before the build runs.
+ */
+export function removeLegacyBuildOutput(targetPath: string): void {
+  try { fs.rmSync(path.join(targetPath, LEGACY_MOBILE_BUILD_DIR), { recursive: true, force: true }) } catch { /* best effort */ }
+}
+
+export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd: string, container?: string) => Promise<string[]>; files?: (root: string) => ProjectFiles; android?: () => AndroidToolchain; buildRoot?: string } = {}) {
   const runner = deps.runner ?? processStepRunner
   const schemes = deps.schemes ?? listSchemes
   const filesAt = deps.files ?? projectFilesAt
   const androidToolchain = deps.android ?? localAndroidToolchain
+  const buildRoot = deps.buildRoot ?? defaultBuildRoot()
   /** `onProcess`: the PID of each build step as it starts (a mission's Processes shows it). */
   return async function build(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
     const apps = detectMobileApps(filesAt(targetPath))
@@ -129,14 +169,14 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
         }
         env = androidBuildEnvironment(process.env, toolchain)
       }
-      const plan = buildPlan(app, { scheme })
+      const plan = buildPlan(app, { scheme, derivedDataPath: derivedDataFor(buildRoot, targetPath) })
       log(`Building the ${app.platform === 'ios' ? 'iOS' : 'Android'} app (${app.stack})…`)
       for (const step of plan.steps) {
         log(`$ ${step.join(' ')}`)
         const result = await runner.run(step, path.join(targetPath, plan.cwd), (line) => log(`  ${line}`), STEP_TIMEOUT_MS, env, onProcess)
         if (result.code !== 0) return { outcome: 'failed', detail: `${step[0]} exited with ${result.code ?? 'no code'} while building the ${app.platform} app.`, command: step.join(' '), tail: result.tail }
       }
-      const dir = path.join(targetPath, plan.artifactDir)
+      const dir = path.resolve(targetPath, plan.artifactDir)
       const artifact = pickArtifact(fs.existsSync(dir) ? fs.readdirSync(dir) : [], plan.artifactExtension)
       if (!artifact) return { outcome: 'failed', detail: `The build finished but no ${plan.artifactExtension} was found in ${plan.artifactDir}.` }
       artifacts.push({ platform: app.platform, path: path.join(dir, artifact) })

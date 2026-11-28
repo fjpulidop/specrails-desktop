@@ -23,7 +23,11 @@ A project with one mobile platform SHALL be tested on it without asking; a multi
 - **THEN** the next offer recommends Android
 
 ### Requirement: Build for the simulator
-The loop SHALL build a Debug, unsigned, arm64 simulator build with the project's own tools in the run's working copy, keep build output under `.specrails/mobile-build/`, and install only a simulator `.app` or an arm64/universal `.apk`.
+The loop SHALL build a Debug, unsigned, arm64 simulator build with the project's own tools in the run's working copy, and install only a simulator `.app` or an arm64/universal `.apk`. Xcode's output (DerivedData, with Swift package checkouts) SHALL be written outside the working copy, under Specrails' data, one directory per working copy (reused for incremental builds, pruned after a week unused), so build output never becomes part of a loop's or an Intent's change set; a leftover `.specrails/mobile-build/` from earlier builds SHALL be removed from the working copy before the run starts. A run whose loop ends before its build or delivery settled it SHALL be failed with the loop's reason, never left running.
+
+#### Scenario: Swift packages
+- **WHEN** an iOS app with Swift package dependencies is built in a loop run whose repository does not ignore `.specrails/`
+- **THEN** the run's change set contains no build output and the loop goes on to install the app
 
 #### Scenario: Build fails
 - **WHEN** the build command exits non-zero

@@ -75,6 +75,32 @@ describe('starting Test in Mobile Device by hand', () => {
     finish()
   })
 
+  it('[spec:mobile-device-testing/build-outside-repo] removes earlier build output from the checkout before the loop checks it, and fails a run the loop ended early', async () => {
+    const { c, repo } = project()
+    write(repo, '.specrails/mobile-build/ios/SourcePackages/checkouts/Pkg/.git/HEAD', 'ref')
+    // Core refuses the run before the build starts (no handler settles it).
+    ;(c.loopRunManager.run as ReturnType<typeof vi.fn>).mockImplementationOnce(async (input: Record<string, unknown>) => {
+      c.db.prepare("INSERT INTO loop_runs (id, project_id, loop_id, loop_name, status, final_outcome, failure_diagnosis, started_at, created_at) VALUES (?, 'p1', 'factory:mobile-test', 'Test in Mobile Device', 'completed', 'failed', ?, 't', 1)")
+        .run(input.runId, JSON.stringify({ detail: 'Candidate contains a directory entry or unsupported file: x' }))
+      return { runId: input.runId, outcome: 'failed' }
+    })
+    const started = await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'] }, env())
+    expect(fs.existsSync(path.join(repo, '.specrails/mobile-build'))).toBe(false)
+    const runId = (started as { runId: string }).runId
+    await vi.waitFor(() => expect(createMobileRunsStore(c.db).get(runId)).toMatchObject({ state: 'failed', result: { detail: 'Candidate contains a directory entry or unsupported file: x' } }))
+  })
+
+  it('fails a run left running after its loop ended (an earlier build, a restart), with the loop\'s reason', () => {
+    const { c } = project()
+    const store = createMobileRunsStore(c.db)
+    store.create({ runId: 'old', projectId: 'p1', platforms: ['ios'], targetPath: '/x', targetKind: 'checkout', deliveryId: null, conversationId: null })
+    store.create({ runId: 'live', projectId: 'p1', platforms: ['ios'], targetPath: '/x', targetKind: 'checkout', deliveryId: null, conversationId: null })
+    c.db.prepare("INSERT INTO loop_runs (id, project_id, loop_id, loop_name, status, final_outcome, failure_diagnosis, started_at, created_at) VALUES ('old', 'p1', 'factory:mobile-test', 'T', 'completed', 'failed', ?, 't', 1), ('live', 'p1', 'factory:mobile-test', 'T', 'running', NULL, NULL, 't', 2)")
+      .run(JSON.stringify({ detail: 'Candidate contains a directory entry' }))
+    expect(store.get('old')).toMatchObject({ state: 'failed', result: { detail: 'Candidate contains a directory entry' } })
+    expect(store.get('live')).toMatchObject({ state: 'running' })
+  })
+
   it('[spec:mobile-device-testing/run-from-loops] builds a branch in a temporary worktree and removes it when the run ends', async () => {
     const { c, repo, data, runs, finish } = project()
     const started = await startMobileTest(c, { target: { kind: 'branch', branch: 'android' }, platforms: ['android'] }, env())
