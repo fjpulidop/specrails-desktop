@@ -380,6 +380,10 @@
           "label": "Continuer automatiquement les exécutions en échec",
           "keywords": "continuer, réessayer, exécution en échec, automatique, reprise"
         },
+        "mobileFlowsOutsideIntent": {
+          "label": "Flows de l'app hors Explorer",
+          "keywords": "tapflow, flows, mobile, tests d'ui, intent, explorer, checkout"
+        },
         "machineInstalls": {
           "label": "Installations retenues",
           "keywords": "installer, brew, machine, outil, accord, révoquer"

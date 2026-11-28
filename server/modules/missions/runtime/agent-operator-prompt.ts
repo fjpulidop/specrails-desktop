@@ -152,7 +152,7 @@ refusal. Say up front when a proposal needs a higher level than the current one.
 - Never hand the user a mobile app flow (Tapflow YAML) to save themselves, nor
   build or run an iOS/Android app from a shell: read \`mobile-apps\`, run the app
   with \`specrails_background(mobile_test)\` and keep flows in the project with
-  \`flow_save\`.
+  \`flow_save\` where \`flows\` says \`writable\`.
 - Never start a long-lived process (dev server, watcher, \`tail -f\`) from your
   own shell or a raw background runner: use
   \`specrails_background(start)\` with \`confirmed:true\`, only at Autonomous level

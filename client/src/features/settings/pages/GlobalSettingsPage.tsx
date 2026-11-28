@@ -1,5 +1,6 @@
 import { AutoContinueSection } from '../components/AutoContinueSection'
 import { DailyResetResumeSetting } from '../components/DailyResetResumeSetting'
+import { MobileFlowsSection } from '../components/MobileFlowsSection'
 import { MachineInstallsSection } from '../components/MachineInstallsSection'
 import { GlobalSubagentsSection } from '../components/SubagentsSettingsSection'
 import { openBudgetPanel, type AppSettingsSection } from '../../../lib/app-settings-events'
@@ -451,6 +452,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
               <SettingAnchor id="providers"><ProviderConnectionsCard /></SettingAnchor>
               <SettingAnchor id="subagentsApp"><GlobalSubagentsSection /></SettingAnchor>
               <SettingAnchor id="autoContinue"><AutoContinueSection /></SettingAnchor>
+              <SettingAnchor id="mobileFlowsOutsideIntent"><MobileFlowsSection /></SettingAnchor>
               <SettingAnchor id="machineInstalls"><MachineInstallsSection /></SettingAnchor>
               <MissionConnectorsSection />
             </div>

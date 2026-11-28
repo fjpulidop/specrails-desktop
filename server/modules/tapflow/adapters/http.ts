@@ -133,11 +133,12 @@ function registerFlowRoutes(router: Router, ctx: (req: Request) => ProjectContex
     if (typeof body.yaml !== 'string' || !body.yaml.trim()) { res.status(400).json({ error: 'yaml is required', code: 'invalid_input' }); return }
     const name = typeof body.name === 'string' && body.name.trim() ? body.name : String(req.params.file).replace(/\.ya?ml$/, '')
     const out = await flows.save(ctx(req), { name, yaml: body.yaml, description: typeof body.description === 'string' ? body.description : null }, conversationOf(body.conversationId))
-    if (!out.ok) { res.status(422).json({ error: out.error, code: 'invalid_flow' }); return }
+    if (!out.ok) { res.status(out.code === 'outside_intent' ? 409 : 422).json({ error: out.error, code: out.code }); return }
     res.status(out.created ? 201 : 200).json(out)
   })
   router.delete('/flows/:file', (req: Request, res: Response) => {
-    if (!flows.delete(ctx(req), String(req.params.file), conversationOf(req.query.conversationId))) { res.status(404).json({ error: 'No such flow.', code: 'flow_not_found' }); return }
+    const out = flows.delete(ctx(req), String(req.params.file), conversationOf(req.query.conversationId))
+    if (!out.ok) { res.status(out.code === 'outside_intent' ? 409 : 404).json({ error: out.error, code: out.code }); return }
     res.json({ ok: true })
   })
   router.post('/flows/run', async (req: Request, res: Response) => {

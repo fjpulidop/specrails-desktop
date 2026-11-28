@@ -380,6 +380,10 @@
           "label": "Fehlgeschlagene Läufe automatisch fortsetzen",
           "keywords": "fortsetzen, wiederholen, fehlgeschlagener Lauf, automatisch, Wiederherstellung"
         },
+        "mobileFlowsOutsideIntent": {
+          "label": "App-Flows außerhalb von Erkunden",
+          "keywords": "tapflow, flows, mobil, ui-tests, intent, erkunden, checkout"
+        },
         "machineInstalls": {
           "label": "Gemerkte Installationen",
           "keywords": "installieren, brew, rechnerweit, Werkzeug, Zustimmung, widerrufen"

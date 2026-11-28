@@ -8,6 +8,7 @@
   "effect.change": "{{project}} の {{section}} を変更します: {{changes}}。",
   "risk.guardrail_off": "ガードレールがオフの間に開始した実行は、そのガードレールで保護されません。",
   "risk.subagents_on": "エージェントがサブエージェントを起動でき、サブエージェントは独自に支出します。",
+  "risk.flows_outside_intent_on": "ミッションのエージェントが Intent の外でプロジェクトのチェックアウトにアプリのフローを書き込めます(現在のブランチに未コミットのまま)。",
   "risk.env_files_on": "すべての実行のエージェントがプロジェクトの .env ファイルを読めます。",
   "risk.env_inherit": "エージェントはシークレットを含む Desktop の環境全体を受け取ります。",
   "risk.mcp_server": "ミッションのエージェントがこの MCP サーバーのプログラムを起動します。",

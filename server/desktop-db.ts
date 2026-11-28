@@ -1032,6 +1032,16 @@ export function getResumeOnDailyReset(db: DbInstance): boolean {
   return getDesktopSetting(db, RESUME_ON_DAILY_RESET_KEY) !== 'false'
 }
 
+/**
+ * Mission agents may save or delete app flows (Tapflow) in a project's checkout outside an Intent (default
+ * off): such a file lands uncommitted on the checked-out branch, outside any delivery. Inside an active Intent
+ * flows are always allowed (its worktree, delivered with it).
+ */
+export const MOBILE_FLOWS_OUTSIDE_INTENT_KEY = 'mobile_flows_outside_intent'
+export function getMobileFlowsOutsideIntent(db: DbInstance): boolean {
+  return getDesktopSetting(db, MOBILE_FLOWS_OUTSIDE_INTENT_KEY) === 'true'
+}
+
 /** App-global "Allow sub-agents" for missions without a project (default on; only an explicit opt-out disables it). */
 export const GLOBAL_ALLOW_SUBAGENTS_KEY = 'agent_allow_subagents'
 

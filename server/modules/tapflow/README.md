@@ -121,6 +121,9 @@ schema rejects extra keys, so a flow's description is its top comment ([flows.ts
   `specrails_background` `flows|flow_get|flow_save|flow_delete|flows_run`, v2 `specrails_integrations`
   `mobile_flows|mobile_flow_get|mobile_flow_save|mobile_flow_delete|mobile_flows_run`, the client
   `MissionFlowsPill` (hidden without flows).
+- Outside an active Intent, save/delete write the project's checkout only when the app setting
+  `mobileFlowsOutsideIntent` (Settings ▸ Specrails agents, off by default) is on; otherwise they are refused
+  (`outside_intent`) and the listing says `writable: false`. Listing and running stay allowed.
 - A Tapflow upgrade: re-check the flow schema keys and the JUnit shape (`<testcase name>` per flow).
 
 ## Facts measured in the spike (2026-11-28, Apple Silicon, Xcode 26.4, Tapflow 0.33.0)

@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import type { ProjectContext } from '../../../project-registry'
 import { resolveProjectRepository } from '../../../project-repositories'
+import { getMobileFlowsOutsideIntent } from '../../../desktop-db'
 import { backgroundProcessHooks } from '../../terminals/runtime/background-process-service'
 import { createFlows, createFlowsStore, latestLaunchedRun, runFlows, type FlowRunTarget, type FlowView, type FlowsDeps } from './flows'
 
@@ -13,7 +14,7 @@ export interface FlowsEnv extends FlowsDeps {
   runTarget: () => Promise<FlowRunTarget | null>
 }
 
-type Ctx = Pick<ProjectContext, 'db' | 'project' | 'flow' | 'broadcast'>
+type Ctx = Pick<ProjectContext, 'db' | 'desktopDb' | 'project' | 'flow' | 'broadcast'>
 
 /**
  * The working copy whose flows a mission sees: its ACTIVE Intent worktree (the agent writes there and the
@@ -29,6 +30,12 @@ export function flowsRoot(c: Pick<ProjectContext, 'project' | 'flow'>, conversat
   return { root: resolveProjectRepository(c.project).path, kind: 'repository' }
 }
 
+/** Why a flow may not be written here, or null: outside an active Intent only when Settings allows it. */
+export const OUTSIDE_INTENT_ERROR = 'App flows are saved inside an Intent (Explore), so they go with its delivery. Outside an Intent they would land uncommitted on the checked-out branch: start an Intent to write flows, or allow it in Settings ▸ Specrails agents ▸ App flows outside Explore.'
+function writeRefusal(c: Ctx, kind: 'intent' | 'repository'): string | null {
+  return kind === 'repository' && !getMobileFlowsOutsideIntent(c.desktopDb) ? OUTSIDE_INTENT_ERROR : null
+}
+
 const changed = (c: Ctx, conversationId?: string | null) => {
   try { c.broadcast({ type: 'mobile_flows.changed', projectId: c.project.id, ...(conversationId ? { conversationId } : {}) } as never) } catch { /* advisory */ }
 }
@@ -36,22 +43,30 @@ const changed = (c: Ctx, conversationId?: string | null) => {
 export function createFlowsService(env: FlowsEnv) {
   const flows = createFlows(env)
   return {
-    list(c: Ctx, conversationId?: string | null): { root: string; kind: 'intent' | 'repository'; flows: FlowView[] } {
+    list(c: Ctx, conversationId?: string | null): { root: string; kind: 'intent' | 'repository'; writable: boolean; flows: FlowView[] } {
       const where = flowsRoot(c, conversationId)
-      return { ...where, flows: flows.list(where.root, createFlowsStore(c.db).results(c.project.id)) }
+      return { ...where, writable: writeRefusal(c, where.kind) === null, flows: flows.list(where.root, createFlowsStore(c.db).results(c.project.id)) }
     },
     read(c: Ctx, file: string, conversationId?: string | null) {
       return flows.read(flowsRoot(c, conversationId).root, file)
     },
-    async save(c: Ctx, input: { name: string; yaml: string; description?: string | null }, conversationId?: string | null) {
-      const out = await flows.save(flowsRoot(c, conversationId).root, input)
+    async save(c: Ctx, input: { name: string; yaml: string; description?: string | null }, conversationId?: string | null): Promise<{ ok: true; file: string; created: boolean } | { ok: false; error: string; code: 'invalid_flow' | 'outside_intent' }> {
+      const where = flowsRoot(c, conversationId)
+      const refused = writeRefusal(c, where.kind)
+      if (refused) return { ok: false, error: refused, code: 'outside_intent' }
+      const saved = await flows.save(where.root, input)
+      const out = saved.ok ? saved : { ...saved, code: 'invalid_flow' as const }
       if (out.ok) { createFlowsStore(c.db).forget(c.project.id, out.file); changed(c, conversationId) }
       return out
     },
-    delete(c: Ctx, file: string, conversationId?: string | null): boolean {
-      const removed = flows.delete(flowsRoot(c, conversationId).root, file)
-      if (removed) { createFlowsStore(c.db).forget(c.project.id, file); changed(c, conversationId) }
-      return removed
+    delete(c: Ctx, file: string, conversationId?: string | null): { ok: true } | { ok: false; error: string; code: 'flow_not_found' | 'outside_intent' } {
+      const where = flowsRoot(c, conversationId)
+      const refused = writeRefusal(c, where.kind)
+      if (refused) return { ok: false, error: refused, code: 'outside_intent' }
+      if (!flows.delete(where.root, file)) return { ok: false, error: 'No such flow.', code: 'flow_not_found' }
+      createFlowsStore(c.db).forget(c.project.id, file)
+      changed(c, conversationId)
+      return { ok: true }
     },
 
     /**

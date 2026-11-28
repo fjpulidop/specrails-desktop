@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { initDb } from '../../../db'
+import { MOBILE_FLOWS_OUTSIDE_INTENT_KEY, initDesktopDb, setDesktopSetting } from '../../../desktop-db'
 import { getBackgroundProcessLogs, listBackgroundProcesses } from '../../../transient-children'
 import { flowDescription, flowFileName, isFlowFile, parseJUnitResults, stepLabels, summarizeFlow, withDescription, withName } from '../flows'
 import { createFlows, createFlowsStore, runFlows } from '../adapters/flows'
@@ -82,6 +83,7 @@ describe('flows on disk', () => {
 describe('flows of a mission and their runs', () => {
   const ctxFor = (repo: string, intent: string | null) => ({
     db: initDb(':memory:'),
+    desktopDb: initDesktopDb(':memory:'),
     project: { id: 'p1', name: 'Shop', path: repo },
     flow: { getByConversation: (id: string) => (id === 'mission-1' && intent ? { state: 'active', step: null, worktreePath: intent } : null) },
     broadcast: vi.fn(),
@@ -96,6 +98,28 @@ describe('flows of a mission and their runs', () => {
     expect(flowsRoot(c as never)).toEqual({ root: repo, kind: 'repository' })
   })
 
+  it('[spec:mobile-flows/outside-intent-setting] writes flows outside an Intent only when Settings allows it', async () => {
+    const repo = temp()
+    const intent = temp()
+    const service = createFlowsService({ loadParser: tapflowParser, runTarget: async () => null })
+    const c = ctxFor(repo, intent)
+    // Inside the mission's active Intent: always, in its worktree.
+    expect(await service.save(c as never, { name: 'Add task', yaml: FLOW }, 'mission-1')).toMatchObject({ ok: true, file: 'add-task.yaml' })
+    expect(fs.existsSync(path.join(intent, '.tapflow/flows/add-task.yaml'))).toBe(true)
+    // Outside it (the checkout): refused by default, nothing written; listed as not writable.
+    expect(await service.save(c as never, { name: 'Add task', yaml: FLOW }, 'other')).toMatchObject({ ok: false, code: 'outside_intent', error: expect.stringContaining('Settings') })
+    expect(fs.existsSync(path.join(repo, '.tapflow'))).toBe(false)
+    expect(service.list(c as never, 'other').writable).toBe(false)
+    expect(service.list(c as never, 'mission-1').writable).toBe(true)
+    // Allowed in Settings: written to the checkout, and deletable.
+    setDesktopSetting(c.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, 'true')
+    expect(await service.save(c as never, { name: 'Add task', yaml: FLOW })).toMatchObject({ ok: true })
+    expect(service.delete(c as never, 'add-task.yaml')).toEqual({ ok: true })
+    setDesktopSetting(c.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, 'false')
+    expect(service.delete(c as never, 'add-task.yaml', 'mission-1')).toEqual({ ok: true })
+    expect(service.delete(c as never, 'gone.yaml')).toMatchObject({ ok: false, code: 'outside_intent' })
+  })
+
   it('[spec:mobile-flows/run-on-demand] runs flows on the last launched build and records each result, in the mission\'s Processes', async () => {
     const repo = temp()
     const c = ctxFor(repo, null)
@@ -105,6 +129,7 @@ describe('flows of a mission and their runs', () => {
     runs.create({ runId: 'm1', projectId: 'p1', platforms: ['android'], targetPath: repo, targetKind: 'checkout', deliveryId: null, conversationId: 'mission-1' })
     runs.finish('m1', 'launched', { devices: [{ platform: 'android', name: 'tapflow-phone', id: 'avd:tapflow-phone', buildId: 8, sessionId: 's' }] })
     expect(await service.run(c as never, { conversationId: 'mission-1' })).toMatchObject({ ok: false, code: 'no_flows' })
+    setDesktopSetting(c.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, 'true')
     await service.save(c as never, { name: 'Add task', yaml: FLOW })
     expect(c.broadcast).toHaveBeenCalledWith({ type: 'mobile_flows.changed', projectId: 'p1' })
 

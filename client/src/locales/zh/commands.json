@@ -380,6 +380,10 @@
           "label": "自动继续失败的运行",
           "keywords": "继续, 重试, 失败的运行, 自动, 恢复"
         },
+        "mobileFlowsOutsideIntent": {
+          "label": "探索模式之外的应用流程",
+          "keywords": "tapflow, 流程, 移动, UI 测试, intent, 探索, 检出"
+        },
         "machineInstalls": {
           "label": "已记住的安装",
           "keywords": "安装, brew, 全机, 工具, 批准, 撤销"

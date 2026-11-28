@@ -1630,6 +1630,13 @@ Tapflow (Plugins ▸ Tapflow) runs iOS simulators and Android emulators inside S
   project keeps them in its repository at \`.tapflow/flows/<name>.yaml\` (the
   Intent worktree during an Intent), versioned and runnable in CI with
   \`tapflow flow run\`. The user sees them in the mission's Flows pill.
+- **Where you may write.** Inside an active Intent, always (its worktree). Outside
+  one, only when the person allowed "App flows outside Explore" in Settings ▸
+  Specrails agents: \`flows\` says \`writable\`. When it is false, do not save or
+  delete: say flows are kept inside Explore (an Intent) so they travel with its
+  delivery, and that outside it they would land uncommitted on the checked-out
+  branch unless that setting is on; offer to explore the change. You may still
+  list and run the existing flows.
 - **Save, never hand back.** When the user asks for a flow, write it with
   \`specrails_background(flow_save)\` (\`name\`, \`yaml\`, \`description\`: one line on
   what it checks). It validates with Tapflow's own parser and tells you what to

@@ -674,7 +674,7 @@ export const integrationsTool = defineTool({
     },
     mobile_flows: {
       tier: 'read',
-      doc: 'The app flows of a project (Tapflow YAML UI tests in .tapflow/flows/ of its repository): name, what each checks (its top comment), tags, steps and last result. options.mission (a mission ref) reads its Intent worktree\'s flows; a mission agent sees its own.',
+      doc: 'The app flows of a project (Tapflow YAML UI tests in .tapflow/flows/ of its repository): name, what each checks (its top comment), tags, steps and last result. options.mission (a mission ref) reads its Intent worktree\'s flows; a mission agent sees its own. writable: whether flows may be saved there (always in an active Intent; outside one only with the app setting mobileFlowsOutsideIntent).',
       handler: async (ctx, args) => {
         const { base, query } = await flowsScope(ctx, args)
         const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/flows${query}`))

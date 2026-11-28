@@ -4286,6 +4286,7 @@
         "node:crypto"
       ],
       "adapters/flows-service.ts": [
+        "../../../desktop-db",
         "../../../project-registry",
         "../../../project-repositories",
         "../../terminals/runtime/background-process-service",

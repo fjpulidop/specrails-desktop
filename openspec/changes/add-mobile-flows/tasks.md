@@ -12,7 +12,11 @@
 
 - [x] 2.1 `MissionFlowsPill` (hidden without flows, list, steps, results, run) in the composer; 8 locales (with tests)
 
-## 3. Verification
+## 3. Outside an Intent
 
-- [x] 3.1 Suites, typecheck, audits
-- [x] 3.2 Live: agent saves a flow, the pill appears, a run shows in Processes with results
+- [x] 3.1 App setting `mobileFlowsOutsideIntent` (off by default): service refuses save/delete outside an Intent, `writable` in the listing, Settings ▸ Specrails agents toggle, MCP app settings; agent guidance (with tests)
+
+## 4. Verification
+
+- [x] 4.1 Suites, typecheck, audits
+- [x] 4.2 Live: agent saves a flow, the pill appears, a run shows in Processes with results

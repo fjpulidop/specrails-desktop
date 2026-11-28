@@ -8,6 +8,7 @@
   "effect.change": "更改 {{project}} 的 {{section}}：{{changes}}。",
   "risk.guardrail_off": "在防护措施关闭期间开始的运行不受其保护。",
   "risk.subagents_on": "代理可以启动子代理，子代理会自行产生花费。",
+  "risk.flows_outside_intent_on": "任务代理可以在 Intent 之外把应用流程写入项目的检出目录，未提交，位于其当前分支。",
   "risk.env_files_on": "每次运行中的代理都可以读取项目的 .env 文件。",
   "risk.env_inherit": "代理会接收整个 Desktop 环境，包括密钥。",
   "risk.mcp_server": "任务代理将启动此 MCP 服务器程序。",

@@ -35,7 +35,7 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   flows_run: { optional: ['files'] },
 }
 
-const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.yaml (inside your Intent worktree during an Intent, so they go with its delivery). flow_save validates with Tapflow\'s own parser and writes it (same name = overwrite); its description becomes the comment at the top. Run them with flows_run after mobile_test put the app on a device; results come back in flows (lastResult) and the mission\'s Processes.'
+const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.yaml (inside your Intent worktree during an Intent, so they go with its delivery; outside an Intent you may save or delete them only when flows says writable, a setting the person turns on). flow_save validates with Tapflow\'s own parser and writes it (same name = overwrite); its description becomes the comment at the top. Run them with flows_run after mobile_test put the app on a device; results come back in flows (lastResult) and the mission\'s Processes.'
 
 const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device). Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. The build and Tapflow\'s log are in the mission\'s Processes.'
 
@@ -212,7 +212,8 @@ export function backgroundTool(): McpToolSpec {
         case 'flow_delete': {
           requireFirstPartyConversation(ctx, 'background flow_delete')
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
-          if (!mobileFlows.delete(projectCtx, String(args.flowFile ?? ''), ctx.originConversationId ?? null)) throw new Error('No such flow: list them with specrails_background(flows).')
+          const out = mobileFlows.delete(projectCtx, String(args.flowFile ?? ''), ctx.originConversationId ?? null)
+          if (!out.ok) throw new Error(out.code === 'flow_not_found' ? 'No such flow: list them with specrails_background(flows).' : out.error)
           return { ok: true }
         }
 
