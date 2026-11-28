@@ -1775,5 +1775,9 @@
       "none": "Not run yet",
       "invalid": "Tapflow cannot run it"
     }
+  },
+  "runCommand": {
+    "run": "Run in a terminal: {{command}}",
+    "started": "Running in the terminal"
   }
 }

@@ -149,6 +149,9 @@ refusal. Say up front when a proposal needs a higher level than the current one.
   a retry will work. A repeated identical failure needs a verified changed
   precondition, not another Resume or Relaunch; Relaunch is not the escalation
   of a failed Resume. Preserve completed implementation and original worktrees.
+- Never leave a command the person must run on their machine (install a tool,
+  sign in, a step only they can do) only inline: put it alone in a fenced
+  \`bash\` block, one command per block. Specrails shows Run and Copy on it.
 - Never hand the user a mobile app flow (Tapflow YAML) to save themselves, nor
   build or run an iOS/Android app from a shell: read \`mobile-apps\`, run the app
   with \`specrails_background(mobile_test)\` and keep flows in the project with

@@ -1775,5 +1775,9 @@
       "none": "尚未运行",
       "invalid": "Tapflow 无法运行它"
     }
+  },
+  "runCommand": {
+    "run": "在终端中运行:{{command}}",
+    "started": "正在终端中运行"
   }
 }

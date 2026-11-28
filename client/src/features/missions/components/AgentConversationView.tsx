@@ -1,4 +1,5 @@
 import { AgentMcpActionLine, parseMcpActionRow } from './AgentMcpActionLine'
+import { MissionCommandProvider } from '../context/MissionCommandContext'
 import { MissionSelectionMenu } from './MissionSelectionMenu'
 import { PolicyDeniedNotice } from '../../../components/agent-policy/PolicyDeniedNotice'
 import { parsePolicyDeniedRow } from '../../../components/agent-policy/policy-denial'
@@ -113,7 +114,9 @@ export function AgentConversationView({ variant }: { variant: 'floating' | 'inli
   )
   const frozen = !!active && !windows.isEditable(active.id)
   return <div className="relative flex h-full min-h-0 flex-col" inert={frozen || undefined} aria-busy={frozen || undefined}>
-    <AgentConversationContent key={`${active?.id ?? '__new-mission__'}:${revision}`} variant={variant} />
+    <MissionCommandProvider target={active?.id && active.pinned_project_id ? { projectId: active.pinned_project_id, conversationId: active.id } : null}>
+      <AgentConversationContent key={`${active?.id ?? '__new-mission__'}:${revision}`} variant={variant} />
+    </MissionCommandProvider>
   </div>
 }
 

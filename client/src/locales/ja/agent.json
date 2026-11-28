@@ -1775,5 +1775,9 @@
       "none": "未実行",
       "invalid": "Tapflow で実行できません"
     }
+  },
+  "runCommand": {
+    "run": "ターミナルで実行: {{command}}",
+    "started": "ターミナルで実行中"
   }
 }
