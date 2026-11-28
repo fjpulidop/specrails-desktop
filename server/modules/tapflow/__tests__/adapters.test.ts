@@ -194,10 +194,10 @@ describe('footprint reader', () => {
   it('samples top in the background at most once per TTL and answers from the last sample', async () => {
     let clock = 0
     let calls = 0
-    const reader = createFootprintReader({ platform: 'darwin', ttlMs: 15_000, now: () => clock, runTop: async () => { calls++; return 'PID MEM\n200 2048M\n201 1M\n' } })
+    const reader = createFootprintReader({ platform: 'darwin', ttlMs: 15_000, now: () => clock, runTop: async () => { calls++; return 'PID MEM CMPRS\n200 2048M 1500M\n201 1M 0B\n' } })
     expect(reader.current([200, 201]).size).toBe(0) // first call starts a sample; the view never waits for it
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(reader.current([200, 201, 999])).toEqual(new Map([[200, 2048 * 1024 ** 2], [201, 1024 ** 2]]))
+    expect(reader.current([200, 201, 999])).toEqual(new Map([[200, { footprint: 2048 * 1024 ** 2, compressed: 1500 * 1024 ** 2 }], [201, { footprint: 1024 ** 2, compressed: 0 }]]))
     clock = 10_000
     reader.current([200])
     expect(calls).toBe(1)

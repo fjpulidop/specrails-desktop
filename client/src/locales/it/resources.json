@@ -160,5 +160,14 @@
     "deleteSelected_other": "Elimina {{count}} cartelle",
     "result": "{{deleted}} eliminate, {{kept}} non eliminate."
   },
-  "cpuShareHint": "Di tutto il Mac ({{cores}} core): 100 % significa tutti i core occupati."
+  "cpuShareHint": "Di tutto il Mac ({{cores}} core): 100 % significa tutti i core occupati.",
+  "memoryNotice": {
+    "swapped": "{{size}} in swap",
+    "inRamHint": "Memoria in RAM. La memoria che un simulatore ha compresso o messo in swap è mostrata a parte.",
+    "runaway": "{{process}} in questo dispositivo occupa {{size}} (di cui {{swapped}} in swap): quasi certamente una perdita di memoria del simulatore. Spegnere il dispositivo la libera.",
+    "shutDown": "Spegni",
+    "shutDownLabel": "Spegni {{device}}",
+    "done": "{{device}} si sta spegnendo. Si riaccende la prossima volta che provi l'app.",
+    "failed": "Impossibile spegnere il dispositivo. Riprova, o chiudilo da Simulator."
+  }
 }

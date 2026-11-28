@@ -160,5 +160,14 @@
     "deleteSelected_other": "Delete {{count}} folders",
     "result": "{{deleted}} deleted, {{kept}} not deleted."
   },
-  "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100 % is every core busy."
+  "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100 % is every core busy.",
+  "memoryNotice": {
+    "swapped": "{{size}} in swap",
+    "inRamHint": "Memory in RAM. Memory a simulator compressed or swapped out is shown apart.",
+    "runaway": "{{process}} inside this device holds {{size}} ({{swapped}} of it in swap): most likely a memory leak in the simulator. Shutting the device down frees it.",
+    "shutDown": "Shut down",
+    "shutDownLabel": "Shut down {{device}}",
+    "done": "{{device}} is shutting down. It starts again the next time you test the app.",
+    "failed": "Could not shut the device down. Try again, or close it from Simulator."
+  }
 }

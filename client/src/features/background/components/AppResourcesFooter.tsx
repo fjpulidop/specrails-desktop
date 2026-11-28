@@ -12,6 +12,7 @@ import type { RunPortsSnapshot } from '../lib/run-ports-api'
 import type { AppResourceCategory, AppResourceCategoryId, AppResourceItem, AppResourcesSnapshot } from '../lib/app-resources-api'
 import type { ResourceSample } from '../lib/mission-resources-api'
 import { ServerResponsiveness } from '../../diagnostics/components/ServerResponsiveness'
+import { MemoryNotice, useSwappedLabel } from './MemoryNotice'
 
 const CATEGORY_STYLE: Record<AppResourceCategoryId, { icon: ComponentType<{ className?: string }>; bar: string }> = {
   missions: { icon: Bot, bar: 'bg-accent-primary' },
@@ -43,30 +44,37 @@ function Sparkline({ samples }: { samples: ResourceSample[] }) {
   </svg>
 }
 
-function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Metric({ label, value, hint, note }: { label: string; value: string; hint?: string; note?: string | null }) {
   return <div className="min-w-0 rounded-card bg-muted px-2 py-1.5" title={hint}>
     <div className="text-caption text-muted-foreground">{label}</div>
     <div className="num truncate text-title text-foreground">{value}</div>
+    {note && <div className="num truncate text-caption text-muted-foreground">{note}</div>}
   </div>
 }
 
 function ItemRow({ item }: { item: AppResourceItem }) {
   const { t } = useTranslation('resources')
+  const swapped = useSwappedLabel()(item.swappedBytes)
   const label = item.label === 'Specrails server' ? t('items.server') : item.label || t('items.untitled')
-  return <li className="flex items-center gap-2 py-0.5 pl-6 text-caption">
-    <span className="min-w-0 flex-1 truncate text-foreground" title={label}>
-      {label}
-      {item.projectName && <span className="text-muted-foreground"> · {item.projectName}</span>}
-    </span>
-    <span className="num w-12 shrink-0 text-right text-muted-foreground">{formatCpu(item.cpuPercent)}</span>
-    <span className="num w-16 shrink-0 text-right text-foreground">{formatBytes(item.memoryBytes)}</span>
-    <span className="num w-6 shrink-0 text-right text-muted-foreground">{item.processCount}</span>
+  return <li className="py-0.5 pl-6 text-caption">
+    <div className="flex items-center gap-2">
+      <span className="min-w-0 flex-1 truncate text-foreground" title={label}>
+        {label}
+        {item.projectName && <span className="text-muted-foreground"> · {item.projectName}</span>}
+      </span>
+      <span className="num w-12 shrink-0 text-right text-muted-foreground">{formatCpu(item.cpuPercent)}</span>
+      <span className="num w-16 shrink-0 text-right text-foreground" title={swapped ?? undefined}>{formatBytes(item.memoryBytes)}</span>
+      <span className="num w-6 shrink-0 text-right text-muted-foreground">{item.processCount}</span>
+    </div>
+    {swapped && <div className="num pr-[5.5rem] text-right text-muted-foreground">{swapped}</div>}
+    {item.runaway && <MemoryNotice runaway={item.runaway} deviceId={item.deviceId} device={label} />}
   </li>
 }
 
 function CategoryRow({ category }: { category: AppResourceCategory }) {
   const { t } = useTranslation('resources')
-  const [expanded, setExpanded] = useState(false)
+  // A leaking process is shown without having to open its category.
+  const [expanded, setExpanded] = useState(() => category.items.some(item => item.runaway))
   const { icon: Icon, bar } = CATEGORY_STYLE[category.id]
   const name = t(`categories.${category.id}`)
   return <li data-testid={`app-resources-category-${category.id}`}>
@@ -89,6 +97,7 @@ export function AppResourcesPanel({ snapshot, error, open = false, ports = null 
   const { t } = useTranslation('resources')
   const totals = snapshot?.totals
   const memory = totals?.memoryBytes ?? 0
+  const swapped = useSwappedLabel()(totals?.swappedBytes)
   return <div data-testid="app-resources-panel" className="space-y-3">
     <div className="flex items-start gap-2">
       <Activity className="mt-0.5 h-4 w-4 shrink-0 text-accent-info" aria-hidden />
@@ -103,7 +112,7 @@ export function AppResourcesPanel({ snapshot, error, open = false, ports = null 
     {snapshot?.supported && <>
       <div className="grid grid-cols-3 gap-2">
         <Metric label={t('cpu')} value={formatCpu(snapshot.totals.cpuPercent)} hint={snapshot.cpuCores ? t('cpuShareHint', { cores: snapshot.cpuCores }) : undefined} />
-        <Metric label={t('memory')} value={formatBytes(snapshot.totals.memoryBytes)} />
+        <Metric label={t('memory')} value={formatBytes(snapshot.totals.memoryBytes)} hint={t('memoryNotice.inRamHint')} note={swapped} />
         <Metric label={t('processes')} value={String(snapshot.totals.processCount)} />
       </div>
       <Sparkline samples={snapshot.history ?? []} />

@@ -12,7 +12,7 @@ import { attributeListeners, type AttributedListener, type RunPortLease } from '
 import { listeningPorts, type ListenerReader } from './modules/terminals/runtime/listening-ports'
 import { runPortLeases } from './modules/terminals/runtime/run-port-leases'
 import { listRailWorktrees } from './modules/delivery/runtime/rail-worktrees-store'
-import { mobileBuildRoots, tapflowRoots, withDeviceFootprints } from './modules/tapflow'
+import { mobileBuildRoots, shutdownTapflowDevice, tapflowRoots, withDeviceFootprints } from './modules/tapflow'
 import fs from 'node:fs'
 
 type Registry = Pick<ProjectRegistry, 'listContexts' | 'getProjectRow' | 'desktopDb'>
@@ -74,7 +74,7 @@ export function listAppResourceRoots(registry: Registry, table: ProcessSample[])
   // Tapflow (supervised or the person's own) and its booted devices; nothing when no Tapflow runs.
   // The build of a mobile test in progress, then the devices and the service.
   for (const build of mobileBuildRoots()) roots.push({ category: 'tapflow', label: 'Mobile build', pid: build.pid })
-  for (const root of tapflowRoots(table)) roots.push({ category: 'tapflow', label: root.label, pid: root.pid })
+  for (const root of tapflowRoots(table)) roots.push({ category: 'tapflow', label: root.label, pid: root.pid, ...(root.deviceId ? { deviceId: root.deviceId } : {}) })
   return roots
 }
 
@@ -139,7 +139,7 @@ export async function snapshotRunPorts(registry: Registry, readListeners: Listen
   }
 }
 
-export function registerAppResourceRoutes(router: Router, registry: Registry, options: { readProcessTable?: ProcessTableReader; serverPid?: number; listRoots?: (table: ProcessSample[]) => AppResourceRoot[]; readListeners?: ListenerReader } = {}): void {
+export function registerAppResourceRoutes(router: Router, registry: Registry, options: { readProcessTable?: ProcessTableReader; serverPid?: number; listRoots?: (table: ProcessSample[]) => AppResourceRoot[]; readListeners?: ListenerReader; shutdownDevice?: typeof shutdownTapflowDevice } = {}): void {
   const readProcessTable = options.readProcessTable ?? cacheProcessTableReader(createProcessTableReader())
   const readListeners = options.readListeners ?? (() => listeningPorts.read())
   router.get('/resources/ports', async (_req, res) => {
@@ -155,6 +155,19 @@ export function registerAppResourceRoutes(router: Router, registry: Registry, op
     listRoots: options.listRoots ?? ((table) => listAppResourceRoots(registry, table)),
     serverPid: options.serverPid,
     cpuCores: logicalCores(),
+  })
+  // Shut down a simulator/emulator Tapflow runs (one with a leaking process): it boots again on the next test.
+  router.post('/resources/devices/:deviceId/shutdown', async (req, res) => {
+    const deviceId = String(req.params.deviceId ?? '')
+    if (!/^(?:[0-9A-Fa-f-]{36}|avd:[\w.-]{1,128})$/.test(deviceId)) { res.status(400).json({ error: 'Not a simulator or emulator id.' }); return }
+    try {
+      const table = await readProcessTable()
+      const out = table ? await (options.shutdownDevice ?? shutdownTapflowDevice)(table, deviceId) : { ok: false as const, status: 503, error: 'The process table is not available.' }
+      if (!out.ok) { res.status(out.status).json({ error: out.error }); return }
+      res.json(out)
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'shutdown failed' })
+    }
   })
   router.get('/resources', async (_req, res) => {
     try {

@@ -160,5 +160,14 @@
     "deleteSelected_other": "{{count}} 個のフォルダを削除",
     "result": "{{deleted}} 個を削除、{{kept}} 個は削除されませんでした。"
   },
-  "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100 % はすべてのコアが使用中です。"
+  "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100 % はすべてのコアが使用中です。",
+  "memoryNotice": {
+    "swapped": "スワップ {{size}}",
+    "inRamHint": "RAM 上のメモリ。シミュレーターが圧縮またはスワップアウトしたメモリは別に表示します。",
+    "runaway": "このデバイス内の {{process}} が {{size}}(うちスワップ {{swapped}})を使用しています。シミュレーターのメモリリークの可能性が高いです。デバイスを停止すると解放されます。",
+    "shutDown": "停止",
+    "shutDownLabel": "{{device}} を停止",
+    "done": "{{device}} を停止しています。次にアプリをテストするときに再び起動します。",
+    "failed": "デバイスを停止できませんでした。もう一度試すか、Simulator から閉じてください。"
+  }
 }

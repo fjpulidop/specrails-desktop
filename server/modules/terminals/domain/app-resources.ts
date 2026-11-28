@@ -4,7 +4,7 @@
  * order: agent sessions, rails/loops/jobs, background processes, terminals, then the server's remaining children classified by
  * command line, then the server process itself. No I/O here; `runtime/app-resources.ts` feeds it.
  */
-import type { MissionResourceTotals, ProcessSample } from './mission-resources'
+import { memoryNotes, swappedTotal, type MissionResourceTotals, type ProcessSample, type RunawayProcess } from './mission-resources'
 
 export type AppResourceCategoryId = 'missions' | 'rails' | 'background' | 'terminals' | 'tapflow' | 'agent-cli' | 'mcp' | 'git' | 'other' | 'server'
 
@@ -22,6 +22,8 @@ export interface AppResourceRoot {
   chatId?: string
   /** Loop run or job id, for rails. */
   runId?: string
+  /** A simulator/emulator: its Tapflow id (simulator UDID or `avd:<name>`), for Shut down. */
+  deviceId?: string
 }
 
 export interface AppResourceItem {
@@ -31,8 +33,15 @@ export interface AppResourceItem {
   chatId?: string
   /** Loop run or job id, for rails. */
   runId?: string
+  /** A simulator/emulator: its Tapflow id, for Shut down. */
+  deviceId?: string
   cpuPercent: number
+  /** Memory in RAM. */
   memoryBytes: number
+  /** Memory compressed or swapped out (not in RAM); present only when known and non-zero. */
+  swappedBytes?: number
+  /** A process of this item holding far more memory than it should (a leak). */
+  runaway?: RunawayProcess
   processCount: number
 }
 
@@ -147,6 +156,9 @@ export function measureAppResources(table: ProcessSample[], roots: AppResourceRo
       current.memoryBytes += s.rssBytes
       current.processCount += 1
     }
+    const notes = memoryNotes(tree)
+    if (notes.swappedBytes) current.swappedBytes = (current.swappedBytes ?? 0) + notes.swappedBytes
+    if (notes.runaway && (!current.runaway || notes.runaway.swappedBytes + notes.runaway.bytes > current.runaway.swappedBytes + current.runaway.bytes)) current.runaway = notes.runaway
     group.set(key, current)
   }
 
@@ -177,6 +189,7 @@ export function measureAppResources(table: ProcessSample[], roots: AppResourceRo
       id,
       cpuPercent: round1(list.reduce((sum, i) => sum + i.cpuPercent, 0)),
       memoryBytes: list.reduce((sum, i) => sum + i.memoryBytes, 0),
+      ...swappedTotal(list),
       processCount: list.reduce((sum, i) => sum + i.processCount, 0),
       items: list,
     })
@@ -185,6 +198,7 @@ export function measureAppResources(table: ProcessSample[], roots: AppResourceRo
     totals: {
       cpuPercent: round1(categories.reduce((sum, c) => sum + c.cpuPercent, 0)),
       memoryBytes: categories.reduce((sum, c) => sum + c.memoryBytes, 0),
+      ...swappedTotal(categories),
       processCount: categories.reduce((sum, c) => sum + c.processCount, 0),
     },
     categories,

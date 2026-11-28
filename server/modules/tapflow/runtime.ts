@@ -48,11 +48,11 @@ export function tapflowRoots(table: readonly ProcessRow[]): TapflowResourceRoot[
  * What a mission's Resources shows of Tapflow: the devices its mobile tests launched (matched by Tapflow
  * id, while they run), the build of a run in progress, and the Tapflow service while either is there.
  */
-export function missionTapflowRoots(db: DbInstance, conversationId: string, table: readonly ProcessRow[]): Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number }> {
+export function missionTapflowRoots(db: DbInstance, conversationId: string, table: readonly ProcessRow[]): Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number; deviceId?: string }> {
   const runs = createMobileRunsStore(db).listForConversation(conversationId)
   if (!runs.length) return []
   const wanted = new Set<string>()
-  const roots: Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number }> = []
+  const roots: Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number; deviceId?: string }> = []
   for (const run of runs) {
     for (const device of Array.isArray(run.result?.devices) ? run.result.devices as Array<{ id?: unknown }> : []) if (typeof device.id === 'string') wanted.add(device.id.toUpperCase())
     if (run.state !== 'running') continue
@@ -62,7 +62,7 @@ export function missionTapflowRoots(db: DbInstance, conversationId: string, tabl
   }
   const live = tapflowRoots(table)
   const devices = live.filter((root) => root.kind === 'device' && root.deviceId && wanted.has(root.deviceId.toUpperCase()))
-  for (const device of devices) roots.unshift({ id: `mobile-device:${device.deviceId}`, kind: 'mobile-device', label: device.label, pid: device.pid })
+  for (const device of devices) roots.unshift({ id: `mobile-device:${device.deviceId}`, kind: 'mobile-device', label: device.label, pid: device.pid, deviceId: device.deviceId })
   const service = live.find((root) => root.kind === 'service')
   if (service && roots.length) roots.push({ id: 'tapflow-service', kind: 'tapflow-service', label: service.label, pid: service.pid })
   return roots
@@ -91,14 +91,18 @@ export function missionsWithRunningMobileTests(db: DbInstance): string[] {
 
 /**
  * The process table with each Tapflow device's processes measured by physical footprint instead of RSS
- * (RSS counts a simulator's shared memory once per process). Unchanged when no device runs.
+ * (RSS counts a simulator's shared memory once per process): `rssBytes` becomes the part in RAM and
+ * `swappedBytes` the part compressed or swapped out. Unchanged when no device runs.
  */
-export function withDeviceFootprints<Row extends { pid: number; ppid: number; command: string; rssBytes: number }>(table: Row[]): Row[] {
+export function withDeviceFootprints<Row extends { pid: number; ppid: number; command: string; rssBytes: number; swappedBytes?: number }>(table: Row[]): Row[] {
   const pids = deviceTreePids(table, tapflowRoots(table))
   if (!pids.length) return table
   const known = footprints.current(pids)
   if (!known.size) return table
-  return table.map((row) => (known.has(row.pid) ? { ...row, rssBytes: known.get(row.pid)! } : row))
+  return table.map((row) => {
+    const memory = known.get(row.pid)
+    return memory ? { ...row, rssBytes: Math.max(0, memory.footprint - memory.compressed), swappedBytes: memory.compressed } : row
+  })
 }
 
 /** The supervised Tapflow service pid, or null (resource metering and the worktree reaper's protected roots). */
@@ -150,6 +154,18 @@ export const mobileOfferEnv: MobileOfferEnv = {
 
 let deviceWindowsInstance: ReturnType<typeof createDeviceWindows> | null = null
 /** Device windows (tickets, the signed-in redirect, release on close), bound to the managed install. */
+/**
+ * Shuts down a simulator/emulator Tapflow runs now (Resources ▸ Shut down, e.g. one with a leaking process).
+ * Only a device among the live Tapflow roots of `table`; Tapflow boots it again on the next mobile test.
+ */
+export async function shutdownTapflowDevice(table: readonly ProcessRow[], deviceId: string): Promise<{ ok: true; name: string } | { ok: false; status: number; error: string }> {
+  const device = tapflowRoots(table).find((root) => root.kind === 'device' && root.deviceId?.toUpperCase() === deviceId.toUpperCase())
+  if (!device?.deviceId) return { ok: false, status: 404, error: 'No simulator or emulator with that id is running under Tapflow.' }
+  const platform = device.deviceId.startsWith('avd:') ? 'android' as const : 'ios' as const
+  await tapflowDeviceWindows().shutdownNow({ deviceId: device.deviceId, platform, name: device.label, sessionId: '', buildId: 0 })
+  return { ok: true, name: device.label }
+}
+
 export function tapflowDeviceWindows(): ReturnType<typeof createDeviceWindows> {
   deviceWindowsInstance ??= createDeviceWindows({
     secretsDir: tapflowPaths().secretsDir,

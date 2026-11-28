@@ -159,15 +159,31 @@ describe('tapflowResourceRoots', () => {
 })
 
 describe('device memory as physical footprint', () => {
-  it('parses top MEM values in every unit, ignoring the header and malformed rows', async () => {
+  it('parses top MEM and CMPRS values in every unit, ignoring the header and malformed rows', async () => {
     const { parseTopMemory } = await import('../domain')
-    const out = parseTopMemory(['Processes: 900 total', 'PID    MEM', '15131  30M', '81165  8110M+', '1667   1.5G-', '42     512K', '7      100B', 'nonsense line', ''].join('\n'))
-    expect(out.get(15131)).toBe(30 * 1024 ** 2)
-    expect(out.get(81165)).toBe(8110 * 1024 ** 2)
-    expect(out.get(1667)).toBe(Math.round(1.5 * 1024 ** 3))
-    expect(out.get(42)).toBe(512 * 1024)
-    expect(out.get(7)).toBe(100)
+    const out = parseTopMemory(['Processes: 900 total', 'PID    MEM   CMPRS', '15131  30M   0B', '81165  8110M+ 12M', '1667   1.5G-  1G', '42     512K', '7      100B  2K', 'nonsense line', ''].join('\n'))
+    expect(out.get(15131)).toEqual({ footprint: 30 * 1024 ** 2, compressed: 0 })
+    expect(out.get(81165)).toEqual({ footprint: 8110 * 1024 ** 2, compressed: 12 * 1024 ** 2 })
+    expect(out.get(1667)).toEqual({ footprint: Math.round(1.5 * 1024 ** 3), compressed: 1024 ** 3 })
+    // Without CMPRS (older output): nothing known compressed. Never more compressed than the footprint.
+    expect(out.get(42)).toEqual({ footprint: 512 * 1024, compressed: 0 })
+    expect(out.get(7)).toEqual({ footprint: 100, compressed: 100 })
     expect(out.size).toBe(5)
+  })
+
+  it('[spec:mobile-device-testing/mission-resources] reports a leaking simulator process by what it holds, in RAM and in swap', async () => {
+    const { runawayProcess, memoryNotes } = await import('../../terminals/domain/mission-resources')
+    const GB = 1024 ** 3
+    const tree = [
+      { pid: 1, ppid: 0, cpuPercent: 0, rssBytes: 25 * 1024 ** 2, swappedBytes: 28 * GB, command: '/Library/Developer/CoreSimulator/Volumes/iOS_23E244/RuntimeRoot/Applications/Spotlight.app/Spotlight -x' },
+      { pid: 2, ppid: 1, cpuPercent: 0, rssBytes: 4.5 * GB, swappedBytes: 0.3 * GB, command: '/opt/android/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd tapflow-compact' },
+      { pid: 3, ppid: 1, cpuPercent: 0, rssBytes: 9 * GB, command: 'node server.js' },
+    ]
+    expect(runawayProcess(tree)).toEqual({ pid: 1, name: 'Spotlight', bytes: 25 * 1024 ** 2, swappedBytes: 28 * GB })
+    // An emulator's VM is big but mostly in RAM; processes without a known swapped part are never judged.
+    expect(runawayProcess(tree.slice(1))).toBeNull()
+    expect(memoryNotes(tree)).toMatchObject({ swappedBytes: 28.3 * GB })
+    expect(memoryNotes([tree[2]!])).toEqual({})
   })
 
   it('collects the whole tree of each device root and never the service', async () => {

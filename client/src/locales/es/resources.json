@@ -160,5 +160,14 @@
     "deleteSelected_other": "Eliminar {{count}} carpetas",
     "result": "{{deleted}} eliminadas, {{kept}} sin eliminar."
   },
-  "cpuShareHint": "De todo el Mac ({{cores}} núcleos): 100 % es todos los núcleos ocupados."
+  "cpuShareHint": "De todo el Mac ({{cores}} núcleos): 100 % es todos los núcleos ocupados.",
+  "memoryNotice": {
+    "swapped": "{{size}} en swap",
+    "inRamHint": "Memoria en RAM. La memoria que un simulador tiene comprimida o en swap se muestra aparte.",
+    "runaway": "{{process}} dentro de este dispositivo ocupa {{size}} ({{swapped}} en swap): casi seguro una fuga de memoria del simulador. Apagar el dispositivo la libera.",
+    "shutDown": "Apagar",
+    "shutDownLabel": "Apagar {{device}}",
+    "done": "{{device}} se está apagando. Se vuelve a encender la próxima vez que pruebes la app.",
+    "failed": "No se pudo apagar el dispositivo. Vuelve a intentarlo o ciérralo desde Simulator."
+  }
 }

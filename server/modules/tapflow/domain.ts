@@ -250,13 +250,24 @@ export function deviceTreePids(table: readonly ProcessRow[], roots: readonly Tap
 
 const MEMORY_UNITS: Record<string, number> = { B: 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3, T: 1024 ** 4 }
 
-/** macOS `top -l 1 -stats pid,mem` rows (`MEM` is the physical footprint, e.g. `30M`, `2230M+`, `1.2G`, `512K`). */
-export function parseTopMemory(output: string): Map<number, number> {
-  const out = new Map<number, number>()
+/** A process's memory as macOS charges it: its physical footprint, and how much of it is compressed or swapped out. */
+export interface ProcessMemory { footprint: number; compressed: number }
+
+/**
+ * macOS `top -l 1 -stats pid,mem,cmprs` rows. `MEM` is the physical footprint (`30M`, `2230M+`, `1.2G`,
+ * `512K`); `CMPRS` the part of it the compressor holds, in RAM compressed or swapped to disk. A leaking
+ * process can have a footprint larger than the machine's RAM (a simulator's Spotlight reached 28 GB on a
+ * 16 GB Mac, all of it in swap), so the RAM it takes is the footprint minus that part.
+ */
+export function parseTopMemory(output: string): Map<number, ProcessMemory> {
+  const out = new Map<number, ProcessMemory>()
+  const bytes = (value: string, unit: string) => Math.round(Number(value) * MEMORY_UNITS[unit]!)
   for (const line of output.split('\n')) {
-    const match = /^\s*(\d+)\s+([\d.]+)([BKMGT])[+-]?\s*$/.exec(line)
+    const match = /^\s*(\d+)\s+([\d.]+)([BKMGT])[+-]?(?:\s+([\d.]+)([BKMGT])[+-]?)?\s*$/.exec(line)
     if (!match) continue
-    out.set(Number(match[1]), Math.round(Number(match[2]) * MEMORY_UNITS[match[3]!]!))
+    const footprint = bytes(match[2]!, match[3]!)
+    const compressed = match[4] ? Math.min(footprint, bytes(match[4], match[5]!)) : 0
+    out.set(Number(match[1]), { footprint, compressed })
   }
   return out
 }

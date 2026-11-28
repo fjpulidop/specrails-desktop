@@ -112,7 +112,11 @@ A run started from a mission (its agent, or its delivery card) SHALL appear in t
 - **THEN** the entry is there with its full log and its outcome
 
 ### Requirement: Mission resources
-A mission's Resources SHALL include the device its mobile tests launched while it runs, the build of a run in progress and the Tapflow service, each with CPU and memory (simulators by physical footprint), and the mission's resource history SHALL be recorded while a run is in progress.
+A mission's Resources SHALL include the device its mobile tests launched while it runs, the build of a run in progress and the Tapflow service, each with CPU and memory (simulators by physical footprint), and the mission's resource history SHALL be recorded while a run is in progress. A device's memory SHALL count only what is in RAM, with its compressed or swapped part shown apart, so no total exceeds the machine's memory. A device process holding far more memory than it should (2 GB or more out of RAM, or an 8 GB footprint) SHALL be flagged with its name and sizes, and the app and mission Resources SHALL offer to shut that device down (it boots again on the next test).
+
+#### Scenario: Leaking simulator process
+- **WHEN** a booted simulator's Spotlight holds 28 GB, almost all of it in swap, on a 16 GB Mac
+- **THEN** Resources shows the device's RAM in the total and 28 GB in swap apart, flags Spotlight as leaking, and Shut down turns the simulator off
 
 #### Scenario: Device running
 - **WHEN** the mission's run launched the app on a simulator that is still booted
