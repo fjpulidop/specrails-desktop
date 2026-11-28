@@ -176,13 +176,14 @@ describe('device memory as physical footprint', () => {
     const GB = 1024 ** 3
     const tree = [
       { pid: 1, ppid: 0, cpuPercent: 0, rssBytes: 25 * 1024 ** 2, swappedBytes: 28 * GB, command: '/Library/Developer/CoreSimulator/Volumes/iOS_23E244/RuntimeRoot/Applications/Spotlight.app/Spotlight -x' },
-      { pid: 2, ppid: 1, cpuPercent: 0, rssBytes: 4.5 * GB, swappedBytes: 0.3 * GB, command: '/opt/android/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd tapflow-compact' },
+      // An idle emulator's VM paged out by macOS (measured: 4 GB in swap): its guest RAM, not a leak.
+      { pid: 2, ppid: 1, cpuPercent: 0, rssBytes: 0.85 * GB, swappedBytes: 4 * GB, command: '/opt/android/emulator/qemu/darwin-aarch64-headless/qemu-system-aarch64-headless -avd tapflow-compact' },
       { pid: 3, ppid: 1, cpuPercent: 0, rssBytes: 9 * GB, command: 'node server.js' },
     ]
     expect(runawayProcess(tree)).toEqual({ pid: 1, name: 'Spotlight', bytes: 25 * 1024 ** 2, swappedBytes: 28 * GB })
     // An emulator's VM is big but mostly in RAM; processes without a known swapped part are never judged.
     expect(runawayProcess(tree.slice(1))).toBeNull()
-    expect(memoryNotes(tree)).toMatchObject({ swappedBytes: 28.3 * GB })
+    expect(memoryNotes(tree)).toMatchObject({ swappedBytes: 32 * GB })
     expect(memoryNotes([tree[2]!])).toEqual({})
   })
 

@@ -151,8 +151,9 @@ export interface RunawayProcess { pid: number; name: string; bytes: number; swap
 
 /**
  * Memory a process allocated and no longer touches (compressed or swapped) beyond which it is leaking, and a
- * footprint no simulator or emulator process needs. A leaking simulator Spotlight held 28 GB, all swapped;
- * an emulator's VM (~5 GB, mostly in RAM) stays under both.
+ * footprint no simulator or emulator process needs. A leaking simulator Spotlight held 28 GB, all swapped.
+ * An Android emulator's VM process is never judged: its footprint is the guest's RAM, and an idle one is
+ * paged out by macOS (4 GB of `qemu-system-aarch64-headless` in swap is normal).
  */
 export const RUNAWAY_SWAPPED_BYTES = 2 * 1024 ** 3
 export const RUNAWAY_FOOTPRINT_BYTES = 8 * 1024 ** 3
@@ -163,11 +164,14 @@ export function processName(command: string): string {
   return executable.split('/').pop()!.slice(0, 80)
 }
 
+/** An emulator's virtual machine: its memory is the guest's RAM, not a leak. */
+const EMULATOR_VM = /^(qemu-system|emulator)/
+
 /** The biggest process of a tree past either threshold, or null. Only processes with a known swapped part. */
 export function runawayProcess(tree: readonly ProcessSample[]): RunawayProcess | null {
   let worst: RunawayProcess | null = null
   for (const s of tree) {
-    if (s.swappedBytes === undefined) continue
+    if (s.swappedBytes === undefined || EMULATOR_VM.test(processName(s.command))) continue
     const total = s.rssBytes + s.swappedBytes
     if (s.swappedBytes < RUNAWAY_SWAPPED_BYTES && total < RUNAWAY_FOOTPRINT_BYTES) continue
     if (!worst || total > worst.bytes + worst.swappedBytes) worst = { pid: s.pid, name: processName(s.command), bytes: s.rssBytes, swappedBytes: s.swappedBytes }
