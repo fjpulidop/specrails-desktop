@@ -169,5 +169,15 @@
     "shutDownLabel": "Éteindre {{device}}",
     "done": "{{device}} s'éteint. Il redémarre la prochaine fois que vous testez l'app.",
     "failed": "Impossible d'éteindre l'appareil. Réessayez, ou fermez-le depuis Simulator."
+  },
+  "devices": {
+    "title": "Appareils en marche",
+    "description": "Simulateurs et émulateurs que Tapflow exécute, quel que soit celui qui les a lancés.",
+    "openList_one": "{{count}} appareil en marche : ouvrir ou éteindre",
+    "openList_other": "{{count}} appareils en marche : ouvrir ou éteindre",
+    "open": "Ouvrir",
+    "openLabel": "Ouvrir {{device}}",
+    "opened": "Ouverture dans sa fenêtre…",
+    "failed": "Impossible. Réessayez."
   }
 }

@@ -24,6 +24,8 @@ export interface AppResourceRoot {
   runId?: string
   /** A simulator/emulator: its Tapflow id (simulator UDID or `avd:<name>`), for Shut down. */
   deviceId?: string
+  /** The Test in Mobile Device that last launched an app on it (Open), when one did. */
+  open?: { projectId: string; runId: string; platform: 'ios' | 'android' }
 }
 
 export interface AppResourceItem {
@@ -35,6 +37,8 @@ export interface AppResourceItem {
   runId?: string
   /** A simulator/emulator: its Tapflow id, for Shut down. */
   deviceId?: string
+  /** The Test in Mobile Device that last launched an app on it (Open), when one did. */
+  open?: { projectId: string; runId: string; platform: 'ios' | 'android' }
   cpuPercent: number
   /** Memory in RAM. */
   memoryBytes: number

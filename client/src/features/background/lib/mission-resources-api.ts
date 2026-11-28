@@ -18,6 +18,8 @@ export interface MissionResourceEntry {
   runaway?: RunawayProcess
   /** A simulator/emulator (`mobile-device`): its Tapflow id, for Shut down. */
   deviceId?: string
+  /** The mission's run that launched an app on this device: Open shows it again. */
+  openRunId?: string
   processCount: number
 }
 

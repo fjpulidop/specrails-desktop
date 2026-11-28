@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Activity, FolderOpen, Loader2 } from 'lucide-react'
 import { Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts'
 import { MemoryNotice, useSwappedLabel } from './MemoryNotice'
+import { DeviceActions } from './DeviceActions'
 import { startWorktreeScan, type MissionResourcesSnapshot } from '../lib/mission-resources-api'
 import { summarizeHistory, type ResourceSample } from '../lib/mission-resource-history'
 import { formatBytes } from '../lib/format-bytes'
@@ -125,7 +126,10 @@ export function MissionResourcesPanel({ projectId, chatId, snapshot, samples, er
                       <div className="w-16 text-right tabular-nums">{entry.cpuPercent.toFixed(1)}%</div>
                       <div className="w-20 text-right tabular-nums">{formatBytes(entry.memoryBytes)}</div>
                     </div>
-                    {entry.runaway && <MemoryNotice runaway={entry.runaway} deviceId={entry.deviceId} device={label} />}
+                    {/* Read-only view: the leak is shown and the device can be opened; Shut down lives in the app's Resources. */}
+                    {entry.runaway && <MemoryNotice runaway={entry.runaway} device={label} />}
+                    {entry.kind === 'mobile-device' && entry.deviceId && <DeviceActions device={label} showShutDown={false}
+                      open={entry.openRunId ? { projectId, runId: entry.openRunId, platform: entry.deviceId.startsWith('avd:') ? 'android' : 'ios' } : undefined} />}
                   </li>
                 })}
               </ul>}

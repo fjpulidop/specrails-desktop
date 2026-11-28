@@ -48,11 +48,11 @@ export function tapflowRoots(table: readonly ProcessRow[]): TapflowResourceRoot[
  * What a mission's Resources shows of Tapflow: the devices its mobile tests launched (matched by Tapflow
  * id, while they run), the build of a run in progress, and the Tapflow service while either is there.
  */
-export function missionTapflowRoots(db: DbInstance, conversationId: string, table: readonly ProcessRow[]): Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number; deviceId?: string }> {
+export function missionTapflowRoots(db: DbInstance, conversationId: string, table: readonly ProcessRow[]): Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number; deviceId?: string; openRunId?: string }> {
   const runs = createMobileRunsStore(db).listForConversation(conversationId)
   if (!runs.length) return []
   const wanted = new Set<string>()
-  const roots: Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number; deviceId?: string }> = []
+  const roots: Array<{ id: string; kind: 'mobile-device' | 'mobile-build' | 'tapflow-service'; label: string; pid: number; deviceId?: string; openRunId?: string }> = []
   for (const run of runs) {
     for (const device of Array.isArray(run.result?.devices) ? run.result.devices as Array<{ id?: unknown }> : []) if (typeof device.id === 'string') wanted.add(device.id.toUpperCase())
     if (run.state !== 'running') continue
@@ -62,7 +62,12 @@ export function missionTapflowRoots(db: DbInstance, conversationId: string, tabl
   }
   const live = tapflowRoots(table)
   const devices = live.filter((root) => root.kind === 'device' && root.deviceId && wanted.has(root.deviceId.toUpperCase()))
-  for (const device of devices) roots.unshift({ id: `mobile-device:${device.deviceId}`, kind: 'mobile-device', label: device.label, pid: device.pid, deviceId: device.deviceId })
+  // The mission's latest launched run on each device (runs are newest first): Open shows that app.
+  const launchedOn = (deviceId: string) => runs.find((run) => run.state === 'launched' && (Array.isArray(run.result?.devices) ? run.result.devices as Array<{ id?: unknown }> : []).some((d) => typeof d.id === 'string' && d.id.toUpperCase() === deviceId.toUpperCase()))?.runId
+  for (const device of devices) {
+    const openRunId = launchedOn(device.deviceId!)
+    roots.unshift({ id: `mobile-device:${device.deviceId}`, kind: 'mobile-device', label: device.label, pid: device.pid, deviceId: device.deviceId, ...(openRunId ? { openRunId } : {}) })
+  }
   const service = live.find((root) => root.kind === 'service')
   if (service && roots.length) roots.push({ id: 'tapflow-service', kind: 'tapflow-service', label: service.label, pid: service.pid })
   return roots
@@ -154,6 +159,31 @@ export const mobileOfferEnv: MobileOfferEnv = {
 
 let deviceWindowsInstance: ReturnType<typeof createDeviceWindows> | null = null
 /** Device windows (tickets, the signed-in redirect, release on close), bound to the managed install. */
+/** The Test in Mobile Device that last launched an app on a device, to open it again (Resources ▸ Open). */
+export interface DeviceOpenRun { projectId: string; runId: string; platform: 'ios' | 'android' }
+
+/**
+ * The latest launched run, among the given projects, that put an app on `deviceId` (simulator UDID or
+ * `avd:<name>`), or null when no mobile test of Specrails used that device.
+ */
+export function latestRunOnDevice(projects: ReadonlyArray<{ projectId: string; db: DbInstance }>, deviceId: string): DeviceOpenRun | null {
+  const wanted = deviceId.toUpperCase()
+  let best: (DeviceOpenRun & { at: string }) | null = null
+  for (const { projectId, db } of projects) {
+    let rows: Array<{ run_id: string; result: string | null; updated_at: string }> = []
+    try { rows = db.prepare("SELECT run_id, result, updated_at FROM mobile_test_runs WHERE state = 'launched' ORDER BY updated_at DESC LIMIT 50").all() as typeof rows } catch { continue }
+    for (const row of rows) {
+      let devices: Array<{ id?: unknown; platform?: unknown }> = []
+      try { devices = (JSON.parse(row.result ?? '{}') as { devices?: typeof devices }).devices ?? [] } catch { continue }
+      const device = devices.find((d) => typeof d.id === 'string' && d.id.toUpperCase() === wanted && (d.platform === 'ios' || d.platform === 'android'))
+      if (!device) continue
+      if (!best || row.updated_at > best.at) best = { projectId, runId: row.run_id, platform: device.platform as 'ios' | 'android', at: row.updated_at }
+      break
+    }
+  }
+  return best ? { projectId: best.projectId, runId: best.runId, platform: best.platform } : null
+}
+
 /**
  * Shuts down a simulator/emulator Tapflow runs now (Resources ▸ Shut down, e.g. one with a leaking process).
  * Only a device among the live Tapflow roots of `table`; Tapflow boots it again on the next mobile test.

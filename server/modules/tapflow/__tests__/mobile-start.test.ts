@@ -10,7 +10,7 @@ import { mobileTestOptions, mobileTestRunView, startMobileTest, type MobileOffer
 import { createMobileRunsStore } from '../adapters/mobile-runs-store'
 import { finishMobileRun, mobileRunPid } from '../adapters/mobile-run-process'
 import { listBackgroundProcesses } from '../../../transient-children'
-import { missionTapflowRoots } from '../runtime'
+import { latestRunOnDevice, missionTapflowRoots } from '../runtime'
 
 const upserts = vi.hoisted(() => [] as Array<{ conversationId: string; row: Record<string, unknown>; key: string }>)
 vi.mock('../../missions/runtime/agent-chat-registry', () => ({
@@ -171,8 +171,29 @@ describe('starting Test in Mobile Device by hand', () => {
     createMobileRunsStore(c.db).finish(runId, 'launched', { summary: 'iOS on iPhone 17 Pro', devices: [{ platform: 'ios', id: UDID, name: 'iPhone 17 Pro' }] })
     finishMobileRun(runId, 'exited')
     expect(missionTapflowRoots(c.db, 'mission-1', table).map((root) => [root.kind, root.pid])).toEqual([['mobile-device', 200], ['tapflow-service', 100]])
+    // Open shows the app this run launched there.
+    expect(missionTapflowRoots(c.db, 'mission-1', table)[0]).toMatchObject({ deviceId: UDID, openRunId: runId })
     expect(missionTapflowRoots(c.db, 'other-mission', table)).toEqual([])
     finish()
+  })
+
+  it('[spec:mobile-device-testing/open-any-device] finds the latest run that launched an app on a device, across projects', () => {
+    const UDID = 'D656F70B-FFE8-46C9-83BE-D1FBC13B8779'
+    const a = initDb(':memory:'), b = initDb(':memory:')
+    const launch = (db: typeof a, runId: string, devices: unknown[], at: string) => {
+      const store = createMobileRunsStore(db)
+      store.create({ runId, projectId: 'x', platforms: ['ios'], targetPath: '/x', targetKind: 'checkout', deliveryId: null, conversationId: null })
+      store.finish(runId, 'launched', { devices })
+      db.prepare('UPDATE mobile_test_runs SET updated_at = ? WHERE run_id = ?').run(at, runId)
+    }
+    launch(a, 'old', [{ platform: 'ios', id: UDID }], '2026-11-28T10:00:00Z')
+    launch(b, 'new', [{ platform: 'ios', id: UDID.toLowerCase() }], '2026-11-28T12:00:00Z')
+    launch(b, 'android', [{ platform: 'android', id: 'avd:tapflow-phone' }], '2026-11-28T13:00:00Z')
+    const projects = [{ projectId: 'pa', db: a }, { projectId: 'pb', db: b }]
+    expect(latestRunOnDevice(projects, UDID)).toEqual({ projectId: 'pb', runId: 'new', platform: 'ios' })
+    expect(latestRunOnDevice(projects, 'avd:tapflow-phone')).toEqual({ projectId: 'pb', runId: 'android', platform: 'android' })
+    // A device no mobile test of Specrails used: nothing to open.
+    expect(latestRunOnDevice(projects, 'AAAAAAAA-0000-0000-0000-000000000000')).toBeNull()
   })
 
   it('offers the checkout apps, the current branch, local branches and Tapflow devices', async () => {

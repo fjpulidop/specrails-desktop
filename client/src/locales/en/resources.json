@@ -169,5 +169,15 @@
     "shutDownLabel": "Shut down {{device}}",
     "done": "{{device}} is shutting down. It starts again the next time you test the app.",
     "failed": "Could not shut the device down. Try again, or close it from Simulator."
+  },
+  "devices": {
+    "title": "Running devices",
+    "description": "Simulators and emulators Tapflow runs, whoever started them.",
+    "openList_one": "{{count}} device running: open or shut down",
+    "openList_other": "{{count}} devices running: open or shut down",
+    "open": "Open",
+    "openLabel": "Open {{device}}",
+    "opened": "Opening in its window…",
+    "failed": "Could not do it. Try again."
   }
 }

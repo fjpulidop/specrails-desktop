@@ -169,5 +169,15 @@
     "shutDownLabel": "Spegni {{device}}",
     "done": "{{device}} si sta spegnendo. Si riaccende la prossima volta che provi l'app.",
     "failed": "Impossibile spegnere il dispositivo. Riprova, o chiudilo da Simulator."
+  },
+  "devices": {
+    "title": "Dispositivi in esecuzione",
+    "description": "Simulatori ed emulatori che Tapflow esegue, chiunque li abbia avviati.",
+    "openList_one": "{{count}} dispositivo in esecuzione: apri o spegni",
+    "openList_other": "{{count}} dispositivi in esecuzione: apri o spegni",
+    "open": "Apri",
+    "openLabel": "Apri {{device}}",
+    "opened": "Apertura nella sua finestra…",
+    "failed": "Non è stato possibile. Riprova."
   }
 }

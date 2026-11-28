@@ -169,5 +169,15 @@
     "shutDownLabel": "{{device}} を停止",
     "done": "{{device}} を停止しています。次にアプリをテストするときに再び起動します。",
     "failed": "デバイスを停止できませんでした。もう一度試すか、Simulator から閉じてください。"
+  },
+  "devices": {
+    "title": "実行中のデバイス",
+    "description": "Tapflow が実行しているシミュレーターとエミュレーター(起動元を問わず)。",
+    "openList_one": "実行中のデバイス {{count}} 台: 開く・停止",
+    "openList_other": "実行中のデバイス {{count}} 台: 開く・停止",
+    "open": "開く",
+    "openLabel": "{{device}} を開く",
+    "opened": "ウィンドウで開いています…",
+    "failed": "できませんでした。もう一度お試しください。"
   }
 }

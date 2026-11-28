@@ -112,7 +112,7 @@ A run started from a mission (its agent, or its delivery card) SHALL appear in t
 - **THEN** the entry is there with its full log and its outcome
 
 ### Requirement: Mission resources
-A mission's Resources SHALL include the device its mobile tests launched while it runs, the build of a run in progress and the Tapflow service, each with CPU and memory (simulators by physical footprint), and the mission's resource history SHALL be recorded while a run is in progress. A device's memory SHALL count only what is in RAM, with its compressed or swapped part shown apart, so no total exceeds the machine's memory. A device process holding far more memory than it should (2 GB or more out of RAM, or an 8 GB footprint; never an emulator's virtual machine, whose memory is the guest's RAM) SHALL be flagged with its name and sizes, and the app and mission Resources SHALL offer to shut that device down (it boots again on the next test).
+A mission's Resources SHALL include the device its mobile tests launched while it runs, the build of a run in progress and the Tapflow service, each with CPU and memory (simulators by physical footprint), and the mission's resource history SHALL be recorded while a run is in progress. A device's memory SHALL count only what is in RAM, with its compressed or swapped part shown apart, so no total exceeds the machine's memory. A device process holding far more memory than it should (2 GB or more out of RAM, or an 8 GB footprint; never an emulator's virtual machine, whose memory is the guest's RAM) SHALL be flagged with its name and sizes, and the app's Resources SHALL offer to shut that device down (it boots again on the next test); the mission's Resources, read-only, shows the warning without that action.
 
 #### Scenario: Leaking simulator process
 - **WHEN** a booted simulator's Spotlight holds 28 GB, almost all of it in swap, on a 16 GB Mac
@@ -121,6 +121,13 @@ A mission's Resources SHALL include the device its mobile tests launched while i
 #### Scenario: Device running
 - **WHEN** the mission's run launched the app on a simulator that is still booted
 - **THEN** the mission's Resources lists that simulator by name and the Tapflow service, and not other simulators
+
+### Requirement: Open any device
+Every simulator or emulator Tapflow runs SHALL be openable by the person, whoever launched it (a mission, a loop, an MCP client): the app's Resources and a status-bar chip, shown only while a device runs, SHALL list each device with Open (its window, with the app the latest Test in Mobile Device launched on it) and Shut down; the mission's Resources SHALL offer Open for the mission's device. A device no mobile test of Specrails used SHALL offer Shut down only.
+
+#### Scenario: Run started elsewhere
+- **WHEN** an MCP client launched the app on the iPhone 17 Pro and the person has no card for it
+- **THEN** the status bar shows one running device, and Open shows that app in its device window
 
 ### Requirement: Mission run card
 A run a mission's agent started SHALL show in the mission as the same card as the delivery offer (building → running on <device> with Open <device> | failed with the reason, no Retry), and the device window SHALL open by itself once the run the person asked for is running: once per run, and only for a launch that just happened.

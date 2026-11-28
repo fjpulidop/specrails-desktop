@@ -169,5 +169,15 @@
     "shutDownLabel": "关闭 {{device}}",
     "done": "{{device}} 正在关闭。下次测试应用时会重新启动。",
     "failed": "无法关闭设备。请重试，或在 Simulator 中关闭它。"
+  },
+  "devices": {
+    "title": "运行中的设备",
+    "description": "Tapflow 运行的模拟器，无论由谁启动。",
+    "openList_one": "{{count}} 台设备运行中：打开或关闭",
+    "openList_other": "{{count}} 台设备运行中：打开或关闭",
+    "open": "打开",
+    "openLabel": "打开 {{device}}",
+    "opened": "正在其窗口中打开…",
+    "failed": "操作失败。请重试。"
   }
 }

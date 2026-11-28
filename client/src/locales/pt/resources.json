@@ -169,5 +169,15 @@
     "shutDownLabel": "Desligar {{device}}",
     "done": "{{device}} está a desligar. Volta a ligar da próxima vez que testares a app.",
     "failed": "Não foi possível desligar o dispositivo. Tenta outra vez, ou fecha-o no Simulator."
+  },
+  "devices": {
+    "title": "Dispositivos em execução",
+    "description": "Simuladores e emuladores que o Tapflow executa, seja quem for que os lançou.",
+    "openList_one": "{{count}} dispositivo em execução: abrir ou desligar",
+    "openList_other": "{{count}} dispositivos em execução: abrir ou desligar",
+    "open": "Abrir",
+    "openLabel": "Abrir {{device}}",
+    "opened": "A abrir na sua janela…",
+    "failed": "Não foi possível. Tenta outra vez."
   }
 }

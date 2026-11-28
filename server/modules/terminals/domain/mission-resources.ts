@@ -27,6 +27,8 @@ export interface MissionResourceRoot {
   pid: number
   /** A simulator/emulator: its Tapflow id. */
   deviceId?: string
+  /** The mission's run that launched an app on this device (Open). */
+  openRunId?: string
 }
 
 export interface MissionResourceEntry {
@@ -44,6 +46,8 @@ export interface MissionResourceEntry {
   runaway?: RunawayProcess
   /** A simulator/emulator: its Tapflow id (`mobile-device`), for Shut down. */
   deviceId?: string
+  /** The mission's run that launched an app on this device: Open shows it again. */
+  openRunId?: string
   processCount: number
 }
 
@@ -210,6 +214,7 @@ export function measureRoots(samples: ProcessSample[], roots: MissionResourceRoo
       memoryBytes: tree.reduce((sum, s) => sum + s.rssBytes, 0),
       ...memoryNotes(tree),
       ...(root.deviceId ? { deviceId: root.deviceId } : {}),
+      ...(root.openRunId ? { openRunId: root.openRunId } : {}),
       processCount: tree.length,
     }
   })

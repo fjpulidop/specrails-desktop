@@ -169,5 +169,15 @@
     "shutDownLabel": "{{device}} herunterfahren",
     "done": "{{device}} wird heruntergefahren. Es startet beim nächsten Test der App erneut.",
     "failed": "Das Gerät konnte nicht heruntergefahren werden. Versuche es erneut oder schließe es im Simulator."
+  },
+  "devices": {
+    "title": "Laufende Geräte",
+    "description": "Simulatoren und Emulatoren, die Tapflow ausführt, egal wer sie gestartet hat.",
+    "openList_one": "{{count}} Gerät läuft: öffnen oder herunterfahren",
+    "openList_other": "{{count}} Geräte laufen: öffnen oder herunterfahren",
+    "open": "Öffnen",
+    "openLabel": "{{device}} öffnen",
+    "opened": "Wird in seinem Fenster geöffnet…",
+    "failed": "Hat nicht geklappt. Versuche es erneut."
   }
 }

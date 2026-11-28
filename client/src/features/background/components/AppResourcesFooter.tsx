@@ -13,6 +13,7 @@ import type { AppResourceCategory, AppResourceCategoryId, AppResourceItem, AppRe
 import type { ResourceSample } from '../lib/mission-resources-api'
 import { ServerResponsiveness } from '../../diagnostics/components/ServerResponsiveness'
 import { MemoryNotice, useSwappedLabel } from './MemoryNotice'
+import { DeviceActions } from './DeviceActions'
 
 const CATEGORY_STYLE: Record<AppResourceCategoryId, { icon: ComponentType<{ className?: string }>; bar: string }> = {
   missions: { icon: Bot, bar: 'bg-accent-primary' },
@@ -68,6 +69,7 @@ function ItemRow({ item }: { item: AppResourceItem }) {
     </div>
     {swapped && <div className="num pr-[5.5rem] text-right text-muted-foreground">{swapped}</div>}
     {item.runaway && <MemoryNotice runaway={item.runaway} deviceId={item.deviceId} device={label} />}
+    {item.deviceId && <DeviceActions device={label} deviceId={item.deviceId} open={item.open} showShutDown={!item.runaway} />}
   </li>
 }
 
@@ -158,6 +160,38 @@ export function workProcessCount(snapshot: AppResourcesSnapshot | null): number 
   return snapshot.categories.filter(category => category.id !== 'server').reduce((sum, category) => sum + category.processCount, 0)
 }
 
+/** The simulators/emulators Tapflow runs now (each with its Open and Shut down), from a snapshot. */
+export function runningDevices(snapshot: AppResourcesSnapshot | null): AppResourceItem[] {
+  if (!snapshot?.supported) return []
+  return snapshot.categories.find(category => category.id === 'tapflow')?.items.filter(item => item.deviceId) ?? []
+}
+
+/**
+ * Status-bar chip while a simulator/emulator runs (only then): how many, and on hover each one with Open
+ * and Shut down, so a device someone else launched (a loop, an MCP client) can always be shown or stopped.
+ */
+function DevicesIndicator({ devices }: { devices: AppResourceItem[] }) {
+  const { t } = useTranslation('resources')
+  if (!devices.length) return null
+  return <HoverPopover label={t('devices.title')} description={t('devices.description')} testId="devices-popover" width={320}
+    trigger={<button type="button" data-testid="devices-trigger" aria-label={t('devices.openList', { count: devices.length })} title={t('devices.title')}
+      className="flex h-6 items-center gap-1.5 rounded px-2 text-label hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-ring">
+      <Smartphone className="h-3.5 w-3.5 shrink-0 text-foreground" aria-hidden />
+      <span className="num">{devices.length}</span>
+    </button>}>
+    <ul className="space-y-2" data-testid="devices-list">
+      {devices.map(device => <li key={device.deviceId} className="text-caption">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-foreground" title={device.label}>{device.label}</span>
+          <span className="num shrink-0 text-muted-foreground">{formatBytes(device.memoryBytes)}</span>
+        </div>
+        {device.runaway && <MemoryNotice runaway={device.runaway} deviceId={device.deviceId} device={device.label} />}
+        <DeviceActions device={device.label} deviceId={device.deviceId} open={device.open} showShutDown={!device.runaway} />
+      </li>)}
+    </ul>
+  </HoverPopover>
+}
+
 /** Persistent status-bar control with a process count when measured. Hover or click opens
  * the memory and CPU breakdown and enables fast polling. `extra` renders at the end of the popover. */
 export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
@@ -166,7 +200,7 @@ export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
   const { snapshot, error } = useAppResources(open)
   const { snapshot: ports } = useRunPorts(open)
   const count = snapshot?.supported && !error ? workProcessCount(snapshot) : null
-  return <HoverPopover label={t('title')} description={t('subtitle')} testId="app-resources-popover" width={384} onOpenChange={setOpen}
+  return <><DevicesIndicator devices={runningDevices(snapshot)} /><HoverPopover label={t('title')} description={t('subtitle')} testId="app-resources-popover" width={384} onOpenChange={setOpen}
     trigger={<button type="button" data-testid="app-resources-trigger"
       aria-label={count === null ? t('title') : t('openWithSummary', { count })} title={t('title')}
       className="flex h-6 items-center gap-1.5 rounded px-2 text-label hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-ring">
@@ -175,5 +209,5 @@ export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
     </button>}>
     <AppResourcesPanel snapshot={snapshot} error={error} open={open} ports={ports} />
     {extra}
-  </HoverPopover>
+  </HoverPopover></>
 }

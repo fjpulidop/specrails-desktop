@@ -12,7 +12,7 @@ import { attributeListeners, type AttributedListener, type RunPortLease } from '
 import { listeningPorts, type ListenerReader } from './modules/terminals/runtime/listening-ports'
 import { runPortLeases } from './modules/terminals/runtime/run-port-leases'
 import { listRailWorktrees } from './modules/delivery/runtime/rail-worktrees-store'
-import { mobileBuildRoots, shutdownTapflowDevice, tapflowRoots, withDeviceFootprints } from './modules/tapflow'
+import { latestRunOnDevice, mobileBuildRoots, shutdownTapflowDevice, tapflowRoots, withDeviceFootprints } from './modules/tapflow'
 import fs from 'node:fs'
 
 type Registry = Pick<ProjectRegistry, 'listContexts' | 'getProjectRow' | 'desktopDb'>
@@ -74,7 +74,11 @@ export function listAppResourceRoots(registry: Registry, table: ProcessSample[])
   // Tapflow (supervised or the person's own) and its booted devices; nothing when no Tapflow runs.
   // The build of a mobile test in progress, then the devices and the service.
   for (const build of mobileBuildRoots()) roots.push({ category: 'tapflow', label: 'Mobile build', pid: build.pid })
-  for (const root of tapflowRoots(table)) roots.push({ category: 'tapflow', label: root.label, pid: root.pid, ...(root.deviceId ? { deviceId: root.deviceId } : {}) })
+  const projects = registry.listContexts().map((c) => ({ projectId: c.project.id, db: c.db }))
+  for (const root of tapflowRoots(table)) {
+    const open = root.deviceId ? latestRunOnDevice(projects, root.deviceId) : null
+    roots.push({ category: 'tapflow', label: root.label, pid: root.pid, ...(root.deviceId ? { deviceId: root.deviceId } : {}), ...(open ? { open } : {}) })
+  }
   return roots
 }
 
