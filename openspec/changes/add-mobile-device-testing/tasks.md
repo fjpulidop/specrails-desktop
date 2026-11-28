@@ -41,3 +41,4 @@
 - [x] 7.2 Detect the Kotlin Multiplatform wizard's `libs.plugins.androidApplication` alias
 - [x] 7.3 MCP `mobile_options`, `mobile_status`, `mobile_open_device` (main window opens it over WS), `mobile_release_device` (grace or now)
 - [x] 7.4 Wait out Tapflow admission refusals (busy Mac) like its own runner, with the reason in the log
+- [x] 7.5 Device window adjustments for Tapflow 0.33's viewer (pinned): confirm Start again and launch, collapsible side panel, device fitted; proposed upstream

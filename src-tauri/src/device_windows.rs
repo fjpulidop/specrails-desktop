@@ -16,6 +16,10 @@ use tauri::{Emitter, Manager, Webview, WebviewUrl, WebviewWindowBuilder, WindowE
 const SIZE: (f64, f64) = (1180.0, 900.0);
 const MIN: (f64, f64) = (720.0, 600.0);
 pub const CLOSED_EVENT: &str = "device-window-closed";
+/// Local adjustments to Tapflow's viewer (confirm "Start again" and launch the app, collapsible side panel,
+/// device fitted to the window). Runs at document start on every page of a device window; it acts only on
+/// `127.0.0.1` pages and needs no host access.
+pub const VIEWER_ADJUSTMENTS: &str = include_str!("device_window_inject.js");
 
 fn registry() -> &'static Mutex<HashMap<String, String>> {
     static REGISTRY: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
@@ -61,6 +65,7 @@ pub async fn device_window_open(app: tauri::AppHandle, webview: Webview, url: St
         .title(if title.is_empty() { "Device".to_string() } else { title })
         .inner_size(SIZE.0, SIZE.1).min_inner_size(MIN.0, MIN.1).center()
         .on_navigation(allowed_navigation)
+        .initialization_script(VIEWER_ADJUSTMENTS)
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build().map_err(|err| err.to_string())?;
     let closed_app = app.clone();
@@ -97,6 +102,14 @@ mod tests {
         for bad in ["https://example.com", "http://192.168.1.10:4310/", "javascript:alert(1)", "tauri://localhost/index.html"] {
             assert!(!allowed_navigation(&url(bad)), "{bad}");
         }
+    }
+
+    #[test]
+    fn viewer_adjustments_stay_on_loopback_and_touch_only_the_viewer() {
+        assert!(VIEWER_ADJUSTMENTS.contains("location.hostname !== '127.0.0.1'"));
+        assert!(VIEWER_ADJUSTMENTS.contains("Start again") && VIEWER_ADJUSTMENTS.contains("Launch app"));
+        // No host bridge: the window has no capability, and the script never asks for one.
+        assert!(!VIEWER_ADJUSTMENTS.contains("__TAURI") && !VIEWER_ADJUSTMENTS.contains("invoke("));
     }
 
     #[test]

@@ -59,6 +59,14 @@ background process store), and in its Resources (`missionTapflowRoots`: the laun
 the build in progress, the service). The app-wide Resources' Tapflow category lists builds, devices (simulators
 by name, [adapters/simulator-names.ts](adapters/simulator-names.ts)) and the service.
 
+**Device window adjustments** ([device_window_inject.js](../../../src-tauri/src/device_window_inject.js), injected by
+the host into device windows only, `127.0.0.1` pages): Tapflow cannot hand an automation session to a person
+(a held session is a read-only watch; "Take over" only exists once its holder dropped, losing the app state),
+and a person's session reinstalls the build and waits for Launch. So the window confirms "Start again",
+presses Launch once the reinstall finished, keeps the Comments / Recordings column collapsed (a button
+brings it back, remembered) and fits the device to the window (CSS zoom; taps map through the element's
+rect, verified). Written for the pinned 0.33: review it when Tapflow is upgraded; proposed upstream.
+
 **MCP control** (everything above, for Claude, Codex or any client): `specrails_integrations` `plugins_*`
 for the plugin, `mobile_options` (what can be tested, Tapflow's devices), `mobile_test` (delivery,
 checkout, branch, or `mission` = the caller's Intent), `mobile_status`, `mobile_open_device` (the main

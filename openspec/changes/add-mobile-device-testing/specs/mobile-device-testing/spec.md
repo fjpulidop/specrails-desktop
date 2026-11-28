@@ -58,6 +58,10 @@ Once the app runs, the offer SHALL open the device in a native Specrails window 
 - **WHEN** the person presses Open <device> on a launched offer
 - **THEN** a native window opens on the device, live and interactive, already signed in to Tapflow
 
+#### Scenario: App ready in the window
+- **WHEN** the device window opens after Specrails launched the app (Tapflow asks to start the device again, since that session ended)
+- **THEN** the window confirms it, launches the app once Tapflow has reinstalled it, shows the whole device fitted to the window and keeps the Comments / Recordings column collapsed with a button to show it
+
 #### Scenario: Close the window
 - **WHEN** the person closes the device window and does not reopen it within the grace period
 - **THEN** the device is shut down and its screen capture stops
