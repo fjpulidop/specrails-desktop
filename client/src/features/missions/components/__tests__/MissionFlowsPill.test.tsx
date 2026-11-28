@@ -47,4 +47,13 @@ describe('MissionFlowsPill', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('run Test in Mobile Device first')
     expect(calls.find((call) => call.method === 'POST')).toEqual({ url: '/api/projects/p1/mobile-test/flows/run', method: 'POST', body: { conversationId: 'c1', files: ['login.yaml'] } })
   })
+
+  it('[spec:mobile-flows/pill] reads the flows again when the mission\'s Intent comes back (after a restart)', async () => {
+    const { rerender, container } = render(<MissionFlowsPill projectId="p1" conversationId="c1" workingCopy="" />)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(container).toBeEmptyDOMElement()
+    listed = [flow()]
+    rerender(<MissionFlowsPill projectId="p1" conversationId="c1" workingCopy="active" />)
+    expect(await screen.findByTestId('agent-composer-flows')).toHaveTextContent('1')
+  })
 })

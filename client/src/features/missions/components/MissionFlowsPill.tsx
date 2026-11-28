@@ -12,7 +12,11 @@ import { HoverPopover } from '../../../components/ui/hover-popover'
 import { cn } from '../../../lib/utils'
 import { MOBILE_FLOWS_CHANGED_EVENT, fetchMissionFlows, runMissionFlows, type FlowView, type MobileFlowsChanged } from '../lib/mobile-flows-api'
 
-export function MissionFlowsPill({ projectId, conversationId }: { projectId: string; conversationId: string }) {
+/**
+ * `workingCopy`: where the mission works now (its Intent live or not). The flows live in that working copy, so
+ * they are read again when it changes (an Intent resumed after a restart: its worktree's flows come back).
+ */
+export function MissionFlowsPill({ projectId, conversationId, workingCopy = '' }: { projectId: string; conversationId: string; workingCopy?: string }) {
   const { t } = useTranslation('agent')
   const [flows, setFlows] = useState<FlowView[]>([])
   const [open, setOpen] = useState<string | null>(null)
@@ -27,7 +31,8 @@ export function MissionFlowsPill({ projectId, conversationId }: { projectId: str
     if (listed && key.current === asked) setFlows(listed)
   }, [projectId, conversationId])
 
-  useEffect(() => { setFlows([]); setError(null); void load() }, [load])
+  useEffect(() => { setFlows([]); setError(null) }, [projectId, conversationId])
+  useEffect(() => { void load() }, [load, workingCopy])
   useEffect(() => {
     const onChanged = (event: Event) => {
       const msg = (event as CustomEvent<MobileFlowsChanged>).detail
