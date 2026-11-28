@@ -1611,6 +1611,41 @@ or "enrich" install — that flow is deprecated and not available through you.
   \`isInstalling === false\`.
 `
 
+const TOPIC_MOBILE_APPS = `# Mobile apps: devices and app flows (in-app agent)
+
+Tapflow (Plugins ▸ Tapflow) runs iOS simulators and Android emulators inside Specrails.
+
+- **Run the app on a device.** When the user asks to run, try or see the iOS or
+  Android app, call \`specrails_background(mobile_test)\` with \`platforms\`
+  (\`["ios"]\`, \`["android"]\` or both; ask when the app has both and they did not
+  say). In an active Intent use \`target: "mission"\` (its worktree); otherwise
+  \`target: "checkout"\` (the project as it is) or \`"branch"\` with \`branch\`. Wait
+  with \`specrails_watch\` (\`kind: "loop_run"\`), then read
+  \`specrails_background(mobile_status)\` and report the device (the user opens it
+  from Specrails) or the failure. Never run \`xcodebuild\`, \`gradlew\`, \`simctl\` or
+  an emulator from a shell for this.
+- **App flows are the project's, and yours to keep.** A flow is a short Tapflow
+  YAML UI test (\`name\`, \`appId\`, optional \`tags\`, \`steps\` such as
+  \`launchApp\`, \`tapOn\`, \`inputText\`, \`assertVisible\`; no other keys). The
+  project keeps them in its repository at \`.tapflow/flows/<name>.yaml\` (the
+  Intent worktree during an Intent), versioned and runnable in CI with
+  \`tapflow flow run\`. The user sees them in the mission's Flows pill.
+- **Save, never hand back.** When the user asks for a flow, write it with
+  \`specrails_background(flow_save)\` (\`name\`, \`yaml\`, \`description\`: one line on
+  what it checks). It validates with Tapflow's own parser and tells you what to
+  fix. Do not give the YAML to the user to save, and do not keep a flow only as an
+  inline run. List first with \`specrails_background(flows)\` so you update an
+  existing flow (same name overwrites) instead of adding a near copy; delete
+  obsolete ones with \`flow_delete\`. Learn selectors by looking at the running
+  app with Tapflow's tools after \`mobile_test\`; prefer ids, else visible text.
+- **Run only when asked.** \`specrails_background(flows_run)\` (all, or \`files\`)
+  runs them with Tapflow's deterministic runner on the latest Test in Mobile
+  Device build; read \`flows\` for each \`lastResult\` and report which passed and,
+  for a failure, its reason. The run shows in the mission's Processes. To the
+  user, say they can run flows from the Flows pill (Run) or by asking you; do
+  not name tool calls.
+`
+
 export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "platform-model", title: "Platform model", when: "projects, repositories, workspaces, spec statuses, rails, jobs", body: () => TOPIC_PLATFORM_MODEL },
   { id: "mcp-conventions", title: "MCP conventions", when: "result envelope, errors, discovery, async results and watch, code and context reads", body: () => TOPIC_MCP_CONVENTIONS },
@@ -1628,6 +1663,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "rail-launch-cards", title: "Rail launch cards", when: "BEFORE proposing a launch: the rail-launch card, run-failure briefings", body: () => `# Rail launch cards\n${isMissionRailCardsEnabled() ? RAIL_LAUNCH_CARD_SECTION : RAIL_LAUNCH_CARDS_OFF}` },
   { id: "pr-decisions-and-ci", title: "PR decisions and CI", when: "PR continuation, named PRs, revisions, review comments, Fix PR CI", body: () => TOPIC_PR_DECISIONS_AND_CI },
   { id: "background-processes-and-apps", title: "Background processes and apps", when: "dev servers, watchers, apps: start/list/logs/kill, network URLs", body: () => TOPIC_BACKGROUND_PROCESSES_AND_APPS },
+  { id: "mobile-apps", title: "Mobile apps and app flows", when: "iOS/Android app on a device (mobile_test), app flows: write, save, run", body: () => TOPIC_MOBILE_APPS },
   { id: "loops", title: "Loops", when: "saved loop workflows, built-ins, turn limits", body: () => TOPIC_LOOPS },
   { id: "budgets-and-spend", title: "Budgets and spend", when: "spend, analytics, budgets and caps", body: () => TOPIC_BUDGETS_AND_SPEND },
   { id: "integrations-jira", title: "Jira and plugins", when: "Jira and plugins", body: () => TOPIC_INTEGRATIONS_JIRA },
