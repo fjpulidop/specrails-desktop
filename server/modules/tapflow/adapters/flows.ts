@@ -178,8 +178,12 @@ export function runFlows(input: {
       child.stderr?.on('data', feed('stderr'))
       child.on('error', (err) => finish(null, err.message))
       child.on('close', (code) => {
-        // The device's window is still letting go of its session: wait and run again.
-        if (busy && code !== 0 && !fs.existsSync(junit) && Date.now() < retryUntil) {
+        // The device's window is still letting go of its session: wait and run again. Tapflow writes an empty
+        // report when it ran nothing, so "nothing ran" is a report without test cases.
+        let reported = 0
+        try { reported = parseJUnitResults(fs.readFileSync(junit, 'utf8')).length } catch { /* no report */ }
+        if (busy && code !== 0 && reported === 0 && Date.now() < retryUntil) {
+          fs.rmSync(junit, { force: true })
           watch?.appendLine('The device is still open in its window; waiting for it to be free…', 'stdout')
           setTimeout(attempt, input.retryDelayMs ?? 3_000)
           return

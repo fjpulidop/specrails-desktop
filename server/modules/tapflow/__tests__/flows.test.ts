@@ -154,6 +154,9 @@ describe('flows of a mission and their runs', () => {
       projectId: 'p1', chatId: 'mission-busy', hooks: {}, onResults: (r) => results.push(r), spawnImpl: spawnImpl as never, retryDelayMs: 1,
     })
     children[0]!.stderr.emit('data', Buffer.from('✗ device "iPhone 17 Pro" is busy (another session is active)\n'))
+    // Tapflow leaves an empty report when it ran nothing (seen live).
+    const first = spawnImpl.mock.calls[0]![1] as string[]
+    fs.writeFileSync(first[first.indexOf('--junit') + 1]!, '<testsuites></testsuites>')
     children[0]!.emit('close', 2)
     await vi.waitFor(() => expect(children).toHaveLength(2))
     const args = spawnImpl.mock.calls[1]![1] as string[]
