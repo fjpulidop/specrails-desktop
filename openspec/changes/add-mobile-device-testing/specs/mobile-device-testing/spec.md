@@ -34,7 +34,7 @@ The loop SHALL build a Debug, unsigned, arm64 simulator build with the project's
 - **THEN** the run ends failed with the command and the tail of its log, and nothing is installed
 
 ### Requirement: Run on a Tapflow device
-The loop SHALL upload the build to Tapflow, boot or reuse one device of the platform, install and launch the app, and SHALL always end its device session, also on failure.
+The loop SHALL upload the build to Tapflow, boot or reuse one device of the platform, install and launch the app, and SHALL always end its device session, also on failure. A simulator `.app` SHALL be zipped without macOS metadata (no `._` entries for extended attributes), which a simulator reads as broken app extensions.
 
 #### Scenario: Tapflow off
 - **WHEN** the loop reaches delivery and Tapflow is not running

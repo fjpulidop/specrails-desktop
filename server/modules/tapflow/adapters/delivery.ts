@@ -6,7 +6,7 @@
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { pickDevice, type MobilePlatform, type TapflowDevice } from '../mobile-project'
+import { pickDevice, simulatorAppZipArgs, type MobilePlatform, type TapflowDevice } from '../mobile-project'
 import { createTapflowSecrets } from './relay'
 import type { TapflowPaths } from './process'
 
@@ -57,9 +57,8 @@ const busyReason = (text: string) => /exhausted/i.test(text) ? 'your Mac is over
   : /capacity/i.test(text) ? 'every automation device is in use'
   : 'memory pressure is critical'
 
-const zipWithDitto = (appDir: string, zipFile: string) => new Promise<void>((resolve, reject) => {
-  // `ditto -c -k --keepParent`: the zip layout Tapflow (and Xcode) expect for a simulator .app.
-  execFile('ditto', ['-c', '-k', '--keepParent', appDir, zipFile], { timeout: 120_000 }, (err) => (err ? reject(err) : resolve()))
+export const zipWithDitto = (appDir: string, zipFile: string) => new Promise<void>((resolve, reject) => {
+  execFile('ditto', simulatorAppZipArgs(appDir, zipFile), { timeout: 120_000 }, (err) => (err ? reject(err) : resolve()))
 })
 
 async function uploadBuild(port: number, token: string, file: string): Promise<number> {

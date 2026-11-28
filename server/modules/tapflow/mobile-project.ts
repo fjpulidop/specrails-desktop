@@ -224,3 +224,13 @@ export function pickDevice(devices: readonly TapflowDevice[], platform: MobilePl
     ?? ofPlatform[0]
     ?? null
 }
+
+/**
+ * `ditto` arguments that zip a simulator `.app` for Tapflow: the layout Tapflow (and Xcode) expect
+ * (`--keepParent`), and no macOS metadata. Without `--norsrc --noextattr` every extended attribute (a
+ * fresh build's files carry `com.apple.provenance`) becomes a `._name` entry: the simulator then saw
+ * `PlugIns/._Action Extension.appex` as a second, broken extension and refused to install the app (Blear).
+ */
+export function simulatorAppZipArgs(appDir: string, zipFile: string): string[] {
+  return ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--keepParent', appDir, zipFile]
+}
