@@ -37,7 +37,7 @@ Flows SHALL run only when asked, from the pill or by the agent at the person's r
 - **THEN** it is refused, saying to run Test in Mobile Device first
 
 ### Requirement: Flows outside an Intent
-Outside an active Intent the mission agent SHALL save or delete flows in the project's checkout only when the app setting "App flows outside Explore" is on; it SHALL be off by default. When off, a save or delete outside an Intent SHALL be refused with the reason and how to allow it, nothing SHALL be written, and the flows listing SHALL say the location is not writable; listing and running existing flows SHALL stay allowed. Inside an active Intent flows SHALL always be writable. The setting SHALL be in Settings ▸ Specrails agents and in the MCP app settings.
+Outside an active Intent the mission agent SHALL save or delete flows in the project's checkout only when the app setting "App flows outside Explore" is on; it SHALL be off by default. When off, a save or delete outside an Intent SHALL be refused with the reason and how to allow it, nothing SHALL be written, and the flows listing SHALL say the location is not writable; listing and running existing flows SHALL stay allowed. Inside an active Intent flows SHALL always be writable. The setting SHALL be in Settings ▸ AI providers and in the MCP app settings. When the agent may not save a flow there and the person wants one, it SHALL offer to explore it (an Intent where the flow is written), naming the setting as the person sees it in their language.
 
 #### Scenario: Default
 - **WHEN** a mission without an active Intent asks to save a flow and the setting is off

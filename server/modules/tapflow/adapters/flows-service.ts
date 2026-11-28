@@ -31,7 +31,7 @@ export function flowsRoot(c: Pick<ProjectContext, 'project' | 'flow'>, conversat
 }
 
 /** Why a flow may not be written here, or null: outside an active Intent only when Settings allows it. */
-export const OUTSIDE_INTENT_ERROR = 'App flows are saved inside an Intent (Explore), so they go with its delivery. Outside an Intent they would land uncommitted on the checked-out branch: start an Intent to write flows, or allow it in Settings ▸ Specrails agents ▸ App flows outside Explore.'
+export const OUTSIDE_INTENT_ERROR = 'App flows are saved inside an Intent (Explore), so they go with its delivery. Outside an Intent they would land uncommitted on the checked-out branch: start an Intent to write flows, or allow it in Settings ▸ AI providers ▸ App flows outside Explore.'
 function writeRefusal(c: Ctx, kind: 'intent' | 'repository'): string | null {
   return kind === 'repository' && !getMobileFlowsOutsideIntent(c.desktopDb) ? OUTSIDE_INTENT_ERROR : null
 }

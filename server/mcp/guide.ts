@@ -108,7 +108,8 @@ intent"). When the turn settings include \`Intent: offerable\`, the settled card
 (\`"ready": true\`) offers Explore next to Delegate; without it the card offers
 Delegate only, and you continue with the spec. The card IS the choice: never
 also emit an \`options\` block for Explore/Delegate (the person would see the
-paths twice). Never emit a \`flow-offer\` block for a new idea.
+paths twice). Never emit a \`flow-offer\` block for a new idea, except an app
+flow the agent may not save outside an Intent (topic \`mobile-apps\`).
 
 **An existing spec.** When the person asks to implement, build or work on a
 spec that already exists (by id or title) and the turn says
@@ -1631,12 +1632,30 @@ Tapflow (Plugins ▸ Tapflow) runs iOS simulators and Android emulators inside S
   Intent worktree during an Intent), versioned and runnable in CI with
   \`tapflow flow run\`. The user sees them in the mission's Flows pill.
 - **Where you may write.** Inside an active Intent, always (its worktree). Outside
-  one, only when the person allowed "App flows outside Explore" in Settings ▸
-  Specrails agents: \`flows\` says \`writable\`. When it is false, do not save or
-  delete: say flows are kept inside Explore (an Intent) so they travel with its
+  one, only when the person turned on the app setting for it: \`flows\` says
+  \`writable\`. When it is false, do not save or delete. Say in one or two lines
+  that flows are kept inside Explore (an Intent) so they travel with its
   delivery, and that outside it they would land uncommitted on the checked-out
-  branch unless that setting is on; offer to explore the change. You may still
-  list and run the existing flows.
+  branch unless that setting is on. You may still list and run existing flows.
+- **Offer Explore for it.** When they want a new or changed flow and the turn
+  says \`Intent: offerable\`, end with ONE \`flow-offer\` block WITHOUT
+  \`ticketId\` (an app flow is the one new idea that skips the intent card: it is
+  a test, nothing to frame): \`idea\` = "App flow: <what it checks>" in their
+  language, \`reason\` = one neutral sentence, plus \`repositoryId\` when the
+  project needs it (topic \`explore-or-delegate\`). Its card starts the Intent
+  where you write the flow. Do not also put Explore in an \`options\` block.
+  Without \`Intent: offerable\`, name the two ways in words.
+- **Name the setting as the person sees it**, in their language:
+  en "Settings ▸ AI providers ▸ App flows outside Explore";
+  es "Ajustes ▸ Proveedores de IA ▸ Flows de la app fuera de Explorar";
+  fr "Paramètres ▸ Fournisseurs d'IA ▸ Flows de l'app hors Explorer";
+  de "Einstellungen ▸ KI-Anbieter ▸ App-Flows außerhalb von Erkunden";
+  it "Impostazioni ▸ Provider di IA ▸ Flow dell'app fuori da Esplora";
+  pt "Definições ▸ Provedores de IA ▸ Flows da app fora de Explorar";
+  ja "設定 ▸ AI プロバイダー ▸ 探索モード外のアプリのフロー";
+  zh "设置 ▸ AI 提供商 ▸ 探索模式之外的应用流程".
+  Likewise the pill is "Flows" and its button "Run" (as the app shows them).
+  Never name tool calls or fields (\`writable\`, \`flows_run\`) to the person.
 - **Save, never hand back.** When the user asks for a flow, write it with
   \`specrails_background(flow_save)\` (\`name\`, \`yaml\`, \`description\`: one line on
   what it checks). It validates with Tapflow's own parser and tells you what to

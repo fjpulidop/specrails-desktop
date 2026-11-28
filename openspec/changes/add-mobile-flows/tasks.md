@@ -14,7 +14,7 @@
 
 ## 3. Outside an Intent
 
-- [x] 3.1 App setting `mobileFlowsOutsideIntent` (off by default): service refuses save/delete outside an Intent, `writable` in the listing, Settings ▸ Specrails agents toggle, MCP app settings; agent guidance (with tests)
+- [x] 3.1 App setting `mobileFlowsOutsideIntent` (off by default): service refuses save/delete outside an Intent, `writable` in the listing, Settings ▸ AI providers toggle, MCP app settings; agent guidance (with tests)
 
 ## 4. Verification
 
