@@ -92,5 +92,7 @@
   "summary.mobile_reload_ok": "アプリに適用しました: {{summary}}（{{ms}} ms）",
   "summary.mobile_reload_failed": "適用されませんでした: {{summary}}",
   "summary.mobile_device_done": "{{device}} で {{summary}}",
-  "summary.mobile_device_supports": "実行のデバイスでできること（{{count}}）"
+  "summary.mobile_device_supports": "実行のデバイスでできること（{{count}}）",
+  "summary.mobile_perf": "アプリの CPU 平均 {{cpu}}%、メモリ {{memory}} MB",
+  "summary.mobile_network": "{{total}} 件のリクエスト、失敗 {{failed}} 件"
 }

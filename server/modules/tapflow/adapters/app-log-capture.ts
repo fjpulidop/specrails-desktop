@@ -116,6 +116,8 @@ interface LiveSession {
   streams: LineStream[]
   timers: Array<ReturnType<typeof setInterval> | ReturnType<typeof setTimeout>>
   appPid: number | null
+  /** Android: the emulator's adb serial (the app's process is sampled through it). */
+  serial: string | null
   ending: boolean
   /** Android: a FATAL EXCEPTION seen, collected for a moment before it becomes the crash. */
   pendingCrash: number | null
@@ -319,6 +321,7 @@ export function createAppLogCapture(deps: AppLogCaptureDeps = {}) {
     const avd = session.meta.deviceId.replace(/^avd:/, '')
     const serial = (await runningEmulators((args, timeoutMs) => exec(adbPath(), args, timeoutMs))).find((emulator) => emulator.name === avd)?.serial
     if (!serial) throw new Error(`The emulator ${avd} is not running`)
+    session.serial = serial
     const aapt2 = aapt2Path()
     if (!aapt2) throw new Error('No aapt2 in the Android SDK build-tools')
     const pkg = (await exec(aapt2, ['dump', 'packagename', artifactPath], 15_000)).trim().split('\n')[0]!.trim()
@@ -402,7 +405,7 @@ export function createAppLogCapture(deps: AppLogCaptureDeps = {}) {
         schemaVersion: 1, sessionId, projectId: input.projectId, runId: input.runId, platform: input.platform, deviceId: input.deviceId, deviceName: input.deviceName,
         app: { id: '', name: '' }, startedAt: now(), endedAt: null, endReason: null, crash: null, truncated: false,
       }
-      const session: LiveSession = { meta, entries: [], first: 0, next: 0, file: null, bytes: 0, streams: [], timers: [], appPid: null, ending: false, pendingCrash: null, lifecycle: Promise.resolve(), crashedPids: new Set(), exitedPids: new Set() }
+      const session: LiveSession = { meta, entries: [], first: 0, next: 0, file: null, bytes: 0, streams: [], timers: [], appPid: null, serial: null, ending: false, pendingCrash: null, lifecycle: Promise.resolve(), crashedPids: new Set(), exitedPids: new Set() }
       try {
         fs.mkdirSync(dirOf(sessionId), { recursive: true, mode: 0o700 })
         if (input.platform === 'ios') await startIos(session, input.artifactPath)
@@ -431,6 +434,12 @@ export function createAppLogCapture(deps: AppLogCaptureDeps = {}) {
       if (!session || session.ending) return false
       marker(session, text)
       return true
+    },
+
+    /** The app the device's live session follows: its process now (null between launches) and where to reach it. */
+    appOn(deviceId: string): { sessionId: string; platform: MobilePlatform; appId: string; pid: number | null; serial: string | null } | null {
+      const session = sessions.get(byDevice.get(deviceId) ?? '')
+      return session && !session.ending ? { sessionId: session.meta.sessionId, platform: session.meta.platform, appId: session.meta.app.id, pid: session.appPid, serial: session.serial } : null
     },
 
     /** The live session on a device and its next entry index (a flow's excerpt reads from there). */

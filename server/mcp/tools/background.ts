@@ -7,7 +7,7 @@ import { resolveBackgroundCwd, backgroundProcessHooks, backgroundStartBusyReason
 import { withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
-import { appLogPageRequest, appLogsService, deviceControlsService, formatAppLogEntry, liveReloadService, mobileLogSession, mobileTests } from '../../modules/tapflow'
+import { appDebugService, appLogPageRequest, appLogsService, deviceControlsService, formatAppLogEntry, liveReloadService, mobileLogSession, mobileTests } from '../../modules/tapflow'
 import { mobileFlows, mobileOfferEnv, mobileTestRunView, startMobileTest } from '../../modules/tapflow'
 
 /**
@@ -29,7 +29,7 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   kill: { required: ['pid'], optional: ['processId'] },
   mobile_test: { required: ['platforms'], optional: ['target', 'branch', 'devices'] },
   mobile_tests: { optional: ['platforms', 'filter'] },
-  mobile_status: { required: ['runId'] },
+  mobile_status: { required: ['runId'], optional: ['platforms', 'filter'] },
   mobile_logs: { optional: ['runId', 'platforms', 'filter', 'limit'] },
   mobile_reload: { required: ['runId'], optional: ['platforms', 'filter'] },
   mobile_device: { required: ['runId', 'filter'], optional: ['platforms'] },
@@ -49,6 +49,9 @@ const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (th
 const RELOAD_HINT = 'Applied to the app already running on the device (no new run). React Native/Expo: Fast Refresh applies saved files by itself; Flutter: saved Dart files hot reload by themselves (filter {full: true} = hot restart, for state or initState changes); native apps: an incremental build, reinstall and relaunch. On errors, fix the file:line they name and reload again; then check the screen or the log (mobile_logs).'
 
 const DEVICE_HINT = 'Done on the device the app runs on; it is a marker in the app\'s log too. Check the effect on the screen or in mobile_logs.'
+
+const PERF_HINT = 'CPU is % of one core (above 100 = several cores); memory is the footprint (iOS) or PSS (Android) in bytes. A memoryGrowthPerMinute that stays positive over minutes of the same screen suggests a leak; spikes line up with what the app logged (mobile_logs).'
+const NETWORK_HINT = 'Requests rebuilt from CFNetwork\'s log: hostOnly means the connection was reused, so only the host is certain. lines are #N in mobile_logs (cursor around:N for the context of a failure).'
 
 const LOGS_DIGEST_HINT = 'The app\'s log on the device, recorded since launch (live while the app\'s device is up). groups = errors and warnings by message (line = #N of the latest); crash = the last crash with its stack (→ = the app\'s own frames). Read lines with filter: { levels: ["error"], query (messages and tags; /pattern/ for a regular expression), scope: "all" for the system frameworks too, cursor: "before:N" / "after:N" / "around:N" }. iOS print() never reaches this log: suggest Logger/os_log.'
 const LOGS_PAGE_HINT = 'Lines: #N time level pid/tid tag message. Older: filter.cursor "before:<first #N>"; newer: "after:<last #N>"; a line\'s context: "around:<#N>" without other filters.'
@@ -129,7 +132,7 @@ export function backgroundTool(): McpToolSpec {
       'kill (destructive, in-app agent only; stopping is not yet stopped), ' +
       'mobile_test (write, in-app agent only: build the iOS/Android app and open it on a simulator/emulator inside Specrails through Tapflow; target "mission" = your active Intent worktree (default), "checkout", or "branch" with branch; platforms ["ios"]/["android"]/both; devices {ios?, android?}; allowed below the Autonomous level inside your active Intent; returns runId/loopRunId), ' +
       'mobile_tests (write: run the app\'s own tests — XCTest on the simulator, Gradle unit/instrumented, flutter test, Jest — in your Intent worktree, else the project; platforms; filter {scope: "unit"} for those that need no device; returns runId), ' +
-      'mobile_status (read: a mobile test run\'s state, device and failure reason; with a mobile_tests runId, each suite\'s counts and failures with file:line), ' +
+      'mobile_status (read: a mobile test run\'s state, device and failure reason; with a mobile_tests runId, each suite\'s counts and failures with file:line; filter {view: "perf"} = the app\'s CPU (% of one core) and memory over time, with peaks and memory growth per minute; filter {view: "network", failed?, query?} = the app\'s HTTP requests on iOS: URL, status, duration, bytes, errors), ' +
       'mobile_reload (write: apply the working copy\'s code to the app a mobile_test run launched, without a new run — Fast Refresh, Flutter hot reload (filter {full: true}: hot restart), or a native incremental rebuild and relaunch; returns the outcome and compile errors), ' +
       'mobile_device (write: act on the device of a mobile_test run; filter {control: location {latitude, longitude} | location_route {points, speed m/s} | location_clear | open_url {url} | push {title, body, data} (iOS) | permission {service, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android)}), ' +
       'mobile_logs (read: the launched app\'s own log on the device and its crash: a digest by default, or lines filtered by levels/query/tag and paged with before/after/around; runId else your newest run), ' +
@@ -227,6 +230,15 @@ export function backgroundTool(): McpToolSpec {
 
         case 'mobile_status': {
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          const debugView = (args.filter as { view?: unknown } | undefined)?.view
+          if (debugView === 'perf' || debugView === 'network') {
+            const filter = args.filter as { failed?: unknown; query?: unknown }
+            const platform = Array.isArray(args.platforms) && args.platforms.length === 1 && (args.platforms[0] === 'ios' || args.platforms[0] === 'android') ? args.platforms[0] as 'ios' | 'android' : undefined
+            const input = { runId: String(args.runId ?? ''), ...(platform ? { platform } : {}) }
+            const result = debugView === 'perf' ? appDebugService.perf(projectCtx, input) : appDebugService.network(projectCtx, { ...input, failedOnly: filter.failed === true, ...(typeof filter.query === 'string' ? { query: filter.query } : {}), limit: 60 })
+            if (!result.ok) throw new Error(result.error)
+            return { ...result, hint: debugView === 'perf' ? PERF_HINT : NETWORK_HINT }
+          }
           // A run of the app's tests (mobile_tests) reads the same way.
           const tests = mobileTests.get(projectCtx, String(args.runId ?? ''))
           if (tests) return { ...tests, ...(tests.state === 'running' ? { hint: 'Still running: read it again in a minute (a device suite builds the app first).' } : {}) }

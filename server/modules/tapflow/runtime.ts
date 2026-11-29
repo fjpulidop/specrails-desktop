@@ -22,6 +22,8 @@ import { createLiveReload, type LiveReload } from './adapters/live-reload'
 import { createLiveReloadService } from './adapters/live-reload-service'
 import { createDeviceControls, type DeviceControls } from './adapters/device-controls'
 import { createDeviceControlsService } from './adapters/device-controls-service'
+import { createAppPerf, type AppPerf } from './adapters/app-perf'
+import { createAppDebugService } from './adapters/app-debug-service'
 import { createMobileTests, createMobileTestSuitesStore, type MobileTests } from './adapters/mobile-tests'
 import { createMobileTestsService } from './adapters/mobile-tests-service'
 import { adbPath } from './adapters/android-toolchain'
@@ -346,6 +348,15 @@ export function liveReload(): LiveReload {
 /** Live reload for routes and MCP. */
 export const liveReloadService = createLiveReloadService(liveReload)
 
+let appPerfInstance: AppPerf | null = null
+/** CPU and memory of each launched app, sampled from the process its log capture follows. */
+export function appPerf(): AppPerf {
+  appPerfInstance ??= createAppPerf({ appOn: (deviceId) => appLogCapture().appOn(deviceId) })
+  return appPerfInstance
+}
+/** The app's performance and (iOS) network requests, for routes and MCP. */
+export const appDebugService = createAppDebugService({ perf: appPerf, logs: appLogCapture })
+
 let deviceControlsInstance: DeviceControls | null = null
 /** Location, deep links, push, permissions, appearance, biometrics and network of a run's device. */
 export const deviceControlsService = createDeviceControlsService(() => {
@@ -368,6 +379,7 @@ export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId:
     appLogs: appLogCapture(),
     jsDevServers: jsDevServers(),
     liveReload: liveReload(),
+    appPerf: appPerf(),
     store: createMobileRunsStore(db),
     build: createMobileBuilder(),
     deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) }),

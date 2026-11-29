@@ -1976,5 +1976,36 @@
       "android_permission": "Android 没有此权限。",
       "android_biometric_enroll": "请先在模拟器的设置 › 安全中录入一次指纹（通过模拟器的 Fingerprint 控件触摸传感器）；之后“识别成功”和“识别失败”即可使用。"
     }
+  },
+  "appDebug": {
+    "button": "调试",
+    "title": "调试应用",
+    "description": "应用自身运行时的 CPU 和内存，以及它的网络请求。",
+    "view": "视图",
+    "perf": "性能",
+    "network": "网络",
+    "networkCount": "网络（{{count}}）",
+    "cpu": "CPU",
+    "memory": "内存",
+    "cpuDetail": "平均 {{average}} · 峰值 {{peak}}",
+    "memoryDetail": "峰值 {{peak}}",
+    "cpuChart": "CPU（单核百分比）",
+    "memoryChart": "内存",
+    "growing": "内存持续增长（每分钟约 {{amount}}）：如果界面处于空闲，请排查泄漏。",
+    "restarts_one": "此时间段内应用重启了 {{count}} 次。",
+    "restarts_other": "此时间段内应用重启了 {{count}} 次。",
+    "perfHint": "每 2 秒对应用进程采样。内存在 iOS 上为 footprint（Xcode 显示的值），在 Android 上为 PSS（Android Studio 显示的值）。",
+    "measuring": "正在测量… 首批样本几秒后到达。",
+    "noRequests": "还没有请求。",
+    "unknownUrl": "（未知 URL）",
+    "reused": "复用的连接",
+    "cached": "缓存",
+    "failed": "失败",
+    "failedOnly": "仅失败",
+    "unavailable": "此运行不可用。",
+    "unsupported": {
+      "android_network": "Android 应用不会把请求写入日志。请使用 Android Studio 的 Network Inspector，或在应用中记录（OkHttp 日志拦截器）后在应用日志中查看。"
+    },
+    "loading": "正在读取应用…"
   }
 }

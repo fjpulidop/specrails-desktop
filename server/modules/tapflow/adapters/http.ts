@@ -13,6 +13,7 @@ import { appLogPageRequest, type AppLogsService } from './app-logs-service'
 import type { MobileTestsService } from './mobile-tests-service'
 import type { LiveReloadService } from './live-reload-service'
 import type { DeviceControlsService } from './device-controls-service'
+import type { AppDebugService } from './app-debug-service'
 
 export function registerTapflowRoutes(router: Router, tapflow: TapflowPlugin, deviceWindows?: () => ReturnType<typeof createDeviceWindows>): void {
   // Device windows: a single-use link the native window opens (signed in to Tapflow), and release on close.
@@ -138,13 +139,34 @@ function registerDeviceControlRoutes(router: Router, ctx: (req: Request) => Proj
   })
 }
 
-export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService, logs?: () => AppLogsService, tests?: MobileTestsService, reload?: LiveReloadService, device?: DeviceControlsService): void {
+/** Debugging a launched app (OpenSpec change `add-mobile-app-debug`): its CPU and memory, its network requests. */
+function registerAppDebugRoutes(router: Router, ctx: (req: Request) => ProjectContext, debug: AppDebugService): void {
+  const platformOf = (value: unknown) => (value === 'ios' || value === 'android' ? value : undefined)
+  router.get('/runs/:runId/debug/perf', (req: Request, res: Response) => {
+    const platform = platformOf(req.query.platform)
+    const result = debug.perf(ctx(req), { runId: String(req.params.runId), ...(platform ? { platform } : {}) })
+    if (!result.ok) { res.status(result.status).json({ error: result.error, code: result.code }); return }
+    res.json(result)
+  })
+  router.get('/runs/:runId/debug/network', (req: Request, res: Response) => {
+    const platform = platformOf(req.query.platform)
+    const result = debug.network(ctx(req), {
+      runId: String(req.params.runId), ...(platform ? { platform } : {}), failedOnly: req.query.failed === '1',
+      ...(typeof req.query.query === 'string' ? { query: req.query.query } : {}), ...(req.query.limit ? { limit: Number(req.query.limit) } : {}),
+    })
+    if (!result.ok) { res.status(result.status).json({ error: result.error, code: result.code, ...('reason' in result ? { reason: result.reason } : {}) }); return }
+    res.json(result)
+  })
+}
+
+export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService, logs?: () => AppLogsService, tests?: MobileTestsService, reload?: LiveReloadService, device?: DeviceControlsService, debug?: AppDebugService): void {
   const ctx = (req: Request) => (req as Request & { projectCtx?: ProjectContext }).projectCtx!
   if (flows) registerFlowRoutes(router, ctx, flows)
   if (logs) registerAppLogRoutes(router, ctx, logs)
   if (tests) registerAppTestRoutes(router, ctx, tests)
   if (reload) registerLiveReloadRoutes(router, ctx, reload)
   if (device) registerDeviceControlRoutes(router, ctx, device)
+  if (debug) registerAppDebugRoutes(router, ctx, debug)
   router.post('/start', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { deliveryId?: unknown; target?: unknown; platforms?: unknown; devices?: unknown; conversationId?: unknown }
     const target = parseTarget(body.target, body.deliveryId)

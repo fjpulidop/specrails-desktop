@@ -92,5 +92,7 @@
   "summary.mobile_reload_ok": "已应用到应用：{{summary}}（{{ms}} ms）",
   "summary.mobile_reload_failed": "未应用：{{summary}}",
   "summary.mobile_device_done": "在 {{device}} 上：{{summary}}",
-  "summary.mobile_device_supports": "运行设备可执行的操作（{{count}}）"
+  "summary.mobile_device_supports": "运行设备可执行的操作（{{count}}）",
+  "summary.mobile_perf": "应用 CPU 平均 {{cpu}}%，内存 {{memory}} MB",
+  "summary.mobile_network": "{{total}} 个请求，{{failed}} 个失败"
 }

@@ -1976,5 +1976,36 @@
       "android_permission": "Android non ha questo permesso.",
       "android_biometric_enroll": "Registra un'impronta una volta in Impostazioni › Sicurezza dell'emulatore (tocca il sensore dal controllo Fingerprint); poi Riconosciuto e Non riconosciuto funzionano."
     }
+  },
+  "appDebug": {
+    "button": "Debug",
+    "title": "Debug dell'app",
+    "description": "CPU e memoria dell'app mentre è in esecuzione, e le sue richieste di rete.",
+    "view": "Vista",
+    "perf": "Prestazioni",
+    "network": "Rete",
+    "networkCount": "Rete ({{count}})",
+    "cpu": "CPU",
+    "memory": "Memoria",
+    "cpuDetail": "media {{average}} · picco {{peak}}",
+    "memoryDetail": "picco {{peak}}",
+    "cpuChart": "CPU (% di un core)",
+    "memoryChart": "Memoria",
+    "growing": "La memoria continua a crescere (~{{amount}} al minuto): se la schermata è ferma, cerca una perdita.",
+    "restarts_one": "L'app si è riavviata {{count}} volta in questo intervallo.",
+    "restarts_other": "L'app si è riavviata {{count}} volte in questo intervallo.",
+    "perfHint": "Misurato ogni 2 s sul processo dell'app. La memoria è il footprint su iOS (come in Xcode) e il PSS su Android (come in Android Studio).",
+    "measuring": "Misurazione in corso… i primi campioni arrivano tra pochi secondi.",
+    "noRequests": "Ancora nessuna richiesta.",
+    "unknownUrl": "(URL sconosciuto)",
+    "reused": "connessione riutilizzata",
+    "cached": "in cache",
+    "failed": "non riuscita",
+    "failedOnly": "Solo errori",
+    "unavailable": "Non disponibile per questo run.",
+    "unsupported": {
+      "android_network": "Le app Android non scrivono le richieste nel log. Usa il Network Inspector di Android Studio, oppure registrale dall'app (un interceptor di logging OkHttp) e leggile nei log dell'app."
+    },
+    "loading": "Lettura dell'app…"
   }
 }

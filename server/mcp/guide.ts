@@ -1652,6 +1652,13 @@ fields or run ids.
   (a city, a denied permission, a failed Face ID, no network) and to check each
   path of a change; then look at the screen or the log. When the platform cannot
   do something it says why: tell the person, never fake it.
+- **Measure it and see its traffic.** \`specrails_background(mobile_status,
+  runId, filter: { view: "perf" })\` gives the app's own CPU (% of one core) and
+  memory over time, with peaks and memory growth per minute; use it when the
+  person says the app is slow, hot or grows, and after a change to a heavy
+  screen (compare before and after). \`filter: { view: "network", failed: true }\`
+  lists an iOS app's HTTP requests (URL, status, time, size, errors) read from
+  its log: start there when a screen shows no data or an error.
 - **Run the app's own tests.** \`specrails_background(mobile_tests)\` runs what
   the project already has: XCTest on an iOS simulator, Gradle unit and
   instrumented tests, \`flutter test\`, Jest (\`filter: { scope: "unit" }\` for

@@ -9,6 +9,7 @@ import type { MobilePlatform } from '../mobile-project'
 import type { AppLogCapture } from './app-log-capture'
 import type { JsDevServers } from './js-dev-server'
 import type { LiveReload } from './live-reload'
+import type { AppPerf } from './app-perf'
 import type { BuildOutcome } from './mobile-build'
 import type { DeliveryOutcome } from './delivery'
 import type { MobileRunsStore } from './mobile-runs-store'
@@ -26,6 +27,8 @@ export interface MobileTestHandlerDeps {
   appLogs?: Pick<AppLogCapture, 'start'>
   /** Follows each launched app for live reload (`createLiveReload`); absent: a new run is the only way to update it. */
   liveReload?: Pick<LiveReload, 'follow'>
+  /** Samples each launched app's CPU and memory (`createAppPerf`). */
+  appPerf?: Pick<AppPerf, 'follow'>
   /** Called after a run ends in a handler (the offer card follows it). */
   onFinished?: (runId: string) => void
   /** A mission watching the run (its Processes entry): each log line, and the PID at work. */
@@ -120,6 +123,7 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
             deps.liveReload.follow({ projectId: run.projectId, runId, platform: artifact.platform, deviceId: outcome.device.id, deviceName: outcome.device.name, stack: artifact.source.stack, targetPath: run.targetPath, appRoot: artifact.source.root, artifactPath: artifact.path })
           } catch { /* live reload is a convenience: never fails a delivery */ }
         }
+        try { deps.appPerf?.follow(outcome.device.id, runId) } catch { /* measuring never fails a delivery */ }
       }
       const summary = devices.map((device) => `${platformName(device.platform)} on ${device.name}`).join(', ')
       finish(runId, 'launched', { summary, devices })

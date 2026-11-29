@@ -12,7 +12,7 @@
 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertOctagon, AlertTriangle, CheckCircle2, FlaskConical, Loader2, ScrollText, SlidersHorizontal, Smartphone } from 'lucide-react'
+import { Activity, AlertOctagon, AlertTriangle, CheckCircle2, FlaskConical, Loader2, ScrollText, SlidersHorizontal, Smartphone } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { API_ORIGIN } from '../../../lib/origin'
 import { openDeviceWindow } from '../lib/device-windows'
@@ -25,6 +25,9 @@ const MobileAppLogsDialog = lazy(() =>
 )
 const MobileDeviceControlsDialog = lazy(() =>
   import('./MobileDeviceControlsDialog').then((m) => ({ default: m.MobileDeviceControlsDialog })),
+)
+const MobileAppDebugDialog = lazy(() =>
+  import('./MobileAppDebugDialog').then((m) => ({ default: m.MobileAppDebugDialog })),
 )
 const JobDetailModal = lazy(() =>
   import('../../jobs/components/JobDetailModal').then((m) => ({ default: m.JobDetailModal })),
@@ -132,6 +135,7 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
   const [logOpen, setLogOpen] = useState(false)
   const [appLogs, setAppLogs] = useState<string | null>(null)
   const [controlsOpen, setControlsOpen] = useState(false)
+  const [debugOpen, setDebugOpen] = useState(false)
   const crashed = useCrashedSessions(row.projectId, row.devices.flatMap((device) => device.logSessionId ? [device.logSessionId] : []))
   const inFlight = useRef(false)
   // The server row wins once it moved past what this click set.
@@ -246,6 +250,12 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
                 <SlidersHorizontal className="h-3 w-3" aria-hidden />{t('deviceControls.button')}
               </button>
             )}
+            {state === 'launched' && row.runId && (
+              <button type="button" data-agent-interactive data-testid="agent-mobile-test-debug" onClick={() => setDebugOpen(true)}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                <Activity className="h-3 w-3" aria-hidden />{t('appDebug.button')}
+              </button>
+            )}
             {state === 'launched' && row.conversationId && (
               <button type="button" data-agent-interactive data-testid="agent-mobile-test-run-tests" disabled={busy !== null}
                 onClick={() => {
@@ -272,6 +282,11 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
       {appLogs && (
         <Suspense fallback={null}>
           <MobileAppLogsDialog projectId={row.projectId} sessionId={appLogs} onClose={() => setAppLogs(null)} />
+        </Suspense>
+      )}
+      {debugOpen && row.runId && (
+        <Suspense fallback={null}>
+          <MobileAppDebugDialog projectId={row.projectId} runId={row.runId} platforms={row.devices.map((device) => device.platform)} onClose={() => setDebugOpen(false)} />
         </Suspense>
       )}
       {controlsOpen && row.runId && (

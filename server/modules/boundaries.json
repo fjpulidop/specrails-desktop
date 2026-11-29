@@ -4269,6 +4269,14 @@
         "node:os",
         "node:path"
       ],
+      "adapters/app-debug-service.ts": [
+        "../../../project-registry",
+        "../app-debug",
+        "../mobile-project",
+        "./app-log-capture",
+        "./app-perf",
+        "./mobile-offer"
+      ],
       "adapters/app-log-capture.ts": [
         "../../../util/specrails-home",
         "../app-logs",
@@ -4287,6 +4295,12 @@
         "./app-log-capture",
         "node:fs",
         "node:path"
+      ],
+      "adapters/app-perf.ts": [
+        "../app-debug",
+        "../mobile-project",
+        "./android-toolchain",
+        "./device-identity"
       ],
       "adapters/delivery.ts": [
         "../mobile-project",
@@ -4360,6 +4374,7 @@
       "adapters/http.ts": [
         "../../../project-registry",
         "../application",
+        "./app-debug-service",
         "./app-logs-service",
         "./device-controls-service",
         "./device-window",
@@ -4402,6 +4417,7 @@
         "../../agent-runtime/runtime/host-task-dispatcher",
         "../mobile-project",
         "./app-log-capture",
+        "./app-perf",
         "./delivery",
         "./js-dev-server",
         "./live-reload",
@@ -4494,6 +4510,7 @@
         "../application",
         "../domain"
       ],
+      "app-debug.ts": [],
       "app-logs.ts": [
         "./mobile-project"
       ],
@@ -4528,8 +4545,10 @@
         "../delivery/runtime/delivery-observers",
         "../terminals/runtime/terminal-manager",
         "./adapters/android-toolchain",
+        "./adapters/app-debug-service",
         "./adapters/app-log-capture",
         "./adapters/app-logs-service",
+        "./adapters/app-perf",
         "./adapters/delivery",
         "./adapters/device-controls",
         "./adapters/device-controls-service",

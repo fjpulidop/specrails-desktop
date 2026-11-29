@@ -217,7 +217,7 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
       platforms: 'mobile_test: ["ios"], ["android"] or both',
       devices: 'Device id per platform',
       runId: 'From mobile_test or mobile_tests',
-      filter: 'Options of mobile_logs/_tests/_reload/_device (see describe)',
+      filter: 'Options of mobile_logs/_tests/_reload/_device/_status',
       branch: 'mobile_test',
       flowFile: 'From flows',
       name: 'flow_save: name',

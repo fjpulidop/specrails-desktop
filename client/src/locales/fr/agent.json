@@ -1976,5 +1976,36 @@
       "android_permission": "Android n'a pas cette autorisation.",
       "android_biometric_enroll": "Enregistrez une empreinte une fois dans Paramètres › Sécurité de l'émulateur (touchez le capteur depuis le contrôle Fingerprint) ; ensuite Reconnu et Non reconnu fonctionnent."
     }
+  },
+  "appDebug": {
+    "button": "Déboguer",
+    "title": "Déboguer l'app",
+    "description": "Le CPU et la mémoire de l'app pendant qu'elle tourne, et ses requêtes réseau.",
+    "view": "Vue",
+    "perf": "Performances",
+    "network": "Réseau",
+    "networkCount": "Réseau ({{count}})",
+    "cpu": "CPU",
+    "memory": "Mémoire",
+    "cpuDetail": "moyenne {{average}} · pic {{peak}}",
+    "memoryDetail": "pic {{peak}}",
+    "cpuChart": "CPU (% d'un cœur)",
+    "memoryChart": "Mémoire",
+    "growing": "La mémoire ne cesse d'augmenter (~{{amount}} par minute) : si l'écran est inactif, cherchez une fuite.",
+    "restarts_one": "L'app a redémarré {{count}} fois sur cette période.",
+    "restarts_other": "L'app a redémarré {{count}} fois sur cette période.",
+    "perfHint": "Mesuré toutes les 2 s sur le processus de l'app. La mémoire est l'empreinte sur iOS (ce qu'affiche Xcode) et le PSS sur Android (ce qu'affiche Android Studio).",
+    "measuring": "Mesure en cours… les premiers échantillons arrivent dans quelques secondes.",
+    "noRequests": "Aucune requête pour l'instant.",
+    "unknownUrl": "(URL inconnue)",
+    "reused": "connexion réutilisée",
+    "cached": "en cache",
+    "failed": "échec",
+    "failedOnly": "Échecs seulement",
+    "unavailable": "Indisponible pour ce run.",
+    "unsupported": {
+      "android_network": "Les apps Android n'écrivent pas leurs requêtes dans le journal. Utilisez le Network Inspector d'Android Studio, ou journalisez-les depuis l'app (un intercepteur de logging OkHttp) et lisez-les dans les journaux de l'app."
+    },
+    "loading": "Lecture de l'app…"
   }
 }

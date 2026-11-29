@@ -705,6 +705,36 @@ export const integrationsTool = defineTool({
         return result(out, { ...writeMeta(ctx.v2.t('integrations.summary.mobile_device_done', { summary: String(out.summary ?? ''), device: String(asRecord(out.device).name ?? '') }), {}), refs: { run: formatRef('run', runId, row.slug) } })
       },
     },
+    mobile_perf: {
+      tier: 'read',
+      required: ['ref'],
+      doc: 'The launched app\'s own CPU (% of one core) and memory (iOS footprint, Android PSS) sampled every 2 s while it runs (ref: the run ref): now, average, peak, restarts and memory growth per minute (a steady positive growth suggests a leak), with the samples. options.platform picks one of a both-platform run.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const platform = str(optionsOf(args).platform)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}/debug/perf${platform === 'ios' || platform === 'android' ? `?platform=${platform}` : ''}`))
+        const summary = asRecord(out.summary)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_perf', { cpu: String(asRecord(summary.cpu).average ?? '–'), memory: Math.round(Number(asRecord(summary.memory).now ?? 0) / 1048576) }), refs: { run: formatRef('run', runId, row.slug) } })
+      },
+    },
+    mobile_network: {
+      tier: 'read',
+      required: ['ref'],
+      doc: 'The launched iOS app\'s HTTP requests, rebuilt from what CFNetwork writes to its log (ref: the run ref): URL (hostOnly when the connection was reused), status, duration, bytes, redirects and errors, with a digest (failures, slowest, hosts). options.failed true = only failures, options.query filters by URL or status. Android apps do not log their requests: the answer says so.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const params = new URLSearchParams()
+        const platform = str(options.platform)
+        if (platform === 'ios' || platform === 'android') params.set('platform', platform)
+        if (options.failed === true) params.set('failed', '1')
+        if (str(options.query)) params.set('query', str(options.query)!)
+        params.set('limit', '100')
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}/debug/network?${params}`))
+        const digest = asRecord(out.digest)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_network', { total: Number(digest.total ?? 0), failed: Number(digest.failed ?? 0) }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/requests', '/data/digest') })
+      },
+    },
     mobile_tests: {
       tier: 'write',
       doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (only the tests that need no device) | "all" (default). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',

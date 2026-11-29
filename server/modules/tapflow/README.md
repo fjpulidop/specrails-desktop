@@ -253,6 +253,22 @@ stable code (`ios_network`, `android_push`, …) the client translates; the Engl
 action, MCP `specrails_background(mobile_device)` (`filter: { control, … }`) and
 `specrails_integrations(mobile_device)`.
 
+## App debugging (OpenSpec change `add-mobile-app-debug`)
+
+- **Performance** ([adapters/app-perf.ts](adapters/app-perf.ts), pure parsing and summary in [app-debug.ts](app-debug.ts)):
+  every 2 s from the process the log capture follows (`appLogCapture().appOn(deviceId)`), kept 30 minutes per device
+  and run. CPU = CPU-time delta / wall time (% of one core). iOS: `ps -o cputime=,rss=` and `footprint -p <pid> -f
+  bytes` (~70 ms; RSS misses compressed memory: 48 MB against a 214 MB footprint, measured). Android: `cat
+  /proc/<pid>/stat /proc/<pid>/status` (100 ticks/s) and `dumpsys meminfo <pkg>` TOTAL PSS every fifth sample (~0.25 s
+  on the device). `smaps_rollup` is not readable by adb's shell user.
+- **Network (iOS)**: `networkRequests` joins CFNetwork's `Task <id>` lines (resuming, setting up / now using
+  Connection N, received response, `summary for task success|failure|redirection {…}`, `finished with error`) with
+  libnetwork's `[C<n> … url: <url>,` connection lines. A connection's URL is the one that opened it, so a later task
+  on it is `hostOnly`. No proxy and no certificate: what the app's own log says.
+- **Surfaces**: `GET /mobile-test/runs/:runId/debug/perf|network`, the Debug dialog on the run card, MCP
+  `specrails_background(mobile_status, filter: { view: "perf" | "network" })` and
+  `specrails_integrations(mobile_perf | mobile_network)`.
+
 ## Facts measured in the spike (2026-11-28, Apple Silicon, Xcode 26.4, Tapflow 0.33.0)
 
 - Install with the bundled Node: 5 s, 80 MB. The Node that installs runs it (`better-sqlite3` ABI).

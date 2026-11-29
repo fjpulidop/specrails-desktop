@@ -1976,5 +1976,36 @@
       "android_permission": "Android にはその権限がありません。",
       "android_biometric_enroll": "エミュレータの設定 › セキュリティで一度指紋を登録してください（エミュレータの Fingerprint コントロールでセンサーに触れます）。その後「一致」「不一致」が使えます。"
     }
+  },
+  "appDebug": {
+    "button": "デバッグ",
+    "title": "アプリをデバッグ",
+    "description": "実行中のアプリ自身の CPU とメモリ、およびネットワークリクエスト。",
+    "view": "表示",
+    "perf": "パフォーマンス",
+    "network": "ネットワーク",
+    "networkCount": "ネットワーク（{{count}}）",
+    "cpu": "CPU",
+    "memory": "メモリ",
+    "cpuDetail": "平均 {{average}} · ピーク {{peak}}",
+    "memoryDetail": "ピーク {{peak}}",
+    "cpuChart": "CPU（1コアに対する%）",
+    "memoryChart": "メモリ",
+    "growing": "メモリが増え続けています（毎分約 {{amount}}）。画面が静止しているならリークを疑ってください。",
+    "restarts_one": "この期間にアプリが {{count}} 回再起動しました。",
+    "restarts_other": "この期間にアプリが {{count}} 回再起動しました。",
+    "perfHint": "アプリのプロセスを 2 秒ごとに計測。メモリは iOS では footprint（Xcode の表示）、Android では PSS（Android Studio の表示）。",
+    "measuring": "計測中… 最初のサンプルは数秒で届きます。",
+    "noRequests": "まだリクエストはありません。",
+    "unknownUrl": "（不明な URL）",
+    "reused": "再利用された接続",
+    "cached": "キャッシュ",
+    "failed": "失敗",
+    "failedOnly": "失敗のみ",
+    "unavailable": "この実行では利用できません。",
+    "unsupported": {
+      "android_network": "Android アプリはリクエストをログに書きません。Android Studio の Network Inspector を使うか、アプリ側で記録して（OkHttp のロギングインターセプター）アプリのログで確認してください。"
+    },
+    "loading": "アプリを読み込み中…"
   }
 }

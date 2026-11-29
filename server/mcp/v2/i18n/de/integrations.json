@@ -92,5 +92,7 @@
   "summary.mobile_reload_ok": "Auf die App angewendet: {{summary}} ({{ms}} ms)",
   "summary.mobile_reload_failed": "Nicht angewendet: {{summary}}",
   "summary.mobile_device_done": "{{summary}} auf {{device}}",
-  "summary.mobile_device_supports": "Was die Geräte des Laufs können ({{count}})"
+  "summary.mobile_device_supports": "Was die Geräte des Laufs können ({{count}})",
+  "summary.mobile_perf": "App-CPU durchschnittlich {{cpu}} %, Speicher {{memory}} MB",
+  "summary.mobile_network": "{{total}} Anfragen, {{failed}} fehlgeschlagen"
 }
