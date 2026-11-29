@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createEmulatorPrewarm, createTapflowDelivery, runningAvdNames, type TapflowTools } from '../adapters/delivery'
+import { createEmulatorPrewarm, createTapflowDelivery, runningAvdNames, warmSimulatorInstaller, type TapflowTools } from '../adapters/delivery'
 import { tapflowPaths } from '../adapters/process'
 
 const dirs: string[] = []
@@ -127,14 +127,14 @@ describe('a busy Mac (Tapflow admission refusals)', () => {
     const result = await h.deliver({ artifactPath: h.apk, platform: 'android', log: (line) => lines.push(line) })
     expect(result).toMatchObject({ outcome: 'launched', device: { name: 'tapflow-compact' } })
     // Short steps (a refusal right after a build lasts seconds), capped at 8 s.
-    expect(h.waits).toEqual([2_000, 4_000, 8_000])
+    expect(h.waits).toEqual([2_000, 2_000, 2_000])
     expect(lines.filter((line) => line.startsWith('Tapflow is waiting'))[0]).toContain('CPU or memory limit')
     // The boot refusal let the session go before waiting, then joined again.
     expect(h.calls.join(' ')).toContain('boot_device disconnect_device connect_device boot_device install_app')
   })
 
   it('gives up with the reason and what to do once the wait runs out', async () => {
-    const h = busy({ connect_device: Array(20).fill('connect_device failed: Agent resources exhausted (agent-resources-exhausted)') }, 60_000)
+    const h = busy({ connect_device: Array(60).fill('connect_device failed: Agent resources exhausted (agent-resources-exhausted)') }, 60_000)
     const result = await h.deliver({ artifactPath: h.apk, platform: 'android', log: () => {} })
     expect(result).toMatchObject({ outcome: 'failed', detail: expect.stringMatching(/kept refusing tapflow-compact for 60 s: .*CPU or memory.*Close something heavy/) })
   })
@@ -194,5 +194,17 @@ describe('running emulators (adb)', () => {
     })
     expect(await runningAvdNames(run)).toEqual(['tapflow-compact'])
     expect(run).toHaveBeenCalledWith(['-s', 'emulator-5554', 'emu', 'avd', 'name'], 10_000)
+  })
+})
+
+describe('simulator installer warm-up', () => {
+  it('asks the simulator to install a stub, then always removes it', async () => {
+    const run = vi.fn(async (args: string[]) => { if (args[1] === 'install') throw new Error('Unable to Install'); return '' })
+    await warmSimulatorInstaller('U1', run)
+    expect(run.mock.calls.map(([args]) => args.slice(0, 2).concat(args[1] === 'uninstall' ? [args[3]!] : []))).toEqual([['simctl', 'install'], ['simctl', 'uninstall', 'sh.specrails.warmup']])
+    const stub = run.mock.calls[0]![0][3]!
+    expect(stub).toMatch(/SpecrailsWarmup\.app$/)
+    // The stub's folder is gone afterwards.
+    expect(fs.existsSync(stub)).toBe(false)
   })
 })

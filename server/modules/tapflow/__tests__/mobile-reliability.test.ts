@@ -185,10 +185,13 @@ describe('simulator prewarm', () => {
     ]
     const tools: TapflowTools = { call: vi.fn(async () => ({ text: JSON.stringify([{ devices }]), isError: false })), close: vi.fn(async () => {}) }
     const booted: string[] = []
-    const prewarm = createSimulatorPrewarm({ paths, target: () => ({ port: 4310, nodePath: '/n' }), answering: async () => true, openTools: async () => tools, ensureBooted: async (id) => { booted.push(id); return 'started' } })
+    const warmed: string[] = []
+    const prewarm = createSimulatorPrewarm({ paths, target: () => ({ port: 4310, nodePath: '/n' }), answering: async () => true, openTools: async () => tools, ensureBooted: async (id) => { booted.push(id); return booted.length === 1 ? 'started' : 'booted' }, warmInstaller: async (id) => { warmed.push(id) } })
     expect(await prewarm('B')).toBe('B')
     expect(await prewarm()).not.toBeNull()
     expect(booted[0]).toBe('B')
+    // The installer is warmed only after a boot of ours.
+    expect(warmed).toEqual(['B'])
     // Never fails a run: Tapflow off is nothing to do.
     const off = createSimulatorPrewarm({ paths, target: () => ({ port: 4310, nodePath: '/n' }), answering: async () => false, openTools: async () => tools })
     expect(await off()).toBeNull()

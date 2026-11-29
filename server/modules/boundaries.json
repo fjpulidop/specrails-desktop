@@ -4278,6 +4278,7 @@
         "@modelcontextprotocol/sdk/client/stdio.js",
         "node:child_process",
         "node:fs",
+        "node:os",
         "node:path"
       ],
       "adapters/device-window.ts": [

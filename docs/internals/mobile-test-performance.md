@@ -81,6 +81,12 @@ Speed:
 - Tapflow's MCP client closes in the background (it cost ~2 s per run).
 - Host tasks run inline in Core's process (`--host-tasks inline`, specrails-core PR #489): warm runs 1–4 s faster.
 - Accepted Core validations are kept per package revision and input: run preparation 1.2 → 0.2 s.
+- iOS installer warm-up: the first install after a simulator boots costs 8–30 s whatever the app (its installer
+  services starting), later ones under 1 s. The prewarm makes that first request with a stub it uninstalls right
+  after, during the build; the delivery waits for the prewarm. Cold iOS 6–9 s faster (probe 42.4 → 34.5 s,
+  clean-architecture 40.3 → 32.3 s, Blear 50.3 → 43.4 s, KMP 37.5 → 31.3 s): install 7–8 → 1.2–2 s, and with
+  the simulator settled during the build Tapflow's CPU admission no longer waits (it had cost 6–14 s).
+- Tapflow admission refusals retry every 2 s for the first half minute (it re-reads the load every 5 s).
 - iOS builds are arm64-only, no index store, no signing.
 
 ## Remaining limits
@@ -89,9 +95,7 @@ Speed:
   watchOS platform installed; IceCubesApp needs a newer Xcode SDK; dimeApp does not compile and takes 20+ min.
 - **Run start** (~1.5 s): mostly Core's own process start (module loading), measured unchanged by Node's
   compile cache.
-- **Tapflow admission after a cold iOS build**: Tapflow refuses the device while the CPU is over its limit
-  (90 %) right after `xcodebuild`; the wait varied 6–14 s on the same app. The first launch on a fresh
-  simulator can also time out once while Tapflow builds its UI runner (13.8 s once).
+- **First launch on a fresh simulator** can time out once while Tapflow builds its UI runner (13.8 s once).
 - **First install on a fresh simulator** is 7–9 s; Tapflow's install, not Specrails'.
 - Launch time varies with the app (nowinandroid 2.8–4.6 s).
 

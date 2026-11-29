@@ -5,6 +5,7 @@
  */
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { pickDevice, simulatorAppZipArgs, type MobilePlatform, type TapflowDevice } from '../mobile-project'
 import { adbPath } from './android-toolchain'
@@ -70,9 +71,42 @@ function xcrun(args: string[], timeoutMs: number): Promise<string> {
   })
 }
 
+/**
+ * The first install after a simulator boots costs 8–30 s (its installer services starting), every later one under
+ * 1 s, whichever app it is. Measured on iOS 26.4: an install of an empty bundle, which the simulator refuses, starts
+ * them as well, and leaves a placeholder icon that the uninstall right after removes. So the prewarm, while the app
+ * still compiles, makes that first request with a stub (`sh.specrails.warmup`) and the delivery's install is fast.
+ */
+const WARMUP_BUNDLE_ID = 'sh.specrails.warmup'
+export async function warmSimulatorInstaller(udid: string, run: (args: string[], timeoutMs: number) => Promise<string> = xcrun): Promise<void> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'specrails-warmup-'))
+  try {
+    const app = path.join(dir, 'SpecrailsWarmup.app')
+    fs.mkdirSync(app)
+    fs.writeFileSync(path.join(app, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>${WARMUP_BUNDLE_ID}</string>
+<key>CFBundleExecutable</key><string>SpecrailsWarmup</string>
+<key>CFBundleName</key><string>SpecrailsWarmup</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+</dict></plist>
+`)
+    await run(['simctl', 'install', udid, app], 120_000).catch(() => undefined)
+  } finally {
+    await run(['simctl', 'uninstall', udid, WARMUP_BUNDLE_ID], 30_000).catch(() => undefined)
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 export interface DeliveryDeps {
   /** An iOS simulator is booted before installing (`ensureSimulatorBooted`; tests replace it). */
   ensureBooted?: (deviceId: string) => Promise<'booted' | 'started'>
+  /** iOS prewarm: start the simulator's installer services after booting it (`warmSimulatorInstaller`). */
+  warmInstaller?: (udid: string) => Promise<void>
   /** Keeps the device booted while a delivery uses it (cancels a pending shutdown of its closed window). */
   holdDevice?: (deviceId: string) => { release: () => void }
   /**
@@ -97,13 +131,13 @@ export interface DeliveryDeps {
 
 /**
  * Tapflow's relay refuses a session while the Mac is busy rather than broken: CPU or memory over its limit
- * (80 %; right after a build the CPU almost always is), another boot in progress, every automation device in
+ * (Specrails runs it at 90 %; right after a build, with a simulator still settling, the CPU often is), another boot in progress, every automation device in
  * use, or critical memory pressure. Its own runner waits those out (flow-runner `retryAdmission`: 5 s doubling
  * to 30 s), letting go of the session before each wait; so does Specrails.
  */
 const ADMISSION_REFUSAL = /agent-resources-exhausted|agent resources exhausted|host-booting|host-at-capacity|host-memory-critical/i
 const ADMISSION_TIMEOUT_MS = 4 * 60_000
-const busyReason = (text: string) => /exhausted/i.test(text) ? 'your Mac is over Tapflow\'s CPU or memory limit (80 %), usual right after a build'
+const busyReason = (text: string) => /exhausted/i.test(text) ? 'your Mac is over Tapflow\'s CPU or memory limit (90 % unless set otherwise), usual right after a build while the simulator settles'
   : /booting/i.test(text) ? 'another device is booting'
   : /capacity/i.test(text) ? 'every automation device is in use'
   : 'memory pressure is critical'
@@ -175,9 +209,9 @@ export function createTapflowDeviceList(deps: Pick<DeliveryDeps, 'paths' | 'targ
 
 /**
  * Starts the iOS simulator a delivery will use while the app still builds, so booting and the simulator settling
- * (the first install after a boot took 15-20 s) overlap the compile. The same pick as the delivery; never fails.
+ * and its installer warming up (`warmSimulatorInstaller`) overlap the compile. The same pick as the delivery; never fails.
  */
-export function createSimulatorPrewarm(deps: Pick<DeliveryDeps, 'paths' | 'target' | 'answering' | 'openTools' | 'ensureBooted'>) {
+export function createSimulatorPrewarm(deps: Pick<DeliveryDeps, 'paths' | 'target' | 'answering' | 'openTools' | 'ensureBooted' | 'warmInstaller'>) {
   const list = createTapflowDeviceList(deps)
   return async function prewarm(preferredId?: string): Promise<string | null> {
     try {
@@ -185,7 +219,8 @@ export function createSimulatorPrewarm(deps: Pick<DeliveryDeps, 'paths' | 'targe
       if (!devices) return null
       const device = pickDevice(devices.map((d) => ({ id: d.id, name: d.name, platform: d.platform, status: d.booted ? 'Booted' : 'Shutdown', sessionId: '' })), 'ios', preferredId)
       if (!device) return null
-      await (deps.ensureBooted ?? ensureSimulatorBooted)(device.id)
+      // Only a boot of ours: an installer already serving (a running simulator) has nothing to warm.
+      if (await (deps.ensureBooted ?? ensureSimulatorBooted)(device.id) === 'started') await (deps.warmInstaller ?? warmSimulatorInstaller)(device.id).catch(() => undefined)
       return device.id
     } catch { return null }
   }
@@ -300,6 +335,10 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
       }
       // A stale "booted" would skip the boot and fail the install on a stopped emulator.
       if (platform === 'android') device.status = await realAndroidStatus(device, deps.emulatorRunning)
+      // iOS: boot (simctl) and warm the first install now, alongside Tapflow's admission and join below.
+      const ensureBooted = deps.ensureBooted ?? ensureSimulatorBooted
+      const booting = platform === 'ios' ? ensureBooted(device.id) : null
+      booting?.catch(() => undefined)
       // Join (and boot) the device, waiting out a busy Mac; the session is let go before each wait.
       const deadline = now() + (deps.admissionTimeoutMs ?? ADMISSION_TIMEOUT_MS)
       const started = now()
@@ -315,7 +354,9 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         const wait = Math.min(delay, Math.max(0, deadline - now()))
         log(`Tapflow is waiting: ${busyReason(text)}. Trying ${device.name} again in ${Math.round(wait / 1000)} s…`)
         await timed('admission_wait', () => sleep(wait))
-        delay = Math.min(delay * 2, 8_000)
+        // Tapflow re-reads the Mac's load every 5 s: 2 s steps meet the first reading under its limit, for the first
+        // half minute (a settling boot or build); then longer steps.
+        if (now() - started >= 30_000) delay = Math.min(delay * 2, 8_000)
         return null
       }
       for (;;) {
@@ -342,7 +383,7 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
       // iOS: the simulator itself, not Tapflow's last view of it (stale after an outside shutdown).
       if (platform === 'ios') {
         try {
-          if (await timed('boot', () => (deps.ensureBooted ?? ensureSimulatorBooted)(device.id)) === 'started') log(`${device.name} was not running; started it.`)
+          if (await timed('boot', () => booting!) === 'started') log(`${device.name} was not running; started it.`)
         } catch (err) {
           hold?.release()
           return { outcome: 'failed', detail: `${device.name} could not be started: ${(err as Error).message.split('\n')[0]}` }
