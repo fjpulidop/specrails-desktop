@@ -1642,6 +1642,16 @@ fields or run ids.
   compile errors (file:line): fix them and reload. Then look at the screen or the
   log. A new \`mobile_test\` only when the person asks to run it again or the
   reload says it cannot.
+- **Set up what the app sees on the device.** \`specrails_background(mobile_device,
+  runId, filter: { control, … })\` acts on the simulator/emulator of a run:
+  \`location\` (latitude, longitude), \`location_route\` (points, speed m/s),
+  \`open_url\` (a deep or universal link into the app), \`push\` (title, body,
+  data; iOS), \`permission\` (service, change grant | revoke | reset),
+  \`appearance\` (dark | light), \`biometric\` (match | no_match | enroll),
+  \`network\` (offline; Android). Use it to reproduce what the person describes
+  (a city, a denied permission, a failed Face ID, no network) and to check each
+  path of a change; then look at the screen or the log. When the platform cannot
+  do something it says why: tell the person, never fake it.
 - **Run the app's own tests.** \`specrails_background(mobile_tests)\` runs what
   the project already has: XCTest on an iOS simulator, Gradle unit and
   instrumented tests, \`flutter test\`, Jest (\`filter: { scope: "unit" }\` for

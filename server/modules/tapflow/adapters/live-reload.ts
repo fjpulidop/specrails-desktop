@@ -11,13 +11,13 @@
  * - Native: a reload is an incremental build, then the app reinstalled and relaunched on the same device (its log
  *   session follows the new process).
  */
-import { spawn, execFile, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { dartVmServiceUrl, hotReloadErrors, hotReloadSummary, isHotReloadSource, liveReloadModeFor, reloadRuntimeError, type LiveReloadMode } from '../live-reload'
 import type { MobilePlatform, MobileStack } from '../mobile-project'
 import { aapt2Path, adbPath } from './android-toolchain'
-import { runningEmulators } from './delivery'
+import { appIdOf, deviceSerial, execText } from './device-identity'
 
 export interface LiveReloadTarget {
   projectId: string
@@ -118,13 +118,6 @@ interface Followed {
   /** A save arrived during a reload: one more reload after it. */
   again: boolean
 }
-
-const execText = (command: string, args: string[], timeoutMs: number) => new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-  execFile(command, args, { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) => {
-    const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : 0
-    resolve({ code, stdout: String(stdout), stderr: String(stderr) })
-  })
-})
 
 function watchTree(dir: string, onChange: (relative: string) => void): (() => void) | null {
   try {
@@ -262,27 +255,18 @@ export function createLiveReload(deps: LiveReloadDeps) {
 
   // ── Native: rebuild, reinstall, relaunch ───────────────────────────────────
 
-  /** A device as adb and `flutter attach` name it: an emulator's serial for its AVD name, a simulator's UDID. */
-  const serialOf = async (target: LiveReloadTarget): Promise<string | null> => {
-    if (target.platform === 'ios') return target.deviceId
-    const avd = target.deviceId.replace(/^avd:/, '')
-    if (avd.startsWith('emulator-')) return avd
-    const emulators = await runningEmulators(async (args, timeoutMs) => (await exec(adbPath(), args, timeoutMs)).stdout).catch(() => [])
-    return emulators.find((emulator) => emulator.name === avd)?.serial ?? null
-  }
+  const serialOf = (target: LiveReloadTarget) => deviceSerial(target.platform, target.deviceId, exec)
 
   const relaunch = async (target: LiveReloadTarget, artifactPath: string): Promise<string | null> => {
     if (target.platform === 'ios') {
-      const plist = await exec('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', path.join(artifactPath, 'Info.plist')], 10_000)
-      const bundleId = plist.stdout.trim()
-      if (plist.code !== 0 || !bundleId) return 'The build has no bundle identifier.'
+      const bundleId = await appIdOf('ios', artifactPath, exec)
+      if (!bundleId) return 'The build has no bundle identifier.'
       const installed = await exec('/usr/bin/xcrun', ['simctl', 'install', target.deviceId, artifactPath], 180_000)
       if (installed.code !== 0) return `Installing on ${target.deviceName} failed: ${(installed.stderr || installed.stdout).trim().split('\n')[0]}`
       const launched = await exec('/usr/bin/xcrun', ['simctl', 'launch', '--terminate-running-process', target.deviceId, bundleId], 60_000)
       return launched.code === 0 ? null : `Launching on ${target.deviceName} failed: ${(launched.stderr || launched.stdout).trim().split('\n')[0]}`
     }
-    const aapt2 = (deps.aapt2 ?? aapt2Path)()
-    const pkg = aapt2 ? (await exec(aapt2, ['dump', 'packagename', artifactPath], 15_000)).stdout.trim() : ''
+    const pkg = await appIdOf('android', artifactPath, exec, deps.aapt2 ?? aapt2Path)
     if (!pkg) return 'The APK\'s package could not be read (Android build-tools missing?).'
     const adb = adbPath()
     const serial = await serialOf(target)

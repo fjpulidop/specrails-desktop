@@ -687,6 +687,24 @@ export const integrationsTool = defineTool({
         return result(out, { ...writeMeta(ctx.v2.t(ok ? 'integrations.summary.mobile_reload_ok' : 'integrations.summary.mobile_reload_failed', { summary: String(outcome.summary ?? ''), ms: Number(outcome.ms ?? 0) }), {}), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/outcome/summary', '/data/outcome/errors') })
       },
     },
+    mobile_device: {
+      tier: 'write',
+      required: ['ref'],
+      doc: 'Acts on the simulator/emulator a launched run uses (ref: the run ref). options.control: location {latitude, longitude} | location_route {points: [{latitude, longitude}…], speed m/s} | location_clear (iOS) | open_url {url} (deep or universal link into the app) | push {title, body, data} (iOS; Android push comes from FCM) | permission {service location|location-always|camera|microphone|photos|contacts|calendar|reminders|motion|notifications, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android; iOS offline is in the device window). options.platform picks one of a both-platform run. Without control: what each device supports.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const platform = str(options.platform)
+        const control = str(options.control)
+        if (!control) {
+          const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}/device`))
+          return result(out, { summary: ctx.v2.t('integrations.summary.mobile_device_supports', { count: asArray(out.devices).length }), refs: { run: formatRef('run', runId, row.slug) } })
+        }
+        const { control: _control, platform: _platform, ...params } = options
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/device`, { ...params, action: control, ...(platform === 'ios' || platform === 'android' ? { platform } : {}) }))
+        return result(out, { ...writeMeta(ctx.v2.t('integrations.summary.mobile_device_done', { summary: String(out.summary ?? ''), device: String(asRecord(out.device).name ?? '') }), {}), refs: { run: formatRef('run', runId, row.slug) } })
+      },
+    },
     mobile_tests: {
       tier: 'write',
       doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (only the tests that need no device) | "all" (default). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',

@@ -20,6 +20,8 @@ import { createAppLogsService, type AppLogsService } from './adapters/app-logs-s
 import { createJsDevServers, type JsDevServers } from './adapters/js-dev-server'
 import { createLiveReload, type LiveReload } from './adapters/live-reload'
 import { createLiveReloadService } from './adapters/live-reload-service'
+import { createDeviceControls, type DeviceControls } from './adapters/device-controls'
+import { createDeviceControlsService } from './adapters/device-controls-service'
 import { createMobileTests, createMobileTestSuitesStore, type MobileTests } from './adapters/mobile-tests'
 import { createMobileTestsService } from './adapters/mobile-tests-service'
 import { adbPath } from './adapters/android-toolchain'
@@ -343,6 +345,13 @@ export function liveReload(): LiveReload {
 
 /** Live reload for routes and MCP. */
 export const liveReloadService = createLiveReloadService(liveReload)
+
+let deviceControlsInstance: DeviceControls | null = null
+/** Location, deep links, push, permissions, appearance, biometrics and network of a run's device. */
+export const deviceControlsService = createDeviceControlsService(() => {
+  deviceControlsInstance ??= createDeviceControls({ mark: (deviceId, text) => { appLogCapture().mark(deviceId, text) } })
+  return deviceControlsInstance
+})
 
 let appLogsServiceInstance: AppLogsService | null = null
 /** Reading app log sessions (routes, MCP). */

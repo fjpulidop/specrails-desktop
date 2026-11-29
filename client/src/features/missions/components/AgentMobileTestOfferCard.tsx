@@ -12,7 +12,7 @@
 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertOctagon, AlertTriangle, CheckCircle2, FlaskConical, Loader2, ScrollText, Smartphone } from 'lucide-react'
+import { AlertOctagon, AlertTriangle, CheckCircle2, FlaskConical, Loader2, ScrollText, SlidersHorizontal, Smartphone } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { API_ORIGIN } from '../../../lib/origin'
 import { openDeviceWindow } from '../lib/device-windows'
@@ -22,6 +22,9 @@ import { MobileLiveReloadRows } from './MobileLiveReloadRows'
 
 const MobileAppLogsDialog = lazy(() =>
   import('./MobileAppLogsDialog').then((m) => ({ default: m.MobileAppLogsDialog })),
+)
+const MobileDeviceControlsDialog = lazy(() =>
+  import('./MobileDeviceControlsDialog').then((m) => ({ default: m.MobileDeviceControlsDialog })),
 )
 const JobDetailModal = lazy(() =>
   import('../../jobs/components/JobDetailModal').then((m) => ({ default: m.JobDetailModal })),
@@ -128,6 +131,7 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
   const [error, setError] = useState<string | null>(null)
   const [logOpen, setLogOpen] = useState(false)
   const [appLogs, setAppLogs] = useState<string | null>(null)
+  const [controlsOpen, setControlsOpen] = useState(false)
   const crashed = useCrashedSessions(row.projectId, row.devices.flatMap((device) => device.logSessionId ? [device.logSessionId] : []))
   const inFlight = useRef(false)
   // The server row wins once it moved past what this click set.
@@ -236,6 +240,12 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
                 </button>
               )
             })}
+            {state === 'launched' && row.runId && (
+              <button type="button" data-agent-interactive data-testid="agent-mobile-test-device-controls" onClick={() => setControlsOpen(true)}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                <SlidersHorizontal className="h-3 w-3" aria-hidden />{t('deviceControls.button')}
+              </button>
+            )}
             {state === 'launched' && row.conversationId && (
               <button type="button" data-agent-interactive data-testid="agent-mobile-test-run-tests" disabled={busy !== null}
                 onClick={() => {
@@ -262,6 +272,11 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
       {appLogs && (
         <Suspense fallback={null}>
           <MobileAppLogsDialog projectId={row.projectId} sessionId={appLogs} onClose={() => setAppLogs(null)} />
+        </Suspense>
+      )}
+      {controlsOpen && row.runId && (
+        <Suspense fallback={null}>
+          <MobileDeviceControlsDialog projectId={row.projectId} runId={row.runId} onClose={() => setControlsOpen(false)} />
         </Suspense>
       )}
       {logOpen && row.runId && (

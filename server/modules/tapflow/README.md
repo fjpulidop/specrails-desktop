@@ -231,6 +231,28 @@ Each app a run launches is followed on its device ([adapters/live-reload.ts](ada
   ([MobileLiveReloadRows](../../../client/src/features/missions/components/MobileLiveReloadRows.tsx)), a marker in the
   app's log per reload, MCP `specrails_background(mobile_reload)` and `specrails_integrations(mobile_reload)`.
 
+## Device controls (OpenSpec change `add-mobile-device-controls`)
+
+What the app sees on a run's simulator/emulator ([device-controls.ts](device-controls.ts) validates and plans,
+[adapters/device-controls.ts](adapters/device-controls.ts) runs, [adapters/device-identity.ts](adapters/device-identity.ts)
+resolves the emulator serial from its AVD name and the app id from the build):
+
+| Control | iOS Simulator | Android emulator |
+| --- | --- | --- |
+| location / route / clear | `simctl location set|start --speed|clear` | `emu geo fix lon lat`; a route walked one fix per second; no clear |
+| open_url | `simctl openurl` | `am start -W -a VIEW -d <url> <package>` |
+| push | `simctl push <udid> <bundle> -` (aps payload on stdin) | refused: FCM |
+| permission | `simctl privacy grant|revoke|reset <service> <bundle>` (no camera/notifications) | `pm grant|revoke` per runtime permission; reset clears the user flags; undeclared ones are named |
+| appearance | `simctl ui appearance` | `cmd uimode night` |
+| biometric | BiometricKit notifications (`pearl` / `fingerTouch` match, nomatch; enrollment) | `emu finger touch 1` (match) / `9`; enroll is manual |
+| network | refused: the device window's "Take device offline" (Tapflow's filter) | `cmd connectivity airplane-mode` |
+
+`adb shell` joins its arguments into one device shell line, so each is quoted (`shellQuote`). A refusal carries a
+stable code (`ios_network`, `android_push`, …) the client translates; the English reason goes to agents. Routes
+`GET|POST /mobile-test/runs/:runId/device`, the Device controls dialog on the run card, a marker in the app log per
+action, MCP `specrails_background(mobile_device)` (`filter: { control, … }`) and
+`specrails_integrations(mobile_device)`.
+
 ## Facts measured in the spike (2026-11-28, Apple Silicon, Xcode 26.4, Tapflow 0.33.0)
 
 - Install with the bundled Node: 5 s, 80 MB. The Node that installs runs it (`better-sqlite3` ABI).

@@ -4300,6 +4300,27 @@
         "node:os",
         "node:path"
       ],
+      "adapters/device-controls-service.ts": [
+        "../../../project-registry",
+        "../device-controls",
+        "../mobile-project",
+        "./device-controls",
+        "./mobile-offer",
+        "./mobile-runs-store"
+      ],
+      "adapters/device-controls.ts": [
+        "../device-controls",
+        "../mobile-project",
+        "./android-toolchain",
+        "./device-identity"
+      ],
+      "adapters/device-identity.ts": [
+        "../mobile-project",
+        "./android-toolchain",
+        "./delivery",
+        "node:child_process",
+        "node:path"
+      ],
       "adapters/device-window.ts": [
         "./android-toolchain",
         "./relay",
@@ -4340,6 +4361,7 @@
         "../../../project-registry",
         "../application",
         "./app-logs-service",
+        "./device-controls-service",
         "./device-window",
         "./flows-service",
         "./live-reload-service",
@@ -4360,7 +4382,7 @@
         "../live-reload",
         "../mobile-project",
         "./android-toolchain",
-        "./delivery",
+        "./device-identity",
         "node:child_process",
         "node:fs",
         "node:path"
@@ -4481,6 +4503,9 @@
       "application.ts": [
         "./domain"
       ],
+      "device-controls.ts": [
+        "./mobile-project"
+      ],
       "domain.ts": [],
       "flows.ts": [
         "js-yaml"
@@ -4506,6 +4531,8 @@
         "./adapters/app-log-capture",
         "./adapters/app-logs-service",
         "./adapters/delivery",
+        "./adapters/device-controls",
+        "./adapters/device-controls-service",
         "./adapters/device-window",
         "./adapters/flows",
         "./adapters/flows-service",

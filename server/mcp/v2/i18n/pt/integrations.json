@@ -90,5 +90,7 @@
   "summary.mobile_tests_started": "Executando os testes do app; leia-os com mobile_tests_status.",
   "summary.mobile_tests_status": "Testes {{state}}: {{failed}} falharam de {{total}}",
   "summary.mobile_reload_ok": "Aplicado ao app: {{summary}} ({{ms}} ms)",
-  "summary.mobile_reload_failed": "Não aplicado: {{summary}}"
+  "summary.mobile_reload_failed": "Não aplicado: {{summary}}",
+  "summary.mobile_device_done": "{{summary}} em {{device}}",
+  "summary.mobile_device_supports": "O que os dispositivos do run podem fazer ({{count}})"
 }

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2008 source/build files. Nearby tests are linked where names
+Includes 2014 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -772,6 +772,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionWindowBindings.tsx](../../client/src/features/missions/components/MissionWindowBindings.tsx) · [test](../../client/src/features/missions/components/MissionWindowBindings.test.tsx)
 - [MissionWindowSurface.tsx](../../client/src/features/missions/components/MissionWindowSurface.tsx)
 - [MobileAppLogsDialog.tsx](../../client/src/features/missions/components/MobileAppLogsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileAppLogsDialog.test.tsx)
+- [MobileDeviceControlsDialog.tsx](../../client/src/features/missions/components/MobileDeviceControlsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileDeviceControlsDialog.test.tsx)
 - [MobileLiveReloadRows.tsx](../../client/src/features/missions/components/MobileLiveReloadRows.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileLiveReloadRows.test.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)
@@ -885,6 +886,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-windows.ts](../../client/src/features/missions/lib/mission-windows.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-windows.test.ts)
 - [mobile-app-logs.ts](../../client/src/features/missions/lib/mobile-app-logs.ts) · [test](../../client/src/features/missions/lib/__tests__/mobile-app-logs.test.ts)
 - [mobile-app-tests.ts](../../client/src/features/missions/lib/mobile-app-tests.ts)
+- [mobile-device-controls.ts](../../client/src/features/missions/lib/mobile-device-controls.ts)
 - [mobile-flows-api.ts](../../client/src/features/missions/lib/mobile-flows-api.ts)
 - [mobile-live-reload.ts](../../client/src/features/missions/lib/mobile-live-reload.ts)
 - [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
@@ -2567,6 +2569,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [app-logs.ts](../../server/modules/tapflow/app-logs.ts) · [test](../../server/modules/tapflow/__tests__/app-logs.test.ts)
 - [app-tests.ts](../../server/modules/tapflow/app-tests.ts) · [test](../../server/modules/tapflow/__tests__/app-tests.test.ts)
 - [application.ts](../../server/modules/tapflow/application.ts) · [test](../../server/modules/tapflow/__tests__/application.test.ts)
+- [device-controls.ts](../../server/modules/tapflow/device-controls.ts) · [test](../../server/modules/tapflow/__tests__/device-controls.test.ts)
 - [domain.ts](../../server/modules/tapflow/domain.ts) · [test](../../server/modules/tapflow/__tests__/domain.test.ts)
 - [flows.ts](../../server/modules/tapflow/flows.ts) · [test](../../server/modules/tapflow/__tests__/flows.test.ts)
 - [index.ts](../../server/modules/tapflow/index.ts)
@@ -2580,6 +2583,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [app-log-capture.ts](../../server/modules/tapflow/adapters/app-log-capture.ts)
 - [app-logs-service.ts](../../server/modules/tapflow/adapters/app-logs-service.ts)
 - [delivery.ts](../../server/modules/tapflow/adapters/delivery.ts)
+- [device-controls-service.ts](../../server/modules/tapflow/adapters/device-controls-service.ts)
+- [device-controls.ts](../../server/modules/tapflow/adapters/device-controls.ts)
+- [device-identity.ts](../../server/modules/tapflow/adapters/device-identity.ts)
 - [device-window.ts](../../server/modules/tapflow/adapters/device-window.ts)
 - [flows-service.ts](../../server/modules/tapflow/adapters/flows-service.ts)
 - [flows.ts](../../server/modules/tapflow/adapters/flows.ts)

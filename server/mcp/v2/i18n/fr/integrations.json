@@ -90,5 +90,7 @@
   "summary.mobile_tests_started": "Exécution des tests de l'app ; lisez-les avec mobile_tests_status.",
   "summary.mobile_tests_status": "Tests {{state}} : {{failed}} en échec sur {{total}}",
   "summary.mobile_reload_ok": "Appliqué à l'app : {{summary}} ({{ms}} ms)",
-  "summary.mobile_reload_failed": "Non appliqué : {{summary}}"
+  "summary.mobile_reload_failed": "Non appliqué : {{summary}}",
+  "summary.mobile_device_done": "{{summary}} sur {{device}}",
+  "summary.mobile_device_supports": "Ce que peuvent faire les appareils du run ({{count}})"
 }

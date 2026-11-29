@@ -90,5 +90,7 @@
   "summary.mobile_tests_started": "アプリのテストを実行中です。mobile_tests_status で確認してください。",
   "summary.mobile_tests_status": "テスト {{state}}: {{total}} 件中 {{failed}} 件失敗",
   "summary.mobile_reload_ok": "アプリに適用しました: {{summary}}（{{ms}} ms）",
-  "summary.mobile_reload_failed": "適用されませんでした: {{summary}}"
+  "summary.mobile_reload_failed": "適用されませんでした: {{summary}}",
+  "summary.mobile_device_done": "{{device}} で {{summary}}",
+  "summary.mobile_device_supports": "実行のデバイスでできること（{{count}}）"
 }
