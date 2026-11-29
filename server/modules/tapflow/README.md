@@ -142,6 +142,21 @@ schema rejects extra keys, so a flow's description is its top comment ([flows.ts
   (`outside_intent`) and the listing says `writable: false`. Listing and running stay allowed.
 - A Tapflow upgrade: re-check the flow schema keys and the JUnit shape (`<testcase name>` per flow).
 
+## Flutter, React Native, Expo and CocoaPods (OpenSpec change `add-mobile-cross-platform-builds`)
+
+Before the build ([adapters/mobile-build.ts](adapters/mobile-build.ts)): a JavaScript app's packages with its own
+package manager (`jsInstallCommand`, when `node_modules` is missing or older than the lockfile; no lockfile is written
+for a project without one), and `pod install` when `Pods/Manifest.lock` differs from `Podfile.lock` (`podsNeedInstall`;
+native apps with a Podfile and React Native, never on every build). React Native debug builds bundle their JavaScript
+(iOS `FORCE_BUNDLING=1`; Android a Gradle init script, `REACT_NATIVE_BUNDLE_INIT`, written beside the builds), so the
+app runs without Metro. A managed Expo app is prebuilt and built in `<build root>/<working copy>/expo` (rsync without
+node_modules or native folders, node_modules linked; prebuild again only when the app config changed), so the working
+copy stays clean. React Native and Expo runs start or reuse Metro on 8081 before launch
+([adapters/js-dev-server.ts](adapters/js-dev-server.ts)): a debug Expo app on iOS has no bundled fallback. Flutter
+failures name a newer Dart SDK, a pub workspace member or a path dependency outside the project (`flutterFailureHint`).
+Measured (cold / warm, s): React Native iOS 51 / 22, Android 39 / 24; Expo iOS 117 / 20, Android 143 / 11–16; CocoaPods
+28 / 8; Flutter compass_app iOS 38 / 25, Android 27 / 14.
+
 ## App logs (OpenSpec change `add-mobile-app-logs`)
 
 Every run records the launched app's own log on its device ([adapters/app-log-capture.ts](adapters/app-log-capture.ts)),

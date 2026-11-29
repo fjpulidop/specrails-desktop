@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1997 source/build files. Nearby tests are linked where names
+Includes 1998 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -2579,6 +2579,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [flows.ts](../../server/modules/tapflow/adapters/flows.ts)
 - [footprint.ts](../../server/modules/tapflow/adapters/footprint.ts)
 - [http.ts](../../server/modules/tapflow/adapters/http.ts)
+- [js-dev-server.ts](../../server/modules/tapflow/adapters/js-dev-server.ts)
 - [mobile-build.ts](../../server/modules/tapflow/adapters/mobile-build.ts)
 - [mobile-handlers.ts](../../server/modules/tapflow/adapters/mobile-handlers.ts)
 - [mobile-offer.ts](../../server/modules/tapflow/adapters/mobile-offer.ts)

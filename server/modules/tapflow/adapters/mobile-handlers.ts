@@ -7,6 +7,7 @@
 import type { HostTaskHandler } from '../../agent-runtime/runtime/host-task-dispatcher'
 import type { MobilePlatform } from '../mobile-project'
 import type { AppLogCapture } from './app-log-capture'
+import type { JsDevServers } from './js-dev-server'
 import type { BuildOutcome } from './mobile-build'
 import type { DeliveryOutcome } from './delivery'
 import type { MobileRunsStore } from './mobile-runs-store'
@@ -18,6 +19,8 @@ export interface MobileTestHandlerDeps {
   /** Starts the run's iOS simulator / Android emulator while the build runs (the chosen device, if any). */
   prewarmIos?: (preferredId?: string) => Promise<unknown>
   prewarmAndroid?: (preferredId?: string) => Promise<unknown>
+  /** Metro for React Native and Expo apps (`createJsDevServers`); absent: their bundled JavaScript only. */
+  jsDevServers?: Pick<JsDevServers, 'ensure'>
   /** Records the launched app's log (`createAppLogCapture`); absent: no app logs. */
   appLogs?: Pick<AppLogCapture, 'start'>
   /** Called after a run ends in a handler (the offer card follows it). */
@@ -90,6 +93,8 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
       const devices: Array<{ platform: MobilePlatform; name: string; id: string; buildId: number; sessionId: string; watchUrl: string | null; logSessionId?: string }> = []
       for (const artifact of run.artifacts) {
         let outcome: DeliveryOutcome
+        // A React Native or Expo app: its Metro answers before the app asks it for its JavaScript.
+        if (artifact.js && deps.jsDevServers) await deps.jsDevServers.ensure(artifact.js.root, artifact.js.stack, log).catch(() => null)
         try {
           const appLogs = deps.appLogs
           outcome = await deps.deliver({

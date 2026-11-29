@@ -12,7 +12,8 @@ export interface MobileTestRun {
   deliveryId: string | null
   conversationId: string | null
   state: 'running' | 'launched' | 'failed'
-  artifacts: Array<{ platform: MobilePlatform; path: string }>
+  /** `js`: a React Native or Expo app's JavaScript (Metro serves it). */
+  artifacts: Array<{ platform: MobilePlatform; path: string; js?: { stack: 'expo' | 'react-native'; root: string } }>
   result: Record<string, unknown> | null
   /** The device chosen per platform (Tapflow device id); absent = Tapflow picks. */
   devices: Partial<Record<MobilePlatform, string>>

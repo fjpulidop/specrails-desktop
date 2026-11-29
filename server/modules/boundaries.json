@@ -4345,6 +4345,9 @@
         "./mobile-offer",
         "express"
       ],
+      "adapters/js-dev-server.ts": [
+        "node:child_process"
+      ],
       "adapters/mobile-build.ts": [
         "../../../util/specrails-home",
         "../domain",
@@ -4361,6 +4364,7 @@
         "../mobile-project",
         "./app-log-capture",
         "./delivery",
+        "./js-dev-server",
         "./mobile-build",
         "./mobile-runs-store"
       ],
@@ -4460,6 +4464,7 @@
         "./adapters/flows",
         "./adapters/flows-service",
         "./adapters/footprint",
+        "./adapters/js-dev-server",
         "./adapters/mobile-build",
         "./adapters/mobile-handlers",
         "./adapters/mobile-offer",

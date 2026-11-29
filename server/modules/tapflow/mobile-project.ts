@@ -92,10 +92,12 @@ export function detectMobileApps(files: ProjectFiles): MobileApp[] {
     const iosContainer = xcodeContainerIn(files, 'ios')
     const androidModule = gradleAppModuleIn(files, 'android')
     // Expo without native folders (managed workflow) is built after `expo prebuild`.
-    const stack: MobileStack = !iosContainer && !androidModule && dependsOn(pkg, 'expo') ? 'expo' : 'react-native'
-    if (stack === 'expo') return [{ platform: 'ios', stack, root: '' }, { platform: 'android', stack, root: '' }]
-    if (iosContainer) apps.push({ platform: 'ios', stack, root: 'ios', xcodeContainer: iosContainer })
-    if (androidModule) apps.push({ platform: 'android', stack, root: 'android', gradleModule: androidModule })
+    // Per platform: an Expo app with one native folder committed (or generated) still prebuilds the other.
+    const expo = dependsOn(pkg, 'expo')
+    if (iosContainer) apps.push({ platform: 'ios', stack: 'react-native', root: 'ios', xcodeContainer: iosContainer })
+    else if (expo) apps.push({ platform: 'ios', stack: 'expo', root: '' })
+    if (androidModule) apps.push({ platform: 'android', stack: 'react-native', root: 'android', gradleModule: androidModule })
+    else if (expo) apps.push({ platform: 'android', stack: 'expo', root: '' })
     return apps
   }
   // Native: the root and one level down (e.g. `iosApp/` and `androidApp/` of a Kotlin Multiplatform project).
@@ -132,6 +134,31 @@ export function choosePlatforms(apps: readonly MobileApp[], changedFiles: readon
 }
 
 /** One build, as argv run in `cwd` (relative to the repository root), and where its artifact appears. */
+/**
+ * The command that installs a JavaScript app's dependencies, from its lockfile (the package manager the project
+ * uses): a clean install when `node_modules` is absent (a fresh clone or an Intent worktree), an incremental one
+ * otherwise. No lockfile: npm.
+ */
+export function jsInstallCommand(files: Pick<ProjectFiles, 'exists'>, fresh: boolean): string[] {
+  if (files.exists('pnpm-lock.yaml')) return ['pnpm', 'install', '--frozen-lockfile']
+  if (files.exists('yarn.lock')) return files.exists('.yarnrc.yml') ? ['yarn', 'install', '--immutable'] : ['yarn', 'install', '--frozen-lockfile']
+  if (files.exists('bun.lock') || files.exists('bun.lockb')) return ['bun', 'install', '--frozen-lockfile']
+  if (files.exists('package-lock.json')) return fresh ? ['npm', 'ci', '--no-audit', '--no-fund'] : ['npm', 'install', '--no-audit', '--no-fund']
+  // No lockfile in the project: none is written either (it would become part of the change).
+  return ['npm', 'install', '--no-audit', '--no-fund', '--no-package-lock']
+}
+
+/**
+ * CocoaPods has to run before Xcode builds `dir`: it has a Podfile and the installed pods (`Pods/Manifest.lock`)
+ * are missing or differ from what `Podfile.lock` asks for. `read` returns a file's text, or null.
+ */
+export function podsNeedInstall(read: (relative: string) => string | null, dir: string): boolean {
+  if (read(join(dir, 'Podfile')) === null) return false
+  const manifest = read(join(dir, 'Pods/Manifest.lock'))
+  const lock = read(join(dir, 'Podfile.lock'))
+  return manifest === null || lock === null || manifest !== lock
+}
+
 export interface MobileBuildPlan {
   platform: MobilePlatform
   cwd: string
@@ -166,7 +193,19 @@ export function assembleTask(module: string, flavor?: string | null): string {
   return `:${module}:assemble${flavor ? flavor.charAt(0).toUpperCase() + flavor.slice(1) : ''}Debug`
 }
 
-export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string; flavor?: string | null } = {}): MobileBuildPlan {
+/**
+ * A Gradle init script for React Native apps: their debug variant bundles the JavaScript like a release one, so the
+ * app runs on the emulator without a Metro server (React Native's debug app falls back to the bundled script).
+ * The project's own files stay untouched.
+ */
+export const REACT_NATIVE_BUNDLE_INIT = `allprojects { project ->
+  project.plugins.withId('com.facebook.react') {
+    project.extensions.getByName('react').debuggableVariants.set([])
+  }
+}
+`
+
+export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string; flavor?: string | null; gradleInit?: string } = {}): MobileBuildPlan {
   if (app.platform === 'ios') {
     if (app.stack === 'flutter') {
       return { platform: 'ios', cwd: app.root, steps: [['flutter', 'build', 'ios', '--simulator', '--debug']], artifactDir: join(app.root, 'build/ios/iphonesimulator'), artifactExtension: '.app' }
@@ -175,7 +214,6 @@ export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPa
     const steps: string[][] = []
     const cwd = app.root
     const container = app.xcodeContainer
-    if (app.stack === 'react-native' && container?.endsWith('.xcworkspace')) steps.push(['pod', 'install'])
     if (!opts.scheme) throw new Error('An Xcode build needs its scheme (xcodebuild -list).')
     // Absolute and outside the working copy: Xcode's output never becomes part of a change.
     const derivedData = opts.derivedDataPath
@@ -195,7 +233,7 @@ export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPa
   const module = app.gradleModule ?? 'app'
   // One variant when it is known (an app with product flavors otherwise builds them all); the APK is searched
   // under outputs/apk. (Android Studio's `android.injected.build.abi` would put it under intermediates/.)
-  const steps: string[][] = [['./gradlew', assembleTask(module, opts.flavor)]]
+  const steps: string[][] = [['./gradlew', ...(opts.gradleInit ? ['-I', opts.gradleInit] : []), assembleTask(module, opts.flavor)]]
   return { platform: 'android', cwd, steps, artifactDir: join(cwd, module, 'build/outputs/apk'), artifactExtension: '.apk' }
 }
 

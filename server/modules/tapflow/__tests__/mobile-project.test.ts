@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlan, choosePlatforms, detectMobileApps, pickArtifact, pickDebugApk, type ProjectFiles } from '../mobile-project'
+import { buildPlan, choosePlatforms, detectMobileApps, jsInstallCommand, pickArtifact, pickDebugApk, podsNeedInstall, type ProjectFiles } from '../mobile-project'
 
 /** An in-memory repository: file path → content ('' for an empty file); directories are implied. */
 function repo(tree: Record<string, string>): ProjectFiles {
@@ -104,8 +104,9 @@ describe('buildPlan', () => {
 
   it('uses the same derived data when the build runs in a subfolder', () => {
     const plan = buildPlan({ platform: 'ios', stack: 'react-native', root: 'ios', xcodeContainer: 'App.xcworkspace' }, { scheme: 'App', derivedDataPath: DD })
-    expect(plan.steps[0]).toEqual(['pod', 'install'])
-    expect(plan.steps[1]).toContain(DD)
+    // Pods are installed by the builder only when they are missing or stale (podsNeedInstall), never on every build.
+    expect(plan.steps).toHaveLength(1)
+    expect(plan.steps[0]).toContain(DD)
     expect(plan.cwd).toBe('ios')
   })
 
@@ -153,5 +154,42 @@ describe('pickDevice', () => {
     expect(pickDevice(list, 'android')?.name).toBe('tapflow-phone')
     expect(pickDevice([d('iPad Air 11-inch (M4)', 'ios', 'shutdown', 'tablet')], 'ios')?.name).toBe('iPad Air 11-inch (M4)')
     expect(pickDevice(list, 'android' as const) && pickDevice([], 'ios')).toBeNull()
+  })
+})
+
+describe('dependencies of cross-platform and CocoaPods apps', () => {
+  const files = (names: string[]) => ({ exists: (relative: string) => names.includes(relative) })
+  it('installs JavaScript dependencies with the project\'s own package manager', () => {
+    expect(jsInstallCommand(files(['package-lock.json']), true)).toEqual(['npm', 'ci', '--no-audit', '--no-fund'])
+    expect(jsInstallCommand(files(['package-lock.json']), false)).toEqual(['npm', 'install', '--no-audit', '--no-fund'])
+    expect(jsInstallCommand(files(['pnpm-lock.yaml', 'package-lock.json']), true)).toEqual(['pnpm', 'install', '--frozen-lockfile'])
+    expect(jsInstallCommand(files(['yarn.lock']), true)).toEqual(['yarn', 'install', '--frozen-lockfile'])
+    expect(jsInstallCommand(files(['yarn.lock', '.yarnrc.yml']), true)).toEqual(['yarn', 'install', '--immutable'])
+    expect(jsInstallCommand(files(['bun.lock']), true)).toEqual(['bun', 'install', '--frozen-lockfile'])
+    // No lockfile: none is written (it would become part of the change).
+    expect(jsInstallCommand(files([]), true)).toEqual(['npm', 'install', '--no-audit', '--no-fund', '--no-package-lock'])
+  })
+
+  it('runs pod install only when the installed pods differ from the lockfile', () => {
+    const read = (map: Record<string, string>) => (relative: string) => map[relative] ?? null
+    expect(podsNeedInstall(read({}), 'ios')).toBe(false)
+    expect(podsNeedInstall(read({ 'ios/Podfile': 'pod "X"' }), 'ios')).toBe(true)
+    expect(podsNeedInstall(read({ 'ios/Podfile': 'pod "X"', 'ios/Podfile.lock': 'A', 'ios/Pods/Manifest.lock': 'A' }), 'ios')).toBe(false)
+    expect(podsNeedInstall(read({ 'ios/Podfile': 'pod "X"', 'ios/Podfile.lock': 'B', 'ios/Pods/Manifest.lock': 'A' }), 'ios')).toBe(true)
+  })
+})
+
+describe('Expo per platform', () => {
+  it('keeps prebuilding the platform whose native folder is missing', () => {
+    const files: ProjectFiles = {
+      exists: (relative) => ['package.json', 'ios', 'ios/App.xcodeproj'].includes(relative),
+      read: (relative) => relative === 'package.json' ? JSON.stringify({ dependencies: { expo: '~58.1.0', 'react-native': '0.88.1' } })
+        : relative === 'ios/App.xcodeproj/project.pbxproj' ? 'com.apple.product-type.application"; SDKROOT = iphoneos;' : null,
+      list: (relative) => relative === 'ios' ? ['App.xcodeproj'] : relative === '' ? ['ios', 'package.json'] : [],
+    }
+    expect(detectMobileApps(files)).toEqual([
+      { platform: 'ios', stack: 'react-native', root: 'ios', xcodeContainer: 'App.xcodeproj' },
+      { platform: 'android', stack: 'expo', root: '' },
+    ])
   })
 })

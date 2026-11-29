@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import treeKill from 'tree-kill'
 import { androidBuildEnvironment } from '../domain'
-import { LEGACY_MOBILE_BUILD_DIR, buildPlan, detectMobileApps, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type ProjectFiles } from '../mobile-project'
+import { LEGACY_MOBILE_BUILD_DIR, REACT_NATIVE_BUNDLE_INIT, buildPlan, detectMobileApps, jsInstallCommand, podsNeedInstall, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type ProjectFiles } from '../mobile-project'
 import { findAndroidSdk, findGradleJdk } from './android-toolchain'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
@@ -42,6 +42,26 @@ export function chooseScheme(schemes: readonly string[], container: string | und
   const base = container ? path.basename(container).replace(/\.(xcworkspace|xcodeproj)$/, '') : null
   const usable = schemes.filter((scheme) => !/Tests?$|^Pods-|-Pods/.test(scheme))
   return (base && usable.find((scheme) => scheme === base)) ?? usable[0] ?? null
+}
+
+/** The React Native bundling init script, written once beside the builds (outside every repository). */
+function reactNativeBundleInit(buildRoot: string): string {
+  const file = path.join(buildRoot, 'react-native-bundle-debug.init.gradle')
+  try {
+    if (readText(file) !== REACT_NATIVE_BUNDLE_INIT) { fs.mkdirSync(buildRoot, { recursive: true }); fs.writeFileSync(file, REACT_NATIVE_BUNDLE_INIT) }
+  } catch { /* the build says why when it cannot read it */ }
+  return file
+}
+
+/** A file's text, or null when it cannot be read. */
+function readText(file: string): string | null {
+  try { return fs.readFileSync(file, 'utf8') } catch { return null }
+}
+
+/** CocoaPods' own reason (its `[!]` line: a missing spec, incompatible versions, an outdated repo). */
+export function cocoapodsReason(tail: string): string | null {
+  const line = tail.split('\n').map((text) => text.trim()).find((text) => text.startsWith('[!]'))
+  return line ? line.replace(/^\[!\]\s*/, '').slice(0, 400) : null
 }
 
 export interface StepRunner {
@@ -136,8 +156,11 @@ const listSchemes = (cwd: string, container?: string) => new Promise<string[]>((
   })
 })
 
+/** A React Native or Expo app: where its JavaScript lives, for Metro. */
+export interface JsAppInfo { stack: 'expo' | 'react-native'; root: string }
+
 export type BuildOutcome = (
-  | { outcome: 'built'; artifacts: Array<{ platform: MobilePlatform; path: string }> }
+  | { outcome: 'built'; artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo }> }
   | { outcome: 'none'; detail: string }
   | { outcome: 'failed'; detail: string; command?: string; tail?: string }
 ) & { timings?: Record<string, number> }
@@ -215,6 +238,19 @@ export function xcodeFailureHint(tail: string): string | null {
   if (watch) return `This app embeds an Apple Watch app, which needs the watchOS ${watch[1]} platform in Xcode. Install it (Xcode ▸ Settings ▸ Components, or run \`xcodebuild -downloadPlatform watchOS\`) and run the test again.`
   const platform = /(iOS|tvOS|visionOS) ([\d.]+) is not installed/.exec(tail)
   if (platform) return `Xcode needs the ${platform[1]} ${platform[2]} platform. Install it (Xcode ▸ Settings ▸ Components, or run \`xcodebuild -downloadPlatform ${platform[1]}\`) and run the test again.`
+  return null
+}
+
+/** What a failed Flutter build needs from the person: a newer SDK, a workspace root, a package path. */
+export function flutterFailureHint(tail: string): string | null {
+  const sdk = /Because (\S+) requires SDK version ([^,]+), version solving failed/.exec(tail)
+  if (sdk) {
+    const current = /The current Dart SDK version is (\d+(?:\.\d+)*)/.exec(tail)?.[1]
+    return `${sdk[1]} needs Dart ${sdk[2]}${current ? `, and the Flutter on this Mac has Dart ${current}` : ''}. Update Flutter (\`flutter upgrade\`, or the channel the project uses) and run the test again.`
+  }
+  if (/has resolution `workspace`[\s\S]*found no workspace root/.test(tail)) return 'This Flutter app is a member of a pub workspace whose root is not in this project (resolution: workspace). Open the workspace root as the project, or remove that line to build the app alone.'
+  const missing = /depends on (\S+) from path which doesn't exist \(could not find package \S+ at "([^"]+)"\)/.exec(tail)
+  if (missing) return `The app depends on ${missing[1]} at ${missing[2]}, a path outside this project. Add that package to the project (or point pubspec.yaml at where it is) and run the test again.`
   return null
 }
 
@@ -301,6 +337,71 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
     return { ...outcome, timings }
   }
 
+  /**
+   * Installs a JavaScript app's dependencies when `node_modules` is missing or older than its lockfile, with the
+   * project's package manager. Returns a failed outcome, or null when they are there.
+   */
+  async function ensureJsDependencies(targetPath: string, log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome | null> {
+    const modules = path.join(targetPath, 'node_modules')
+    const lockfile = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb', 'package.json'].map((name) => path.join(targetPath, name)).find((file) => fs.existsSync(file))!
+    const marker = ['.package-lock.json', '.modules.yaml', '.yarn-state.yml', '.yarn-integrity'].map((name) => path.join(modules, name)).find((file) => fs.existsSync(file)) ?? modules
+    const mtime = (file: string) => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
+    const fresh = !fs.existsSync(modules)
+    if (!fresh && mtime(marker) >= mtime(lockfile)) return null
+    const command = jsInstallCommand({ exists: (relative) => fs.existsSync(path.join(targetPath, relative)) }, fresh)
+    log(fresh ? 'Installing the JavaScript dependencies (no node_modules yet)…' : 'Updating the JavaScript dependencies (the lockfile changed)…')
+    log(`$ ${command.join(' ')}`)
+    const result = await runner.run(command, targetPath, (line) => log(`  ${line}`), STEP_TIMEOUT_MS, undefined, onProcess)
+    if (result.code === 0) return null
+    const missing = /ENOENT|command not found|not found/i.test(result.tail) && result.code !== 1
+    return {
+      outcome: 'failed', command: command.join(' '), tail: result.tail,
+      detail: missing
+        ? `${command[0]} is not installed on this Mac, and this project uses it (its lockfile). Install it (for pnpm and yarn: corepack enable) and run again.`
+        : `${command.join(' ')} failed (exit ${result.code ?? 'no code'}): the JavaScript dependencies could not be installed.`,
+    }
+  }
+
+  /**
+   * The copy of a managed Expo app its native projects are generated and built in: `<build root>/<working copy>/expo`,
+   * synced from the working copy (rsync, without node_modules, native folders, .git), its node_modules a link to the
+   * working copy's. `expo prebuild` runs again only when the app config changed or the platform folder is missing.
+   */
+  async function expoShadow(targetPath: string, platform: MobilePlatform, log: (line: string) => void, onProcess?: (pid: number) => void): Promise<{ dir: string } | BuildOutcome> {
+    const dir = path.join(path.dirname(derivedDataFor(buildRoot, targetPath)), 'expo')
+    fs.mkdirSync(dir, { recursive: true })
+    const sync = ['rsync', '-a', '--delete', '--exclude', 'node_modules', '--exclude', 'ios', '--exclude', 'android', '--exclude', '.git', '--exclude', '.expo', '--exclude', '.specrails', '--exclude', '.prebuild-hash-*', `${targetPath.replace(/\/$/, '')}/`, `${dir}/`]
+    const synced = await runner.run(sync, targetPath, () => undefined, STEP_TIMEOUT_MS)
+    if (synced.code !== 0) return { outcome: 'failed', detail: 'The Expo app could not be copied for its native build.', command: sync.join(' '), tail: synced.tail }
+    const modules = path.join(dir, 'node_modules')
+    try { if (!fs.existsSync(modules)) fs.symlinkSync(path.join(targetPath, 'node_modules'), modules) } catch { /* the prebuild says it */ }
+    const config = ['app.json', 'app.config.js', 'app.config.ts', 'package.json'].map((name) => readText(path.join(dir, name)) ?? '').join('\0')
+    const hash = crypto.createHash('sha256').update(config).digest('hex')
+    const hashFile = path.join(dir, `.prebuild-hash-${platform}`)
+    if (readText(hashFile) === hash && fs.existsSync(path.join(dir, platform))) return { dir }
+    const prebuild = ['npx', 'expo', 'prebuild', '--platform', platform, '--no-install']
+    log('Generating the native project of the Expo app (outside the working copy)…')
+    log(`$ ${prebuild.join(' ')}`)
+    const generated = await runner.run(prebuild, dir, (line) => log(`  ${line}`), STEP_TIMEOUT_MS, { CI: '1' }, onProcess)
+    if (generated.code !== 0) return { outcome: 'failed', detail: `expo prebuild exited with ${generated.code ?? 'no code'}.`, command: prebuild.join(' '), tail: generated.tail }
+    fs.writeFileSync(hashFile, hash)
+    return { dir }
+  }
+
+  /** `pod install` in an iOS folder (UTF-8 locale: CocoaPods refuses another). Returns a failed outcome, or null. */
+  async function installPods(iosDir: string, log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome | null> {
+    log('Installing the CocoaPods dependencies (Pods/ is missing or out of date)…')
+    log('$ pod install')
+    const result = await runner.run(['pod', 'install'], iosDir, (line) => log(`  ${line}`), STEP_TIMEOUT_MS, { LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' }, onProcess)
+    if (result.code === 0) return null
+    const missing = result.code === null && /ENOENT/i.test(result.tail)
+    return {
+      outcome: 'failed', command: 'pod install', tail: result.tail,
+      detail: missing ? 'CocoaPods is not installed on this Mac and this project needs it (it has a Podfile): brew install cocoapods, then run again.'
+        : `pod install failed (exit ${result.code ?? 'no code'}): ${cocoapodsReason(result.tail) ?? 'see the run log.'}`,
+    }
+  }
+
   async function buildTimed(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, timings: Record<string, number>, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
     /** Milliseconds per build phase (`ios.schemes`, `ios.xcodebuild`, `android.gradlew`…), for the run's record. */
     const timed = async <T>(phase: string, work: () => Promise<T>): Promise<T> => {
@@ -310,21 +411,39 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
     const apps = detectMobileApps(filesAt(targetPath))
     const wanted = platforms.map((platform) => apps.find((app) => app.platform === platform)).filter((app): app is MobileApp => Boolean(app))
     if (!wanted.length) return { outcome: 'none', detail: `This project has no ${platforms.join(' or ')} app Specrails can build.` }
-    const artifacts: Array<{ platform: MobilePlatform; path: string }> = []
+    const artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo }> = []
+    let jsReady = false
     for (let app of wanted) {
-      // Managed Expo: generate the native project first, then build it like React Native.
+      const js: JsAppInfo | undefined = app.stack === 'expo' || app.stack === 'react-native' ? { stack: app.stack, root: targetPath } : undefined
+      // A JavaScript app's dependencies first: a fresh clone or an Intent worktree has no node_modules.
+      if ((app.stack === 'react-native' || app.stack === 'expo') && !jsReady) {
+        const failed = await timed('deps.node', () => ensureJsDependencies(targetPath, log, onProcess))
+        if (failed) return failed
+        jsReady = true
+      }
+      // Managed Expo: its native project is generated in a copy outside the working copy (expo prebuild rewrites
+      // app.json and package.json and writes ios/ and android/), then built there like React Native.
+      let workPath = targetPath
       if (app.stack === 'expo') {
-        const prebuild = ['npx', '--yes', 'expo', 'prebuild', '--platform', app.platform, '--no-install']
-        log(`$ ${prebuild.join(' ')}`)
-        const generated = await runner.run(prebuild, targetPath, (line) => log(`  ${line}`), STEP_TIMEOUT_MS, undefined, onProcess)
-        if (generated.code !== 0) return { outcome: 'failed', detail: `expo prebuild exited with ${generated.code ?? 'no code'}.`, command: prebuild.join(' '), tail: generated.tail }
-        const native = detectMobileApps(filesAt(targetPath)).find((candidate) => candidate.platform === app.platform && candidate.stack === 'react-native')
+        const shadow = await timed('deps.expo', () => expoShadow(targetPath, app.platform, log, onProcess))
+        if ('outcome' in shadow) return shadow
+        workPath = shadow.dir
+        const native = detectMobileApps(filesAt(workPath)).find((candidate) => candidate.platform === app.platform && candidate.stack === 'react-native')
         if (!native) return { outcome: 'failed', detail: `expo prebuild did not produce a native ${app.platform} project.` }
         app = native
       }
+      // CocoaPods (a native app with a Podfile, React Native): the pods the lockfile asks for, then the workspace.
+      if (app.platform === 'ios' && app.stack !== 'flutter') {
+        const iosDir = path.join(workPath, app.root)
+        if (podsNeedInstall((relative) => readText(path.join(iosDir, relative)), '')) {
+          const failed = await timed('deps.pods', () => installPods(iosDir, log, onProcess))
+          if (failed) return failed
+          app = detectMobileApps(filesAt(workPath)).find((candidate) => candidate.platform === 'ios' && candidate.stack === app.stack) ?? app
+        }
+      }
       let scheme: string | undefined
       if (app.platform === 'ios' && app.stack !== 'flutter') {
-        scheme = (await timed(`${app.platform}.schemes`, () => resolveScheme(path.join(targetPath, app.root), app.xcodeContainer))) ?? undefined
+        scheme = (await timed(`${app.platform}.schemes`, () => resolveScheme(path.join(workPath, app.root), app.xcodeContainer))) ?? undefined
         if (!scheme) return { outcome: 'failed', detail: `No buildable scheme found in ${app.xcodeContainer ?? app.root}. Share the app scheme in Xcode (Manage Schemes ▸ Shared).` }
       }
       let env: Record<string, string> | undefined
@@ -336,17 +455,20 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
         }
         env = androidBuildEnvironment(process.env, toolchain)
       }
+      // React Native: the JavaScript bundled into the debug build, so the app runs without Metro.
+      if (app.stack === 'react-native' && app.platform === 'ios') env = { ...env, FORCE_BUNDLING: '1' }
+      const gradleInit = app.stack === 'react-native' && app.platform === 'android' ? reactNativeBundleInit(buildRoot) : undefined
       if (app.platform === 'ios') {
-        for (const file of provideConfigFromTemplates(path.join(targetPath, app.root), ignored)) log(`Created ${file} from its template (git ignores it; the project's README asks for it).`)
+        for (const file of provideConfigFromTemplates(path.join(workPath, app.root), ignored)) log(`Created ${file} from its template (git ignores it; the project's README asks for it).`)
       }
       const gradle = app.platform === 'android' && app.stack !== 'flutter'
-      const variantKey = gradle ? `${fs.existsSync(targetPath) ? fs.realpathSync(targetPath) : targetPath}#${app.root}:${app.gradleModule ?? 'app'}` : ''
+      const variantKey = gradle ? `${fs.existsSync(workPath) ? fs.realpathSync(workPath) : workPath}#${app.root}:${app.gradleModule ?? 'app'}` : ''
       let flavor = gradle ? variants.get(variantKey) : undefined
       const runPlan = async (chosen: string | null | undefined) => {
-        const plan = buildPlan(app, { scheme, derivedDataPath: derivedDataFor(buildRoot, targetPath), flavor: chosen })
+        const plan = buildPlan(app, { scheme, derivedDataPath: derivedDataFor(buildRoot, workPath), flavor: chosen, ...(gradleInit ? { gradleInit } : {}) })
         for (const step of plan.steps) {
           log(`$ ${step.join(' ')}`)
-          const result = await timed(`${app.platform}.${path.basename(step[0]!)}`, () => runner.run(step, path.join(targetPath, plan.cwd), (line) => log(`  ${line}`), STEP_TIMEOUT_MS, env, onProcess))
+          const result = await timed(`${app.platform}.${path.basename(step[0]!)}`, () => runner.run(step, path.join(workPath, plan.cwd), (line) => log(`  ${line}`), STEP_TIMEOUT_MS, env, onProcess))
           if (result.code !== 0) return { plan, failure: { step, result } }
         }
         return { plan, failure: null }
@@ -360,17 +482,18 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
       }
       if (failure) {
         const errors = failure.result.errors ?? []
-        const hint = app.platform === 'ios' ? xcodeFailureHint([...errors, failure.result.tail].join('\n')) : null
+        const output = [...errors, failure.result.tail].join('\n')
+        const hint = (app.stack === 'flutter' ? flutterFailureHint(output) : null) ?? (app.platform === 'ios' ? xcodeFailureHint(output) : null)
         const timedOut = /\[timed out after/.test(failure.result.tail)
         const detail = hint
           ?? (timedOut ? `${path.basename(failure.step[0]!)} did not finish within ${Math.round(STEP_TIMEOUT_MS / 60_000)} min building the ${app.platform} app.` : null)
-          ?? summarizeBuildErrors(path.basename(failure.step[0]!), errors, path.join(targetPath, app.root).replace(/\/$/, ''))
+          ?? summarizeBuildErrors(path.basename(failure.step[0]!), errors, path.join(workPath, app.root).replace(/\/$/, ''))
           ?? `${failure.step[0]} exited with ${failure.result.code ?? 'no code'} while building the ${app.platform} app.`
         // The errors first: the tail of a long build is mostly what came after them.
         const tail = errors.length ? `${errors.join('\n')}\n…\n${failure.result.tail}` : failure.result.tail
         return { outcome: 'failed', detail, command: failure.step.join(' '), tail }
       }
-      const dir = path.resolve(targetPath, plan.artifactDir)
+      const dir = path.resolve(workPath, plan.artifactDir)
       let artifactPath: string | null = null
       if (gradle) {
         const apk = pickDebugApk(listFiles(dir), flavor)
@@ -383,7 +506,7 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
         if (artifact) artifactPath = path.join(dir, artifact)
       }
       if (!artifactPath) return { outcome: 'failed', detail: `The build finished but no ${plan.artifactExtension} was found in ${plan.artifactDir}.` }
-      artifacts.push({ platform: app.platform, path: artifactPath })
+      artifacts.push({ platform: app.platform, path: artifactPath, ...(js ? { js } : {}) })
       log(`Built ${path.basename(artifactPath)}.`)
     }
     return { outcome: 'built', artifacts }

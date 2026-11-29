@@ -17,6 +17,7 @@ import { createMobileBuilder } from './adapters/mobile-build'
 import { createMobileTestHandlers } from './adapters/mobile-handlers'
 import { createAppLogCapture, type AppLogCapture } from './adapters/app-log-capture'
 import { createAppLogsService, type AppLogsService } from './adapters/app-logs-service'
+import { createJsDevServers, type JsDevServers } from './adapters/js-dev-server'
 /** Reading app logs from MCP tools (through the module's entry). */
 export { appLogPageRequest } from './adapters/app-logs-service'
 export { formatAppLogEntry, formatAppCrash, type AppLogEntry, type AppLogLevel } from './app-logs'
@@ -260,6 +261,13 @@ export function mobileLogSession(db: DbInstance, input: { sessionId?: string; ru
   return { ok: false, error: 'No app log yet: run the app with mobile_test first.' }
 }
 
+let jsDevServersInstance: JsDevServers | null = null
+/** Metro for React Native and Expo apps (one per server: it owns the devices' port). */
+export function jsDevServers(): JsDevServers {
+  jsDevServersInstance ??= createJsDevServers()
+  return jsDevServersInstance
+}
+
 let appLogsServiceInstance: AppLogsService | null = null
 /** Reading app log sessions (routes, MCP). */
 export function appLogsService(): AppLogsService {
@@ -271,6 +279,7 @@ export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId:
   if (project) appLogBroadcasts.set(project.id, project.broadcast)
   return createMobileTestHandlers({
     appLogs: appLogCapture(),
+    jsDevServers: jsDevServers(),
     store: createMobileRunsStore(db),
     build: createMobileBuilder(),
     deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) }),

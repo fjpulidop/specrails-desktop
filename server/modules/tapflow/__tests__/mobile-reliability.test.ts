@@ -197,3 +197,15 @@ describe('simulator prewarm', () => {
     expect(await off()).toBeNull()
   })
 })
+
+describe('Flutter failures say what to do', () => {
+  it('names the Dart SDK a project needs, a workspace member and a path dependency outside the project', async () => {
+    const { flutterFailureHint } = await import('../adapters/mobile-build')
+    expect(flutterFailureHint('The current Dart SDK version is 3.12.1.\n\nBecause compass_app requires SDK version ^3.14.0-0, version solving failed.'))
+      .toBe('compass_app needs Dart ^3.14.0-0, and the Flutter on this Mac has Dart 3.12.1. Update Flutter (`flutter upgrade`, or the channel the project uses) and run the test again.')
+    expect(flutterFailureHint('Found a pubspec.yaml at /x. But it has resolution `workspace`.\nBut found no workspace root including it in parent directories.')).toContain('pub workspace')
+    expect(flutterFailureHint('Because compass_app depends on analysis_defaults from path which doesn\'t exist (could not find package analysis_defaults at "../../analysis_defaults"), version solving failed.'))
+      .toContain('depends on analysis_defaults at ../../analysis_defaults')
+    expect(flutterFailureHint('Gradle build failed')).toBeNull()
+  })
+})
