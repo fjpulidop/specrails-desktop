@@ -11,7 +11,7 @@ import { createInstallation, createInstallerTerminal, createTapflowService, tapf
 import { createTapflowRelay } from './adapters/relay'
 import { createTapflowStore } from './adapters/store'
 import { createFootprintReader } from './adapters/footprint'
-import { createSimulatorPrewarm, createTapflowDelivery, createTapflowDeviceList, type ChoosableDevice } from './adapters/delivery'
+import { createEmulatorPrewarm, createSimulatorPrewarm, createTapflowDelivery, createTapflowDeviceList, type ChoosableDevice } from './adapters/delivery'
 import { createMobileBuilder } from './adapters/mobile-build'
 import { createMobileTestHandlers } from './adapters/mobile-handlers'
 import { refreshMobileTestOffer, type MobileOfferEnv } from './adapters/mobile-offer'
@@ -219,6 +219,7 @@ export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId:
     build: createMobileBuilder(),
     deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) }),
     prewarmIos: createSimulatorPrewarm({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering }),
+    prewarmAndroid: createEmulatorPrewarm({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering }),
     onFinished,
     watch: { line: mobileRunLine, pid: mobileRunPid },
   })

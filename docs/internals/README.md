@@ -45,6 +45,7 @@ Start with [the modular architecture decision](modular-architecture.md),
 | [modal-standard.md](modal-standard.md) | The client modal standard: Radix primitive, five sizes, sticky header/body/footer anatomy, button order, named z-index layers (`client/src/lib/layers.ts`), one scrim and entrance animation, workspace-only resizing, 12px type floor |
 | [native-window-surfaces.md](native-window-surfaces.md) | Modal surfaces as native OS windows in the desktop app (Settings, Job detail): `<Surface>`/`useNativeSurface`, URL params, result and close events, per-window capabilities, geometry, preference mirroring, web fallback, remaining dialogs |
 | [browser-capture-performance.md](browser-capture-performance.md) | Embedded-browser fluidity: the CDP screencast → WS → canvas pipeline, the latency levers (non-blocking navigation, input coalescing, latest-frame-wins drawing, frame conflation), tuning knobs, and the OAuth popup design |
+| [mobile-test-performance.md](mobile-test-performance.md) | Test in Mobile Device benchmark (Tapflow, real iOS/Android apps): method, cold/warm results, fixes and remaining limits |
 
 **See also:** the app registers Claude Code, Codex CLI, Gemini CLI, and Kimi
 Code as first-class engines. See [`../codex.md`](../codex.md) and the

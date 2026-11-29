@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pickDevice, simulatorAppZipArgs, type MobilePlatform, type TapflowDevice } from '../mobile-project'
+import { adbPath } from './android-toolchain'
 import { createTapflowSecrets } from './relay'
 import type { TapflowPaths } from './process'
 
@@ -74,6 +75,11 @@ export interface DeliveryDeps {
   ensureBooted?: (deviceId: string) => Promise<'booted' | 'started'>
   /** Keeps the device booted while a delivery uses it (cancels a pending shutdown of its closed window). */
   holdDevice?: (deviceId: string) => { release: () => void }
+  /**
+   * Whether an Android emulator (its AVD name) is really running, from adb; null when adb cannot tell. Tapflow's
+   * view stays "booted" after an emulator was shut down outside a session (its window, Resources).
+   */
+  emulatorRunning?: (avdName: string) => Promise<boolean | null>
   /** Tests: the wait before booting a device that was going down. */
   recoverDelayMs?: number
   paths: TapflowPaths
@@ -185,6 +191,64 @@ export function createSimulatorPrewarm(deps: Pick<DeliveryDeps, 'paths' | 'targe
   }
 }
 
+/**
+ * Boots the Android emulator a delivery will use while the app builds (an emulator takes ~17 s; a Gradle build
+ * of a known app a few). Through Tapflow (it owns emulators): join, boot, leave. Never fails a run: a refusal
+ * (a busy Mac during the build) leaves the boot to the delivery.
+ */
+/** The AVD names of the emulators adb sees running (`adb devices`, then `emu avd name` for each). */
+export async function runningAvdNames(run: (args: string[], timeoutMs: number) => Promise<string> = adb): Promise<string[]> {
+  const serials = (await run(['devices'], 10_000)).split('\n').map((line) => line.trim().split(/\s+/)).filter(([serial, state]) => serial?.startsWith('emulator-') && state === 'device').map(([serial]) => serial!)
+  const names = await Promise.all(serials.map((serial) => run(['-s', serial, 'emu', 'avd', 'name'], 10_000).then((out) => out.split('\n')[0]?.trim() ?? '').catch(() => '')))
+  return names.filter(Boolean)
+}
+
+function adb(args: string[], timeoutMs: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(adbPath(), args, { timeout: timeoutMs, encoding: 'utf8' }, (err, stdout) => (err ? reject(err) : resolve(stdout)))
+  })
+}
+
+/** Default `emulatorRunning`: adb's view; null when adb is missing or fails (Tapflow's view stands). */
+export async function emulatorRunningByAdb(avdName: string): Promise<boolean | null> {
+  try { return (await runningAvdNames()).includes(avdName) } catch { return null }
+}
+
+/** Tapflow's status of an Android device, corrected by adb: "booted" for an emulator no longer running is stale. */
+async function realAndroidStatus(device: TapflowDevice, running: DeliveryDeps['emulatorRunning']): Promise<string> {
+  if (!/booted/i.test(device.status) || !device.id.startsWith('avd:')) return device.status
+  return (await (running ?? emulatorRunningByAdb)(device.id.slice(4))) === false ? 'shutdown' : device.status
+}
+
+export function createEmulatorPrewarm(deps: Pick<DeliveryDeps, 'paths' | 'target' | 'answering' | 'openTools' | 'emulatorRunning'>) {
+  const openTools = deps.openTools ?? openTapflowTools
+  return async function prewarm(preferredId?: string): Promise<string | null> {
+    const target = deps.target()
+    if (!target || !(await deps.answering(target.port).catch(() => false))) return null
+    const token = createTapflowSecrets(deps.paths.secretsDir).token()
+    if (!token) return null
+    const tools = await openTools({ nodePath: target.nodePath, mcpServer: path.join(deps.paths.toolsDir, 'node_modules', '@tapflowio', 'mcp-server', 'dist', 'index.js'), port: target.port, token }).catch(() => null)
+    if (!tools) return null
+    try {
+      const listed = await tools.call('list_devices', {}, 30_000)
+      if (listed.isError) return null
+      const device = pickDevice((JSON.parse(listed.text) as Array<{ devices?: TapflowDevice[] }>).flatMap((agent) => agent.devices ?? []), 'android', preferredId)
+      if (device) device.status = await realAndroidStatus(device, deps.emulatorRunning)
+      if (!device || /booted/i.test(device.status)) return device?.id ?? null
+      const joined = await tools.call('connect_device', { sessionId: device.sessionId })
+      if (joined.isError) return null
+      try {
+        const booted = await tools.call('boot_device', { sessionId: device.sessionId, deviceId: device.id })
+        return booted.isError ? null : device.id
+      } finally {
+        await tools.call('disconnect_device', { sessionId: device.sessionId }, 30_000).catch(() => undefined)
+      }
+    } catch { return null } finally {
+      void tools.close().catch(() => undefined)
+    }
+  }
+}
+
 export function createTapflowDelivery(deps: DeliveryDeps) {
   const upload = deps.upload ?? uploadBuild
   const openTools = deps.openTools ?? openTapflowTools
@@ -234,10 +298,13 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
       if (!device) {
         return { outcome: 'unavailable', detail: platform === 'android' ? 'Tapflow has no Android emulator. Run its setup for Android in Plugins ▸ Tapflow.' : 'Tapflow has no iOS simulator. Install an iOS Simulator runtime in Xcode.' }
       }
+      // A stale "booted" would skip the boot and fail the install on a stopped emulator.
+      if (platform === 'android') device.status = await realAndroidStatus(device, deps.emulatorRunning)
       // Join (and boot) the device, waiting out a busy Mac; the session is let go before each wait.
       const deadline = now() + (deps.admissionTimeoutMs ?? ADMISSION_TIMEOUT_MS)
       const started = now()
-      let delay = 5_000
+      // Short steps: a refusal right after a build lasts seconds (the CPU settling), and each wait is lost time.
+      let delay = 2_000
       let watchUrl: string | null = null
       const waitOrFail = async (text: string): Promise<DeliveryOutcome | null> => {
         if (!ADMISSION_REFUSAL.test(text) || now() >= deadline) {
@@ -248,7 +315,7 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         const wait = Math.min(delay, Math.max(0, deadline - now()))
         log(`Tapflow is waiting: ${busyReason(text)}. Trying ${device.name} again in ${Math.round(wait / 1000)} s…`)
         await timed('admission_wait', () => sleep(wait))
-        delay = Math.min(delay * 2, 30_000)
+        delay = Math.min(delay * 2, 8_000)
         return null
       }
       for (;;) {

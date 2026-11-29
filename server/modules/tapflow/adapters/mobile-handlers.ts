@@ -14,8 +14,9 @@ export interface MobileTestHandlerDeps {
   store: MobileRunsStore
   build: (targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void) => Promise<BuildOutcome>
   deliver: (request: { artifactPath: string; platform: MobilePlatform; deviceId?: string; log: (line: string) => void; signal?: AbortSignal }) => Promise<DeliveryOutcome>
-  /** Starts an iOS simulator while the build runs (the run's chosen device, if any); never awaited. */
+  /** Starts the run's iOS simulator / Android emulator while the build runs (the chosen device, if any). */
   prewarmIos?: (preferredId?: string) => Promise<unknown>
+  prewarmAndroid?: (preferredId?: string) => Promise<unknown>
   /** Called after a run ends in a handler (the offer card follows it). */
   onFinished?: (runId: string) => void
   /** A mission watching the run (its Processes entry): each log line, and the PID at work. */
@@ -26,6 +27,8 @@ const platformName = (platform: MobilePlatform) => (platform === 'ios' ? 'iOS' :
 
 export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'mobile.build' | 'tapflow.deliver', HostTaskHandler> {
   const { store } = deps
+  /** Device boots started with a build; the delivery waits for them (never two boots of one device at once). */
+  const prewarms = new Map<string, Promise<unknown>>()
   /** Phase times of each run (build, then delivery per platform), recorded with its result. */
   const timings = new Map<string, Record<string, number>>()
   const addTimings = (runId: string, prefix: string, phases: Record<string, number> | undefined) => {
@@ -49,7 +52,10 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
       const log = tee(runId, runLog)
       const run = store.get(runId)
       if (!run) return { outcome: 'error', output: { detail: 'This run has no mobile test target; start it from the Test in Mobile Device offer or Loops.' } }
-      if (run.platforms.includes('ios')) void deps.prewarmIos?.(run.devices.ios).catch(() => undefined)
+      const boots: Array<Promise<unknown>> = []
+      if (run.platforms.includes('ios') && deps.prewarmIos) boots.push(deps.prewarmIos(run.devices.ios).catch(() => undefined))
+      if (run.platforms.includes('android') && deps.prewarmAndroid) boots.push(deps.prewarmAndroid(run.devices.android).catch(() => undefined))
+      if (boots.length) prewarms.set(runId, Promise.all(boots))
       const outcome = await deps.build(run.targetPath, run.platforms, log, (pid) => deps.watch?.pid(runId, pid))
       deps.watch?.pid(runId, 0)
       addTimings(runId, 'build.', outcome.timings)
@@ -70,6 +76,14 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
       const log = tee(runId, runLog)
       const run = store.get(runId)
       if (!run || !run.artifacts.length) return { outcome: 'error', output: { detail: 'Nothing was built for this run.' } }
+      // A device still booting from the build's prewarm: wait for it rather than booting it twice.
+      const booting = prewarms.get(runId)
+      prewarms.delete(runId)
+      if (booting) {
+        const start = Date.now()
+        await booting
+        addTimings(runId, 'deliver.', { prewarm_wait: Date.now() - start })
+      }
       const devices: Array<{ platform: MobilePlatform; name: string; id: string; buildId: number; sessionId: string; watchUrl: string | null }> = []
       for (const artifact of run.artifacts) {
         let outcome: DeliveryOutcome

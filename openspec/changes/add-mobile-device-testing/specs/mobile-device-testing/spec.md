@@ -46,7 +46,15 @@ The loop SHALL upload the build to Tapflow, boot or reuse one device of the plat
 
 #### Scenario: Busy Mac
 - **WHEN** Tapflow refuses the device because the Mac is over its CPU or memory limit (usual right after a build), another device is booting or every automation device is in use
-- **THEN** the run lets the session go, waits (5 s doubling to 30 s, up to 4 minutes) and retries, logging why; if the Mac stays busy it fails with the reason and what to close
+- **THEN** the run lets the session go, waits (2 s doubling to 8 s, up to 4 minutes) and retries, logging why; if the Mac stays busy it fails with the reason and what to close
+
+#### Scenario: Device booted during the build
+- **WHEN** the run's simulator or emulator is not running when the build starts
+- **THEN** it boots while the app builds, and the delivery waits for that boot instead of booting it again
+
+#### Scenario: Device shut down outside Tapflow
+- **WHEN** Tapflow still lists a device as booted after it was shut down outside a session (its window, Resources)
+- **THEN** the loop checks the simulator (simctl) or emulator (adb) itself and boots it before installing
 
 ### Requirement: Offer after delivery
 After Implement delivers code for a project with a mobile app, while Tapflow is installed, the mission SHALL show a "Test in Mobile Device" offer; it SHALL not appear otherwise.
