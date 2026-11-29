@@ -4270,6 +4270,7 @@
       ],
       "adapters/delivery.ts": [
         "../mobile-project",
+        "./android-toolchain",
         "./process",
         "./relay",
         "@modelcontextprotocol/sdk/client/index.js",

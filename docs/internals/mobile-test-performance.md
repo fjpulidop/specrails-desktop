@@ -21,22 +21,22 @@ that fail for reasons of their own (below).
 
 ## Results (wall time, seconds)
 
-| Case | baseline | final |
-|---|---|---|
-| probe iOS cold | 51.2 | 43.7 |
-| probe iOS warm | ✗ | 12.1 |
-| clean-architecture iOS cold | ✗ | 39.3 |
-| clean-architecture iOS warm | ✗ | 12.1 |
-| Blear iOS cold | ✗ | 51.5 |
-| Blear iOS warm | ✗ | 13.2 |
-| KMP iOS cold | ✗ | 41.5 |
-| KMP iOS warm | ✗ | 14.2 |
-| architecture-samples Android cold | 48.1 | 31.3 |
-| architecture-samples Android warm | 12.1 | 12.1 |
-| KMP Android cold | ✗ | 24.2 |
-| KMP Android warm | ✗ | 9.1 |
-| nowinandroid Android cold | 312.9 ✗ | 26.2 |
-| nowinandroid Android warm | ✗ | 13.2 |
+| Case | baseline | prewarm + adb | + inline host tasks |
+|---|---|---|---|
+| probe iOS cold | 51.2 | 43.7 | 34.3 |
+| probe iOS warm | ✗ | 12.1 | 8.1 |
+| clean-architecture iOS cold | ✗ | 39.3 | 39.3 |
+| clean-architecture iOS warm | ✗ | 12.1 | 9.2 |
+| Blear iOS cold | ✗ | 51.5 | 51.3 |
+| Blear iOS warm | ✗ | 13.2 | 11.2 |
+| KMP iOS cold | ✗ | 41.5 | 38.3 |
+| KMP iOS warm | ✗ | 14.2 | 11.1 |
+| architecture-samples Android cold | 48.1 | 31.3 | 26.2 |
+| architecture-samples Android warm | 12.1 | 12.1 | 8.1 |
+| KMP Android cold | ✗ | 24.2 | 23.2 |
+| KMP Android warm | ✗ | 9.1 | 7.1 |
+| nowinandroid Android cold | 312.9 ✗ | 26.2 | 26.1 |
+| nowinandroid Android warm | ✗ | 13.2 | 12.2 |
 
 ✗ = the run did not launch the app. Baseline: 3 of 20 cases launched; final: every app without a problem of
 its own launches, cold and warm.
@@ -44,8 +44,9 @@ its own launches, cold and warm.
 Where the time goes now:
 
 - **Warm**: the delivery is 2.5–4.5 s (upload 0.1, install 0.6–1.8, launch 1.1–3); the build 1–4 s. The rest
-  (~5–6 s) is Core's host-task loop (a runtime process spawned per interrupt, ~2 s start + ~1 s per resume)
-  and the run's start.
+  (~2–3 s) is the run's start: Desktop preparing the run and Core's first process (~2 s to `workflow_started`).
+  Both host tasks now resolve inline in that process (Core `hostTaskInline`, contract 5.18): from the task's
+  result to Core resumed is 60–130 ms, where a respawn and reopen per task cost 1.2–1.7 s.
 - **Cold iOS**: `xcodebuild` dominates (15–36 s). The simulator boots during the build (prewarm), so install
   is 7–9 s (first install on a fresh boot) and no boot is waited for.
 - **Cold Android**: the emulator (~17 s to boot) now boots during the Gradle build; the delivery waits only
@@ -76,14 +77,14 @@ Speed:
 - Tapflow admission refusals (CPU/memory over its limit right after a build) retry in short steps (2 s
   doubling to 8 s); the limit Specrails sets for its managed Tapflow is 90 %.
 - Tapflow's MCP client closes in the background (it cost ~2 s per run).
+- Host tasks run inline in Core's process (`--host-tasks inline`, specrails-core PR #489): warm runs 1–4 s faster.
 - iOS builds are arm64-only, no index store, no signing.
 
 ## Remaining limits
 
 - **App-side failures** (reported with a clear reason, not Specrails bugs): iOS-Open-GPX-Tracker needs the
   watchOS platform installed; IceCubesApp needs a newer Xcode SDK; dimeApp does not compile and takes 20+ min.
-- **Core runtime overhead** (~5–6 s per run): `factory:mobile-test` respawns Core's runtime per interrupt.
-  Reducing it is a change in specrails-core, not done here.
+- **Run start** (~2 s): Desktop's run preparation and Core's first process start; the next candidate.
 - **First install on a fresh simulator** is 7–9 s; Tapflow's install, not Specrails'.
 - Launch time varies with the app (nowinandroid 2.8–4.6 s).
 

@@ -230,6 +230,7 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
       answer: (interrupt, text) => host.options.machineInstalls!()!.answer(interrupt, text, line => logLine(line)),
       lookup: async interruptId => (await probeDefinitionRun({ db, cwd: req.cwd, env: process.env }, runId)).pendingInterrupts.find(item => item.id === interruptId) ?? null,
     } } : {}),
+    inlineHostTask: task => host.options.hostTasks?.()?.runsInline(task) ?? false,
     // Machine interrupts (Core `hostTasks`): Desktop performs the effect
     // itself and resumes Core with the typed result — never a person.
     resolveHostTask: async interrupt => {

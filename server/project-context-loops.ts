@@ -145,6 +145,6 @@ export function createProjectLoopRuntime(deps: {
       withRepositoryLock: (repoDir, fn) => withRepoLock(repoDir, fn),
     }) : {}),
     ...mobileTestHandlers,
-  } })
+  }, inline: Object.keys(mobileTestHandlers) })
   return loopRunManager
 }

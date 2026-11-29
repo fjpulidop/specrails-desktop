@@ -98,6 +98,11 @@ export interface DefinitionLoopInvocation {
   onRuntimeEvent(event: Record<string, unknown>): void
   onSpawn(child: ChildProcess): void
   timeoutMs?: number
+  /**
+   * Core `hostTaskInline`: resolves a host task while Core waits in the same process. Returns the result for one
+   * of the interrupts, or null to let the run pause as usual (a long task, a stop, an error).
+   */
+  onHostTask?(interrupts: DefinitionInterrupt[]): Promise<{ interruptId: string; result: DefinitionHostTaskResult } | null>
 }
 
 export interface DefinitionLoopExecutionPorts {
@@ -116,6 +121,8 @@ export interface DefinitionLoopExecutionPorts {
    * Absent ⇒ the host cannot serve host tasks and the run is stopped.
    */
   resolveHostTask?(interrupt: DefinitionInterrupt & { value: DefinitionHostTaskRequest }): Promise<{ action: 'stop' } | { action: 'resume'; result: DefinitionHostTaskResult }>
+  /** Host tasks resolved while Core waits in the same process (capability `hostTaskInline`). */
+  inlineHostTask?(task: string): boolean
   awaitHumanDecision(reason: string, pending: DefinitionInterrupt[]): Promise<{ action: 'stop' } | { action: 'resume'; text: string; interruptId?: string; approve?: boolean; optionId?: string; reject?: boolean }>
   /**
    * Machine-wide installs a run asks for (Core `machineInstalls`): an ordinary question the host
@@ -150,12 +157,28 @@ export async function runDefinitionLoop(request: LoopRunRequest, runId: string, 
     const interrupt = await ports.machineInstalls.lookup(continuation.interruptId).catch(() => null)
     if (interrupt?.kind === 'question') continuation = installContinuation(continuation, interrupt, await ports.machineInstalls.answer(interrupt, continuation.optionId ?? continuation.answer))
   }
+  // Inline host tasks: the same resolution as below, while Core waits. A stop or a failure is carried past the
+  // invocation, which ends paused on the task (Core leaves it unanswered), and is settled exactly as before.
+  let inlineStop = false
+  let inlineError: unknown
+  const onHostTask = ports.resolveHostTask && ports.inlineHostTask ? async (interrupts: DefinitionInterrupt[]) => {
+    const hostTask = interrupts.find((item): item is DefinitionInterrupt & { value: DefinitionHostTaskRequest } => isHostTaskInterrupt(item) && ports.inlineHostTask!(item.value.task))
+    if (!hostTask || inlineStop || inlineError !== undefined || ports.isCancelled()) return null
+    try {
+      const resolved = await ports.resolveHostTask!(hostTask)
+      if (resolved.action === 'stop' || ports.isCancelled()) { inlineStop = true; return null }
+      if (ports.beforeContinuation && (await ports.beforeContinuation()) === 'stop' || ports.isCancelled()) { inlineStop = true; return null }
+      return { interruptId: hostTask.id, result: resolved.result }
+    } catch (error) { inlineError = error; return null }
+  } : undefined
   for (;;) {
     if (ports.isCancelled()) return { text: '', runtimeStatus: 'cancelled', failed: true }
     const result = await ports.invoke({ request, runId, contextPath: ports.contextPath?.(), ...continuation,
-      onPrepared: ports.onPrepared, onLine: ports.onLine, onRuntimeEvent: ports.onRuntimeEvent, onSpawn: ports.onSpawn, timeoutMs: ports.remainingMs() })
+      onPrepared: ports.onPrepared, onLine: ports.onLine, onRuntimeEvent: ports.onRuntimeEvent, onSpawn: ports.onSpawn, timeoutMs: ports.remainingMs(),
+      ...(onHostTask ? { onHostTask } : {}) })
     ports.onInvocationEnd(result)
-    if (ports.isCancelled()) return { ...result, runtimeStatus: 'cancelled', failed: true }
+    if (inlineError !== undefined) throw inlineError
+    if (inlineStop || ports.isCancelled()) return { ...result, runtimeStatus: 'cancelled', failed: true }
     if (result.runtimeStatus === 'failed' && ports.awaitProviderLimit) {
       const limit = await ports.awaitProviderLimit(result)
       if (limit === 'stop' || ports.isCancelled()) return { ...result, runtimeStatus: 'cancelled', failed: true }

@@ -75,11 +75,18 @@ export interface HostTaskDispatcherOptions {
   db: DbInstance
   projectId: string
   handlers: Readonly<Record<string, HostTaskHandler>>
+  /**
+   * Tasks short enough to resolve while Core waits in the same process (Core `hostTaskInline`): a build, a
+   * device install. A task that waits for long (CI checks) is resolved with the run paused and nothing held.
+   */
+  inline?: readonly string[]
   now?: () => number
 }
 
 export interface HostTaskDispatcher {
   supports(task: string): boolean
+  /** True for a task resolved while Core waits (see `inline`). */
+  runsInline(task: string): boolean
   dispatch(input: { runId: string; interruptId: string; request: HostTaskRequest; log(line: string): void }): Promise<HostTaskResult>
   /** Abort every in-flight handler of a run (Stop on the card, cancellation). */
   cancel(runId: string): void
@@ -98,6 +105,7 @@ export function createHostTaskDispatcher(options: HostTaskDispatcherOptions): Ho
 
   return {
     supports: task => Object.hasOwn(options.handlers, task),
+    runsInline: task => Object.hasOwn(options.handlers, task) && (options.inline ?? []).includes(task),
     dispatch({ runId, interruptId, request, log }) {
       const running = inFlight.get(runId)?.get(interruptId)
       if (running) return running.promise

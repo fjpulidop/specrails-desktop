@@ -107,7 +107,8 @@ built-in: it keeps its id (never copied), and publishing an edit keeps its build
 boots the run's simulator (`createSimulatorPrewarm`, simctl) or emulator (`createEmulatorPrewarm`, Tapflow) while
 the app builds, and `tapflow.deliver` waits for that boot (`deliver.prewarm_wait`), never booting twice. Tapflow's
 device status goes stale after a device is shut down outside a session, so iOS is checked with simctl
-(`ensureSimulatorBooted`) and Android with adb (`runningAvdNames`) before installing. Every run records its
+(`ensureSimulatorBooted`) and Android with adb (`runningAvdNames`) before installing. Both tasks run inline in
+Core's process (`hostTaskInline`, see [agent-runtime](../agent-runtime/README.md#host-tasks)). Every run records its
 phase timings (`build.*`, `deliver.*`) in the run view; `scripts/benchmark/mobile.mjs` reads them.
 
 The Resources view lists a `tapflow` category (service tree, one root per booted simulator's
