@@ -855,6 +855,16 @@ function applyDesktopMigrations(db: DbInstance): void {
         );
       `)
     },
+    // 42: what an external MCP client did is visible in Desktop: a mission it created or that
+    // logs its session (`origin = 'mcp'`, `origin_client` = the client's name) and the messages
+    // it sent (`surface = 'mcp'`). NULL = made in the app.
+    () => {
+      const conversations = new Set((db.prepare('PRAGMA table_info(agent_conversations)').all() as Array<{ name: string }>).map(c => c.name))
+      const messages = new Set((db.prepare('PRAGMA table_info(agent_messages)').all() as Array<{ name: string }>).map(c => c.name))
+      if (!conversations.has('origin')) db.exec("ALTER TABLE agent_conversations ADD COLUMN origin TEXT CHECK (origin IS NULL OR origin = 'mcp');")
+      if (!conversations.has('origin_client')) db.exec('ALTER TABLE agent_conversations ADD COLUMN origin_client TEXT;')
+      if (!messages.has('surface')) db.exec("ALTER TABLE agent_messages ADD COLUMN surface TEXT CHECK (surface IS NULL OR surface = 'mcp');")
+    },
   ]
 
   applyNumberedMigrations(db, migrations)
@@ -1020,6 +1030,16 @@ export function getAutoContinueRuns(db: DbInstance): boolean {
 export const RESUME_ON_DAILY_RESET_KEY = 'resume_runs_on_daily_reset'
 export function getResumeOnDailyReset(db: DbInstance): boolean {
   return getDesktopSetting(db, RESUME_ON_DAILY_RESET_KEY) !== 'false'
+}
+
+/**
+ * Mission agents may save or delete app flows (Tapflow) in a project's checkout outside an Intent (default
+ * off): such a file lands uncommitted on the checked-out branch, outside any delivery. Inside an active Intent
+ * flows are always allowed (its worktree, delivered with it).
+ */
+export const MOBILE_FLOWS_OUTSIDE_INTENT_KEY = 'mobile_flows_outside_intent'
+export function getMobileFlowsOutsideIntent(db: DbInstance): boolean {
+  return getDesktopSetting(db, MOBILE_FLOWS_OUTSIDE_INTENT_KEY) === 'true'
 }
 
 /** App-global "Allow sub-agents" for missions without a project (default on; only an explicit opt-out disables it). */

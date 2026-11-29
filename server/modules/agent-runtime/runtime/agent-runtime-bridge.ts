@@ -171,6 +171,25 @@ export interface AgentRuntimeInvocationOptions {
   onLine?: (line: string, source?: 'stdout' | 'stderr', metadata?: { attemptId?: string }) => void
   onRawLine?: (line: string) => void
   onSpawn?: (child: ChildProcess) => void
+  /**
+   * Core `hostTaskInline` (contract 5.18): resolve a host task while Core waits in the same process instead of
+   * exiting paused and being resumed. Null lets the run pause as without it. Used only when the run's Core
+   * announces the capability; the time spent here does not count against `timeoutMs`.
+   */
+  onHostTask?: (interrupts: DefinitionInterrupt[]) => Promise<{ interruptId: string; result: { outcome: string; output?: unknown } } | null>
+}
+
+/** A retained Core package never changes (integrity-pinned), so its answer is kept per CLI path. */
+const inlineHostTaskSupport = new Map<string, Promise<boolean>>()
+async function retainedSupportsInlineHostTasks(cli: string, options: AgentRuntimeControlBase): Promise<boolean> {
+  let known = inlineHostTaskSupport.get(cli)
+  if (!known) {
+    known = runControlProcess([cli, 'api'], options)
+      .then(events => (events.find(event => event.type === 'runtime-api')?.capabilities as Record<string, unknown> | undefined)?.hostTaskInline === 1)
+      .catch(() => false)
+    inlineHostTaskSupport.set(cli, known)
+  }
+  return known
 }
 
 interface RuntimeResult {
@@ -251,6 +270,7 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
   const admittedContext = JSON.parse(readFileSync(options.contextPath, 'utf8')) as { runId?: unknown; artifactRoot?: string; repositories?: Array<RuntimeLogRepository & { scope?: string[]; registeredScope?: string[] }> }
   if (typeof admittedContext.runId !== 'string') throw new Error('Core context is missing its run identity')
   const args = [cli, options.resume ? 'resume' : 'run', '--context', options.contextPath]
+  let inlineHostTasks = false
   if (!options.resume) {
     if (!Array.isArray(admittedContext.repositories) || !admittedContext.repositories.length || admittedContext.repositories.some(repo => !repo || typeof repo.id !== 'string' || !repo.id)) throw new Error('Core context is missing its repository scope')
     const source = existsSync(options.configPath!) ? 'project-role' : 'default'
@@ -276,6 +296,7 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
     } else if (config.setup) config.setup = scopedHostChecks(config.setup, admittedContext.repositories)
     applyPhase3RuntimeSwitches(config, runtime.api?.capabilities, options.projectRuntime)
     if (definitionEngine && (runtime.api?.capabilities?.engineV2 !== 1 || runtime.api?.capabilities?.workflowDefinitions !== 1)) throw new Error('engine_unsupported: Update Core to run workflow definitions')
+    inlineHostTasks = Boolean(options.onHostTask && definitionEngine && runtime.api?.capabilities?.hostTaskInline === 1)
     const compilationConfig = structuredClone(config)
     if (options.workflowRoleBindings) {
       compilationConfig.roles = { ...compilationConfig.roles, ...structuredClone(options.workflowRoleBindings) }
@@ -401,6 +422,8 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
   const coreEnv = headlessGuard.source === 'desktop' ? withElectronHeadlessGuard(providerEnv, headlessGuard.path) : providerEnv
   const guardLine = headlessGuardLogLine(headlessGuard)
   if (guardLine) { try { options.onLine?.(guardLine) } catch { /* Advisory log observer. */ } }
+  if (options.resume && options.onHostTask && definitionEngine) inlineHostTasks = await retainedSupportsInlineHostTasks(args[0]!, { cwd: options.cwd, env: options.env, contextPath: options.contextPath, runId: admittedContext.runId })
+  if (inlineHostTasks) args.push('--host-tasks', 'inline')
   const started = Date.now()
   writeRuntimeHistory(options.contextPath, { status: 'running' })
   return new Promise<AiStepResult>((resolve) => {
@@ -409,13 +432,23 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
     let stderr = '', summary = '', invalidProtocol = false, timedOut = false
     const stepFailures = new Map<string, string>()
     let timer: ReturnType<typeof setTimeout> | undefined
+    let deadline: number | undefined
+    function arm(ms: number): void {
+      deadline = Date.now() + ms
+      timer = setTimeout(() => {
+        timedOut = true
+        if (child.pid) treeKillSafe(child.pid, 'SIGKILL')
+      }, ms)
+      timer.unref?.()
+    }
     // Own process group: a signal aimed at Desktop's group (Ctrl-C, a dev restart) must not
     // reach Core, which treats it as "cancel the run". Desktop stops it by tree-kill only.
     const child = spawn(resolveCoreNodeRuntime(), args, {
       cwd: options.cwd, env: windowsSpawnEnv(coreEnv), shell: false, windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'], ...coreChildSpawnOptions(),
+      stdio: [inlineHostTasks ? 'pipe' : 'ignore', 'pipe', 'pipe'], ...coreChildSpawnOptions(),
     })
     trackCoreChild(child, 'runtime', `${args[0]} ${args[1]}`)
+    child.stdin?.on('error', () => { /* Core exited while a reply was in flight; its close settles the run. */ })
     // Always leave a terminal result, including synchronous observer failures.
     let observerError: string | undefined
     try { options.onSpawn?.(child) } catch (error) {
@@ -441,6 +474,21 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
       }
       if (definitionEngine && ((typeof event.runId === 'string' && event.runId !== admittedContext.runId) || (event.type === 'workflow-event' && (event.event as { runId?: unknown })?.runId !== admittedContext.runId))) { invalidProtocol = true; if (child.pid) treeKillSafe(child.pid, 'SIGKILL'); return }
       // Core accepted a route override (routeOverrides): remember it beside the frozen context.
+      // Inline host task: Core waits on stdin. The run's timeout stops while the host works (Core is paused).
+      if (inlineHostTasks && event.type === 'runtime-host-task') {
+        observe(() => options.onRawLine?.(line))
+        const interrupts = Array.isArray(event.interrupts) ? event.interrupts as DefinitionInterrupt[] : []
+        const remaining = deadline === undefined ? undefined : Math.max(1, deadline - Date.now())
+        if (timer) { clearTimeout(timer); timer = undefined }
+        void Promise.resolve()
+          .then(() => options.onHostTask!(interrupts))
+          .catch(() => null)
+          .then(reply => {
+            if (remaining !== undefined) arm(remaining)
+            if (child.stdin && !child.stdin.destroyed) child.stdin.write(JSON.stringify(reply ?? { release: true }) + '\n')
+          })
+        return
+      }
       if (definitionEngine && event.type === 'workflow-event' && (event.event as { type?: unknown })?.type === 'routes_overridden') { try { recordAcceptedRouteOverride(options.contextPath, event.event) } catch { /* advisory record; Core's ledger is authoritative */ } }
       const boundary = event.type === 'workflow-event' || event.type === 'runtime-result'
       // Flush buffered output before the projection advances the current step.
@@ -495,13 +543,7 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
       observe(() => options.onLine?.(chunk.toString('utf8'), 'stderr'))
     })
     child.on('error', error => { stderr = error.message })
-    if (options.timeoutMs && options.timeoutMs > 0) {
-      timer = setTimeout(() => {
-        timedOut = true
-        if (child.pid) treeKillSafe(child.pid, 'SIGKILL')
-      }, options.timeoutMs)
-      timer.unref?.()
-    }
+    if (options.timeoutMs && options.timeoutMs > 0) arm(options.timeoutMs)
     child.on('close', code => {
       if (timer) clearTimeout(timer)
       lines.close()

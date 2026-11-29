@@ -621,6 +621,18 @@
     "disabled": "失败的运行将等你处理",
     "saveFailed": "无法保存该设置"
   },
+  "mobileFlows": {
+    "title": "探索模式之外的应用流程",
+    "description": "任务代理可以保存应用流程(.tapflow/flows/ 中的 Tapflow UI 测试)的位置。",
+    "toggleLabel": "允许在探索模式之外保存应用流程",
+    "stateOn": "开启:在 Intent 之外，代理也可以在项目的检出目录中保存和删除流程。",
+    "stateOff": "关闭:代理只在 Intent(探索)中保存流程。",
+    "explainIntent": "在 Intent 中，流程始终放在其 worktree 里，并随其交付(PR 或本地合并)一起提交。",
+    "explainOutside": "在 Intent 之外，流程会以未提交的状态写入项目当前检出的分支(例如 main):在有人提交之前，它不属于任何交付。",
+    "enabled": "已允许在探索模式之外保存应用流程",
+    "disabled": "应用流程仅在探索模式中",
+    "saveFailed": "无法保存应用流程设置"
+  },
   "machineInstalls": {
     "title": "已记住的安装",
     "description": "你为某次运行批准过的全机安装。Specrails 会不再询问直接重新执行；撤销后下次会再询问。",

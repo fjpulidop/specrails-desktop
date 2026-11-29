@@ -7,7 +7,8 @@ import { runAgentRuntimeControl, readFrozenRuntimeHost, assertRetainedForkSuppor
 import { withRunPortEnv } from '../../terminals/runtime/run-port-leases'
 import { claimDefinitionExecution, createLoopRun, definitionRepositoryMounts, linkDefinitionFork, readDefinitionExecutionClaim, readDefinitionRun, readDefinitionSuccessor, saveDefinitionRun } from '../../loops/runtime/loop-runs-store'
 import { probeDefinitionRun } from '../../loops/runtime/loop-definition-recovery'
-import { claimPrDeliveryOperation, getPrDelivery, releasePrDeliveryOperation, transitionClaimedDecision, type DeliverBranchRecord } from './rail-pr-store'
+import { claimPrDeliveryOperation, getPrDelivery, releasePrDeliveryOperation, toPrDecisionCardEnvelope, toPrDeliverySnapshot, toRailPrStateMessage, transitionClaimedDecision, type DeliverBranchRecord } from './rail-pr-store'
+import { getAgentChatManager } from '../../missions/runtime/agent-chat-registry'
 import { readIsolatedSettlementRecords, saveIsolatedSettlementSnapshot } from './isolated-settlement-store'
 import { getRailWorktree } from './rail-worktrees-store'
 import type { DefinitionRouteOverride } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
@@ -140,6 +141,19 @@ export async function forkDefinitionRun(ctx: ProjectContext, runId: string, inpu
       }
       db.prepare('UPDATE definition_fork_operations SET result_json=?,adopted=1 WHERE project_id=? AND source_run_id=? AND request_id=?').run(JSON.stringify(result), projectId, runId, request.requestId)
     })()
+    // The deliveries now follow the new attempt: say so to every surface showing them (the mission's run card
+    // and strip, the decision panel), as every other delivery mutation does. Without it a fork started from the
+    // job's log left the mission card on the failed attempt until a reload.
+    for (const row of all) {
+      const fresh = getPrDelivery(db, row.id)
+      if (!fresh) continue
+      const snapshot = toPrDeliverySnapshot(fresh)
+      try { ctx.broadcast(toRailPrStateMessage(projectId, snapshot)) } catch { /* the durable row is authoritative; hydration recovers */ }
+      // The mission's persisted card too, so a reload shows the new attempt, not the failed one.
+      if (fresh.origin_conversation_id) {
+        try { getAgentChatManager()?.updatePrDecisionCard(fresh.origin_conversation_id, toPrDecisionCardEnvelope(projectId, snapshot)) } catch { /* conversation hydration can retry */ }
+      }
+    }
     return result
   } finally {
     for (const row of claimed) releasePrDeliveryOperation(db, row.id, token)

@@ -275,6 +275,7 @@
         "./agent-runtime-package",
         "./agent-runtime-settings",
         "node:child_process",
+        "node:crypto",
         "node:fs",
         "node:module",
         "node:path"
@@ -1126,6 +1127,7 @@
       "runtime/delivery-base-refresh.ts",
       "runtime/delivery-changes.ts",
       "runtime/delivery-evidence.ts",
+      "runtime/delivery-observers.ts",
       "runtime/flow-review-legacy.ts",
       "runtime/flow-review-outcome.ts",
       "runtime/flow-worktree-handoff.ts",
@@ -1138,7 +1140,9 @@
       "runtime/multi-repo-execution-store.ts",
       "runtime/multi-repo-execution.ts",
       "runtime/pr-ci/pr-ci-admission-runtime.ts",
+      "runtime/pr-ci/pr-ci-admission.ts",
       "runtime/pr-ci/pr-ci-handlers.ts",
+      "runtime/pr-ci/pr-ci-on-demand.ts",
       "runtime/pr-ci/pr-ci-projection.ts",
       "runtime/pr-ci/pr-ci-target.ts",
       "runtime/pr-merge-watch.ts",
@@ -1371,6 +1375,7 @@
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
         "../../loops/runtime/loop-definition-recovery",
         "../../loops/runtime/loop-runs-store",
+        "../../missions/runtime/agent-chat-registry",
         "../../terminals/runtime/run-port-leases",
         "./isolated-settlement-store",
         "./rail-pr-store",
@@ -1404,6 +1409,9 @@
         "./run-records",
         "fs",
         "path"
+      ],
+      "runtime/delivery-observers.ts": [
+        "../../../project-registry"
       ],
       "runtime/flow-review-legacy.ts": [
         "../../../db",
@@ -1621,8 +1629,10 @@
         "../../../../worktree-manager",
         "../../../agent-runtime/runtime/agent-runtime-loader",
         "../../../agents/runtime/agent-defaults",
+        "../../../loops/runtime/builtin-loops",
         "../../../loops/runtime/loop-constants",
         "../../../loops/runtime/loop-definition-recovery",
+        "../../../loops/runtime/loop-graph",
         "../../../loops/runtime/loop-pr-ci-recipe",
         "../../../missions/runtime/agent-chat-registry",
         "../isolated-worktree",
@@ -1662,6 +1672,13 @@
         "./pr-ci-target",
         "node:path"
       ],
+      "runtime/pr-ci/pr-ci-on-demand.ts": [
+        "../../../../project-repositories",
+        "../pr-publisher",
+        "./pr-ci-admission",
+        "./pr-ci-admission-runtime",
+        "./pr-ci-resolver"
+      ],
       "runtime/pr-ci/pr-ci-projection.ts": [
         "../../../../db",
         "../../../../feature-flags",
@@ -1696,6 +1713,7 @@
       ],
       "runtime/pr-ci/pr-ci-target.ts": [
         "../../../../db",
+        "../../../loops/runtime/loop-pr-ci-recipe",
         "../isolated-settlement-store",
         "../rail-pr-store",
         "./pr-ci-admission",
@@ -1784,6 +1802,7 @@
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../missions/runtime/agent-chat-registry",
         "../../missions/runtime/mission-run-notify",
+        "./delivery-observers",
         "./flow-review-outcome",
         "./pr-ci/pr-ci-projection",
         "./rail-isolated-launch-support",
@@ -1996,6 +2015,7 @@
         "../../../project-registry",
         "../../agent-runtime/runtime/agent-runtime-settings",
         "../../loops/runtime/loop-factory",
+        "../../loops/runtime/loop-mobile-test-recipe",
         "../../loops/runtime/loop-pr-ci-recipe",
         "./flow-worktree-handoff",
         "./pr-follow-up",
@@ -2120,6 +2140,7 @@
         "../../missions/runtime/agent-chat-registry",
         "../../specs/domain/triage",
         "../../specs/runtime/ticket-store",
+        "./delivery-observers",
         "./pr-ci/pr-ci-projection",
         "./rail-pr-store",
         "./rails-store",
@@ -2932,6 +2953,7 @@
       "runtime/loop-factory.ts",
       "runtime/loop-graph.ts",
       "runtime/loop-limit-pauses.ts",
+      "runtime/loop-mobile-test-recipe.ts",
       "runtime/loop-pr-ci-recipe.ts",
       "runtime/loop-provider-switch-settled.ts",
       "runtime/loop-provider-switch.ts",
@@ -3100,6 +3122,7 @@
         "./loop-core-factory",
         "./loop-flow-spec-recipe",
         "./loop-graph",
+        "./loop-mobile-test-recipe",
         "./loop-pr-ci-recipe"
       ],
       "runtime/loop-flow-spec-recipe.ts": [
@@ -3139,6 +3162,10 @@
         "./loop-compat",
         "./loop-graph",
         "./loops-store"
+      ],
+      "runtime/loop-mobile-test-recipe.ts": [
+        "./loop-agents",
+        "./loop-graph"
       ],
       "runtime/loop-node-ai-step.ts": [
         "../../../core-execution",
@@ -3420,6 +3447,8 @@
         "./loop-factory",
         "./loop-graph",
         "./loop-migration",
+        "./loop-mobile-test-recipe",
+        "./loop-pr-ci-recipe",
         "./loop-preview",
         "./loop-templates",
         "./loop-turn-limits",
@@ -3481,6 +3510,7 @@
       "runtime/mission-connectors-discovery.ts",
       "runtime/mission-connectors.ts",
       "runtime/mission-core-sessions.ts",
+      "runtime/mission-plan.ts",
       "runtime/mission-run-notify.ts"
     ],
     "dependencies": {
@@ -3531,6 +3561,7 @@
         "./mission-connectors-discovery",
         "./mission-context-usage",
         "./mission-core-sessions",
+        "./mission-plan",
         "./mission-session-summary",
         "./mission-tool-policy",
         "child_process",
@@ -3555,6 +3586,7 @@
         "./agent-input-store",
         "./agent-session-store",
         "./agent-tier",
+        "./mission-plan",
         "./mission-session-summary",
         "./mission-side-question",
         "express",
@@ -3667,6 +3699,11 @@
         "./mission-session-projector",
         "./mission-tool-policy"
       ],
+      "runtime/mission-plan.ts": [
+        "../../../db",
+        "../../agents/runtime/agent-store",
+        "./agent-chat-registry"
+      ],
       "runtime/mission-run-notify.ts": [
         "../../../feature-flags",
         "../../../types",
@@ -3684,7 +3721,8 @@
         "../../agent-sessions",
         "../../agents/runtime/agent-store",
         "../../audit",
-        "./agent-session-store"
+        "./agent-session-store",
+        "./mission-plan"
       ],
       "runtime/mission-session-summary.ts": [
         "../../../db",
@@ -4218,6 +4256,330 @@
       ]
     }
   },
+  "tapflow": {
+    "publicEntries": [
+      "adapters/mobile-offer.ts",
+      "adapters/mobile-runs-store.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/android-toolchain.ts": [
+        "../domain",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "adapters/app-debug-service.ts": [
+        "../../../project-registry",
+        "../app-debug",
+        "../mobile-project",
+        "./app-log-capture",
+        "./app-perf",
+        "./mobile-offer"
+      ],
+      "adapters/app-log-capture.ts": [
+        "../../../util/specrails-home",
+        "../app-logs",
+        "../mobile-project",
+        "./android-toolchain",
+        "./delivery",
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:readline"
+      ],
+      "adapters/app-logs-service.ts": [
+        "../app-logs",
+        "./app-log-capture",
+        "node:fs",
+        "node:path"
+      ],
+      "adapters/app-perf.ts": [
+        "../app-debug",
+        "../mobile-project",
+        "./android-toolchain",
+        "./device-identity"
+      ],
+      "adapters/delivery.ts": [
+        "../mobile-project",
+        "./android-toolchain",
+        "./process",
+        "./relay",
+        "@modelcontextprotocol/sdk/client/index.js",
+        "@modelcontextprotocol/sdk/client/stdio.js",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "adapters/device-controls-service.ts": [
+        "../../../project-registry",
+        "../device-controls",
+        "../mobile-project",
+        "./device-controls",
+        "./mobile-offer",
+        "./mobile-runs-store"
+      ],
+      "adapters/device-controls.ts": [
+        "../device-controls",
+        "../mobile-project",
+        "./android-toolchain",
+        "./device-identity"
+      ],
+      "adapters/device-identity.ts": [
+        "../mobile-project",
+        "./android-toolchain",
+        "./delivery",
+        "node:child_process",
+        "node:path"
+      ],
+      "adapters/device-window.ts": [
+        "./android-toolchain",
+        "./relay",
+        "express",
+        "node:child_process",
+        "node:crypto"
+      ],
+      "adapters/flows-service.ts": [
+        "../../../desktop-db",
+        "../../../project-registry",
+        "../../../project-repositories",
+        "../../terminals/runtime/background-process-service",
+        "../app-logs",
+        "../mobile-project",
+        "./app-log-capture",
+        "./flows",
+        "node:crypto",
+        "node:fs"
+      ],
+      "adapters/flows.ts": [
+        "../../../db",
+        "../../../transient-children",
+        "../flows",
+        "./mobile-runs-store",
+        "<dynamic dependency>",
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:url"
+      ],
+      "adapters/footprint.ts": [
+        "../domain",
+        "node:child_process"
+      ],
+      "adapters/http.ts": [
+        "../../../project-registry",
+        "../application",
+        "./app-debug-service",
+        "./app-logs-service",
+        "./device-controls-service",
+        "./device-window",
+        "./flows-service",
+        "./live-reload-service",
+        "./mobile-offer",
+        "./mobile-tests-service",
+        "express"
+      ],
+      "adapters/js-dev-server.ts": [
+        "node:child_process"
+      ],
+      "adapters/live-reload-service.ts": [
+        "../../../project-registry",
+        "../mobile-project",
+        "./live-reload",
+        "./mobile-offer"
+      ],
+      "adapters/live-reload.ts": [
+        "../live-reload",
+        "../mobile-project",
+        "./android-toolchain",
+        "./device-identity",
+        "node:child_process",
+        "node:fs",
+        "node:path"
+      ],
+      "adapters/mobile-build.ts": [
+        "../../../util/specrails-home",
+        "../domain",
+        "../mobile-project",
+        "../xcode-project",
+        "./android-toolchain",
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:path",
+        "tree-kill"
+      ],
+      "adapters/mobile-handlers.ts": [
+        "../../agent-runtime/runtime/host-task-dispatcher",
+        "../mobile-project",
+        "./app-log-capture",
+        "./app-perf",
+        "./delivery",
+        "./js-dev-server",
+        "./live-reload",
+        "./mobile-build",
+        "./mobile-runs-store"
+      ],
+      "adapters/mobile-offer.ts": [
+        "../../../desktop-db",
+        "../../../ids",
+        "../../../project-registry",
+        "../../../project-repositories",
+        "../../../providers",
+        "../../../providers/runtime",
+        "../../../providers/types",
+        "../../../repo-lock",
+        "../../agent-runtime/runtime/agent-runtime-loader",
+        "../../agents/runtime/agent-defaults",
+        "../../delivery/runtime/rail-pr-store",
+        "../../delivery/runtime/rail-worktrees-store",
+        "../../loops/runtime/builtin-loops",
+        "../../loops/runtime/loop-constants",
+        "../../loops/runtime/loop-mobile-test-recipe",
+        "../../missions/runtime/agent-chat-registry",
+        "../../terminals/runtime/background-process-service",
+        "../mobile-project",
+        "./delivery",
+        "./mobile-build",
+        "./mobile-run-process",
+        "./mobile-runs-store",
+        "node:child_process",
+        "node:fs",
+        "node:path"
+      ],
+      "adapters/mobile-run-process.ts": [
+        "../../../transient-children",
+        "node:fs"
+      ],
+      "adapters/mobile-runs-store.ts": [
+        "../../../db",
+        "../mobile-project"
+      ],
+      "adapters/mobile-tests-service.ts": [
+        "../../../project-registry",
+        "../../missions/runtime/agent-chat-registry",
+        "../../terminals/runtime/background-process-service",
+        "../app-tests",
+        "../mobile-project",
+        "./flows-service",
+        "./mobile-tests"
+      ],
+      "adapters/mobile-tests.ts": [
+        "../../../db",
+        "../../../transient-children",
+        "../app-tests",
+        "../mobile-project",
+        "./mobile-build",
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "adapters/pinned.ts": [
+        "../pinned/package-lock.json",
+        "../pinned/package.json"
+      ],
+      "adapters/process.ts": [
+        "../../../util/specrails-home",
+        "../application",
+        "../domain",
+        "./android-toolchain",
+        "./pinned",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "adapters/relay.ts": [
+        "../application",
+        "node:crypto",
+        "node:fs",
+        "node:path"
+      ],
+      "adapters/simulator-names.ts": [
+        "node:child_process"
+      ],
+      "adapters/store.ts": [
+        "../../../db",
+        "../../../desktop-db",
+        "../application",
+        "../domain"
+      ],
+      "app-debug.ts": [],
+      "app-logs.ts": [
+        "./mobile-project"
+      ],
+      "app-tests.ts": [
+        "./mobile-project"
+      ],
+      "application.ts": [
+        "./domain"
+      ],
+      "device-controls.ts": [
+        "./mobile-project"
+      ],
+      "domain.ts": [],
+      "flows.ts": [
+        "js-yaml"
+      ],
+      "index.ts": [
+        "./adapters/http",
+        "./application",
+        "./domain",
+        "./runtime"
+      ],
+      "live-reload.ts": [
+        "./mobile-project"
+      ],
+      "mobile-project.ts": [],
+      "runtime.ts": [
+        "../../db",
+        "../../external-mcp",
+        "../../path-resolver",
+        "../../types",
+        "../delivery/runtime/delivery-observers",
+        "../terminals/runtime/terminal-manager",
+        "./adapters/android-toolchain",
+        "./adapters/app-debug-service",
+        "./adapters/app-log-capture",
+        "./adapters/app-logs-service",
+        "./adapters/app-perf",
+        "./adapters/delivery",
+        "./adapters/device-controls",
+        "./adapters/device-controls-service",
+        "./adapters/device-window",
+        "./adapters/flows",
+        "./adapters/flows-service",
+        "./adapters/footprint",
+        "./adapters/js-dev-server",
+        "./adapters/live-reload",
+        "./adapters/live-reload-service",
+        "./adapters/mobile-build",
+        "./adapters/mobile-handlers",
+        "./adapters/mobile-offer",
+        "./adapters/mobile-run-process",
+        "./adapters/mobile-runs-store",
+        "./adapters/mobile-tests",
+        "./adapters/mobile-tests-service",
+        "./adapters/process",
+        "./adapters/relay",
+        "./adapters/simulator-names",
+        "./adapters/store",
+        "./app-logs",
+        "./application",
+        "./domain",
+        "node:child_process"
+      ],
+      "xcode-project.ts": []
+    }
+  },
   "terminals": {
     "publicEntries": [
       "domain/app-resources.ts",
@@ -4254,7 +4616,8 @@
       "runtime/app-resources.ts": [
         "../domain/app-resources",
         "../domain/mission-resources",
-        "./resource-sampler"
+        "./resource-sampler",
+        "node:os"
       ],
       "runtime/app-urls.ts": [
         "../../../transient-children",

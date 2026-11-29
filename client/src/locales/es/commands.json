@@ -380,6 +380,10 @@
           "label": "Continuar automáticamente las ejecuciones fallidas",
           "keywords": "continuar, reintentar, ejecución fallida, automático, recuperación"
         },
+        "mobileFlowsOutsideIntent": {
+          "label": "Flows de la app fuera de Explorar",
+          "keywords": "tapflow, flows, móvil, tests de ui, intent, explorar, checkout"
+        },
         "machineInstalls": {
           "label": "Instalaciones recordadas",
           "keywords": "instalar, brew, toda la máquina, herramienta, aprobación, revocar"

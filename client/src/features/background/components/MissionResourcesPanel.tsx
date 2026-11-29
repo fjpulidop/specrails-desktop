@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Activity, FolderOpen, Loader2 } from 'lucide-react'
 import { Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts'
+import { MemoryNotice, useSwappedLabel } from './MemoryNotice'
+import { DeviceActions } from './DeviceActions'
 import { startWorktreeScan, type MissionResourcesSnapshot } from '../lib/mission-resources-api'
 import { summarizeHistory, type ResourceSample } from '../lib/mission-resource-history'
 import { formatBytes } from '../lib/format-bytes'
@@ -56,6 +58,7 @@ export function MissionResourcesPanel({ projectId, chatId, snapshot, samples, er
   onScanned?: () => void
 }) {
   const { t } = useTranslation('agent')
+  const swappedLabel = useSwappedLabel()
   const [scanError, setScanError] = useState<string | null>(null)
   const error = scanError ?? loadError ?? null
   const summary = summarizeHistory(samples)
@@ -88,7 +91,7 @@ export function MissionResourcesPanel({ projectId, chatId, snapshot, samples, er
               </p>
             )}
             <div className={`grid grid-cols-3 gap-2 text-sm ${live ? '' : 'text-muted-foreground'}`} data-testid="mission-resources-totals">
-              <div><div className="text-xs text-muted-foreground">{t('missionResources.cpu')}</div><div className="tabular-nums font-medium">{(shown?.cpuPercent ?? 0).toFixed(1)}%</div></div>
+              <div title={snapshot?.cpuCores ? t('missionResources.cpuShareHint', { cores: snapshot.cpuCores }) : undefined}><div className="text-xs text-muted-foreground">{t('missionResources.cpu')}</div><div className="tabular-nums font-medium">{(shown?.cpuPercent ?? 0).toFixed(1)}%</div></div>
               <div><div className="text-xs text-muted-foreground">{t('missionResources.memory')}</div><div className="tabular-nums font-medium">{formatBytes(shown?.memoryBytes ?? 0)}</div></div>
               <div><div className="text-xs text-muted-foreground">{t('missionResources.processes')}</div><div className="tabular-nums font-medium">{shown?.processCount ?? 0}</div></div>
             </div>
@@ -108,18 +111,27 @@ export function MissionResourcesPanel({ projectId, chatId, snapshot, samples, er
             {snapshot.entries.length === 0
               ? (!summary.lastActive && <p className="text-sm text-muted-foreground">{t('missionResources.empty')}</p>)
               : <ul className="divide-y divide-border/50 rounded-md border border-border/60" data-testid="mission-resources-entries">
-                {[...snapshot.entries].sort((a, b) => b.memoryBytes - a.memoryBytes).map(entry => (
-                  <li key={entry.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{entry.kind === 'agent-session' ? t('missionResources.agentSession') : entry.label}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {t(`missionResources.kind.${entry.kind}`)} · PID {entry.pid} · {entry.running ? t('missionResources.processCount', { count: entry.processCount }) : t('missionResources.notRunning')}
+                {[...snapshot.entries].sort((a, b) => b.memoryBytes - a.memoryBytes).map(entry => {
+                  const label = entry.kind === 'agent-session' ? t('missionResources.agentSession') : entry.label
+                  const swapped = swappedLabel(entry.swappedBytes)
+                  return <li key={entry.id} className="px-3 py-2 text-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{label}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {t(`missionResources.kind.${entry.kind}`)} · PID {entry.pid} · {entry.running ? t('missionResources.processCount', { count: entry.processCount }) : t('missionResources.notRunning')}
+                          {swapped && <> · {swapped}</>}
+                        </div>
                       </div>
+                      <div className="w-16 text-right tabular-nums">{entry.cpuPercent.toFixed(1)}%</div>
+                      <div className="w-20 text-right tabular-nums">{formatBytes(entry.memoryBytes)}</div>
                     </div>
-                    <div className="w-16 text-right tabular-nums">{entry.cpuPercent.toFixed(1)}%</div>
-                    <div className="w-20 text-right tabular-nums">{formatBytes(entry.memoryBytes)}</div>
+                    {/* Read-only view: the leak is shown and the device can be opened; Shut down lives in the app's Resources. */}
+                    {entry.runaway && <MemoryNotice runaway={entry.runaway} device={label} />}
+                    {entry.kind === 'mobile-device' && entry.deviceId && <DeviceActions device={label} showShutDown={false}
+                      open={entry.openRunId ? { projectId, runId: entry.openRunId, platform: entry.deviceId.startsWith('avd:') ? 'android' : 'ios' } : undefined} />}
                   </li>
-                ))}
+                })}
               </ul>}
           </>
         )}

@@ -81,8 +81,13 @@ async function run(options: { unrequested?: boolean; review: (prompt: string) =>
   registry.register('fixture', { async execute(request: { role: string; prompt: string; openspec?: unknown }) {
     requests.push({ role: request.role, prompt: request.prompt })
     const usage = { inputTokens: 1, outputTokens: 1, costUsd: null }
-    if (request.role === 'reviewer') return { text: JSON.stringify({ summary: 'Reviewed', score: 90, ...options.review(request.prompt) }), usage }
-    if (request.role === 'developer') throw new Error('No fixer round may run in these scenarios')
+    if (request.role === 'reviewer') return { text: JSON.stringify({ summary: 'Reviewed', score: 90, followUps: [], ...options.review(request.prompt) }), usage }
+    // The developer's one turn is the tag step between derive and the first review; a turn after a review
+    // would be a fixer round, which these scenarios must never reach.
+    if (request.role === 'developer') {
+      if (requests.some(previous => previous.role === 'reviewer')) throw new Error('No fixer round may run in these scenarios')
+      return { text: JSON.stringify({ summary: 'The rules test already demonstrates the requirement.', incomplete: [] }), usage }
+    }
     const tools = new OpenSpecTools(request.openspec)
     await tools.execute({ action: 'load_skill' })
     await tools.execute({ action: 'new' })
@@ -117,8 +122,8 @@ it.skipIf(coreMissing)('a rule change the person asked for during Explore reache
       : { approved: false, issues: ['src/rules.cjs: Revert the rule changes; the intent preserves the game rules'], unrequested: [] },
   })
   expect(actual.result.state.status, JSON.stringify(actual.result.completion)).toBe('succeeded')
-  expect(actual.requests.map(request => request.role)).toEqual(['deriver', 'reviewer'])
-  const reviewer = actual.requests[1]!.prompt
+  expect(actual.requests.map(request => request.role)).toEqual(['deriver', 'developer', 'reviewer'])
+  const reviewer = actual.requests[2]!.prompt
   // Desktop's node prompt, Desktop's accepted scope (with provenance) and Core's derived-scope rule.
   expect(reviewer).toContain('a later request supersedes an earlier constraint it contradicts')
   expect(reviewer).toContain('Accepted scope (what the person asked for and decided during the Intent session)')
@@ -140,7 +145,7 @@ it.skipIf(coreMissing)('an unrequested change stops the run for the person to de
   const flagged = `${FLOW_UNREQUESTED_PREFIX} src/credits.cjs: a credits screen; no request or decision of the Intent supports it`
   const actual = await run({ unrequested: true, review: () => ({ approved: false, issues: [flagged], unrequested: [flagged] }) })
   expect(actual.result.state.status).toBe('failed')
-  expect(actual.requests.map(request => request.role)).toEqual(['deriver', 'reviewer'])
+  expect(actual.requests.map(request => request.role)).toEqual(['deriver', 'developer', 'reviewer'])
   expect(actual.result.state.scopes).toEqual(expect.arrayContaining([expect.objectContaining({ nodePath: FLOW_SCOPE_DECISION_END, kind: 'end' })]))
   expect(actual.result.completion!.reasons.join('\n')).toContain('the person decides whether to keep them as requirements or revert them')
   expect(readFileSync(path.join(actual.repository, 'src/credits.cjs'), 'utf8')).toContain('credits screen')

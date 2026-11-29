@@ -621,6 +621,18 @@
     "disabled": "Fehlgeschlagene Läufe warten auf dich",
     "saveFailed": "Die Einstellung konnte nicht gespeichert werden"
   },
+  "mobileFlows": {
+    "title": "App-Flows außerhalb von Erkunden",
+    "description": "Wo der Missions-Agent App-Flows ablegen darf (Tapflow-UI-Tests in .tapflow/flows/).",
+    "toggleLabel": "App-Flows außerhalb von Erkunden erlauben",
+    "stateOn": "An: Außerhalb eines Intents darf der Agent Flows im Checkout des Projekts speichern und löschen.",
+    "stateOff": "Aus: Der Agent speichert Flows nur innerhalb eines Intents (Erkunden).",
+    "explainIntent": "In einem Intent landen Flows immer in seinem Worktree und gehen mit seiner Auslieferung mit (PR oder lokaler Merge).",
+    "explainOutside": "Außerhalb davon wird der Flow ohne Commit auf den ausgecheckten Branch des Projekts geschrieben (zum Beispiel main): Er gehört zu keiner Auslieferung, bis ihn jemand committet.",
+    "enabled": "App-Flows außerhalb von Erkunden erlaubt",
+    "disabled": "App-Flows nur in Erkunden",
+    "saveFailed": "Die Einstellung für App-Flows konnte nicht gespeichert werden"
+  },
   "machineInstalls": {
     "title": "Gemerkte Installationen",
     "description": "Rechnerweite Installationen, denen du für einen Lauf zugestimmt hast. Specrails führt sie ohne Nachfrage erneut aus; widerrufe eine, um beim nächsten Mal gefragt zu werden.",

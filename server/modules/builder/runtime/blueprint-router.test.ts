@@ -220,6 +220,13 @@ describe('commit', () => {
     expect(res.body.detail).toBe('/x')
   })
 
+  it('an unexpected failure is a named error with its reason, never a bare 500', async () => {
+    const { app } = makeApp({ runner: { validate: vi.fn(() => { throw new Error('disk unreadable') }) } })
+    const res = await request(app).post('/api/blueprint/commit').send({ name: 'x' })
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'commit_failed', detail: 'disk unreadable' })
+  })
+
   it('202 with commitId on acceptance', async () => {
     const { app, runner } = makeApp()
     const res = await request(app).post('/api/blueprint/commit').send({ name: 'x' })

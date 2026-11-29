@@ -88,7 +88,11 @@ it('transfers the original isolated allocation and retains its historical snapsh
   const run: AllocatedRun = { ticketId: 1, ticketIds: [1], runId: 'source', ledgerId: 'mount', handle: { branch: 'work', worktreePath: root }, overlayExcludes: [], overlayCleanupEvidence: [], warmLinkEvidence: [], provenanceSnapshot: null, continuationTarget: null, baseRef: 'main', initialSha: 'a'.repeat(40), branchOwnership: 'created', worktreeOwnership: 'created' }
   saveIsolatedSettlementSnapshot(db, { version: 1, projectId: 'p', deliveryId: 'delivery', baseRepo: root, overlaySourceRoot: root, overlayProviderDir: '.claude', overlayInstructions: 'CLAUDE.md', commitMessage: 'commit', partialCommitMessage: 'partial', run })
   const sourceSnapshot = db.prepare('SELECT snapshot_json FROM definition_delivery_settlements').get()
+  const broadcast = vi.fn()
+  ctx = { ...ctx, broadcast } as unknown as ProjectContext
   const result = await forkDefinitionRun(ctx, 'source', request, { probe, fork })
+  // The mission's card follows the new attempt at once (a fork from the job's log left it on the failed one).
+  expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'rail.pr_state', projectId: 'p', prDeliveryId: 'delivery', decision: 'building', runIds: [result.loopRunId] }))
   expect(readIsolatedSettlementRecords(db, 'p', 'delivery').map(record => record.snapshot.run.runId)).toEqual([result.loopRunId])
   expect(db.prepare("SELECT snapshot_json FROM definition_delivery_settlements WHERE run_id='source'").get()).toEqual(sourceSnapshot)
   expect(getRailWorktree(db, 'mount')?.run_id).toBe(result.loopRunId)

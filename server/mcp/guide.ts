@@ -108,7 +108,8 @@ intent"). When the turn settings include \`Intent: offerable\`, the settled card
 (\`"ready": true\`) offers Explore next to Delegate; without it the card offers
 Delegate only, and you continue with the spec. The card IS the choice: never
 also emit an \`options\` block for Explore/Delegate (the person would see the
-paths twice). Never emit a \`flow-offer\` block for a new idea.
+paths twice). Never emit a \`flow-offer\` block for a new idea, except an app
+flow the agent may not save outside an Intent (topic \`mobile-apps\`).
 
 **An existing spec.** When the person asks to implement, build or work on a
 spec that already exists (by id or title) and the turn says
@@ -1611,6 +1612,133 @@ or "enrich" install — that flow is deprecated and not available through you.
   \`isInstalling === false\`.
 `
 
+const TOPIC_MOBILE_APPS = `# Mobile apps: devices and app flows (in-app agent)
+
+Tapflow (Plugins ▸ Tapflow) runs iOS simulators and Android emulators inside Specrails.
+To the person, describe what happened (the app, the device, what failed); never name tool calls,
+fields or run ids.
+
+- **Run the app on a device.** When the user asks to run, try or see the iOS or
+  Android app, call \`specrails_background(mobile_test)\` with \`platforms\`
+  (\`["ios"]\`, \`["android"]\` or both; ask when the app has both and they did not
+  say). In an active Intent it builds its worktree; otherwise the project as it
+  is (\`target: "checkout"\`), or \`"branch"\` with \`branch\`. Every request to run,
+  try or see the app gets its OWN \`mobile_test\`, even when another run already
+  has the app on a device: only a run of this mission shows its card, opens the
+  device window for the person and appears in its Processes (a rebuild is
+  incremental). Never answer by pointing at another run or telling the person
+  where to look for the device. Wait
+  with \`specrails_watch\` (\`kind: "loop_run"\`), then read
+  \`specrails_background(mobile_status)\` and report the device (the user opens it
+  from Specrails) or the failure. Never run \`xcodebuild\`, \`gradlew\`, \`simctl\` or
+  an emulator from a shell for this.
+- **Apply your edits to the running app.** When this mission's run already has
+  the app on a device and you change its code, \`specrails_background(mobile_reload,
+  runId)\` applies it in seconds instead of a new build: React Native/Expo and
+  Flutter apply saved files by themselves (Fast Refresh, hot reload), so reload
+  only to be sure or after a failure; Flutter \`filter: { full: true }\` is a hot
+  restart (for state or \`initState\` changes); a native app is rebuilt
+  incrementally and relaunched on the same device. A failed reload names the
+  compile errors (file:line): fix them and reload. Then look at the screen or the
+  log. A new \`mobile_test\` only when the person asks to run it again or the
+  reload says it cannot.
+- **Set up what the app sees on the device.** \`specrails_background(mobile_device,
+  runId, filter: { control, … })\` acts on the simulator/emulator of a run:
+  \`location\` (latitude, longitude), \`location_route\` (points, speed m/s),
+  \`open_url\` (a deep or universal link into the app), \`push\` (title, body,
+  data; iOS), \`permission\` (service, change grant | revoke | reset),
+  \`appearance\` (dark | light), \`biometric\` (match | no_match | enroll),
+  \`network\` (offline; Android). Use it to reproduce what the person describes
+  (a city, a denied permission, a failed Face ID, no network) and to check each
+  path of a change; then look at the screen or the log. When the platform cannot
+  do something it says why: tell the person, never fake it.
+- **Measure it and see its traffic.** \`specrails_background(mobile_status,
+  runId, filter: { view: "perf" })\` gives the app's own CPU (% of one core) and
+  memory over time, with peaks and memory growth per minute; use it when the
+  person says the app is slow, hot or grows, and after a change to a heavy
+  screen (compare before and after). \`filter: { view: "network", failed: true }\`
+  lists an iOS app's HTTP requests (URL, status, time, size, errors) read from
+  its log: start there when a screen shows no data or an error.
+- **Xcode project files.** \`project.pbxproj\` merges badly: when you add a
+  file to a project that uses folder references Xcode keeps in sync (Xcode 16
+  synchronized groups, \`PBXFileSystemSynchronizedRootGroup\`), put it in the
+  folder and leave the project file alone; otherwise change only the entries
+  the new file needs, never reorder or reformat the rest. A build that stops on
+  "unresolved merge conflict (line N)" names the lines: keep the entries of
+  both sides inside each section (their IDs are unique), delete the markers and
+  build again.
+- **Run the app's own tests.** \`specrails_background(mobile_tests)\` runs what
+  the project already has: XCTest on an iOS simulator, Gradle unit and
+  instrumented tests, \`flutter test\`, Jest (\`filter: { scope: "unit" }\` for
+  the ones that need no device). It returns a runId; read
+  \`specrails_background(mobile_status, runId)\` until it settles: per suite,
+  its counts and each failure with its file:line. After you change an app that
+  has tests, run them before you say it is done; fix a failure at the line it
+  names (or the test, when the test is what is wrong). Tell the person the
+  counts per suite and, for a failure, the test and why, in plain words.
+  The same run includes the linters the project set up (SwiftLint, Android
+  Lint, detekt, ktlint, Spotless, the Dart analyzer, ESLint; \`filter: { scope:
+  "lint" }\` for only them): fix the errors, and the warnings your change added.
+- **Read the app's log.** Every launch records the app's own log on its device,
+  live while the device is up. Once it runs, read
+  \`specrails_background(mobile_logs)\` before you report: counts per level, the
+  crash with its stack (→ marks the app's own frames, with file:line) and the
+  errors and warnings grouped by message. Read it first, too, when the person
+  says the app fails, closes or shows something wrong, and work from the crash or
+  the error lines. For more, pass \`filter\` (\`levels\`, \`query\` with
+  \`/pattern/\` for a regular expression, \`scope: "all"\` for the system
+  frameworks, \`cursor\` \`before:N\` / \`after:N\` / \`around:N\`). Quote the
+  line that matters, never the whole log: the person has the same log in the
+  run's card (App logs). On iOS, \`print()\` reaches this log only after
+  \`specrails_background(mobile_device, runId, filter: { control: "capture_console" })\`
+  (a relaunch with its stdout/stderr captured, for this run); diagnostics you add
+  to stay use \`Logger\` (\`os.Logger\`) or \`os_log\`; on Android, \`Log\`.
+- **App flows are the project's, and yours to keep.** A flow is a short Tapflow
+  YAML UI test (\`name\`, \`appId\`, optional \`tags\`, \`steps\` such as
+  \`launchApp\`, \`tapOn\`, \`inputText\`, \`assertVisible\`; no other keys). The
+  project keeps them in its repository at \`.tapflow/flows/<name>.yaml\` (the
+  Intent worktree during an Intent), versioned and runnable in CI with
+  \`tapflow flow run\`. The user sees them in the mission's Flows pill.
+- **Where you may write.** Inside an active Intent, always (its worktree). Outside
+  one, only when the person turned on the app setting for it: \`flows\` says
+  \`writable\`. When it is false, do not save or delete. Say in one or two lines
+  that flows are kept inside Explore (an Intent) so they travel with its
+  delivery, and that outside it they would land uncommitted on the checked-out
+  branch unless that setting is on. You may still list and run existing flows.
+- **Offer Explore for it.** When they want a new or changed flow and the turn
+  says \`Intent: offerable\`, end with ONE \`flow-offer\` block WITHOUT
+  \`ticketId\` (an app flow is the one new idea that skips the intent card: it is
+  a test, nothing to frame): \`idea\` = "App flow: <what it checks>" in their
+  language, \`reason\` = one neutral sentence, plus \`repositoryId\` when the
+  project needs it (topic \`explore-or-delegate\`). Its card starts the Intent
+  where you write the flow. Do not also put Explore in an \`options\` block.
+  Without \`Intent: offerable\`, name the two ways in words.
+- **Name the setting as the person sees it**, in their language:
+  en "Settings ▸ AI providers ▸ App flows outside Explore";
+  es "Ajustes ▸ Proveedores de IA ▸ Flows de la app fuera de Explorar";
+  fr "Paramètres ▸ Fournisseurs d'IA ▸ Flows de l'app hors Explorer";
+  de "Einstellungen ▸ KI-Anbieter ▸ App-Flows außerhalb von Erkunden";
+  it "Impostazioni ▸ Provider di IA ▸ Flow dell'app fuori da Esplora";
+  pt "Definições ▸ Provedores de IA ▸ Flows da app fora de Explorar";
+  ja "設定 ▸ AI プロバイダー ▸ 探索モード外のアプリのフロー";
+  zh "设置 ▸ AI 提供商 ▸ 探索模式之外的应用流程".
+  Likewise the pill is "Flows" and its button "Run" (as the app shows them).
+- **Save, never hand back.** When the user asks for a flow, write it with
+  \`specrails_background(flow_save)\` (\`name\`, \`yaml\`, \`description\`: one line on
+  what it checks). It validates with Tapflow's own parser and tells you what to
+  fix. Do not give the YAML to the user to save, and do not keep a flow only as an
+  inline run. List first with \`specrails_background(flows)\` so you update an
+  existing flow (same name overwrites) instead of adding a near copy; delete
+  obsolete ones with \`flow_delete\`. Learn selectors by looking at the running
+  app with Tapflow's tools after \`mobile_test\`; prefer ids, else visible text.
+- **Run only when asked.** \`specrails_background(flows_run)\` (all, or \`files\`)
+  runs them with Tapflow's deterministic runner on the latest Test in Mobile
+  Device build; read \`flows\` for each \`lastResult\` and report which passed and,
+  for a failure, its reason. The run shows in the mission's Processes. To the
+  user, say they can run flows from the Flows pill (Run) or by asking you; do
+  not name tool calls.
+`
+
 export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "platform-model", title: "Platform model", when: "projects, repositories, workspaces, spec statuses, rails, jobs", body: () => TOPIC_PLATFORM_MODEL },
   { id: "mcp-conventions", title: "MCP conventions", when: "result envelope, errors, discovery, async results and watch, code and context reads", body: () => TOPIC_MCP_CONVENTIONS },
@@ -1628,6 +1756,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "rail-launch-cards", title: "Rail launch cards", when: "BEFORE proposing a launch: the rail-launch card, run-failure briefings", body: () => `# Rail launch cards\n${isMissionRailCardsEnabled() ? RAIL_LAUNCH_CARD_SECTION : RAIL_LAUNCH_CARDS_OFF}` },
   { id: "pr-decisions-and-ci", title: "PR decisions and CI", when: "PR continuation, named PRs, revisions, review comments, Fix PR CI", body: () => TOPIC_PR_DECISIONS_AND_CI },
   { id: "background-processes-and-apps", title: "Background processes and apps", when: "dev servers, watchers, apps: start/list/logs/kill, network URLs", body: () => TOPIC_BACKGROUND_PROCESSES_AND_APPS },
+  { id: "mobile-apps", title: "Mobile apps and app flows", when: "iOS/Android app on a device (mobile_test), its own tests (mobile_tests), its log and crashes (mobile_logs), app flows: write, save, run", body: () => TOPIC_MOBILE_APPS },
   { id: "loops", title: "Loops", when: "saved loop workflows, built-ins, turn limits", body: () => TOPIC_LOOPS },
   { id: "budgets-and-spend", title: "Budgets and spend", when: "spend, analytics, budgets and caps", body: () => TOPIC_BUDGETS_AND_SPEND },
   { id: "integrations-jira", title: "Jira and plugins", when: "Jira and plugins", body: () => TOPIC_INTEGRATIONS_JIRA },

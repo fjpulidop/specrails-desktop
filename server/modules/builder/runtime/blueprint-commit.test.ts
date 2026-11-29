@@ -200,6 +200,11 @@ describe('validate', () => {
     expect(h.runner.validate(validInput(h))).toMatchObject({ ok: false, error: 'bundled_framework_missing' })
   })
 
+  it('names why when Core is installed but cannot be used', () => {
+    const h = makeHarness({ hasCore: () => { throw new Error('Core framework 6.12.1 is installed, but its runtime package is unavailable.') } })
+    expect(h.runner.validate(validInput(h))).toEqual({ ok: false, error: 'core_unavailable', detail: 'Core framework 6.12.1 is installed, but its runtime package is unavailable.' })
+  })
+
   it('rejects a non-empty target directory', () => {
     const h = makeHarness()
     const target = path.join(h.tmp, 'dirty')

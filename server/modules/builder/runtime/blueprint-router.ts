@@ -288,13 +288,20 @@ export function createBlueprintRouter(deps: BlueprintRouterDeps): Router {
   // unit-testable via its DI bag.
   router.post('/commit', (req: Request, res: Response) => {
     const input = (req.body ?? {}) as BlueprintCommitInput
-    const validation = runCommit.validate(input)
-    if (!validation.ok) {
-      res.status(400).json({ error: validation.error, detail: validation.detail })
-      return
+    try {
+      const validation = runCommit.validate(input)
+      if (!validation.ok) {
+        res.status(400).json({ error: validation.error, detail: validation.detail })
+        return
+      }
+      const commitId = runCommit.start(input)
+      res.status(202).json({ accepted: true, commitId })
+    } catch (err) {
+      // Never a bare 500: the form shows the reason (a Core runtime that cannot be resolved, an unreadable folder).
+      const detail = err instanceof Error ? err.message : String(err)
+      console.error('[blueprint-commit] could not start:', err)
+      res.status(500).json({ error: 'commit_failed', detail })
     }
-    const commitId = runCommit.start(input)
-    res.status(202).json({ accepted: true, commitId })
   })
 
   return router

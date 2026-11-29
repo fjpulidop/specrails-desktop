@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 // Domain routes extracted from project-router.ts (terminals).
 // Registered on the shared router by createProjectRouter — behaviour-preserving.
 import { Request, Response, NextFunction } from 'express'
@@ -38,13 +39,15 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
   })
 
   router.post('/:projectId/terminals', requireTerminalsEnabled, (req: Request, res: Response) => {
-    const { cols, rows, name } = req.body ?? {}
+    const { cols, rows, name, conversationId } = req.body ?? {}
     const projectCtx = ctx(req)
     const project = projectCtx.project
     const settings = resolveTerminalSettings(registry.desktopDb, projectCtx.db)
     try {
       const meta = getTerminalManager().create(project.id, {
-        cwd: project.path,
+        // A command a mission's reply offers to run (its Run button) runs where the mission works: its
+        // ACTIVE Intent worktree, else the project. Never a path the client names.
+        cwd: missionWorkingCopy(projectCtx, typeof conversationId === 'string' ? conversationId : null) ?? project.path,
         cols: typeof cols === 'number' ? cols : undefined,
         rows: typeof rows === 'number' ? rows : undefined,
         name: typeof name === 'string' ? name : undefined,
@@ -342,4 +345,13 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
     res.json({ ok: true })
   })
 
+}
+
+/** The mission's active Intent worktree in this project, or null (then the terminal opens in the project). */
+function missionWorkingCopy(c: { flow?: { getByConversation(id: string): { state: string; worktreePath?: string | null } | null } }, conversationId: string | null): string | null {
+  if (!conversationId) return null
+  try {
+    const flow = c.flow?.getByConversation(conversationId)
+    return flow && flow.state === 'active' && flow.worktreePath && fs.existsSync(flow.worktreePath) ? flow.worktreePath : null
+  } catch { return null }
 }

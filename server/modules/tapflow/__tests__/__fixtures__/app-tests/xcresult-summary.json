@@ -1,0 +1,53 @@
+{
+ "devicesAndConfigurations": [
+  {
+   "device": {
+    "architecture": "arm64",
+    "deviceId": "D656F70B-FFE8-46C9-83BE-D1FBC13B8779",
+    "deviceName": "iPhone 17 Pro",
+    "modelName": "iPhone 17 Pro",
+    "osBuildNumber": "23E244",
+    "osVersion": "26.4",
+    "platform": "iOS Simulator"
+   },
+   "expectedFailures": 0,
+   "failedTests": 4,
+   "passedTests": 76,
+   "skippedTests": 0,
+   "testPlanConfiguration": {
+    "configurationId": "1",
+    "configurationName": "Test Scheme Action"
+   }
+  }
+ ],
+ "environmentDescription": "CountriesSwiftUI \u00b7 Built with macOS 27.0.1",
+ "expectedFailures": 0,
+ "failedTests": 2,
+ "finishTime": 1795961440.417,
+ "passedTests": 76,
+ "result": "Failed",
+ "skippedTests": 0,
+ "startTime": 1795961324.111,
+ "statistics": [],
+ "testFailures": [
+  {
+   "failureText": "Expectation failed: expected error \".unexpectedResponse\" of type APIError, but \"Error Domain=UnitTests.(unknown context at $1060d77f4).RequestBlocking.Error Code=0 \"(null)\" UserInfo={_NSURLErrorRelatedURLSessionTaskErrorKey=(\n    \"LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>\"\n), _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>}\" was thrown instead: {\n            try await sut.details(country: country.dbModel())\n        } \u2192 Error Domain=UnitTests.(unknown context at $1060d77f4).RequestBlocking.Error Code=0 \"(null)\" UserInfo={_NSURLErrorRelatedURLSessionTaskErrorKey=(\n    \"LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>\"\n), _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>}",
+   "targetName": "UnitTests",
+   "testIdentifier": 13,
+   "testIdentifierString": "CountriesWebRepositoryTests/countryDetailsWhenDetailsAreEmpty()",
+   "testIdentifierURL": "test://com.apple.xcode/CountriesSwiftUI/UnitTests/CountriesWebRepositoryTests/countryDetailsWhenDetailsAreEmpty()",
+   "testName": "countryDetailsWhenDetailsAreEmpty()"
+  },
+  {
+   "failureText": "Caught error: Error Domain=NSURLErrorDomain Code=-1001 \"The request timed out.\" UserInfo={_kCFStreamErrorCodeKey=-2103, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDownloadTask <37933D9F-DBF3-4FC6-9DFF-3F3A64858E60>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(\n    \"LocalDownloadTask <37933D9F-DBF3-4FC6-9DFF-3F3A64858E60>.<1>\"\n), NSLocalizedDescription=The request timed out., NSErrorFailingURLStringKey=https://image.service.com/myimage.png, NSErrorFailingURLKey=https://image.service.com/myimage.png, _kCFStreamErrorDomainKey=4}",
+   "targetName": "UnitTests",
+   "testIdentifier": 79,
+   "testIdentifierString": "ImageWebRepositoryTests/loadImageSuccess()",
+   "testIdentifierURL": "test://com.apple.xcode/CountriesSwiftUI/UnitTests/ImageWebRepositoryTests/loadImageSuccess()",
+   "testName": "loadImageSuccess()"
+  }
+ ],
+ "title": "Test - CountriesSwiftUI",
+ "topInsights": [],
+ "totalTestCount": 80
+}

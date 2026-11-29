@@ -8,6 +8,7 @@
   "effect.change": "Cambia {{section}} para {{project}}: {{changes}}.",
   "risk.guardrail_off": "Las ejecuciones iniciadas mientras una salvaguarda está desactivada no quedan protegidas por ella.",
   "risk.subagents_on": "Los agentes pueden iniciar subagentes, que gastan por su cuenta.",
+  "risk.flows_outside_intent_on": "Los agentes de misión pueden escribir flows de la app en el checkout del proyecto fuera de un Intent, sin commit, en su rama actual.",
   "risk.env_files_on": "Los agentes de todas las ejecuciones pueden leer los archivos .env del proyecto.",
   "risk.env_inherit": "Los agentes reciben todo el entorno de Desktop, secretos incluidos.",
   "risk.mcp_server": "Los agentes de las misiones iniciarán este programa de servidor MCP.",

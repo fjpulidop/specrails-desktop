@@ -621,6 +621,18 @@
     "disabled": "Les exécutions en échec vous attendront",
     "saveFailed": "Impossible d'enregistrer le réglage"
   },
+  "mobileFlows": {
+    "title": "Flows de l'app hors Explorer",
+    "description": "Où l'agent de mission peut garder les flows de l'app (tests d'UI Tapflow dans .tapflow/flows/).",
+    "toggleLabel": "Autoriser les flows de l'app hors Explorer",
+    "stateOn": "Activé : hors d'un Intent, l'agent peut enregistrer et supprimer des flows dans le checkout du projet.",
+    "stateOff": "Désactivé : l'agent n'enregistre des flows que dans un Intent (Explorer).",
+    "explainIntent": "Dans un Intent, les flows vont toujours dans son worktree et partent avec sa livraison (PR ou fusion locale).",
+    "explainOutside": "Hors d'un Intent, le flow est écrit sans commit sur la branche active du projet (par exemple main) : il ne fait partie d'aucune livraison tant que personne ne le committe.",
+    "enabled": "Flows de l'app autorisés hors Explorer",
+    "disabled": "Flows de l'app uniquement dans Explorer",
+    "saveFailed": "Impossible d'enregistrer le réglage des flows de l'app"
+  },
   "machineInstalls": {
     "title": "Installations retenues",
     "description": "Installations à l'échelle de la machine que vous avez approuvées pour une exécution. Specrails les relance sans demander ; révoquez-en une pour être consulté la prochaine fois.",

@@ -55,7 +55,8 @@
       "bundled_framework_missing": "缺少内置框架——请重新安装 Specrails 应用。",
       "location_not_empty": "该文件夹已存在且非空。请选择其他位置。",
       "location_already_registered": "该位置已属于一个已注册的项目。",
-      "commit_failed": "项目创建失败——原因见步骤列表。"
+      "commit_failed": "无法创建项目：请查看详情。",
+      "core_unavailable": "Specrails 目前无法使用其 Core 框架：请查看详情后重试。"
     }
   },
   "progress": {

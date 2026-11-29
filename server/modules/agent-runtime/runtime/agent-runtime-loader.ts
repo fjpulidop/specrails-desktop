@@ -1,5 +1,6 @@
 import type { RuntimeConfig } from './agent-runtime-settings'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { execFile, execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
@@ -120,7 +121,24 @@ export function findCoreAgentRuntimeEntry(): string | null {
  * Validation stays uncached because its answer depends on the submitted configuration. */
 const apiProbeCache = new Map<string, { fingerprint: string; api: RuntimeApi }>()
 const rolePromptCache = new Map<string, { fingerprint: string; defaults: Record<'architect' | 'developer' | 'reviewer', string> & { fixer?: string } }>()
-export function resetCoreAgentRuntimeApiCache(): void { apiProbeCache.clear(); rolePromptCache.clear() }
+/**
+ * Accepted validations (`validate --stdin`, `workflows validate --config`): a pure check of the submitted bytes by
+ * one package's content, so the same input on the same Core is accepted again without a process (~0.5 s each per
+ * launch). Rejections are never kept. Core validates both again when the run starts.
+ */
+const acceptedValidations = new Map<string, WorkflowDefinitionValidation | true>()
+const ACCEPTED_VALIDATIONS_MAX = 64
+function validationKey(cli: string, fingerprint: string, kind: string, ...parts: string[]): string {
+  const hash = createHash('sha256').update(cli).update('\0').update(fingerprint).update('\0').update(kind)
+  for (const part of parts) hash.update('\0').update(part)
+  return hash.digest('hex')
+}
+function rememberValidation(key: string, value: WorkflowDefinitionValidation | true): void {
+  acceptedValidations.delete(key)
+  acceptedValidations.set(key, value)
+  while (acceptedValidations.size > ACCEPTED_VALIDATIONS_MAX) acceptedValidations.delete(acceptedValidations.keys().next().value!)
+}
+export function resetCoreAgentRuntimeApiCache(): void { apiProbeCache.clear(); rolePromptCache.clear(); acceptedValidations.clear() }
 
 export async function loadCoreAgentRuntime(): Promise<CoreAgentRuntimeModule> {
   const cli = findCoreAgentRuntimeCli()
@@ -195,15 +213,25 @@ export async function loadCoreAgentRuntime(): Promise<CoreAgentRuntimeModule> {
     },
     async validateRuntimeConfigAsync(input: unknown): Promise<unknown> {
       requireRuntimeCapabilities(api, input)
-      const result = JSON.parse(await invokeAsync(['validate', '--stdin'], JSON.stringify(input))) as { type?: string }
+      const payload = JSON.stringify(input)
+      const key = validationKey(cli, fingerprint, 'config', payload)
+      if (acceptedValidations.has(key)) return input
+      const result = JSON.parse(await invokeAsync(['validate', '--stdin'], payload)) as { type?: string }
       if (result.type !== 'runtime-config-valid') throw new Error('Core did not validate the runtime configuration')
+      rememberValidation(key, true)
       return input
     },
     async validateWorkflowDefinitionAsync(input: unknown, options?: { configPath?: string; structural?: boolean }): Promise<WorkflowDefinitionValidation> {
       if (api.capabilities?.workflowDefinitions !== 1) throw new Error('Installed Core does not support workflow definitions. Update the paired Core package.')
       const args = ['workflows', 'validate', '--stdin', ...(options?.configPath ? ['--config', options.configPath] : []), ...(options?.structural !== false && !options?.configPath ? ['--structural'] : [])]
+      const payload = JSON.stringify(input)
+      // The configuration's bytes, not its path, take part in the key (each run writes its own copy).
+      let key: string | undefined
+      try { key = validationKey(cli, fingerprint, 'definition', args.slice(3).filter(arg => arg !== options?.configPath).join(' '), payload, options?.configPath ? readFileSync(options.configPath, 'utf8') : '') } catch { key = undefined }
+      const known = key ? acceptedValidations.get(key) : undefined
+      if (known && known !== true) return structuredClone(known)
       let output: string
-      try { output = await invokeAsync(args, JSON.stringify(input)) }
+      try { output = await invokeAsync(args, payload) }
       catch (error) {
         const failure = error as { status?: unknown; stdout?: unknown }
         if (failure.status !== 1 || typeof failure.stdout !== 'string') throw error
@@ -211,7 +239,9 @@ export async function loadCoreAgentRuntime(): Promise<CoreAgentRuntimeModule> {
         if (result.ok) throw error
         return result
       }
-      return readDefinitionValidation(JSON.parse(output))
+      const result = readDefinitionValidation(JSON.parse(output))
+      if (key && result.ok) rememberValidation(key, structuredClone(result))
+      return result
     },
     validateWorkflowDefinition(input: unknown, options?: { configPath?: string; structural?: boolean }): WorkflowDefinitionValidation {
       if (api.capabilities?.workflowDefinitions !== 1) throw new Error('Installed Core does not support workflow definitions. Update the paired Core package.')

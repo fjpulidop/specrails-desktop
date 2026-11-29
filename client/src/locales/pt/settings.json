@@ -621,6 +621,18 @@
     "disabled": "As execuções falhadas vão esperar por si",
     "saveFailed": "Não foi possível guardar a definição"
   },
+  "mobileFlows": {
+    "title": "Flows da app fora de Explorar",
+    "description": "Onde o agente da missão pode guardar os flows da app (testes de UI do Tapflow em .tapflow/flows/).",
+    "toggleLabel": "Permitir flows da app fora de Explorar",
+    "stateOn": "Ativado: fora de um Intent o agente pode guardar e apagar flows no checkout do projeto.",
+    "stateOff": "Desativado: o agente só guarda flows dentro de um Intent (Explorar).",
+    "explainIntent": "Dentro de um Intent, os flows vão sempre para o seu worktree e seguem com a sua entrega (PR ou integração local).",
+    "explainOutside": "Fora de um Intent, o flow é escrito sem commit no branch ativo do projeto (por exemplo main): não faz parte de nenhuma entrega até alguém fazer commit dele.",
+    "enabled": "Flows da app permitidos fora de Explorar",
+    "disabled": "Flows da app só dentro de Explorar",
+    "saveFailed": "Não foi possível guardar a definição de flows da app"
+  },
   "machineInstalls": {
     "title": "Instalações lembradas",
     "description": "Instalações para toda a máquina que você aprovou para uma execução. O Specrails as executa de novo sem perguntar; revogue uma para ser perguntado na próxima vez.",

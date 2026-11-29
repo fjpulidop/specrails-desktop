@@ -1,7 +1,7 @@
 import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Loader2, Paperclip, Sparkles, type LucideIcon } from 'lucide-react'
+import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { format, isToday } from 'date-fns'
 import { getDateFnsLocale } from '../../../lib/i18n'
@@ -19,7 +19,11 @@ import { extractAgentSpecDraft } from './agent-spec-draft'
 import { AgentSpecDraftCard, AgentSpecDraftPending } from './AgentSpecDraftCard'
 import { extractRailLaunchProposals } from '../../rails/lib/rail-launch-draft'
 import { AgentRailLaunchCard, AgentRailLaunchPending, AgentRailLaunchUnreadable } from './AgentRailLaunchCard'
-import { FEATURE_MISSION_RAIL_CARDS } from '../../../lib/feature-flags'
+import { FEATURE_MISSION_RAIL_CARDS, FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
+import { useDesktop } from '../../../hooks/useDesktop'
+import { useTerminals } from '../../terminals/context/TerminalsContext'
+import { useMissionCommandTarget } from '../context/MissionCommandContext'
+import { commandTerminalName, runnableCommand } from '../lib/run-command'
 import { intentFor, useLocalIntents } from '../../rails/lib/rail-launch-intents'
 import type { AgentMessageIntent } from '../lib/agent-api'
 import { extractAgentProblemFrame } from './agent-problem-frame'
@@ -115,6 +119,44 @@ function CopyButton({ text, timestampIso }: { text: string; timestampIso?: strin
 }
 
 /**
+ * Run for a one-command shell block in a mission with a project: a new terminal of that project (its
+ * Intent worktree while one is active) opens in the panel with the command typed and started, so the
+ * person sees its output and can answer its prompts (a password, a confirmation). Only on their click.
+ */
+function RunCommandButton({ command }: { command: string }) {
+  const { t } = useTranslation('agent')
+  const target = useMissionCommandTarget()
+  const { activeProjectId } = useDesktop()
+  const terminals = useTerminals()
+  const [state, setState] = useState<'idle' | 'busy' | 'started'>('idle')
+  // The terminal panel shows the active project's terminals: run only where the person will see it.
+  if (!FEATURE_TERMINAL_PANEL || !target || target.projectId !== activeProjectId) return null
+  const run = async () => {
+    setState('busy')
+    const session = await terminals.createAndType(target.projectId, `${command}\n`, { name: commandTerminalName(command), conversationId: target.conversationId })
+    if (session) terminals.setVisibility(target.projectId, 'restored')
+    setState(session ? 'started' : 'idle')
+    if (session) window.setTimeout(() => setState('idle'), 2500)
+  }
+  const label = state === 'started' ? t('runCommand.started') : t('runCommand.run', { command })
+  return (
+    <button
+      type="button"
+      onClick={() => void run()}
+      disabled={state === 'busy'}
+      aria-label={label}
+      title={label}
+      data-testid="agent-code-run"
+      className="absolute right-8 top-1 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-background/60 hover:text-foreground disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+      data-agent-interactive
+    >
+      {state === 'busy' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : state === 'started' ? <Check className="h-3.5 w-3.5 text-accent-success" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
+      <span className="sr-only" role="status">{state === 'started' ? t('runCommand.started') : ''}</span>
+    </button>
+  )
+}
+
+/**
  * Fenced code block: the language as a quiet label and a copy button, both in
  * a top band so neither covers the code. The copy reads the rendered text, so
  * it matches exactly what the reader sees.
@@ -124,11 +166,14 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
   const preRef = useRef<HTMLPreElement>(null)
   const { copied, failed, copy } = useCopyFeedback()
   const child = Children.toArray(children)[0]
-  const codeClass = isValidElement<{ className?: string }>(child) ? child.props.className ?? '' : ''
+  const codeClass = isValidElement<{ className?: string; children?: ReactNode }>(child) ? child.props.className ?? '' : ''
   const language = /language-([\w+#.-]+)/.exec(codeClass)?.[1] ?? null
+  const source = isValidElement<{ children?: ReactNode }>(child) ? Children.toArray(child.props.children).map((part) => (typeof part === 'string' ? part : '')).join('') : ''
+  const command = runnableCommand(language, source)
   const label = copied ? t('copied') : failed ? t('header.copyFailed') : t('copyCode')
   return (
     <div className="group/code relative" data-testid="agent-code-block">
+      {command && <RunCommandButton command={command} />}
       {language && (
         <span className="pointer-events-none absolute left-3 top-1.5 select-none font-mono text-xs text-muted-foreground" data-testid="agent-code-language">
           {language}
@@ -477,6 +522,8 @@ function AgentExtensionPending() {
 }
 
 interface Props {
+  /** The person wrote it from an external MCP client: the bubble says so. */
+  viaMcp?: boolean
   /** `system` rows are app-authored inline cards (PR-decision card, P7);
    *  until the card branch lands they render through the assistant path. */
   role: 'user' | 'assistant' | 'system'
@@ -579,7 +626,7 @@ function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenc
   return <Card {...props} isStreaming={busy} />
 }
 
-export function AgentMessage({ role, content, createdAt, modeMark = null, streaming, isLast, isLatest, isLatestSettledIntent, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, railProposalsPinned = false }: Props) {
+export function AgentMessage({ role, content, createdAt, modeMark = null, streaming, isLast, isLatest, isLatestSettledIntent, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, railProposalsPinned = false, viaMcp = false }: Props) {
   const { t } = useTranslation('agent')
   const localIntents = useLocalIntents()
   const extensions = useMissionExtensions()
@@ -648,9 +695,10 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
             {(deliveryStatus || deliveryReceipt) && <div className="mt-1 flex justify-end"><AgentDeliveryReceipt receipt={deliveryReceipt} status={deliveryStatus} /></div>}
           </div>
         </div>
-        {createdAt && (
-          <div className="pr-1.5">
-            <MessageTime iso={createdAt} />
+        {(createdAt || viaMcp) && (
+          <div className="flex items-center gap-1.5 pr-1.5">
+            {viaMcp && <span className="text-caption text-muted-foreground" data-testid="agent-message-via-mcp">{t('mcp.viaMcp')}</span>}
+            {createdAt && <MessageTime iso={createdAt} />}
           </div>
         )}
       </article>

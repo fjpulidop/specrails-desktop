@@ -335,7 +335,7 @@ export function createLoopExecutors(
         // Intent's decisions. Restore it from the frozen request (never over an
         // existing file).
         if (request.flowDerivation) writeFlowSummary(dirname(contextPath), request.flowDerivation.summary)
-        const result = await runAgentRuntimeInvocation({contextPath,...host,engineVersion:2,resume:true,answer:input.answer,optionId:input.optionId,approve:input.approve,reject:input.reject,reason:input.reason,recover:input.recover,interruptId:input.interruptId,hostResult:input.hostResult,routeOverrides:input.routeOverrides,onLine:input.onLine,onRuntimeEvent:input.onRuntimeEvent,onSpawn:input.onSpawn,timeoutMs:input.timeoutMs})
+        const result = await runAgentRuntimeInvocation({contextPath,...host,engineVersion:2,resume:true,answer:input.answer,optionId:input.optionId,approve:input.approve,reject:input.reject,reason:input.reason,recover:input.recover,interruptId:input.interruptId,hostResult:input.hostResult,routeOverrides:input.routeOverrides,onLine:input.onLine,onRuntimeEvent:input.onRuntimeEvent,onSpawn:input.onSpawn,timeoutMs:input.timeoutMs,...(input.onHostTask?{onHostTask:input.onHostTask}:{})})
         return {...result,runtimeStatus:result.runtimeStatus ?? 'failed'}
       }
       // Intent -> Spec derives ONE change for code that already exists: it is named
@@ -378,6 +378,7 @@ export function createLoopExecutors(
           changeId: seeded?.id, briefing: [briefing, core.workspaceBriefing].filter(Boolean).join('\n\n'), addendaIds: request.addenda?.ids,
         }) } : {}),
         onPrepared: input.onPrepared, onLine: input.onLine, onRuntimeEvent: input.onRuntimeEvent, onSpawn: input.onSpawn, timeoutMs: input.timeoutMs,
+        ...(input.onHostTask ? { onHostTask: input.onHostTask } : {}),
       })
       return { ...result, runtimeStatus: result.runtimeStatus ?? 'failed' }
     },

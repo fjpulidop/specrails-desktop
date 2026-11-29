@@ -621,6 +621,18 @@
     "disabled": "Failed runs will wait for you",
     "saveFailed": "Could not save the setting"
   },
+  "mobileFlows": {
+    "title": "App flows outside Explore",
+    "description": "Where the mission agent may keep app flows (Tapflow UI tests in .tapflow/flows/).",
+    "toggleLabel": "Allow app flows outside Explore",
+    "stateOn": "On: outside an Intent the agent may save and delete flows in the project's checkout.",
+    "stateOff": "Off: the agent saves flows only inside an Intent (Explore).",
+    "explainIntent": "Inside an Intent, flows always go to its worktree and travel with its delivery (PR or local merge).",
+    "explainOutside": "Outside one, a flow is written uncommitted on the branch the project has checked out (for example main): it is not part of any delivery until someone commits it.",
+    "enabled": "App flows allowed outside Explore",
+    "disabled": "App flows only inside Explore",
+    "saveFailed": "Could not save the app flows setting"
+  },
   "machineInstalls": {
     "title": "Remembered installs",
     "description": "Machine-wide installs you approved for a run. Specrails runs them again without asking; revoke one to be asked next time.",

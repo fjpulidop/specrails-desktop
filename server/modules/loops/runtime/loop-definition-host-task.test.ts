@@ -62,3 +62,59 @@ describe('runDefinitionLoop host-task routing', () => {
     expect(ports.awaitHumanDecision).not.toHaveBeenCalled()
   })
 })
+
+describe('inline host tasks (Core hostTaskInline)', () => {
+  /** An executor that behaves like Core with --host-tasks inline: asks onHostTask, then ends the process. */
+  const inlineCore = (outcome: (reply: Awaited<ReturnType<NonNullable<DefinitionLoopInvocation['onHostTask']>>>) => DefinitionRuntimeResult) =>
+    vi.fn(async (input: DefinitionLoopInvocation) => {
+      if (!input.onHostTask || input.resume) return done
+      return outcome(await input.onHostTask(paused().pendingInterrupts!))
+    })
+
+  it('resolves an inline task while Core waits: one invocation, the dispatch recorded, no resume', async () => {
+    const run = inlineCore(reply => (reply ? done : paused()))
+    const dispatcher = createHostTaskDispatcher({ db, projectId: 'p1', handlers: { 'pr.checks': async () => ({ outcome: 'green' }) }, inline: ['pr.checks'] })
+    const manager = new LoopRunManager(db, () => {}, executors(run), undefined, { hostTasks: () => dispatcher })
+    expect((await manager.run(request())).outcome).toBe('success')
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(readHostTaskDispatch(db, 'r1', 'int-1')).toMatchObject({ status: 'resolved' })
+    expect(getJobEvents(db, 'r1').map(event => event.event_type)).toEqual(expect.arrayContaining(['host_task_started', 'host_task_finished']))
+  })
+
+  it('leaves a task that is not inline to the paused path (released, then resumed with --host-result)', async () => {
+    const replies: unknown[] = []
+    const run = vi.fn(async (input: DefinitionLoopInvocation) => {
+      if (input.resume) return done
+      replies.push(await input.onHostTask!(paused().pendingInterrupts!))
+      return paused()
+    })
+    const dispatcher = createHostTaskDispatcher({ db, projectId: 'p1', handlers: { 'pr.checks': async () => ({ outcome: 'green' }) } })
+    const manager = new LoopRunManager(db, () => {}, executors(run), undefined, { hostTasks: () => dispatcher })
+    expect((await manager.run(request())).outcome).toBe('success')
+    expect(replies).toEqual([null])
+    expect(run.mock.calls[1]![0]).toMatchObject({ resume: true, interruptId: 'int-1', hostResult: { outcome: 'green' } })
+  })
+
+  it('Stop during an inline task releases Core and settles the run stopped', async () => {
+    let started!: () => void
+    const waiting = new Promise<void>(resolve => { started = resolve })
+    const replies: unknown[] = []
+    const run = vi.fn(async (input: DefinitionLoopInvocation) => { replies.push(await input.onHostTask!(paused().pendingInterrupts!)); return paused() })
+    const dispatcher = createHostTaskDispatcher({ db, projectId: 'p1', inline: ['pr.checks'], handlers: { 'pr.checks': async ({ signal }) => { started(); await hostTaskDelay(60_000, signal); return { outcome: 'green' } } } })
+    const manager = new LoopRunManager(db, () => {}, executors(run), undefined, { hostTasks: () => dispatcher })
+    const running = manager.run(request())
+    await waiting
+    manager.cancel('r1')
+    expect((await running).outcome).toBe('stopped')
+    expect(replies).toEqual([null])
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('a resolver failure releases Core and surfaces after the invocation', async () => {
+    const run = vi.fn(async (input: DefinitionLoopInvocation) => { await input.onHostTask!(paused().pendingInterrupts!); return paused() })
+    const ports = { invoke: run, isCancelled: () => false, remainingMs: () => undefined, onLine: () => {}, onRuntimeEvent: () => {}, onSpawn: () => {}, onInvocationEnd: () => {},
+      awaitHumanDecision: vi.fn(async () => ({ action: 'stop' as const })), inlineHostTask: () => true, resolveHostTask: vi.fn(async () => { throw new Error('boom') }) }
+    await expect(runDefinitionLoop(request(), 'r1', ports)).rejects.toThrow('boom')
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+})

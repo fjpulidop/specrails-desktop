@@ -96,14 +96,18 @@ export class BackgroundProcessStore {
     })()
   }
 
+  /**
+   * Upserts a process and its new lines. The owner (project and conversation) never changes; the pid may: an
+   * observed process reports the OS process doing its work at each stage (a build, then a runner, then none).
+   */
   write(input: BackgroundProcessWrite): void {
     const { process } = input
     const lines = input.lines.map(line => ({ ...line, partial: line.partial === true ? 1 : 0, text_bytes: Buffer.byteLength(line.line, 'utf8') }))
     this.db.transaction(() => {
       const result = this.db.prepare(`INSERT INTO background_process_runs(process_id,pid,project_id,chat_id,started_at,updated_at,status,metadata,next_sequence,clipped)
-        VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(process_id) DO UPDATE SET updated_at=excluded.updated_at,status=excluded.status,metadata=excluded.metadata,
+        VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(process_id) DO UPDATE SET pid=excluded.pid,updated_at=excluded.updated_at,status=excluded.status,metadata=excluded.metadata,
           next_sequence=MAX(background_process_runs.next_sequence,excluded.next_sequence),clipped=MAX(background_process_runs.clipped,excluded.clipped)
-        WHERE background_process_runs.pid=excluded.pid AND background_process_runs.project_id=excluded.project_id AND background_process_runs.chat_id=excluded.chat_id`)
+        WHERE background_process_runs.project_id=excluded.project_id AND background_process_runs.chat_id=excluded.chat_id`)
         .run(process.processId, process.pid, process.projectId, process.chatId, process.startedAt, Date.now(), process.status, JSON.stringify(process), input.nextSequence, input.clipped ? 1 : 0)
       if (!result.changes) throw new Error('Background process history identity does not match its original owner.')
       if (lines.length) this.db.prepare(`INSERT INTO background_process_lines(process_id,sequence,at,source,line,partial,text_bytes)

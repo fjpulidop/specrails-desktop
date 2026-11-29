@@ -6,6 +6,14 @@ import { setActiveProjectId } from './lib/api'
 // `useTranslation` consumers render real strings without provider wrapping.
 import './lib/i18n'
 
+// The mission composer lists the project's app flows on mount: no flows unless a test says otherwise, so that
+// fetch never takes a response another test queued (MissionFlowsPill's own test uses the real module).
+vi.mock('./features/missions/lib/mobile-flows-api', async (importActual) => ({
+  ...await importActual<typeof import('./features/missions/lib/mobile-flows-api')>(),
+  fetchMissionFlows: async () => [],
+  runMissionFlows: async () => null,
+}))
+
 // Cleanup after each test
 afterEach(() => {
   cleanup()

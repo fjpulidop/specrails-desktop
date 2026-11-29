@@ -167,3 +167,38 @@ it('reads advertised engines and derives them for Cores that predate the field',
   expect(supportedEngines({ type: 'runtime-api', apiVersion: 1 })).toEqual([1])
   expect(supportedEngines(undefined)).toEqual([1])
 })
+it('accepts the same configuration and definition again without a Core process, per package revision; never keeps a rejection', async () => {
+  const entry = file('runtime/index.js')
+  vi.stubEnv('SPECRAILS_CORE_RUNTIME_PATH', entry)
+  const probes = join(root, 'probes.log')
+  const cliSource = `const fs=require('node:fs');const a=process.argv.slice(2);fs.appendFileSync(${JSON.stringify(probes)},a[0]+'\\n');
+if(a[0]==='api'){console.log(JSON.stringify({type:'runtime-api',apiVersion:1,capabilities:{workflowDefinitions:1}}));process.exit(0)}
+const input=JSON.parse(fs.readFileSync(0,'utf8'));
+if(a[0]==='validate'){if(input.enabled!==true)process.exit(1);console.log(JSON.stringify({type:'runtime-config-valid'}));process.exit(0)}
+if(input.bad){console.log(JSON.stringify({type:'runtime-definition-validated',ok:false,errors:[{code:'x',message:'bad'}]}));process.exit(1)}
+const v='a'.repeat(64);console.log(JSON.stringify({type:'runtime-definition-validated',ok:true,version:v,definition:{...input,version:v},graph:{nodes:[],edges:[]}}))`
+  const cli = file('runtime/cli.js', cliSource)
+  const count = (kind: string) => readFileSync(probes, 'utf8').split('\n').filter((line) => line === kind).length
+  const config = file('run-a/config.json', '{"roles":{}}')
+  const runtime = await loadCoreAgentRuntime()
+  await runtime.validateRuntimeConfigAsync!({ enabled: true })
+  await runtime.validateRuntimeConfigAsync!({ enabled: true })
+  expect(count('validate')).toBe(1)
+  await expect(runtime.validateRuntimeConfigAsync!({ enabled: false })).rejects.toThrow()
+  await expect(runtime.validateRuntimeConfigAsync!({ enabled: false })).rejects.toThrow()
+  expect(count('validate')).toBe(3)
+  const first = await runtime.validateWorkflowDefinitionAsync!({ id: 'd' }, { configPath: config, structural: false })
+  // Another run's copy of the same configuration (another path, same bytes) is the same input.
+  const again = await runtime.validateWorkflowDefinitionAsync!({ id: 'd' }, { configPath: file('run-b/config.json', '{"roles":{}}'), structural: false })
+  expect(again).toEqual(first)
+  expect(count('workflows')).toBe(1)
+  // Other configuration bytes, another definition or a rejection reach Core.
+  await runtime.validateWorkflowDefinitionAsync!({ id: 'd' }, { configPath: file('run-c/config.json', '{"roles":{"x":{}}}'), structural: false })
+  expect((await runtime.validateWorkflowDefinitionAsync!({ bad: true }, { configPath: config, structural: false })).ok).toBe(false)
+  expect((await runtime.validateWorkflowDefinitionAsync!({ bad: true }, { configPath: config, structural: false })).ok).toBe(false)
+  expect(count('workflows')).toBe(4)
+  // A rebuilt Core validates again.
+  writeFileSync(cli, cliSource + '\n'); utimesSync(cli, new Date(Date.now() + 5000), new Date(Date.now() + 5000))
+  await (await loadCoreAgentRuntime()).validateRuntimeConfigAsync!({ enabled: true })
+  expect(count('validate')).toBe(4)
+})

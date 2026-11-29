@@ -11,7 +11,7 @@ import type { Router } from 'express'
 import { readDesktopVersion } from './core-compat'
 import { parseSubagentRuntimeSetting } from './modules/project-settings'
 import type { ProjectRegistry } from './project-registry'
-import { AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
+import { AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getMobileFlowsOutsideIntent, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
 import { DESKTOP_CAP_KEYS, readDesktopCaps } from './modules/execution/adapters/budget-storage'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
 import { isUpdateChannel } from './update-channel'
@@ -153,6 +153,7 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       port: parseInt(port, 10), specrailsTechUrl, costAlertThresholdUsd, allowSubagents,
       autoContinueRuns: getAutoContinueRuns(registry.desktopDb),
       resumeOnDailyReset: getResumeOnDailyReset(registry.desktopDb),
+      mobileFlowsOutsideIntent: getMobileFlowsOutsideIntent(registry.desktopDb),
       subagentRuntime: getGlobalSubagentRuntime(registry.desktopDb), updateChannel: getUpdateChannel(registry.desktopDb),
       // About: the real version and where this instance keeps its data (it follows SPECRAILS_REGISTRY_HOME).
       version: readDesktopVersion(),
@@ -163,13 +164,17 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
 
   // PUT /api/settings — update app-level settings
   router.put('/settings', (req, res) => {
-    const { port, specrailsTechUrl, costAlertThresholdUsd, allowSubagents, updateChannel, autoContinueRuns, resumeOnDailyReset } = req.body ?? {}
+    const { port, specrailsTechUrl, costAlertThresholdUsd, allowSubagents, updateChannel, autoContinueRuns, resumeOnDailyReset, mobileFlowsOutsideIntent } = req.body ?? {}
     if (allowSubagents !== undefined && typeof allowSubagents !== 'boolean') {
       res.status(400).json({ error: 'allowSubagents must be a boolean' })
       return
     }
     if (autoContinueRuns !== undefined && typeof autoContinueRuns !== 'boolean') {
       res.status(400).json({ error: 'autoContinueRuns must be a boolean' })
+      return
+    }
+    if (mobileFlowsOutsideIntent !== undefined && typeof mobileFlowsOutsideIntent !== 'boolean') {
+      res.status(400).json({ error: 'mobileFlowsOutsideIntent must be a boolean' })
       return
     }
     if (resumeOnDailyReset !== undefined && typeof resumeOnDailyReset !== 'boolean') {
@@ -227,6 +232,7 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     if (updateChannel !== undefined) setUpdateChannel(registry.desktopDb, updateChannel)
     if (autoContinueRuns !== undefined) setDesktopSetting(registry.desktopDb, AUTO_CONTINUE_RUNS_KEY, autoContinueRuns ? 'true' : 'false')
     if (resumeOnDailyReset !== undefined) setDesktopSetting(registry.desktopDb, RESUME_ON_DAILY_RESET_KEY, resumeOnDailyReset ? 'true' : 'false')
+    if (mobileFlowsOutsideIntent !== undefined) setDesktopSetting(registry.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, mobileFlowsOutsideIntent ? 'true' : 'false')
     res.json({ ok: true })
   })
 }

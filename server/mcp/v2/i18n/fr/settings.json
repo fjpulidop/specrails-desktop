@@ -8,6 +8,7 @@
   "effect.change": "Modifie {{section}} pour {{project}} : {{changes}}.",
   "risk.guardrail_off": "Les exécutions démarrées pendant qu'un garde-fou est désactivé ne sont pas protégées par celui-ci.",
   "risk.subagents_on": "Les agents peuvent démarrer des sous-agents, qui dépensent de leur côté.",
+  "risk.flows_outside_intent_on": "Les agents de mission peuvent écrire des flows de l'app dans le checkout du projet hors d'un Intent, sans commit, sur sa branche actuelle.",
   "risk.env_files_on": "Les agents de chaque exécution peuvent lire les fichiers .env du projet.",
   "risk.env_inherit": "Les agents reçoivent tout l'environnement de Desktop, secrets compris.",
   "risk.mcp_server": "Les agents de mission démarreront ce programme serveur MCP.",

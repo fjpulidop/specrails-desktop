@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { AppResourcesFooter, AppResourcesPanel, formatCpu, workProcessCount } from '../AppResourcesFooter'
-import { getAppResources, type AppResourcesSnapshot } from '../../lib/app-resources-api'
+import { AppResourcesFooter, AppResourcesPanel, formatCpu, runningDevices, workProcessCount } from '../AppResourcesFooter'
+import { getAppResources, openResourceDevice, shutdownResourceDevice, type AppResourcesSnapshot } from '../../lib/app-resources-api'
 import { APP_RESOURCES_IDLE_POLL_MS, APP_RESOURCES_POLL_MS } from '../../hooks/useAppResources'
 
-vi.mock('../../lib/app-resources-api', () => ({ getAppResources: vi.fn() }))
+vi.mock('../../lib/app-resources-api', () => ({ getAppResources: vi.fn(), shutdownResourceDevice: vi.fn(async () => {}), openResourceDevice: vi.fn(async () => {}) }))
 vi.mock('../../lib/run-ports-api', () => ({ getRunPorts: vi.fn(async () => ({ supported: true, scannedAt: 0, ports: [], leases: [] })) }))
 
 const MB = 1024 * 1024
@@ -35,6 +35,69 @@ const idleSnapshot = () => snapshot({
 
 beforeEach(() => { vi.useFakeTimers(); vi.mocked(getAppResources).mockReset().mockResolvedValue(snapshot()) })
 afterEach(() => { cleanup(); vi.useRealTimers() })
+
+describe('device memory in the panel', () => {
+  it('[spec:mobile-device-testing/mission-resources] shows RAM in the total, swap apart, and a leaking simulator process with Shut down', async () => {
+    const GB = 1024 * MB
+    render(<AppResourcesPanel error={null} snapshot={snapshot({
+      totals: { cpuPercent: 2, memoryBytes: 2 * GB, swappedBytes: 28 * GB, processCount: 150 },
+      categories: [{ id: 'tapflow', cpuPercent: 2, memoryBytes: 2 * GB, swappedBytes: 28 * GB, processCount: 150, items: [
+        { label: 'iPhone 17 Pro (iOS Simulator)', deviceId: 'D656F70B-FFE8-46C9-83BE-D1FBC13B8779', cpuPercent: 1, memoryBytes: 2 * GB, swappedBytes: 28 * GB, processCount: 150,
+          runaway: { pid: 213, name: 'Spotlight', bytes: 25 * MB, swappedBytes: 28 * GB } },
+      ] }],
+    })} />)
+    expect(screen.getAllByText('28.0 GB in swap').length).toBeGreaterThan(0)
+    // The category with a leak opens by itself.
+    const notice = screen.getByTestId('resources-runaway')
+    expect(notice).toHaveTextContent('Spotlight inside this device holds 28.0 GB')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Shut down iPhone 17 Pro (iOS Simulator)' }))
+    await flush()
+    expect(shutdownResourceDevice).toHaveBeenCalledWith('D656F70B-FFE8-46C9-83BE-D1FBC13B8779')
+    expect(notice).toHaveTextContent('is shutting down')
+  })
+})
+
+describe('running devices', () => {
+  const OPEN = { projectId: 'blear', runId: 'r9', platform: 'ios' as const }
+  const withDevice = () => snapshot({ categories: [...snapshot().categories, { id: 'tapflow', cpuPercent: 1, memoryBytes: 900 * MB, processCount: 150, items: [
+    { label: 'iPhone 17 Pro (iOS Simulator)', deviceId: 'D656F70B-FFE8-46C9-83BE-D1FBC13B8779', open: OPEN, cpuPercent: 1, memoryBytes: 800 * MB, processCount: 149 },
+    { label: 'Tapflow service', cpuPercent: 0, memoryBytes: 100 * MB, processCount: 1 },
+  ] }] })
+
+  it('[spec:mobile-device-testing/open-any-device] lists only the devices, each openable and stoppable, whoever started it', async () => {
+    expect(runningDevices(withDevice()).map(device => device.label)).toEqual(['iPhone 17 Pro (iOS Simulator)'])
+    expect(runningDevices(snapshot())).toEqual([])
+    vi.mocked(getAppResources).mockResolvedValue(withDevice())
+    render(<AppResourcesFooter />)
+    await flush()
+    const trigger = screen.getByTestId('devices-trigger')
+    expect(trigger).toHaveTextContent('1')
+    expect(trigger).toHaveAccessibleName('1 device running: open or shut down')
+    fireEvent.focus(trigger)
+    await flush()
+    const list = screen.getByTestId('devices-list')
+    fireEvent.click(within(list).getByRole('button', { name: 'Open iPhone 17 Pro (iOS Simulator)' }))
+    await flush()
+    expect(openResourceDevice).toHaveBeenCalledWith(OPEN)
+    expect(within(list).getByRole('status')).toHaveTextContent('Opening in its window')
+    fireEvent.click(within(list).getByRole('button', { name: 'Shut down iPhone 17 Pro (iOS Simulator)' }))
+    await flush()
+    expect(shutdownResourceDevice).toHaveBeenCalledWith('D656F70B-FFE8-46C9-83BE-D1FBC13B8779')
+  })
+
+  it('shows no chip while no device runs, and no Open for a device no test of Specrails launched', async () => {
+    render(<AppResourcesFooter />)
+    await flush()
+    expect(screen.queryByTestId('devices-trigger')).toBeNull()
+    cleanup()
+    const unknown = withDevice()
+    delete unknown.categories.at(-1)!.items[0]!.open
+    render(<AppResourcesPanel error={null} snapshot={unknown} />)
+    fireEvent.click(screen.getByRole('button', { name: /Tapflow/ }))
+    expect(screen.queryByTestId('device-open')).toBeNull()
+    expect(screen.getByTestId('device-shutdown')).toBeInTheDocument()
+  })
+})
 
 describe('AppResourcesFooter', () => {
   it('shows only an icon and the count of work processes (memory lives in the popover)', async () => {

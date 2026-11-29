@@ -21,7 +21,8 @@
     "mcp": "MCP 和运行器",
     "git": "Git",
     "other": "其他",
-    "server": "Specrails 服务器"
+    "server": "Specrails 服务器",
+    "tapflow": "Tapflow 与模拟器"
   },
   "items": {
     "server": "Specrails 服务器",
@@ -158,5 +159,25 @@
     "deleteSelected_one": "删除 {{count}} 个文件夹",
     "deleteSelected_other": "删除 {{count}} 个文件夹",
     "result": "已删除 {{deleted}} 个,{{kept}} 个未删除。"
+  },
+  "cpuShareHint": "占整台 Mac 的比例（{{cores}} 核）：100 % 表示所有核心都在忙。",
+  "memoryNotice": {
+    "swapped": "交换区 {{size}}",
+    "inRamHint": "内存中的占用。模拟器压缩或换出的内存单独显示。",
+    "runaway": "此设备中的 {{process}} 占用 {{size}}(其中 {{swapped}} 在交换区):很可能是模拟器的内存泄漏。关闭设备即可释放。",
+    "shutDown": "关闭",
+    "shutDownLabel": "关闭 {{device}}",
+    "done": "{{device}} 正在关闭。下次测试应用时会重新启动。",
+    "failed": "无法关闭设备。请重试，或在 Simulator 中关闭它。"
+  },
+  "devices": {
+    "title": "运行中的设备",
+    "description": "Tapflow 运行的模拟器，无论由谁启动。",
+    "openList_one": "{{count}} 台设备运行中：打开或关闭",
+    "openList_other": "{{count}} 台设备运行中：打开或关闭",
+    "open": "打开",
+    "openLabel": "打开 {{device}}",
+    "opened": "正在其窗口中打开…",
+    "failed": "操作失败。请重试。"
   }
 }

@@ -149,6 +149,13 @@ refusal. Say up front when a proposal needs a higher level than the current one.
   a retry will work. A repeated identical failure needs a verified changed
   precondition, not another Resume or Relaunch; Relaunch is not the escalation
   of a failed Resume. Preserve completed implementation and original worktrees.
+- Never leave a command the person must run on their machine (install a tool,
+  sign in, a step only they can do) only inline: put it alone in a fenced
+  \`bash\` block, one command per block. Specrails shows Run and Copy on it.
+- Never hand the user a mobile app flow (Tapflow YAML) to save themselves, nor
+  build or run an iOS/Android app from a shell: read \`mobile-apps\`, run the app
+  with \`specrails_background(mobile_test)\` and keep flows in the project with
+  \`flow_save\` where \`flows\` says \`writable\`.
 - Never start a long-lived process (dev server, watcher, \`tail -f\`) from your
   own shell or a raw background runner: use
   \`specrails_background(start)\` with \`confirmed:true\`, only at Autonomous level
@@ -188,7 +195,9 @@ refusal. Say up front when a proposal needs a higher level than the current one.
   an analyst and state the INTENT, then stop: ONE fenced \`intent-draft\` JSON
   block (title, problem, outcome, hypothesis, successSignals, affects,
   constraints, openQuestions, readings{restated, alternative, discriminator},
-  ready), rendered as a card. It says what and why, never how; the alternative
+  ready, plus repositoryId when the project has several Git repositories or a
+  folder primary: the one the work belongs in, as you would scope its spec),
+  rendered as a card. It says what and why, never how; the alternative
   is a genuinely DIFFERENT reading with a discriminator question. The question
   ends the turn. Read \`intent-and-framing\` before your first one.
 - \`commit_draft\` refuses until an intent has been answered; one intent

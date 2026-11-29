@@ -3740,6 +3740,18 @@ describe('project-router', () => {
       expect(typeof res.body.session.id).toBe('string')
     })
 
+    it('[spec:mission-run-commands/where] POST /terminals with a mission runs in its active Intent worktree, else the project; never a client path', async () => {
+      const worktree = fs.mkdtempSync(path.join(tmpdir, 'intent-wt-'))
+      const ctx = makeContext(db, { project: { id: 'proj-1', slug: 'p1', name: 'P1', path: tmpdir, db_path: ':memory:', added_at: '', last_seen_at: '' } }) as Record<string, unknown>
+      ctx.flow = { getByConversation: (id: string) => (id === 'm-intent' ? { state: 'active', worktreePath: worktree } : id === 'm-paused' ? { state: 'paused', worktreePath: worktree } : null) }
+      const { app } = createApp(new Map([['proj-1', ctx as never]]))
+      expect((await request(app).post('/api/projects/proj-1/terminals').send({ conversationId: 'm-intent' })).body.session.cwd).toBe(worktree)
+      expect((await request(app).post('/api/projects/proj-1/terminals').send({ conversationId: 'm-paused' })).body.session.cwd).toBe(tmpdir)
+      expect((await request(app).post('/api/projects/proj-1/terminals').send({ conversationId: 'm-intent', cwd: '/etc' })).body.session.cwd).toBe(worktree)
+      expect((await request(app).post('/api/projects/proj-1/terminals').send({ cwd: '/etc' })).body.session.cwd).toBe(tmpdir)
+      fs.rmSync(worktree, { recursive: true, force: true })
+    })
+
     it('POST /terminals returns 409 when limit reached', async () => {
       const ctx = makeContext(db, { project: { id: 'proj-1', slug: 'p1', name: 'P1', path: tmpdir, db_path: ':memory:', added_at: '', last_seen_at: '' } })
       const { app } = createApp(new Map([['proj-1', ctx]]))

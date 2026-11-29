@@ -21,7 +21,8 @@
     "mcp": "MCP & runners",
     "git": "Git",
     "other": "Other",
-    "server": "Specrails server"
+    "server": "Specrails server",
+    "tapflow": "Tapflow & simulators"
   },
   "items": {
     "server": "Specrails server",
@@ -158,5 +159,25 @@
     "deleteSelected_one": "Delete {{count}} folder",
     "deleteSelected_other": "Delete {{count}} folders",
     "result": "{{deleted}} deleted, {{kept}} not deleted."
+  },
+  "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100 % is every core busy.",
+  "memoryNotice": {
+    "swapped": "{{size}} in swap",
+    "inRamHint": "Memory in RAM. Memory a simulator compressed or swapped out is shown apart.",
+    "runaway": "{{process}} inside this device holds {{size}} ({{swapped}} of it in swap): most likely a memory leak in the simulator. Shutting the device down frees it.",
+    "shutDown": "Shut down",
+    "shutDownLabel": "Shut down {{device}}",
+    "done": "{{device}} is shutting down. It starts again the next time you test the app.",
+    "failed": "Could not shut the device down. Try again, or close it from Simulator."
+  },
+  "devices": {
+    "title": "Running devices",
+    "description": "Simulators and emulators Tapflow runs, whoever started them.",
+    "openList_one": "{{count}} device running: open or shut down",
+    "openList_other": "{{count}} devices running: open or shut down",
+    "open": "Open",
+    "openLabel": "Open {{device}}",
+    "opened": "Opening in its window…",
+    "failed": "Could not do it. Try again."
   }
 }

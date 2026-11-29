@@ -69,10 +69,11 @@ interface TerminalsContextValue {
   togglePanel: (projectId: string) => void
   setUserHeight: (projectId: string, h: number) => void
   setActive: (projectId: string, id: string) => void
-  create: (projectId: string, opts?: { cols?: number; rows?: number; name?: string }) => Promise<TerminalRef | null>
+  /** `conversationId`: a mission's terminal opens where it works (its active Intent worktree, else the project). */
+  create: (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }) => Promise<TerminalRef | null>
   /** Create a new terminal and type the given text into it once the PTY is attached.
    *  Used by the "Open Claude" shortcut and similar quick-launchers. */
-  createAndType: (projectId: string, text: string, opts?: { cols?: number; rows?: number; name?: string }) => Promise<TerminalRef | null>
+  createAndType: (projectId: string, text: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }) => Promise<TerminalRef | null>
   /** Write text to a session's PTY without creating a new one. Used by the
    *  Quick Script shortcut to paste-and-not-execute into the active terminal. */
   writeToSession: (sessionId: string, text: string) => boolean
@@ -339,7 +340,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
 
   // ─── Actions: create/rename/kill ───────────────────────────────────────────
 
-  const create = useCallback(async (projectId: string, opts?: { cols?: number; rows?: number; name?: string }): Promise<TerminalRef | null> => {
+  const create = useCallback(async (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }): Promise<TerminalRef | null> => {
     const cols = opts?.cols ?? 80
     const rows = opts?.rows ?? 24
     // Fetch xterm alongside the spawn request (no-op once loaded).
@@ -349,7 +350,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
       const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/terminals`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cols, rows, name: opts?.name }),
+        body: JSON.stringify({ cols, rows, name: opts?.name, ...(opts?.conversationId ? { conversationId: opts.conversationId } : {}) }),
       })
       if (!res.ok) {
         // Surface WHY the terminal could not open instead of silently no-op'ing
@@ -386,7 +387,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
     }
   }, [updateProject])
 
-  const createAndType = useCallback(async (projectId: string, text: string, opts?: { cols?: number; rows?: number; name?: string }): Promise<TerminalRef | null> => {
+  const createAndType = useCallback(async (projectId: string, text: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }): Promise<TerminalRef | null> => {
     const session = await create(projectId, opts)
     if (!session) return null
     const handle = xtermHandles.current.get(session.id)

@@ -8,6 +8,7 @@
   "effect.change": "Ändert {{section}} für {{project}}: {{changes}}.",
   "risk.guardrail_off": "Läufe, die gestartet werden, während eine Schutzregel aus ist, sind nicht durch sie geschützt.",
   "risk.subagents_on": "Agenten dürfen Sub-Agenten starten, die eigenständig Geld ausgeben.",
+  "risk.flows_outside_intent_on": "Missions-Agenten dürfen App-Flows außerhalb eines Intents in den Checkout des Projekts schreiben, ohne Commit, auf dessen aktuellem Branch.",
   "risk.env_files_on": "Agenten in jedem Lauf können die .env-Dateien des Projekts lesen.",
   "risk.env_inherit": "Agenten erhalten die gesamte Desktop-Umgebung, inklusive Geheimnissen.",
   "risk.mcp_server": "Missionsagenten werden dieses MCP-Serverprogramm starten.",

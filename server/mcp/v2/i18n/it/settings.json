@@ -8,6 +8,7 @@
   "effect.change": "Modifica {{section}} per {{project}}: {{changes}}.",
   "risk.guardrail_off": "Le esecuzioni avviate mentre un guardrail è disattivato non sono protette da esso.",
   "risk.subagents_on": "Gli agenti possono avviare sub-agenti, che spendono per conto proprio.",
+  "risk.flows_outside_intent_on": "Gli agenti di missione possono scrivere flow dell'app nel checkout del progetto fuori da un Intent, senza commit, sul suo branch attuale.",
   "risk.env_files_on": "Gli agenti di ogni esecuzione possono leggere i file .env del progetto.",
   "risk.env_inherit": "Gli agenti ricevono l'intero ambiente di Desktop, segreti inclusi.",
   "risk.mcp_server": "Gli agenti di missione avvieranno questo programma server MCP.",

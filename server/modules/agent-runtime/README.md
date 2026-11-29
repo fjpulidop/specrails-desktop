@@ -63,6 +63,8 @@ resolved diagnostic for later history reads.
 
 `runtime/host-task-dispatcher.ts` resolves Core `host-task` machine interrupts (capability `hostTasks`, contract 5.11): a registry `task → handler` bound at composition (project-context-loops, wired by project-registry), dispatches persisted in `host_task_dispatches` (migration 88) before acting and their results before Core resumes with `--host-result`, replay of a recorded result after a restart, and cancellation per run. Handlers live in their capability module (PR CI: `delivery/runtime/pr-ci`).
 
+Short tasks run **inline** (Core `hostTaskInline`, contract 5.18): the dispatcher's `inline` list (the mobile build and Tapflow delivery) marks them, and when the run's Core announces the capability the bridge starts it with `--host-tasks inline`, answers each `runtime-host-task` line on Core's stdin after the same dispatch (persisted, idempotent) and pauses the run timeout meanwhile. Core resumes in the same process: no respawn and run reopen per task (1.2–1.7 s each, measured). Any other task, a Stop or a failure replies `{release: true}` and takes the paused path above; a Desktop restart closes Core's stdin, which leaves the run paused for startup recovery.
+
 ## Loop admission
 
 For graphs with `config.agents`, the bridge validates explicit loop definitions,
@@ -122,6 +124,12 @@ The CLI loader accepts optional engine, node kind and builtin descriptors while
 retaining API 1 compatibility. `validateWorkflowDefinition` is capability-gated;
 Core owns definition validation and hashing, including structured validation
 errors returned with exit 1. Catalog metadata alone never enables execution.
+
+Launch cost: the loader probes `api` and `prompts` once per package revision, and
+keeps the accepted `validate --stdin` and `workflows validate --config` results by
+package revision and input bytes (the configuration file's content, not its path;
+at most 64, rejections never kept). A repeated launch of the same loop then starts
+Core without those two processes (~0.5 s each); Core validates both again in `run`.
 
 Compact v2 status supplies the run's step catalog and `nextNodePath`, normalized
 to existing Desktop controls. Resume first validates safe node paths, then exact

@@ -349,14 +349,14 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   },
   app: {
     scope: 'app',
-    keys: { autoContinueRuns: bool, resumeOnDailyReset: bool, allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable') },
+    keys: { autoContinueRuns: bool, resumeOnDailyReset: bool, allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), mobileFlowsOutsideIntent: bool },
     async read({ ctx }) {
       const [settings, capacity] = await Promise.all([get(ctx, '/settings'), get(ctx, '/capacity').catch(() => ({ enabled: false }) as Values)])
-      const values = pick(settings, ['autoContinueRuns', 'resumeOnDailyReset', 'allowSubagents', 'subagentRuntime', 'updateChannel'])
+      const values = pick(settings, ['autoContinueRuns', 'resumeOnDailyReset', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'mobileFlowsOutsideIntent'])
       const fromEnv = ENV_LIMIT_KEYS.filter((key) => process.env[key] !== undefined && process.env[key] !== '')
       return {
         values,
-        source: bySame(values, { autoContinueRuns: true, resumeOnDailyReset: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest' }, 'app'),
+        source: bySame(values, { autoContinueRuns: true, resumeOnDailyReset: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', mobileFlowsOutsideIntent: false }, 'app'),
         info: {
           version: settings.version ?? null,
           port: settings.runningPort ?? settings.port ?? null,
@@ -366,7 +366,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       }
     },
     async write({ ctx }, values) { await send(ctx, 'PUT', '/settings', values) },
-    risks: (v) => v.allowSubagents === true ? ['subagents_on'] : [],
+    risks: (v) => [...(v.allowSubagents === true ? ['subagents_on'] : []), ...(v.mobileFlowsOutsideIntent === true ? ['flows_outside_intent_on'] : [])],
   },
   appearance: {
     scope: 'app',

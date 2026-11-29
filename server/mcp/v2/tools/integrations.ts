@@ -90,6 +90,9 @@ function jiraConnectionView(state: JiraState): Row {
 
 const HEADROOM = 'headroom'
 const isHeadroom = (id: unknown) => typeof id === 'string' && id.trim().toLowerCase() === HEADROOM
+/** Tapflow (iOS Simulator / Android emulator streaming): app-global like Headroom. */
+const TAPFLOW = 'tapflow'
+const isTapflow = (id: unknown) => typeof id === 'string' && id.trim().toLowerCase() === TAPFLOW
 const pluginName = (args: Row) => idOf(args, ['plugin']) ?? ''
 const providerQuery = (args: Row) => {
   const provider = str(optionsOf(args).provider)
@@ -103,11 +106,15 @@ const headroomProvider = (ctx: V2CallContext, args: Row): string => {
 
 function pluginItem(raw: unknown): Row {
   const p = asRecord(raw)
-  return { ref: formatRef('plugin', String(p.name ?? p.id ?? '')), name: p.name ?? p.id, title: p.displayName ?? p.title ?? p.name, status: p.status ?? (p.installed ? 'installed' : 'available'), version: p.version ?? p.installedVersion ?? null, health: p.health ?? null, drift: p.drift ?? p.updateAvailable ?? null }
+  // A global plugin may report a structured status (Tapflow: { phase, version, issue }).
+  const structured = p.status && typeof p.status === 'object' ? asRecord(p.status) : null
+  const status = structured ? (structured.phase ?? (structured.installed ? 'installed' : 'available')) : p.status ?? (p.installed ? 'installed' : 'available')
+  return { ref: formatRef('plugin', String(p.name ?? p.id ?? '')), name: p.name ?? p.id, title: p.displayName ?? p.title ?? p.name, status, version: p.version ?? p.installedVersion ?? structured?.version ?? null, health: p.health ?? structured?.issue ?? null, drift: p.drift ?? p.updateAvailable ?? null }
 }
 
 async function pluginRow(ctx: V2CallContext, args: Row): Promise<Row> {
   if (isHeadroom(pluginName(args))) return asRecord(await apiCall(ctx, 'GET', '/global-plugins/headroom'))
+  if (isTapflow(pluginName(args))) return asRecord(asRecord(await apiCall(ctx, 'GET', '/global-plugins/tapflow')).status)
   const { base } = projectBase(ctx, args)
   const list = asArray(asRecord(await apiCall(ctx, 'GET', `${base}/plugins${providerQuery(args).query}`)).plugins)
   const found = list.map(asRecord).find((p) => p.name === pluginName(args))
@@ -125,6 +132,10 @@ async function pluginOp(ctx: V2CallContext, args: Row, op: 'install' | 'uninstal
       if (port === undefined) throw new V2ToolError('invalid_input', 'Headroom update takes options.port (the relay port).')
       out = await apiCall(ctx, 'POST', '/global-plugins/headroom/port', { port })
     } else out = await apiCall(ctx, 'POST', `/global-plugins/headroom/${op}`, {})
+  } else if (isTapflow(id)) {
+    if (op === 'update') throw new V2ToolError('invalid_input', 'Tapflow is pinned to the version Specrails supports; there is nothing to update.')
+    // Install opens Tapflow's interactive setup in a Specrails terminal: the person answers it there.
+    out = await apiCall(ctx, 'POST', `/global-plugins/tapflow/${op}`, {})
   } else {
     const { base } = projectBase(ctx, args)
     const { query, body } = providerQuery(args)
@@ -290,6 +301,38 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
 const constantsOp = (args: Row) => str(optionsOf(args).op) ?? 'list'
 
 /** WP10. Jira, plugins (and global Headroom), the loops library, code exploration, read-only git, webhooks and the mobile gateway. */
+/**
+ * Whose flows a call means: an in-app agent's own mission, else options.mission (a mission ref, whose project is
+ * its pin, or an intent ref, whose project and mission it names), else the project's repository.
+ */
+async function flowsScope(ctx: V2CallContext, args: Row): Promise<{ base: string; conversationId: string | null; query: string }> {
+  const scoped = (base: string, conversationId: string | null) => ({ base, conversationId, query: conversationId ? `?conversationId=${enc(conversationId)}` : '' })
+  if (ctx.firstPartyAgent && ctx.originConversationId) return scoped(projectBase(ctx, args).base, ctx.originConversationId)
+  const mission = optionsOf(args).mission
+  const parsed = parseRef(mission)
+  if (parsed?.kind === 'intent') {
+    const { row, base } = projectBase(ctx, parsed.project && args.project === undefined ? { ...args, project: parsed.project } : args)
+    const flow = asRecord(asRecord(await apiCall(ctx, 'GET', `/projects/${enc(row.id)}/flow/${enc(parsed.id)}`)).flow)
+    if (typeof flow.conversationId !== 'string') throw new V2ToolError('not_found', `No Intent session ${String(mission)}.`)
+    return scoped(base, flow.conversationId)
+  }
+  const conversationId = parsed?.kind === 'mission' ? parsed.id : str(mission) ?? null
+  if (!conversationId) return scoped(projectBase(ctx, args).base, null)
+  if (args.project !== undefined) return scoped(projectBase(ctx, args).base, conversationId)
+  const pin = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(conversationId)}`)).conversation).pinned_project_id
+  const row = typeof pin === 'string' ? ctx.v2.projects().find((project) => project.id === pin) : undefined
+  return scoped(row ? `/projects/${enc(row.id)}` : projectBase(ctx, args).base, conversationId)
+}
+
+/** The project and run id of a mobile test run ref (`run:<project>/<id>`), or a bare id in the session project. */
+function mobileRun(ctx: V2CallContext, args: Record<string, unknown>): { row: { id: string; slug: string }; base: string; runId: string } {
+  const parsed = parseRef(args.ref)
+  const runId = parsed?.kind === 'run' ? parsed.id : str(args.ref)
+  if (!runId) throw new V2ToolError('invalid_input', 'ref must be the run ref mobile_test returned (run:<project>/<id>).')
+  const { row, base } = projectBase(ctx, parsed?.project && args.project === undefined ? { ...args, project: parsed.project } : args)
+  return { row, base, runId }
+}
+
 export const integrationsTool = defineTool({
   name: 'specrails_integrations',
   title: 'Integrations',
@@ -528,11 +571,12 @@ export const integrationsTool = defineTool({
       handler: async (ctx, args) => {
         const id = pluginName(args)
         const out = isHeadroom(id) ? await apiCall(ctx, 'GET', '/global-plugins/headroom')
+          : isTapflow(id) ? await apiCall(ctx, 'GET', '/global-plugins/tapflow')
           : await apiCall(ctx, 'GET', `${projectBase(ctx, args).base}/plugins/${enc(id)}/preview-install${providerQuery(args).query}`)
         return result(out, { summary: ctx.v2.t('integrations.summary.plugins_preview', { id }), refs: { plugin: formatRef('plugin', id) } })
       },
     },
-    plugins_install: { tier: 'write', required: ['id'], doc: 'Runs the installer + verify (long; plugin.install_progress events). Headroom downloads the proxy.', handler: (ctx, args) => pluginOp(ctx, args, 'install') },
+    plugins_install: { tier: 'write', required: ['id'], doc: 'Runs the installer + verify (long; plugin.install_progress events). Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only).', handler: (ctx, args) => pluginOp(ctx, args, 'install') },
     plugins_uninstall: {
       tier: 'destructive', confirm: 'irreversible', required: ['id'],
       doc: 'Reverts contributors and removes owned MCP servers, installed files and state.',
@@ -542,7 +586,257 @@ export const integrationsTool = defineTool({
       },
       handler: (ctx, args) => pluginOp(ctx, args, 'uninstall'),
     },
-    plugins_activate: { tier: 'write', required: ['id'], doc: 'Turns an installed plugin back on (Headroom: options.provider claude|codex).', handler: (ctx, args) => pluginOp(ctx, args, 'activate') },
+    plugins_activate: { tier: 'write', required: ['id'], doc: 'Turns an installed plugin back on (Headroom: options.provider claude|codex; Tapflow starts its device service, then mission agents get its MCP).', handler: (ctx, args) => pluginOp(ctx, args, 'activate') },
+    // ── Test in Mobile Device (Tapflow) ──
+    mobile_test: {
+      tier: 'write',
+      // Inside its own active Intent session a mission agent already has write in that worktree: running
+      // the app it is building there is allowed at any permission level, like its dev servers.
+      tierException: (ctx, args) => {
+        if (str(optionsOf(args).target) !== 'mission' || !ctx.originConversationId || !ctx.requestProjectId) return false
+        const project = ctx.registry.getContext(ctx.requestProjectId) as { flow?: { getByConversation(id: string): { state: string; step: unknown; worktreePath?: string | null } | null } } | undefined
+        const flow = project?.flow?.getByConversation(ctx.originConversationId)
+        return Boolean(flow && flow.state === 'active' && flow.step === null && flow.worktreePath)
+      },
+      doc: 'Builds the iOS/Android app for the simulator and runs it on a Tapflow device inside Specrails (factory:mobile-test); the person watches it in a native device window. What to test: options.target "mission" (a mission agent: the code of your own active Intent session), options.delivery (a delivery ref or id, on review or merged locally), options.target "checkout" (the project checkout as it is) or "branch" with options.branch (built in a temporary worktree; the checkout is untouched). options.platforms: ["ios"], ["android"] or both. options.devices: { ios?, android? } Tapflow device ids to use (else Tapflow picks). A mission\'s run shows in its Processes (build and Tapflow log) and Resources. Returns the run ref: wait on it with specrails_wait.',
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const parsed = parseRef(options.delivery)
+        const deliveryId = parsed?.kind === 'delivery' ? parsed.id : str(options.delivery)
+        const kind = str(options.target)
+        const branch = str(options.branch)
+        const target = deliveryId ? null
+          : kind === 'checkout' ? { kind: 'checkout' }
+          : kind === 'branch' && branch ? { kind: 'branch', branch }
+          : kind === 'mission' && ctx.originConversationId ? { kind: 'mission' }
+          : undefined
+        if (target === undefined) {
+          throw new V2ToolError('invalid_input', kind === 'mission'
+            ? 'options.target "mission" is for a mission agent (it builds the mission\'s own Intent session). Use "checkout" or "branch" otherwise.'
+            : 'mobile_test needs options.target "mission" (your Intent session), "checkout", or "branch" with options.branch, or options.delivery.')
+        }
+        const platforms = (Array.isArray(options.platforms) ? options.platforms : [options.platforms]).filter((value): value is 'ios' | 'android' => value === 'ios' || value === 'android')
+        if (!platforms.length) throw new V2ToolError('invalid_input', 'mobile_test needs options.platforms: ["ios"], ["android"] or both.')
+        const devicesIn = asRecord(options.devices)
+        const devices = Object.fromEntries((['ios', 'android'] as const).flatMap((platform) => (str(devicesIn[platform]) ? [[platform, str(devicesIn[platform])]] : [])))
+        const { row, base } = projectBase(ctx, parsed?.project && args.project === undefined ? { ...args, project: parsed.project } : args)
+        // The calling mission (from its capability, never from arguments): the run shows in its Processes and Resources.
+        const conversationId = ctx.firstPartyAgent && ctx.originConversationId ? ctx.originConversationId : undefined
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/start`, {
+          ...(deliveryId ? { deliveryId } : { target }), platforms, ...(Object.keys(devices).length ? { devices } : {}), ...(conversationId ? { conversationId } : {}),
+        }))
+        const run = formatRef('run', String(out.runId), row.slug)
+        return result({ run, platforms }, writeMeta(ctx.v2.t('integrations.summary.mobile_test_started', { platforms: platforms.map((platform) => (platform === 'ios' ? 'iOS' : 'Android')).join(' + ') }), { refs: { run, ...(deliveryId ? { delivery: formatRef('delivery', deliveryId, row.slug) } : {}) } }))
+      },
+    },
+    mobile_options: {
+      tier: 'read',
+      doc: 'What Test in Mobile Device can run in a project now: whether Tapflow is installed and Core runs host tasks, the checkout\'s apps (platforms, current branch, recommended platform), deliveries on review with an app, local branches, and Tapflow\'s devices (id, name, platform, booted; null while Tapflow is off). Use the ids in mobile_test options.devices.',
+      handler: async (ctx, args) => {
+        const { base } = projectBase(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/options`))
+        const devices = Array.isArray(out.devices) ? out.devices : null
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_options', { platforms: asArray(asRecord(out.checkout).platforms).join(' + ') || '—', devices: devices ? devices.length : 0 }) })
+      },
+    },
+    mobile_status: {
+      tier: 'read',
+      required: ['ref'],
+      doc: 'A Test in Mobile Device run (ref: the run ref mobile_test returned): state running | launched | failed, the devices it runs on, or why it stopped (with the build command). specrails_wait on the run ref first.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}`))
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_status', { state: String(out.state), detail: String(out.summary ?? out.detail ?? '') }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/detail', '/data/command') })
+      },
+    },
+    mobile_logs: {
+      tier: 'read',
+      required: ['ref'],
+      doc: 'The launched app\'s own log on its device and its crash, recorded since launch (live while the device is up). Default: a digest (counts per level, the crash with its stack where → marks the app\'s frames, errors and warnings grouped by message, the newest lines). options filter and page lines: levels (debug|info|notice|warning|error|fault), scope app (default: the app\'s lines plus any error) | all, query (regex:true for a pattern), tag, before / after / around a line number, limit (≤400), platform for a both-platform run. iOS print() reaches this log only after mobile_device control capture_console.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const view = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}`))
+        const platform = str(options.platform)
+        const device = asArray(view.devices).map(asRecord).find((candidate) => typeof candidate.logSessionId === 'string' && (!platform || candidate.platform === platform))
+        if (!device) throw new Error(view.state === 'running' ? 'The app is not running yet: wait for the run (specrails_wait on its ref).' : 'This run recorded no app log (it did not launch the app).')
+        const params = new URLSearchParams()
+        for (const key of ['scope', 'query', 'tag', 'before', 'after', 'around', 'limit']) if (options[key] !== undefined) params.set(key, String(options[key]))
+        if (Array.isArray(options.levels)) params.set('levels', options.levels.map(String).join(','))
+        if (options.regex === true) params.set('regex', '1')
+        const paging = ['levels', 'query', 'tag', 'before', 'after', 'around'].some((key) => options[key] !== undefined)
+        if (paging && !params.has('limit')) params.set('limit', '60')
+        if (Number(params.get('limit')) > 400) params.set('limit', '400')
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/logs/${enc(String(device.logSessionId))}${paging ? '' : '/digest'}?${params}`))
+        const session = asRecord(out.session)
+        const crashed = Boolean(session.crash)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_logs', { app: String(asRecord(session.app).name ?? ''), device: String(session.deviceName ?? ''), errors: Number(asRecord(out.counts).error ?? 0) + Number(asRecord(out.counts).fault ?? 0), crash: crashed ? ctx.v2.t('integrations.summary.mobile_logs_crashed') : '' }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/entries', '/data/groups', '/data/tail', '/data/crash', '/data/session/crash') })
+      },
+    },
+    mobile_reload: {
+      tier: 'write',
+      required: ['ref'],
+      doc: 'Applies the working copy\'s current code to the app a launched run put on a device, without a new run (ref: the run ref). React Native/Expo: a Metro reload (saved files already apply by Fast Refresh); Flutter: hot reload (saved Dart files apply by themselves; options.full true = hot restart); native: incremental build, reinstall, relaunch. options.platform picks one of a both-platform run. Returns ok, kind, ms, summary and compile errors (file:line).',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const platform = str(options.platform)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/reload`, { ...(platform === 'ios' || platform === 'android' ? { platform } : {}), ...(options.full === true ? { full: true } : {}) }))
+        const outcome = asRecord(out.outcome)
+        const ok = outcome.ok === true
+        return result(out, { ...writeMeta(ctx.v2.t(ok ? 'integrations.summary.mobile_reload_ok' : 'integrations.summary.mobile_reload_failed', { summary: String(outcome.summary ?? ''), ms: Number(outcome.ms ?? 0) }), {}), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/outcome/summary', '/data/outcome/errors') })
+      },
+    },
+    mobile_device: {
+      tier: 'write',
+      required: ['ref'],
+      doc: 'Acts on the simulator/emulator a launched run uses (ref: the run ref). options.control: location {latitude, longitude} | location_route {points: [{latitude, longitude}…], speed m/s} | location_clear (iOS) | open_url {url} (deep or universal link into the app) | push {title, body, data} (iOS; Android push comes from FCM) | permission {service location|location-always|camera|microphone|photos|contacts|calendar|reminders|motion|notifications, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android; iOS offline is in the device window) | capture_console (iOS: relaunches the app with its print() output and stderr in mobile_logs). options.platform picks one of a both-platform run. Without control: what each device supports.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const platform = str(options.platform)
+        const control = str(options.control)
+        if (!control) {
+          const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}/device`))
+          return result(out, { summary: ctx.v2.t('integrations.summary.mobile_device_supports', { count: asArray(out.devices).length }), refs: { run: formatRef('run', runId, row.slug) } })
+        }
+        const { control: _control, platform: _platform, ...params } = options
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/device`, { ...params, action: control, ...(platform === 'ios' || platform === 'android' ? { platform } : {}) }))
+        return result(out, { ...writeMeta(ctx.v2.t('integrations.summary.mobile_device_done', { summary: String(out.summary ?? ''), device: String(asRecord(out.device).name ?? '') }), {}), refs: { run: formatRef('run', runId, row.slug) } })
+      },
+    },
+    mobile_perf: {
+      tier: 'read',
+      required: ['ref'],
+      doc: 'The launched app\'s own CPU (% of one core) and memory (iOS footprint, Android PSS) sampled every 2 s while it runs (ref: the run ref): now, average, peak, restarts and memory growth per minute (a steady positive growth suggests a leak), with the samples. options.platform picks one of a both-platform run.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const platform = str(optionsOf(args).platform)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}/debug/perf${platform === 'ios' || platform === 'android' ? `?platform=${platform}` : ''}`))
+        const summary = asRecord(out.summary)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_perf', { cpu: String(asRecord(summary.cpu).average ?? '–'), memory: Math.round(Number(asRecord(summary.memory).now ?? 0) / 1048576) }), refs: { run: formatRef('run', runId, row.slug) } })
+      },
+    },
+    mobile_network: {
+      tier: 'read',
+      required: ['ref'],
+      doc: 'The launched iOS app\'s HTTP requests, rebuilt from what CFNetwork writes to its log (ref: the run ref): URL (hostOnly when the connection was reused), status, duration, bytes, redirects and errors, with a digest (failures, slowest, hosts). options.failed true = only failures, options.query filters by URL or status. Android apps do not log their requests: the answer says so.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const params = new URLSearchParams()
+        const platform = str(options.platform)
+        if (platform === 'ios' || platform === 'android') params.set('platform', platform)
+        if (options.failed === true) params.set('failed', '1')
+        if (str(options.query)) params.set('query', str(options.query)!)
+        params.set('limit', '100')
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}/debug/network?${params}`))
+        const digest = asRecord(out.digest)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_network', { total: Number(digest.total ?? 0), failed: Number(digest.failed ?? 0) }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/requests', '/data/digest') })
+      },
+    },
+    mobile_tests: {
+      tier: 'write',
+      doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (tests that need no device) | "lint" (the linters the project set up: SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint) | "all" (default: tests and linters). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',
+      handler: async (ctx, args) => {
+        const { row, base } = projectBase(ctx, args)
+        const options = optionsOf(args)
+        const platforms = asArray(options.platforms).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android')
+        const conversationId = str(options.conversation) ?? ctx.originConversationId ?? null
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/tests/run`, { ...(platforms.length ? { platforms } : {}), ...(options.scope === 'unit' || options.scope === 'lint' ? { scopes: [options.scope] } : {}), ...(conversationId ? { conversationId } : {}) }))
+        return result({ runId: out.runId, project: row.slug }, writeMeta(ctx.v2.t('integrations.summary.mobile_tests_started'), {}))
+      },
+    },
+    mobile_tests_status: {
+      tier: 'read',
+      doc: 'A run of the app\'s tests (options.runId from mobile_tests): state running | passed | failed | error, and per suite its counts, duration and failures (test, message, file:line).',
+      handler: async (ctx, args) => {
+        const { base } = projectBase(ctx, args)
+        const runId = str(optionsOf(args).runId)
+        if (!runId) throw new Error('options.runId is required (from mobile_tests).')
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/tests/runs/${enc(runId)}`))
+        const suites = asArray(out.suites).map(asRecord)
+        const failed = suites.reduce((sum, suite) => sum + Number(suite.failed ?? 0), 0)
+        const total = suites.reduce((sum, suite) => sum + Number(suite.total ?? 0), 0)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_tests_status', { state: String(out.state), failed, total }), untrusted: untrusted('/data/suites', '/data/summary', '/data/detail') })
+      },
+    },
+    mobile_open_device: {
+      tier: 'write',
+      required: ['ref'],
+      doc: 'Opens the device of a launched run in its native Specrails window (the person sees and uses it; the window releases the device when closed). ref: the run ref; options.platform picks one of a both-platform run.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const platform = str(optionsOf(args).platform)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/open-device`, platform ? { platform } : {}))
+        return result(out, writeMeta(ctx.v2.t('integrations.summary.mobile_open_device', { device: String(asRecord(out.device).name ?? '') }), { refs: { run: formatRef('run', runId, row.slug) } }))
+      },
+    },
+    mobile_release_device: {
+      tier: 'write',
+      required: ['ref'],
+      doc: 'Releases the device of a run so it stops costing CPU and memory: shut down after the grace period (as closing its window does), or at once with options.now true. ref: the run ref; options.platform for a both-platform run.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const platform = str(options.platform)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/release-device`, { ...(platform ? { platform } : {}), now: options.now === true }))
+        return result(out, writeMeta(ctx.v2.t(options.now === true ? 'integrations.summary.mobile_device_stopped' : 'integrations.summary.mobile_device_released', { device: String(asRecord(out.device).name ?? '') }), { refs: { run: formatRef('run', runId, row.slug) } }))
+      },
+    },
+    mobile_flows: {
+      tier: 'read',
+      doc: 'The app flows of a project (Tapflow YAML UI tests in .tapflow/flows/ of its repository): name, what each checks (its top comment), tags, steps and last result. options.mission (a mission ref) reads its Intent worktree\'s flows; a mission agent sees its own. writable: whether flows may be saved there (always in an active Intent; outside one only with the app setting mobileFlowsOutsideIntent).',
+      handler: async (ctx, args) => {
+        const { base, query } = await flowsScope(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/flows${query}`))
+        const flows = asArray(out.flows)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_flows', { count: flows.length, failed: flows.filter((flow) => asRecord(asRecord(flow).lastResult).status === 'failed').length }), untrusted: untrusted('/data/flows/*/description', '/data/flows/*/name', '/data/flows/*/steps', '/data/flows/*/lastResult/detail') })
+      },
+    },
+    mobile_flow_get: {
+      tier: 'read',
+      required: ['options.file'],
+      doc: 'One app flow\'s YAML (options.file from mobile_flows).',
+      handler: async (ctx, args) => {
+        const { base, query } = await flowsScope(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/flows/${enc(String(optionsOf(args).file))}${query}`))
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_flow_get', { file: String(out.file ?? '') }), untrusted: untrusted('/data/yaml') })
+      },
+    },
+    mobile_flow_save: {
+      tier: 'write',
+      required: ['options.name', 'options.yaml'],
+      doc: 'Creates or overwrites an app flow (options.name, options.yaml, options.description: what it checks). Validated with Tapflow\'s own parser before it is written to .tapflow/flows/<name>.yaml; refused with the reason otherwise.',
+      handler: async (ctx, args) => {
+        const { base, conversationId } = await flowsScope(ctx, args)
+        const options = optionsOf(args)
+        const name = String(options.name)
+        const out = asRecord(await apiCall(ctx, 'PUT', `${base}/mobile-test/flows/${enc(name)}`, { name, yaml: String(options.yaml), ...(typeof options.description === 'string' ? { description: options.description } : {}), ...(conversationId ? { conversationId } : {}) }))
+        return result(out, writeMeta(ctx.v2.t(out.created ? 'integrations.summary.mobile_flow_created' : 'integrations.summary.mobile_flow_saved', { file: String(out.file ?? '') }), {}))
+      },
+    },
+    mobile_flow_delete: {
+      tier: 'write',
+      required: ['options.file'],
+      doc: 'Deletes an app flow file (options.file). It stays in the repository\'s history if it was committed.',
+      handler: async (ctx, args) => {
+        const { base, query } = await flowsScope(ctx, args)
+        const file = String(optionsOf(args).file)
+        await apiCall(ctx, 'DELETE', `${base}/mobile-test/flows/${enc(file)}${query}`)
+        return result({ ok: true, file }, writeMeta(ctx.v2.t('integrations.summary.mobile_flow_deleted', { file }), {}))
+      },
+    },
+    mobile_flows_run: {
+      tier: 'write',
+      doc: 'Runs app flows (options.files, all when absent) with Tapflow\'s deterministic runner on the build and device of the latest Test in Mobile Device (no AI). Results land in mobile_flows (lastResult); a mission\'s run shows in its Processes.',
+      handler: async (ctx, args) => {
+        const { base, conversationId } = await flowsScope(ctx, args)
+        const files = asArray(optionsOf(args).files).filter((file): file is string => typeof file === 'string')
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/flows/run`, { ...(files.length ? { files } : {}), ...(conversationId ? { conversationId } : {}) }))
+        return result(out, writeMeta(ctx.v2.t('integrations.summary.mobile_flows_run', { count: asArray(out.files).length, device: String(out.device ?? '') }), {}))
+      },
+    },
     plugins_deactivate: { tier: 'write', required: ['id'], doc: 'Turns a plugin off without uninstalling (Headroom: options.provider).', handler: (ctx, args) => pluginOp(ctx, args, 'deactivate') },
     plugins_update: { tier: 'write', required: ['id'], doc: 'Applies manifest drift (Headroom: options.port changes the relay port).', handler: (ctx, args) => pluginOp(ctx, args, 'update') },
     plugins_health: {
@@ -551,6 +845,7 @@ export const integrationsTool = defineTool({
       handler: async (ctx, args) => {
         const id = pluginName(args) || HEADROOM
         const out = asRecord(isHeadroom(id) ? await apiCall(ctx, 'GET', '/global-plugins/headroom/diagnostics')
+          : isTapflow(id) ? asRecord(await apiCall(ctx, 'GET', '/global-plugins/tapflow')).status
           : await apiCall(ctx, 'GET', `${projectBase(ctx, args).base}/plugins/${enc(id)}/health${providerQuery(args).query}`))
         const status = String(out.status ?? out.health ?? (out.ok === false ? 'failing' : 'ok'))
         return result(out, { summary: ctx.v2.t('integrations.summary.plugins_health', { id, status }), refs: { plugin: formatRef('plugin', id) }, untrusted: untrusted('/data/stderr', '/data/stdout', '/data/log') })
