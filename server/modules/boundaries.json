@@ -1375,6 +1375,7 @@
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
         "../../loops/runtime/loop-definition-recovery",
         "../../loops/runtime/loop-runs-store",
+        "../../missions/runtime/agent-chat-registry",
         "../../terminals/runtime/run-port-leases",
         "./isolated-settlement-store",
         "./rail-pr-store",
