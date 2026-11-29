@@ -44,7 +44,9 @@ its own launches, cold and warm.
 Where the time goes now:
 
 - **Warm**: the delivery is 2.5–4.5 s (upload 0.1, install 0.6–1.8, launch 1.1–3); the build 1–4 s. The rest
-  (~2–3 s) is the run's start: Desktop preparing the run and Core's first process (~2 s to `workflow_started`).
+  (~1.5 s) is the run's start: Desktop prepares the run in ~0.2 s (accepted config and definition validations
+  are kept per Core package, which saved two Core processes of ~0.5 s each) and Core's first process takes
+  ~0.5 s to load and ~0.3 s more to pause on the build. Node's compile cache measured no gain there.
   Both host tasks now resolve inline in that process (Core `hostTaskInline`, contract 5.18): from the task's
   result to Core resumed is 60–130 ms, where a respawn and reopen per task cost 1.2–1.7 s.
 - **Cold iOS**: `xcodebuild` dominates (15–36 s). The simulator boots during the build (prewarm), so install
@@ -78,13 +80,18 @@ Speed:
   doubling to 8 s); the limit Specrails sets for its managed Tapflow is 90 %.
 - Tapflow's MCP client closes in the background (it cost ~2 s per run).
 - Host tasks run inline in Core's process (`--host-tasks inline`, specrails-core PR #489): warm runs 1–4 s faster.
+- Accepted Core validations are kept per package revision and input: run preparation 1.2 → 0.2 s.
 - iOS builds are arm64-only, no index store, no signing.
 
 ## Remaining limits
 
 - **App-side failures** (reported with a clear reason, not Specrails bugs): iOS-Open-GPX-Tracker needs the
   watchOS platform installed; IceCubesApp needs a newer Xcode SDK; dimeApp does not compile and takes 20+ min.
-- **Run start** (~2 s): Desktop's run preparation and Core's first process start; the next candidate.
+- **Run start** (~1.5 s): mostly Core's own process start (module loading), measured unchanged by Node's
+  compile cache.
+- **Tapflow admission after a cold iOS build**: Tapflow refuses the device while the CPU is over its limit
+  (90 %) right after `xcodebuild`; the wait varied 6–14 s on the same app. The first launch on a fresh
+  simulator can also time out once while Tapflow builds its UI runner (13.8 s once).
 - **First install on a fresh simulator** is 7–9 s; Tapflow's install, not Specrails'.
 - Launch time varies with the app (nowinandroid 2.8–4.6 s).
 

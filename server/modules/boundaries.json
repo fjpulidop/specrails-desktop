@@ -275,6 +275,7 @@
         "./agent-runtime-package",
         "./agent-runtime-settings",
         "node:child_process",
+        "node:crypto",
         "node:fs",
         "node:module",
         "node:path"

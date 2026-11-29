@@ -125,6 +125,12 @@ retaining API 1 compatibility. `validateWorkflowDefinition` is capability-gated;
 Core owns definition validation and hashing, including structured validation
 errors returned with exit 1. Catalog metadata alone never enables execution.
 
+Launch cost: the loader probes `api` and `prompts` once per package revision, and
+keeps the accepted `validate --stdin` and `workflows validate --config` results by
+package revision and input bytes (the configuration file's content, not its path;
+at most 64, rejections never kept). A repeated launch of the same loop then starts
+Core without those two processes (~0.5 s each); Core validates both again in `run`.
+
 Compact v2 status supplies the run's step catalog and `nextNodePath`, normalized
 to existing Desktop controls. Resume first validates safe node paths, then exact
 membership in the saved run. Metrics use those steps and role IDs from the frozen
