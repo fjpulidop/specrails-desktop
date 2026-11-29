@@ -11,7 +11,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: 
 
 describe('zipping a simulator app for Tapflow', () => {
   it('keeps the parent folder and drops macOS metadata', () => {
-    expect(simulatorAppZipArgs('/b/Shop.app', '/t/Shop.app.zip')).toEqual(['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--keepParent', '/b/Shop.app', '/t/Shop.app.zip'])
+    expect(simulatorAppZipArgs('/b/Shop.app', '/t/Shop.app.zip')).toEqual(['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--zlibCompressionLevel', '0', '--keepParent', '/b/Shop.app', '/t/Shop.app.zip'])
   })
 
   it.runIf(process.platform === 'darwin')('[spec:mobile-device-testing/run-on-device] never puts ._ entries in the zip (an app whose files carry extended attributes)', async () => {

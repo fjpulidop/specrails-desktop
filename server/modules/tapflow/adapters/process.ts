@@ -162,7 +162,7 @@ export function createTapflowService(deps: { paths: TapflowPaths; spawnImpl?: ty
       const base = { ...process.env }
       delete base.NODE_OPTIONS
       const androidSdk = findAndroidSdk()
-      const env = { ...base, ...serviceEnvironment({ home: paths.home, port, preloadPath: paths.preload, nodeBinDir: path.dirname(nodePath), basePath: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin', androidSdk }) }
+      const env = { ...base, ...serviceEnvironment({ home: paths.home, port, preloadPath: paths.preload, nodeBinDir: path.dirname(nodePath), basePath: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin', androidSdk, resourceThreshold: base.TAPFLOW_RESOURCE_THRESHOLD_PERCENT }) }
       const proc = spawnImpl(nodePath, [paths.tapflowCli, 'start'], { cwd: paths.home, env, stdio: ['ignore', log, log] })
       fs.closeSync(log)
       child = proc

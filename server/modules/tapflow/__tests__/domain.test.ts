@@ -63,6 +63,9 @@ describe('service configuration', () => {
     expect(env).toMatchObject({ TAPFLOW_HOME: '/t/home', TAPFLOW_PORT: '4310', TAPFLOW_LEAN: 'on', TAPFLOW_AUDIO: 'off', TAPFLOW_ALLOW_DISPLAY_SLEEP: '1', TAPFLOW_MAX_AUTOMATED_DEVICES: '2' })
     expect(env.NODE_OPTIONS).toBe('--require "/t/a b/loopback.cjs"')
     expect(env.PATH).toBe('/n/bin:/usr/bin:/bin')
+    // Admission at 90 % (Tapflow's 80 % refused sessions on a 16 GB Mac right after a build); the person's value wins.
+    expect(env.TAPFLOW_RESOURCE_THRESHOLD_PERCENT).toBe('90')
+    expect(serviceEnvironment({ home: '/t', port: 1, preloadPath: '/p', nodeBinDir: '/n', basePath: '/usr/bin', resourceThreshold: '75' }).TAPFLOW_RESOURCE_THRESHOLD_PERCENT).toBe('75')
   })
 
   it('puts the Android SDK tools on the PATH and sets ANDROID_HOME, so Tapflow registers its Android agent', async () => {

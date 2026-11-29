@@ -68,7 +68,7 @@ async function runCase(project, platform, kind) {
   const { runId } = await api('POST', `/projects/${project.id}/mobile-test/start`, { target: { kind: 'checkout' }, platforms: [platform] })
   let view = null
   while (Date.now() - started < timeoutMs) {
-    await sleep(3_000)
+    await sleep(1_000)
     view = await api('GET', `/projects/${project.id}/mobile-test/runs/${runId}`).catch(() => view)
     if (view && view.state !== 'running') break
   }

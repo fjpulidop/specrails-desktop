@@ -121,7 +121,7 @@ export function tapflowConfig(port: number): Record<string, unknown> {
  * two automated devices (one per platform: "Both" boots an iPhone and an Android emulator; with one, the
  * second boot was refused as host-at-capacity). The loopback preload keeps the relay off the network.
  */
-export function serviceEnvironment(opts: { home: string; port: number; preloadPath: string; nodeBinDir: string; basePath: string; androidSdk?: string | null }): Record<string, string> {
+export function serviceEnvironment(opts: { home: string; port: number; preloadPath: string; nodeBinDir: string; basePath: string; androidSdk?: string | null; resourceThreshold?: string }): Record<string, string> {
   // Tapflow registers its Android agent only when `which adb` finds adb (android-agent/src/index.ts): the
   // SDK's tools join the PATH, or a Mac set up for Android would show iOS devices only.
   const android = opts.androidSdk ? [`${opts.androidSdk}/platform-tools`, `${opts.androidSdk}/emulator`] : []
@@ -133,6 +133,10 @@ export function serviceEnvironment(opts: { home: string; port: number; preloadPa
     TAPFLOW_ALLOW_DISPLAY_SLEEP: '1',
     TAPFLOW_MAX_SIZE: '1000',
     TAPFLOW_MAX_AUTOMATED_DEVICES: '2',
+    // Tapflow refuses a new session over 80 % CPU or memory used: right after a build, and on a 16 GB Mac
+    // almost always (memory), a test waited for nothing. 90 % still keeps a really loaded Mac out; a value the
+    // person set wins.
+    TAPFLOW_RESOURCE_THRESHOLD_PERCENT: opts.resourceThreshold || '90',
     NODE_OPTIONS: `--require ${JSON.stringify(opts.preloadPath)}`,
     PATH: [opts.nodeBinDir, ...android, opts.basePath].filter(Boolean).join(':'),
     ...(opts.androidSdk ? { ANDROID_HOME: opts.androidSdk } : {}),

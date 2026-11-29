@@ -235,6 +235,49 @@ const listFiles = (dir: string, prefix = ''): string[] => {
   return out
 }
 
+/**
+ * The app targets of an Xcode project (`productType = "com.apple.product-type.application"`): Xcode creates a
+ * scheme for each when the project shares none, so one named like the project is a scheme to build.
+ */
+export function applicationTargets(pbxproj: string): string[] {
+  const out: string[] = []
+  for (const block of pbxproj.split(/isa = PBXNativeTarget;/).slice(1)) {
+    const body = block.split(/isa = /)[0]!
+    const name = /\bname = "?([^";]+)"?;/.exec(body)?.[1]
+    if (name && /productType = "com\.apple\.product-type\.application"/.test(body)) out.push(name.trim())
+  }
+  return out
+}
+
+/**
+ * The scheme to build, remembered per project until its project file changes: `xcodebuild -list` costs seconds
+ * on every build of a project without shared schemes (and once answered nothing on a cold Mac, KMP). An empty
+ * answer is asked again once, then the app target Xcode would make a scheme of is used.
+ */
+function schemeMemory(buildRoot: string, list: (cwd: string, container?: string) => Promise<string[]>) {
+  const file = path.join(buildRoot, 'ios-schemes.json')
+  const read = (): Record<string, { stamp: number; scheme: string }> => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, { stamp: number; scheme: string }> } catch { return {} } }
+  return async (cwd: string, container: string | undefined): Promise<string | null> => {
+    const projectFile = container ? path.join(cwd, container, container.endsWith('.xcworkspace') ? 'contents.xcworkspacedata' : 'project.pbxproj') : null
+    let stamp = 0
+    try { stamp = projectFile ? fs.statSync(projectFile).mtimeMs : 0 } catch { /* no project file */ }
+    const key = container ? path.join(fs.existsSync(cwd) ? fs.realpathSync(cwd) : cwd, container) : cwd
+    const remembered = read()[key]
+    if (remembered && remembered.stamp === stamp && stamp) return remembered.scheme
+    let scheme = chooseScheme(await list(cwd, container), container)
+    if (!scheme) { await new Promise((resolve) => setTimeout(resolve, 2_000)); scheme = chooseScheme(await list(cwd, container), container) }
+    if (!scheme && container?.endsWith('.xcodeproj')) {
+      let targets: string[] = []
+      try { targets = applicationTargets(fs.readFileSync(path.join(cwd, container, 'project.pbxproj'), 'utf8')) } catch { /* unreadable */ }
+      scheme = chooseScheme(targets, container)
+    }
+    if (scheme && stamp) {
+      try { fs.mkdirSync(buildRoot, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ ...read(), [key]: { stamp, scheme } })) } catch { /* best effort */ }
+    }
+    return scheme
+  }
+}
+
 export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd: string, container?: string) => Promise<string[]>; files?: (root: string) => ProjectFiles; android?: () => AndroidToolchain; buildRoot?: string; ignored?: (file: string) => boolean } = {}) {
   const runner = deps.runner ?? processStepRunner
   const schemes = deps.schemes ?? listSchemes
@@ -243,6 +286,7 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
   const buildRoot = deps.buildRoot ?? defaultBuildRoot()
   const ignored = deps.ignored ?? gitIgnores
   const variants = variantMemory(buildRoot)
+  const resolveScheme = schemeMemory(buildRoot, schemes)
   /** `onProcess`: the PID of each build step as it starts (a mission's Processes shows it). */
   return async function build(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
     const timings: Record<string, number> = {}
@@ -273,8 +317,7 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
       }
       let scheme: string | undefined
       if (app.platform === 'ios' && app.stack !== 'flutter') {
-        const listed = await timed(`${app.platform}.schemes`, () => schemes(path.join(targetPath, app.root), app.xcodeContainer))
-        scheme = chooseScheme(listed, app.xcodeContainer) ?? undefined
+        scheme = (await timed(`${app.platform}.schemes`, () => resolveScheme(path.join(targetPath, app.root), app.xcodeContainer))) ?? undefined
         if (!scheme) return { outcome: 'failed', detail: `No buildable scheme found in ${app.xcodeContainer ?? app.root}. Share the app scheme in Xcode (Manage Schemes ▸ Shared).` }
       }
       let env: Record<string, string> | undefined

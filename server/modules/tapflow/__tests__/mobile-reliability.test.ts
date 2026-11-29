@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTapflowDelivery, ensureSimulatorBooted, type TapflowTools } from '../adapters/delivery'
-import { createMobileBuilder, isBuildErrorLine, provideConfigFromTemplates, sharedSchemes, summarizeBuildErrors, xcodeFailureHint, type StepRunner } from '../adapters/mobile-build'
+import { applicationTargets, createMobileBuilder, isBuildErrorLine, provideConfigFromTemplates, sharedSchemes, summarizeBuildErrors, xcodeFailureHint, type StepRunner } from '../adapters/mobile-build'
 import { tapflowPaths } from '../adapters/process'
 
 const dirs: string[] = []
@@ -36,6 +36,30 @@ describe('Xcode projects', () => {
     expect(fs.existsSync(path.join(root, 'Tracked.xcconfig'))).toBe(false)
     expect(fs.readFileSync(path.join(root, 'Present.xcconfig'), 'utf8')).toBe('mine')
   })
+
+  it('[spec:mobile-device-testing/build] remembers the scheme per project, and falls back to the app target Xcode would make one of (KMP shares none)', async () => {
+    const pbx = `/* Begin PBXNativeTarget section */
+      7555FF7A = { isa = PBXNativeTarget; buildConfigurationList = 1; name = iosApp; productName = iosApp; productType = "com.apple.product-type.application"; };
+      7555FF8B = { isa = PBXNativeTarget; name = iosAppTests; productType = "com.apple.product-type.bundle.unit-test"; };`
+    expect(applicationTargets(pbx)).toEqual(['iosApp'])
+    const repo = temp()
+    write(repo, 'iosApp/iosApp.xcodeproj/project.pbxproj', `productType = "com.apple.product-type.application";\nSDKROOT = iphoneos;\n${pbx}`)
+    const buildRoot = temp()
+    let lists = 0
+    const argv: string[][] = []
+    const runner: StepRunner = { run: async (step) => {
+      argv.push([...step])
+      fs.mkdirSync(path.join(step[step.indexOf('-derivedDataPath') + 1]!, 'Build/Products/Debug-iphonesimulator/KMP.app'), { recursive: true })
+      return { code: 0, tail: '' }
+    } }
+    const builder = createMobileBuilder({ runner, schemes: async () => { lists++; return [] }, buildRoot, ignored: () => false })
+    await builder(repo, ['ios'], () => {})
+    expect(argv[0]).toEqual(expect.arrayContaining(['-scheme', 'iosApp']))
+    expect(lists).toBe(2)
+    // The next build of the unchanged project asks nothing.
+    await builder(repo, ['ios'], () => {})
+    expect(lists).toBe(2)
+  }, 15_000)
 
   it('says how to fix a missing platform (Open GPX Tracker embeds a Watch app)', () => {
     expect(xcodeFailureHint('xcodebuild: error: Failed to build project OpenGpxTracker with scheme OpenGpxTracker.: This scheme builds an embedded Apple Watch app. watchOS 26.4 must be installed in order to run the scheme'))

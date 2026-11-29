@@ -266,5 +266,6 @@ export function pickDevice(devices: readonly TapflowDevice[], platform: MobilePl
  * `PlugIns/._Action Extension.appex` as a second, broken extension and refused to install the app (Blear).
  */
 export function simulatorAppZipArgs(appDir: string, zipFile: string): string[] {
-  return ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--keepParent', appDir, zipFile]
+  // Stored, not deflated: the zip only travels to Tapflow on this Mac, and compressing a large app took seconds.
+  return ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--zlibCompressionLevel', '0', '--keepParent', appDir, zipFile]
 }
