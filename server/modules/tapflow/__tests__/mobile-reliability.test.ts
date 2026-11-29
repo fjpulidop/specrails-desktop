@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTapflowDelivery, type TapflowTools } from '../adapters/delivery'
-import { createMobileBuilder, provideConfigFromTemplates, sharedSchemes, xcodeFailureHint, type StepRunner } from '../adapters/mobile-build'
+import { createTapflowDelivery, ensureSimulatorBooted, type TapflowTools } from '../adapters/delivery'
+import { createMobileBuilder, isBuildErrorLine, provideConfigFromTemplates, sharedSchemes, summarizeBuildErrors, xcodeFailureHint, type StepRunner } from '../adapters/mobile-build'
 import { tapflowPaths } from '../adapters/process'
 
 const dirs: string[] = []
@@ -44,6 +44,23 @@ describe('Xcode projects', () => {
   })
 })
 
+describe('build errors', () => {
+  it('[spec:mobile-device-testing/build] names the app\'s own compile error instead of an exit code (Ice Cubes needs a newer Xcode)', () => {
+    const root = '/x/IceCubesApp'
+    const lines = [
+      'SwiftDriverJobDiscovery normal arm64 Compiling Tabs.swift',
+      `${root}/IceCubesApp/App/Tabs/ToolbarTab.swift:26:16: error: value of type 'some ToolbarContent' has no member 'axisBehavior'`,
+      'e: file:///x/shared/src/Main.kt:3:5 Unresolved reference: foo',
+      '* What went wrong:',
+      'note: Disabling hardened runtime',
+    ]
+    expect(lines.map(isBuildErrorLine)).toEqual([false, true, true, true, false])
+    expect(summarizeBuildErrors('xcodebuild', lines.filter(isBuildErrorLine), root))
+      .toBe("xcodebuild failed with 2 errors in the app's code. First: IceCubesApp/App/Tabs/ToolbarTab.swift:26:16: error: value of type 'some ToolbarContent' has no member 'axisBehavior'")
+    expect(summarizeBuildErrors('gradlew', ['* What went wrong:'], root)).toBeNull()
+  })
+})
+
 describe('Android variants', () => {
   it('[spec:mobile-device-testing/build] finds a flavored APK, remembers the flavor and then builds only that variant (Now in Android)', async () => {
     const repo = temp()
@@ -67,7 +84,7 @@ describe('Android variants', () => {
 })
 
 describe('a device going down under Tapflow', () => {
-  function setup(fail: Array<[string, string]>) {
+  function setup(fail: Array<[string, string]>, booted: (id: string) => Promise<'booted' | 'started'> = async () => 'booted') {
     const root = temp()
     const paths = tapflowPaths(root)
     fs.mkdirSync(paths.secretsDir, { recursive: true }); fs.writeFileSync(path.join(paths.secretsDir, 'token.json'), JSON.stringify({ token: 't' }))
@@ -86,7 +103,7 @@ describe('a device going down under Tapflow', () => {
     const held: string[] = []
     const deliver = createTapflowDelivery({
       paths, target: () => ({ port: 4310, nodePath: '/n' }), answering: async () => true, upload: async () => 9, openTools: async () => tools,
-      zipApp: async (_a, zip) => { fs.writeFileSync(zip, 'z') }, recoverDelayMs: 0,
+      zipApp: async (_a, zip) => { fs.writeFileSync(zip, 'z') }, recoverDelayMs: 0, ensureBooted: booted,
       holdDevice: (id) => { held.push(id); return { release: () => { held.push(`-${id}`) } } },
     })
     const app = path.join(root, 'Shop.app'); fs.mkdirSync(app)
@@ -96,16 +113,35 @@ describe('a device going down under Tapflow', () => {
   it('[spec:mobile-device-testing/run-on-device] boots a device Tapflow found shutting down and installs again, holding it meanwhile', async () => {
     const h = setup([['install_app', 'install_app failed: Command failed: xcrun simctl install U1 x.app\nUnable to lookup in current state: Shutdown']])
     expect(await h.deliver({ artifactPath: h.app, platform: 'ios', log: () => {} })).toMatchObject({ outcome: 'launched' })
-    expect(h.calls).toEqual(['list_devices', 'connect_device', 'install_app', 'boot_device', 'install_app', 'launch_app', 'disconnect_device'])
+    // iOS: started with simctl (Tapflow's boot_device trusts its stale view), then installed again.
+    expect(h.calls).toEqual(['list_devices', 'connect_device', 'install_app', 'install_app', 'launch_app', 'disconnect_device'])
     expect(h.held).toEqual(['U1', '-U1'])
   })
 
   it('recovers an emulator adb lost at launch, but only once', async () => {
     const ok = setup([['launch_app', "launch_app failed: adb: device 'emulator-5554' not found"]])
     expect(await ok.deliver({ artifactPath: ok.app, platform: 'ios', log: () => {} })).toMatchObject({ outcome: 'launched' })
-    expect(ok.calls).toEqual(['list_devices', 'connect_device', 'install_app', 'launch_app', 'boot_device', 'install_app', 'launch_app', 'disconnect_device'])
+    expect(ok.calls).toEqual(['list_devices', 'connect_device', 'install_app', 'launch_app', 'install_app', 'launch_app', 'disconnect_device'])
     const gone = setup([['install_app', 'Unable to lookup in current state: Shutting Down'], ['install_app', 'Unable to lookup in current state: Shutting Down']])
     expect(await gone.deliver({ artifactPath: gone.app, platform: 'ios', log: () => {} })).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('Shutting Down') })
-    expect(gone.calls.filter((call) => call === 'boot_device')).toHaveLength(1)
+    expect(gone.calls.filter((call) => call === 'boot_device')).toHaveLength(0)
+  })
+
+  it('[spec:mobile-device-testing/run-on-device] starts a simulator Tapflow still thinks is booted, before installing (KMP: boot_device returned at once)', async () => {
+    const states = ['Shutting Down', 'Shutdown']
+    const calls: string[] = []
+    const run = async (args: string[]) => {
+      calls.push(args.slice(0, 2).join(' '))
+      if (args[1] === 'list') return JSON.stringify({ devices: { 'iOS-26-4': [{ udid: 'U1', state: states.shift() ?? 'Booted' }] } })
+      return ''
+    }
+    expect(await ensureSimulatorBooted('u1', run)).toBe('started')
+    expect(calls).toEqual(['simctl list', 'simctl list', 'simctl boot', 'simctl bootstatus'])
+    expect(await ensureSimulatorBooted('U1', async () => JSON.stringify({ devices: { x: [{ udid: 'U1', state: 'Booted' }] } }))).toBe('booted')
+    // In delivery: checked before installing, and a start says so.
+    const lines: string[] = []
+    const h = setup([], async () => 'started')
+    expect(await h.deliver({ artifactPath: h.app, platform: 'ios', log: (line) => lines.push(line) })).toMatchObject({ outcome: 'launched' })
+    expect(lines).toContain('iPhone 17 Pro was not running; started it.')
   })
 })

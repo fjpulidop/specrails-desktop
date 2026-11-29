@@ -26,7 +26,7 @@ function setup(over: { devices?: unknown[]; failOn?: Record<string, string>; tok
   }
   const zipApp = vi.fn(async (_app: string, zip: string) => { fs.writeFileSync(zip, 'zip') })
   const upload = vi.fn(async () => 7)
-  const deliver = createTapflowDelivery({ paths, target: () => ({ port: 4310, nodePath: '/n/node' }), answering: async () => over.answering !== false, upload, openTools: async () => tools, zipApp })
+  const deliver = createTapflowDelivery({ paths, target: () => ({ port: 4310, nodePath: '/n/node' }), answering: async () => over.answering !== false, upload, openTools: async () => tools, zipApp, ensureBooted: async () => 'booted' })
   const app = path.join(root, 'Shop.app'); fs.mkdirSync(app)
   return { deliver, calls, tools, upload, zipApp, app }
 }

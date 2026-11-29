@@ -110,9 +110,9 @@ describe('buildPlan', () => {
   })
 
   it('builds Android debug APKs with the module\'s Gradle wrapper, and Flutter with its own CLI', () => {
-    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' })).toMatchObject({ steps: [['./gradlew', ':app:assembleDebug', '-Pandroid.injected.build.abi=arm64-v8a']], artifactDir: 'app/build/outputs/apk', artifactExtension: '.apk' })
+    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' })).toMatchObject({ steps: [['./gradlew', ':app:assembleDebug']], artifactDir: 'app/build/outputs/apk', artifactExtension: '.apk' })
     // A known flavor: only that variant.
-    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' }, { flavor: 'demo' }).steps[0]).toEqual(['./gradlew', ':app:assembleDemoDebug', '-Pandroid.injected.build.abi=arm64-v8a'])
+    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' }, { flavor: 'demo' }).steps[0]).toEqual(['./gradlew', ':app:assembleDemoDebug'])
     expect(buildPlan({ platform: 'android', stack: 'flutter', root: '' }).steps[0]).toEqual(['flutter', 'build', 'apk', '--debug', '--target-platform', 'android-arm64'])
     expect(buildPlan({ platform: 'ios', stack: 'flutter', root: '' }).steps[0]).toEqual(['flutter', 'build', 'ios', '--simulator', '--debug'])
   })

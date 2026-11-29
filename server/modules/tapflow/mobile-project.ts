@@ -193,9 +193,9 @@ export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPa
   if (app.stack === 'expo') throw new Error('Run `expo prebuild` first: a managed Expo app is built as React Native.')
   const cwd = app.root
   const module = app.gradleModule ?? 'app'
-  // One variant when it is known (an app with product flavors otherwise builds them all), arm64 native code
-  // only (what Android Studio does for a connected arm64 emulator). The APK is searched under outputs/apk.
-  const steps: string[][] = [['./gradlew', assembleTask(module, opts.flavor), '-Pandroid.injected.build.abi=arm64-v8a']]
+  // One variant when it is known (an app with product flavors otherwise builds them all); the APK is searched
+  // under outputs/apk. (Android Studio's `android.injected.build.abi` would put it under intermediates/.)
+  const steps: string[][] = [['./gradlew', assembleTask(module, opts.flavor)]]
   return { platform: 'android', cwd, steps, artifactDir: join(cwd, module, 'build/outputs/apk'), artifactExtension: '.apk' }
 }
 

@@ -61,7 +61,7 @@ describe('mobile builder', () => {
   it('reports a failing build with its command and log tail, and a missing artifact', async () => {
     const repo = tempRepo(ANDROID)
     const failed = await createMobileBuilder({ runner: fakeRunner(repo, null, 1), android: () => SDK })(repo, ['android'], () => {})
-    expect(failed).toMatchObject({ outcome: 'failed', command: './gradlew :app:assembleDebug -Pandroid.injected.build.abi=arm64-v8a', tail: expect.stringContaining('cannot be found') })
+    expect(failed).toMatchObject({ outcome: 'failed', command: './gradlew :app:assembleDebug', tail: expect.stringContaining('cannot be found') })
     const empty = await createMobileBuilder({ runner: fakeRunner(repo, null, 0), android: () => SDK })(repo, ['android'], () => {})
     expect(empty).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('no .apk') })
   })

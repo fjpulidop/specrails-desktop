@@ -40,7 +40,37 @@ export interface TapflowTools {
  */
 const DEVICE_GONE = /current state: Shut|Shutting Down|Unable to lookup in current state|device '[^']*' not found|device offline|no devices\/emulators found/i
 
+/**
+ * An iOS simulator is Booted before Specrails installs on it: Tapflow's own view can be stale after the device
+ * was shut down outside it (its window's grace shutdown, another tool), and its `boot_device` then returns at
+ * once without booting. Waits out "Shutting Down", boots, and waits until the simulator finished booting.
+ */
+export async function ensureSimulatorBooted(udid: string, run: (args: string[], timeoutMs: number) => Promise<string> = xcrun): Promise<'booted' | 'started'> {
+  const state = async () => {
+    const listed = JSON.parse(await run(['simctl', 'list', 'devices', '-j'], 20_000)) as { devices?: Record<string, Array<{ udid: string; state: string }>> }
+    for (const devices of Object.values(listed.devices ?? {})) for (const device of devices) if (device.udid.toUpperCase() === udid.toUpperCase()) return device.state
+    return null
+  }
+  let current = await state()
+  if (current === 'Booted') return 'booted'
+  for (let waited = 0; current === 'Shutting Down' && waited < 30_000; waited += 1_000) {
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    current = await state()
+  }
+  if (current !== 'Booted') await run(['simctl', 'boot', udid], 60_000).catch((err: Error) => { if (!/current state: Booted/i.test(err.message)) throw err })
+  await run(['simctl', 'bootstatus', udid, '-b'], 180_000)
+  return 'started'
+}
+
+function xcrun(args: string[], timeoutMs: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile('xcrun', args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => (err ? reject(new Error(`${err.message}\n${stderr}`)) : resolve(stdout)))
+  })
+}
+
 export interface DeliveryDeps {
+  /** An iOS simulator is booted before installing (`ensureSimulatorBooted`; tests replace it). */
+  ensureBooted?: (deviceId: string) => Promise<'booted' | 'started'>
   /** Keeps the device booted while a delivery uses it (cancels a pending shutdown of its closed window). */
   holdDevice?: (deviceId: string) => { release: () => void }
   /** Tests: the wait before booting a device that was going down. */
@@ -218,6 +248,15 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         if (!ADMISSION_REFUSAL.test(booted.text)) return { outcome: 'failed', detail: `${device.name} did not boot: ${booted.text}` }
       }
       const hold = deps.holdDevice?.(device.id)
+      // iOS: the simulator itself, not Tapflow's last view of it (stale after an outside shutdown).
+      if (platform === 'ios') {
+        try {
+          if (await timed('boot', () => (deps.ensureBooted ?? ensureSimulatorBooted)(device.id)) === 'started') log(`${device.name} was not running; started it.`)
+        } catch (err) {
+          hold?.release()
+          return { outcome: 'failed', detail: `${device.name} could not be started: ${(err as Error).message.split('\n')[0]}` }
+        }
+      }
       /** The device went down under Tapflow: boot it again (once) and repeat the step. */
       let rebooted = false
       const recover = async (text: string): Promise<boolean> => {
@@ -225,6 +264,9 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         rebooted = true
         log(`${device.name} was shutting down; starting it again…`)
         await sleep(deps.recoverDelayMs ?? 5_000)
+        if (platform === 'ios') {
+          try { await timed('boot', () => (deps.ensureBooted ?? ensureSimulatorBooted)(device.id)); return true } catch { return false }
+        }
         const booted = await timed('boot', () => tools.call('boot_device', { sessionId: device.sessionId, deviceId: device.id }))
         return !booted.isError
       }

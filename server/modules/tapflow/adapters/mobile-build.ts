@@ -46,15 +46,37 @@ export function chooseScheme(schemes: readonly string[], container: string | und
 
 export interface StepRunner {
   /** `env` adds to the server's environment for this step. */
-  run(argv: readonly string[], cwd: string, onLine: (line: string) => void, timeoutMs: number, env?: Record<string, string>, onSpawn?: (pid: number) => void): Promise<{ code: number | null; tail: string }>
+  run(argv: readonly string[], cwd: string, onLine: (line: string) => void, timeoutMs: number, env?: Record<string, string>, onSpawn?: (pid: number) => void): Promise<{ code: number | null; tail: string; errors?: string[] }>
 }
 
 const TAIL_LINES = 40
+const MAX_ERRORS = 20
+
+/**
+ * A compiler or build tool's error line (Swift/clang `path:12:3: error: …`, Kotlin `e: file:///…`, Gradle
+ * `* What went wrong:` + `> …`): kept apart from the tail, where a long build pushes them out.
+ */
+export function isBuildErrorLine(line: string): boolean {
+  return /^\S.*:\d+:\d+: (fatal )?error: /.test(line) || /^(xcodebuild: )?error: /.test(line) || /^e: (file:|\/)/.test(line) || /^\* What went wrong:/.test(line)
+}
+
+/** The failure in a person's words: the build's first error and how many there were, else null. */
+export function summarizeBuildErrors(tool: string, errors: readonly string[], root: string): string | null {
+  const real = errors.filter((line) => !/^\* What went wrong:/.test(line))
+  if (!real.length) return null
+  const first = real[0]!.split(root + '/').join('').trim().slice(0, 400)
+  const count = real.length >= MAX_ERRORS ? `${MAX_ERRORS}+` : String(real.length)
+  return `${tool} failed with ${count} error${real.length === 1 ? '' : 's'} in the app's code. First: ${first}`
+}
 
 export const processStepRunner: StepRunner = {
   run: (argv, cwd, onLine, timeoutMs, extraEnv, onSpawn) => new Promise((resolve) => {
     const tail: string[] = []
-    const keep = (line: string) => { tail.push(line); if (tail.length > TAIL_LINES) tail.shift() }
+    const errors: string[] = []
+    const keep = (line: string) => {
+      tail.push(line); if (tail.length > TAIL_LINES) tail.shift()
+      if (errors.length < MAX_ERRORS && isBuildErrorLine(line) && !errors.includes(line)) errors.push(line)
+    }
     const child = spawn(argv[0]!, argv.slice(1), { cwd, env: { ...process.env, ...extraEnv, CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
     if (child.pid) onSpawn?.(child.pid)
     const timer = setTimeout(() => { keep(`[timed out after ${Math.round(timeoutMs / 60_000)} min]`); if (child.pid) treeKill(child.pid, 'SIGKILL') }, timeoutMs)
@@ -67,8 +89,8 @@ export const processStepRunner: StepRunner = {
     }
     child.stdout.on('data', feed)
     child.stderr.on('data', feed)
-    child.on('error', (err) => { clearTimeout(timer); keep(err.message); resolve({ code: null, tail: tail.join('\n') }) })
-    child.on('close', (code) => { clearTimeout(timer); if (pending) keep(pending); resolve({ code, tail: tail.join('\n') }) })
+    child.on('error', (err) => { clearTimeout(timer); keep(err.message); resolve({ code: null, tail: tail.join('\n'), errors }) })
+    child.on('close', (code) => { clearTimeout(timer); if (pending) keep(pending); resolve({ code, tail: tail.join('\n'), errors }) })
   }),
 }
 
@@ -287,8 +309,16 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
         ;({ plan, failure } = await runPlan(null))
       }
       if (failure) {
-        const hint = app.platform === 'ios' ? xcodeFailureHint(failure.result.tail) : null
-        return { outcome: 'failed', detail: hint ?? `${failure.step[0]} exited with ${failure.result.code ?? 'no code'} while building the ${app.platform} app.`, command: failure.step.join(' '), tail: failure.result.tail }
+        const errors = failure.result.errors ?? []
+        const hint = app.platform === 'ios' ? xcodeFailureHint([...errors, failure.result.tail].join('\n')) : null
+        const timedOut = /\[timed out after/.test(failure.result.tail)
+        const detail = hint
+          ?? (timedOut ? `${path.basename(failure.step[0]!)} did not finish within ${Math.round(STEP_TIMEOUT_MS / 60_000)} min building the ${app.platform} app.` : null)
+          ?? summarizeBuildErrors(path.basename(failure.step[0]!), errors, path.join(targetPath, app.root).replace(/\/$/, ''))
+          ?? `${failure.step[0]} exited with ${failure.result.code ?? 'no code'} while building the ${app.platform} app.`
+        // The errors first: the tail of a long build is mostly what came after them.
+        const tail = errors.length ? `${errors.join('\n')}\n…\n${failure.result.tail}` : failure.result.tail
+        return { outcome: 'failed', detail, command: failure.step.join(' '), tail }
       }
       const dir = path.resolve(targetPath, plan.artifactDir)
       let artifactPath: string | null = null
