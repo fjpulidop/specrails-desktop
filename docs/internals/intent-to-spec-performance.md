@@ -365,6 +365,32 @@ reload, keyboard focus escaping the mode picker, the delta's level formula ignor
 level, and a lock sound lost when Ultra expires in the same frame. It is slower than last night's
 failed run because it fixed those instead of ending.
 
+### 2026-11-29 07:20 — nightly run, Codex (commit eee5eeaa): invalid, no derive ever started
+
+Matrix `nightly-eee5eeaa`, `--parallel 2 --provider codex` (Codex at 54 % of its weekly window,
+0 % of its 5-hour window), 04:18–06:12 UTC. **0/12 usable results**: 8 recorded, all `failed`;
+4 not recorded.
+
+| Case | Outcome | Minutes | USD | Tokens | AI turns | Rounds | Cause |
+|---|---|---|---|---|---|---|---|
+| arkanoidex-11, arkanoidex-12 | failed | 30.6 | 0 | 0 | 1 | 0 | derive idle timeout (900 s, no output) |
+| tetrisex-4, tetrisex-9 | failed | 29.7 | 0 | 0 | 1 | 0 | same |
+| mobile-probe, deckdex-3, tetrisex-3, tetrisex-2 | failed | 15.2 | 0 | 0 | 1 | 0 | same |
+| arkanoidex-14, arkanoidex-8, tetrisex-11, tetris-frame-pacing | not recorded | — | — | — | — | — | harness `MCP error -32001: Request timed out` after creating the Intent |
+
+- Every run died in its first `derive` turn with `Agent produced no output for 900000 ms (idle
+  timeout)`: zero tokens, zero cost, no review. Nothing about the recipe was measured, so these
+  runs say nothing about regressions against the previous results.
+- In the 30-minute runs the derive invocation only started ~15 min after the run (arkanoidex-11:
+  run 04:18:41, invocation 04:33:50); the first 15 min have no AI invocation at all.
+- The same `codex exec` outside Specrails worked at 06:10 (trivial prompt in seconds; with stdin
+  prompt and `--output-schema`, about 2 min), so Codex itself answered but slowly. Not yet ruled
+  out: the `specrails_openspec` MCP server that Specrails declares `required=true` for each role
+  turn, and the harness's own MCP calls timing out at the same time (four cases in two pairs).
+- Follow-ups: (1) the harness should record a case whose MCP call times out instead of exiting 1
+  without a result; (2) find where the first 15 min go before the derive invocation; (3) repeat on
+  Codex once a single case runs end to end, and compare then.
+
 ## Status after the night
 
 - **Claude (sonnet, CLI default effort): 10/10 cases succeed, 9 without a correction round**, 1.1–6.2
