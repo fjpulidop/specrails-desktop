@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlan, choosePlatforms, detectMobileApps, pickArtifact, type ProjectFiles } from '../mobile-project'
+import { buildPlan, choosePlatforms, detectMobileApps, pickArtifact, pickDebugApk, type ProjectFiles } from '../mobile-project'
 
 /** An in-memory repository: file path → content ('' for an empty file); directories are implied. */
 function repo(tree: Record<string, string>): ProjectFiles {
@@ -95,7 +95,8 @@ describe('buildPlan', () => {
   it('builds a native iOS app for the simulator, unsigned, into Specrails\' build folder outside the repository', () => {
     const plan = buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcworkspace' }, { scheme: 'Shop', derivedDataPath: DD })
     expect(plan.steps).toEqual([['xcodebuild', '-workspace', 'Shop.xcworkspace', '-scheme', 'Shop', '-configuration', 'Debug', '-sdk', 'iphonesimulator',
-      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DD, 'CODE_SIGNING_ALLOWED=NO', 'build']])
+      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DD, '-skipPackagePluginValidation', '-skipMacroValidation',
+      'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=YES', 'COMPILER_INDEX_STORE_ENABLE=NO', 'CODE_SIGNING_ALLOWED=NO', 'build']])
     expect(plan).toMatchObject({ cwd: '', artifactDir: `${DD}/Build/Products/Debug-iphonesimulator`, artifactExtension: '.app' })
     // Never a path inside the working copy (it would join a loop's or an Intent's change set).
     expect(() => buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcodeproj' }, { scheme: 'Shop', derivedDataPath: '.specrails/mobile-build/ios' })).toThrow(/outside the working copy/)
@@ -109,13 +110,25 @@ describe('buildPlan', () => {
   })
 
   it('builds Android debug APKs with the module\'s Gradle wrapper, and Flutter with its own CLI', () => {
-    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' })).toMatchObject({ steps: [['./gradlew', ':app:assembleDebug']], artifactDir: 'app/build/outputs/apk/debug', artifactExtension: '.apk' })
+    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' })).toMatchObject({ steps: [['./gradlew', ':app:assembleDebug', '-Pandroid.injected.build.abi=arm64-v8a']], artifactDir: 'app/build/outputs/apk', artifactExtension: '.apk' })
+    // A known flavor: only that variant.
+    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' }, { flavor: 'demo' }).steps[0]).toEqual(['./gradlew', ':app:assembleDemoDebug', '-Pandroid.injected.build.abi=arm64-v8a'])
     expect(buildPlan({ platform: 'android', stack: 'flutter', root: '' }).steps[0]).toEqual(['flutter', 'build', 'apk', '--debug', '--target-platform', 'android-arm64'])
     expect(buildPlan({ platform: 'ios', stack: 'flutter', root: '' }).steps[0]).toEqual(['flutter', 'build', 'ios', '--simulator', '--debug'])
   })
 
   it('refuses an Xcode build without its scheme', () => {
     expect(() => buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'A.xcodeproj' })).toThrow('scheme')
+  })
+})
+
+describe('pickDebugApk', () => {
+  it('finds the debug APK of a plain app and of a flavored one, the remembered flavor first', () => {
+    expect(pickDebugApk(['debug/app-debug.apk', 'debug/output-metadata.json'])).toEqual({ path: 'debug/app-debug.apk', flavor: null })
+    const flavored = ['prod/debug/app-prod-debug.apk', 'demo/debug/app-demo-debug.apk', 'demo/debug/app-demo-debug-androidTest.apk']
+    expect(pickDebugApk(flavored)).toEqual({ path: 'demo/debug/app-demo-debug.apk', flavor: 'demo' })
+    expect(pickDebugApk(flavored, 'prod')).toEqual({ path: 'prod/debug/app-prod-debug.apk', flavor: 'prod' })
+    expect(pickDebugApk(['release/app-release.apk'])).toBeNull()
   })
 })
 

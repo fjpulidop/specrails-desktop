@@ -90,6 +90,21 @@ describe('starting Test in Mobile Device by hand', () => {
     await vi.waitFor(() => expect(createMobileRunsStore(c.db).get(runId)).toMatchObject({ state: 'failed', result: { detail: 'Candidate contains a directory entry or unsupported file: x' } }))
   })
 
+  it('[spec:mobile-device-testing/run-from-loops] waits for the previous test of the working copy to let go of it, and says so when it never does', async () => {
+    const { c, runs } = project()
+    const run = c.loopRunManager.run as ReturnType<typeof vi.fn>
+    run.mockImplementationOnce(async () => { throw new Error('runtime_run_active: repository mounted (r-prev)') })
+    const started = await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'] }, { ...env(), claimRetryMs: 1, claimWaitMs: 5_000 })
+    await vi.waitFor(() => expect(runs).toHaveLength(1))
+    expect(run).toHaveBeenCalledTimes(2)
+    // Held for good: the run fails with a reason a person understands.
+    run.mockImplementation(async () => { throw new Error('runtime_run_active: repository mounted (r-rail)') })
+    const blocked = await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'] }, { ...env(), claimRetryMs: 1, claimWaitMs: 20 })
+    const blockedId = (blocked as { runId: string }).runId
+    await vi.waitFor(() => expect(createMobileRunsStore(c.db).get(blockedId)).toMatchObject({ state: 'failed', result: { detail: expect.stringContaining('Another run is still using this working copy') } }))
+    expect((started as { ok: boolean }).ok).toBe(true)
+  })
+
   it('fails a run left running after its loop ended (an earlier build, a restart), with the loop\'s reason', () => {
     const { c } = project()
     const store = createMobileRunsStore(c.db)

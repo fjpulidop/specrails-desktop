@@ -49,7 +49,7 @@ describe('mobile builder', () => {
     const result = await createMobileBuilder({ runner, schemes: async () => ['ShopTests', 'Shop'], buildRoot })(repo, ['ios'], () => {})
     const derived = argv[0]![argv[0]!.indexOf('-derivedDataPath') + 1]!
     expect(derived.startsWith(buildRoot)).toBe(true)
-    expect(result).toEqual({ outcome: 'built', artifacts: [{ platform: 'ios', path: path.join(derived, 'Build/Products/Debug-iphonesimulator/Shop.app') }] })
+    expect(result).toEqual({ outcome: 'built', artifacts: [{ platform: 'ios', path: path.join(derived, 'Build/Products/Debug-iphonesimulator/Shop.app') }], timings: { 'ios.schemes': expect.any(Number), 'ios.xcodebuild': expect.any(Number) } })
     expect(argv[0]).toEqual(expect.arrayContaining(['-scheme', 'Shop']))
     expect(fs.existsSync(path.join(repo, '.specrails/mobile-build'))).toBe(false)
     expect(fs.existsSync(stale)).toBe(false)
@@ -61,7 +61,7 @@ describe('mobile builder', () => {
   it('reports a failing build with its command and log tail, and a missing artifact', async () => {
     const repo = tempRepo(ANDROID)
     const failed = await createMobileBuilder({ runner: fakeRunner(repo, null, 1), android: () => SDK })(repo, ['android'], () => {})
-    expect(failed).toMatchObject({ outcome: 'failed', command: './gradlew :app:assembleDebug', tail: expect.stringContaining('cannot be found') })
+    expect(failed).toMatchObject({ outcome: 'failed', command: './gradlew :app:assembleDebug -Pandroid.injected.build.abi=arm64-v8a', tail: expect.stringContaining('cannot be found') })
     const empty = await createMobileBuilder({ runner: fakeRunner(repo, null, 0), android: () => SDK })(repo, ['android'], () => {})
     expect(empty).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('no .apk') })
   })

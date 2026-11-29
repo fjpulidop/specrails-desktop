@@ -10,10 +10,14 @@ import { pickDevice, simulatorAppZipArgs, type MobilePlatform, type TapflowDevic
 import { createTapflowSecrets } from './relay'
 import type { TapflowPaths } from './process'
 
-export type DeliveryOutcome =
+/** Milliseconds per delivery phase (zip, upload, connect, boot, install, launch…), for the run's record. */
+export type PhaseTimings = Record<string, number>
+
+export type DeliveryOutcome = (
   | { outcome: 'launched'; device: { id: string; name: string; platform: MobilePlatform }; buildId: number; sessionId: string; watchUrl: string | null }
   | { outcome: 'unavailable'; detail: string }
   | { outcome: 'failed'; detail: string }
+) & { timings?: PhaseTimings }
 
 export interface DeliveryRequest {
   artifactPath: string
@@ -30,7 +34,17 @@ export interface TapflowTools {
   close(): Promise<void>
 }
 
+/**
+ * Tapflow listed the device as booted but it is going down (its window's grace shutdown, another tool) or gone:
+ * `simctl` "current state: Shutting Down" / "Shutdown", `adb` "device 'emulator-5554' not found" / offline.
+ */
+const DEVICE_GONE = /current state: Shut|Shutting Down|Unable to lookup in current state|device '[^']*' not found|device offline|no devices\/emulators found/i
+
 export interface DeliveryDeps {
+  /** Keeps the device booted while a delivery uses it (cancels a pending shutdown of its closed window). */
+  holdDevice?: (deviceId: string) => { release: () => void }
+  /** Tests: the wait before booting a device that was going down. */
+  recoverDelayMs?: number
   paths: TapflowPaths
   /** The relay port and the Node that runs Tapflow, from the plugin state; null when Tapflow is not ready. */
   target: () => { port: number; nodePath: string } | null
@@ -130,6 +144,17 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
   const now = deps.now ?? Date.now
 
   return async function deliver(request: DeliveryRequest): Promise<DeliveryOutcome> {
+    const timings: PhaseTimings = {}
+    const outcome = await deliverTimed(request, timings)
+    return { ...outcome, timings }
+  }
+
+  async function deliverTimed(request: DeliveryRequest, timings: PhaseTimings): Promise<DeliveryOutcome> {
+    /** Runs one phase and adds its time (a phase can run more than once: admission retries). */
+    const timed = async <T>(phase: string, work: () => Promise<T>): Promise<T> => {
+      const start = now()
+      try { return await work() } finally { timings[phase] = (timings[phase] ?? 0) + (now() - start) }
+    }
     const { log, platform } = request
     const target = deps.target()
     if (!target) return { outcome: 'unavailable', detail: 'Tapflow is not installed by Specrails. Install it in Plugins ▸ Tapflow.' }
@@ -140,15 +165,17 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
     let file = request.artifactPath
     if (file.endsWith('.app')) {
       file = `${request.artifactPath}.zip`
-      await fs.promises.rm(file, { force: true })
-      await zipApp(request.artifactPath, file)
+      await timed('zip', async () => {
+        await fs.promises.rm(file, { force: true })
+        await zipApp(request.artifactPath, file)
+      })
     }
     log(`Uploading ${path.basename(file)} to Tapflow…`)
-    const buildId = await upload(target.port, token, file)
+    const buildId = await timed('upload', () => upload(target.port, token, file))
 
-    const tools = await openTools({ nodePath: target.nodePath, mcpServer: path.join(deps.paths.toolsDir, 'node_modules', '@tapflowio', 'mcp-server', 'dist', 'index.js'), port: target.port, token })
+    const tools = await timed('tools', () => openTools({ nodePath: target.nodePath, mcpServer: path.join(deps.paths.toolsDir, 'node_modules', '@tapflowio', 'mcp-server', 'dist', 'index.js'), port: target.port, token }))
     try {
-      const listed = await tools.call('list_devices', {})
+      const listed = await timed('list', () => tools.call('list_devices', {}))
       if (listed.isError) return { outcome: 'failed', detail: `Tapflow could not list its devices: ${listed.text}` }
       const agents = JSON.parse(listed.text) as Array<{ devices?: TapflowDevice[] }>
       const device = pickDevice(agents.flatMap((agent) => agent.devices ?? []), platform, request.deviceId)
@@ -168,12 +195,12 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         }
         const wait = Math.min(delay, Math.max(0, deadline - now()))
         log(`Tapflow is waiting: ${busyReason(text)}. Trying ${device.name} again in ${Math.round(wait / 1000)} s…`)
-        await sleep(wait)
+        await timed('admission_wait', () => sleep(wait))
         delay = Math.min(delay * 2, 30_000)
         return null
       }
       for (;;) {
-        const connected = await tools.call('connect_device', { sessionId: device.sessionId })
+        const connected = await timed('connect', () => tools.call('connect_device', { sessionId: device.sessionId }))
         if (connected.isError) {
           const verdict = await waitOrFail(connected.text)
           if (verdict) return verdict
@@ -183,25 +210,42 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         watchUrl = (() => { try { return (JSON.parse(connected.text) as { watchUrl?: string }).watchUrl ?? null } catch { return null } })()
         if (/booted/i.test(device.status)) break
         log(`Booting ${device.name}…`)
-        const booted = await tools.call('boot_device', { sessionId: device.sessionId, deviceId: device.id })
+        const booted = await timed('boot', () => tools.call('boot_device', { sessionId: device.sessionId, deviceId: device.id }))
         if (!booted.isError) { device.status = 'Booted'; break }
         await tools.call('disconnect_device', { sessionId: device.sessionId }, 30_000).catch(() => undefined)
         const verdict = await waitOrFail(booted.text)
         if (verdict) return verdict
         if (!ADMISSION_REFUSAL.test(booted.text)) return { outcome: 'failed', detail: `${device.name} did not boot: ${booted.text}` }
       }
+      const hold = deps.holdDevice?.(device.id)
+      /** The device went down under Tapflow: boot it again (once) and repeat the step. */
+      let rebooted = false
+      const recover = async (text: string): Promise<boolean> => {
+        if (rebooted || !DEVICE_GONE.test(text)) return false
+        rebooted = true
+        log(`${device.name} was shutting down; starting it again…`)
+        await sleep(deps.recoverDelayMs ?? 5_000)
+        const booted = await timed('boot', () => tools.call('boot_device', { sessionId: device.sessionId, deviceId: device.id }))
+        return !booted.isError
+      }
       try {
         log(`Installing on ${device.name}…`)
-        const installed = await tools.call('install_app', { sessionId: device.sessionId, buildId })
+        let installed = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
+        if (installed.isError && await recover(installed.text)) installed = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
         if (installed.isError) return { outcome: 'failed', detail: `Tapflow could not install the build: ${installed.text}` }
         log('Launching the app…')
-        let launched = await tools.call('launch_app', { sessionId: device.sessionId, buildId })
+        let launched = await timed('launch', () => tools.call('launch_app', { sessionId: device.sessionId, buildId }))
         // The first launch on a device can outlast Tapflow's 15 s while it builds its UI-tree runner once.
-        if (launched.isError && /timed out/i.test(launched.text)) launched = await tools.call('launch_app', { sessionId: device.sessionId, buildId })
+        if (launched.isError && /timed out/i.test(launched.text)) launched = await timed('launch', () => tools.call('launch_app', { sessionId: device.sessionId, buildId }))
+        if (launched.isError && await recover(launched.text)) {
+          const reinstalled = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
+          if (!reinstalled.isError) launched = await timed('launch', () => tools.call('launch_app', { sessionId: device.sessionId, buildId }))
+        }
         if (launched.isError) return { outcome: 'failed', detail: `The app did not launch: ${launched.text}` }
         return { outcome: 'launched', device: { id: device.id, name: device.name, platform }, buildId, sessionId: device.sessionId, watchUrl }
       } finally {
-        await tools.call('disconnect_device', { sessionId: device.sessionId }, 30_000).catch(() => undefined)
+        hold?.release()
+        await timed('disconnect', () => tools.call('disconnect_device', { sessionId: device.sessionId }, 30_000).catch(() => undefined))
       }
     } finally {
       await tools.close().catch(() => undefined)

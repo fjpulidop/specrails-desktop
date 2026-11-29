@@ -154,7 +154,19 @@ export const LEGACY_MOBILE_BUILD_DIR = '.specrails/mobile-build'
  * The simulator/emulator build of one app. `scheme` comes from `xcodebuild -list` (an effect, resolved by
  * the caller). Debug builds, no code signing, arm64 (Apple Silicon simulators and emulators).
  */
-export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string } = {}): MobileBuildPlan {
+/**
+ * Xcode settings of every simulator build. Only the Mac's own architecture (arm64): the generic simulator
+ * destination otherwise builds x86_64 too (twice the work), and a Kotlin Multiplatform framework without
+ * an x86_64 target fails outright. No code index (Xcode's editor uses it, a build does not).
+ */
+export const SIMULATOR_BUILD_SETTINGS = ['ARCHS=arm64', 'ONLY_ACTIVE_ARCH=YES', 'COMPILER_INDEX_STORE_ENABLE=NO', 'CODE_SIGNING_ALLOWED=NO']
+
+/** The Gradle task that assembles one Android variant (`demo` + debug → `assembleDemoDebug`). */
+export function assembleTask(module: string, flavor?: string | null): string {
+  return `:${module}:assemble${flavor ? flavor.charAt(0).toUpperCase() + flavor.slice(1) : ''}Debug`
+}
+
+export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string; flavor?: string | null } = {}): MobileBuildPlan {
   if (app.platform === 'ios') {
     if (app.stack === 'flutter') {
       return { platform: 'ios', cwd: app.root, steps: [['flutter', 'build', 'ios', '--simulator', '--debug']], artifactDir: join(app.root, 'build/ios/iphonesimulator'), artifactExtension: '.app' }
@@ -169,8 +181,10 @@ export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPa
     const derivedData = opts.derivedDataPath
     if (!derivedData || !derivedData.startsWith('/')) throw new Error('An Xcode build needs an absolute DerivedData path outside the working copy.')
     const target = container ? [container.endsWith('.xcworkspace') ? '-workspace' : '-project', container] : []
+    // Package plugins and macros run without the interactive trust prompt a person gives in Xcode.
     steps.push(['xcodebuild', ...target, '-scheme', opts.scheme, '-configuration', 'Debug', '-sdk', 'iphonesimulator',
-      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', derivedData, 'CODE_SIGNING_ALLOWED=NO', 'build'])
+      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', derivedData, '-skipPackagePluginValidation', '-skipMacroValidation',
+      ...SIMULATOR_BUILD_SETTINGS, 'build'])
     return { platform: 'ios', cwd, steps, artifactDir: join(derivedData, 'Build/Products/Debug-iphonesimulator'), artifactExtension: '.app' }
   }
   if (app.stack === 'flutter') {
@@ -179,8 +193,28 @@ export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPa
   if (app.stack === 'expo') throw new Error('Run `expo prebuild` first: a managed Expo app is built as React Native.')
   const cwd = app.root
   const module = app.gradleModule ?? 'app'
-  const steps: string[][] = [['./gradlew', `:${module}:assembleDebug`]]
-  return { platform: 'android', cwd, steps, artifactDir: join(cwd, module, 'build/outputs/apk/debug'), artifactExtension: '.apk' }
+  // One variant when it is known (an app with product flavors otherwise builds them all), arm64 native code
+  // only (what Android Studio does for a connected arm64 emulator). The APK is searched under outputs/apk.
+  const steps: string[][] = [['./gradlew', assembleTask(module, opts.flavor), '-Pandroid.injected.build.abi=arm64-v8a']]
+  return { platform: 'android', cwd, steps, artifactDir: join(cwd, module, 'build/outputs/apk'), artifactExtension: '.apk' }
+}
+
+/**
+ * The debug APK under `outputs/apk` (relative paths: `debug/app-debug.apk`, `demo/debug/app-demo-debug.apk`)
+ * and its flavor (null without flavors): the given flavor's when present, else the first flavor by name.
+ */
+export function pickDebugApk(relativePaths: readonly string[], flavor?: string | null): { path: string; flavor: string | null } | null {
+  const debug = relativePaths
+    .map((rel) => rel.split('/'))
+    .filter((parts) => parts.length >= 2 && parts.at(-2) === 'debug' && parts.at(-1)!.endsWith('.apk') && !/androidTest|test/i.test(parts.at(-1)!))
+    .map((parts) => ({ path: parts.join('/'), flavor: parts.length >= 3 ? parts.at(-3)! : null }))
+    .sort((a, b) => a.path.localeCompare(b.path))
+  if (!debug.length) return null
+  const byFlavor = flavor ? debug.filter((apk) => apk.flavor === flavor) : []
+  const pool = byFlavor.length ? byFlavor : debug.filter((apk) => apk.flavor === debug[0]!.flavor)
+  const names = pool.map((apk) => apk.path.split('/').pop()!)
+  const best = pickArtifact(names, '.apk')
+  return pool.find((apk) => apk.path.endsWith(`/${best}`) || apk.path === best) ?? pool[0]!
 }
 
 /** The artifact to install among the build outputs: arm64 or universal APKs first, never a test build. */

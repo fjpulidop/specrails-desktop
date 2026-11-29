@@ -3,13 +3,13 @@
  * Xcode scheme (`xcodebuild -list -json`), runs each step without a shell with a time limit (tree kill),
  * streams its lines to the run log, keeps a bounded tail for the failure reason, and finds the artifact.
  */
-import { execFile, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import treeKill from 'tree-kill'
 import { androidBuildEnvironment } from '../domain'
-import { LEGACY_MOBILE_BUILD_DIR, buildPlan, detectMobileApps, pickArtifact, type MobileApp, type MobilePlatform, type ProjectFiles } from '../mobile-project'
+import { LEGACY_MOBILE_BUILD_DIR, buildPlan, detectMobileApps, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type ProjectFiles } from '../mobile-project'
 import { findAndroidSdk, findGradleJdk } from './android-toolchain'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
@@ -72,9 +72,33 @@ export const processStepRunner: StepRunner = {
   }),
 }
 
+/**
+ * The shared schemes of a project or workspace, read from its `xcshareddata/xcschemes` (instant). `xcodebuild
+ * -list` resolves every Swift package first (minutes for a large app, and it once ran out of time on one), so it
+ * is only the fallback for a project without shared schemes.
+ */
+export function sharedSchemes(cwd: string, container?: string): string[] {
+  if (!container) return []
+  const dirs = [path.join(cwd, container, 'xcshareddata', 'xcschemes')]
+  // A workspace's schemes include those of the projects it references (the usual CocoaPods / RN layout).
+  if (container.endsWith('.xcworkspace')) {
+    try {
+      const data = fs.readFileSync(path.join(cwd, container, 'contents.xcworkspacedata'), 'utf8')
+      for (const match of data.matchAll(/location\s*=\s*"group:([^"]+\.xcodeproj)"/g)) dirs.push(path.join(cwd, match[1]!, 'xcshareddata', 'xcschemes'))
+    } catch { /* no workspace data */ }
+  }
+  const names: string[] = []
+  for (const dir of dirs) {
+    try { for (const file of fs.readdirSync(dir)) if (file.endsWith('.xcscheme')) names.push(file.slice(0, -'.xcscheme'.length)) } catch { /* none */ }
+  }
+  return [...new Set(names)]
+}
+
 const listSchemes = (cwd: string, container?: string) => new Promise<string[]>((resolve) => {
+  const shared = sharedSchemes(cwd, container)
+  if (shared.length) { resolve(shared); return }
   const args = ['-list', '-json', ...(container ? [container.endsWith('.xcworkspace') ? '-workspace' : '-project', container] : [])]
-  execFile('xcodebuild', args, { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+  execFile('xcodebuild', args, { cwd, timeout: 600_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
     if (err) return resolve([])
     try {
       const parsed = JSON.parse(stdout) as { workspace?: { schemes?: string[] }; project?: { schemes?: string[] } }
@@ -83,10 +107,11 @@ const listSchemes = (cwd: string, container?: string) => new Promise<string[]>((
   })
 })
 
-export type BuildOutcome =
+export type BuildOutcome = (
   | { outcome: 'built'; artifacts: Array<{ platform: MobilePlatform; path: string }> }
   | { outcome: 'none'; detail: string }
   | { outcome: 'failed'; detail: string; command?: string; tail?: string }
+) & { timings?: Record<string, number> }
 
 const STEP_TIMEOUT_MS = 30 * 60_000
 
@@ -131,14 +156,84 @@ export function removeLegacyBuildOutput(targetPath: string): void {
   try { fs.rmSync(path.join(targetPath, LEGACY_MOBILE_BUILD_DIR), { recursive: true, force: true }) } catch { /* best effort */ }
 }
 
-export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd: string, container?: string) => Promise<string[]>; files?: (root: string) => ProjectFiles; android?: () => AndroidToolchain; buildRoot?: string } = {}) {
+/**
+ * Config files a project keeps out of git and ships as a template (`Foo.xcconfig.template`, `.example`,
+ * `.sample`): its README asks to copy the template before building (Ice Cubes). Copied when the file is
+ * missing and git ignores it, so the copy never shows as a change. Returns the files created.
+ */
+export function provideConfigFromTemplates(root: string, ignored: (file: string) => boolean): string[] {
+  const created: string[] = []
+  let entries: string[] = []
+  try { entries = fs.readdirSync(root) } catch { return created }
+  for (const entry of entries) {
+    const match = /^(.+\.xcconfig)\.(template|example|sample)$/.exec(entry)
+    if (!match) continue
+    const target = path.join(root, match[1]!)
+    if (fs.existsSync(target) || !ignored(target)) continue
+    fs.copyFileSync(path.join(root, entry), target)
+    created.push(match[1]!)
+  }
+  return created
+}
+
+const gitIgnores = (file: string): boolean => {
+  try { execFileSync('git', ['check-ignore', '-q', file], { cwd: path.dirname(file), stdio: 'ignore' }); return true } catch { return false }
+}
+
+/** What an Xcode failure means for the person, when it is one they fix outside the code. */
+export function xcodeFailureHint(tail: string): string | null {
+  const watch = /embedded Apple Watch app\. watchOS ([\d.]+) must be installed/.exec(tail)
+  if (watch) return `This app embeds an Apple Watch app, which needs the watchOS ${watch[1]} platform in Xcode. Install it (Xcode ▸ Settings ▸ Components, or run \`xcodebuild -downloadPlatform watchOS\`) and run the test again.`
+  const platform = /(iOS|tvOS|visionOS) ([\d.]+) is not installed/.exec(tail)
+  if (platform) return `Xcode needs the ${platform[1]} ${platform[2]} platform. Install it (Xcode ▸ Settings ▸ Components, or run \`xcodebuild -downloadPlatform ${platform[1]}\`) and run the test again.`
+  return null
+}
+
+/** The flavor last built per Android module (a later build assembles only that variant). */
+function variantMemory(buildRoot: string) {
+  const file = path.join(buildRoot, 'android-variants.json')
+  const read = (): Record<string, string | null> => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string | null> } catch { return {} } }
+  return {
+    get: (key: string): string | null | undefined => read()[key],
+    set: (key: string, flavor: string | null) => {
+      try { fs.mkdirSync(buildRoot, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ ...read(), [key]: flavor })) } catch { /* best effort */ }
+    },
+  }
+}
+
+const listFiles = (dir: string, prefix = ''): string[] => {
+  let out: string[] = []
+  let entries: fs.Dirent[] = []
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return out }
+  for (const entry of entries) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) out = out.concat(listFiles(path.join(dir, entry.name), rel))
+    else out.push(rel)
+  }
+  return out
+}
+
+export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd: string, container?: string) => Promise<string[]>; files?: (root: string) => ProjectFiles; android?: () => AndroidToolchain; buildRoot?: string; ignored?: (file: string) => boolean } = {}) {
   const runner = deps.runner ?? processStepRunner
   const schemes = deps.schemes ?? listSchemes
   const filesAt = deps.files ?? projectFilesAt
   const androidToolchain = deps.android ?? localAndroidToolchain
   const buildRoot = deps.buildRoot ?? defaultBuildRoot()
+  const ignored = deps.ignored ?? gitIgnores
+  const variants = variantMemory(buildRoot)
   /** `onProcess`: the PID of each build step as it starts (a mission's Processes shows it). */
   return async function build(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
+    const timings: Record<string, number> = {}
+    const outcome = await buildTimed(targetPath, platforms, log, timings, onProcess)
+    return { ...outcome, timings }
+  }
+
+  async function buildTimed(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, timings: Record<string, number>, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
+    /** Milliseconds per build phase (`ios.schemes`, `ios.xcodebuild`, `android.gradlew`…), for the run's record. */
+    const timed = async <T>(phase: string, work: () => Promise<T>): Promise<T> => {
+      const start = Date.now()
+      try { return await work() } finally { timings[phase] = (timings[phase] ?? 0) + (Date.now() - start) }
+    }
     const apps = detectMobileApps(filesAt(targetPath))
     const wanted = platforms.map((platform) => apps.find((app) => app.platform === platform)).filter((app): app is MobileApp => Boolean(app))
     if (!wanted.length) return { outcome: 'none', detail: `This project has no ${platforms.join(' or ')} app Specrails can build.` }
@@ -156,7 +251,7 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
       }
       let scheme: string | undefined
       if (app.platform === 'ios' && app.stack !== 'flutter') {
-        const listed = await schemes(path.join(targetPath, app.root), app.xcodeContainer)
+        const listed = await timed(`${app.platform}.schemes`, () => schemes(path.join(targetPath, app.root), app.xcodeContainer))
         scheme = chooseScheme(listed, app.xcodeContainer) ?? undefined
         if (!scheme) return { outcome: 'failed', detail: `No buildable scheme found in ${app.xcodeContainer ?? app.root}. Share the app scheme in Xcode (Manage Schemes ▸ Shared).` }
       }
@@ -169,18 +264,47 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
         }
         env = androidBuildEnvironment(process.env, toolchain)
       }
-      const plan = buildPlan(app, { scheme, derivedDataPath: derivedDataFor(buildRoot, targetPath) })
+      if (app.platform === 'ios') {
+        for (const file of provideConfigFromTemplates(path.join(targetPath, app.root), ignored)) log(`Created ${file} from its template (git ignores it; the project's README asks for it).`)
+      }
+      const gradle = app.platform === 'android' && app.stack !== 'flutter'
+      const variantKey = gradle ? `${fs.existsSync(targetPath) ? fs.realpathSync(targetPath) : targetPath}#${app.root}:${app.gradleModule ?? 'app'}` : ''
+      let flavor = gradle ? variants.get(variantKey) : undefined
+      const runPlan = async (chosen: string | null | undefined) => {
+        const plan = buildPlan(app, { scheme, derivedDataPath: derivedDataFor(buildRoot, targetPath), flavor: chosen })
+        for (const step of plan.steps) {
+          log(`$ ${step.join(' ')}`)
+          const result = await timed(`${app.platform}.${path.basename(step[0]!)}`, () => runner.run(step, path.join(targetPath, plan.cwd), (line) => log(`  ${line}`), STEP_TIMEOUT_MS, env, onProcess))
+          if (result.code !== 0) return { plan, failure: { step, result } }
+        }
+        return { plan, failure: null }
+      }
       log(`Building the ${app.platform === 'ios' ? 'iOS' : 'Android'} app (${app.stack})…`)
-      for (const step of plan.steps) {
-        log(`$ ${step.join(' ')}`)
-        const result = await runner.run(step, path.join(targetPath, plan.cwd), (line) => log(`  ${line}`), STEP_TIMEOUT_MS, env, onProcess)
-        if (result.code !== 0) return { outcome: 'failed', detail: `${step[0]} exited with ${result.code ?? 'no code'} while building the ${app.platform} app.`, command: step.join(' '), tail: result.tail }
+      let { plan, failure } = await runPlan(flavor)
+      // A remembered variant that no longer exists: build every variant once, as the first time.
+      if (failure && flavor && /Task '.*assemble.*' not found|Cannot locate tasks/.test(failure.result.tail)) {
+        flavor = null
+        ;({ plan, failure } = await runPlan(null))
+      }
+      if (failure) {
+        const hint = app.platform === 'ios' ? xcodeFailureHint(failure.result.tail) : null
+        return { outcome: 'failed', detail: hint ?? `${failure.step[0]} exited with ${failure.result.code ?? 'no code'} while building the ${app.platform} app.`, command: failure.step.join(' '), tail: failure.result.tail }
       }
       const dir = path.resolve(targetPath, plan.artifactDir)
-      const artifact = pickArtifact(fs.existsSync(dir) ? fs.readdirSync(dir) : [], plan.artifactExtension)
-      if (!artifact) return { outcome: 'failed', detail: `The build finished but no ${plan.artifactExtension} was found in ${plan.artifactDir}.` }
-      artifacts.push({ platform: app.platform, path: path.join(dir, artifact) })
-      log(`Built ${artifact}.`)
+      let artifactPath: string | null = null
+      if (gradle) {
+        const apk = pickDebugApk(listFiles(dir), flavor)
+        if (apk) {
+          artifactPath = path.join(dir, apk.path)
+          if (apk.flavor !== (flavor ?? null)) variants.set(variantKey, apk.flavor)
+        }
+      } else {
+        const artifact = pickArtifact(fs.existsSync(dir) ? fs.readdirSync(dir) : [], plan.artifactExtension)
+        if (artifact) artifactPath = path.join(dir, artifact)
+      }
+      if (!artifactPath) return { outcome: 'failed', detail: `The build finished but no ${plan.artifactExtension} was found in ${plan.artifactDir}.` }
+      artifacts.push({ platform: app.platform, path: artifactPath })
+      log(`Built ${path.basename(artifactPath)}.`)
     }
     return { outcome: 'built', artifacts }
   }

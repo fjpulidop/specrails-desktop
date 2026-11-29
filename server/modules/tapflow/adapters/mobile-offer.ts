@@ -73,6 +73,9 @@ export interface MobileOfferEnv {
   serviceLog?: () => string | null
   /** Releases a device: shut down after the grace period (as when its window closes), or now. */
   releaseDevice?: (target: { deviceId: string; sessionId: string; buildId: number; platform: MobilePlatform; name: string }, now: boolean) => Promise<void> | void
+  /** How long a test waits for the previous run of its working copy to let go of it (tests shorten it). */
+  claimWaitMs?: number
+  claimRetryMs?: number
 }
 
 /** The device a run put the app on (the first, or the one of `platform`), as a device window target. */
@@ -314,14 +317,36 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
   const effort = defaults?.pipelineEffort && isReasoningEffortValidForModel(adapter, model, defaults.pipelineEffort) ? defaults.pipelineEffort as ReasoningEffort : undefined
   // The built-in as the person edited and published it in Loops (its contract is checked on publish).
   const resolved = resolveBuiltinLoop(c.desktopDb, MOBILE_TEST_LOOP_ID, capabilities)
-  c.loopRunManager.run({
+  const loopRequest = {
     runId, loopId: MOBILE_TEST_LOOP_ID, loopName: resolved?.name ?? 'Test in Mobile Device', graph: resolved?.graph ?? mobileTestGraph(), projectId: c.project.id,
     repositoryId: repository.id, cwd: target.path, repoDir: target.path,
     railIndex: null, ticketId: null, spec: undefined,
     constants: loadConstantMap(c.desktopDb), provider, model, ...(effort ? { effort } : {}),
-  })
+  }
+  // The previous test of this working copy reports "launched" while its loop is still closing, and only one
+  // run may hold a working copy: "test again" right away waits for it instead of failing. Nothing started
+  // when the claim is refused, so trying again is safe.
+  const launch = async (): Promise<Awaited<ReturnType<typeof c.loopRunManager.run>>> => {
+    const until = Date.now() + (env.claimWaitMs ?? 90_000)
+    for (;;) {
+      try { return await c.loopRunManager.run(loopRequest) } catch (error) {
+        if (!/runtime_run_active/.test(String((error as Error)?.message)) || Date.now() >= until) throw error
+        await new Promise((resolve) => setTimeout(resolve, env.claimRetryMs ?? 2_000))
+      }
+    }
+  }
+  launch()
     .then((result) => c.onLoopRunFinished(result.runId, result.outcome, result.stallReason ? { stallReason: result.stallReason } : undefined))
-    .catch((error) => { console.error('[tapflow] mobile test run failed:', error); c.onLoopRunFinished(runId, 'failed') })
+    .catch((error) => {
+      console.error('[tapflow] mobile test run failed:', error)
+      const message = String((error as Error)?.message ?? '')
+      if (store.get(runId)?.state === 'running') {
+        store.finish(runId, 'failed', { detail: /runtime_run_active/.test(message)
+          ? 'Another run is still using this working copy. Run the test again when it ends.'
+          : `The mobile test could not start: ${message.replace(/^\w+:\s*/, '')}` })
+      }
+      c.onLoopRunFinished(runId, 'failed')
+    })
     .finally(() => {
       // A run that ended before its build or delivery settled it (refused at start, cancelled, crashed) is failed
       // with the loop's own reason, never left running.
@@ -352,6 +377,8 @@ export function mobileTestRunView(c: Pick<ProjectContext, 'db'>, runId: string) 
     ...(typeof result.summary === 'string' ? { summary: result.summary } : {}),
     ...(typeof result.detail === 'string' ? { detail: result.detail } : {}),
     ...(typeof result.command === 'string' ? { command: result.command } : {}),
+    // Milliseconds per phase (build.*, deliver.<platform>.*): where the time went.
+    ...(result.timings && typeof result.timings === 'object' ? { timings: result.timings as Record<string, number> } : {}),
     devices: Array.isArray(result.devices) ? (result.devices as Array<Record<string, unknown>>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId })) : [],
   }
 }

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1991 source/build files. Nearby tests are linked where names
+Includes 1992 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1453,6 +1453,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## scripts/benchmark
 
 - [index.mjs](../../scripts/benchmark/index.mjs)
+- [mobile.mjs](../../scripts/benchmark/mobile.mjs)
 - [speed-compare.mjs](../../scripts/benchmark/speed-compare.mjs)
 
 ## scripts/benchmark/lib

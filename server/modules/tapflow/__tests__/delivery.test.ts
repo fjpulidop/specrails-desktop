@@ -37,7 +37,9 @@ describe('tapflow delivery', () => {
   it('zips the .app, uploads it, boots a stock phone, installs, launches and disconnects', async () => {
     const h = setup()
     const result = await h.deliver({ artifactPath: h.app, platform: 'ios', log })
-    expect(result).toEqual({ outcome: 'launched', device: { id: 'U1', name: 'iPhone 17', platform: 'ios' }, buildId: 7, sessionId: 'S1', watchUrl: 'http://127.0.0.1:4310/automation/sessions/S1' })
+    expect(result).toEqual({ outcome: 'launched', device: { id: 'U1', name: 'iPhone 17', platform: 'ios' }, buildId: 7, sessionId: 'S1', watchUrl: 'http://127.0.0.1:4310/automation/sessions/S1', timings: expect.any(Object) })
+    // Each phase is timed for the run's record (a benchmark reads them).
+    expect(Object.keys(result.timings!).sort()).toEqual(['boot', 'connect', 'disconnect', 'install', 'launch', 'list', 'tools', 'upload', 'zip'])
     expect(h.zipApp).toHaveBeenCalledWith(h.app, `${h.app}.zip`)
     expect(h.upload).toHaveBeenCalledWith(4310, 'tflw_pat_x', `${h.app}.zip`)
     expect(h.calls.map(([name]) => name)).toEqual(['list_devices', 'connect_device', 'boot_device', 'install_app', 'launch_app', 'disconnect_device'])
@@ -59,7 +61,7 @@ describe('tapflow delivery', () => {
 
   it('always disconnects, also when the install fails', async () => {
     const h = setup({ failOn: { install_app: 'install_app failed: bad bundle' } })
-    expect(await h.deliver({ artifactPath: h.app, platform: 'ios', log })).toEqual({ outcome: 'failed', detail: 'Tapflow could not install the build: install_app failed: bad bundle' })
+    expect(await h.deliver({ artifactPath: h.app, platform: 'ios', log })).toMatchObject({ outcome: 'failed', detail: 'Tapflow could not install the build: install_app failed: bad bundle' })
     expect(h.calls.at(-1)?.[0]).toBe('disconnect_device')
   })
 

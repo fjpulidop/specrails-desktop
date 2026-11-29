@@ -217,7 +217,7 @@ export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId:
   return createMobileTestHandlers({
     store: createMobileRunsStore(db),
     build: createMobileBuilder(),
-    deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering }),
+    deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) }),
     onFinished,
     watch: { line: mobileRunLine, pid: mobileRunPid },
   })

@@ -24,8 +24,18 @@ const platformName = (platform: MobilePlatform) => (platform === 'ios' ? 'iOS' :
 
 export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'mobile.build' | 'tapflow.deliver', HostTaskHandler> {
   const { store } = deps
+  /** Phase times of each run (build, then delivery per platform), recorded with its result. */
+  const timings = new Map<string, Record<string, number>>()
+  const addTimings = (runId: string, prefix: string, phases: Record<string, number> | undefined) => {
+    if (!phases) return
+    const all = timings.get(runId) ?? {}
+    for (const [phase, ms] of Object.entries(phases)) all[`${prefix}${phase}`] = (all[`${prefix}${phase}`] ?? 0) + ms
+    timings.set(runId, all)
+  }
   const finish = (runId: string, state: 'launched' | 'failed', result: Record<string, unknown>) => {
-    store.finish(runId, state, result)
+    const recorded = timings.get(runId)
+    timings.delete(runId)
+    store.finish(runId, state, recorded ? { ...result, timings: recorded } : result)
     try { deps.onFinished?.(runId) } catch { /* the card is advisory */ }
   }
 
@@ -39,6 +49,7 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
       if (!run) return { outcome: 'error', output: { detail: 'This run has no mobile test target; start it from the Test in Mobile Device offer or Loops.' } }
       const outcome = await deps.build(run.targetPath, run.platforms, log, (pid) => deps.watch?.pid(runId, pid))
       deps.watch?.pid(runId, 0)
+      addTimings(runId, 'build.', outcome.timings)
       if (outcome.outcome === 'built') {
         store.setArtifacts(runId, outcome.artifacts)
         return { outcome: 'built', output: { artifacts: outcome.artifacts.map((artifact) => ({ platform: artifact.platform, file: artifact.path.split('/').pop() })) } }
@@ -64,6 +75,7 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
         } catch (err) {
           outcome = { outcome: 'failed', detail: (err as Error).message }
         }
+        addTimings(runId, `deliver.${artifact.platform}.`, outcome.timings)
         if (outcome.outcome !== 'launched') {
           const output = { detail: `${platformName(artifact.platform)}: ${outcome.detail}`, devices }
           finish(runId, 'failed', output)
