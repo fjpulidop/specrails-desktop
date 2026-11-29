@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2003 source/build files. Nearby tests are linked where names
+Includes 2008 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -772,6 +772,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionWindowBindings.tsx](../../client/src/features/missions/components/MissionWindowBindings.tsx) · [test](../../client/src/features/missions/components/MissionWindowBindings.test.tsx)
 - [MissionWindowSurface.tsx](../../client/src/features/missions/components/MissionWindowSurface.tsx)
 - [MobileAppLogsDialog.tsx](../../client/src/features/missions/components/MobileAppLogsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileAppLogsDialog.test.tsx)
+- [MobileLiveReloadRows.tsx](../../client/src/features/missions/components/MobileLiveReloadRows.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileLiveReloadRows.test.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)
 - [agent-intent-draft.ts](../../client/src/features/missions/components/agent-intent-draft.ts)
@@ -885,6 +886,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-app-logs.ts](../../client/src/features/missions/lib/mobile-app-logs.ts) · [test](../../client/src/features/missions/lib/__tests__/mobile-app-logs.test.ts)
 - [mobile-app-tests.ts](../../client/src/features/missions/lib/mobile-app-tests.ts)
 - [mobile-flows-api.ts](../../client/src/features/missions/lib/mobile-flows-api.ts)
+- [mobile-live-reload.ts](../../client/src/features/missions/lib/mobile-live-reload.ts)
 - [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
 - [run-command.ts](../../client/src/features/missions/lib/run-command.ts) · [test](../../client/src/features/missions/lib/__tests__/run-command.test.ts)
@@ -2568,6 +2570,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [domain.ts](../../server/modules/tapflow/domain.ts) · [test](../../server/modules/tapflow/__tests__/domain.test.ts)
 - [flows.ts](../../server/modules/tapflow/flows.ts) · [test](../../server/modules/tapflow/__tests__/flows.test.ts)
 - [index.ts](../../server/modules/tapflow/index.ts)
+- [live-reload.ts](../../server/modules/tapflow/live-reload.ts) · [test](../../server/modules/tapflow/__tests__/live-reload.test.ts)
 - [mobile-project.ts](../../server/modules/tapflow/mobile-project.ts) · [test](../../server/modules/tapflow/__tests__/mobile-project.test.ts)
 - [runtime.ts](../../server/modules/tapflow/runtime.ts)
 
@@ -2583,6 +2586,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [footprint.ts](../../server/modules/tapflow/adapters/footprint.ts)
 - [http.ts](../../server/modules/tapflow/adapters/http.ts)
 - [js-dev-server.ts](../../server/modules/tapflow/adapters/js-dev-server.ts)
+- [live-reload-service.ts](../../server/modules/tapflow/adapters/live-reload-service.ts)
+- [live-reload.ts](../../server/modules/tapflow/adapters/live-reload.ts)
 - [mobile-build.ts](../../server/modules/tapflow/adapters/mobile-build.ts)
 - [mobile-handlers.ts](../../server/modules/tapflow/adapters/mobile-handlers.ts)
 - [mobile-offer.ts](../../server/modules/tapflow/adapters/mobile-offer.ts)

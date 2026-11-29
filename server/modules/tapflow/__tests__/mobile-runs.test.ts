@@ -49,7 +49,7 @@ describe('mobile builder', () => {
     const result = await createMobileBuilder({ runner, schemes: async () => ['ShopTests', 'Shop'], buildRoot })(repo, ['ios'], () => {})
     const derived = argv[0]![argv[0]!.indexOf('-derivedDataPath') + 1]!
     expect(derived.startsWith(buildRoot)).toBe(true)
-    expect(result).toEqual({ outcome: 'built', artifacts: [{ platform: 'ios', path: path.join(derived, 'Build/Products/Debug-iphonesimulator/Shop.app') }], timings: { 'ios.schemes': expect.any(Number), 'ios.xcodebuild': expect.any(Number) } })
+    expect(result).toEqual({ outcome: 'built', artifacts: [{ platform: 'ios', path: path.join(derived, 'Build/Products/Debug-iphonesimulator/Shop.app'), source: { stack: 'xcode', root: repo } }], timings: { 'ios.schemes': expect.any(Number), 'ios.xcodebuild': expect.any(Number) } })
     expect(argv[0]).toEqual(expect.arrayContaining(['-scheme', 'Shop']))
     expect(fs.existsSync(path.join(repo, '.specrails/mobile-build'))).toBe(false)
     expect(fs.existsSync(stale)).toBe(false)

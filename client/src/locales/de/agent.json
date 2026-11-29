@@ -1873,5 +1873,25 @@
     "rerun": "Erneut ausführen",
     "run": "Tests ausführen",
     "runFailed": "Die Tests konnten nicht starten."
+  },
+  "liveReload": {
+    "failed": "Die Änderungen konnten nicht angewendet werden.",
+    "mode": {
+      "fast-refresh": "Fast Refresh",
+      "hot-reload": "Hot Reload",
+      "rebuild": "Neu bauen und starten"
+    },
+    "connecting": "verbinde mit der App…",
+    "applying": "wird angewendet…",
+    "unavailable": "nicht verfügbar",
+    "onSave": "gespeicherte Dateien werden automatisch angewendet",
+    "onRequest": "inkrementeller Build, gleiches Gerät",
+    "apply": "Änderungen anwenden",
+    "rebuild": "Neu bauen",
+    "restart": "Hot Restart",
+    "restartHint": "Startet den Dart-Code der App neu (setzt ihren Zustand zurück): für Änderungen, die Hot Reload nicht übernimmt",
+    "lastSaved": "Beim Speichern: {{summary}} ({{duration}})",
+    "lastApplied": "Angewendet: {{summary}} ({{duration}})",
+    "lastFailed": "Nicht angewendet: {{summary}}"
   }
 }

@@ -27,7 +27,9 @@ describe('Metro for React Native and Expo apps', () => {
     const h = harness()
     const lines: string[] = []
     expect(await h.servers.ensure('/repo', 'expo', (line) => lines.push(line))).toEqual({ port: 8081, started: true })
-    expect(h.spawned[0]).toMatchObject({ command: 'npx', args: ['expo', 'start', '--port', '8081'], cwd: '/repo', env: expect.objectContaining({ CI: '1' }) })
+    expect(h.spawned[0]).toMatchObject({ command: 'npx', args: ['expo', 'start', '--port', '8081'], cwd: '/repo', env: expect.objectContaining({ BROWSER: 'none' }) })
+    // Never CI mode: Metro and Expo stop watching files there, and Fast Refresh with them.
+    expect(h.spawned[0]!.env.CI).toBeUndefined()
     expect(lines.at(-1)).toBe('Metro is ready on port 8081.')
     expect(await h.servers.ensure('/repo', 'expo', () => {})).toEqual({ port: 8081, started: false })
     expect(h.spawned).toHaveLength(1)

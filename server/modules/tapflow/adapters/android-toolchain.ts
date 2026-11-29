@@ -18,6 +18,20 @@ export function adbPath(): string {
   return sdk ? path.join(sdk, 'platform-tools', 'adb') : 'adb'
 }
 
+/** The `aapt2` of the newest build-tools, to read an APK's package name. */
+export function aapt2Path(): string | null {
+  const sdk = findAndroidSdk()
+  if (!sdk) return null
+  try {
+    const versions = fs.readdirSync(path.join(sdk, 'build-tools')).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+    for (const version of versions) {
+      const tool = path.join(sdk, 'build-tools', version, 'aapt2')
+      if (fs.existsSync(tool)) return tool
+    }
+  } catch { /* no build-tools */ }
+  return null
+}
+
 export function findGradleJdk(): string | null {
   try {
     const home = execFileSync('/usr/libexec/java_home', ['-v', '17+'], { timeout: 5_000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()

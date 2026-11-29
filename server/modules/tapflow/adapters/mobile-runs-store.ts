@@ -1,6 +1,6 @@
 /** `mobile_test_runs` (project database, migrations 98-100): the target and outcome of each Test in Mobile Device run. */
 import type { DbInstance } from '../../../db'
-import type { MobilePlatform } from '../mobile-project'
+import type { MobilePlatform, MobileStack } from '../mobile-project'
 
 export interface MobileTestRun {
   runId: string
@@ -13,7 +13,7 @@ export interface MobileTestRun {
   conversationId: string | null
   state: 'running' | 'launched' | 'failed'
   /** `js`: a React Native or Expo app's JavaScript (Metro serves it). */
-  artifacts: Array<{ platform: MobilePlatform; path: string; js?: { stack: 'expo' | 'react-native'; root: string } }>
+  artifacts: Array<{ platform: MobilePlatform; path: string; js?: { stack: 'expo' | 'react-native'; root: string }; source?: { stack: MobileStack; root: string } }>
   result: Record<string, unknown> | null
   /** The device chosen per platform (Tapflow device id); absent = Tapflow picks. */
   devices: Partial<Record<MobilePlatform, string>>

@@ -19,6 +19,22 @@ export interface JsDevServerDeps {
   readyTimeoutMs?: number
   pollMs?: number
   maxIdleMs?: number
+  reload?: (port: number) => Promise<boolean>
+}
+
+function metroBroadcastReload(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false
+    const done = (ok: boolean) => { if (!settled) { settled = true; clearTimeout(timer); try { socket.close() } catch { /* closed */ } resolve(ok) } }
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/message`)
+    const timer = setTimeout(() => done(false), 5_000)
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({ version: 2, method: 'reload' }))
+      // The broadcast has no answer: give it a moment to leave before closing.
+      setTimeout(() => done(true), 150)
+    })
+    socket.addEventListener('error', () => done(false))
+  })
 }
 
 async function metroStatus(port: number): Promise<string | null> {
@@ -67,7 +83,10 @@ export function createJsDevServers(deps: JsDevServerDeps = {}) {
       }
       const [command, ...args] = metroCommand(stack, METRO_PORT)
       log(`Starting Metro for the app's JavaScript (${[command, ...args].join(' ')})…`)
-      const child = spawnImpl(command!, args, { cwd: root, env: { ...process.env, CI: '1', EXPO_NO_TELEMETRY: '1', BROWSER: 'none' } })
+      // Never CI: Metro (and Expo) stop watching files in CI mode, and Fast Refresh with them. No TTY (stdin ignored)
+      // already keeps it from prompting.
+      const { CI: _ci, ...env } = process.env
+      const child = spawnImpl(command!, args, { cwd: root, env: { ...env, EXPO_NO_TELEMETRY: '1', BROWSER: 'none' } })
       current = { root, child, lastUsed: now() }
       const deadline = now() + (deps.readyTimeoutMs ?? 90_000)
       while (now() < deadline) {
@@ -80,6 +99,11 @@ export function createJsDevServers(deps: JsDevServerDeps = {}) {
       return null
     },
     stop,
+    /**
+     * Reloads the apps connected to Metro (what pressing "r" in its terminal does: a `reload` broadcast on its
+     * `/message` socket, the same for React Native's CLI and Expo's). False when Metro did not take it.
+     */
+    reload: (): Promise<boolean> => (deps.reload ?? metroBroadcastReload)(METRO_PORT),
     /** The working copy whose Metro runs (tests, Resources). */
     running: () => (current && current.child.exitCode === null ? { root: current.root, pid: current.child.pid ?? 0 } : null),
   }

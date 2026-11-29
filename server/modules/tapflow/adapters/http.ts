@@ -11,6 +11,7 @@ import { dismissMobileTestOffer, mobileTestOptions, mobileTestRunView, runDevice
 import { validDeviceTarget, type createDeviceWindows } from './device-window'
 import { appLogPageRequest, type AppLogsService } from './app-logs-service'
 import type { MobileTestsService } from './mobile-tests-service'
+import type { LiveReloadService } from './live-reload-service'
 
 export function registerTapflowRoutes(router: Router, tapflow: TapflowPlugin, deviceWindows?: () => ReturnType<typeof createDeviceWindows>): void {
   // Device windows: a single-use link the native window opens (signed in to Tapflow), and release on close.
@@ -106,11 +107,27 @@ function registerAppTestRoutes(router: Router, ctx: (req: Request) => ProjectCon
   })
 }
 
-export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService, logs?: () => AppLogsService, tests?: MobileTestsService): void {
+/** Live reload (OpenSpec change `add-mobile-live-reload`): a run's devices' reload state, and applying the code. */
+function registerLiveReloadRoutes(router: Router, ctx: (req: Request) => ProjectContext, reload: LiveReloadService): void {
+  router.get('/runs/:runId/reload', (req: Request, res: Response) => {
+    const views = reload.views(ctx(req), String(req.params.runId))
+    if (!views) { res.status(404).json({ error: 'Mobile test run not found' }); return }
+    res.json({ devices: views })
+  })
+  router.post('/runs/:runId/reload', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { platform?: unknown; full?: unknown }
+    const result = await reload.reload(ctx(req), { runId: String(req.params.runId), ...(body.platform === 'ios' || body.platform === 'android' ? { platform: body.platform } : {}), full: body.full === true })
+    if (!result.ok) { res.status(result.status).json({ error: result.error, code: result.code }); return }
+    res.json({ outcome: result.outcome, device: result.view })
+  })
+}
+
+export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService, logs?: () => AppLogsService, tests?: MobileTestsService, reload?: LiveReloadService): void {
   const ctx = (req: Request) => (req as Request & { projectCtx?: ProjectContext }).projectCtx!
   if (flows) registerFlowRoutes(router, ctx, flows)
   if (logs) registerAppLogRoutes(router, ctx, logs)
   if (tests) registerAppTestRoutes(router, ctx, tests)
+  if (reload) registerLiveReloadRoutes(router, ctx, reload)
   router.post('/start', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { deliveryId?: unknown; target?: unknown; platforms?: unknown; devices?: unknown; conversationId?: unknown }
     const target = parseTarget(body.target, body.deliveryId)

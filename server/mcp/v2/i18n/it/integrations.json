@@ -88,5 +88,7 @@
   "summary.mobile_logs": "{{app}} su {{device}}: {{errors}} errori{{crash}}",
   "summary.mobile_logs_crashed": " · è andata in crash",
   "summary.mobile_tests_started": "Test dell'app in esecuzione; leggili con mobile_tests_status.",
-  "summary.mobile_tests_status": "Test {{state}}: {{failed}} falliti su {{total}}"
+  "summary.mobile_tests_status": "Test {{state}}: {{failed}} falliti su {{total}}",
+  "summary.mobile_reload_ok": "Applicato all'app: {{summary}} ({{ms}} ms)",
+  "summary.mobile_reload_failed": "Non applicato: {{summary}}"
 }

@@ -148,6 +148,7 @@ exports[`v1 → v2 alias bridge > snapshots the full deprecation table 1`] = `
   "specrails_background(mobile_tests) → specrails_system(background)",
   "specrails_background(mobile_status) → specrails_system(background)",
   "specrails_background(mobile_logs) → specrails_system(background)",
+  "specrails_background(mobile_reload) → specrails_system(background)",
   "specrails_background(flows) → specrails_system(background)",
   "specrails_background(flow_get) → specrails_system(background)",
   "specrails_background(flow_save) → specrails_system(background)",

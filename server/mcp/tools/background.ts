@@ -7,7 +7,7 @@ import { resolveBackgroundCwd, backgroundProcessHooks, backgroundStartBusyReason
 import { withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
-import { appLogPageRequest, appLogsService, formatAppLogEntry, mobileLogSession, mobileTests } from '../../modules/tapflow'
+import { appLogPageRequest, appLogsService, formatAppLogEntry, liveReloadService, mobileLogSession, mobileTests } from '../../modules/tapflow'
 import { mobileFlows, mobileOfferEnv, mobileTestRunView, startMobileTest } from '../../modules/tapflow'
 
 /**
@@ -20,7 +20,7 @@ const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give th
 
 const FLOW_APP_HINT = 'Started in the Intent worktree. Read specrails_background(logs) now for the listening URL or a startup failure, then give the user the appUrls as clickable links. The Intent bar shows Preview and Stop while it runs; Specrails stops it when the Intent is paused, discarded or handed off.'
 
-export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_test', 'mobile_tests', 'mobile_status', 'mobile_logs', 'flows', 'flow_get', 'flow_save', 'flow_delete', 'flows_run'] as const
+export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_test', 'mobile_tests', 'mobile_status', 'mobile_logs', 'mobile_reload', 'flows', 'flow_get', 'flow_save', 'flow_delete', 'flows_run'] as const
 
 export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   start: { required: ['command', 'confirmed'], optional: ['repositoryId', 'cwd', 'allowWhileBusy'] },
@@ -31,6 +31,7 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   mobile_tests: { optional: ['platforms', 'filter'] },
   mobile_status: { required: ['runId'] },
   mobile_logs: { optional: ['runId', 'platforms', 'filter', 'limit'] },
+  mobile_reload: { required: ['runId'], optional: ['platforms', 'filter'] },
   flows: {},
   flow_get: { required: ['flowFile'] },
   flow_save: { required: ['name', 'yaml'], optional: ['description'] },
@@ -43,6 +44,8 @@ const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.ya
 const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device); the mission shows its card and opens the device window for the person. Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. Once it runs, read specrails_background(mobile_logs) for errors or a crash. The build and Tapflow\'s log are in the mission\'s Processes.'
 
 const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (the mission shows their card). Read specrails_background(mobile_status, runId) until state is passed, failed or error; for failures, read the file:line each one names and fix the code (or the test, when the test is wrong), then run mobile_tests again. Report passed/failed per suite in one or two lines.'
+
+const RELOAD_HINT = 'Applied to the app already running on the device (no new run). React Native/Expo: Fast Refresh applies saved files by itself; Flutter: saved Dart files hot reload by themselves (filter {full: true} = hot restart, for state or initState changes); native apps: an incremental build, reinstall and relaunch. On errors, fix the file:line they name and reload again; then check the screen or the log (mobile_logs).'
 
 const LOGS_DIGEST_HINT = 'The app\'s log on the device, recorded since launch (live while the app\'s device is up). groups = errors and warnings by message (line = #N of the latest); crash = the last crash with its stack (→ = the app\'s own frames). Read lines with filter: { levels: ["error"], query (messages and tags; /pattern/ for a regular expression), scope: "all" for the system frameworks too, cursor: "before:N" / "after:N" / "around:N" }. iOS print() never reaches this log: suggest Logger/os_log.'
 const LOGS_PAGE_HINT = 'Lines: #N time level pid/tid tag message. Older: filter.cursor "before:<first #N>"; newer: "after:<last #N>"; a line\'s context: "around:<#N>" without other filters.'
@@ -88,7 +91,7 @@ function flowBackgroundException(ctx: McpToolContext, args: Record<string, unkno
   if (action === 'flow_save' || action === 'flow_delete' || action === 'flows_run') {
     try { return activeFlowWorkspace(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
   }
-  if (action === 'mobile_test' || action === 'mobile_tests' || action === 'mobile_status') {
+  if (action === 'mobile_test' || action === 'mobile_tests' || action === 'mobile_status' || action === 'mobile_reload') {
     if (action === 'mobile_test' && (args.target ?? 'mission') !== 'mission') return false
     try { return activeFlowWorkspace(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
   }
@@ -124,10 +127,11 @@ export function backgroundTool(): McpToolSpec {
       'mobile_test (write, in-app agent only: build the iOS/Android app and open it on a simulator/emulator inside Specrails through Tapflow; target "mission" = your active Intent worktree (default), "checkout", or "branch" with branch; platforms ["ios"]/["android"]/both; devices {ios?, android?}; allowed below the Autonomous level inside your active Intent; returns runId/loopRunId), ' +
       'mobile_tests (write: run the app\'s own tests — XCTest on the simulator, Gradle unit/instrumented, flutter test, Jest — in your Intent worktree, else the project; platforms; filter {scope: "unit"} for those that need no device; returns runId), ' +
       'mobile_status (read: a mobile test run\'s state, device and failure reason; with a mobile_tests runId, each suite\'s counts and failures with file:line), ' +
+      'mobile_reload (write: apply the working copy\'s code to the app a mobile_test run launched, without a new run — Fast Refresh, Flutter hot reload (filter {full: true}: hot restart), or a native incremental rebuild and relaunch; returns the outcome and compile errors), ' +
       'mobile_logs (read: the launched app\'s own log on the device and its crash: a digest by default, or lines filtered by levels/query/tag and paged with before/after/around; runId else your newest run), ' +
       'flows (read: the app flows in .tapflow/flows/ with what each does and its last result), flow_get (read), flow_save (write: create or overwrite, validated), flow_delete (write), flows_run (write: run flows on the device of the last mobile_test). Arguments per action: specrails_describe.',
     hintTier: 'read',
-    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : a.action === 'mobile_test' || a.action === 'mobile_tests' || a.action === 'flow_save' || a.action === 'flow_delete' || a.action === 'flows_run' ? 'write' : 'read'),
+    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : a.action === 'mobile_test' || a.action === 'mobile_tests' || a.action === 'mobile_reload' || a.action === 'flow_save' || a.action === 'flow_delete' || a.action === 'flows_run' ? 'write' : 'read'),
     tierException: flowBackgroundException,
     actionFields: BACKGROUND_ACTION_FIELDS,
     inputSchema: {
@@ -225,6 +229,14 @@ export function backgroundTool(): McpToolSpec {
           const view = mobileTestRunView(projectCtx, String(args.runId ?? ''))
           if (!view) throw new Error('No mobile test run with that runId in this project.')
           return view
+        }
+
+        case 'mobile_reload': {
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          const platform = Array.isArray(args.platforms) && args.platforms.length === 1 && (args.platforms[0] === 'ios' || args.platforms[0] === 'android') ? args.platforms[0] as 'ios' | 'android' : undefined
+          const result = await liveReloadService.reload(projectCtx, { runId: String(args.runId ?? ''), ...(platform ? { platform } : {}), full: (args.filter as { full?: unknown } | undefined)?.full === true })
+          if (!result.ok) throw new Error(result.error)
+          return { ...result.outcome, device: result.view ? { name: result.view.deviceName, platform: result.view.platform, mode: result.view.mode, onSave: result.view.onSave } : null, hint: RELOAD_HINT }
         }
 
         case 'mobile_logs': {

@@ -673,6 +673,20 @@ export const integrationsTool = defineTool({
         return result(out, { summary: ctx.v2.t('integrations.summary.mobile_logs', { app: String(asRecord(session.app).name ?? ''), device: String(session.deviceName ?? ''), errors: Number(asRecord(out.counts).error ?? 0) + Number(asRecord(out.counts).fault ?? 0), crash: crashed ? ctx.v2.t('integrations.summary.mobile_logs_crashed') : '' }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/entries', '/data/groups', '/data/tail', '/data/crash', '/data/session/crash') })
       },
     },
+    mobile_reload: {
+      tier: 'write',
+      required: ['ref'],
+      doc: 'Applies the working copy\'s current code to the app a launched run put on a device, without a new run (ref: the run ref). React Native/Expo: a Metro reload (saved files already apply by Fast Refresh); Flutter: hot reload (saved Dart files apply by themselves; options.full true = hot restart); native: incremental build, reinstall, relaunch. options.platform picks one of a both-platform run. Returns ok, kind, ms, summary and compile errors (file:line).',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const platform = str(options.platform)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/reload`, { ...(platform === 'ios' || platform === 'android' ? { platform } : {}), ...(options.full === true ? { full: true } : {}) }))
+        const outcome = asRecord(out.outcome)
+        const ok = outcome.ok === true
+        return result(out, { ...writeMeta(ctx.v2.t(ok ? 'integrations.summary.mobile_reload_ok' : 'integrations.summary.mobile_reload_failed', { summary: String(outcome.summary ?? ''), ms: Number(outcome.ms ?? 0) }), {}), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/outcome/summary', '/data/outcome/errors') })
+      },
+    },
     mobile_tests: {
       tier: 'write',
       doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (only the tests that need no device) | "all" (default). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',

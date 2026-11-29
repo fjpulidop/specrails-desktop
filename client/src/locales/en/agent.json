@@ -1873,5 +1873,25 @@
     "rerun": "Run again",
     "run": "Run tests",
     "runFailed": "The tests could not start."
+  },
+  "liveReload": {
+    "failed": "The changes could not be applied.",
+    "mode": {
+      "fast-refresh": "Fast Refresh",
+      "hot-reload": "Hot reload",
+      "rebuild": "Rebuild and relaunch"
+    },
+    "connecting": "connecting to the app…",
+    "applying": "applying…",
+    "unavailable": "not available",
+    "onSave": "saved files apply by themselves",
+    "onRequest": "incremental build, same device",
+    "apply": "Apply changes",
+    "rebuild": "Rebuild",
+    "restart": "Hot restart",
+    "restartHint": "Restarts the app's Dart code (resets its state): for changes a hot reload does not pick up",
+    "lastSaved": "On save: {{summary}} ({{duration}})",
+    "lastApplied": "Applied: {{summary}} ({{duration}})",
+    "lastFailed": "Not applied: {{summary}}"
   }
 }

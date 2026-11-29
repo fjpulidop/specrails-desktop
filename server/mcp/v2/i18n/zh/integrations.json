@@ -88,5 +88,7 @@
   "summary.mobile_logs": "{{device}} 上的 {{app}}：{{errors}} 个错误{{crash}}",
   "summary.mobile_logs_crashed": " · 已崩溃",
   "summary.mobile_tests_started": "正在运行应用的测试；用 mobile_tests_status 查看。",
-  "summary.mobile_tests_status": "测试 {{state}}：{{total}} 个中 {{failed}} 个失败"
+  "summary.mobile_tests_status": "测试 {{state}}：{{total}} 个中 {{failed}} 个失败",
+  "summary.mobile_reload_ok": "已应用到应用：{{summary}}（{{ms}} ms）",
+  "summary.mobile_reload_failed": "未应用：{{summary}}"
 }

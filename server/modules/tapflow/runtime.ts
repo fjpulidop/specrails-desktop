@@ -18,6 +18,8 @@ import { createMobileTestHandlers } from './adapters/mobile-handlers'
 import { createAppLogCapture, type AppLogCapture } from './adapters/app-log-capture'
 import { createAppLogsService, type AppLogsService } from './adapters/app-logs-service'
 import { createJsDevServers, type JsDevServers } from './adapters/js-dev-server'
+import { createLiveReload, type LiveReload } from './adapters/live-reload'
+import { createLiveReloadService } from './adapters/live-reload-service'
 import { createMobileTests, createMobileTestSuitesStore, type MobileTests } from './adapters/mobile-tests'
 import { createMobileTestsService } from './adapters/mobile-tests-service'
 import { adbPath } from './adapters/android-toolchain'
@@ -309,6 +311,39 @@ export function jsDevServers(): JsDevServers {
   return jsDevServersInstance
 }
 
+let liveReloadInstance: LiveReload | null = null
+/** Live reload of the apps runs launched (Fast Refresh, Flutter hot reload, native rebuild and relaunch). */
+export function liveReload(): LiveReload {
+  liveReloadInstance ??= createLiveReload({
+    logMessages: (deviceId) => {
+      const live = appLogCapture().liveOn(deviceId)
+      const session = live ? appLogCapture().read(live.sessionId) : null
+      // Only what a reload looks for (the app's VM service), newest last.
+      return session ? session.entries.filter((entry) => entry.m.includes('Dart VM service')).map((entry) => entry.m) : null
+    },
+    mark: (deviceId, text) => { appLogCapture().mark(deviceId, text) },
+    metroServes: (root) => jsDevServers().running()?.root === root,
+    metroReload: () => jsDevServers().reload(),
+    rebuild: async (target, log) => {
+      const outcome = await createMobileBuilder()(target.targetPath, [target.platform], log)
+      if (outcome.outcome !== 'built') return { ok: false, detail: outcome.detail }
+      const artifact = outcome.artifacts.find((candidate) => candidate.platform === target.platform)
+      return artifact ? { ok: true, artifactPath: artifact.path } : { ok: false, detail: 'The build produced no app for this device.' }
+    },
+    log: (deviceId, line) => {
+      const runId = liveReloadInstance?.target(deviceId)?.runId
+      if (runId) mobileRunLine(runId, line)
+    },
+    onChanged: (view) => {
+      try { appLogBroadcasts.get(view.projectId)?.({ type: 'mobile_reload.changed', projectId: view.projectId, runId: view.runId, deviceId: view.deviceId, view } as unknown as WsMessage) } catch { /* advisory */ }
+    },
+  })
+  return liveReloadInstance
+}
+
+/** Live reload for routes and MCP. */
+export const liveReloadService = createLiveReloadService(liveReload)
+
 let appLogsServiceInstance: AppLogsService | null = null
 /** Reading app log sessions (routes, MCP). */
 export function appLogsService(): AppLogsService {
@@ -323,6 +358,7 @@ export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId:
   return createMobileTestHandlers({
     appLogs: appLogCapture(),
     jsDevServers: jsDevServers(),
+    liveReload: liveReload(),
     store: createMobileRunsStore(db),
     build: createMobileBuilder(),
     deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) }),

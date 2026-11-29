@@ -19,7 +19,7 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { androidCrashFrom, androidLineIsOwn, crashReasonFromLog, iosLogPredicate, ipsReportIsFor, ipsReportPid, parseIosLogLine, parseIpsReport, parseLogcatLine, SIGNAL_ONLY, type AppCrash, type AppLogEntry, type AppLogEntryDraft } from '../app-logs'
 import type { MobilePlatform } from '../mobile-project'
-import { adbPath, findAndroidSdk } from './android-toolchain'
+import { aapt2Path, adbPath } from './android-toolchain'
 import { runningEmulators } from './delivery'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
@@ -103,20 +103,6 @@ process.once('exit', () => { for (const child of live) { try { child.kill('SIGTE
 
 /** Our `log stream` command line inside a simulator (an orphan of a server that died is recognised by it). */
 const OUR_IOS_STREAM = /log stream --style ndjson --level debug --predicate processImagePath ENDSWITH /
-
-/** The `aapt2` of the newest build-tools, to read an APK's package name. */
-function aapt2Path(): string | null {
-  const sdk = findAndroidSdk()
-  if (!sdk) return null
-  try {
-    const versions = fs.readdirSync(path.join(sdk, 'build-tools')).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
-    for (const version of versions) {
-      const tool = path.join(sdk, 'build-tools', version, 'aapt2')
-      if (fs.existsSync(tool)) return tool
-    }
-  } catch { /* no build-tools */ }
-  return null
-}
 
 interface LiveSession {
   meta: AppLogSessionMeta

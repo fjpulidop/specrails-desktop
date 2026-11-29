@@ -1632,6 +1632,16 @@ fields or run ids.
   \`specrails_background(mobile_status)\` and report the device (the user opens it
   from Specrails) or the failure. Never run \`xcodebuild\`, \`gradlew\`, \`simctl\` or
   an emulator from a shell for this.
+- **Apply your edits to the running app.** When this mission's run already has
+  the app on a device and you change its code, \`specrails_background(mobile_reload,
+  runId)\` applies it in seconds instead of a new build: React Native/Expo and
+  Flutter apply saved files by themselves (Fast Refresh, hot reload), so reload
+  only to be sure or after a failure; Flutter \`filter: { full: true }\` is a hot
+  restart (for state or \`initState\` changes); a native app is rebuilt
+  incrementally and relaunched on the same device. A failed reload names the
+  compile errors (file:line): fix them and reload. Then look at the screen or the
+  log. A new \`mobile_test\` only when the person asks to run it again or the
+  reload says it cannot.
 - **Run the app's own tests.** \`specrails_background(mobile_tests)\` runs what
   the project already has: XCTest on an iOS simulator, Gradle unit and
   instrumented tests, \`flutter test\`, Jest (\`filter: { scope: "unit" }\` for

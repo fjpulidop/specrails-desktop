@@ -15,6 +15,7 @@ import { latestReceipt, mergeTranscriptRows, patchCachedTitle } from '../../lib/
 import { describeAgentError, describeAgentErrorToast, nextQueueSeq, nextToolSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
 import { emitMobileFlowsChanged } from '../../lib/mobile-flows-api'
 import { emitAppLogsEvent } from '../../lib/mobile-app-logs'
+import { emitLiveReload, type LiveReloadDevice } from '../../lib/mobile-live-reload'
 import { railStateDiffersFromCard } from '../usePrCardResync'
 import type { AgentChatCore } from './useAgentChatCore'
 
@@ -55,6 +56,11 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
       if (msg.type === 'mobile_flows.changed') {
         const flows = raw as { projectId?: unknown; conversationId?: unknown }
         if (typeof flows.projectId === 'string') emitMobileFlowsChanged({ projectId: flows.projectId, ...(typeof flows.conversationId === 'string' ? { conversationId: flows.conversationId } : {}) })
+        return
+      }
+      if (msg.type === 'mobile_reload.changed') {
+        const view = (raw as { view?: LiveReloadDevice }).view
+        if (view && typeof view.runId === 'string' && typeof view.deviceId === 'string') emitLiveReload(view)
         return
       }
       if (typeof msg.type === 'string' && msg.type.startsWith('mobile_logs.')) {

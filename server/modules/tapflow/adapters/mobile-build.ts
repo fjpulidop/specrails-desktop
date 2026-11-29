@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import treeKill from 'tree-kill'
 import { androidBuildEnvironment } from '../domain'
-import { LEGACY_MOBILE_BUILD_DIR, REACT_NATIVE_BUNDLE_INIT, buildPlan, detectMobileApps, jsInstallCommand, podsNeedInstall, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type ProjectFiles } from '../mobile-project'
+import { LEGACY_MOBILE_BUILD_DIR, REACT_NATIVE_BUNDLE_INIT, buildPlan, detectMobileApps, jsInstallCommand, podsNeedInstall, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type MobileStack, type ProjectFiles } from '../mobile-project'
 import { findAndroidSdk, findGradleJdk } from './android-toolchain'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
@@ -158,9 +158,11 @@ const listSchemes = (cwd: string, container?: string) => new Promise<string[]>((
 
 /** A React Native or Expo app: where its JavaScript lives, for Metro. */
 export interface JsAppInfo { stack: 'expo' | 'react-native'; root: string }
+/** The app a build came from: its stack and its own directory (live reload watches and attaches there). */
+export interface BuiltAppSource { stack: MobileStack; root: string }
 
 export type BuildOutcome = (
-  | { outcome: 'built'; artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo }> }
+  | { outcome: 'built'; artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo; source?: BuiltAppSource }> }
   | { outcome: 'none'; detail: string }
   | { outcome: 'failed'; detail: string; command?: string; tail?: string }
 ) & { timings?: Record<string, number> }
@@ -437,10 +439,11 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
     const apps = detectMobileApps(filesAt(targetPath))
     const wanted = platforms.map((platform) => apps.find((app) => app.platform === platform)).filter((app): app is MobileApp => Boolean(app))
     if (!wanted.length) return { outcome: 'none', detail: `This project has no ${platforms.join(' or ')} app Specrails can build.` }
-    const artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo }> = []
+    const artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo; source?: BuiltAppSource }> = []
     let jsReady = false
     for (let app of wanted) {
       const js: JsAppInfo | undefined = app.stack === 'expo' || app.stack === 'react-native' ? { stack: app.stack, root: targetPath } : undefined
+      const source: BuiltAppSource = { stack: app.stack, root: path.join(targetPath, app.root) }
       // A JavaScript app's dependencies first: a fresh clone or an Intent worktree has no node_modules.
       if ((app.stack === 'react-native' || app.stack === 'expo') && !jsReady) {
         const failed = await timed('deps.node', () => ensureJsDependencies(targetPath, log, onProcess))
@@ -532,7 +535,7 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
         if (artifact) artifactPath = path.join(dir, artifact)
       }
       if (!artifactPath) return { outcome: 'failed', detail: `The build finished but no ${plan.artifactExtension} was found in ${plan.artifactDir}.` }
-      artifacts.push({ platform: app.platform, path: artifactPath, ...(js ? { js } : {}) })
+      artifacts.push({ platform: app.platform, path: artifactPath, ...(js ? { js } : {}), source })
       log(`Built ${path.basename(artifactPath)}.`)
     }
     return { outcome: 'built', artifacts }

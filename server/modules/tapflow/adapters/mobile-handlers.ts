@@ -8,6 +8,7 @@ import type { HostTaskHandler } from '../../agent-runtime/runtime/host-task-disp
 import type { MobilePlatform } from '../mobile-project'
 import type { AppLogCapture } from './app-log-capture'
 import type { JsDevServers } from './js-dev-server'
+import type { LiveReload } from './live-reload'
 import type { BuildOutcome } from './mobile-build'
 import type { DeliveryOutcome } from './delivery'
 import type { MobileRunsStore } from './mobile-runs-store'
@@ -23,6 +24,8 @@ export interface MobileTestHandlerDeps {
   jsDevServers?: Pick<JsDevServers, 'ensure'>
   /** Records the launched app's log (`createAppLogCapture`); absent: no app logs. */
   appLogs?: Pick<AppLogCapture, 'start'>
+  /** Follows each launched app for live reload (`createLiveReload`); absent: a new run is the only way to update it. */
+  liveReload?: Pick<LiveReload, 'follow'>
   /** Called after a run ends in a handler (the offer card follows it). */
   onFinished?: (runId: string) => void
   /** A mission watching the run (its Processes entry): each log line, and the PID at work. */
@@ -112,6 +115,11 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
         }
         devices.push({ platform: artifact.platform, name: outcome.device.name, id: outcome.device.id, buildId: outcome.buildId, sessionId: outcome.sessionId, watchUrl: outcome.watchUrl, ...(outcome.logSessionId ? { logSessionId: outcome.logSessionId } : {}) })
         log(`Running on ${outcome.device.name}.`)
+        if (deps.liveReload && artifact.source) {
+          try {
+            deps.liveReload.follow({ projectId: run.projectId, runId, platform: artifact.platform, deviceId: outcome.device.id, deviceName: outcome.device.name, stack: artifact.source.stack, targetPath: run.targetPath, appRoot: artifact.source.root, artifactPath: artifact.path })
+          } catch { /* live reload is a convenience: never fails a delivery */ }
+        }
       }
       const summary = devices.map((device) => `${platformName(device.platform)} on ${device.name}`).join(', ')
       finish(runId, 'launched', { summary, devices })

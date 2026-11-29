@@ -4342,12 +4342,28 @@
         "./app-logs-service",
         "./device-window",
         "./flows-service",
+        "./live-reload-service",
         "./mobile-offer",
         "./mobile-tests-service",
         "express"
       ],
       "adapters/js-dev-server.ts": [
         "node:child_process"
+      ],
+      "adapters/live-reload-service.ts": [
+        "../../../project-registry",
+        "../mobile-project",
+        "./live-reload",
+        "./mobile-offer"
+      ],
+      "adapters/live-reload.ts": [
+        "../live-reload",
+        "../mobile-project",
+        "./android-toolchain",
+        "./delivery",
+        "node:child_process",
+        "node:fs",
+        "node:path"
       ],
       "adapters/mobile-build.ts": [
         "../../../util/specrails-home",
@@ -4366,6 +4382,7 @@
         "./app-log-capture",
         "./delivery",
         "./js-dev-server",
+        "./live-reload",
         "./mobile-build",
         "./mobile-runs-store"
       ],
@@ -4474,6 +4491,9 @@
         "./domain",
         "./runtime"
       ],
+      "live-reload.ts": [
+        "./mobile-project"
+      ],
       "mobile-project.ts": [],
       "runtime.ts": [
         "../../db",
@@ -4491,6 +4511,8 @@
         "./adapters/flows-service",
         "./adapters/footprint",
         "./adapters/js-dev-server",
+        "./adapters/live-reload",
+        "./adapters/live-reload-service",
         "./adapters/mobile-build",
         "./adapters/mobile-handlers",
         "./adapters/mobile-offer",

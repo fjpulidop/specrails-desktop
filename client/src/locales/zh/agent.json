@@ -1873,5 +1873,25 @@
     "rerun": "重新运行",
     "run": "运行测试",
     "runFailed": "无法启动测试。"
+  },
+  "liveReload": {
+    "failed": "无法应用更改。",
+    "mode": {
+      "fast-refresh": "Fast Refresh",
+      "hot-reload": "热重载",
+      "rebuild": "重新构建并启动"
+    },
+    "connecting": "正在连接应用…",
+    "applying": "正在应用…",
+    "unavailable": "不可用",
+    "onSave": "保存的文件会自动应用",
+    "onRequest": "增量构建，同一设备",
+    "apply": "应用更改",
+    "rebuild": "重新构建",
+    "restart": "热重启",
+    "restartHint": "重启应用的 Dart 代码（重置状态）：用于热重载无法生效的更改",
+    "lastSaved": "保存时：{{summary}}（{{duration}}）",
+    "lastApplied": "已应用：{{summary}}（{{duration}}）",
+    "lastFailed": "未应用：{{summary}}"
   }
 }

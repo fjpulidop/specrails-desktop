@@ -1873,5 +1873,25 @@
     "rerun": "Executar de novo",
     "run": "Executar testes",
     "runFailed": "Não foi possível iniciar os testes."
+  },
+  "liveReload": {
+    "failed": "Não foi possível aplicar as alterações.",
+    "mode": {
+      "fast-refresh": "Fast Refresh",
+      "hot-reload": "Hot reload",
+      "rebuild": "Recompilar e reabrir"
+    },
+    "connecting": "conectando ao app…",
+    "applying": "aplicando…",
+    "unavailable": "indisponível",
+    "onSave": "arquivos salvos se aplicam sozinhos",
+    "onRequest": "build incremental, mesmo dispositivo",
+    "apply": "Aplicar alterações",
+    "rebuild": "Recompilar",
+    "restart": "Hot restart",
+    "restartHint": "Reinicia o código Dart do app (zera o estado): para mudanças que o hot reload não pega",
+    "lastSaved": "Ao salvar: {{summary}} ({{duration}})",
+    "lastApplied": "Aplicado: {{summary}} ({{duration}})",
+    "lastFailed": "Não aplicado: {{summary}}"
   }
 }

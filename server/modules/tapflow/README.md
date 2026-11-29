@@ -209,6 +209,28 @@ publishes):
   `specrails_background(mobile_tests)` read through `mobile_status`, `specrails_integrations(mobile_tests |
   mobile_tests_status)`.
 
+## Live reload (OpenSpec change `add-mobile-live-reload`)
+
+Each app a run launches is followed on its device ([adapters/live-reload.ts](adapters/live-reload.ts), pure rules in
+[live-reload.ts](live-reload.ts)) until another run takes the device; nothing is persisted (a restart forgets it):
+
+- **React Native / Expo** (`fast-refresh`): Metro serves the working copy, so a saved file applies by itself. Metro
+  is started without `CI` (in CI mode Metro and Expo stop watching files). A reload is a `{version: 2, method:
+  "reload"}` broadcast on Metro's `/message` socket.
+- **Flutter** (`hot-reload`): `flutter attach --machine --no-track-widget-creation --debug-url <url>` with the VM
+  service URL the app logged (from its app log session; `flutter build` compiles without widget-creation tracking,
+  so attach must too). `lib/**/*.dart` is watched (generated files left out, 300 ms debounce) and hot reloaded;
+  `full` is a hot restart. A relaunched app logs a new URL: the stale attach is dropped and a new one attached. A
+  compile error (`file:line:col: Error:`) or an exception printed right after the reload is a failed reload. Measured:
+  first attach ~10–25 s (syncs the sources), then reloads of 0.4–0.8 s on iOS and Android.
+- **Native** (`rebuild`): the builder's incremental build of the platform, then `simctl install` + `simctl launch
+  --terminate-running-process`, or `adb install -r` + `am start -n` of the resolved launcher activity (the emulator's
+  serial from its AVD name). Measured: 1.4 s (Android, no change) to 4.7 s (iOS, one SwiftUI edit).
+- **Surfaces**: `GET|POST /mobile-test/runs/:runId/reload` (another project's run is not found; a device a newer run
+  took is refused), WS `mobile_reload.changed`, rows under the run card
+  ([MobileLiveReloadRows](../../../client/src/features/missions/components/MobileLiveReloadRows.tsx)), a marker in the
+  app's log per reload, MCP `specrails_background(mobile_reload)` and `specrails_integrations(mobile_reload)`.
+
 ## Facts measured in the spike (2026-11-28, Apple Silicon, Xcode 26.4, Tapflow 0.33.0)
 
 - Install with the bundled Node: 5 s, 80 MB. The Node that installs runs it (`better-sqlite3` ABI).

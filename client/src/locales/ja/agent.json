@@ -1873,5 +1873,25 @@
     "rerun": "再実行",
     "run": "テストを実行",
     "runFailed": "テストを開始できませんでした。"
+  },
+  "liveReload": {
+    "failed": "変更を適用できませんでした。",
+    "mode": {
+      "fast-refresh": "Fast Refresh",
+      "hot-reload": "ホットリロード",
+      "rebuild": "再ビルドして再起動"
+    },
+    "connecting": "アプリに接続中…",
+    "applying": "適用中…",
+    "unavailable": "利用できません",
+    "onSave": "保存したファイルは自動で適用されます",
+    "onRequest": "増分ビルド、同じデバイス",
+    "apply": "変更を適用",
+    "rebuild": "再ビルド",
+    "restart": "ホットリスタート",
+    "restartHint": "アプリの Dart コードを再起動します（状態はリセット）：ホットリロードで反映されない変更向け",
+    "lastSaved": "保存時: {{summary}}（{{duration}}）",
+    "lastApplied": "適用: {{summary}}（{{duration}}）",
+    "lastFailed": "未適用: {{summary}}"
   }
 }

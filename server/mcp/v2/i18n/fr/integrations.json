@@ -88,5 +88,7 @@
   "summary.mobile_logs": "{{app}} sur {{device}} : {{errors}} erreurs{{crash}}",
   "summary.mobile_logs_crashed": " · elle a planté",
   "summary.mobile_tests_started": "Exécution des tests de l'app ; lisez-les avec mobile_tests_status.",
-  "summary.mobile_tests_status": "Tests {{state}} : {{failed}} en échec sur {{total}}"
+  "summary.mobile_tests_status": "Tests {{state}} : {{failed}} en échec sur {{total}}",
+  "summary.mobile_reload_ok": "Appliqué à l'app : {{summary}} ({{ms}} ms)",
+  "summary.mobile_reload_failed": "Non appliqué : {{summary}}"
 }

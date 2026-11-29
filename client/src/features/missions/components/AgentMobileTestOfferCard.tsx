@@ -18,6 +18,7 @@ import { API_ORIGIN } from '../../../lib/origin'
 import { openDeviceWindow } from '../lib/device-windows'
 import { APP_LOGS_EVENT, fetchAppLogSummary, type AppLogsEventDetail } from '../lib/mobile-app-logs'
 import { runAppTests } from '../lib/mobile-app-tests'
+import { MobileLiveReloadRows } from './MobileLiveReloadRows'
 
 const MobileAppLogsDialog = lazy(() =>
   import('./MobileAppLogsDialog').then((m) => ({ default: m.MobileAppLogsDialog })),
@@ -255,6 +256,7 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
               </button>
             )}
           </div>
+          {state === 'launched' && row.runId && <MobileLiveReloadRows projectId={row.projectId} runId={row.runId} />}
         </div>
       </div>
       {appLogs && (
