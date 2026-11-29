@@ -1847,7 +1847,10 @@
     "open": "Journaux de l'app",
     "openOn": "Journaux de {{device}}",
     "crashedOn": "Plantée sur {{device}}",
-    "crashedBody": "L'app a été installée et ouverte, puis elle a planté : ses journaux montrent le plantage et sa pile."
+    "crashedBody": "L'app a été installée et ouverte, puis elle a planté : ses journaux montrent le plantage et sa pile.",
+    "captureConsole": "Capturer print()",
+    "consoleCaptured": "print() et stderr sont capturés : l'app a été relancée avec sa console dirigée ici.",
+    "captureFailed": "Impossible de relancer l'app avec sa console."
   },
   "appTests": {
     "title": "Tests de l'app",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "{{count}} autres échecs dans la sortie",
     "rerun": "Relancer",
     "run": "Lancer les tests",
-    "runFailed": "Les tests n'ont pas pu démarrer."
+    "runFailed": "Les tests n'ont pas pu démarrer.",
+    "clean": "aucun problème",
+    "errorsCount_one": "{{count}} erreur",
+    "errorsCount_other": "{{count}} erreurs",
+    "warningsCount_one": "{{count}} avertissement",
+    "warningsCount_other": "{{count}} avertissements",
+    "severity": {
+      "error": "erreur",
+      "warning": "avertissement"
+    },
+    "lintPassed": "Vérifications de l'app : aucune erreur de lint",
+    "lintFailed_one": "Vérifications de l'app : {{count}} erreur de lint",
+    "lintFailed_other": "Vérifications de l'app : {{count}} erreurs de lint"
   },
   "liveReload": {
     "failed": "Les modifications n'ont pas pu être appliquées.",

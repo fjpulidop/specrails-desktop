@@ -1847,7 +1847,10 @@
     "open": "アプリのログ",
     "openOn": "{{device}} のログ",
     "crashedOn": "{{device}} でクラッシュ",
-    "crashedBody": "アプリはインストールされて起動しましたが、その後クラッシュしました。ログでクラッシュとスタックを確認できます。"
+    "crashedBody": "アプリはインストールされて起動しましたが、その後クラッシュしました。ログでクラッシュとスタックを確認できます。",
+    "captureConsole": "print() を取得",
+    "consoleCaptured": "print() と stderr を取得中：コンソールをここに向けてアプリを再起動しました。",
+    "captureFailed": "コンソール付きでアプリを再起動できませんでした。"
   },
   "appTests": {
     "title": "アプリのテスト",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "出力にさらに {{count}} 件の失敗",
     "rerun": "再実行",
     "run": "テストを実行",
-    "runFailed": "テストを開始できませんでした。"
+    "runFailed": "テストを開始できませんでした。",
+    "clean": "問題なし",
+    "errorsCount_one": "エラー {{count}} 件",
+    "errorsCount_other": "エラー {{count}} 件",
+    "warningsCount_one": "警告 {{count}} 件",
+    "warningsCount_other": "警告 {{count}} 件",
+    "severity": {
+      "error": "エラー",
+      "warning": "警告"
+    },
+    "lintPassed": "アプリのチェック：lint エラーなし",
+    "lintFailed_one": "アプリのチェック：lint エラー {{count}} 件",
+    "lintFailed_other": "アプリのチェック：lint エラー {{count}} 件"
   },
   "liveReload": {
     "failed": "変更を適用できませんでした。",

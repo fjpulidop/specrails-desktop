@@ -57,3 +57,23 @@ describe('[spec:mobile-app-tests/test-results] app tests card', () => {
     await waitFor(() => expect(posted.at(-1)).toEqual({ url: '/api/projects/p1/mobile-test/tests/run', body: { conversationId: 'c1', platforms: ['ios'] } }))
   })
 })
+
+describe('[spec:mobile-app-tests/lint-checks] linters on the card', () => {
+  it('counts lint errors and warnings apart from tests and marks each issue', () => {
+    const lint = JSON.stringify({
+      kind: 'mobile-tests', projectId: 'p1', conversationId: 'c1', runId: 'lint-1', state: 'failed', platforms: ['ios'], detail: null,
+      suites: [
+        { kind: 'swiftlint', platform: 'ios', label: 'SwiftLint', status: 'failed', total: 3, passed: 0, failed: 1, skipped: 0, durationMs: 900, detail: null, issues: { errors: 1, warnings: 2 },
+          failures: [{ name: 'force_try', message: 'Force tries should be avoided', file: 'Shop/Cart.swift', line: 52, severity: 'error' }, { name: 'line_length', message: 'Line too long', file: 'Shop/Pay.swift', line: 9, severity: 'warning' }] },
+      ],
+    })
+    render(<AgentMobileTestsCard row={parseMobileTestsRow(lint)!} />)
+    expect(screen.getByText('App checks: 1 lint error')).toBeInTheDocument()
+    const suite = screen.getByTestId('agent-mobile-tests-suite')
+    expect(suite).toHaveTextContent('1 error')
+    expect(suite).toHaveTextContent('2 warnings')
+    const issues = screen.getAllByTestId('agent-mobile-tests-failure')
+    expect(issues[0]).toHaveTextContent('errorforce_try')
+    expect(issues[1]).toHaveTextContent('warningline_length')
+  })
+})

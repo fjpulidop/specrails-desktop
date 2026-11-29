@@ -1847,7 +1847,10 @@
     "open": "应用日志",
     "openOn": "{{device}} 的日志",
     "crashedOn": "在 {{device}} 上崩溃",
-    "crashedBody": "应用已安装并打开，随后崩溃：它的日志显示了崩溃和调用栈。"
+    "crashedBody": "应用已安装并打开，随后崩溃：它的日志显示了崩溃和调用栈。",
+    "captureConsole": "捕获 print()",
+    "consoleCaptured": "正在捕获 print() 和 stderr：已将应用重新启动并把控制台输出到这里。",
+    "captureFailed": "无法带控制台重新启动应用。"
   },
   "appTests": {
     "title": "应用测试",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "输出中还有 {{count}} 个失败",
     "rerun": "重新运行",
     "run": "运行测试",
-    "runFailed": "无法启动测试。"
+    "runFailed": "无法启动测试。",
+    "clean": "没有问题",
+    "errorsCount_one": "{{count}} 个错误",
+    "errorsCount_other": "{{count}} 个错误",
+    "warningsCount_one": "{{count}} 个警告",
+    "warningsCount_other": "{{count}} 个警告",
+    "severity": {
+      "error": "错误",
+      "warning": "警告"
+    },
+    "lintPassed": "应用检查：没有 lint 错误",
+    "lintFailed_one": "应用检查：{{count}} 个 lint 错误",
+    "lintFailed_other": "应用检查：{{count}} 个 lint 错误"
   },
   "liveReload": {
     "failed": "无法应用更改。",

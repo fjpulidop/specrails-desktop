@@ -17,7 +17,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
-import { androidCrashFrom, androidLineIsOwn, crashReasonFromLog, iosLogPredicate, ipsReportIsFor, ipsReportPid, parseIosLogLine, parseIpsReport, parseLogcatLine, SIGNAL_ONLY, type AppCrash, type AppLogEntry, type AppLogEntryDraft } from '../app-logs'
+import { consoleLines, androidCrashFrom, androidLineIsOwn, crashReasonFromLog, iosLogPredicate, ipsReportIsFor, ipsReportPid, parseIosLogLine, parseIpsReport, parseLogcatLine, SIGNAL_ONLY, type AppCrash, type AppLogEntry, type AppLogEntryDraft } from '../app-logs'
 import type { MobilePlatform } from '../mobile-project'
 import { aapt2Path, adbPath } from './android-toolchain'
 import { runningEmulators } from './delivery'
@@ -45,6 +45,8 @@ export interface AppLogSessionMeta {
   crash: AppCrash | null
   /** Entries were dropped (the oldest beyond the rotation). */
   truncated: boolean
+  /** iOS: the app was relaunched with its stdout/stderr captured (print() output), from this time. */
+  consoleSince?: number | null
 }
 export interface AppLogSessionView { meta: AppLogSessionMeta; live: boolean; entries: readonly AppLogEntry[]; first: number }
 
@@ -53,6 +55,8 @@ export interface LineStream { onLine(listener: (line: string) => void): void; on
 export type AppLogEvent = { type: 'changed' | 'crash' | 'ended'; meta: AppLogSessionMeta }
 
 export interface AppLogCaptureDeps {
+  /** How often captured console files (iOS stdout/stderr) are read. */
+  consolePollMs?: number
   /** Parent of the session folders (default `<home>/.specrails/mobile-logs`). */
   root?: string
   now?: () => number
@@ -118,6 +122,8 @@ interface LiveSession {
   appPid: number | null
   /** Android: the emulator's adb serial (the app's process is sampled through it). */
   serial: string | null
+  /** iOS: the files the app's stdout/stderr go to, and how much of each was read. */
+  console: { files: { stdout: string; stderr: string }; read: { stdout: number; stderr: number }; rest: { stdout: string; stderr: string } } | null
   ending: boolean
   /** Android: a FATAL EXCEPTION seen, collected for a moment before it becomes the crash. */
   pendingCrash: number | null
@@ -386,6 +392,51 @@ export function createAppLogCapture(deps: AppLogCaptureDeps = {}) {
     }
   }
 
+  /** The session's console files (created empty: simctl appends) and the poll that reads them into entries. */
+  const consoleLaunchOf = (session: LiveSession): { args: string[]; env: Record<string, string> } => {
+    if (!session.console) {
+      const dir = dirOf(session.meta.sessionId)
+      const files = { stdout: path.join(dir, 'console.out'), stderr: path.join(dir, 'console.err') }
+      session.console = { files, read: { stdout: 0, stderr: 0 }, rest: { stdout: '', stderr: '' } }
+      const poll = setInterval(() => readConsole(session), deps.consolePollMs ?? 400)
+      poll.unref?.()
+      session.timers.push(poll)
+    }
+    for (const stream of ['stdout', 'stderr'] as const) {
+      try { fs.writeFileSync(session.console.files[stream], '', { mode: 0o600 }) } catch { /* the launch says */ }
+      session.console.read[stream] = 0
+      session.console.rest[stream] = ''
+    }
+    return { args: [`--stdout=${session.console.files.stdout}`, `--stderr=${session.console.files.stderr}`], env: { SIMCTL_CHILD_NSUnbufferedIO: 'YES' } }
+  }
+
+  const readConsole = (session: LiveSession) => {
+    const console = session.console
+    if (!console || session.ending) return
+    for (const stream of ['stdout', 'stderr'] as const) {
+      let size = 0
+      try { size = fs.statSync(console.files[stream]).size } catch { continue }
+      if (size < console.read[stream]) console.read[stream] = 0
+      if (size === console.read[stream]) continue
+      const fd = fs.openSync(console.files[stream], 'r')
+      try {
+        const length = Math.min(size - console.read[stream], 1024 * 1024)
+        const buffer = Buffer.alloc(length)
+        fs.readSync(fd, buffer, 0, length, console.read[stream])
+        console.read[stream] += length
+        const { lines, rest } = consoleLines(console.rest[stream], buffer.toString('utf8'))
+        console.rest[stream] = rest.length > 16_384 ? '' : rest
+        for (const line of lines) append(session, { t: now(), l: stream === 'stderr' ? 'notice' : 'info', tag: stream, pid: session.appPid, tid: null, m: line, own: true })
+      } finally { fs.closeSync(fd) }
+    }
+  }
+
+  const launchWithConsole = (udid: string, bundleId: string, launch: { args: string[]; env: Record<string, string> }) => new Promise<{ ok: true } | { ok: false; error: string }>((resolve) => {
+    execFile('/usr/bin/xcrun', ['simctl', 'launch', '--terminate-running-process', ...launch.args, udid, bundleId], { timeout: 60_000, env: { ...process.env, ...launch.env } }, (error, _stdout, stderr) => {
+      resolve(error ? { ok: false, error: `The relaunch failed: ${String(stderr || error.message).trim().split('\n').slice(-1)[0]}` } : { ok: true })
+    })
+  })
+
   const readMeta = (sessionId: string): AppLogSessionMeta | null => {
     if (!/^[0-9a-f-]{36}$/.test(sessionId)) return null
     try { return JSON.parse(fs.readFileSync(path.join(dirOf(sessionId), 'meta.json'), 'utf8')) as AppLogSessionMeta } catch { return null }
@@ -405,7 +456,7 @@ export function createAppLogCapture(deps: AppLogCaptureDeps = {}) {
         schemaVersion: 1, sessionId, projectId: input.projectId, runId: input.runId, platform: input.platform, deviceId: input.deviceId, deviceName: input.deviceName,
         app: { id: '', name: '' }, startedAt: now(), endedAt: null, endReason: null, crash: null, truncated: false,
       }
-      const session: LiveSession = { meta, entries: [], first: 0, next: 0, file: null, bytes: 0, streams: [], timers: [], appPid: null, serial: null, ending: false, pendingCrash: null, lifecycle: Promise.resolve(), crashedPids: new Set(), exitedPids: new Set() }
+      const session: LiveSession = { meta, entries: [], first: 0, next: 0, file: null, bytes: 0, streams: [], timers: [], appPid: null, serial: null, console: null, ending: false, pendingCrash: null, lifecycle: Promise.resolve(), crashedPids: new Set(), exitedPids: new Set() }
       try {
         fs.mkdirSync(dirOf(sessionId), { recursive: true, mode: 0o700 })
         if (input.platform === 'ios') await startIos(session, input.artifactPath)
@@ -434,6 +485,30 @@ export function createAppLogCapture(deps: AppLogCaptureDeps = {}) {
       if (!session || session.ending) return false
       marker(session, text)
       return true
+    },
+
+    /**
+     * iOS: relaunches the app with its stdout and stderr going to the session (print() never reaches the unified log),
+     * unbuffered as Xcode runs it (`NSUnbufferedIO`). Later relaunches through `consoleLaunch` keep capturing.
+     */
+    async captureConsole(deviceId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+      const session = sessions.get(byDevice.get(deviceId) ?? '')
+      if (!session || session.ending) return { ok: false, error: 'No live app log on this device: run Test in Mobile Device again.' }
+      if (session.meta.platform !== 'ios') return { ok: false, error: 'Android already writes System.out (println) to logcat: it is in the app log.' }
+      if (!session.meta.app.id) return { ok: false, error: 'The app\'s bundle identifier is not known.' }
+      const launch = consoleLaunchOf(session)
+      const out = await launchWithConsole(deviceId, session.meta.app.id, launch)
+      if (!out.ok) return out
+      if (!session.meta.consoleSince) { session.meta.consoleSince = now(); writeMeta(session.meta) }
+      marker(session, 'Relaunched with its console captured: print() output (stdout) and stderr now appear here')
+      return { ok: true }
+    },
+
+    /** iOS: what a relaunch adds to keep capturing the console (simctl arguments and env), or null when not capturing. */
+    consoleLaunch(deviceId: string): { args: string[]; env: Record<string, string> } | null {
+      const session = sessions.get(byDevice.get(deviceId) ?? '')
+      if (!session || session.ending || !session.console) return null
+      return consoleLaunchOf(session)
     },
 
     /** The app the device's live session follows: its process now (null between launches) and where to reach it. */

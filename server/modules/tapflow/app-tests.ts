@@ -6,8 +6,10 @@
 import type { MobileApp, MobilePlatform } from './mobile-project'
 
 export type TestSuiteKind = 'xctest' | 'gradle-unit' | 'gradle-device' | 'flutter' | 'flutter-device' | 'jest'
-/** `unit`: runs on this Mac; `device`: needs the simulator or emulator. */
-export type TestScope = 'unit' | 'device'
+  | 'swiftlint' | 'android-lint' | 'detekt' | 'ktlint' | 'spotless' | 'dart-analyze' | 'eslint'
+/** `unit`: runs on this Mac; `device`: needs the simulator or emulator; `lint`: the project's linters and analyzers. */
+export type TestScope = 'unit' | 'device' | 'lint'
+export const LINT_KINDS: readonly TestSuiteKind[] = ['swiftlint', 'android-lint', 'detekt', 'ktlint', 'spotless', 'dart-analyze', 'eslint']
 
 export interface TestFailure {
   /** The test, as the framework names it (`CartTests/testTotal()`, `com.shop.CartTest.total`). */
@@ -16,6 +18,8 @@ export interface TestFailure {
   /** Where it failed in the project's code, when the report says. */
   file: string | null
   line: number | null
+  /** Linters: an error fails the suite, a warning is listed only. Absent for tests (always a failure). */
+  severity?: 'error' | 'warning'
 }
 
 export interface TestSuiteResult {
@@ -33,6 +37,8 @@ export interface TestSuiteResult {
   /** Why it could not run or report (a build error, a missing tool), when it did not. */
   detail: string | null
   command: string
+  /** Linters: issues by severity (`total` counts both, `failed` the errors). */
+  issues?: { errors: number; warnings: number }
 }
 
 export interface TestSuitePlan {
@@ -61,6 +67,8 @@ export function testSuitesFor(input: {
   reportDir: string
   derivedDataPath: string
   flavor?: Partial<Record<string, string | null>>
+  /** The text of the Gradle build files under an app's root (`settings` and every `build.gradle[.kts]`), keyed by root. */
+  gradleText?: Partial<Record<string, string>>
 }): TestSuitePlan[] {
   const plans: TestSuitePlan[] = []
   const wants = (scope: TestScope) => input.scopes.includes(scope)
@@ -71,6 +79,28 @@ export function testSuitesFor(input: {
   const deps = { ...input.packageJson?.dependencies, ...input.packageJson?.devDependencies }
   if (js && wants('unit') && (deps.jest || /\bjest\b/.test(input.packageJson?.scripts?.test ?? ''))) {
     plans.push({ kind: 'jest', platform: null, label: 'Jest', scope: 'unit', cwd: '', argv: ['npx', 'jest', '--ci', '--json', `--outputFile=${input.reportDir}/jest.json`] })
+  }
+  if (wants('lint')) {
+    // Linters the project set up: never one it did not choose (its config or its build files say so).
+    if (flutter) plans.push({ kind: 'dart-analyze', platform: null, label: 'Dart analyzer', scope: 'lint', cwd: '', argv: ['dart', 'analyze', '--format=machine'] })
+    if (js && deps.eslint) plans.push({ kind: 'eslint', platform: null, label: 'ESLint', scope: 'lint', cwd: '', argv: ['npx', 'eslint', '.', '-f', 'json', '-o', `${input.reportDir}/eslint.json`] })
+    if (input.platforms.includes('ios')) {
+      const ios = input.apps.find((app) => app.platform === 'ios' && (app.stack === 'xcode' || app.stack === 'react-native'))
+      const configDir = ios ? ['', ios.root].find((dir) => input.exists([dir, '.swiftlint.yml'].filter(Boolean).join('/'))) : undefined
+      if (configDir !== undefined) plans.push({ kind: 'swiftlint', platform: 'ios', label: 'SwiftLint', scope: 'lint', cwd: configDir, argv: ['swiftlint', 'lint', '--reporter', 'json', '--quiet', '--output', `${input.reportDir}/swiftlint.json`] })
+    }
+    const android = input.platforms.includes('android') ? input.apps.find((app) => app.platform === 'android' && app.stack === 'gradle') : undefined
+    if (android) {
+      const module = android.gradleModule ?? 'app'
+      const flavor = input.flavor?.[`${android.root}:${module}`] ?? null
+      const variant = `${flavor ? flavor.charAt(0).toUpperCase() + flavor.slice(1) : ''}Debug`
+      const gradle = input.gradleText?.[android.root] ?? ''
+      plans.push({ kind: 'android-lint', platform: 'android', label: 'Android Lint', scope: 'lint', cwd: android.root, argv: ['./gradlew', `:${module}:lint${variant}`, '--continue'] })
+      if (/io\.gitlab\.arturbosch\.detekt|\bdetekt\s*[({]/.test(gradle)) plans.push({ kind: 'detekt', platform: 'android', label: 'detekt', scope: 'lint', cwd: android.root, argv: ['./gradlew', 'detekt', '--continue'] })
+      if (/org\.jlleitschuh\.gradle\.ktlint/.test(gradle)) plans.push({ kind: 'ktlint', platform: 'android', label: 'ktlint', scope: 'lint', cwd: android.root, argv: ['./gradlew', 'ktlintCheck', '--continue'] })
+      // Spotless (often ktlint through it): a catalog can declare it without applying it; Gradle says which.
+      if (/spotless/i.test(gradle)) plans.push({ kind: 'spotless', platform: 'android', label: 'Spotless (format)', scope: 'lint', cwd: android.root, argv: ['./gradlew', 'spotlessCheck', '--continue'] })
+    }
   }
   for (const platform of input.platforms) {
     const app = input.apps.find((candidate) => candidate.platform === platform)
@@ -103,6 +133,14 @@ export function testSuitesFor(input: {
     if (wants('device') && hasDevice && input.device.android) plans.push({ kind: 'gradle-device', platform, label: 'Android instrumented tests (emulator)', scope: 'device', cwd: app.root, argv: ['./gradlew', `:${module}:connected${variant}AndroidTest`, '--continue'] })
   }
   return plans
+}
+
+/** Where Android Lint leaves its XML report for a `:module:lint<Variant>` plan, relative to the working copy. */
+export function androidLintReport(plan: TestSuitePlan): string {
+  const [, module, task] = plan.argv[1]!.split(':')
+  const variant = task!.replace(/^lint/, '')
+  const moduleDir = [plan.cwd, module].filter(Boolean).join('/')
+  return `${moduleDir}/build/reports/lint-results-${variant.charAt(0).toLowerCase()}${variant.slice(1)}.xml`
 }
 
 /** Where a Gradle suite leaves its JUnit XML, relative to the working copy. */
@@ -258,5 +296,101 @@ export function parseJestJson(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'l
 export function suiteSummary(suite: TestSuiteResult): string {
   if (suite.status === 'error') return `${suite.label}: did not run — ${suite.detail ?? 'see the output'}`
   if (suite.status === 'skipped') return `${suite.label}: no tests${suite.detail ? ` (${suite.detail})` : ''}`
+  if (suite.issues) return `${suite.label}: ${suite.issues.errors} error${suite.issues.errors === 1 ? '' : 's'}, ${suite.issues.warnings} warning${suite.issues.warnings === 1 ? '' : 's'}`
   return `${suite.label}: ${suite.passed} of ${suite.total} passed${suite.failed ? `, ${suite.failed} failed` : ''}${suite.skipped ? `, ${suite.skipped} skipped` : ''}`
+}
+
+
+// ── Linters ──────────────────────────────────────────────────────────────────
+
+const relativeTo = (root: string, file: string | null | undefined): string | null => {
+  if (!file) return null
+  const clean = file.replace(/^file:\/\//, '')
+  const base = root.replace(/\/$/, '') + '/'
+  return clean.startsWith(base) ? clean.slice(base.length) : clean
+}
+
+/** The issues of a linter as a suite: errors fail it, warnings are listed after them (at most `limit`). */
+export function lintResult(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, issues: TestFailure[], limit = 500): TestSuiteResult {
+  const errors = issues.filter((issue) => issue.severity === 'error')
+  const warnings = issues.filter((issue) => issue.severity !== 'error')
+  return {
+    kind: plan.kind, platform: plan.platform, label: plan.label, status: errors.length ? 'failed' : 'passed',
+    total: issues.length, passed: 0, failed: errors.length, skipped: 0, durationMs: 0,
+    failures: [...errors, ...warnings].slice(0, limit), detail: null, command: plan.argv.join(' '),
+    issues: { errors: errors.length, warnings: warnings.length },
+  }
+}
+
+/** `swiftlint lint --reporter json`. */
+export function parseSwiftlintJson(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, json: string, root: string): TestSuiteResult {
+  const entries = JSON.parse(json || '[]') as Array<{ file?: string; line?: number; severity?: string; rule_id?: string; reason?: string }>
+  return lintResult(plan, entries.map((entry) => ({ name: entry.rule_id ?? 'swiftlint', message: entry.reason ?? '', file: relativeTo(root, entry.file), line: entry.line ?? null, severity: /error/i.test(entry.severity ?? '') ? 'error' : 'warning' })))
+}
+
+/** `dart analyze --format=machine`: `SEVERITY|TYPE|CODE|FILE|LINE|COL|LENGTH|MESSAGE` (INFO is a lint: a warning here). */
+export function parseDartAnalyzeMachine(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, output: string, root: string): TestSuiteResult {
+  const issues: TestFailure[] = []
+  for (const line of output.split('\n')) {
+    const parts = line.split('|')
+    if (parts.length < 8 || !/^(ERROR|WARNING|INFO)$/.test(parts[0]!)) continue
+    issues.push({ name: parts[2]!.toLowerCase(), message: parts.slice(7).join('|').replace(/\\\|/g, '|'), file: relativeTo(root, parts[3]), line: Number(parts[4]) || null, severity: parts[0] === 'ERROR' ? 'error' : 'warning' })
+  }
+  return lintResult(plan, issues)
+}
+
+/** `eslint -f json`: severity 2 is an error, 1 a warning. */
+export function parseEslintJson(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, json: string, root: string): TestSuiteResult {
+  const files = JSON.parse(json) as Array<{ filePath: string; messages: Array<{ ruleId: string | null; severity: number; message: string; line?: number }> }>
+  return lintResult(plan, files.flatMap((file) => file.messages.map((message) => ({ name: message.ruleId ?? 'eslint', message: message.message, file: relativeTo(root, file.filePath), line: message.line ?? null, severity: message.severity >= 2 ? 'error' as const : 'warning' as const }))))
+}
+
+const xmlAttr = (tag: string, name: string): string | null => {
+  const match = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)
+  return match ? match[1]!.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#10;/g, ' ').replace(/&amp;/g, '&') : null
+}
+
+/** Android Lint's XML report: each `<issue>` with its first `<location>` (Information is left out). */
+export function parseAndroidLintXml(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, xml: string, root: string): TestSuiteResult {
+  const issues: TestFailure[] = []
+  for (const match of xml.matchAll(/<issue\b([^>]*)>([\s\S]*?)<\/issue>/g)) {
+    const severity = xmlAttr(match[1]!, 'severity') ?? 'Warning'
+    if (/information/i.test(severity)) continue
+    const location = /<location\b([^>]*)\/?>/.exec(match[2]!)
+    issues.push({ name: xmlAttr(match[1]!, 'id') ?? 'lint', message: xmlAttr(match[1]!, 'message') ?? '', file: relativeTo(root, location ? xmlAttr(location[1]!, 'file') : null), line: location ? Number(xmlAttr(location[1]!, 'line')) || null : null, severity: /error|fatal/i.test(severity) ? 'error' : 'warning' })
+  }
+  return lintResult(plan, issues)
+}
+
+/** Checkstyle XML (detekt, ktlint): `<file name>` with `<error line severity message source>`. */
+export function parseCheckstyleXml(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, xmls: readonly string[], root: string): TestSuiteResult {
+  const issues: TestFailure[] = []
+  for (const xml of xmls) {
+    for (const file of xml.matchAll(/<file\b([^>]*)>([\s\S]*?)<\/file>/g)) {
+      const name = relativeTo(root, xmlAttr(file[1]!, 'name'))
+      for (const error of file[2]!.matchAll(/<error\b([^>]*)\/?>/g)) {
+        const source = xmlAttr(error[1]!, 'source') ?? plan.kind
+        issues.push({ name: source.split('.').pop()!, message: xmlAttr(error[1]!, 'message') ?? '', file: name, line: Number(xmlAttr(error[1]!, 'line')) || null, severity: /error/i.test(xmlAttr(error[1]!, 'severity') ?? '') ? 'error' : 'warning' })
+      }
+    }
+  }
+  return lintResult(plan, issues)
+}
+
+/** A Gradle task the project does not have ("Task 'spotlessCheck' not found"): the linter is not set up. */
+export function gradleTaskMissing(output: string): boolean {
+  return /Task '[^']+' not found in (root )?project|Cannot locate tasks that match/.test(output)
+}
+
+/** `spotlessCheck`'s failure: each file with format violations is an error (`spotlessApply` fixes it). */
+export function parseSpotlessOutput(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, output: string, root: string): TestSuiteResult {
+  const issues: TestFailure[] = []
+  const seen = new Set<string>()
+  for (const match of output.matchAll(/^\s*(?:-\s*)?((?:\/|[\w.-]+\/)[^\s:]+\.(?:kt|kts|java|xml|gradle|md|json))\s*$/gm)) {
+    const file = relativeTo(root, match[1]!)
+    if (!file || seen.has(file)) continue
+    seen.add(file)
+    issues.push({ name: 'format', message: 'Not formatted as the project requires: ./gradlew spotlessApply fixes it.', file, line: null, severity: 'error' })
+  }
+  return lintResult(plan, issues)
 }

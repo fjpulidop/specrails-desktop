@@ -1847,7 +1847,10 @@
     "open": "App logs",
     "openOn": "{{device}} logs",
     "crashedOn": "Crashed on {{device}}",
-    "crashedBody": "The app was installed and opened, then it crashed: its logs show the crash and its stack."
+    "crashedBody": "The app was installed and opened, then it crashed: its logs show the crash and its stack.",
+    "captureConsole": "Capture print()",
+    "consoleCaptured": "print() and stderr are captured: the app was relaunched with its console going here.",
+    "captureFailed": "The app could not be relaunched with its console."
   },
   "appTests": {
     "title": "App tests",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "{{count}} more failures in the output",
     "rerun": "Run again",
     "run": "Run tests",
-    "runFailed": "The tests could not start."
+    "runFailed": "The tests could not start.",
+    "clean": "no issues",
+    "errorsCount_one": "{{count}} error",
+    "errorsCount_other": "{{count}} errors",
+    "warningsCount_one": "{{count}} warning",
+    "warningsCount_other": "{{count}} warnings",
+    "severity": {
+      "error": "error",
+      "warning": "warning"
+    },
+    "lintPassed": "App checks: no lint errors",
+    "lintFailed_one": "App checks: {{count}} lint error",
+    "lintFailed_other": "App checks: {{count}} lint errors"
   },
   "liveReload": {
     "failed": "The changes could not be applied.",

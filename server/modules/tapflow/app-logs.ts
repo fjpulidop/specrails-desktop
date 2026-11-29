@@ -321,3 +321,21 @@ export function formatAppLogEntry(entry: AppLogEntry, platform: MobilePlatform):
 export function formatAppCrash(crash: AppCrash): string {
   return [crash.title, crash.reason, ...crash.frames.map((frame) => `${frame.own ? '→ ' : '  '}${frame.text}`)].filter(Boolean).join('\n')
 }
+
+
+/**
+ * Lines of an app's redirected stdout/stderr (iOS console capture), from what was appended since the last read:
+ * complete lines out, the unterminated tail kept for the next read. NSLog also writes to stderr when it is not
+ * /dev/null, but its lines are already in the unified log: they are left out here.
+ */
+export function consoleLines(previous: string, chunk: string): { lines: string[]; rest: string } {
+  const text = previous + chunk
+  const parts = text.split('\n')
+  const rest = parts.pop() ?? ''
+  return { lines: parts.map((line) => line.replace(/\r$/, '')).filter((line) => line.trim() && !isNSLogEcho(line)), rest }
+}
+
+/** `2026-11-29 17:25:27.967 Probe[94848:270151264] message`: NSLog's own stderr echo. */
+export function isNSLogEcho(line: string): boolean {
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+ [^[]+\[\d+:\d+\] /.test(line)
+}

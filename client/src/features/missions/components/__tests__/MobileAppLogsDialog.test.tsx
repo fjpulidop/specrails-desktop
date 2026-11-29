@@ -83,3 +83,17 @@ describe('[spec:mobile-app-logs/log-explorer] app log explorer', () => {
     await waitFor(() => expect(requests.at(-1)!.get('around')).toBe('4'))
   })
 })
+
+describe('[spec:mobile-app-logs/console-capture] capturing print() from the explorer', () => {
+  it('offers it on a live iOS log and asks the server to relaunch with the console', async () => {
+    const posts: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') { posts.push(url.replace(/^.*\/api/, '/api')); return new Response(JSON.stringify({ capturing: true }), { status: 200 }) }
+      const page: AppLogPage = { session: { ...session, live: true, crash: null, consoleSince: null }, counts: { debug: 0, info: 0, notice: 1, warning: 0, error: 0, fault: 0 }, tags: [], matched: 1, entries: [LOG[1]!], hasBefore: false, hasAfter: false, first: 0, next: 1 }
+      return new Response(JSON.stringify(page), { status: 200 })
+    }))
+    render(<MobileAppLogsDialog projectId="p1" sessionId="s1" onClose={() => {}} />)
+    fireEvent.click(await screen.findByTestId('mobile-app-logs-capture-console'))
+    await waitFor(() => expect(posts).toEqual(['/api/projects/p1/mobile-test/logs/s1/console']))
+  })
+})

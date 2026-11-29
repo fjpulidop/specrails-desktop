@@ -77,6 +77,11 @@ function registerAppLogRoutes(router: Router, ctx: (req: Request) => ProjectCont
     if (!result.ok) { fail(res, result); return }
     res.json(result.value)
   })
+  router.post('/logs/:sessionId/console', async (req: Request, res: Response) => {
+    const result = await logs().captureConsole(ctx(req).project.id, String(req.params.sessionId))
+    if (!result.ok) { fail(res, result); return }
+    res.json(result.value)
+  })
   router.get('/logs/:sessionId/download', (req: Request, res: Response) => {
     const result = logs().download(ctx(req).project.id, String(req.params.sessionId))
     if (!result.ok) { fail(res, result); return }
@@ -89,7 +94,7 @@ function registerAppLogRoutes(router: Router, ctx: (req: Request) => ProjectCont
 /** The app's own tests (OpenSpec change `add-mobile-app-tests`): start a run, read one, the mission's latest. */
 function registerAppTestRoutes(router: Router, ctx: (req: Request) => ProjectContext, tests: MobileTestsService): void {
   const platformsOf = (value: unknown) => Array.isArray(value) ? value.filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android') : []
-  const scopesOf = (value: unknown) => Array.isArray(value) ? value.filter((scope): scope is 'unit' | 'device' => scope === 'unit' || scope === 'device') : []
+  const scopesOf = (value: unknown) => Array.isArray(value) ? value.filter((scope): scope is 'unit' | 'device' | 'lint' => scope === 'unit' || scope === 'device' || scope === 'lint') : []
   router.post('/tests/run', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { conversationId?: unknown; platforms?: unknown; scopes?: unknown }
     const started = tests.run(ctx(req), {

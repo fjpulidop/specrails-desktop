@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import treeKill from 'tree-kill'
 import { androidBuildEnvironment } from '../domain'
+import { pbxprojConflictLines, xcodeProjectProblem } from '../xcode-project'
 import { LEGACY_MOBILE_BUILD_DIR, REACT_NATIVE_BUNDLE_INIT, buildPlan, detectMobileApps, jsInstallCommand, podsNeedInstall, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type MobileStack, type ProjectFiles } from '../mobile-project'
 import { findAndroidSdk, findGradleJdk } from './android-toolchain'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
@@ -340,6 +341,8 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
   }
   /** What the app's own tests share with its build (`adapters/mobile-tests.ts`). */
   return Object.assign(build, {
+    /** A damaged Xcode project file in an iOS folder (merge conflict markers, an unreadable plist): what to say, or null. */
+    checkXcodeProject: (iosDir: string) => xcodeProjectCheck(iosDir),
     /** The dependencies a build would install first (JavaScript packages, pods); a failed outcome, or null. */
     async prepare(targetPath: string, apps: readonly MobileApp[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome | null> {
       if (apps.some((app) => app.stack === 'react-native' || app.stack === 'expo')) {
@@ -416,6 +419,19 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
     return { dir }
   }
 
+  /** The first Xcode project in an iOS folder left with merge conflict markers: what to say, or null. */
+  async function xcodeProjectCheck(iosDir: string): Promise<string | null> {
+    let entries: string[] = []
+    try { entries = fs.readdirSync(iosDir).filter((name) => name.endsWith('.xcodeproj') && name !== 'Pods.xcodeproj') } catch { return null }
+    for (const project of entries) {
+      const file = path.join(iosDir, project, 'project.pbxproj')
+      const text = readText(file)
+      if (text === null) continue
+      if (pbxprojConflictLines(text).length) return xcodeProjectProblem(path.join(project, 'project.pbxproj'), text, null)
+    }
+    return null
+  }
+
   /** `pod install` in an iOS folder (UTF-8 locale: CocoaPods refuses another). Returns a failed outcome, or null. */
   async function installPods(iosDir: string, log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome | null> {
     log('Installing the CocoaPods dependencies (Pods/ is missing or out of date)…')
@@ -469,6 +485,11 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
           if (failed) return failed
           app = detectMobileApps(filesAt(workPath)).find((candidate) => candidate.platform === 'ios' && candidate.stack === app.stack) ?? app
         }
+      }
+      // A merge that left conflict markers in project.pbxproj: say where, before xcodebuild calls the project damaged.
+      if (app.platform === 'ios') {
+        const damaged = await xcodeProjectCheck(path.join(workPath, app.stack === 'flutter' ? path.join(app.root, 'ios') : app.root))
+        if (damaged) return { outcome: 'failed', detail: damaged }
       }
       let scheme: string | undefined
       if (app.platform === 'ios' && app.stack !== 'flutter') {

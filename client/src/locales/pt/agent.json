@@ -1847,7 +1847,10 @@
     "open": "Logs do app",
     "openOn": "Logs de {{device}}",
     "crashedOn": "Travou em {{device}}",
-    "crashedBody": "O app foi instalado e aberto, depois travou: os logs mostram o travamento e a pilha."
+    "crashedBody": "O app foi instalado e aberto, depois travou: os logs mostram o travamento e a pilha.",
+    "captureConsole": "Capturar print()",
+    "consoleCaptured": "print() e stderr são capturados: o app foi reiniciado com o console apontando para cá.",
+    "captureFailed": "Não foi possível reiniciar o app com o console."
   },
   "appTests": {
     "title": "Testes do app",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "Mais {{count}} falhas na saída",
     "rerun": "Executar de novo",
     "run": "Executar testes",
-    "runFailed": "Não foi possível iniciar os testes."
+    "runFailed": "Não foi possível iniciar os testes.",
+    "clean": "sem problemas",
+    "errorsCount_one": "{{count}} erro",
+    "errorsCount_other": "{{count}} erros",
+    "warningsCount_one": "{{count}} aviso",
+    "warningsCount_other": "{{count}} avisos",
+    "severity": {
+      "error": "erro",
+      "warning": "aviso"
+    },
+    "lintPassed": "Verificações do app: sem erros de lint",
+    "lintFailed_one": "Verificações do app: {{count}} erro de lint",
+    "lintFailed_other": "Verificações do app: {{count}} erros de lint"
   },
   "liveReload": {
     "failed": "Não foi possível aplicar as alterações.",

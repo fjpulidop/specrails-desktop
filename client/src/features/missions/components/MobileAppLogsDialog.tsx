@@ -18,6 +18,7 @@ import { cn } from '../../../lib/utils'
 import {
   appendEntries, appLogDownloadUrl, chipCount, chipOf, clockTime, DEFAULT_QUERY, fetchAppLogPage, formatCrash, formatEntries, LEVEL_CHIPS, levelsFor, matchParts, prependEntries,
   type AppCrash, type AppLogCursor, type AppLogEntry, type AppLogLevel, type AppLogPage, type AppLogQuery, type LevelChip,
+  captureAppConsole,
 } from '../lib/mobile-app-logs'
 
 const TAIL = 1_000
@@ -211,6 +212,14 @@ export function MobileAppLogsDialog({ projectId, sessionId, onClose }: { project
   }
 
   const session = page?.session
+  const [capturing, setCapturing] = useState(false)
+  const [consoleError, setConsoleError] = useState<string | null>(null)
+  const captureConsole = async () => {
+    setCapturing(true); setConsoleError(null)
+    const outcome = await captureAppConsole(projectId, sessionId)
+    setCapturing(false)
+    if (!outcome.ok) setConsoleError(outcome.error || t('appLogs.captureFailed'))
+  }
   const crash = session?.crash ?? null
   const status = !session ? null : crash ? 'crashed' : session.live ? 'live' : 'ended'
   const totalInScope = page ? Object.values(page.counts).reduce((sum, count) => sum + count, 0) : 0
@@ -360,7 +369,15 @@ export function MobileAppLogsDialog({ projectId, sessionId, onClose }: { project
             {session && !session.live && session.endReason ? ` · ${session.endReason}` : ''}
           </span>
         }>
-          <span>{session?.platform === 'ios' ? t('appLogs.iosHint') : t('appLogs.androidHint')}</span>
+          {session?.platform === 'ios' && session.live && !session.consoleSince
+            ? <span className="inline-flex items-center gap-2">{t('appLogs.iosHint')}
+                <button type="button" data-testid="mobile-app-logs-capture-console" disabled={capturing} onClick={() => void captureConsole()}
+                  className="inline-flex min-h-6 items-center gap-1.5 rounded-md border border-border/60 px-2 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
+                  {capturing && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}{t('appLogs.captureConsole')}
+                </button>
+                {consoleError && <span role="alert" className="text-destructive">{consoleError}</span>}
+              </span>
+            : <span>{session?.platform === 'ios' ? (session.consoleSince ? t('appLogs.consoleCaptured') : t('appLogs.iosHint')) : t('appLogs.androidHint')}</span>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

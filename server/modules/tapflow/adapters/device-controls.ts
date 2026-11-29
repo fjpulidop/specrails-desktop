@@ -16,6 +16,8 @@ export interface DeviceControlsDeps {
   /** A marker in the device's live app log (what was done to the device, next to what the app logged). */
   mark?: (deviceId: string, text: string) => void
   aapt2?: () => string | null
+  /** iOS: relaunches the app with its console captured (the app log capture does it). */
+  captureConsole?: (deviceId: string) => Promise<{ ok: true } | { ok: false; error: string }>
   /** Interval between the fixes of an Android route. */
   routeStepMs?: number
 }
@@ -41,6 +43,10 @@ export function createDeviceControls(deps: DeviceControlsDeps = {}) {
       const plan = deviceControlPlan(target.platform, command, { id: serial, appId: appId ?? '' })
       if (!plan.ok) return { ok: false, unsupported: plan.code, error: plan.unsupported }
       if (command.action.startsWith('location')) stopRoute(target.deviceId)
+      if (command.action === 'capture_console') {
+        const captured = deps.captureConsole ? await deps.captureConsole(target.deviceId) : { ok: false as const, error: 'Console capture is not available.' }
+        return captured.ok ? { ok: true, summary: plan.summary } : { ok: false, error: captured.error }
+      }
 
       const lastLine = (output: string, code: number) => output.split('\n').map((line) => line.trim()).filter(Boolean).slice(-1)[0] ?? `exit ${code}`
       // Android grants only what the app declares, and `pm grant` of anything else says nothing (exit 0 on API 35):

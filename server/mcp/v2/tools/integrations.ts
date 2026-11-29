@@ -652,7 +652,7 @@ export const integrationsTool = defineTool({
     mobile_logs: {
       tier: 'read',
       required: ['ref'],
-      doc: 'The launched app\'s own log on its device and its crash, recorded since launch (live while the device is up). Default: a digest (counts per level, the crash with its stack where → marks the app\'s frames, errors and warnings grouped by message, the newest lines). options filter and page lines: levels (debug|info|notice|warning|error|fault), scope app (default: the app\'s lines plus any error) | all, query (regex:true for a pattern), tag, before / after / around a line number, limit (≤400), platform for a both-platform run. iOS print() never reaches this log.',
+      doc: 'The launched app\'s own log on its device and its crash, recorded since launch (live while the device is up). Default: a digest (counts per level, the crash with its stack where → marks the app\'s frames, errors and warnings grouped by message, the newest lines). options filter and page lines: levels (debug|info|notice|warning|error|fault), scope app (default: the app\'s lines plus any error) | all, query (regex:true for a pattern), tag, before / after / around a line number, limit (≤400), platform for a both-platform run. iOS print() reaches this log only after mobile_device control capture_console.',
       handler: async (ctx, args) => {
         const { row, base, runId } = mobileRun(ctx, args)
         const options = optionsOf(args)
@@ -690,7 +690,7 @@ export const integrationsTool = defineTool({
     mobile_device: {
       tier: 'write',
       required: ['ref'],
-      doc: 'Acts on the simulator/emulator a launched run uses (ref: the run ref). options.control: location {latitude, longitude} | location_route {points: [{latitude, longitude}…], speed m/s} | location_clear (iOS) | open_url {url} (deep or universal link into the app) | push {title, body, data} (iOS; Android push comes from FCM) | permission {service location|location-always|camera|microphone|photos|contacts|calendar|reminders|motion|notifications, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android; iOS offline is in the device window). options.platform picks one of a both-platform run. Without control: what each device supports.',
+      doc: 'Acts on the simulator/emulator a launched run uses (ref: the run ref). options.control: location {latitude, longitude} | location_route {points: [{latitude, longitude}…], speed m/s} | location_clear (iOS) | open_url {url} (deep or universal link into the app) | push {title, body, data} (iOS; Android push comes from FCM) | permission {service location|location-always|camera|microphone|photos|contacts|calendar|reminders|motion|notifications, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android; iOS offline is in the device window) | capture_console (iOS: relaunches the app with its print() output and stderr in mobile_logs). options.platform picks one of a both-platform run. Without control: what each device supports.',
       handler: async (ctx, args) => {
         const { row, base, runId } = mobileRun(ctx, args)
         const options = optionsOf(args)
@@ -737,13 +737,13 @@ export const integrationsTool = defineTool({
     },
     mobile_tests: {
       tier: 'write',
-      doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (only the tests that need no device) | "all" (default). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',
+      doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (tests that need no device) | "lint" (the linters the project set up: SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint) | "all" (default: tests and linters). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',
       handler: async (ctx, args) => {
         const { row, base } = projectBase(ctx, args)
         const options = optionsOf(args)
         const platforms = asArray(options.platforms).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android')
         const conversationId = str(options.conversation) ?? ctx.originConversationId ?? null
-        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/tests/run`, { ...(platforms.length ? { platforms } : {}), ...(options.scope === 'unit' ? { scopes: ['unit'] } : {}), ...(conversationId ? { conversationId } : {}) }))
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/tests/run`, { ...(platforms.length ? { platforms } : {}), ...(options.scope === 'unit' || options.scope === 'lint' ? { scopes: [options.scope] } : {}), ...(conversationId ? { conversationId } : {}) }))
         return result({ runId: out.runId, project: row.slug }, writeMeta(ctx.v2.t('integrations.summary.mobile_tests_started'), {}))
       },
     },

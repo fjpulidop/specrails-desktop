@@ -9,10 +9,10 @@ import { aapt2Path, adbPath } from './android-toolchain'
 import { runningEmulators } from './delivery'
 
 export type ExecResult = { code: number; stdout: string; stderr: string }
-export type Exec = (command: string, args: string[], timeoutMs: number, stdin?: string) => Promise<ExecResult>
+export type Exec = (command: string, args: string[], timeoutMs: number, stdin?: string, env?: Record<string, string>) => Promise<ExecResult>
 
-export const execText: Exec = (command, args, timeoutMs, stdin) => new Promise((resolve) => {
-  const child = execFile(command, args, { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) => {
+export const execText: Exec = (command, args, timeoutMs, stdin, env) => new Promise((resolve) => {
+  const child = execFile(command, args, { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, ...(env ? { env: { ...process.env, ...env } } : {}) }, (error, stdout, stderr) => {
     const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : 0
     resolve({ code, stdout: String(stdout), stderr: String(stderr) })
   })

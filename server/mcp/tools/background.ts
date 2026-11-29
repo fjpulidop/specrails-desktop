@@ -44,7 +44,7 @@ const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.ya
 
 const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device); the mission shows its card and opens the device window for the person. Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. Once it runs, read specrails_background(mobile_logs) for errors or a crash. The build and Tapflow\'s log are in the mission\'s Processes.'
 
-const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (the mission shows their card). Read specrails_background(mobile_status, runId) until state is passed, failed or error; for failures, read the file:line each one names and fix the code (or the test, when the test is wrong), then run mobile_tests again. Report passed/failed per suite in one or two lines.'
+const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (the mission shows their card). Read specrails_background(mobile_status, runId) until state is passed, failed or error; for failures, read the file:line each one names and fix the code (or the test, when the test is wrong), then run mobile_tests again. Report passed/failed per suite in one or two lines. Linter suites list issues as error or warning with the rule and file:line: fix the errors (they fail the suite) and the warnings your change introduced.'
 
 const RELOAD_HINT = 'Applied to the app already running on the device (no new run). React Native/Expo: Fast Refresh applies saved files by itself; Flutter: saved Dart files hot reload by themselves (filter {full: true} = hot restart, for state or initState changes); native apps: an incremental build, reinstall and relaunch. On errors, fix the file:line they name and reload again; then check the screen or the log (mobile_logs).'
 
@@ -53,7 +53,7 @@ const DEVICE_HINT = 'Done on the device the app runs on; it is a marker in the a
 const PERF_HINT = 'CPU is % of one core (above 100 = several cores); memory is the footprint (iOS) or PSS (Android) in bytes. A memoryGrowthPerMinute that stays positive over minutes of the same screen suggests a leak; spikes line up with what the app logged (mobile_logs).'
 const NETWORK_HINT = 'Requests rebuilt from CFNetwork\'s log: hostOnly means the connection was reused, so only the host is certain. lines are #N in mobile_logs (cursor around:N for the context of a failure).'
 
-const LOGS_DIGEST_HINT = 'The app\'s log on the device, recorded since launch (live while the app\'s device is up). groups = errors and warnings by message (line = #N of the latest); crash = the last crash with its stack (→ = the app\'s own frames). Read lines with filter: { levels: ["error"], query (messages and tags; /pattern/ for a regular expression), scope: "all" for the system frameworks too, cursor: "before:N" / "after:N" / "around:N" }. iOS print() never reaches this log: suggest Logger/os_log.'
+const LOGS_DIGEST_HINT = 'The app\'s log on the device, recorded since launch (live while the app\'s device is up). groups = errors and warnings by message (line = #N of the latest); crash = the last crash with its stack (→ = the app\'s own frames). Read lines with filter: { levels: ["error"], query (messages and tags; /pattern/ for a regular expression), scope: "all" for the system frameworks too, cursor: "before:N" / "after:N" / "around:N" }. iOS print() reaches this log only once captured: specrails_background(mobile_device, runId, filter: { control: "capture_console" }) relaunches the app with its stdout/stderr here (lasts for this run); for lasting diagnostics suggest Logger/os_log.'
 const LOGS_PAGE_HINT = 'Lines: #N time level pid/tid tag message. Older: filter.cursor "before:<first #N>"; newer: "after:<last #N>"; a line\'s context: "around:<#N>" without other filters.'
 
 /** Tool arguments of mobile_logs as a page request: `/…/` is a regular expression, the cursor names one direction. */
@@ -131,10 +131,10 @@ export function backgroundTool(): McpToolSpec {
       'list (read; running first, then recent history), logs (read; bounded stdout/stderr and lifecycle), ' +
       'kill (destructive, in-app agent only; stopping is not yet stopped), ' +
       'mobile_test (write, in-app agent only: build the iOS/Android app and open it on a simulator/emulator inside Specrails through Tapflow; target "mission" = your active Intent worktree (default), "checkout", or "branch" with branch; platforms ["ios"]/["android"]/both; devices {ios?, android?}; allowed below the Autonomous level inside your active Intent; returns runId/loopRunId), ' +
-      'mobile_tests (write: run the app\'s own tests — XCTest on the simulator, Gradle unit/instrumented, flutter test, Jest — in your Intent worktree, else the project; platforms; filter {scope: "unit"} for those that need no device; returns runId), ' +
+      'mobile_tests (write: run the app\'s own tests — XCTest on the simulator, Gradle unit/instrumented, flutter test, Jest — and the linters it set up — SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint — in your Intent worktree, else the project; platforms; filter {scope: "unit" | "lint" | "device"} for only those; returns runId), ' +
       'mobile_status (read: a mobile test run\'s state, device and failure reason; with a mobile_tests runId, each suite\'s counts and failures with file:line; filter {view: "perf"} = the app\'s CPU (% of one core) and memory over time, with peaks and memory growth per minute; filter {view: "network", failed?, query?} = the app\'s HTTP requests on iOS: URL, status, duration, bytes, errors), ' +
       'mobile_reload (write: apply the working copy\'s code to the app a mobile_test run launched, without a new run — Fast Refresh, Flutter hot reload (filter {full: true}: hot restart), or a native incremental rebuild and relaunch; returns the outcome and compile errors), ' +
-      'mobile_device (write: act on the device of a mobile_test run; filter {control: location {latitude, longitude} | location_route {points, speed m/s} | location_clear | open_url {url} | push {title, body, data} (iOS) | permission {service, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android)}), ' +
+      'mobile_device (write: act on the device of a mobile_test run; filter {control: location {latitude, longitude} | location_route {points, speed m/s} | location_clear | open_url {url} | push {title, body, data} (iOS) | permission {service, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android) | capture_console (iOS: relaunch with print() output in mobile_logs)}), ' +
       'mobile_logs (read: the launched app\'s own log on the device and its crash: a digest by default, or lines filtered by levels/query/tag and paged with before/after/around; runId else your newest run), ' +
       'flows (read: the app flows in .tapflow/flows/ with what each does and its last result), flow_get (read), flow_save (write: create or overwrite, validated), flow_delete (write), flows_run (write: run flows on the device of the last mobile_test). Arguments per action: specrails_describe.',
     hintTier: 'read',
@@ -222,8 +222,8 @@ export function backgroundTool(): McpToolSpec {
           const started = mobileTests.run(projectCtx, {
             conversationId: ctx.originConversationId ?? null,
             ...(Array.isArray(args.platforms) ? { platforms: (args.platforms as string[]).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android') } : {}),
-            // filter.scope "unit": only the suites that need no device.
-            ...((args.filter as { scope?: unknown } | undefined)?.scope === 'unit' ? { scopes: ['unit' as const] } : {}),
+            // filter.scope "unit" | "lint" | "device": only those suites (default: all).
+            ...(['unit', 'lint', 'device'].includes(String((args.filter as { scope?: unknown } | undefined)?.scope)) ? { scopes: [(args.filter as { scope: 'unit' | 'lint' | 'device' }).scope] } : {}),
           })
           return { ok: true, runId: started.runId, hint: TESTS_HINT }
         }

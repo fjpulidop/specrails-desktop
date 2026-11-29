@@ -1847,7 +1847,10 @@
     "open": "Logs de la app",
     "openOn": "Logs de {{device}}",
     "crashedOn": "Se cerró en {{device}}",
-    "crashedBody": "La app se instaló y se abrió, pero luego se cerró: sus logs muestran el cierre y su pila."
+    "crashedBody": "La app se instaló y se abrió, pero luego se cerró: sus logs muestran el cierre y su pila.",
+    "captureConsole": "Capturar print()",
+    "consoleCaptured": "print() y stderr se capturan: la app se relanzó con su consola apuntando aquí.",
+    "captureFailed": "No se pudo relanzar la app con su consola."
   },
   "appTests": {
     "title": "Tests de la app",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "{{count}} fallos más en la salida",
     "rerun": "Volver a ejecutar",
     "run": "Ejecutar tests",
-    "runFailed": "No se pudieron iniciar los tests."
+    "runFailed": "No se pudieron iniciar los tests.",
+    "clean": "sin avisos",
+    "errorsCount_one": "{{count}} error",
+    "errorsCount_other": "{{count}} errores",
+    "warningsCount_one": "{{count}} aviso",
+    "warningsCount_other": "{{count}} avisos",
+    "severity": {
+      "error": "error",
+      "warning": "aviso"
+    },
+    "lintPassed": "Comprobaciones de la app: sin errores de lint",
+    "lintFailed_one": "Comprobaciones de la app: {{count}} error de lint",
+    "lintFailed_other": "Comprobaciones de la app: {{count}} errores de lint"
   },
   "liveReload": {
     "failed": "No se pudieron aplicar los cambios.",

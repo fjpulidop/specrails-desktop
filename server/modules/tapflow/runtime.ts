@@ -326,6 +326,7 @@ export function liveReload(): LiveReload {
       return session ? session.entries.filter((entry) => entry.m.includes('Dart VM service')).map((entry) => entry.m) : null
     },
     mark: (deviceId, text) => { appLogCapture().mark(deviceId, text) },
+    consoleLaunch: (deviceId) => appLogCapture().consoleLaunch(deviceId),
     metroServes: (root) => jsDevServers().running()?.root === root,
     metroReload: () => jsDevServers().reload(),
     rebuild: async (target, log) => {
@@ -360,7 +361,7 @@ export const appDebugService = createAppDebugService({ perf: appPerf, logs: appL
 let deviceControlsInstance: DeviceControls | null = null
 /** Location, deep links, push, permissions, appearance, biometrics and network of a run's device. */
 export const deviceControlsService = createDeviceControlsService(() => {
-  deviceControlsInstance ??= createDeviceControls({ mark: (deviceId, text) => { appLogCapture().mark(deviceId, text) } })
+  deviceControlsInstance ??= createDeviceControls({ mark: (deviceId, text) => { appLogCapture().mark(deviceId, text) }, captureConsole: (deviceId) => appLogCapture().captureConsole(deviceId) })
   return deviceControlsInstance
 })
 

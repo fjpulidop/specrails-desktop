@@ -209,6 +209,22 @@ publishes):
   `specrails_background(mobile_tests)` read through `mobile_status`, `specrails_integrations(mobile_tests |
   mobile_tests_status)`.
 
+### Linters (OpenSpec change `add-mobile-lint-checks`)
+
+Scope `lint` (default with `unit` and `device`) adds the linters the project set up: SwiftLint (`.swiftlint.yml`,
+`--reporter json --output`), Android Lint (`:module:lint<Variant>`, `build/reports/lint-results-<variant>.xml`) for
+native Gradle apps, detekt / ktlint (checkstyle XML under every module's `build/reports/<tool>`) and Spotless
+(`spotlessCheck`, its list of unformatted files) when the build files, the version catalog or `build-logic` /
+`buildSrc` sources mention them — a declared but unapplied plugin ("Task … not found") is `skipped` — the Dart analyzer
+(`dart analyze --format=machine`; INFO lints count as warnings) and ESLint (`-f json -o`). `lintResult`: errors fail the
+suite, warnings are listed after them; `issues` carries both counts.
+
+### Xcode project files (OpenSpec change `add-xcode-project-check`)
+
+Before an iOS build and before XCTest, `checkXcodeProject` reads each `*.xcodeproj/project.pbxproj` (Pods' left out)
+and stops on merge conflict markers with the lines and how to resolve them ([xcode-project.ts](xcode-project.ts)),
+instead of xcodebuild's "The project … is damaged and cannot be opened".
+
 ## Live reload (OpenSpec change `add-mobile-live-reload`)
 
 Each app a run launches is followed on its device ([adapters/live-reload.ts](adapters/live-reload.ts), pure rules in
@@ -252,6 +268,15 @@ stable code (`ios_network`, `android_push`, …) the client translates; the Engl
 `GET|POST /mobile-test/runs/:runId/device`, the Device controls dialog on the run card, a marker in the app log per
 action, MCP `specrails_background(mobile_device)` (`filter: { control, … }`) and
 `specrails_integrations(mobile_device)`.
+
+### iOS console capture (OpenSpec change `add-ios-console-capture`)
+
+`print()` writes to stdout, which a simulator app launched outside Xcode sends nowhere. `captureConsole(deviceId)`
+relaunches it with `simctl launch --terminate-running-process --stdout=<session>/console.out --stderr=<session>/console.err`
+and `SIMCTL_CHILD_NSUnbufferedIO=YES` (without it stdout is block-buffered and lines arrive minutes later); the files are
+read every 400 ms into `stdout` / `stderr` entries of the app's pid. NSLog also writes to stderr once it is redirected:
+those echoes (`yyyy-mm-dd hh:mm:ss.sss App[pid:tid] …`) are left out. Tapflow's nethook is set with `launchctl setenv`
+in the simulator, so the relaunch keeps it. Live reload's iOS relaunches add `consoleLaunch(deviceId)`.
 
 ## App debugging (OpenSpec change `add-mobile-app-debug`)
 

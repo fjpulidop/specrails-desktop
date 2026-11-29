@@ -1847,7 +1847,10 @@
     "open": "App-Logs",
     "openOn": "Logs von {{device}}",
     "crashedOn": "Abgestürzt auf {{device}}",
-    "crashedBody": "Die App wurde installiert und geöffnet und ist dann abgestürzt: Ihre Logs zeigen den Absturz und seinen Stack."
+    "crashedBody": "Die App wurde installiert und geöffnet und ist dann abgestürzt: Ihre Logs zeigen den Absturz und seinen Stack.",
+    "captureConsole": "print() erfassen",
+    "consoleCaptured": "print() und stderr werden erfasst: Die App wurde mit ihrer Konsole hierher neu gestartet.",
+    "captureFailed": "Die App konnte nicht mit ihrer Konsole neu gestartet werden."
   },
   "appTests": {
     "title": "App-Tests",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "{{count}} weitere Fehler in der Ausgabe",
     "rerun": "Erneut ausführen",
     "run": "Tests ausführen",
-    "runFailed": "Die Tests konnten nicht starten."
+    "runFailed": "Die Tests konnten nicht starten.",
+    "clean": "keine Befunde",
+    "errorsCount_one": "{{count}} Fehler",
+    "errorsCount_other": "{{count}} Fehler",
+    "warningsCount_one": "{{count}} Warnung",
+    "warningsCount_other": "{{count}} Warnungen",
+    "severity": {
+      "error": "Fehler",
+      "warning": "Warnung"
+    },
+    "lintPassed": "App-Prüfungen: keine Lint-Fehler",
+    "lintFailed_one": "App-Prüfungen: {{count}} Lint-Fehler",
+    "lintFailed_other": "App-Prüfungen: {{count}} Lint-Fehler"
   },
   "liveReload": {
     "failed": "Die Änderungen konnten nicht angewendet werden.",

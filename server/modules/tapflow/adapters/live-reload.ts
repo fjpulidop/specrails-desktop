@@ -84,6 +84,8 @@ export interface LiveReloadDeps {
   debounceMs?: number
   attachTimeoutMs?: number
   requestTimeoutMs?: number
+  /** iOS: what a relaunch adds to keep capturing the app's console (print()), when it is captured. */
+  consoleLaunch?: (deviceId: string) => { args: string[]; env: Record<string, string> } | null
   /** The SDK's aapt2 (reads an APK's package). */
   aapt2?: () => string | null
   /** How often a Flutter app's log is checked for its VM service (first attach, relaunches). */
@@ -263,7 +265,8 @@ export function createLiveReload(deps: LiveReloadDeps) {
       if (!bundleId) return 'The build has no bundle identifier.'
       const installed = await exec('/usr/bin/xcrun', ['simctl', 'install', target.deviceId, artifactPath], 180_000)
       if (installed.code !== 0) return `Installing on ${target.deviceName} failed: ${(installed.stderr || installed.stdout).trim().split('\n')[0]}`
-      const launched = await exec('/usr/bin/xcrun', ['simctl', 'launch', '--terminate-running-process', target.deviceId, bundleId], 60_000)
+      const console = deps.consoleLaunch?.(target.deviceId) ?? null
+      const launched = await exec('/usr/bin/xcrun', ['simctl', 'launch', '--terminate-running-process', ...(console?.args ?? []), target.deviceId, bundleId], 60_000, undefined, console?.env)
       return launched.code === 0 ? null : `Launching on ${target.deviceName} failed: ${(launched.stderr || launched.stdout).trim().split('\n')[0]}`
     }
     const pkg = await appIdOf('android', artifactPath, exec, deps.aapt2 ?? aapt2Path)

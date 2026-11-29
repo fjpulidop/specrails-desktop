@@ -23,8 +23,9 @@ export type DeviceCommand =
   | { action: 'appearance'; mode: 'dark' | 'light' }
   | { action: 'biometric'; result: 'match' | 'no_match' | 'enroll' | 'unenroll' }
   | { action: 'network'; offline: boolean }
+  | { action: 'capture_console' }
 
-export const DEVICE_ACTIONS = ['location', 'location_route', 'location_clear', 'open_url', 'push', 'permission', 'appearance', 'biometric', 'network'] as const
+export const DEVICE_ACTIONS = ['location', 'location_route', 'location_clear', 'open_url', 'push', 'permission', 'appearance', 'biometric', 'network', 'capture_console'] as const
 
 const num = (value: unknown) => (typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN)
 function point(value: unknown): GeoPoint | null {
@@ -76,6 +77,7 @@ export function parseDeviceCommand(input: Record<string, unknown>): { ok: true; 
       const result = input.result
       return result === 'match' || result === 'no_match' || result === 'enroll' || result === 'unenroll' ? { ok: true, command: { action, result } } : { ok: false, error: 'biometric result is match, no_match, enroll or unenroll.' }
     }
+    case 'capture_console': return { ok: true, command: { action } }
     case 'network':
       return typeof input.offline === 'boolean' ? { ok: true, command: { action, offline: input.offline } } : { ok: false, error: 'network needs offline: true or false.' }
     default:
@@ -87,7 +89,7 @@ export function parseDeviceCommand(input: Record<string, unknown>): { ok: true; 
 /** `permission`: a step that may fail alone (an Android permission the app does not declare). */
 export type DeviceStep = { tool: 'simctl' | 'adb'; args: string[]; stdin?: string; permission?: string }
 /** Why a platform cannot do something: a stable `code` (a UI translates it) and the reason in English (agents, logs). */
-export type UnsupportedCode = 'ios_permission' | 'ios_network' | 'android_location_clear' | 'android_push' | 'android_permission' | 'android_biometric_enroll'
+export type UnsupportedCode = 'ios_permission' | 'ios_network' | 'android_location_clear' | 'android_push' | 'android_permission' | 'android_biometric_enroll' | 'android_console'
 export type DevicePlan = { ok: true; steps: DeviceStep[]; summary: string } | { ok: false; code: UnsupportedCode; unsupported: string }
 
 /** `adb shell` joins its arguments into one device shell line: quote each one. */
@@ -154,6 +156,8 @@ export function deviceControlPlan(platform: MobilePlatform, command: DeviceComma
           { tool: 'simctl', args: ['spawn', id, 'notifyutil', '-p', `com.apple.BiometricKit_Sim.fingerTouch.${outcome}`] },
         ], summary: command.result === 'match' ? 'Biometric match' : 'Biometric no match' }
       }
+      // Done by the app log capture (a relaunch with stdout/stderr redirected), not by a simctl step here.
+      case 'capture_console': return { ok: true, steps: [], summary: 'Relaunched capturing print() output (stdout and stderr)' }
       case 'network':
         return { ok: false, code: 'ios_network', unsupported: 'An iOS Simulator shares the Mac\'s network: taking only it offline needs Tapflow\'s network filter. The person can use "Take device offline" in the device window.' }
     }
@@ -178,6 +182,7 @@ export function deviceControlPlan(platform: MobilePlatform, command: DeviceComma
       // Finger 1 is the one enrolled first; another id is a finger the emulator does not know.
       return { ok: true, steps: [{ tool: 'adb', args: ['-s', id, 'emu', 'finger', 'touch', command.result === 'match' ? '1' : '9'] }], summary: command.result === 'match' ? 'Fingerprint match' : 'Fingerprint no match' }
     case 'network': return { ok: true, steps: [adbShell(id, 'cmd', 'connectivity', 'airplane-mode', command.offline ? 'enable' : 'disable')], summary: command.offline ? 'Offline (airplane mode)' : 'Online' }
+    case 'capture_console': return { ok: false, code: 'android_console', unsupported: 'Android already writes System.out (println) to logcat: it is in the app log.' }
   }
 }
 
@@ -227,6 +232,7 @@ const SAMPLES: DeviceCommand[] = [
   { action: 'biometric', result: 'match' },
   { action: 'biometric', result: 'enroll' },
   { action: 'network', offline: true },
+  { action: 'capture_console' },
 ]
 
 /** What a platform's device can do: per action, null (supported) or why not; and the permission services it sets. */

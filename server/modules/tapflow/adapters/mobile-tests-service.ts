@@ -32,8 +32,8 @@ export function mobileTestsView(run: MobileTestSuiteRun, failuresPerSuite = 10) 
     summary: run.suites.map(suiteSummary),
     suites: run.suites.map((suite) => ({
       kind: suite.kind, platform: suite.platform, label: suite.label, status: suite.status, total: suite.total, passed: suite.passed, failed: suite.failed, skipped: suite.skipped,
-      durationMs: suite.durationMs, detail: suite.detail, command: suite.command,
-      failures: suite.failures.slice(0, failuresPerSuite).map((failure) => ({ name: failure.name, message: failure.message.slice(0, 600), file: failure.file, line: failure.line })),
+      durationMs: suite.durationMs, detail: suite.detail, command: suite.command, ...(suite.issues ? { issues: suite.issues } : {}),
+      failures: suite.failures.slice(0, failuresPerSuite).map((failure) => ({ name: failure.name, message: failure.message.slice(0, 600), file: failure.file, line: failure.line, ...(failure.severity ? { severity: failure.severity } : {}) })),
       ...(suite.failures.length > failuresPerSuite ? { moreFailures: suite.failures.length - failuresPerSuite } : {}),
     })),
   }

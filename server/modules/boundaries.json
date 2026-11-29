@@ -4406,6 +4406,7 @@
         "../../../util/specrails-home",
         "../domain",
         "../mobile-project",
+        "../xcode-project",
         "./android-toolchain",
         "node:child_process",
         "node:crypto",
@@ -4574,7 +4575,8 @@
         "./application",
         "./domain",
         "node:child_process"
-      ]
+      ],
+      "xcode-project.ts": []
     }
   },
   "terminals": {

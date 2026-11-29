@@ -13,8 +13,8 @@ import type { RunState } from '../../../components/ui/run-state/run-state'
 import { runAppTests } from '../lib/mobile-app-tests'
 
 type SuiteStatus = 'passed' | 'failed' | 'error' | 'skipped'
-export interface MobileTestsFailure { name: string; message: string; file: string | null; line: number | null }
-export interface MobileTestsSuite { kind: string; platform: 'ios' | 'android' | null; label: string; status: SuiteStatus; total: number; passed: number; failed: number; skipped: number; durationMs: number; detail: string | null; failures: MobileTestsFailure[]; moreFailures?: number }
+export interface MobileTestsFailure { name: string; message: string; file: string | null; line: number | null; severity?: 'error' | 'warning' }
+export interface MobileTestsSuite { kind: string; platform: 'ios' | 'android' | null; label: string; status: SuiteStatus; total: number; passed: number; failed: number; skipped: number; durationMs: number; detail: string | null; failures: MobileTestsFailure[]; moreFailures?: number; issues?: { errors: number; warnings: number } }
 export interface MobileTestsRow {
   kind: 'mobile-tests'
   projectId: string
@@ -22,6 +22,8 @@ export interface MobileTestsRow {
   runId: string
   state: 'running' | 'passed' | 'failed' | 'error'
   platforms: Array<'ios' | 'android'>
+  /** What the run covered (a re-run repeats it). */
+  scopes: Array<'unit' | 'device' | 'lint'>
   suites: MobileTestsSuite[]
   detail: string | null
 }
@@ -41,6 +43,7 @@ export function parseMobileTestsRow(content: string): MobileTestsRow | null {
     kind: 'mobile-tests', projectId: o.projectId, runId: o.runId, state: o.state as MobileTestsRow['state'],
     conversationId: typeof o.conversationId === 'string' ? o.conversationId : null,
     platforms: Array.isArray(o.platforms) ? (o.platforms as unknown[]).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android') : [],
+    scopes: Array.isArray(o.scopes) ? (o.scopes as unknown[]).filter((scope): scope is 'unit' | 'device' | 'lint' => scope === 'unit' || scope === 'device' || scope === 'lint') : [],
     suites, detail: typeof o.detail === 'string' && o.detail.trim() ? o.detail : null,
   }
 }
@@ -52,12 +55,18 @@ export function AgentMobileTestsCard({ row }: { row: MobileTestsRow }) {
   const [open, setOpen] = useState<Set<number>>(() => new Set(row.suites.map((suite, index) => (suite.status === 'failed' ? index : -1)).filter((index) => index >= 0)))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const failed = row.suites.reduce((sum, suite) => sum + suite.failed, 0)
-  const total = row.suites.reduce((sum, suite) => sum + suite.total, 0)
-  const title = row.state === 'running' ? t('appTests.running') : row.state === 'passed' ? t('appTests.passed', { count: total }) : row.state === 'failed' ? t('appTests.failed', { count: failed, total }) : t('appTests.error')
+  // Tests and linters count apart: a test fails, a linter reports errors.
+  const tests = row.suites.filter((suite) => !suite.issues)
+  const failed = tests.reduce((sum, suite) => sum + suite.failed, 0)
+  const total = tests.reduce((sum, suite) => sum + suite.total, 0)
+  const lintErrors = row.suites.reduce((sum, suite) => sum + (suite.issues?.errors ?? 0), 0)
+  const title = row.state === 'running' ? t('appTests.running')
+    : row.state === 'passed' ? (total ? t('appTests.passed', { count: total }) : t('appTests.lintPassed'))
+    : row.state === 'failed' ? (failed ? t('appTests.failed', { count: failed, total }) : t('appTests.lintFailed', { count: lintErrors }))
+    : t('appTests.error')
   const rerun = async () => {
     setBusy(true); setError(null)
-    const outcome = await runAppTests(row.projectId, { conversationId: row.conversationId, platforms: row.platforms })
+    const outcome = await runAppTests(row.projectId, { conversationId: row.conversationId, platforms: row.platforms, scopes: row.scopes })
     setBusy(false)
     if (!outcome.ok) setError(outcome.error || t('appTests.runFailed'))
   }
@@ -86,8 +95,13 @@ export function AgentMobileTestsCard({ row }: { row: MobileTestsRow }) {
                       <RunStateGlyph state={SUITE_STATE[suite.status]} size="sm" />
                       <span className="min-w-0 flex-1 truncate text-foreground">{suite.label}</span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {suite.status === 'skipped' ? t('appTests.noTests') : suite.status === 'error' ? t('appTests.didNotRun') : t('appTests.counts', { passed: suite.passed, total: suite.total })}
-                        {suite.failed > 0 && <span className="ml-1.5 text-destructive">{t('appTests.failedCount', { count: suite.failed })}</span>}
+                        {suite.status === 'skipped' ? t('appTests.noTests') : suite.status === 'error' ? t('appTests.didNotRun')
+                          : suite.issues ? (suite.issues.errors || suite.issues.warnings ? '' : t('appTests.clean'))
+                          : t('appTests.counts', { passed: suite.passed, total: suite.total })}
+                        {suite.issues && suite.status !== 'error' ? <>
+                          {suite.issues.errors > 0 && <span className="text-destructive">{t('appTests.errorsCount', { count: suite.issues.errors })}</span>}
+                          {suite.issues.warnings > 0 && <span className={cn(suite.issues.errors > 0 && 'ml-1.5')}>{t('appTests.warningsCount', { count: suite.issues.warnings })}</span>}
+                        </> : suite.failed > 0 && <span className="ml-1.5 text-destructive">{t('appTests.failedCount', { count: suite.failed })}</span>}
                         {suite.durationMs > 0 && <span className="ml-1.5">· {seconds(suite.durationMs)}</span>}
                       </span>
                     </button>
@@ -96,7 +110,9 @@ export function AgentMobileTestsCard({ row }: { row: MobileTestsRow }) {
                       <ol className="ml-[3.25rem] mt-1 space-y-1.5 border-l border-border/50 pl-2.5">
                         {suite.failures.map((failure, failureIndex) => (
                           <li key={failureIndex} data-testid="agent-mobile-tests-failure">
-                            <p className="break-words font-mono text-foreground">{failure.name}</p>
+                            <p className="break-words font-mono text-foreground">
+                              {failure.severity && <span className={cn('mr-1.5 font-sans', failure.severity === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{t(`appTests.severity.${failure.severity}`)}</span>}{failure.name}
+                            </p>
                             {failure.file && <p className="font-mono text-caption text-accent-info">{failure.file}{failure.line ? `:${failure.line}` : ''}</p>}
                             <p className="whitespace-pre-wrap break-words font-mono text-caption leading-4 text-muted-foreground">{failure.message.split('\n').slice(0, 4).join('\n')}</p>
                           </li>

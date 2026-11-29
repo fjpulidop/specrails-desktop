@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { DbInstance } from '../../../db'
 import { registerObservedProcess, type BackgroundProcessHooks } from '../../../transient-children'
-import { gradleReportDir, parseFlutterMachine, parseJestJson, parseJUnitReports, parseXcresult, suiteSummary, testSuitesFor, type TestScope, type TestSuitePlan, type TestSuiteResult } from '../app-tests'
+import { androidLintReport, gradleTaskMissing, parseSpotlessOutput, parseAndroidLintXml, parseCheckstyleXml, parseDartAnalyzeMachine, parseEslintJson, parseSwiftlintJson, gradleReportDir, parseFlutterMachine, parseJestJson, parseJUnitReports, parseXcresult, suiteSummary, testSuitesFor, type TestScope, type TestSuitePlan, type TestSuiteResult } from '../app-tests'
 import type { MobilePlatform } from '../mobile-project'
 import type { createMobileBuilder } from './mobile-build'
 
@@ -68,7 +68,7 @@ export type MobileTestSuitesStore = ReturnType<typeof createMobileTestSuitesStor
 type Builder = ReturnType<typeof createMobileBuilder>
 
 export interface MobileTestsDeps {
-  builder: Pick<Builder, 'prepare' | 'scheme' | 'derivedData' | 'androidEnv' | 'flavor' | 'run' | 'apps'>
+  builder: Pick<Builder, 'prepare' | 'scheme' | 'derivedData' | 'androidEnv' | 'flavor' | 'run' | 'apps'> & Partial<Pick<Builder, 'checkXcodeProject'>>
   /** A booted simulator's UDID / a running emulator's adb serial for device suites (booting one when needed); null: none. */
   device: { ios: () => Promise<string | null>; android: () => Promise<string | null> }
   /** Keeps the device booted while its suite runs. */
@@ -101,6 +101,53 @@ function xmlReports(dir: string): string[] {
   return out
 }
 
+/** The Gradle build files of an Android project (settings, the version catalog and every build.gradle[.kts] two levels deep). */
+function gradleBuildText(root: string): string {
+  const texts: string[] = []
+  const read = (file: string) => { try { texts.push(fs.readFileSync(file, 'utf8')) } catch { /* absent */ } }
+  for (const name of ['settings.gradle', 'settings.gradle.kts', 'build.gradle', 'build.gradle.kts', 'gradle/libs.versions.toml']) read(path.join(root, name))
+  // Convention plugins (build-logic, buildSrc) apply linters in Kotlin sources.
+  for (const dir of ['build-logic', 'buildSrc']) {
+    const walk = (current: string, depth: number) => {
+      if (depth > 8 || texts.length > 200) return
+      let entries: fs.Dirent[]
+      try { entries = fs.readdirSync(current, { withFileTypes: true }) } catch { return }
+      for (const entry of entries) {
+        if (entry.name === 'build' || entry.name.startsWith('.')) continue
+        const full = path.join(current, entry.name)
+        if (entry.isDirectory()) walk(full, depth + 1)
+        else if (/\.(kt|kts|gradle)$/.test(entry.name)) read(full)
+      }
+    }
+    walk(path.join(root, dir), 0)
+  }
+  try {
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'build') continue
+      for (const name of ['build.gradle', 'build.gradle.kts']) read(path.join(root, entry.name, name))
+    }
+  } catch { /* unreadable */ }
+  return texts.join('\n')
+}
+
+/** detekt / ktlint checkstyle reports of every module (`build/reports/<tool>/**.xml`, newest run only). */
+function reportsUnder(root: string, tool: 'detekt' | 'ktlint'): string[] {
+  const out: string[] = []
+  const visit = (dir: string, depth: number) => {
+    if (depth > 6) return
+    let entries: fs.Dirent[]
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+      const full = path.join(dir, entry.name)
+      if (entry.name === 'build') { out.push(...xmlReports(path.join(full, 'reports', tool))); continue }
+      visit(full, depth + 1)
+    }
+  }
+  visit(root, 0)
+  return out
+}
+
 /** Why an xcodebuild test run reported nothing (the scheme has no test action), from its output. */
 function noTestAction(tail: string): boolean {
   return /is not currently configured for the test action|There are no test bundles available to test/i.test(tail)
@@ -116,20 +163,62 @@ export function createMobileTests(deps: MobileTestsDeps) {
     // Gradle leaves the previous run's reports where this one writes: start clean.
     if (plan.kind === 'gradle-unit' || plan.kind === 'gradle-device') fs.rmSync(path.join(targetPath, gradleReportDir(plan)), { recursive: true, force: true })
     // Gradle needs the Android SDK and a JDK; connected tests run on the emulator adb names (ANDROID_SERIAL).
-    const env = plan.kind === 'gradle-unit' || plan.kind === 'gradle-device'
+    const gradle = plan.kind === 'gradle-unit' || plan.kind === 'gradle-device' || plan.kind === 'android-lint' || plan.kind === 'detekt' || plan.kind === 'ktlint' || plan.kind === 'spotless'
+    if (plan.kind === 'android-lint') fs.rmSync(path.join(targetPath, androidLintReport(plan)), { force: true })
+    const env = gradle
       ? { ...deps.builder.androidEnv(), ...(plan.kind === 'gradle-device' && serial ? { ANDROID_SERIAL: serial } : {}) } as Record<string, string>
       : undefined
+    if (plan.kind === 'xctest' && deps.builder.checkXcodeProject) {
+      const damaged = await deps.builder.checkXcodeProject(cwd)
+      if (damaged) { log(`\n▶ ${plan.label}\n${damaged}`); return { ...blank, detail: damaged } }
+    }
     let machine = ''
     log(`\n▶ ${plan.label}`)
     log(`$ ${plan.argv.join(' ')}`)
     const started = Date.now()
     const outcome = await deps.builder.run(plan.argv, cwd, (line) => {
       if (plan.kind === 'flutter' || plan.kind === 'flutter-device') { machine += `${line}\n`; if (!line.startsWith('{')) log(`  ${line}`) }
+      else if (plan.kind === 'spotless') { machine += `${line}\n`; log(`  ${line}`) }
+      else if (plan.kind === 'dart-analyze') { machine += `${line}\n`; if (!/^(ERROR|WARNING|INFO)\|/.test(line)) log(`  ${line}`) }
       else log(`  ${line}`)
     }, SUITE_TIMEOUT_MS, env, onPid)
     const elapsed = Date.now() - started
     try {
       let result: TestSuiteResult
+      const missing = outcome.code === null && /ENOENT|command not found/i.test(outcome.tail)
+      if (plan.kind === 'swiftlint') {
+        const file = path.join(reportDir, 'swiftlint.json')
+        if (missing) return { ...blank, detail: 'SwiftLint is not installed on this Mac (the project has a .swiftlint.yml): brew install swiftlint, then run again.' }
+        if (!fs.existsSync(file)) return { ...blank, detail: `swiftlint exited with ${outcome.code ?? 'no code'} without a report: ${outcome.tail.split('\n').filter(Boolean).slice(-1)[0] ?? 'see the output'}` }
+        return { ...parseSwiftlintJson(plan, fs.readFileSync(file, 'utf8'), cwd), durationMs: elapsed }
+      }
+      if (plan.kind === 'dart-analyze') {
+        if (missing) return { ...blank, detail: 'The dart command is not on the PATH (it comes with Flutter).' }
+        const parsed = parseDartAnalyzeMachine(plan, machine, targetPath)
+        if (!parsed.total && outcome.code !== 0 && !/No issues found/i.test(outcome.tail)) return { ...blank, detail: `dart analyze exited with ${outcome.code}: ${outcome.tail.split('\n').filter(Boolean).slice(-2).join(' ')}` }
+        return { ...parsed, durationMs: elapsed }
+      }
+      if (plan.kind === 'eslint') {
+        const file = path.join(reportDir, 'eslint.json')
+        if (!fs.existsSync(file)) return { ...blank, detail: `eslint exited with ${outcome.code ?? 'no code'} without a report (its configuration?): ${outcome.tail.split('\n').filter(Boolean).slice(-2).join(' ')}` }
+        return { ...parseEslintJson(plan, fs.readFileSync(file, 'utf8'), targetPath), durationMs: elapsed }
+      }
+      if (plan.kind === 'android-lint') {
+        const file = path.join(targetPath, androidLintReport(plan))
+        if (!fs.existsSync(file)) return { ...blank, detail: `gradle exited with ${outcome.code ?? 'no code'} without a lint report: ${(outcome.errors ?? [])[0] ?? 'see the output'}` }
+        return { ...parseAndroidLintXml(plan, fs.readFileSync(file, 'utf8'), targetPath), durationMs: elapsed }
+      }
+      if ((plan.kind === 'detekt' || plan.kind === 'ktlint' || plan.kind === 'spotless') && gradleTaskMissing(machine + outcome.tail)) return { ...blank, status: 'skipped', detail: `the project does not apply ${plan.label}` }
+      if (plan.kind === 'spotless') {
+        if (outcome.code === 0) return { ...parseSpotlessOutput(plan, '', targetPath), durationMs: elapsed }
+        const parsed = parseSpotlessOutput(plan, machine, targetPath)
+        return parsed.total ? { ...parsed, durationMs: elapsed } : { ...blank, detail: `spotlessCheck exited with ${outcome.code ?? 'no code'}: ${(outcome.errors ?? [])[0] ?? outcome.tail.split('\n').filter(Boolean).slice(-2).join(' ')}` }
+      }
+      if (plan.kind === 'detekt' || plan.kind === 'ktlint') {
+        const xmls = reportsUnder(path.join(targetPath, plan.cwd), plan.kind)
+        if (!xmls.length) return { ...blank, detail: `gradle exited with ${outcome.code ?? 'no code'} without ${plan.label} reports: ${(outcome.errors ?? [])[0] ?? 'see the output'}` }
+        return { ...parseCheckstyleXml(plan, xmls, targetPath), durationMs: elapsed }
+      }
       if (plan.kind === 'xctest') {
         const bundle = path.join(reportDir, 'ios.xcresult')
         if (!fs.existsSync(bundle)) return noTestAction(outcome.tail) ? { ...blank, status: 'skipped', detail: 'the scheme has no test action' } : { ...blank, detail: `xcodebuild test exited with ${outcome.code ?? 'no code'} before testing (a build error?): ${(outcome.errors ?? [])[0] ?? 'see the output'}` }
@@ -161,7 +250,7 @@ export function createMobileTests(deps: MobileTestsDeps) {
       const runId = crypto.randomUUID()
       const apps = deps.builder.apps(input.targetPath)
       const platforms = input.platforms?.length ? input.platforms : [...new Set(apps.map((app) => app.platform))]
-      const scopes: TestScope[] = input.scopes?.length ? input.scopes : ['unit', 'device']
+      const scopes: TestScope[] = input.scopes?.length ? input.scopes : ['unit', 'lint', 'device']
       input.store.create({ runId, projectId: input.projectId, conversationId: input.conversationId, targetPath: input.targetPath, platforms, scopes })
       const changed = () => { const run = input.store.get(runId); if (run) { try { input.onChanged?.(run) } catch { /* advisory */ } } return run }
       const watch = input.conversationId ? registerObservedProcess({ projectId: input.projectId, chatId: input.conversationId, label: `App tests · ${platforms.map((platform) => (platform === 'ios' ? 'iOS' : 'Android')).join(' + ')}`, cwd: input.targetPath }, input.hooks) : null
@@ -189,8 +278,9 @@ export function createMobileTests(deps: MobileTestsDeps) {
           }
           let packageJson = null
           try { packageJson = JSON.parse(fs.readFileSync(path.join(input.targetPath, 'package.json'), 'utf8')) } catch { /* not a JavaScript app */ }
-          const plans = testSuitesFor({ apps, platforms, scopes, exists: (relative) => fs.existsSync(path.join(input.targetPath, relative)), packageJson, schemes, device, reportDir, derivedDataPath: deps.builder.derivedData(input.targetPath), flavor })
-          if (!plans.length) { input.store.update(runId, { state: 'error', detail: 'No test suite to run: the project has no tests Specrails recognises (XCTest in the app scheme, Gradle test or androidTest sources, Flutter test/, Jest).' }); return changed() }
+          const gradleText = Object.fromEntries(apps.filter((app) => app.platform === 'android').map((app) => [app.root, gradleBuildText(path.join(input.targetPath, app.root))]))
+          const plans = testSuitesFor({ apps, platforms, scopes, exists: (relative) => fs.existsSync(path.join(input.targetPath, relative)), packageJson, schemes, device, reportDir, derivedDataPath: deps.builder.derivedData(input.targetPath), flavor, gradleText })
+          if (!plans.length) { input.store.update(runId, { state: 'error', detail: 'No test suite to run: the project has no tests or linters Specrails recognises (XCTest in the app scheme, Gradle test or androidTest sources, Flutter test/, Jest; SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint).' }); return changed() }
           const suites: TestSuiteResult[] = []
           for (const plan of plans) {
             // The simulator stays booted while its suite runs (its window closing would shut it down).

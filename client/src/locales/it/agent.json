@@ -1847,7 +1847,10 @@
     "open": "Log dell'app",
     "openOn": "Log di {{device}}",
     "crashedOn": "Crash su {{device}}",
-    "crashedBody": "L'app è stata installata e aperta, poi è andata in crash: i suoi log mostrano il crash e il suo stack."
+    "crashedBody": "L'app è stata installata e aperta, poi è andata in crash: i suoi log mostrano il crash e il suo stack.",
+    "captureConsole": "Cattura print()",
+    "consoleCaptured": "print() e stderr vengono catturati: l'app è stata riavviata con la console diretta qui.",
+    "captureFailed": "Impossibile riavviare l'app con la sua console."
   },
   "appTests": {
     "title": "Test dell'app",
@@ -1872,7 +1875,19 @@
     "moreFailures_other": "altri {{count}} errori nell'output",
     "rerun": "Esegui di nuovo",
     "run": "Esegui i test",
-    "runFailed": "Non è stato possibile avviare i test."
+    "runFailed": "Non è stato possibile avviare i test.",
+    "clean": "nessun problema",
+    "errorsCount_one": "{{count}} errore",
+    "errorsCount_other": "{{count}} errori",
+    "warningsCount_one": "{{count}} avviso",
+    "warningsCount_other": "{{count}} avvisi",
+    "severity": {
+      "error": "errore",
+      "warning": "avviso"
+    },
+    "lintPassed": "Controlli dell'app: nessun errore di lint",
+    "lintFailed_one": "Controlli dell'app: {{count}} errore di lint",
+    "lintFailed_other": "Controlli dell'app: {{count}} errori di lint"
   },
   "liveReload": {
     "failed": "Non è stato possibile applicare le modifiche.",

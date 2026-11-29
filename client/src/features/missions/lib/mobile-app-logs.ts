@@ -18,6 +18,8 @@ export interface AppLogSession {
   crash: AppCrash | null
   truncated: boolean
   live: boolean
+  /** iOS: print() output is captured since then (null: not captured). */
+  consoleSince?: number | null
 }
 export interface AppLogPage {
   session: AppLogSession
@@ -89,6 +91,15 @@ export async function fetchAppLogPage(projectId: string, sessionId: string, quer
 }
 
 /** A session's summary (status, crash, counts) for a card, or null. */
+/** iOS: relaunches the app with its print() output captured into this log; the reason when it could not. */
+export async function captureAppConsole(projectId: string, sessionId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(projectId)}/mobile-test/logs/${encodeURIComponent(sessionId)}/console`, { method: 'POST' })
+    const body = await res.json().catch(() => ({})) as { error?: string }
+    return res.ok ? { ok: true } : { ok: false, error: body.error ?? '' }
+  } catch { return { ok: false, error: '' } }
+}
+
 export async function fetchAppLogSummary(projectId: string, sessionId: string): Promise<(AppLogSession & { counts: Record<AppLogLevel, number> }) | null> {
   try {
     const res = await fetch(`${base(projectId, sessionId)}/summary`)

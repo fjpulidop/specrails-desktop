@@ -18,7 +18,7 @@ export interface AppLogPageRequest extends AppLogFilter {
   limit?: number
 }
 
-export type AppLogSessionSummary = Pick<AppLogSessionMeta, 'sessionId' | 'runId' | 'platform' | 'deviceId' | 'deviceName' | 'app' | 'startedAt' | 'endedAt' | 'endReason' | 'crash' | 'truncated'> & { live: boolean }
+export type AppLogSessionSummary = Pick<AppLogSessionMeta, 'sessionId' | 'runId' | 'platform' | 'deviceId' | 'deviceName' | 'app' | 'startedAt' | 'endedAt' | 'endReason' | 'crash' | 'truncated'> & { live: boolean; consoleSince: number | null }
 
 export interface AppLogPage {
   session: AppLogSessionSummary
@@ -65,7 +65,7 @@ export function appLogPageRequest(input: Record<string, unknown>): AppLogPageReq
   }
 }
 
-export function createAppLogsService(capture: Pick<AppLogCapture, 'read' | 'meta'>, root: string = defaultAppLogRoot()) {
+export function createAppLogsService(capture: Pick<AppLogCapture, 'read' | 'meta'> & Partial<Pick<AppLogCapture, 'captureConsole'>>, root: string = defaultAppLogRoot()) {
   /** Ended sessions are immutable: the last few read stay parsed. */
   const cache = new Map<string, AppLogSessionView>()
   const view = (projectId: string, sessionId: string): AppLogResult<AppLogSessionView> => {
@@ -84,10 +84,18 @@ export function createAppLogsService(capture: Pick<AppLogCapture, 'read' | 'meta
   }
   const summary = (read: AppLogSessionView): AppLogSessionSummary => {
     const { sessionId, runId, platform, deviceId, deviceName, app, startedAt, endedAt, endReason, crash, truncated } = read.meta
-    return { sessionId, runId, platform, deviceId, deviceName, app, startedAt, endedAt, endReason, crash, truncated, live: read.live }
+    return { sessionId, runId, platform, deviceId, deviceName, app, startedAt, endedAt, endReason, crash, truncated, live: read.live, consoleSince: read.meta.consoleSince ?? null }
   }
 
   return {
+    /** iOS: relaunches the session's app with its console captured (print()). Only a live session of this project. */
+    async captureConsole(projectId: string, sessionId: string): Promise<AppLogResult<{ capturing: true }>> {
+      const meta = capture.meta(sessionId)
+      if (!meta || meta.projectId !== projectId) return { ok: false, status: 404, error: 'App log session not found' }
+      if (meta.endedAt) return { ok: false, status: 409, error: 'This app log has ended: run Test in Mobile Device again.' }
+      const outcome = capture.captureConsole ? await capture.captureConsole(meta.deviceId) : { ok: false as const, error: 'Console capture is not available.' }
+      return outcome.ok ? { ok: true, value: { capturing: true } } : { ok: false, status: 409, error: outcome.error }
+    },
     summary(projectId: string, sessionId: string): AppLogResult<AppLogSessionSummary & { counts: Record<AppLogLevel, number> }> {
       const read = view(projectId, sessionId)
       if (!read.ok) return read

@@ -1659,6 +1659,14 @@ fields or run ids.
   screen (compare before and after). \`filter: { view: "network", failed: true }\`
   lists an iOS app's HTTP requests (URL, status, time, size, errors) read from
   its log: start there when a screen shows no data or an error.
+- **Xcode project files.** \`project.pbxproj\` merges badly: when you add a
+  file to a project that uses folder references Xcode keeps in sync (Xcode 16
+  synchronized groups, \`PBXFileSystemSynchronizedRootGroup\`), put it in the
+  folder and leave the project file alone; otherwise change only the entries
+  the new file needs, never reorder or reformat the rest. A build that stops on
+  "unresolved merge conflict (line N)" names the lines: keep the entries of
+  both sides inside each section (their IDs are unique), delete the markers and
+  build again.
 - **Run the app's own tests.** \`specrails_background(mobile_tests)\` runs what
   the project already has: XCTest on an iOS simulator, Gradle unit and
   instrumented tests, \`flutter test\`, Jest (\`filter: { scope: "unit" }\` for
@@ -1668,6 +1676,9 @@ fields or run ids.
   has tests, run them before you say it is done; fix a failure at the line it
   names (or the test, when the test is what is wrong). Tell the person the
   counts per suite and, for a failure, the test and why, in plain words.
+  The same run includes the linters the project set up (SwiftLint, Android
+  Lint, detekt, ktlint, Spotless, the Dart analyzer, ESLint; \`filter: { scope:
+  "lint" }\` for only them): fix the errors, and the warnings your change added.
 - **Read the app's log.** Every launch records the app's own log on its device,
   live while the device is up. Once it runs, read
   \`specrails_background(mobile_logs)\` before you report: counts per level, the
@@ -1678,8 +1689,10 @@ fields or run ids.
   \`/pattern/\` for a regular expression, \`scope: "all"\` for the system
   frameworks, \`cursor\` \`before:N\` / \`after:N\` / \`around:N\`). Quote the
   line that matters, never the whole log: the person has the same log in the
-  run's card (App logs). On iOS, \`print()\` never reaches this log: diagnostics
-  you add use \`Logger\` (\`os.Logger\`) or \`os_log\`; on Android, \`Log\`.
+  run's card (App logs). On iOS, \`print()\` reaches this log only after
+  \`specrails_background(mobile_device, runId, filter: { control: "capture_console" })\`
+  (a relaunch with its stdout/stderr captured, for this run); diagnostics you add
+  to stay use \`Logger\` (\`os.Logger\`) or \`os_log\`; on Android, \`Log\`.
 - **App flows are the project's, and yours to keep.** A flow is a short Tapflow
   YAML UI test (\`name\`, \`appId\`, optional \`tags\`, \`steps\` such as
   \`launchApp\`, \`tapOn\`, \`inputText\`, \`assertVisible\`; no other keys). The
