@@ -55,7 +55,8 @@
       "bundled_framework_missing": "The bundled framework is missing — reinstall the Specrails app.",
       "location_not_empty": "That folder already exists and is not empty. Pick another location.",
       "location_already_registered": "That location already belongs to a registered project.",
-      "commit_failed": "The project creation failed — see the step list for the reason."
+      "commit_failed": "The project could not be created: see the detail.",
+      "core_unavailable": "Specrails cannot use its Core framework right now: see the detail, then try again."
     }
   },
   "progress": {

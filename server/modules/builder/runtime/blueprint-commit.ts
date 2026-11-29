@@ -242,7 +242,12 @@ export function createBlueprintCommitRunner(deps: BlueprintCommitDeps): Blueprin
       return { ok: false, error: 'm1_spec_quality_invalid', detail: firstBuilderSpecQualityDetail(quality) }
     }
 
-    if (!io.hasCore()) {
+    let hasCore: boolean
+    try { hasCore = io.hasCore() } catch (err) {
+      // Core is installed but cannot be used (its package missing, an older one than the active framework).
+      return { ok: false, error: 'core_unavailable', detail: err instanceof Error ? err.message : String(err) }
+    }
+    if (!hasCore) {
       // Only a packaged desktop build with a missing/corrupted bundle lands
       // here (dev + runtimes-less servers fall back to npx — see
       // canAssembleProject). Keep the "reinstall" message for that case.

@@ -55,7 +55,8 @@
       "bundled_framework_missing": "O framework embutido está ausente — reinstale o app Specrails.",
       "location_not_empty": "Essa pasta já existe e não está vazia. Escolha outro local.",
       "location_already_registered": "Esse local já pertence a um projeto registrado.",
-      "commit_failed": "A criação do projeto falhou — veja a lista de passos para o motivo."
+      "commit_failed": "Não foi possível criar o projeto: veja o detalhe.",
+      "core_unavailable": "O Specrails não consegue usar o framework Core agora: veja o detalhe e tente de novo."
     }
   },
   "progress": {

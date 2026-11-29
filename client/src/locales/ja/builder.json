@@ -55,7 +55,8 @@
       "bundled_framework_missing": "同梱フレームワークがありません。Specrails アプリを再インストールしてください。",
       "location_not_empty": "そのフォルダは既に存在し、空ではありません。別の場所を選んでください。",
       "location_already_registered": "その場所は既に登録済みプロジェクトのものです。",
-      "commit_failed": "プロジェクト作成に失敗しました。理由はステップ一覧をご覧ください。"
+      "commit_failed": "プロジェクトを作成できませんでした。詳細を確認してください。",
+      "core_unavailable": "Specrails は現在 Core フレームワークを使用できません。詳細を確認してから再試行してください。"
     }
   },
   "progress": {

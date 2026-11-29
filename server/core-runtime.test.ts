@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.stubEnv('SPECRAILS_CORE_BIN', '')
   vi.stubEnv('SPECRAILS_BUNDLED_CORE_PATH', '')
   vi.stubEnv('PATH', '')
+  vi.stubEnv('SPECRAILS_CORE_RUNTIME_PATH', '')
 })
 afterEach(() => { vi.unstubAllEnvs(); fs.rmSync(home, { recursive: true, force: true }) })
 
@@ -49,6 +50,14 @@ describe('Core runtime selection', () => {
     expect(resolveCoreRuntime(home, [runtime('5.0.0', 'global')])?.source).toBe('override')
     vi.stubEnv('SPECRAILS_CORE_BIN', '/missing/core')
     expect(() => resolveCoreRuntime(home)).toThrow(/SPECRAILS_CORE_BIN/)
+  })
+  it('uses the Core package a developer Desktop loads its engine from, even behind a recorded framework it lacks', () => {
+    const explicit = runtime('6.12.2', 'global')
+    current('6.12.1')
+    // Without it, a recorded framework whose package is gone is an error (the Builder's commit failed on it).
+    expect(() => resolveCoreRuntime(home, [])).toThrow(/Core framework 6\.12\.1 is installed/)
+    vi.stubEnv('SPECRAILS_CORE_RUNTIME_PATH', path.join(explicit.root, 'dist', 'agent-runtime', 'index.js'))
+    expect(resolveCoreRuntime(home, [])).toMatchObject({ root: explicit.root, version: '6.12.2', source: 'override' })
   })
   it('retains the active managed runtime and ignores failed unactivated stages', () => {
     const managed = runtime('5.0.0', 'managed')

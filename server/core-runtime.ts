@@ -97,6 +97,14 @@ export function resolveCoreRuntime(home?: string, external?: CoreRuntime[]): Cor
     if (current && compareVersions(runtime.version, current) < 0) throw new Error(`The explicit Core ${runtime.version} is older than active framework ${current}; Desktop will not downgrade it.`)
     return runtime
   }
+  // The Core a developer's Desktop runs (SPECRAILS_CORE_RUNTIME_PATH, its agent-runtime entry) is as explicit as
+  // SPECRAILS_CORE_BIN: the engine loads it (findCoreAgentRuntimeEntry), so the installer must be the same package,
+  // whatever framework version the home last recorded.
+  const explicitRuntime = process.env.SPECRAILS_CORE_RUNTIME_PATH
+  if (explicitRuntime) {
+    const runtime = readCoreRuntime(path.resolve(explicitRuntime, '..', '..', '..'), 'override')
+    if (runtime && isSupportedCoreVersion(runtime.version)) return runtime
+  }
   const candidates: CoreRuntime[] = []
   const bundled = getBundledCoreRoot()
   if (bundled) {
