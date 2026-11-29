@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.2](https://github.com/fjpulidop/specrails-desktop/compare/v3.7.1...v3.7.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **windows:** native modals open at once, framed, and stay above their opener ([#904](https://github.com/fjpulidop/specrails-desktop/issues/904)) ([1acf902](https://github.com/fjpulidop/specrails-desktop/commit/1acf90238f0bea3431c457f6dbac0a106d3f6b1c))
+
 ## [3.7.1](https://github.com/fjpulidop/specrails-desktop/compare/v3.7.0...v3.7.1) (2026-11-24)
 
 
