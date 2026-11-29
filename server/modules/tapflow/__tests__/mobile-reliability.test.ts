@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTapflowDelivery, ensureSimulatorBooted, type TapflowTools } from '../adapters/delivery'
+import { createSimulatorPrewarm, createTapflowDelivery, ensureSimulatorBooted, type TapflowTools } from '../adapters/delivery'
 import { applicationTargets, createMobileBuilder, isBuildErrorLine, provideConfigFromTemplates, sharedSchemes, summarizeBuildErrors, xcodeFailureHint, type StepRunner } from '../adapters/mobile-build'
 import { tapflowPaths } from '../adapters/process'
 
@@ -82,6 +82,9 @@ describe('build errors', () => {
     expect(summarizeBuildErrors('xcodebuild', lines.filter(isBuildErrorLine), root))
       .toBe("xcodebuild failed with 2 errors in the app's code. First: IceCubesApp/App/Tabs/ToolbarTab.swift:26:16: error: value of type 'some ToolbarContent' has no member 'axisBehavior'")
     expect(summarizeBuildErrors('gradlew', ['* What went wrong:'], root)).toBeNull()
+    // A packaging failure: Gradle's own reason, from the lines after "What went wrong".
+    expect(summarizeBuildErrors('gradlew', ['* What went wrong:', "gradle: Execution failed for task ':app:packageDebug'.", 'gradle: A failure occurred while executing PackageAndroidArtifact'], root))
+      .toBe("gradlew failed: Execution failed for task ':app:packageDebug'. — A failure occurred while executing PackageAndroidArtifact")
   })
 })
 
@@ -167,5 +170,27 @@ describe('a device going down under Tapflow', () => {
     const h = setup([], async () => 'started')
     expect(await h.deliver({ artifactPath: h.app, platform: 'ios', log: (line) => lines.push(line) })).toMatchObject({ outcome: 'launched' })
     expect(lines).toContain('iPhone 17 Pro was not running; started it.')
+  })
+})
+
+describe('simulator prewarm', () => {
+  it('[spec:mobile-device-testing/run-on-device] starts the simulator the delivery will pick while the app builds, the chosen one first', async () => {
+    const root = temp()
+    const paths = tapflowPaths(root)
+    fs.mkdirSync(paths.secretsDir, { recursive: true }); fs.writeFileSync(path.join(paths.secretsDir, 'token.json'), JSON.stringify({ token: 't' }))
+    const devices = [
+      { id: 'A', name: 'iPhone 17 Pro', platform: 'ios', status: 'shutdown', formFactor: 'phone', sessionId: 'S1' },
+      { id: 'B', name: 'iPhone Air', platform: 'ios', status: 'shutdown', formFactor: 'phone', sessionId: 'S2' },
+      { id: 'avd:x', name: 'x', platform: 'android', status: 'booted', formFactor: 'phone', sessionId: 'S3' },
+    ]
+    const tools: TapflowTools = { call: vi.fn(async () => ({ text: JSON.stringify([{ devices }]), isError: false })), close: vi.fn(async () => {}) }
+    const booted: string[] = []
+    const prewarm = createSimulatorPrewarm({ paths, target: () => ({ port: 4310, nodePath: '/n' }), answering: async () => true, openTools: async () => tools, ensureBooted: async (id) => { booted.push(id); return 'started' } })
+    expect(await prewarm('B')).toBe('B')
+    expect(await prewarm()).not.toBeNull()
+    expect(booted[0]).toBe('B')
+    // Never fails a run: Tapflow off is nothing to do.
+    const off = createSimulatorPrewarm({ paths, target: () => ({ port: 4310, nodePath: '/n' }), answering: async () => false, openTools: async () => tools })
+    expect(await off()).toBeNull()
   })
 })

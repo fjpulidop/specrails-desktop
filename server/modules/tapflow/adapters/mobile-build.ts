@@ -62,7 +62,10 @@ export function isBuildErrorLine(line: string): boolean {
 
 /** The failure in a person's words: the build's first error and how many there were, else null. */
 export function summarizeBuildErrors(tool: string, errors: readonly string[], root: string): string | null {
-  const real = errors.filter((line) => !/^\* What went wrong:/.test(line))
+  const gradle = errors.filter((line) => line.startsWith('gradle: ')).map((line) => line.slice('gradle: '.length))
+  const real = errors.filter((line) => !/^\* What went wrong:/.test(line) && !line.startsWith('gradle: '))
+  // Gradle's own reason when the compilers reported nothing (a packaging or configuration failure).
+  if (!real.length && gradle.length) return `${tool} failed: ${gradle.join(' — ').split(root + '/').join('').slice(0, 500)}`
   if (!real.length) return null
   const first = real[0]!.split(root + '/').join('').trim().slice(0, 400)
   const count = real.length >= MAX_ERRORS ? `${MAX_ERRORS}+` : String(real.length)
@@ -73,8 +76,12 @@ export const processStepRunner: StepRunner = {
   run: (argv, cwd, onLine, timeoutMs, extraEnv, onSpawn) => new Promise((resolve) => {
     const tail: string[] = []
     const errors: string[] = []
+    // Gradle says what went wrong on the lines after `* What went wrong:` (the task, then `> reason`).
+    let gradleReason = 0
     const keep = (line: string) => {
       tail.push(line); if (tail.length > TAIL_LINES) tail.shift()
+      if (gradleReason > 0 && line.trim()) { gradleReason--; if (errors.length < MAX_ERRORS) errors.push(`gradle: ${line.trim().replace(/^>\s*/, '')}`) }
+      if (/^\* What went wrong:/.test(line)) gradleReason = 2
       if (errors.length < MAX_ERRORS && isBuildErrorLine(line) && !errors.includes(line)) errors.push(line)
     }
     const child = spawn(argv[0]!, argv.slice(1), { cwd, env: { ...process.env, ...extraEnv, CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })

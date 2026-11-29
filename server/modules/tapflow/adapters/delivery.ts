@@ -36,9 +36,10 @@ export interface TapflowTools {
 
 /**
  * Tapflow listed the device as booted but it is going down (its window's grace shutdown, another tool) or gone:
- * `simctl` "current state: Shutting Down" / "Shutdown", `adb` "device 'emulator-5554' not found" / offline.
+ * `simctl` "current state: Shutting Down" / "Shutdown" / "Invalid device state" (CoreSimulator died while the
+ * device came up), `adb` "device 'emulator-5554' not found" / offline.
  */
-const DEVICE_GONE = /current state: Shut|Shutting Down|Unable to lookup in current state|device '[^']*' not found|device offline|no devices\/emulators found/i
+const DEVICE_GONE = /current state: Shut|Shutting Down|Unable to lookup in current state|Invalid device state|server died|device '[^']*' not found|device offline|no devices\/emulators found/i
 
 /**
  * An iOS simulator is Booted before Specrails installs on it: Tapflow's own view can be stale after the device
@@ -161,8 +162,26 @@ export function createTapflowDeviceList(deps: Pick<DeliveryDeps, 'paths' | 'targ
     } catch {
       return null
     } finally {
-      await tools.close().catch(() => undefined)
+      void tools.close().catch(() => undefined)
     }
+  }
+}
+
+/**
+ * Starts the iOS simulator a delivery will use while the app still builds, so booting and the simulator settling
+ * (the first install after a boot took 15-20 s) overlap the compile. The same pick as the delivery; never fails.
+ */
+export function createSimulatorPrewarm(deps: Pick<DeliveryDeps, 'paths' | 'target' | 'answering' | 'openTools' | 'ensureBooted'>) {
+  const list = createTapflowDeviceList(deps)
+  return async function prewarm(preferredId?: string): Promise<string | null> {
+    try {
+      const devices = await list()
+      if (!devices) return null
+      const device = pickDevice(devices.map((d) => ({ id: d.id, name: d.name, platform: d.platform, status: d.booted ? 'Booted' : 'Shutdown', sessionId: '' })), 'ios', preferredId)
+      if (!device) return null
+      await (deps.ensureBooted ?? ensureSimulatorBooted)(device.id)
+      return device.id
+    } catch { return null }
   }
 }
 
@@ -175,7 +194,10 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
 
   return async function deliver(request: DeliveryRequest): Promise<DeliveryOutcome> {
     const timings: PhaseTimings = {}
+    const started = now()
     const outcome = await deliverTimed(request, timings)
+    // The whole delivery, to see what the phases do not cover.
+    timings.total = now() - started
     return { ...outcome, timings }
   }
 
@@ -238,7 +260,9 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
           return { outcome: 'failed', detail: `${device.name} is busy in Tapflow: ${connected.text}` }
         }
         watchUrl = (() => { try { return (JSON.parse(connected.text) as { watchUrl?: string }).watchUrl ?? null } catch { return null } })()
-        if (/booted/i.test(device.status)) break
+        // iOS boots through simctl below (Tapflow's boot_device fails on a simulator already started, e.g. by the
+        // prewarm during the build); Android emulators boot through Tapflow.
+        if (/booted/i.test(device.status) || platform === 'ios') break
         log(`Booting ${device.name}…`)
         const booted = await timed('boot', () => tools.call('boot_device', { sessionId: device.sessionId, deviceId: device.id }))
         if (!booted.isError) { device.status = 'Booted'; break }
@@ -290,7 +314,9 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         await timed('disconnect', () => tools.call('disconnect_device', { sessionId: device.sessionId }, 30_000).catch(() => undefined))
       }
     } finally {
-      await tools.close().catch(() => undefined)
+      // In the background: the MCP client waits ~2 s for Tapflow's tool process to exit, and the app is already
+      // running (the client ends that process itself).
+      void tools.close().catch(() => undefined)
     }
   }
 }

@@ -331,7 +331,7 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
     for (;;) {
       try { return await c.loopRunManager.run(loopRequest) } catch (error) {
         if (!/runtime_run_active/.test(String((error as Error)?.message)) || Date.now() >= until) throw error
-        await new Promise((resolve) => setTimeout(resolve, env.claimRetryMs ?? 2_000))
+        await new Promise((resolve) => setTimeout(resolve, env.claimRetryMs ?? 500))
       }
     }
   }

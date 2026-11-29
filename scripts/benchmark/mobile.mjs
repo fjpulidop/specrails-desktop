@@ -48,7 +48,6 @@ function clean(projectPath, platform) {
   // Gradle: every build/ folder of the project (not .gradle caches outside it).
   const found = execFileSync('find', [projectPath, '-type', 'd', '-name', 'build', '-path', '*/build', '-not', '-path', '*/node_modules/*', '-prune'], { encoding: 'utf8' }).split('\n').filter(Boolean)
   for (const dir of found) if (fs.existsSync(path.join(path.dirname(dir), 'build.gradle')) || fs.existsSync(path.join(path.dirname(dir), 'build.gradle.kts'))) fs.rmSync(dir, { recursive: true, force: true })
-  fs.rmSync(path.join(projectPath, '.gradle'), { recursive: true, force: true })
 }
 
 /** Shuts every Tapflow device down (cold boots), waiting until none runs. */

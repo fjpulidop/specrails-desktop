@@ -39,10 +39,11 @@ describe('tapflow delivery', () => {
     const result = await h.deliver({ artifactPath: h.app, platform: 'ios', log })
     expect(result).toEqual({ outcome: 'launched', device: { id: 'U1', name: 'iPhone 17', platform: 'ios' }, buildId: 7, sessionId: 'S1', watchUrl: 'http://127.0.0.1:4310/automation/sessions/S1', timings: expect.any(Object) })
     // Each phase is timed for the run's record (a benchmark reads them).
-    expect(Object.keys(result.timings!).sort()).toEqual(['boot', 'connect', 'disconnect', 'install', 'launch', 'list', 'tools', 'upload', 'zip'])
+    expect(Object.keys(result.timings!).sort()).toEqual(['boot', 'connect', 'disconnect', 'install', 'launch', 'list', 'tools', 'total', 'upload', 'zip'])
     expect(h.zipApp).toHaveBeenCalledWith(h.app, `${h.app}.zip`)
     expect(h.upload).toHaveBeenCalledWith(4310, 'tflw_pat_x', `${h.app}.zip`)
-    expect(h.calls.map(([name]) => name)).toEqual(['list_devices', 'connect_device', 'boot_device', 'install_app', 'launch_app', 'disconnect_device'])
+    // iOS boots through simctl (ensureBooted), not Tapflow's boot_device.
+    expect(h.calls.map(([name]) => name)).toEqual(['list_devices', 'connect_device', 'install_app', 'launch_app', 'disconnect_device'])
     expect(h.tools.close).toHaveBeenCalled()
   })
 
