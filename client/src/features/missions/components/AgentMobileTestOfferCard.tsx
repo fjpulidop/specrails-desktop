@@ -12,11 +12,12 @@
 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertOctagon, AlertTriangle, CheckCircle2, Loader2, ScrollText, Smartphone } from 'lucide-react'
+import { AlertOctagon, AlertTriangle, CheckCircle2, FlaskConical, Loader2, ScrollText, Smartphone } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { API_ORIGIN } from '../../../lib/origin'
 import { openDeviceWindow } from '../lib/device-windows'
 import { APP_LOGS_EVENT, fetchAppLogSummary, type AppLogsEventDetail } from '../lib/mobile-app-logs'
+import { runAppTests } from '../lib/mobile-app-tests'
 
 const MobileAppLogsDialog = lazy(() =>
   import('./MobileAppLogsDialog').then((m) => ({ default: m.MobileAppLogsDialog })),
@@ -42,6 +43,8 @@ export interface MobileTestOfferRow {
   autoOpen: boolean
   /** When the server last wrote the row (ISO), to open only a launch that just happened. */
   at: string | null
+  /** The mission whose run this is (a run its agent started): its tests run in the same working copy. */
+  conversationId: string | null
 }
 
 /** A launch older than this (a reload, another device's session) never opens a window by itself. */
@@ -81,6 +84,7 @@ export function parseMobileTestOfferRow(content: string): MobileTestOfferRow | n
     devices,
     autoOpen: o.autoOpen === true,
     at: typeof o.at === 'string' ? o.at : null,
+    conversationId: typeof o.conversationId === 'string' ? o.conversationId : null,
   }
 }
 
@@ -231,6 +235,19 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
                 </button>
               )
             })}
+            {state === 'launched' && row.conversationId && (
+              <button type="button" data-agent-interactive data-testid="agent-mobile-test-run-tests" disabled={busy !== null}
+                onClick={() => {
+                  setBusy('tests'); setError(null)
+                  void runAppTests(row.projectId, { conversationId: row.conversationId, platforms: row.platforms })
+                    .then((outcome) => { if (!outcome.ok) setError(outcome.error || t('appTests.runFailed')) })
+                    .finally(() => setBusy(null))
+                }}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
+                {busy === 'tests' ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <FlaskConical className="h-3 w-3" aria-hidden />}
+                {t('appTests.run')}
+              </button>
+            )}
             {row.runId && state !== 'offered' && (
               <button type="button" data-agent-interactive data-testid="agent-mobile-test-open-log" onClick={() => setLogOpen(true)}
                 className="inline-flex min-h-7 items-center rounded-md border border-border/60 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground">

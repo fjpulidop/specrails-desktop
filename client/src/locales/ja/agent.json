@@ -1848,5 +1848,30 @@
     "openOn": "{{device}} のログ",
     "crashedOn": "{{device}} でクラッシュ",
     "crashedBody": "アプリはインストールされて起動しましたが、その後クラッシュしました。ログでクラッシュとスタックを確認できます。"
+  },
+  "appTests": {
+    "title": "アプリのテスト",
+    "running": "アプリのテストを実行中…",
+    "passed_one": "アプリのテスト: {{count}} 件成功",
+    "passed_other": "アプリのテスト: {{count}} 件すべて成功",
+    "failed_one": "アプリのテスト: {{total}} 件中 {{count}} 件失敗",
+    "failed_other": "アプリのテスト: {{total}} 件中 {{count}} 件失敗",
+    "error": "アプリのテストを実行できませんでした",
+    "state": {
+      "running": "実行中",
+      "passed": "成功",
+      "failed": "失敗",
+      "error": "未実行"
+    },
+    "counts": "{{total}} 件中 {{passed}} 件",
+    "failedCount_one": "{{count}} 件失敗",
+    "failedCount_other": "{{count}} 件失敗",
+    "noTests": "テストなし",
+    "didNotRun": "未実行",
+    "moreFailures_one": "出力にさらに {{count}} 件の失敗",
+    "moreFailures_other": "出力にさらに {{count}} 件の失敗",
+    "rerun": "再実行",
+    "run": "テストを実行",
+    "runFailed": "テストを開始できませんでした。"
   }
 }

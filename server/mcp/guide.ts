@@ -1632,6 +1632,15 @@ fields or run ids.
   \`specrails_background(mobile_status)\` and report the device (the user opens it
   from Specrails) or the failure. Never run \`xcodebuild\`, \`gradlew\`, \`simctl\` or
   an emulator from a shell for this.
+- **Run the app's own tests.** \`specrails_background(mobile_tests)\` runs what
+  the project already has: XCTest on an iOS simulator, Gradle unit and
+  instrumented tests, \`flutter test\`, Jest (\`filter: { scope: "unit" }\` for
+  the ones that need no device). It returns a runId; read
+  \`specrails_background(mobile_status, runId)\` until it settles: per suite,
+  its counts and each failure with its file:line. After you change an app that
+  has tests, run them before you say it is done; fix a failure at the line it
+  names (or the test, when the test is what is wrong). Tell the person the
+  counts per suite and, for a failure, the test and why, in plain words.
 - **Read the app's log.** Every launch records the app's own log on its device,
   live while the device is up. Once it runs, read
   \`specrails_background(mobile_logs)\` before you report: counts per level, the
@@ -1707,7 +1716,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "rail-launch-cards", title: "Rail launch cards", when: "BEFORE proposing a launch: the rail-launch card, run-failure briefings", body: () => `# Rail launch cards\n${isMissionRailCardsEnabled() ? RAIL_LAUNCH_CARD_SECTION : RAIL_LAUNCH_CARDS_OFF}` },
   { id: "pr-decisions-and-ci", title: "PR decisions and CI", when: "PR continuation, named PRs, revisions, review comments, Fix PR CI", body: () => TOPIC_PR_DECISIONS_AND_CI },
   { id: "background-processes-and-apps", title: "Background processes and apps", when: "dev servers, watchers, apps: start/list/logs/kill, network URLs", body: () => TOPIC_BACKGROUND_PROCESSES_AND_APPS },
-  { id: "mobile-apps", title: "Mobile apps and app flows", when: "iOS/Android app on a device (mobile_test), its log and crashes (mobile_logs), app flows: write, save, run", body: () => TOPIC_MOBILE_APPS },
+  { id: "mobile-apps", title: "Mobile apps and app flows", when: "iOS/Android app on a device (mobile_test), its own tests (mobile_tests), its log and crashes (mobile_logs), app flows: write, save, run", body: () => TOPIC_MOBILE_APPS },
   { id: "loops", title: "Loops", when: "saved loop workflows, built-ins, turn limits", body: () => TOPIC_LOOPS },
   { id: "budgets-and-spend", title: "Budgets and spend", when: "spend, analytics, budgets and caps", body: () => TOPIC_BUDGETS_AND_SPEND },
   { id: "integrations-jira", title: "Jira and plugins", when: "Jira and plugins", body: () => TOPIC_INTEGRATIONS_JIRA },

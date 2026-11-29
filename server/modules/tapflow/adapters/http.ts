@@ -10,6 +10,7 @@ import type { createFlowsService } from './flows-service'
 import { dismissMobileTestOffer, mobileTestOptions, mobileTestRunView, runDevice, startMobileTest, type MobileOfferEnv, type MobileTestTargetRequest } from './mobile-offer'
 import { validDeviceTarget, type createDeviceWindows } from './device-window'
 import { appLogPageRequest, type AppLogsService } from './app-logs-service'
+import type { MobileTestsService } from './mobile-tests-service'
 
 export function registerTapflowRoutes(router: Router, tapflow: TapflowPlugin, deviceWindows?: () => ReturnType<typeof createDeviceWindows>): void {
   // Device windows: a single-use link the native window opens (signed in to Tapflow), and release on close.
@@ -82,10 +83,34 @@ function registerAppLogRoutes(router: Router, ctx: (req: Request) => ProjectCont
   })
 }
 
-export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService, logs?: () => AppLogsService): void {
+/** The app's own tests (OpenSpec change `add-mobile-app-tests`): start a run, read one, the mission's latest. */
+function registerAppTestRoutes(router: Router, ctx: (req: Request) => ProjectContext, tests: MobileTestsService): void {
+  const platformsOf = (value: unknown) => Array.isArray(value) ? value.filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android') : []
+  const scopesOf = (value: unknown) => Array.isArray(value) ? value.filter((scope): scope is 'unit' | 'device' => scope === 'unit' || scope === 'device') : []
+  router.post('/tests/run', (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { conversationId?: unknown; platforms?: unknown; scopes?: unknown }
+    const started = tests.run(ctx(req), {
+      conversationId: typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : null,
+      platforms: platformsOf(body.platforms), scopes: scopesOf(body.scopes),
+    })
+    res.status(202).json({ runId: started.runId })
+  })
+  router.get('/tests/runs/:runId', (req: Request, res: Response) => {
+    const view = tests.get(ctx(req), String(req.params.runId))
+    if (!view) { res.status(404).json({ error: 'Test run not found' }); return }
+    res.json(view)
+  })
+  router.get('/tests/latest', (req: Request, res: Response) => {
+    const conversationId = typeof req.query.conversationId === 'string' && req.query.conversationId ? req.query.conversationId : null
+    res.json({ run: tests.latest(ctx(req), conversationId) })
+  })
+}
+
+export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService, logs?: () => AppLogsService, tests?: MobileTestsService): void {
   const ctx = (req: Request) => (req as Request & { projectCtx?: ProjectContext }).projectCtx!
   if (flows) registerFlowRoutes(router, ctx, flows)
   if (logs) registerAppLogRoutes(router, ctx, logs)
+  if (tests) registerAppTestRoutes(router, ctx, tests)
   router.post('/start', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { deliveryId?: unknown; target?: unknown; platforms?: unknown; devices?: unknown; conversationId?: unknown }
     const target = parseTarget(body.target, body.deliveryId)

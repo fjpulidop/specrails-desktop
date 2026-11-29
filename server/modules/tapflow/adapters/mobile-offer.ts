@@ -128,6 +128,7 @@ function rowFor(projectId: string, deliveryId: string, base: Pick<MobileTestOffe
   const result = run.result ?? {}
   return {
     kind: MOBILE_TEST_OFFER_KIND, projectId, deliveryId, ...base, runId: run.runId, at, autoOpen: true,
+    ...(run.conversationId ? { conversationId: run.conversationId } : {}),
     state: run.state === 'running' ? 'started' : run.state,
     ...(typeof result.detail === 'string' ? { reason: result.detail } : {}),
     ...(Array.isArray(result.devices) ? { devices: (result.devices as Array<{ platform: MobilePlatform; name: string; id: string; sessionId: string; buildId: number; logSessionId?: string }>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId, ...(device.logSessionId ? { logSessionId: device.logSessionId } : {}) })) } : {}),

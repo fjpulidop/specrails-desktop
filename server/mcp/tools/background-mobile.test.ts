@@ -5,7 +5,12 @@ vi.mock('../../modules/tapflow', () => ({
   startMobileTest: (...args: unknown[]) => startMobileTest(...(args as [])),
   mobileTestRunView: (_c: unknown, runId: string) => (runId === 'run-9' ? { runId, state: 'launched', summary: 'iOS on iPhone 17 Pro', devices: [] } : null),
   mobileOfferEnv: { tapflowReady: async () => true },
+  mobileTests: {
+    run: (...args: unknown[]) => runTests(...(args as [])),
+    get: (_c: unknown, runId: string) => (runId === 'tests-1' ? { runId, state: 'failed', summary: ['XCTest (iOS simulator): 9 of 10 passed, 1 failed'], suites: [] } : null),
+  },
 }))
+const runTests = vi.fn((..._args: unknown[]) => ({ runId: 'tests-1', done: Promise.resolve(null) }))
 
 import { backgroundTool } from './background'
 import type { McpToolContext } from './types'
@@ -47,5 +52,14 @@ describe('specrails_background mobile_test (in-app agents)', () => {
     flow.state = 'paused'
     expect(spec.tierException!(ctx(), { action: 'mobile_test', platforms: ['ios'] })).toBe(false)
     flow.state = 'active'
+  })
+
+  it('[spec:mobile-app-tests/agents-run-tests] runs the app\'s own tests in the mission and reads them with mobile_status', async () => {
+    expect(spec.tier!({ action: 'mobile_tests' } as never)).toBe('write')
+    expect(spec.tierException!(ctx(), { action: 'mobile_tests' })).toBe(true)
+    const out = await spec.handler(ctx(), { action: 'mobile_tests', platforms: ['ios'], filter: { scope: 'unit' } }) as Record<string, unknown>
+    expect(out).toMatchObject({ ok: true, runId: 'tests-1', hint: expect.stringContaining('file:line') })
+    expect(runTests).toHaveBeenCalledWith(projectCtx, { conversationId: 'conv-1', platforms: ['ios'], scopes: ['unit'] })
+    expect(await spec.handler(ctx(), { action: 'mobile_status', runId: 'tests-1' })).toMatchObject({ state: 'failed', summary: ['XCTest (iOS simulator): 9 of 10 passed, 1 failed'] })
   })
 })

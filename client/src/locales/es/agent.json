@@ -1848,5 +1848,30 @@
     "openOn": "Logs de {{device}}",
     "crashedOn": "Se cerró en {{device}}",
     "crashedBody": "La app se instaló y se abrió, pero luego se cerró: sus logs muestran el cierre y su pila."
+  },
+  "appTests": {
+    "title": "Tests de la app",
+    "running": "Ejecutando los tests de la app…",
+    "passed_one": "Tests de la app: pasa {{count}} test",
+    "passed_other": "Tests de la app: pasan los {{count}}",
+    "failed_one": "Tests de la app: falla {{count}} de {{total}}",
+    "failed_other": "Tests de la app: fallan {{count}} de {{total}}",
+    "error": "Los tests de la app no se pudieron ejecutar",
+    "state": {
+      "running": "En curso",
+      "passed": "Pasan",
+      "failed": "Fallan",
+      "error": "Sin ejecutar"
+    },
+    "counts": "{{passed}} de {{total}}",
+    "failedCount_one": "{{count}} falla",
+    "failedCount_other": "{{count}} fallan",
+    "noTests": "sin tests",
+    "didNotRun": "no se ejecutó",
+    "moreFailures_one": "{{count}} fallo más en la salida",
+    "moreFailures_other": "{{count}} fallos más en la salida",
+    "rerun": "Volver a ejecutar",
+    "run": "Ejecutar tests",
+    "runFailed": "No se pudieron iniciar los tests."
   }
 }

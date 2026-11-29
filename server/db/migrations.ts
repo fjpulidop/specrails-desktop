@@ -2317,6 +2317,27 @@ const MIGRATIONS: Migration[] = [
       );
     `)
   },
+
+  // Migration 102: mobile_test_suite_runs — runs of the app's own tests (XCTest, Gradle, Flutter, Jest) a mission
+  // or a person started (server/modules/tapflow/adapters/mobile-tests.ts): the suites' results as JSON.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS mobile_test_suite_runs (
+        run_id          TEXT PRIMARY KEY,
+        project_id      TEXT NOT NULL,
+        conversation_id TEXT,
+        target_path     TEXT NOT NULL,
+        platforms       TEXT NOT NULL,
+        scopes          TEXT NOT NULL,
+        state           TEXT NOT NULL CHECK (state IN ('running', 'passed', 'failed', 'error')),
+        suites          TEXT NOT NULL DEFAULT '[]',
+        detail          TEXT,
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_mobile_test_suite_runs_conversation ON mobile_test_suite_runs(conversation_id);
+    `)
+  },
 ]
 
 export function applyMigrations(db: DbInstance): void {

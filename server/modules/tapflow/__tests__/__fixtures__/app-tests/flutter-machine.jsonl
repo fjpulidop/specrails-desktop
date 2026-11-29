@@ -1,0 +1,313 @@
+{"protocolVersion":"0.1.1","runnerVersion":null,"pid":46217,"type":"start","time":0}
+{"suite":{"id":0,"platform":"vm","path":"/repo/test/ui/home/widgets/home_screen_test.dart"},"type":"suite","time":0}
+{"test":{"id":1,"name":"loading /repo/test/ui/home/widgets/home_screen_test.dart","suiteID":0,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":0}
+{"suite":{"id":2,"platform":"vm","path":"/repo/test/ui/auth/logout_button_test.dart"},"type":"suite","time":2}
+{"test":{"id":3,"name":"loading /repo/test/ui/auth/logout_button_test.dart","suiteID":2,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":3}
+{"suite":{"id":4,"platform":"vm","path":"/repo/test/ui/auth/login_screen_test.dart"},"type":"suite","time":3}
+{"test":{"id":5,"name":"loading /repo/test/ui/auth/login_screen_test.dart","suiteID":4,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":3}
+{"suite":{"id":6,"platform":"vm","path":"/repo/test/ui/booking/booking_screen_test.dart"},"type":"suite","time":3}
+{"test":{"id":7,"name":"loading /repo/test/ui/booking/booking_screen_test.dart","suiteID":6,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":3}
+{"suite":{"id":8,"platform":"vm","path":"/repo/test/ui/results/results_screen_test.dart"},"type":"suite","time":3}
+{"test":{"id":9,"name":"loading /repo/test/ui/results/results_screen_test.dart","suiteID":8,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":3}
+{"count":25,"time":4,"type":"allSuites"}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":3,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":6878}
+{"group":{"id":10,"suiteID":2,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":6879}
+{"group":{"id":11,"suiteID":2,"parentID":10,"name":"LogoutButton test","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":17,"column":3,"url":"file:///repo/test/ui/auth/logout_button_test.dart"},"type":"group","time":6879}
+{"test":{"id":12,"name":"LogoutButton test should load widget","suiteID":2,"groupIDs":[10,11],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":46,"root_column":5,"root_url":"file:///repo/test/ui/auth/logout_button_test.dart"},"type":"testStart","time":6879}
+{"testID":1,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":6883}
+{"group":{"id":13,"suiteID":0,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":6,"line":null,"column":null,"url":null},"type":"group","time":6884}
+{"group":{"id":14,"suiteID":0,"parentID":13,"name":"HomeScreen tests","metadata":{"skip":false,"skipReason":null},"testCount":6,"line":23,"column":3,"url":"file:///repo/test/ui/home/widgets/home_screen_test.dart"},"type":"group","time":6884}
+{"test":{"id":15,"name":"HomeScreen tests should load screen","suiteID":0,"groupIDs":[13,14],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":51,"root_column":5,"root_url":"file:///repo/test/ui/home/widgets/home_screen_test.dart"},"type":"testStart","time":6884}
+{"testID":5,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":7264}
+{"group":{"id":16,"suiteID":4,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":7264}
+{"group":{"id":17,"suiteID":4,"parentID":16,"name":"LoginScreen test","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":16,"column":3,"url":"file:///repo/test/ui/auth/login_screen_test.dart"},"type":"group","time":7264}
+{"test":{"id":18,"name":"LoginScreen test should load screen","suiteID":4,"groupIDs":[16,17],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":35,"root_column":5,"root_url":"file:///repo/test/ui/auth/login_screen_test.dart"},"type":"testStart","time":7264}
+{"testID":12,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7373}
+{"test":{"id":19,"name":"LogoutButton test should perform logout","suiteID":2,"groupIDs":[10,11],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":53,"root_column":5,"root_url":"file:///repo/test/ui/auth/logout_button_test.dart"},"type":"testStart","time":7373}
+{"testID":19,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7457}
+{"suite":{"id":20,"platform":"vm","path":"/repo/test/ui/results/results_viewmodel_test.dart"},"type":"suite","time":7472}
+{"test":{"id":21,"name":"loading /repo/test/ui/results/results_viewmodel_test.dart","suiteID":20,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":7472}
+{"testID":15,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7543}
+{"test":{"id":22,"name":"HomeScreen tests should show user name","suiteID":0,"groupIDs":[13,14],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":58,"root_column":5,"root_url":"file:///repo/test/ui/home/widgets/home_screen_test.dart"},"type":"testStart","time":7543}
+{"testID":22,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7586}
+{"test":{"id":23,"name":"HomeScreen tests should navigate to search","suiteID":0,"groupIDs":[13,14],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":65,"root_column":5,"root_url":"file:///repo/test/ui/home/widgets/home_screen_test.dart"},"type":"testStart","time":7587}
+{"testID":23,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7680}
+{"test":{"id":24,"name":"HomeScreen tests should open existing booking","suiteID":0,"groupIDs":[13,14],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":77,"root_column":5,"root_url":"file:///repo/test/ui/home/widgets/home_screen_test.dart"},"type":"testStart","time":7681}
+{"testID":24,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7728}
+{"test":{"id":25,"name":"HomeScreen tests should delete booking","suiteID":0,"groupIDs":[13,14],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":89,"root_column":5,"root_url":"file:///repo/test/ui/home/widgets/home_screen_test.dart"},"type":"testStart","time":7729}
+{"testID":25,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7822}
+{"test":{"id":26,"name":"HomeScreen tests fail to delete booking","suiteID":0,"groupIDs":[13,14],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":104,"root_column":5,"root_url":"file:///repo/test/ui/home/widgets/home_screen_test.dart"},"type":"testStart","time":7823}
+{"testID":26,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7866}
+{"suite":{"id":27,"platform":"vm","path":"/repo/test/ui/activities/activities_screen_test.dart"},"type":"suite","time":7877}
+{"test":{"id":28,"name":"loading /repo/test/ui/activities/activities_screen_test.dart","suiteID":27,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":7877}
+{"testID":18,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":7988}
+{"test":{"id":29,"name":"LoginScreen test should perform login","suiteID":4,"groupIDs":[16,17],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":42,"root_column":5,"root_url":"file:///repo/test/ui/auth/login_screen_test.dart"},"type":"testStart","time":7988}
+{"testID":29,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":8117}
+{"suite":{"id":30,"platform":"vm","path":"/repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart"},"type":"suite","time":8125}
+{"test":{"id":31,"name":"loading /repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart","suiteID":30,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":8125}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":7,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":9269}
+{"group":{"id":32,"suiteID":6,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":4,"line":null,"column":null,"url":null},"type":"group","time":9270}
+{"group":{"id":33,"suiteID":6,"parentID":32,"name":"BookingScreen widget tests","metadata":{"skip":false,"skipReason":null},"testCount":4,"line":26,"column":3,"url":"file:///repo/test/ui/booking/booking_screen_test.dart"},"type":"group","time":9270}
+{"test":{"id":34,"name":"BookingScreen widget tests should load screen","suiteID":6,"groupIDs":[32,33],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":67,"root_column":5,"root_url":"file:///repo/test/ui/booking/booking_screen_test.dart"},"type":"testStart","time":9270}
+{"testID":21,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":9434}
+{"group":{"id":35,"suiteID":20,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":9434}
+{"group":{"id":36,"suiteID":20,"parentID":35,"name":"ResultsViewModel tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":13,"column":3,"url":"file:///repo/test/ui/results/results_viewmodel_test.dart"},"type":"group","time":9435}
+{"test":{"id":37,"name":"ResultsViewModel tests should load items","suiteID":20,"groupIDs":[35,36],"metadata":{"skip":false,"skipReason":null},"line":28,"column":5,"url":"file:///repo/test/ui/results/results_viewmodel_test.dart"},"type":"testStart","time":9435}
+{"testID":37,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":9446}
+{"suite":{"id":38,"platform":"vm","path":"/repo/test/ui/search_form/widgets/search_form_continent_test.dart"},"type":"suite","time":9471}
+{"test":{"id":39,"name":"loading /repo/test/ui/search_form/widgets/search_form_continent_test.dart","suiteID":38,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":9471}
+{"testID":9,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":9493}
+{"group":{"id":40,"suiteID":8,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":3,"line":null,"column":null,"url":null},"type":"group","time":9493}
+{"group":{"id":41,"suiteID":8,"parentID":40,"name":"ResultsScreen widget tests","metadata":{"skip":false,"skipReason":null},"testCount":3,"line":18,"column":3,"url":"file:///repo/test/ui/results/results_screen_test.dart"},"type":"group","time":9493}
+{"test":{"id":42,"name":"ResultsScreen widget tests should load screen","suiteID":8,"groupIDs":[40,41],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":45,"root_column":5,"root_url":"file:///repo/test/ui/results/results_screen_test.dart"},"type":"testStart","time":9493}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":31,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":9623}
+{"group":{"id":43,"suiteID":30,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":5,"line":null,"column":null,"url":null},"type":"group","time":9623}
+{"group":{"id":44,"suiteID":30,"parentID":43,"name":"SearchFormViewModel Tests","metadata":{"skip":false,"skipReason":null},"testCount":5,"line":13,"column":3,"url":"file:///repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart"},"type":"group","time":9623}
+{"test":{"id":45,"name":"SearchFormViewModel Tests Initial values are correct","suiteID":30,"groupIDs":[43,44],"metadata":{"skip":false,"skipReason":null},"line":23,"column":5,"url":"file:///repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart"},"type":"testStart","time":9623}
+{"testID":45,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":9639}
+{"test":{"id":46,"name":"SearchFormViewModel Tests Setting dateRange updates correctly","suiteID":30,"groupIDs":[43,44],"metadata":{"skip":false,"skipReason":null},"line":30,"column":5,"url":"file:///repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart"},"type":"testStart","time":9639}
+{"testID":46,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":9643}
+{"test":{"id":47,"name":"SearchFormViewModel Tests Setting selectedContinent updates correctly","suiteID":30,"groupIDs":[43,44],"metadata":{"skip":false,"skipReason":null},"line":39,"column":5,"url":"file:///repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart"},"type":"testStart","time":9643}
+{"testID":47,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":9645}
+{"test":{"id":48,"name":"SearchFormViewModel Tests Setting guests updates correctly","suiteID":30,"groupIDs":[43,44],"metadata":{"skip":false,"skipReason":null},"line":48,"column":5,"url":"file:///repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart"},"type":"testStart","time":9645}
+{"testID":48,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":9647}
+{"test":{"id":49,"name":"SearchFormViewModel Tests Set all values and save","suiteID":30,"groupIDs":[43,44],"metadata":{"skip":false,"skipReason":null},"line":57,"column":5,"url":"file:///repo/test/ui/search_form/view_models/search_form_viewmodel_test.dart"},"type":"testStart","time":9647}
+{"testID":49,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":9648}
+{"suite":{"id":50,"platform":"vm","path":"/repo/test/ui/search_form/widgets/search_form_submit_test.dart"},"type":"suite","time":9655}
+{"test":{"id":51,"name":"loading /repo/test/ui/search_form/widgets/search_form_submit_test.dart","suiteID":50,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":9655}
+{"testID":28,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":9690}
+{"group":{"id":52,"suiteID":27,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":3,"line":null,"column":null,"url":null},"type":"group","time":9690}
+{"group":{"id":53,"suiteID":27,"parentID":52,"name":"ResultsScreen widget tests","metadata":{"skip":false,"skipReason":null},"testCount":3,"line":20,"column":3,"url":"file:///repo/test/ui/activities/activities_screen_test.dart"},"type":"group","time":9690}
+{"test":{"id":54,"name":"ResultsScreen widget tests should load screen","suiteID":27,"groupIDs":[52,53],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":48,"root_column":5,"root_url":"file:///repo/test/ui/activities/activities_screen_test.dart"},"type":"testStart","time":9690}
+{"testID":34,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":9778}
+{"test":{"id":55,"name":"BookingScreen widget tests should display booking from ID","suiteID":6,"groupIDs":[32,33],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":72,"root_column":5,"root_url":"file:///repo/test/ui/booking/booking_screen_test.dart"},"type":"testStart","time":9779}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":55,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10027}
+{"test":{"id":56,"name":"BookingScreen widget tests should create booking from itinerary config","suiteID":6,"groupIDs":[32,33],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":89,"root_column":5,"root_url":"file:///repo/test/ui/booking/booking_screen_test.dart"},"type":"testStart","time":10027}
+{"testID":56,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10070}
+{"test":{"id":57,"name":"BookingScreen widget tests should share booking","suiteID":6,"groupIDs":[32,33],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":105,"root_column":5,"root_url":"file:///repo/test/ui/booking/booking_screen_test.dart"},"type":"testStart","time":10071}
+{"testID":57,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10155}
+{"suite":{"id":58,"platform":"vm","path":"/repo/test/ui/search_form/widgets/search_form_screen_test.dart"},"type":"suite","time":10172}
+{"test":{"id":59,"name":"loading /repo/test/ui/search_form/widgets/search_form_screen_test.dart","suiteID":58,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":10172}
+{"testID":42,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10178}
+{"test":{"id":60,"name":"ResultsScreen widget tests should display destination","suiteID":8,"groupIDs":[40,41],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":52,"root_column":5,"root_url":"file:///repo/test/ui/results/results_screen_test.dart"},"type":"testStart","time":10178}
+{"testID":39,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":10212}
+{"group":{"id":61,"suiteID":38,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":10212}
+{"group":{"id":62,"suiteID":38,"parentID":61,"name":"SearchFormContinent widget tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":14,"column":3,"url":"file:///repo/test/ui/search_form/widgets/search_form_continent_test.dart"},"type":"group","time":10212}
+{"test":{"id":63,"name":"SearchFormContinent widget tests Should load and select continent","suiteID":38,"groupIDs":[61,62],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":28,"root_column":5,"root_url":"file:///repo/test/ui/search_form/widgets/search_form_continent_test.dart"},"type":"testStart","time":10212}
+{"testID":60,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10226}
+{"test":{"id":64,"name":"ResultsScreen widget tests should tap and navigate to activities","suiteID":8,"groupIDs":[40,41],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":65,"root_column":5,"root_url":"file:///repo/test/ui/results/results_screen_test.dart"},"type":"testStart","time":10226}
+{"testID":64,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10317}
+{"suite":{"id":65,"platform":"vm","path":"/repo/test/ui/search_form/widgets/search_form_guests_test.dart"},"type":"suite","time":10328}
+{"test":{"id":66,"name":"loading /repo/test/ui/search_form/widgets/search_form_guests_test.dart","suiteID":65,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":10329}
+{"testID":54,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10346}
+{"test":{"id":67,"name":"ResultsScreen widget tests should list activity","suiteID":27,"groupIDs":[52,53],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":55,"root_column":5,"root_url":"file:///repo/test/ui/activities/activities_screen_test.dart"},"type":"testStart","time":10346}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":67,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10397}
+{"test":{"id":68,"name":"ResultsScreen widget tests should select activity and confirm","suiteID":27,"groupIDs":[52,53],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":63,"root_column":5,"root_url":"file:///repo/test/ui/activities/activities_screen_test.dart"},"type":"testStart","time":10397}
+{"testID":51,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":10432}
+{"group":{"id":69,"suiteID":50,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":10432}
+{"group":{"id":70,"suiteID":50,"parentID":69,"name":"SearchFormSubmit widget tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":17,"column":3,"url":"file:///repo/test/ui/search_form/widgets/search_form_submit_test.dart"},"type":"group","time":10432}
+{"test":{"id":71,"name":"SearchFormSubmit widget tests Should be enabled and allow tap","suiteID":50,"groupIDs":[69,70],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":37,"root_column":5,"root_url":"file:///repo/test/ui/search_form/widgets/search_form_submit_test.dart"},"type":"testStart","time":10432}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":68,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10549}
+{"suite":{"id":72,"platform":"vm","path":"/repo/test/ui/search_form/widgets/search_form_date_test.dart"},"type":"suite","time":10559}
+{"test":{"id":73,"name":"loading /repo/test/ui/search_form/widgets/search_form_date_test.dart","suiteID":72,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":10559}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":63,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":10909}
+{"suite":{"id":74,"platform":"vm","path":"/repo/test/utils/command_test.dart"},"type":"suite","time":10919}
+{"test":{"id":75,"name":"loading /repo/test/utils/command_test.dart","suiteID":74,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":10919}
+{"testID":71,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11019}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"suite":{"id":76,"platform":"vm","path":"/repo/test/data/repositories/auth/auth_repository_remote_test.dart"},"type":"suite","time":11074}
+{"test":{"id":77,"name":"loading /repo/test/data/repositories/auth/auth_repository_remote_test.dart","suiteID":76,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":11074}
+{"testID":59,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":11076}
+{"group":{"id":78,"suiteID":58,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":11076}
+{"group":{"id":79,"suiteID":58,"parentID":78,"name":"SearchFormScreen widget tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":23,"column":3,"url":"file:///repo/test/ui/search_form/widgets/search_form_screen_test.dart"},"type":"group","time":11076}
+{"test":{"id":80,"name":"SearchFormScreen widget tests Should fill form and perform search","suiteID":58,"groupIDs":[78,79],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":49,"root_column":5,"root_url":"file:///repo/test/ui/search_form/widgets/search_form_screen_test.dart"},"type":"testStart","time":11076}
+{"testID":66,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":11077}
+{"group":{"id":81,"suiteID":65,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":11077}
+{"group":{"id":82,"suiteID":65,"parentID":81,"name":"SearchFormGuests widget tests","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":15,"column":3,"url":"file:///repo/test/ui/search_form/widgets/search_form_guests_test.dart"},"type":"group","time":11077}
+{"test":{"id":83,"name":"SearchFormGuests widget tests Increase number of guests","suiteID":65,"groupIDs":[81,82],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":29,"root_column":5,"root_url":"file:///repo/test/ui/search_form/widgets/search_form_guests_test.dart"},"type":"testStart","time":11077}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":73,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":11298}
+{"group":{"id":84,"suiteID":72,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":11299}
+{"group":{"id":85,"suiteID":72,"parentID":84,"name":"SearchFormDate widget tests","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":15,"column":3,"url":"file:///repo/test/ui/search_form/widgets/search_form_date_test.dart"},"type":"group","time":11299}
+{"test":{"id":86,"name":"SearchFormDate widget tests should display date in different month","suiteID":72,"groupIDs":[84,85],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":29,"root_column":5,"root_url":"file:///repo/test/ui/search_form/widgets/search_form_date_test.dart"},"type":"testStart","time":11299}
+{"testID":75,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":11483}
+{"group":{"id":87,"suiteID":74,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":7,"line":null,"column":null,"url":null},"type":"group","time":11483}
+{"group":{"id":88,"suiteID":74,"parentID":87,"name":"Command0 tests","metadata":{"skip":false,"skipReason":null},"testCount":5,"line":14,"column":3,"url":"file:///repo/test/utils/command_test.dart"},"type":"group","time":11483}
+{"test":{"id":89,"name":"Command0 tests should complete void command","suiteID":74,"groupIDs":[87,88],"metadata":{"skip":false,"skipReason":null},"line":15,"column":5,"url":"file:///repo/test/utils/command_test.dart"},"type":"testStart","time":11483}
+{"testID":89,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11497}
+{"test":{"id":90,"name":"Command0 tests should complete bool command","suiteID":74,"groupIDs":[87,88],"metadata":{"skip":false,"skipReason":null},"line":26,"column":5,"url":"file:///repo/test/utils/command_test.dart"},"type":"testStart","time":11497}
+{"testID":90,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11499}
+{"test":{"id":91,"name":"Command0 tests running should be true","suiteID":74,"groupIDs":[87,88],"metadata":{"skip":false,"skipReason":null},"line":38,"column":5,"url":"file:///repo/test/utils/command_test.dart"},"type":"testStart","time":11499}
+{"testID":91,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11500}
+{"test":{"id":92,"name":"Command0 tests should only run once","suiteID":74,"groupIDs":[87,88],"metadata":{"skip":false,"skipReason":null},"line":52,"column":5,"url":"file:///repo/test/utils/command_test.dart"},"type":"testStart","time":11500}
+{"testID":92,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11502}
+{"test":{"id":93,"name":"Command0 tests should handle errors","suiteID":74,"groupIDs":[87,88],"metadata":{"skip":false,"skipReason":null},"line":70,"column":5,"url":"file:///repo/test/utils/command_test.dart"},"type":"testStart","time":11502}
+{"testID":93,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11504}
+{"group":{"id":94,"suiteID":74,"parentID":87,"name":"Command1 tests","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":80,"column":3,"url":"file:///repo/test/utils/command_test.dart"},"type":"group","time":11504}
+{"test":{"id":95,"name":"Command1 tests should complete void command, bool argument","suiteID":74,"groupIDs":[87,94],"metadata":{"skip":false,"skipReason":null},"line":81,"column":5,"url":"file:///repo/test/utils/command_test.dart"},"type":"testStart","time":11504}
+{"testID":95,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11505}
+{"test":{"id":96,"name":"Command1 tests should complete bool command, bool argument","suiteID":74,"groupIDs":[87,94],"metadata":{"skip":false,"skipReason":null},"line":94,"column":5,"url":"file:///repo/test/utils/command_test.dart"},"type":"testStart","time":11505}
+{"testID":96,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11507}
+{"suite":{"id":97,"platform":"vm","path":"/repo/test/data/repositories/booking/booking_repository_remote_test.dart"},"type":"suite","time":11514}
+{"test":{"id":98,"name":"loading /repo/test/data/repositories/booking/booking_repository_remote_test.dart","suiteID":97,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":11514}
+{"testID":77,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":11597}
+{"group":{"id":99,"suiteID":76,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":4,"line":null,"column":null,"url":null},"type":"group","time":11598}
+{"group":{"id":100,"suiteID":76,"parentID":99,"name":"AuthRepositoryRemote tests","metadata":{"skip":false,"skipReason":null},"testCount":4,"line":14,"column":3,"url":"file:///repo/test/data/repositories/auth/auth_repository_remote_test.dart"},"type":"group","time":11598}
+{"test":{"id":101,"name":"AuthRepositoryRemote tests fetch on start, has token","suiteID":76,"groupIDs":[99,100],"metadata":{"skip":false,"skipReason":null},"line":31,"column":5,"url":"file:///repo/test/data/repositories/auth/auth_repository_remote_test.dart"},"type":"testStart","time":11598}
+{"testID":101,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11614}
+{"test":{"id":102,"name":"AuthRepositoryRemote tests fetch on start, no token","suiteID":76,"groupIDs":[99,100],"metadata":{"skip":false,"skipReason":null},"line":51,"column":5,"url":"file:///repo/test/data/repositories/auth/auth_repository_remote_test.dart"},"type":"testStart","time":11614}
+{"testID":102,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11616}
+{"test":{"id":103,"name":"AuthRepositoryRemote tests perform login","suiteID":76,"groupIDs":[99,100],"metadata":{"skip":false,"skipReason":null},"line":71,"column":5,"url":"file:///repo/test/data/repositories/auth/auth_repository_remote_test.dart"},"type":"testStart","time":11616}
+{"testID":103,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11624}
+{"test":{"id":104,"name":"AuthRepositoryRemote tests perform logout","suiteID":76,"groupIDs":[99,100],"metadata":{"skip":false,"skipReason":null},"line":84,"column":5,"url":"file:///repo/test/data/repositories/auth/auth_repository_remote_test.dart"},"type":"testStart","time":11624}
+{"testID":104,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11626}
+{"suite":{"id":105,"platform":"vm","path":"/repo/test/data/repositories/activity/activity_repository_local_test.dart"},"type":"suite","time":11633}
+{"test":{"id":106,"name":"loading /repo/test/data/repositories/activity/activity_repository_local_test.dart","suiteID":105,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":11633}
+{"testID":83,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11644}
+{"test":{"id":107,"name":"SearchFormGuests widget tests Decrease number of guests","suiteID":65,"groupIDs":[81,82],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":42,"root_column":5,"root_url":"file:///repo/test/ui/search_form/widgets/search_form_guests_test.dart"},"type":"testStart","time":11644}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":107,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11706}
+{"suite":{"id":108,"platform":"vm","path":"/repo/test/data/repositories/activity/activity_repository_remote_test.dart"},"type":"suite","time":11717}
+{"test":{"id":109,"name":"loading /repo/test/data/repositories/activity/activity_repository_remote_test.dart","suiteID":108,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":11717}
+{"testID":86,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11819}
+{"test":{"id":110,"name":"SearchFormDate widget tests should display date in same month","suiteID":72,"groupIDs":[84,85],"metadata":{"skip":false,"skipReason":null},"line":174,"column":5,"url":"package:flutter_test/src/widget_tester.dart","root_line":46,"root_column":5,"root_url":"file:///repo/test/ui/search_form/widgets/search_form_date_test.dart"},"type":"testStart","time":11820}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":110,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11849}
+{"suite":{"id":111,"platform":"vm","path":"/repo/test/data/repositories/destination/destination_repository_remote_test.dart"},"type":"suite","time":11862}
+{"test":{"id":112,"name":"loading /repo/test/data/repositories/destination/destination_repository_remote_test.dart","suiteID":111,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":11863}
+{"testID":80,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":11905}
+{"suite":{"id":113,"platform":"vm","path":"/repo/test/data/repositories/destination/destination_repository_local_test.dart"},"type":"suite","time":11916}
+{"test":{"id":114,"name":"loading /repo/test/data/repositories/destination/destination_repository_local_test.dart","suiteID":113,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":11916}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":98,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":12212}
+{"group":{"id":115,"suiteID":97,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":4,"line":null,"column":null,"url":null},"type":"group","time":12212}
+{"group":{"id":116,"suiteID":97,"parentID":115,"name":"BookingRepositoryRemote tests","metadata":{"skip":false,"skipReason":null},"testCount":4,"line":15,"column":3,"url":"file:///repo/test/data/repositories/booking/booking_repository_remote_test.dart"},"type":"group","time":12213}
+{"test":{"id":117,"name":"BookingRepositoryRemote tests should get booking","suiteID":97,"groupIDs":[115,116],"metadata":{"skip":false,"skipReason":null},"line":24,"column":5,"url":"file:///repo/test/data/repositories/booking/booking_repository_remote_test.dart"},"type":"testStart","time":12213}
+{"testID":117,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12231}
+{"test":{"id":118,"name":"BookingRepositoryRemote tests should create booking","suiteID":97,"groupIDs":[115,116],"metadata":{"skip":false,"skipReason":null},"line":30,"column":5,"url":"file:///repo/test/data/repositories/booking/booking_repository_remote_test.dart"},"type":"testStart","time":12231}
+{"testID":118,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12234}
+{"test":{"id":119,"name":"BookingRepositoryRemote tests should get list of booking","suiteID":97,"groupIDs":[115,116],"metadata":{"skip":false,"skipReason":null},"line":37,"column":5,"url":"file:///repo/test/data/repositories/booking/booking_repository_remote_test.dart"},"type":"testStart","time":12235}
+{"testID":119,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12238}
+{"test":{"id":120,"name":"BookingRepositoryRemote tests should delete booking","suiteID":97,"groupIDs":[115,116],"metadata":{"skip":false,"skipReason":null},"line":43,"column":5,"url":"file:///repo/test/data/repositories/booking/booking_repository_remote_test.dart"},"type":"testStart","time":12238}
+{"testID":120,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12241}
+{"suite":{"id":121,"platform":"vm","path":"/repo/test/data/repositories/continent/continent_repository_remote_test.dart"},"type":"suite","time":12248}
+{"test":{"id":122,"name":"loading /repo/test/data/repositories/continent/continent_repository_remote_test.dart","suiteID":121,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":12248}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":106,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":12667}
+{"group":{"id":123,"suiteID":105,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":12667}
+{"group":{"id":124,"suiteID":105,"parentID":123,"name":"ActivityRepositoryLocal tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":13,"column":3,"url":"file:///repo/test/data/repositories/activity/activity_repository_local_test.dart"},"type":"group","time":12667}
+{"test":{"id":125,"name":"ActivityRepositoryLocal tests should get by destination ref","suiteID":105,"groupIDs":[123,124],"metadata":{"skip":false,"skipReason":null},"line":21,"column":5,"url":"file:///repo/test/data/repositories/activity/activity_repository_local_test.dart"},"type":"testStart","time":12667}
+{"testID":109,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":12677}
+{"group":{"id":126,"suiteID":108,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":12677}
+{"group":{"id":127,"suiteID":108,"parentID":126,"name":"ActivityRepositoryRemote tests","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":14,"column":3,"url":"file:///repo/test/data/repositories/activity/activity_repository_remote_test.dart"},"type":"group","time":12677}
+{"test":{"id":128,"name":"ActivityRepositoryRemote tests should get activities for destination","suiteID":108,"groupIDs":[126,127],"metadata":{"skip":false,"skipReason":null},"line":23,"column":5,"url":"file:///repo/test/data/repositories/activity/activity_repository_remote_test.dart"},"type":"testStart","time":12677}
+{"testID":128,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12692}
+{"test":{"id":129,"name":"ActivityRepositoryRemote tests should get destinations from cache","suiteID":108,"groupIDs":[126,127],"metadata":{"skip":false,"skipReason":null},"line":37,"column":5,"url":"file:///repo/test/data/repositories/activity/activity_repository_remote_test.dart"},"type":"testStart","time":12692}
+{"testID":129,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12694}
+{"suite":{"id":130,"platform":"vm","path":"/repo/test/data/services/api/api_client_test.dart"},"type":"suite","time":12701}
+{"test":{"id":131,"name":"loading /repo/test/data/services/api/api_client_test.dart","suiteID":130,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":12701}
+{"testID":112,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":12718}
+{"group":{"id":132,"suiteID":111,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":12718}
+{"group":{"id":133,"suiteID":111,"parentID":132,"name":"DestinationRepositoryRemote tests","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":14,"column":3,"url":"file:///repo/test/data/repositories/destination/destination_repository_remote_test.dart"},"type":"group","time":12718}
+{"test":{"id":134,"name":"DestinationRepositoryRemote tests should get destinations","suiteID":111,"groupIDs":[132,133],"metadata":{"skip":false,"skipReason":null},"line":23,"column":5,"url":"file:///repo/test/data/repositories/destination/destination_repository_remote_test.dart"},"type":"testStart","time":12718}
+{"testID":134,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12732}
+{"test":{"id":135,"name":"DestinationRepositoryRemote tests should get destinations from cache","suiteID":111,"groupIDs":[132,133],"metadata":{"skip":false,"skipReason":null},"line":37,"column":5,"url":"file:///repo/test/data/repositories/destination/destination_repository_remote_test.dart"},"type":"testStart","time":12732}
+{"testID":135,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12733}
+{"testID":125,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12736}
+{"suite":{"id":136,"platform":"vm","path":"/repo/test/data/services/api/auth_api_client_test.dart"},"type":"suite","time":12750}
+{"test":{"id":137,"name":"loading /repo/test/data/services/api/auth_api_client_test.dart","suiteID":136,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":12750}
+{"suite":{"id":138,"platform":"vm","path":"/repo/test/domain/use_cases/booking/booking_create_use_case_test.dart"},"type":"suite","time":12752}
+{"test":{"id":139,"name":"loading /repo/test/domain/use_cases/booking/booking_create_use_case_test.dart","suiteID":138,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":12752}
+{"testID":122,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":12793}
+{"group":{"id":140,"suiteID":121,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":12794}
+{"group":{"id":141,"suiteID":121,"parentID":140,"name":"ContinentRepositoryRemote tests","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":14,"column":3,"url":"file:///repo/test/data/repositories/continent/continent_repository_remote_test.dart"},"type":"group","time":12794}
+{"test":{"id":142,"name":"ContinentRepositoryRemote tests should get continents","suiteID":121,"groupIDs":[140,141],"metadata":{"skip":false,"skipReason":null},"line":23,"column":5,"url":"file:///repo/test/data/repositories/continent/continent_repository_remote_test.dart"},"type":"testStart","time":12794}
+{"testID":142,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12807}
+{"test":{"id":143,"name":"ContinentRepositoryRemote tests should get continents from cache","suiteID":121,"groupIDs":[140,141],"metadata":{"skip":false,"skipReason":null},"line":37,"column":5,"url":"file:///repo/test/data/repositories/continent/continent_repository_remote_test.dart"},"type":"testStart","time":12807}
+{"testID":143,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12809}
+{"suite":{"id":144,"platform":"vm","path":"/repo/test/domain/use_cases/booking/booking_share_use_case_test.dart"},"type":"suite","time":12814}
+{"test":{"id":145,"name":"loading /repo/test/domain/use_cases/booking/booking_share_use_case_test.dart","suiteID":144,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":12814}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":114,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":12862}
+{"group":{"id":146,"suiteID":113,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":12862}
+{"group":{"id":147,"suiteID":113,"parentID":146,"name":"DestinationRepositoryLocal tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":13,"column":3,"url":"file:///repo/test/data/repositories/destination/destination_repository_local_test.dart"},"type":"group","time":12862}
+{"test":{"id":148,"name":"DestinationRepositoryLocal tests should load and parse","suiteID":113,"groupIDs":[146,147],"metadata":{"skip":false,"skipReason":null},"line":21,"column":5,"url":"file:///repo/test/data/repositories/destination/destination_repository_local_test.dart"},"type":"testStart","time":12862}
+{"testID":148,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":12893}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":131,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":13406}
+{"group":{"id":149,"suiteID":130,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":8,"line":null,"column":null,"url":null},"type":"group","time":13406}
+{"group":{"id":150,"suiteID":130,"parentID":149,"name":"ApiClient","metadata":{"skip":false,"skipReason":null},"testCount":8,"line":18,"column":3,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"group","time":13406}
+{"test":{"id":151,"name":"ApiClient should get continents","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":27,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13406}
+{"testID":151,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13432}
+{"test":{"id":152,"name":"ApiClient should get activities by destination","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":34,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13432}
+{"testID":152,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13436}
+{"test":{"id":153,"name":"ApiClient should get booking","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":46,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13436}
+{"testID":153,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13441}
+{"test":{"id":154,"name":"ApiClient should get bookings","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":55,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13441}
+{"testID":154,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13444}
+{"test":{"id":155,"name":"ApiClient should get destinations","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":61,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13444}
+{"testID":155,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13447}
+{"test":{"id":156,"name":"ApiClient should get user","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":67,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13447}
+{"testID":156,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13450}
+{"test":{"id":157,"name":"ApiClient should post booking","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":73,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13450}
+{"testID":157,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13452}
+{"test":{"id":158,"name":"ApiClient should delete booking","suiteID":130,"groupIDs":[149,150],"metadata":{"skip":false,"skipReason":null},"line":79,"column":5,"url":"file:///repo/test/data/services/api/api_client_test.dart"},"type":"testStart","time":13453}
+{"testID":158,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13455}
+{"testID":137,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":13510}
+{"group":{"id":159,"suiteID":136,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":13510}
+{"group":{"id":160,"suiteID":136,"parentID":159,"name":"AuthApiClient","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":14,"column":3,"url":"file:///repo/test/data/services/api/auth_api_client_test.dart"},"type":"group","time":13510}
+{"test":{"id":161,"name":"AuthApiClient should post login","suiteID":136,"groupIDs":[159,160],"metadata":{"skip":false,"skipReason":null},"line":23,"column":5,"url":"file:///repo/test/data/services/api/auth_api_client_test.dart"},"type":"testStart","time":13510}
+{"testID":161,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13535}
+{"testID":139,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":13639}
+{"group":{"id":162,"suiteID":138,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":13640}
+{"group":{"id":163,"suiteID":138,"parentID":162,"name":"BookingCreateUseCase tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":18,"column":3,"url":"file:///repo/test/domain/use_cases/booking/booking_create_use_case_test.dart"},"type":"group","time":13640}
+{"test":{"id":164,"name":"BookingCreateUseCase tests Create booking","suiteID":138,"groupIDs":[162,163],"metadata":{"skip":false,"skipReason":null},"line":19,"column":5,"url":"file:///repo/test/domain/use_cases/booking/booking_create_use_case_test.dart"},"type":"testStart","time":13640}
+{"testID":164,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13657}
+{"testID":145,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":13671}
+{"group":{"id":165,"suiteID":144,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":13671}
+{"group":{"id":166,"suiteID":144,"parentID":165,"name":"BookingShareUseCase tests","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":13,"column":3,"url":"file:///repo/test/domain/use_cases/booking/booking_share_use_case_test.dart"},"type":"group","time":13671}
+{"test":{"id":167,"name":"BookingShareUseCase tests Share booking","suiteID":144,"groupIDs":[165,166],"metadata":{"skip":false,"skipReason":null},"line":14,"column":5,"url":"file:///repo/test/domain/use_cases/booking/booking_share_use_case_test.dart"},"type":"testStart","time":13671}
+{"testID":167,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":13689}
+{"success":true,"type":"done","time":13695}

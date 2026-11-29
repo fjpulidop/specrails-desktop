@@ -1848,5 +1848,30 @@
     "openOn": "{{device}} 的日志",
     "crashedOn": "在 {{device}} 上崩溃",
     "crashedBody": "应用已安装并打开，随后崩溃：它的日志显示了崩溃和调用栈。"
+  },
+  "appTests": {
+    "title": "应用测试",
+    "running": "正在运行应用的测试…",
+    "passed_one": "应用测试：{{count}} 个通过",
+    "passed_other": "应用测试：全部 {{count}} 个通过",
+    "failed_one": "应用测试：{{total}} 个中 {{count}} 个失败",
+    "failed_other": "应用测试：{{total}} 个中 {{count}} 个失败",
+    "error": "无法运行应用的测试",
+    "state": {
+      "running": "运行中",
+      "passed": "通过",
+      "failed": "失败",
+      "error": "未运行"
+    },
+    "counts": "{{total}} 个中 {{passed}} 个",
+    "failedCount_one": "{{count}} 个失败",
+    "failedCount_other": "{{count}} 个失败",
+    "noTests": "无测试",
+    "didNotRun": "未运行",
+    "moreFailures_one": "输出中还有 {{count}} 个失败",
+    "moreFailures_other": "输出中还有 {{count}} 个失败",
+    "rerun": "重新运行",
+    "run": "运行测试",
+    "runFailed": "无法启动测试。"
   }
 }

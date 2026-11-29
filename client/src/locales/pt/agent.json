@@ -1848,5 +1848,30 @@
     "openOn": "Logs de {{device}}",
     "crashedOn": "Travou em {{device}}",
     "crashedBody": "O app foi instalado e aberto, depois travou: os logs mostram o travamento e a pilha."
+  },
+  "appTests": {
+    "title": "Testes do app",
+    "running": "Executando os testes do app…",
+    "passed_one": "Testes do app: {{count}} teste passou",
+    "passed_other": "Testes do app: todos os {{count}} passam",
+    "failed_one": "Testes do app: {{count}} de {{total}} falha",
+    "failed_other": "Testes do app: {{count}} de {{total}} falham",
+    "error": "Não foi possível executar os testes do app",
+    "state": {
+      "running": "Em andamento",
+      "passed": "Passaram",
+      "failed": "Falharam",
+      "error": "Não executados"
+    },
+    "counts": "{{passed}} de {{total}}",
+    "failedCount_one": "{{count}} falhou",
+    "failedCount_other": "{{count}} falharam",
+    "noTests": "sem testes",
+    "didNotRun": "não executado",
+    "moreFailures_one": "Mais {{count}} falha na saída",
+    "moreFailures_other": "Mais {{count}} falhas na saída",
+    "rerun": "Executar de novo",
+    "run": "Executar testes",
+    "runFailed": "Não foi possível iniciar os testes."
   }
 }

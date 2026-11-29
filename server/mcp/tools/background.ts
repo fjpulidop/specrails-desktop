@@ -7,7 +7,7 @@ import { resolveBackgroundCwd, backgroundProcessHooks, backgroundStartBusyReason
 import { withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
-import { appLogPageRequest, appLogsService, formatAppLogEntry, mobileLogSession } from '../../modules/tapflow'
+import { appLogPageRequest, appLogsService, formatAppLogEntry, mobileLogSession, mobileTests } from '../../modules/tapflow'
 import { mobileFlows, mobileOfferEnv, mobileTestRunView, startMobileTest } from '../../modules/tapflow'
 
 /**
@@ -20,7 +20,7 @@ const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give th
 
 const FLOW_APP_HINT = 'Started in the Intent worktree. Read specrails_background(logs) now for the listening URL or a startup failure, then give the user the appUrls as clickable links. The Intent bar shows Preview and Stop while it runs; Specrails stops it when the Intent is paused, discarded or handed off.'
 
-export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_test', 'mobile_status', 'mobile_logs', 'flows', 'flow_get', 'flow_save', 'flow_delete', 'flows_run'] as const
+export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_test', 'mobile_tests', 'mobile_status', 'mobile_logs', 'flows', 'flow_get', 'flow_save', 'flow_delete', 'flows_run'] as const
 
 export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   start: { required: ['command', 'confirmed'], optional: ['repositoryId', 'cwd', 'allowWhileBusy'] },
@@ -28,6 +28,7 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   logs: { required: ['pid'], optional: ['processId', 'chatId', 'limit'] },
   kill: { required: ['pid'], optional: ['processId'] },
   mobile_test: { required: ['platforms'], optional: ['target', 'branch', 'devices'] },
+  mobile_tests: { optional: ['platforms', 'filter'] },
   mobile_status: { required: ['runId'] },
   mobile_logs: { optional: ['runId', 'platforms', 'filter', 'limit'] },
   flows: {},
@@ -40,6 +41,8 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
 const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.yaml (inside your Intent worktree during an Intent, so they go with its delivery; outside an Intent you may save or delete them only when flows says writable, a setting the person turns on). flow_save validates with Tapflow\'s own parser and writes it (same name = overwrite); its description becomes the comment at the top. Run them with flows_run after mobile_test put the app on a device; results come back in flows (lastResult) and the mission\'s Processes.'
 
 const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device); the mission shows its card and opens the device window for the person. Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. Once it runs, read specrails_background(mobile_logs) for errors or a crash. The build and Tapflow\'s log are in the mission\'s Processes.'
+
+const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (the mission shows their card). Read specrails_background(mobile_status, runId) until state is passed, failed or error; for failures, read the file:line each one names and fix the code (or the test, when the test is wrong), then run mobile_tests again. Report passed/failed per suite in one or two lines.'
 
 const LOGS_DIGEST_HINT = 'The app\'s log on the device, recorded since launch (live while the app\'s device is up). groups = errors and warnings by message (line = #N of the latest); crash = the last crash with its stack (→ = the app\'s own frames). Read lines with filter: { levels: ["error"], query (messages and tags; /pattern/ for a regular expression), scope: "all" for the system frameworks too, cursor: "before:N" / "after:N" / "around:N" }. iOS print() never reaches this log: suggest Logger/os_log.'
 const LOGS_PAGE_HINT = 'Lines: #N time level pid/tid tag message. Older: filter.cursor "before:<first #N>"; newer: "after:<last #N>"; a line\'s context: "around:<#N>" without other filters.'
@@ -85,7 +88,7 @@ function flowBackgroundException(ctx: McpToolContext, args: Record<string, unkno
   if (action === 'flow_save' || action === 'flow_delete' || action === 'flows_run') {
     try { return activeFlowWorkspace(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
   }
-  if (action === 'mobile_test' || action === 'mobile_status') {
+  if (action === 'mobile_test' || action === 'mobile_tests' || action === 'mobile_status') {
     if (action === 'mobile_test' && (args.target ?? 'mission') !== 'mission') return false
     try { return activeFlowWorkspace(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
   }
@@ -119,11 +122,12 @@ export function backgroundTool(): McpToolSpec {
       'list (read; running first, then recent history), logs (read; bounded stdout/stderr and lifecycle), ' +
       'kill (destructive, in-app agent only; stopping is not yet stopped), ' +
       'mobile_test (write, in-app agent only: build the iOS/Android app and open it on a simulator/emulator inside Specrails through Tapflow; target "mission" = your active Intent worktree (default), "checkout", or "branch" with branch; platforms ["ios"]/["android"]/both; devices {ios?, android?}; allowed below the Autonomous level inside your active Intent; returns runId/loopRunId), ' +
-      'mobile_status (read: a mobile test run\'s state, device and failure reason), ' +
+      'mobile_tests (write: run the app\'s own tests — XCTest on the simulator, Gradle unit/instrumented, flutter test, Jest — in your Intent worktree, else the project; platforms; filter {scope: "unit"} for those that need no device; returns runId), ' +
+      'mobile_status (read: a mobile test run\'s state, device and failure reason; with a mobile_tests runId, each suite\'s counts and failures with file:line), ' +
       'mobile_logs (read: the launched app\'s own log on the device and its crash: a digest by default, or lines filtered by levels/query/tag and paged with before/after/around; runId else your newest run), ' +
       'flows (read: the app flows in .tapflow/flows/ with what each does and its last result), flow_get (read), flow_save (write: create or overwrite, validated), flow_delete (write), flows_run (write: run flows on the device of the last mobile_test). Arguments per action: specrails_describe.',
     hintTier: 'read',
-    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : a.action === 'mobile_test' || a.action === 'flow_save' || a.action === 'flow_delete' || a.action === 'flows_run' ? 'write' : 'read'),
+    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : a.action === 'mobile_test' || a.action === 'mobile_tests' || a.action === 'flow_save' || a.action === 'flow_delete' || a.action === 'flows_run' ? 'write' : 'read'),
     tierException: flowBackgroundException,
     actionFields: BACKGROUND_ACTION_FIELDS,
     inputSchema: {
@@ -145,7 +149,7 @@ export function backgroundTool(): McpToolSpec {
       branch: z.string().max(250).optional().describe('mobile_test: the branch, with target branch'),
       devices: z.object({ ios: z.string().max(128).optional(), android: z.string().max(128).optional() }).optional().describe('mobile_test: Tapflow device id per platform (else Tapflow picks)'),
       runId: z.string().max(100).optional().describe('mobile_status / mobile_logs: the runId mobile_test returned (mobile_logs: else your newest run)'),
-      filter: z.record(z.string(), z.unknown()).optional().describe('mobile_logs: lines instead of the digest. levels: ["error", …] (debug, info, notice, warning, error, fault); scope: "app" (default: the app\'s own lines plus any error) or "all" (system frameworks too); query: text in messages and tags, /pattern/ for a regular expression; cursor: "before:N", "after:N" or "around:N" (#N line numbers)'),
+      filter: z.record(z.string(), z.unknown()).optional().describe('mobile_tests: {scope: "unit"} for the tests that need no device. mobile_logs: lines instead of the digest. levels: ["error", …] (debug, info, notice, warning, error, fault); scope: "app" (default: the app\'s own lines plus any error) or "all" (system frameworks too); query: text in messages and tags, /pattern/ for a regular expression; cursor: "before:N", "after:N" or "around:N" (#N line numbers)'),
       flowFile: z.string().max(100).optional().describe('flow_get/flow_delete: the file from flows (e.g. add-task.yaml)'),
       name: z.string().max(120).optional().describe('flow_save: the flow name (its file name)'),
       yaml: z.string().max(200_000).optional().describe('flow_save: the flow YAML (name, appId, tags, steps)'),
@@ -202,8 +206,22 @@ export function backgroundTool(): McpToolSpec {
           return { ok: true, runId: started.runId, loopRunId: started.runId, hint: MOBILE_HINT }
         }
 
+        case 'mobile_tests': {
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          const started = mobileTests.run(projectCtx, {
+            conversationId: ctx.originConversationId ?? null,
+            ...(Array.isArray(args.platforms) ? { platforms: (args.platforms as string[]).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android') } : {}),
+            // filter.scope "unit": only the suites that need no device.
+            ...((args.filter as { scope?: unknown } | undefined)?.scope === 'unit' ? { scopes: ['unit' as const] } : {}),
+          })
+          return { ok: true, runId: started.runId, hint: TESTS_HINT }
+        }
+
         case 'mobile_status': {
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
+          // A run of the app's tests (mobile_tests) reads the same way.
+          const tests = mobileTests.get(projectCtx, String(args.runId ?? ''))
+          if (tests) return { ...tests, ...(tests.state === 'running' ? { hint: 'Still running: read it again in a minute (a device suite builds the app first).' } : {}) }
           const view = mobileTestRunView(projectCtx, String(args.runId ?? ''))
           if (!view) throw new Error('No mobile test run with that runId in this project.')
           return view

@@ -1,0 +1,82 @@
+{
+ "devices": [
+  {
+   "architecture": "arm64",
+   "deviceId": "D656F70B-FFE8-46C9-83BE-D1FBC13B8779",
+   "deviceName": "iPhone 17 Pro",
+   "modelName": "iPhone 17 Pro",
+   "osBuildNumber": "23E244",
+   "osVersion": "26.4",
+   "platform": "iOS Simulator"
+  }
+ ],
+ "testNodes": [
+  {
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "name": "CountriesWebRepositoryTests.swift:48: Expectation failed: expected error \".unexpectedResponse\" of type APIError, but \"Error Domain=UnitTests.(unknown context at $1060d77f4).RequestBlocking.Error Code=0 \"(null)\" UserInfo={_NSURLErrorRelatedURLSessionTaskErrorKey=(\n    \"LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>\"\n), _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>}\" was thrown instead: {\n            try await sut.details(country: country.dbModel())\n        } \u2192 Error Domain=UnitTests.(unknown context at $1060d77f4).RequestBlocking.Error Code=0 \"(null)\" UserInfo={_NSURLErrorRelatedURLSessionTaskErrorKey=(\n    \"LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>\"\n), _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <5CF85273-B93D-409D-964E-206DD0BE7861>.<1>}",
+           "nodeType": "Failure Message"
+          }
+         ],
+         "duration": "0,056s",
+         "durationInSeconds": 0.05578303337097168,
+         "name": "countryDetailsWhenDetailsAreEmpty()",
+         "nodeIdentifier": "CountriesWebRepositoryTests/countryDetailsWhenDetailsAreEmpty()",
+         "nodeIdentifierURL": "test://com.apple.xcode/CountriesSwiftUI/UnitTests/CountriesWebRepositoryTests/countryDetailsWhenDetailsAreEmpty()",
+         "nodeType": "Test Case",
+         "result": "Failed"
+        }
+       ],
+       "name": "CountriesWebRepositoryTests",
+       "nodeIdentifierURL": "test://com.apple.xcode/CountriesSwiftUI/UnitTests/CountriesWebRepositoryTests",
+       "nodeType": "Test Suite",
+       "result": "Failed"
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "name": "ImageWebRepositoryTests.swift:30: Caught error: Error Domain=NSURLErrorDomain Code=-1001 \"The request timed out.\" UserInfo={_kCFStreamErrorCodeKey=-2103, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDownloadTask <37933D9F-DBF3-4FC6-9DFF-3F3A64858E60>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(\n    \"LocalDownloadTask <37933D9F-DBF3-4FC6-9DFF-3F3A64858E60>.<1>\"\n), NSLocalizedDescription=The request timed out., NSErrorFailingURLStringKey=https://image.service.com/myimage.png, NSErrorFailingURLKey=https://image.service.com/myimage.png, _kCFStreamErrorDomainKey=4}",
+           "nodeType": "Failure Message"
+          }
+         ],
+         "duration": "1s",
+         "durationInSeconds": 1.0332560539245605,
+         "name": "loadImageSuccess()",
+         "nodeIdentifier": "ImageWebRepositoryTests/loadImageSuccess()",
+         "nodeIdentifierURL": "test://com.apple.xcode/CountriesSwiftUI/UnitTests/ImageWebRepositoryTests/loadImageSuccess()",
+         "nodeType": "Test Case",
+         "result": "Failed"
+        }
+       ],
+       "name": "ImageWebRepositoryTests",
+       "nodeIdentifierURL": "test://com.apple.xcode/CountriesSwiftUI/UnitTests/ImageWebRepositoryTests",
+       "nodeType": "Test Suite",
+       "result": "Failed"
+      }
+     ],
+     "name": "UnitTests",
+     "nodeIdentifierURL": "test://com.apple.xcode/CountriesSwiftUI/UnitTests",
+     "nodeType": "Unit test bundle",
+     "result": "Failed"
+    }
+   ],
+   "name": "CountriesSwiftUI",
+   "nodeType": "Test Plan",
+   "result": "Failed"
+  }
+ ],
+ "testPlanConfigurations": [
+  {
+   "configurationId": "1",
+   "configurationName": "Test Scheme Action"
+  }
+ ]
+}

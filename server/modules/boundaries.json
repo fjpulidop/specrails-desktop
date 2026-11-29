@@ -4343,6 +4343,7 @@
         "./device-window",
         "./flows-service",
         "./mobile-offer",
+        "./mobile-tests-service",
         "express"
       ],
       "adapters/js-dev-server.ts": [
@@ -4403,6 +4404,27 @@
         "../../../db",
         "../mobile-project"
       ],
+      "adapters/mobile-tests-service.ts": [
+        "../../../project-registry",
+        "../../missions/runtime/agent-chat-registry",
+        "../../terminals/runtime/background-process-service",
+        "../app-tests",
+        "../mobile-project",
+        "./flows-service",
+        "./mobile-tests"
+      ],
+      "adapters/mobile-tests.ts": [
+        "../../../db",
+        "../../../transient-children",
+        "../app-tests",
+        "../mobile-project",
+        "./mobile-build",
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
       "adapters/pinned.ts": [
         "../pinned/package-lock.json",
         "../pinned/package.json"
@@ -4436,6 +4458,9 @@
       "app-logs.ts": [
         "./mobile-project"
       ],
+      "app-tests.ts": [
+        "./mobile-project"
+      ],
       "application.ts": [
         "./domain"
       ],
@@ -4457,6 +4482,7 @@
         "../../types",
         "../delivery/runtime/delivery-observers",
         "../terminals/runtime/terminal-manager",
+        "./adapters/android-toolchain",
         "./adapters/app-log-capture",
         "./adapters/app-logs-service",
         "./adapters/delivery",
@@ -4470,13 +4496,16 @@
         "./adapters/mobile-offer",
         "./adapters/mobile-run-process",
         "./adapters/mobile-runs-store",
+        "./adapters/mobile-tests",
+        "./adapters/mobile-tests-service",
         "./adapters/process",
         "./adapters/relay",
         "./adapters/simulator-names",
         "./adapters/store",
         "./app-logs",
         "./application",
-        "./domain"
+        "./domain",
+        "node:child_process"
       ]
     }
   },

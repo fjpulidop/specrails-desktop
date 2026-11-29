@@ -86,5 +86,7 @@
   "summary.mobile_flow_deleted": "已删除流程 {{file}}。",
   "summary.mobile_flows_run": "正在 {{device}} 上运行 {{count}} 个流程；结果见 mobile_flows。",
   "summary.mobile_logs": "{{device}} 上的 {{app}}：{{errors}} 个错误{{crash}}",
-  "summary.mobile_logs_crashed": " · 已崩溃"
+  "summary.mobile_logs_crashed": " · 已崩溃",
+  "summary.mobile_tests_started": "正在运行应用的测试；用 mobile_tests_status 查看。",
+  "summary.mobile_tests_status": "测试 {{state}}：{{total}} 个中 {{failed}} 个失败"
 }

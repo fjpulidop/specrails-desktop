@@ -673,6 +673,32 @@ export const integrationsTool = defineTool({
         return result(out, { summary: ctx.v2.t('integrations.summary.mobile_logs', { app: String(asRecord(session.app).name ?? ''), device: String(session.deviceName ?? ''), errors: Number(asRecord(out.counts).error ?? 0) + Number(asRecord(out.counts).fault ?? 0), crash: crashed ? ctx.v2.t('integrations.summary.mobile_logs_crashed') : '' }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/entries', '/data/groups', '/data/tail', '/data/crash', '/data/session/crash') })
       },
     },
+    mobile_tests: {
+      tier: 'write',
+      doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (only the tests that need no device) | "all" (default). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',
+      handler: async (ctx, args) => {
+        const { row, base } = projectBase(ctx, args)
+        const options = optionsOf(args)
+        const platforms = asArray(options.platforms).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android')
+        const conversationId = str(options.conversation) ?? ctx.originConversationId ?? null
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/tests/run`, { ...(platforms.length ? { platforms } : {}), ...(options.scope === 'unit' ? { scopes: ['unit'] } : {}), ...(conversationId ? { conversationId } : {}) }))
+        return result({ runId: out.runId, project: row.slug }, writeMeta(ctx.v2.t('integrations.summary.mobile_tests_started'), {}))
+      },
+    },
+    mobile_tests_status: {
+      tier: 'read',
+      doc: 'A run of the app\'s tests (options.runId from mobile_tests): state running | passed | failed | error, and per suite its counts, duration and failures (test, message, file:line).',
+      handler: async (ctx, args) => {
+        const { base } = projectBase(ctx, args)
+        const runId = str(optionsOf(args).runId)
+        if (!runId) throw new Error('options.runId is required (from mobile_tests).')
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/tests/runs/${enc(runId)}`))
+        const suites = asArray(out.suites).map(asRecord)
+        const failed = suites.reduce((sum, suite) => sum + Number(suite.failed ?? 0), 0)
+        const total = suites.reduce((sum, suite) => sum + Number(suite.total ?? 0), 0)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_tests_status', { state: String(out.state), failed, total }), untrusted: untrusted('/data/suites', '/data/summary', '/data/detail') })
+      },
+    },
     mobile_open_device: {
       tier: 'write',
       required: ['ref'],

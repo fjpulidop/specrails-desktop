@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1998 source/build files. Nearby tests are linked where names
+Includes 2003 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -729,6 +729,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentMessage.tsx](../../client/src/features/missions/components/AgentMessage.tsx)
 - [AgentMissionSelector.tsx](../../client/src/features/missions/components/AgentMissionSelector.tsx)
 - [AgentMobileTestOfferCard.tsx](../../client/src/features/missions/components/AgentMobileTestOfferCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentMobileTestOfferCard.test.tsx)
+- [AgentMobileTestsCard.tsx](../../client/src/features/missions/components/AgentMobileTestsCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentMobileTestsCard.test.tsx)
 - [AgentModeAnalyticsPane.tsx](../../client/src/features/missions/components/AgentModeAnalyticsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeAnalyticsPane.test.tsx)
 - [AgentModeCodePane.tsx](../../client/src/features/missions/components/AgentModeCodePane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeCodePane.test.tsx)
 - [AgentModeJobsPane.tsx](../../client/src/features/missions/components/AgentModeJobsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeJobsPane.test.tsx)
@@ -882,6 +883,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-window-controller.ts](../../client/src/features/missions/lib/mission-window-controller.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-window-controller.test.ts)
 - [mission-windows.ts](../../client/src/features/missions/lib/mission-windows.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-windows.test.ts)
 - [mobile-app-logs.ts](../../client/src/features/missions/lib/mobile-app-logs.ts) · [test](../../client/src/features/missions/lib/__tests__/mobile-app-logs.test.ts)
+- [mobile-app-tests.ts](../../client/src/features/missions/lib/mobile-app-tests.ts)
 - [mobile-flows-api.ts](../../client/src/features/missions/lib/mobile-flows-api.ts)
 - [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
@@ -2561,6 +2563,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/tapflow
 
 - [app-logs.ts](../../server/modules/tapflow/app-logs.ts) · [test](../../server/modules/tapflow/__tests__/app-logs.test.ts)
+- [app-tests.ts](../../server/modules/tapflow/app-tests.ts) · [test](../../server/modules/tapflow/__tests__/app-tests.test.ts)
 - [application.ts](../../server/modules/tapflow/application.ts) · [test](../../server/modules/tapflow/__tests__/application.test.ts)
 - [domain.ts](../../server/modules/tapflow/domain.ts) · [test](../../server/modules/tapflow/__tests__/domain.test.ts)
 - [flows.ts](../../server/modules/tapflow/flows.ts) · [test](../../server/modules/tapflow/__tests__/flows.test.ts)
@@ -2585,6 +2588,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-offer.ts](../../server/modules/tapflow/adapters/mobile-offer.ts)
 - [mobile-run-process.ts](../../server/modules/tapflow/adapters/mobile-run-process.ts)
 - [mobile-runs-store.ts](../../server/modules/tapflow/adapters/mobile-runs-store.ts)
+- [mobile-tests-service.ts](../../server/modules/tapflow/adapters/mobile-tests-service.ts)
+- [mobile-tests.ts](../../server/modules/tapflow/adapters/mobile-tests.ts)
 - [pinned.ts](../../server/modules/tapflow/adapters/pinned.ts)
 - [process.ts](../../server/modules/tapflow/adapters/process.ts)
 - [relay.ts](../../server/modules/tapflow/adapters/relay.ts)

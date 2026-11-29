@@ -86,5 +86,7 @@
   "summary.mobile_flow_deleted": "Flow {{file}} gelöscht.",
   "summary.mobile_flows_run": "{{count}} Flow(s) laufen auf {{device}}; Ergebnisse in mobile_flows.",
   "summary.mobile_logs": "{{app}} auf {{device}}: {{errors}} Fehler{{crash}}",
-  "summary.mobile_logs_crashed": " · abgestürzt"
+  "summary.mobile_logs_crashed": " · abgestürzt",
+  "summary.mobile_tests_started": "Die Tests der App laufen; lies sie mit mobile_tests_status.",
+  "summary.mobile_tests_status": "Tests {{state}}: {{failed}} von {{total}} fehlgeschlagen"
 }

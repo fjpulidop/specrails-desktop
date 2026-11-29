@@ -331,11 +331,37 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
   const variants = variantMemory(buildRoot)
   const resolveScheme = schemeMemory(buildRoot, schemes)
   /** `onProcess`: the PID of each build step as it starts (a mission's Processes shows it). */
-  return async function build(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
+  async function build(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
     const timings: Record<string, number> = {}
     const outcome = await buildTimed(targetPath, platforms, log, timings, onProcess)
     return { ...outcome, timings }
   }
+  /** What the app's own tests share with its build (`adapters/mobile-tests.ts`). */
+  return Object.assign(build, {
+    /** The dependencies a build would install first (JavaScript packages, pods); a failed outcome, or null. */
+    async prepare(targetPath: string, apps: readonly MobileApp[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome | null> {
+      if (apps.some((app) => app.stack === 'react-native' || app.stack === 'expo')) {
+        const failed = await ensureJsDependencies(targetPath, log, onProcess)
+        if (failed) return failed
+      }
+      for (const app of apps) {
+        if (app.platform !== 'ios' || app.stack === 'flutter' || app.stack === 'expo') continue
+        const iosDir = path.join(targetPath, app.root)
+        if (podsNeedInstall((relative) => readText(path.join(iosDir, relative)), '')) {
+          const failed = await installPods(iosDir, log, onProcess)
+          if (failed) return failed
+        }
+      }
+      return null
+    },
+    scheme: (targetPath: string, app: MobileApp) => resolveScheme(path.join(targetPath, app.root), app.xcodeContainer),
+    derivedData: (targetPath: string) => derivedDataFor(buildRoot, targetPath),
+    androidEnv: () => androidBuildEnvironment(process.env, androidToolchain()),
+    /** The product flavor last built for an Android module (null: none). */
+    flavor: (targetPath: string, app: MobileApp) => variants.get(`${fs.existsSync(targetPath) ? fs.realpathSync(targetPath) : targetPath}#${app.root}:${app.gradleModule ?? 'app'}`) ?? null,
+    run: (...args: Parameters<StepRunner['run']>) => runner.run(...args),
+    apps: (targetPath: string) => detectMobileApps(filesAt(targetPath)),
+  })
 
   /**
    * Installs a JavaScript app's dependencies when `node_modules` is missing or older than its lockfile, with the

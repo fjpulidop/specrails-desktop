@@ -185,6 +185,30 @@ session per launch, until the device goes down, the next run on the device super
   default: counts, crash, errors grouped by message shape, the newest lines). Flows mark their start and end in the
   device's live session, and a failed flow's result carries the warnings and errors logged meanwhile.
 
+## App tests (OpenSpec change `add-mobile-app-tests`)
+
+The project's own test suites, run in a mission's working copy ([app-tests.ts](app-tests.ts) plans and parses,
+[adapters/mobile-tests.ts](adapters/mobile-tests.ts) runs and stores, [adapters/mobile-tests-service.ts](adapters/mobile-tests-service.ts)
+publishes):
+
+- **Plan** (`testSuitesFor`): XCTest (`xcodebuild test` on a simulator, the app's scheme, `-resultBundlePath`, no
+  signing); Gradle `:module:test<Variant>UnitTest` when `src/test` exists and `connected<Variant>AndroidTest` on an
+  emulator when `src/androidTest` exists; `flutter test --machine` when `test/` exists and
+  `flutter test integration_test --machine -d <device>`; Jest (`--ci --json --outputFile`) when the project depends on
+  it. Flutter and Jest run once whatever the platforms; scope `unit` drops every suite that needs a device.
+- **Run**: the builder's `prepare` first (JS dependencies, pods, Expo prebuild in its shadow copy), then a booted or
+  started device (`iosTestDevice`, `androidTestDevice` in [runtime.ts](runtime.ts)); suites one after another, each an
+  observed process of the mission. Gradle report dirs are cleaned first so old XML never counts.
+- **Reports**: `.xcresult` through `xcrun xcresulttool get test-results summary|tests` (the failure node
+  `File.swift:48: message` gives file and line), JUnit XML (the first stack frame in the app's package), `--machine`
+  events (hidden loading tests skipped; a location inside `flutter_test` falls back to the test's own file), Jest
+  `--json` (a file that failed to load is one failure).
+- **State**: table `mobile_test_suite_runs` (migration 102), `settleInterrupted` at startup; routes `POST
+  /mobile-test/tests/run` (202 with `runId`), `GET /mobile-test/tests/runs/:runId`, `GET /mobile-test/tests/latest`;
+  WS `mobile_tests.changed` and the mission card (`mobile-tests` system row, upserted per run). MCP
+  `specrails_background(mobile_tests)` read through `mobile_status`, `specrails_integrations(mobile_tests |
+  mobile_tests_status)`.
+
 ## Facts measured in the spike (2026-11-28, Apple Silicon, Xcode 26.4, Tapflow 0.33.0)
 
 - Install with the bundled Node: 5 s, 80 MB. The Node that installs runs it (`better-sqlite3` ABI).

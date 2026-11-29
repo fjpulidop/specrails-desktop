@@ -1848,5 +1848,30 @@
     "openOn": "Logs von {{device}}",
     "crashedOn": "Abgestürzt auf {{device}}",
     "crashedBody": "Die App wurde installiert und geöffnet und ist dann abgestürzt: Ihre Logs zeigen den Absturz und seinen Stack."
+  },
+  "appTests": {
+    "title": "App-Tests",
+    "running": "Die Tests der App laufen…",
+    "passed_one": "App-Tests: {{count}} Test besteht",
+    "passed_other": "App-Tests: alle {{count}} bestehen",
+    "failed_one": "App-Tests: {{count}} von {{total}} schlägt fehl",
+    "failed_other": "App-Tests: {{count}} von {{total}} schlagen fehl",
+    "error": "Die Tests der App konnten nicht laufen",
+    "state": {
+      "running": "Läuft",
+      "passed": "Bestanden",
+      "failed": "Fehlgeschlagen",
+      "error": "Nicht gelaufen"
+    },
+    "counts": "{{passed}} von {{total}}",
+    "failedCount_one": "{{count}} fehlgeschlagen",
+    "failedCount_other": "{{count}} fehlgeschlagen",
+    "noTests": "keine Tests",
+    "didNotRun": "nicht gelaufen",
+    "moreFailures_one": "{{count}} weiterer Fehler in der Ausgabe",
+    "moreFailures_other": "{{count}} weitere Fehler in der Ausgabe",
+    "rerun": "Erneut ausführen",
+    "run": "Tests ausführen",
+    "runFailed": "Die Tests konnten nicht starten."
   }
 }

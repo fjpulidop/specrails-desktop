@@ -1848,5 +1848,30 @@
     "openOn": "{{device}} logs",
     "crashedOn": "Crashed on {{device}}",
     "crashedBody": "The app was installed and opened, then it crashed: its logs show the crash and its stack."
+  },
+  "appTests": {
+    "title": "App tests",
+    "running": "Running the app's tests…",
+    "passed_one": "App tests: {{count}} test passes",
+    "passed_other": "App tests: all {{count}} pass",
+    "failed_one": "App tests: {{count}} of {{total}} fails",
+    "failed_other": "App tests: {{count}} of {{total}} fail",
+    "error": "The app's tests could not run",
+    "state": {
+      "running": "Running",
+      "passed": "Passed",
+      "failed": "Failed",
+      "error": "Did not run"
+    },
+    "counts": "{{passed}} of {{total}}",
+    "failedCount_one": "{{count}} failed",
+    "failedCount_other": "{{count}} failed",
+    "noTests": "no tests",
+    "didNotRun": "did not run",
+    "moreFailures_one": "{{count}} more failure in the output",
+    "moreFailures_other": "{{count}} more failures in the output",
+    "rerun": "Run again",
+    "run": "Run tests",
+    "runFailed": "The tests could not start."
   }
 }

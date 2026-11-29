@@ -12,12 +12,15 @@ import { createInstallation, createInstallerTerminal, createTapflowService, tapf
 import { createTapflowRelay } from './adapters/relay'
 import { createTapflowStore } from './adapters/store'
 import { createFootprintReader } from './adapters/footprint'
-import { createEmulatorPrewarm, createSimulatorPrewarm, createTapflowDelivery, createTapflowDeviceList, type ChoosableDevice } from './adapters/delivery'
+import { createEmulatorPrewarm, createSimulatorPrewarm, createTapflowDelivery, createTapflowDeviceList, ensureSimulatorBooted, runningEmulators, type ChoosableDevice } from './adapters/delivery'
 import { createMobileBuilder } from './adapters/mobile-build'
 import { createMobileTestHandlers } from './adapters/mobile-handlers'
 import { createAppLogCapture, type AppLogCapture } from './adapters/app-log-capture'
 import { createAppLogsService, type AppLogsService } from './adapters/app-logs-service'
 import { createJsDevServers, type JsDevServers } from './adapters/js-dev-server'
+import { createMobileTests, createMobileTestSuitesStore, type MobileTests } from './adapters/mobile-tests'
+import { createMobileTestsService } from './adapters/mobile-tests-service'
+import { adbPath } from './adapters/android-toolchain'
 /** Reading app logs from MCP tools (through the module's entry). */
 export { appLogPageRequest } from './adapters/app-logs-service'
 export { formatAppLogEntry, formatAppCrash, type AppLogEntry, type AppLogLevel } from './app-logs'
@@ -261,6 +264,44 @@ export function mobileLogSession(db: DbInstance, input: { sessionId?: string; ru
   return { ok: false, error: 'No app log yet: run the app with mobile_test first.' }
 }
 
+/** A booted iPhone simulator for device tests (a booted one first, else the newest available iPhone, booted now). */
+async function iosTestDevice(): Promise<string | null> {
+  const { execFile } = await import('node:child_process')
+  const listed = await new Promise<string>((resolve, reject) => execFile('xcrun', ['simctl', 'list', 'devices', 'available', '-j'], { timeout: 20_000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => (err ? reject(err) : resolve(stdout))))
+  const runtimes = (JSON.parse(listed) as { devices?: Record<string, Array<{ udid: string; name: string; state: string }>> }).devices ?? {}
+  const phones = Object.entries(runtimes).filter(([runtime]) => /iOS/.test(runtime)).sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
+    .flatMap(([, devices]) => devices.filter((device) => /^iPhone/.test(device.name)))
+  const device = phones.find((candidate) => candidate.state === 'Booted') ?? phones[0]
+  if (!device) return null
+  await ensureSimulatorBooted(device.udid)
+  return device.udid
+}
+
+/** A running Android emulator's adb serial for device tests (one started through Tapflow when none runs). */
+async function androidTestDevice(): Promise<string | null> {
+  const running = await runningEmulators().catch(() => [])
+  if (running[0]) return running[0].serial
+  await createEmulatorPrewarm({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering })().catch(() => null)
+  const { execFile } = await import('node:child_process')
+  for (let waited = 0; waited < 180_000; waited += 3_000) {
+    const serial = (await runningEmulators().catch(() => []))[0]?.serial
+    if (serial) {
+      const booted = await new Promise<string>((resolve) => execFile(adbPath(), ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], { timeout: 10_000 }, (_err, stdout) => resolve(String(stdout ?? '').trim())))
+      if (booted === '1') return serial
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3_000))
+  }
+  return null
+}
+
+let mobileTestsInstance: MobileTests | null = null
+function mobileTestsRunner(): MobileTests {
+  mobileTestsInstance ??= createMobileTests({ builder: createMobileBuilder(), device: { ios: iosTestDevice, android: androidTestDevice }, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) })
+  return mobileTestsInstance
+}
+/** The app's own tests (XCTest, Gradle, Flutter, Jest): routes and MCP. */
+export const mobileTests = createMobileTestsService(mobileTestsRunner)
+
 let jsDevServersInstance: JsDevServers | null = null
 /** Metro for React Native and Expo apps (one per server: it owns the devices' port). */
 export function jsDevServers(): JsDevServers {
@@ -277,6 +318,8 @@ export function appLogsService(): AppLogsService {
 
 export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId: string) => void, project?: { id: string; broadcast: (message: WsMessage) => void }) {
   if (project) appLogBroadcasts.set(project.id, project.broadcast)
+  // A test run the last server left running never finishes: say so instead of waiting on it.
+  try { createMobileTestSuitesStore(db).settleInterrupted() } catch { /* a database without the table yet */ }
   return createMobileTestHandlers({
     appLogs: appLogCapture(),
     jsDevServers: jsDevServers(),

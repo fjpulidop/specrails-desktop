@@ -44,6 +44,7 @@ import { AgentFlowBoundaryLine, flowTurnMessageIds, parseFlowBoundaryRow } from 
 import { AgentRunFailureMarker, AgentSystemBriefing } from './AgentRunFailureMarker'
 import { AgentPrCiOfferCard, parsePrCiOfferRow } from './AgentPrCiOfferCard'
 import { AgentMobileTestOfferCard, parseMobileTestOfferRow } from './AgentMobileTestOfferCard'
+import { AgentMobileTestsCard, parseMobileTestsRow } from './AgentMobileTestsCard'
 import { PR_CI_LOOP_ID } from '../../delivery/lib/pr-ci'
 import { FEATURE_MISSION_RAIL_CARDS, FEATURE_PR_CI_CARD } from '../../../lib/feature-flags'
 import { useRailLaunchProposals } from './useRailLaunchProposals'
@@ -577,6 +578,9 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               // tapflow: "Test in Mobile Device" after a delivery of a mobile app (optional, never attention).
               const mobileTestOffer = parseMobileTestOfferRow(m.content)
               if (mobileTestOffer) return <AgentMobileTestOfferCard key={m.id} row={mobileTestOffer} />
+              // tapflow: a run of the app's own tests (XCTest, Gradle, Flutter, Jest).
+              const mobileTests = parseMobileTestsRow(m.content)
+              if (mobileTests) return <AgentMobileTestsCard key={m.id} row={mobileTests} />
               // Back to Intent: what the reviewer asked for (server-authored, once per delivery).
               const flowReturn = parseFlowReturnBriefingRow(m.content)
               if (flowReturn) return <AgentFlowReturnCard key={m.id} row={flowReturn} conversationId={m.conversation_id} />

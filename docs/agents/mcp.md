@@ -112,7 +112,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_insights` |  | 12 |
 | `specrails_settings` |  | 5 |
 | `specrails_providers` |  | 21 |
-| `specrails_integrations` |  | 55 |
+| `specrails_integrations` |  | 57 |
 | `specrails_system` |  | 15 |
 
 ### `specrails_overview`
@@ -422,6 +422,8 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 | `mobile_options` | read | — | What Test in Mobile Device can run in a project now: whether Tapflow is installed and Core runs host tasks, the checkout's apps (platforms, current branch, recommended platform), deliveries on review with an app, local branches, and Tapflow's devices (id, name, platform, booted; null while Tapflow is off). Use the ids in mobile_test options.devices. |
 | `mobile_status` | read | — | Requires `ref`. A Test in Mobile Device run (ref: the run ref mobile_test returned): state running \| launched \| failed, the devices it runs on, or why it stopped (with the build command). specrails_wait on the run ref first. |
 | `mobile_logs` | read | — | Requires `ref`. The launched app's own log on its device and its crash, recorded since launch (live while the device is up). Default: a digest (counts per level, the crash with its stack where → marks the app's frames, errors and warnings grouped by message, the newest lines). options filter and page lines: levels (debug\|info\|notice\|warning\|error\|fault), scope app (default: the app's lines plus any error) \| all, query (regex:true for a pattern), tag, before / after / around a line number, limit (≤400), platform for a both-platform run. iOS print() never reaches this log. |
+| `mobile_tests` | write | — | Runs the app's own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission's Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] \| ["android"] \| both (default: the app's), options.scope "unit" (only the tests that need no device) \| "all" (default). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status. |
+| `mobile_tests_status` | read | — | A run of the app's tests (options.runId from mobile_tests): state running \| passed \| failed \| error, and per suite its counts, duration and failures (test, message, file:line). |
 | `mobile_open_device` | write | — | Requires `ref`. Opens the device of a launched run in its native Specrails window (the person sees and uses it; the window releases the device when closed). ref: the run ref; options.platform picks one of a both-platform run. |
 | `mobile_release_device` | write | — | Requires `ref`. Releases the device of a run so it stops costing CPU and memory: shut down after the grace period (as closing its window does), or at once with options.now true. ref: the run ref; options.platform for a both-platform run. |
 | `mobile_flows` | read | — | The app flows of a project (Tapflow YAML UI tests in .tapflow/flows/ of its repository): name, what each checks (its top comment), tags, steps and last result. options.mission (a mission ref) reads its Intent worktree's flows; a mission agent sees its own. writable: whether flows may be saved there (always in an active Intent; outside one only with the app setting mobileFlowsOutsideIntent). |

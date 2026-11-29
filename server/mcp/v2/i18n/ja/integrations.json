@@ -86,5 +86,7 @@
   "summary.mobile_flow_deleted": "フロー {{file}} を削除しました。",
   "summary.mobile_flows_run": "{{device}} で {{count}} 件のフローを実行中。結果は mobile_flows に。",
   "summary.mobile_logs": "{{device}} 上の {{app}}: エラー {{errors}} 件{{crash}}",
-  "summary.mobile_logs_crashed": " · クラッシュしました"
+  "summary.mobile_logs_crashed": " · クラッシュしました",
+  "summary.mobile_tests_started": "アプリのテストを実行中です。mobile_tests_status で確認してください。",
+  "summary.mobile_tests_status": "テスト {{state}}: {{total}} 件中 {{failed}} 件失敗"
 }
