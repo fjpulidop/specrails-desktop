@@ -137,7 +137,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: fjpulidop/specrails-core
-          ref: ff8fd515f74338e95684b37a3f8061b6732addba  # Core 6.12.2 release commit (contract 5.17)
+          # Core PR fjpulidop/specrails-core#489 head (contract 5.18: test-evidence artifacts, inline host tasks):
+          # the Intent → Spec loop and mobile host tasks need it. Move to its release commit once it ships.
+          ref: d93a8aba4295c53763f369bdc44ab09c9e7c8550
           path: .paired/core
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
