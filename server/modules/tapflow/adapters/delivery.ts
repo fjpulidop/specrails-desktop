@@ -16,7 +16,7 @@ import type { TapflowPaths } from './process'
 export type PhaseTimings = Record<string, number>
 
 export type DeliveryOutcome = (
-  | { outcome: 'launched'; device: { id: string; name: string; platform: MobilePlatform }; buildId: number; sessionId: string; watchUrl: string | null }
+  | { outcome: 'launched'; device: { id: string; name: string; platform: MobilePlatform }; buildId: number; sessionId: string; watchUrl: string | null; logSessionId?: string }
   | { outcome: 'unavailable'; detail: string }
   | { outcome: 'failed'; detail: string }
 ) & { timings?: PhaseTimings }
@@ -28,6 +28,8 @@ export interface DeliveryRequest {
   deviceId?: string
   log: (line: string) => void
   signal?: AbortSignal
+  /** Right before launch, on the device the app is installed on: start recording its log; the session id, or null. */
+  beforeLaunch?: (device: { id: string; name: string }) => Promise<string | null>
 }
 
 /** The MCP calls delivery needs, so the flow is testable without Tapflow. */
@@ -232,10 +234,15 @@ export function createSimulatorPrewarm(deps: Pick<DeliveryDeps, 'paths' | 'targe
  * (a busy Mac during the build) leaves the boot to the delivery.
  */
 /** The AVD names of the emulators adb sees running (`adb devices`, then `emu avd name` for each). */
-export async function runningAvdNames(run: (args: string[], timeoutMs: number) => Promise<string> = adb): Promise<string[]> {
+export async function runningEmulators(run: (args: string[], timeoutMs: number) => Promise<string> = adb): Promise<Array<{ serial: string; name: string }>> {
   const serials = (await run(['devices'], 10_000)).split('\n').map((line) => line.trim().split(/\s+/)).filter(([serial, state]) => serial?.startsWith('emulator-') && state === 'device').map(([serial]) => serial!)
-  const names = await Promise.all(serials.map((serial) => run(['-s', serial, 'emu', 'avd', 'name'], 10_000).then((out) => out.split('\n')[0]?.trim() ?? '').catch(() => '')))
-  return names.filter(Boolean)
+  const named = await Promise.all(serials.map(async (serial) => ({ serial, name: await run(['-s', serial, 'emu', 'avd', 'name'], 10_000).then((out) => out.split('\n')[0]?.trim() ?? '').catch(() => '') })))
+  return named.filter((emulator) => emulator.name)
+}
+
+/** The AVD names of the emulators adb sees running. */
+export async function runningAvdNames(run: (args: string[], timeoutMs: number) => Promise<string> = adb): Promise<string[]> {
+  return (await runningEmulators(run)).map((emulator) => emulator.name)
 }
 
 function adb(args: string[], timeoutMs: number): Promise<string> {
@@ -407,6 +414,8 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         let installed = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
         if (installed.isError && await recover(installed.text)) installed = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
         if (installed.isError) return { outcome: 'failed', detail: `Tapflow could not install the build: ${installed.text}` }
+        // The app's log from its very first line (a capture that cannot start never stops the launch).
+        const logSessionId = request.beforeLaunch ? await timed('log_start', () => request.beforeLaunch!({ id: device.id, name: device.name }).catch(() => null)) : null
         log('Launching the app…')
         let launched = await timed('launch', () => tools.call('launch_app', { sessionId: device.sessionId, buildId }))
         // The first launch on a device can outlast Tapflow's 15 s while it builds its UI-tree runner once.
@@ -416,7 +425,7 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
           if (!reinstalled.isError) launched = await timed('launch', () => tools.call('launch_app', { sessionId: device.sessionId, buildId }))
         }
         if (launched.isError) return { outcome: 'failed', detail: `The app did not launch: ${launched.text}` }
-        return { outcome: 'launched', device: { id: device.id, name: device.name, platform }, buildId, sessionId: device.sessionId, watchUrl }
+        return { outcome: 'launched', device: { id: device.id, name: device.name, platform }, buildId, sessionId: device.sessionId, watchUrl, ...(logSessionId ? { logSessionId } : {}) }
       } finally {
         hold?.release()
         await timed('disconnect', () => tools.call('disconnect_device', { sessionId: device.sessionId }, 30_000).catch(() => undefined))

@@ -6,6 +6,7 @@
  */
 import type { HostTaskHandler } from '../../agent-runtime/runtime/host-task-dispatcher'
 import type { MobilePlatform } from '../mobile-project'
+import type { AppLogCapture } from './app-log-capture'
 import type { BuildOutcome } from './mobile-build'
 import type { DeliveryOutcome } from './delivery'
 import type { MobileRunsStore } from './mobile-runs-store'
@@ -17,6 +18,8 @@ export interface MobileTestHandlerDeps {
   /** Starts the run's iOS simulator / Android emulator while the build runs (the chosen device, if any). */
   prewarmIos?: (preferredId?: string) => Promise<unknown>
   prewarmAndroid?: (preferredId?: string) => Promise<unknown>
+  /** Records the launched app's log (`createAppLogCapture`); absent: no app logs. */
+  appLogs?: Pick<AppLogCapture, 'start'>
   /** Called after a run ends in a handler (the offer card follows it). */
   onFinished?: (runId: string) => void
   /** A mission watching the run (its Processes entry): each log line, and the PID at work. */
@@ -84,11 +87,15 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
         await booting
         addTimings(runId, 'deliver.', { prewarm_wait: Date.now() - start })
       }
-      const devices: Array<{ platform: MobilePlatform; name: string; id: string; buildId: number; sessionId: string; watchUrl: string | null }> = []
+      const devices: Array<{ platform: MobilePlatform; name: string; id: string; buildId: number; sessionId: string; watchUrl: string | null; logSessionId?: string }> = []
       for (const artifact of run.artifacts) {
         let outcome: DeliveryOutcome
         try {
-          outcome = await deps.deliver({ artifactPath: artifact.path, platform: artifact.platform, ...(run.devices[artifact.platform] ? { deviceId: run.devices[artifact.platform] } : {}), log, signal })
+          const appLogs = deps.appLogs
+          outcome = await deps.deliver({
+            artifactPath: artifact.path, platform: artifact.platform, ...(run.devices[artifact.platform] ? { deviceId: run.devices[artifact.platform] } : {}), log, signal,
+            ...(appLogs ? { beforeLaunch: async (device: { id: string; name: string }) => (await appLogs.start({ projectId: run.projectId, runId, platform: artifact.platform, deviceId: device.id, deviceName: device.name, artifactPath: artifact.path, log }))?.sessionId ?? null } : {}),
+          })
         } catch (err) {
           outcome = { outcome: 'failed', detail: (err as Error).message }
         }
@@ -98,7 +105,7 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
           finish(runId, 'failed', output)
           return { outcome: outcome.outcome === 'unavailable' ? 'unavailable' : 'error', output }
         }
-        devices.push({ platform: artifact.platform, name: outcome.device.name, id: outcome.device.id, buildId: outcome.buildId, sessionId: outcome.sessionId, watchUrl: outcome.watchUrl })
+        devices.push({ platform: artifact.platform, name: outcome.device.name, id: outcome.device.id, buildId: outcome.buildId, sessionId: outcome.sessionId, watchUrl: outcome.watchUrl, ...(outcome.logSessionId ? { logSessionId: outcome.logSessionId } : {}) })
         log(`Running on ${outcome.device.name}.`)
       }
       const summary = devices.map((device) => `${platformName(device.platform)} on ${device.name}`).join(', ')

@@ -12,11 +12,15 @@
 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, CheckCircle2, Loader2, Smartphone } from 'lucide-react'
+import { AlertOctagon, AlertTriangle, CheckCircle2, Loader2, ScrollText, Smartphone } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { API_ORIGIN } from '../../../lib/origin'
 import { openDeviceWindow } from '../lib/device-windows'
+import { APP_LOGS_EVENT, fetchAppLogSummary, type AppLogsEventDetail } from '../lib/mobile-app-logs'
 
+const MobileAppLogsDialog = lazy(() =>
+  import('./MobileAppLogsDialog').then((m) => ({ default: m.MobileAppLogsDialog })),
+)
 const JobDetailModal = lazy(() =>
   import('../../jobs/components/JobDetailModal').then((m) => ({ default: m.JobDetailModal })),
 )
@@ -33,7 +37,7 @@ export interface MobileTestOfferRow {
   runId: string | null
   reason: string | null
   /** Where the app runs; id/sessionId/buildId open the device window (absent on older rows). */
-  devices: Array<{ platform: MobilePlatform; name: string; id?: string; sessionId?: string; buildId?: number }>
+  devices: Array<{ platform: MobilePlatform; name: string; id?: string; sessionId?: string; buildId?: number; logSessionId?: string }>
   /** The person asked for this run: open the device once it runs. */
   autoOpen: boolean
   /** When the server last wrote the row (ISO), to open only a launch that just happened. */
@@ -66,7 +70,7 @@ export function parseMobileTestOfferRow(content: string): MobileTestOfferRow | n
     const v = d && typeof d === 'object' ? d as Record<string, unknown> : null
     if (!v || !isPlatform(v.platform) || typeof v.name !== 'string') return []
     const openable = typeof v.id === 'string' && typeof v.sessionId === 'string' && typeof v.buildId === 'number'
-    return [{ platform: v.platform, name: v.name, ...(openable ? { id: v.id as string, sessionId: v.sessionId as string, buildId: v.buildId as number } : {}) }]
+    return [{ platform: v.platform, name: v.name, ...(openable ? { id: v.id as string, sessionId: v.sessionId as string, buildId: v.buildId as number } : {}), ...(typeof v.logSessionId === 'string' ? { logSessionId: v.logSessionId } : {}) }]
   }) : []
   return {
     kind: 'mobile-test-offer', projectId: o.projectId, deliveryId: o.deliveryId, platforms,
@@ -90,12 +94,36 @@ async function post(projectId: string, action: 'start' | 'dismiss', body: Record
   }
 }
 
+/** The card's log sessions that recorded a crash (read once, then again when the server says one crashed). */
+function useCrashedSessions(projectId: string, sessionIds: string[]): Set<string> {
+  const [crashed, setCrashed] = useState<Set<string>>(() => new Set())
+  const key = sessionIds.join(',')
+  useEffect(() => {
+    if (!key) return
+    let alive = true
+    const ids = key.split(',')
+    const check = (id: string) => void fetchAppLogSummary(projectId, id).then((summary) => {
+      if (alive && summary?.crash) setCrashed((current) => (current.has(id) ? current : new Set(current).add(id)))
+    })
+    ids.forEach(check)
+    const onEvent = (event: Event) => {
+      const detail = (event as CustomEvent<AppLogsEventDetail>).detail
+      if (detail?.type === 'crash' && detail.projectId === projectId && ids.includes(detail.sessionId)) check(detail.sessionId)
+    }
+    window.addEventListener(APP_LOGS_EVENT, onEvent)
+    return () => { alive = false; window.removeEventListener(APP_LOGS_EVENT, onEvent) }
+  }, [projectId, key])
+  return crashed
+}
+
 export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
   const { t } = useTranslation('agent')
   const [local, setLocal] = useState<MobileTestOfferState | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [logOpen, setLogOpen] = useState(false)
+  const [appLogs, setAppLogs] = useState<string | null>(null)
+  const crashed = useCrashedSessions(row.projectId, row.devices.flatMap((device) => device.logSessionId ? [device.logSessionId] : []))
   const inFlight = useRef(false)
   // The server row wins once it moved past what this click set.
   const state = row.state !== 'offered' ? row.state : (local ?? row.state)
@@ -154,7 +182,7 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
           <p className="mt-1 whitespace-pre-line leading-4 text-muted-foreground">
             {state === 'offered' ? (row.platforms.length > 1 ? t('mobileTest.bodyChoose') : t('mobileTest.body', { platform: platformName(row.platforms[0] ?? 'ios') }))
               : state === 'started' ? t(fromAgent ? 'mobileTest.startedBodyMission' : 'mobileTest.startedBody')
-              : state === 'launched' ? t('mobileTest.launchedBody')
+              : state === 'launched' ? (crashed.size ? t('appLogs.crashedBody') : t('mobileTest.launchedBody'))
               : state === 'expired' ? t('mobileTest.expiredBody')
               : (row.reason ?? t('mobileTest.failedBody')) + (fromAgent ? `\n${t('mobileTest.failedBodyMission')}` : '')}
           </p>
@@ -191,6 +219,18 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
                 {t('mobileTest.openDevice', { device: device.name })}
               </button>
             ))}
+            {state === 'launched' && row.devices.filter((device) => device.logSessionId).map((device) => {
+              const didCrash = crashed.has(device.logSessionId!)
+              return (
+                <button key={`logs-${device.logSessionId}`} type="button" data-agent-interactive data-testid={`agent-mobile-test-app-logs-${device.platform}`} data-crashed={didCrash || undefined}
+                  onClick={() => setAppLogs(device.logSessionId!)}
+                  className={cn('inline-flex min-h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors',
+                    didCrash ? 'border-destructive/40 text-destructive hover:bg-destructive/5' : 'border-border/60 text-muted-foreground hover:text-foreground')}>
+                  {didCrash ? <AlertOctagon className="h-3 w-3" aria-hidden /> : <ScrollText className="h-3 w-3" aria-hidden />}
+                  {didCrash ? t('appLogs.crashedOn', { device: device.name }) : row.devices.length > 1 ? t('appLogs.openOn', { device: device.name }) : t('appLogs.open')}
+                </button>
+              )
+            })}
             {row.runId && state !== 'offered' && (
               <button type="button" data-agent-interactive data-testid="agent-mobile-test-open-log" onClick={() => setLogOpen(true)}
                 className="inline-flex min-h-7 items-center rounded-md border border-border/60 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
@@ -200,6 +240,11 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
           </div>
         </div>
       </div>
+      {appLogs && (
+        <Suspense fallback={null}>
+          <MobileAppLogsDialog projectId={row.projectId} sessionId={appLogs} onClose={() => setAppLogs(null)} />
+        </Suspense>
+      )}
       {logOpen && row.runId && (
         <Suspense fallback={null}>
           <JobDetailModal jobId={row.runId} projectId={row.projectId} onClose={() => setLogOpen(false)} />

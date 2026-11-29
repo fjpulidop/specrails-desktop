@@ -3,6 +3,7 @@
  * bundled Node, the terminal manager and the WS broadcast.
  */
 import type { DbInstance } from '../../db'
+import type { WsMessage } from '../../types'
 import { resolveBundledNodeExe } from '../../path-resolver'
 import { getTerminalManager } from '../terminals/runtime/terminal-manager'
 import { createTapflowPlugin, type TapflowPlugin } from './application'
@@ -14,10 +15,15 @@ import { createFootprintReader } from './adapters/footprint'
 import { createEmulatorPrewarm, createSimulatorPrewarm, createTapflowDelivery, createTapflowDeviceList, type ChoosableDevice } from './adapters/delivery'
 import { createMobileBuilder } from './adapters/mobile-build'
 import { createMobileTestHandlers } from './adapters/mobile-handlers'
+import { createAppLogCapture, type AppLogCapture } from './adapters/app-log-capture'
+import { createAppLogsService, type AppLogsService } from './adapters/app-logs-service'
+/** Reading app logs from MCP tools (through the module's entry). */
+export { appLogPageRequest } from './adapters/app-logs-service'
+export { formatAppLogEntry, formatAppCrash, type AppLogEntry, type AppLogLevel } from './app-logs'
 import { refreshMobileTestOffer, type MobileOfferEnv } from './adapters/mobile-offer'
 /** Starting a mobile test and reading a run, for the in-app agent's MCP tool. */
 export { mobileTestRunView, refreshMissionRunCard, startMobileTest } from './adapters/mobile-offer'
-import { createMobileRunsStore } from './adapters/mobile-runs-store'
+import { createMobileRunsStore, type MobileTestRun } from './adapters/mobile-runs-store'
 import { mobileRunActivePid, mobileRunActivePids, mobileRunLine, mobileRunPid } from './adapters/mobile-run-process'
 import { createSimulatorNames } from './adapters/simulator-names'
 import { managedFlowParser } from './adapters/flows'
@@ -76,6 +82,7 @@ export function missionTapflowRoots(db: DbInstance, conversationId: string, tabl
 /** App flows (`.tapflow/flows/`): validated with the installed Tapflow's parser, run with its CLI. */
 export const mobileFlows = createFlowsService({
   holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId),
+  appLogs: { mark: (deviceId, text) => appLogCapture().mark(deviceId, text), liveOn: (deviceId) => appLogCapture().liveOn(deviceId), read: (sessionId) => appLogCapture().read(sessionId) },
   loadParser: (() => { let parser: ReturnType<typeof managedFlowParser> | null = null; return () => (parser ??= managedFlowParser(tapflowPaths().toolsDir))() })(),
   runTarget: async () => {
     const target = managedTarget()
@@ -213,8 +220,57 @@ const managedTarget = () => {
 const managedAnswering = (port: number) => currentRelay?.answering(port) ?? Promise.resolve(false)
 
 /** Host-task handlers of `factory:mobile-test` for one project database. */
-export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId: string) => void) {
+/** Each project's WS broadcast, for its app log sessions (a session names its project). */
+const appLogBroadcasts = new Map<string, (message: WsMessage) => void>()
+let appLogCaptureInstance: AppLogCapture | null = null
+/** The app log recorder (one per server: sessions are per device, each names its project). */
+export function appLogCapture(): AppLogCapture {
+  appLogCaptureInstance ??= createAppLogCapture({
+    onEvent: ({ type, meta }) => {
+      try {
+        appLogBroadcasts.get(meta.projectId)?.({ type: `mobile_logs.${type}`, projectId: meta.projectId, sessionId: meta.sessionId, runId: meta.runId, ...(meta.crash ? { crashed: true } : {}) } as unknown as WsMessage)
+      } catch { /* advisory */ }
+    },
+  })
+  return appLogCaptureInstance
+}
+
+/**
+ * The app log session an agent or a card means: the one named, the run's (its device on `platform`, else the first
+ * with a log), or the newest run of the mission that has one.
+ */
+export function mobileLogSession(db: DbInstance, input: { sessionId?: string; runId?: string; platform?: 'ios' | 'android'; conversationId?: string | null }): { ok: true; sessionId: string; runId: string | null } | { ok: false; error: string } {
+  if (input.sessionId) return { ok: true, sessionId: input.sessionId, runId: input.runId ?? null }
+  const store = createMobileRunsStore(db)
+  const sessionOf = (run: MobileTestRun | null) => {
+    const devices = Array.isArray(run?.result?.devices) ? run!.result!.devices as Array<{ platform?: string; logSessionId?: unknown }> : []
+    const device = devices.find((candidate) => typeof candidate.logSessionId === 'string' && (!input.platform || candidate.platform === input.platform))
+    return typeof device?.logSessionId === 'string' ? device.logSessionId : null
+  }
+  if (input.runId) {
+    const run = store.get(input.runId)
+    if (!run) return { ok: false, error: 'No mobile test run with that id in this project.' }
+    const sessionId = sessionOf(run)
+    return sessionId ? { ok: true, sessionId, runId: run.runId } : { ok: false, error: run.state === 'running' ? 'The app is not running yet: wait for the run to launch it.' : 'This run recorded no app log (it did not launch the app).' }
+  }
+  for (const run of input.conversationId ? store.listForConversation(input.conversationId) : []) {
+    const sessionId = sessionOf(run)
+    if (sessionId) return { ok: true, sessionId, runId: run.runId }
+  }
+  return { ok: false, error: 'No app log yet: run the app with mobile_test first.' }
+}
+
+let appLogsServiceInstance: AppLogsService | null = null
+/** Reading app log sessions (routes, MCP). */
+export function appLogsService(): AppLogsService {
+  appLogsServiceInstance ??= createAppLogsService(appLogCapture())
+  return appLogsServiceInstance
+}
+
+export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId: string) => void, project?: { id: string; broadcast: (message: WsMessage) => void }) {
+  if (project) appLogBroadcasts.set(project.id, project.broadcast)
   return createMobileTestHandlers({
+    appLogs: appLogCapture(),
     store: createMobileRunsStore(db),
     build: createMobileBuilder(),
     deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) }),

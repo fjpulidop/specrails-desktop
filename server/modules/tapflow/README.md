@@ -142,6 +142,34 @@ schema rejects extra keys, so a flow's description is its top comment ([flows.ts
   (`outside_intent`) and the listing says `writable: false`. Listing and running stay allowed.
 - A Tapflow upgrade: re-check the flow schema keys and the JUnit shape (`<testcase name>` per flow).
 
+## App logs (OpenSpec change `add-mobile-app-logs`)
+
+Every run records the launched app's own log on its device ([adapters/app-log-capture.ts](adapters/app-log-capture.ts)),
+started by the delivery right before `launch_app` (`beforeLaunch`), so the first lines of a launch are there. One
+session per launch, until the device goes down, the next run on the device supersedes it, or 4 hours pass:
+
+- **iOS**: `simctl spawn <udid> log stream --style ndjson --level debug` with `iosLogPredicate` (the app's executable
+  wherever the simulator installed it, without Apple's own debug messages: 804 → 171 lines for a launch, measured).
+  `print()` never reaches the unified log (only `Logger` / `os_log` / `NSLog`); the explorer and the guides say so.
+  A server that died leaves its `log stream` in the simulator: the next start sweeps those orphans.
+- **Android**: `adb -s <serial> logcat -v epoch --uid=<uid>` (the package from `aapt2 dump packagename`, its uid from
+  `pm list packages -U`), so relaunches stay in one session.
+- **Lifecycle and crashes**: the app's process is looked up every second (`ps` for a simulator, `pidof` on Android).
+  Start, close and restart are markers, settled in order (an exit waits for its crash report before the next start is
+  written). iOS crashes come from the simulator's `.ips` report matched by pid (exception, reason, crashing thread,
+  the app's frames marked; a reason that only names the signal is replaced by the process's last words, e.g. "Fatal
+  error: Index out of range"); Android crashes from the `FATAL EXCEPTION` block (the cause is the title).
+- **Storage**: `<home>/.specrails/mobile-logs/<sessionId>/` with `meta.json` (owner project, run, device, app, crash)
+  and `log.ndjson` (synchronous appends, rotated once to `log.1.ndjson` past 40 MB), pruned after 7 days. Live
+  sessions hold their newest 100,000 entries in memory. Rows store only the session id (`result.devices[].logSessionId`);
+  [adapters/app-logs-service.ts](adapters/app-logs-service.ts) refuses another project's session as not found.
+- **Read**: routes under `/mobile-test/logs/:sessionId` (a page with `levels`, `scope` app|all, `query`, `regex`,
+  `tag`, `before` / `after` / `around`; `summary`; `digest`; `download`), WS `mobile_logs.changed|crash|ended`, the
+  client explorer ([MobileAppLogsDialog](../../../client/src/features/missions/components/MobileAppLogsDialog.tsx)) from
+  the run's card, MCP `specrails_background(mobile_logs)` and `specrails_integrations(mobile_logs)` (a digest by
+  default: counts, crash, errors grouped by message shape, the newest lines). Flows mark their start and end in the
+  device's live session, and a failed flow's result carries the warnings and errors logged meanwhile.
+
 ## Facts measured in the spike (2026-11-28, Apple Silicon, Xcode 26.4, Tapflow 0.33.0)
 
 - Install with the bundled Node: 5 s, 80 MB. The Node that installs runs it (`better-sqlite3` ABI).

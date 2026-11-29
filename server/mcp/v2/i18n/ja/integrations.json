@@ -84,5 +84,7 @@
   "summary.mobile_flow_created": "フロー {{file}} を作成しました。",
   "summary.mobile_flow_saved": "フロー {{file}} を更新しました。",
   "summary.mobile_flow_deleted": "フロー {{file}} を削除しました。",
-  "summary.mobile_flows_run": "{{device}} で {{count}} 件のフローを実行中。結果は mobile_flows に。"
+  "summary.mobile_flows_run": "{{device}} で {{count}} 件のフローを実行中。結果は mobile_flows に。",
+  "summary.mobile_logs": "{{device}} 上の {{app}}: エラー {{errors}} 件{{crash}}",
+  "summary.mobile_logs_crashed": " · クラッシュしました"
 }

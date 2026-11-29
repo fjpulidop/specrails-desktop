@@ -649,6 +649,30 @@ export const integrationsTool = defineTool({
         return result(out, { summary: ctx.v2.t('integrations.summary.mobile_status', { state: String(out.state), detail: String(out.summary ?? out.detail ?? '') }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/detail', '/data/command') })
       },
     },
+    mobile_logs: {
+      tier: 'read',
+      required: ['ref'],
+      doc: 'The launched app\'s own log on its device and its crash, recorded since launch (live while the device is up). Default: a digest (counts per level, the crash with its stack where → marks the app\'s frames, errors and warnings grouped by message, the newest lines). options filter and page lines: levels (debug|info|notice|warning|error|fault), scope app (default: the app\'s lines plus any error) | all, query (regex:true for a pattern), tag, before / after / around a line number, limit (≤400), platform for a both-platform run. iOS print() never reaches this log.',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const options = optionsOf(args)
+        const view = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}`))
+        const platform = str(options.platform)
+        const device = asArray(view.devices).map(asRecord).find((candidate) => typeof candidate.logSessionId === 'string' && (!platform || candidate.platform === platform))
+        if (!device) throw new Error(view.state === 'running' ? 'The app is not running yet: wait for the run (specrails_wait on its ref).' : 'This run recorded no app log (it did not launch the app).')
+        const params = new URLSearchParams()
+        for (const key of ['scope', 'query', 'tag', 'before', 'after', 'around', 'limit']) if (options[key] !== undefined) params.set(key, String(options[key]))
+        if (Array.isArray(options.levels)) params.set('levels', options.levels.map(String).join(','))
+        if (options.regex === true) params.set('regex', '1')
+        const paging = ['levels', 'query', 'tag', 'before', 'after', 'around'].some((key) => options[key] !== undefined)
+        if (paging && !params.has('limit')) params.set('limit', '60')
+        if (Number(params.get('limit')) > 400) params.set('limit', '400')
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/logs/${enc(String(device.logSessionId))}${paging ? '' : '/digest'}?${params}`))
+        const session = asRecord(out.session)
+        const crashed = Boolean(session.crash)
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_logs', { app: String(asRecord(session.app).name ?? ''), device: String(session.deviceName ?? ''), errors: Number(asRecord(out.counts).error ?? 0) + Number(asRecord(out.counts).fault ?? 0), crash: crashed ? ctx.v2.t('integrations.summary.mobile_logs_crashed') : '' }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/entries', '/data/groups', '/data/tail', '/data/crash', '/data/session/crash') })
+      },
+    },
     mobile_open_device: {
       tier: 'write',
       required: ['ref'],

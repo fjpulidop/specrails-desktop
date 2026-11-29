@@ -92,3 +92,28 @@ describe('mobile test offer card: device window', () => {
     expect(screen.getByTestId('agent-mobile-test-open-device-ios')).toBeInTheDocument()
   })
 })
+
+describe('[spec:mobile-app-logs/log-explorer] app logs from the card', () => {
+  const launched = (devices: unknown[]) => parseMobileTestOfferRow(row({ state: 'launched', runId: 'r1', devices }))!
+  it('offers the app logs per device and marks a device whose app crashed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/logs/s-ios/summary')) return new Response(JSON.stringify({ sessionId: 's-ios', crash: { title: 'SIGABRT' }, counts: {} }), { status: 200 })
+      if (url.endsWith('/logs/s-android/summary')) return new Response(JSON.stringify({ sessionId: 's-android', crash: null, counts: {} }), { status: 200 })
+      return new Response(JSON.stringify({ session: { app: { name: 'Shop' }, deviceName: 'iPhone 17 Pro', live: true, crash: null, platform: 'ios' }, counts: {}, tags: [], matched: 0, entries: [], hasBefore: false, hasAfter: false, first: 0, next: 0 }), { status: 200 })
+    }))
+    render(<AgentMobileTestOfferCard row={launched([
+      { platform: 'ios', name: 'iPhone 17 Pro', id: 'U1', sessionId: 'S1', buildId: 1, logSessionId: 's-ios' },
+      { platform: 'android', name: 'Pixel', id: 'avd:p', sessionId: 'S2', buildId: 2, logSessionId: 's-android' },
+    ])} />)
+    await waitFor(() => expect(screen.getByTestId('agent-mobile-test-app-logs-ios')).toHaveAttribute('data-crashed', 'true'))
+    expect(screen.getByTestId('agent-mobile-test-app-logs-ios')).toHaveTextContent('Crashed on iPhone 17 Pro')
+    expect(screen.getByTestId('agent-mobile-test-app-logs-android')).toHaveTextContent('Pixel logs')
+    fireEvent.click(screen.getByTestId('agent-mobile-test-app-logs-android'))
+    expect(await screen.findByTestId('mobile-app-logs')).toBeInTheDocument()
+  })
+
+  it('has no app logs button for a device without a log session (an older run)', () => {
+    render(<AgentMobileTestOfferCard row={launched([{ platform: 'ios', name: 'iPhone 17 Pro', id: 'U1', sessionId: 'S1', buildId: 1 }])} />)
+    expect(screen.queryByTestId('agent-mobile-test-app-logs-ios')).toBeNull()
+  })
+})

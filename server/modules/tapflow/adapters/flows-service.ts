@@ -9,6 +9,9 @@ import { resolveProjectRepository } from '../../../project-repositories'
 import { getMobileFlowsOutsideIntent } from '../../../desktop-db'
 import { backgroundProcessHooks } from '../../terminals/runtime/background-process-service'
 import { createFlows, createFlowsStore, latestLaunchedRun, runFlows, type FlowRunTarget, type FlowView, type FlowsDeps } from './flows'
+import type { AppLogCapture } from './app-log-capture'
+import { formatAppLogEntry, type AppLogEntry } from '../app-logs'
+import type { MobilePlatform } from '../mobile-project'
 
 export interface FlowsEnv extends FlowsDeps {
   /** Tapflow's runner, relay and token while Specrails runs Tapflow; null otherwise. */
@@ -20,6 +23,17 @@ export interface FlowsEnv extends FlowsDeps {
   holdDevice?: (deviceId: string) => { release: () => void }
   /** Tests: the runner's spawn. */
   spawnImpl?: Parameters<typeof runFlows>[0]['spawnImpl']
+  /** The app's log on the device (`add-mobile-app-logs`): markers for the run, and a failed flow's excerpt. */
+  appLogs?: Pick<AppLogCapture, 'mark' | 'liveOn' | 'read'>
+}
+
+/** Warnings and errors the app logged since entry `from` (its own, or any error), as lines for a flow's result. */
+export function flowLogExcerpt(entries: readonly AppLogEntry[], from: number, platform: MobilePlatform, max = 20): string | null {
+  const lines = entries
+    .filter((entry) => entry.i >= from && (entry.k === 'crash' || (!entry.k && (entry.l === 'warning' || entry.l === 'error' || entry.l === 'fault') && (entry.own || entry.l !== 'warning'))))
+    .slice(-max)
+    .map((entry) => formatAppLogEntry(entry, platform).slice(11, 600))
+  return lines.length ? lines.join('\n') : null
 }
 
 type Ctx = Pick<ProjectContext, 'db' | 'desktopDb' | 'project' | 'flow' | 'broadcast'>
@@ -101,6 +115,10 @@ export function createFlowsService(env: FlowsEnv) {
       // An open device window holds the device's only session: the main window closes it for the run and
       // opens it again after (`mobile_test.device_busy` / `mobile_test.device_free`); the device stays booted.
       const hold = launched.deviceId ? env.holdDevice?.(launched.deviceId) : undefined
+      // The app's log while the flows run: where they start in it, and a marker each side.
+      const log = launched.deviceId ? env.appLogs?.liveOn(launched.deviceId) ?? null : null
+      const names = runnable.map((flow) => flow.name)
+      if (log && launched.deviceId) env.appLogs!.mark(launched.deviceId, `Flows started: ${names.join(', ')}`)
       const holdId = crypto.randomUUID()
       if (launched.deviceId) device(c, { type: 'mobile_test.device_busy', deviceId: launched.deviceId, holdId })
       const started = runFlows({
@@ -108,9 +126,13 @@ export function createFlowsService(env: FlowsEnv) {
         projectId: c.project.id, chatId: input.conversationId ?? null, hooks: backgroundProcessHooks(c.broadcast), spawnImpl: env.spawnImpl,
         onResults: (results, runId) => {
           const at = new Date().toISOString()
+          if (log && launched.deviceId) env.appLogs!.mark(launched.deviceId, `Flows finished: ${results.map((result) => `${result.name} ${result.status}`).join(', ')}`)
+          const session = log ? env.appLogs!.read(log.sessionId) : null
+          const excerpt = session ? flowLogExcerpt(session.entries, log!.next, session.meta.platform) : null
           for (const result of results) {
             const file = byName.get(result.name)
-            if (file) store.record(c.project.id, file, { status: result.status, detail: result.detail, runId, at })
+            const detail = result.status === 'failed' && excerpt ? `${result.detail ?? 'The flow failed.'}\n\nThe app logged while the flows ran:\n${excerpt}` : result.detail
+            if (file) store.record(c.project.id, file, { status: result.status, detail, runId, at })
           }
           changed(c, input.conversationId)
         },

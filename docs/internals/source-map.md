@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1992 source/build files. Nearby tests are linked where names
+Includes 1997 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -770,6 +770,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionWindowAction.tsx](../../client/src/features/missions/components/MissionWindowAction.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionWindowAction.test.tsx)
 - [MissionWindowBindings.tsx](../../client/src/features/missions/components/MissionWindowBindings.tsx) · [test](../../client/src/features/missions/components/MissionWindowBindings.test.tsx)
 - [MissionWindowSurface.tsx](../../client/src/features/missions/components/MissionWindowSurface.tsx)
+- [MobileAppLogsDialog.tsx](../../client/src/features/missions/components/MobileAppLogsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileAppLogsDialog.test.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)
 - [agent-intent-draft.ts](../../client/src/features/missions/components/agent-intent-draft.ts)
@@ -880,6 +881,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-view-state.ts](../../client/src/features/missions/lib/mission-view-state.ts)
 - [mission-window-controller.ts](../../client/src/features/missions/lib/mission-window-controller.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-window-controller.test.ts)
 - [mission-windows.ts](../../client/src/features/missions/lib/mission-windows.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-windows.test.ts)
+- [mobile-app-logs.ts](../../client/src/features/missions/lib/mobile-app-logs.ts) · [test](../../client/src/features/missions/lib/__tests__/mobile-app-logs.test.ts)
 - [mobile-flows-api.ts](../../client/src/features/missions/lib/mobile-flows-api.ts)
 - [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
@@ -2558,6 +2560,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/tapflow
 
+- [app-logs.ts](../../server/modules/tapflow/app-logs.ts) · [test](../../server/modules/tapflow/__tests__/app-logs.test.ts)
 - [application.ts](../../server/modules/tapflow/application.ts) · [test](../../server/modules/tapflow/__tests__/application.test.ts)
 - [domain.ts](../../server/modules/tapflow/domain.ts) · [test](../../server/modules/tapflow/__tests__/domain.test.ts)
 - [flows.ts](../../server/modules/tapflow/flows.ts) · [test](../../server/modules/tapflow/__tests__/flows.test.ts)
@@ -2568,6 +2571,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/tapflow/adapters
 
 - [android-toolchain.ts](../../server/modules/tapflow/adapters/android-toolchain.ts)
+- [app-log-capture.ts](../../server/modules/tapflow/adapters/app-log-capture.ts)
+- [app-logs-service.ts](../../server/modules/tapflow/adapters/app-logs-service.ts)
 - [delivery.ts](../../server/modules/tapflow/adapters/delivery.ts)
 - [device-window.ts](../../server/modules/tapflow/adapters/device-window.ts)
 - [flows-service.ts](../../server/modules/tapflow/adapters/flows-service.ts)

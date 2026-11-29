@@ -130,7 +130,7 @@ function rowFor(projectId: string, deliveryId: string, base: Pick<MobileTestOffe
     kind: MOBILE_TEST_OFFER_KIND, projectId, deliveryId, ...base, runId: run.runId, at, autoOpen: true,
     state: run.state === 'running' ? 'started' : run.state,
     ...(typeof result.detail === 'string' ? { reason: result.detail } : {}),
-    ...(Array.isArray(result.devices) ? { devices: (result.devices as Array<{ platform: MobilePlatform; name: string; id: string; sessionId: string; buildId: number }>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId })) } : {}),
+    ...(Array.isArray(result.devices) ? { devices: (result.devices as Array<{ platform: MobilePlatform; name: string; id: string; sessionId: string; buildId: number; logSessionId?: string }>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId, ...(device.logSessionId ? { logSessionId: device.logSessionId } : {}) })) } : {}),
   }
 }
 
@@ -379,7 +379,9 @@ export function mobileTestRunView(c: Pick<ProjectContext, 'db'>, runId: string) 
     ...(typeof result.command === 'string' ? { command: result.command } : {}),
     // Milliseconds per phase (build.*, deliver.<platform>.*): where the time went.
     ...(result.timings && typeof result.timings === 'object' ? { timings: result.timings as Record<string, number> } : {}),
-    devices: Array.isArray(result.devices) ? (result.devices as Array<Record<string, unknown>>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId })) : [],
+    devices: Array.isArray(result.devices) ? (result.devices as Array<Record<string, unknown>>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId,
+      // The app's log on that device (read it with mobile_logs / the explorer).
+      ...(typeof device.logSessionId === 'string' ? { logSessionId: device.logSessionId } : {}) })) : [],
   }
 }
 

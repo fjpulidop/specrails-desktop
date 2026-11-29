@@ -1779,5 +1779,74 @@
   "runCommand": {
     "run": "Esegui in un terminale: {{command}}",
     "started": "In esecuzione nel terminale"
+  },
+  "appLogs": {
+    "title": "Log dell'app",
+    "description": "{{app}} su {{device}}",
+    "loading": "Caricamento del log dell'app…",
+    "status": {
+      "live": "In diretta",
+      "ended": "Terminato",
+      "crashed": "Crash"
+    },
+    "search": "Cerca nel log  ( / )",
+    "regex": "Espressione regolare",
+    "regexTitle": "Cerca con un'espressione regolare",
+    "scope": {
+      "label": "Quali righe",
+      "app": "La tua app",
+      "all": "Tutto",
+      "appTitle": "Le righe della tua app, più ogni errore o guasto nel suo processo",
+      "allTitle": "Ogni riga del processo dell'app, compresi i framework di sistema"
+    },
+    "tag": "Tag",
+    "allTags": "Tutti i tag",
+    "follow": "Segui",
+    "copyShown": "Copia le righe mostrate",
+    "download": "Scarica il log completo",
+    "levels": {
+      "debug": "Debug",
+      "info": "Info",
+      "warning": "Avviso",
+      "error": "Errore",
+      "fault": "Guasto"
+    },
+    "levelTitle": "Mostra o nascondi questo livello. Opzione-clic mostra solo questo livello.",
+    "clearFilters": "Rimuovi filtri",
+    "invalidRegex": "Questa espressione regolare non è valida: {{error}}",
+    "loadFailed": "Impossibile caricare il log.",
+    "retry": "Riprova",
+    "truncated": "Le righe più vecchie di questa sessione sono state scartate: ha superato la dimensione massima.",
+    "loadOlder": "Carica righe precedenti",
+    "loadingOlder": "Caricamento righe precedenti…",
+    "missing": "Questo log non è più disponibile (i log restano 7 giorni).",
+    "newLines_one": "{{count}} nuova riga",
+    "newLines_other": "{{count}} nuove righe",
+    "showing": "{{shown}} di {{matched}} righe corrispondenti",
+    "hidden_one": "{{count}} nascosta dai filtri",
+    "hidden_other": "{{count}} nascoste dai filtri",
+    "noMatches": "Nessuna riga corrisponde a questi filtri.",
+    "waiting": "In attesa delle prime righe dell'app…",
+    "empty": "Questa sessione non ha registrato righe.",
+    "iosHint": "iOS: print() non arriva mai al log di sistema. Usa Logger, os_log o NSLog per vederlo qui.",
+    "androidHint": "Android: logcat del processo dell'app, System.out incluso.",
+    "thread": "thread",
+    "system": "sistema",
+    "copyLine": "Copia",
+    "onlyTag": "Solo questo tag",
+    "context": "Mostra nel contesto",
+    "crash": {
+      "title": "L'app è andata in crash",
+      "stack_one": "Stack ({{count}} frame)",
+      "stack_other": "Stack ({{count}} frame)",
+      "more_one": "{{count}} frame in più",
+      "more_other": "{{count}} frame in più",
+      "jump": "Vai al crash",
+      "copy": "Copia il crash"
+    },
+    "open": "Log dell'app",
+    "openOn": "Log di {{device}}",
+    "crashedOn": "Crash su {{device}}",
+    "crashedBody": "L'app è stata installata e aperta, poi è andata in crash: i suoi log mostrano il crash e il suo stack."
   }
 }

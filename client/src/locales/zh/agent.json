@@ -1779,5 +1779,74 @@
   "runCommand": {
     "run": "在终端中运行:{{command}}",
     "started": "正在终端中运行"
+  },
+  "appLogs": {
+    "title": "应用日志",
+    "description": "{{device}} 上的 {{app}}",
+    "loading": "正在加载应用日志…",
+    "status": {
+      "live": "实时",
+      "ended": "已结束",
+      "crashed": "已崩溃"
+    },
+    "search": "搜索日志  ( / )",
+    "regex": "正则表达式",
+    "regexTitle": "使用正则表达式搜索",
+    "scope": {
+      "label": "显示哪些行",
+      "app": "你的应用",
+      "all": "全部",
+      "appTitle": "应用自身的行，以及其进程中的任何错误或严重故障",
+      "allTitle": "应用进程的所有行，包括系统框架的行"
+    },
+    "tag": "标签",
+    "allTags": "所有标签",
+    "follow": "跟随",
+    "copyShown": "复制显示的行",
+    "download": "下载完整日志",
+    "levels": {
+      "debug": "调试",
+      "info": "信息",
+      "warning": "警告",
+      "error": "错误",
+      "fault": "严重故障"
+    },
+    "levelTitle": "显示或隐藏此级别。按住 Option 点击仅显示此级别。",
+    "clearFilters": "清除筛选",
+    "invalidRegex": "该正则表达式无效：{{error}}",
+    "loadFailed": "无法加载日志。",
+    "retry": "重试",
+    "truncated": "此会话超出大小上限，最早的行已被丢弃。",
+    "loadOlder": "加载更早的行",
+    "loadingOlder": "正在加载更早的行…",
+    "missing": "此日志已不可用（日志保留 7 天）。",
+    "newLines_one": "{{count}} 行新内容",
+    "newLines_other": "{{count}} 行新内容",
+    "showing": "{{matched}} 行匹配中显示 {{shown}} 行",
+    "hidden_one": "{{count}} 行被筛选隐藏",
+    "hidden_other": "{{count}} 行被筛选隐藏",
+    "noMatches": "没有行符合这些筛选条件。",
+    "waiting": "正在等待应用的第一行日志…",
+    "empty": "此会话没有记录任何行。",
+    "iosHint": "iOS：print() 不会进入系统日志。请使用 Logger、os_log 或 NSLog 以在此查看。",
+    "androidHint": "Android：应用进程的 logcat，包括 System.out。",
+    "thread": "线程",
+    "system": "系统",
+    "copyLine": "复制",
+    "onlyTag": "仅此标签",
+    "context": "查看上下文",
+    "crash": {
+      "title": "应用已崩溃",
+      "stack_one": "调用栈（{{count}} 帧）",
+      "stack_other": "调用栈（{{count}} 帧）",
+      "more_one": "还有 {{count}} 帧",
+      "more_other": "还有 {{count}} 帧",
+      "jump": "转到崩溃",
+      "copy": "复制崩溃信息"
+    },
+    "open": "应用日志",
+    "openOn": "{{device}} 的日志",
+    "crashedOn": "在 {{device}} 上崩溃",
+    "crashedBody": "应用已安装并打开，随后崩溃：它的日志显示了崩溃和调用栈。"
   }
 }

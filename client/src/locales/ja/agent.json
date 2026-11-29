@@ -1779,5 +1779,74 @@
   "runCommand": {
     "run": "ターミナルで実行: {{command}}",
     "started": "ターミナルで実行中"
+  },
+  "appLogs": {
+    "title": "アプリのログ",
+    "description": "{{device}} 上の {{app}}",
+    "loading": "アプリのログを読み込み中…",
+    "status": {
+      "live": "ライブ",
+      "ended": "終了",
+      "crashed": "クラッシュ"
+    },
+    "search": "ログを検索  ( / )",
+    "regex": "正規表現",
+    "regexTitle": "正規表現で検索",
+    "scope": {
+      "label": "表示する行",
+      "app": "あなたのアプリ",
+      "all": "すべて",
+      "appTitle": "アプリ自身の行と、そのプロセス内のエラーやフォールト",
+      "allTitle": "システムフレームワークを含む、アプリのプロセスのすべての行"
+    },
+    "tag": "タグ",
+    "allTags": "すべてのタグ",
+    "follow": "追従",
+    "copyShown": "表示中の行をコピー",
+    "download": "ログ全体をダウンロード",
+    "levels": {
+      "debug": "デバッグ",
+      "info": "情報",
+      "warning": "警告",
+      "error": "エラー",
+      "fault": "フォールト"
+    },
+    "levelTitle": "このレベルの表示を切り替えます。Option+クリックでこのレベルのみ表示。",
+    "clearFilters": "フィルタをクリア",
+    "invalidRegex": "正規表現が無効です: {{error}}",
+    "loadFailed": "ログを読み込めませんでした。",
+    "retry": "再試行",
+    "truncated": "このセッションは上限サイズを超えたため、最も古い行は破棄されました。",
+    "loadOlder": "以前の行を読み込む",
+    "loadingOlder": "以前の行を読み込み中…",
+    "missing": "このログはもう利用できません（ログの保存期間は7日間）。",
+    "newLines_one": "新しい行 {{count}} 件",
+    "newLines_other": "新しい行 {{count}} 件",
+    "showing": "一致する {{matched}} 行中 {{shown}} 行",
+    "hidden_one": "フィルタで {{count}} 行非表示",
+    "hidden_other": "フィルタで {{count}} 行非表示",
+    "noMatches": "このフィルタに一致する行はありません。",
+    "waiting": "アプリの最初の行を待っています…",
+    "empty": "このセッションには記録された行がありません。",
+    "iosHint": "iOS: print() はシステムログに届きません。ここで見るには Logger、os_log、NSLog を使ってください。",
+    "androidHint": "Android: アプリのプロセスの logcat（System.out を含む）。",
+    "thread": "スレッド",
+    "system": "システム",
+    "copyLine": "コピー",
+    "onlyTag": "このタグのみ",
+    "context": "前後を表示",
+    "crash": {
+      "title": "アプリがクラッシュしました",
+      "stack_one": "スタック（{{count}} フレーム）",
+      "stack_other": "スタック（{{count}} フレーム）",
+      "more_one": "さらに {{count}} フレーム",
+      "more_other": "さらに {{count}} フレーム",
+      "jump": "クラッシュへ移動",
+      "copy": "クラッシュをコピー"
+    },
+    "open": "アプリのログ",
+    "openOn": "{{device}} のログ",
+    "crashedOn": "{{device}} でクラッシュ",
+    "crashedBody": "アプリはインストールされて起動しましたが、その後クラッシュしました。ログでクラッシュとスタックを確認できます。"
   }
 }

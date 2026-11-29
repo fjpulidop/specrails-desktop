@@ -1779,5 +1779,74 @@
   "runCommand": {
     "run": "In einem Terminal ausführen: {{command}}",
     "started": "Läuft im Terminal"
+  },
+  "appLogs": {
+    "title": "App-Logs",
+    "description": "{{app}} auf {{device}}",
+    "loading": "App-Log wird geladen…",
+    "status": {
+      "live": "Live",
+      "ended": "Beendet",
+      "crashed": "Abgestürzt"
+    },
+    "search": "Im Log suchen  ( / )",
+    "regex": "Regulärer Ausdruck",
+    "regexTitle": "Mit einem regulären Ausdruck suchen",
+    "scope": {
+      "label": "Welche Zeilen",
+      "app": "Deine App",
+      "all": "Alles",
+      "appTitle": "Die eigenen Zeilen deiner App, dazu jeder Fehler in ihrem Prozess",
+      "allTitle": "Jede Zeile des App-Prozesses, auch die der System-Frameworks"
+    },
+    "tag": "Tag",
+    "allTags": "Alle Tags",
+    "follow": "Folgen",
+    "copyShown": "Angezeigte Zeilen kopieren",
+    "download": "Ganzes Log herunterladen",
+    "levels": {
+      "debug": "Debug",
+      "info": "Info",
+      "warning": "Warnung",
+      "error": "Fehler",
+      "fault": "Schwerer Fehler"
+    },
+    "levelTitle": "Diese Stufe ein- oder ausblenden. Wahl-Klick zeigt nur diese Stufe.",
+    "clearFilters": "Filter löschen",
+    "invalidRegex": "Dieser reguläre Ausdruck ist ungültig: {{error}}",
+    "loadFailed": "Das Log konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "truncated": "Die ältesten Zeilen dieser Sitzung wurden verworfen: Sie überschritt ihre Größengrenze.",
+    "loadOlder": "Ältere Zeilen laden",
+    "loadingOlder": "Ältere Zeilen werden geladen…",
+    "missing": "Dieses Log ist nicht mehr verfügbar (Logs werden 7 Tage aufbewahrt).",
+    "newLines_one": "{{count}} neue Zeile",
+    "newLines_other": "{{count}} neue Zeilen",
+    "showing": "{{shown}} von {{matched}} passenden Zeilen",
+    "hidden_one": "{{count}} durch Filter ausgeblendet",
+    "hidden_other": "{{count}} durch Filter ausgeblendet",
+    "noMatches": "Keine Zeile passt zu diesen Filtern.",
+    "waiting": "Warte auf die ersten Zeilen der App…",
+    "empty": "Diese Sitzung hat keine Zeilen aufgezeichnet.",
+    "iosHint": "iOS: print() erreicht das System-Log nie. Nutze Logger, os_log oder NSLog, um es hier zu sehen.",
+    "androidHint": "Android: Logcat des App-Prozesses, inklusive System.out.",
+    "thread": "Thread",
+    "system": "System",
+    "copyLine": "Kopieren",
+    "onlyTag": "Nur dieser Tag",
+    "context": "Im Kontext zeigen",
+    "crash": {
+      "title": "Die App ist abgestürzt",
+      "stack_one": "Stack ({{count}} Frame)",
+      "stack_other": "Stack ({{count}} Frames)",
+      "more_one": "{{count}} weiterer Frame",
+      "more_other": "{{count}} weitere Frames",
+      "jump": "Zum Absturz",
+      "copy": "Absturz kopieren"
+    },
+    "open": "App-Logs",
+    "openOn": "Logs von {{device}}",
+    "crashedOn": "Abgestürzt auf {{device}}",
+    "crashedBody": "Die App wurde installiert und geöffnet und ist dann abgestürzt: Ihre Logs zeigen den Absturz und seinen Stack."
   }
 }

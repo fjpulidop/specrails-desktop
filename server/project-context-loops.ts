@@ -137,7 +137,7 @@ export function createProjectLoopRuntime(deps: {
     const projectContext = deps.getProjectContext()
     if (deliveryId && projectContext) void refreshMobileTestOffer(projectContext, deliveryId, mobileOfferEnv)
     else if (projectContext) refreshMissionRunCard(projectContext, runId)
-  })
+  }, { id: project.id, broadcast: deps.broadcast })
   const hostTaskDispatcher = createHostTaskDispatcher({ db, projectId: project.id, handlers: {
     ...(isPrCiLoopEnabled() ? createPrCiHandlers({
       exec: defaultExec, git: defaultGitRunner,

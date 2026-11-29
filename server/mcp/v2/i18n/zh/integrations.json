@@ -84,5 +84,7 @@
   "summary.mobile_flow_created": "已创建流程 {{file}}。",
   "summary.mobile_flow_saved": "已更新流程 {{file}}。",
   "summary.mobile_flow_deleted": "已删除流程 {{file}}。",
-  "summary.mobile_flows_run": "正在 {{device}} 上运行 {{count}} 个流程；结果见 mobile_flows。"
+  "summary.mobile_flows_run": "正在 {{device}} 上运行 {{count}} 个流程；结果见 mobile_flows。",
+  "summary.mobile_logs": "{{device}} 上的 {{app}}：{{errors}} 个错误{{crash}}",
+  "summary.mobile_logs_crashed": " · 已崩溃"
 }

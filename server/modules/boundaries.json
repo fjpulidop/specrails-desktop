@@ -4269,6 +4269,25 @@
         "node:os",
         "node:path"
       ],
+      "adapters/app-log-capture.ts": [
+        "../../../util/specrails-home",
+        "../app-logs",
+        "../mobile-project",
+        "./android-toolchain",
+        "./delivery",
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:readline"
+      ],
+      "adapters/app-logs-service.ts": [
+        "../app-logs",
+        "./app-log-capture",
+        "node:fs",
+        "node:path"
+      ],
       "adapters/delivery.ts": [
         "../mobile-project",
         "./android-toolchain",
@@ -4293,6 +4312,9 @@
         "../../../project-registry",
         "../../../project-repositories",
         "../../terminals/runtime/background-process-service",
+        "../app-logs",
+        "../mobile-project",
+        "./app-log-capture",
         "./flows",
         "node:crypto",
         "node:fs"
@@ -4317,6 +4339,7 @@
       "adapters/http.ts": [
         "../../../project-registry",
         "../application",
+        "./app-logs-service",
         "./device-window",
         "./flows-service",
         "./mobile-offer",
@@ -4336,6 +4359,7 @@
       "adapters/mobile-handlers.ts": [
         "../../agent-runtime/runtime/host-task-dispatcher",
         "../mobile-project",
+        "./app-log-capture",
         "./delivery",
         "./mobile-build",
         "./mobile-runs-store"
@@ -4405,6 +4429,9 @@
         "../application",
         "../domain"
       ],
+      "app-logs.ts": [
+        "./mobile-project"
+      ],
       "application.ts": [
         "./domain"
       ],
@@ -4423,8 +4450,11 @@
         "../../db",
         "../../external-mcp",
         "../../path-resolver",
+        "../../types",
         "../delivery/runtime/delivery-observers",
         "../terminals/runtime/terminal-manager",
+        "./adapters/app-log-capture",
+        "./adapters/app-logs-service",
         "./adapters/delivery",
         "./adapters/device-window",
         "./adapters/flows",
@@ -4439,6 +4469,7 @@
         "./adapters/relay",
         "./adapters/simulator-names",
         "./adapters/store",
+        "./app-logs",
         "./application",
         "./domain"
       ]

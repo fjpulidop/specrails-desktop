@@ -9,6 +9,7 @@ import type { ProjectContext } from '../../../project-registry'
 import type { createFlowsService } from './flows-service'
 import { dismissMobileTestOffer, mobileTestOptions, mobileTestRunView, runDevice, startMobileTest, type MobileOfferEnv, type MobileTestTargetRequest } from './mobile-offer'
 import { validDeviceTarget, type createDeviceWindows } from './device-window'
+import { appLogPageRequest, type AppLogsService } from './app-logs-service'
 
 export function registerTapflowRoutes(router: Router, tapflow: TapflowPlugin, deviceWindows?: () => ReturnType<typeof createDeviceWindows>): void {
   // Device windows: a single-use link the native window opens (signed in to Tapflow), and release on close.
@@ -51,9 +52,40 @@ export function registerTapflowRoutes(router: Router, tapflow: TapflowPlugin, de
  * - `POST /runs/:runId/release-device` `{ platform?, now? }`: shut the device down after the grace period, or now.
  * - `POST /dismiss` `{ deliveryId }`.
  */
-export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService): void {
+/**
+ * The app's log on a device (OpenSpec change `add-mobile-app-logs`): a page (filters, before / after / around),
+ * the session's summary, and the whole session as a text file.
+ */
+function registerAppLogRoutes(router: Router, ctx: (req: Request) => ProjectContext, logs: () => AppLogsService): void {
+  const fail = (res: Response, result: { status: number; error: string }) => res.status(result.status).json({ error: result.error })
+  router.get('/logs/:sessionId', (req: Request, res: Response) => {
+    const result = logs().page(ctx(req).project.id, String(req.params.sessionId), appLogPageRequest(req.query as Record<string, unknown>))
+    if (!result.ok) { fail(res, result); return }
+    res.json(result.value)
+  })
+  router.get('/logs/:sessionId/summary', (req: Request, res: Response) => {
+    const result = logs().summary(ctx(req).project.id, String(req.params.sessionId))
+    if (!result.ok) { fail(res, result); return }
+    res.json(result.value)
+  })
+  router.get('/logs/:sessionId/digest', (req: Request, res: Response) => {
+    const result = logs().digest(ctx(req).project.id, String(req.params.sessionId), appLogPageRequest(req.query as Record<string, unknown>))
+    if (!result.ok) { fail(res, result); return }
+    res.json(result.value)
+  })
+  router.get('/logs/:sessionId/download', (req: Request, res: Response) => {
+    const result = logs().download(ctx(req).project.id, String(req.params.sessionId))
+    if (!result.ok) { fail(res, result); return }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="${result.value.filename.replace(/[^\w.-]+/g, '_')}"`)
+    res.send(result.value.text)
+  })
+}
+
+export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, flows?: FlowsService, logs?: () => AppLogsService): void {
   const ctx = (req: Request) => (req as Request & { projectCtx?: ProjectContext }).projectCtx!
   if (flows) registerFlowRoutes(router, ctx, flows)
+  if (logs) registerAppLogRoutes(router, ctx, logs)
   router.post('/start', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { deliveryId?: unknown; target?: unknown; platforms?: unknown; devices?: unknown; conversationId?: unknown }
     const target = parseTarget(body.target, body.deliveryId)

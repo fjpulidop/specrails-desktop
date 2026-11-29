@@ -84,5 +84,7 @@
   "summary.mobile_flow_created": "Flow {{file}} created.",
   "summary.mobile_flow_saved": "Flow {{file}} updated.",
   "summary.mobile_flow_deleted": "Flow {{file}} deleted.",
-  "summary.mobile_flows_run": "Running {{count}} flow(s) on {{device}}; results in mobile_flows."
+  "summary.mobile_flows_run": "Running {{count}} flow(s) on {{device}}; results in mobile_flows.",
+  "summary.mobile_logs": "{{app}} on {{device}}: {{errors}} errors{{crash}}",
+  "summary.mobile_logs_crashed": " · it crashed"
 }

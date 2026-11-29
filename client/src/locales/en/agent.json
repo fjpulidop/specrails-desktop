@@ -1779,5 +1779,74 @@
   "runCommand": {
     "run": "Run in a terminal: {{command}}",
     "started": "Running in the terminal"
+  },
+  "appLogs": {
+    "title": "App logs",
+    "description": "{{app}} on {{device}}",
+    "loading": "Loading the app's log…",
+    "status": {
+      "live": "Live",
+      "ended": "Ended",
+      "crashed": "Crashed"
+    },
+    "search": "Search the log  ( / )",
+    "regex": "Regular expression",
+    "regexTitle": "Search with a regular expression",
+    "scope": {
+      "label": "Which lines",
+      "app": "Your app",
+      "all": "Everything",
+      "appTitle": "Your app's own lines, plus any error or fault in its process",
+      "allTitle": "Every line of the app's process, the system frameworks' included"
+    },
+    "tag": "Tag",
+    "allTags": "All tags",
+    "follow": "Follow",
+    "copyShown": "Copy the lines shown",
+    "download": "Download the whole log",
+    "levels": {
+      "debug": "Debug",
+      "info": "Info",
+      "warning": "Warning",
+      "error": "Error",
+      "fault": "Fault"
+    },
+    "levelTitle": "Show or hide this level. Option-click shows only this level.",
+    "clearFilters": "Clear filters",
+    "invalidRegex": "That regular expression is not valid: {{error}}",
+    "loadFailed": "The log could not be loaded.",
+    "retry": "Try again",
+    "truncated": "The oldest lines of this session were dropped: it grew past its size limit.",
+    "loadOlder": "Load older lines",
+    "loadingOlder": "Loading older lines…",
+    "missing": "This log is no longer available (logs are kept for 7 days).",
+    "newLines_one": "{{count}} new line",
+    "newLines_other": "{{count}} new lines",
+    "showing": "{{shown}} of {{matched}} matching lines",
+    "hidden_one": "{{count}} hidden by the filters",
+    "hidden_other": "{{count}} hidden by the filters",
+    "noMatches": "No line matches these filters.",
+    "waiting": "Waiting for the app's first lines…",
+    "empty": "This session recorded no lines.",
+    "iosHint": "iOS: print() never reaches the system log. Use Logger, os_log or NSLog to see it here.",
+    "androidHint": "Android: logcat of the app's process, System.out included.",
+    "thread": "thread",
+    "system": "system",
+    "copyLine": "Copy",
+    "onlyTag": "Only this tag",
+    "context": "Show in context",
+    "crash": {
+      "title": "The app crashed",
+      "stack_one": "Stack ({{count}} frame)",
+      "stack_other": "Stack ({{count}} frames)",
+      "more_one": "{{count}} more frame",
+      "more_other": "{{count}} more frames",
+      "jump": "Go to the crash",
+      "copy": "Copy the crash"
+    },
+    "open": "App logs",
+    "openOn": "{{device}} logs",
+    "crashedOn": "Crashed on {{device}}",
+    "crashedBody": "The app was installed and opened, then it crashed: its logs show the crash and its stack."
   }
 }

@@ -1779,5 +1779,74 @@
   "runCommand": {
     "run": "Exécuter dans un terminal : {{command}}",
     "started": "En cours dans le terminal"
+  },
+  "appLogs": {
+    "title": "Journaux de l'app",
+    "description": "{{app}} sur {{device}}",
+    "loading": "Chargement du journal de l'app…",
+    "status": {
+      "live": "En direct",
+      "ended": "Terminé",
+      "crashed": "Plantée"
+    },
+    "search": "Rechercher dans le journal  ( / )",
+    "regex": "Expression régulière",
+    "regexTitle": "Rechercher avec une expression régulière",
+    "scope": {
+      "label": "Quelles lignes",
+      "app": "Votre app",
+      "all": "Tout",
+      "appTitle": "Les lignes de votre app, plus toute erreur ou faute dans son processus",
+      "allTitle": "Toutes les lignes du processus de l'app, frameworks système compris"
+    },
+    "tag": "Étiquette",
+    "allTags": "Toutes les étiquettes",
+    "follow": "Suivre",
+    "copyShown": "Copier les lignes affichées",
+    "download": "Télécharger le journal complet",
+    "levels": {
+      "debug": "Debug",
+      "info": "Info",
+      "warning": "Avertissement",
+      "error": "Erreur",
+      "fault": "Faute"
+    },
+    "levelTitle": "Affiche ou masque ce niveau. Option-clic n'affiche que ce niveau.",
+    "clearFilters": "Effacer les filtres",
+    "invalidRegex": "Cette expression régulière n'est pas valide : {{error}}",
+    "loadFailed": "Le journal n'a pas pu être chargé.",
+    "retry": "Réessayer",
+    "truncated": "Les lignes les plus anciennes de cette session ont été supprimées : elle a dépassé sa taille maximale.",
+    "loadOlder": "Charger les lignes précédentes",
+    "loadingOlder": "Chargement des lignes précédentes…",
+    "missing": "Ce journal n'est plus disponible (conservés 7 jours).",
+    "newLines_one": "{{count}} nouvelle ligne",
+    "newLines_other": "{{count}} nouvelles lignes",
+    "showing": "{{shown}} sur {{matched}} lignes correspondantes",
+    "hidden_one": "{{count}} masquée par les filtres",
+    "hidden_other": "{{count}} masquées par les filtres",
+    "noMatches": "Aucune ligne ne correspond à ces filtres.",
+    "waiting": "En attente des premières lignes de l'app…",
+    "empty": "Cette session n'a enregistré aucune ligne.",
+    "iosHint": "iOS : print() n'atteint jamais le journal système. Utilisez Logger, os_log ou NSLog pour le voir ici.",
+    "androidHint": "Android : logcat du processus de l'app, System.out compris.",
+    "thread": "thread",
+    "system": "système",
+    "copyLine": "Copier",
+    "onlyTag": "Seulement cette étiquette",
+    "context": "Voir dans son contexte",
+    "crash": {
+      "title": "L'app a planté",
+      "stack_one": "Pile ({{count}} cadre)",
+      "stack_other": "Pile ({{count}} cadres)",
+      "more_one": "{{count}} cadre de plus",
+      "more_other": "{{count}} cadres de plus",
+      "jump": "Aller au plantage",
+      "copy": "Copier le plantage"
+    },
+    "open": "Journaux de l'app",
+    "openOn": "Journaux de {{device}}",
+    "crashedOn": "Plantée sur {{device}}",
+    "crashedBody": "L'app a été installée et ouverte, puis elle a planté : ses journaux montrent le plantage et sa pile."
   }
 }

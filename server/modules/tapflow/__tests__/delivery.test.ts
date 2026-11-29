@@ -67,6 +67,23 @@ describe('tapflow delivery', () => {
     expect(h.calls.map(([name]) => name)).toEqual(['list_devices', 'connect_device', 'boot_device', 'install_app', 'launch_app', 'disconnect_device'])
   })
 
+  it('[spec:mobile-app-logs/app-log-capture] starts recording the app\'s log on the device right before launching it', async () => {
+    const h = setup()
+    const order: string[] = []
+    ;(h.tools.call as ReturnType<typeof vi.fn>).mockImplementation(async (name: string) => {
+      order.push(name)
+      if (name === 'list_devices') return { text: JSON.stringify([{ devices: [{ id: 'U1', name: 'iPhone 17', platform: 'ios', status: 'shutdown', formFactor: 'phone', sessionId: 'S1' }] }]), isError: false }
+      return { text: '{}', isError: false }
+    })
+    const result = await h.deliver({ artifactPath: h.app, platform: 'ios', log, beforeLaunch: async (device) => { order.push(`logs:${device.id}`); return 'session-1' } })
+    expect(result).toMatchObject({ outcome: 'launched', logSessionId: 'session-1' })
+    expect(order).toEqual(['list_devices', 'connect_device', 'install_app', 'logs:U1', 'launch_app', 'disconnect_device'])
+    // A capture that cannot start never stops the launch.
+    const failing = await setup().deliver({ artifactPath: h.app, platform: 'ios', log, beforeLaunch: async () => { throw new Error('no plutil') } })
+    expect(failing.outcome).toBe('launched')
+    expect(failing).not.toHaveProperty('logSessionId')
+  })
+
   it('always disconnects, also when the install fails', async () => {
     const h = setup({ failOn: { install_app: 'install_app failed: bad bundle' } })
     expect(await h.deliver({ artifactPath: h.app, platform: 'ios', log })).toMatchObject({ outcome: 'failed', detail: 'Tapflow could not install the build: install_app failed: bad bundle' })

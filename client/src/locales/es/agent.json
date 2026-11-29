@@ -1779,5 +1779,74 @@
   "runCommand": {
     "run": "Ejecutar en una terminal: {{command}}",
     "started": "Ejecutándose en la terminal"
+  },
+  "appLogs": {
+    "title": "Logs de la app",
+    "description": "{{app}} en {{device}}",
+    "loading": "Cargando el log de la app…",
+    "status": {
+      "live": "En directo",
+      "ended": "Terminado",
+      "crashed": "Se cerró"
+    },
+    "search": "Buscar en el log  ( / )",
+    "regex": "Expresión regular",
+    "regexTitle": "Buscar con una expresión regular",
+    "scope": {
+      "label": "Qué líneas",
+      "app": "Tu app",
+      "all": "Todo",
+      "appTitle": "Las líneas de tu app, más cualquier error o fallo grave en su proceso",
+      "allTitle": "Todas las líneas del proceso de la app, incluidas las de los frameworks del sistema"
+    },
+    "tag": "Etiqueta",
+    "allTags": "Todas las etiquetas",
+    "follow": "Seguir",
+    "copyShown": "Copiar las líneas mostradas",
+    "download": "Descargar el log completo",
+    "levels": {
+      "debug": "Debug",
+      "info": "Info",
+      "warning": "Aviso",
+      "error": "Error",
+      "fault": "Fallo grave"
+    },
+    "levelTitle": "Muestra u oculta este nivel. Opción-clic muestra solo este nivel.",
+    "clearFilters": "Quitar filtros",
+    "invalidRegex": "Esa expresión regular no es válida: {{error}}",
+    "loadFailed": "No se pudo cargar el log.",
+    "retry": "Reintentar",
+    "truncated": "Se descartaron las líneas más antiguas de esta sesión: superó su tamaño máximo.",
+    "loadOlder": "Cargar líneas anteriores",
+    "loadingOlder": "Cargando líneas anteriores…",
+    "missing": "Este log ya no está disponible (se guardan 7 días).",
+    "newLines_one": "{{count}} línea nueva",
+    "newLines_other": "{{count}} líneas nuevas",
+    "showing": "{{shown}} de {{matched}} líneas que coinciden",
+    "hidden_one": "{{count}} oculta por los filtros",
+    "hidden_other": "{{count}} ocultas por los filtros",
+    "noMatches": "Ninguna línea coincide con estos filtros.",
+    "waiting": "Esperando las primeras líneas de la app…",
+    "empty": "Esta sesión no registró ninguna línea.",
+    "iosHint": "iOS: print() nunca llega al log del sistema. Usa Logger, os_log o NSLog para verlo aquí.",
+    "androidHint": "Android: logcat del proceso de la app, System.out incluido.",
+    "thread": "hilo",
+    "system": "sistema",
+    "copyLine": "Copiar",
+    "onlyTag": "Solo esta etiqueta",
+    "context": "Ver en contexto",
+    "crash": {
+      "title": "La app se cerró",
+      "stack_one": "Pila ({{count}} marco)",
+      "stack_other": "Pila ({{count}} marcos)",
+      "more_one": "{{count}} marco más",
+      "more_other": "{{count}} marcos más",
+      "jump": "Ir al cierre",
+      "copy": "Copiar el cierre"
+    },
+    "open": "Logs de la app",
+    "openOn": "Logs de {{device}}",
+    "crashedOn": "Se cerró en {{device}}",
+    "crashedBody": "La app se instaló y se abrió, pero luego se cerró: sus logs muestran el cierre y su pila."
   }
 }
