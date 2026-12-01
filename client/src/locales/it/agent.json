@@ -578,7 +578,7 @@
     "delegateHint": "L’agente scrive la spec da questo intent perché tu la riveda, poi un rail la costruisce.",
     "delegateReply": "Scrivi la spec a partire da questo intent, così la rivedo.",
     "inIntent": "Questa missione sta esplorando sul suo branch Intent. Continua nella barra di esecuzione.",
-    "answerHint": "Rispondi nella chat; l’agente aggiorna questa scheda.",
+    "answerHint": "Rispondi qui; invia tutte le risposte insieme.",
     "answer": "Risposta",
     "open": "Aperta",
     "readingConfirmed": "Lettura confermata",
@@ -587,7 +587,15 @@
     "more": "+{{count}} altri",
     "openCount_one": "{{count}} aperta",
     "openCount_other": "{{count}} aperte",
-    "pickDescription": "Invia questa lettura come tua risposta"
+    "pickDescription": "Invia questa lettura come tua risposta",
+    "answerHere": "Rispondi qui",
+    "answerPlaceholder": "La tua risposta…",
+    "answerKeys": "Invio per salvarla e passare alla successiva · Maiusc+Invio per andare a capo · Esc per chiudere",
+    "answered": "Risposta",
+    "yourAnswer": "La tua risposta",
+    "clearAnswers": "Cancella",
+    "sendAnswers_one": "Invia la risposta",
+    "sendAnswers_other": "Invia {{count}} risposte"
   },
   "problemFrame": {
     "heading": "Inquadramento",

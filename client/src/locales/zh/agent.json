@@ -578,7 +578,7 @@
     "delegateHint": "智能体根据这个 Intent 撰写规格供你审阅,然后由 rail 实现。",
     "delegateReply": "根据这个 intent 撰写规格，我来审阅。",
     "inIntent": "此任务正在其 Intent 分支上探索。请在运行条中继续。",
-    "answerHint": "在聊天中回复即可；智能体会更新这张卡片。",
+    "answerHint": "在这里回答；把所有回答一起发送。",
     "answer": "回答",
     "open": "待定",
     "readingConfirmed": "理解已确认",
@@ -587,7 +587,15 @@
     "more": "还有 {{count}} 项",
     "openCount_one": "{{count}} 个待定",
     "openCount_other": "{{count}} 个待定",
-    "pickDescription": "将此理解作为你的回复发送"
+    "pickDescription": "将此理解作为你的回复发送",
+    "answerHere": "在这里回答",
+    "answerPlaceholder": "你的回答…",
+    "answerKeys": "Enter 保存并跳到下一个 · Shift+Enter 换行 · Esc 关闭",
+    "answered": "已回答",
+    "yourAnswer": "你的回答",
+    "clearAnswers": "清除",
+    "sendAnswers_one": "发送回答",
+    "sendAnswers_other": "发送 {{count}} 个回答"
   },
   "problemFrame": {
     "heading": "理解框架",

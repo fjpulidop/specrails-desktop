@@ -7,8 +7,10 @@
 //
 // The two readings keep IDENTICAL visual weight and are one-click answers to
 // the discriminating question (the same send() the composer uses), exactly as
-// the legacy problem-frame card did. Open questions on the newest card seed
-// the composer with the question so the person answers in the chat. Once the
+// the legacy problem-frame card did. Open questions on the newest card are
+// answered in place: each opens its own field, answers wait as drafts (kept
+// per mission while the person moves around), and one "Send answers" sends
+// them together as a single reply (one agent turn). Once the
 // agent marks the intent settled (`ready`), the readings fold into one
 // confirmed line and the latest settled card offers the two paths with equal
 // weight: Explore (an Intent session, provided by the extension seam when
@@ -20,11 +22,12 @@
 // whole thing. The open questions (what the card most wants answered) never sit
 // under the clamp: they follow it, like the readings and the discriminator.
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronUp, Compass, CircleHelp, CornerDownLeft, FileText, MessageSquare } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Check, ChevronDown, ChevronUp, Compass, CircleHelp, CornerDownLeft, FileText, MessageSquare, Send } from 'lucide-react'
 import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
+import { Button } from '../../../components/ui/button'
 import type { IntentDraft } from '../../specs/lib/spec-intent'
 import { composerDrafts, composerReferenceDrafts, writeComposerDraft } from '../lib/agent-composer-drafts'
 import { useMissionExtensions, type MissionIntentExploreProps } from '../context/MissionExtensionsContext'
@@ -46,6 +49,120 @@ const PATH_BUTTON =
   'flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50'
 const PATH_ENABLED = 'border-border/60 bg-surface/50 text-foreground hover:border-accent-primary/45 hover:bg-accent-primary/[0.06]'
 const PATH_DISABLED = 'cursor-default border-border/40 bg-surface/30 text-muted-foreground'
+
+/**
+ * In-place answers waiting to be sent, per mission and intent (keyed by the
+ * conversation and the intent's problem): they survive switching missions or
+ * re-rendering the transcript, and go once they are sent.
+ */
+const answerDrafts = new Map<string, Record<string, string>>()
+
+/** "Question — answer" pairs, in the card's order, as one reply. */
+export function composeAnswers(questions: readonly string[], answers: Readonly<Record<string, string>>): string {
+  return questions.map((question) => [question, (answers[question] ?? '').trim()] as const)
+    .filter(([, answer]) => answer)
+    .map(([question, answer]) => `${question} — ${answer}`)
+    .join('\n\n')
+}
+
+interface QuestionAnswerProps {
+  question: string
+  value: string
+  open: boolean
+  disabled: boolean
+  describedBy: string
+  pill: ReactNode
+  onOpen: () => void
+  onChange: (value: string) => void
+  /** Enter: keep the answer and move on (next open question, or close). */
+  onDone: () => void
+  onClose: () => void
+}
+
+/** One open question answered in place: a button until opened, then its own field. */
+function QuestionAnswer({ question, value, open, disabled, describedBy, pill, onOpen, onChange, onDone, onClose }: QuestionAnswerProps) {
+  const { t } = useTranslation('agent')
+  const fieldId = useId()
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
+  const answered = value.trim().length > 0
+
+  useEffect(() => {
+    if (!open) return
+    const field = fieldRef.current
+    if (!field) return
+    field.focus()
+    field.setSelectionRange(field.value.length, field.value.length)
+  }, [open])
+
+  // Grows with the answer (a few lines), no scrollbar for short replies.
+  useLayoutEffect(() => {
+    const field = fieldRef.current
+    if (!field) return
+    field.style.height = 'auto'
+    field.style.height = `${Math.min(field.scrollHeight, 160)}px`
+  }, [value, open])
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); onDone() }
+  }
+
+  if (open && !disabled) {
+    return (
+      <div data-testid="agent-intent-draft-question" data-open="true" className={cn(CHOICE_SHELL, 'border-accent-primary/50 bg-accent-primary/[0.06] ring-1 ring-accent-primary/20')}>
+        <label htmlFor={fieldId} className="flex items-start justify-between gap-2">
+          <span className="min-w-0 break-words text-body text-foreground">{question}</span>
+          {pill}
+        </label>
+        <textarea
+          id={fieldId}
+          ref={fieldRef}
+          rows={1}
+          value={value}
+          placeholder={t('intentDraft.answerPlaceholder')}
+          aria-describedby={`${fieldId}-keys`}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={onKeyDown}
+          data-agent-interactive
+          data-testid="agent-intent-draft-answer-field"
+          className="w-full resize-none rounded-md border border-input bg-background px-2.5 py-1.5 text-body text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+        />
+        <span id={`${fieldId}-keys`} className="text-caption text-muted-foreground">{t('intentDraft.answerKeys')}</span>
+      </div>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      data-testid="agent-intent-draft-question"
+      data-answered={answered ? 'true' : undefined}
+      data-agent-interactive
+      disabled={disabled}
+      aria-describedby={describedBy}
+      onClick={onOpen}
+      className={cn(CHOICE_SHELL, CHOICE_BUTTON, 'w-full', answered && 'border-accent-success/35 bg-accent-success/[0.05]', disabled ? 'cursor-default' : CHOICE_ENABLED)}
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0 break-words text-body text-foreground">{question}</span>
+        {answered
+          ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-success/35 px-1.5 py-px text-caption font-medium text-accent-success"><Check className="h-2.5 w-2.5" aria-hidden />{t('intentDraft.answered')}</span>
+          : pill}
+      </span>
+      {answered ? (
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="shrink-0 text-caption text-muted-foreground">{t('intentDraft.yourAnswer')}</span>
+          <span className="min-w-0 whitespace-pre-wrap break-words text-body text-foreground">{value.trim()}</span>
+        </span>
+      ) : !disabled && (
+        <span aria-hidden className={CHOICE_HINT}>
+          <MessageSquare className="h-2.5 w-2.5" />
+          {t('intentDraft.answerHere')}
+        </span>
+      )}
+    </button>
+  )
+}
 
 function Reading({ label, text, testId, onSelect, disabled, describedBy }: { label: string; text: string; testId: string; onSelect?: (text: string) => void; disabled?: boolean; describedBy?: string }) {
   const { t } = useTranslation('agent')
@@ -189,20 +306,33 @@ export function AgentIntentDraftCard({ draft, isLatest, isLatestSettledIntent, i
     return () => observer.disconnect()
   }, [expanded, draft])
 
-  // Seeds the composer with the question (the person answers in their words);
-  // without a conversation to seed, the question goes out as the reply itself.
-  const answer = (question: string) => {
-    const seed = `${question} — `
-    if (!conversationId) {
-      onSelect?.(seed)
-      return
+  // In-place answers: drafts per mission + intent, sent together as one reply.
+  const draftKey = `${conversationId ?? ''}::${intent.problem}`
+  const [answers, setAnswersState] = useState<Record<string, string>>(() => answerDrafts.get(draftKey) ?? {})
+  const [editing, setEditing] = useState<string | null>(null)
+  const setAnswers = (next: Record<string, string>) => {
+    setAnswersState(next)
+    if (Object.values(next).some((value) => value.trim())) answerDrafts.set(draftKey, next)
+    else answerDrafts.delete(draftKey)
+  }
+  const openQuestions = intent.openQuestions.filter((item) => !item.answer).map((item) => item.question)
+  const answeredCount = openQuestions.filter((question) => (answers[question] ?? '').trim()).length
+  const moveOn = (question: string) => {
+    const index = openQuestions.indexOf(question)
+    const next = openQuestions.slice(index + 1).find((item) => !(answers[item] ?? '').trim())
+    setEditing(next ?? null)
+  }
+  const sendAnswers = () => {
+    const reply = composeAnswers(openQuestions, answers)
+    if (!reply || isStreaming) return
+    if (onSelect) onSelect(reply)
+    else if (conversationId) {
+      // No send available (an older card): the answers wait in the composer instead.
+      const current = composerDrafts.get(conversationId) ?? ''
+      writeComposerDraft(conversationId, `${current}${current && !/\s$/.test(current) ? '\n' : ''}${reply}`, composerReferenceDrafts.get(conversationId) ?? [])
     }
-    const current = composerDrafts.get(conversationId) ?? ''
-    writeComposerDraft(conversationId, `${current}${current && !/\s$/.test(current) ? '\n' : ''}${seed}`, composerReferenceDrafts.get(conversationId) ?? [])
-    requestAnimationFrame(() => {
-      const editor = clampRef.current?.ownerDocument.querySelector<HTMLElement>('[data-mission-composer] [role="textbox"]')
-      editor?.focus()
-    })
+    setEditing(null)
+    setAnswers({})
   }
 
   // `onExploreState` is the card's private handshake with IntentExploreAction:
@@ -275,27 +405,18 @@ export function AgentIntentDraftCard({ draft, isLatest, isLatestSettledIntent, i
                 if (answerable && !item.answer) {
                   return (
                     <li key={item.question}>
-                      <button
-                        type="button"
-                        data-testid="agent-intent-draft-question"
-                        data-agent-interactive
-                        disabled={isStreaming}
-                        aria-describedby={answerHintId}
-                        onClick={() => answer(item.question)}
-                        className={cn(CHOICE_SHELL, CHOICE_BUTTON, 'w-full', isStreaming ? 'cursor-default' : CHOICE_ENABLED)}
-                      >
-                        <span className="flex items-start justify-between gap-2">
-                          <span className="min-w-0 break-words text-body text-foreground">{item.question}</span>
-                          {pill}
-                        </span>
-                        {/* Answering seeds the composer (nothing is sent): its own hint, never "Reply with this". */}
-                        {!isStreaming && (
-                          <span aria-hidden className={CHOICE_HINT}>
-                            <MessageSquare className="h-2.5 w-2.5" />
-                            {t('intentDraft.answerPick', { defaultValue: t('intentDraft.answer') })}
-                          </span>
-                        )}
-                      </button>
+                      <QuestionAnswer
+                        question={item.question}
+                        value={answers[item.question] ?? ''}
+                        open={editing === item.question}
+                        disabled={!!isStreaming}
+                        describedBy={answerHintId}
+                        pill={pill}
+                        onOpen={() => setEditing(item.question)}
+                        onChange={(value) => setAnswers({ ...answers, [item.question]: value })}
+                        onDone={() => moveOn(item.question)}
+                        onClose={() => setEditing(null)}
+                      />
                     </li>
                   )
                 }
@@ -315,7 +436,22 @@ export function AgentIntentDraftCard({ draft, isLatest, isLatestSettledIntent, i
                 )
               })}
             </ul>
-            {answerable && <p id={answerHintId} className="text-caption text-muted-foreground">{t('intentDraft.answerHint')}</p>}
+            {answerable && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p id={answerHintId} className="text-caption text-muted-foreground">{t('intentDraft.answerHint')}</p>
+                {answeredCount > 0 && (
+                  <span className="flex items-center gap-1.5">
+                    <Button type="button" size="sm" variant="ghost" data-agent-interactive data-testid="agent-intent-draft-answers-clear" onClick={() => { setAnswers({}); setEditing(null) }} className="text-label">
+                      {t('intentDraft.clearAnswers')}
+                    </Button>
+                    <Button type="button" size="sm" data-agent-interactive data-testid="agent-intent-draft-answers-send" disabled={!!isStreaming} onClick={sendAnswers} className="gap-1.5 text-label">
+                      <Send className="h-3 w-3" aria-hidden />
+                      {t('intentDraft.sendAnswers', { count: answeredCount })}
+                    </Button>
+                  </span>
+                )}
+              </div>
+            )}
           </Section>
         )}
 

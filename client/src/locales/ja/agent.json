@@ -578,7 +578,7 @@
     "delegateHint": "エージェントがこの Intent から spec を書き、あなたがレビューした後にレールが実装します。",
     "delegateReply": "この intent から spec を書いてください。確認します。",
     "inIntent": "このミッションは Intent ブランチで探索中です。実行ストリップで続けてください。",
-    "answerHint": "チャットで答えてください。エージェントがこのカードを更新します。",
+    "answerHint": "ここで回答し、まとめて送信できます。",
     "answer": "回答",
     "open": "未回答",
     "readingConfirmed": "解釈を確認済み",
@@ -587,7 +587,15 @@
     "more": "他 {{count}} 件",
     "openCount_one": "未回答 {{count}} 件",
     "openCount_other": "未回答 {{count}} 件",
-    "pickDescription": "この解釈をあなたの返信として送ります"
+    "pickDescription": "この解釈をあなたの返信として送ります",
+    "answerHere": "ここで回答",
+    "answerPlaceholder": "回答を入力…",
+    "answerKeys": "Enter で保存して次へ · Shift+Enter で改行 · Esc で閉じる",
+    "answered": "回答済み",
+    "yourAnswer": "あなたの回答",
+    "clearAnswers": "クリア",
+    "sendAnswers_one": "回答を送信",
+    "sendAnswers_other": "{{count}} 件の回答を送信"
   },
   "problemFrame": {
     "heading": "認識の整理",

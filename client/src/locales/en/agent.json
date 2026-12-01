@@ -578,7 +578,7 @@
     "delegateHint": "The agent writes the spec from this intent for you to review, then a rail builds it.",
     "delegateReply": "Write the spec from this intent for me to review.",
     "inIntent": "This mission is exploring on its Intent branch. Continue in the run strip.",
-    "answerHint": "Reply in the chat to answer; the agent updates this card.",
+    "answerHint": "Answer here; send all your answers together.",
     "answer": "Answer",
     "open": "Open",
     "readingConfirmed": "Reading confirmed",
@@ -587,7 +587,15 @@
     "more": "+{{count}} more",
     "openCount_one": "{{count}} open",
     "openCount_other": "{{count}} open",
-    "pickDescription": "Sends this reading as your reply"
+    "pickDescription": "Sends this reading as your reply",
+    "answerHere": "Answer here",
+    "answerPlaceholder": "Your answer…",
+    "answerKeys": "Enter to keep it and go to the next · Shift+Enter for a new line · Esc to close",
+    "answered": "Answered",
+    "yourAnswer": "Your answer",
+    "clearAnswers": "Clear",
+    "sendAnswers_one": "Send answer",
+    "sendAnswers_other": "Send {{count}} answers"
   },
   "problemFrame": {
     "heading": "Framing",

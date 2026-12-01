@@ -578,7 +578,7 @@
     "delegateHint": "Der Agent schreibt die Spec aus diesem Intent zur Prüfung, dann baut ein Rail sie.",
     "delegateReply": "Schreib die Spec aus diesem Intent, damit ich sie prüfen kann.",
     "inIntent": "Diese Mission erkundet auf ihrem Intent-Branch. Mach in der Laufleiste weiter.",
-    "answerHint": "Antworte im Chat; der Agent aktualisiert diese Karte.",
+    "answerHint": "Hier antworten; alle Antworten zusammen senden.",
     "answer": "Antwort",
     "open": "Offen",
     "readingConfirmed": "Lesart bestätigt",
@@ -587,7 +587,15 @@
     "more": "+{{count}} weitere",
     "openCount_one": "{{count}} offen",
     "openCount_other": "{{count}} offen",
-    "pickDescription": "Sendet diese Lesart als deine Antwort"
+    "pickDescription": "Sendet diese Lesart als deine Antwort",
+    "answerHere": "Hier antworten",
+    "answerPlaceholder": "Deine Antwort…",
+    "answerKeys": "Enter zum Übernehmen und Weiter · Umschalt+Enter für eine neue Zeile · Esc zum Schließen",
+    "answered": "Beantwortet",
+    "yourAnswer": "Deine Antwort",
+    "clearAnswers": "Leeren",
+    "sendAnswers_one": "Antwort senden",
+    "sendAnswers_other": "{{count}} Antworten senden"
   },
   "problemFrame": {
     "heading": "Rahmen",

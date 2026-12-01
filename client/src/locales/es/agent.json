@@ -578,7 +578,7 @@
     "delegateHint": "El agente escribe la spec a partir de este intent para que la revises y luego un rail la construye.",
     "delegateReply": "Escribe la spec a partir de este intent para que la revise.",
     "inIntent": "Esta misión está explorando en su rama Intent. Sigue en la tira de ejecución.",
-    "answerHint": "Responde en el chat; el agente actualiza esta tarjeta.",
+    "answerHint": "Responde aquí; envía todas tus respuestas juntas.",
     "answer": "Respuesta",
     "open": "Abierta",
     "readingConfirmed": "Lectura confirmada",
@@ -587,7 +587,15 @@
     "more": "+{{count}} más",
     "openCount_one": "{{count}} abierta",
     "openCount_other": "{{count}} abiertas",
-    "pickDescription": "Envía esta lectura como tu respuesta"
+    "pickDescription": "Envía esta lectura como tu respuesta",
+    "answerHere": "Responder aquí",
+    "answerPlaceholder": "Tu respuesta…",
+    "answerKeys": "Intro para guardar y pasar a la siguiente · Mayús+Intro, nueva línea · Esc para cerrar",
+    "answered": "Respondida",
+    "yourAnswer": "Tu respuesta",
+    "clearAnswers": "Borrar",
+    "sendAnswers_one": "Enviar respuesta",
+    "sendAnswers_other": "Enviar {{count}} respuestas"
   },
   "problemFrame": {
     "heading": "Marco",

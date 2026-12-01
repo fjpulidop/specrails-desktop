@@ -578,7 +578,7 @@
     "delegateHint": "L’agent rédige la spec à partir de cet intent pour que vous la relisiez, puis un rail la construit.",
     "delegateReply": "Rédige la spec à partir de cet intent pour que je la relise.",
     "inIntent": "Cette mission explore sur sa branche Intent. Continuez dans la barre d’exécution.",
-    "answerHint": "Répondez dans le chat ; l’agent met cette carte à jour.",
+    "answerHint": "Répondez ici ; envoyez toutes vos réponses ensemble.",
     "answer": "Réponse",
     "open": "Ouverte",
     "readingConfirmed": "Lecture confirmée",
@@ -587,7 +587,15 @@
     "more": "+{{count}} de plus",
     "openCount_one": "{{count}} ouverte",
     "openCount_other": "{{count}} ouvertes",
-    "pickDescription": "Envoie cette lecture comme votre réponse"
+    "pickDescription": "Envoie cette lecture comme votre réponse",
+    "answerHere": "Répondre ici",
+    "answerPlaceholder": "Votre réponse…",
+    "answerKeys": "Entrée pour garder et passer à la suivante · Maj+Entrée pour une nouvelle ligne · Échap pour fermer",
+    "answered": "Répondue",
+    "yourAnswer": "Votre réponse",
+    "clearAnswers": "Effacer",
+    "sendAnswers_one": "Envoyer la réponse",
+    "sendAnswers_other": "Envoyer {{count}} réponses"
   },
   "problemFrame": {
     "heading": "Cadrage",
