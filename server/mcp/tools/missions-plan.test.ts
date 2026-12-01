@@ -30,12 +30,14 @@ describe('specrails_missions plan (in-app agents)', () => {
   it('paces the agent: names the next step, and flags steps closed all at once', async () => {
     open.plan = null
     const first = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'in_progress' }, { content: 'Fix', status: 'pending' }, { content: 'Test', status: 'pending' }] }))
-    expect(first).toContain('Next: call plan again marking \\"Read\\" in_progress')
+    expect(first).toContain('Next: mark \\"Read\\" completed the moment it is done')
     open.plan = { title: null, steps: [{ content: 'Read', status: 'in_progress' }, { content: 'Fix', status: 'pending' }, { content: 'Test', status: 'pending' }] }
     const jump = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'completed' }, { content: 'Test', status: 'completed' }] }))
     expect(jump).toContain('3 steps closed in one call')
     const one = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'in_progress' }, { content: 'Test', status: 'pending' }] }))
     expect(one).not.toContain('closed in one call')
-    expect(one).toContain('marking \\"Fix\\" in_progress')
+    expect(one).toContain('mark \\"Fix\\" completed the moment it is done; mark the last step completed before your final reply')
+    const fresh = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'pending' }] }))
+    expect(fresh).toContain('mark \\"Fix\\" in_progress right before its first tool call')
   })
 })

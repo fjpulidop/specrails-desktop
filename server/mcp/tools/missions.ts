@@ -120,12 +120,13 @@ export function missionsTools(): McpToolSpec[] {
           const doneCount = plan.steps.filter((step) => step.status === 'completed').length
           const next = plan.steps.find((step) => step.status !== 'completed')
           const pace = closedAtOnce > 1
-            ? ` ${closedAtOnce} steps closed in one call: the person saw them jump. From now on call plan as each step starts (in_progress) and again the moment it ends (completed), one step at a time, even for quick steps.`
-            : next
-              ? ` Next: call plan again marking "${next.content}" in_progress right before you start it, and completed the moment it is done.`
-              : ''
+            ? ` ${closedAtOnce} steps closed in one call: the person saw them jump. From now on do one step at a time (never batch tool calls of different steps in one message) and call plan as each step starts (in_progress) and the moment it ends (completed), even for quick steps.`
+            : ''
+          const nextHint = next
+            ? ` Next: mark "${next.content}" ${next.status === 'in_progress' ? 'completed the moment it is done' : 'in_progress right before its first tool call, and completed the moment it is done'}; mark the last step completed before your final reply.`
+            : ''
           return toolResponse({ ok: true, steps: plan.steps.length, completed: doneCount }, {
-            summary: `Plan shown in the mission: ${doneCount}/${plan.steps.length} done.${pace}`,
+            summary: `Plan shown in the mission: ${doneCount}/${plan.steps.length} done.${pace}${nextHint}`,
           })
         }
         case 'list':
