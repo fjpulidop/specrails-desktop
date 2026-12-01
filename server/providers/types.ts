@@ -100,7 +100,8 @@ export interface SpawnOptions {
 
 export type AdapterEvent =
   | { kind: 'text-delta'; text: string }
-  | { kind: 'tool-use'; name: string; inputPreview: string; toolUseId?: string }
+  /** `input`: the full tool input, when the adapter has it (todo tools read it; previews are cut at 200 chars). */
+  | { kind: 'tool-use'; name: string; inputPreview: string; input?: unknown; toolUseId?: string }
   // A tool call's result frame (claude `user`-role `tool_result` blocks).
   // `toolUseId` correlates back to the originating tool-use; `outputPreview`
   // is a bounded text projection for activity surfaces, never the full blob.

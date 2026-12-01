@@ -9,7 +9,7 @@ vi.mock('./agent-chat-registry', () => ({
   }),
 }))
 
-import { isTodoTool, latestMissionPlan, normalizePlan, planFromTodoWrite, publishMissionPlan } from './mission-plan'
+import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, normalizePlan, planFromTodoCall, planFromTodoWrite, publishMissionPlan } from './mission-plan'
 
 beforeEach(() => { rows.clear() })
 
@@ -59,5 +59,44 @@ describe('mission plan', () => {
     addAgentMessage(db, { conversationId: conversation.id, role: 'system', content: JSON.stringify({ kind: 'other' }) })
     addAgentMessage(db, { conversationId: conversation.id, role: 'system', content: JSON.stringify({ kind: 'mission-plan', title: null, steps: [{ content: 'B', status: 'in_progress' }], source: 'todo-tool', at: '2' }) })
     expect(latestMissionPlan(db, conversation.id)).toEqual({ kind: 'mission-plan', title: null, steps: [{ content: 'B', status: 'in_progress' }], source: 'todo-tool', at: '2' })
+  })
+
+  it('reads Codex update_plan as a whole-list todo tool', () => {
+    expect(isTodoTool('update_plan')).toBe(true)
+    expect(planFromTodoWrite({ explanation: 'x', plan: [{ step: 'Read', status: 'completed' }, { step: 'Fix', status: 'inProgress' }] })).toEqual({ title: null, steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'in_progress' }] })
+  })
+
+  it("folds Claude's task list call by call, so each step moves as the agent works", () => {
+    const id = `tasks-${Math.random()}`
+    const statuses = (plan: ReturnType<typeof planFromTodoCall>) => plan?.steps.map((step) => `${step.content}:${step.status}`)
+    expect(isTodoTool('TaskCreate') && isTodoTool('TaskUpdate')).toBe(true)
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TaskCreate', toolUseId: 'a', input: { subject: 'Board', description: 'grid' } }))).toEqual(['Board:pending'])
+    // The same call seen twice (Core projector + re-emitted event) is applied once.
+    expect(planFromTodoCall(id, { phase: 'started', name: 'TaskCreate', toolUseId: 'a', input: JSON.stringify({ subject: 'Board' }) })).toBeNull()
+    // Its result names the real id the agent's updates use.
+    planFromTodoCall(id, { phase: 'completed', name: 'TaskCreate', toolUseId: 'a', output: 'Task #4 created successfully: Board' })
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TaskCreate', toolUseId: 'b', input: { subject: 'Pieces' } }))).toEqual(['Board:pending', 'Pieces:pending'])
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TaskUpdate', toolUseId: 'c', input: { taskId: '4', status: 'in_progress' } }))).toEqual(['Board:in_progress', 'Pieces:pending'])
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TaskUpdate', toolUseId: 'd', input: { taskId: '4', status: 'completed' } }))).toEqual(['Board:completed', 'Pieces:pending'])
+    // Unknown task: nothing to change.
+    expect(planFromTodoCall(id, { phase: 'started', name: 'TaskUpdate', toolUseId: 'e', input: { taskId: '99', status: 'completed' } })).toBeNull()
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TaskUpdate', toolUseId: 'f', input: { taskId: '5', status: 'completed' } }))).toEqual(['Board:completed', 'Pieces:completed'])
+    // A create after a finished list starts a new plan; deleted removes a task.
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TaskCreate', toolUseId: 'g', input: { subject: 'Score' } }))).toEqual(['Score:pending'])
+    planFromTodoCall(id, { phase: 'started', name: 'TaskCreate', toolUseId: 'h', input: { subject: 'Sound' } })
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TaskUpdate', toolUseId: 'i', input: { taskId: 6, status: 'deleted' } }))).toEqual(['Sound:pending'])
+    // Whole-list tools still replace the plan on start only.
+    expect(planFromTodoCall(id, { phase: 'completed', name: 'TodoWrite', toolUseId: 'j', output: 'ok' })).toBeNull()
+    expect(statuses(planFromTodoCall(id, { phase: 'started', name: 'TodoWrite', toolUseId: 'j', input: { todos: [{ content: 'X', status: 'pending' }] } }))).toEqual(['X:pending'])
+  })
+
+  it('tells the agent the open plan at the start of a turn, nothing once finished', () => {
+    const step = (content: string, status: 'pending' | 'in_progress' | 'completed') => ({ content, status })
+    expect(missionPlanNote('note-1')).toBe('')
+    publishMissionPlan('note-1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'in_progress'), step('Docs', 'pending')] }, 'todo-tool')
+    expect(currentMissionPlan('note-1')?.steps).toHaveLength(3)
+    expect(missionPlanNote('note-1')).toContain('[x] Form\n[>] Tests\n[ ] Docs')
+    publishMissionPlan('note-1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'completed'), step('Docs', 'completed')] }, 'todo-tool')
+    expect(missionPlanNote('note-1')).toBe('')
   })
 })

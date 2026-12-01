@@ -352,12 +352,20 @@ an active Intent:
   Outside an active Intent, or without confirmation, the ladder applies as before.
 
 **The plan.** The persona's "Your plan" section has the agent keep its plan of
-work visible: Claude's own `TodoWrite` list is read from the turn's tool calls,
-other providers call `specrails_missions` action `plan` (its own mission only).
-The plan is a silent `mission-plan` system row
+work visible and moving step by step (`in_progress` right before a step starts,
+`completed` the moment it ends). The agent's own task list is mirrored live from
+the turn's tool calls (`planFromTodoCall`): Claude's `TaskCreate`/`TaskUpdate`
+(one task per call, folded per mission; the create result names the task id the
+updates use; a create after a finished list starts a new plan), its older
+`TodoWrite`, and Codex's `update_plan` (Core reports `turn/plan/updated` as an
+`update_plan` tool call). Other providers call `specrails_missions` action `plan`
+(its own mission only). A call seen on both the Core projector and the legacy
+event stream is applied once (keyed by tool-use id). Each turn's user message
+carries the still-open plan (`missionPlanNote`), so the agent resumes it as the
+person sees it. The plan is a silent `mission-plan` system row
 (server/modules/missions/runtime/mission-plan.ts) shown in the composer's Plan
 pill (`MissionPlanPill`) and readable with `specrails_missions get` field `plan`
-(OpenSpec change `add-mission-plan`).
+(OpenSpec changes `add-mission-plan`, `mirror-agent-task-lists-in-mission-plan`).
 
 **A mobile app on a device.** When the user asks to run the iOS or Android
 app, the persona's "Running a mobile app on a device" section sends the agent

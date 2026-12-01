@@ -89,7 +89,7 @@ import { FAILURE_BRIEFING_REF_KIND } from './agent-failure-briefing'
 import { buildSessionSeedBlock, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 import { conversationSessionState, listActiveSessionCursors, listSubagents, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
-import { isTodoTool, planFromTodoWrite, publishMissionPlan } from './mission-plan'
+import { isTodoTool, missionPlanNote, planFromTodoCall, publishMissionPlan } from './mission-plan'
 
 export type { AgentContextReference } from './agent-context-resolver'
 
@@ -946,7 +946,7 @@ export class AgentChatManager {
       : ''
     const flowNote = flowTurn
       // The plan reminder rides every Intent turn: in the persona alone, agents skipped it for short changes.
-      ? ` | Intent: worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it) | Plan: if this turn's work has more than one step, show your plan before the first change and update it as each step starts and ends (your todo list, or specrails_missions plan)`
+      ? ` | Intent: worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it) | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_missions plan)`
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
@@ -973,7 +973,10 @@ export class AgentChatManager {
     // the prefix carries no receipt instruction (one model request less per turn).
     // Back to Intent: the review the Intent agent must address rides this user turn once.
     const flowBriefing = flowTurn?.briefing ? `${flowTurn.briefing}\n\n` : ''
-    const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${userWithAttachments}`
+    // The plan still open from earlier turns: the agent resumes it as the person sees it.
+    const openPlan = missionPlanNote(conversationId)
+    const planBlock = openPlan ? `${openPlan}\n\n` : ''
+    const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${planBlock}${userWithAttachments}`
     // The person's instructions (Settings) ride after the core; read per turn so an edit applies next turn.
     const operatorPrompt = buildOperatorSystemPrompt(getMissionAgentInstructions(this._db))
     const basePrompt = flowTurn ? flowTurn.systemPrompt : operatorPrompt
@@ -1365,9 +1368,10 @@ export class AgentChatManager {
                 break
               case 'tool-use':
                 if (ev.toolUseId) legacyToolCalls.set(ev.toolUseId, { name: ev.name, input: ev.inputPreview })
-                // The agent's own todo list is the mission's plan (a preview cut short is skipped).
+                // The agent's own todo list is the mission's plan (a preview cut short is skipped;
+                // a Core turn's full input reaches the session projector, same call applied once).
                 if (isTodoTool(ev.name)) {
-                  const plan = planFromTodoWrite(ev.inputPreview)
+                  const plan = planFromTodoCall(conversationId, { phase: 'started', name: ev.name, toolUseId: ev.toolUseId ?? null, input: ev.input ?? ev.inputPreview })
                   if (plan) publishMissionPlan(conversationId, plan, 'todo-tool')
                 }
                 // Core-session turns are audited by the session projector (full
@@ -1390,6 +1394,10 @@ export class AgentChatManager {
                 }
                 break
               case 'tool-result':
+                // A task the agent created gets its id here ("Task #7 created successfully").
+                if (ev.toolUseId && isTodoTool(legacyToolCalls.get(ev.toolUseId)?.name ?? '')) {
+                  planFromTodoCall(conversationId, { phase: 'completed', name: legacyToolCalls.get(ev.toolUseId)!.name, toolUseId: ev.toolUseId, output: ev.outputPreview })
+                }
                 // A call the in-turn policy hook denied (agent-policy): audit it
                 // and show it in the mission as a system row. Core-session turns
                 // are handled by the session projector.

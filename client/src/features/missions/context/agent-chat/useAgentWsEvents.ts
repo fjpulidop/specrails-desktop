@@ -321,9 +321,10 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         // and broadcast it; append it to the ACTIVE thread so the failure
         // marker appears live (background threads rehydrate on select).
         // pr-ci-loop: the CI offer is informational — never an unread/attention mark.
-        // A session renewal marker is the person's own action — never an unread mark either.
+        // A session renewal marker is the person's own action — never an unread mark either,
+        // nor a plan step moving (the Plan pill shows it; it is not a message to read).
         const rowKind = (msg as { kind?: unknown }).kind
-        if (rowKind !== 'pr-ci-offer' && rowKind !== 'session-summary') markUnread(convId)
+        if (rowKind !== 'pr-ci-offer' && rowKind !== 'session-summary' && rowKind !== 'mission-plan') markUnread(convId)
         if (isActive) {
           const { type: _t, conversationId: _c, messageId, timestamp, ...row } = msg as unknown as { type: string; conversationId: string; messageId: string; timestamp: string } & Record<string, unknown>
           if (typeof messageId === 'string') {
