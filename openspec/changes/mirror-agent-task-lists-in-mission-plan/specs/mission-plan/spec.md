@@ -22,6 +22,13 @@ The Intent persona and each Intent turn SHALL ask the agent to mark a step in pr
 - **WHEN** the person sends a message while the mission's plan has a step in progress
 - **THEN** the agent's turn includes that plan with the step marked in progress
 
+### Requirement: Plan pacing outside Intent
+Each mission turn outside Intent SHALL ask the agent, when its work has several steps, to call `specrails_missions plan` before the first step and again as each step starts and ends, one step at a time. The plan action's reply SHALL name the next step to mark in progress, and SHALL say so when one call closed more than one step at once.
+
+#### Scenario: Steps closed all at once
+- **WHEN** a mission agent's plan has one step in progress and three pending, and it reports all four completed in one call
+- **THEN** the plan action's reply tells it that the person saw several steps jump and to update the plan one step at a time from then on
+
 ### Requirement: Plan updates are not unread messages
 A plan update SHALL NOT mark its mission unread.
 

@@ -950,6 +950,8 @@ export class AgentChatManager {
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
+    // Outside Intent the plan comes from specrails_missions plan: agents marked the first step and then all at once.
+    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_missions plan before the first one, then again as each step starts (in_progress) and the moment it ends (completed), one step at a time, never all at the end'
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
@@ -959,7 +961,7 @@ export class AgentChatManager {
       : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
     // The intent card follows the app's language; spec content stays English.
     const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
-    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${repoAccessNote}${languageNote}${surfaceNote}`
+    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${repoAccessNote}${languageNote}${surfaceNote}`
     const contextPrefix = conversation.pinned_project_id
       ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.]`
       : `[No project pinned (Home) | ${turnSettings}]`

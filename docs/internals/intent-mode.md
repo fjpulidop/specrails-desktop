@@ -365,7 +365,10 @@ unfinished step in progress). Other providers call `specrails_missions` action `
 (its own mission only). A call seen on both the Core projector and the legacy
 event stream is applied once (keyed by tool-use id). Each turn's user message
 carries the still-open plan (`missionPlanNote`), so the agent resumes it as the
-person sees it. The plan is a silent `mission-plan` system row
+person sees it. Outside Intent (no native task list: mission agents work
+through Specrails MCP tools) each turn asks for `specrails_missions plan` before
+the first step and again as each step starts and ends; the action's reply names
+the next step and says when one call closed several steps at once. The plan is a silent `mission-plan` system row
 (server/modules/missions/runtime/mission-plan.ts) shown in the composer's Plan
 pill (`MissionPlanPill`) and readable with `specrails_missions get` field `plan`
 (OpenSpec changes `add-mission-plan`, `mirror-agent-task-lists-in-mission-plan`).

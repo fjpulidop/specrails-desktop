@@ -9,6 +9,7 @@
 ## 2. Agent guidance
 
 - [x] 2.1 Persona and Intent turn note: one step at a time, prefer the own task list
+- [x] 2.3 Plain missions: plan pacing turn note; plan action reply names the next step and flags steps closed at once
 - [x] 2.2 Open plan rides each turn's user message (`missionPlanNote`)
 
 ## 3. Client

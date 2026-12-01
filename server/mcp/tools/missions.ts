@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { McpToolContext, McpToolSpec } from './types'
 import { apiCall } from './types'
 import { McpToolError, toolResponse, type NextCall } from './envelope'
-import { normalizePlan, publishMissionPlan } from '../../modules/missions/runtime/mission-plan'
+import { currentMissionPlan, normalizePlan, publishMissionPlan } from '../../modules/missions/runtime/mission-plan'
 
 /**
  * `specrails_missions`: the Agent/Mission mode conversations, for MCP clients.
@@ -111,10 +111,21 @@ export function missionsTools(): McpToolSpec[] {
           if (!ctx.firstPartyAgent || !ctx.originConversationId) throw new Error('plan is for an in-app agent: it shows the plan in its own mission.')
           const plan = normalizePlan({ title: args.title, steps: args.steps })
           if (!plan) throw new Error('plan needs steps: [{ content, status: pending | in_progress | completed }].')
+          // Before publishing: how many steps this call closes at once (the person saw them jump).
+          const before = currentMissionPlan(ctx.originConversationId)
+          const closedAtOnce = before
+            ? plan.steps.filter((step) => step.status === 'completed' && before.steps.some((prior) => prior.content.toLowerCase() === step.content.toLowerCase() && prior.status !== 'completed')).length
+            : 0
           if (!publishMissionPlan(ctx.originConversationId, plan, 'specrails')) throw new Error('The plan could not be shown in the mission.')
           const doneCount = plan.steps.filter((step) => step.status === 'completed').length
+          const next = plan.steps.find((step) => step.status !== 'completed')
+          const pace = closedAtOnce > 1
+            ? ` ${closedAtOnce} steps closed in one call: the person saw them jump. From now on call plan as each step starts (in_progress) and again the moment it ends (completed), one step at a time, even for quick steps.`
+            : next
+              ? ` Next: call plan again marking "${next.content}" in_progress right before you start it, and completed the moment it is done.`
+              : ''
           return toolResponse({ ok: true, steps: plan.steps.length, completed: doneCount }, {
-            summary: `Plan shown in the mission: ${doneCount}/${plan.steps.length} done. Call plan again with the full list whenever a step starts or finishes.`,
+            summary: `Plan shown in the mission: ${doneCount}/${plan.steps.length} done.${pace}`,
           })
         }
         case 'list':
