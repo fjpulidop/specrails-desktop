@@ -357,8 +357,11 @@ work visible and moving step by step (`in_progress` right before a step starts,
 the turn's tool calls (`planFromTodoCall`): Claude's `TaskCreate`/`TaskUpdate`
 (one task per call, folded per mission; the create result names the task id the
 updates use; a create after a finished list starts a new plan), its older
-`TodoWrite`, and Codex's `update_plan` (Core reports `turn/plan/updated` as an
-`update_plan` tool call). Other providers call `specrails_missions` action `plan`
+`TodoWrite`, and Codex's `update_plan` on each of its paths: Core sessions and
+the Desktop app-server session (`codex-live-session.ts`) report
+`turn/plan/updated` as an `update_plan` tool call; `codex exec --json` reports
+its `todo_list` item (started / updated / completed, done or not, the first
+unfinished step in progress). Other providers call `specrails_missions` action `plan`
 (its own mission only). A call seen on both the Core projector and the legacy
 event stream is applied once (keyed by tool-use id). Each turn's user message
 carries the still-open plan (`missionPlanNote`), so the agent resumes it as the

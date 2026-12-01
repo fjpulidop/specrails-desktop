@@ -245,6 +245,26 @@ function parseCodexStreamLine(line: string): AdapterEvent | null {
     return { kind: 'error', message: msg ?? 'codex error' }
   }
 
+  // The agent's own plan (`todo_list` item, started → updated → completed): the
+  // mission plan mirrors it as Codex's `update_plan`. exec reports only done /
+  // not done, so the first unfinished step is the one in progress.
+  if (type === 'item.started' || type === 'item.updated' || type === 'item.completed') {
+    const item = parsed.item as { id?: unknown; type?: string; items?: unknown } | undefined
+    if (item?.type === 'todo_list' && Array.isArray(item.items)) {
+      let current = false
+      const plan = item.items.flatMap((entry) => {
+        const todo = entry && typeof entry === 'object' ? entry as { text?: unknown; completed?: unknown } : null
+        if (!todo || typeof todo.text !== 'string') return []
+        const done = todo.completed === true
+        const status = done ? 'completed' : current ? 'pending' : 'in_progress'
+        if (!done) current = true
+        return [{ step: todo.text, status }]
+      })
+      const input = { plan }
+      return { kind: 'tool-use', name: 'update_plan', inputPreview: JSON.stringify(input).slice(0, 200), input, ...(typeof item.id === 'string' ? { toolUseId: item.id } : {}) }
+    }
+  }
+
   if (type === 'item.completed') {
     const item = parsed.item as { type?: string; text?: string; name?: unknown; arguments?: unknown; command?: unknown } | undefined
     if (item?.type === 'agent_message') {

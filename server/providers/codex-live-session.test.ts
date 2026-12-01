@@ -293,6 +293,23 @@ describe('native Codex app-server live session', () => {
     expect(result.events.some(event => event.kind === 'error')).toBe(false)
   })
 
+  it('reports plan updates of the active turn as update_plan calls, each with its own id', async () => {
+    const test = launch(); await test.ready
+    const plan = [{ step: 'Read', status: 'completed' }, { step: 'Fix', status: 'inProgress' }]
+    test.child.notify('turn/plan/updated', { explanation: 'Fixing now', plan })
+    test.child.notify('turn/plan/updated', { plan })
+    test.child.notify('turn/plan/updated', { turnId: 'other-turn', plan })
+    test.child.notify('turn/plan/updated', {})
+    test.child.complete()
+    const result = await test.done
+    const uses = result.events.filter(event => event.kind === 'tool-use')
+    expect(uses).toEqual([
+      expect.objectContaining({ name: 'update_plan', toolUseId: 'plan:turn-1:1', input: { plan, explanation: 'Fixing now' } }),
+      expect.objectContaining({ name: 'update_plan', toolUseId: 'plan:turn-1:2', input: { plan } }),
+    ])
+    expect(result.events.filter(event => event.kind === 'tool-result')).toHaveLength(2)
+  })
+
   it('preserves a terminal failure even if app-server exits zero', async () => {
     const test = launch(); await test.ready
     test.child.complete('failed', { error: { message: 'usage limit reached' } })

@@ -304,6 +304,15 @@ describe('codexAdapter.parseStreamLine — fixture-based', () => {
     }
   })
 
+  it('reads the todo_list item as the update_plan plan, at every stage, first unfinished step in progress', () => {
+    for (const type of ['item.started', 'item.updated', 'item.completed']) {
+      const ev = codexAdapter.parseStreamLine(JSON.stringify({ type, item: { id: 'item_3', type: 'todo_list', items: [{ text: 'Read', completed: true }, { text: 'Fix', completed: false }, { text: 'Test', completed: false }] } }))
+      expect(ev).toMatchObject({ kind: 'tool-use', name: 'update_plan', toolUseId: 'item_3', input: { plan: [{ step: 'Read', status: 'completed' }, { step: 'Fix', status: 'in_progress' }, { step: 'Test', status: 'pending' }] } })
+    }
+    // Other started/updated items stay untouched.
+    expect(codexAdapter.parseStreamLine('{"type":"item.started","item":{"id":"i","type":"command_execution","command":"ls"}}')?.kind).toBe('other')
+  })
+
   it('parses item.completed agent_message as text-delta', () => {
     const ev = codexAdapter.parseStreamLine(
       '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"hi"}}',

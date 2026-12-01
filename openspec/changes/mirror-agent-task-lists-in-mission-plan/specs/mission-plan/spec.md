@@ -9,7 +9,7 @@ The mission plan SHALL follow the agent's own task list call by call. Claude's `
 
 #### Scenario: Codex plan updates
 - **WHEN** a Codex agent updates its plan with the first step completed and the second in progress
-- **THEN** Core reports an `update_plan` tool call and the mission's plan shows those states
+- **THEN** an `update_plan` tool call is reported (Core session, Desktop app-server session or `codex exec` todo list alike) and the mission's plan shows those states
 
 #### Scenario: The same call twice
 - **WHEN** a Core turn's task creation arrives through both the session projector and the turn's event stream

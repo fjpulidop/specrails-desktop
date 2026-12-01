@@ -225,6 +225,7 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
       },
     }
 
+    let planUpdates = 0
     const item = (value: unknown, completed: boolean) => {
       const entry = object(value), id = string(entry.id), type = string(entry.type)
       if (!id || completedItems.has(id)) return
@@ -279,7 +280,14 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
         const id = string(params.itemId), delta = string(params.delta)
         if (id && delta && !completedItems.has(id)) { messages.set(id, (messages.get(id) ?? '') + delta); emit({ kind: 'text-delta', text: delta }) }
       } else if (method === 'item/started' || method === 'item/completed') item(params.item, method === 'item/completed')
-      else if (method === 'error') {
+      else if (method === 'turn/plan/updated') {
+        // The agent's own plan, reported as the `update_plan` call it is: the mission plan mirrors it live.
+        if (!Array.isArray(params.plan)) return
+        const toolUseId = `plan:${turnId}:${++planUpdates}`
+        const input = { plan: params.plan, ...(string(params.explanation) ? { explanation: string(params.explanation) } : {}) }
+        emit({ kind: 'tool-use', toolUseId, name: 'update_plan', inputPreview: preview(input, 1000), input })
+        emit({ kind: 'tool-result', toolUseId, outputPreview: 'Plan updated' })
+      } else if (method === 'error') {
         const error = string(object(params.error).message) || 'Codex reported an error.'
         if (params.willRetry === true) emit({ kind: 'other', type: 'codex.retrying', raw: { message: error } })
         else emit({ kind: 'error', message: error })

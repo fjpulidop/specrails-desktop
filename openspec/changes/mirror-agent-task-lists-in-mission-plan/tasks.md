@@ -3,6 +3,7 @@
 - [x] 1.1 Fold Claude TaskCreate/TaskUpdate into the plan (`planFromTodoCall`), deduped by tool-use id
 - [x] 1.2 Read Codex `update_plan` (`plan` key) as a whole-list tool
 - [x] 1.3 Core: report `turn/plan/updated` as an `update_plan` tool call
+- [x] 1.5 Desktop Codex app-server session (`turn/plan/updated`) and `codex exec` (`todo_list` item) report `update_plan`
 - [x] 1.4 Legacy Claude stream: full tool input on `tool-use`; create result on `tool-result`
 
 ## 2. Agent guidance
