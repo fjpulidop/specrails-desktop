@@ -130,6 +130,18 @@ describe('add / clone / provision / install', () => {
     expect(allowed.envelope.data).toEqual({ path: '/tmp/clones/lib' })
   })
 
+  it('[spec:mission-workspace-plan] create_repository creates an empty repository in the clone folder and registers it', async () => {
+    desktop.on('GET', '/settings', (_req: Req, res: Res) => { res.json({ agentCloneRoot: '/home/me/repos' }) })
+    desktop.on('POST', '/repositories/create', (req: Req, res: Res) => { res.status(201).json({ path: req.body.destination }) })
+    desktop.on('POST', '/projects', (req: Req, res: Res) => { res.status(201).json({ project: { id: 'p9', slug: 'snake', name: req.body.name, path: req.body.path } }) })
+    const { envelope } = await projects({ action: 'create_repository', name: 'snake' })
+    expect(envelope.data).toMatchObject({ path: '/home/me/repos/snake', project: { ref: 'project:snake', id: 'p9' } })
+    expect(posts()).toEqual([['POST', '/repositories/create', { destination: '/home/me/repos/snake', name: 'snake' }], ['POST', '/projects', { path: '/home/me/repos/snake', name: 'snake' }]])
+    const only = await projects({ action: 'create_repository', path: '/tmp/new/app', options: { register: false } })
+    expect(only.envelope.data).toEqual({ path: '/tmp/new/app' })
+    expect((await projects({ action: 'create_repository' })).envelope.error.code).toBe('invalid_input')
+  })
+
   it('clone clones then registers; register:false only clones; a destination is required', async () => {
     desktop.on('POST', '/repositories/clone', (req: Req, res: Res) => { res.status(201).json({ path: req.body.destination }) })
     desktop.on('POST', '/projects', (req: Req, res: Res) => { res.status(201).json({ project: { id: 'p8', slug: 'repo', name: 'repo', path: req.body.path } }) })

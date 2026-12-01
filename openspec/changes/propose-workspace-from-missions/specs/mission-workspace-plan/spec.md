@@ -62,3 +62,23 @@ The Add project chooser SHALL offer to talk the project through in a mission. Ch
 #### Scenario: Start
 - **WHEN** the person chooses Talk it through in a mission
 - **THEN** a Home mission opens with the agent's invitation, and no agent turn is spent until the person replies
+
+### Requirement: Everything through the Specrails MCP
+Every part of this capability SHALL be usable from an MCP client (Claude CLI, Codex CLI) without the app:
+
+- a mission's workspace plan SHALL appear among its cards and offers;
+- `card_decide` SHALL approve it (with the person's choices and a confirmation that previews what each repository will do) or dismiss it;
+- `specrails_projects` SHALL search GitHub, clone, and create a new repository;
+- a mission SHALL be creatable with the workspace invitation.
+
+#### Scenario: Approve from an MCP client
+- **WHEN** an MCP client calls `card_decide` with `approve` on a pending workspace plan and confirms the preview
+- **THEN** the workspace is set up, the mission is pinned to the project, and the agent's next reply comes back in the same call
+
+#### Scenario: Blocked choice
+- **WHEN** the selected repositories include a blocked one
+- **THEN** `card_decide` answers a conflict naming it, and nothing is set up
+
+#### Scenario: New repository from an MCP client
+- **WHEN** an MCP client calls `specrails_projects(create_repository)` with a name
+- **THEN** an empty repository is created in the clone folder and registered as a project

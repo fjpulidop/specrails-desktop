@@ -531,6 +531,51 @@ async function recordDecision(ctx: V2CallContext, id: string, card: MissionCard,
   await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/messages/${enc(card.messageId)}/intent`, { kind: card.kind, proposalIndex: Number(card.id.split(':').pop()), ...body })
 }
 
+/** The person's choices on a workspace plan (options.include, options.destinations, options.projectName), as the card sends them. */
+function workspaceChoices(args: Row): Row {
+  const options = optionsOf(args)
+  const include = Array.isArray(options.include) ? options.include.filter((value): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0) : undefined
+  const destinations = options.destinations && typeof options.destinations === 'object' && !Array.isArray(options.destinations)
+    ? Object.fromEntries(Object.entries(options.destinations as Row).filter(([, value]) => typeof value === 'string'))
+    : undefined
+  return { ...(include ? { include } : {}), ...(destinations ? { destinations } : {}), ...(str(options.projectName) ? { projectName: str(options.projectName) } : {}) }
+}
+
+const workspacePlanPath = (id: string, card: MissionCard) => `${AGENT}/${enc(id)}/messages/${enc(card.messageId)}/workspace-plan`
+
+/** What approving a workspace plan would do, per repository (the app's own preview). */
+async function workspacePreview(ctx: V2CallContext, id: string, card: MissionCard, args: Row): Promise<Row> {
+  return record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/preview`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) })).preview)
+}
+
+/** Approve: clone/create what is missing, create or extend the project, pin the mission, tell the agent (a turn). */
+async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, ref: Ref, card: MissionCard): Promise<unknown> {
+  const decision = String(args.decision)
+  if (decision === 'dismiss') {
+    await recordDecision(ctx, id, card, { status: 'dismissed' })
+    return result({ mission: ref, card: card.id, decision }, { summary: ctx.v2.t('missions.summary.card_dismissed', { card: card.id, mission: ref }), refs: { mission: ref } })
+  }
+  if (decision !== 'approve') throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.card_decided', { card: card.id, decisions: 'approve, dismiss' }))
+  // Clones can take minutes: the app route holds the request until every clone and registration settled.
+  const applied = record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/apply`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) }, { timeoutMs: 20 * 60_000 })).applied)
+  const projectId = String(applied.projectId)
+  await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, { pinnedProjectId: projectId })
+  const repositories = (Array.isArray(applied.repositories) ? applied.repositories : []).map(record)
+  const list = repositories.map((repository) => ctx.v2.t('missions.reply.workspace_repository', { name: String(repository.name), id: String(repository.repositoryId), path: String(repository.path) })).join('; ')
+  const vars = { project: String(applied.projectName), projectId, repositories: list }
+  const reply = `${ctx.v2.t(applied.created === true ? 'missions.reply.workspace_created' : 'missions.reply.workspace_extended', vars)}${typeof applied.specId === 'number' ? ` ${ctx.v2.t('missions.reply.workspace_spec', { id: applied.specId })}` : ''}`
+  const row = ctx.registry.getProjectRow(projectId)
+  const projectRefValue = row ? formatRef('project', row.slug) : null
+  // The agent continues from the person's reply, exactly as after the card in the app.
+  const sent = await sendMessage(ctx, { ref, message: reply, options: optionsOf(args) }, { skipSelf: true })
+  if (!isV2Result(sent)) return sent
+  return result({ ...(sent.data as Row), workspace: { project: projectRefValue, projectId, created: applied.created === true, repositories: repositories.map((repository) => ({ name: repository.name, repositoryId: repository.repositoryId, path: repository.path, action: repository.action })) } }, {
+    ...sent,
+    summary: `${ctx.v2.t('missions.summary.workspace_ready', { project: String(applied.projectName) })} ${sent.summary ?? ''}`.trim(),
+    refs: { ...(sent.refs ?? {}), mission: ref, ...(projectRefValue ? { project: projectRefValue } : {}) },
+  })
+}
+
 async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref, read, card, row } = await cardOf(ctx, args)
   refuseSelf(ctx, id)
@@ -599,6 +644,7 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
     await recordDecision(ctx, id, card, { status: 'accepted', chosenMode: 'flow', config: { flowId: flow.id, ...(offer.ticketId ? { ticketId: offer.ticketId } : {}) } })
     return intentResult(ctx, { row: project, flowId: flow.id, ref: intentRef(project, flow.id), flow }, flow, 'missions.summary.intent_started')
   }
+  if (card.kind === 'workspace-plan') return decideWorkspacePlan(ctx, args, id, ref, card)
   if (card.kind === 'pr-ci-offer') {
     const project = needRow()
     const rails = `/projects/${enc(project.id)}/rails`
@@ -638,6 +684,22 @@ async function cardPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | n
 async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
   const { id, ref, read, cards, card } = await cardOf(ctx, args)
   const state = missionState(ctx, id, read, cards)
+  if (card.kind === 'workspace-plan') {
+    const preview = await workspacePreview(ctx, id, card, args)
+    const project = record(preview.project)
+    const lines = (Array.isArray(preview.repositories) ? preview.repositories : []).map(record).filter((repository) => repository.selected === true).map((repository) => {
+      const action = record(repository.action)
+      return ctx.v2.t(`missions.preview.workspace_${String(action.kind)}`, { name: String(repository.name), path: String(action.destination ?? action.path ?? ''), reason: String(action.message ?? action.reason ?? '') })
+    })
+    if (preview.canApply !== true) throw new V2ToolError('conflict', `${ctx.v2.t('missions.error.workspace_blocked')} ${lines.join(' ')}`.trim())
+    return {
+      effect: `${ctx.v2.t(project.mode === 'create' ? 'missions.preview.workspace_create' : 'missions.preview.workspace_extend', { project: String(project.name ?? project.projectId ?? ''), mission: ref })} ${lines.join(' ')}`.trim(),
+      refs: [ref],
+      version: `w${shortHash({ state: state.version, choices: workspaceChoices(args) })}`,
+      // Approving also starts the agent's next turn (it continues from the set-up workspace).
+      cost: { forecastUsd: missionForecast(ctx, id), runs: 1 },
+    }
+  }
   const explore = card.kind === 'intent-draft' && String(args.decision) === 'explore'
   const kind = explore ? 'flow-offer' : card.kind === 'options' || card.kind === 'intent-draft' ? 'reply' : card.kind
   return {
@@ -975,16 +1037,17 @@ export const missionsTool = defineTool({
       // Like typing the goal in the app: no confirmation, the reply arrives whole.
       confirm: null,
       maxTokens: CONVERSE_TOKENS,
-      doc: 'New mission. message = what the person wants: it starts working on it now (the mission names itself; title optional). Without message, ask the person its goal in one open question, then send. project pins it (omit for Home); provider, model, effort.',
+      doc: 'New mission. message = what the person wants: it starts working on it now (the mission names itself; title optional). Without message, ask the person its goal in one open question, then send. project pins it (omit for Home); provider, model, effort. options.opening:"workspace" (Home): the mission opens with the agent\'s invitation to find or create the repositories and set the project up (Add project ▸ Talk it through in a mission).',
       preview: (ctx, args) => {
         const pin = args.project !== undefined && args.project !== null && args.project !== 'home' ? ctx.v2.project(args) : null
         return { effect: ctx.v2.t('missions.preview.create_send', { project: pin?.slug ?? 'Home' }), refs: [], version: `c${shortHash({ p: pin?.id ?? null, m: str(args.message) ?? '' })}`, cost: { forecastUsd: newMissionForecast(ctx), runs: 1 } }
       },
       handler: async (ctx, args) => {
         const pin = args.project !== undefined && args.project !== null && args.project !== 'home' ? ctx.v2.project(args) : null
+        const opening = optionsOf(args).opening === 'workspace' ? ctx.v2.t('missions.opening.workspace') : null
         const created = record(record(await apiCall(ctx, 'POST', AGENT, {
           pinnedProjectId: pin?.id ?? null, ...(args.provider ? { provider: args.provider } : {}), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
-          ...(str(args.title) ? { title: str(args.title) } : {}), ...mcpOrigin(ctx),
+          ...(str(args.title) ? { title: str(args.title) } : {}), ...(opening ? { opening: { kind: 'workspace', text: opening } } : {}), ...mcpOrigin(ctx),
         })).conversation)
         const id = String(created.id)
         const ref = missionRef(id)
@@ -999,8 +1062,8 @@ export const missionsTool = defineTool({
           }
           return sent
         }
-        return result({ ref, ...engine, ask: ctx.v2.t('missions.ask.goal') }, {
-          summary: ctx.v2.t('missions.summary.created', { mission: ref }), refs: { mission: ref },
+        return result({ ref, ...engine, ask: opening ?? ctx.v2.t('missions.ask.goal') }, {
+          summary: ctx.v2.t(opening ? 'missions.summary.created_opening' : 'missions.summary.created', { mission: ref }), refs: { mission: ref },
         })
       },
     },
@@ -1201,11 +1264,12 @@ export const missionsTool = defineTool({
     },
     card_decide: {
       tier: (args) => isSpendDecision(args) ? 'ai-spawn' : 'write',
-      confirm: (args) => LAUNCH_DECISIONS.has(String(args.decision)) ? 'costly' : null,
+      // Approving a workspace plan clones from the network and writes folders and a project: external.
+      confirm: (args) => String(args.decision) === 'approve' ? 'external' : LAUNCH_DECISIONS.has(String(args.decision)) ? 'costly' : null,
       maxTokens: CONVERSE_TOKENS,
       required: ['ref', 'cardId', 'decision'],
       choose: { fields: ['decision'], point: cardPoint },
-      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text; intent-draft: restated|alternative|explore (start Intent from it)|delegate; rail-launch: launch|dismiss; flow-offer: intent|implement|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
+      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text; intent-draft: restated|alternative|explore (start Intent from it)|delegate; rail-launch: launch|dismiss; flow-offer: intent|implement|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
       preview: cardPreview,
       handler: decideCard,
     },

@@ -68,15 +68,12 @@ describe('createAppWorkspacePort', () => {
     await expect(port.clone('bad', '/r/x', null)).rejects.toMatchObject({ code: 'clone_destination_exists', status: 409 })
   })
 
-  it('creates a new repository with a first commit, never over an existing folder', async () => {
-    const port = createAppWorkspacePort({ desktopDb: initDesktopDb(':memory:'), listProjects: () => [], api: api(() => ({ status: 200, body: {} })), access })
-    const target = path.join(tmp, 'nested', 'my-app')
-    await expect(port.createRepository(target, 'my-app')).resolves.toBe(target)
-    expect(fs.readFileSync(path.join(target, 'README.md'), 'utf8')).toBe('# my-app\n')
-    expect(execFileSync('git', ['-C', target, 'rev-parse', '--abbrev-ref', 'HEAD']).toString().trim()).toBe('main')
-    expect(execFileSync('git', ['-C', target, 'log', '--format=%s']).toString().trim()).toBe('Initial commit')
-    await expect(port.createRepository(target, 'my-app')).rejects.toMatchObject({ code: 'destination_exists' })
-    await expect(port.createRepository('/etc/specrails-test', 'x')).rejects.toMatchObject({ code: 'invalid_destination' })
+  it('creates a new repository through the app route', async () => {
+    const client = api((_m, _p, body) => (body as { name: string }).name === 'taken' ? { status: 409, body: { error: 'The destination already exists.', code: 'destination_exists' } } : { status: 201, body: { path: '/r/my-app' } })
+    const port = createAppWorkspacePort({ desktopDb: initDesktopDb(':memory:'), listProjects: () => [], api: client, access })
+    await expect(port.createRepository('/r/my-app', 'my-app')).resolves.toBe('/r/my-app')
+    expect(client.calls[0]).toEqual(['POST', '/repositories/create', { destination: '/r/my-app', name: 'my-app' }])
+    await expect(port.createRepository('/r/taken', 'taken')).rejects.toMatchObject({ code: 'destination_exists', status: 409 })
   })
 
   it('adds a membership', async () => {

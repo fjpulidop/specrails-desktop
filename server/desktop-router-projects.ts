@@ -8,6 +8,7 @@
  * paths) and deterministic slug allocation.
  */
 import type { Router } from 'express'
+import { createEmptyGitRepository } from './local-repository'
 import { isPathSafe } from './util/path-safety'
 import { randomUUID } from 'crypto'
 import path from 'path'
@@ -177,6 +178,16 @@ export function registerProjectRoutes(router: Router, deps: {
       if (err instanceof RepositoryValidationError) res.status(err.status).json({ error: err.message, code: err.code })
       else res.status(500).json({ error: 'Could not clone repository' })
     } finally { res.off('close', abort) }
+  })
+
+  // POST /api/repositories/create — a brand-new local Git repository (main, README, first commit), not registered.
+  router.post('/repositories/create', async (req, res) => {
+    try {
+      res.status(201).json({ path: await createEmptyGitRepository(req.body ?? {}) })
+    } catch (err) {
+      if (err instanceof RepositoryValidationError) res.status(err.status).json({ error: err.message, code: err.code })
+      else res.status(500).json({ error: 'Could not create the repository' })
+    }
   })
 
   router.post('/projects', async (req, res) => {

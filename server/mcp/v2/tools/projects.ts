@@ -319,6 +319,32 @@ export const projectsTool = defineTool({
         })
       },
     },
+    create_repository: {
+      tier: 'write',
+      doc: 'A brand-new empty Git repository (main, README, first commit) at path (or options.destination; default <clone folder>/<name>); then registers it as a project (options.register: false to skip), name and options of add apply. Never over an existing folder.',
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const name = str(args.name)
+        const settings = record(await apiCall(ctx, 'GET', '/settings'))
+        const destination = str(options.destination) ?? str(args.path) ?? (name && typeof settings.agentCloneRoot === 'string' ? `${settings.agentCloneRoot.replace(/[\\/]+$/, '')}/${name}` : null)
+        if (!destination) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.no_new_destination'))
+        const created = record(await apiCall(ctx, 'POST', '/repositories/create', { destination, ...(name ? { name } : {}) }))
+        const path = String(created.path)
+        if (options.register === false) return result({ path }, { summary: ctx.v2.t('projects.summary.repository_created', { path }) })
+        const body: Row = { path }
+        if (name) body.name = name
+        const providers = strings(options.providers)
+        if (providers?.length) body.providers = providers
+        const response = record(await apiCall(ctx, 'POST', '/projects', body))
+        const project = record(response.project)
+        const slug = String(project.slug ?? '')
+        if (options.select === true && typeof project.id === 'string') ctx.sessionState.activeProjectId = project.id
+        return result({ path, project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name } }, {
+          summary: ctx.v2.t('projects.summary.repository_created_added', { path, slug }),
+          refs: { project: formatRef('project', slug) },
+        })
+      },
+    },
     provision: {
       tier: 'ai-spawn',
       confirm: 'costly',

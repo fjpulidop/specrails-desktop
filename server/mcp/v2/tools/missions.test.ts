@@ -28,6 +28,10 @@ import { registerIntentHttp } from '../../../modules/intent/adapters/http'
 import { IntentTransitionError, transition, type IntentService, type IntentSession } from '../../../modules/intent'
 import { addAgentMessage, createAgentConversation, getAgentConversation, setMissionDefaultTierLevel } from '../../../modules/agents/runtime/agent-store'
 import { recordAgentInvocation } from '../../../desktop-db'
+import { createWorkspacePlanRouter } from '../../../modules/workspace-setup/adapters/http'
+import { extractWorkspacePlanBlocks } from '../../../modules/workspace-setup/domain'
+import type { WorkspaceSetup } from '../../../modules/workspace-setup/application'
+import { getAgentMessage, setAgentMessageIntent } from '../../../modules/agents/runtime/agent-store'
 import { coerceRailLaunch, openLimit, parseOptions, projectCards, projectIntentState } from '../projectors/mission-state'
 
 // End to end: the MCP tool → loopback HTTP → the real /api/agent router and the
@@ -127,6 +131,28 @@ function fakeIntent(): IntentService {
   } as unknown as IntentService
 }
 
+let workspaceCalls: Array<{ action: 'preview' | 'apply'; selection: Row; cloneIds?: Row }> = []
+
+/** The workspace setup as the app answers it: one clone, then a project p1. */
+function fakeWorkspaceSetup(): WorkspaceSetup {
+  const preview = (selection: Row) => ({
+    project: { mode: 'create' as const, name: String(selection.projectName ?? 'Checkout') },
+    repositories: [
+      { index: 0, name: 'checkout-web', url: 'acme/checkout-web', path: null, create: false, why: 'UI', destination: '/r/checkout-web', action: { kind: 'clone' as const, destination: '/r/checkout-web' }, selected: true },
+      { index: 1, name: 'lib', url: 'someone/lib', path: null, create: false, why: null, destination: '/r/lib', action: { kind: 'blocked' as const, reason: 'public_repository_blocked' as const, message: 'blocked' }, selected: Array.isArray(selection.include) ? (selection.include as number[]).includes(1) : true },
+    ],
+    specId: null, cloneRoot: '/r',
+    canApply: Array.isArray(selection.include) && !(selection.include as number[]).includes(1),
+  })
+  return {
+    preview: async (_plan, selection = {}) => { workspaceCalls.push({ action: 'preview', selection: selection as Row }); return preview(selection as Row) },
+    apply: async (_plan, selection, cloneIds) => {
+      workspaceCalls.push({ action: 'apply', selection: selection as Row, cloneIds: cloneIds as Row })
+      return { projectId: 'p1', projectName: 'Checkout', created: true, specId: null, repositories: [{ index: 0, name: 'checkout-web', path: '/r/checkout-web', repositoryId: 'r1', action: 'clone' }] }
+    },
+  }
+}
+
 function stubProjectRoutes(): Router {
   const router = Router()
   const log = (req: express.Request) => routeLog.push({ method: req.method, path: req.path, body: req.body ?? {} })
@@ -161,6 +187,13 @@ beforeEach(async () => {
   h = createHarness()
   const app = express()
   app.use(express.json())
+  workspaceCalls = []
+  app.use('/api/agent', createWorkspacePlanRouter({
+    setup: fakeWorkspaceSetup(),
+    message: (conversationId, messageId) => { const m = getAgentMessage(h.db, messageId); return m && m.conversation_id === conversationId ? { role: m.role, content: m.content, intents: m.intents } : null },
+    planBlocks: extractWorkspacePlanBlocks,
+    recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(h.db, messageId, { kind: 'workspace-plan', proposalIndex, status: 'accepted', at: 'now', config }).ok,
+  }))
   app.use('/api/agent', createAgentChatRouter({ manager: fakeManager(), desktopDb: h.db }))
   const intent = Router()
   registerIntentHttp(intent, () => fakeIntent())
@@ -826,5 +859,59 @@ describe('mission-state projector', () => {
       expect(offers.includes('discard'), state).toBe(legal({ type: 'discard', now: 'n' }))
       expect(offers.includes('close'), state).toBe(legal({ type: 'close', now: 'n' }))
     }
+  })
+})
+
+describe('specrails_missions: workspace plans', () => {
+  const plan = '```workspace-plan\n{"project":{"mode":"create","name":"Checkout"},"repositories":[{"url":"acme/checkout-web","why":"UI"},{"url":"someone/lib"}]}\n```'
+
+  it('[spec:mission-workspace-plan] projects a pending plan card with approve and dismiss', async () => {
+    const id = mission({ pinnedProjectId: null })
+    say(id, 'assistant', `Here is the workspace.\n${plan}`)
+    const got = (await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })).envelope
+    const card = got.data.cards.find((c: Row) => c.kind === 'workspace-plan')
+    expect(card).toMatchObject({ decisions: ['approve', 'dismiss'], data: { project: { mode: 'create', name: 'Checkout' }, repositories: [{ index: 0, name: 'checkout-web', url: 'acme/checkout-web', why: 'UI' }, { index: 1, name: 'lib' }] } })
+    expect(got.state.offers.map((o: Row) => o.id)).toEqual(expect.arrayContaining([`workspace.${card.id}`, `dismiss.${card.id}`]))
+    expectUntrusted(got, '/data/cards/0/data')
+  })
+
+  it('[spec:mission-workspace-plan] refuses a blocked selection, then approves with a confirmation, pins the mission and tells the agent', async () => {
+    const id = mission({ pinnedProjectId: null })
+    say(id, 'assistant', plan)
+    const card = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'workspace-plan')
+    const blocked = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' })
+    expect(blocked.envelope.error.code).toBe('conflict')
+    expect(blocked.envelope.error.message).toContain('lib is blocked')
+    const args = { action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve', options: { include: [0], projectName: 'Shop' } }
+    const first = await missions(args)
+    expect(first.envelope.error.code, JSON.stringify(first.envelope.error)).toBe('confirmation_required')
+    expect(first.envelope.error.preview.effect).toContain('Clones checkout-web into /r/checkout-web.')
+    const res = await missions({ ...args, confirm: first.envelope.error.confirmToken })
+    expect(res.envelope.ok, JSON.stringify(res.envelope)).toBe(true)
+    expect(res.envelope.data.workspace).toMatchObject({ projectId: 'p1', created: true, repositories: [{ name: 'checkout-web', repositoryId: 'r1' }] })
+    expect(workspaceCalls.at(-1)).toMatchObject({ action: 'apply', selection: { include: [0], projectName: 'Shop' } })
+    expect(getAgentConversation(h.db, id)?.pinned_project_id).toBe('p1')
+    expect(sent.at(-1)?.text).toContain('Workspace ready: created project "Checkout" (projectId p1) with checkout-web (repositoryId r1, /r/checkout-web)')
+  })
+
+  it('dismisses a plan without setting anything up', async () => {
+    const id = mission({ pinnedProjectId: null })
+    say(id, 'assistant', plan)
+    const card = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'workspace-plan')
+    const res = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'dismiss' })
+    expect(res.envelope.ok).toBe(true)
+    expect(workspaceCalls.filter((c) => c.action === 'apply')).toEqual([])
+    const after = (await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })).envelope.data.cards.find((c: Row) => c.id === card.id)
+    expect(after).toMatchObject({ decided: 'dismissed' })
+  })
+
+  it('[spec:mission-workspace-plan] creates a Home mission that opens with the workspace invitation', async () => {
+    const res = await missions({ action: 'create', options: { opening: 'workspace' } })
+    expect(res.envelope.data.ask).toContain('What do you want to achieve?')
+    expect(res.envelope.summary).toContain("created with the agent's invitation")
+    const id = String(res.envelope.data.ref).replace('mission:', '')
+    expect(getAgentConversation(h.db, id)?.pinned_project_id).toBeNull()
+    const messages = (await missions({ action: 'get', ref: res.envelope.data.ref, view: 'detail', fields: ['messages'] })).envelope.data.messageList
+    expect(messages.map((m: Row) => m.role)).toEqual(['assistant'])
   })
 })

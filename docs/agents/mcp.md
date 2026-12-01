@@ -102,7 +102,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_overview` | yes | 4 |
 | `specrails_inbox` | yes | 8 |
 | `specrails_wait` | yes | 2 |
-| `specrails_projects` |  | 17 |
+| `specrails_projects` |  | 18 |
 | `specrails_specs` | yes | 22 |
 | `specrails_blueprint` |  | 17 |
 | `specrails_rails` |  | 9 |
@@ -161,6 +161,7 @@ Projects and setup: list, select the session default, add or clone, provision, r
 | `select` | read | — | Sets the session default project (and the session language with lang). options.clear removes the default. |
 | `add` | write | — | Requires `path`. name; options: providers[], workspacePaths[], repositories[{path,name?,workspacePaths?,integrationBranch?}], select (make it the session default). |
 | `clone` | write | — | Requires `url`. path (or options.destination): new absolute folder; then registers it (options.register: false to skip), name and options of add apply. Answers done inline within options.waitMs (default 20 s, max 45 s); a longer clone answers 202 with ref clone:<id>: follow it with specrails_wait(until, refs:[clone:<id>]). |
+| `create_repository` | write | — | A brand-new empty Git repository (main, README, first commit) at path (or options.destination; default <clone folder>/<name>); then registers it as a project (options.register: false to skip), name and options of add apply. Never over an existing folder. |
 | `provision` | ai-spawn | costly | Quick (offline) setup of every registered provider; options.providers narrows it, options.config writes install-config first (tier forced quick), options.assemble retries the background workspace assembly instead. |
 | `install_status` | read | — |  |
 | `abort_install` | write | — |  |
@@ -295,7 +296,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `search` | read | — | Requires `query`. Full-text search over titles and messages. |
 | `message` | read | — | Requires `ref`. One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters. |
 | `get` | read | — | Requires `ref`. One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). |
-| `create` | per call | — | New mission. message = what the person wants: it starts working on it now (the mission names itself; title optional). Without message, ask the person its goal in one open question, then send. project pins it (omit for Home); provider, model, effort. |
+| `create` | per call | — | New mission. message = what the person wants: it starts working on it now (the mission names itself; title optional). Without message, ask the person its goal in one open question, then send. project pins it (omit for Home); provider, model, effort. options.opening:"workspace" (Home): the mission opens with the agent's invitation to find or create the repositories and set the project up (Add project ▸ Talk it through in a mission). |
 | `send` | ai-spawn | — | Requires `ref`, `message`. Sends the person's message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued (options.deliveryMode queue\|steer\|interrupt). options.attachmentIds, options.queueId (idempotent retry). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply. |
 | `ask` | ai-spawn | — | Requires `ref`, `message`. Side question about the mission (nothing is written to it). options.selection (default: the last reply), options.throughMessageId. |
 | `abort` | write | — | Requires `ref`. Stops the running turn (queued messages stay). |
@@ -316,7 +317,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `detach` | destructive | irreversible | Requires `ref`, `options.attachmentId`. Deletes an attachment file. Always confirmed. |
 | `subagents` | read | — | Requires `ref`. Sub-agents of the mission's Core session; options.subagentId pages its activity (options.after seq, limit). |
 | `subagents_stop` | write | — | Requires `ref`. Stops sub-agents (options.subagentIds; default all of the mission). |
-| `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text; intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; rail-launch: launch\|dismiss; flow-offer: intent\|implement\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
+| `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text; intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; rail-launch: launch\|dismiss; flow-offer: intent\|implement\|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
 | `limit_continue` | per call | per call | Requires `ref`. After a usage limit: continue by itself at the reset (options.at ISO; default the reset time) or cancel (options.at null). |
 | `intent_list` | read | — | Missions in Intent in a project, and whether Intent can run here (availability, missing capabilities). |
 | `intent_start` | ai-spawn | costly | Starts Intent (build in an isolated worktree, then hand off): message = the idea, or options.spec (start from that spec); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects. |

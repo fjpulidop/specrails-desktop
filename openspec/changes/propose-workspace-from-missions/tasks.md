@@ -17,6 +17,12 @@
 - [x] 2b.1 `new: true` plan repositories (`new_repository` action), created with `git init`, a README and a first commit; tests
 - [x] 2b.2 Add project ▸ Talk it through in a mission, and the `opening` message on mission creation; 8 locales; tests
 
+## 2c. MCP parity
+
+- [x] 2c.1 Workspace-plan cards in the v2 mission state, with approve/dismiss offers
+- [x] 2c.2 `card_decide` approve (choices in options, external confirmation with a per-repository preview) and dismiss; pin, then the agent's next turn
+- [x] 2c.3 `specrails_projects(create_repository)` and `POST /api/repositories/create`; `specrails_missions(create)` with `options.opening: "workspace"`; 8 locales; tests
+
 ## 3. Docs and checks
 
 - [x] 3.1 Missions README, source map; typecheck; server, client and architecture checks; verify in the dev app

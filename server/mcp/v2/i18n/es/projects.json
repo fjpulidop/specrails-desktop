@@ -48,5 +48,8 @@
   "summary.github_search_own": "{{count}} repositorios de GitHub de tu cuenta y organizaciones.",
   "summary.github_search_all": "{{count}} repositorios de GitHub.",
   "error.no_query": "github_search necesita options.query.",
-  "error.github_unavailable": "La CLI de GitHub no está instalada o no tiene sesión iniciada en este ordenador (gh auth login)."
+  "error.github_unavailable": "La CLI de GitHub no está instalada o no tiene sesión iniciada en este ordenador (gh auth login).",
+  "summary.repository_created": "Repositorio nuevo creado en {{path}}.",
+  "summary.repository_created_added": "Repositorio nuevo creado en {{path}} y añadido como project:{{slug}}.",
+  "error.no_new_destination": "create_repository necesita path, options.destination o un name (entonces va a la carpeta para clonar)."
 }

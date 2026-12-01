@@ -48,5 +48,8 @@
   "summary.github_search_own": "あなたのアカウントと組織の GitHub リポジトリ {{count}} 件。",
   "summary.github_search_all": "GitHub リポジトリ {{count}} 件。",
   "error.no_query": "github_search には options.query が必要です。",
-  "error.github_unavailable": "このコンピューターに GitHub CLI がインストールされていないか、サインインしていません (gh auth login)。"
+  "error.github_unavailable": "このコンピューターに GitHub CLI がインストールされていないか、サインインしていません (gh auth login)。",
+  "summary.repository_created": "{{path}} に新しいリポジトリを作成しました。",
+  "summary.repository_created_added": "{{path}} に新しいリポジトリを作成し、project:{{slug}} として追加しました。",
+  "error.no_new_destination": "create_repository には path、options.destination、または name が必要です (name の場合はクローン先フォルダーに作成)。"
 }

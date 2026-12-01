@@ -3,6 +3,7 @@ export {
   extractWorkspacePlanBlocks,
   parseWorkspacePlan,
   resolveRepositoryAction,
+  safeFolderName,
   type PlanProject,
   type PlanRepository,
   type PlanSelection,

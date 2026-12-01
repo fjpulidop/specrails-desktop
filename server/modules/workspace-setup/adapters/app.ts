@@ -24,10 +24,6 @@ async function readOrigin(folder: string): Promise<FolderFacts['origin']> {
   }
 }
 
-async function git(cwd: string, args: string[]): Promise<void> {
-  await execFileAsync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd, timeout: 30_000, windowsHide: true })
-}
-
 /** Creates the destination's parent folders (the person approved this destination). */
 async function ensureParent(destination: string): Promise<void> {
   const parent = path.dirname(path.resolve(destination))
@@ -97,25 +93,10 @@ export function createAppWorkspacePort(deps: AppWorkspacePortDeps): WorkspaceSet
     },
 
     async createRepository(destination, name) {
-      const target = path.resolve(destination)
-      if (!isPathSafe(target)) throw new WorkspaceSetupError('invalid_destination', 'Creating repositories in system directories is not allowed.')
-      await ensureParent(target)
-      // Atomic reservation, as for clones: never reuse or overwrite an existing folder.
-      try { await fs.mkdir(target) } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new WorkspaceSetupError('destination_exists', 'The destination folder already exists. Choose another folder.', 409)
-        throw new WorkspaceSetupError('repository_create_failed', 'Could not create the repository folder.', 500)
-      }
-      try {
-        await git(target, ['init', '-b', 'main'])
-        await fs.writeFile(path.join(target, 'README.md'), `# ${name}\n`, 'utf8')
-        await git(target, ['add', 'README.md'])
-        // Same initial-commit identity as the Project Builder: the repository needs a first commit for worktrees.
-        await git(target, ['-c', 'user.name=Specrails', '-c', 'user.email=builder@specrails.dev', 'commit', '-m', 'Initial commit'])
-        return target
-      } catch {
-        await fs.rm(target, { recursive: true, force: true })
-        throw new WorkspaceSetupError('repository_create_failed', 'Could not initialise the Git repository.', 500)
-      }
+      // The app's own route, like clones: one implementation for the card, the dashboard and MCP.
+      const body = await call('POST', '/repositories/create', { destination, name }, 'Could not create the repository.')
+      if (typeof body.path !== 'string') throw new WorkspaceSetupError('repository_create_failed', 'Could not create the repository.', 502)
+      return body.path
     },
 
     async createProject(input) {

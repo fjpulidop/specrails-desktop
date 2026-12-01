@@ -48,5 +48,8 @@
   "summary.github_search_own": "你的账户和组织的 {{count}} 个 GitHub 仓库。",
   "summary.github_search_all": "{{count}} 个 GitHub 仓库。",
   "error.no_query": "github_search 需要 options.query。",
-  "error.github_unavailable": "这台电脑未安装 GitHub CLI 或未登录 (gh auth login)。"
+  "error.github_unavailable": "这台电脑未安装 GitHub CLI 或未登录 (gh auth login)。",
+  "summary.repository_created": "已在 {{path}} 创建新仓库。",
+  "summary.repository_created_added": "已在 {{path}} 创建新仓库并添加为 project:{{slug}}。",
+  "error.no_new_destination": "create_repository 需要 path、options.destination 或 name（此时创建在克隆文件夹中）。"
 }

@@ -15,6 +15,11 @@ A mission without a project can understand an idea, but cannot get the code it n
 - **On approval the server carries out the plan.** It clones what is missing, with progress shown on the card, and never overwrites a folder. Every clone passes the repository access rule from `control-agent-repository-access`. Then it creates the project, or adds the memberships to the existing project. It adds the repositories to the named spec. Finally it records the decision on the message, so the card stays decided after a reload.
 - **A brand-new repository.** A plan repository can be `"new": true` with a name. The app creates an empty Git repository in the clone folder (main branch, a README and a first commit), so a completely new project can start from the conversation.
 - **Add project ▸ Talk it through in a mission.** A third option in the Add project chooser opens a Home mission. The agent's first message asks for the goal, offers to find the repositories that fit, and offers to create a brand-new project.
+- **Everything through MCP.** Everything above works from Claude CLI or Codex CLI through the Specrails MCP, without the app:
+  - workspace plans appear among a mission's cards and offers;
+  - `card_decide` approves them, with the person's choices and a confirmation that previews each repository's action, or dismisses them;
+  - `specrails_projects` gains `create_repository`;
+  - `specrails_missions(create)` takes `options.opening: "workspace"`.
 - **The mission continues on its own.** A Home mission is pinned to the new or extended project. The card then tells the agent what was set up, so the conversation goes on: for example, Explore on the settled intent now has a project.
 - **The operator core says when to propose a plan:**
   - after a settled intent in Home when the work needs code;
