@@ -70,7 +70,6 @@ export function useMilestoneNotifications({ setActiveProjectId, projectsById }: 
       const msg = raw as { type?: string; projectId?: string; chain?: unknown; progress?: unknown; milestoneId?: string; n?: number; title?: string } | null
       if (!msg || typeof msg.projectId !== 'string') return
       const projectId = msg.projectId
-      const now = Date.now()
       const timingKey = (n: number) => JSON.stringify([projectId, n])
       const milestoneKey = (id: string) => JSON.stringify([projectId, id])
       const format = (
@@ -81,7 +80,7 @@ export function useMilestoneNotifications({ setActiveProjectId, projectsById }: 
       ) => formatMilestoneToast({
         projectName: projectsRef.current?.get(projectId) ?? null,
         milestoneLabel: milestoneLabelFor(n), event, status: chain?.status ?? event,
-        startedAt: chain?.createdAt ?? null, endedAt: chain?.updatedAt ?? null, now, ...context,
+        startedAt: chain?.createdAt ?? null, endedAt: chain?.updatedAt ?? null, ...context,
       }, (key, params) => i18n.t(key, params))
 
       if (msg.type === 'milestone.chain_changed') {
@@ -134,7 +133,7 @@ export function useMilestoneNotifications({ setActiveProjectId, projectsById }: 
           const params = offer ? chainOfferParams(offer, chain.plan) : {}
           const nextStep = offer ? i18n.t('builder:milestoneProgress.chain.nextStep', { step: i18n.t(`builder:milestoneProgress.chain.offer.${offer.kind}`, params) }) : null
           toast.warning(content.title, {
-            description: [content.description, nextStep].filter(Boolean).join(' · '),
+            description: [content.description, nextStep].filter(Boolean).join(' · ') || undefined,
             id: toastId,
             duration: 30_000,
             action: {
