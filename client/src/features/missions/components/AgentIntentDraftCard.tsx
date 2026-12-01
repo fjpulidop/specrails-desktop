@@ -439,7 +439,8 @@ export function AgentIntentDraftCard({ draft, isLatest, isLatestSettledIntent, i
               })}
             </ul>
             {answerable && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              // Its own row, clear of the last question: the hint and the answers' actions.
+              <div className={cn('flex flex-wrap items-center justify-between gap-2', answeredCount > 0 ? 'mt-2.5 border-t border-border/40 pt-2.5' : 'mt-1')}>
                 <p id={answerHintId} className="text-caption text-muted-foreground">{t('intentDraft.answerHint')}</p>
                 {answeredCount > 0 && (
                   <span className="flex items-center gap-1.5">
