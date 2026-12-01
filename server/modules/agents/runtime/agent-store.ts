@@ -86,7 +86,7 @@ export interface AgentMessage {
  * that offer was handed to a rail (the launch card's decision). Decisions are
  * unique per (kind, proposalIndex).
  */
-export type AgentMessageIntentKind = 'rail-launch' | 'flow-offer' | 'flow-hand-off'
+export type AgentMessageIntentKind = 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan'
 export type AgentFlowMode = 'flow' | 'implement'
 
 export interface AgentMessageIntent {
@@ -102,12 +102,13 @@ export interface AgentMessageIntent {
   chosenMode?: AgentFlowMode | null
 }
 
-const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['rail-launch', 'flow-offer', 'flow-hand-off'])
+const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['rail-launch', 'flow-offer', 'flow-hand-off', 'workspace-plan'])
 const INTENT_STATUSES: ReadonlySet<string> = new Set(['launched', 'dismissed', 'accepted'])
 
 /** Legal statuses per card kind (an offer is accepted, a launch is launched). */
 export function isIntentStatusFor(kind: AgentMessageIntentKind, status: unknown): status is AgentMessageIntent['status'] {
-  if (kind === 'flow-offer') return status === 'accepted' || status === 'dismissed'
+  // Offers and workspace plans are accepted; launches are launched.
+  if (kind === 'flow-offer' || kind === 'workspace-plan') return status === 'accepted' || status === 'dismissed'
   return status === 'launched' || status === 'dismissed'
 }
 
@@ -211,6 +212,12 @@ function parseIntents(raw: string | null | undefined): AgentMessageIntent[] {
  * final) — returns `{ ok: false, reason: 'already_decided' }` so the router
  * answers 409. Does NOT bump conversation activity.
  */
+/** One message by id (any conversation), or undefined. */
+export function getAgentMessage(db: DbInstance, messageId: string): AgentMessage | undefined {
+  const row = db.prepare('SELECT * FROM agent_messages WHERE id = ?').get(messageId) as AgentMessageRaw | undefined
+  return row ? mapMessage(row) : undefined
+}
+
 export function setAgentMessageIntent(
   db: DbInstance,
   messageId: string,

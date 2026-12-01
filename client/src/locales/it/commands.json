@@ -380,6 +380,10 @@
           "label": "File conservati fuori da una PR",
           "keywords": "archiviazione, disco, archivio di sicurezza, file conservati, quarantena, pulizia, elimina"
         },
+        "missionAgent": {
+          "label": "Agente di missione",
+          "keywords": "agente, istruzioni, prompt, regole, github, pubblico, repository, clonare, cartella, knowledge base"
+        },
         "autoContinue": {
           "label": "Continua automaticamente le esecuzioni fallite",
           "keywords": "continua, riprova, esecuzione fallita, automatico, ripristino"

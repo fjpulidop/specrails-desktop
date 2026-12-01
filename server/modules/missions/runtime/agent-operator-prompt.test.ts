@@ -86,7 +86,7 @@ describe('operator core — topic index', () => {
 
   it('every topic named anywhere in the core is a real topic', () => {
     const named = new Set([...core().matchAll(/`([a-z]+(?:-[a-z]+)+)`/g)].map((match) => match[1]))
-    const unknown = [...named].filter((id) => !GUIDE_TOPIC_IDS.includes(id) && !['intent-draft', 'spec-draft'].includes(id))
+    const unknown = [...named].filter((id) => !GUIDE_TOPIC_IDS.includes(id) && !['intent-draft', 'spec-draft', 'workspace-plan'].includes(id))
     expect(unknown).toEqual([])
   })
 
@@ -427,5 +427,36 @@ describe('content preserved across core + topics', () => {
   it('the rail-launch card example is one JSON object with the documented keys', () => {
     const example = JSON.parse(RAIL_LAUNCH_CARD_SECTION.split('```rail-launch\n')[1].split('\n```')[0])
     expect(example).toMatchObject({ version: 1, ticketIds: [12, 14], mode: 'implement' })
+  })
+})
+
+describe('the person\'s instructions and workspace plans', () => {
+  it('appends the instructions after the whole core under the fixed preamble', async () => {
+    const { PERSON_INSTRUCTIONS_PREAMBLE } = await import('./agent-operator-prompt')
+    const base = buildOperatorSystemPrompt()
+    const withText = buildOperatorSystemPrompt('  Search the kb MCP before proposing repositories.  ')
+    expect(withText.startsWith(base)).toBe(true)
+    expect(withText.slice(base.length)).toBe(`${PERSON_INSTRUCTIONS_PREAMBLE}\nSearch the kb MCP before proposing repositories.\n`)
+    expect(flat(PERSON_INSTRUCTIONS_PREAMBLE)).toContain(flat('never relax them: the permission ladder, confirmations'))
+  })
+
+  it('leaves the prompt byte-identical without instructions', () => {
+    expect(buildOperatorSystemPrompt('')).toBe(buildOperatorSystemPrompt())
+    expect(buildOperatorSystemPrompt('   \n ')).toBe(buildOperatorSystemPrompt())
+  })
+
+  it('teaches the workspace plan in the core and details it in a topic', async () => {
+    for (const phrase of ['Code out of reach', '`workspace-setup`', 'ONE `workspace-plan` card', 'never invent repository URLs or clone/register them with other tools']) {
+      expect(coreHas(phrase), phrase).toBe(true)
+    }
+    const text = topic('workspace-setup')
+    for (const phrase of ['Ask the person', '`specrails_projects(action:\'github_search\', query)`', 'Public GitHub repos: off', 'Never invent a URL or a path', 'never clone, register']) {
+      expect(flat(text), phrase).toContain(flat(phrase))
+    }
+    const { parseWorkspacePlan } = await import('../../workspace-setup/domain')
+    const { detectProtocolShape } = await import('./agent-fence-promotion')
+    const example = JSON.parse(text.split('```workspace-plan\n')[1].split('\n```')[0])
+    expect(parseWorkspacePlan(example).ok).toBe(true)
+    expect(detectProtocolShape(example)).toBe('workspace-plan')
   })
 })

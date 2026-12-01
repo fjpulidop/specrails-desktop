@@ -28,7 +28,9 @@
       "existingTitle": "Projeto existente",
       "existingDescription": "Use um repositório local ou clone um do GitHub.",
       "newTitle": "Projeto novo",
-      "newDescription": "Descreva uma ideia e receba um repo inicializado com um backlog do Marco 1."
+      "newDescription": "Descreva uma ideia e receba um repo inicializado com um backlog do Marco 1.",
+      "missionTitle": "Falar sobre isso numa missão",
+      "missionDescription": "Diga ao agente o que quer alcançar: ele encontra os repositórios adequados (ou cria um novo) e prepara o projeto para si."
     }
   },
   "prerequisites": {

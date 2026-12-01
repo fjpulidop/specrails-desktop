@@ -380,6 +380,10 @@
           "label": "Außerhalb eines PR aufbewahrte Dateien",
           "keywords": "speicher, festplatte, sicherheitsarchiv, aufbewahrte dateien, quarantäne, aufräumen, löschen"
         },
+        "missionAgent": {
+          "label": "Missions-Agent",
+          "keywords": "agent, anweisungen, prompt, regeln, github, öffentlich, repositorys, klonen, ordner, wissensdatenbank"
+        },
         "autoContinue": {
           "label": "Fehlgeschlagene Läufe automatisch fortsetzen",
           "keywords": "fortsetzen, wiederholen, fehlgeschlagener Lauf, automatisch, Wiederherstellung"

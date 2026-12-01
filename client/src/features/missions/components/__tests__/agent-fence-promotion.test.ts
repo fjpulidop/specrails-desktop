@@ -17,6 +17,12 @@ describe('promoteAgentProtocolFences', () => {
     expect(out).toContain('```problem-frame\n')
     expect(extractAgentProblemFrame(out).frame).not.toBeNull()
   })
+  it('re-tags a workspace plan', () => {
+    const plan = { project: { mode: 'create', name: 'Checkout' }, repositories: [{ url: 'acme/web' }] }
+    expect(detectProtocolShape(plan)).toBe('workspace-plan')
+    expect(promoteAgentProtocolFences('```json\n' + JSON.stringify(plan) + '\n```')).toContain('```workspace-plan\n')
+    expect(detectProtocolShape({ project: {}, repositories: [], ticketIds: [1] })).not.toBe('workspace-plan')
+  })
   it('re-tags a spec-draft-shaped object', () => {
     const body = JSON.stringify({ title: 'T', description: 'D', labels: ['x'], priority: 'high', acceptanceCriteria: ['a'] })
     expect(promoteAgentProtocolFences('```json\n' + body + '\n```')).toContain('```spec-draft\n')

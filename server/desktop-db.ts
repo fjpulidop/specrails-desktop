@@ -1042,6 +1042,63 @@ export function getMobileFlowsOutsideIntent(db: DbInstance): boolean {
   return getDesktopSetting(db, MOBILE_FLOWS_OUTSIDE_INTENT_KEY) === 'true'
 }
 
+/**
+ * The person's own instructions for the mission agent (Settings → Specrails Agents), appended after the
+ * operator core on every mission turn. Trimmed; empty = unset (the prompt stays byte-identical).
+ */
+export const MISSION_AGENT_INSTRUCTIONS_KEY = 'mission_agent_instructions'
+export const MISSION_AGENT_INSTRUCTIONS_MAX = 8000
+
+export function getMissionAgentInstructions(db: DbInstance): string {
+  return (getDesktopSetting(db, MISSION_AGENT_INSTRUCTIONS_KEY) ?? '').trim()
+}
+
+/** The stored form of the instructions; throws on a non-string or over-long value. */
+export function normalizeMissionAgentInstructions(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('missionAgentInstructions must be a string')
+  const text = value.replace(/\r\n?/g, '\n').trim()
+  if (text.length > MISSION_AGENT_INSTRUCTIONS_MAX) throw new Error(`missionAgentInstructions must be at most ${MISSION_AGENT_INSTRUCTIONS_MAX} characters`)
+  return text
+}
+
+/** An empty value removes the setting. */
+export function setMissionAgentInstructions(db: DbInstance, value: unknown): void {
+  const text = normalizeMissionAgentInstructions(value)
+  if (text) setDesktopSetting(db, MISSION_AGENT_INSTRUCTIONS_KEY, text)
+  else db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(MISSION_AGENT_INSTRUCTIONS_KEY)
+}
+
+/** Agents may find and clone public GitHub repositories of other owners (default off). See server/modules/repository-access. */
+export const AGENT_PUBLIC_GITHUB_REPOS_KEY = 'agent_public_github_repos'
+export function getAgentPublicGithubRepos(db: DbInstance): boolean {
+  return getDesktopSetting(db, AGENT_PUBLIC_GITHUB_REPOS_KEY) === 'true'
+}
+
+/** Where agent-proposed clones go by default: `<clone root>/<repository name>` (default `<home>/repos`). */
+export const AGENT_CLONE_ROOT_KEY = 'agent_clone_root'
+export function defaultAgentCloneRoot(): string {
+  return path.join(process.env.SPECRAILS_REGISTRY_HOME || os.homedir(), 'repos')
+}
+export function getAgentCloneRoot(db: DbInstance): string {
+  const stored = getDesktopSetting(db, AGENT_CLONE_ROOT_KEY)
+  return stored && path.isAbsolute(stored) ? stored : defaultAgentCloneRoot()
+}
+/** The stored clone root: an absolute path (a leading `~/` expands to home), or null (empty = default). Throws otherwise. */
+export function normalizeAgentCloneRoot(value: unknown): string | null {
+  if (typeof value !== 'string') throw new Error('agentCloneRoot must be a string')
+  let text = value.trim()
+  if (!text) return null
+  if (text === '~' || text.startsWith('~/')) text = path.join(os.homedir(), text.slice(1))
+  if (!path.isAbsolute(text)) throw new Error('agentCloneRoot must be an absolute folder path')
+  return path.resolve(text)
+}
+
+export function setAgentCloneRoot(db: DbInstance, value: unknown): void {
+  const root = normalizeAgentCloneRoot(value)
+  if (root) setDesktopSetting(db, AGENT_CLONE_ROOT_KEY, root)
+  else db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(AGENT_CLONE_ROOT_KEY)
+}
+
 /** App-global "Allow sub-agents" for missions without a project (default on; only an explicit opt-out disables it). */
 export const GLOBAL_ALLOW_SUBAGENTS_KEY = 'agent_allow_subagents'
 

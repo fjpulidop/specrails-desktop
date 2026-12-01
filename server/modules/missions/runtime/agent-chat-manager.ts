@@ -64,7 +64,7 @@ import { readClaudeTranscriptTail } from './claude-transcript-reader'
 import { classifyProviderLimit } from '../../../provider-limit'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, quotaView, reportProviderRefusal, scheduleLimitResume } from '../../provider-quota/runtime/quota-reports'
-import { getDesktopSetting, setDesktopSetting } from '../../../desktop-db'
+import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, setDesktopSetting } from '../../../desktop-db'
 import type { PrDecisionCardEnvelope } from '../../../types'
 import { generateAutoTitle } from '../../conversations/runtime/explore-draft-title'
 import {
@@ -951,7 +951,11 @@ export class AgentChatManager {
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
-    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${surfaceNote}`
+    // Repository access (Settings → Specrails Agents): the server enforces it on every agent clone; the note keeps proposals inside it.
+    const repoAccessNote = flowTurn ? '' : getAgentPublicGithubRepos(this._db)
+      ? ' | Public GitHub repos: on'
+      : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
+    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${repoAccessNote}${surfaceNote}`
     const contextPrefix = conversation.pinned_project_id
       ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.]`
       : `[No project pinned (Home) | ${turnSettings}]`
@@ -966,7 +970,9 @@ export class AgentChatManager {
     // Back to Intent: the review the Intent agent must address rides this user turn once.
     const flowBriefing = flowTurn?.briefing ? `${flowTurn.briefing}\n\n` : ''
     const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${userWithAttachments}`
-    const basePrompt = flowTurn ? flowTurn.systemPrompt : buildOperatorSystemPrompt()
+    // The person's instructions (Settings) ride after the core; read per turn so an edit applies next turn.
+    const operatorPrompt = buildOperatorSystemPrompt(getMissionAgentInstructions(this._db))
+    const basePrompt = flowTurn ? flowTurn.systemPrompt : operatorPrompt
     const systemPrompt = hasAttachments
       ? `${basePrompt}\n\n${USER_ATTACHMENT_SYSTEM_NOTE}`
       : basePrompt
@@ -1010,8 +1016,8 @@ export class AgentChatManager {
       const cwd = flowTurn
         ? flowTurn.cwd
         : needsConversationMcpCwd
-          ? ensureAgentConversationCwd(conversationId)
-          : ensureAgentCwd()
+          ? ensureAgentConversationCwd(conversationId, operatorPrompt)
+          : ensureAgentCwd(operatorPrompt)
       const timestamp = (): string => new Date().toISOString()
 
       interface TurnOutcome {

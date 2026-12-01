@@ -125,6 +125,16 @@ const coreDependencies: Record<string, string[]> = {
   'diagnostics/ports.ts': ['./domain'],
   'diagnostics/application.ts': ['./domain', './ports'],
   'diagnostics/index.ts': ['./application', './domain', './ports'],
+  // Repository access for agents: pure clone/search rules; GitHub is an injected port.
+  'repository-access/domain.ts': [],
+  'repository-access/ports.ts': ['./domain'],
+  'repository-access/application.ts': ['./domain', './ports'],
+  'repository-access/index.ts': ['./application', './domain', './ports'],
+  // Workspace plans: pure plan rules (on the pure access rules); the setup runs over its own port.
+  'workspace-setup/domain.ts': ['../repository-access/domain'],
+  'workspace-setup/ports.ts': ['../repository-access/domain'],
+  'workspace-setup/application.ts': ['./domain', './ports'],
+  'workspace-setup/index.ts': ['./application', './domain', './ports'],
 }
 function imports(file: string): string[] {
   return moduleReferences(file, fs.readFileSync(file, 'utf8')).map(ref =>

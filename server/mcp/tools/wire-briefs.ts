@@ -49,10 +49,10 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     fields: { conversationId: 'Mission id; omit for app-wide', top: 'Heaviest items per category (default 5)' },
   },
   specrails_projects: {
-    description: 'Registered projects. Actions: list, get, resolve (by path), repositories, repository_add / repository_update (write), repository_remove (destructive), unregister (destructive — removes the project).',
+    description: 'Registered projects. Actions: list, get, resolve, repositories, repository_add / repository_update (write), repository_remove, unregister (destructive), github_search.',
     fields: {
-      path: 'resolve / repository_add / repository_update: filesystem path',
-      repositoryId: 'repository_update / repository_remove (from get/repositories)',
+      path: 'resolve / repository_add/update: absolute path',
+      repositoryId: 'repository_update/remove (from repositories)',
       workspacePaths: 'repository_add/update: code dirs in the repo; null = repo root',
     },
   },

@@ -2065,5 +2065,62 @@
     "again": "Ejecutar de nuevo",
     "restarted": "La prueba se está ejecutando de nuevo.",
     "failed": "No se pudo iniciar la prueba de nuevo."
+  },
+  "workspacePlan": {
+    "heading": "Espacio de trabajo para esta tarea",
+    "checking": "Comprobando lo que ya hay en este ordenador…",
+    "unreadable": "No se pudo leer este plan de espacio de trabajo.",
+    "newProject": "Proyecto nuevo",
+    "extendProject": "Añadir al proyecto «{{project}}»",
+    "forSpec": "para el spec #{{id}}",
+    "repositories": "Repositorios",
+    "destination": "Destino del clon de {{name}}",
+    "action": {
+      "clone": "Se clonará aquí:",
+      "existing_clone": "Ya clonado en {{path}}",
+      "registered": "Ya está en Specrails en {{path}}",
+      "already_member": "Ya está en este proyecto",
+      "local_folder": "Carpeta de este ordenador: {{path}}",
+      "new_repository": "Se creará aquí:"
+    },
+    "cloning": "Clonando… {{percent}} %",
+    "blocked": {
+      "destination_exists": "Esta carpeta ya existe y no es un clon de este repositorio. Elige otra carpeta.",
+      "folder_missing": "Esta carpeta no existe en este ordenador.",
+      "invalid_destination": "El destino debe ser una ruta de carpeta absoluta.",
+      "invalid_repository": "No es un repositorio de GitHub que esta tarjeta pueda clonar.",
+      "public_repository_blocked": "Repositorio público de otro propietario: solo se permite con Ajustes ▸ Proveedores de IA ▸ Agente de misiones ▸ Repositorios públicos de GitHub.",
+      "repository_access_unknown": "No se pudo saber si este repositorio es público. Inicia sesión en la CLI de GitHub (gh auth login) o añádelo tú desde Añadir proyecto."
+    },
+    "errors": {
+      "clone_failed": "No se pudo clonar {{name}}. Revisa el repositorio, la red y las credenciales de Git de este ordenador y vuelve a intentarlo. Los clones que terminaron se reutilizan.",
+      "clone_destination_exists": "{{name}}: la carpeta de destino ya existe. Elige otra carpeta.",
+      "project_not_found": "El proyecto que amplía este plan ya no existe.",
+      "nothing_to_do": "Todos los repositorios seleccionados ya están en este proyecto.",
+      "nothing_selected": "Selecciona al menos un repositorio.",
+      "invalid_plan": "El plan del agente no es válido; pídele uno nuevo.",
+      "already_decided": "Este plan ya se decidió.",
+      "public_repository_blocked": "{{name}} es un repositorio público de otro propietario.",
+      "repository_access_unknown": "No se pudo saber si {{name}} es público.",
+      "repository_create_failed": "No se pudo crear {{name}}. Comprueba que puedes escribir en su carpeta y vuelve a intentarlo."
+    },
+    "applying": "Preparando el espacio de trabajo…",
+    "waitForReply": "Esperando la respuesta del agente…",
+    "notNow": "Ahora no",
+    "approveCreate": "Crear proyecto",
+    "approveExtend": "Añadir al proyecto",
+    "dismissed": "Plan de espacio de trabajo descartado.",
+    "readyCreated": "Espacio de trabajo listo: proyecto «{{project}}» creado con {{repositories}}.",
+    "readyExtended": "Espacio de trabajo listo: {{repositories}} añadido a «{{project}}».",
+    "replyCreated": "Espacio de trabajo listo: he creado el proyecto «{{project}}» (projectId {{projectId}}) con {{repositories}}. La misión está fijada a él; continúa.",
+    "replyExtended": "Espacio de trabajo listo: añadido al proyecto «{{project}}» (projectId {{projectId}}): {{repositories}}. Continúa.",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "Añadido al spec #{{id}}.",
+    "creating": "Creando el repositorio…",
+    "newRepository": "Repositorio nuevo"
+  },
+  "workspaceMission": {
+    "opening": "¿Qué objetivo quieres alcanzar? ¿Cuál es tu misión para hoy? Cuéntame la idea y te busco los repositorios que encajen con ella y te creo un proyecto. Y si prefieres un proyecto completamente nuevo, pídemelo: lo crearé y lo añadiré a Specrails por ti.",
+    "startFailed": "No se pudo iniciar la misión"
   }
 }

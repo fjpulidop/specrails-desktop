@@ -19,7 +19,7 @@ import {
 } from '../../../components/ui/dialog'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { FEATURE_PROJECT_BUILDER } from '../../../lib/feature-flags'
-import { FolderGit2, Sparkles } from 'lucide-react'
+import { FolderGit2, MessagesSquare, Sparkles } from 'lucide-react'
 import { usePrerequisites } from '../hooks/usePrerequisites'
 import { PrerequisitesPanel } from './PrerequisitesPanel'
 import { InstallInstructionsModal } from './InstallInstructionsModal'
@@ -31,13 +31,17 @@ interface AddProjectDialogProps {
   /** Opens the Project Builder (greenfield path). When absent the chooser
    *  pre-screen is skipped and the dialog behaves exactly as before. */
   onOpenBuilder?: () => void
+  /** Opens a mission with no project whose agent asks for the goal and sets
+   *  the project up from the conversation (workspace plan). */
+  onTalkInMission?: () => void
 }
 
-export function AddProjectDialog({ open, onClose, onOpenBuilder }: AddProjectDialogProps) {
+export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission }: AddProjectDialogProps) {
   // Existing|New chooser pre-screen (add-project-builder). Only when the
   // Project Builder is enabled AND the parent wired the Builder open callback;
   // otherwise the dialog is byte-identical to the pre-Builder behaviour.
-  const chooserEnabled = FEATURE_PROJECT_BUILDER && !!onOpenBuilder
+  const builderEnabled = FEATURE_PROJECT_BUILDER && !!onOpenBuilder
+  const chooserEnabled = builderEnabled || !!onTalkInMission
   const [step, setStep] = useState<'choose' | 'existing'>(chooserEnabled ? 'choose' : 'existing')
   const [projectPath, setProjectPath] = useState('')
   const [projectName, setProjectName] = useState('')
@@ -134,17 +138,31 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder }: AddProjectDia
             <DialogDescription>{t('addProject.chooser.description')}</DialogDescription>
           </DialogHeader>
           <DialogBody className="grid grid-cols-2 gap-3">
+            {onTalkInMission && (
+              <button
+                type="button"
+                data-testid="chooser-mission"
+                onClick={() => { resetAndClose(); onTalkInMission() }}
+                className="col-span-2 flex items-start gap-3 rounded-lg border border-accent-primary/40 bg-accent-primary/5 p-4 text-left transition-colors hover:border-accent-primary/60 hover:bg-accent-primary/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <MessagesSquare className="mt-0.5 h-5 w-5 shrink-0 text-accent-primary" aria-hidden />
+                <span className="flex flex-col gap-1">
+                  <span className="text-sm font-medium">{t('addProject.chooser.missionTitle')}</span>
+                  <span className="text-xs text-muted-foreground">{t('addProject.chooser.missionDescription')}</span>
+                </span>
+              </button>
+            )}
             <button
               type="button"
               data-testid="chooser-existing"
               onClick={() => setStep('existing')}
-              className="flex flex-col items-start gap-2 rounded-lg border border-border/40 p-4 text-left transition-colors hover:border-accent-primary/50 hover:bg-accent-primary/5 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className={`${builderEnabled ? '' : 'col-span-2 '}flex flex-col items-start gap-2 rounded-lg border border-border/40 p-4 text-left transition-colors hover:border-accent-primary/50 hover:bg-accent-primary/5 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
             >
               <FolderGit2 className="h-5 w-5 text-accent-info" />
               <span className="text-sm font-medium">{t('addProject.chooser.existingTitle')}</span>
               <span className="text-xs text-muted-foreground">{t('addProject.chooser.existingDescription')}</span>
             </button>
-            <button
+            {builderEnabled && <button
               type="button"
               data-testid="chooser-new"
               onClick={() => { resetAndClose(); onOpenBuilder?.() }}
@@ -153,7 +171,7 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder }: AddProjectDia
               <Sparkles className="h-5 w-5 text-accent-highlight" />
               <span className="text-sm font-medium">{t('addProject.chooser.newTitle')}</span>
               <span className="text-xs text-muted-foreground">{t('addProject.chooser.newDescription')}</span>
-            </button>
+            </button>}
           </DialogBody>
         </DialogContent>
       </Dialog>

@@ -3502,6 +3502,7 @@
       "runtime/agent-chat-router.ts",
       "runtime/agent-cwd-manager.ts",
       "runtime/agent-failure-briefing.ts",
+      "runtime/agent-fence-promotion.ts",
       "runtime/agent-flow-prompt.ts",
       "runtime/agent-spec-framing.ts",
       "runtime/agent-steering.ts",
@@ -3948,6 +3949,42 @@
         "./verification-tests"
       ],
       "verification-tests.ts": []
+    }
+  },
+  "repository-access": {
+    "publicEntries": [
+      "adapters/runtime.ts",
+      "application.ts",
+      "domain.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/github-cli.ts": [
+        "../domain",
+        "../ports",
+        "node:child_process",
+        "node:util"
+      ],
+      "adapters/runtime.ts": [
+        "../../../db/types",
+        "../../../desktop-db",
+        "../application",
+        "../ports",
+        "./github-cli"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain"
+      ]
     }
   },
   "specs": {
@@ -4743,6 +4780,50 @@
         "../domain/worktree-leftovers",
         "./resource-sampler",
         "node:child_process"
+      ]
+    }
+  },
+  "workspace-setup": {
+    "publicEntries": [
+      "adapters/app.ts",
+      "adapters/http.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/app.ts": [
+        "../../../db/types",
+        "../../../desktop-db",
+        "../../../internal-api",
+        "../../../project-repositories",
+        "../../../util/path-safety",
+        "../../repository-access/application",
+        "../../repository-access/domain",
+        "../ports",
+        "node:child_process",
+        "node:fs/promises",
+        "node:path",
+        "node:util"
+      ],
+      "adapters/http.ts": [
+        "../application",
+        "../domain",
+        "../ports",
+        "express"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [
+        "../repository-access/domain"
+      ],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "../repository-access/domain"
       ]
     }
   }

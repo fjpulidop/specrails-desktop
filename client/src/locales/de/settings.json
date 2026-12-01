@@ -682,5 +682,31 @@
     "enabled": "Läufe erhalten jetzt die .env-Dateien dieses Projekts",
     "disabled": "Läufe erhalten die .env-Dateien dieses Projekts nicht mehr",
     "saveFailed": "Die Einstellung für Umgebungsdateien konnte nicht gespeichert werden"
+  },
+  "missionAgent": {
+    "title": "Missions-Agent",
+    "description": "Wie der Missions-Agent für Sie arbeitet: Ihre eigenen Anweisungen, welche GitHub-Repositorys er verwenden darf und wohin er sie klont.",
+    "instructions": {
+      "label": "Ihre Anweisungen",
+      "hint": "Werden in jedem Missionszug nach den eingebauten Regeln angefügt. Sie heben Bestätigungen und Berechtigungen nie auf.",
+      "placeholder": "Zum Beispiel: Suche vor dem Vorschlagen von Repositorys im MCP unserer Wissensdatenbank (kb) nach den beteiligten Diensten.",
+      "count": "{{count}} / {{max}} Zeichen"
+    },
+    "publicRepos": {
+      "label": "Öffentliche GitHub-Repositorys",
+      "stateOn": "Ein: Agenten dürfen öffentliche Repositorys beliebiger Eigentümer finden und klonen.",
+      "stateOff": "Aus: nur Repositorys Ihres GitHub-Kontos und Ihrer Organisationen oder private.",
+      "enabled": "Agenten dürfen öffentliche GitHub-Repositorys verwenden",
+      "disabled": "Agenten verwenden nur Ihre Repositorys"
+    },
+    "cloneRoot": {
+      "label": "Klon-Ordner",
+      "hint": "Wohin vom Agenten vorgeschlagene Repositorys geklont werden (jedes Ziel lässt sich vor dem Bestätigen ändern). Leer lassen für den Standard."
+    },
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "discard": "Verwerfen",
+    "saved": "Einstellungen des Missions-Agenten gespeichert",
+    "saveFailed": "Einstellungen des Missions-Agenten konnten nicht gespeichert werden"
   }
 }

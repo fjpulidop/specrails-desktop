@@ -34,5 +34,7 @@
   "gui_only.mcp_enabled": "它就是此客户端通信所用的 MCP 服务器。",
   "gui_only.mcp_connect": "它会编辑另一个应用的配置文件；请使用 设置 ▸ MCP ▸ 连接 或 specrails-desktop mcp connect。",
   "gui_only.mcp_token": "它是此客户端登录所用的密钥；生成新密钥会关闭已打开的会话。",
-  "gui_only.pairing": "配对需要在两台设备之间扫描二维码。"
+  "gui_only.pairing": "配对需要在两台设备之间扫描二维码。",
+  "risk.public_repos_on": "代理可以查找并克隆任何所有者的公开 GitHub 仓库。",
+  "risk.agent_instructions_change": "更改所有任务代理遵循的指令。"
 }

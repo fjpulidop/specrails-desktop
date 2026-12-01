@@ -380,6 +380,10 @@
           "label": "Fichiers conservés hors d'une PR",
           "keywords": "stockage, disque, archive de sécurité, fichiers conservés, quarantaine, nettoyer, supprimer"
         },
+        "missionAgent": {
+          "label": "Agent de mission",
+          "keywords": "agent, instructions, prompt, règles, github, public, dépôts, cloner, dossier, base de connaissances"
+        },
         "autoContinue": {
           "label": "Continuer automatiquement les exécutions en échec",
           "keywords": "continuer, réessayer, exécution en échec, automatique, reprise"

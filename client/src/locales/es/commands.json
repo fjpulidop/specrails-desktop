@@ -380,6 +380,10 @@
           "label": "Archivos guardados fuera de una PR",
           "keywords": "almacenamiento, disco, archivo de seguridad, archivos guardados, cuarentena, limpiar, eliminar"
         },
+        "missionAgent": {
+          "label": "Agente de misiones",
+          "keywords": "agente, instrucciones, prompt, reglas, github, público, repositorios, clonar, carpeta, base de conocimiento"
+        },
         "autoContinue": {
           "label": "Continuar automáticamente las ejecuciones fallidas",
           "keywords": "continuar, reintentar, ejecución fallida, automático, recuperación"

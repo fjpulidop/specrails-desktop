@@ -682,5 +682,31 @@
     "enabled": "Les exécutions reçoivent désormais les fichiers .env de ce projet",
     "disabled": "Les exécutions ne reçoivent plus les fichiers .env de ce projet",
     "saveFailed": "Impossible d'enregistrer le réglage des fichiers d'environnement"
+  },
+  "missionAgent": {
+    "title": "Agent de mission",
+    "description": "Comment l'agent de mission travaille pour vous : vos propres instructions, les dépôts GitHub qu'il peut utiliser et où il les clone.",
+    "instructions": {
+      "label": "Vos instructions",
+      "hint": "Ajoutées après les règles intégrées à chaque tour de mission. Elles ne remplacent jamais les confirmations ni les autorisations.",
+      "placeholder": "Par exemple : avant de proposer des dépôts, cherche dans le MCP de notre base de connaissances (kb) les services concernés.",
+      "count": "{{count}} / {{max}} caractères"
+    },
+    "publicRepos": {
+      "label": "Dépôts GitHub publics",
+      "stateOn": "Activé : les agents peuvent trouver et cloner des dépôts publics de n'importe quel propriétaire.",
+      "stateOff": "Désactivé : uniquement les dépôts de votre compte et de vos organisations GitHub, ou privés.",
+      "enabled": "Les agents peuvent utiliser des dépôts GitHub publics",
+      "disabled": "Les agents n'utilisent que vos dépôts"
+    },
+    "cloneRoot": {
+      "label": "Dossier de clonage",
+      "hint": "Où sont clonés les dépôts proposés par l'agent (vous pouvez changer chaque destination avant d'approuver). Laissez vide pour la valeur par défaut."
+    },
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "discard": "Annuler",
+    "saved": "Réglages de l'agent de mission enregistrés",
+    "saveFailed": "Impossible d'enregistrer les réglages de l'agent de mission"
   }
 }

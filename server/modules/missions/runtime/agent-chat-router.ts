@@ -30,6 +30,7 @@ import {
   listExpiredAgentConversationIds,
   AGENT_TRASH_RETENTION_MS,
   listAgentMessages,
+  addAgentMessage,
   setAgentMessageIntent,
   isAgentMessageIntentKind,
   isIntentStatusFor,
@@ -284,6 +285,12 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       ...(typeof body.title === 'string' && body.title.trim() ? { title: body.title.trim().slice(0, 200) } : {}),
       ...(body.origin === 'mcp' ? { origin: { kind: 'mcp' as const, client: typeof body.originClient === 'string' ? body.originClient : null } } : {}),
     })
+    // "Talk it through in a mission" (Add project): the mission opens with the agent's invitation, written by
+    // the app in the person's language. Only this one kind is accepted, and it is plain text.
+    const opening = body.opening as { kind?: unknown; text?: unknown } | undefined
+    if (opening && opening.kind === 'workspace' && typeof opening.text === 'string' && opening.text.trim() && opening.text.length <= 1000) {
+      addAgentMessage(desktopDb, { conversationId: conversation.id, role: 'assistant', content: opening.text.trim() })
+    }
     manager.notifyConversationCreated(conversation.id)
     res.status(201).json({ conversation })
   })
@@ -805,7 +812,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   // decisions need mission rail cards; Intent cards are gated by Intent itself.
   router.patch('/conversations/:id/messages/:messageId/intent', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>
-    if (!isAgentMessageIntentKind(body.kind)) { res.status(400).json({ error: 'kind must be "rail-launch", "flow-offer" or "flow-hand-off"' }); return }
+    if (!isAgentMessageIntentKind(body.kind)) { res.status(400).json({ error: 'kind must be "rail-launch", "flow-offer", "flow-hand-off" or "workspace-plan"' }); return }
     const kind = body.kind
     if (kind === 'rail-launch' && !isMissionRailCardsEnabled()) { res.status(403).json({ error: 'mission_rail_cards_disabled' }); return }
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
@@ -814,7 +821,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(400).json({ error: 'proposalIndex must be a non-negative integer' }); return
     }
     if (!isIntentStatusFor(kind, body.status)) {
-      res.status(400).json({ error: kind === 'flow-offer' ? 'status must be "accepted" or "dismissed"' : 'status must be "launched" or "dismissed"' }); return
+      res.status(400).json({ error: kind === 'flow-offer' || kind === 'workspace-plan' ? 'status must be "accepted" or "dismissed"' : 'status must be "launched" or "dismissed"' }); return
     }
     const runIds = Array.isArray(body.runIds) ? body.runIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 50) : undefined
     const railIndex = typeof body.railIndex === 'number' && Number.isInteger(body.railIndex) && body.railIndex >= 0 ? body.railIndex : undefined

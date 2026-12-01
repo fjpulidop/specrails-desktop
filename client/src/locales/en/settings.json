@@ -682,5 +682,31 @@
     "enabled": "Runs now get this project's .env files",
     "disabled": "Runs no longer get this project's .env files",
     "saveFailed": "Could not save the environment files setting"
+  },
+  "missionAgent": {
+    "title": "Mission agent",
+    "description": "How the mission agent works for you: your own instructions, which GitHub repositories it may use and where it clones them.",
+    "instructions": {
+      "label": "Your instructions",
+      "hint": "Added after the built-in rules on every mission turn. They never override confirmations or permissions.",
+      "placeholder": "For example: before proposing repositories, search our knowledge base MCP (kb) for the services involved.",
+      "count": "{{count}} / {{max}} characters"
+    },
+    "publicRepos": {
+      "label": "Public GitHub repositories",
+      "stateOn": "On: agents may find and clone public repositories of any owner.",
+      "stateOff": "Off: only repositories of your GitHub account and organizations, or private ones.",
+      "enabled": "Agents may use public GitHub repositories",
+      "disabled": "Agents use only your repositories"
+    },
+    "cloneRoot": {
+      "label": "Clone folder",
+      "hint": "Where repositories the agent proposes are cloned (you can change each destination before approving). Leave it empty for the default."
+    },
+    "save": "Save",
+    "saving": "Saving…",
+    "discard": "Discard",
+    "saved": "Mission agent settings saved",
+    "saveFailed": "Could not save the mission agent settings"
   }
 }

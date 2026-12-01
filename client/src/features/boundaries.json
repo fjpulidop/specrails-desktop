@@ -338,7 +338,8 @@
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
       "lib/mission-windows.ts",
-      "lib/mobile-signing.ts"
+      "lib/mobile-signing.ts",
+      "lib/workspace-mission.ts"
     ],
     "dependencies": [
       "agents",

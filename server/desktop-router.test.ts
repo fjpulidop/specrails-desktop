@@ -1382,6 +1382,24 @@ describe('desktop-router', () => {
       expect(registry.notifySettingsChanged).toHaveBeenCalledOnce()
     })
 
+    it('[spec:mission-agent-instructions] reads, writes and validates the mission agent settings', async () => {
+      const { app } = createApp()
+      const initial = (await request(app).get('/api/settings')).body
+      expect(initial).toMatchObject({ missionAgentInstructions: '', agentPublicGithubRepos: false })
+      expect(initial.agentCloneRoot).toBe(initial.agentCloneRootDefault)
+      expect((await request(app).put('/api/settings').send({ missionAgentInstructions: '  Use the kb MCP.\r\n ', agentPublicGithubRepos: true, agentCloneRoot: '/srv/code/' })).status).toBe(200)
+      expect((await request(app).get('/api/settings')).body).toMatchObject({ missionAgentInstructions: 'Use the kb MCP.', agentPublicGithubRepos: true, agentCloneRoot: '/srv/code' })
+      // A rejected request writes nothing, not even its valid fields.
+      expect((await request(app).put('/api/settings').send({ agentPublicGithubRepos: false, missionAgentInstructions: 'x'.repeat(8001) })).status).toBe(400)
+      expect((await request(app).put('/api/settings').send({ agentPublicGithubRepos: false, agentCloneRoot: 'relative/dir' })).status).toBe(400)
+      expect((await request(app).put('/api/settings').send({ agentPublicGithubRepos: 'yes' })).status).toBe(400)
+      expect((await request(app).get('/api/settings')).body).toMatchObject({ missionAgentInstructions: 'Use the kb MCP.', agentPublicGithubRepos: true })
+      expect((await request(app).put('/api/settings').send({ missionAgentInstructions: '', agentCloneRoot: '' })).status).toBe(200)
+      const reset = (await request(app).get('/api/settings')).body
+      expect(reset.missionAgentInstructions).toBe('')
+      expect(reset.agentCloneRoot).toBe(reset.agentCloneRootDefault)
+    })
+
     it('reads and writes the app-wide sub-agent runtime and validates it', async () => {
       const { app, registry } = createApp()
       expect((await request(app).get('/api/settings')).body.subagentRuntime).toBeNull()

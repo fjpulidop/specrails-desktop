@@ -11,7 +11,7 @@ import type { Router } from 'express'
 import { readDesktopVersion } from './core-compat'
 import { parseSubagentRuntimeSetting } from './modules/project-settings'
 import type { ProjectRegistry } from './project-registry'
-import { AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getMobileFlowsOutsideIntent, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
+import { AGENT_PUBLIC_GITHUB_REPOS_KEY, AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, defaultAgentCloneRoot, getAgentCloneRoot, getAgentPublicGithubRepos, getMissionAgentInstructions, normalizeAgentCloneRoot, normalizeMissionAgentInstructions, setAgentCloneRoot, setMissionAgentInstructions, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getMobileFlowsOutsideIntent, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
 import { DESKTOP_CAP_KEYS, readDesktopCaps } from './modules/execution/adapters/budget-storage'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
 import { isUpdateChannel } from './update-channel'
@@ -154,6 +154,10 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       autoContinueRuns: getAutoContinueRuns(registry.desktopDb),
       resumeOnDailyReset: getResumeOnDailyReset(registry.desktopDb),
       mobileFlowsOutsideIntent: getMobileFlowsOutsideIntent(registry.desktopDb),
+      missionAgentInstructions: getMissionAgentInstructions(registry.desktopDb),
+      agentPublicGithubRepos: getAgentPublicGithubRepos(registry.desktopDb),
+      agentCloneRoot: getAgentCloneRoot(registry.desktopDb),
+      agentCloneRootDefault: defaultAgentCloneRoot(),
       subagentRuntime: getGlobalSubagentRuntime(registry.desktopDb), updateChannel: getUpdateChannel(registry.desktopDb),
       // About: the real version and where this instance keeps its data (it follows SPECRAILS_REGISTRY_HOME).
       version: readDesktopVersion(),
@@ -164,7 +168,7 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
 
   // PUT /api/settings — update app-level settings
   router.put('/settings', (req, res) => {
-    const { port, specrailsTechUrl, costAlertThresholdUsd, allowSubagents, updateChannel, autoContinueRuns, resumeOnDailyReset, mobileFlowsOutsideIntent } = req.body ?? {}
+    const { port, specrailsTechUrl, costAlertThresholdUsd, allowSubagents, updateChannel, autoContinueRuns, resumeOnDailyReset, mobileFlowsOutsideIntent, missionAgentInstructions, agentPublicGithubRepos, agentCloneRoot } = req.body ?? {}
     if (allowSubagents !== undefined && typeof allowSubagents !== 'boolean') {
       res.status(400).json({ error: 'allowSubagents must be a boolean' })
       return
@@ -175,6 +179,18 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     }
     if (mobileFlowsOutsideIntent !== undefined && typeof mobileFlowsOutsideIntent !== 'boolean') {
       res.status(400).json({ error: 'mobileFlowsOutsideIntent must be a boolean' })
+      return
+    }
+    if (agentPublicGithubRepos !== undefined && typeof agentPublicGithubRepos !== 'boolean') {
+      res.status(400).json({ error: 'agentPublicGithubRepos must be a boolean' })
+      return
+    }
+    // Validate the text settings before any write, so a rejected request changes nothing.
+    try {
+      if (missionAgentInstructions !== undefined) normalizeMissionAgentInstructions(missionAgentInstructions)
+      if (agentCloneRoot !== undefined) normalizeAgentCloneRoot(agentCloneRoot)
+    } catch (error) {
+      res.status(400).json({ error: (error as Error).message })
       return
     }
     if (resumeOnDailyReset !== undefined && typeof resumeOnDailyReset !== 'boolean') {
@@ -233,6 +249,10 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     if (autoContinueRuns !== undefined) setDesktopSetting(registry.desktopDb, AUTO_CONTINUE_RUNS_KEY, autoContinueRuns ? 'true' : 'false')
     if (resumeOnDailyReset !== undefined) setDesktopSetting(registry.desktopDb, RESUME_ON_DAILY_RESET_KEY, resumeOnDailyReset ? 'true' : 'false')
     if (mobileFlowsOutsideIntent !== undefined) setDesktopSetting(registry.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, mobileFlowsOutsideIntent ? 'true' : 'false')
+    // Read by the next mission turn (prompt, turn note, clone checks): no session restart needed.
+    if (missionAgentInstructions !== undefined) setMissionAgentInstructions(registry.desktopDb, missionAgentInstructions)
+    if (agentPublicGithubRepos !== undefined) setDesktopSetting(registry.desktopDb, AGENT_PUBLIC_GITHUB_REPOS_KEY, agentPublicGithubRepos ? 'true' : 'false')
+    if (agentCloneRoot !== undefined) setAgentCloneRoot(registry.desktopDb, agentCloneRoot)
     res.json({ ok: true })
   })
 }

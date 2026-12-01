@@ -2065,5 +2065,62 @@
     "again": "Erneut ausführen",
     "restarted": "Der Test läuft erneut.",
     "failed": "Der Test konnte nicht erneut gestartet werden."
+  },
+  "workspacePlan": {
+    "heading": "Arbeitsbereich für diese Arbeit",
+    "checking": "Prüfe, was auf diesem Computer schon vorhanden ist…",
+    "unreadable": "Dieser Arbeitsbereichsplan ist nicht lesbar.",
+    "newProject": "Neues Projekt",
+    "extendProject": "Zum Projekt „{{project}}“ hinzufügen",
+    "forSpec": "für Spec #{{id}}",
+    "repositories": "Repositorys",
+    "destination": "Klonziel für {{name}}",
+    "action": {
+      "clone": "Wird hierhin geklont:",
+      "existing_clone": "Bereits geklont unter {{path}}",
+      "registered": "Bereits in Specrails unter {{path}}",
+      "already_member": "Bereits in diesem Projekt",
+      "local_folder": "Ordner auf diesem Computer: {{path}}",
+      "new_repository": "Wird hier erstellt:"
+    },
+    "cloning": "Wird geklont… {{percent}} %",
+    "blocked": {
+      "destination_exists": "Dieser Ordner existiert bereits und ist kein Klon dieses Repositorys. Wählen Sie einen anderen Ordner.",
+      "folder_missing": "Dieser Ordner existiert auf diesem Computer nicht.",
+      "invalid_destination": "Das Ziel muss ein absoluter Ordnerpfad sein.",
+      "invalid_repository": "Kein GitHub-Repository, das diese Karte klonen kann.",
+      "public_repository_blocked": "Öffentliches Repository eines anderen Eigentümers: nur erlaubt mit Einstellungen ▸ KI-Anbieter ▸ Missions-Agent ▸ Öffentliche GitHub-Repositorys.",
+      "repository_access_unknown": "Es ließ sich nicht feststellen, ob dieses Repository öffentlich ist. Melden Sie sich bei der GitHub-CLI an (gh auth login) oder fügen Sie es selbst über Projekt hinzufügen hinzu."
+    },
+    "errors": {
+      "clone_failed": "{{name}} konnte nicht geklont werden. Prüfen Sie Repository, Netzwerk und Git-Zugangsdaten dieses Computers und versuchen Sie es erneut. Fertige Klone werden wiederverwendet.",
+      "clone_destination_exists": "{{name}}: Der Zielordner existiert bereits. Wählen Sie einen anderen Ordner.",
+      "project_not_found": "Das Projekt, das dieser Plan erweitert, existiert nicht mehr.",
+      "nothing_to_do": "Alle ausgewählten Repositorys sind bereits in diesem Projekt.",
+      "nothing_selected": "Wählen Sie mindestens ein Repository.",
+      "invalid_plan": "Der Plan des Agenten ist ungültig; bitten Sie ihn um einen neuen.",
+      "already_decided": "Über diesen Plan wurde bereits entschieden.",
+      "public_repository_blocked": "{{name}} ist ein öffentliches Repository eines anderen Eigentümers.",
+      "repository_access_unknown": "Es ließ sich nicht feststellen, ob {{name}} öffentlich ist.",
+      "repository_create_failed": "{{name}} konnte nicht erstellt werden. Prüfen Sie, ob Sie in seinen Ordner schreiben dürfen, und versuchen Sie es erneut."
+    },
+    "applying": "Arbeitsbereich wird eingerichtet…",
+    "waitForReply": "Warte auf die Antwort des Agenten…",
+    "notNow": "Nicht jetzt",
+    "approveCreate": "Projekt erstellen",
+    "approveExtend": "Zum Projekt hinzufügen",
+    "dismissed": "Arbeitsbereichsplan verworfen.",
+    "readyCreated": "Arbeitsbereich bereit: Projekt „{{project}}“ mit {{repositories}} erstellt.",
+    "readyExtended": "Arbeitsbereich bereit: {{repositories}} zu „{{project}}“ hinzugefügt.",
+    "replyCreated": "Arbeitsbereich bereit: Projekt „{{project}}“ (projectId {{projectId}}) mit {{repositories}} erstellt. Die Mission ist daran gebunden; mach weiter.",
+    "replyExtended": "Arbeitsbereich bereit: zum Projekt „{{project}}“ (projectId {{projectId}}) hinzugefügt: {{repositories}}. Mach weiter.",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "Zur Spec #{{id}} hinzugefügt.",
+    "creating": "Repository wird erstellt…",
+    "newRepository": "Neues Repository"
+  },
+  "workspaceMission": {
+    "opening": "Welches Ziel willst du erreichen? Was ist deine Mission für heute? Erzähl mir die Idee, dann suche ich die passenden Repositorys und lege dir ein Projekt an. Und wenn du lieber ein ganz neues Projekt willst, sag es einfach: Ich erstelle es und füge es für dich zu Specrails hinzu.",
+    "startFailed": "Die Mission konnte nicht gestartet werden"
   }
 }

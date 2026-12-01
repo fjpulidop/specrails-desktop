@@ -84,9 +84,9 @@ export interface AgentMessage {
 
 /** A persisted card decision. Unique per (kind, proposalIndex) on a message. */
 export interface AgentMessageIntent {
-  kind: 'rail-launch' | 'flow-offer' | 'flow-hand-off'
+  kind: 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan'
   proposalIndex: number
-  /** `accepted` only for flow-offer; launches are `launched`. */
+  /** `accepted` for flow-offer and workspace-plan; launches are `launched`. */
   status: 'launched' | 'dismissed' | 'accepted'
   at: string
   railIndex?: number
@@ -316,6 +316,8 @@ export async function createAgentConversation(input: {
   pinnedProjectId?: string | null
   tierLevel?: AgentTierLevel
   reasoningEffort?: string | null
+  /** The agent's first message, written by the app (Add project ▸ Talk it through in a mission). */
+  opening?: { kind: 'workspace'; text: string }
 }): Promise<AgentConversation> {
   return (await requestJson<{ conversation: AgentConversation }>(`${base}/conversations`, {
     method: 'POST',

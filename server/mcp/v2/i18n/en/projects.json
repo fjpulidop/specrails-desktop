@@ -44,5 +44,9 @@
   "choice.install_status": "Shows how the setup is going; changes nothing.",
   "choice.abort_install": "Stops the running setup.",
   "choice.provision": "Installs Specrails' agents in the project.",
-  "choice.assemble": "Builds the multi-repository workspace again."
+  "choice.assemble": "Builds the multi-repository workspace again.",
+  "summary.github_search_own": "{{count}} GitHub repositories of your account and organizations.",
+  "summary.github_search_all": "{{count}} GitHub repositories.",
+  "error.no_query": "github_search needs options.query.",
+  "error.github_unavailable": "The GitHub CLI is not installed or not signed in on this computer (gh auth login)."
 }

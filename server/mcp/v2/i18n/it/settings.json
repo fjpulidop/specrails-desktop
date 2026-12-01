@@ -34,5 +34,7 @@
   "gui_only.mcp_enabled": "è il server MCP attraverso cui parla questo client.",
   "gui_only.mcp_connect": "modifica il file di configurazione di un'altra app; usa Impostazioni ▸ MCP ▸ Connetti o specrails-desktop mcp connect.",
   "gui_only.mcp_token": "è il segreto con cui questo client si identifica; uno nuovo chiude le sessioni aperte.",
-  "gui_only.pairing": "l'abbinamento richiede di scansionare un codice QR tra i due dispositivi."
+  "gui_only.pairing": "l'abbinamento richiede di scansionare un codice QR tra i due dispositivi.",
+  "risk.public_repos_on": "Gli agenti possono trovare e clonare repository GitHub pubblici di qualsiasi proprietario.",
+  "risk.agent_instructions_change": "Modifica le istruzioni che seguono tutti gli agenti di missione."
 }

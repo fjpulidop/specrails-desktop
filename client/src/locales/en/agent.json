@@ -2065,5 +2065,62 @@
     "again": "Run again",
     "restarted": "The test is running again.",
     "failed": "The test could not be started again."
+  },
+  "workspacePlan": {
+    "heading": "Workspace for this work",
+    "checking": "Checking what is already on this computer…",
+    "unreadable": "This workspace plan could not be read.",
+    "newProject": "New project",
+    "extendProject": "Add to project “{{project}}”",
+    "forSpec": "for spec #{{id}}",
+    "repositories": "Repositories",
+    "destination": "Clone destination for {{name}}",
+    "action": {
+      "clone": "Will be cloned here:",
+      "existing_clone": "Already cloned at {{path}}",
+      "registered": "Already in Specrails at {{path}}",
+      "already_member": "Already in this project",
+      "local_folder": "Folder on this computer: {{path}}",
+      "new_repository": "Will be created here:"
+    },
+    "cloning": "Cloning… {{percent}}%",
+    "blocked": {
+      "destination_exists": "This folder already exists and is not a clone of this repository. Choose another folder.",
+      "folder_missing": "This folder does not exist on this computer.",
+      "invalid_destination": "The destination must be an absolute folder path.",
+      "invalid_repository": "Not a GitHub repository this card can clone.",
+      "public_repository_blocked": "Public repository of another owner: allowed only with Settings ▸ AI providers ▸ Mission agent ▸ Public GitHub repositories.",
+      "repository_access_unknown": "Could not tell whether this repository is public. Sign in to the GitHub CLI (gh auth login) or add it yourself from Add project."
+    },
+    "errors": {
+      "clone_failed": "Could not clone {{name}}. Check the repository, your network and Git credentials on this computer, then try again. Clones that finished are reused.",
+      "clone_destination_exists": "{{name}}: the destination folder already exists. Choose another folder.",
+      "project_not_found": "The project this plan extends no longer exists.",
+      "nothing_to_do": "Every selected repository is already in this project.",
+      "nothing_selected": "Select at least one repository.",
+      "invalid_plan": "The agent's plan is not valid; ask it for a new one.",
+      "already_decided": "This plan was already decided.",
+      "public_repository_blocked": "{{name}} is a public repository of another owner.",
+      "repository_access_unknown": "Could not tell whether {{name}} is public.",
+      "repository_create_failed": "Could not create {{name}}. Check that you can write in its folder, then try again."
+    },
+    "applying": "Setting up the workspace…",
+    "waitForReply": "Waiting for the agent's reply…",
+    "notNow": "Not now",
+    "approveCreate": "Create project",
+    "approveExtend": "Add to project",
+    "dismissed": "Workspace plan dismissed.",
+    "readyCreated": "Workspace ready: created project “{{project}}” with {{repositories}}.",
+    "readyExtended": "Workspace ready: added {{repositories}} to “{{project}}”.",
+    "replyCreated": "Workspace ready: created project “{{project}}” (projectId {{projectId}}) with {{repositories}}. The mission is pinned to it; continue.",
+    "replyExtended": "Workspace ready: added to project “{{project}}” (projectId {{projectId}}): {{repositories}}. Continue.",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "Added to spec #{{id}}.",
+    "creating": "Creating the repository…",
+    "newRepository": "New repository"
+  },
+  "workspaceMission": {
+    "opening": "What do you want to achieve? What's your mission for today? Tell me the idea and I'll find the repositories that fit it and create a project for you. And if you'd rather start a brand-new project, just ask: I'll create it and add it to Specrails for you.",
+    "startFailed": "Could not start the mission"
   }
 }

@@ -44,5 +44,9 @@
   "choice.install_status": "進み具合を表示します（変更なし）。",
   "choice.abort_install": "実行中のセットアップを止めます。",
   "choice.provision": "プロジェクトに Specrails のエージェントを入れます。",
-  "choice.assemble": "複数リポジトリの作業場所を組み直します。"
+  "choice.assemble": "複数リポジトリの作業場所を組み直します。",
+  "summary.github_search_own": "あなたのアカウントと組織の GitHub リポジトリ {{count}} 件。",
+  "summary.github_search_all": "GitHub リポジトリ {{count}} 件。",
+  "error.no_query": "github_search には options.query が必要です。",
+  "error.github_unavailable": "このコンピューターに GitHub CLI がインストールされていないか、サインインしていません (gh auth login)。"
 }

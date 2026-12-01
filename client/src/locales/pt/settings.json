@@ -682,5 +682,31 @@
     "enabled": "As execuções agora recebem os arquivos .env deste projeto",
     "disabled": "As execuções não recebem mais os arquivos .env deste projeto",
     "saveFailed": "Não foi possível salvar a configuração de arquivos de ambiente"
+  },
+  "missionAgent": {
+    "title": "Agente de missão",
+    "description": "Como o agente de missão trabalha para si: as suas próprias instruções, que repositórios do GitHub pode usar e onde os clona.",
+    "instructions": {
+      "label": "As suas instruções",
+      "hint": "Acrescentadas depois das regras integradas em cada turno de missão. Nunca se sobrepõem a confirmações nem permissões.",
+      "placeholder": "Por exemplo: antes de propor repositórios, procura no MCP da nossa base de conhecimento (kb) os serviços envolvidos.",
+      "count": "{{count}} / {{max}} caracteres"
+    },
+    "publicRepos": {
+      "label": "Repositórios públicos do GitHub",
+      "stateOn": "Ativado: os agentes podem encontrar e clonar repositórios públicos de qualquer proprietário.",
+      "stateOff": "Desativado: apenas repositórios da sua conta e organizações do GitHub, ou privados.",
+      "enabled": "Os agentes podem usar repositórios públicos do GitHub",
+      "disabled": "Os agentes usam apenas os seus repositórios"
+    },
+    "cloneRoot": {
+      "label": "Pasta de clonagem",
+      "hint": "Onde são clonados os repositórios que o agente propõe (pode alterar cada destino antes de aprovar). Deixe vazio para usar a predefinição."
+    },
+    "save": "Guardar",
+    "saving": "A guardar…",
+    "discard": "Descartar",
+    "saved": "Definições do agente de missão guardadas",
+    "saveFailed": "Não foi possível guardar as definições do agente de missão"
   }
 }

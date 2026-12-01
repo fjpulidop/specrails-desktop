@@ -102,7 +102,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_overview` | yes | 4 |
 | `specrails_inbox` | yes | 8 |
 | `specrails_wait` | yes | 2 |
-| `specrails_projects` |  | 16 |
+| `specrails_projects` |  | 17 |
 | `specrails_specs` | yes | 22 |
 | `specrails_blueprint` |  | 17 |
 | `specrails_rails` |  | 9 |
@@ -171,6 +171,7 @@ Projects and setup: list, select the session default, add or clone, provision, r
 | `unregister` | destructive | irreversible | Requires `project`. |
 | `sample_create` | write | — | path (exact folder) or options.parentDir; options.sampleId; the spec language follows lang. Creates no AI work. |
 | `sample_remove` | destructive | irreversible | options.deleteFolder also deletes the sample folder. |
+| `github_search` | read | — | options.query: GitHub repositories through the GitHub CLI (options.limit ≤ 30). While the app setting Public GitHub repositories is off, only the person's account and organizations. |
 | `prerequisites` | read | — | Machine tools (node, npm, git, gh) and provider CLIs; options.diagnostic adds PATH details. |
 
 ### `specrails_specs`

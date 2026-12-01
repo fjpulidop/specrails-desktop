@@ -36,6 +36,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   app('terminalApp', 'terminal'),
   app('providers', 'specrailsAgents'),
   app('subagentsApp', 'specrailsAgents'),
+  app('missionAgent', 'specrailsAgents'),
   app('autoContinue', 'specrailsAgents'),
   app('mobileFlowsOutsideIntent', 'specrailsAgents'),
   app('machineInstalls', 'specrailsAgents'),

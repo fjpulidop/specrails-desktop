@@ -2065,5 +2065,62 @@
     "again": "Esegui di nuovo",
     "restarted": "Il test è di nuovo in esecuzione.",
     "failed": "Non è stato possibile riavviare il test."
+  },
+  "workspacePlan": {
+    "heading": "Spazio di lavoro per questo lavoro",
+    "checking": "Controllo di ciò che c'è già su questo computer…",
+    "unreadable": "Impossibile leggere questo piano dello spazio di lavoro.",
+    "newProject": "Nuovo progetto",
+    "extendProject": "Aggiungi al progetto «{{project}}»",
+    "forSpec": "per la spec #{{id}}",
+    "repositories": "Repository",
+    "destination": "Destinazione del clone di {{name}}",
+    "action": {
+      "clone": "Verrà clonato qui:",
+      "existing_clone": "Già clonato in {{path}}",
+      "registered": "Già in Specrails in {{path}}",
+      "already_member": "Già in questo progetto",
+      "local_folder": "Cartella di questo computer: {{path}}",
+      "new_repository": "Verrà creato qui:"
+    },
+    "cloning": "Clonazione… {{percent}}%",
+    "blocked": {
+      "destination_exists": "Questa cartella esiste già e non è un clone di questo repository. Scegli un'altra cartella.",
+      "folder_missing": "Questa cartella non esiste su questo computer.",
+      "invalid_destination": "La destinazione deve essere un percorso di cartella assoluto.",
+      "invalid_repository": "Non è un repository GitHub che questa scheda può clonare.",
+      "public_repository_blocked": "Repository pubblico di un altro proprietario: consentito solo con Impostazioni ▸ Provider di IA ▸ Agente di missione ▸ Repository GitHub pubblici.",
+      "repository_access_unknown": "Impossibile sapere se questo repository è pubblico. Accedi alla CLI di GitHub (gh auth login) o aggiungilo tu da Aggiungi progetto."
+    },
+    "errors": {
+      "clone_failed": "Impossibile clonare {{name}}. Controlla il repository, la rete e le credenziali Git di questo computer, poi riprova. I cloni completati vengono riutilizzati.",
+      "clone_destination_exists": "{{name}}: la cartella di destinazione esiste già. Scegli un'altra cartella.",
+      "project_not_found": "Il progetto esteso da questo piano non esiste più.",
+      "nothing_to_do": "Tutti i repository selezionati sono già in questo progetto.",
+      "nothing_selected": "Seleziona almeno un repository.",
+      "invalid_plan": "Il piano dell'agente non è valido; chiedigliene uno nuovo.",
+      "already_decided": "Questo piano è già stato deciso.",
+      "public_repository_blocked": "{{name}} è un repository pubblico di un altro proprietario.",
+      "repository_access_unknown": "Impossibile sapere se {{name}} è pubblico.",
+      "repository_create_failed": "Impossibile creare {{name}}. Controlla di poter scrivere nella sua cartella, poi riprova."
+    },
+    "applying": "Preparazione dello spazio di lavoro…",
+    "waitForReply": "In attesa della risposta dell'agente…",
+    "notNow": "Non ora",
+    "approveCreate": "Crea progetto",
+    "approveExtend": "Aggiungi al progetto",
+    "dismissed": "Piano dello spazio di lavoro ignorato.",
+    "readyCreated": "Spazio di lavoro pronto: progetto «{{project}}» creato con {{repositories}}.",
+    "readyExtended": "Spazio di lavoro pronto: {{repositories}} aggiunto a «{{project}}».",
+    "replyCreated": "Spazio di lavoro pronto: creato il progetto «{{project}}» (projectId {{projectId}}) con {{repositories}}. La missione è collegata a esso; continua.",
+    "replyExtended": "Spazio di lavoro pronto: aggiunto al progetto «{{project}}» (projectId {{projectId}}): {{repositories}}. Continua.",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "Aggiunto alla spec #{{id}}.",
+    "creating": "Creazione del repository…",
+    "newRepository": "Nuovo repository"
+  },
+  "workspaceMission": {
+    "opening": "Quale obiettivo vuoi raggiungere? Qual è la tua missione di oggi? Raccontami l'idea: trovo i repository che le si adattano e ti creo un progetto. E se preferisci un progetto completamente nuovo, chiedimelo: lo creerò e lo aggiungerò a Specrails per te.",
+    "startFailed": "Impossibile avviare la missione"
   }
 }

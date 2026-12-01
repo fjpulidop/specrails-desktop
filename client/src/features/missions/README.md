@@ -67,6 +67,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
 - [lib/mobile-signing.ts](lib/mobile-signing.ts)
+- [lib/workspace-mission.ts](lib/workspace-mission.ts)
 
 ## Feature dependencies
 

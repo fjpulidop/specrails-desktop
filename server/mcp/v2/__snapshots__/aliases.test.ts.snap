@@ -14,6 +14,7 @@ exports[`v1 → v2 alias bridge > snapshots the full deprecation table 1`] = `
   "specrails_projects(repository_update) → specrails_projects(repository_update)",
   "specrails_projects(repository_remove) → specrails_projects(repository_remove)",
   "specrails_projects(unregister) → specrails_projects(unregister)",
+  "specrails_projects(github_search) → specrails_projects(github_search)",
   "specrails_context() → specrails_overview(context)",
   "specrails_inbox(list) → specrails_inbox(list)",
   "specrails_inbox(open) → specrails_inbox(open)",

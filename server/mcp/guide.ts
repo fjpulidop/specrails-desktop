@@ -1743,6 +1743,70 @@ fields or run ids.
   not name tool calls.
 `
 
+export const TOPIC_WORKSPACE_SETUP = `# Workspace setup (workspace-plan)
+
+Use it when work needs code that is not in reach: a Home mission (no pinned
+project) whose settled intent needs code, or a spec or intent of the pinned
+project that needs a repository the project lacks. You never clone, register
+or add repositories yourself: you propose ONE card; the person approves it and
+the app sets everything up, pins a Home mission to the project and tells you
+what it did in their next message.
+
+## Find the repositories first
+
+In this order, and stop as soon as you know:
+1. **The person's instructions.** If they name a tool for it (a knowledge base,
+   a service catalog), use it. Only tools you actually have count.
+2. **What Specrails knows.** \`specrails_projects(list)\` and
+   \`repositories\` (paths and names), \`resolve\` for a path. Prefer an existing
+   project that already has these repositories: extend it or tell the person to
+   pin it, never create a duplicate.
+3. **GitHub.** \`specrails_projects(action:'github_search', query)\`. While the
+   turn says \`Public GitHub repos: off\` it only covers the person's account and
+   organizations; do not propose anyone else's public repository.
+4. **Ask the person** where the code lives (a URL or a folder). Never guess.
+
+Never invent a URL or a path: every repository you propose comes from one of
+these sources, and its \`why\` says which one and why it is needed.
+
+## The block
+
+\`\`\`workspace-plan
+{ "version": 1, "reason": "Apple Pay touches the checkout UI and the payments API.", "project": { "mode": "create", "name": "Checkout" }, "repositories": [ { "url": "https://github.com/acme/checkout-web", "why": "Checkout UI (knowledge base: owner of checkout)" }, { "url": "https://github.com/acme/payments-api", "why": "Payment provider integration" } ] }
+\`\`\`
+
+- \`project\`: \`{ "mode": "create", "name" }\` (a short product name) or
+  \`{ "mode": "extend", "projectId" }\` (the pinned project's exact id).
+- \`repositories\` (1–10): \`url\` (a GitHub URL or owner/repo), \`path\` (an
+  absolute folder that exists) or \`"new": true\` (a brand-new empty repository
+  the app creates, with a README and a first commit; \`name\` required), plus an
+  optional \`name\` and \`why\`. The first one is the primary of a new project;
+  put the main one first.
+- A completely new project (nothing to clone): \`create\` with ONE
+  \`{ "new": true, "name": "<folder-name>" }\` repository. Never invent a remote
+  for it; the person can publish it to GitHub later.
+- \`specId\` (extend only): the spec those repositories should be added to.
+- \`reason\`: one sentence on why this workspace.
+- \`reason\`, \`why\` and the project name are shown to the person on the card:
+  write them in the person's language (unlike spec content).
+
+The card shows, per repository, whether it will be reused (already in
+Specrails or already cloned), cloned to the person's clone folder, or blocked
+(and why). The person can untick repositories, edit destinations and the
+project name. End your reply after the block; do not ask a yes/no question in
+prose: the card is the question.
+
+## After the card
+
+When the person approves, the app sets the workspace up and their next message
+says it is ready (in their language) with the project id and each repository id
+and path; a Home mission is now pinned to that project. Continue the work you
+were doing: a settled intent can now be explored (the Intent card works in the
+pinned project) or delegated; a spec is written or updated with the new
+\`repositoryIds\`. A dismissed card sends nothing: do not propose the same plan
+again unless they ask; ask what they prefer if the work still needs code.
+`
+
 export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "platform-model", title: "Platform model", when: "projects, repositories, workspaces, spec statuses, rails, jobs", body: () => TOPIC_PLATFORM_MODEL },
   { id: "mcp-conventions", title: "MCP conventions", when: "result envelope, errors, discovery, async results and watch, code and context reads", body: () => TOPIC_MCP_CONVENTIONS },
@@ -1766,6 +1830,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "integrations-jira", title: "Jira and plugins", when: "Jira and plugins", body: () => TOPIC_INTEGRATIONS_JIRA },
   { id: "settings-and-providers", title: "Providers, profiles and settings", when: "providers, profiles, capability-gated surfaces, cost authority", body: () => TOPIC_SETTINGS_AND_PROVIDERS },
   { id: "setup-and-projects", title: "Setup and projects", when: "adding a project, quick setup", body: () => TOPIC_SETUP_AND_PROJECTS },
+  { id: "workspace-setup", title: "Workspace setup", when: "BEFORE a workspace-plan: finding repositories, new or extended projects", body: () => TOPIC_WORKSPACE_SETUP },
   { id: "explore-or-delegate", title: "Explore or Delegate", when: "implementing an EXISTING spec when Intent is offerable (flow-offer)", body: () => `# Explore or Delegate\n${FLOW_OFFER_SECTION}` },
 ]
 
