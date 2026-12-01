@@ -1,6 +1,6 @@
 ## Why
 
-A registered repository can be a package inside a Git monorepo. Git creates a whole-checkout worktree, but warm dependency preparation currently treats that package as the checkout root. Registering `apps/busuu-courses` consequently links its dependencies into worktree-root `node_modules`, leaving the package without its Yarn state or installed modules and preventing verification from starting.
+A registered repository can be a package inside a Git monorepo. Git creates a whole-checkout worktree, but warm dependency preparation currently treats that package as the checkout root. Registering `apps/acme-courses` consequently links its dependencies into worktree-root `node_modules`, leaving the package without its Yarn state or installed modules and preventing verification from starting.
 
 ## What Changes
 

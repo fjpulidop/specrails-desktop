@@ -95,15 +95,15 @@ describe('repository scope for a package of a larger checkout', () => {
   /** A monorepo whose app is the registered repository, and an isolated worktree that mounts the whole checkout. */
   function monorepo() {
     const { root, cwd } = fixture()
-    const source = join(root, 'busuu-web'); const worktree = join(root, 'worktrees', 'ticket-199')
-    for (const dir of [join(source, '.git'), join(source, 'apps', 'busuu-courses'), join(worktree, 'apps', 'busuu-courses')]) mkdirSync(dir, { recursive: true })
+    const source = join(root, 'acme-web'); const worktree = join(root, 'worktrees', 'ticket-199')
+    for (const dir of [join(source, '.git'), join(source, 'apps', 'acme-courses'), join(worktree, 'apps', 'acme-courses')]) mkdirSync(dir, { recursive: true })
     writeFileSync(join(worktree, '.git'), 'gitdir: ' + join(source, '.git', 'worktrees', 'ticket-199') + '\n')
-    return { cwd, source, worktree, app: join(source, 'apps', 'busuu-courses') }
+    return { cwd, source, worktree, app: join(source, 'apps', 'acme-courses') }
   }
   const single = (sourcePath?: string) => ({ ...(sourcePath ? { sourcePath } : {}) })
   it('locates a registered directory inside its checkout', () => {
     const { source, app, worktree } = monorepo()
-    expect(checkoutSubdirectory(app)).toBe('apps/busuu-courses')
+    expect(checkoutSubdirectory(app)).toBe('apps/acme-courses')
     expect(checkoutSubdirectory(source)).toBe('')
     expect(checkoutSubdirectory(worktree)).toBe('')
     expect(checkoutSubdirectory(join(source, 'missing'))).toBe('')
@@ -111,19 +111,19 @@ describe('repository scope for a package of a larger checkout', () => {
   it('passes the registered package as Core scope for a worktree of the whole checkout', () => {
     const { cwd, worktree, app } = monorepo()
     const manifest: RunExecutionManifest = { version: 1, groupId: 'group', projectId: 'project', primaryRepositoryId: 'primary', artifactRepositoryId: 'courses', selectedRepositoryIds: ['courses'], repositories: [{
-      repositoryId: 'courses', name: 'busuu-courses', sourcePath: app, gitCommonDir: 'unused', baseBranch: 'main', baseSha: 'b'.repeat(40), worktreePath: worktree, branch: 'fix/nav', worktreeId: 'tree',
+      repositoryId: 'courses', name: 'acme-courses', sourcePath: app, gitCommonDir: 'unused', baseBranch: 'main', baseSha: 'b'.repeat(40), worktreePath: worktree, branch: 'fix/nav', worktreeId: 'tree',
     }] }
     const result = prepareCoreExecution({ cwd, manifest, env: {}, run: { runId: 'scoped-manifest', spec: { id: 199, description: 'Responsive navigation' } } })
-    expect(JSON.parse(readFileSync(result.contextPath, 'utf8')).repositories).toEqual([{ id: 'courses', name: 'busuu-courses', path: worktree, baseSha: 'b'.repeat(40), scope: ['apps/busuu-courses'] }])
+    expect(JSON.parse(readFileSync(result.contextPath, 'utf8')).repositories).toEqual([{ id: 'courses', name: 'acme-courses', path: worktree, baseSha: 'b'.repeat(40), scope: ['apps/acme-courses'] }])
     const isolated = prepareCoreExecution({ cwd, repoDir: worktree, env: {}, ...single(app), run: { runId: 'scoped-single', projectId: 'p' } })
-    expect(JSON.parse(readFileSync(isolated.contextPath, 'utf8')).repositories[0].scope).toEqual(['apps/busuu-courses'])
+    expect(JSON.parse(readFileSync(isolated.contextPath, 'utf8')).repositories[0].scope).toEqual(['apps/acme-courses'])
   })
   it('freezes an explicit workspace inside the project repository and briefs its exact worktree path', () => {
     const { cwd, source, worktree, app } = monorepo()
     const input = { cwd, manifest: { version: 1 as const, groupId: 'group', projectId: 'p', primaryRepositoryId: 'studio', artifactRepositoryId: 'studio', selectedRepositoryIds: ['studio'], repositories: [{ repositoryId: 'studio', name: 'Studio', sourcePath: source, workspacePath: app, gitCommonDir: 'unused', baseBranch: 'main', baseSha: 'b'.repeat(40), worktreePath: worktree, branch: 'fix/test', worktreeId: 'tree' }] }, env: {}, run: { runId: 'explicit-workspace' } }
     const prepared = prepareCoreExecution(input)
-    expect(JSON.parse(readFileSync(prepared.contextPath, 'utf8')).repositories[0].scope).toEqual(['apps/busuu-courses'])
-    expect(prepared.workspaceBriefing).toContain(join(worktree, 'apps', 'busuu-courses'))
+    expect(JSON.parse(readFileSync(prepared.contextPath, 'utf8')).repositories[0].scope).toEqual(['apps/acme-courses'])
+    expect(prepared.workspaceBriefing).toContain(join(worktree, 'apps', 'acme-courses'))
     expect(prepared.workspaceBriefing).toContain('set its cwd explicitly')
     expect(() => prepareCoreExecution({ ...input, manifest: { ...input.manifest, repositories: [{ ...input.manifest.repositories[0], workspacePath: source }] } })).toThrow('context changed')
   })
@@ -131,7 +131,7 @@ describe('repository scope for a package of a larger checkout', () => {
   it('adds no scope when the registered directory is the checkout root or is what Core already receives', () => {
     const { cwd, source, app, worktree } = monorepo()
     const shared = prepareCoreExecution({ cwd, repoDir: app, env: {}, ...single(app), run: { runId: 'shared-cwd', projectId: 'p' } })
-    expect(JSON.parse(readFileSync(shared.contextPath, 'utf8')).repositories[0]).toEqual({ id: 'primary-p', name: 'busuu-courses', path: app })
+    expect(JSON.parse(readFileSync(shared.contextPath, 'utf8')).repositories[0]).toEqual({ id: 'primary-p', name: 'acme-courses', path: app })
     const root = prepareCoreExecution({ cwd, repoDir: worktree, env: {}, ...single(source), run: { runId: 'root-registered', projectId: 'p' } })
     expect(JSON.parse(readFileSync(root.contextPath, 'utf8')).repositories[0].scope).toBeUndefined()
   })

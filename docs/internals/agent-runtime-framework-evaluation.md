@@ -38,7 +38,7 @@ La migración debe conservar los prompts que expresan conocimiento de arquitectu
 
 **Qué aporta ai-agent-dev**
 
-El servicio NestJS recibe eventos y crea Jobs Kubernetes. Hay tres variantes de agente para Android/múltiples ecosistemas, iOS y web. La variante se selecciona con reglas específicas de repositorios de Busuu. El inventario contiene 67 archivos fuente TypeScript, aproximadamente 13.875 líneas, y 33 archivos `.spec.ts`. Dispatch del servicio (`ai-agent-dev/service/src/webhook/webhook.service.ts:129`).
+El servicio NestJS recibe eventos y crea Jobs Kubernetes. Hay tres variantes de agente para Android/múltiples ecosistemas, iOS y web. La variante se selecciona con reglas específicas de repositorios concretos. El inventario contiene 67 archivos fuente TypeScript, aproximadamente 13.875 líneas, y 33 archivos `.spec.ts`. Dispatch del servicio (`ai-agent-dev/service/src/webhook/webhook.service.ts:129`).
 
 El flujo de la variante web es: ticket → clonación → mapa del repositorio → scout opcional → análisis estructurado → decisión por confianza → rama y OpenSpec → ejecución secuencial de tareas → pasos obligatorios → archivo de OpenSpec → checks y reparaciones → commit/PR → comentario. Entrada (`ai-agent-dev/agent-web/src/index.ts:223`), implementación (`ai-agent-dev/agent-web/src/implement.ts:559`).
 

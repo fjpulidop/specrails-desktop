@@ -2728,7 +2728,7 @@ describe('launchIsolatedRail — warm node_modules reuse', () => {
 
   it('a freshness skip (stale base lockfile) reaches rail.overlay_degraded and the launch continues cold', async () => {
     const { ctx, run, broadcast } = fakeCtx()
-    const warning = 'apps/busuu-courses: yarn.lock differs from the base checkout; dependencies will be installed in the worktree'
+    const warning = 'apps/acme-courses: yarn.lock differs from the base checkout; dependencies will be installed in the worktree'
     const linkNodeModules = vi.fn(() => ({ linked: [], authenticated: [], evidence: [], warnings: [warning] }))
     const ids = await launchIsolatedRail(input([1], ctx), { git: gitOk(), create: okCreate(), remove: vi.fn(async () => {}), overlay: noopOverlay(), linkNodeModules })
 
