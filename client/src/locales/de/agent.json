@@ -1744,6 +1744,32 @@
     "startedBodyMission": "Der Code dieser Sitzung wird gebaut und installiert; Fortschritt und Log stehen unter Prozesse.",
     "failedBodyMission": "Bitte den Agenten, es erneut auszuführen, sobald das behoben ist."
   },
+  "mobileSigning": {
+    "title": "Die Android-Signierung ist auf diesem Mac nicht eingerichtet",
+    "body": "Der Build liest seine Signierung aus {{file}}; diese Arbeitskopie hat die Datei nicht.",
+    "bodyKeystore": "{{file}} verweist auf einen Keystore, der nicht auf diesem Mac liegt.",
+    "doc": "{{file}} (Zeile {{line}}) erklärt, woher man sie bekommt.",
+    "setUp": "Signierung einrichten",
+    "setUpDoes": "Du gibst den Keystore und seine Werte an; Specrails prüft den Keystore und schreibt {{file}}, das git ignoriert. Danach läuft der Test erneut.",
+    "temporary": "Mit temporärem Schlüssel signieren",
+    "temporaryDoes": "Startet den Test erneut mit einem Debug-Schlüssel, den Specrails außerhalb des Projekts erzeugt. Die App hat eine andere Signatur als die deines Teams: Google-Anmeldung, Firebase App Check und per Zertifikat eingeschränkte API-Schlüssel können in der App fehlschlagen.",
+    "again": "Erneut ausführen",
+    "againDoes": "Wenn du {{file}} selbst hinzugefügt hast.",
+    "field": {
+      "keystorePath": "Keystore-Datei (vollständiger Pfad)",
+      "keyAlias": "Schlüssel-Alias",
+      "storePassword": "Keystore-Passwort",
+      "keyPassword": "Schlüssel-Passwort",
+      "keyPasswordHint": "Leer: wie beim Keystore"
+    },
+    "browse": "Durchsuchen…",
+    "browseTitle": "Keystore-Datei auswählen",
+    "formNote": "Diese Werte gehen nur in {{file}} auf diesem Mac. Specrails speichert sie nicht und sendet sie an keinen KI-Anbieter.",
+    "save": "Prüfen, speichern und ausführen",
+    "cancel": "Abbrechen",
+    "restarted": "Ein neuer Lauf wurde gestartet.",
+    "failed": "Das ließ sich nicht ausführen."
+  },
   "missionPlan": {
     "button": "Plan",
     "title": "Arbeitsplan",
@@ -2022,5 +2048,22 @@
       "android_network": "Android-Apps schreiben ihre Anfragen nicht ins Log. Nutze den Network Inspector von Android Studio oder protokolliere sie in der App (ein OkHttp-Logging-Interceptor) und lies sie in den App-Logs."
     },
     "loading": "App wird gelesen…"
+  },
+  "mobileInstallConflict": {
+    "title": "Eine App auf {{device}} verhindert die Installation",
+    "bodyPermission": "{{package}} ist bereits auf dem Gerät und besitzt die Berechtigung {{permission}}, die diese App deklariert. Android lässt nur eine App sie deklarieren.",
+    "bodySignature": "{{package}} ist bereits auf dem Gerät, mit einem anderen Schlüssel signiert. Android ersetzt keine App durch eine anders signierte.",
+    "uninstall": "{{package}} deinstallieren und erneut ausführen",
+    "uninstallDoes": "Entfernt {{package}} von {{device}}: die Daten der App auf diesem Gerät gehen verloren. Danach läuft der Test erneut.",
+    "restarted": "Der Test läuft erneut.",
+    "failed": "Der Test konnte nicht erneut gestartet werden."
+  },
+  "mobileLockedDevice": {
+    "title": "{{device}} ist gesperrt",
+    "body": "Die App ist installiert, aber {{device}} hat eine Bildschirmsperre (PIN, Muster oder Passwort), die seit dem Start niemand eingegeben hat; bis dahin startet Android keine App. Öffne das Gerät, entsperre es und führe den Test erneut aus.",
+    "open": "{{device}} öffnen",
+    "again": "Erneut ausführen",
+    "restarted": "Der Test läuft erneut.",
+    "failed": "Der Test konnte nicht erneut gestartet werden."
   }
 }

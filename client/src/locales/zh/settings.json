@@ -361,6 +361,35 @@
     "namesHelp": "只显示名称，从不显示值。更改适用于之后启动的智能体；已打开的任务会话在重启前保留原环境。如果某个工具需要其他变量，请在上方添加其名称。",
     "statusUnavailable": "无法读取变量列表。"
   },
+  "gradleProperties": {
+    "title": "Test in Mobile Device 的 Gradle 属性",
+    "description": "Specrails 在设备上运行应用时，此项目的 Android 构建作为 Gradle 项目属性收到的属性文件。适用于把每个 flavor 的配置（API 主机、SDK id）放在属性文件里的项目。",
+    "modes": {
+      "auto": {
+        "label": "自动（默认）",
+        "description": "所构建 flavor 的、由 git 跟踪的 properties/<flavor>.properties（项目有该文件时）。"
+      },
+      "file": {
+        "label": "指定文件",
+        "description": "此仓库中的一个属性文件，用于所有 flavor。"
+      },
+      "none": {
+        "label": "无",
+        "description": "不向构建传递任何内容。"
+      }
+    },
+    "automaticFound": "{{flavor}} 的构建现在会收到 {{file}}。",
+    "automaticNone": "此项目没有与 Specrails 所构建 flavor 对应的、由 git 跟踪的 properties/<flavor>.properties：不传递任何内容。",
+    "fileLabel": "属性文件（仓库内的路径）",
+    "fileHelp": "文件不在工作副本中时，构建会停止并给出相应提示。",
+    "browse": "浏览…",
+    "browseTitle": "选择此项目的属性文件",
+    "save": "保存",
+    "saved": "Gradle 属性设置已保存",
+    "saveFailed": "无法保存 Gradle 属性设置",
+    "outside": "该文件在此项目的仓库之外。请选择仓库内的文件。",
+    "help": "Specrails 通过项目之外的 Gradle 初始化脚本传递这些键：项目的文件不会改变，构建已定义的属性（-P、gradle.properties）保持原值。运行日志只写文件名，从不写值。"
+  },
   "effects": {
     "heading": "效果",
     "description": "应用中的视觉点缀，每一项都可以在这里关闭。",

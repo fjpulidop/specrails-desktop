@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2020 source/build files. Nearby tests are linked where names
+Includes 2030 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -774,7 +774,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MobileAppDebugDialog.tsx](../../client/src/features/missions/components/MobileAppDebugDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileAppDebugDialog.test.tsx)
 - [MobileAppLogsDialog.tsx](../../client/src/features/missions/components/MobileAppLogsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileAppLogsDialog.test.tsx)
 - [MobileDeviceControlsDialog.tsx](../../client/src/features/missions/components/MobileDeviceControlsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileDeviceControlsDialog.test.tsx)
+- [MobileInstallConflictHelp.tsx](../../client/src/features/missions/components/MobileInstallConflictHelp.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileInstallConflictHelp.test.tsx)
 - [MobileLiveReloadRows.tsx](../../client/src/features/missions/components/MobileLiveReloadRows.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileLiveReloadRows.test.tsx)
+- [MobileLockedDeviceHelp.tsx](../../client/src/features/missions/components/MobileLockedDeviceHelp.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileLockedDeviceHelp.test.tsx)
+- [MobileSigningHelp.tsx](../../client/src/features/missions/components/MobileSigningHelp.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileSigningHelp.test.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)
 - [agent-intent-draft.ts](../../client/src/features/missions/components/agent-intent-draft.ts)
@@ -891,6 +894,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-device-controls.ts](../../client/src/features/missions/lib/mobile-device-controls.ts)
 - [mobile-flows-api.ts](../../client/src/features/missions/lib/mobile-flows-api.ts)
 - [mobile-live-reload.ts](../../client/src/features/missions/lib/mobile-live-reload.ts)
+- [mobile-signing.ts](../../client/src/features/missions/lib/mobile-signing.ts)
 - [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
 - [run-command.ts](../../client/src/features/missions/lib/run-command.ts) · [test](../../client/src/features/missions/lib/__tests__/run-command.test.ts)
@@ -1070,6 +1074,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionConnectorsSection.tsx](../../client/src/features/settings/components/MissionConnectorsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionConnectorsSection.test.tsx)
 - [MobileAccessSection.tsx](../../client/src/features/settings/components/MobileAccessSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileAccessSection.test.tsx)
 - [MobileFlowsSection.tsx](../../client/src/features/settings/components/MobileFlowsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileFlowsSection.test.tsx)
+- [MobileGradlePropertiesSection.tsx](../../client/src/features/settings/components/MobileGradlePropertiesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileGradlePropertiesSection.test.tsx)
 - [PairWebCompanionModal.tsx](../../client/src/features/settings/components/PairWebCompanionModal.tsx)
 - [ProjectAnchoringSections.tsx](../../client/src/features/settings/components/ProjectAnchoringSections.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectAnchoringSections.test.tsx)
 - [ProjectRepositoriesSection.tsx](../../client/src/features/settings/components/ProjectRepositoriesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRepositoriesSection.test.tsx)
@@ -2568,6 +2573,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/tapflow
 
+- [android-flavors.ts](../../server/modules/tapflow/android-flavors.ts) · [test](../../server/modules/tapflow/__tests__/android-flavors.test.ts)
+- [android-install.ts](../../server/modules/tapflow/android-install.ts) · [test](../../server/modules/tapflow/__tests__/android-install.test.ts)
+- [android-signing.ts](../../server/modules/tapflow/android-signing.ts) · [test](../../server/modules/tapflow/__tests__/android-signing.test.ts)
 - [app-debug.ts](../../server/modules/tapflow/app-debug.ts) · [test](../../server/modules/tapflow/__tests__/app-debug.test.ts)
 - [app-logs.ts](../../server/modules/tapflow/app-logs.ts) · [test](../../server/modules/tapflow/__tests__/app-logs.test.ts)
 - [app-tests.ts](../../server/modules/tapflow/app-tests.ts) · [test](../../server/modules/tapflow/__tests__/app-tests.test.ts)
@@ -2583,6 +2591,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/tapflow/adapters
 
+- [android-signing-service.ts](../../server/modules/tapflow/adapters/android-signing-service.ts)
 - [android-toolchain.ts](../../server/modules/tapflow/adapters/android-toolchain.ts)
 - [app-debug-service.ts](../../server/modules/tapflow/adapters/app-debug-service.ts)
 - [app-log-capture.ts](../../server/modules/tapflow/adapters/app-log-capture.ts)
@@ -2612,6 +2621,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [relay.ts](../../server/modules/tapflow/adapters/relay.ts)
 - [simulator-names.ts](../../server/modules/tapflow/adapters/simulator-names.ts)
 - [store.ts](../../server/modules/tapflow/adapters/store.ts)
+- [user-shell-env.ts](../../server/modules/tapflow/adapters/user-shell-env.ts)
 
 ## server/modules/terminals/domain
 

@@ -453,8 +453,8 @@ describe('linkNodeModulesIntoWorktree freshness guard', () => {
 
   it('skips a stale base lockfile with an exact warning and leaves the base checkout untouched', () => {
     mkRepo(['package.json', 'node_modules/a.js'])
-    put(baseRepo, 'yarn.lock', '@busuu/experiments@5.23.0')
-    put(worktree, 'yarn.lock', '@busuu/experiments@5.24.0')
+    put(baseRepo, 'yarn.lock', '@acme/experiments@5.23.0')
+    put(worktree, 'yarn.lock', '@acme/experiments@5.24.0')
     const before = tree(baseRepo)
     const res = linkNodeModulesIntoWorktree(baseRepo, worktree)
     expect(res).toEqual({
@@ -497,13 +497,13 @@ describe('linkNodeModulesIntoWorktree freshness guard', () => {
   })
 
   it('skips a monorepo subdirectory project whose root yarn.lock differs', () => {
-    const registration = 'apps/busuu-courses'
+    const registration = 'apps/acme-courses'
     fs.mkdirSync(path.join(baseRepo, '.git'))
     fs.writeFileSync(path.join(worktree, '.git'), 'gitdir: elsewhere\n')
-    for (const root of [baseRepo, worktree]) put(root, `${registration}/package.json`, '{"dependencies":{"@busuu/experiments":"^5.24.0"}}')
+    for (const root of [baseRepo, worktree]) put(root, `${registration}/package.json`, '{"dependencies":{"@acme/experiments":"^5.24.0"}}')
     put(baseRepo, 'yarn.lock', 'experiments 5.23.0')
     put(worktree, 'yarn.lock', 'experiments 5.24.0')
-    put(baseRepo, `${registration}/node_modules/@busuu/experiments/index.js`, 'old')
+    put(baseRepo, `${registration}/node_modules/@acme/experiments/index.js`, 'old')
     const selected = path.join(baseRepo, registration)
     const before = tree(selected)
     const res = linkNodeModulesIntoWorktree(selected, worktree)

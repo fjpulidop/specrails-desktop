@@ -49,6 +49,9 @@ export interface ProjectSettings {
    *  forwards the Desktop environment as before; `minimal` forwards only an
    *  allowlist, the passthrough names and the provider's own auth/config names. */
   agentEnvMode: AgentEnvMode
+  /** The properties file Test in Mobile Device passes to an Android Gradle build as project properties:
+   *  `auto` (default) the flavor's tracked `properties/<flavor>.properties`, a file of the repository, or none. */
+  mobileGradleProperties: MobileGradlePropertiesSetting
   /** Days the agent actions audit log keeps rows (1-3650, default 30). */
   agentAuditRetentionDays: number
   /** Post the architect's clarifications (questions when a run pauses, or the
@@ -102,6 +105,23 @@ export interface SubagentRuntimeSetting {
   provider: string
   model: string
   effort: string | null
+}
+
+export type MobileGradlePropertiesSetting = { mode: 'auto' } | { mode: 'none' } | { mode: 'file'; file: string }
+export const DEFAULT_MOBILE_GRADLE_PROPERTIES: MobileGradlePropertiesSetting = { mode: 'auto' }
+
+/** A `.properties` file inside the repository: relative, forward slashes, no `..`, nothing hidden at its start. */
+export function parseMobileGradlePropertiesSetting(value: unknown): MobileGradlePropertiesSetting {
+  const input = value as Record<string, unknown> | null
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new SettingsValidationError('mobileGradleProperties must be an object')
+  if (input.mode === 'auto' || input.mode === 'none') return { mode: input.mode }
+  if (input.mode !== 'file') throw new SettingsValidationError('mobileGradleProperties.mode must be auto, file or none')
+  const file = typeof input.file === 'string' ? input.file.trim().replace(/^\.\//, '') : ''
+  if (!file || file.length > 512 || file.startsWith('/') || file.startsWith('~') || /[\\\0\r\n]/.test(file) || file.split('/').some((part) => !part || part === '.' || part === '..')) {
+    throw new SettingsValidationError('mobileGradleProperties.file must be a path inside the repository')
+  }
+  if (!file.endsWith('.properties')) throw new SettingsValidationError('mobileGradleProperties.file must be a .properties file')
+  return { mode: 'file', file }
 }
 
 const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -180,6 +200,7 @@ export function parseProjectSettingsPatch(input: unknown): ProjectSettingsPatch 
   if (values.reviewWipLimit !== undefined) patch.reviewWipLimit = parseReviewWipLimit(values.reviewWipLimit)
   if (values.agentEnvMode !== undefined) patch.agentEnvMode = parseAgentEnvMode(values.agentEnvMode)
   if (values.subagentRuntime !== undefined) patch.subagentRuntime = parseSubagentRuntimeSetting(values.subagentRuntime)
+  if (values.mobileGradleProperties !== undefined) patch.mobileGradleProperties = parseMobileGradlePropertiesSetting(values.mobileGradleProperties)
   if (values.allowSubagents !== undefined) {
     if (typeof values.allowSubagents !== 'boolean') throw new SettingsValidationError('allowSubagents must be a boolean')
     patch.allowSubagents = values.allowSubagents

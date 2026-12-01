@@ -472,6 +472,7 @@
       "delivery_code_gone": "このデリバリーのコードはもうこのマシンにありません（公開済みまたは破棄済み）。",
       "tapflow_not_installed": "Tapflow がインストールされていません。プラグイン ▸ Tapflow でインストールしてください。",
       "engine_unsupported": "モバイルデバイスでのテストには、ホストタスクを実行できる Specrails Core が必要です。Core を更新してください。",
+      "core_unavailable": "Specrails は Core を読み込めませんでした: {{reason}} Core を更新しても解決しません。Specrails を再起動し、繰り返す場合は再インストールしてください。",
       "generic": "モバイルテストを開始できませんでした。"
     },
     "onDevice": "{{device}} の {{platform}}"

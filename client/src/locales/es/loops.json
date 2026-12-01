@@ -472,6 +472,7 @@
       "delivery_code_gone": "El código de esta entrega ya no está en este equipo (se publicó o se descartó).",
       "tapflow_not_installed": "Tapflow no está instalado. Instálalo en Plugins ▸ Tapflow.",
       "engine_unsupported": "Probar en dispositivo móvil necesita una Specrails Core que ejecute tareas del host. Actualiza Core.",
+      "core_unavailable": "Specrails no pudo cargar su Core: {{reason}} Actualizar Core no lo arregla. Reinicia Specrails y, si se repite, reinstálalo.",
       "generic": "No se pudo iniciar la prueba en móvil."
     },
     "onDevice": "{{platform}} en {{device}}"

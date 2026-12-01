@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlan, choosePlatforms, detectMobileApps, jsInstallCommand, pickArtifact, pickDebugApk, podsNeedInstall, type ProjectFiles } from '../mobile-project'
+import { buildPlan, explainNoIosApp, choosePlatforms, detectMobileApps, jsInstallCommand, pickArtifact, pickDebugApk, podsNeedInstall, type ProjectFiles } from '../mobile-project'
 
 /** An in-memory repository: file path → content ('' for an empty file); directories are implied. */
 function repo(tree: Record<string, string>): ProjectFiles {
@@ -24,6 +24,74 @@ describe('detectMobileApps', () => {
   it('ignores a macOS-only Xcode project and a framework', () => {
     expect(detectMobileApps(repo({ 'Mac.xcodeproj/project.pbxproj': MAC_PBX }))).toEqual([])
     expect(detectMobileApps(repo({ 'Kit.xcodeproj/project.pbxproj': 'productType = "com.apple.product-type.framework";\nSDKROOT = iphoneos;\n' }))).toEqual([])
+  })
+
+  it('[spec:mobile-cross-platform-builds/ios-detection] finds an iOS app whose SDK is set in .xcconfig files or only by its deployment target', () => {
+    const APP = 'productType = "com.apple.product-type.application";\n'
+    // A modular workspace (several child projects): the app project names its configs, SDKROOT lives there.
+    const modular = repo({
+      'Shop.xcworkspace/contents.xcworkspacedata': '',
+      'Shop.xcodeproj/project.pbxproj': `${APP}A1 /* Debug.xcconfig */ = {isa = PBXFileReference; path = Debug.xcconfig; sourceTree = "<group>"; };\nbaseConfigurationReference = A1 /* Debug.xcconfig */;\n`,
+      'Configurations/Debug.xcconfig': '#include "Base.xcconfig"\nSDKROOT = iphoneos\n',
+      'ShopModules/ShopModules.xcodeproj/project.pbxproj': 'productType = "com.apple.product-type.framework";\nSDKROOT = iphoneos;\n',
+    })
+    expect(detectMobileApps(modular)).toEqual([{ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcworkspace' }])
+    expect(detectMobileApps(repo({ 'App.xcodeproj/project.pbxproj': `${APP}IPHONEOS_DEPLOYMENT_TARGET = 16.0;\n` }))).toHaveLength(1)
+  })
+
+  it('[spec:xcode-json-project/json-project-detection] finds an iOS app whose project is stored as project.xcproj (Xcode 27)', () => {
+    // The shape Xcode 27.2 writes: trailing commas, flat build settings, files by path under their group.
+    const project = (target: string, settings: string, top = '') => `{
+  "configurations": [
+    { "name": "Debug", "file": "id:A1" },
+  ],
+  "files": [
+    { "kind": "group", "path": "Shop", "children": [
+      { "path": "App.swift", "target-membership": ["Shop/compile-sources"] },
+      { "kind": "group", "path": "../Configurations", "children": [
+        { "path": "Debug.xcconfig", "id": "A1", "encoding": "utf8" },
+      ] },
+    ] },
+  ],
+  "targets": [
+    { "name": "Shop", "product-type": "${target}", "build-settings": { ${settings} "HEADER_SEARCH_PATHS": ["$(inherited)", "a,]"], }, },
+    { "name": "ShopTests", "product-type": "bundle.unit-test", "test-host-target": "Shop", "build-settings": { "IPHONEOS_DEPLOYMENT_TARGET": "18.0", }, },
+    { "name": "Lint", "kind": "aggregate", "build-settings": {}, },
+  ],
+  "build-settings": { ${top} "SWIFT_VERSION": "5.0", },
+  "last-upgrade": "27.2",
+}
+`
+    const app = { platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcodeproj' }
+    const at = (text: string, more: Record<string, string> = {}) => repo({ 'Shop.xcodeproj/project.xcproj': text, ...more })
+    expect(detectMobileApps(at(project('application', '', '"SDKROOT": "iphoneos",')))).toEqual([app])
+    expect(detectMobileApps(at(project('application', '"IPHONEOS_DEPLOYMENT_TARGET": "18.0",')))).toEqual([app])
+    expect(detectMobileApps(at(project('application', '"SDKROOT[arch=arm64]": "iphonesimulator",')))).toEqual([app])
+    // The SDK only in an .xcconfig of the file tree; the workspace beside the project is what gets built.
+    expect(detectMobileApps(at(project('application', ''), { 'Configurations/Debug.xcconfig': 'SDKROOT = iphoneos\n', 'Shop.xcworkspace/contents.xcworkspacedata': '' })))
+      .toEqual([{ ...app, xcodeContainer: 'Shop.xcworkspace' }])
+    // Only the application target and the project count: the test bundle's deployment target does not make an app.
+    expect(explainNoIosApp(at(project('framework', '')))).toMatch(/Shop\.xcodeproj has no application target/)
+    expect(explainNoIosApp(at(project('application', '')))).toMatch(/no build setting says it is for iOS/)
+    expect(explainNoIosApp(at(project('application', '', '"SDKROOT": "macosx",')))).toMatch(/builds a macOS app/)
+    // Unknown content is a file that could not be read, never "no app" or "restore it from git".
+    expect(explainNoIosApp(at('x'))).toBe('Shop.xcodeproj/project.xcproj could not be read (it is not the JSON Xcode writes).')
+    expect(explainNoIosApp(at('{ "files": [] }'))).toMatch(/could not be read/)
+    // Both files: the property list is the project (what an older Xcode reads).
+    expect(explainNoIosApp(at(project('application', '', '"SDKROOT": "iphoneos",'), { 'Shop.xcodeproj/project.pbxproj': MAC_PBX }))).toMatch(/macOS app/)
+    // A conflicted file is still the app (its first side), so the build can name the conflict lines.
+    const conflicted = project('application', '', '"SDKROOT": "iphoneos",').replace('      { "path": "App.swift", "target-membership": ["Shop/compile-sources"] },\n', '<<<<<<< HEAD\n      { "path": "Cart.swift" },\n=======\n      { "path": "Pay.swift" },\n>>>>>>> feature/pay\n')
+    expect(conflicted).toContain('<<<<<<< HEAD')
+    expect(detectMobileApps(at(conflicted))).toEqual([app])
+    expect(explainNoIosApp(at('{\n<<<<<<< HEAD\n"targets": [\n=======\n>>>>>>> x\n'))).toMatch(/project\.xcproj has an unresolved merge conflict \(line 2\)\. Keep the entries of both sides, delete/)
+  })
+
+  it('[spec:mobile-cross-platform-builds/ios-detection] says why an Xcode project is not an iOS app it can build', () => {
+    expect(explainNoIosApp(repo({ 'Shop.xcodeproj/project.xcworkspace/x': '', 'Shop.xcodeproj/xcshareddata/x': '' })))
+      .toMatch(/Shop\.xcodeproj has no project\.pbxproj or project\.xcproj \(it has project\.xcworkspace, xcshareddata\)\. Xcode cannot open it either/)
+    expect(explainNoIosApp(repo({ 'Mac.xcodeproj/project.pbxproj': MAC_PBX }))).toMatch(/macOS app/)
+    expect(explainNoIosApp(repo({ 'Kit.xcodeproj/project.pbxproj': 'productType = "com.apple.product-type.framework";\n' }))).toMatch(/no application target/)
+    expect(explainNoIosApp(repo({ 'package.json': '{}' }))).toBeNull()
   })
 
   it('finds a native Android app module, Kotlin or Groovy DSL, including version-catalog plugins', () => {

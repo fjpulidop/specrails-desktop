@@ -24,15 +24,17 @@ import { getAdapter } from '../../../providers'
 import { isReasoningEffortValidForModel } from '../../../providers/runtime'
 import type { ReasoningEffort } from '../../../providers/types'
 import { resolveProjectRepository } from '../../../project-repositories'
+import { isPackageName } from '../android-install'
+import type { AndroidSigningService, SigningSetupResult, SigningValues } from './android-signing-service'
 import { resolveAgentDefaults } from '../../agents/runtime/agent-defaults'
-import { loadCoreAgentRuntime } from '../../agent-runtime/runtime/agent-runtime-loader'
+import { coreRuntimeSelectionError, loadCoreAgentRuntime } from '../../agent-runtime/runtime/agent-runtime-loader'
 import { getPrDelivery, listActivePrDeliveries, readSpecSnapshot, type RailPrDeliveryRow } from '../../delivery/runtime/rail-pr-store'
 import { listRailWorktrees } from '../../delivery/runtime/rail-worktrees-store'
 import { loadConstantMap } from '../../loops/runtime/loop-constants'
 import { resolveBuiltinLoop } from '../../loops/runtime/builtin-loops'
 import { MOBILE_TEST_LOOP_ID, mobileTestGraph } from '../../loops/runtime/loop-mobile-test-recipe'
 import { getAgentChatManager } from '../../missions/runtime/agent-chat-registry'
-import { choosePlatforms, detectMobileApps, type MobilePlatform } from '../mobile-project'
+import { choosePlatforms, detectMobileApps, explainNoIosApp, type MobilePlatform } from '../mobile-project'
 import { projectFilesAt, removeLegacyBuildOutput } from './mobile-build'
 import { withRepoLock } from '../../../repo-lock'
 import { backgroundProcessHooks } from '../../terminals/runtime/background-process-service'
@@ -58,6 +60,12 @@ export interface MobileTestOfferRow {
   reason?: string
   /** Where the app runs; enough to open the device window. */
   devices?: Array<{ platform: MobilePlatform; name: string; id: string; sessionId: string; buildId: number }>
+  /** A failed build's missing signing file: the card offers to set it up or to use a temporary key. */
+  signing?: RunSigning
+  /** A failed install's app in the way: the card offers to remove it and run again. */
+  installConflict?: RunInstallConflict
+  /** A failed launch's locked device: the card offers to open it and to run again. */
+  lockedDevice?: RunLockedDevice
   /** The person asked for this run (Start on the card, or their agent): the client opens the device once it runs. */
   autoOpen?: boolean
   at: string
@@ -67,6 +75,14 @@ export interface MobileOfferEnv {
   /** Tapflow is installed and supported on this machine (the offer is pointless otherwise). */
   tapflowReady: () => Promise<boolean>
   capabilities?: () => Promise<Record<string, number> | undefined>
+  /** Why no Core runtime is selected (null when one is): the reason shown when Core cannot be loaded. */
+  coreStatusError?: () => string | null
+  /** Where a failed Core load is reported (the server log). */
+  log?: (line: string) => void
+  /** Android signing a person sets up from a failed run, and the checkout's signing file for other working copies. */
+  signing?: AndroidSigningService
+  /** Whether a working copy has a Gradle Android app, and the properties file "automatic" passes to its build now. */
+  gradleProperties?: (targetPath: string) => { gradleApp: boolean; flavor: string | null; automatic: string | null }
   /** The devices Tapflow offers while it is on (null when off); for the start form. */
   devices?: () => Promise<ChoosableDevice[] | null>
   /** Tapflow's service log while Specrails runs it: a mission's Processes entry follows it during a run. */
@@ -90,15 +106,41 @@ export function runDevice(c: Pick<ProjectContext, 'db'>, runId: string, platform
 const REVIEW_DECISIONS = new Set(['on_review'])
 const LOCAL_DECISIONS = new Set(['merged', 'completed'])
 
-async function coreCapabilities(env: MobileOfferEnv): Promise<Record<string, number> | undefined> {
+/** What Core answered about itself, or why it could not be asked (OpenSpec change `distinguish-core-runtime-unavailable`). */
+type CoreProbe = { loaded: true; capabilities: Record<string, number> | undefined } | { loaded: false; reason: string }
+
+const REASON_MAX = 300
+const loggedCoreFailures = new Set<string>()
+/** One line a person can read: the load error can be a child process's whole output. */
+function oneLine(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  return line.length > REASON_MAX ? `${line.slice(0, REASON_MAX - 1)}…` : line
+}
+
+async function probeCore(env: MobileOfferEnv): Promise<CoreProbe> {
   try {
-    return await (env.capabilities ?? (async () => (await loadCoreAgentRuntime()).api?.capabilities as Record<string, number> | undefined))()
-  } catch { return undefined }
+    return { loaded: true, capabilities: await (env.capabilities ?? (async () => (await loadCoreAgentRuntime()).api?.capabilities as Record<string, number> | undefined))() }
+  } catch (error) {
+    // Why no runtime was selected says more than the loader's "runtime is unavailable".
+    let selection: string | null = null
+    try { selection = (env.coreStatusError ?? coreRuntimeSelectionError)() } catch { /* the thrown error stands */ }
+    const reason = oneLine(selection || (error instanceof Error ? error.message : String(error))) || 'unknown error'
+    // The start form asks on every open: one log line per reason, not per request.
+    if (!loggedCoreFailures.has(reason)) {
+      if (loggedCoreFailures.size >= 16) loggedCoreFailures.clear()
+      loggedCoreFailures.add(reason)
+      ;(env.log ?? console.error)(`[tapflow] Core runtime could not be loaded: ${reason}`)
+    }
+    return { loaded: false, reason }
+  }
 }
 const runsHostTasks = (caps: Record<string, number> | undefined) => caps?.engineV2 === 1 && caps.workflowDefinitions === 1 && caps.hostTasks === 1
+const probeRunsHostTasks = (probe: CoreProbe) => probe.loaded && runsHostTasks(probe.capabilities)
 async function hostTasksSupported(env: MobileOfferEnv): Promise<boolean> {
-  return runsHostTasks(await coreCapabilities(env))
+  return probeRunsHostTasks(await probeCore(env))
 }
+/** The refusal for a Core that did not load: an update cannot repair it, so the message says so. */
+const coreUnavailableMessage = (reason: string) => `Specrails Core could not be loaded: ${/[.!?…]$/.test(reason) ? reason : `${reason}.`} Updating Core does not fix this; restart Specrails, and reinstall it if this repeats.`
 
 /** The working copy to test for a delivery, or null when its code is not on this machine any more. */
 export function mobileTestTarget(c: Pick<ProjectContext, 'db' | 'project'>, delivery: RailPrDeliveryRow): { path: string; kind: 'review' | 'checkout' } | null {
@@ -122,6 +164,38 @@ export function rememberedPlatforms(c: Pick<ProjectContext, 'desktopDb' | 'proje
   return value === 'ios' || value === 'android' || value === 'both' ? value : null
 }
 
+/** The signing setup a failed build recorded, as the client reads it (names only). */
+export interface RunSigning { config: string; file: string; exists: boolean; keys: Array<{ role: string; name: string }>; readsEnv: boolean; doc: { file: string; line: number } | null; keystoreMissing: boolean; temporary: boolean }
+function readSigning(raw: unknown): RunSigning | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  if (typeof value.config !== 'string' || typeof value.file !== 'string' || !Array.isArray(value.keys)) return null
+  const doc = value.doc && typeof value.doc === 'object' ? value.doc as { file?: unknown; line?: unknown } : null
+  return {
+    config: value.config, file: value.file, exists: value.exists === true, readsEnv: value.readsEnv === true, keystoreMissing: value.keystoreMissing === true, temporary: value.temporary === true,
+    keys: (value.keys as Array<{ role?: unknown; name?: unknown }>).flatMap((key) => (key && typeof key.role === 'string' && typeof key.name === 'string' ? [{ role: key.role, name: key.name }] : [])),
+    doc: doc && typeof doc.file === 'string' && typeof doc.line === 'number' ? { file: doc.file, line: doc.line } : null,
+  }
+}
+
+/** The installed app a failed install named, as the client reads it. */
+export interface RunInstallConflict { kind: 'duplicate-permission' | 'signature'; package: string; device: string; permission: string | null }
+function readInstallConflict(raw: unknown): RunInstallConflict | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  if (typeof value.package !== 'string' || !isPackageName(value.package) || typeof value.device !== 'string') return null
+  return { kind: value.kind === 'signature' ? 'signature' : 'duplicate-permission', package: value.package, device: value.device, permission: typeof value.permission === 'string' ? value.permission : null }
+}
+
+/** The locked device a failed launch named: what opens its window. */
+export interface RunLockedDevice { id: string; name: string; platform: MobilePlatform; sessionId: string; buildId: number }
+function readLockedDevice(raw: unknown): RunLockedDevice | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  if (typeof value.id !== 'string' || typeof value.name !== 'string' || typeof value.sessionId !== 'string' || typeof value.buildId !== 'number') return null
+  return { id: value.id, name: value.name, platform: value.platform === 'ios' ? 'ios' : 'android', sessionId: value.sessionId, buildId: value.buildId }
+}
+
 function rowFor(projectId: string, deliveryId: string, base: Pick<MobileTestOfferRow, 'platforms' | 'recommended'>, run: MobileTestRun | null): MobileTestOfferRow {
   const at = new Date().toISOString()
   if (!run) return { kind: MOBILE_TEST_OFFER_KIND, projectId, deliveryId, ...base, state: 'offered', at }
@@ -131,8 +205,20 @@ function rowFor(projectId: string, deliveryId: string, base: Pick<MobileTestOffe
     ...(run.conversationId ? { conversationId: run.conversationId } : {}),
     state: run.state === 'running' ? 'started' : run.state,
     ...(typeof result.detail === 'string' ? { reason: result.detail } : {}),
+    ...(run.state === 'failed' && readSigning(result.signing) ? { signing: readSigning(result.signing)! } : {}),
+    ...(run.state === 'failed' && readInstallConflict(result.installConflict) ? { installConflict: readInstallConflict(result.installConflict)! } : {}),
+    ...(run.state === 'failed' && readLockedDevice(result.lockedDevice) ? { lockedDevice: readLockedDevice(result.lockedDevice)! } : {}),
     ...(Array.isArray(result.devices) ? { devices: (result.devices as Array<{ platform: MobilePlatform; name: string; id: string; sessionId: string; buildId: number; logSessionId?: string }>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId, ...(device.logSessionId ? { logSessionId: device.logSessionId } : {}) })) } : {}),
   }
+}
+
+/** For the project's settings: whether the checkout has a Gradle Android app, and what "automatic" passes now. */
+export function mobileGradlePropertiesInfo(c: Pick<ProjectContext, 'project'>, env: MobileOfferEnv): { gradleApp: boolean; flavor: string | null; automatic: string | null; root: string | null } {
+  try {
+    // `root`: the checkout, so the settings can turn a file the person picks into a path inside the repository.
+    const root = resolveProjectRepository(c.project).path
+    return { ...(env.gradleProperties?.(root) ?? { gradleApp: false, flavor: null, automatic: null }), root }
+  } catch { return { gradleApp: false, flavor: null, automatic: null, root: null } }
 }
 
 /** Advisory: posts or updates the card after any delivery change. Never throws. */
@@ -187,6 +273,10 @@ export interface MobileStartRequest {
   platforms: MobilePlatform[]
   /** The device chosen per platform (Tapflow device id); absent = Tapflow picks. */
   devices?: Partial<Record<MobilePlatform, string>>
+  /** The person chose to sign the Android debug build with Specrails' temporary key (never set for an agent). */
+  temporarySigning?: boolean
+  /** Installed packages the person agreed to remove from the device when they are in the way (never set for an agent). */
+  uninstall?: string[]
   /** The mission that asks (its agent through MCP): the run shows in its Processes and Resources. */
   conversationId?: string
 }
@@ -258,8 +348,9 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
   const delivery = request.target.kind === 'delivery' ? getPrDelivery(c.db, request.target.deliveryId) : undefined
   if (request.target.kind === 'delivery' && !delivery) return { ok: false, status: 404, error: 'Delivery not found', code: 'delivery_not_found' }
   if (!(await env.tapflowReady())) return { ok: false, status: 409, error: 'Tapflow is not installed. Install it in Plugins ▸ Tapflow.', code: 'tapflow_not_installed' }
-  const capabilities = await coreCapabilities(env)
-  if (!runsHostTasks(capabilities)) return { ok: false, status: 409, error: 'This Specrails Core cannot run host tasks; update Core.', code: 'engine_unsupported' }
+  const core = await probeCore(env)
+  if (!core.loaded) return { ok: false, status: 409, error: coreUnavailableMessage(core.reason), code: 'core_unavailable' }
+  if (!runsHostTasks(core.capabilities)) return { ok: false, status: 409, error: 'This Specrails Core cannot run host tasks; update Core.', code: 'engine_unsupported' }
   const platforms = [...new Set(request.platforms)].filter((platform): platform is MobilePlatform => platform === 'ios' || platform === 'android')
   if (!platforms.length) return { ok: false, status: 400, error: 'Choose iOS, Android or both.', code: 'platforms_required' }
   const mission = missionOf(c, request.conversationId) ?? (delivery?.origin_conversation_id ?? null)
@@ -295,12 +386,15 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
   const missing = platforms.filter((platform) => !apps.some((app) => app.platform === platform))
   if (missing.length === platforms.length) {
     if (scratch) await removeScratchWorktree(repository.path, scratch)
-    return { ok: false, status: 409, error: `This code has no ${missing.map((platform) => (platform === 'ios' ? 'iOS' : 'Android')).join(' or ')} app Specrails can build.`, code: 'no_app' }
+    const why = missing.includes('ios') ? explainNoIosApp(projectFilesAt(target.path)) : null
+    return { ok: false, status: 409, error: `This code has no ${missing.map((platform) => (platform === 'ios' ? 'iOS' : 'Android')).join(' or ')} app Specrails can build.${why ? ` ${why}` : ''}`, code: 'no_app' }
   }
   const devices = Object.fromEntries(Object.entries(request.devices ?? {}).filter(([platform, id]) => platforms.includes(platform as MobilePlatform) && typeof id === 'string' && /^[A-Za-z0-9:._-]{1,128}$/.test(id))) as MobileTestRun['devices']
 
   const store = createMobileRunsStore(c.db)
-  store.create({ runId, projectId: c.project.id, platforms, targetPath: target.path, targetKind: target.kind, deliveryId: delivery?.id ?? null, conversationId: mission, devices })
+  // A working copy that is not the checkout lacks the files git ignores: the checkout's signing file goes with it.
+  if (target.kind !== 'checkout' && platforms.includes('android') && env.signing) await env.signing.carry(repository.path, target.path)
+  store.create({ runId, projectId: c.project.id, platforms, targetPath: target.path, targetKind: target.kind, deliveryId: delivery?.id ?? null, conversationId: mission, devices, options: { ...(request.temporarySigning ? { temporarySigning: true } : {}), ...(request.uninstall?.length ? { uninstall: request.uninstall.filter(isPackageName).slice(0, 8) } : {}) } })
   if (mission) {
     const what = target.kind === 'branch' ? `branch ${(request.target as { branch: string }).branch.trim()}` : target.kind === 'intent' ? 'Intent session' : target.kind === 'review' ? 'delivery on review' : 'checkout'
     trackMobileRun(runId, {
@@ -317,7 +411,7 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
   const model = defaults?.pipelineModel ?? adapter.defaultModel()
   const effort = defaults?.pipelineEffort && isReasoningEffortValidForModel(adapter, model, defaults.pipelineEffort) ? defaults.pipelineEffort as ReasoningEffort : undefined
   // The built-in as the person edited and published it in Loops (its contract is checked on publish).
-  const resolved = resolveBuiltinLoop(c.desktopDb, MOBILE_TEST_LOOP_ID, capabilities)
+  const resolved = resolveBuiltinLoop(c.desktopDb, MOBILE_TEST_LOOP_ID, core.capabilities)
   const loopRequest = {
     runId, loopId: MOBILE_TEST_LOOP_ID, loopName: resolved?.name ?? 'Test in Mobile Device', graph: resolved?.graph ?? mobileTestGraph(), projectId: c.project.id,
     repositoryId: repository.id, cwd: target.path, repoDir: target.path,
@@ -368,6 +462,42 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
   return { ok: true, runId }
 }
 
+/**
+ * Starts a run with the target of an earlier one (its delivery, the checkout, or its mission's Intent session):
+ * "Run again" on a failed run, with what the person chose for the new one.
+ */
+export async function restartMobileTest(c: ProjectContext, runId: string, options: { temporarySigning?: boolean; uninstall?: string }, env: MobileOfferEnv): Promise<MobileStartResult> {
+  const run = createMobileRunsStore(c.db).get(runId)
+  if (!run) return { ok: false, status: 404, error: 'Test run not found', code: 'run_not_found' }
+  if (run.state === 'running') return { ok: false, status: 409, error: 'This run is still going.', code: 'run_active' }
+  const target: MobileTestTargetRequest | null = run.deliveryId ? { kind: 'delivery', deliveryId: run.deliveryId }
+    : run.targetKind === 'checkout' ? { kind: 'checkout' }
+    : run.targetKind === 'intent' && run.conversationId ? { kind: 'mission' }
+    : null
+  // A branch run built a temporary worktree that is gone: the form starts it again with the branch's name.
+  if (!target) return { ok: false, status: 409, error: 'This run built a branch in a temporary folder that is gone. Start it again from Loops ▸ Test in Mobile Device.', code: 'not_restartable' }
+  // The new run keeps what the person chose for the failed one (a temporary key, apps to remove). Removing
+  // another app: only the one the failed run named.
+  let uninstall = run.options.uninstall?.length ? run.options.uninstall : undefined
+  if (options.uninstall !== undefined) {
+    if (readInstallConflict(run.result?.installConflict)?.package !== options.uninstall) return { ok: false, status: 409, error: 'This run did not stop on that app.', code: 'no_install_conflict' }
+    uninstall = [...new Set([...(uninstall ?? []), options.uninstall])]
+  }
+  const temporary = options.temporarySigning || run.options.temporarySigning
+  return startMobileTest(c, { target, platforms: run.platforms, devices: run.devices, ...(run.conversationId ? { conversationId: run.conversationId } : {}), ...(temporary ? { temporarySigning: true } : {}), ...(uninstall ? { uninstall } : {}) }, env)
+}
+
+/** Writes the signing file a failed run's project reads, from the person's values (never logged or stored). */
+export async function setUpRunSigning(c: ProjectContext, runId: string, values: SigningValues, env: MobileOfferEnv): Promise<SigningSetupResult> {
+  const run = createMobileRunsStore(c.db).get(runId)
+  if (!run) return { ok: false, status: 404, code: 'run_not_found', error: 'Test run not found' }
+  if (!env.signing) return { ok: false, status: 409, code: 'unavailable', error: 'Signing setup is not available.' }
+  const config = readSigning(run.result?.signing)?.config ?? 'debug'
+  let checkout: string | null = null
+  try { checkout = resolveProjectRepository(c.project).path } catch { /* a project without a default repository */ }
+  return env.signing.setup(run.targetPath, checkout, values, config)
+}
+
 /** A run's state for the start form and the MCP (what ran where, or why it stopped). */
 export function mobileTestRunView(c: Pick<ProjectContext, 'db'>, runId: string) {
   const run = createMobileRunsStore(c.db).get(runId)
@@ -378,6 +508,11 @@ export function mobileTestRunView(c: Pick<ProjectContext, 'db'>, runId: string) 
     ...(typeof result.summary === 'string' ? { summary: result.summary } : {}),
     ...(typeof result.detail === 'string' ? { detail: result.detail } : {}),
     ...(typeof result.command === 'string' ? { command: result.command } : {}),
+    // A build stopped on the project's signing file: what it reads (never a value), for the card's choices.
+    ...(readSigning(result.signing) ? { signing: readSigning(result.signing)! } : {}),
+    ...(run.state === 'failed' && readInstallConflict(result.installConflict) ? { installConflict: readInstallConflict(result.installConflict)! } : {}),
+    ...(run.state === 'failed' && readLockedDevice(result.lockedDevice) ? { lockedDevice: readLockedDevice(result.lockedDevice)! } : {}),
+    ...(result.temporarySigning === true ? { temporarySigning: true } : {}),
     // Milliseconds per phase (build.*, deliver.<platform>.*): where the time went.
     ...(result.timings && typeof result.timings === 'object' ? { timings: result.timings as Record<string, number> } : {}),
     devices: Array.isArray(result.devices) ? (result.devices as Array<Record<string, unknown>>).map((device) => ({ platform: device.platform, name: device.name, id: device.id, sessionId: device.sessionId, buildId: device.buildId,
@@ -397,8 +532,8 @@ const deliveryLabel = (row: RailPrDeliveryRow) => {
  */
 export async function mobileTestOptions(c: ProjectContext, env: MobileOfferEnv) {
   const repository = resolveProjectRepository(c.project)
-  const [ready, hostTasks, current, branchList] = await Promise.all([
-    env.tapflowReady(), hostTasksSupported(env),
+  const [ready, core, current, branchList] = await Promise.all([
+    env.tapflowReady(), probeCore(env),
     git(repository.path, ['rev-parse', '--abbrev-ref', 'HEAD']),
     git(repository.path, ['for-each-ref', '--sort=-committerdate', '--count=50', '--format=%(refname:short)', 'refs/heads']),
   ])
@@ -415,7 +550,9 @@ export async function mobileTestOptions(c: ProjectContext, env: MobileOfferEnv) 
     .slice(0, 20)
   const devices = ready && env.devices ? await env.devices().catch(() => null) : null
   return {
-    ready, hostTasks,
+    ready, hostTasks: probeRunsHostTasks(core),
+    // Core did not load (not the same as a Core too old for host tasks): the reason, for the form.
+    coreError: core.loaded ? null : core.reason,
     checkout: {
       branch: current.ok && current.out !== 'HEAD' ? current.out : null,
       platforms: [...new Set(apps.map((app) => app.platform))],

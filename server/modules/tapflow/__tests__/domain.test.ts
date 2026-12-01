@@ -68,6 +68,13 @@ describe('service configuration', () => {
     expect(serviceEnvironment({ home: '/t', port: 1, preloadPath: '/p', nodeBinDir: '/n', basePath: '/usr/bin', resourceThreshold: '75' }).TAPFLOW_RESOURCE_THRESHOLD_PERCENT).toBe('75')
   })
 
+  it('[spec:tapflow-large-builds/large-app-delivery] accepts builds up to 2 GiB unless the person set a limit', () => {
+    const base = { home: '/t', port: 1, preloadPath: '/p', nodeBinDir: '/n', basePath: '/usr/bin' }
+    expect(serviceEnvironment(base).TAPFLOW_MAX_BUILD_BYTES).toBe('2147483648')
+    expect(serviceEnvironment({ ...base, maxBuildBytes: '4294967296' }).TAPFLOW_MAX_BUILD_BYTES).toBe('4294967296')
+    for (const bad of ['', 'big', '0', '-5']) expect(serviceEnvironment({ ...base, maxBuildBytes: bad }).TAPFLOW_MAX_BUILD_BYTES).toBe('2147483648')
+  })
+
   it('puts the Android SDK tools on the PATH and sets ANDROID_HOME, so Tapflow registers its Android agent', async () => {
     const { androidSdkCandidates } = await import('../domain')
     const env = serviceEnvironment({ home: '/t/home', port: 4310, preloadPath: '/t/l.cjs', nodeBinDir: '/n/bin', basePath: '/usr/bin', androidSdk: '/u/Library/Android/sdk' })
@@ -89,9 +96,27 @@ describe('service configuration', () => {
     expect(script.split('\n')[0]).toBe('set -e')
     expect(script).toContain(`'/Apps/Spec rails/node' '/n/npm-cli.js' ci --prefix '/h/o'\\''k/tools' --no-audit --no-fund`)
     // Never a resolving install: that would pick newer dependencies than the reviewed lockfile.
-    expect(script).not.toMatch(/ install /)
+    expect(script).not.toMatch(/npm-cli\.js' (install|i) /)
     expect(script).toContain("TAPFLOW_HOME='/h/tools/home' '/Apps/Spec rails/node' '/h/tools/tapflow.js' setup")
     expect(script.indexOf(' ci --prefix')).toBeLessThan(script.indexOf(' setup'))
+  })
+
+  it('builds the native module for Specrails\' Node even when the login profile puts another node first', () => {
+    const script = installerScript({ nodePath: '/Apps/Specrails/node/bin/node', npmCli: '/n/npm-cli.js', toolsDir: '/t', tapflowCli: '/t/tapflow.js', home: '/t/home' })
+    const lines = script.split('\n')
+    expect(lines[1]).toBe(`export PATH='/Apps/Specrails/node/bin':"$PATH"`)
+    // Checked with the Node that runs Tapflow and rebuilt when it does not load, before the setup.
+    expect(script).toContain("if ! '/Apps/Specrails/node/bin/node' -e")
+    expect(script).toContain("'/Apps/Specrails/node/bin/node' '/n/npm-cli.js' rebuild better-sqlite3 --prefix '/t'")
+    expect(script.indexOf('rebuild better-sqlite3')).toBeLessThan(script.indexOf(' setup'))
+  })
+
+  it('asks to accept Xcode\'s license before the setup when it is not accepted, never on its own', () => {
+    const script = installerScript({ nodePath: '/n/node', npmCli: '/n/npm-cli.js', toolsDir: '/t', tapflowCli: '/t/tapflow.js', home: '/t/home' })
+    expect(script).toContain('/usr/bin/xcodebuild -license check')
+    expect(script).toContain('sudo /usr/bin/xcodebuild -license accept')
+    expect(script.indexOf('read -r answer')).toBeLessThan(script.indexOf('sudo /usr/bin/xcodebuild'))
+    expect(script.indexOf('-license check')).toBeLessThan(script.indexOf(' setup'))
   })
 
   it('[spec:tapflow-plugin/pinned-version] pins the whole tree: the lockfile matches TAPFLOW_VERSION and every package has an integrity hash', () => {

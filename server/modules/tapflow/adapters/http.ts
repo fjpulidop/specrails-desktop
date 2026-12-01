@@ -7,7 +7,7 @@ import type { Request, Response, Router } from 'express'
 import type { TapflowPlugin } from '../application'
 import type { ProjectContext } from '../../../project-registry'
 import type { createFlowsService } from './flows-service'
-import { dismissMobileTestOffer, mobileTestOptions, mobileTestRunView, runDevice, startMobileTest, type MobileOfferEnv, type MobileTestTargetRequest } from './mobile-offer'
+import { mobileGradlePropertiesInfo, dismissMobileTestOffer, mobileTestOptions, mobileTestRunView, restartMobileTest, runDevice, setUpRunSigning, startMobileTest, type MobileOfferEnv, type MobileTestTargetRequest } from './mobile-offer'
 import { validDeviceTarget, type createDeviceWindows } from './device-window'
 import { appLogPageRequest, type AppLogsService } from './app-logs-service'
 import type { MobileTestsService } from './mobile-tests-service'
@@ -173,7 +173,7 @@ export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, fl
   if (device) registerDeviceControlRoutes(router, ctx, device)
   if (debug) registerAppDebugRoutes(router, ctx, debug)
   router.post('/start', async (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { deliveryId?: unknown; target?: unknown; platforms?: unknown; devices?: unknown; conversationId?: unknown }
+    const body = (req.body ?? {}) as { deliveryId?: unknown; target?: unknown; platforms?: unknown; devices?: unknown; conversationId?: unknown; temporarySigning?: unknown; uninstall?: unknown }
     const target = parseTarget(body.target, body.deliveryId)
     if (!target || !Array.isArray(body.platforms)) { res.status(400).json({ error: 'target (or deliveryId) and platforms are required', code: 'invalid_input' }); return }
     const devices = body.devices && typeof body.devices === 'object' ? body.devices as Record<string, unknown> : {}
@@ -182,9 +182,30 @@ export function registerMobileTestRoutes(router: Router, env: MobileOfferEnv, fl
       platforms: body.platforms.filter((p): p is 'ios' | 'android' => p === 'ios' || p === 'android'),
       devices: { ...(typeof devices.ios === 'string' ? { ios: devices.ios } : {}), ...(typeof devices.android === 'string' ? { android: devices.android } : {}) },
       ...(typeof body.conversationId === 'string' && body.conversationId ? { conversationId: body.conversationId } : {}),
+      // The person's choice on a failed run's card (an agent's MCP action has no such argument).
+      ...(body.temporarySigning === true ? { temporarySigning: true } : {}),
+      ...(Array.isArray(body.uninstall) ? { uninstall: body.uninstall.filter((name): name is string => typeof name === 'string') } : {}),
     }, env)
     if (!result.ok) { res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) }); return }
     res.status(202).json({ runId: result.runId })
+  })
+  // "Run again" on a failed run, optionally signed with the temporary key (OpenSpec change `explain-missing-android-signing-file`).
+  router.post('/runs/:runId/again', async (req: Request, res: Response) => {
+    const result = await restartMobileTest(ctx(req), String(req.params.runId), { temporarySigning: (req.body ?? {}).temporarySigning === true, ...(typeof (req.body ?? {}).uninstall === 'string' ? { uninstall: (req.body as { uninstall: string }).uninstall } : {}) }, env)
+    if (!result.ok) { res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) }); return }
+    res.status(202).json({ runId: result.runId })
+  })
+  // The signing file the run's project reads, written from the person's values. Nothing of the body is logged.
+  router.post('/runs/:runId/signing', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const text = (value: unknown) => (typeof value === 'string' ? value : '')
+    const result = await setUpRunSigning(ctx(req), String(req.params.runId), { keystorePath: text(body.keystorePath), storePassword: text(body.storePassword), keyAlias: text(body.keyAlias), keyPassword: text(body.keyPassword) }, env)
+    if (!result.ok) { res.status(result.status).json({ error: result.error, code: result.code }); return }
+    res.json({ ok: true, files: result.files.length })
+  })
+  // For the project's settings (OpenSpec change `pass-flavor-properties-to-android-build`): value-free.
+  router.get('/gradle-properties', (req: Request, res: Response) => {
+    res.json(mobileGradlePropertiesInfo(ctx(req), env))
   })
   router.get('/options', async (req: Request, res: Response) => {
     res.json(await mobileTestOptions(ctx(req), env))

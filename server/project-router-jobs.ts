@@ -37,6 +37,7 @@ import type { JobRow } from './types'
 import type { DbInstance } from './db'
 import { getProjectSettings } from './db'
 import type { ProjectContext } from './project-registry'
+import { mobileTestRunView } from './modules/tapflow'
 import { projectEnvFileSecretValues, redactEnvValues } from './worktree-env-files'
 import { getLoopRun } from './modules/loops/runtime/loop-runs-store'
 import { readRunAttempts } from './modules/loops/runtime/run-attempts'
@@ -740,6 +741,10 @@ const annotated = { ...job, ...(continuationActive ? { status: 'running', finish
   // ─── Failure analysis: the AI reading of why a failed job stopped ─────────
   // docs/internals/api-reference.md#failure-analysis. Read-only for the job;
   // the call runs on the provider that ran it, one turn, no tools.
+  // A mobile test whose build stopped (a missing signing file, the step limit): a host task ran it, no model.
+  const buildStopped = (c: ProjectContext, jobId: string): boolean => {
+    try { const run = mobileTestRunView(c, jobId); return Boolean(run && run.state === 'failed' && (run.signing || run.command)) } catch { return false }
+  }
   const analysisRequest = (req: Request) => {
     const c = ctx(req)
     const job = getJob(c.db, String(req.params.id))
@@ -758,7 +763,8 @@ const annotated = { ...job, ...(continuationActive ? { status: 'running', finish
       context: {
         failingTests: record?.failingTests ?? [], flakyTests: record?.flakyTests ?? [],
         attempts: attempts ? { count: attempts.attempts, costUsd: attempts.costUsd, repeated: attempts.repeated, times: attempts.times } : null,
-        optionKinds: resolutionKindsFor(record),
+        // A mobile test stopped in its build: no model ran, so none is offered.
+        optionKinds: resolutionKindsFor(record, { modelFree: buildStopped(c, job.id) }),
       },
       events: getJobEvents(c.db, job.id),
       ...envValueRedactor(c),

@@ -361,6 +361,35 @@
     "namesHelp": "Vengono mostrati solo i nomi, mai i valori. Le modifiche valgono per gli agenti avviati in seguito; le sessioni di missione aperte mantengono il loro ambiente fino al riavvio. Se uno strumento richiede un'altra variabile, aggiungi il suo nome qui sopra.",
     "statusUnavailable": "Impossibile leggere l'elenco delle variabili."
   },
+  "gradleProperties": {
+    "title": "Proprietà Gradle per Test in Mobile Device",
+    "description": "Il file di proprietà che una build Android di questo progetto riceve come proprietà di progetto Gradle quando Specrails esegue l'app su un dispositivo. Per i progetti che tengono la configurazione di ogni flavor (host delle API, id degli SDK) in un file di proprietà.",
+    "modes": {
+      "auto": {
+        "label": "Automatico (predefinito)",
+        "description": "Il properties/<flavor>.properties tracciato da git del flavor in costruzione, quando il progetto ne ha uno."
+      },
+      "file": {
+        "label": "Un file",
+        "description": "Un file di proprietà di questo repository, per tutti i flavor."
+      },
+      "none": {
+        "label": "Nessuno",
+        "description": "Alla build non viene passato nulla."
+      }
+    },
+    "automaticFound": "Le build di {{flavor}} ricevono ora {{file}}.",
+    "automaticNone": "Questo progetto non ha un properties/<flavor>.properties tracciato da git per il flavor che Specrails costruisce: non viene passato nulla.",
+    "fileLabel": "File di proprietà (percorso nel repository)",
+    "fileHelp": "Un file che non è nella copia di lavoro ferma la build con un messaggio che lo dice.",
+    "browse": "Sfoglia…",
+    "browseTitle": "Scegli un file di proprietà di questo progetto",
+    "save": "Salva",
+    "saved": "Impostazione delle proprietà Gradle salvata",
+    "saveFailed": "Non è stato possibile salvare l'impostazione delle proprietà Gradle",
+    "outside": "Quel file è fuori dal repository di questo progetto. Scegline uno al suo interno.",
+    "help": "Specrails passa le chiavi tramite uno script di inizializzazione Gradle fuori dal progetto: nessun file del progetto cambia, e una proprietà che la build definisce già (-P, gradle.properties) mantiene il suo valore. Il log dell'esecuzione nomina il file, mai un valore."
+  },
   "effects": {
     "heading": "Effetti",
     "description": "Tocchi visivi dell'app. Ognuno si può disattivare qui.",

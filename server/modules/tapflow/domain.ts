@@ -26,7 +26,7 @@ export type TapflowPhase =
   | 'failed'
 
 export interface TapflowIssue {
-  code: 'unsupported-platform' | 'install-failed' | 'setup-incomplete' | 'service-exited' | 'start-timeout' | 'bootstrap-failed' | 'node-missing'
+  code: 'unsupported-platform' | 'install-failed' | 'setup-incomplete' | 'service-exited' | 'start-timeout' | 'bootstrap-failed' | 'node-missing' | 'native-module'
   detail: string
 }
 
@@ -121,7 +121,10 @@ export function tapflowConfig(port: number): Record<string, unknown> {
  * two automated devices (one per platform: "Both" boots an iPhone and an Android emulator; with one, the
  * second boot was refused as host-at-capacity). The loopback preload keeps the relay off the network.
  */
-export function serviceEnvironment(opts: { home: string; port: number; preloadPath: string; nodeBinDir: string; basePath: string; androidSdk?: string | null; resourceThreshold?: string }): Record<string, string> {
+/** The upload limit of the Tapflow service Specrails runs: Tapflow's own is 500 MiB, under a large Debug app. */
+export const TAPFLOW_MAX_BUILD_BYTES = 2 * 1024 * 1024 * 1024
+
+export function serviceEnvironment(opts: { home: string; port: number; preloadPath: string; nodeBinDir: string; basePath: string; androidSdk?: string | null; resourceThreshold?: string; maxBuildBytes?: string }): Record<string, string> {
   // Tapflow registers its Android agent only when `which adb` finds adb (android-agent/src/index.ts): the
   // SDK's tools join the PATH, or a Mac set up for Android would show iOS devices only.
   const android = opts.androidSdk ? [`${opts.androidSdk}/platform-tools`, `${opts.androidSdk}/emulator`] : []
@@ -137,6 +140,8 @@ export function serviceEnvironment(opts: { home: string; port: number; preloadPa
     // almost always (memory), a test waited for nothing. 90 % still keeps a really loaded Mac out; a value the
     // person set wins.
     TAPFLOW_RESOURCE_THRESHOLD_PERCENT: opts.resourceThreshold || '90',
+    // Builds are uploaded on this Mac only (loopback), so the limit guards nothing here; the person's value wins.
+    TAPFLOW_MAX_BUILD_BYTES: Number(opts.maxBuildBytes) > 0 ? String(opts.maxBuildBytes) : String(TAPFLOW_MAX_BUILD_BYTES),
     NODE_OPTIONS: `--require ${JSON.stringify(opts.preloadPath)}`,
     PATH: [opts.nodeBinDir, ...android, opts.basePath].filter(Boolean).join(':'),
     ...(opts.androidSdk ? { ANDROID_HOME: opts.androidSdk } : {}),
@@ -167,22 +172,55 @@ export function androidBuildEnvironment(env: Record<string, string | undefined>,
 /**
  * Shell script the installer terminal runs (macOS only, so zsh is always there): the pinned tree with
  * Specrails' Node and npm (`npm ci` on the pinned lockfile), then Tapflow's own interactive setup, whose prompts the person answers.
+ *
+ * - The terminal is a login shell, and its profile (`path_helper`, Homebrew, nvm) puts another `node` before
+ *   Specrails' one. npm runs `better-sqlite3`'s install script with the `node` on PATH, so the native module was
+ *   built for that Node and Tapflow, which runs on Specrails' Node, could not load it. PATH is set again after
+ *   the profile, and the module is checked with the Node that runs Tapflow (rebuilt when it does not load).
+ * - Xcode's license: until it is accepted, Xcode's tools refuse to run, so Tapflow's setup cannot download a
+ *   simulator runtime and Homebrew cannot install the JDK. It needs administrator rights: the script asks
+ *   first, and `sudo` asks the person for their password in the terminal.
  */
 export function installerScript(opts: { nodePath: string; npmCli: string; toolsDir: string; tapflowCli: string; home: string }): string {
   const q = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`
+  const nodeBin = opts.nodePath.slice(0, Math.max(1, opts.nodePath.lastIndexOf('/')))
   return [
     'set -e',
+    `export PATH=${q(nodeBin)}:"$PATH"`,
     `echo ${q(`Installing Tapflow ${TAPFLOW_VERSION} with Specrails' Node…`)}`,
     `mkdir -p ${q(opts.toolsDir)} ${q(opts.home)}`,
     `cd ${q(opts.toolsDir)}`,
     // package.json and package-lock.json were written by Specrails (adapters/pinned.ts): `npm ci` installs
     // exactly that tree, verifying each package's integrity, and fails rather than resolve anything newer.
     `${q(opts.nodePath)} ${q(opts.npmCli)} ci --prefix ${q(opts.toolsDir)} --no-audit --no-fund`,
+    `if ! ${q(opts.nodePath)} -e ${q(NATIVE_MODULE_CHECK)} >/dev/null 2>&1; then`,
+    `  echo ${q('Rebuilding better-sqlite3 for the Node that runs Tapflow…')}`,
+    `  ${q(opts.nodePath)} ${q(opts.npmCli)} rebuild better-sqlite3 --prefix ${q(opts.toolsDir)} --no-audit --no-fund`,
+    'fi',
     'echo',
+    ...XCODE_LICENSE_STEP,
     `echo ${q('Tapflow is installed. Its setup checks Xcode and the Android SDK and asks before each step:')}`,
     `TAPFLOW_HOME=${q(opts.home)} ${q(opts.nodePath)} ${q(opts.tapflowCli)} setup`,
   ].join('\n')
 }
+
+/** Loads Tapflow's native module (run in the install directory): exits non-zero when it was built for another Node. */
+export const NATIVE_MODULE_CHECK = "require('better-sqlite3')(':memory:').close()"
+
+/** Only with Xcode selected (not the Command Line Tools alone) and its license not yet accepted. */
+const XCODE_LICENSE_STEP = [
+  "if [ -x /usr/bin/xcodebuild ] && /usr/bin/xcode-select -p 2>/dev/null | grep -q '\\.app/' && ! /usr/bin/xcodebuild -license check >/dev/null 2>&1; then",
+  "  echo \"Xcode's license has not been accepted on this Mac. Until it is, Xcode's tools refuse to run:\"",
+  "  echo 'Tapflow cannot download an iOS simulator and Homebrew cannot install Java for Android.'",
+  "  printf 'Accept it now? This runs \"sudo xcodebuild -license accept\", which asks for your Mac password. [y/N] '",
+  '  read -r answer || answer=',
+  '  case "$answer" in',
+  "    [yYsS]*) sudo /usr/bin/xcodebuild -license accept || echo 'The license was not accepted. Run: sudo xcodebuild -license accept, then Install again.' ;;",
+  "    *) echo 'Skipped. Run: sudo xcodebuild -license accept, then Install again to set up the simulator and Android.' ;;",
+  '  esac',
+  '  echo',
+  'fi',
+]
 
 /** Minimal process row (the shared sampler's `ProcessSample`). */
 export interface ProcessRow { pid: number; ppid: number; command: string }

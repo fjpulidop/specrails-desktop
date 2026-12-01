@@ -14,6 +14,19 @@ automated devices, one per platform), kept on loopback by a preload, and creates
 started again at app start; a Tapflow the person runs themselves is shown as running-external and never
 stopped.
 
+New Macs (OpenSpec change `fix-mobile-setup-on-new-macs`):
+
+- **Login shell PATH.** The installer terminal is a login shell, so the profile puts its own `node` first. The
+  script sets PATH again so that `better-sqlite3` builds for Specrails' Node, then checks the module and
+  rebuilds it when it does not load.
+- **Xcode license.** When Xcode's license is not accepted, the installer asks before running
+  `sudo xcodebuild -license accept`.
+- **Before each start.** **Activate** checks the module with the Node that runs Tapflow and rebuilds it
+  (`repairNativeModule`), which covers older installs and a newer bundled Node.
+- **Build environment.** Builds and tests get the person's shell variables that the server lacks
+  ([adapters/user-shell-env.ts](adapters/user-shell-env.ts)), for example a keystore path exported in
+  `~/.zshrc`.
+
 ## Updating Tapflow (only on purpose)
 
 Tapflow never updates itself, and an install never resolves newer dependencies. To move to a new version:
@@ -70,6 +83,14 @@ chosen device, boot, install, launch, always disconnect). The run's target lives
   built in a temporary worktree beside the project database, removed when the run ends);
 - the agents' MCP `specrails_integrations(mobile_test)` with the same targets.
 
+A start is refused with a `code` the dialog translates. Two of them are about Core and are not the same
+(OpenSpec change `distinguish-core-runtime-unavailable`): `engine_unsupported` is a Core that loads and lacks
+`engineV2`, `workflowDefinitions` or `hostTasks` (update Core); `core_unavailable` is a Core that could not be
+loaded at all (no runtime package selected, or its `api` probe failed), where an update repairs nothing. Its message
+carries the reason (why no package is selected, else the load error, one line of at most 300 characters), the start
+form gets it as `coreError` in `GET /mobile-test/options`, and the server logs each reason once
+(`[tapflow] Core runtime could not be loaded: …`). The offer on a delivery is not made in either case.
+
 A mission sees its runs: the agent of an Intent session runs the app with `specrails_background`
 `mobile_test` (in-app v1 catalog; external clients: `specrails_integrations` `mobile_test` target `mission`) on the Intent worktree (persona section in
 [agent-flow-prompt.ts](../missions/runtime/agent-flow-prompt.ts)). A run with a mission shows in its
@@ -118,6 +139,89 @@ phase timings (`build.*`, `deliver.*`) in the run view; `scripts/benchmark/mobil
 The Resources view lists a `tapflow` category (service tree, one root per booted simulator's
 `launchd_sim` and per emulator) through `listAppResourceRoots` in
 [app-resources-router.ts](../../app-resources-router.ts), only while a Tapflow service runs.
+
+### Android signing a clone lacks (OpenSpec change `explain-missing-android-signing-file`)
+
+A Gradle build that stops on "Keystore file '…' not found for signing config 'debug'" usually lacks a git-ignored
+properties file the build script reads. [android-signing.ts](android-signing.ts) (pure) reads that script
+(`readSigningSetup`: the config's block in `signingConfigs`, the `.properties` file it names, the key per role, whether
+it also reads the environment, the README line that names the file) and `signingMessage` says it in the project's
+terms. It returns names only: no value of the file leaves the module. The build returns it as `signing` on that
+failure, the handler records it in the run's result, and the run view and the mission row carry it. Three ways on,
+offered by `MobileSigningHelp` (mission card, Run on a device dialog):
+
+- **Set up signing**: `POST /mobile-test/runs/:runId/signing` ([adapters/android-signing-service.ts](adapters/android-signing-service.ts)).
+  `keytool -list` (password through the environment) checks the keystore and the alias; the file is written `wx`,
+  mode 0600, in the run's working copy and in the checkout, only where git ignores it and it does not exist. Nothing
+  of the request is logged or stored, and no error carries a value.
+- **Temporary key**: a run with `options.temporarySigning` (migration 103, `mobile_test_runs.options`; set from the
+  HTTP routes only, the agents' MCP action has no such argument). The build makes a debug keystore once under
+  `<build root>/android-temporary-signing/` and passes a Gradle init script that sets the debug signing config in
+  the Android Gradle Plugin's `finalizeDsl` (`temporarySigningInitScript`; tried on a real project with Gradle 9.9).
+  The log and the run's summary say the app is signed with a temporary key.
+- **Run again**: `POST /mobile-test/runs/:runId/again` (`restartMobileTest`: the delivery, the checkout or the
+  mission's Intent session; a branch run is started again by the dialog, which knows the branch).
+
+A run in a working copy other than the checkout gets the checkout's signing file when git ignores it there
+(`carry`): `worktreeEnvFiles` copies only `.env*`. The AI analysis of such a run offers no model change
+(`resolutionKindsFor(…, { modelFree })`).
+
+### One Android variant first (OpenSpec change `build-one-android-variant-first`)
+
+The first build of an Android module reads the product flavors of its build script (`android-flavors.ts`,
+`readProductFlavors`) and assembles one debug variant: the flavor marked `isDefault`, else the first by name (the
+one `pickDebugApk` takes from a build of every variant). Only flavors of one dimension declared plainly
+(`create("x") {`, `x {`) are read; otherwise, or when Gradle does not know the variant, every variant is built as
+before. A finished build writes the flavor to `android-variants.json`. A build that reaches the step limit names the
+variant, or the flavors when it was building all of them. The failure analysis of a mobile test whose build stopped
+offers no model change (`buildStopped` in `server/project-router-jobs.ts`).
+
+### An installed app in the way (OpenSpec change `explain-android-install-conflict`)
+
+An emulator that refuses the APK with `INSTALL_FAILED_DUPLICATE_PERMISSION` or `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
+has an app in the way (`android-install.ts`, `installConflict`). The run fails naming that package and records it
+(`result.installConflict`); the card and the dialog offer "Uninstall <package> and run again"
+(`POST …/mobile-test/runs/:runId/again` with `{ uninstall: "<package>" }`, only the package the failed run named;
+`POST …/mobile-test/start` takes `uninstall: string[]`). The approval is a run option (`options.uninstall`): the
+delivery removes a package only when the install was refused because of it and the person approved it, with
+`adb uninstall` on the emulator (`uninstallByAdb`), and installs again. An agent cannot set it.
+
+### A locked emulator (OpenSpec change `explain-locked-android-device`)
+
+An Android device nobody unlocked since it booted (`RUNNING_LOCKED`: it has a PIN, pattern or password) resolves
+only direct-boot-aware components, so `launch_app` answers "No launchable activity found" for an app that is
+installed. On that answer the delivery asks adb (`lockedByAdb`, `adb shell dumpsys user`, read by `userLocked` in
+`android-install.ts`) and, when the device is locked, fails saying so and records the device
+(`result.lockedDevice`): the card and the dialog offer to open its window (the person unlocks it there) and to run
+again (`MobileLockedDeviceHelp`). "Run again" keeps the options of the failed run (a temporary key, apps to
+remove). Specrails never unlocks a device.
+
+Tapflow allows one session per device and the device window is one: a delivery whose `connect_device` answers
+`session-busy` asks the app to close that window (`freeDevice`, the `mobile_test.device_busy` message), retries
+for up to 20 s, and otherwise fails saying what can hold the device.
+
+### Flavor properties for the build (OpenSpec change `pass-flavor-properties-to-android-build`)
+
+Projects that read their flavor configuration as Gradle project properties (`project.findProperty("…")`) expect
+whoever builds to pass a properties file. A Gradle build of Test in Mobile Device passes one through an init
+script written under `<buildRoot>/android-properties/` (`gradlePropertiesInitScript` in `android-flavors.ts`): it
+holds the file's path, never a value, and sets a key only when the build does not define it already. Which file is
+the project setting `mobileGradleProperties` (`server/modules/project-settings`): `auto` (default) the flavor's
+`properties/<flavor>.properties` when git tracks it, `file` a path inside the repository (a missing one fails the
+build), or `none`. The handlers read the setting per run (`gradleProperties` dep). `GET …/mobile-test/gradle-properties`
+answers `{ gradleApp, flavor, automatic, root }` for the settings section, shown only when `gradleApp`.
+
+### Large apps (OpenSpec change `fit-large-apps-in-tapflow-upload`)
+
+Tapflow's relay refuses an upload over `TAPFLOW_MAX_BUILD_BYTES` (500 MiB by default; unpacked, four times that)
+with 400 "File exceeds the upload size limit". A stored zip is as large as the app, and a Debug simulator build of a
+big app passes 500 MB (525 MB measured: 238 MB of frameworks, 168 MB of `<App>.debug.dylib`). So:
+
+- the delivery adds up the app's files (`directoryBytes`) and, from 400 MiB (`STORED_ZIP_MAX_BYTES`), zips at
+  level 1 (`zipLevelFor`): 259 MB in 6 s for that app (level 6: 247 MB in 13 s). Smaller apps stay stored;
+- `serviceEnvironment` starts the service with a 2 GiB limit (`TAPFLOW_MAX_BUILD_BYTES` in
+  [domain.ts](domain.ts)); a value the person exports wins. It applies when the service next starts;
+- a refusal for size says the file and its size and how to raise the limit (`buildRefusalMessage`).
 
 ## App flows (OpenSpec change `add-mobile-flows`)
 
@@ -224,6 +328,20 @@ suite, warnings are listed after them; `issues` carries both counts.
 Before an iOS build and before XCTest, `checkXcodeProject` reads each `*.xcodeproj/project.pbxproj` (Pods' left out)
 and stops on merge conflict markers with the lines and how to resolve them ([xcode-project.ts](xcode-project.ts)),
 instead of xcodebuild's "The project … is damaged and cannot be opened".
+
+### JSON projects (`project.xcproj`, OpenSpec change `support-xcode-json-project`)
+
+Xcode 27 can store a project as `<Name>.xcodeproj/project.xcproj`: JSON with trailing commas, flat `build-settings`,
+targets with a `product-type` (`application`, `bundle.unit-test`, `app-extension`…) and files listed by path under
+their group. `readXcodeJsonProject` in [xcode-project.ts](xcode-project.ts) takes what Specrails needs from it
+(targets, their build settings, the `.xcconfig` paths of the file tree) and answers null for anything else, which
+reads as "could not be read", never as "no app". A `.xcodeproj` is read from `project.pbxproj` when it has one, else
+from `project.xcproj`, in the three places that read a project: detection (`iosAppProblem` in
+[mobile-project.ts](mobile-project.ts): only the project's and the application targets' settings say iOS), the
+scheme memory and its application-target fallback, and the conflict check (`xcodeProjectFile` in
+[adapters/mobile-build.ts](adapters/mobile-build.ts)). A conflicted JSON file is read by its first side
+(`conflictFirstSide`), so the app is still found and the build stops with the conflict lines. The format was learned
+from projects written by Xcode 27.2; `xcodebuild` stays the authority for the build.
 
 ## Live reload (OpenSpec change `add-mobile-live-reload`)
 

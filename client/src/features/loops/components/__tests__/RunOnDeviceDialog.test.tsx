@@ -62,6 +62,43 @@ describe('RunOnDeviceDialog', () => {
     expect(within(dialog).queryByTestId('run-on-device-progress')).not.toBeInTheDocument()
   })
 
+  it('[spec:mobile-device-testing/core-could-not-be-loaded] says that Core could not be loaded, with the reason, instead of asking for an update', async () => {
+    routes.push((url) => (url.endsWith('/mobile-test/options') ? json({ ...OPTIONS, hostTasks: false, coreError: 'Core framework 6.12.3 is installed, but its runtime package is unavailable.' }) : undefined))
+    renderDialog()
+    const dialog = await screen.findByTestId('run-on-device-dialog')
+    const error = await within(dialog).findByTestId('run-on-device-error')
+    expect(error).toHaveTextContent('Specrails could not load its Core: Core framework 6.12.3 is installed, but its runtime package is unavailable. Updating Core does not fix this.')
+    expect(error).not.toHaveTextContent('Update Core.')
+    expect(within(dialog).getByTestId('run-on-device-submit')).toBeDisabled()
+  })
+
+  it('asks for a Core update when Core loads without host tasks', async () => {
+    routes.push((url) => (url.endsWith('/mobile-test/options') ? json({ ...OPTIONS, hostTasks: false, coreError: null }) : undefined))
+    renderDialog()
+    const dialog = await screen.findByTestId('run-on-device-dialog')
+    expect(await within(dialog).findByTestId('run-on-device-error')).toHaveTextContent('Test in Mobile Device needs a Specrails Core that runs host tasks. Update Core.')
+  })
+
+  it('[spec:android-signing-diagnosis/temporary-signing-key] on a signing failure, starts the same code again with the temporary key when the person picks it', async () => {
+    const signing = { config: 'debug', file: 'keystore.properties', exists: false, keys: [{ role: 'storeFile', name: 'signing.store.file' }], readsEnv: false, doc: null, keystoreMissing: false, temporary: true }
+    const starts: unknown[] = []
+    routes.push((url) => (url.endsWith('/mobile-test/options') ? json(OPTIONS) : undefined))
+    routes.push((url, init) => { if (!url.endsWith('/mobile-test/start')) return undefined; starts.push(JSON.parse(String(init?.body))); return json({ runId: `r${starts.length}` }, 202) })
+    routes.push((url) => (url.endsWith('/mobile-test/runs/r1') ? json({ runId: 'r1', state: 'failed', detail: 'gradlew failed: keystore', devices: [], signing }) : undefined))
+    routes.push((url) => (url.endsWith('/mobile-test/runs/r2') ? json({ runId: 'r2', state: 'running', devices: [] }) : undefined))
+    renderDialog()
+    const dialog = await screen.findByTestId('run-on-device-dialog')
+    fireEvent.click(await within(dialog).findByTestId('run-on-device-target-branch'))
+    await waitFor(() => expect(within(dialog).getByTestId('run-on-device-submit')).not.toBeDisabled())
+    fireEvent.click(within(dialog).getByTestId('run-on-device-submit'))
+    fireEvent.click(await within(dialog).findByTestId('mobile-signing-temporary', {}, { timeout: 4_000 }))
+    await waitFor(() => expect(starts).toHaveLength(2))
+    // The branch is started again by its name (its run's temporary folder is gone), signed temporarily.
+    expect(starts[1]).toEqual({ ...(starts[0] as object), temporarySigning: true })
+    expect((starts[0] as { target: unknown }).target).toEqual({ kind: 'branch', branch: 'main' })
+    await waitFor(() => expect(within(dialog).getByTestId('run-on-device-progress')).toHaveAttribute('data-state', 'running'))
+  })
+
   it('does not start while Tapflow is off or missing', async () => {
     routes.push((url) => (url.endsWith('/mobile-test/options') ? json({ ...OPTIONS, devices: null }) : undefined))
     renderDialog()

@@ -361,6 +361,35 @@
     "namesHelp": "表示されるのは名前だけで、値は表示されません。変更はこの後に起動するエージェントに適用されます。開いているミッションのセッションは再起動するまで環境を保持します。ツールに別の変数が必要な場合は、上でその名前を追加してください。",
     "statusUnavailable": "変数の一覧を読み込めませんでした。"
   },
+  "gradleProperties": {
+    "title": "Test in Mobile Device 用の Gradle プロパティ",
+    "description": "Specrails がアプリをデバイスで実行するとき、このプロジェクトの Android ビルドに Gradle のプロジェクトプロパティとして渡すプロパティファイルです。フレーバーごとの設定（API ホスト、SDK の ID）をプロパティファイルで管理するプロジェクト向けです。",
+    "modes": {
+      "auto": {
+        "label": "自動（既定）",
+        "description": "ビルドするフレーバーの、git で管理されている properties/<flavor>.properties（プロジェクトにある場合）。"
+      },
+      "file": {
+        "label": "ファイルを指定",
+        "description": "このリポジトリ内のプロパティファイル 1 つを、すべてのフレーバーに使います。"
+      },
+      "none": {
+        "label": "なし",
+        "description": "ビルドには何も渡しません。"
+      }
+    },
+    "automaticFound": "{{flavor}} のビルドには現在 {{file}} が渡されます。",
+    "automaticNone": "Specrails がビルドするフレーバーに対応する、git 管理下の properties/<flavor>.properties がこのプロジェクトにありません。何も渡されません。",
+    "fileLabel": "プロパティファイル（リポジトリ内のパス）",
+    "fileHelp": "作業コピーにないファイルを指定すると、その旨のメッセージを出してビルドを止めます。",
+    "browse": "参照…",
+    "browseTitle": "このプロジェクトのプロパティファイルを選択",
+    "save": "保存",
+    "saved": "Gradle プロパティの設定を保存しました",
+    "saveFailed": "Gradle プロパティの設定を保存できませんでした",
+    "outside": "そのファイルはこのプロジェクトのリポジトリの外にあります。リポジトリ内のファイルを選んでください。",
+    "help": "Specrails はプロジェクト外の Gradle 初期化スクリプトでキーを渡します。プロジェクトのファイルは変更されず、ビルドがすでに定義しているプロパティ（-P、gradle.properties）はその値のままです。実行ログにはファイル名だけが出て、値は出ません。"
+  },
   "effects": {
     "heading": "エフェクト",
     "description": "アプリ内の視覚的な演出。それぞれここでオフにできます。",

@@ -6,8 +6,8 @@ Before linking a warm `node_modules` for a package directory, Desktop SHALL comp
 
 #### Scenario: Base checkout on an older branch
 
-- **WHEN** the base checkout's root `yarn.lock` differs from the worktree's root `yarn.lock`, and the package directory is `apps/busuu-courses`
-- **THEN** Desktop creates no `apps/busuu-courses/node_modules` in the worktree, adds no path to `linked` or `authenticated`, and includes a warning that names `apps/busuu-courses` and `yarn.lock`
+- **WHEN** the base checkout's root `yarn.lock` differs from the worktree's root `yarn.lock`, and the package directory is `apps/acme-courses`
+- **THEN** Desktop creates no `apps/acme-courses/node_modules` in the worktree, adds no path to `linked` or `authenticated`, and includes a warning that names `apps/acme-courses` and `yarn.lock`
 
 #### Scenario: Same lockfile, different manifest
 

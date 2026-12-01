@@ -472,6 +472,7 @@
       "delivery_code_gone": "Il codice di questa consegna non è più su questo computer (pubblicato o scartato).",
       "tapflow_not_installed": "Tapflow non è installato. Installalo in Plugin ▸ Tapflow.",
       "engine_unsupported": "Prova su dispositivo mobile richiede una Specrails Core che esegua i task host. Aggiorna Core.",
+      "core_unavailable": "Specrails non è riuscito a caricare la sua Core: {{reason}} Aggiornare Core non risolve il problema. Riavvia Specrails e, se si ripete, reinstallalo.",
       "generic": "Impossibile avviare la prova su mobile."
     },
     "onDevice": "{{platform}} su {{device}}"

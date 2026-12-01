@@ -2,7 +2,7 @@
 
 `linkNodeModulesIntoWorktree(baseRepo, worktreePath)` discovers package directories down to depth 2 under the project checkout. For each one, it builds a worktree-owned `node_modules` directory whose package entries are links into the base checkout's tree, with local writable caches. The worktree's code comes from `origin/<integration>` (`resolveWorktreeBaseRef`), while the linked packages come from whatever the user installed on their current branch. Nothing checks that the two match.
 
-In a yarn-workspace monorepo such as busuu-web, the project checkout is a subdirectory (`apps/busuu-courses`). The lockfile lives at the git top level, so a per-directory lockfile check would miss it.
+In a yarn-workspace monorepo such as acme-web, the project checkout is a subdirectory (`apps/acme-courses`). The lockfile lives at the git top level, so a per-directory lockfile check would miss it.
 
 ## Goals / Non-Goals
 

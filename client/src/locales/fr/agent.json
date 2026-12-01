@@ -1744,6 +1744,32 @@
     "startedBodyMission": "Compilation du code de cette session et installation ; la progression et le journal sont dans Processus.",
     "failedBodyMission": "Demandez à l'agent de relancer une fois le problème réglé."
   },
+  "mobileSigning": {
+    "title": "La signature Android n’est pas configurée sur ce Mac",
+    "body": "Le build lit sa signature dans {{file}}, absent de cette copie de travail.",
+    "bodyKeystore": "{{file}} pointe vers un keystore absent de ce Mac.",
+    "doc": "{{file}} (ligne {{line}}) indique où l’obtenir.",
+    "setUp": "Configurer la signature",
+    "setUpDoes": "Vous indiquez le keystore et ses valeurs ; Specrails vérifie le keystore et écrit {{file}}, que git ignore. Le test est ensuite relancé.",
+    "temporary": "Signer avec une clé temporaire",
+    "temporaryDoes": "Relance le test avec une clé de débogage que Specrails crée hors du projet. L’app a une autre signature que celle de votre équipe : la connexion Google, Firebase App Check et les clés d’API restreintes par certificat peuvent échouer dans l’app.",
+    "again": "Relancer",
+    "againDoes": "Si vous avez ajouté {{file}} vous-même.",
+    "field": {
+      "keystorePath": "Fichier keystore (chemin complet)",
+      "keyAlias": "Alias de la clé",
+      "storePassword": "Mot de passe du keystore",
+      "keyPassword": "Mot de passe de la clé",
+      "keyPasswordHint": "Vide : le même que celui du keystore"
+    },
+    "browse": "Parcourir…",
+    "browseTitle": "Choisissez le fichier keystore",
+    "formNote": "Ces valeurs vont uniquement dans {{file}} sur ce Mac. Specrails ne les conserve pas et ne les envoie à aucun fournisseur d’IA.",
+    "save": "Vérifier, enregistrer et lancer",
+    "cancel": "Annuler",
+    "restarted": "Une nouvelle exécution a démarré.",
+    "failed": "Cela n’a pas pu être fait."
+  },
   "missionPlan": {
     "button": "Plan",
     "title": "Plan de travail",
@@ -2022,5 +2048,22 @@
       "android_network": "Les apps Android n'écrivent pas leurs requêtes dans le journal. Utilisez le Network Inspector d'Android Studio, ou journalisez-les depuis l'app (un intercepteur de logging OkHttp) et lisez-les dans les journaux de l'app."
     },
     "loading": "Lecture de l'app…"
+  },
+  "mobileInstallConflict": {
+    "title": "Une app sur {{device}} empêche l'installation",
+    "bodyPermission": "{{package}} est déjà sur l'appareil et possède la permission {{permission}} que cette app déclare. Android ne laisse qu'une seule app la déclarer.",
+    "bodySignature": "{{package}} est déjà sur l'appareil, signée avec une autre clé. Android ne remplace pas une app par une autre signée différemment.",
+    "uninstall": "Désinstaller {{package}} et relancer",
+    "uninstallDoes": "Supprime {{package}} de {{device}} : ses données sur cet appareil sont perdues. Le test est ensuite relancé.",
+    "restarted": "Le test est relancé.",
+    "failed": "Le test n'a pas pu être relancé."
+  },
+  "mobileLockedDevice": {
+    "title": "{{device}} est verrouillé",
+    "body": "L'app est installée, mais {{device}} a un verrouillage d'écran (code, schéma ou mot de passe) que personne n'a saisi depuis son démarrage, et d'ici là Android ne lance aucune app. Ouvrez-le, déverrouillez-le, puis relancez.",
+    "open": "Ouvrir {{device}}",
+    "again": "Relancer",
+    "restarted": "Le test est relancé.",
+    "failed": "Le test n'a pas pu être relancé."
   }
 }

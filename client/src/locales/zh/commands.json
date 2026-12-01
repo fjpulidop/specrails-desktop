@@ -328,6 +328,10 @@
           "label": "代理环境",
           "keywords": "代理环境, env 模式, 变量, 密钥, 隔离"
         },
+        "gradleProperties": {
+          "label": "Gradle 属性（移动测试）",
+          "keywords": "gradle, 属性, android, flavor, 移动测试, tapflow, 构建"
+        },
         "projectBudget": {
           "label": "项目每日预算",
           "keywords": "预算, 每日, 成本, 花费, 限额, 暂停, budget"

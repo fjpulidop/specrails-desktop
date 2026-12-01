@@ -41,13 +41,13 @@ function final(status = 'succeeded', overrides: object = {}) { return { type: 'r
 
 describe('host checks of a package inside a larger checkout', () => {
   it('run in the registered package, keep explicit package-relative cwd and leave unscoped repositories alone', () => {
-    const repositories = [{ id: 'courses', scope: ['apps/busuu-courses'] }, { id: 'api' }]
+    const repositories = [{ id: 'courses', scope: ['apps/acme-courses'] }, { id: 'api' }]
     expect(scopedHostChecks([
       { repositoryId: 'courses', command: 'yarn', args: ['test'] },
       { repositoryId: 'courses', command: 'yarn', args: ['lint'], cwd: 'src' },
-      { repositoryId: 'courses', command: 'yarn', args: ['e2e'], cwd: 'apps/busuu-courses/playwright' },
+      { repositoryId: 'courses', command: 'yarn', args: ['e2e'], cwd: 'apps/acme-courses/playwright' },
       { repositoryId: 'api', command: 'npm', args: ['test'] },
-    ], repositories).map(check => check.cwd)).toEqual(['apps/busuu-courses', 'apps/busuu-courses/src', 'apps/busuu-courses/playwright', undefined])
+    ], repositories).map(check => check.cwd)).toEqual(['apps/acme-courses', 'apps/acme-courses/src', 'apps/acme-courses/playwright', undefined])
     expect(scopedHostChecks([{ repositoryId: 'courses', command: 'yarn', args: ['test'] }])).toEqual([{ repositoryId: 'courses', command: 'yarn', args: ['test'] }])
   })
 

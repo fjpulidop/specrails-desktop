@@ -1,5 +1,5 @@
 import type { DbInstance } from '../../../db/types'
-import { DEFAULT_AGENT_AUDIT_RETENTION_DAYS, DEFAULT_FREESTYLE_PRE_PROMPT, normalizeWorktreeEnvPassthrough, parseAgentAuditRetentionDays, parseReviewWipLimit, parseSubagentRuntimeSetting, type ProjectSettings, type SubagentRuntimeSetting } from '../domain'
+import { DEFAULT_AGENT_AUDIT_RETENTION_DAYS, DEFAULT_MOBILE_GRADLE_PROPERTIES, parseMobileGradlePropertiesSetting, type MobileGradlePropertiesSetting, DEFAULT_FREESTYLE_PRE_PROMPT, normalizeWorktreeEnvPassthrough, parseAgentAuditRetentionDays, parseReviewWipLimit, parseSubagentRuntimeSetting, type ProjectSettings, type SubagentRuntimeSetting } from '../domain'
 import type { ProjectSettingsRepository } from '../ports'
 
 function parseWorktreeEnvPassthrough(raw: string | undefined): string[] {
@@ -15,6 +15,11 @@ function parseWorktreeEnvPassthrough(raw: string | undefined): string[] {
 function readAgentAuditRetentionDays(raw: string | undefined): number {
   if (!raw) return DEFAULT_AGENT_AUDIT_RETENTION_DAYS
   try { return parseAgentAuditRetentionDays(Number(raw)) } catch { return DEFAULT_AGENT_AUDIT_RETENTION_DAYS }
+}
+
+function readMobileGradleProperties(raw: string | undefined): MobileGradlePropertiesSetting {
+  if (!raw) return DEFAULT_MOBILE_GRADLE_PROPERTIES
+  try { return parseMobileGradlePropertiesSetting(JSON.parse(raw)) } catch { return DEFAULT_MOBILE_GRADLE_PROPERTIES }
 }
 
 function readSubagentRuntime(raw: string | undefined): SubagentRuntimeSetting | null {
@@ -41,7 +46,7 @@ export function getProjectSettings(db: DbInstance): ProjectSettings {
       'config.agent_env_mode',
       'config.agent_audit_retention_days',
       'config.jira_post_clarifications', 'config.baseline_on_touch',
-      'config.worktree_env_files'
+      'config.worktree_env_files', 'config.mobile_gradle_properties'
     )
   `).all() as Array<{ key: string; value: string }>
   const settings = new Map(rows.map(row => [row.key, row]))
@@ -66,6 +71,7 @@ export function getProjectSettings(db: DbInstance): ProjectSettings {
     reviewWipLimit: readReviewWipLimit(settings.get('config.review_wip_limit')?.value),
     // Anything other than the explicit opt-in reads as the default.
     agentEnvMode: settings.get('config.agent_env_mode')?.value === 'minimal' ? 'minimal' : 'inherit',
+    mobileGradleProperties: readMobileGradleProperties(settings.get('config.mobile_gradle_properties')?.value),
     agentAuditRetentionDays: readAgentAuditRetentionDays(settings.get('config.agent_audit_retention_days')?.value),
     jiraPostClarifications: settings.get('config.jira_post_clarifications')?.value === 'true',
     baselineOnTouch: settings.get('config.baseline_on_touch')?.value === 'true',
@@ -130,6 +136,11 @@ export function updateProjectSettings(db: DbInstance, patch: Partial<ProjectSett
     if (patch[key] === undefined) continue
     if (patch[key]) db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES (?, 'true')`).run(row)
     else db.prepare(`DELETE FROM queue_state WHERE key = ?`).run(row)
+  }
+  // The default (automatic) has no row.
+  if (patch.mobileGradleProperties !== undefined) {
+    if (patch.mobileGradleProperties.mode === 'auto') db.prepare(`DELETE FROM queue_state WHERE key = 'config.mobile_gradle_properties'`).run()
+    else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.mobile_gradle_properties', ?)`).run(JSON.stringify(patch.mobileGradleProperties))
   }
   if (patch.subagentRuntime !== undefined) {
     if (patch.subagentRuntime === null) db.prepare(`DELETE FROM queue_state WHERE key = 'config.subagent_runtime'`).run()

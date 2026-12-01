@@ -1,6 +1,6 @@
 ## Context
 
-`linkNodeModulesIntoWorktree` receives the registered source path. For a subdirectory registration, Git still creates a whole-checkout worktree. Core already computes the registration's checkout-relative scope correctly, but the dependency helper assumes identical relative coordinates on both sides. The user's root-level links pointing into source `apps/busuu-courses/node_modules` confirm this mismatch.
+`linkNodeModulesIntoWorktree` receives the registered source path. For a subdirectory registration, Git still creates a whole-checkout worktree. Core already computes the registration's checkout-relative scope correctly, but the dependency helper assumes identical relative coordinates on both sides. The user's root-level links pointing into source `apps/acme-courses/node_modules` confirm this mismatch.
 
 ## Goals / Non-Goals
 
@@ -27,4 +27,4 @@ Ship the Desktop helper correction; no database or Core migration. Keep durable 
 
 ## Open Questions
 
-None for the confirmed coordinate mismatch. Actual Busuu tests must be rerun on the user's host after updating Desktop; the separate local Prettier error is outside this fix.
+None for the confirmed coordinate mismatch. Actual tests of that project must be rerun on the user's host after updating Desktop; the separate local Prettier error is outside this fix.

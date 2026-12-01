@@ -2338,6 +2338,14 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_mobile_test_suite_runs_conversation ON mobile_test_suite_runs(conversation_id);
     `)
   },
+
+  // Migration 103: mobile_test_runs.options — what the person chose for one run (JSON, null = nothing):
+  // `temporarySigning`, an Android debug build signed with Specrails' own temporary key
+  // (server/modules/tapflow/android-signing.ts).
+  (db) => {
+    const cols = new Set((db.prepare('PRAGMA table_info(mobile_test_runs)').all() as Array<{ name: string }>).map((c) => c.name))
+    if (!cols.has('options')) db.exec('ALTER TABLE mobile_test_runs ADD COLUMN options TEXT')
+  },
 ]
 
 export function applyMigrations(db: DbInstance): void {

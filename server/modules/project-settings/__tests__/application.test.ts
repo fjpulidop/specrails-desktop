@@ -6,6 +6,7 @@ const initial: ProjectSettings = {
   prePrompt: '', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: [], allowSubagents: false, subagentRuntime: null, reviewerFamilySuggestionDismissed: false,
   reviewWipLimit: null,
   agentEnvMode: 'inherit',
+  mobileGradleProperties: { mode: 'auto' },
   agentAuditRetentionDays: 30,
   jiraPostClarifications: false,
   baselineOnTouch: false,

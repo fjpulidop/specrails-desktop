@@ -85,7 +85,9 @@ export interface FailureEvidence {
  * The resolution kinds a run can execute, from its presented diagnosis (its remedies). Continue kinds
  * need a run that can go on; `continue-to-review` only person-only unfinished tasks.
  */
-export function resolutionKindsFor(diagnosis: { kind: string; confidence: string; remedies: readonly string[] } | null): ResolutionKind[] {
+export function resolutionKindsFor(diagnosis: { kind: string; confidence: string; remedies: readonly string[] } | null, facts: { modelFree?: boolean } = {}): ResolutionKind[] {
+  // `modelFree`: the run stopped on something no model did (a file this Mac lacks): another model changes nothing.
+  if (facts.modelFree) return resolutionKindsFor(diagnosis).filter((kind) => kind !== 'change-model')
   if (!diagnosis) return ['change-model']
   const remedies = new Set(diagnosis.remedies)
   const continues = diagnosis.confidence === 'high' && (remedies.has('continue') || diagnosis.kind === 'tests_failed')

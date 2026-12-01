@@ -472,6 +472,7 @@
       "delivery_code_gone": "此交付的代码已不在这台机器上（已发布或已丢弃）。",
       "tapflow_not_installed": "未安装 Tapflow。请在 插件 ▸ Tapflow 中安装。",
       "engine_unsupported": "在移动设备上测试需要能运行主机任务的 Specrails Core。请更新 Core。",
+      "core_unavailable": "Specrails 无法加载其 Core：{{reason}} 更新 Core 无法解决此问题。请重启 Specrails；如果再次出现，请重新安装。",
       "generic": "无法启动移动测试。"
     },
     "onDevice": "{{device}} 上的 {{platform}}"

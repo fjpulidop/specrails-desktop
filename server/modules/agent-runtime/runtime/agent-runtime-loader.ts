@@ -117,6 +117,11 @@ export function findCoreAgentRuntimeEntry(): string | null {
   return null
 }
 
+/** Why Desktop selects no Core package (null when it selects one): what a caller shows when the runtime cannot be loaded. */
+export function coreRuntimeSelectionError(): string | null {
+  return getCoreRuntimeStatus().error
+}
+
 /** The api probe is stable for executable package content; settings saves need not respawn it.
  * Validation stays uncached because its answer depends on the submitted configuration. */
 const apiProbeCache = new Map<string, { fingerprint: string; api: RuntimeApi }>()

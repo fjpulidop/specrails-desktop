@@ -328,6 +328,10 @@
           "label": "Agent-Umgebung",
           "keywords": "agent-umgebung, env-modus, variablen, geheimnisse, isoliert"
         },
+        "gradleProperties": {
+          "label": "Gradle-Properties (Mobiltest)",
+          "keywords": "gradle, properties, android, flavor, mobiltest, tapflow, build"
+        },
         "projectBudget": {
           "label": "Tagesbudget des Projekts",
           "keywords": "budget, täglich, kosten, ausgaben, limit, pausieren"
