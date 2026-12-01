@@ -4263,6 +4263,14 @@
       "index.ts"
     ],
     "dependencies": {
+      "adapters/android-signing-service.ts": [
+        "../android-signing",
+        "../mobile-project",
+        "./user-shell-env",
+        "node:child_process",
+        "node:fs",
+        "node:path"
+      ],
       "adapters/android-toolchain.ts": [
         "../domain",
         "node:child_process",
@@ -4304,6 +4312,7 @@
         "./device-identity"
       ],
       "adapters/delivery.ts": [
+        "../android-install",
         "../mobile-project",
         "./android-toolchain",
         "./process",
@@ -4405,10 +4414,13 @@
       ],
       "adapters/mobile-build.ts": [
         "../../../util/specrails-home",
+        "../android-flavors",
+        "../android-signing",
         "../domain",
         "../mobile-project",
         "../xcode-project",
         "./android-toolchain",
+        "./user-shell-env",
         "node:child_process",
         "node:crypto",
         "node:fs",
@@ -4444,7 +4456,9 @@
         "../../loops/runtime/loop-mobile-test-recipe",
         "../../missions/runtime/agent-chat-registry",
         "../../terminals/runtime/background-process-service",
+        "../android-install",
         "../mobile-project",
+        "./android-signing-service",
         "./delivery",
         "./mobile-build",
         "./mobile-run-process",
@@ -4512,6 +4526,16 @@
         "../application",
         "../domain"
       ],
+      "adapters/user-shell-env.ts": [
+        "node:child_process"
+      ],
+      "android-flavors.ts": [
+        "./mobile-project"
+      ],
+      "android-install.ts": [],
+      "android-signing.ts": [
+        "./mobile-project"
+      ],
       "app-debug.ts": [],
       "app-logs.ts": [
         "./mobile-project"
@@ -4538,7 +4562,9 @@
       "live-reload.ts": [
         "./mobile-project"
       ],
-      "mobile-project.ts": [],
+      "mobile-project.ts": [
+        "./xcode-project"
+      ],
       "runtime.ts": [
         "../../db",
         "../../external-mcp",
@@ -4546,6 +4572,7 @@
         "../../types",
         "../delivery/runtime/delivery-observers",
         "../terminals/runtime/terminal-manager",
+        "./adapters/android-signing-service",
         "./adapters/android-toolchain",
         "./adapters/app-debug-service",
         "./adapters/app-log-capture",
@@ -4575,7 +4602,8 @@
         "./app-logs",
         "./application",
         "./domain",
-        "node:child_process"
+        "node:child_process",
+        "node:crypto"
       ],
       "xcode-project.ts": []
     }

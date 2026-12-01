@@ -139,3 +139,21 @@ describe('environment files in runs (worktreeEnvFiles)', () => {
     expect(a.db.prepare("SELECT value FROM queue_state WHERE key = 'config.worktree_env_files'").get()).toBeUndefined()
   })
 })
+
+describe('mobileGradleProperties persistence', () => {
+  it('[spec:mobile-device-testing/gradle-properties-setting] defaults to automatic, stores a file or none, and refuses a path outside the repository', () => {
+    const { db, service } = setup()
+    expect(service.getSettings().mobileGradleProperties).toEqual({ mode: 'auto' })
+    expect(service.updateSettings({ mobileGradleProperties: { mode: 'file', file: ' ./properties/store.properties ' } }).mobileGradleProperties).toEqual({ mode: 'file', file: 'properties/store.properties' })
+    expect(service.getSettings().mobileGradleProperties).toEqual({ mode: 'file', file: 'properties/store.properties' })
+    expect(service.updateSettings({ mobileGradleProperties: { mode: 'none' } }).mobileGradleProperties).toEqual({ mode: 'none' })
+    // Automatic has no row; an unreadable stored value reads as automatic.
+    service.updateSettings({ mobileGradleProperties: { mode: 'auto' } })
+    expect(db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.mobile_gradle_properties'").get()).toBeUndefined()
+    db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.mobile_gradle_properties', '{\"mode\":\"file\",\"file\":\"../x.properties\"}')").run()
+    expect(service.getSettings().mobileGradleProperties).toEqual({ mode: 'auto' })
+    for (const bad of [{ mode: 'file', file: '/etc/x.properties' }, { mode: 'file', file: '../x.properties' }, { mode: 'file', file: 'a/../../x.properties' }, { mode: 'file', file: '~/x.properties' }, { mode: 'file', file: 'notes.txt' }, { mode: 'file', file: '' }, { mode: 'file' }, { mode: 'other' }, 'auto', null]) {
+      expect(() => service.updateSettings({ mobileGradleProperties: bad as never })).toThrow(/mobileGradleProperties/)
+    }
+  })
+})

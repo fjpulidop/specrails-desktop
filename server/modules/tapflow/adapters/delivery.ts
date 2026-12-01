@@ -7,8 +7,9 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { pickDevice, simulatorAppZipArgs, type MobilePlatform, type TapflowDevice } from '../mobile-project'
+import { buildRefusalMessage, formatBytes, pickDevice, simulatorAppZipArgs, zipLevelFor, type MobilePlatform, type TapflowDevice } from '../mobile-project'
 import { adbPath } from './android-toolchain'
+import { installConflict, installConflictMessage, isPackageName, lockedDeviceMessage, noLaunchableActivity, userLocked, type InstallConflict } from '../android-install'
 import { createTapflowSecrets } from './relay'
 import type { TapflowPaths } from './process'
 
@@ -18,7 +19,7 @@ export type PhaseTimings = Record<string, number>
 export type DeliveryOutcome = (
   | { outcome: 'launched'; device: { id: string; name: string; platform: MobilePlatform }; buildId: number; sessionId: string; watchUrl: string | null; logSessionId?: string }
   | { outcome: 'unavailable'; detail: string }
-  | { outcome: 'failed'; detail: string }
+  | { outcome: 'failed'; detail: string; /** An installed app is in the way: the person can have it removed. */ conflict?: InstallConflict & { device: string }; /** The app is installed on a locked device: the person opens it, unlocks it and runs again. */ locked?: { id: string; name: string; platform: MobilePlatform; sessionId: string; buildId: number } }
 ) & { timings?: PhaseTimings }
 
 export interface DeliveryRequest {
@@ -28,6 +29,8 @@ export interface DeliveryRequest {
   deviceId?: string
   log: (line: string) => void
   signal?: AbortSignal
+  /** Installed packages the person agreed to remove from the device when they are in the way of the install. */
+  uninstall?: readonly string[]
   /** Right before launch, on the device the app is installed on: start recording its log; the session id, or null. */
   beforeLaunch?: (device: { id: string; name: string }) => Promise<string | null>
 }
@@ -104,6 +107,9 @@ export async function warmSimulatorInstaller(udid: string, run: (args: string[],
   }
 }
 
+/** Tapflow allows one session per device: `connect_device` answers this while another one has it. */
+const SESSION_BUSY = /session-busy|Session busy/i
+
 export interface DeliveryDeps {
   /** An iOS simulator is booted before installing (`ensureSimulatorBooted`; tests replace it). */
   ensureBooted?: (deviceId: string) => Promise<'booted' | 'started'>
@@ -116,6 +122,14 @@ export interface DeliveryDeps {
    * view stays "booted" after an emulator was shut down outside a session (its window, Resources).
    */
   emulatorRunning?: (avdName: string) => Promise<boolean | null>
+  /** Removes an app from an Android emulator (its AVD name), through adb; an error's text, or null when removed. */
+  uninstallApp?: (avdName: string, packageName: string) => Promise<string | null>
+  /** Whether an Android emulator (its AVD name) is still locked since it booted, from adb; null when adb cannot tell. */
+  deviceLocked?: (avdName: string) => Promise<boolean | null>
+  /** Asks the app to close its window of a device (Tapflow allows one session per device, and the window is one). */
+  freeDevice?: (deviceId: string) => void
+  /** How long a device held by another session is waited for after asking for it (tests shorten it). */
+  busyTimeoutMs?: number
   /** Tests: the wait before booting a device that was going down. */
   recoverDelayMs?: number
   paths: TapflowPaths
@@ -124,7 +138,9 @@ export interface DeliveryDeps {
   answering: (port: number) => Promise<boolean>
   upload?: (port: number, token: string, file: string) => Promise<number>
   openTools?: (opts: { nodePath: string; mcpServer: string; port: number; token: string }) => Promise<TapflowTools>
-  zipApp?: (appDir: string, zipFile: string) => Promise<void>
+  zipApp?: (appDir: string, zipFile: string, level: number) => Promise<void>
+  /** The size of an app's files, to decide whether its zip is compressed (tests give a size). */
+  appBytes?: (appDir: string) => Promise<number>
   /** Waiting out a busy Mac (tests shorten it). */
   sleep?: (ms: number) => Promise<void>
   now?: () => number
@@ -144,16 +160,34 @@ const busyReason = (text: string) => /exhausted/i.test(text) ? 'your Mac is over
   : /capacity/i.test(text) ? 'every automation device is in use'
   : 'memory pressure is critical'
 
-export const zipWithDitto = (appDir: string, zipFile: string) => new Promise<void>((resolve, reject) => {
-  execFile('ditto', simulatorAppZipArgs(appDir, zipFile), { timeout: 120_000 }, (err) => (err ? reject(err) : resolve()))
+export const zipWithDitto = (appDir: string, zipFile: string, level = 0) => new Promise<void>((resolve, reject) => {
+  // Compressing a large app takes longer than storing it (13 s for 525 MB at level 6): more room than a stored zip.
+  execFile('ditto', simulatorAppZipArgs(appDir, zipFile, level), { timeout: level ? 300_000 : 120_000 }, (err) => (err ? reject(err) : resolve()))
 })
+
+/** The bytes of the files under a folder (symlinks counted as links, not followed); 0 for what cannot be read. */
+export async function directoryBytes(dir: string): Promise<number> {
+  let total = 0
+  let entries: fs.Dirent[] = []
+  try { entries = await fs.promises.readdir(dir, { withFileTypes: true }) } catch { return 0 }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) total += await directoryBytes(full)
+    else { try { total += (await fs.promises.lstat(full)).size } catch { /* gone */ } }
+  }
+  return total
+}
 
 async function uploadBuild(port: number, token: string, file: string): Promise<number> {
   const form = new FormData()
   form.append('file', await fs.openAsBlob(file), path.basename(file))
   const res = await fetch(`http://127.0.0.1:${port}/api/v1/builds`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.timeout(300_000) })
   const body = await res.json().catch(() => ({})) as { id?: unknown; error?: unknown }
-  if (res.status !== 201 || typeof body.id !== 'number') throw new Error(`Tapflow refused the build (HTTP ${res.status}${typeof body.error === 'string' ? `: ${body.error}` : ''}).`)
+  if (res.status !== 201 || typeof body.id !== 'number') {
+    let bytes: number | null = null
+    try { bytes = fs.statSync(file).size } catch { /* the message says "too large" */ }
+    throw new Error(buildRefusalMessage(path.basename(file), bytes, res.status, typeof body.error === 'string' ? body.error : null))
+  }
   return body.id
 }
 
@@ -251,6 +285,27 @@ function adb(args: string[], timeoutMs: number): Promise<string> {
   })
 }
 
+/** Default `uninstallApp`: `adb -s <serial> uninstall <package>` on the running emulator of that AVD. */
+export async function uninstallByAdb(avdName: string, packageName: string, run: (args: string[], timeoutMs: number) => Promise<string> = adb): Promise<string | null> {
+  if (!isPackageName(packageName)) return 'not a package name'
+  try {
+    const serial = (await runningEmulators(run)).find((emulator) => emulator.name === avdName)?.serial
+    if (!serial) return 'the emulator is not running'
+    const out = await run(['-s', serial, 'uninstall', packageName], 60_000)
+    return /Success/.test(out) ? null : (out.trim().split('\n').pop() || 'adb did not confirm it')
+  } catch (err) {
+    return (err as Error).message.split('\n')[0] ?? 'adb failed'
+  }
+}
+
+/** Default `deviceLocked`: `adb -s <serial> shell dumpsys user` on the running emulator of that AVD. */
+export async function lockedByAdb(avdName: string, run: (args: string[], timeoutMs: number) => Promise<string> = adb): Promise<boolean | null> {
+  try {
+    const serial = (await runningEmulators(run)).find((emulator) => emulator.name === avdName)?.serial
+    return serial ? userLocked(await run(['-s', serial, 'shell', 'dumpsys', 'user'], 15_000)) : null
+  } catch { return null }
+}
+
 /** Default `emulatorRunning`: adb's view; null when adb is missing or fails (Tapflow's view stands). */
 export async function emulatorRunningByAdb(avdName: string): Promise<boolean | null> {
   try { return (await runningAvdNames()).includes(avdName) } catch { return null }
@@ -295,6 +350,7 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
   const upload = deps.upload ?? uploadBuild
   const openTools = deps.openTools ?? openTapflowTools
   const zipApp = deps.zipApp ?? zipWithDitto
+  const appBytes = deps.appBytes ?? directoryBytes
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms).unref?.() }))
   const now = deps.now ?? Date.now
 
@@ -325,7 +381,11 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
       file = `${request.artifactPath}.zip`
       await timed('zip', async () => {
         await fs.promises.rm(file, { force: true })
-        await zipApp(request.artifactPath, file)
+        // Stored, the zip of a large app is over Tapflow's upload limit: such an app is compressed.
+        const bytes = await appBytes(request.artifactPath)
+        const level = zipLevelFor(bytes)
+        if (level) log(`Compressing ${path.basename(request.artifactPath)} (${formatBytes(bytes)}) for Tapflow…`)
+        await zipApp(request.artifactPath, file, level)
       })
     }
     log(`Uploading ${path.basename(file)} to Tapflow…`)
@@ -366,8 +426,20 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         if (now() - started >= 30_000) delay = Math.min(delay * 2, 8_000)
         return null
       }
+      let busySince: number | null = null
       for (;;) {
         const connected = await timed('connect', () => tools.call('connect_device', { sessionId: device.sessionId }))
+        if (connected.isError && SESSION_BUSY.test(connected.text)) {
+          // Another session has the device, usually its window in Specrails: asked to close, then waited for.
+          const patience = deps.busyTimeoutMs ?? 20_000
+          if (busySince === null) {
+            busySince = now()
+            log(`${device.name} is in use by another Tapflow session; closing its window in Specrails and waiting for it…`)
+            try { deps.freeDevice?.(device.id) } catch { /* advisory */ }
+          }
+          if (now() - busySince < patience) { await timed('busy_wait', () => sleep(Math.min(2_000, Math.max(1, patience / 4)))); continue }
+          return { outcome: 'failed', detail: `${device.name} is in use by another Tapflow session (its device window, Tapflow's dashboard or another run). Close it and run the test again.` }
+        }
         if (connected.isError) {
           const verdict = await waitOrFail(connected.text)
           if (verdict) return verdict
@@ -413,6 +485,18 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         log(`Installing on ${device.name}…`)
         let installed = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
         if (installed.isError && await recover(installed.text)) installed = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
+        // An app the device already has is in the way: removed when the person agreed to it, else explained.
+        for (let removed = 0; installed.isError && platform === 'android'; removed++) {
+          const conflict = installConflict(installed.text)
+          if (!conflict) break
+          const refusal: DeliveryOutcome = { outcome: 'failed', detail: installConflictMessage(conflict, device.name), conflict: { ...conflict, device: device.name } }
+          if (removed >= 3 || !request.uninstall?.includes(conflict.package)) return refusal
+          if (!device.id.startsWith('avd:')) return { ...refusal, detail: `${refusal.detail} Specrails removes apps only from emulators: uninstall it on the device.` }
+          log(`Uninstalling ${conflict.package} from ${device.name} (you agreed to it)…`)
+          const failed = await timed('uninstall', () => (deps.uninstallApp ?? uninstallByAdb)(device.id.slice(4), conflict.package))
+          if (failed) return { ...refusal, detail: `${conflict.package} could not be uninstalled from ${device.name}: ${failed}.` }
+          installed = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
+        }
         if (installed.isError) return { outcome: 'failed', detail: `Tapflow could not install the build: ${installed.text}` }
         // The app's log from its very first line (a capture that cannot start never stops the launch).
         const logSessionId = request.beforeLaunch ? await timed('log_start', () => request.beforeLaunch!({ id: device.id, name: device.name }).catch(() => null)) : null
@@ -423,6 +507,11 @@ export function createTapflowDelivery(deps: DeliveryDeps) {
         if (launched.isError && await recover(launched.text)) {
           const reinstalled = await timed('install', () => tools.call('install_app', { sessionId: device.sessionId, buildId }))
           if (!reinstalled.isError) launched = await timed('launch', () => tools.call('launch_app', { sessionId: device.sessionId, buildId }))
+        }
+        // "No launchable activity" for an installed app: a device nobody unlocked since it booted resolves none.
+        if (launched.isError && platform === 'android' && device.id.startsWith('avd:') && noLaunchableActivity(launched.text)
+          && await timed('lock_check', () => (deps.deviceLocked ?? lockedByAdb)(device.id.slice(4)))) {
+          return { outcome: 'failed', detail: lockedDeviceMessage(device.name), locked: { id: device.id, name: device.name, platform, sessionId: device.sessionId, buildId } }
         }
         if (launched.isError) return { outcome: 'failed', detail: `The app did not launch: ${launched.text}` }
         return { outcome: 'launched', device: { id: device.id, name: device.name, platform }, buildId, sessionId: device.sessionId, watchUrl, ...(logSessionId ? { logSessionId } : {}) }

@@ -2,13 +2,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createEmulatorPrewarm, createTapflowDelivery, runningAvdNames, warmSimulatorInstaller, type TapflowTools } from '../adapters/delivery'
+import { createEmulatorPrewarm, createTapflowDelivery, directoryBytes, runningAvdNames, warmSimulatorInstaller, type TapflowTools } from '../adapters/delivery'
 import { tapflowPaths } from '../adapters/process'
 
 const dirs: string[] = []
 afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }) })
 
-function setup(over: { devices?: unknown[]; failOn?: Record<string, string>; token?: boolean; answering?: boolean; emulatorRunning?: boolean } = {}) {
+function setup(over: { devices?: unknown[]; failOn?: Record<string, string>; token?: boolean; answering?: boolean; emulatorRunning?: boolean; appBytes?: number } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tapflow-delivery-')); dirs.push(root)
   const paths = tapflowPaths(root)
   if (over.token !== false) { fs.mkdirSync(paths.secretsDir, { recursive: true }); fs.writeFileSync(path.join(paths.secretsDir, 'token.json'), JSON.stringify({ token: 'tflw_pat_x' })) }
@@ -26,7 +26,7 @@ function setup(over: { devices?: unknown[]; failOn?: Record<string, string>; tok
   }
   const zipApp = vi.fn(async (_app: string, zip: string) => { fs.writeFileSync(zip, 'zip') })
   const upload = vi.fn(async () => 7)
-  const deliver = createTapflowDelivery({ paths, target: () => ({ port: 4310, nodePath: '/n/node' }), answering: async () => over.answering !== false, upload, openTools: async () => tools, zipApp, ensureBooted: async () => 'booted', emulatorRunning: async () => over.emulatorRunning ?? true })
+  const deliver = createTapflowDelivery({ paths, target: () => ({ port: 4310, nodePath: '/n/node' }), answering: async () => over.answering !== false, upload, openTools: async () => tools, zipApp, ensureBooted: async () => 'booted', emulatorRunning: async () => over.emulatorRunning ?? true, ...(over.appBytes !== undefined ? { appBytes: async () => over.appBytes! } : {}) })
   const app = path.join(root, 'Shop.app'); fs.mkdirSync(app)
   return { deliver, calls, tools, upload, zipApp, app }
 }
@@ -34,13 +34,39 @@ function setup(over: { devices?: unknown[]; failOn?: Record<string, string>; tok
 const log = () => {}
 
 describe('tapflow delivery', () => {
+  it('[spec:tapflow-large-builds/large-app-delivery] compresses the zip of an app too large to upload stored, and says so', async () => {
+    const MIB = 1024 * 1024
+    const lines: string[] = []
+    const large = setup({ appBytes: 525 * MIB })
+    expect((await large.deliver({ artifactPath: large.app, platform: 'ios', log: (line) => lines.push(line) })).outcome).toBe('launched')
+    expect(large.zipApp).toHaveBeenCalledWith(large.app, `${large.app}.zip`, 1)
+    expect(lines).toContain('Compressing Shop.app (525 MB) for Tapflow…')
+    // At the threshold it compresses; just under, the zip stays stored and nothing is said.
+    const edge = setup({ appBytes: 400 * MIB })
+    await edge.deliver({ artifactPath: edge.app, platform: 'ios', log })
+    expect(edge.zipApp).toHaveBeenCalledWith(edge.app, `${edge.app}.zip`, 1)
+    const quiet: string[] = []
+    const small = setup({ appBytes: 400 * MIB - 1 })
+    await small.deliver({ artifactPath: small.app, platform: 'ios', log: (line) => quiet.push(line) })
+    expect(small.zipApp).toHaveBeenCalledWith(small.app, `${small.app}.zip`, 0)
+    expect(quiet.some((line) => line.startsWith('Compressing'))).toBe(false)
+    // The real measure: files under the app, a symlink counted as a link.
+    const real = setup()
+    fs.mkdirSync(path.join(real.app, 'Frameworks'))
+    fs.writeFileSync(path.join(real.app, 'Info.plist'), 'x'.repeat(10))
+    fs.writeFileSync(path.join(real.app, 'Frameworks', 'Kit'), 'y'.repeat(30))
+    fs.symlinkSync('Frameworks/Kit', path.join(real.app, 'Kit'))
+    expect(await directoryBytes(real.app)).toBe(40 + 'Frameworks/Kit'.length)
+    expect(await directoryBytes(path.join(real.app, 'missing'))).toBe(0)
+  })
+
   it('zips the .app, uploads it, boots a stock phone, installs, launches and disconnects', async () => {
     const h = setup()
     const result = await h.deliver({ artifactPath: h.app, platform: 'ios', log })
     expect(result).toEqual({ outcome: 'launched', device: { id: 'U1', name: 'iPhone 17', platform: 'ios' }, buildId: 7, sessionId: 'S1', watchUrl: 'http://127.0.0.1:4310/automation/sessions/S1', timings: expect.any(Object) })
     // Each phase is timed for the run's record (a benchmark reads them).
     expect(Object.keys(result.timings!).sort()).toEqual(['boot', 'connect', 'disconnect', 'install', 'launch', 'list', 'tools', 'total', 'upload', 'zip'])
-    expect(h.zipApp).toHaveBeenCalledWith(h.app, `${h.app}.zip`)
+    expect(h.zipApp).toHaveBeenCalledWith(h.app, `${h.app}.zip`, 0)
     expect(h.upload).toHaveBeenCalledWith(4310, 'tflw_pat_x', `${h.app}.zip`)
     // iOS boots through simctl (ensureBooted), not Tapflow's boot_device.
     expect(h.calls.map(([name]) => name)).toEqual(['list_devices', 'connect_device', 'install_app', 'launch_app', 'disconnect_device'])
@@ -157,8 +183,9 @@ describe('a busy Mac (Tapflow admission refusals)', () => {
   })
 
   it('fails at once for a refusal that is not about load', async () => {
-    const h = busy({ connect_device: ['Session busy (session-busy)'] })
-    expect(await h.deliver({ artifactPath: h.apk, platform: 'android', log: () => {} })).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('is busy in Tapflow: Session busy') })
+    // (A device another session has is waited for: android-install.test.ts, "a device another Tapflow session has".)
+    const h = busy({ connect_device: ['Session not found (unknown-session)'] })
+    expect(await h.deliver({ artifactPath: h.apk, platform: 'android', log: () => {} })).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('is busy in Tapflow: Session not found') })
     expect(h.waits).toEqual([])
   })
 })

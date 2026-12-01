@@ -1667,6 +1667,10 @@ fields or run ids.
   "unresolved merge conflict (line N)" names the lines: keep the entries of
   both sides inside each section (their IDs are unique), delete the markers and
   build again.
+  A project saved by Xcode 27 can have \`project.xcproj\` (JSON, files listed
+  by path under their group) in place of \`project.pbxproj\`: that is a valid
+  project, not a missing file, and the same care applies. Never restore,
+  rename or regenerate either file to make a build start.
 - **Run the app's own tests.** \`specrails_background(mobile_tests)\` runs what
   the project already has: XCTest on an iOS simulator, Gradle unit and
   instrumented tests, \`flutter test\`, Jest (\`filter: { scope: "unit" }\` for

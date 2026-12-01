@@ -61,6 +61,30 @@ describe('Xcode projects', () => {
     expect(lists).toBe(2)
   }, 15_000)
 
+  it('[spec:xcode-json-project/json-project-build] takes the scheme from the application target of a project.xcproj, and asks again when that file changes', async () => {
+    const repo = temp()
+    const json = '{ "targets": [ { "name": "iosAppTests", "product-type": "bundle.unit-test", }, { "name": "iosApp", "product-type": "application", "build-settings": { "SDKROOT": "iphoneos", }, }, ], }'
+    write(repo, 'iosApp/iosApp.xcodeproj/project.xcproj', json)
+    const buildRoot = temp()
+    let lists = 0
+    const argv: string[][] = []
+    const runner: StepRunner = { run: async (step) => {
+      argv.push([...step])
+      fs.mkdirSync(path.join(step[step.indexOf('-derivedDataPath') + 1]!, 'Build/Products/Debug-iphonesimulator/KMP.app'), { recursive: true })
+      return { code: 0, tail: '' }
+    } }
+    const builder = createMobileBuilder({ runner, schemes: async () => { lists++; return [] }, buildRoot, ignored: () => false })
+    await builder(repo, ['ios'], () => {})
+    expect(argv[0]).toEqual(expect.arrayContaining(['-scheme', 'iosApp']))
+    expect(lists).toBe(2)
+    await builder(repo, ['ios'], () => {})
+    expect(lists).toBe(2)
+    const file = path.join(repo, 'iosApp/iosApp.xcodeproj/project.xcproj')
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 60_000))
+    await builder(repo, ['ios'], () => {})
+    expect(lists).toBe(4)
+  }, 20_000)
+
   it('says how to fix a missing platform (Open GPX Tracker embeds a Watch app)', () => {
     expect(xcodeFailureHint('xcodebuild: error: Failed to build project OpenGpxTracker with scheme OpenGpxTracker.: This scheme builds an embedded Apple Watch app. watchOS 26.4 must be installed in order to run the scheme'))
       .toMatch(/watchOS 26\.4.*xcodebuild -downloadPlatform watchOS/)
@@ -107,6 +131,82 @@ describe('Android variants', () => {
     expect(first).toMatchObject({ outcome: 'built', artifacts: [{ platform: 'android', path: path.join(repo, 'app/build/outputs/apk/demo/debug/app-demo-debug.apk') }] })
     await builder(repo, ['android'], () => {})
     expect(argv.map((step) => step[1])).toEqual([':app:assembleDebug', ':app:assembleDemoDebug'])
+  })
+
+  const flavored = 'plugins { id("com.android.application") }\nandroid {\n  flavorDimensions += "color"\n  productFlavors {\n    create("prod") { dimension = "color" }\n    create("demo") { dimension = "color" }\n  }\n}\n'
+
+  it('[spec:mobile-device-testing/one-android-variant-first] the first build assembles one variant of the flavors the build script declares', async () => {
+    const repo = temp()
+    write(repo, 'settings.gradle.kts'); write(repo, 'app/build.gradle.kts', flavored)
+    const argv: string[][] = []
+    const lines: string[] = []
+    const runner: StepRunner = { run: async (step) => {
+      argv.push([...step])
+      if (step[1] === ':app:assembleDemoDebug') write(path.join(repo, 'app/build/outputs/apk'), 'demo/debug/app-demo-debug.apk')
+      return { code: 0, tail: '' }
+    } }
+    const builder = createMobileBuilder({ runner, android: () => ({ sdk: '/sdk', jdk: null }), buildRoot: temp() })
+    expect(await builder(repo, ['android'], (line) => lines.push(line))).toMatchObject({ outcome: 'built' })
+    await builder(repo, ['android'], () => {})
+    expect(argv.map((step) => step[1])).toEqual([':app:assembleDemoDebug', ':app:assembleDemoDebug'])
+    expect(lines.join('\n')).toContain('2 product flavors (prod, demo): building demo only')
+  })
+
+  it('[spec:mobile-device-testing/flavor-properties-reach-the-build] passes the flavor\'s tracked properties file to Gradle, by the project\'s setting', async () => {
+    const repo = temp()
+    write(repo, 'settings.gradle.kts'); write(repo, 'app/build.gradle.kts', flavored)
+    write(repo, 'properties/demo.properties', 'facebook_app_id=SECRETVALUE\napi.host=https://x\n'); write(repo, 'config/local.properties', 'a=1\n')
+    const buildRoot = temp()
+    const argv: string[][] = []
+    const runner: StepRunner = { run: async (step) => {
+      argv.push([...step])
+      write(path.join(repo, 'app/build/outputs/apk'), 'demo/debug/app-demo-debug.apk')
+      return { code: 0, tail: '' }
+    } }
+    let isTracked = true
+    const builder = createMobileBuilder({ runner, android: () => ({ sdk: '/sdk', jdk: null }), buildRoot, tracked: (_root, file) => isTracked && file === 'properties/demo.properties' })
+    const lines: string[] = []
+    // Automatic (the default): the flavor's file, tracked by git.
+    expect(await builder(repo, ['android'], (line) => lines.push(line))).toMatchObject({ outcome: 'built' })
+    expect(argv[0]!.slice(0, 2)).toEqual(['./gradlew', '-I'])
+    const init = fs.readFileSync(argv[0]![2]!, 'utf8')
+    expect(argv[0]![2]!.startsWith(path.join(buildRoot, 'android-properties') + path.sep)).toBe(true)
+    expect(init).toContain(path.join(repo, 'properties/demo.properties'))
+    // No value of the file is copied or logged.
+    expect(init).not.toContain('SECRETVALUE')
+    expect(lines).toContain('Passing properties/demo.properties to Gradle as project properties (2 keys).')
+    expect(lines.join('\n')).not.toContain('SECRETVALUE')
+    expect(builder.gradleProperties(repo)).toEqual({ gradleApp: true, flavor: 'demo', automatic: 'properties/demo.properties' })
+    // Not tracked by git: a person's private file is not Specrails' to pick.
+    isTracked = false
+    await builder(repo, ['android'], () => {})
+    expect(argv[1]).toEqual(['./gradlew', ':app:assembleDemoDebug'])
+    expect(builder.gradleProperties(repo)).toEqual({ gradleApp: true, flavor: 'demo', automatic: null })
+    isTracked = true
+    // None; a named file (tracked or not); a named file that is not there.
+    await builder(repo, ['android'], () => {}, undefined, { gradleProperties: { mode: 'none' } })
+    expect(argv[2]).toEqual(['./gradlew', ':app:assembleDemoDebug'])
+    await builder(repo, ['android'], () => {}, undefined, { gradleProperties: { mode: 'file', file: 'config/local.properties' } })
+    expect(fs.readFileSync(argv[3]![2]!, 'utf8')).toContain(path.join(repo, 'config/local.properties'))
+    const missing = await builder(repo, ['android'], () => {}, undefined, { gradleProperties: { mode: 'file', file: 'config/gone.properties' } })
+    expect(missing).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('config/gone.properties, is not in this working copy') })
+    expect(argv).toHaveLength(4)
+    // No Gradle Android app: nothing to offer.
+    expect(builder.gradleProperties(temp())).toEqual({ gradleApp: false, flavor: null, automatic: null })
+  })
+
+  it('[spec:mobile-device-testing/one-android-variant-first] a flavor Gradle does not know builds every variant, and a timeout of that build names the flavors', async () => {
+    const repo = temp()
+    write(repo, 'settings.gradle.kts'); write(repo, 'app/build.gradle.kts', flavored)
+    const argv: string[][] = []
+    const runner: StepRunner = { run: async (step) => {
+      argv.push([...step])
+      return step[1] === ':app:assembleDemoDebug' ? { code: 1, tail: "Cannot locate tasks that match ':app:assembleDemoDebug'" } : { code: null, tail: '[timed out after 30 min]' }
+    } }
+    const builder = createMobileBuilder({ runner, android: () => ({ sdk: '/sdk', jdk: null }), buildRoot: temp() })
+    const outcome = await builder(repo, ['android'], () => {})
+    expect(argv.map((step) => step[1])).toEqual([':app:assembleDemoDebug', ':app:assembleDebug'])
+    expect(outcome).toMatchObject({ outcome: 'failed', detail: 'gradlew did not finish within 30 min building every debug variant of the android app (prod, demo); one variant could not be chosen.' })
   })
 })
 

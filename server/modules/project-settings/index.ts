@@ -9,6 +9,8 @@ export {
   normalizeWorktreeEnvPassthrough,
   parseAgentEnvMode,
   parseSubagentRuntimeSetting,
+  parseMobileGradlePropertiesSetting,
+  DEFAULT_MOBILE_GRADLE_PROPERTIES,
   parseReviewWipLimit,
   REVIEW_WIP_LIMIT_MAX,
   SettingsValidationError,

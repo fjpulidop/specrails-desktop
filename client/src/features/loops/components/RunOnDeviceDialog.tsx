@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Smartphone } from 'lucide-react'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
@@ -9,6 +9,9 @@ import {
   fetchMobileTestOptions, fetchMobileTestRun, openRunDevice, startMobileTestRun,
   type MobilePlatform, type MobileTestOptions, type MobileTestRunView, type MobileTestTarget,
 } from '../lib/mobile-test-run'
+import { MobileSigningHelp } from '../../missions/components/MobileSigningHelp'
+import { MobileInstallConflictHelp } from '../../missions/components/MobileInstallConflictHelp'
+import { MobileLockedDeviceHelp } from '../../missions/components/MobileLockedDeviceHelp'
 
 type TargetKind = MobileTestTarget['kind']
 type PlatformChoice = MobilePlatform | 'both'
@@ -39,7 +42,9 @@ export function RunOnDeviceDialog({ projects, initialProjectId, onClose }: {
   const [devices, setDevices] = useState<Partial<Record<MobilePlatform, string>>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [run, setRun] = useState<{ projectId: string; view: MobileTestRunView } | null>(null)
+  const [run, setRun] = useState<{ projectId: string; view: MobileTestRunView; request?: { target: MobileTestTarget; platforms: MobilePlatform[]; devices: Partial<Record<MobilePlatform, string>> } } | null>(null)
+  // What the person chose on the way for the runs started again from here (a temporary key, apps to remove).
+  const kept = useRef<{ temporarySigning?: boolean; uninstall?: string[] }>({})
 
   // Options of the chosen project (its apps, deliveries, branches, and Tapflow's devices).
   useEffect(() => {
@@ -83,6 +88,8 @@ export function RunOnDeviceDialog({ projects, initialProjectId, onClose }: {
   const tapflowOff = Boolean(options?.ready && options.devices === null)
   const blocker = !options ? null
     : !options.ready ? t('runOnDevice.errors.tapflow_not_installed')
+    // Core did not load: an update cannot repair that, so it is not the "update Core" message.
+    : options.coreError ? t('runOnDevice.errors.core_unavailable', { reason: options.coreError })
     : !options.hostTasks ? t('runOnDevice.errors.engine_unsupported')
     : tapflowOff ? t('runOnDevice.tapflowOff')
     : null
@@ -97,7 +104,8 @@ export function RunOnDeviceDialog({ projects, initialProjectId, onClose }: {
     try {
       const chosen = Object.fromEntries(platforms.flatMap((p) => (devices[p] ? [[p, devices[p]]] : [])))
       const runId = await startMobileTestRun(projectId, { target, platforms, devices: chosen })
-      setRun({ projectId, view: { runId, state: 'running', devices: [] } })
+      kept.current = {}
+      setRun({ projectId, request: { target, platforms, devices: chosen }, view: { runId, state: 'running', devices: [] } })
     } catch (err) {
       const code = (err as Error & { code?: string }).code
       setError(code && KNOWN_ERRORS.has(code) ? t(`runOnDevice.errors.${code}`) : (err as Error).message || t('runOnDevice.errors.generic'))
@@ -128,6 +136,24 @@ export function RunOnDeviceDialog({ projects, initialProjectId, onClose }: {
                   : t('runOnDevice.failed')}
               </p>
               {run.view.state === 'failed' && run.view.detail && <p role="alert" className="whitespace-pre-wrap text-sm text-destructive">{run.view.detail}</p>}
+              {run.view.state === 'failed' && run.view.signing && (
+                <MobileSigningHelp projectId={run.projectId} runId={run.view.runId} signing={run.view.signing}
+                  // The form knows what was started (a branch run cannot be started again from its run alone).
+                  restart={run.request ? (options) => { kept.current = { ...kept.current, ...(options.temporarySigning ? { temporarySigning: true } : {}) }; return startMobileTestRun(run.projectId, { ...run.request!, ...kept.current }) } : undefined}
+                  onRestarted={(runId) => setRun({ projectId: run.projectId, request: run.request, view: { runId, state: 'running', devices: [] } })} />
+              )}
+              {run.view.state === 'failed' && run.view.lockedDevice && (
+                <MobileLockedDeviceHelp projectId={run.projectId} runId={run.view.runId} device={run.view.lockedDevice}
+                  onOpen={(device) => void openRunDevice({ deviceId: device.id, sessionId: device.sessionId, buildId: device.buildId, platform: device.platform, name: device.name })}
+                  restart={run.request ? () => startMobileTestRun(run.projectId, { ...run.request!, ...kept.current }) : undefined}
+                  onRestarted={(runId) => setRun({ projectId: run.projectId, request: run.request, view: { runId, state: 'running', devices: [] } })} />
+              )}
+              {run.view.state === 'failed' && run.view.installConflict && (
+                <MobileInstallConflictHelp projectId={run.projectId} runId={run.view.runId} conflict={run.view.installConflict}
+                  // The new run keeps what the person chose for the earlier ones (a temporary key, apps to remove).
+                  restart={run.request ? (options) => { kept.current = { ...kept.current, uninstall: [...new Set([...(kept.current.uninstall ?? []), options.uninstall])] }; return startMobileTestRun(run.projectId, { ...run.request!, ...kept.current }) } : undefined}
+                  onRestarted={(runId) => setRun({ projectId: run.projectId, request: run.request, view: { runId, state: 'running', devices: [] } })} />
+              )}
               {run.view.devices.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {run.view.devices.map((device) => (

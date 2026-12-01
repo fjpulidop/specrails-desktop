@@ -29,6 +29,7 @@ function harness(over: Partial<TapflowDeps> = {}) {
       present: (version) => installed && version === TAPFLOW_VERSION,
       externalPresent: () => false,
       resolveNode: () => ({ nodePath: '/bundled/node' }),
+      repairNative: vi.fn(async () => null),
       remove: vi.fn(async () => { installed = false }),
     },
     installer: { open: vi.fn((_node: string, onExit: (code: number | null) => void) => { installerExit = onExit; return { sessionId: 'term-1' } }) },
@@ -50,6 +51,20 @@ function harness(over: Partial<TapflowDeps> = {}) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('Tapflow plugin use cases', () => {
+  it('repairs the native module before starting, and does not start when it cannot', async () => {
+    const h = harness()
+    await h.plugin.install()
+    h.finishInstall(0)
+    await settle()
+    expect(await h.plugin.activate()).toMatchObject({ ok: true })
+    expect(h.deps.installation.repairNative).toHaveBeenCalledWith('/bundled/node')
+    await h.plugin.deactivate()
+    vi.mocked(h.deps.installation.repairNative).mockResolvedValueOnce("Tapflow's better-sqlite3 was built for another Node")
+    h.service.start.mockClear()
+    expect(await h.plugin.activate()).toMatchObject({ ok: false, error: expect.stringContaining('another Node'), status: { issue: { code: 'native-module' } } })
+    expect(h.service.start).not.toHaveBeenCalled()
+  })
+
   it('installs through the terminal and ends installed and inactive, recording the Node that installed it', async () => {
     const h = harness()
     const started = await h.plugin.install()

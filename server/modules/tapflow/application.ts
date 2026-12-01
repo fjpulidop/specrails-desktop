@@ -20,6 +20,8 @@ export interface TapflowInstallation {
   externalPresent(): boolean
   /** Node ≥ 22 to install and run with (the bundled one first), or null with the reason. */
   resolveNode(): { nodePath: string } | { issue: TapflowIssue }
+  /** Makes the native module load with this Node (rebuilds it when needed); the reason when it cannot. */
+  repairNative(nodePath: string): Promise<string | null>
   remove(): Promise<void>
 }
 
@@ -117,6 +119,11 @@ export function createTapflowPlugin(deps: TapflowDeps): TapflowPlugin {
   async function startService(state: TapflowStoredState): Promise<TapflowResult> {
     if (!state.nodePath) return refused('Tapflow is not installed by Specrails.')
     lastIssue = null
+    const native = await installation.repairNative(state.nodePath)
+    if (native) {
+      lastIssue = { code: 'native-module', detail: native }
+      return { ok: false, status: await changed(), error: native }
+    }
     stopping = false
     service.start({ nodePath: state.nodePath, port: state.port }, (detail) => {
       if (stopping) return

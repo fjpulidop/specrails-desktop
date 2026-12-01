@@ -328,6 +328,10 @@
           "label": "Ambiente do agente",
           "keywords": "ambiente do agente, modo env, variáveis, segredos, isolado"
         },
+        "gradleProperties": {
+          "label": "Propriedades Gradle (teste móvel)",
+          "keywords": "gradle, propriedades, android, flavor, teste móvel, tapflow, build"
+        },
         "projectBudget": {
           "label": "Orçamento diário do projeto",
           "keywords": "orçamento, diário, custo, gasto, limite, pausar, budget"

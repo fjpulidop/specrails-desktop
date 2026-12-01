@@ -315,6 +315,9 @@
       "components/MissionWindowAction.tsx",
       "components/MissionWindowBindings.tsx",
       "components/MissionWindowSurface.tsx",
+      "components/MobileInstallConflictHelp.tsx",
+      "components/MobileLockedDeviceHelp.tsx",
+      "components/MobileSigningHelp.tsx",
       "components/agent-run-failure.ts",
       "components/mission-run-strip.ts",
       "components/run-primary.tsx",
@@ -334,7 +337,8 @@
       "lib/device-windows.ts",
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
-      "lib/mission-windows.ts"
+      "lib/mission-windows.ts",
+      "lib/mobile-signing.ts"
     ],
     "dependencies": [
       "agents",

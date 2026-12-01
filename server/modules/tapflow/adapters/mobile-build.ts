@@ -9,12 +9,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import treeKill from 'tree-kill'
 import { androidBuildEnvironment } from '../domain'
-import { pbxprojConflictLines, xcodeProjectProblem } from '../xcode-project'
-import { LEGACY_MOBILE_BUILD_DIR, REACT_NATIVE_BUNDLE_INIT, buildPlan, detectMobileApps, jsInstallCommand, podsNeedInstall, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type MobileStack, type ProjectFiles } from '../mobile-project'
+import { XCODE_PROJECT_FILES, isJsonProjectFile, jsonApplicationTargets, pbxprojConflictLines, xcodeProjectProblem } from '../xcode-project'
+import { LEGACY_MOBILE_BUILD_DIR, REACT_NATIVE_BUNDLE_INIT, buildPlan, detectMobileApps, explainNoIosApp, jsInstallCommand, podsNeedInstall, pickArtifact, pickDebugApk, type MobileApp, type MobilePlatform, type MobileStack, type ProjectFiles } from '../mobile-project'
 import { findAndroidSdk, findGradleJdk } from './android-toolchain'
+import { userShellEnv, withShellGaps } from './user-shell-env'
+import { flavorPropertiesFile, gradlePropertiesInitScript, propertiesKeyCount, readProductFlavors, type GradlePropertiesChoice } from '../android-flavors'
+import { readSigningSetup, signingFailure, signingMessage, temporarySigningInitScript, type AndroidSigningSetup } from '../android-signing'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
-const READ_LIMIT = 512 * 1024
+// Large apps have multi-megabyte project files (`project.pbxproj` or `project.xcproj`, 1–10 MB); the detector must read them whole.
+const READ_LIMIT = 32 * 1024 * 1024
 
 /** The repository as `ProjectFiles`, confined to `root` (no symlink escapes). */
 export function projectFilesAt(root: string): ProjectFiles {
@@ -81,12 +85,21 @@ export function isBuildErrorLine(line: string): boolean {
   return /^\S.*:\d+:\d+: (fatal )?error: /.test(line) || /^(xcodebuild: )?error: /.test(line) || /^e: (file:|\/)/.test(line) || /^\* What went wrong:/.test(line)
 }
 
+const KEYSTORE_MISSING = /Keystore file '([^']*)' not found for signing config '([^']+)'/
+
+/** A signing config whose keystore path came out empty or wrong: where such a path usually comes from. */
+export function signingHint(lines: readonly string[]): string {
+  const match = lines.map((line) => KEYSTORE_MISSING.exec(line)).find(Boolean)
+  if (!match) return ''
+  return ` The "${match[2]}" signing config reads its keystore path from something this build did not get: an environment variable your shell profile exports, ~/.gradle/gradle.properties, or a git-ignored file such as keystore.properties or local.properties. Builds get your shell's variables; if the path comes from a file, add it on this Mac.`
+}
+
 /** The failure in a person's words: the build's first error and how many there were, else null. */
-export function summarizeBuildErrors(tool: string, errors: readonly string[], root: string): string | null {
+export function summarizeBuildErrors(tool: string, errors: readonly string[], root: string, signing?: string | null): string | null {
   const gradle = errors.filter((line) => line.startsWith('gradle: ')).map((line) => line.slice('gradle: '.length))
   const real = errors.filter((line) => !/^\* What went wrong:/.test(line) && !line.startsWith('gradle: '))
   // Gradle's own reason when the compilers reported nothing (a packaging or configuration failure).
-  if (!real.length && gradle.length) return `${tool} failed: ${gradle.join(' — ').split(root + '/').join('').slice(0, 500)}`
+  if (!real.length && gradle.length) return `${tool} failed: ${gradle.join(' — ').split(root + '/').join('').slice(0, 500)}${signing ?? signingHint(gradle)}`
   if (!real.length) return null
   const first = real[0]!.split(root + '/').join('').trim().slice(0, 400)
   const count = real.length >= MAX_ERRORS ? `${MAX_ERRORS}+` : String(real.length)
@@ -94,32 +107,37 @@ export function summarizeBuildErrors(tool: string, errors: readonly string[], ro
 }
 
 export const processStepRunner: StepRunner = {
-  run: (argv, cwd, onLine, timeoutMs, extraEnv, onSpawn) => new Promise((resolve) => {
-    const tail: string[] = []
-    const errors: string[] = []
-    // Gradle says what went wrong on the lines after `* What went wrong:` (the task, then `> reason`).
-    let gradleReason = 0
-    const keep = (line: string) => {
-      tail.push(line); if (tail.length > TAIL_LINES) tail.shift()
-      if (gradleReason > 0 && line.trim()) { gradleReason--; if (errors.length < MAX_ERRORS) errors.push(`gradle: ${line.trim().replace(/^>\s*/, '')}`) }
-      if (/^\* What went wrong:/.test(line)) gradleReason = 2
-      if (errors.length < MAX_ERRORS && isBuildErrorLine(line) && !errors.includes(line)) errors.push(line)
-    }
-    const child = spawn(argv[0]!, argv.slice(1), { cwd, env: { ...process.env, ...extraEnv, CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
-    if (child.pid) onSpawn?.(child.pid)
-    const timer = setTimeout(() => { keep(`[timed out after ${Math.round(timeoutMs / 60_000)} min]`); if (child.pid) treeKill(child.pid, 'SIGKILL') }, timeoutMs)
-    let pending = ''
-    const feed = (chunk: Buffer) => {
-      pending += chunk.toString('utf8')
-      const lines = pending.split('\n')
-      pending = lines.pop() ?? ''
-      for (const line of lines) { keep(line); onLine(line) }
-    }
-    child.stdout.on('data', feed)
-    child.stderr.on('data', feed)
-    child.on('error', (err) => { clearTimeout(timer); keep(err.message); resolve({ code: null, tail: tail.join('\n'), errors }) })
-    child.on('close', (code) => { clearTimeout(timer); if (pending) keep(pending); resolve({ code, tail: tail.join('\n'), errors }) })
-  }),
+  run: async (argv, cwd, onLine, timeoutMs, extraEnv, onSpawn) => {
+    // What the person's shell profile exports (a keystore path, a registry token): Specrails opened from the
+    // Finder does not inherit it, and Gradle or xcodebuild read it as their terminal would.
+    const base = withShellGaps(process.env, await userShellEnv())
+    return new Promise((resolve) => {
+      const tail: string[] = []
+      const errors: string[] = []
+      // Gradle says what went wrong on the lines after `* What went wrong:` (the task, then `> reason`).
+      let gradleReason = 0
+      const keep = (line: string) => {
+        tail.push(line); if (tail.length > TAIL_LINES) tail.shift()
+        if (gradleReason > 0 && line.trim()) { gradleReason--; if (errors.length < MAX_ERRORS) errors.push(`gradle: ${line.trim().replace(/^>\s*/, '')}`) }
+        if (/^\* What went wrong:/.test(line)) gradleReason = 2
+        if (errors.length < MAX_ERRORS && isBuildErrorLine(line) && !errors.includes(line)) errors.push(line)
+      }
+      const child = spawn(argv[0]!, argv.slice(1), { cwd, env: { ...base, ...extraEnv, CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+      if (child.pid) onSpawn?.(child.pid)
+      const timer = setTimeout(() => { keep(`[timed out after ${Math.round(timeoutMs / 60_000)} min]`); if (child.pid) treeKill(child.pid, 'SIGKILL') }, timeoutMs)
+      let pending = ''
+      const feed = (chunk: Buffer) => {
+        pending += chunk.toString('utf8')
+        const lines = pending.split('\n')
+        pending = lines.pop() ?? ''
+        for (const line of lines) { keep(line); onLine(line) }
+      }
+      child.stdout.on('data', feed)
+      child.stderr.on('data', feed)
+      child.on('error', (err) => { clearTimeout(timer); keep(err.message); resolve({ code: null, tail: tail.join('\n'), errors }) })
+      child.on('close', (code) => { clearTimeout(timer); if (pending) keep(pending); resolve({ code, tail: tail.join('\n'), errors }) })
+    })
+  },
 }
 
 /**
@@ -163,10 +181,23 @@ export interface JsAppInfo { stack: 'expo' | 'react-native'; root: string }
 export interface BuiltAppSource { stack: MobileStack; root: string }
 
 export type BuildOutcome = (
-  | { outcome: 'built'; artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo; source?: BuiltAppSource }> }
+  | { outcome: 'built'; artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo; source?: BuiltAppSource }>; temporarySigning?: boolean }
   | { outcome: 'none'; detail: string }
-  | { outcome: 'failed'; detail: string; command?: string; tail?: string }
+  | { outcome: 'failed'; detail: string; command?: string; tail?: string; signing?: BuildSigning }
 ) & { timings?: Record<string, number> }
+
+/** A build stopped on a signing file the working copy lacks: what the project reads, and whether a temporary key can stand in. */
+export type BuildSigning = AndroidSigningSetup & { temporary: boolean }
+/** What the person chose for one build. */
+export interface BuildOptions {
+  /** Sign the Android debug build with Specrails' own temporary key (never the default, never an agent's choice). */
+  temporarySigning?: boolean
+  /** The properties file an Android Gradle build gets as project properties (the project's setting; default: automatic). */
+  gradleProperties?: GradlePropertiesChoice
+}
+
+/** The conventional debug alias and password: they protect nothing, the key signs local debug builds only. */
+const TEMPORARY_KEY = { alias: 'androiddebugkey', password: 'android' } as const
 
 const STEP_TIMEOUT_MS = 30 * 60_000
 
@@ -229,6 +260,22 @@ export function provideConfigFromTemplates(root: string, ignored: (file: string)
     created.push(match[1]!)
   }
   return created
+}
+
+/** Whether git tracks `file` (relative) in the repository at `root`. */
+const gitTracks = (root: string, file: string): boolean => {
+  try { execFileSync('git', ['-C', root, 'ls-files', '--error-unmatch', '--', file], { stdio: 'ignore' }); return true } catch { return false }
+}
+
+/** The init script that passes one properties file to Gradle, written beside the builds (outside every repository). */
+function gradlePropertiesInit(buildRoot: string, file: string): string {
+  const dir = path.join(buildRoot, 'android-properties')
+  const init = path.join(dir, `${crypto.createHash('sha1').update(file).digest('hex').slice(0, 12)}.init.gradle`)
+  const script = gradlePropertiesInitScript(file)
+  try {
+    if (readText(init) !== script) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(init, script) }
+  } catch { /* the build says why when it cannot read it */ }
+  return init
 }
 
 const gitIgnores = (file: string): boolean => {
@@ -295,6 +342,11 @@ export function applicationTargets(pbxproj: string): string[] {
   return out
 }
 
+/** The project file of a `.xcodeproj` folder: `project.pbxproj`, or Xcode 27's `project.xcproj` when it has no other. */
+export function xcodeProjectFile(xcodeproj: string): string {
+  return path.join(xcodeproj, XCODE_PROJECT_FILES.find((name) => fs.existsSync(path.join(xcodeproj, name))) ?? XCODE_PROJECT_FILES[0])
+}
+
 /**
  * The scheme to build, remembered per project until its project file changes: `xcodebuild -list` costs seconds
  * on every build of a project without shared schemes (and once answered nothing on a cold Mac, KMP). An empty
@@ -304,7 +356,7 @@ function schemeMemory(buildRoot: string, list: (cwd: string, container?: string)
   const file = path.join(buildRoot, 'ios-schemes.json')
   const read = (): Record<string, { stamp: number; scheme: string }> => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, { stamp: number; scheme: string }> } catch { return {} } }
   return async (cwd: string, container: string | undefined): Promise<string | null> => {
-    const projectFile = container ? path.join(cwd, container, container.endsWith('.xcworkspace') ? 'contents.xcworkspacedata' : 'project.pbxproj') : null
+    const projectFile = container ? (container.endsWith('.xcworkspace') ? path.join(cwd, container, 'contents.xcworkspacedata') : xcodeProjectFile(path.join(cwd, container))) : null
     let stamp = 0
     try { stamp = projectFile ? fs.statSync(projectFile).mtimeMs : 0 } catch { /* no project file */ }
     const key = container ? path.join(fs.existsSync(cwd) ? fs.realpathSync(cwd) : cwd, container) : cwd
@@ -314,7 +366,11 @@ function schemeMemory(buildRoot: string, list: (cwd: string, container?: string)
     if (!scheme) { await new Promise((resolve) => setTimeout(resolve, 2_000)); scheme = chooseScheme(await list(cwd, container), container) }
     if (!scheme && container?.endsWith('.xcodeproj')) {
       let targets: string[] = []
-      try { targets = applicationTargets(fs.readFileSync(path.join(cwd, container, 'project.pbxproj'), 'utf8')) } catch { /* unreadable */ }
+      try {
+        const file = xcodeProjectFile(path.join(cwd, container))
+        const text = fs.readFileSync(file, 'utf8')
+        targets = isJsonProjectFile(file) ? jsonApplicationTargets(text) : applicationTargets(text)
+      } catch { /* unreadable */ }
       scheme = chooseScheme(targets, container)
     }
     if (scheme && stamp) {
@@ -324,20 +380,62 @@ function schemeMemory(buildRoot: string, list: (cwd: string, container?: string)
   }
 }
 
-export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd: string, container?: string) => Promise<string[]>; files?: (root: string) => ProjectFiles; android?: () => AndroidToolchain; buildRoot?: string; ignored?: (file: string) => boolean } = {}) {
+export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd: string, container?: string) => Promise<string[]>; files?: (root: string) => ProjectFiles; android?: () => AndroidToolchain; buildRoot?: string; ignored?: (file: string) => boolean; tracked?: (root: string, file: string) => boolean } = {}) {
   const runner = deps.runner ?? processStepRunner
   const schemes = deps.schemes ?? listSchemes
   const filesAt = deps.files ?? projectFilesAt
   const androidToolchain = deps.android ?? localAndroidToolchain
   const buildRoot = deps.buildRoot ?? defaultBuildRoot()
   const ignored = deps.ignored ?? gitIgnores
+  const tracked = deps.tracked ?? gitTracks
+  /**
+   * The properties file a Gradle build of `flavor` gets (relative to the working copy), by the project's setting:
+   * a named file, else the flavor's own when git tracks it. An error for a named file that is not there.
+   */
+  const gradlePropertiesFile = (workPath: string, app: MobileApp, flavor: string | null | undefined, choice: GradlePropertiesChoice): { file: string } | { error: string } | null => {
+    if (choice.mode === 'none') return null
+    if (choice.mode === 'file') {
+      const absolute = path.resolve(workPath, choice.file)
+      let inside = false
+      try { inside = fs.statSync(absolute).isFile() && (fs.realpathSync(absolute) + path.sep).startsWith(fs.realpathSync(workPath) + path.sep) } catch { /* not there */ }
+      return inside ? { file: choice.file } : { error: `The Gradle properties file of this project's settings, ${choice.file}, is not in this working copy. Correct it in the project's settings (Test in Mobile Device ▸ Gradle properties).` }
+    }
+    if (!flavor) return null
+    const file = flavorPropertiesFile(app.root, flavor)
+    return filesAt(workPath).exists(file) && tracked(workPath, file) ? { file } : null
+  }
   const variants = variantMemory(buildRoot)
   const resolveScheme = schemeMemory(buildRoot, schemes)
   /** `onProcess`: the PID of each build step as it starts (a mission's Processes shows it). */
-  async function build(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
+  async function build(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void, options: BuildOptions = {}): Promise<BuildOutcome> {
     const timings: Record<string, number> = {}
-    const outcome = await buildTimed(targetPath, platforms, log, timings, onProcess)
+    const outcome = await buildTimed(targetPath, platforms, log, timings, onProcess, options)
     return { ...outcome, timings }
+  }
+
+  /**
+   * A debug keystore of Specrails' own and the Gradle init script that signs debug builds with it, both outside
+   * every repository. Made once (`keytool` of the build's JDK). Returns the init script, or why it could not be made.
+   */
+  async function temporarySigning(env: Record<string, string> | undefined): Promise<{ init: string } | { error: string }> {
+    const dir = path.join(buildRoot, 'android-temporary-signing')
+    const keystore = path.join(dir, 'debug.keystore')
+    const init = path.join(dir, 'init.gradle')
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+      if (!fs.existsSync(keystore)) {
+        // The build's JDK when it names one, else the Mac's own keytool.
+        const made = await runner.run(['/bin/sh', '-c', '"${JAVA_HOME:+$JAVA_HOME/bin/}keytool" "$@"', 'keytool', '-genkeypair', '-keystore', keystore, '-storetype', 'PKCS12',
+          '-storepass', TEMPORARY_KEY.password, '-keypass', TEMPORARY_KEY.password, '-alias', TEMPORARY_KEY.alias, '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10950',
+          '-dname', 'CN=Specrails Temporary Debug Key,O=Specrails,C=US'], dir, () => {}, 60_000, env)
+        if (made.code !== 0 || !fs.existsSync(keystore)) return { error: `keytool could not make the key (${made.tail.trim().split('\n').pop() || `exit ${made.code ?? 'unknown'}`}). A JDK is needed: set up Android in Plugins ▸ Tapflow.` }
+      }
+      const script = temporarySigningInitScript(keystore, TEMPORARY_KEY.alias, TEMPORARY_KEY.password)
+      if (readText(init) !== script) fs.writeFileSync(init, script)
+      return { init }
+    } catch (error) {
+      return { error: (error as Error).message }
+    }
   }
   /** What the app's own tests share with its build (`adapters/mobile-tests.ts`). */
   return Object.assign(build, {
@@ -362,6 +460,15 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
     scheme: (targetPath: string, app: MobileApp) => resolveScheme(path.join(targetPath, app.root), app.xcodeContainer),
     derivedData: (targetPath: string) => derivedDataFor(buildRoot, targetPath),
     androidEnv: () => androidBuildEnvironment(process.env, androidToolchain()),
+    /** For the project's settings: whether the working copy has a Gradle Android app, and the file "automatic" passes now. */
+    gradleProperties: (targetPath: string): { gradleApp: boolean; flavor: string | null; automatic: string | null } => {
+      const app = detectMobileApps(filesAt(targetPath)).find((candidate) => candidate.platform === 'android' && candidate.stack !== 'flutter' && candidate.stack !== 'expo')
+      if (!app) return { gradleApp: false, flavor: null, automatic: null }
+      const root = fs.existsSync(targetPath) ? fs.realpathSync(targetPath) : targetPath
+      const flavor = variants.get(`${root}#${app.root}:${app.gradleModule ?? 'app'}`) ?? readProductFlavors(filesAt(targetPath), app.root, app.gradleModule ?? 'app')?.chosen ?? null
+      const found = gradlePropertiesFile(targetPath, app, flavor, { mode: 'auto' })
+      return { gradleApp: true, flavor, automatic: found && 'file' in found ? found.file : null }
+    },
     /** The product flavor last built for an Android module (null: none). */
     flavor: (targetPath: string, app: MobileApp) => variants.get(`${fs.existsSync(targetPath) ? fs.realpathSync(targetPath) : targetPath}#${app.root}:${app.gradleModule ?? 'app'}`) ?? null,
     run: (...args: Parameters<StepRunner['run']>) => runner.run(...args),
@@ -424,10 +531,10 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
     let entries: string[] = []
     try { entries = fs.readdirSync(iosDir).filter((name) => name.endsWith('.xcodeproj') && name !== 'Pods.xcodeproj') } catch { return null }
     for (const project of entries) {
-      const file = path.join(iosDir, project, 'project.pbxproj')
+      const file = xcodeProjectFile(path.join(iosDir, project))
       const text = readText(file)
       if (text === null) continue
-      if (pbxprojConflictLines(text).length) return xcodeProjectProblem(path.join(project, 'project.pbxproj'), text, null)
+      if (pbxprojConflictLines(text).length) return xcodeProjectProblem(path.join(project, path.basename(file)), text, null)
     }
     return null
   }
@@ -446,15 +553,19 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
     }
   }
 
-  async function buildTimed(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, timings: Record<string, number>, onProcess?: (pid: number) => void): Promise<BuildOutcome> {
+  async function buildTimed(targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, timings: Record<string, number>, onProcess?: (pid: number) => void, options: BuildOptions = {}): Promise<BuildOutcome> {
     /** Milliseconds per build phase (`ios.schemes`, `ios.xcodebuild`, `android.gradlew`…), for the run's record. */
     const timed = async <T>(phase: string, work: () => Promise<T>): Promise<T> => {
       const start = Date.now()
       try { return await work() } finally { timings[phase] = (timings[phase] ?? 0) + (Date.now() - start) }
     }
+    let usedTemporarySigning = false
     const apps = detectMobileApps(filesAt(targetPath))
     const wanted = platforms.map((platform) => apps.find((app) => app.platform === platform)).filter((app): app is MobileApp => Boolean(app))
-    if (!wanted.length) return { outcome: 'none', detail: `This project has no ${platforms.join(' or ')} app Specrails can build.` }
+    if (!wanted.length) {
+      const why = platforms.includes('ios') ? explainNoIosApp(filesAt(targetPath)) : null
+      return { outcome: 'none', detail: `This project has no ${platforms.join(' or ')} app Specrails can build.${why ? ` ${why}` : ''}` }
+    }
     const artifacts: Array<{ platform: MobilePlatform; path: string; js?: JsAppInfo; source?: BuiltAppSource }> = []
     let jsReady = false
     for (let app of wanted) {
@@ -486,7 +597,7 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
           app = detectMobileApps(filesAt(workPath)).find((candidate) => candidate.platform === 'ios' && candidate.stack === app.stack) ?? app
         }
       }
-      // A merge that left conflict markers in project.pbxproj: say where, before xcodebuild calls the project damaged.
+      // A merge that left conflict markers in the project file (project.pbxproj or project.xcproj): say where, before xcodebuild calls the project damaged.
       if (app.platform === 'ios') {
         const damaged = await xcodeProjectCheck(path.join(workPath, app.stack === 'flutter' ? path.join(app.root, 'ios') : app.root))
         if (damaged) return { outcome: 'failed', detail: damaged }
@@ -507,41 +618,68 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
       }
       // React Native: the JavaScript bundled into the debug build, so the app runs without Metro.
       if (app.stack === 'react-native' && app.platform === 'ios') env = { ...env, FORCE_BUNDLING: '1' }
-      const gradleInit = app.stack === 'react-native' && app.platform === 'android' ? reactNativeBundleInit(buildRoot) : undefined
+      const gradleInit: string[] = app.stack === 'react-native' && app.platform === 'android' ? [reactNativeBundleInit(buildRoot)] : []
+      // The person chose a temporary key for this run: the debug build is signed with it, the project's files untouched.
+      const signsTemporarily = Boolean(options.temporarySigning) && app.platform === 'android' && app.stack !== 'flutter'
+      if (signsTemporarily) {
+        const made = await temporarySigning(env)
+        if ('error' in made) return { outcome: 'failed', detail: `The temporary signing key could not be made: ${made.error}` }
+        gradleInit.push(made.init)
+        usedTemporarySigning = true
+        log('Signing the debug build with a temporary key of Specrails (not your team\'s keystore): what depends on the app\'s signature, like Google sign-in, can fail in the app.')
+      }
       if (app.platform === 'ios') {
         for (const file of provideConfigFromTemplates(path.join(workPath, app.root), ignored)) log(`Created ${file} from its template (git ignores it; the project's README asks for it).`)
       }
       const gradle = app.platform === 'android' && app.stack !== 'flutter'
       const variantKey = gradle ? `${fs.existsSync(workPath) ? fs.realpathSync(workPath) : workPath}#${app.root}:${app.gradleModule ?? 'app'}` : ''
-      let flavor = gradle ? variants.get(variantKey) : undefined
+      const remembered = gradle ? variants.get(variantKey) : undefined
+      // No build of this module yet: one variant from the flavors its build script declares, not all of them.
+      const declared = gradle && remembered === undefined ? readProductFlavors(filesAt(workPath), app.root, app.gradleModule ?? 'app') : null
+      let flavor: string | null | undefined = remembered ?? declared?.chosen
+      if (declared && flavor) log(`This app has ${declared.flavors.length} product flavors (${declared.flavors.join(', ')}): building ${flavor} only.`)
       const runPlan = async (chosen: string | null | undefined) => {
-        const plan = buildPlan(app, { scheme, derivedDataPath: derivedDataFor(buildRoot, workPath), flavor: chosen, ...(gradleInit ? { gradleInit } : {}) })
+        // The project's properties file for this variant, as Gradle project properties (the project's files untouched).
+        const inits = [...gradleInit]
+        if (gradle) {
+          const properties = gradlePropertiesFile(workPath, app, chosen, options.gradleProperties ?? { mode: 'auto' })
+          if (properties && 'error' in properties) return { plan: null, failure: null, refused: properties.error }
+          if (properties) {
+            inits.push(gradlePropertiesInit(buildRoot, path.resolve(workPath, properties.file)))
+            log(`Passing ${properties.file} to Gradle as project properties (${propertiesKeyCount(readText(path.resolve(workPath, properties.file)) ?? '')} keys).`)
+          }
+        }
+        const plan = buildPlan(app, { scheme, derivedDataPath: derivedDataFor(buildRoot, workPath), flavor: chosen, ...(inits.length ? { gradleInit: inits } : {}) })
         for (const step of plan.steps) {
           log(`$ ${step.join(' ')}`)
           const result = await timed(`${app.platform}.${path.basename(step[0]!)}`, () => runner.run(step, path.join(workPath, plan.cwd), (line) => log(`  ${line}`), STEP_TIMEOUT_MS, env, onProcess))
-          if (result.code !== 0) return { plan, failure: { step, result } }
+          if (result.code !== 0) return { plan, failure: { step, result }, refused: null }
         }
-        return { plan, failure: null }
+        return { plan, failure: null, refused: null }
       }
       log(`Building the ${app.platform === 'ios' ? 'iOS' : 'Android'} app (${app.stack})…`)
-      let { plan, failure } = await runPlan(flavor)
-      // A remembered variant that no longer exists: build every variant once, as the first time.
+      let { plan, failure, refused } = await runPlan(flavor)
+      // A remembered (or read) variant Gradle does not know: build every variant once.
       if (failure && flavor && /Task '.*assemble.*' not found|Cannot locate tasks/.test(failure.result.tail)) {
         flavor = null
-        ;({ plan, failure } = await runPlan(null))
+        ;({ plan, failure, refused } = await runPlan(null))
       }
+      if (refused || !plan) return { outcome: 'failed', detail: refused ?? 'The build could not be planned.' }
       if (failure) {
         const errors = failure.result.errors ?? []
         const output = [...errors, failure.result.tail].join('\n')
         const hint = (app.stack === 'flutter' ? flutterFailureHint(output) : null) ?? (app.platform === 'ios' ? xcodeFailureHint(output) : null)
         const timedOut = /\[timed out after/.test(failure.result.tail)
+        // A keystore Gradle did not find: what the project's own build script reads for it.
+        const failedSigning = app.platform === 'android' ? signingFailure([...errors, ...failure.result.tail.split('\n')]) : null
+        const setup = failedSigning ? readSigningSetup(filesAt(workPath), app.root, app.gradleModule ?? 'app', failedSigning.config) : null
         const detail = hint
-          ?? (timedOut ? `${path.basename(failure.step[0]!)} did not finish within ${Math.round(STEP_TIMEOUT_MS / 60_000)} min building the ${app.platform} app.` : null)
-          ?? summarizeBuildErrors(path.basename(failure.step[0]!), errors, path.join(workPath, app.root).replace(/\/$/, ''))
+          ?? (timedOut ? `${path.basename(failure.step[0]!)} did not finish within ${Math.round(STEP_TIMEOUT_MS / 60_000)} min building ${gradle && !flavor && declared ? `every debug variant of the android app (${declared.flavors.join(', ')}); one variant could not be chosen` : gradle && flavor ? `the ${flavor} debug variant of the android app` : `the ${app.platform} app`}.` : null)
+          ?? summarizeBuildErrors(path.basename(failure.step[0]!), errors, path.join(workPath, app.root).replace(/\/$/, ''), setup ? signingMessage(setup) : null)
           ?? `${failure.step[0]} exited with ${failure.result.code ?? 'no code'} while building the ${app.platform} app.`
         // The errors first: the tail of a long build is mostly what came after them.
         const tail = errors.length ? `${errors.join('\n')}\n…\n${failure.result.tail}` : failure.result.tail
-        return { outcome: 'failed', detail, command: failure.step.join(' '), tail }
+        return { outcome: 'failed', detail, command: failure.step.join(' '), tail, ...(setup ? { signing: { ...setup, temporary: app.stack !== 'flutter' && !signsTemporarily } } : {}) }
       }
       const dir = path.resolve(workPath, plan.artifactDir)
       let artifactPath: string | null = null
@@ -549,7 +687,7 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
         const apk = pickDebugApk(listFiles(dir), flavor)
         if (apk) {
           artifactPath = path.join(dir, apk.path)
-          if (apk.flavor !== (flavor ?? null)) variants.set(variantKey, apk.flavor)
+          if (apk.flavor !== (remembered ?? null) || remembered === undefined) variants.set(variantKey, apk.flavor)
         }
       } else {
         const artifact = pickArtifact(fs.existsSync(dir) ? fs.readdirSync(dir) : [], plan.artifactExtension)
@@ -559,6 +697,6 @@ export function createMobileBuilder(deps: { runner?: StepRunner; schemes?: (cwd:
       artifacts.push({ platform: app.platform, path: artifactPath, ...(js ? { js } : {}), source })
       log(`Built ${path.basename(artifactPath)}.`)
     }
-    return { outcome: 'built', artifacts }
+    return { outcome: 'built', artifacts, ...(usedTemporarySigning ? { temporarySigning: true } : {}) }
   }
 }

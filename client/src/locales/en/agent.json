@@ -1744,6 +1744,32 @@
     "startedBodyMission": "Building the code of this session and installing it; the progress and the log are in Processes.",
     "failedBodyMission": "Ask the agent to run it again once that is fixed."
   },
+  "mobileSigning": {
+    "title": "Android signing is not set up on this Mac",
+    "body": "The build reads its signing from {{file}}, which this working copy does not have.",
+    "bodyKeystore": "{{file}} points to a keystore that is not on this Mac.",
+    "doc": "{{file}} (line {{line}}) says where to get it.",
+    "setUp": "Set up signing",
+    "setUpDoes": "You give the keystore and its values; Specrails checks the keystore and writes {{file}}, which git ignores. Then the test runs again.",
+    "temporary": "Sign with a temporary key",
+    "temporaryDoes": "Runs the test again with a debug key Specrails makes outside the project. The app gets another signature than your team's: Google sign-in, Firebase App Check and API keys restricted by certificate can fail in the app.",
+    "again": "Run again",
+    "againDoes": "For when you added {{file}} yourself.",
+    "field": {
+      "keystorePath": "Keystore file (full path)",
+      "keyAlias": "Key alias",
+      "storePassword": "Keystore password",
+      "keyPassword": "Key password",
+      "keyPasswordHint": "Empty: the same as the keystore"
+    },
+    "browse": "Browse…",
+    "browseTitle": "Choose the keystore file",
+    "formNote": "These values go to {{file}} on this Mac only. Specrails does not keep them or send them to an AI provider.",
+    "save": "Check, save and run",
+    "cancel": "Cancel",
+    "restarted": "A new run started.",
+    "failed": "That could not be done."
+  },
   "missionPlan": {
     "button": "Plan",
     "title": "Work plan",
@@ -2022,5 +2048,22 @@
       "android_network": "Android apps do not write their requests to the log. Use Android Studio's Network Inspector, or log them from the app (an OkHttp logging interceptor) and read them in the app's logs."
     },
     "loading": "Reading the app…"
+  },
+  "mobileInstallConflict": {
+    "title": "An app on {{device}} is in the way",
+    "bodyPermission": "{{package}} is already on the device and owns the permission {{permission}} that this app declares. Android lets only one app declare it.",
+    "bodySignature": "{{package}} is already on the device, signed with another key. Android does not replace an app with one signed differently.",
+    "uninstall": "Uninstall {{package}} and run again",
+    "uninstallDoes": "Removes {{package}} from {{device}}: its data on that device is lost. Then the test runs again.",
+    "restarted": "The test is running again.",
+    "failed": "The test could not be started again."
+  },
+  "mobileLockedDevice": {
+    "title": "{{device}} is locked",
+    "body": "The app is installed, but {{device}} has a screen lock (PIN, pattern or password) nobody entered since it started, and until then Android starts no app. Open it, unlock it, then run again.",
+    "open": "Open {{device}}",
+    "again": "Run again",
+    "restarted": "The test is running again.",
+    "failed": "The test could not be started again."
   }
 }

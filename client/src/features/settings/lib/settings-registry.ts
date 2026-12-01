@@ -62,6 +62,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   project('worktreeEnv', 'environment'),
   project('envFiles', 'environment'),
   project('agentEnv', 'environment'),
+  project('gradleProperties', 'environment'),
   project('projectBudget', 'budget'),
   project('reviewLimit', 'budget'),
   project('telemetry', 'telemetry'),

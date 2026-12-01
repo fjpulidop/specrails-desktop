@@ -328,6 +328,10 @@
           "label": "Agent environment",
           "keywords": "agent environment, env mode, variables, secrets, isolated"
         },
+        "gradleProperties": {
+          "label": "Gradle properties (mobile test)",
+          "keywords": "gradle, properties, android, flavor, mobile test, tapflow, build, findProperty"
+        },
         "projectBudget": {
           "label": "Project daily limit",
           "keywords": "budget, daily, cost, spend, limit, pause, usd"

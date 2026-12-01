@@ -43,6 +43,9 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/MissionWindowAction.tsx](components/MissionWindowAction.tsx)
 - [components/MissionWindowBindings.tsx](components/MissionWindowBindings.tsx)
 - [components/MissionWindowSurface.tsx](components/MissionWindowSurface.tsx)
+- [components/MobileInstallConflictHelp.tsx](components/MobileInstallConflictHelp.tsx)
+- [components/MobileLockedDeviceHelp.tsx](components/MobileLockedDeviceHelp.tsx)
+- [components/MobileSigningHelp.tsx](components/MobileSigningHelp.tsx)
 - [components/agent-run-failure.ts](components/agent-run-failure.ts)
 - [components/mission-run-strip.ts](components/mission-run-strip.ts)
 - [components/run-primary.tsx](components/run-primary.tsx)
@@ -63,6 +66,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
+- [lib/mobile-signing.ts](lib/mobile-signing.ts)
 
 ## Feature dependencies
 

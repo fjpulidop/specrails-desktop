@@ -361,6 +361,35 @@
     "namesHelp": "Es werden nur Namen angezeigt, niemals Werte. Änderungen gelten für danach gestartete Agenten; offene Missionssitzungen behalten ihre Umgebung bis zum Neustart. Braucht ein Werkzeug eine weitere Variable, füge ihren Namen oben hinzu.",
     "statusUnavailable": "Die Variablenliste konnte nicht gelesen werden."
   },
+  "gradleProperties": {
+    "title": "Gradle-Properties für Test in Mobile Device",
+    "description": "Die Properties-Datei, die ein Android-Build dieses Projekts als Gradle-Projekt-Properties erhält, wenn Specrails die App auf einem Gerät ausführt. Für Projekte, die die Konfiguration jedes Flavors (API-Hosts, SDK-IDs) in einer Properties-Datei halten.",
+    "modes": {
+      "auto": {
+        "label": "Automatisch (Standard)",
+        "description": "Die versionierte properties/<flavor>.properties des gebauten Flavors, wenn das Projekt eine hat."
+      },
+      "file": {
+        "label": "Eine Datei",
+        "description": "Eine Properties-Datei dieses Repositorys, für alle Flavors."
+      },
+      "none": {
+        "label": "Keine",
+        "description": "Dem Build wird nichts übergeben."
+      }
+    },
+    "automaticFound": "Builds von {{flavor}} erhalten jetzt {{file}}.",
+    "automaticNone": "Dieses Projekt hat keine versionierte properties/<flavor>.properties für den Flavor, den Specrails baut: es wird nichts übergeben.",
+    "fileLabel": "Properties-Datei (Pfad im Repository)",
+    "fileHelp": "Eine Datei, die nicht in der Arbeitskopie liegt, stoppt den Build mit einer entsprechenden Meldung.",
+    "browse": "Durchsuchen…",
+    "browseTitle": "Properties-Datei dieses Projekts wählen",
+    "save": "Speichern",
+    "saved": "Einstellung für Gradle-Properties gespeichert",
+    "saveFailed": "Die Einstellung für Gradle-Properties konnte nicht gespeichert werden",
+    "outside": "Diese Datei liegt außerhalb des Repositorys dieses Projekts. Wähle eine darin.",
+    "help": "Specrails übergibt die Schlüssel über ein Gradle-Init-Skript außerhalb des Projekts: keine Datei des Projekts ändert sich, und eine Property, die der Build bereits definiert (-P, gradle.properties), behält ihren Wert. Das Protokoll des Laufs nennt die Datei, nie einen Wert."
+  },
   "effects": {
     "heading": "Effekte",
     "description": "Visuelle Akzente in der App. Jeder lässt sich hier abschalten.",

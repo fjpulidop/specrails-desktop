@@ -47,6 +47,17 @@ describe('specrails_background mobile_test (in-app agents)', () => {
     await expect(spec.handler(ctx(), { action: 'mobile_test', target: 'mission', platforms: ['ios'] })).rejects.toThrow(/no active Intent/)
   })
 
+  it('[spec:mobile-device-testing/core-could-not-be-loaded] tells the agent that Core could not be loaded, not to update it', async () => {
+    startMobileTest.mockResolvedValueOnce({ ok: false, status: 409, error: 'Specrails Core could not be loaded: its runtime package is unavailable. Updating Core does not fix this; restart Specrails, and reinstall it if this repeats.', code: 'core_unavailable' })
+    await expect(spec.handler(ctx(), { action: 'mobile_test', target: 'checkout', platforms: ['ios'] })).rejects.toThrow(/could not be loaded: its runtime package is unavailable\. Updating Core does not fix this/)
+  })
+
+  it('[spec:android-signing-diagnosis/temporary-signing-key] never passes a temporary signing key on an agent\'s word', async () => {
+    startMobileTest.mockClear()
+    await spec.handler(ctx(), { action: 'mobile_test', target: 'checkout', platforms: ['android'], temporarySigning: true })
+    expect(startMobileTest.mock.calls[0]![1]).not.toHaveProperty('temporarySigning')
+  })
+
   it('is for in-app agents, and outside an active Intent the exception does not apply', async () => {
     await expect(spec.handler(ctx({ firstPartyAgent: false }), { action: 'mobile_test', platforms: ['ios'] })).rejects.toThrow(/in-app agent/)
     flow.state = 'paused'

@@ -1,4 +1,4 @@
-/** `mobile_test_runs` (project database, migrations 98-100): the target and outcome of each Test in Mobile Device run. */
+/** `mobile_test_runs` (project database, migrations 98-100 and 103): the target and outcome of each Test in Mobile Device run. */
 import type { DbInstance } from '../../../db'
 import type { MobilePlatform, MobileStack } from '../mobile-project'
 
@@ -17,19 +17,36 @@ export interface MobileTestRun {
   result: Record<string, unknown> | null
   /** The device chosen per platform (Tapflow device id); absent = Tapflow picks. */
   devices: Partial<Record<MobilePlatform, string>>
+  /** What the person chose for this run. */
+  options: MobileRunOptions
   createdAt: string
+}
+
+export interface MobileRunOptions {
+  /** The Android debug build is signed with Specrails' temporary key. */
+  temporarySigning?: boolean
+  /** Installed packages the person agreed to remove from the device when they are in the way of the install. */
+  uninstall?: string[]
 }
 
 interface Row {
   run_id: string; project_id: string; platforms: string; target_path: string; target_kind: MobileTestRun['targetKind']
   delivery_id: string | null; conversation_id: string | null; state: MobileTestRun['state']; artifacts: string; result: string | null
-  devices: string | null; created_at: string
+  devices: string | null; options?: string | null; created_at: string
+}
+
+function readOptions(raw: string | null | undefined): MobileRunOptions {
+  try {
+    const value = raw ? JSON.parse(raw) as { temporarySigning?: unknown; uninstall?: unknown } : null
+    const uninstall = Array.isArray(value?.uninstall) ? value.uninstall.filter((name): name is string => typeof name === 'string') : []
+    return { ...(value?.temporarySigning === true ? { temporarySigning: true } : {}), ...(uninstall.length ? { uninstall } : {}) }
+  } catch { return {} }
 }
 
 const toRun = (row: Row): MobileTestRun => ({
   runId: row.run_id, projectId: row.project_id, platforms: JSON.parse(row.platforms), targetPath: row.target_path, targetKind: row.target_kind,
   deliveryId: row.delivery_id, conversationId: row.conversation_id, state: row.state, artifacts: JSON.parse(row.artifacts), result: row.result ? JSON.parse(row.result) : null,
-  devices: row.devices ? JSON.parse(row.devices) : {}, createdAt: row.created_at,
+  devices: row.devices ? JSON.parse(row.devices) : {}, options: readOptions(row.options), createdAt: row.created_at,
 })
 
 export function createMobileRunsStore(db: DbInstance) {
@@ -52,10 +69,12 @@ export function createMobileRunsStore(db: DbInstance) {
   }
 
   return {
-    create(run: Pick<MobileTestRun, 'runId' | 'projectId' | 'platforms' | 'targetPath' | 'targetKind' | 'deliveryId' | 'conversationId'> & { devices?: MobileTestRun['devices'] }): void {
+    create(run: Pick<MobileTestRun, 'runId' | 'projectId' | 'platforms' | 'targetPath' | 'targetKind' | 'deliveryId' | 'conversationId'> & { devices?: MobileTestRun['devices']; options?: MobileRunOptions }): void {
       const devices = run.devices && Object.keys(run.devices).length ? JSON.stringify(run.devices) : null
-      db.prepare(`INSERT INTO mobile_test_runs (run_id, project_id, platforms, target_path, target_kind, delivery_id, conversation_id, devices, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(run.runId, run.projectId, JSON.stringify(run.platforms), run.targetPath, run.targetKind, run.deliveryId, run.conversationId, devices, now(), now())
+      const chosen = { ...(run.options?.temporarySigning ? { temporarySigning: true } : {}), ...(run.options?.uninstall?.length ? { uninstall: run.options.uninstall } : {}) }
+      const options = Object.keys(chosen).length ? JSON.stringify(chosen) : null
+      db.prepare(`INSERT INTO mobile_test_runs (run_id, project_id, platforms, target_path, target_kind, delivery_id, conversation_id, devices, options, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(run.runId, run.projectId, JSON.stringify(run.platforms), run.targetPath, run.targetKind, run.deliveryId, run.conversationId, devices, options, now(), now())
     },
     get(runId: string): MobileTestRun | null {
       const row = db.prepare('SELECT * FROM mobile_test_runs WHERE run_id = ?').get(runId) as Row | undefined

@@ -10,13 +10,13 @@ import type { AppLogCapture } from './app-log-capture'
 import type { JsDevServers } from './js-dev-server'
 import type { LiveReload } from './live-reload'
 import type { AppPerf } from './app-perf'
-import type { BuildOutcome } from './mobile-build'
+import type { BuildOptions, BuildOutcome } from './mobile-build'
 import type { DeliveryOutcome } from './delivery'
 import type { MobileRunsStore } from './mobile-runs-store'
 
 export interface MobileTestHandlerDeps {
   store: MobileRunsStore
-  build: (targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void) => Promise<BuildOutcome>
+  build: (targetPath: string, platforms: readonly MobilePlatform[], log: (line: string) => void, onProcess?: (pid: number) => void, options?: BuildOptions) => Promise<BuildOutcome>
   deliver: (request: { artifactPath: string; platform: MobilePlatform; deviceId?: string; log: (line: string) => void; signal?: AbortSignal }) => Promise<DeliveryOutcome>
   /** Starts the run's iOS simulator / Android emulator while the build runs (the chosen device, if any). */
   prewarmIos?: (preferredId?: string) => Promise<unknown>
@@ -29,6 +29,8 @@ export interface MobileTestHandlerDeps {
   liveReload?: Pick<LiveReload, 'follow'>
   /** Samples each launched app's CPU and memory (`createAppPerf`). */
   appPerf?: Pick<AppPerf, 'follow'>
+  /** The project's setting for the properties file an Android Gradle build gets (default: automatic). */
+  gradleProperties?: () => BuildOptions['gradleProperties']
   /** Called after a run ends in a handler (the offer card follows it). */
   onFinished?: (runId: string) => void
   /** A mission watching the run (its Processes entry): each log line, and the PID at work. */
@@ -38,11 +40,16 @@ export interface MobileTestHandlerDeps {
 const platformName = (platform: MobilePlatform) => (platform === 'ios' ? 'iOS' : 'Android')
 
 export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'mobile.build' | 'tapflow.deliver', HostTaskHandler> {
+  const buildProperties = (): BuildOptions => {
+    try { const choice = deps.gradleProperties?.(); return choice ? { gradleProperties: choice } : {} } catch { return {} }
+  }
   const { store } = deps
   /** Device boots started with a build; the delivery waits for them (never two boots of one device at once). */
   const prewarms = new Map<string, Promise<unknown>>()
   /** Phase times of each run (build, then delivery per platform), recorded with its result. */
   const timings = new Map<string, Record<string, number>>()
+  /** Runs whose Android build was signed with the temporary key: their summary says so. */
+  const temporarilySigned = new Set<string>()
   const addTimings = (runId: string, prefix: string, phases: Record<string, number> | undefined) => {
     if (!phases) return
     const all = timings.get(runId) ?? {}
@@ -68,11 +75,12 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
       if (run.platforms.includes('ios') && deps.prewarmIos) boots.push(deps.prewarmIos(run.devices.ios).catch(() => undefined))
       if (run.platforms.includes('android') && deps.prewarmAndroid) boots.push(deps.prewarmAndroid(run.devices.android).catch(() => undefined))
       if (boots.length) prewarms.set(runId, Promise.all(boots))
-      const outcome = await deps.build(run.targetPath, run.platforms, log, (pid) => deps.watch?.pid(runId, pid))
+      const outcome = await deps.build(run.targetPath, run.platforms, log, (pid) => deps.watch?.pid(runId, pid), { ...(run.options.temporarySigning ? { temporarySigning: true } : {}), ...buildProperties() })
       deps.watch?.pid(runId, 0)
       addTimings(runId, 'build.', outcome.timings)
       if (outcome.outcome === 'built') {
         store.setArtifacts(runId, outcome.artifacts)
+        if (outcome.temporarySigning) temporarilySigned.add(runId)
         return { outcome: 'built', output: { artifacts: outcome.artifacts.map((artifact) => ({ platform: artifact.platform, file: artifact.path.split('/').pop() })) } }
       }
       if (outcome.outcome === 'none') {
@@ -80,7 +88,8 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
         return { outcome: 'none', output: { detail: outcome.detail } }
       }
       const output = { detail: outcome.detail, ...(outcome.command ? { command: outcome.command } : {}), ...(outcome.tail ? { tail: outcome.tail.slice(-8_000) } : {}) }
-      finish(runId, 'failed', output)
+      // What the project reads for its signing (no value of it): the card offers to set it up or to use a temporary key.
+      finish(runId, 'failed', outcome.signing ? { ...output, signing: outcome.signing } : output)
       return { outcome: 'error', output }
     },
 
@@ -105,6 +114,7 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
           const appLogs = deps.appLogs
           outcome = await deps.deliver({
             artifactPath: artifact.path, platform: artifact.platform, ...(run.devices[artifact.platform] ? { deviceId: run.devices[artifact.platform] } : {}), log, signal,
+            ...(run.options.uninstall?.length ? { uninstall: run.options.uninstall } : {}),
             ...(appLogs ? { beforeLaunch: async (device: { id: string; name: string }) => (await appLogs.start({ projectId: run.projectId, runId, platform: artifact.platform, deviceId: device.id, deviceName: device.name, artifactPath: artifact.path, log }))?.sessionId ?? null } : {}),
           })
         } catch (err) {
@@ -112,7 +122,9 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
         }
         addTimings(runId, `deliver.${artifact.platform}.`, outcome.timings)
         if (outcome.outcome !== 'launched') {
-          const output = { detail: `${platformName(artifact.platform)}: ${outcome.detail}`, devices }
+          // An installed app in the way: the card offers to remove it and run again.
+          const output = { detail: `${platformName(artifact.platform)}: ${outcome.detail}`, devices, ...(outcome.outcome === 'failed' && outcome.conflict ? { installConflict: outcome.conflict } : {}), ...(outcome.outcome === 'failed' && outcome.locked ? { lockedDevice: outcome.locked } : {}) }
+          temporarilySigned.delete(runId)
           finish(runId, 'failed', output)
           return { outcome: outcome.outcome === 'unavailable' ? 'unavailable' : 'error', output }
         }
@@ -125,8 +137,9 @@ export function createMobileTestHandlers(deps: MobileTestHandlerDeps): Record<'m
         }
         try { deps.appPerf?.follow(outcome.device.id, runId) } catch { /* measuring never fails a delivery */ }
       }
-      const summary = devices.map((device) => `${platformName(device.platform)} on ${device.name}`).join(', ')
-      finish(runId, 'launched', { summary, devices })
+      const temporary = temporarilySigned.delete(runId)
+      const summary = devices.map((device) => `${platformName(device.platform)} on ${device.name}`).join(', ') + (temporary ? ' (temporary signing key)' : '')
+      finish(runId, 'launched', { summary, devices, ...(temporary ? { temporarySigning: true } : {}) })
       return { outcome: 'launched', output: { summary, devices } }
     },
   }

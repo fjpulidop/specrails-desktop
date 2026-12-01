@@ -1744,6 +1744,32 @@
     "startedBodyMission": "このセッションのコードをビルドしてインストールしています。進行状況とログは「プロセス」にあります。",
     "failedBodyMission": "解決したら、もう一度実行するようエージェントに頼んでください。"
   },
+  "mobileSigning": {
+    "title": "この Mac では Android の署名が設定されていません",
+    "body": "ビルドは署名を {{file}} から読みますが、この作業コピーにはありません。",
+    "bodyKeystore": "{{file}} が指すキーストアがこの Mac にありません。",
+    "doc": "入手方法は {{file}}（{{line}} 行目）にあります。",
+    "setUp": "署名を設定",
+    "setUpDoes": "キーストアとその値を入力すると、Specrails がキーストアを確認し、git が無視する {{file}} を書き込みます。その後テストを再実行します。",
+    "temporary": "一時的な鍵で署名",
+    "temporaryDoes": "Specrails がプロジェクトの外に作るデバッグ鍵でテストを再実行します。アプリの署名がチームのものと異なるため、Google サインイン、Firebase App Check、証明書で制限された API キーがアプリ内で失敗することがあります。",
+    "again": "再実行",
+    "againDoes": "{{file}} を自分で追加した場合に使います。",
+    "field": {
+      "keystorePath": "キーストアファイル（フルパス）",
+      "keyAlias": "鍵のエイリアス",
+      "storePassword": "キーストアのパスワード",
+      "keyPassword": "鍵のパスワード",
+      "keyPasswordHint": "空欄: キーストアと同じ"
+    },
+    "browse": "参照…",
+    "browseTitle": "キーストアファイルを選択",
+    "formNote": "これらの値はこの Mac の {{file}} にのみ書き込まれます。Specrails は保存せず、AI プロバイダーにも送信しません。",
+    "save": "確認して保存し、実行",
+    "cancel": "キャンセル",
+    "restarted": "新しい実行を開始しました。",
+    "failed": "実行できませんでした。"
+  },
   "missionPlan": {
     "button": "プラン",
     "title": "作業プラン",
@@ -2022,5 +2048,22 @@
       "android_network": "Android アプリはリクエストをログに書きません。Android Studio の Network Inspector を使うか、アプリ側で記録して（OkHttp のロギングインターセプター）アプリのログで確認してください。"
     },
     "loading": "アプリを読み込み中…"
+  },
+  "mobileInstallConflict": {
+    "title": "{{device}} 上のアプリがインストールを妨げています",
+    "bodyPermission": "{{package}} はすでにデバイスにあり、このアプリが宣言する権限 {{permission}} を所有しています。Android では 1 つのアプリしかその権限を宣言できません。",
+    "bodySignature": "{{package}} は別の鍵で署名された状態ですでにデバイスにあります。Android は署名の異なるアプリで置き換えません。",
+    "uninstall": "{{package}} をアンインストールして再実行",
+    "uninstallDoes": "{{device}} から {{package}} を削除します。そのデバイス上のアプリのデータは失われます。その後、テストを再実行します。",
+    "restarted": "テストを再実行しています。",
+    "failed": "テストを再開できませんでした。"
+  },
+  "mobileLockedDevice": {
+    "title": "{{device}} はロックされています",
+    "body": "アプリはインストールされていますが、{{device}} には起動後だれも入力していない画面ロック（PIN、パターン、またはパスワード）があり、それまで Android はアプリを起動しません。デバイスを開いてロックを解除し、再実行してください。",
+    "open": "{{device}} を開く",
+    "again": "再実行",
+    "restarted": "テストを再実行しています。",
+    "failed": "テストを再開できませんでした。"
   }
 }

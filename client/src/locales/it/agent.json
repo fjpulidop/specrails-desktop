@@ -1744,6 +1744,32 @@
     "startedBodyMission": "Compilazione del codice di questa sessione e installazione; avanzamento e log sono in Processi.",
     "failedBodyMission": "Chiedi all'agente di eseguirla di nuovo quando è risolto."
   },
+  "mobileSigning": {
+    "title": "La firma Android non è configurata su questo Mac",
+    "body": "La build legge la firma da {{file}}, che questa copia di lavoro non ha.",
+    "bodyKeystore": "{{file}} punta a un keystore che non è su questo Mac.",
+    "doc": "{{file}} (riga {{line}}) spiega dove ottenerlo.",
+    "setUp": "Configura la firma",
+    "setUpDoes": "Indichi il keystore e i suoi valori; Specrails controlla il keystore e scrive {{file}}, che git ignora. Poi il test viene rieseguito.",
+    "temporary": "Firma con una chiave temporanea",
+    "temporaryDoes": "Riesegue il test con una chiave di debug che Specrails crea fuori dal progetto. L’app ha una firma diversa da quella del tuo team: l’accesso con Google, Firebase App Check e le chiavi API limitate per certificato possono fallire nell’app.",
+    "again": "Riesegui",
+    "againDoes": "Per quando hai aggiunto {{file}} da te.",
+    "field": {
+      "keystorePath": "File keystore (percorso completo)",
+      "keyAlias": "Alias della chiave",
+      "storePassword": "Password del keystore",
+      "keyPassword": "Password della chiave",
+      "keyPasswordHint": "Vuoto: la stessa del keystore"
+    },
+    "browse": "Sfoglia…",
+    "browseTitle": "Scegli il file keystore",
+    "formNote": "Questi valori vanno solo in {{file}} su questo Mac. Specrails non li conserva e non li invia a un fornitore di IA.",
+    "save": "Controlla, salva ed esegui",
+    "cancel": "Annulla",
+    "restarted": "È partita una nuova esecuzione.",
+    "failed": "Non è stato possibile farlo."
+  },
   "missionPlan": {
     "button": "Piano",
     "title": "Piano di lavoro",
@@ -2022,5 +2048,22 @@
       "android_network": "Le app Android non scrivono le richieste nel log. Usa il Network Inspector di Android Studio, oppure registrale dall'app (un interceptor di logging OkHttp) e leggile nei log dell'app."
     },
     "loading": "Lettura dell'app…"
+  },
+  "mobileInstallConflict": {
+    "title": "Un'app su {{device}} impedisce l'installazione",
+    "bodyPermission": "{{package}} è già sul dispositivo e possiede il permesso {{permission}} che questa app dichiara. Android consente a una sola app di dichiararlo.",
+    "bodySignature": "{{package}} è già sul dispositivo, firmata con un'altra chiave. Android non sostituisce un'app con una firmata diversamente.",
+    "uninstall": "Disinstalla {{package}} ed esegui di nuovo",
+    "uninstallDoes": "Rimuove {{package}} da {{device}}: i suoi dati su quel dispositivo vanno persi. Poi il test viene eseguito di nuovo.",
+    "restarted": "Il test è di nuovo in esecuzione.",
+    "failed": "Non è stato possibile riavviare il test."
+  },
+  "mobileLockedDevice": {
+    "title": "{{device}} è bloccato",
+    "body": "L'app è installata, ma {{device}} ha un blocco schermo (PIN, sequenza o password) che nessuno ha inserito dall'avvio, e fino ad allora Android non avvia alcuna app. Aprilo, sbloccalo ed esegui di nuovo.",
+    "open": "Apri {{device}}",
+    "again": "Esegui di nuovo",
+    "restarted": "Il test è di nuovo in esecuzione.",
+    "failed": "Non è stato possibile riavviare il test."
   }
 }

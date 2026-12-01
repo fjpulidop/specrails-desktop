@@ -1744,6 +1744,32 @@
     "startedBodyMission": "正在构建并安装此会话的代码；进度和日志在“进程”中。",
     "failedBodyMission": "解决后请让智能体再次运行。"
   },
+  "mobileSigning": {
+    "title": "这台 Mac 尚未配置 Android 签名",
+    "body": "构建从 {{file}} 读取签名，但此工作副本中没有该文件。",
+    "bodyKeystore": "{{file}} 指向的密钥库不在这台 Mac 上。",
+    "doc": "{{file}}（第 {{line}} 行）说明了获取方式。",
+    "setUp": "配置签名",
+    "setUpDoes": "你提供密钥库及其各项值；Specrails 检查密钥库并写入 git 忽略的 {{file}}，然后重新运行测试。",
+    "temporary": "使用临时密钥签名",
+    "temporaryDoes": "使用 Specrails 在项目之外生成的调试密钥重新运行测试。应用的签名与团队的不同：Google 登录、Firebase App Check 以及按证书限制的 API 密钥可能在应用中失败。",
+    "again": "重新运行",
+    "againDoes": "适用于你已自行添加 {{file}} 的情况。",
+    "field": {
+      "keystorePath": "密钥库文件（完整路径）",
+      "keyAlias": "密钥别名",
+      "storePassword": "密钥库密码",
+      "keyPassword": "密钥密码",
+      "keyPasswordHint": "留空：与密钥库相同"
+    },
+    "browse": "浏览…",
+    "browseTitle": "选择密钥库文件",
+    "formNote": "这些值只会写入这台 Mac 上的 {{file}}。Specrails 不会保存它们，也不会发送给 AI 提供商。",
+    "save": "检查、保存并运行",
+    "cancel": "取消",
+    "restarted": "已开始新的运行。",
+    "failed": "无法完成该操作。"
+  },
   "missionPlan": {
     "button": "计划",
     "title": "工作计划",
@@ -2022,5 +2048,22 @@
       "android_network": "Android 应用不会把请求写入日志。请使用 Android Studio 的 Network Inspector，或在应用中记录（OkHttp 日志拦截器）后在应用日志中查看。"
     },
     "loading": "正在读取应用…"
+  },
+  "mobileInstallConflict": {
+    "title": "{{device}} 上的一个应用阻止了安装",
+    "bodyPermission": "{{package}} 已在设备上，并拥有此应用声明的权限 {{permission}}。Android 只允许一个应用声明该权限。",
+    "bodySignature": "{{package}} 已在设备上，且使用另一个密钥签名。Android 不会用签名不同的应用替换它。",
+    "uninstall": "卸载 {{package}} 并重新运行",
+    "uninstallDoes": "从 {{device}} 移除 {{package}}：它在该设备上的数据将丢失。然后测试会重新运行。",
+    "restarted": "测试正在重新运行。",
+    "failed": "无法重新开始测试。"
+  },
+  "mobileLockedDevice": {
+    "title": "{{device}} 已锁定",
+    "body": "应用已安装，但 {{device}} 设有屏幕锁（PIN、图案或密码），启动后还没有人输入过，在此之前 Android 不会启动任何应用。请打开设备并解锁，然后重新运行。",
+    "open": "打开 {{device}}",
+    "again": "重新运行",
+    "restarted": "测试正在重新运行。",
+    "failed": "无法重新开始测试。"
   }
 }

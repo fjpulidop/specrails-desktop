@@ -2,12 +2,12 @@
  * Tapflow effects on this machine: where the managed install lives, which Node runs it, the installer
  * terminal, and the supervised `tapflow start` service (loopback preload, SIGTERM stop).
  */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  installerScript, nodeMajor, serviceEnvironment, tapflowConfig, TAPFLOW_MIN_NODE_MAJOR,
+  installerScript, NATIVE_MODULE_CHECK, nodeMajor, serviceEnvironment, tapflowConfig, TAPFLOW_MIN_NODE_MAJOR,
   type TapflowIssue,
 } from '../domain'
 import type { InstallerTerminal, TapflowInstallation, TapflowService } from '../application'
@@ -108,8 +108,38 @@ export function createInstallation(deps: { paths: TapflowPaths; bundledNode: () 
       const issue: TapflowIssue = { code: 'node-missing', detail: `Tapflow needs Node ${TAPFLOW_MIN_NODE_MAJOR} or later with npm; Specrails found none.` }
       return { issue }
     },
+    repairNative: (nodePath) => repairNativeModule({ nodePath, toolsDir: paths.toolsDir }),
     remove: async () => { await fs.promises.rm(paths.toolsDir, { recursive: true, force: true }) },
   }
+}
+
+export type RunResult = { code: number; output: string }
+export type RunCommand = (file: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; timeoutMs: number }) => Promise<RunResult>
+const run: RunCommand = (file, args, opts) => new Promise((resolve) => {
+  execFile(file, args, { cwd: opts.cwd, env: opts.env, timeout: opts.timeoutMs, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
+    const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : 0
+    resolve({ code, output: `${stdout}${stderr}` })
+  })
+})
+
+/**
+ * Tapflow's `better-sqlite3` must be built for the Node that runs it. It was not when an older installer let a
+ * login shell's `node` build it, and stops being when Specrails ships a newer bundled Node. Checked before each
+ * start and rebuilt with that Node (its prebuilt binary, else a compile). Null when it loads.
+ */
+export async function repairNativeModule(input: { nodePath: string; toolsDir: string; runImpl?: RunCommand }): Promise<string | null> {
+  const exec = input.runImpl ?? run
+  const check = () => exec(input.nodePath, ['-e', NATIVE_MODULE_CHECK], { cwd: input.toolsDir, timeoutMs: 20_000 })
+  const first = await check()
+  if (first.code === 0) return null
+  const npmCli = npmCliFor(input.nodePath)
+  if (!npmCli) return `Tapflow's better-sqlite3 does not load with ${input.nodePath}, and there is no npm beside it to rebuild it.`
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${path.dirname(input.nodePath)}:${process.env.PATH ?? '/usr/bin:/bin'}` }
+  delete env.NODE_OPTIONS
+  const rebuilt = await exec(input.nodePath, [npmCli, 'rebuild', 'better-sqlite3', '--prefix', input.toolsDir, '--no-audit', '--no-fund'], { cwd: input.toolsDir, env, timeoutMs: 300_000 })
+  if (rebuilt.code === 0 && (await check()).code === 0) return null
+  const why = (rebuilt.code === 0 ? first.output : rebuilt.output).trim().split('\n').filter(Boolean).slice(-3).join(' ')
+  return `Tapflow's better-sqlite3 was built for another Node and could not be rebuilt for ${input.nodePath}: ${why}`
 }
 
 /** The installer terminal: a scope-less (`__app__`) PTY running the install script, then `tapflow setup`. */
@@ -162,7 +192,7 @@ export function createTapflowService(deps: { paths: TapflowPaths; spawnImpl?: ty
       const base = { ...process.env }
       delete base.NODE_OPTIONS
       const androidSdk = findAndroidSdk()
-      const env = { ...base, ...serviceEnvironment({ home: paths.home, port, preloadPath: paths.preload, nodeBinDir: path.dirname(nodePath), basePath: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin', androidSdk, resourceThreshold: base.TAPFLOW_RESOURCE_THRESHOLD_PERCENT }) }
+      const env = { ...base, ...serviceEnvironment({ home: paths.home, port, preloadPath: paths.preload, nodeBinDir: path.dirname(nodePath), basePath: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin', androidSdk, resourceThreshold: base.TAPFLOW_RESOURCE_THRESHOLD_PERCENT, maxBuildBytes: base.TAPFLOW_MAX_BUILD_BYTES }) }
       const proc = spawnImpl(nodePath, [paths.tapflowCli, 'start'], { cwd: paths.home, env, stdio: ['ignore', log, log] })
       fs.closeSync(log)
       child = proc

@@ -361,6 +361,35 @@
     "namesHelp": "Só os nomes são mostrados; os valores nunca aparecem. As mudanças valem para agentes iniciados depois; sessões de missão abertas mantêm o ambiente até reiniciar. Se uma ferramenta precisar de outra variável, adicione o nome dela acima.",
     "statusUnavailable": "Não foi possível ler a lista de variáveis."
   },
+  "gradleProperties": {
+    "title": "Propriedades Gradle para Test in Mobile Device",
+    "description": "O ficheiro de propriedades que um build Android deste projeto recebe como propriedades de projeto Gradle quando o Specrails executa a app num dispositivo. Para projetos que guardam a configuração de cada flavor (hosts de API, ids de SDK) num ficheiro de propriedades.",
+    "modes": {
+      "auto": {
+        "label": "Automático (predefinição)",
+        "description": "O properties/<flavor>.properties versionado do flavor que está a ser construído, quando o projeto o tem."
+      },
+      "file": {
+        "label": "Um ficheiro",
+        "description": "Um ficheiro de propriedades deste repositório, para todos os flavors."
+      },
+      "none": {
+        "label": "Nenhum",
+        "description": "Nada é passado ao build."
+      }
+    },
+    "automaticFound": "Os builds de {{flavor}} recebem agora {{file}}.",
+    "automaticNone": "Este projeto não tem um properties/<flavor>.properties versionado para o flavor que o Specrails constrói: nada é passado.",
+    "fileLabel": "Ficheiro de propriedades (caminho dentro do repositório)",
+    "fileHelp": "Um ficheiro que não está na cópia de trabalho interrompe o build com uma mensagem que o diz.",
+    "browse": "Procurar…",
+    "browseTitle": "Escolha um ficheiro de propriedades deste projeto",
+    "save": "Guardar",
+    "saved": "Definição das propriedades Gradle guardada",
+    "saveFailed": "Não foi possível guardar a definição das propriedades Gradle",
+    "outside": "Esse ficheiro está fora do repositório deste projeto. Escolha um dentro dele.",
+    "help": "O Specrails passa as chaves através de um script de inicialização Gradle fora do projeto: nenhum ficheiro do projeto muda, e uma propriedade que o build já define (-P, gradle.properties) mantém o seu valor. O registo da execução indica o ficheiro, nunca um valor."
+  },
   "effects": {
     "heading": "Efeitos",
     "description": "Detalhes visuais da app. Cada um pode ser desativado aqui.",

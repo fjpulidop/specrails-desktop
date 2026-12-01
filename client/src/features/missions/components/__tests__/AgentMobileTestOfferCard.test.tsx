@@ -22,6 +22,17 @@ describe('mobile test offer card', () => {
     expect(parseMobileTestOfferRow('plain text')).toBeNull()
   })
 
+  it('[spec:android-signing-diagnosis/missing-signing-file] offers the signing help on a run its agent started that stopped on the signing file', async () => {
+    const signing = { config: 'debug', file: 'keystore.properties', exists: false, keys: [{ role: 'storeFile', name: 'signing.store.file' }], readsEnv: true, doc: null, keystoreMissing: false, temporary: true }
+    render(<AgentMobileTestOfferCard row={parseMobileTestOfferRow(row({ deliveryId: '', state: 'failed', runId: 'r7', reason: 'gradlew failed: keystore', platforms: ['android'], signing }))!} />)
+    expect(screen.getByTestId('mobile-signing-help')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('mobile-signing-temporary'))
+    await waitFor(() => expect(posted).toEqual([{ url: '/api/projects/p1/mobile-test/runs/r7/again', body: { temporarySigning: true } }]))
+    // Another failure has no such help.
+    render(<AgentMobileTestOfferCard row={parseMobileTestOfferRow(row({ state: 'failed', runId: 'r8', reason: 'xcodebuild failed' }))!} />)
+    expect(screen.getAllByTestId('mobile-signing-help')).toHaveLength(1)
+  })
+
   it('asks the platform of a multiplatform project, recommending one, and starts the chosen one', async () => {
     render(<AgentMobileTestOfferCard row={parseMobileTestOfferRow(row())!} />)
     expect(screen.getByTestId('agent-mobile-test-start-ios')).toHaveClass('bg-accent-primary')

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { initDb } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
 import type { ProjectContext } from '../../../project-registry'
-import { mobileTestOptions, mobileTestRunView, startMobileTest, type MobileOfferEnv } from '../adapters/mobile-offer'
+import { mobileTestOptions, mobileTestRunView, startMobileTest, type MobileOfferEnv, restartMobileTest, setUpRunSigning } from '../adapters/mobile-offer'
 import { createMobileRunsStore } from '../adapters/mobile-runs-store'
 import { finishMobileRun, mobileRunPid } from '../adapters/mobile-run-process'
 import { listBackgroundProcesses } from '../../../transient-children'
@@ -160,6 +160,69 @@ describe('starting Test in Mobile Device by hand', () => {
     await vi.waitFor(() => expect(listBackgroundProcesses({ projectId: 'p1', chatId: 'mission-1', includeFinished: true })[0]).toMatchObject({ status: 'failed' }))
   })
 
+  it('[spec:android-signing-diagnosis/temporary-signing-key] runs a failed run again with its target, with the temporary key only when the person asked', async () => {
+    const { c, repo, intent, runs, finish } = project()
+    const first = await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'], devices: { ios: 'D1' } }, env())
+    const firstId = (first as { runId: string }).runId
+    expect(createMobileRunsStore(c.db).get(firstId)!.options).toEqual({})
+    // Still going: nothing starts.
+    expect(await restartMobileTest(c, firstId, {}, env())).toMatchObject({ ok: false, status: 409, code: 'run_active' })
+    createMobileRunsStore(c.db).finish(firstId, 'failed', { detail: 'keystore', signing: { config: 'debug', file: 'keystore.properties', exists: false, keys: [{ role: 'storeFile', name: 'signing.store.file' }], readsEnv: false, doc: null, keystoreMissing: false, temporary: true, secret: 'never' } })
+    // The run's view carries what the project reads, names only.
+    expect(mobileTestRunView(c, firstId)!.signing).toEqual({ config: 'debug', file: 'keystore.properties', exists: false, keys: [{ role: 'storeFile', name: 'signing.store.file' }], readsEnv: false, doc: null, keystoreMissing: false, temporary: true })
+    const again = await restartMobileTest(c, firstId, { temporarySigning: true }, env())
+    const againId = (again as { runId: string }).runId
+    expect(again).toMatchObject({ ok: true })
+    expect(createMobileRunsStore(c.db).get(againId)).toMatchObject({ targetKind: 'checkout', targetPath: repo, devices: { ios: 'D1' }, options: { temporarySigning: true } })
+    expect(runs).toHaveLength(2)
+    // A mission's run goes on in its Intent session; a branch run's folder is gone.
+    const mission = await startMobileTest(c, { target: { kind: 'mission' }, platforms: ['android'], conversationId: 'mission-1' }, env())
+    createMobileRunsStore(c.db).finish((mission as { runId: string }).runId, 'failed', { detail: 'x' })
+    const missionAgain = await restartMobileTest(c, (mission as { runId: string }).runId, {}, env())
+    expect(createMobileRunsStore(c.db).get((missionAgain as { runId: string }).runId)).toMatchObject({ targetKind: 'intent', targetPath: intent, conversationId: 'mission-1', options: {} })
+    createMobileRunsStore(c.db).create({ runId: 'branch-run', projectId: 'p1', platforms: ['ios'], targetPath: '/gone', targetKind: 'branch', deliveryId: null, conversationId: null })
+    createMobileRunsStore(c.db).finish('branch-run', 'failed', { detail: 'x' })
+    expect(await restartMobileTest(c, 'branch-run', {}, env())).toMatchObject({ ok: false, status: 409, code: 'not_restartable' })
+    expect(await restartMobileTest(c, 'nope', {}, env())).toMatchObject({ ok: false, status: 404 })
+    finish()
+  })
+
+  it('[spec:mobile-device-testing/installed-app-in-the-way] runs again removing only the app the failed run named, and keeps its temporary key', async () => {
+    const { c } = project()
+    const first = await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'], temporarySigning: true, uninstall: ['com.kept.app', 'not a package'] }, env())
+    const firstId = (first as { runId: string }).runId
+    expect(createMobileRunsStore(c.db).get(firstId)!.options).toEqual({ temporarySigning: true, uninstall: ['com.kept.app'] })
+    createMobileRunsStore(c.db).finish(firstId, 'failed', { detail: 'Android: in the way', installConflict: { kind: 'duplicate-permission', package: 'com.example.shop.beta', device: 'Pixel 9', permission: 'P', installing: 'com.example.shop' } })
+    expect(mobileTestRunView(c, firstId)!.installConflict).toEqual({ kind: 'duplicate-permission', package: 'com.example.shop.beta', device: 'Pixel 9', permission: 'P' })
+    expect(await restartMobileTest(c, firstId, { uninstall: 'com.other.app' }, env())).toMatchObject({ ok: false, status: 409, code: 'no_install_conflict' })
+    const again = await restartMobileTest(c, firstId, { uninstall: 'com.example.shop.beta' }, env())
+    expect(createMobileRunsStore(c.db).get((again as { runId: string }).runId)!.options).toEqual({ temporarySigning: true, uninstall: ['com.kept.app', 'com.example.shop.beta'] })
+    // A launch stopped by a locked device: the run names it (to open its window), and a plain "run again" keeps the options.
+    const againId = (again as { runId: string }).runId
+    createMobileRunsStore(c.db).finish(againId, 'failed', { detail: 'Android: locked', lockedDevice: { id: 'avd:Pixel_9', name: 'Pixel 9', platform: 'android', sessionId: 'S1', buildId: 7, extra: 1 } })
+    expect(mobileTestRunView(c, againId)!.lockedDevice).toEqual({ id: 'avd:Pixel_9', name: 'Pixel 9', platform: 'android', sessionId: 'S1', buildId: 7 })
+    const third = await restartMobileTest(c, againId, {}, env())
+    expect(createMobileRunsStore(c.db).get((third as { runId: string }).runId)!.options).toEqual({ temporarySigning: true, uninstall: ['com.kept.app', 'com.example.shop.beta'] })
+  })
+
+  it('[spec:android-signing-diagnosis/signing-in-other-working-copies] carries the checkout\'s signing file to another working copy, and sets signing up where the run built', async () => {
+    const { c, repo, intent, finish } = project()
+    const carry = vi.fn(async () => 'keystore.properties')
+    const setup = vi.fn(async () => ({ ok: true as const, files: ['/x'] }))
+    const signing = { carry, setup } as unknown as NonNullable<MobileOfferEnv['signing']>
+    await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['android'] }, env({ signing }))
+    expect(carry).not.toHaveBeenCalled()
+    const started = await startMobileTest(c, { target: { kind: 'mission' }, platforms: ['android'], conversationId: 'mission-1' }, env({ signing }))
+    expect(carry).toHaveBeenCalledWith(repo, intent)
+    const runId = (started as { runId: string }).runId
+    const values = { keystorePath: '/k', storePassword: 'p', keyAlias: 'a', keyPassword: '' }
+    expect(await setUpRunSigning(c, runId, values, env({ signing }))).toEqual({ ok: true, files: ['/x'] })
+    expect(setup).toHaveBeenCalledWith(intent, repo, values, 'debug')
+    expect(await setUpRunSigning(c, 'nope', values, env({ signing }))).toMatchObject({ ok: false, status: 404 })
+    expect(await setUpRunSigning(c, runId, values, env())).toMatchObject({ ok: false, code: 'unavailable' })
+    finish()
+  })
+
   it('refuses the mission target without an active Intent, and a mission of another project', async () => {
     const { c, runs } = project()
     c.desktopDb.prepare("INSERT INTO agent_conversations (id, pinned_project_id) VALUES ('mission-2', 'p1')").run()
@@ -209,6 +272,34 @@ describe('starting Test in Mobile Device by hand', () => {
     expect(latestRunOnDevice(projects, 'avd:tapflow-phone')).toEqual({ projectId: 'pb', runId: 'android', platform: 'android' })
     // A device no mobile test of Specrails used: nothing to open.
     expect(latestRunOnDevice(projects, 'AAAAAAAA-0000-0000-0000-000000000000')).toBeNull()
+  })
+
+  it('[spec:mobile-device-testing/core-could-not-be-loaded] tells a Core that did not load from a Core that is too old', async () => {
+    const { c, runs } = project()
+    const log = vi.fn()
+    const broken = (over: Partial<MobileOfferEnv> = {}) => env({ capabilities: async () => { throw new Error('Programmatic agent runtime is unavailable.\n  at load') }, coreStatusError: () => null, log, ...over })
+    const start = (over: MobileOfferEnv) => startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'] }, over)
+
+    const thrown = await start(broken())
+    expect(thrown).toMatchObject({ ok: false, status: 409, code: 'core_unavailable' })
+    expect(thrown.ok ? '' : thrown.error).toBe('Specrails Core could not be loaded: Programmatic agent runtime is unavailable. at load. Updating Core does not fix this; restart Specrails, and reinstall it if this repeats.')
+    // Why no package was selected says more than the loader's error.
+    const selected = await start(broken({ coreStatusError: () => 'Core framework 6.12.3 is installed, but its runtime package is unavailable.' }))
+    expect(selected.ok ? '' : selected.error).toContain('could not be loaded: Core framework 6.12.3 is installed, but its runtime package is unavailable. Updating Core does not fix this')
+    // A long child process error stays one readable line.
+    const long = await start(broken({ capabilities: async () => { throw new Error('x'.repeat(900)) } }))
+    expect(long.ok ? '' : long.error).toMatch(/could not be loaded: x{299}… Updating/)
+    // A Core that loads without host tasks still asks for the update.
+    const old = await start(env({ capabilities: async () => ({ engineV2: 1, workflowDefinitions: 1 }), log }))
+    expect(old).toMatchObject({ ok: false, code: 'engine_unsupported', error: 'This Specrails Core cannot run host tasks; update Core.' })
+    expect(runs).toEqual([])
+
+    expect(await mobileTestOptions(c, broken())).toMatchObject({ ready: true, hostTasks: false, coreError: 'Programmatic agent runtime is unavailable. at load' })
+    expect(await mobileTestOptions(c, env({ capabilities: async () => ({ engineV2: 1 }) }))).toMatchObject({ hostTasks: false, coreError: null })
+    expect(await mobileTestOptions(c, env())).toMatchObject({ hostTasks: true, coreError: null })
+    // The form asks on every open: each reason is logged once.
+    expect(log.mock.calls.map(([line]) => line).filter((line) => line === '[tapflow] Core runtime could not be loaded: Programmatic agent runtime is unavailable. at load')).toHaveLength(1)
+    expect(log).toHaveBeenCalledTimes(3)
   })
 
   it('offers the checkout apps, the current branch, local branches and Tapflow devices', async () => {

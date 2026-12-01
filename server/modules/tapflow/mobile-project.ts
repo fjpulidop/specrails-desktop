@@ -6,6 +6,8 @@
  * arm64 `.apk`; never `.ipa` or `.aab`. It never builds; Specrails does, with the project's own tools.
  */
 
+import { conflictFirstSide, pbxprojConflictLines, readXcodeJsonProject, xcodeProjectProblem, type XcodeJsonProject } from './xcode-project'
+
 export type MobilePlatform = 'ios' | 'android'
 export type MobileStack = 'xcode' | 'gradle' | 'flutter' | 'react-native' | 'expo'
 
@@ -42,11 +44,96 @@ function dependsOn(pkg: ReturnType<typeof packageJson>, name: string): boolean {
   return Boolean(pkg && (pkg.dependencies?.[name] || pkg.devDependencies?.[name]))
 }
 
+const APP_TARGET = /com\.apple\.product-type\.application"?;/
+// Build settings that only an iOS (or iPadOS) target has. Modular projects often keep SDKROOT in `.xcconfig`
+// files, so the deployment target or the device family alone is enough.
+const IOS_SETTING = /SDKROOT = iphoneos;|IPHONEOS_DEPLOYMENT_TARGET = |TARGETED_DEVICE_FAMILY = |SUPPORTED_PLATFORMS = "[^"]*iphone/
+const IOS_XCCONFIG = /^\s*(SDKROOT\s*=\s*iphoneos|IPHONEOS_DEPLOYMENT_TARGET\s*=|TARGETED_DEVICE_FAMILY\s*=)/m
+
+/** The `.xcconfig` files a project's configurations are based on, relative to the repository root. */
+function xcconfigsOf(files: ProjectFiles, xcodeproj: string, paths: Iterable<string>): string[] {
+  const parent = xcodeproj.includes('/') ? xcodeproj.slice(0, xcodeproj.lastIndexOf('/')) : ''
+  const names = new Set<string>(paths)
+  const found: string[] = []
+  for (const name of names) {
+    // Paths in a project are usually relative to their group; the file's own name is tried under the
+    // project's folder and the usual config folders when the group path is not the folder's.
+    const base = name.split('/').pop()!
+    const candidates = [join(parent, name), join(parent, base), join(parent, 'Configurations', base), join(parent, 'Config', base), join(parent, 'Configs', base), join(parent, 'xcconfigs', base)]
+    const hit = candidates.find((candidate) => files.exists(candidate))
+    if (hit) found.push(hit)
+  }
+  return found
+}
+const iosXcconfig = (files: ProjectFiles, xcodeproj: string, paths: Iterable<string>) => xcconfigsOf(files, xcodeproj, paths).some((config) => IOS_XCCONFIG.test(files.read(config) ?? ''))
+
 /** An app target for iOS in an Xcode project (not a framework, not macOS-only). */
 function isIosAppProject(files: ProjectFiles, xcodeproj: string): boolean {
-  const pbx = files.read(join(xcodeproj, 'project.pbxproj'))
-  if (!pbx) return false
-  return /com\.apple\.product-type\.application"?;/.test(pbx) && /SDKROOT = iphoneos;/.test(pbx)
+  return iosAppProblem(files, xcodeproj) === null
+}
+
+const NO_APP_TARGET = (xcodeproj: string) => `${xcodeproj} has no application target (only frameworks, libraries or tests).`
+const MAC_APP = (xcodeproj: string) => `${xcodeproj} builds a macOS app, not an iOS one.`
+const NOT_IOS = (xcodeproj: string) => `${xcodeproj} has an application target, but no build setting says it is for iOS (SDKROOT = iphoneos).`
+
+/** Why an Xcode project is not an iOS app Specrails builds, or null when it is one. */
+function iosAppProblem(files: ProjectFiles, xcodeproj: string): string | null {
+  const pbxPath = join(xcodeproj, 'project.pbxproj')
+  const pbx = files.read(pbxPath)
+  if (pbx === null) {
+    if (files.exists(pbxPath)) return `${xcodeproj}/project.pbxproj could not be read.`
+    // Xcode 27 stores the project as JSON (`project.xcproj`) in place of the property list.
+    const jsonPath = join(xcodeproj, 'project.xcproj')
+    const json = files.read(jsonPath)
+    if (json !== null) {
+      // A conflicted file is not JSON: one side says what the project is, and the build names the conflict lines.
+      const conflicted = pbxprojConflictLines(json).length > 0
+      const project = readXcodeJsonProject(json) ?? (conflicted ? readXcodeJsonProject(conflictFirstSide(json)) : null)
+      if (!project && conflicted) return xcodeProjectProblem(jsonPath, json, null)
+      return jsonProjectProblem(files, xcodeproj, project)
+    }
+    return files.exists(jsonPath)
+      ? `${xcodeproj}/project.xcproj could not be read.`
+      : `${xcodeproj} has no project.pbxproj or project.xcproj (it has ${files.list(xcodeproj).join(', ') || 'nothing'}). Xcode cannot open it either: restore the file from git.`
+  }
+  if (!APP_TARGET.test(pbx)) return NO_APP_TARGET(xcodeproj)
+  if (IOS_SETTING.test(pbx)) return null
+  if (/SDKROOT = macosx;/.test(pbx) && !/SDKROOT = iphoneos;/.test(pbx)) return MAC_APP(xcodeproj)
+  const named = [...pbx.matchAll(/path = "?([^";]+\.xcconfig)"?;/g)].map((match) => match[1]!)
+  if (iosXcconfig(files, xcodeproj, named)) return null
+  return NOT_IOS(xcodeproj)
+}
+
+/** The same rules for a project stored as JSON: only the project's and the application targets' settings count. */
+function jsonProjectProblem(files: ProjectFiles, xcodeproj: string, project: XcodeJsonProject | null): string | null {
+  if (!project) return `${xcodeproj}/project.xcproj could not be read (it is not the JSON Xcode writes).`
+  const apps = project.targets.filter((target) => target.productType === 'application')
+  if (!apps.length) return NO_APP_TARGET(xcodeproj)
+  // A key can carry a condition (`SDKROOT[arch=arm64]`); a value is a string or a list of strings.
+  const settings = [project.buildSettings, ...apps.map((target) => target.buildSettings)]
+    .flatMap((group) => Object.entries(group).map(([key, value]) => [key.replace(/\[.*$/, ''), Array.isArray(value) ? value.join(' ') : String(value)] as const))
+  const sdk = settings.filter(([key]) => key === 'SDKROOT').map(([, value]) => value)
+  const ios = sdk.some((value) => value.startsWith('iphone'))
+    || settings.some(([key, value]) => key === 'IPHONEOS_DEPLOYMENT_TARGET' || key === 'TARGETED_DEVICE_FAMILY' || (key === 'SUPPORTED_PLATFORMS' && value.includes('iphone')))
+  if (ios) return null
+  if (sdk.some((value) => value.startsWith('macosx'))) return MAC_APP(xcodeproj)
+  if (iosXcconfig(files, xcodeproj, project.xcconfigs)) return null
+  return NOT_IOS(xcodeproj)
+}
+
+/**
+ * Why no iOS app was found, for the message that says so: the Xcode projects the repository has (root and one
+ * level down) and what each lacks. Null when there is no Xcode project at all.
+ */
+export function explainNoIosApp(files: ProjectFiles): string | null {
+  const problems: string[] = []
+  for (const dir of ['', ...files.list('').filter((name) => !SKIP.has(name) && !name.startsWith('.') && !name.includes('.'))]) {
+    for (const name of files.list(dir).filter((entry) => entry.endsWith('.xcodeproj'))) {
+      const problem = iosAppProblem(files, join(dir, name))
+      if (problem) problems.push(problem)
+    }
+  }
+  return problems.length ? problems.slice(0, 3).join(' ') : null
 }
 
 /** The Xcode container to build in `dir`: a workspace that is not the project's inner one, else the project. */
@@ -205,7 +292,7 @@ export const REACT_NATIVE_BUNDLE_INIT = `allprojects { project ->
 }
 `
 
-export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string; flavor?: string | null; gradleInit?: string } = {}): MobileBuildPlan {
+export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string; flavor?: string | null; gradleInit?: string | readonly string[] } = {}): MobileBuildPlan {
   if (app.platform === 'ios') {
     if (app.stack === 'flutter') {
       return { platform: 'ios', cwd: app.root, steps: [['flutter', 'build', 'ios', '--simulator', '--debug']], artifactDir: join(app.root, 'build/ios/iphonesimulator'), artifactExtension: '.app' }
@@ -233,7 +320,8 @@ export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPa
   const module = app.gradleModule ?? 'app'
   // One variant when it is known (an app with product flavors otherwise builds them all); the APK is searched
   // under outputs/apk. (Android Studio's `android.injected.build.abi` would put it under intermediates/.)
-  const steps: string[][] = [['./gradlew', ...(opts.gradleInit ? ['-I', opts.gradleInit] : []), assembleTask(module, opts.flavor)]]
+  const inits = typeof opts.gradleInit === 'string' ? [opts.gradleInit] : opts.gradleInit ?? []
+  const steps: string[][] = [['./gradlew', ...inits.flatMap((init) => ['-I', init]), assembleTask(module, opts.flavor)]]
   return { platform: 'android', cwd, steps, artifactDir: join(cwd, module, 'build/outputs/apk'), artifactExtension: '.apk' }
 }
 
@@ -303,7 +391,30 @@ export function pickDevice(devices: readonly TapflowDevice[], platform: MobilePl
  * fresh build's files carry `com.apple.provenance`) becomes a `._name` entry: the simulator then saw
  * `PlugIns/._Action Extension.appex` as a second, broken extension and refused to install the app (Blear).
  */
-export function simulatorAppZipArgs(appDir: string, zipFile: string): string[] {
-  // Stored, not deflated: the zip only travels to Tapflow on this Mac, and compressing a large app took seconds.
-  return ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--zlibCompressionLevel', '0', '--keepParent', appDir, zipFile]
+export function simulatorAppZipArgs(appDir: string, zipFile: string, level = 0): string[] {
+  // Stored (level 0) unless asked: the zip only travels to Tapflow on this Mac, and compressing a large app took
+  // seconds. An app too large for Tapflow's upload limit is compressed (`zipLevelFor`).
+  return ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--zlibCompressionLevel', String(level), '--keepParent', appDir, zipFile]
+}
+
+/**
+ * An app this large is compressed for the upload: stored, its zip is as large as the app, and Tapflow refuses a
+ * build over 500 MiB by default. 400 MiB leaves room for the zip's own overhead whatever limit the service has.
+ */
+export const STORED_ZIP_MAX_BYTES = 400 * 1024 * 1024
+/** Level 1: on a 525 MB Debug app, 259 MB in 6 s (level 6: 247 MB in 13 s). */
+export const zipLevelFor = (appBytes: number, storedMax = STORED_ZIP_MAX_BYTES): number => (appBytes >= storedMax ? 1 : 0)
+
+/** A size for a person: whole MB under 1 GB, else GB with one decimal. */
+export function formatBytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024)
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.max(1, Math.round(mb))} MB`
+}
+
+/** What to say when Tapflow refuses a build: for its size, the file's size and how to raise the limit. */
+export function buildRefusalMessage(fileName: string, bytes: number | null, status: number, error: string | null): string {
+  if (error && /size limit/i.test(error)) {
+    return `Tapflow refused the build: ${fileName} is ${bytes === null ? 'too large' : formatBytes(bytes)}, over Tapflow's upload limit. Turn Tapflow off and on in Plugins ▸ Tapflow (Specrails starts it with a 2 GB limit), or set TAPFLOW_MAX_BUILD_BYTES for a larger one.`
+  }
+  return `Tapflow refused the build (HTTP ${status}${error ? `: ${error}` : ''}).`
 }

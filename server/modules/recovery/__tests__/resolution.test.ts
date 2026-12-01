@@ -69,6 +69,9 @@ describe('resolution options from the AI analysis', () => {
     // An unknown cause is never continued on an AI's word.
     expect(resolutionKindsFor({ kind: 'unknown', confidence: 'low', remedies: ['open-logs', 'retry'] })).toEqual(['change-model', 'start-over'])
     expect(resolutionKindsFor(null)).toEqual(['change-model'])
+    // Something no model did (a file this Mac lacks): another model is never offered.
+    expect(resolutionKindsFor({ kind: 'blocked', confidence: 'high', remedies: ['continue', 'retry'] }, { modelFree: true })).toEqual(['continue-with-guidance', 'mark-human-check', 'start-over'])
+    expect(resolutionKindsFor(null, { modelFree: true })).toEqual([])
   })
 })
 

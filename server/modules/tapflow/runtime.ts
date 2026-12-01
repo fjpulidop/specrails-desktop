@@ -2,7 +2,8 @@
  * Composition of the Tapflow plugin for the server: real adapters bound to the app database, the
  * bundled Node, the terminal manager and the WS broadcast.
  */
-import type { DbInstance } from '../../db'
+import crypto from 'node:crypto'
+import { getProjectSettings, type DbInstance } from '../../db'
 import type { WsMessage } from '../../types'
 import { resolveBundledNodeExe } from '../../path-resolver'
 import { getTerminalManager } from '../terminals/runtime/terminal-manager'
@@ -13,7 +14,8 @@ import { createTapflowRelay } from './adapters/relay'
 import { createTapflowStore } from './adapters/store'
 import { createFootprintReader } from './adapters/footprint'
 import { createEmulatorPrewarm, createSimulatorPrewarm, createTapflowDelivery, createTapflowDeviceList, ensureSimulatorBooted, runningEmulators, type ChoosableDevice } from './adapters/delivery'
-import { createMobileBuilder } from './adapters/mobile-build'
+import { createMobileBuilder, projectFilesAt } from './adapters/mobile-build'
+import { createAndroidSigningService } from './adapters/android-signing-service'
 import { createMobileTestHandlers } from './adapters/mobile-handlers'
 import { createAppLogCapture, type AppLogCapture } from './adapters/app-log-capture'
 import { createAppLogsService, type AppLogsService } from './adapters/app-logs-service'
@@ -173,6 +175,8 @@ export const mobileOfferEnv: MobileOfferEnv = {
   // Followed in a mission's Processes only while Specrails runs the service (it writes this log).
   serviceLog: () => (currentStore?.read()?.installedVersion ? tapflowPaths().serviceLog : null),
   releaseDevice: (target, now) => (now ? tapflowDeviceWindows().shutdownNow(target) : tapflowDeviceWindows().release(target)),
+  signing: createAndroidSigningService({ files: projectFilesAt }),
+  gradleProperties: (targetPath) => createMobileBuilder().gradleProperties(targetPath),
 }
 
 let deviceWindowsInstance: ReturnType<typeof createDeviceWindows> | null = null
@@ -383,7 +387,12 @@ export function createMobileTestHandlersFor(db: DbInstance, onFinished?: (runId:
     appPerf: appPerf(),
     store: createMobileRunsStore(db),
     build: createMobileBuilder(),
-    deliver: createTapflowDelivery({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId) }),
+    gradleProperties: () => getProjectSettings(db).mobileGradleProperties,
+    deliver: createTapflowDelivery({
+      paths: tapflowPaths(), target: managedTarget, answering: managedAnswering, holdDevice: (deviceId) => tapflowDeviceWindows().hold(deviceId),
+      // The device's window in the app holds its only Tapflow session: the app closes it (the launched run opens it again).
+      ...(project ? { freeDevice: (deviceId: string) => project.broadcast({ type: 'mobile_test.device_busy', projectId: project.id, deviceId, holdId: crypto.randomUUID() } as never) } : {}),
+    }),
     prewarmIos: createSimulatorPrewarm({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering }),
     prewarmAndroid: createEmulatorPrewarm({ paths: tapflowPaths(), target: managedTarget, answering: managedAnswering }),
     onFinished,

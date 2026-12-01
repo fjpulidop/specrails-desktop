@@ -116,3 +116,8 @@ independent of manifest generation. Prefer a focused public subpath over an
 eager barrel that initializes all effectful adapters.
 
 Run `npx vitest run server/modules/project-settings` and any affected consumers.
+
+`mobileGradleProperties` (default `{ mode: 'auto' }`) is `{ mode: 'auto' | 'none' }` or `{ mode: 'file', file }`,
+validated by `parseMobileGradlePropertiesSetting` (`file`: a `.properties` path inside the repository, no `..`)
+and stored as JSON in `config.mobile_gradle_properties` only when not automatic. Test in Mobile Device reads it
+when it builds an Android Gradle app; see the [tapflow module](../tapflow/README.md).

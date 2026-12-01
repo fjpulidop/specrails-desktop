@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createInstallation, createInstallerTerminal, createTapflowService, LOOPBACK_PRELOAD, npmCliFor, tapflowPaths, tapflowToolsDir } from '../adapters/process'
+import { createInstallation, createInstallerTerminal, repairNativeModule, type RunCommand, createTapflowService, LOOPBACK_PRELOAD, npmCliFor, tapflowPaths, tapflowToolsDir } from '../adapters/process'
 import { createTapflowRelay, createTapflowSecrets } from '../adapters/relay'
 import { TAPFLOW_VERSION } from '../domain'
 import { createFootprintReader } from '../adapters/footprint'
@@ -69,6 +69,45 @@ describe('installation', () => {
     fs.mkdirSync(path.join(paths.toolsDir, 'secrets'), { recursive: true })
     await installation.remove()
     expect(fs.existsSync(paths.toolsDir)).toBe(false)
+  })
+})
+
+describe('native module repair', () => {
+  const nodeWithNpm = () => {
+    const root = tempDir()
+    fs.mkdirSync(path.join(root, 'bin'))
+    fs.writeFileSync(path.join(root, 'bin', 'node'), '')
+    fs.mkdirSync(path.join(root, 'lib', 'node_modules', 'npm', 'bin'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'), '')
+    return path.join(root, 'bin', 'node')
+  }
+  const MISMATCH = 'was compiled against a different Node.js version using NODE_MODULE_VERSION 141. This version of Node.js requires NODE_MODULE_VERSION 127.'
+
+  it('leaves a module that loads alone', async () => {
+    const calls: string[][] = []
+    const runImpl: RunCommand = async (_file, args) => { calls.push(args); return { code: 0, output: '' } }
+    expect(await repairNativeModule({ nodePath: nodeWithNpm(), toolsDir: '/t', runImpl })).toBeNull()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('rebuilds it with the Node that runs Tapflow first on PATH, then checks again', async () => {
+    const nodePath = nodeWithNpm()
+    let built = false
+    const calls: Array<{ args: string[]; path?: string }> = []
+    const runImpl: RunCommand = async (_file, args, opts) => {
+      calls.push({ args, path: opts.env?.PATH })
+      if (args[1] === 'rebuild') { built = true; return { code: 0, output: 'rebuilt' } }
+      return built ? { code: 0, output: '' } : { code: 1, output: MISMATCH }
+    }
+    expect(await repairNativeModule({ nodePath, toolsDir: '/t', runImpl })).toBeNull()
+    expect(calls.map((call) => call.args[1])).toEqual([expect.stringContaining('better-sqlite3'), 'rebuild', expect.stringContaining('better-sqlite3')])
+    expect(calls[1]!.args).toEqual([expect.stringMatching(/npm-cli\.js$/), 'rebuild', 'better-sqlite3', '--prefix', '/t', '--no-audit', '--no-fund'])
+    expect(calls[1]!.path!.split(':')[0]).toBe(path.dirname(nodePath))
+  })
+
+  it('says why when the rebuild fails', async () => {
+    const runImpl: RunCommand = async (_file, args) => (args[1] === 'rebuild' ? { code: 1, output: 'gyp ERR! stack Error: not found: make' } : { code: 1, output: MISMATCH })
+    expect(await repairNativeModule({ nodePath: nodeWithNpm(), toolsDir: '/t', runImpl })).toMatch(/could not be rebuilt.*not found: make/)
   })
 })
 

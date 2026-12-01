@@ -328,6 +328,10 @@
           "label": "エージェント環境",
           "keywords": "エージェント環境, env モード, 変数, シークレット, 分離"
         },
+        "gradleProperties": {
+          "label": "Gradle プロパティ（モバイルテスト）",
+          "keywords": "gradle, プロパティ, android, フレーバー, モバイルテスト, tapflow, ビルド"
+        },
         "projectBudget": {
           "label": "プロジェクトの1日の予算",
           "keywords": "予算, 1日, コスト, 支出, 上限, 一時停止, budget"

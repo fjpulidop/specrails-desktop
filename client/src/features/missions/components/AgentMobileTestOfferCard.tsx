@@ -19,6 +19,10 @@ import { openDeviceWindow } from '../lib/device-windows'
 import { APP_LOGS_EVENT, fetchAppLogSummary, type AppLogsEventDetail } from '../lib/mobile-app-logs'
 import { runAppTests } from '../lib/mobile-app-tests'
 import { MobileLiveReloadRows } from './MobileLiveReloadRows'
+import { MobileSigningHelp } from './MobileSigningHelp'
+import { MobileInstallConflictHelp } from './MobileInstallConflictHelp'
+import { MobileLockedDeviceHelp } from './MobileLockedDeviceHelp'
+import { parseRunInstallConflict, parseRunLockedDevice, parseRunSigning, type RunInstallConflict, type RunLockedDevice, type RunSigning } from '../lib/mobile-signing'
 
 const MobileAppLogsDialog = lazy(() =>
   import('./MobileAppLogsDialog').then((m) => ({ default: m.MobileAppLogsDialog })),
@@ -52,6 +56,12 @@ export interface MobileTestOfferRow {
   at: string | null
   /** The mission whose run this is (a run its agent started): its tests run in the same working copy. */
   conversationId: string | null
+  /** A failed build's missing signing file: the card offers to set it up or to use a temporary key. */
+  signing: RunSigning | null
+  /** A failed install's app in the way: the card offers to remove it and run again. */
+  installConflict: RunInstallConflict | null
+  /** A failed launch's locked device: the card offers to open it and to run again. */
+  lockedDevice: RunLockedDevice | null
 }
 
 /** A launch older than this (a reload, another device's session) never opens a window by itself. */
@@ -92,6 +102,9 @@ export function parseMobileTestOfferRow(content: string): MobileTestOfferRow | n
     autoOpen: o.autoOpen === true,
     at: typeof o.at === 'string' ? o.at : null,
     conversationId: typeof o.conversationId === 'string' ? o.conversationId : null,
+    signing: parseRunSigning(o.signing),
+    installConflict: parseRunInstallConflict(o.installConflict),
+    lockedDevice: parseRunLockedDevice(o.lockedDevice),
   }
 }
 
@@ -276,6 +289,12 @@ export function AgentMobileTestOfferCard({ row }: { row: MobileTestOfferRow }) {
               </button>
             )}
           </div>
+          {state === 'failed' && row.runId && row.signing && <MobileSigningHelp projectId={row.projectId} runId={row.runId} signing={row.signing} />}
+          {state === 'failed' && row.runId && row.installConflict && <MobileInstallConflictHelp projectId={row.projectId} runId={row.runId} conflict={row.installConflict} />}
+          {state === 'failed' && row.runId && row.lockedDevice && (
+            <MobileLockedDeviceHelp projectId={row.projectId} runId={row.runId} device={row.lockedDevice}
+              onOpen={(device) => void openDeviceWindow({ deviceId: device.id, sessionId: device.sessionId, buildId: device.buildId, platform: device.platform, name: device.name })} />
+          )}
           {state === 'launched' && row.runId && <MobileLiveReloadRows projectId={row.projectId} runId={row.runId} />}
         </div>
       </div>
