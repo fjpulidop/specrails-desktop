@@ -939,6 +939,24 @@ describe('AgentChatManager', () => {
     expect(users.map((m) => m.surface ?? null)).toEqual(['mcp', null])
   })
 
+  it('tells the agent the app language: the one sent, else the app setting, else nothing', async () => {
+    const prompts: string[] = []
+    vi.mocked(runAiCliInvocation).mockImplementation(async (hooks) => {
+      prompts.push(hooks.buildOpts.prompt)
+      return { code: 0, timedOut: false, spawnFailed: false, events: [], lastResultEvent: null, sessionId: null, stderrTail: '', child: null } as InvocationResult
+    })
+    const c = createAgentConversation(db, { provider: 'claude' })
+    await manager.sendMessage(c.id, 'hola', { language: 'es-ES' })
+    await manager.sendMessage(c.id, 'no language')
+    setDesktopSetting(db, 'ui_language', 'fr')
+    await manager.sendMessage(c.id, 'from the setting')
+    await manager.sendMessage(c.id, 'unsupported', { language: 'xx' })
+    expect(prompts[0]).toContain('App language: Spanish (es)')
+    expect(prompts[1]).not.toContain('App language')
+    expect(prompts[2]).toContain('App language: French (fr)')
+    expect(prompts[3]).toContain('App language: French (fr)')
+  })
+
   it('emits agent_error when the spawn fails', async () => {
     const c = createAgentConversation(db, { provider: 'claude' })
     vi.mocked(runAiCliInvocation).mockResolvedValue({

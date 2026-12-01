@@ -27,7 +27,7 @@ import { recordAgentInvocation, type AgentInvocationStatus, type AgentInvocation
 import { isMissionFailureTurnEnabled } from '../../../feature-flags'
 import type { RunFailureRow } from '../../../types'
 import { ensureAgentConversationCwd, ensureAgentCwd } from './agent-cwd-manager'
-import { buildOperatorSystemPrompt, providerLoadsOperatorCore } from './agent-operator-prompt'
+import { appLanguageNote, buildOperatorSystemPrompt, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
@@ -125,6 +125,8 @@ export interface AgentTurnOptions {
   deliveryMode?: 'queue' | 'steer'
   /** `mcp`: the person wrote from their own MCP client (the turn says so; no app buttons to point at). */
   surface?: 'mcp'
+  /** The app (or MCP session) language: the intent card is written in it. Falls back to the app's ui_language. */
+  language?: string
 }
 
 interface QueuedTurn {
@@ -955,7 +957,9 @@ export class AgentChatManager {
     const repoAccessNote = flowTurn ? '' : getAgentPublicGithubRepos(this._db)
       ? ' | Public GitHub repos: on'
       : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
-    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${repoAccessNote}${surfaceNote}`
+    // The intent card follows the app's language; spec content stays English.
+    const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
+    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${repoAccessNote}${languageNote}${surfaceNote}`
     const contextPrefix = conversation.pinned_project_id
       ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.]`
       : `[No project pinned (Home) | ${turnSettings}]`

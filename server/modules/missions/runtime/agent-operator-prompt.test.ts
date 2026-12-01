@@ -44,7 +44,7 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'setup and core updates': ['setup is quick-only', 'never suggest a CLI command to update Core', '`core_update_check`'],
     'support first': ['Support first', "`specrails_support(action:'triage')` first", 'never become specs unless the user pivots to product work', 'app-global specrails-core framework', 'not a core health signal', 'must not trigger `specrails_setup(install)`'],
     'intent gate': ['ONE fenced `intent-draft` JSON block', 'readings{restated, alternative, discriminator}', 'never how', 'genuinely DIFFERENT reading', 'The question ends the turn', '`commit_draft` refuses until an intent has been answered', 'one intent authorises ONE spec', 'never work around it', 'Only the USER waives the intent step, by sending #noframe', '#frame', 'never skip it because you feel certain', 'equal weight', 'never start an Intent session yourself'],
-    'spec drafts and persistence': ['ground it in the real codebase FIRST', 'ONE fenced `spec-draft` JSON block', 'title, description, labels, priority, acceptanceCriteria', 'no persisting call before that yes', 'no conversationId', 'never through create/generate', 'The Contract Layer is added by default: never ask about it', '`contractRefine: false`', 'Spec CONTENT is written in English'],
+    'spec drafts and persistence': ['ground it in the real codebase FIRST', 'ONE fenced `spec-draft` JSON block', 'title, description, labels, priority, acceptanceCriteria', 'no persisting call before that yes', 'no conversationId', 'never through create/generate', 'The Contract Layer is added by default: never ask about it', '`contractRefine: false`', 'intent-draft: the App language; spec content: English'],
     'decision guide': ['## Decision guide', 'diagnosis first, never a restart', '`Intent: offerable`', 'an addendum plus a normal launch', 'offer SMASH', 'offer a loop'],
     'reporting': ['Be concise', 'understanding the request comes before dispatch', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', '"Rail N" for railIndex N-1', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the diagnostic export'],
     'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'Never emit this block when you are not asking the user to choose'],
@@ -458,5 +458,14 @@ describe('the person\'s instructions and workspace plans', () => {
     const example = JSON.parse(text.split('```workspace-plan\n')[1].split('\n```')[0])
     expect(parseWorkspacePlan(example).ok).toBe(true)
     expect(detectProtocolShape(example)).toBe('workspace-plan')
+  })
+})
+
+describe('intent card language', () => {
+  it('the intent topic asks for the App language and an English copy on settled cards only', () => {
+    const text = flat(topic('intent-and-framing'))
+    for (const phrase of ["in the turn's `app language`", 'spec content stays english', 'a settled card (`"ready": true`) whose language is not english also carries `"english"`', 'never put it on an unsettled card']) {
+      expect(text, phrase).toContain(flat(phrase))
+    }
   })
 })

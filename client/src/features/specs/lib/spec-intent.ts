@@ -280,6 +280,9 @@ export interface IntentDraft {
    * repository the work belongs in, the agent's triage. Explore starts the
    * Intent there; absent, the app's default (`defaultFlowRepositoryId`). */
   repositoryId?: string
+  /** A settled card written in another language: the same title and intent in
+   * English. Specs, Intent sessions and intent.md keep this copy. */
+  english?: { title?: string; intent: SpecIntent }
 }
 
 /**
@@ -302,5 +305,16 @@ export function parseIntentDraft(value: unknown): IntentDraft | null {
   if (!restated || !alternative || !discriminator || restated === alternative) return null
   const title = cleanItem(raw.title, 200)
   const repositoryId = typeof raw.repositoryId === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(raw.repositoryId.trim()) ? raw.repositoryId.trim() : ''
-  return { ...(title ? { title } : {}), intent, readings: { restated, alternative, discriminator }, ready: raw.ready === true, ...(repositoryId ? { repositoryId } : {}) }
+  const ready = raw.ready === true
+  // Only a settled card carries the English copy (the one that becomes the spec's).
+  const englishRaw = ready && raw.english && typeof raw.english === 'object' && !Array.isArray(raw.english) ? raw.english as Record<string, unknown> : null
+  const englishIntent = englishRaw ? normalizeSpecIntent(englishRaw) : null
+  const englishTitle = englishRaw ? cleanItem(englishRaw.title, 200) : ''
+  const english = englishIntent ? { ...(englishTitle ? { title: englishTitle } : {}), intent: englishIntent } : null
+  return { ...(title ? { title } : {}), intent, readings: { restated, alternative, discriminator }, ready, ...(repositoryId ? { repositoryId } : {}), ...(english ? { english } : {}) }
+}
+
+/** The title and intent a spec keeps: the settled card's English copy when it has one. */
+export function specIntentOf(draft: IntentDraft): { title?: string; intent: SpecIntent } {
+  return draft.english ?? { ...(draft.title ? { title: draft.title } : {}), intent: draft.intent }
 }

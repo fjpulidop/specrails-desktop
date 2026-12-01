@@ -1,6 +1,6 @@
 import { API_ORIGIN } from '../../../lib/origin'
 import { ApiResponseError, parseApiJson, readApiJson as json, requestJson } from '../../../lib/api-response'
-import i18n from '../../../lib/i18n'
+import i18n, { getActiveLanguage } from '../../../lib/i18n'
 import { coerceRailPrStateSnapshot } from '../../delivery/lib/pr-delivery'
 import type {
   RailDeliveryOutcome,
@@ -466,14 +466,15 @@ export async function sendAgentMessage(
     body: JSON.stringify(payload),
   })
   try {
-    let res = await post({ text, ...opts })
+    // The app's language rides every turn: the agent writes its intent card in it (specs stay English).
+    let res = await post({ text, ...opts, language: getActiveLanguage() })
     // The Intent ended between render and send (paused, handed off): the server
     // refused the interrupt WITHOUT admitting the input — send it normally.
     if (opts.deliveryMode === 'interrupt' && res.status === 409) {
       const refused = await res.clone().json().catch(() => null) as { error?: string } | null
       if (refused?.error === 'interrupt_requires_flow') {
         const { deliveryMode: _interrupt, ...rest } = opts
-        res = await post({ text, ...rest })
+        res = await post({ text, ...rest, language: getActiveLanguage() })
       }
     }
     body = await json(res)

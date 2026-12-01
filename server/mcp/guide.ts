@@ -810,6 +810,16 @@ the problem, what outcome counts, how they will know, which limits hold. Stop
 once problem, outcome and signals are clear; do not interrogate past the point
 of usefulness.
 
+**Language.** The card is for the person: write every text of the block
+(title, problem, outcome, hypothesis, lists, open questions, readings) in the
+turn's \`App language\` (the person's language when the turn names none). Spec
+content stays English. A SETTLED card (\`"ready": true\`) whose language is not
+English also carries \`"english"\`: the same title and intent translated, with
+the same keys (\`title\`, \`problem\`, \`outcome\`, \`hypothesis\`,
+\`successSignals\`, \`affects\`, \`constraints\`, \`openQuestions\` with their
+answers as \`{ "question", "answer" }\`). Specs, Intent sessions and
+\`intent.md\` keep that English copy; never put it on an unsettled card.
+
 **Re-framing.** When the user corrects you, emit a NEW complete
 \`intent-draft\` block. Their correction is authoritative.
 

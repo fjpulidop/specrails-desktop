@@ -140,3 +140,27 @@ describe('parseIntentDraft', () => {
     expect(parseIntentDraft([])).toBeNull()
   })
 })
+
+describe('the English copy of a settled card', () => {
+  const card = {
+    title: 'Ajustes', problem: 'Nadie encuentra un ajuste.', outcome: 'Todo ajuste a dos pulsaciones.',
+    readings: { restated: 'Buscar ajustes', alternative: 'Reagrupar la página', discriminator: '¿Buscas o recorres?' },
+    english: { title: 'Settings', problem: 'Nobody finds a setting.', outcome: 'Any setting in two keystrokes.', openQuestions: [{ question: 'Projects too?', answer: 'Yes' }] },
+  }
+
+  it('is kept only on a settled card and becomes what the spec keeps', async () => {
+    const { parseIntentDraft, specIntentOf } = await import('./intent')
+    const open = parseIntentDraft(card)!
+    expect(open.english).toBeUndefined()
+    expect(specIntentOf(open)).toMatchObject({ title: 'Ajustes', intent: { problem: 'Nadie encuentra un ajuste.' } })
+    const settled = parseIntentDraft({ ...card, ready: true })!
+    expect(settled.english).toMatchObject({ title: 'Settings', intent: { problem: 'Nobody finds a setting.', openQuestions: [{ question: 'Projects too?', answer: 'Yes' }] } })
+    expect(specIntentOf(settled)).toBe(settled.english)
+  })
+
+  it('ignores an unusable copy', async () => {
+    const { parseIntentDraft } = await import('./intent')
+    expect(parseIntentDraft({ ...card, ready: true, english: { title: 'x' } })!.english).toBeUndefined()
+    expect(parseIntentDraft({ ...card, ready: true, english: 'nope' })!.english).toBeUndefined()
+  })
+})

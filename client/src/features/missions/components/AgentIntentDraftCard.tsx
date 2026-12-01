@@ -339,11 +339,13 @@ export function AgentIntentDraftCard({ draft, isLatest, isLatestSettledIntent, i
   // Delegate hides while the Explore entry card is open, and the whole choice
   // goes once the mission is in Intent (the spec then comes from the hand-off);
   // the seam's public props stay as declared in MissionExtensionsContext.
+  // The card shows the person's language; the Intent (its spec and intent.md) keeps the English copy.
   const exploreProps: MissionIntentExploreProps & { onExploreState?: (state: 'entry' | 'in-intent' | null) => void } = {
     projectId: projectId ?? null,
     conversationId: conversationId ?? '',
     intent,
     ...(draft.title ? { title: draft.title } : {}),
+    ...(draft.english ? { english: draft.english } : {}),
     ...(draft.repositoryId ? { repositoryId: draft.repositoryId } : {}),
     disabled: !!isStreaming,
     onExploreState: setExploreState,

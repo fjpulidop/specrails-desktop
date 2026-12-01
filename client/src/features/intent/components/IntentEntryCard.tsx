@@ -35,6 +35,8 @@ interface Props {
   ticketId?: number | null
   /** Start from the mission's settled intent (stored on the placeholder spec). */
   intent?: SpecIntent | null
+  /** The English copy of that intent and title (a card written in another language): what the Intent keeps. */
+  kept?: { title?: string; intent: SpecIntent } | null
   /** The spec's intent in one line (the problem), shown under an existing spec's title. */
   summary?: string | null
   /** Rendered inside another card (the intent card's Explore path): a section, not a nested card. */
@@ -89,7 +91,7 @@ export function focusFlowBarWhenShown(flowId: string, frames = FOCUS_FLOW_BAR_FR
   attempt(frames)
 }
 
-export function IntentEntryCard({ idea, title, repositoryId: suggestedRepositoryId = null, ticketId = null, intent = null, summary = null, embedded = false, headless = false, projectId, conversationId, provider, blockedByOpenFlow = false, openFlowId = null, start, onStarted, onCancel }: Props) {
+export function IntentEntryCard({ idea, title, repositoryId: suggestedRepositoryId = null, ticketId = null, intent = null, kept = null, summary = null, embedded = false, headless = false, projectId, conversationId, provider, blockedByOpenFlow = false, openFlowId = null, start, onStarted, onCancel }: Props) {
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
   const titleId = `flow-entry-title-${useId().replace(/:/g, '')}`
@@ -163,7 +165,8 @@ export function IntentEntryCard({ idea, title, repositoryId: suggestedRepository
     try {
       const flow = start
         ? await start({ repositoryId: targetRepositoryId })
-        : await ctx.start(projectId, conversationId!, idea, title, targetRepositoryId, ticketId, intent)
+        // The card shows the person's language; the Intent keeps the English copy when there is one.
+        : await ctx.start(projectId, conversationId!, kept ? kept.intent.problem : idea, kept ? (kept.title ?? title) : title, targetRepositoryId, ticketId, kept ? kept.intent : intent)
       onStarted(flow)
     } catch (err) {
       if (err instanceof IntentApiError && err.code === 'feature_unavailable') ctx.loadAvailability(projectId, true)

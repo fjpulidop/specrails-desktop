@@ -233,6 +233,8 @@ export interface MissionIntentExploreProps {
   intent: SpecIntent
   /** The spec title the agent proposed, when any. */
   title?: string
+  /** A card written in another language: the English title and intent the Intent keeps (its spec, intent.md). */
+  english?: { title?: string; intent: SpecIntent }
   /** The repository the agent placed the work in (several Git repositories), when any. */
   repositoryId?: string
   /** A turn is in flight or the card is not the newest one. */

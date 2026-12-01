@@ -354,4 +354,15 @@ describe('intent-draft framing', () => {
     expect(answeredSpecIntent(db, conversationId)?.constraints).toEqual(['No new settings page'])
     db.close()
   })
+
+  it('a settled card in another language hands the spec its English copy', () => {
+    const db = initDesktopDb(':memory:')
+    const conversationId = createAgentConversation(db, {}).id
+    const spanish = { ...intentDraft, title: 'Ajustes localizables', problem: 'Nadie encuentra un ajuste que cambió la semana pasada.', outcome: 'Cualquier ajuste está a dos pulsaciones.', ready: true,
+      english: { title: 'Findable settings', problem: intentDraft.problem, outcome: intentDraft.outcome, successSignals: intentDraft.successSignals, affects: intentDraft.affects, constraints: intentDraft.constraints, openQuestions: [] } }
+    addAgentMessage(db, { conversationId, role: 'assistant', content: intentFenced(spanish) })
+    addAgentMessage(db, { conversationId, role: 'user', content: 'Delegar' })
+    expect(answeredSpecIntent(db, conversationId)).toMatchObject({ problem: intentDraft.problem, outcome: intentDraft.outcome })
+    db.close()
+  })
 })

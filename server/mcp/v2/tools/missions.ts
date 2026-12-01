@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { specIntentOf } from '../../../modules/specs/domain/intent'
 import { asRecord, clip } from '../core/text'
 import { launchForecast, scaledCost, turnCostFromLedger } from '../core/forecast'
 import path from 'path'
@@ -589,7 +590,9 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
     const message = read.messages.find((item) => item.id === card.messageId)
     const draft = message ? intentDraftOf(message.content) : null
     if (!draft?.ready) throw new V2ToolError('conflict', ctx.v2.t('missions.error.card_unreadable', { card: card.id }))
-    const flow = record(record(await apiCall(ctx, 'POST', flowBase(project), { conversationId: id, idea: draft.intent.problem, intent: draft.intent, ...(draft.title ? { title: draft.title } : {}) })).flow) as unknown as IntentSession
+    // The Intent (its spec and intent.md) keeps the English copy of a card written in another language.
+    const kept = specIntentOf(draft)
+    const flow = record(record(await apiCall(ctx, 'POST', flowBase(project), { conversationId: id, idea: kept.intent.problem, intent: kept.intent, ...(kept.title ? { title: kept.title } : {}) })).flow) as unknown as IntentSession
     return intentResult(ctx, { row: project, flowId: flow.id, ref: intentRef(project, flow.id), flow }, flow, 'missions.summary.intent_started')
   }
   if (card.kind === 'options' || card.kind === 'intent-draft') {
@@ -727,6 +730,8 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
     text, queueId, ...(deliveryMode ? { deliveryMode } : {}), ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}),
     // The person writes from their own client: the turn tells the agent, so it names MCP actions, never app buttons.
     ...(ctx.firstPartyAgent ? {} : { surface: 'mcp' }),
+    // The session language (or the app's): the mission writes its intent card in it.
+    language: ctx.v2.lang,
   })), { waitMs: waitMsOf(args), queueId, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] })
   return turnResult(ctx, id, ref, response, settled, { queueId })
 }

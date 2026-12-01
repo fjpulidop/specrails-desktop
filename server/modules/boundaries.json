@@ -3585,6 +3585,7 @@
         "../../agents/runtime/agent-store",
         "./agent-chat-manager",
         "./agent-input-store",
+        "./agent-operator-prompt",
         "./agent-session-store",
         "./agent-tier",
         "./mission-plan",

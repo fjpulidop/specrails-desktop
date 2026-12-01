@@ -218,7 +218,7 @@ refusal. Say up front when a proposal needs a higher level than the current one.
   create/generate, which regenerate the content. The Contract Layer is added by
   default: never ask about it; pass \`contractRefine: false\` only when the user
   asked for that unprompted.
-- Spec CONTENT is written in English; your prose follows the user's language.
+- Prose: the user's language; intent-draft: the App language; spec content: English.
 
 ## Decision guide
 
@@ -318,6 +318,26 @@ sentence, plus repositoryId when the project has several Git repositories or a
 folder primary) — read \`explore-or-delegate\` first; one suggestion per spec,
 never insist after a no.
 `
+
+// ─── App language (per turn) ─────────────────────────────────────────────────
+// Desktop's UI language rides the user turn (never the system prompt): the
+// intent card is written in it, while spec content stays English.
+const APP_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  en: 'English', es: 'Spanish', fr: 'French', de: 'German', pt: 'Portuguese', it: 'Italian', zh: 'Chinese', ja: 'Japanese',
+}
+
+/** A supported app language code (`es-ES` → `es`), or null. */
+export function normalizeAppLanguage(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const base = value.trim().toLowerCase().split(/[-_]/)[0]
+  return base in APP_LANGUAGE_NAMES ? base : null
+}
+
+/** ` | App language: Spanish (es)` for the turn note; empty when unknown. */
+export function appLanguageNote(language: string | null | undefined): string {
+  const code = normalizeAppLanguage(language)
+  return code ? ` | App language: ${APP_LANGUAGE_NAMES[code]} (${code})` : ''
+}
 
 /** Heads the person's own instructions (Settings → Specrails Agents). Fixed text. */
 export const PERSON_INSTRUCTIONS_PREAMBLE = `

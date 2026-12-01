@@ -915,3 +915,11 @@ describe('specrails_missions: workspace plans', () => {
     expect(messages.map((m: Row) => m.role)).toEqual(['assistant'])
   })
 })
+
+describe('specrails_missions: app language', () => {
+  it('sends the session language with every turn', async () => {
+    const id = mission()
+    await missions({ action: 'send', ref: `mission:${id}`, message: 'hola', lang: 'es', options: { waitMs: 1000 } })
+    expect(sent.at(-1)?.options).toMatchObject({ language: 'es' })
+  })
+})
