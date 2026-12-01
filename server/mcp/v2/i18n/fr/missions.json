@@ -170,5 +170,7 @@
   "reply.workspace_spec": "Ajouté à la spec #{{id}}.",
   "opening.workspace": "Quel objectif veux-tu atteindre ? Quelle est ta mission du jour ? Raconte-moi l'idée : je trouve les dépôts qui y correspondent et je te crée un projet. Et si tu préfères un projet entièrement nouveau, demande-le-moi : je le créerai et l'ajouterai à Specrails pour toi.",
   "choice.workspace_approve": "Clone ou crée les dépôts et prépare le projet.",
-  "summary.created_opening": "{{mission}} créée avec l'invitation de l'agent (data.ask) : montrez-la telle quelle à la personne, puis envoyez sa réponse avec send."
+  "summary.created_opening": "{{mission}} créée avec l'invitation de l'agent (data.ask) : montrez-la telle quelle à la personne, puis envoyez sa réponse avec send.",
+  "reply.prepare_workspace": "Avant d'explorer, prépare le projet pour cet intent : propose son espace de travail (le projet et ses dépôts).",
+  "next.prepare_workspace": "La mission propose son espace de travail ; approuver cette carte la rattache au projet."
 }

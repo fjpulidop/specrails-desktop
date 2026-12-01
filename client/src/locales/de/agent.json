@@ -595,7 +595,8 @@
     "yourAnswer": "Deine Antwort",
     "clearAnswers": "Leeren",
     "sendAnswers_one": "Antwort senden",
-    "sendAnswers_other": "{{count}} Antworten senden"
+    "sendAnswers_other": "{{count}} Antworten senden",
+    "prepareWorkspaceReply": "Bevor wir erkunden: Richte das Projekt für diesen Intent ein und schlage seinen Arbeitsbereich vor (das Projekt und seine Repositorys)."
   },
   "problemFrame": {
     "heading": "Rahmen",
@@ -1134,7 +1135,9 @@
         "open": "Diese Mission hat bereits einen Intent.",
         "missing": "Intent braucht einen neueren Specrails Core:",
         "unavailable": "Intent ist gerade nicht verfügbar.",
-        "goToFlow": "Zu diesem Intent"
+        "goToFlow": "Zu diesem Intent",
+        "prepareWorkspace": "Den Agenten das Projekt einrichten lassen",
+        "prepareWorkspaceHint": "Er schlägt das Projekt und seine Repositorys vor; nach deiner Freigabe kannst du erkunden."
       },
       "cancel": "Abbrechen",
       "start": "Erkundung starten",

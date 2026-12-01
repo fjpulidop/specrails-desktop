@@ -446,7 +446,7 @@ describe('the person\'s instructions and workspace plans', () => {
   })
 
   it('teaches the workspace plan in the core and details it in a topic', async () => {
-    for (const phrase of ['Code out of reach', '`workspace-setup`', 'ONE `workspace-plan` card', 'never invent repository URLs or clone/register them with other tools']) {
+    for (const phrase of ['Code out of reach', '`workspace-setup`', 'ONE `workspace-plan` card (Home: WITH the settled intent)', 'never invent repo URLs or clone otherwise']) {
       expect(coreHas(phrase), phrase).toBe(true)
     }
     const text = topic('workspace-setup')

@@ -82,3 +82,18 @@ Every part of this capability SHALL be usable from an MCP client (Claude CLI, Co
 #### Scenario: New repository from an MCP client
 - **WHEN** an MCP client calls `specrails_projects(create_repository)` with a name
 - **THEN** an empty repository is created in the clone folder and registered as a project
+
+### Requirement: In Home, the workspace comes with the settled intent
+In a mission with no project, the operator SHALL emit the workspace plan in the same turn as the settled intent, because both Explore and Delegate need a project. When Explore is chosen without a project, the app and MCP SHALL offer to ask the agent for the workspace instead of a dead end.
+
+#### Scenario: Settled intent in Home
+- **WHEN** the person settles an intent in a Home mission and wants a new project
+- **THEN** the same agent turn carries the settled intent card and the workspace plan
+
+#### Scenario: Explore without a project
+- **WHEN** the person opens Explore on a settled card in a mission with no project
+- **THEN** the confirmation explains that a project is needed and offers to ask the agent to set it up; choosing it sends that request as the person's reply
+
+#### Scenario: Explore without a project over MCP
+- **WHEN** an MCP client decides explore on a card of a mission with no project
+- **THEN** the error names the next call: a message asking the mission to propose its workspace

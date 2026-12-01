@@ -595,7 +595,8 @@
     "yourAnswer": "あなたの回答",
     "clearAnswers": "クリア",
     "sendAnswers_one": "回答を送信",
-    "sendAnswers_other": "{{count}} 件の回答を送信"
+    "sendAnswers_other": "{{count}} 件の回答を送信",
+    "prepareWorkspaceReply": "探索の前に、この intent のプロジェクトを準備してください。ワークスペース (プロジェクトとリポジトリ) を提案してください。"
   },
   "problemFrame": {
     "heading": "認識の整理",
@@ -1134,7 +1135,9 @@
         "open": "このミッションにはすでに Intent があります。",
         "missing": "Intent には新しい Specrails Core が必要です:",
         "unavailable": "現在 Intent は利用できません。",
-        "goToFlow": "その Intent へ移動"
+        "goToFlow": "その Intent へ移動",
+        "prepareWorkspace": "エージェントにプロジェクトの準備を依頼",
+        "prepareWorkspaceHint": "プロジェクトとリポジトリを提案します。承認すると探索できます。"
       },
       "cancel": "キャンセル",
       "start": "探索を始める",

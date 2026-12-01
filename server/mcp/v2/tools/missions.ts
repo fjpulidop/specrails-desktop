@@ -582,7 +582,13 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
   refuseSelf(ctx, id)
   const decision = String(args.decision)
   const done = (key: string, data: Row, refs: Record<string, Ref> = {}) => result({ mission: ref, card: card.id, decision, ...data }, { summary: ctx.v2.t(key, { card: card.id, mission: ref }), refs: { mission: ref, ...refs } })
-  const needRow = () => { if (!row) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.no_pin', { mission: ref })); return row }
+  const needRow = () => {
+    if (row) return row
+    // Home: the way out is the mission's own workspace plan (it creates or picks the project and pins the mission).
+    throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.no_pin', { mission: ref }), {
+      next: [{ tool: 'specrails_missions', args: { action: 'send', ref, message: ctx.v2.t('missions.reply.prepare_workspace') }, why: ctx.v2.t('missions.next.prepare_workspace') }],
+    })
+  }
 
   if (card.kind === 'intent-draft' && decision === 'explore') {
     // The card's Explore: an Intent session from this intent (its placeholder spec carries it), as the app starts it.

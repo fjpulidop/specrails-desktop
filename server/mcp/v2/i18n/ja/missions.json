@@ -170,5 +170,7 @@
   "reply.workspace_spec": "スペック #{{id}} に追加しました。",
   "opening.workspace": "どんな目標を達成したいですか？今日のミッションは何ですか？アイデアを教えてください。合うリポジトリを探してプロジェクトを作成します。まったく新しいプロジェクトにしたい場合も、言ってくれれば作成して Specrails に追加します。",
   "choice.workspace_approve": "リポジトリをクローンまたは作成し、プロジェクトを準備します。",
-  "summary.created_opening": "{{mission}} をエージェントの案内付きで作成しました (data.ask): そのままユーザーに見せ、回答を send で送ってください。"
+  "summary.created_opening": "{{mission}} をエージェントの案内付きで作成しました (data.ask): そのままユーザーに見せ、回答を send で送ってください。",
+  "reply.prepare_workspace": "探索の前に、この intent のプロジェクトを準備してください。ワークスペース (プロジェクトとリポジトリ) を提案してください。",
+  "next.prepare_workspace": "ミッションがワークスペースを提案します。そのカードを承認するとプロジェクトに固定されます。"
 }

@@ -595,7 +595,8 @@
     "yourAnswer": "Your answer",
     "clearAnswers": "Clear",
     "sendAnswers_one": "Send answer",
-    "sendAnswers_other": "Send {{count}} answers"
+    "sendAnswers_other": "Send {{count}} answers",
+    "prepareWorkspaceReply": "Before exploring, set up the project for this intent: propose its workspace (the project and its repositories)."
   },
   "problemFrame": {
     "heading": "Framing",
@@ -1134,7 +1135,9 @@
         "open": "This mission already has an Intent.",
         "missing": "Intent needs a newer Specrails Core:",
         "unavailable": "Intent is not available right now.",
-        "goToFlow": "Go to that Intent"
+        "goToFlow": "Go to that Intent",
+        "prepareWorkspace": "Ask the agent to set up the project",
+        "prepareWorkspaceHint": "It proposes the project and its repositories; once you approve them, you can explore."
       },
       "cancel": "Cancel",
       "start": "Start exploring",

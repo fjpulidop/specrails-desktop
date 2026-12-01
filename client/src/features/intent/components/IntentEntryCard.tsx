@@ -37,6 +37,8 @@ interface Props {
   intent?: SpecIntent | null
   /** The English copy of that intent and title (a card written in another language): what the Intent keeps. */
   kept?: { title?: string; intent: SpecIntent } | null
+  /** No project yet (a Home mission): asks the agent to propose the workspace instead of a dead end. */
+  onPrepareWorkspace?: () => void
   /** The spec's intent in one line (the problem), shown under an existing spec's title. */
   summary?: string | null
   /** Rendered inside another card (the intent card's Explore path): a section, not a nested card. */
@@ -91,7 +93,7 @@ export function focusFlowBarWhenShown(flowId: string, frames = FOCUS_FLOW_BAR_FR
   attempt(frames)
 }
 
-export function IntentEntryCard({ idea, title, repositoryId: suggestedRepositoryId = null, ticketId = null, intent = null, kept = null, summary = null, embedded = false, headless = false, projectId, conversationId, provider, blockedByOpenFlow = false, openFlowId = null, start, onStarted, onCancel }: Props) {
+export function IntentEntryCard({ idea, title, repositoryId: suggestedRepositoryId = null, ticketId = null, intent = null, kept = null, onPrepareWorkspace, summary = null, embedded = false, headless = false, projectId, conversationId, provider, blockedByOpenFlow = false, openFlowId = null, start, onStarted, onCancel }: Props) {
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
   const titleId = `flow-entry-title-${useId().replace(/:/g, '')}`
@@ -268,6 +270,16 @@ export function IntentEntryCard({ idea, title, repositoryId: suggestedRepository
         {blockReason && (
           <div role="note" data-testid="flow-entry-blocked" className="rounded-lg border border-accent-warning/35 bg-accent-warning/10 px-2.5 py-2 text-body text-accent-warning">
             <p id={blockReasonId} className="flex items-center gap-1.5 font-medium"><RunStateGlyph state="blocked" size="sm" />{blockReason}</p>
+            {!projectId && onPrepareWorkspace && (
+              <div className="mt-1.5 space-y-1.5 pl-5">
+                <p className="text-label font-normal text-muted-foreground">{t('flow.entry.blocked.prepareWorkspaceHint')}</p>
+                <button type="button" data-agent-interactive data-testid="flow-entry-prepare-workspace" onClick={onPrepareWorkspace}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-accent-warning/40 bg-background/40 px-2.5 py-1 text-label font-medium text-foreground transition-colors hover:bg-accent-warning/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-intent/50">
+                  <FolderGit2 className="h-3.5 w-3.5" aria-hidden />
+                  {t('flow.entry.blocked.prepareWorkspace')}
+                </button>
+              </div>
+            )}
             {blockedByOpenFlow && openFlowId && (
               <button type="button" data-agent-interactive data-testid="flow-entry-open-flow" onClick={() => focusFlowBar(openFlowId)}
                 className="mt-1 inline-flex items-center gap-1 rounded pl-5 text-label text-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-intent/50">

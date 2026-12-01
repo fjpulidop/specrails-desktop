@@ -170,5 +170,7 @@
   "reply.workspace_spec": "Added to spec #{{id}}.",
   "opening.workspace": "What do you want to achieve? What's your mission for today? Tell me the idea and I'll find the repositories that fit it and create a project for you. And if you'd rather start a brand-new project, just ask: I'll create it and add it to Specrails for you.",
   "choice.workspace_approve": "Clones or creates the repositories and sets the project up.",
-  "summary.created_opening": "{{mission}} created with the agent's invitation (data.ask): show it to the person as it is, then send their answer with send."
+  "summary.created_opening": "{{mission}} created with the agent's invitation (data.ask): show it to the person as it is, then send their answer with send.",
+  "reply.prepare_workspace": "Before exploring, set up the project for this intent: propose its workspace (the project and its repositories).",
+  "next.prepare_workspace": "The mission proposes its workspace; approving that card pins it."
 }

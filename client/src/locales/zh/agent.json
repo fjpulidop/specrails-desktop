@@ -595,7 +595,8 @@
     "yourAnswer": "你的回答",
     "clearAnswers": "清除",
     "sendAnswers_one": "发送回答",
-    "sendAnswers_other": "发送 {{count}} 个回答"
+    "sendAnswers_other": "发送 {{count}} 个回答",
+    "prepareWorkspaceReply": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。"
   },
   "problemFrame": {
     "heading": "理解框架",
@@ -1134,7 +1135,9 @@
         "open": "此任务已有一个 Intent。",
         "missing": "Intent 需要更新版本的 Specrails Core：",
         "unavailable": "Intent 目前不可用。",
-        "goToFlow": "前往该 Intent"
+        "goToFlow": "前往该 Intent",
+        "prepareWorkspace": "请代理准备项目",
+        "prepareWorkspaceHint": "它会提议项目及其仓库；你批准后即可探索。"
       },
       "cancel": "取消",
       "start": "开始探索",

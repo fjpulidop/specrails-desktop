@@ -170,5 +170,7 @@
   "reply.workspace_spec": "已添加到规格 #{{id}}。",
   "opening.workspace": "你想实现什么目标？今天的任务是什么？告诉我你的想法，我会找到合适的仓库并为你创建项目。如果你想要一个全新的项目，也尽管说：我会创建它并替你添加到 Specrails。",
   "choice.workspace_approve": "克隆或创建仓库并准备项目。",
-  "summary.created_opening": "已创建 {{mission}}，附带代理的邀请（data.ask）：原样展示给用户，然后用 send 发送其回答。"
+  "summary.created_opening": "已创建 {{mission}}，附带代理的邀请（data.ask）：原样展示给用户，然后用 send 发送其回答。",
+  "reply.prepare_workspace": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。",
+  "next.prepare_workspace": "任务会提议它的工作区；批准该卡片后即固定到该项目。"
 }

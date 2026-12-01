@@ -170,5 +170,7 @@
   "reply.workspace_spec": "Adicionado à spec #{{id}}.",
   "opening.workspace": "Que objetivo queres alcançar? Qual é a tua missão para hoje? Conta-me a ideia: procuro os repositórios que se encaixam nela e crio-te um projeto. E se preferires um projeto completamente novo, pede-mo: crio-o e adiciono-o ao Specrails por ti.",
   "choice.workspace_approve": "Clona ou cria os repositórios e prepara o projeto.",
-  "summary.created_opening": "{{mission}} criada com o convite do agente (data.ask): mostre-o à pessoa tal como está e envie a resposta com send."
+  "summary.created_opening": "{{mission}} criada com o convite do agente (data.ask): mostre-o à pessoa tal como está e envie a resposta com send.",
+  "reply.prepare_workspace": "Antes de explorar, prepara o projeto para este intent: propõe o seu espaço de trabalho (o projeto e os seus repositórios).",
+  "next.prepare_workspace": "A missão propõe o seu espaço de trabalho; aprovar esse cartão fixa-a ao projeto."
 }

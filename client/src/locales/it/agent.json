@@ -595,7 +595,8 @@
     "yourAnswer": "La tua risposta",
     "clearAnswers": "Cancella",
     "sendAnswers_one": "Invia la risposta",
-    "sendAnswers_other": "Invia {{count}} risposte"
+    "sendAnswers_other": "Invia {{count}} risposte",
+    "prepareWorkspaceReply": "Prima di esplorare, prepara il progetto per questo intent: proponi il suo spazio di lavoro (il progetto e i suoi repository)."
   },
   "problemFrame": {
     "heading": "Inquadramento",
@@ -1134,7 +1135,9 @@
         "open": "Questa missione ha già un Intent.",
         "missing": "Intent richiede uno Specrails Core più recente:",
         "unavailable": "Intent non è disponibile al momento.",
-        "goToFlow": "Vai a quell’Intent"
+        "goToFlow": "Vai a quell’Intent",
+        "prepareWorkspace": "Chiedi all'agente di preparare il progetto",
+        "prepareWorkspaceHint": "Ti proporrà il progetto e i suoi repository; quando li approvi, potrai esplorare."
       },
       "cancel": "Annulla",
       "start": "Inizia a esplorare",

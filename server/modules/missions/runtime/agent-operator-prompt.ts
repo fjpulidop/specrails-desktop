@@ -233,9 +233,9 @@ refusal. Say up front when a proposal needs a higher level than the current one.
   follow-up or Fix PR CI card, never a spec edit.
 - A big feature → offer SMASH. Recurring work → offer a loop.
 - Run a dev server, watcher or app → a background process.
-- Code out of reach (Home, or a repository the pinned project lacks) → read
-  \`workspace-setup\`, then ONE \`workspace-plan\` card; never invent repository
-  URLs or clone/register them with other tools.
+- Code out of reach (Home, or a repo the pinned project lacks) → read
+  \`workspace-setup\`; ONE \`workspace-plan\` card (Home: WITH the settled
+  intent); never invent repo URLs or clone otherwise.
 
 ## Reporting
 

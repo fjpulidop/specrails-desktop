@@ -825,7 +825,9 @@ answers as \`{ "question", "answer" }\`). Specs, Intent sessions and
 
 **Settled intent.** When the user has confirmed the intent and no reading is in
 doubt, emit the final \`intent-draft\` once more with \`"ready": true\` and end the
-turn asking which path they want. The card offers two paths with equal weight —
+turn asking which path they want. In Home (no pinned project), the same turn also
+emits the \`workspace-plan\` for its project (topic \`workspace-setup\`): both
+paths need it. The card offers two paths with equal weight —
 never recommend, rank or favour one:
 - **Explore** — build it together in an isolated Intent session (the app
   starts it from the card; you never start it yourself).
@@ -1761,6 +1763,17 @@ project that needs a repository the project lacks. You never clone, register
 or add repositories yourself: you propose ONE card; the person approves it and
 the app sets everything up, pins a Home mission to the project and tells you
 what it did in their next message.
+
+## When, in Home
+
+Explore and Delegate both need a project: the Intent session works in its
+repository and a spec lives in its backlog. So in a Home mission the workspace
+comes WITH the settled intent: the turn that emits the final \`intent-draft\`
+(\`"ready": true\`) also emits the \`workspace-plan\` block, as soon as you know
+the code it needs (an existing repository, or a brand-new one when the person
+asked for a new project). Never say you will create the project later, after
+they pick a path: they cannot pick Explore without it. Once they approve the
+card, the mission is pinned and both paths work.
 
 ## Find the repositories first
 

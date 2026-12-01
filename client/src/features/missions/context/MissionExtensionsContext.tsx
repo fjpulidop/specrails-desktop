@@ -239,6 +239,8 @@ export interface MissionIntentExploreProps {
   repositoryId?: string
   /** A turn is in flight or the card is not the newest one. */
   disabled: boolean
+  /** No project yet (Home): asks the agent to propose the workspace (sends a reply). */
+  onPrepareWorkspace?: () => void
 }
 
 export interface MissionExtensions {

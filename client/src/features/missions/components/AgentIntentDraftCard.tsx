@@ -346,6 +346,8 @@ export function AgentIntentDraftCard({ draft, isLatest, isLatestSettledIntent, i
     intent,
     ...(draft.title ? { title: draft.title } : {}),
     ...(draft.english ? { english: draft.english } : {}),
+    // Home: Explore needs a project; the agent proposes its workspace on request.
+    ...(!projectId && onSelect ? { onPrepareWorkspace: () => onSelect(t('intentDraft.prepareWorkspaceReply')) } : {}),
     ...(draft.repositoryId ? { repositoryId: draft.repositoryId } : {}),
     disabled: !!isStreaming,
     onExploreState: setExploreState,
