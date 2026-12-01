@@ -23,6 +23,7 @@ it('[spec:mission-workspace-plan] opens a Home mission with the agent\'s invitat
   expect(res.body.conversation.pinned_project_id).toBeNull()
   const messages = listAgentMessages(db, res.body.conversation.id)
   expect(messages.map((message) => [message.role, message.content])).toEqual([['assistant', 'What do you want to achieve?']])
+  expect(messages[0].context_refs).toEqual([{ kind: 'mission-opening', id: 'workspace', label: '', token: '' }])
 })
 
 it.each([

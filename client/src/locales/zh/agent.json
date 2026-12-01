@@ -2122,5 +2122,28 @@
   "workspaceMission": {
     "opening": "你想实现什么目标？今天的任务是什么？告诉我你的想法，我会找到合适的仓库并为你创建项目。如果你想要一个全新的项目，也尽管说：我会创建它并替你添加到 Specrails。",
     "startFailed": "无法启动任务"
+  },
+  "missionOpening": {
+    "listening": "我在听",
+    "started": "任务已开始",
+    "title": "今天的任务是什么？",
+    "lead": "告诉我你的想法或想实现的目标。我会找到合适的仓库，并为你准备好项目。",
+    "stepsLabel": "接下来会发生什么",
+    "steps": {
+      "find": {
+        "title": "查找代码",
+        "hint": "在你的 Specrails 项目、GitHub 或你告诉我的地方。"
+      },
+      "repositories": {
+        "title": "准备仓库",
+        "hint": "克隆、复用或从零创建。"
+      },
+      "project": {
+        "title": "开始工作",
+        "hint": "项目在 Specrails 中就绪，我们在这里继续。"
+      }
+    },
+    "newProject": "想要一个全新的项目？尽管说：我会创建它并替你添加到 Specrails。",
+    "prompt": "在下方写下你的想法"
   }
 }

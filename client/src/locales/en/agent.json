@@ -2122,5 +2122,28 @@
   "workspaceMission": {
     "opening": "What do you want to achieve? What's your mission for today? Tell me the idea and I'll find the repositories that fit it and create a project for you. And if you'd rather start a brand-new project, just ask: I'll create it and add it to Specrails for you.",
     "startFailed": "Could not start the mission"
+  },
+  "missionOpening": {
+    "listening": "Listening",
+    "started": "Mission started",
+    "title": "What's your mission today?",
+    "lead": "Tell me the idea or the goal you want to reach. I'll find the repositories that fit and set the project up for you.",
+    "stepsLabel": "What happens next",
+    "steps": {
+      "find": {
+        "title": "I look for the code",
+        "hint": "In your Specrails projects, your GitHub, or wherever you tell me."
+      },
+      "repositories": {
+        "title": "I prepare the repositories",
+        "hint": "Cloned, reused, or created from scratch."
+      },
+      "project": {
+        "title": "We get to work",
+        "hint": "Your project ready in Specrails, and we keep going here."
+      }
+    },
+    "newProject": "Want a brand-new project? Just ask: I'll create it and add it to Specrails for you.",
+    "prompt": "Write your idea below"
   }
 }

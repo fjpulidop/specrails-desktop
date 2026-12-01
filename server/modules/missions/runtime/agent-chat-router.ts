@@ -143,6 +143,9 @@ const attachmentUpload = multer({
   limits: { fileSize: 25 * 1024 * 1024 },
 })
 
+/** Marks the app-written invitation that opens a workspace mission (Add project ▸ Talk it through in a mission). */
+export const MISSION_OPENING_REF_KIND = 'mission-opening'
+
 export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   const { manager, desktopDb } = deps
   const router = Router()
@@ -289,7 +292,11 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     // the app in the person's language. Only this one kind is accepted, and it is plain text.
     const opening = body.opening as { kind?: unknown; text?: unknown } | undefined
     if (opening && opening.kind === 'workspace' && typeof opening.text === 'string' && opening.text.trim() && opening.text.length <= 1000) {
-      addAgentMessage(desktopDb, { conversationId: conversation.id, role: 'assistant', content: opening.text.trim() })
+      addAgentMessage(desktopDb, {
+        conversationId: conversation.id, role: 'assistant', content: opening.text.trim(),
+        // The app draws this row as its welcome card (MissionOpeningCard); the agent and MCP read the plain text.
+        contextRefs: [{ kind: MISSION_OPENING_REF_KIND, id: 'workspace', label: '', token: '' }],
+      })
     }
     manager.notifyConversationCreated(conversation.id)
     res.status(201).json({ conversation })

@@ -17,6 +17,10 @@
 - [x] 2b.1 `new: true` plan repositories (`new_repository` action), created with `git init`, a README and a first commit; tests
 - [x] 2b.2 Add project ▸ Talk it through in a mission, and the `opening` message on mission creation; 8 locales; tests
 
+## 2d. Welcome card
+
+- [x] 2d.1 The opening row is marked (`mission-opening` context ref) and drawn as a welcome card: halo and a listening dot while it waits, calm once answered; Effects and reduced motion honoured; 8 locales; tests
+
 ## 2c. MCP parity
 
 - [x] 2c.1 Workspace-plan cards in the v2 mission state, with approve/dismiss offers
