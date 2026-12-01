@@ -596,7 +596,8 @@
     "clearAnswers": "Leeren",
     "sendAnswers_one": "Antwort senden",
     "sendAnswers_other": "{{count}} Antworten senden",
-    "prepareWorkspaceReply": "Bevor wir erkunden: Richte das Projekt für diesen Intent ein und schlage seinen Arbeitsbereich vor (das Projekt und seine Repositorys)."
+    "prepareWorkspaceReply": "Bevor wir erkunden: Richte das Projekt für diesen Intent ein und schlage seinen Arbeitsbereich vor (das Projekt und seine Repositorys).",
+    "needsProject": "Erkunden und Delegieren brauchen ein Projekt. Der Agent richtet es zuerst ein; danach kann dieser Intent beide Wege gehen."
   },
   "problemFrame": {
     "heading": "Rahmen",

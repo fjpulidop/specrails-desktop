@@ -220,16 +220,16 @@ describe('AgentIntentDraftCard', () => {
   })
 
   it('keeps the paths on the latest settled intent even after later messages, and drops them from older ones', () => {
-    const { rerender } = render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} conversationId="c1" onSelect={vi.fn()} />)
+    const { rerender } = render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     expect(screen.queryByTestId('agent-intent-draft-paths')).toBeNull()
-    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} isLatestSettledIntent conversationId="c1" onSelect={vi.fn()} />)
+    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} isLatestSettledIntent conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     expect(screen.getByTestId('agent-intent-draft-paths')).toBeTruthy()
-    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isLatestSettledIntent={false} conversationId="c1" onSelect={vi.fn()} />)
+    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isLatestSettledIntent={false} conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     expect(screen.queryByTestId('agent-intent-draft-paths')).toBeNull()
   })
 
   it('says why the paths wait while a turn streams, without dimming them', () => {
-    render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isStreaming conversationId="c1" onSelect={vi.fn()} />)
+    render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isStreaming conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     const delegate = screen.getByTestId('agent-intent-draft-delegate')
     expect(delegate).toHaveProperty('disabled', true)
     expect(delegate.className).toContain('text-muted-foreground')
@@ -275,5 +275,14 @@ describe('latestSettledIntentMessageId', () => {
     expect(latestSettledIntentMessageId([agreed, { id: 'a3', role: 'assistant', content: 'Spec written.' }])).toBeNull()
     expect(latestSettledIntentMessageId([{ id: 'a1', role: 'assistant', content: ready(false) }])).toBeNull()
     expect(latestSettledIntentMessageId([])).toBeNull()
+  })
+
+  it('in Home, a settled card asks for the project first instead of offering the paths', () => {
+    const onSelect = vi.fn()
+    render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isLatestSettledIntent conversationId="c1" projectId={null} onSelect={onSelect} />)
+    expect(screen.queryByTestId('agent-intent-draft-paths')).toBeNull()
+    expect(screen.getByTestId('agent-intent-draft-needs-project')).toHaveTextContent('Explore and Delegate need a project.')
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent to set up the project' }))
+    expect(onSelect).toHaveBeenCalledWith(expect.stringContaining('propose its workspace'))
   })
 })

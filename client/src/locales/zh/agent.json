@@ -596,7 +596,8 @@
     "clearAnswers": "清除",
     "sendAnswers_one": "发送回答",
     "sendAnswers_other": "发送 {{count}} 个回答",
-    "prepareWorkspaceReply": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。"
+    "prepareWorkspaceReply": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。",
+    "needsProject": "探索和委托都需要一个项目。代理会先准备好项目，之后这个 intent 就可以走任一条路径。"
   },
   "problemFrame": {
     "heading": "理解框架",

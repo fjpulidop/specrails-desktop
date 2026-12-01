@@ -446,7 +446,7 @@ describe('the person\'s instructions and workspace plans', () => {
   })
 
   it('teaches the workspace plan in the core and details it in a topic', async () => {
-    for (const phrase of ['Code out of reach', '`workspace-setup`', 'ONE `workspace-plan` card (Home: WITH the settled intent)', 'never invent repo URLs or clone otherwise']) {
+    for (const phrase of ['Code out of reach', '`workspace-setup`', 'ONE `workspace-plan` card (Home: BEFORE the settled intent)', 'never invent repo URLs or clone otherwise']) {
       expect(coreHas(phrase), phrase).toBe(true)
     }
     const text = topic('workspace-setup')
@@ -467,5 +467,15 @@ describe('intent card language', () => {
     for (const phrase of ["in the turn's `app language`", 'spec content stays english', 'a settled card (`"ready": true`) whose language is not english also carries `"english"`', 'never put it on an unsettled card']) {
       expect(text, phrase).toContain(flat(phrase))
     }
+  })
+})
+
+describe('workspace before the settled intent (Home)', () => {
+  it('orders the project first and keeps Explore on the card', () => {
+    const text = flat(topic('workspace-setup'))
+    for (const phrase of ['the project comes FIRST, the settled intent second', 'emit ONLY the `workspace-plan` block', 'emit the final `intent-draft` with `"ready": true`', 'never offer Explore or Delegate as `options` chips']) {
+      expect(text, phrase).toContain(flat(phrase))
+    }
+    expect(flat(topic('intent-and-framing'))).toContain(flat('propose the `workspace-plan` FIRST and settle the intent only once the person approved it'))
   })
 })

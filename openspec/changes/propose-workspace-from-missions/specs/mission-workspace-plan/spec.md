@@ -83,16 +83,20 @@ Every part of this capability SHALL be usable from an MCP client (Claude CLI, Co
 - **WHEN** an MCP client calls `specrails_projects(create_repository)` with a name
 - **THEN** an empty repository is created in the clone folder and registered as a project
 
-### Requirement: In Home, the workspace comes with the settled intent
-In a mission with no project, the operator SHALL emit the workspace plan in the same turn as the settled intent, because both Explore and Delegate need a project. When Explore is chosen without a project, the app and MCP SHALL offer to ask the agent for the workspace instead of a dead end.
+### Requirement: In Home, the project comes before the settled intent
+In a mission with no project, the operator SHALL propose the workspace plan once the intent holds, and SHALL settle the intent (the card with Explore and Delegate) only after the person approved it and the mission is pinned, because both paths need a project. The operator SHALL NOT offer Explore or Delegate as option chips. A settled card shown in a mission with no project SHALL offer to ask the agent for the project instead of its paths; Explore without a project, in the app or over MCP, SHALL offer the same instead of a dead end.
 
-#### Scenario: Settled intent in Home
-- **WHEN** the person settles an intent in a Home mission and wants a new project
-- **THEN** the same agent turn carries the settled intent card and the workspace plan
+#### Scenario: Project first
+- **WHEN** the person answers the intent's questions in a Home mission and asked for a new project
+- **THEN** the agent's turn carries the workspace plan and no settled intent card
 
-#### Scenario: Explore without a project
-- **WHEN** the person opens Explore on a settled card in a mission with no project
-- **THEN** the confirmation explains that a project is needed and offers to ask the agent to set it up; choosing it sends that request as the person's reply
+#### Scenario: Settled after the project exists
+- **WHEN** the person approves the workspace plan and the mission is pinned
+- **THEN** the agent's next turn carries the settled intent card, whose Explore and Delegate work in the pinned project
+
+#### Scenario: Settled card without a project
+- **WHEN** a settled intent card is shown in a mission with no project
+- **THEN** it explains that a project is needed and offers to ask the agent to set it up, instead of Explore and Delegate
 
 #### Scenario: Explore without a project over MCP
 - **WHEN** an MCP client decides explore on a card of a mission with no project

@@ -596,7 +596,8 @@
     "clearAnswers": "Clear",
     "sendAnswers_one": "Send answer",
     "sendAnswers_other": "Send {{count}} answers",
-    "prepareWorkspaceReply": "Before exploring, set up the project for this intent: propose its workspace (the project and its repositories)."
+    "prepareWorkspaceReply": "Before exploring, set up the project for this intent: propose its workspace (the project and its repositories).",
+    "needsProject": "Explore and Delegate need a project. The agent sets it up first; then this intent can go either way."
   },
   "problemFrame": {
     "heading": "Framing",

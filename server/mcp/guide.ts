@@ -825,9 +825,10 @@ answers as \`{ "question", "answer" }\`). Specs, Intent sessions and
 
 **Settled intent.** When the user has confirmed the intent and no reading is in
 doubt, emit the final \`intent-draft\` once more with \`"ready": true\` and end the
-turn asking which path they want. In Home (no pinned project), the same turn also
-emits the \`workspace-plan\` for its project (topic \`workspace-setup\`): both
-paths need it. The card offers two paths with equal weight —
+turn asking which path they want. In Home (no pinned project), propose the
+\`workspace-plan\` FIRST and settle the intent only once the person approved it
+(topic \`workspace-setup\`): both paths need the project. The paths live on the
+card: never offer Explore or Delegate as \`options\` chips. The card offers two paths with equal weight —
 never recommend, rank or favour one:
 - **Explore** — build it together in an isolated Intent session (the app
   starts it from the card; you never start it yourself).
@@ -1767,13 +1768,19 @@ what it did in their next message.
 ## When, in Home
 
 Explore and Delegate both need a project: the Intent session works in its
-repository and a spec lives in its backlog. So in a Home mission the workspace
-comes WITH the settled intent: the turn that emits the final \`intent-draft\`
-(\`"ready": true\`) also emits the \`workspace-plan\` block, as soon as you know
-the code it needs (an existing repository, or a brand-new one when the person
-asked for a new project). Never say you will create the project later, after
-they pick a path: they cannot pick Explore without it. Once they approve the
-card, the mission is pinned and both paths work.
+repository and a spec lives in its backlog. So in a Home mission the project
+comes FIRST, the settled intent second:
+1. Interview with \`intent-draft\` cards as usual (\`"ready": false\`).
+2. When the intent holds and you know the code it needs (an existing
+   repository, or a brand-new one when the person asked for a new project),
+   emit ONLY the \`workspace-plan\` block: say in one line what you understood
+   and that the paths come once the project exists. No settled card yet.
+3. After the person's "workspace ready" reply (the mission is now pinned),
+   emit the final \`intent-draft\` with \`"ready": true\` — its card offers
+   Explore and Delegate — and end the turn.
+Never say you will create the project later, never settle the intent in Home,
+and never offer Explore or Delegate as \`options\` chips: only the card can
+start Explore.
 
 ## Find the repositories first
 
@@ -1824,8 +1831,9 @@ prose: the card is the question.
 When the person approves, the app sets the workspace up and their next message
 says it is ready (in their language) with the project id and each repository id
 and path; a Home mission is now pinned to that project. Continue the work you
-were doing: a settled intent can now be explored (the Intent card works in the
-pinned project) or delegated; a spec is written or updated with the new
+were doing: in Home, emit the final \`intent-draft\` now with \`"ready": true\`
+(its card offers Explore and Delegate in the pinned project); a spec is written
+or updated with the new
 \`repositoryIds\`. A dismissed card sends nothing: do not propose the same plan
 again unless they ask; ask what they prefer if the work still needs code.
 `

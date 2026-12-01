@@ -596,7 +596,8 @@
     "clearAnswers": "Borrar",
     "sendAnswers_one": "Enviar respuesta",
     "sendAnswers_other": "Enviar {{count}} respuestas",
-    "prepareWorkspaceReply": "Antes de explorar, prepara el proyecto para este intent: propón su espacio de trabajo (el proyecto y sus repositorios)."
+    "prepareWorkspaceReply": "Antes de explorar, prepara el proyecto para este intent: propón su espacio de trabajo (el proyecto y sus repositorios).",
+    "needsProject": "Explore y Delegate necesitan un proyecto. Primero el agente lo prepara; después este intent podrá seguir por cualquiera de los dos caminos."
   },
   "problemFrame": {
     "heading": "Marco",

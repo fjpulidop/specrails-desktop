@@ -596,7 +596,8 @@
     "clearAnswers": "Effacer",
     "sendAnswers_one": "Envoyer la réponse",
     "sendAnswers_other": "Envoyer {{count}} réponses",
-    "prepareWorkspaceReply": "Avant d'explorer, prépare le projet pour cet intent : propose son espace de travail (le projet et ses dépôts)."
+    "prepareWorkspaceReply": "Avant d'explorer, prépare le projet pour cet intent : propose son espace de travail (le projet et ses dépôts).",
+    "needsProject": "Explorer et Déléguer ont besoin d'un projet. L'agent le prépare d'abord ; ensuite cet intent pourra suivre l'un ou l'autre chemin."
   },
   "problemFrame": {
     "heading": "Cadrage",

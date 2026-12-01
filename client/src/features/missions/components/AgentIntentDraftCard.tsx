@@ -23,7 +23,7 @@
 // under the clamp: they follow it, like the readings and the discriminator.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Check, ChevronDown, ChevronUp, Compass, CircleHelp, CornerDownLeft, FileText, MessageSquare, Send } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Compass, CircleHelp, CornerDownLeft, FileText, FolderGit2, MessageSquare, Send } from 'lucide-react'
 import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
@@ -489,7 +489,19 @@ export function AgentIntentDraftCard({ draft, isLatest, isLatestSettledIntent, i
           </>
         )}
 
-        {showPaths && (
+        {showPaths && !projectId && conversationId && (
+          // Home: both paths need a project. The project comes first (the agent's workspace card).
+          <div data-testid="agent-intent-draft-needs-project" className="flex flex-col gap-2 border-t border-border/40 pt-2.5">
+            <p className="text-label text-muted-foreground">{t('intentDraft.needsProject')}</p>
+            {onSelect && (
+              <Button type="button" size="sm" variant="secondary" data-agent-interactive disabled={!!isStreaming} onClick={() => onSelect(t('intentDraft.prepareWorkspaceReply'))} className="w-fit gap-1.5 text-label">
+                <FolderGit2 className="h-3.5 w-3.5" aria-hidden />
+                {t('flow.entry.blocked.prepareWorkspace')}
+              </Button>
+            )}
+          </div>
+        )}
+        {showPaths && (projectId || !conversationId) && (
           <div role="group" aria-label={t('intentDraft.pathsLabel')} data-testid="agent-intent-draft-paths" className="flex flex-col gap-2 border-t border-border/40 pt-2.5">
             {!inIntent && <div className="text-label text-muted-foreground">{t('intentDraft.pathsLabel')}</div>}
             <div className={cn('grid gap-2', IntentExplore && conversationId && !entryOpen && !inIntent ? '@xl:grid-cols-2' : '')}>

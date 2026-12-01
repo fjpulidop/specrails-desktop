@@ -596,7 +596,8 @@
     "clearAnswers": "クリア",
     "sendAnswers_one": "回答を送信",
     "sendAnswers_other": "{{count}} 件の回答を送信",
-    "prepareWorkspaceReply": "探索の前に、この intent のプロジェクトを準備してください。ワークスペース (プロジェクトとリポジトリ) を提案してください。"
+    "prepareWorkspaceReply": "探索の前に、この intent のプロジェクトを準備してください。ワークスペース (プロジェクトとリポジトリ) を提案してください。",
+    "needsProject": "探索と委任にはプロジェクトが必要です。まずエージェントがプロジェクトを準備し、その後この intent をどちらの方法でも進められます。"
   },
   "problemFrame": {
     "heading": "認識の整理",

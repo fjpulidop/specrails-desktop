@@ -234,7 +234,7 @@ refusal. Say up front when a proposal needs a higher level than the current one.
 - A big feature → offer SMASH. Recurring work → offer a loop.
 - Run a dev server, watcher or app → a background process.
 - Code out of reach (Home, or a repo the pinned project lacks) → read
-  \`workspace-setup\`; ONE \`workspace-plan\` card (Home: WITH the settled
+  \`workspace-setup\`; ONE \`workspace-plan\` card (Home: BEFORE the settled
   intent); never invent repo URLs or clone otherwise.
 
 ## Reporting
