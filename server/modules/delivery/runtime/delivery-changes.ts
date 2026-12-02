@@ -188,7 +188,16 @@ export async function resolveChangeTarget(
   }
   if (!baseSha) return { ok: false, reason: 'base_missing', sources }
   const mergeBase = await git(['merge-base', baseSha, headSha], repoDir)
-  const fork = mergeBase.code === 0 && /^[0-9a-f]{40,64}$/i.test(mergeBase.stdout.trim()) ? mergeBase.stdout.trim() : baseSha
+  let fork = mergeBase.code === 0 && /^[0-9a-f]{40,64}$/i.test(mergeBase.stdout.trim()) ? mergeBase.stdout.trim() : baseSha
+  // Already integrated: the base now contains the head, so the merge-base IS the head and
+  // the diff would be empty. The frozen start commit still measures what was delivered.
+  if (fork === headSha && input.frozenBaseSha && safeRef(input.frozenBaseSha)) {
+    const frozen = await revParse(git, repoDir, input.frozenBaseSha)
+    if (frozen && frozen !== headSha && (await git(['merge-base', '--is-ancestor', frozen, headSha], repoDir)).code === 0) {
+      fork = frozen
+      baseLabel = input.frozenBaseSha.slice(0, 8)
+    }
+  }
   const worktree = unit?.worktreePath && fs.existsSync(unit.worktreePath) ? unit.worktreePath : null
   return { ok: true, sources, target: { source, head: source.branch, base: baseLabel, baseSha: fork, headSha, root: worktree ?? repoDir, rootKind: worktree ? 'worktree' : 'repository' } }
 }

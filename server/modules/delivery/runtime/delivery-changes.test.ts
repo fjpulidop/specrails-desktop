@@ -117,6 +117,17 @@ describe('delivery changes read model', () => {
     if (changes.available) expect(changes.sources.map((s) => s.id)).toEqual(['ticket:1'])
   })
 
+  it('still measures a branch the base already merged, from the frozen start commit', async () => {
+    const start = git(repo, 'rev-parse', 'feat/x~1')
+    git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', 'feat/x')
+    const merged = await composeDeliveryChanges({ row: delivery(), repoDir: repo })
+    expect(merged).toMatchObject({ available: true, totals: { files: 0 } })
+    const changes = await composeDeliveryChanges({ row: delivery(), repoDir: repo, frozenBaseSha: start })
+    if (!changes.available) throw new Error('expected available')
+    expect(changes.totals).toEqual({ files: 5, additions: 3, deletions: 2 })
+    expect(changes.base).toBe(start.slice(0, 8))
+  })
+
   it('never reads a ref as an option', async () => {
     const row = { ...delivery({ branches: [] }), branch: '--output=/tmp/pwn' }
     expect(await composeDeliveryChanges({ row, repoDir: repo })).toMatchObject({ available: false, reason: 'no_branch' })
