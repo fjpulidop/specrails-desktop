@@ -1269,7 +1269,9 @@
       "costUnknown": "no billed cost yet",
       "line_one": "{{rail}} will turn your changed file into a reviewed PR. If it fails, your work is safe.",
       "line_other": "{{rail}} will turn your {{count}} changed files into a reviewed PR. If it fails, your work is safe.",
-      "lineNoCount": "{{rail}} will turn your changes into a reviewed PR. If it fails, your work is safe."
+      "lineNoCount": "{{rail}} will turn your changes into a reviewed PR. If it fails, your work is safe.",
+      "verifyInCi": "Leave verification to CI if a check can't run here",
+      "verifyInCiHint": "When this machine lacks a check, its toolchain or a private registry token, the run goes on to review and the PR says it was not verified locally. Checks that run still decide."
     },
     "review": {
       "backToFlow": "Back to Intent",

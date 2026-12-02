@@ -1269,7 +1269,9 @@
       "costUnknown": "pas encore de coût facturé",
       "line_one": "{{rail}} transformera votre fichier modifié en PR relue. En cas d’échec, votre travail est en sécurité.",
       "line_other": "{{rail}} transformera vos {{count}} fichiers modifiés en PR relue. En cas d’échec, votre travail est en sécurité.",
-      "lineNoCount": "{{rail}} transformera vos modifications en PR relue. En cas d’échec, votre travail est en sécurité."
+      "lineNoCount": "{{rail}} transformera vos modifications en PR relue. En cas d’échec, votre travail est en sécurité.",
+      "verifyInCi": "Laisser la vérification à la CI si une vérification ne peut pas tourner ici",
+      "verifyInCiHint": "Si cette machine n'a pas de vérification, sa chaîne d'outils ou le jeton d'un registre privé, l'exécution passe à la revue et la PR indique qu'elle n'a pas été vérifiée localement. Les vérifications qui tournent décident toujours."
     },
     "review": {
       "backToFlow": "Revenir dans Intent",

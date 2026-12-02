@@ -1269,7 +1269,9 @@
       "costUnknown": "ancora nessun costo fatturato",
       "line_one": "{{rail}} trasformerà il tuo file modificato in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro.",
       "line_other": "{{rail}} trasformerà i tuoi {{count}} file modificati in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro.",
-      "lineNoCount": "{{rail}} trasformerà le tue modifiche in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro."
+      "lineNoCount": "{{rail}} trasformerà le tue modifiche in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro.",
+      "verifyInCi": "Lascia la verifica alla CI se un controllo non può essere eseguito qui",
+      "verifyInCiHint": "Se a questa macchina manca un controllo, la sua toolchain o il token di un registry privato, l'esecuzione passa alla revisione e la PR indica che non è stata verificata in locale. I controlli che vengono eseguiti decidono comunque."
     },
     "review": {
       "backToFlow": "Torna in Intent",

@@ -1269,7 +1269,9 @@
       "costUnknown": "ainda sem custo faturado",
       "line_one": "{{rail}} vai transformar seu arquivo alterado em uma PR revisada. Se falhar, seu trabalho fica a salvo.",
       "line_other": "{{rail}} vai transformar seus {{count}} arquivos alterados em uma PR revisada. Se falhar, seu trabalho fica a salvo.",
-      "lineNoCount": "{{rail}} vai transformar suas alterações em uma PR revisada. Se falhar, seu trabalho fica a salvo."
+      "lineNoCount": "{{rail}} vai transformar suas alterações em uma PR revisada. Se falhar, seu trabalho fica a salvo.",
+      "verifyInCi": "Deixar a verificação à CI se uma verificação não puder correr aqui",
+      "verifyInCiHint": "Se faltar a esta máquina uma verificação, a sua toolchain ou o token de um registry privado, a execução segue para revisão e o PR indica que não foi verificado localmente. As verificações que correm continuam a decidir."
     },
     "review": {
       "backToFlow": "Voltar ao Intent",

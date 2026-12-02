@@ -1269,7 +1269,9 @@
       "costUnknown": "noch keine abgerechneten Kosten",
       "line_one": "{{rail}} macht aus deiner geänderten Datei einen geprüften PR. Wenn etwas schiefgeht, bleibt deine Arbeit erhalten.",
       "line_other": "{{rail}} macht aus deinen {{count}} geänderten Dateien einen geprüften PR. Wenn etwas schiefgeht, bleibt deine Arbeit erhalten.",
-      "lineNoCount": "{{rail}} macht aus deinen Änderungen einen geprüften PR. Wenn etwas schiefgeht, bleibt deine Arbeit erhalten."
+      "lineNoCount": "{{rail}} macht aus deinen Änderungen einen geprüften PR. Wenn etwas schiefgeht, bleibt deine Arbeit erhalten.",
+      "verifyInCi": "Verifikation der CI überlassen, wenn eine Prüfung hier nicht laufen kann",
+      "verifyInCiHint": "Fehlt diesem Rechner eine Prüfung, ihre Toolchain oder das Token einer privaten Registry, geht der Lauf weiter zum Review und der PR vermerkt, dass lokal nicht verifiziert wurde. Prüfungen, die laufen, entscheiden weiterhin."
     },
     "review": {
       "backToFlow": "Zurück zum Intent",

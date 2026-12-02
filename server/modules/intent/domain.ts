@@ -1071,6 +1071,11 @@ export const RETURN_SCOPE_CONDUCT = 'Never revert, remove or restore anything th
  * conduct (address them with the person in this worktree, keep the scope,
  * then hand off again). Untrusted review text is quoted, never obeyed.
  */
+/** A run that ended because a check could not run here (Core's host blocker), not because one failed. */
+export function isHostBlocker(failure: IntentRunFailure): boolean {
+  return /^Host blocker \(|no check the run can execute|no verification command is configured/i.test(`${failure.cause ?? ''} ${failure.statusDetail ?? ''}`)
+}
+
 export function buildReturnBriefing(findings: IntentReviewFindings | null, derivation: IntentDerivationCoverage | null = null, failure: IntentRunFailure | null = null): string {
   const lines = ['[Back from Intent → Spec — automatic context, not typed by the user]']
   if (!findings && failure) {
@@ -1084,6 +1089,8 @@ export function buildReturnBriefing(findings: IntentReviewFindings | null, deriv
     if (codes.length) lines.push(`Codes: ${codes.join(', ')}`)
     lines.push('The worktree is back in this Intent with every change intact; nothing was lost.')
     lines.push('', 'Conduct: in at most 2 short lines, say in plain words what failed and what you will do. If the cause is in this worktree (code, tests, configuration), fix it here. If it is outside it (a tool version, the environment, credentials), do not work around it: tell the person exactly what to change and wait. When it is fixed, offer to hand off to Intent → Spec again.')
+    // A check that could not run on this machine: the person may prefer CI as the check.
+    if (isHostBlocker(failure)) lines.push('A check could not run on this machine. If the person cannot fix that here, offer the other way on: hand off again leaving verification to CI ("Leave verification to CI" under Change how on the hand-off card; specrails_missions intent_hand_off with options.verifyInCi). Checks that run still decide, and the pull request then says it was not verified locally.')
     const text = lines.join('\n')
     return text.length <= FLOW_RETURN_BRIEFING_LIMIT ? text : `${text.slice(0, FLOW_RETURN_BRIEFING_LIMIT - 1).trimEnd()}…`
   }

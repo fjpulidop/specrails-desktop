@@ -66,7 +66,7 @@ export interface IntentContextValue {
   discard: (projectId: string, flow: IntentSession) => Promise<IntentSession>
   /** End a needs-review Intent keeping its branch (and whatever worktree is left). */
   close: (projectId: string, flow: IntentSession) => Promise<IntentSession>
-  handOff: (projectId: string, flow: IntentSession, input: { railIndex: number; loopId?: string; aiEngine?: string; model?: string; reasoningEffort?: string }) => Promise<IntentHandOffResult>
+  handOff: (projectId: string, flow: IntentSession, input: { railIndex: number; loopId?: string; aiEngine?: string; model?: string; reasoningEffort?: string; verifyInCi?: boolean }) => Promise<IntentHandOffResult>
   /** Back to Intent from an Intent session → Spec delivery that stopped with requested changes. */
   returnToFlow: (projectId: string, deliveryId: string) => Promise<IntentSession>
   /** Relaunch Intent → Spec on the same worktree from that delivery. */

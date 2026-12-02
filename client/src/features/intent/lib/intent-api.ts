@@ -193,7 +193,7 @@ export const flowApi = {
   async close(projectId: string, flowId: string): Promise<IntentSession> {
     return (await call<{ flow: IntentSession }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/close`, post())).flow
   },
-  async handOff(projectId: string, flowId: string, input: { railIndex: number; loopId?: string; aiEngine?: string; model?: string; reasoningEffort?: string }): Promise<IntentHandOffResult> {
+  async handOff(projectId: string, flowId: string, input: { railIndex: number; loopId?: string; aiEngine?: string; model?: string; reasoningEffort?: string; verifyInCi?: boolean }): Promise<IntentHandOffResult> {
     return call<IntentHandOffResult>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/hand-off`, post(input))
   },
   /** Back to Intent: the stopped Intent → Spec delivery gives the worktree back to its Intent. */
