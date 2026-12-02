@@ -20,6 +20,7 @@ A real session drove a multi-repository change through the MCP alone. It worked,
 - **Projects:**
   - `projects add` says the project is ready (`provision` is optional) and names projects sharing its repositories.
   - In a multi-repository project, the primary repository is named after its folder.
+- **OpenSpec:** each repository's change of a multi-repository Intent is archived when its run succeeds, not only the primary's.
 - **Worktrees:** Specrails' own linked commands and skills are ignored while untracked.
 - **Intent agent:** never cuts acceptance criteria without a decision, and asks one question per options card.
 
@@ -28,8 +29,7 @@ A real session drove a multi-repository change through the MCP alone. It worked,
 - `server/mcp/v2/{instructions,guide}.ts`, `server/mcp/v2/tools/{missions,deliveries,projects,system}.ts`, `server/mcp/v2/core/{lang,decision-sources}.ts`, `server/mcp/v2/projectors/mission-state.ts`, i18n
 - `server/modules/intent/{application,ports}.ts`, `adapters/bindings.ts`, `server/modules/recovery/domain.ts`
 - `server/modules/delivery/runtime/{delivery-changes,rails-review-http,rails-launch-http}.ts`
-- `server/worktree-manager.ts`, `server/desktop-db.ts`, `server/modules/missions/runtime/agent-flow-prompt.ts`
+- `server/modules/delivery/runtime/{rail-isolated-run-settlement,companion-openspec-archive}.ts`, `server/worktree-manager.ts`, `server/desktop-db.ts`, `server/modules/missions/runtime/agent-flow-prompt.ts`
 - Follow-ups (not in this change):
-  - Archive every repository's OpenSpec change on delivery.
   - Surface a private-registry install failure on the delivery.
   - Offer "deliver without local verification" for a run that cannot verify.

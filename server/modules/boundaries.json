@@ -1373,6 +1373,13 @@
         "./rail-worktrees-store",
         "fs"
       ],
+      "runtime/companion-openspec-archive.ts": [
+        "../../../openspec-shim",
+        "../../loops/runtime/loop-shell-invocation",
+        "child_process",
+        "fs",
+        "path"
+      ],
       "runtime/definition-fork.ts": [
         "../../../db",
         "../../../project-registry",
@@ -1957,6 +1964,7 @@
         "../../../worktree-overlay",
         "../../specs/domain/intent",
         "../../terminals/runtime/worktree-process-reaper",
+        "./companion-openspec-archive",
         "./fork-change-supersession",
         "./intent-materialization",
         "./isolated-worktree",
@@ -2971,6 +2979,7 @@
       "runtime/loop-run-hold.ts",
       "runtime/loop-run-manager.ts",
       "runtime/loop-runs-store.ts",
+      "runtime/loop-shell-invocation.ts",
       "runtime/loop-turn-limits.ts",
       "runtime/loop-user-pauses.ts",
       "runtime/loops-router.ts",

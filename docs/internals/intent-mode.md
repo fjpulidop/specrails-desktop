@@ -285,8 +285,10 @@ branch name (`companions`, migration 104). The placeholder spec's
   - It is shown as waves (`A → B & C`), and stored on the Intent
     (`launch_order`, migration 104).
 - **Hand-off:** every worktree is frozen on its branch. Each repository's
-  OpenSpec change is allowed by the freeze and kept active in its PR, so
-  settlement allows the changes its worktree froze (`keepsIntentChanges`).
+  OpenSpec change is allowed by the freeze (`keepsIntentChanges`). When that
+  repository's run succeeds, settlement archives the change with the bundled
+  OpenSpec CLI (`companion-openspec-archive.ts`) before the commit; a change
+  that cannot be archived stays active in its PR and is logged.
   - The launch is ONE repository group of exactly those repositories
     (`RequiredFlowWorktree.companions`; the Intent's own repository is named by
     id, even the primary).

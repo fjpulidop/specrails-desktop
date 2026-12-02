@@ -150,7 +150,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
     '## Good to know',
     '- **Verification** (step `check`): the project\'s verification commands (`specrails_settings` section verification), else each repository\'s own detected check (test script, pytest, go test, cargo test), plus what the change\'s OpenSpec `tasks.md` proposes. A repository with no check stops the run before verifying, naming it. Check `specrails_settings(get, verification)` before the first Hand off on a project whose tests need tools this machine lacks.',
     '- **Specs that depend on each other**: inside one Intent, one solution and a launch order. Separate specs: launch them in order on one rail (sequential), or use a blueprint milestone.',
-    '- **OpenSpec repositories**: the Intent agent writes each repository\'s own change (proposal, design, tasks) and asks before building when the person wants approval; Hand off keeps that change; it archives the primary repository\'s change, the other repositories keep theirs active in their pull request.',
+    '- **OpenSpec repositories**: the Intent agent writes each repository\'s own change (proposal, design, tasks) and asks before building when the person wants approval; Hand off keeps those changes and archives each one when its repository\'s run succeeds (one that cannot be archived stays active in that pull request).',
     '- **Acceptance criteria** are never cut to fit the build without the person\'s decision.',
     '- **Summaries** may say how to relay a reply (in your own words, no menu): follow them.',
     '',

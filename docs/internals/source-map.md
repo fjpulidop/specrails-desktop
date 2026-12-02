@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2049 source/build files. Nearby tests are linked where names
+Includes 2051 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1875,6 +1875,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [denial.ts](../../server/modules/agent-policy/domain/denial.ts)
 - [report.ts](../../server/modules/agent-policy/domain/report.ts)
 - [rules.ts](../../server/modules/agent-policy/domain/rules.ts)
+- [run-dirs.ts](../../server/modules/agent-policy/domain/run-dirs.ts)
 - [settings.ts](../../server/modules/agent-policy/domain/settings.ts)
 - [shell.ts](../../server/modules/agent-policy/domain/shell.ts)
 
@@ -2110,6 +2111,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/delivery/runtime
 
 - [active-pr-continuation.ts](../../server/modules/delivery/runtime/active-pr-continuation.ts) · [test](../../server/modules/delivery/runtime/active-pr-continuation.test.ts)
+- [companion-openspec-archive.ts](../../server/modules/delivery/runtime/companion-openspec-archive.ts) · [test](../../server/modules/delivery/runtime/companion-openspec-archive.test.ts)
 - [definition-fork.ts](../../server/modules/delivery/runtime/definition-fork.ts) · [test](../../server/modules/delivery/runtime/definition-fork.test.ts)
 - [delivery-base-refresh.ts](../../server/modules/delivery/runtime/delivery-base-refresh.ts) · [test](../../server/modules/delivery/runtime/delivery-base-refresh.test.ts)
 - [delivery-changes.ts](../../server/modules/delivery/runtime/delivery-changes.ts) · [test](../../server/modules/delivery/runtime/delivery-changes.test.ts)
