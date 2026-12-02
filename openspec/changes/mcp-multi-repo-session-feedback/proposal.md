@@ -17,6 +17,7 @@ A real session drove a multi-repository change through the MCP alone. It worked,
 - **Commits:** the Hand off commit is named after the Intent's OpenSpec change, not the first message.
 - **CI repair:** refused up front, naming the repository, when one has no local check.
 - **MCP:**
+  - A repository group whose every repository has its pull request no longer offers or recommends creating one.
   - Duplicate remedies are merged.
   - `help describe` accepts short tool names.
   - The chosen language survives an MCP reconnect.

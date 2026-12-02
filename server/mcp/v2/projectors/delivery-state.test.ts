@@ -60,6 +60,18 @@ describe('projectDeliveryState', () => {
     expect(projectDeliveryState(REF, facts(snap)).recommended).toBeNull()
   })
 
+  it('never offers or recommends creating pull requests a repository group already opened', () => {
+    const snap = row('pr_draft')
+    const child = (repositoryId: string, prUrl: string | null) => ({ repositoryId, prUrl }) as NonNullable<typeof snap.repositoryDeliveries>[number]
+    const open = { ...snap, prUrl: null, repositoryDeliveries: [child('api', 'https://example.test/api/pull/1'), child('web', 'https://example.test/web/pull/2')] }
+    const input = projectDeliveryState(REF, facts(open, { accept: 'create-pr' }))
+    expect(ids(input)).not.toContain('decide.create_pr')
+    expect(ids(input)).not.toContain('decide.merge_local')
+    expect(input.recommended).toBeNull()
+    const halfway = { ...open, repositoryDeliveries: [child('api', 'https://example.test/api/pull/1'), child('web', null)] }
+    expect(projectDeliveryState(REF, facts(halfway, { accept: 'create-pr' })).recommended).toBe('decide.create_pr')
+  })
+
   it('offers and recommends refresh_on_base on a conflicting local review', () => {
     const snap = row('on_review')
     const input = projectDeliveryState(REF, facts(snap, { accept: 'merge-local', mergePreview: { status: 'conflicts', conflictFileCount: 2, siblingConflictCount: 0, baseAdvancedBy: 3 } }))
