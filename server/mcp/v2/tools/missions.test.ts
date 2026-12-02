@@ -652,6 +652,9 @@ describe('specrails_missions: Intent', () => {
 
     const relaunched = await confirmed({ action: 'intent_relaunch', ref: 'intent:shop-api/f1' })
     expect(relaunched.envelope.data.runs).toEqual(['run:shop-api/lr2'])
+    // A delivery ref works for Relaunch too, preview included.
+    const byDelivery = await confirmed({ action: 'intent_relaunch', ref: 'delivery:shop-api/d1' })
+    expect(byDelivery.envelope.data.runs).toEqual(['run:shop-api/lr2'])
     const returned = await missions({ action: 'intent_return', ref: 'delivery:shop-api/d1' })
     expect(returned.envelope.data).toMatchObject({ ref: 'intent:shop-api/f1', state: 'paused' })
   })

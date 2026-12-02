@@ -479,8 +479,8 @@ async function repositoriesWithoutChecks(ctx: V2CallContext, row: ProjectRow, re
   }
 }
 
-async function intentPreview(ctx: V2CallContext, args: Row, effectKey: string, spend: 'turn' | 'launch' | null): Promise<PreviewInput> {
-  const target = await intentTarget(ctx, args)
+async function intentPreview(ctx: V2CallContext, args: Row, effectKey: string, spend: 'turn' | 'launch' | null, resolved?: IntentTarget): Promise<PreviewInput> {
+  const target = resolved ?? await intentTarget(ctx, args)
   const options = optionsOf(args)
   const launch = spend === 'launch' ? await launchForecast(ctx, target.row, { loopId: str(options.loopId) ?? FLOW_SPEC_LOOP_ID, provider: str(args.provider) ?? str(options.provider) }) : null
   const forecastUsd = spend === 'turn' ? missionForecast(ctx, target.flow.conversationId) : spend === 'launch' ? scaledCost(launch, 1) : null
@@ -1467,7 +1467,8 @@ export const missionsTool = defineTool({
     },
     intent_relaunch: {
       ...spend, doc: 'Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref).',
-      preview: (ctx, args) => intentPreview(ctx, args, 'missions.preview.intent_relaunch', 'launch'),
+      // An intent or delivery ref, like the handler.
+      preview: async (ctx, args) => intentPreview(ctx, args, 'missions.preview.intent_relaunch', 'launch', (await byDelivery(ctx, args)).target),
       handler: async (ctx, args) => {
         const { target, deliveryId } = await byDelivery(ctx, args)
         const body = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/by-delivery/${enc(deliveryId)}/relaunch`))
