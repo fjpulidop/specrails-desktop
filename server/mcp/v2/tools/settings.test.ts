@@ -90,6 +90,8 @@ beforeAll(async () => {
 afterAll(async () => { await client.close() })
 
 beforeEach(() => {
+  // The language a client last chose outlives its session: each test starts from none.
+  try { h.db.prepare("DELETE FROM desktop_settings WHERE key = 'mcp_last_lang'").run() } catch { /* no settings table */ }
   tierDb = h.db
   h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a' } as typeof h.ctx.sessionState
   setDesktopSetting(h.db, CONFIRM_ABOVE_USD_KEY, '')

@@ -19,6 +19,10 @@ import { clearPrCiWorktrees, resettleFailedPrCiRows } from './pr-ci/pr-ci-settle
 import { defaultExec as prCiExec } from './pr-publisher'
 import { getLoopRun } from '../../loops/runtime/loop-runs-store'
 import { loadCoreAgentRuntime } from '../../agent-runtime/runtime/agent-runtime-loader'
+import { loadAgentRuntimeConfig } from '../../agent-runtime/runtime/agent-runtime-settings'
+import { suggestVerificationCommands } from '../../agent-runtime/runtime/agent-runtime-verification-suggestions'
+import { getProjectRepositories } from '../../../project-repositories'
+import path from 'path'
 import { isRailPrDeliveryEnabled } from './rail-isolation'
 import { getActivePrDeliveryByRail, getPrDelivery, type RailPrDeliveryRow } from './rail-pr-store'
 import { defaultGitRunner } from '../../../worktree-manager'
@@ -253,6 +257,17 @@ export function registerRailLaunchRoutes(router: Router): void {
       res.status(409).json({ error: busy ? 'pr_operation_in_progress' : 'pr_ci_not_allowed', decision: row.decision,
         detail: busy ? 'Another action on this pull request is still running.' : 'Only open pull requests awaiting your decision can be watched; every repository under review needs its pull request.' }); return
     }
+    // The CI loop checks each fix locally before it pushes: a repository with no check
+    // (none configured, none detected) would stop it at once and leave a discarded
+    // delivery behind. Say which before anything changes.
+    const unchecked = repositoriesWithoutChecks(c.project, repositoryRows
+      ? ciFixActiveRepositories(repositoryRows).map(child => ({ id: child.repository_id ?? '', name: path.basename(child.repository_path ?? ''), path: child.repository_path ?? c.project.path }))
+      : [{ id: getProjectRepositories(c.project).find(repository => repository.isPrimary)?.id ?? '', name: c.project.name, path: c.project.path }])
+    if (unchecked.length) {
+      const names = unchecked.join(', ')
+      res.status(409).json({ error: 'verification_checks_missing', repositories: unchecked,
+        detail: `The CI loop needs a local check for every repository it fixes, and ${names} ${unchecked.length === 1 ? 'has' : 'have'} none (no verification command configured or detected). Add one in the project's verification settings, or follow the CI yourself; nothing was changed.` }); return
+    }
     // Every watched PR must be OPEN and from this repository before anything is allocated.
     const watched = repositoryRows
       ? ciFixActiveRepositories(repositoryRows).map(child => ({ prUrl: child.pr_url!, cwd: child.repository_path ?? c.project.path }))
@@ -366,4 +381,14 @@ export function registerRailLaunchRoutes(router: Router): void {
 
     res.json({ ok: true, jobIds: targetJobIds, loopRunIds: targetLoopRunIds, canceled: canceledCount })
   })
+}
+
+/** Repositories with no verification command, configured or detected (by name). Never throws. */
+function repositoriesWithoutChecks(project: Parameters<typeof loadAgentRuntimeConfig>[0], repositories: Array<{ id: string; name: string; path: string }>): string[] {
+  let configured: Array<{ repositoryId?: string }> = []
+  try { configured = loadAgentRuntimeConfig(project)?.verification ?? [] } catch { configured = [] }
+  return repositories.filter((repository) => {
+    if (configured.some((check) => check.repositoryId === repository.id)) return false
+    try { return suggestVerificationCommands([{ id: repository.id, path: repository.path }]).length === 0 } catch { return false }
+  }).map((repository) => repository.name)
 }

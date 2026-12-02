@@ -325,7 +325,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `intent_pause` | write | — | Requires `ref`. Pauses (stops its dev servers, closes the agent session). |
 | `intent_resume` | ai-spawn | costly | Requires `ref`. Resumes a paused Intent (reopens its agent session). |
 | `intent_hand_off` | ai-spawn | costly | Requires `ref`. Hand off (the app's Delegate step for built work): a rail turns what the Intent BUILT (its worktrees' diff, every repository) into a spec, verifies, reviews and prepares one delivery (one PR per repository). Needs built changes: with an empty diff it is refused. Like the app's Hand off: options.rail (index or rail ref) defaults to the first free rail (a new one when none is free), the engine to the mission's (provider, model, effort override); options.loopId. |
-| `intent_return` | write | — | Requires `ref`. Back to Intent: the stopped Intent → Spec run gives the worktree back (intent or delivery ref). |
+| `intent_return` | ai-spawn | — | Requires `ref`. Back to Intent: the stopped Intent → Spec run gives every worktree back (intent or delivery ref), and the Intent agent starts ONE turn on its own that reads why the run stopped (AI, billed like a message). Wait for that turn (intent_get turn.running) before sending yours, or send yours right away: it queues after it. |
 | `intent_relaunch` | ai-spawn | costly | Requires `ref`. Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref). |
 | `intent_discard` | destructive | irreversible | Requires `ref`. Discards the Intent: removes its worktree and branch (a placeholder spec is deleted; an existing spec is restored). Always confirmed. |
 | `intent_close` | write | — | Requires `ref`. Closes an Intent that needs review, keeping the branch and spec. |
@@ -517,7 +517,7 @@ Read with `specrails_system(help, topic:"<id>")` or the resource `specrails://gu
 | `specs-and-drafts` | creating, editing, refining and splitting specs |
 | `rails-and-launch` | configuring rails and launching specs |
 | `blueprint-and-milestones` | building a project from an idea, milestones and chains |
-| `missions-and-intent` | agent conversations, cards, queues and Intent sessions |
+| `missions-and-intent` | agent conversations, cards, queues and the Intent flow (Explore, Hand off/Delegate) end to end |
 | `budgets-and-spend` | spend, usage, quotas, spend limits, forecasts |
 | `settings-and-providers` | app and project settings, AI providers, profiles |
 | `integrations` | Jira, plugins, loops, code and Git reads |

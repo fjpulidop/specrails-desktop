@@ -180,6 +180,7 @@
       "runtime/agent-runtime-route-overrides.ts",
       "runtime/agent-runtime-settings-router.ts",
       "runtime/agent-runtime-settings.ts",
+      "runtime/agent-runtime-verification-suggestions.ts",
       "runtime/core-capabilities.ts",
       "runtime/host-task-dispatcher.ts"
     ],
@@ -2152,10 +2153,13 @@
       ],
       "runtime/rails-launch-http.ts": [
         "../../../feature-flags",
+        "../../../project-repositories",
         "../../../types",
         "../../../worktree-manager",
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../agent-runtime/runtime/agent-runtime-loader",
+        "../../agent-runtime/runtime/agent-runtime-settings",
+        "../../agent-runtime/runtime/agent-runtime-verification-suggestions",
         "../../loops/runtime/loop-pr-ci-recipe",
         "../../loops/runtime/loop-runs-store",
         "../domain/decision-policy",
@@ -2174,7 +2178,8 @@
         "./rail-pr-store",
         "./rails-http-shared",
         "./rails-store",
-        "express"
+        "express",
+        "path"
       ],
       "runtime/rails-merge-preview-http.ts": [
         "./merge-preview",

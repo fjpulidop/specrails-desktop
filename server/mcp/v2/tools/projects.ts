@@ -277,12 +277,22 @@ export const projectsTool = defineTool({
           const value = options[key] ?? args[key]
           if (value !== undefined) body[key] = value
         }
+        // Repositories another project already uses: allowed (each project keeps its own specs,
+        // runs and worktrees), but the person should know.
+        const wanted = [str(args.path), ...(Array.isArray(body.repositories) ? (body.repositories as Row[]).map((repo) => str(record(repo).path)) : [])].filter((value): value is string => !!value)
+        const before = record(await apiCall(ctx, 'GET', '/projects').catch(() => ({})))
+        const key = (value: string) => value.replace(/[\\/]+$/, '').toLowerCase()
         const response = record(await apiCall(ctx, 'POST', '/projects', body))
         const project = record(response.project)
         const slug = String(project.slug ?? '')
+        const sharedWith = (Array.isArray(before.projects) ? before.projects as Row[] : []).flatMap((other) => {
+          const paths = [str(other.path), ...(Array.isArray(other.repositories) ? (other.repositories as Row[]).map((repo) => str(record(repo).path)) : [])].filter((value): value is string => !!value).map(key)
+          const shared = wanted.filter((value) => paths.includes(key(value)))
+          return shared.length && other.id !== project.id ? [{ project: formatRef('project', String(other.slug ?? '')), name: other.name ?? other.slug, paths: shared }] : []
+        })
         if (options.select === true && typeof project.id === 'string') ctx.sessionState.activeProjectId = project.id
-        return result({ project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name, path: project.path, providers: project.providers }, hasSpecrails: response.has_specrails === true }, {
-          summary: ctx.v2.t('projects.summary.added', { name: String(project.name ?? slug), slug }),
+        return result({ project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name, path: project.path, providers: project.providers }, hasSpecrails: response.has_specrails === true, ...(sharedWith.length ? { sharedWith } : {}) }, {
+          summary: ctx.v2.t('projects.summary.added', { name: String(project.name ?? slug), slug }) + (sharedWith.length ? ` ${ctx.v2.t('projects.summary.added_shared', { projects: sharedWith.map((entry) => String(entry.name)).join(', ') })}` : ''),
           refs: { project: formatRef('project', slug) },
         })
       },

@@ -1438,7 +1438,8 @@ export const missionsTool = defineTool({
       },
     },
     intent_return: {
-      ...write, doc: 'Back to Intent: the stopped Intent → Spec run gives the worktree back (intent or delivery ref).',
+      // Like the app's Back to Intent it also starts one agent turn (AI) that reads why the run stopped.
+      ...converse, doc: 'Back to Intent: the stopped Intent → Spec run gives every worktree back (intent or delivery ref), and the Intent agent starts ONE turn on its own that reads why the run stopped (AI, billed like a message). Wait for that turn (intent_get turn.running) before sending yours, or send yours right away: it queues after it.',
       handler: async (ctx, args) => {
         const { target, deliveryId } = await byDelivery(ctx, args)
         const flow = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/by-delivery/${enc(deliveryId)}/return`)).flow

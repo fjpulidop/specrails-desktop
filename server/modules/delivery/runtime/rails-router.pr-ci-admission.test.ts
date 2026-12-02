@@ -3,6 +3,12 @@
 // loop engine are controlled doubles; the router, stores and settlement are real.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
+// Every repository in these fixtures has a local check (the CI loop refuses one without).
+const checks = vi.hoisted(() => ({ none: false }))
+vi.mock('../../agent-runtime/runtime/agent-runtime-verification-suggestions', async (actual) => ({
+  ...await actual<typeof import('../../agent-runtime/runtime/agent-runtime-verification-suggestions')>(),
+  suggestVerificationCommands: (repositories: Array<{ id: string }>) => checks.none ? [] : repositories.map((repository) => ({ repositoryId: repository.id, command: 'npm', args: ['test'], reason: 'test script' })),
+}))
 import request from 'supertest'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'

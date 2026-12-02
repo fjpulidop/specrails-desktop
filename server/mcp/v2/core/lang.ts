@@ -1,4 +1,4 @@
-import { getDesktopSetting } from '../../../desktop-db'
+import { getDesktopSetting, setDesktopSetting } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import { CATALOGS } from '../i18n/catalog'
 
@@ -32,13 +32,22 @@ export function appLanguage(db: DbInstance | undefined): Lang | null {
  * session language when the session had none (first call wins; later explicit
  * values apply to their own call only, `projects(select, lang)` re-sets it).
  */
+/** The language an MCP client last asked for, kept across its sessions (a reconnect starts a new one). */
+const LAST_LANG_KEY = 'mcp_last_lang'
+
 export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang | null }; db?: DbInstance }): Lang {
   const explicit = normalizeLang(input.explicit)
   if (explicit) {
     if (input.session && !input.session.lang) input.session.lang = explicit
+    if (input.db) { try { if (getDesktopSetting(input.db, LAST_LANG_KEY) !== explicit) setDesktopSetting(input.db, LAST_LANG_KEY, explicit) } catch { /* the session still keeps it */ } }
     return explicit
   }
-  return input.session?.lang ?? appLanguage(input.db) ?? 'en'
+  if (input.session?.lang) return input.session.lang
+  // A new MCP session (the client reconnected) keeps the language the person chose.
+  let last: Lang | null = null
+  if (input.db) { try { last = normalizeLang(getDesktopSetting(input.db, LAST_LANG_KEY)) } catch { last = null } }
+  if (last && input.session) input.session.lang = last
+  return last ?? appLanguage(input.db) ?? 'en'
 }
 
 export type Params = Record<string, string | number | null | undefined>
