@@ -126,12 +126,14 @@ function fakeIntent(): IntentService {
     handOffFlow: async (input: Row) => { intentCalls.push({ op: 'hand-off', input }); const { flowId, railIndex } = input; const flow = { ...flows.get(flowId)!, state: 'handed_off' as const, railIndex, deliveryId: 'd1' }; flows.set(flowId, flow); return { flow, loopRunIds: ['lr1'], deliveryId: 'd1' } },
     returnToFlow: async ({ deliveryId }: Row) => { const flow = [...flows.values()].find((f) => f.deliveryId === deliveryId)!; const next = { ...flow, state: 'paused' as const }; flows.set(flow.id, next); return next },
     relaunchFlow: async ({ deliveryId }: Row) => ({ flow: [...flows.values()].find((f) => f.deliveryId === deliveryId)!, loopRunIds: ['lr2'], deliveryId }),
-    diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 }, repositories: [{ repositoryId: 'primary-p1', name: 'shop-api', totals: { files: 1, additions: 3, deletions: 1 } }, { repositoryId: 'r-web', name: 'web', totals: { files: 0, additions: 0, deletions: 0 } }] }),
+    diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 }, ...(oneRepositoryDiff ? {} : { repositories: [{ repositoryId: 'primary-p1', name: 'shop-api', totals: { files: 1, additions: 3, deletions: 1 } }, { repositoryId: 'r-web', name: 'web', totals: { files: 0, additions: 0, deletions: 0 } }] }) }),
     costSoFar: (flowId: string) => ({ flowId, costUsd: 1.25, turns: 4, unpricedTurns: 0, providers: [] }),
   } as unknown as IntentService
 }
 
 /** Verification commands the project's settings/detection would give, by repository id. */
+/** A one-repository Intent: its diff lists no repositories. */
+let oneRepositoryDiff = false
 let runtimeChecks: { configured: Row[]; suggested: Row[] } = { configured: [], suggested: [{ repositoryId: 'primary-p1' }, { repositoryId: 'r-web' }] }
 
 let workspaceCalls: Array<{ action: 'preview' | 'apply'; selection: Row; cloneIds?: Row }> = []
@@ -161,7 +163,7 @@ function stubProjectRoutes(): Router {
   const log = (req: express.Request) => routeLog.push({ method: req.method, path: req.path, body: req.body ?? {} })
   router.get('/:projectId/rails', (_req, res) => { res.json({ rails: railsState }) })
   router.get('/:projectId/agent-runtime/config', (_req, res) => { res.json({ configured: true, config: { verification: runtimeChecks.configured } }) })
-  router.get('/:projectId/agent-runtime/verification-suggestions', (_req, res) => { res.json({ suggestions: runtimeChecks.suggested }) })
+  router.get('/:projectId/agent-runtime/verification-suggestions', (_req, res) => { res.json({ repositories: [{ id: 'primary-p1', name: 'shop-api' }, { id: 'r-web', name: 'web' }], suggestions: runtimeChecks.suggested }) })
   router.get('/:projectId/tickets/:id', (req, res) => { res.json({ ticket: { id: Number(req.params.id), title: 'Measure frame pacing' } }) })
   // Only Implement runs are measured in this project: an Intent hand-off falls back to them.
   router.get('/:projectId/launch-forecast', (req, res) => { res.json(req.query.loopId === 'factory:implement' ? { cost: { lowUsd: 0.6, highUsd: 1.2, sampleCount: 5 }, time: null } : { cost: null, time: null }) })
@@ -813,7 +815,13 @@ describe('specrails_missions: continuing an open Intent from an external client'
       expect(ci.envelope.error.preview.effect).not.toContain('No configured or detected check')
       await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1', options: { verifyInCi: true }, confirm: ci.envelope.error.confirmToken })
       expect(intentCalls.at(-1)).toMatchObject({ op: 'hand-off', input: { options: { verifyInCi: true } } })
+      // A one-repository Intent with no check is named too.
+      runtimeChecks = { configured: [], suggested: [] }
+      oneRepositoryDiff = true
+      const single = (await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1' })).envelope.error.preview
+      expect(single.effect).toContain('No configured or detected check for shop-api:')
     } finally {
+      oneRepositoryDiff = false
       runtimeChecks = { configured: [], suggested: [{ repositoryId: 'primary-p1' }, { repositoryId: 'r-web' }] }
     }
   })

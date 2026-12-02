@@ -473,7 +473,9 @@ async function repositoriesWithoutChecks(ctx: V2CallContext, row: ProjectRow, re
       apiCall(ctx, 'GET', `${base}/verification-suggestions`).then(record),
     ])
     const covered = new Set([...rows(record(config.config).verification), ...rows(suggestions.suggestions)].map((check) => str(check.repositoryId)).filter(Boolean))
-    return repositories.filter((repository) => str(repository.repositoryId) && !covered.has(str(repository.repositoryId)!)).map((repository) => str(repository.name) ?? str(repository.repositoryId)!)
+    const names = new Map(rows(suggestions.repositories).map((repository) => [str(repository.id), str(repository.name)]))
+    return repositories.filter((repository) => str(repository.repositoryId) && !covered.has(str(repository.repositoryId)!))
+      .map((repository) => str(repository.name) ?? names.get(str(repository.repositoryId)) ?? str(repository.repositoryId)!)
   } catch {
     return []
   }
@@ -1442,7 +1444,9 @@ export const missionsTool = defineTool({
         }
         const rail = await handOffRail(ctx, target, optionsOf(args).rail, { create: false })
         // Before the spend: name the repositories whose verification has nothing to run on its own.
-        const unchecked = await repositoriesWithoutChecks(ctx, target.row, rows(built.repositories))
+        // A one-repository Intent's diff lists no repositories: its own is the one to check.
+        const own = target.flow.repositoryId ?? `primary-${target.row.id}`
+        const unchecked = await repositoriesWithoutChecks(ctx, target.row, rows(built.repositories).length ? rows(built.repositories) : [{ repositoryId: own }])
         const verifyInCi = optionsOf(args).verifyInCi === true
         const warning = verifyInCi ? ` ${ctx.v2.t('missions.preview.verify_in_ci')}` : unchecked.length ? ` ${ctx.v2.t('missions.preview.hand_off_unchecked', { repositories: unchecked.join(', ') })}` : ''
         return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}${warning}`, version: `i${shortHash({ v: base.version, rail: rail.index, unchecked, ci: verifyInCi })}` }
