@@ -376,7 +376,7 @@ function intentView(target: IntentTarget): Row {
     ...(flow.step ? { step: flow.step } : {}),
     ...(flow.branch ? { branch: flow.branch } : {}),
     // A multi-repository Intent: every other repository's worktree (same branch) and the merge order.
-    ...(flow.companions?.length ? { repositories: [flow.repositoryId ?? 'primary', ...flow.companions.map((companion) => companion.repositoryId)] } : {}),
+    ...(flow.companions?.length ? { repositories: [flow.repositoryId ?? `primary-${target.row.id}`, ...flow.companions.map((companion) => companion.repositoryId)] } : {}),
     ...(flow.launchOrder?.length ? { launchOrder: flow.launchOrder } : {}),
     ...(flow.ticketId ? { spec: formatRef('spec', flow.ticketId, target.row.slug) } : {}),
     ...(flow.deliveryId ? { delivery: formatRef('delivery', flow.deliveryId, target.row.slug) } : {}),

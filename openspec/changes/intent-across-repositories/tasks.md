@@ -18,4 +18,4 @@
 
 ## 5. Verification
 - [x] 5.1 Unit and integration tests (application, domain, delivery group with real git, PR body, hand-off flow)
-- [ ] 5.2 Dev app: a multi-repository Intent end to end
+- [x] 5.2 Dev app: a multi-repository Intent end to end (3 repos: one group, ready for review; out-of-order merge refused; group merged in order)
