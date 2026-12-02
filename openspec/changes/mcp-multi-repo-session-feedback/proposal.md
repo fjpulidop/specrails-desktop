@@ -12,6 +12,8 @@ A real session drove a multi-repository change through the MCP alone. It worked,
   - `intent_diff` covers every repository, and new files count their lines.
   - `intent_return` says it starts an agent turn.
 - **Review:** the review packet measures an Intent delivery from the Intent's base. MCP `changes` on a group lists every repository.
+- **Review packet:** a repository group's proof counts every repository's files and test files from its frozen base; a failed dependency install is a watch-out.
+- **Commits:** the Hand off commit is named after the Intent's OpenSpec change, not the first message.
 - **CI repair:** refused up front, naming the repository, when one has no local check.
 - **MCP:**
   - Duplicate remedies are merged.
@@ -31,5 +33,4 @@ A real session drove a multi-repository change through the MCP alone. It worked,
 - `server/modules/delivery/runtime/{delivery-changes,rails-review-http,rails-launch-http}.ts`
 - `server/modules/delivery/runtime/{rail-isolated-run-settlement,companion-openspec-archive}.ts`, `server/worktree-manager.ts`, `server/desktop-db.ts`, `server/modules/missions/runtime/agent-flow-prompt.ts`
 - Follow-ups (not in this change):
-  - Surface a private-registry install failure on the delivery.
   - Offer "deliver without local verification" for a run that cannot verify.

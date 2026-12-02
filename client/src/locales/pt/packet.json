@@ -107,6 +107,7 @@
   "watch": {
     "humanReviewRecommended": "O revisor IA pontuou {{overall}}/100 e recomenda que uma pessoa veja.",
     "lowConfidence": "O revisor IA pontuou apenas {{overall}}/100.",
+    "environmentInstallFailed": "Não foi possível instalar as dependências, por isso as verificações que delas precisam não correram:",
     "reviewerFlag": "O revisor sinalizou:",
     "noTestsForChangedCode": "{{files}} ficheiros de código alterados sem alterações em testes."
   },

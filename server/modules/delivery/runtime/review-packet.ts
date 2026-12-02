@@ -437,12 +437,43 @@ function buildProof(
  * reviewer flags, the human-review band, and a code-changed-without-tests
  * observation. Confabulated caution would train the user to ignore the section.
  */
+/**
+ * Dependency installs the host could not complete for these runs (a private
+ * registry's 401, a missing toolchain), from the "Environment: … failed in …"
+ * lines Core writes to the verification output. Without them, checks that need
+ * the dependencies could not run, which the person must know before deciding.
+ */
+export function environmentInstallFailures(db: DbInstance, runIds: readonly string[]): string[] {
+  if (!runIds.length) return []
+  const found = new Set<string>()
+  try {
+    const read = db.prepare("SELECT payload FROM events WHERE job_id = ? AND event_type = 'verification-output' ORDER BY seq")
+    for (const runId of runIds) {
+      for (const row of read.iterate(runId) as Iterable<{ payload: string | null }>) {
+        let text: unknown
+        try { text = (JSON.parse(row.payload ?? '{}') as { text?: unknown }).text } catch { continue }
+        if (typeof text !== 'string' || !text.includes('Environment: ')) continue
+        for (const line of text.split('\n')) {
+          const match = /^Environment: (.+? failed in .+)$/.exec(line.trim())
+          if (match) found.add(match[1]!.slice(0, 300))
+          if (found.size >= 3) return [...found]
+        }
+      }
+    }
+  } catch { /* events table missing (old project): nothing to report */ }
+  return [...found]
+}
+
 function buildWatchOut(
   confidence: DeliveryConfidenceScore | null,
   churn: ChurnRow[],
   variant: PacketVariant,
+  environmentFailures: readonly string[] = [],
 ): PacketProofItem[] {
   const out: PacketProofItem[] = []
+  for (const failure of environmentFailures.slice(0, 2)) {
+    out.push({ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: failure })
+  }
   if (confidence?.overall !== null && confidence?.overall !== undefined) {
     if (confidence.overall >= HUMAN_REVIEW_BAND.min && confidence.overall <= HUMAN_REVIEW_BAND.max) {
       out.push({ tier: 'reviewer-score', code: 'watch.humanReviewRecommended', values: { overall: confidence.overall } })
@@ -688,7 +719,7 @@ export function composeReviewPacket({ db, row, repositoryId = row.repository_id 
     totalCount: units.length > 0 ? new Set(units.map((u) => u.ticketId)).size : ticketIds.length,
     sections,
     proof: buildProof(units, evidence?.units ?? null, churn, confidence, variant !== 'failed', { ...(repositoryId ? { repositoryId } : {}), ...(repositoryNames ? { repositoryNames } : {}) }, measured),
-    watchOut: buildWatchOut(confidence, churn, variant),
+    watchOut: buildWatchOut(confidence, churn, variant, environmentInstallFailures(db, runIds)),
     confidence,
     whatToLookAt: buildWhatToLookAt(evidence?.units ?? []),
     riskSummary: summarizeReviewBriefs((evidence?.units ?? []).map((unit) => unit.reviewBrief)),

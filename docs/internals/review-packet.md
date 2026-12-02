@@ -121,6 +121,17 @@ holds no optimistic state; a raced answer surfaces the neutral
   (from the spec)" disclosure, labelled as the request, never as a report. The server
   digests each headed section as `**Label**` + a blank line + the content, so
   a numbered journey survives as a list in the packet AND in the PR body.
+- **Repository groups measure the branches, not the runs.** A group delivery
+  (an Intent's repositories, or any multi-repository launch) has a frozen base
+  per repository. Its proof counts files, lines and test files with git against
+  that base for every repository (`measureDeliveryChanges`, test files prefixed
+  with the repository's name). An Intent's runs record churn only for what they
+  touched themselves. When git cannot read a repository, the proof falls back
+  to that churn.
+- **Install failures are a watch-out.** `environmentInstallFailures` reads the
+  run's "Environment: … failed in …" verification lines (a private registry's
+  401, a missing toolchain). Up to two lead the watch-outs, because checks that
+  need those dependencies did not run.
 - "Discuss this delivery" deliberately routes into the existing agent chat
   rather than adding a second Q&A brain (see the change's design D5).
 

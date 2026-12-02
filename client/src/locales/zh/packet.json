@@ -107,6 +107,7 @@
   "watch": {
     "humanReviewRecommended": "AI 审阅者给出 {{overall}}/100，建议由人来查看。",
     "lowConfidence": "AI 审阅者仅给出 {{overall}}/100。",
+    "environmentInstallFailed": "依赖无法安装，因此需要它们的检查没有运行：",
     "reviewerFlag": "审阅者标记：",
     "noTestsForChangedCode": "{{files}} 个代码文件有改动但测试无改动。"
   },

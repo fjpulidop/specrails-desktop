@@ -107,6 +107,7 @@
   "watch": {
     "humanReviewRecommended": "The AI reviewer scored this {{overall}}/100 and recommends a person look at it.",
     "lowConfidence": "The AI reviewer scored this only {{overall}}/100.",
+    "environmentInstallFailed": "Dependencies could not be installed, so checks that need them did not run:",
     "reviewerFlag": "The reviewer flagged:",
     "noTestsForChangedCode": "{{files}} code files changed with no test changes."
   },

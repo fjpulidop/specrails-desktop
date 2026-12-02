@@ -313,6 +313,17 @@ describe('composeReviewPacket — watch out', () => {
     expect(packet.watchOut.map((item) => item.code)).toContain('watch.noTestsForChangedCode')
   })
 
+  it('warns first when the host could not install dependencies for the run', () => {
+    churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+    db.prepare("INSERT INTO jobs (id, command, started_at, status) VALUES ('run-1', '/x', datetime('now'), 'completed') ON CONFLICT(id) DO NOTHING").run()
+    const event = (seq: number, text: string) => db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES ('run-1', ?, 'verification-output', 'stdout', ?)").run(seq, JSON.stringify({ text }))
+    event(1, 'Environment: installed node dependencies in web')
+    event(2, 'Environment: npm install failed in api: npm error code E401\nnoise')
+    event(3, 'Environment: npm install failed in api: npm error code E401')
+    const packet = delivery({ evidence: evidence({ confidence: { changeName: 'c', overall: 96, aspects: {}, flags: [], raw: null } }) })
+    expect(packet.watchOut).toEqual([{ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: 'npm install failed in api: npm error code E401' }])
+  })
+
   it('stays silent when there is nothing real to warn about', () => {
     churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
     const packet = delivery({
