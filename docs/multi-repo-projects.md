@@ -8,7 +8,7 @@ When adding a project, choose its primary folder and use **Add folder** for addi
 
 For an existing project, open **Project settings → General → Repositories and folders**. Add repositories there, give them descriptive names, and optionally set their integration branches. The primary folder continues to own the existing project identity and backlog; adding a repository preserves the existing specs, history and Jira configuration.
 
-Folder paths must exist. Specrails resolves symbolic links and rejects duplicate or nested roots within the same project. A secondary checkout can belong to several logical projects, each with its own backlog. Git operations on a shared checkout use the same repository lock.
+Folder paths must exist. Specrails resolves symbolic links and rejects duplicate or nested roots within the same project. A repository can belong to several projects, including one that another project already uses as its primary folder. They are independent projects, each with its own specs, runs, settings and Specrails workspace; only the code checkout is shared. Removing one project leaves the others intact. Git operations on a shared checkout use the same repository lock.
 
 A folder without Git can provide read-only context. It cannot be selected as an additional implementation target. A previously registered project with one non-Git primary folder retains its existing behavior.
 
@@ -31,6 +31,10 @@ The delivery card contains one section per repository with its branch, commit an
 The shared spec and Jira issue finish only after every required repository is accepted, including explicit acceptance of repositories with no changes. If one integration succeeds and another fails, the successful result is retained. Resolve the reported problem and retry the outstanding repository. Git cannot make commits or merges atomic across separate repositories.
 
 Revisions preserve the repository scope and build on the previous delivery commits. An already integrated repository starts from its verified integration head, preserving subsequent local work. Sequential milestone chunks use the latest delivered head for each repository, including repositories unchanged by an intermediate chunk. Their local integration destination remains the configured integration branch.
+
+## Intent across several repositories
+
+An Intent can work in several repositories of the project. Each repository gets its own worktree on the same branch, and its own OpenSpec change. The agent can add another repository when it needs it and records the order in which the pull requests must go in (A → B, or A & B → C). Hand off launches one delivery with one pull request per repository; merging a repository before the ones it depends on is refused unless you force it after confirming. See [Intent across several repositories](guide/en/integrations/8-intent-mode.md#intent-multi-repo).
 
 ## Change or detach a repository
 

@@ -12,6 +12,8 @@ Clique em **Adicione o seu primeiro projeto** no ecrã de boas-vindas (ou no bot
 
 Indique ao specrails a pasta que contém o seu código. Na app de desktop pode clicar no ícone de pasta para navegar e escolher visualmente, ou colar o caminho completo. Deve ser a raiz do seu repositório — a pasta que contém o código e (normalmente) um diretório `.git`.
 
+A pasta pode ser um repositório que outro projeto já usa. São projetos independentes, cada um com as suas próprias specs, execuções, definições e workspace do Specrails; só a cópia do código é partilhada. Remover um deixa os outros intactos.
+
 **Nome do projeto** *(opcional)*
 
 Um rótulo amigável mostrado na barra lateral. Se deixar em branco, o specrails usa o nome da pasta.
@@ -23,6 +25,8 @@ Um rótulo amigável mostrado na barra lateral. Se deixar em branco, o specrails
 ## A configuração acontece em silêncio
 
 Não há assistente de configuração. No momento em que clica em **Adicionar**, o projeto fica registado e aparece na barra lateral — pode abri-lo de imediato. Em segundo plano, o specrails monta o workspace do projeto (poucos segundos, totalmente offline): um pequeno ponto a pulsar na linha do projeto mostra que está a trabalhar, e desaparece quando tudo está pronto. Se algo falhar para um fornecedor, o projeto continua a funcionar com os restantes — aparece um ponto âmbar e clicar nele tenta de novo.
+
+Não precisa de nenhum outro passo de configuração para começar a trabalhar: as missões, o Intent e as specs funcionam logo. A configuração mais profunda descrita abaixo é opcional; acrescenta agentes adaptados ao seu código.
 
 ## O que é instalado — e onde
 

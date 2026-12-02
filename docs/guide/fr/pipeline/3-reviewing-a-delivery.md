@@ -8,7 +8,7 @@ Une livraison prête à être relue a deux vues : **Aperçu** (le verdict, les p
 
 La liste de fichiers à gauche montre chaque fichier modifié avec son statut (ajouté, modifié, supprimé, renommé), ses compteurs de lignes `+` et `−` et une coche une fois que vous le marquez comme vu. Le diff à droite charge un fichier à la fois : une grosse modification reste fluide. Passez de la disposition **Unifié** à **Côte à côte** ; Specrails retient votre choix. Un fichier très volumineux affiche ses premières lignes avec **Charger le diff complet du fichier** ; un fichier binaire est indiqué comme tel.
 
-Les modifications sont mesurées depuis le point où la livraison s'est détachée de sa branche de base : ce qui a été ajouté à la base ensuite n'apparaît pas. Tant qu'une livraison n'a pas de branche combinée, vous pouvez choisir la branche de quelle spec lire.
+Les modifications sont mesurées depuis le point où la livraison s'est détachée de sa branche de base : ce qui a été ajouté à la base ensuite n'apparaît pas. Tant qu'une livraison n'a pas de branche combinée, vous pouvez choisir la branche de quelle spec lire. Une livraison issue d’un Intent qui a travaillé dans plusieurs dépôts montre les modifications de tous ces dépôts, mesurées depuis le commit d’où l’Intent est parti.
 
 ## Notes du relecteur sur le code
 
@@ -33,6 +33,10 @@ Chaque livraison qui vous attend est comparée à sa branche de base **telle qu�
 
 Sur le tableau en direct, le résultat est une courte pastille (**2 conflits**, **Recoupe 1 run**, **Base avancée**) dont la phrase complète s’affiche au survol ou au focus. L’aperçu se met à jour quand une livraison change d’état ou qu’un run se termine. Quand Specrails fusionne lui-même plusieurs résultats, il fusionne d’abord ceux qui s’appliquent proprement. Git 2.38 ou plus récent est nécessaire ; avec un Git plus ancien, l’aperçu indique qu’il est indisponible.
 
+## À regarder avant d'accepter {#watch-outs}
+
+Le bloc **À regarder avant d'accepter** du dossier de revue liste ce qui mérite votre attention. Les dépendances qui n’ont pas pu être installées (par exemple un registre privé qui a répondu 401) viennent en premier, car les vérifications qui en ont besoin n’ont pas tourné. Quand la vérification a été laissée à la CI, le dossier avertit *Non vérifié localement : une vérification n'a pas pu tourner ici et la vérification a été laissée à la CI. Consultez la CI de la pull request avant de fusionner.* Dans une livraison qui couvre plusieurs dépôts, le nombre de fichiers de test compte tous les dépôts.
+
 ## Choisir ce qu'il advient d'une livraison {#pr-decision}
 
 Une exécution terminée ne vous demande qu'une chose : que faire de son résultat. La carte affiche un bouton principal pour l'étape suivante (créer la PR, la publier ou la vérifier) et, à côté, **Relire**, qui ouvre le dossier de relecture en langage clair. Tout le reste se trouve sous **Plus d'actions** :
@@ -42,6 +46,8 @@ Une exécution terminée ne vous demande qu'une chose : que faire de son résult
 - **Abandonner** supprime le résultat et sa branche. Vous confirmez d'abord.
 
 Si une action échoue, la notification dit ce qui n'a pas pu être fait et propose **Réessayer**.
+
+Quand une livraison a une pull request par dépôt et que certaines dépendent d’autres, fusionner ou publier un dépôt avant ceux dont il dépend est refusé avec **Mergez d'abord les pull requests dont elle dépend**. Vous pouvez quand même le forcer après confirmation, avec **Livrer quand même**.
 
 ## Laisser Specrails garder la PR au vert {#pr-ci}
 

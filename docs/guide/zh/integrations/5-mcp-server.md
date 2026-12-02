@@ -41,6 +41,8 @@ Specrails 会把自己加入客户端自己的配置，先备份该文件，不�
 
 想快速了解全局，助手会调用 `specrails_overview`：一次调用就能看到正在运行什么、什么在等你处理、最近的失败、今天的花费以及本机的 CPU 和内存。`specrails_inbox` 读取并回复 **待处理** 收件箱，`specrails_missions` 列出你的任务并给它们发消息，`specrails_specs` 和 `specrails_rails` 显示某个项目的待办和轨道，`specrails_insights` 显示你的花费和限额，`specrails_wait` 会等待执行结束，而不是一遍遍地询问。失败的执行会附带诊断和日志末尾。
 
+Intent 会话也可以从你的助手中操作。`intent_start` 会把它的消息作为 Intent 的第一轮发送。`intent_add_repository` 为 Intent 添加一个仓库，`intent_launch_order` 记录其拉取请求合入的顺序。`intent_hand_off` 和 `intent_relaunch` 接受 `options.verifyInCi`，在此处无法运行某项检查时把验证交给 CI；交接预览会列出没有任何检查的仓库。
+
 每个回答都以一段简短的大白话摘要和可行的下一步开头，并标出推荐的那一步；错误会说明出了什么问题，以及重试是否有用。在任何不可撤销的操作或超过你限额的付费工作之前，助手会先给你看预览并征求同意。你的同意只对那一个操作有效，期间情况一旦变化就会失效。
 
 操作前，助手可以通过 `specrails_overview` 了解某个项目的当前状况：规格、执行任务和 Git 状态。无法获取的部分会明确标出，并不代表项目是空的。它还能搜索并逐行阅读你的源代码，而不会修改它。

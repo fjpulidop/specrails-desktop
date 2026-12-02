@@ -8,7 +8,7 @@ Una consegna pronta per la revisione ha due viste: **Panoramica** (il verdetto, 
 
 L'elenco dei file a sinistra mostra ogni file modificato con il suo stato (aggiunto, modificato, eliminato, rinominato), i conteggi di righe `+` e `−` e un segno quando lo contrassegni come visto. Il diff a destra carica un file alla volta, quindi anche una modifica grande resta fluida. Passa tra i layout **Unificato** e **Affiancato**; Specrails ricorda la tua scelta. Un file molto grande mostra le prime righe con **Carica il diff completo del file**; un file binario è indicato come binario.
 
-Le modifiche sono misurate dal punto in cui la consegna si è staccata dal branch di base, quindi ciò che è arrivato sulla base dopo non compare. Se la consegna non ha ancora un branch combinato, puoi scegliere il branch di quale spec leggere.
+Le modifiche sono misurate dal punto in cui la consegna si è staccata dal branch di base, quindi ciò che è arrivato sulla base dopo non compare. Se la consegna non ha ancora un branch combinato, puoi scegliere il branch di quale spec leggere. Una consegna da un Intent che ha lavorato in più repository mostra le modifiche di tutti, misurate dal commit da cui è partito l’Intent.
 
 ## Note del revisore sul codice
 
@@ -33,6 +33,10 @@ Ogni consegna che ti aspetta viene confrontata con il suo branch base **così co
 
 Sulla bacheca live il risultato è un chip breve (**2 conflitti**, **Si sovrappone a 1 run**, **Base avanzata**) la cui frase completa compare al passaggio del puntatore o con il focus. L’anteprima si aggiorna quando una consegna cambia stato o un run termina. Quando Specrails unisce da solo più risultati, unisce prima quelli che si applicano senza conflitti. Serve Git 2.38 o successivo; con un Git più vecchio l’anteprima dice che non è disponibile.
 
+## Da guardare prima di accettare {#watch-outs}
+
+Il blocco **Da guardare prima di accettare** del pacchetto di revisione elenca ciò che merita la tua attenzione. Le dipendenze che non è stato possibile installare (per esempio un registry privato che ha risposto 401) vengono per prime, perché i controlli che le richiedono non sono stati eseguiti. Quando la verifica è stata lasciata alla CI, il pacchetto avvisa *Non verificato in locale: un controllo non è stato eseguito qui e la verifica è stata lasciata alla CI. Controlla la CI della pull request prima di unire.* In una consegna che copre più repository, il conteggio dei file di test comprende tutti i repository.
+
 ## Scegliere cosa succede a una consegna {#pr-decision}
 
 Un'esecuzione conclusa ti chiede una sola cosa: cosa fare del risultato. La scheda mostra un pulsante principale per il passo successivo (creare la PR, pubblicarla o verificarla) e, accanto, **Rivedi**, che apre il pacchetto di revisione in linguaggio semplice. Tutto il resto è sotto **Altre azioni**:
@@ -42,6 +46,8 @@ Un'esecuzione conclusa ti chiede una sola cosa: cosa fare del risultato. La sche
 - **Scarta** elimina il risultato e il suo branch. Confermi prima.
 
 Se un'azione fallisce, l'avviso dice cosa non è andato a buon fine e offre **Riprova**.
+
+Quando una consegna ha una pull request per repository e alcune dipendono da altre, unire o pubblicare un repository prima di quelli da cui dipende viene rifiutato con **Prima unisci le pull request da cui dipende**. Puoi comunque forzarlo dopo aver confermato, con **Procedi comunque**.
 
 ## Lascia che Specrails tenga verde la PR {#pr-ci}
 

@@ -8,7 +8,7 @@ A delivery that is ready for review has two views: **Overview** (the verdict, th
 
 The file list on the left shows every changed file with its status (added, modified, deleted, renamed), its `+` and `−` line counts and a tick once you mark it viewed. The diff on the right loads one file at a time, so a large change stays fast. Switch between **Unified** and **Split** layouts; Specrails remembers your choice. A very large file shows its first lines with **Load full file diff**; a binary file is listed as binary.
 
-The changes are measured from the point where the delivery branched off its base branch, so work that landed on the base afterwards does not appear. When a delivery has no combined branch yet you can pick which spec's branch to read.
+The changes are measured from the point where the delivery branched off its base branch, so work that landed on the base afterwards does not appear. When a delivery has no combined branch yet you can pick which spec's branch to read. A delivery from an Intent that worked in several repositories shows the changes of every repository, measured from the commit the Intent started from.
 
 ## Reviewer notes on the code
 
@@ -33,6 +33,10 @@ Each delivery waiting for you is checked against its base branch **as it is now*
 
 On the live board the result is a short chip (**2 conflicts**, **Overlaps 1 run**, **Base moved**) whose full sentence shows on hover or focus. The preview refreshes when a delivery changes state or a run ends. When Specrails merges several results back itself, it merges the ones that apply cleanly first. Git 2.38 or later is needed; with an older Git the preview says it is unavailable.
 
+## Worth a look before you accept {#watch-outs}
+
+The review packet's **Worth a look before you accept** block lists what deserves your attention. Dependencies that could not be installed (for example a private registry that answered 401) come first, because the checks that need them did not run. When verification was left to CI, the packet warns *Not verified locally: a check could not run here and verification was left to CI. Check the pull request's CI before merging.* In a delivery that spans several repositories, the counts of test files cover every repository.
+
 ## Choose what happens to a delivery {#pr-decision}
 
 A finished run asks you one thing: what to do with its result. The card shows one main button for the next step (create the PR, publish it or verify it) and, next to it, **Review**, which opens the plain-language review packet. Everything else sits behind **More actions**:
@@ -42,6 +46,8 @@ A finished run asks you one thing: what to do with its result. The card shows on
 - **Discard** drops the result and its branch. You confirm first.
 
 If an action fails, the notice names what could not be done and offers **Retry**.
+
+When a delivery has one pull request per repository and some depend on others, merging or publishing a repository before the ones it depends on is refused with **Merge the pull requests it depends on first**. You can still force it after confirming, with **Ship it anyway**.
 
 ## Let Specrails keep the PR green {#pr-ci}
 

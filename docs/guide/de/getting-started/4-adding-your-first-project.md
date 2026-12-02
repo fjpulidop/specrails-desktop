@@ -12,6 +12,8 @@ Klicke auf **Füge dein erstes Projekt hinzu** auf dem Willkommensbildschirm (od
 
 Zeige specrails den Ordner, der deinen Code enthält. In der Desktop-App kannst du auf das Ordnersymbol klicken, um visuell zu wählen, oder den vollständigen Pfad einfügen. Es sollte die Wurzel deines Repositories sein — der Ordner mit deinem Code und (üblicherweise) einem `.git`-Verzeichnis.
 
+Der Ordner kann ein Repository sein, das schon ein anderes Projekt nutzt. Es sind unabhängige Projekte, jedes mit eigenen Specs, Läufen, Einstellungen und eigenem Specrails-Workspace; nur der Code-Checkout wird geteilt. Entfernst du eines, bleiben die anderen unverändert.
+
 **Projektname** *(optional)*
 
 Eine freundliche Bezeichnung in der Seitenleiste. Lässt du sie leer, verwendet specrails den Ordnernamen.
@@ -23,6 +25,8 @@ Das ist das ganze Formular — klicke auf **Hinzufügen** und fertig.
 ## Die Einrichtung läuft still im Hintergrund
 
 Es gibt keinen Einrichtungsassistenten. Sobald du auf **Hinzufügen** klickst, ist das Projekt registriert und erscheint in deiner Seitenleiste — du kannst es sofort öffnen. Im Hintergrund baut specrails den Workspace des Projekts zusammen (wenige Sekunden, vollständig offline): Ein kleiner pulsierender Punkt in der Projektzeile zeigt die Arbeit an und verschwindet, sobald alles bereit ist. Schlägt etwas für einen Provider fehl, funktioniert das Projekt mit den anderen weiter — ein bernsteinfarbener Punkt erscheint, ein Klick darauf versucht es erneut.
+
+Du brauchst keinen weiteren Einrichtungsschritt, um loszulegen: Missionen, Intent und Specs funktionieren sofort. Die tiefere Einrichtung weiter unten ist optional; sie fügt auf deinen Code zugeschnittene Agenten hinzu.
 
 ## Was installiert wird — und wo
 

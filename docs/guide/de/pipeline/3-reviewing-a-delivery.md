@@ -8,7 +8,7 @@ Eine prüfbereite Lieferung hat zwei Ansichten: **Übersicht** (das Urteil, die 
 
 Die Dateiliste links zeigt jede geänderte Datei mit Status (hinzugefügt, geändert, gelöscht, umbenannt), ihren `+`- und `−`-Zeilenzahlen und einem Haken, sobald du sie als angesehen markierst. Der Diff rechts lädt jeweils eine Datei, daher bleibt auch eine große Änderung flüssig. Wechsle zwischen den Darstellungen **Vereint** und **Geteilt**; Specrails merkt sich deine Wahl. Eine sehr große Datei zeigt ihre ersten Zeilen mit **Vollständigen Datei-Diff laden**; eine Binärdatei wird als binär aufgeführt.
 
-Die Änderungen werden ab dem Punkt gemessen, an dem die Lieferung von ihrem Basis-Branch abzweigte, daher erscheint nichts, was danach in die Basis kam. Hat eine Lieferung noch keinen kombinierten Branch, kannst du wählen, den Branch welcher Spec du lesen willst.
+Die Änderungen werden ab dem Punkt gemessen, an dem die Lieferung von ihrem Basis-Branch abzweigte, daher erscheint nichts, was danach in die Basis kam. Hat eine Lieferung noch keinen kombinierten Branch, kannst du wählen, den Branch welcher Spec du lesen willst. Eine Lieferung aus einem Intent, der in mehreren Repositories gearbeitet hat, zeigt die Änderungen aller Repositories, gemessen ab dem Commit, bei dem der Intent begann.
 
 ## Anmerkungen des Reviewers am Code
 
@@ -33,6 +33,10 @@ Jede Lieferung, die auf dich wartet, wird mit ihrem Basis-Branch **im aktuellen 
 
 Auf dem Live-Board ist das Ergebnis ein kurzer Chip (**2 Konflikte**, **Überschneidet 1 Run**, **Basis weiter**), dessen vollständiger Satz beim Überfahren mit der Maus oder beim Fokussieren erscheint. Die Vorschau aktualisiert sich, wenn eine Lieferung ihren Zustand ändert oder ein Run endet. Wenn Specrails mehrere Ergebnisse selbst zurückmergt, mergt es zuerst die, die sauber passen. Benötigt wird Git 2.38 oder neuer; mit älterem Git meldet die Vorschau, dass sie nicht verfügbar ist.
 
+## Vor dem Annehmen ansehen {#watch-outs}
+
+Der Block **Vor dem Annehmen ansehen** im Review-Paket listet, was deine Aufmerksamkeit verdient. Abhängigkeiten, die nicht installiert werden konnten (zum Beispiel weil eine private Registry mit 401 antwortete), stehen ganz oben, denn die Prüfungen, die sie brauchen, liefen nicht. Wurde die Verifikation der CI überlassen, warnt das Paket *Lokal nicht verifiziert: Eine Prüfung konnte hier nicht laufen, die Verifikation wurde der CI überlassen. Prüfe die CI des Pull Requests vor dem Mergen.* Bei einer Lieferung über mehrere Repositories zählen die Testdateien aller Repositories.
+
 ## Entscheiden, was mit einer Lieferung geschieht {#pr-decision}
 
 Ein abgeschlossener Lauf fragt dich nur eines: Was soll mit dem Ergebnis passieren? Die Karte zeigt eine Hauptschaltfläche für den nächsten Schritt (PR erstellen, veröffentlichen oder prüfen) und daneben **Prüfen**, das das verständliche Review-Paket öffnet. Alles andere liegt hinter **Weitere Aktionen**:
@@ -42,6 +46,8 @@ Ein abgeschlossener Lauf fragt dich nur eines: Was soll mit dem Ergebnis passier
 - **Verwerfen** entfernt das Ergebnis und seinen Branch. Du bestätigst vorher.
 
 Schlägt eine Aktion fehl, nennt die Meldung, was nicht geklappt hat, und bietet **Wiederholen** an.
+
+Hat eine Lieferung einen Pull Request pro Repository und hängen einige von anderen ab, wird das Mergen oder Veröffentlichen eines Repositorys vor denen, von denen es abhängt, mit **Erst die Pull Requests mergen, von denen er abhängt** abgelehnt. Nach einer Bestätigung kannst du es mit **Trotzdem ausliefern** dennoch erzwingen.
 
 ## Specrails den PR grün halten lassen {#pr-ci}
 
