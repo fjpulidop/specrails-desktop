@@ -59,7 +59,7 @@ La spec elle-même passe **En Intent** : aucune spec provisoire n’est créée 
 Dans un projet à plusieurs dépôts, un même Intent peut travailler dans plusieurs d’entre eux. La carte de l’Intent les nomme (*Travaille dans A, B, C*), et l’agent peut ajouter un autre dépôt quand le travail le demande.
 
 - Chaque dépôt a son propre worktree, et tous sont sur la même branche. L’agent n’écrit que dans ces worktrees, et le journal de l’exécution nomme celui de chaque dépôt.
-- Quand la pull request d’un dépôt doit passer avant celle d’un autre, l’agent enregistre cet ordre de lancement (A → B, ou A & B → C). Il s’affiche par vagues, par exemple *A → B & C*.
+- Quand la pull request d’un dépôt doit passer avant celle d’un autre, l’agent enregistre cet ordre de lancement (A → B, ou A & B → C). Chaque pull request indique ensuite après lesquelles elle doit être fusionnée, et une fusion hors de cet ordre est refusée.
 - Chaque dépôt a son propre changement OpenSpec.
 - **Voir les modifications**, les **Modifications** de la livraison et le dossier de revue couvrent tous les dépôts, mesurés depuis le commit d’où l’Intent est parti.
 

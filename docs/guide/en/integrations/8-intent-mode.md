@@ -61,7 +61,7 @@ The spec itself goes **In Intent**: no placeholder is created, and the agent's f
 In a project with several repositories, one Intent can work in more than one of them. The Intent card names them (*Works in A, B, C*), and the agent can add another repository when the work needs it.
 
 - Each repository gets its own worktree, and all of them are on the same branch. The agent writes only inside them, and the run log names each repository's worktree.
-- When one repository's pull request must go in before another's, the agent records that launch order (A → B, or A & B → C). It is shown as waves, for example *A → B & C*.
+- When one repository's pull request must go in before another's, the agent records that launch order (A → B, or A & B → C). Each pull request then names the ones it must merge after, and merging out of that order is refused.
 - Each repository has its own OpenSpec change.
 - **View changes**, the delivery's **Changes** and the review packet cover every repository, measured from the commit the Intent started from.
 

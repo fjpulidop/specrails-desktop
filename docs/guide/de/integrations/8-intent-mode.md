@@ -59,7 +59,7 @@ Die Spec selbst ist dann **Im Intent**: Es entsteht keine Platzhalter-Spec, und 
 In einem Projekt mit mehreren Repositories kann ein Intent in mehr als einem davon arbeiten. Die Intent-Karte nennt sie (*Arbeitet in A, B, C*), und der Agent kann ein weiteres Repository hinzufügen, wenn die Arbeit es braucht.
 
 - Jedes Repository bekommt einen eigenen Worktree, alle auf demselben Branch. Der Agent schreibt nur darin, und das Log des Laufs nennt den Worktree jedes Repositorys.
-- Muss der Pull Request eines Repositorys vor dem eines anderen hinein, hält der Agent diese Startreihenfolge fest (A → B oder A & B → C). Sie wird in Wellen angezeigt, zum Beispiel *A → B & C*.
+- Muss der Pull Request eines Repositorys vor dem eines anderen hinein, hält der Agent diese Startreihenfolge fest (A → B oder A & B → C). Jeder Pull Request nennt dann, nach welchen er gemergt werden muss, und ein Merge außerhalb dieser Reihenfolge wird abgelehnt.
 - Jedes Repository hat seine eigene OpenSpec-Änderung.
 - **Änderungen ansehen**, die **Änderungen** der Lieferung und das Review-Paket umfassen alle Repositories, gemessen ab dem Commit, bei dem der Intent begann.
 

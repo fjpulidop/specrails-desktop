@@ -59,7 +59,7 @@ La propia spec pasa a **En Intent**: no se crea ninguna spec provisional y el pr
 En un proyecto con varios repositorios, un mismo Intent puede trabajar en más de uno. La tarjeta del Intent los nombra (*Trabaja en A, B, C*), y el agente puede añadir otro repositorio cuando el trabajo lo necesita.
 
 - Cada repositorio tiene su propio worktree, y todos están en la misma rama. El agente solo escribe dentro de ellos, y el registro de la ejecución nombra el worktree de cada repositorio.
-- Cuando el pull request de un repositorio debe entrar antes que el de otro, el agente registra ese orden de lanzamiento (A → B, o A & B → C). Se muestra por oleadas, por ejemplo *A → B & C*.
+- Cuando el pull request de un repositorio debe entrar antes que el de otro, el agente registra ese orden de lanzamiento (A → B, o A & B → C). Cada pull request indica después de cuáles debe mergearse, y mergear fuera de ese orden se rechaza.
 - Cada repositorio tiene su propio cambio de OpenSpec.
 - **Ver cambios**, los **Cambios** de la entrega y el paquete de revisión cubren todos los repositorios, medidos desde el commit en el que empezó el Intent.
 
