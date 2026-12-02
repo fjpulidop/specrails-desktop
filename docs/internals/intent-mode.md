@@ -562,6 +562,11 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
                                                           └→ derive (the change is updated in place)
 ```
 
+- With Core's `hostBlockers` capability, `check` and the archive `verify` pass
+  `hostBlockers: true` and end at `host-blocked` / `host-blocked-archive` when
+  a check cannot run: a repository with no check at all, a failing setup
+  command or a missing toolchain. The run's reason names the action to take
+  instead of a bare validation error.
 - Strict `openspec validate` and the archive preflight run inside the
   `derive-change` piece; its `fail` outcome is the one-visit repair loop, so
   there is no separate `openspec-validate` node. Each correction round resets
