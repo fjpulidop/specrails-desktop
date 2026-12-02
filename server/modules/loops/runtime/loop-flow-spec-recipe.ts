@@ -117,8 +117,16 @@ const FIX_SCHEMA = {
   },
 }
 
-export function flowSpecGraph(): LoopGraph {
+/**
+ * `capabilities`: the installed Core's runtime capabilities. With `hostBlockers` a check
+ * that cannot run (a repository with no check at all, a setup command that fails, a
+ * missing toolchain) ends the run naming the action to take, instead of a bare
+ * validation failure after the derivation was paid for.
+ */
+export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph {
   const change = '{{run.changeId}}'
+  const hostBlockers = capabilities?.hostBlockers === 1
+  const verifyParams = { commands: 'configured', additionalCommandsFrom: 'derive', setup: 'configured', ...(hostBlockers ? { hostBlockers: true } : {}) }
   const nodes: LoopNode[] = [{ id: 'start', type: 'start', position: { x: 0, y: 0 } }]
   const edges: LoopGraph['edges'] = []
   const node = (id: string, label: string, kind: CoreNodeKind, params: Record<string, unknown>, outcomes: Record<string, string>, x = 0) => {
@@ -157,7 +165,7 @@ export function flowSpecGraph(): LoopGraph {
   node('repair-count', 'Count derivation repair', 'assign', { increment: { derivationRepairs: 1 } }, { next: 'derive', failed: 'failed' }, 360)
   // The configured setup runs first (a Python project's venv, for example): the Intent worktree is a
   // fresh checkout without the git-ignored environment its checks need (benchmark case deckdex-3).
-  node('check', 'Verify derived candidate', 'verify', { commands: 'configured', additionalCommandsFrom: 'derive', setup: 'configured' }, { pass: 'review', fail: 'check-findings', failed: 'failed' })
+  node('check', 'Verify derived candidate', 'verify', verifyParams, { pass: 'review', fail: 'check-findings', failed: 'failed', ...(hostBlockers ? { blocked: 'host-blocked' } : {}) })
   node('check-findings', 'Capture failing verification', 'assign', { set: { latestFindings: 'Host verification failed for the current candidate: {{outputs.check}}' } }, { next: 'correction-budget', failed: 'failed' }, 720)
   node('review', 'Reviewer', 'role-turn', {
     roleId: 'reviewer',
@@ -216,13 +224,17 @@ export function flowSpecGraph(): LoopGraph {
   // rounds (benchmark case arkanoidex-12 ended at changes-requested over a stale baseline requirement).
   node('fix-progress', 'Check the correction changed the candidate', 'condition', { expr: 'exists($outputs.fix.candidateHash) && $outputs.fix.candidateHash != null && $outputs.fix.candidateHash != $outputs.check.candidateHash' }, { true: 'derive', false: 'derive' }, 720)
   node('archive', 'Archive OpenSpec', 'openspec-archive', { change, requiresVerified: true }, { next: 'verify', failed: 'failed' })
-  node('verify', 'Verify archived candidate', 'verify', { commands: 'configured', additionalCommandsFrom: 'derive', setup: 'configured' }, { pass: 'done', fail: 'failed', failed: 'failed' })
+  node('verify', 'Verify archived candidate', 'verify', verifyParams, { pass: 'done', fail: 'failed', failed: 'failed', ...(hostBlockers ? { blocked: 'host-blocked-archive' } : {}) })
   nodes.push(
     { id: 'done', type: 'end', position: { x: 0, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: true } },
     { id: 'failed', type: 'end', position: { x: 360, y: nodes.length * 140 }, data: { outcome: 'failure' } },
     { id: FLOW_CHANGES_REQUESTED_END, type: 'end', position: { x: 720, y: nodes.length * 140 }, data: { outcome: 'failure', reason: FLOW_CHANGES_REQUESTED_REASON } },
     { id: FLOW_SCOPE_DECISION_END, type: 'end', position: { x: 1080, y: nodes.length * 140 }, data: { outcome: 'failure', reason: FLOW_SCOPE_DECISION_REASON } },
   )
+  if (hostBlockers) {
+    const hostBlocked = (id: string, source: string) => ({ id, type: 'end' as const, position: { x: 1440, y: nodes.length * 140 }, data: { outcome: 'failure' as const, blockerFrom: source, reason: `Host blocker ({{outputs.${source}.blocker.kind}}): {{outputs.${source}.blocker.reason}} Required action: {{outputs.${source}.blocker.requiredAction}}` } })
+    nodes.push(hostBlocked('host-blocked', 'check'), hostBlocked('host-blocked-archive', 'verify'))
+  }
   edges.unshift({ id: 'e-start', source: 'start', target: 'init' })
   return {
     nodes,

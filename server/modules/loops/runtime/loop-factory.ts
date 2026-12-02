@@ -183,7 +183,7 @@ export function factoryLoopsForCapabilities(capabilities?: Record<string, number
   const loops = FACTORY_LOOPS.map(factory => ({ ...factory, graph: coreFactoryGraph('implement', capabilities.implementationSteps === 1, capabilities.workflowAgentSteps === 1, capabilities) }))
   return [
     ...loops,
-    ...(supportsFlowSpec(capabilities) ? [{ ...FLOW_SPEC_FACTORY, graph: flowSpecGraph() }] : []),
+    ...(supportsFlowSpec(capabilities) ? [{ ...FLOW_SPEC_FACTORY, graph: flowSpecGraph(capabilities) }] : []),
     ...(supportsPrCi(capabilities) ? [{ ...PR_CI_FACTORY, graph: prCiGraph(capabilities) }, MOBILE_TEST_FACTORY] : []),
   ]
 }

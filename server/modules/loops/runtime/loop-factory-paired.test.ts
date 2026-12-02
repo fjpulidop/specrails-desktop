@@ -121,4 +121,8 @@ it.skipIf(!core)('admits the Intent → Spec repair loop (fixer stance, derive f
   // The fixer must be a write role: a read role is refused at publication.
   const refused = validateWorkflowDefinition(definition, validationPieceRegistry(), { ...roles, developer: { access: 'read' } })
   expect(refused.ok).toBe(false)
+  // With host blockers its checks end at a blocked end that names the action to take.
+  const blocking = compileLoopToDefinition(flowSpecGraph({ hostBlockers: 1 }), { id: 'factory:flow-spec', title: 'Intent → Spec', provider: 'claude', constants: {}, roles })
+  const admittedBlocking = validateWorkflowDefinition(blocking, validationPieceRegistry(), roles)
+  expect(admittedBlocking.ok, JSON.stringify(admittedBlocking.errors)).toBe(true)
 })

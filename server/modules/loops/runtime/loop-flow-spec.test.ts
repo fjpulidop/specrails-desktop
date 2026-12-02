@@ -46,6 +46,21 @@ describe('factory:flow-spec gating', () => {
   })
 })
 
+describe('flow-spec host blockers', () => {
+  it('ends a check that cannot run with the action to take when Core reports host blockers', () => {
+    const graph = flowSpecGraph({ hostBlockers: 1 })
+    expect(validateLoopGraph(graph).valid).toBe(true)
+    const definition = compileLoopToDefinition(graph, { id: FLOW_SPEC_LOOP_ID, title: 'Intent → Spec', constants: {}, provider: 'claude', roles: { reviewer: { access: 'read' } } })
+    for (const [step, end] of [['check', 'host-blocked'], ['verify', 'host-blocked-archive']] as const) {
+      expect(definition.nodes[step]!.params).toMatchObject({ hostBlockers: true })
+      expect(definition.nodes[step]!.ends).toMatchObject({ blocked: end })
+      expect(JSON.stringify(definition.nodes[end] ?? definition.ends?.[end] ?? null)).toContain('Required action')
+    }
+    // Without the capability the definition stays exactly as an older Core expects it.
+    expect(JSON.stringify(flowSpecGraph())).not.toContain('hostBlockers')
+  })
+})
+
 describe('flow-spec definition', () => {
   const definition = compileLoopToDefinition(flowSpecGraph(), { id: FLOW_SPEC_LOOP_ID, title: 'Intent → Spec', constants: {}, provider: 'claude', roles: { reviewer: { access: 'read' } } })
 
