@@ -88,6 +88,9 @@ describe('Intent HTTP routes', () => {
     expect(flows.handOffFlow).toHaveBeenCalledWith({ flowId: 'flow-1', railIndex: 2, options: { loopId: 'factory:flow-spec', aiEngine: undefined, model: undefined, reasoningEffort: 'high' } })
     await request(server).post('/p1/flow/flow-1/hand-off').send({ railIndex: 3, engine: 'mission' })
     expect(flows.handOffFlow).toHaveBeenLastCalledWith({ flowId: 'flow-1', railIndex: 3, options: { loopId: undefined, aiEngine: undefined, model: undefined, reasoningEffort: undefined }, missionEngine: true })
+    await request(server).post('/p1/flow/flow-1/hand-off').send({ railIndex: 3, verifyInCi: true })
+    expect(flows.handOffFlow).toHaveBeenLastCalledWith(expect.objectContaining({ options: expect.objectContaining({ verifyInCi: true }) }))
+    expect((await request(server).post('/p1/flow/flow-1/hand-off').send({ railIndex: 3, verifyInCi: 1 })).status).toBe(400)
     expect((await request(server).get('/p1/flow/flow-1/diff')).body.totals).toEqual({ files: 0, additions: 0, deletions: 0 })
     expect((await request(server).get('/p1/flow/flow-1/cost')).body).toMatchObject({ costUsd: 0.5, unpricedTurns: 0 })
   })
@@ -137,6 +140,10 @@ describe('Back to Intent and Relaunch routes', () => {
     expect(relaunched.status).toBe(202)
     expect(relaunched.body).toMatchObject({ loopRunIds: ['run-2'], deliveryId: 'd-2' })
     expect(flows.relaunchFlow).toHaveBeenCalledWith({ deliveryId: 'd-1' })
+    // Leaving verification to CI is the person's choice at Relaunch; only a boolean is accepted.
+    await request(server).post('/p1/flow/by-delivery/d-1/relaunch').send({ verifyInCi: true })
+    expect(flows.relaunchFlow).toHaveBeenLastCalledWith({ deliveryId: 'd-1', verifyInCi: true })
+    expect((await request(server).post('/p1/flow/by-delivery/d-1/relaunch').send({ verifyInCi: 'yes' })).status).toBe(400)
   })
 
   it('validates the delivery id and maps refusals to 404/409', async () => {

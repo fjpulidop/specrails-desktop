@@ -55,7 +55,7 @@
   "preview.detach": "Löscht den Anhang {{name}} aus {{mission}}.",
   "preview.hand_off_new_rail": "Keine Rail ist frei: dafür wird eine neue Rail angelegt.",
   "preview.hand_off_rail": "Auf {{rail}}.",
-  "preview.hand_off_unchecked": "Keine konfigurierte oder erkannte Prüfung für {{repositories}}: Die Verifikation dort hängt von den Befehlen ab, die die Änderung des Intents vorschlägt; ohne sie endet der Lauf unverifiziert. Konfiguriere zuerst Prüfungen mit specrails_settings (verification) oder akzeptiere das.",
+  "preview.hand_off_unchecked": "Keine konfigurierte oder erkannte Prüfung für {{repositories}}: Die Verifikation dort hängt von den Befehlen ab, die die Änderung des Intents vorschlägt; ohne sie endet der Lauf unverifiziert. Konfiguriere zuerst Prüfungen mit specrails_settings (verification) oder übergib mit options.verifyInCi, um die Verifikation der CI zu überlassen.",
   "preview.intent_discard": "Verwirft {{ref}}: Sein Worktree und der Branch {{branch}} werden entfernt.",
   "preview.intent_hand_off": "Übergibt {{ref}} (Branch {{branch}}) an eine Rail, die daraus die Spec ableitet und liefert.",
   "preview.intent_relaunch": "Startet den Intent → Spec-Lauf von {{ref}} im selben Worktree neu.",
@@ -176,5 +176,6 @@
   "choice.workspace_approve": "Klont oder erstellt die Repositorys und richtet das Projekt ein.",
   "summary.created_opening": "{{mission}} mit der Einladung des Agenten erstellt (data.ask): Zeige sie der Person unverändert und sende ihre Antwort mit send.",
   "reply.prepare_workspace": "Bevor wir erkunden: Richte das Projekt für diesen Intent ein und schlage seinen Arbeitsbereich vor (das Projekt und seine Repositorys).",
-  "next.prepare_workspace": "Die Mission schlägt ihren Arbeitsbereich vor; die Freigabe dieser Karte bindet sie an das Projekt."
+  "next.prepare_workspace": "Die Mission schlägt ihren Arbeitsbereich vor; die Freigabe dieser Karte bindet sie an das Projekt.",
+  "preview.verify_in_ci": "Verifikation der CI überlassen: Eine Prüfung, die hier nicht laufen kann, stoppt den Lauf nicht mehr; die Lieferung vermerkt, dass sie lokal nicht verifiziert wurde."
 }

@@ -8,6 +8,7 @@ import {
   HUMAN_REVIEW_BAND,
   composeReviewPacket,
   measureDeliveryChanges,
+  deliveredWithoutLocalVerification,
   computeDriftNudges,
   packetHasUnsourcedNumericClaim,
   selectVariant,
@@ -322,6 +323,16 @@ describe('composeReviewPacket — watch out', () => {
     event(3, 'Environment: npm install failed in api: npm error code E401')
     const packet = delivery({ evidence: evidence({ confidence: { changeName: 'c', overall: 96, aspects: {}, flags: [], raw: null } }) })
     expect(packet.watchOut).toEqual([{ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: 'npm install failed in api: npm error code E401' }])
+  })
+
+  it('says first when the run delivered without local verification (left to CI)', () => {
+    churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+    db.prepare("INSERT INTO jobs (id, command, started_at, status) VALUES ('run-1', '/x', datetime('now'), 'completed') ON CONFLICT(id) DO NOTHING").run()
+    db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES ('run-1', 1, 'loop_step_end', 'stdout', ?)").run(JSON.stringify({ nodeId: 'done-unverified', status: 'ok' }))
+    const packet = delivery({ evidence: evidence({ confidence: { changeName: 'c', overall: 96, aspects: {}, flags: [], raw: null } }) })
+    expect(packet.watchOut[0]).toEqual({ tier: 'app-verified', code: 'watch.verificationLeftToCi' })
+    expect(deliveredWithoutLocalVerification(db, ['run-1'])).toBe(true)
+    expect(deliveredWithoutLocalVerification(db, ['run-2'])).toBe(false)
   })
 
   it('stays silent when there is nothing real to warn about', () => {

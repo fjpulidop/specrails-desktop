@@ -122,7 +122,7 @@ it.skipIf(!core)('admits the Intent → Spec repair loop (fixer stance, derive f
   const refused = validateWorkflowDefinition(definition, validationPieceRegistry(), { ...roles, developer: { access: 'read' } })
   expect(refused.ok).toBe(false)
   // With host blockers its checks end at a blocked end that names the action to take.
-  const blocking = compileLoopToDefinition(flowSpecGraph({ hostBlockers: 1 }), { id: 'factory:flow-spec', title: 'Intent → Spec', provider: 'claude', constants: {}, roles })
+  const blocking = compileLoopToDefinition(flowSpecGraph({ hostBlockers: 1 }), { id: 'factory:flow-spec', title: 'Intent → Spec', provider: 'claude', constants: { VERIFY_IN_CI: '1' }, roles })
   const admittedBlocking = validateWorkflowDefinition(blocking, validationPieceRegistry(), roles)
   expect(admittedBlocking.ok, JSON.stringify(admittedBlocking.errors)).toBe(true)
 })

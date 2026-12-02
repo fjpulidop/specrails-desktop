@@ -379,7 +379,7 @@ export function launchOptionsOf(raw: string | null | undefined): IntentLaunchOpt
   try { const parsed: unknown = raw ? JSON.parse(raw) : null; if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) config = parsed as Record<string, unknown> } catch { /* defaults */ }
   const text = (value: unknown): string | undefined => typeof value === 'string' && value.trim() && value.length <= 200 ? value.trim() : undefined
   const loopId = text(config.loopId), aiEngine = text(config.aiEngine), model = text(config.model), reasoningEffort = text(config.reasoning_effort ?? config.reasoningEffort)
-  return { ...(loopId ? { loopId } : {}), ...(aiEngine ? { aiEngine } : {}), ...(model ? { model } : {}), ...(reasoningEffort ? { reasoningEffort } : {}) }
+  return { ...(loopId ? { loopId } : {}), ...(aiEngine ? { aiEngine } : {}), ...(model ? { model } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), ...(config.verifyInCi === true ? { verifyInCi: true } : {}) }
 }
 
 // ─── Worktree reservation (delivery's single machinery) ───────────────────────
@@ -697,6 +697,7 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           ...(options.aiEngine ? { aiEngine: options.aiEngine } : {}),
           ...(options.model ? { model: options.model } : {}),
           ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
+          ...(options.verifyInCi ? { verifyInCi: true } : {}),
         })
         if (!launched.ok) {
           const reason = internalApiError(launched)

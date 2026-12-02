@@ -167,6 +167,8 @@ export interface IntentLaunchOptions {
   aiEngine?: string
   model?: string
   reasoningEffort?: string
+  /** A check that cannot run here (no check, no toolchain) leaves verification to CI instead of stopping the run. */
+  verifyInCi?: boolean
 }
 
 /** Launch the Intent ticket on a rail through the single launch authority. The

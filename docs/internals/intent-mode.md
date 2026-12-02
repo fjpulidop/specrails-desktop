@@ -567,6 +567,17 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
   a check cannot run: a repository with no check at all, a failing setup
   command or a missing toolchain. The run's reason names the action to take
   instead of a bare validation error.
+- **Leaving verification to CI.** The Hand off and Relaunch option
+  `verifyInCi` (HTTP body, `IntentLaunchOptions`, MCP `options.verifyInCi`) is
+  frozen in the delivery's launch config, so a Relaunch keeps it unless the
+  person changes it. The launch sets the per-run constant `VERIFY_IN_CI=1`.
+  - A blocked `check` then goes to `review` (`check-blocked`).
+  - An approved review goes through `archive-gate` to `archive-unverified`
+    and the success end `done-unverified`. The definition sets
+    `delivery.requiresVerified: false`; `done` keeps `requiresVerified: true`.
+  - A check that runs still gates the run as before.
+  - The packet leads with `watch.verificationLeftToCi`, and the PR body opens
+    with "Not verified locally" (`deliveredWithoutLocalVerification`).
 - Strict `openspec validate` and the archive preflight run inside the
   `derive-change` piece; its `fail` outcome is the one-visit repair loop, so
   there is no separate `openspec-validate` node. Each correction round resets

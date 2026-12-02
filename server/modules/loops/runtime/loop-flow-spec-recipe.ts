@@ -123,6 +123,11 @@ const FIX_SCHEMA = {
  * missing toolchain) ends the run naming the action to take, instead of a bare
  * validation failure after the derivation was paid for.
  */
+/** Launch constant set to "1" when the person leaves verification to CI (Hand off / Relaunch option). */
+export const FLOW_VERIFY_IN_CI_CONSTANT = 'VERIFY_IN_CI'
+/** The success end of a run delivered without local verification. */
+export const FLOW_UNVERIFIED_END = 'done-unverified'
+
 export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph {
   const change = '{{run.changeId}}'
   const hostBlockers = capabilities?.hostBlockers === 1
@@ -133,7 +138,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
     nodes.push({ id, type: 'core', position: { x, y: nodes.length * 140 }, data: { kind, label, params } })
     for (const [outcome, target] of Object.entries(outcomes)) edges.push({ id: `e-${id}-${outcome}`, source: id, target, label: outcome })
   }
-  node('init', 'Initialize repair budgets', 'assign', { set: { derivationRepairs: 0, correctionRounds: 0, correctionLimit: FLOW_CORRECTION_ROUNDS, latestFindings: '', tagReport: '' } }, { next: 'derive', failed: 'failed' })
+  // Leaving verification to CI (the launch constant) only skips a check that CANNOT run here: checks that run still gate.
+  node('init', 'Initialize repair budgets', 'assign', { set: { derivationRepairs: 0, correctionRounds: 0, correctionLimit: FLOW_CORRECTION_ROUNDS, latestFindings: '', tagReport: '', ...(hostBlockers ? { verifyInCi: `{{const:${FLOW_VERIFY_IN_CI_CONSTANT}}}` } : {}) } }, { next: 'derive', failed: 'failed' })
   node('derive', 'Derive OpenSpec change', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}' }, { pass: 'tag', fail: 'repair-guard' })
   // The requirement ids only exist once derive wrote the delta specs, so the Intent's tests cannot carry
   // them yet: without this step every first review failed on missing tags alone and spent a whole
@@ -165,7 +171,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
   node('repair-count', 'Count derivation repair', 'assign', { increment: { derivationRepairs: 1 } }, { next: 'derive', failed: 'failed' }, 360)
   // The configured setup runs first (a Python project's venv, for example): the Intent worktree is a
   // fresh checkout without the git-ignored environment its checks need (benchmark case deckdex-3).
-  node('check', 'Verify derived candidate', 'verify', verifyParams, { pass: 'review', fail: 'check-findings', failed: 'failed', ...(hostBlockers ? { blocked: 'host-blocked' } : {}) })
+  node('check', 'Verify derived candidate', 'verify', verifyParams, { pass: 'review', fail: 'check-findings', failed: 'failed', ...(hostBlockers ? { blocked: 'check-blocked' } : {}) })
+  if (hostBlockers) node('check-blocked', 'Verification left to CI?', 'condition', { expr: '$vars.verifyInCi == "1"' }, { true: 'review', false: 'host-blocked' })
   node('check-findings', 'Capture failing verification', 'assign', { set: { latestFindings: 'Host verification failed for the current candidate: {{outputs.check}}' } }, { next: 'correction-budget', failed: 'failed' }, 720)
   node('review', 'Reviewer', 'role-turn', {
     roleId: 'reviewer',
@@ -177,6 +184,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
       // The host check runs only the configured and proposed commands; the tag step ran every test file it
       // touched, end-to-end suites included. Without this a defect it saw shipped (benchmark arkanoidex-12).
       'The tag step ran the change\'s tests and reported: {{run.tagReport}}. A failing test it lists is a failing check: a blocking issue for the fixer, unless the real code shows it passes.',
+      ...(hostBlockers ? ['When the host check reports a blocker (it could not run here) and the person left verification to CI (verifyInCi is "{{run.verifyInCi}}", "1" means yes), judge the code and its tests by reading them: the missing local run is not an issue, CI runs them on the pull request.'] : []),
       'Every issue must be actionable by a fixer (code or tests) or by the deriver (artifacts): name the file and what must change.',
       'Scope: what the person asked for or decided during the Intent session (the accepted scope that comes with the spec, the conversation summary, the `Decision:` lines) IS requested, even where it departs from the intent\'s original constraints: a later request supersedes an earlier constraint it contradicts.',
       'Never ask to revert, remove or restore that behaviour; judge its correctness, tests, accessibility and how faithfully the artifacts describe it. When the artifacts call it out of scope or keep a superseded constraint as a Non-Goal, the issue is for the deriver: describe it as a requirement.',
@@ -196,7 +204,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
     // structured schema and failed the run (invalid_role_output even after Core's repair turn).
     sessionContinuity: 'none',
   }, { next: 'review-policy', invalid: 'failed', failed: 'failed' })
-  node('review-policy', 'Review acceptance policy', 'condition', { expr: '$outputs.review.structured.approved == true && !exists($outputs.review.structured.unrequested.0)' }, { true: 'archive', false: 'review-findings' })
+  node('review-policy', 'Review acceptance policy', 'condition', { expr: '$outputs.review.structured.approved == true && !exists($outputs.review.structured.unrequested.0)' }, { true: hostBlockers ? 'archive-gate' : 'archive', false: 'review-findings' })
   node('review-findings', 'Capture review findings', 'assign', { set: { latestFindings: '{{outputs.review.structured}}' } }, { next: 'scope-gate', failed: 'failed' }, 720)
   // A change nobody asked for is the person's call: no fixer round may revert (or bless) it.
   node('scope-gate', 'Ask the person about unrequested changes', 'condition', { expr: 'exists($outputs.review.structured.unrequested.0)' }, { true: FLOW_SCOPE_DECISION_END, false: 'correction-budget' }, 720)
@@ -223,10 +231,16 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
   // fixer may not edit openspec/), so it re-derives either way; the correction budget still bounds the
   // rounds (benchmark case arkanoidex-12 ended at changes-requested over a stale baseline requirement).
   node('fix-progress', 'Check the correction changed the candidate', 'condition', { expr: 'exists($outputs.fix.candidateHash) && $outputs.fix.candidateHash != null && $outputs.fix.candidateHash != $outputs.check.candidateHash' }, { true: 'derive', false: 'derive' }, 720)
+  if (hostBlockers) {
+    // Unverified only when the person left verification to CI AND the latest check could not run: a check that ran still decides.
+    node('archive-gate', 'Delivering without local verification?', 'condition', { expr: '$vars.verifyInCi == "1" && exists($outputs.check.blocker)' }, { true: 'archive-unverified', false: 'archive' })
+    node('archive-unverified', 'Archive OpenSpec (verification left to CI)', 'openspec-archive', { change }, { next: FLOW_UNVERIFIED_END, failed: 'failed' })
+  }
   node('archive', 'Archive OpenSpec', 'openspec-archive', { change, requiresVerified: true }, { next: 'verify', failed: 'failed' })
   node('verify', 'Verify archived candidate', 'verify', verifyParams, { pass: 'done', fail: 'failed', failed: 'failed', ...(hostBlockers ? { blocked: 'host-blocked-archive' } : {}) })
   nodes.push(
     { id: 'done', type: 'end', position: { x: 0, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: true } },
+    ...(hostBlockers ? [{ id: FLOW_UNVERIFIED_END, type: 'end' as const, position: { x: 1800, y: nodes.length * 140 }, data: { outcome: 'success' as const, requiresVerified: false, reason: 'Delivered without local verification, left to CI: {{outputs.check.blocker.reason}}' } }] : []),
     { id: 'failed', type: 'end', position: { x: 360, y: nodes.length * 140 }, data: { outcome: 'failure' } },
     { id: FLOW_CHANGES_REQUESTED_END, type: 'end', position: { x: 720, y: nodes.length * 140 }, data: { outcome: 'failure', reason: FLOW_CHANGES_REQUESTED_REASON } },
     { id: FLOW_SCOPE_DECISION_END, type: 'end', position: { x: 1080, y: nodes.length * 140 }, data: { outcome: 'failure', reason: FLOW_SCOPE_DECISION_REASON } },
@@ -247,6 +261,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
       change: 'new',
       journal: 'ledger-only',
       reviewerStepId: 'review',
+      // The one unverified success end is explicit; `done` still requires verification.
+      ...(hostBlockers ? { deliveryRequiresVerified: false } : {}),
     },
   }
 }

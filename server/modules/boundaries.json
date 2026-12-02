@@ -1855,6 +1855,7 @@
       "runtime/rail-isolated-launch-scope.ts": [
         "../../../project-repositories",
         "../../loops/runtime/loop-constants",
+        "../../loops/runtime/loop-flow-spec-recipe",
         "../../loops/runtime/loop-graph",
         "../../specs/runtime/spec-addenda",
         "./multi-repo-execution",
@@ -2969,6 +2970,7 @@
       "runtime/loop-effect.ts",
       "runtime/loop-executors.ts",
       "runtime/loop-factory.ts",
+      "runtime/loop-flow-spec-recipe.ts",
       "runtime/loop-graph.ts",
       "runtime/loop-limit-pauses.ts",
       "runtime/loop-mobile-test-recipe.ts",

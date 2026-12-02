@@ -464,13 +464,30 @@ export function environmentInstallFailures(db: DbInstance, runIds: readonly stri
   return [...found]
 }
 
+/** The Intent → Spec end a run reaches when the person left verification to CI and a check could not run here. */
+const UNVERIFIED_END_NODE = 'done-unverified'
+
+/**
+ * Whether these runs delivered without local verification: the person left it to CI
+ * at Hand off or Relaunch, and a check could not run here (the run's own end says so).
+ */
+export function deliveredWithoutLocalVerification(db: DbInstance, runIds: readonly string[]): boolean {
+  if (!runIds.length) return false
+  try {
+    const read = db.prepare("SELECT 1 FROM events WHERE job_id = ? AND event_type = 'loop_step_end' AND json_extract(payload, '$.nodeId') = ? LIMIT 1")
+    return runIds.some((runId) => read.get(runId, UNVERIFIED_END_NODE) !== undefined)
+  } catch { return false }
+}
+
 function buildWatchOut(
   confidence: DeliveryConfidenceScore | null,
   churn: ChurnRow[],
   variant: PacketVariant,
   environmentFailures: readonly string[] = [],
+  unverified = false,
 ): PacketProofItem[] {
   const out: PacketProofItem[] = []
+  if (unverified) out.push({ tier: 'app-verified', code: 'watch.verificationLeftToCi' })
   for (const failure of environmentFailures.slice(0, 2)) {
     out.push({ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: failure })
   }
@@ -719,7 +736,7 @@ export function composeReviewPacket({ db, row, repositoryId = row.repository_id 
     totalCount: units.length > 0 ? new Set(units.map((u) => u.ticketId)).size : ticketIds.length,
     sections,
     proof: buildProof(units, evidence?.units ?? null, churn, confidence, variant !== 'failed', { ...(repositoryId ? { repositoryId } : {}), ...(repositoryNames ? { repositoryNames } : {}) }, measured),
-    watchOut: buildWatchOut(confidence, churn, variant, environmentInstallFailures(db, runIds)),
+    watchOut: buildWatchOut(confidence, churn, variant, environmentInstallFailures(db, runIds), deliveredWithoutLocalVerification(db, runIds)),
     confidence,
     whatToLookAt: buildWhatToLookAt(evidence?.units ?? []),
     riskSummary: summarizeReviewBriefs((evidence?.units ?? []).map((unit) => unit.reviewBrief)),

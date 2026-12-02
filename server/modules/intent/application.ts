@@ -470,7 +470,7 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     let engine: ReturnType<NonNullable<IntentPorts['agent']['launchEngine']>> = null
     try { engine = ports.agent.launchEngine?.(conversationId) ?? null } catch { engine = null }
     if (!engine?.aiEngine) return previous
-    return { ...(previous.loopId ? { loopId: previous.loopId } : {}), ...engine }
+    return { ...(previous.loopId ? { loopId: previous.loopId } : {}), ...(previous.verifyInCi ? { verifyInCi: true } : {}), ...engine }
   }
 
   /** The change the Intent's returned delivery derived (null when none, or unreadable). */
@@ -617,7 +617,7 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
    * it back, then the ordinary hand-off freezes it and launches the same rail
    * with the same launch choices. The new run re-derives the existing change.
    */
-  async function relaunchFlow(input: { deliveryId: string }): Promise<{ flow: IntentSession; loopRunIds: string[]; deliveryId: string | null }> {
+  async function relaunchFlow(input: { deliveryId: string; verifyInCi?: boolean }): Promise<{ flow: IntentSession; loopRunIds: string[]; deliveryId: string | null }> {
     const session = flowOfDelivery(input.deliveryId)
     return serialized(`flow:${session.id}`, async () => {
       const current = load(session.id)
@@ -629,7 +629,11 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
       const returned = await returnWorktree(current, input.deliveryId)
       const railIndex = returned.railIndex ?? stopped?.railIndex ?? null
       if (railIndex === null) throw new IntentConflictError('flow_rail_unknown', 'The rail of the stopped run is unknown; hand it off again on a rail (the Intent bar, or specrails_missions intent_hand_off with options.rail)', session.id)
-      return handOff({ flowId: session.id, railIndex, options: relaunchOptions(session.conversationId, { ...(stopped?.options ?? {}), ...returned.options }) })
+      const options = relaunchOptions(session.conversationId, { ...(stopped?.options ?? {}), ...returned.options })
+      // Relaunch keeps the stopped run's choice unless the person changes it now.
+      const { verifyInCi: _kept, ...rest } = options
+      const verifyInCi = input.verifyInCi ?? options.verifyInCi === true
+      return handOff({ flowId: session.id, railIndex, options: verifyInCi ? { ...rest, verifyInCi: true } : rest })
     })
   }
 

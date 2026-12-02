@@ -164,6 +164,13 @@ describe('extractSpecNarrative', () => {
 describe('buildCanonicalPrBody', () => {
   const base = { loopName: 'Implement', baseBranch: 'main' }
 
+  it('says up front when the change was not verified locally', () => {
+    const t = ticket()
+    const unverified = buildCanonicalPrBody({ ...base, tickets: [t], changes: changesFor(t.branch!), unverified: true })
+    expect(unverified.split('\n\n')[1]).toContain('**Not verified locally.**')
+    expect(buildCanonicalPrBody({ ...base, tickets: [t], changes: changesFor(t.branch!) })).not.toContain('Not verified locally')
+  })
+
   it('single local ticket: summary + #id heading + Problem/Solution/Tests + Changes', () => {
     const t = ticket()
     const body = buildCanonicalPrBody({

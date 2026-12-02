@@ -55,7 +55,7 @@
   "preview.detach": "Supprime la pièce jointe {{name}} de {{mission}}.",
   "preview.hand_off_new_rail": "Aucun rail n’est libre : un nouveau rail est créé.",
   "preview.hand_off_rail": "Sur {{rail}}.",
-  "preview.hand_off_unchecked": "Aucune vérification configurée ou détectée pour {{repositories}} : la vérification y dépend des commandes proposées par le changement de l'Intent ; sans elles, l'exécution s'arrête non vérifiée. Configurez des vérifications avec specrails_settings (verification) avant, ou acceptez-le.",
+  "preview.hand_off_unchecked": "Aucune vérification configurée ou détectée pour {{repositories}} : la vérification y dépend des commandes proposées par le changement de l'Intent ; sans elles, l'exécution s'arrête non vérifiée. Configurez des vérifications avec specrails_settings (verification) avant, ou faites le hand-off avec options.verifyInCi pour laisser la vérification à la CI.",
   "preview.intent_discard": "Abandonne {{ref}} : son worktree et sa branche {{branch}} sont supprimés.",
   "preview.intent_hand_off": "Confie {{ref}} (branche {{branch}}) à un rail qui dérive la spec et livre.",
   "preview.intent_relaunch": "Relance l'exécution Intent → Spec de {{ref}} sur le même worktree.",
@@ -176,5 +176,6 @@
   "choice.workspace_approve": "Clone ou crée les dépôts et prépare le projet.",
   "summary.created_opening": "{{mission}} créée avec l'invitation de l'agent (data.ask) : montrez-la telle quelle à la personne, puis envoyez sa réponse avec send.",
   "reply.prepare_workspace": "Avant d'explorer, prépare le projet pour cet intent : propose son espace de travail (le projet et ses dépôts).",
-  "next.prepare_workspace": "La mission propose son espace de travail ; approuver cette carte la rattache au projet."
+  "next.prepare_workspace": "La mission propose son espace de travail ; approuver cette carte la rattache au projet.",
+  "preview.verify_in_ci": "Vérification laissée à la CI : une vérification qui ne peut pas tourner ici n'arrête plus l'exécution ; la livraison indique qu'elle n'a pas été vérifiée localement."
 }

@@ -1037,6 +1037,14 @@ describe('Intent opening turn', () => {
   })
 })
 
+describe('launchOptionsOf', () => {
+  it('keeps the choice to leave verification to CI for a relaunch', async () => {
+    const { launchOptionsOf } = await import('../adapters/bindings')
+    expect(launchOptionsOf(JSON.stringify({ loopId: 'factory:flow-spec', verifyInCi: true }))).toEqual({ loopId: 'factory:flow-spec', verifyInCi: true })
+    expect(launchOptionsOf(JSON.stringify({ verifyInCi: 'true' }))).toEqual({})
+  })
+})
+
 describe('intentFreezeCommitMessage', () => {
   it('names the commit after the Intent\'s own OpenSpec change and keeps the spec in the body', async () => {
     const { intentFreezeCommitMessage } = await import('../adapters/bindings')

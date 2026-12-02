@@ -124,6 +124,8 @@ export interface CanonicalPrBodyInput {
   derivation?: { change: string | null; files: number; explained: number; unexplainedFiles: string[]; unexplainedOmitted: number } | null
   /** One solution across several repositories: this PR's place in it. */
   related?: PrBodyRelated | null
+  /** Delivered without local verification (the person left it to CI): said up front. */
+  unverified?: boolean
 }
 
 /** The other repositories of the same solution, and the merge order. */
@@ -202,6 +204,7 @@ export function buildDerivationLine(derivation: CanonicalPrBodyInput['derivation
 
 export function buildCanonicalPrBody(input: CanonicalPrBodyInput): string {
   const parts: string[] = [summaryParagraph(input)]
+  if (input.unverified) parts.push('> **Not verified locally.** A check could not run on the machine that built this change, and verification was left to CI: review the CI results of this pull request before merging.')
 
   const relatedBlock = buildRelatedBlock(input.related)
   if (relatedBlock) parts.push(relatedBlock)

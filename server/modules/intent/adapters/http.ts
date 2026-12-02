@@ -38,6 +38,12 @@ function optionalString(value: unknown, field: string): string | undefined {
   return value.trim()
 }
 
+function optionalBoolean(value: unknown, field: string): boolean | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'boolean') throw new IntentValidationError(`invalid_${field}`, `${field} must be true or false`)
+  return value
+}
+
 function stringList(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || value.length > 20 || value.some((item) => typeof item !== 'string' || !item.trim() || item.length > 200)) {
     throw new IntentValidationError(`invalid_${field}`, `${field} must be a list of up to 20 ids`)
@@ -144,7 +150,8 @@ export function registerIntentHttp(router: Router, serviceForRequest: (request: 
 
   // Relaunch Intent -> Spec on the SAME worktree (same rail and engine choices).
   router.post(routes('/by-delivery/:deliveryId/relaunch'), withService(async (service, req, res) => {
-    res.status(202).json(await service.relaunchFlow({ deliveryId: deliveryId(req) }))
+    const verifyInCi = optionalBoolean((req.body ?? {}).verifyInCi, 'verifyInCi')
+    res.status(202).json(await service.relaunchFlow({ deliveryId: deliveryId(req), ...(verifyInCi !== undefined ? { verifyInCi } : {}) }))
   }))
 
   router.get(routes('/:flowId'), withService((service, req, res) => {
@@ -177,6 +184,7 @@ export function registerIntentHttp(router: Router, serviceForRequest: (request: 
       aiEngine: optionalString(body.aiEngine, 'aiEngine'),
       model: optionalString(body.model, 'model'),
       reasoningEffort: optionalString(body.reasoning_effort ?? body.reasoningEffort, 'reasoning_effort'),
+      ...(optionalBoolean(body.verifyInCi, 'verifyInCi') ? { verifyInCi: true } : {}),
     }
     // `engine: 'mission'`: no engine given ⇒ the Intent conversation's (what the hand-off card preselects).
     const missionEngine = body.engine === 'mission'

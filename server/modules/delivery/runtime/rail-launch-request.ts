@@ -55,6 +55,8 @@ export interface RailLaunchRequest {
   followUp: PrFollowUp | undefined
   baseBranch: string | null
   flowWorktree: (RequiredFlowWorktree & { ticketId: number }) | null
+  /** Intent hand-off: a check that cannot run here (no check, no toolchain) leaves verification to CI instead of stopping the run. */
+  verifyInCi: boolean
 }
 
 /** Relaunch stage: binds `/relaunch` to its original source before any launch
@@ -193,6 +195,11 @@ export function parseRailLaunchRequest(
   } else if (rawLoopId === FLOW_SPEC_LOOP_ID) {
     res.status(400).json({ error: 'flow_id_required', detail: 'The Intent -> Spec loop is launched from an Intent session hand-off' }); return null
   }
+  const rawVerifyInCi: unknown = req.body?.verifyInCi
+  if (rawVerifyInCi !== undefined && typeof rawVerifyInCi !== 'boolean') { res.status(400).json({ error: 'invalid_verify_in_ci' }); return null }
+  if (rawVerifyInCi === true && !flowWorktree) {
+    res.status(400).json({ error: 'verify_in_ci_requires_intent', detail: 'Leaving verification to CI is an option of an Intent hand-off' }); return null
+  }
   // The PR CI loop runs only on an attached PR, through `POST /:railIndex/pr-ci`.
   if (rawLoopId === PR_CI_LOOP_ID && !isPrCiLaunch) {
     res.status(400).json({ error: 'pr_ci_requires_delivery', detail: 'The PR CI loop is started from a delivery with POST /rails/:railIndex/pr-ci' }); return null
@@ -271,6 +278,6 @@ export function parseRailLaunchRequest(
     runtimeProviderOverride, mode, loopId, explicitLoop,
     rawRepositoryIds, rawWorkspaceSelection, baseDeliveryIds, profileName, aiEngine, model, reasoning_effort,
     originConversationId, originSurface, targetPrNumber, revisionOfDeliveryId, revisionNote,
-    runCapUsd, followUp, baseBranch, flowWorktree,
+    runCapUsd, followUp, baseBranch, flowWorktree, verifyInCi: rawVerifyInCi === true,
   }
 }

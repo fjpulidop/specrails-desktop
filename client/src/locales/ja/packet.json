@@ -107,6 +107,7 @@
   "watch": {
     "humanReviewRecommended": "AI レビュアーは {{overall}}/100 と評価し、人による確認を推奨しています。",
     "lowConfidence": "AI レビュアーの評価は {{overall}}/100 にとどまりました。",
+    "verificationLeftToCi": "ローカルでは未検証です。ここではチェックを実行できず、検証は CI に任せました。マージ前にプルリクエストの CI を確認してください。",
     "environmentInstallFailed": "依存関係をインストールできなかったため、それを必要とするチェックは実行されませんでした：",
     "reviewerFlag": "レビュアーの指摘：",
     "noTestsForChangedCode": "コード {{files}} ファイルが変更されましたが、テストの変更はありません。"

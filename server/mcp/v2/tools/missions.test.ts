@@ -806,6 +806,13 @@ describe('specrails_missions: continuing an open Intent from an external client'
       const preview = (await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1' })).envelope.error.preview
       expect(preview.effect).toContain('No configured or detected check for web:')
       expect(preview.effect).not.toContain('shop-api:')
+      expect(preview.effect).toContain('options.verifyInCi')
+      // With the person's OK the check that cannot run is left to CI: the preview says what that means.
+      const ci = await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1', options: { verifyInCi: true } })
+      expect(ci.envelope.error.preview.effect).toContain('Leaving verification to CI')
+      expect(ci.envelope.error.preview.effect).not.toContain('No configured or detected check')
+      await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1', options: { verifyInCi: true }, confirm: ci.envelope.error.confirmToken })
+      expect(intentCalls.at(-1)).toMatchObject({ op: 'hand-off', input: { options: { verifyInCi: true } } })
     } finally {
       runtimeChecks = { configured: [], suggested: [{ repositoryId: 'primary-p1' }, { repositoryId: 'r-web' }] }
     }

@@ -1429,7 +1429,7 @@ export const missionsTool = defineTool({
     intent_pause: { ...write, doc: 'Pauses (stops its dev servers, closes the agent session).', handler: simpleIntent('pause', 'missions.summary.intent_paused') },
     intent_resume: { ...spend, doc: 'Resumes a paused Intent (reopens its agent session).', preview: (ctx, args) => intentPreview(ctx, args, 'missions.preview.intent_resume', 'turn'), handler: simpleIntent('resume', 'missions.summary.intent_resumed') },
     intent_hand_off: {
-      ...spend, required: ['ref'], doc: 'Hand off (the app\'s Delegate step for built work): a rail turns what the Intent BUILT (its worktrees\' diff, every repository) into a spec, verifies, reviews and prepares one delivery (one PR per repository). Needs built changes: with an empty diff it is refused. Like the app\'s Hand off: options.rail (index or rail ref) defaults to the first free rail (a new one when none is free), the engine to the mission\'s (provider, model, effort override); options.loopId.',
+      ...spend, required: ['ref'], doc: 'Hand off (the app\'s Delegate step for built work): a rail turns what the Intent BUILT (its worktrees\' diff, every repository) into a spec, verifies, reviews and prepares one delivery (one PR per repository). Needs built changes: with an empty diff it is refused. Like the app\'s Hand off: options.rail (index or rail ref) defaults to the first free rail (a new one when none is free), the engine to the mission\'s (provider, model, effort override); options.loopId; options.verifyInCi: true leaves verification to CI when a check cannot run here (no check, missing toolchain, private registry), only with the person\'s OK.',
       preview: async (ctx, args) => {
         const base = await intentPreview(ctx, args, 'missions.preview.intent_hand_off', 'launch')
         const target = await intentTarget(ctx, args)
@@ -1443,15 +1443,16 @@ export const missionsTool = defineTool({
         const rail = await handOffRail(ctx, target, optionsOf(args).rail, { create: false })
         // Before the spend: name the repositories whose verification has nothing to run on its own.
         const unchecked = await repositoriesWithoutChecks(ctx, target.row, rows(built.repositories))
-        const warning = unchecked.length ? ` ${ctx.v2.t('missions.preview.hand_off_unchecked', { repositories: unchecked.join(', ') })}` : ''
-        return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}${warning}`, version: `i${shortHash({ v: base.version, rail: rail.index, unchecked })}` }
+        const verifyInCi = optionsOf(args).verifyInCi === true
+        const warning = verifyInCi ? ` ${ctx.v2.t('missions.preview.verify_in_ci')}` : unchecked.length ? ` ${ctx.v2.t('missions.preview.hand_off_unchecked', { repositories: unchecked.join(', ') })}` : ''
+        return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}${warning}`, version: `i${shortHash({ v: base.version, rail: rail.index, unchecked, ci: verifyInCi })}` }
       },
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
         const options = optionsOf(args)
         const { index: railIndex } = await handOffRail(ctx, target, options.rail, { create: true })
         const body = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/hand-off`, {
-          railIndex, ...(str(options.loopId) ? { loopId: str(options.loopId) } : {}), ...(args.provider ? { aiEngine: args.provider } : { engine: 'mission' }), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
+          railIndex, ...(str(options.loopId) ? { loopId: str(options.loopId) } : {}), ...(options.verifyInCi === true ? { verifyInCi: true } : {}), ...(args.provider ? { aiEngine: args.provider } : { engine: 'mission' }), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
         }))
         return intentResult(ctx, target, body.flow, 'missions.summary.intent_handed_off', runsOf(target.row, body))
       },
@@ -1466,12 +1467,17 @@ export const missionsTool = defineTool({
       },
     },
     intent_relaunch: {
-      ...spend, doc: 'Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref).',
+      ...spend, doc: 'Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref). options.verifyInCi: true leaves verification to CI when a check cannot run here (false runs every check again); omitted keeps the stopped run\'s choice.',
       // An intent or delivery ref, like the handler.
-      preview: async (ctx, args) => intentPreview(ctx, args, 'missions.preview.intent_relaunch', 'launch', (await byDelivery(ctx, args)).target),
+      preview: async (ctx, args) => {
+        const base = await intentPreview(ctx, args, 'missions.preview.intent_relaunch', 'launch', (await byDelivery(ctx, args)).target)
+        const verifyInCi = optionsOf(args).verifyInCi
+        return verifyInCi === true ? { ...base, effect: `${base.effect} ${ctx.v2.t('missions.preview.verify_in_ci')}`, version: `i${shortHash({ v: base.version, ci: true })}` } : base
+      },
       handler: async (ctx, args) => {
         const { target, deliveryId } = await byDelivery(ctx, args)
-        const body = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/by-delivery/${enc(deliveryId)}/relaunch`))
+        const verifyInCi = optionsOf(args).verifyInCi
+        const body = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/by-delivery/${enc(deliveryId)}/relaunch`, typeof verifyInCi === 'boolean' ? { verifyInCi } : undefined))
         return intentResult(ctx, target, body.flow, 'missions.summary.intent_relaunched', runsOf(target.row, body))
       },
     },

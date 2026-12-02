@@ -107,6 +107,7 @@
   "watch": {
     "humanReviewRecommended": "O revisor IA pontuou {{overall}}/100 e recomenda que uma pessoa veja.",
     "lowConfidence": "O revisor IA pontuou apenas {{overall}}/100.",
+    "verificationLeftToCi": "Não verificado localmente: uma verificação não pôde correr aqui e a verificação foi deixada à CI. Revê a CI do pull request antes de fazer merge.",
     "environmentInstallFailed": "Não foi possível instalar as dependências, por isso as verificações que delas precisam não correram:",
     "reviewerFlag": "O revisor sinalizou:",
     "noTestsForChangedCode": "{{files}} ficheiros de código alterados sem alterações em testes."

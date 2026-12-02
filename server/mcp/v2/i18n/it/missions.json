@@ -55,7 +55,7 @@
   "preview.detach": "Elimina l'allegato {{name}} da {{mission}}.",
   "preview.hand_off_new_rail": "Nessun rail è libero: ne viene creato uno nuovo.",
   "preview.hand_off_rail": "Su {{rail}}.",
-  "preview.hand_off_unchecked": "Nessun controllo configurato o rilevato per {{repositories}}: lì la verifica dipende dai comandi proposti dalla modifica dell'Intent; senza, l'esecuzione si ferma non verificata. Configura i controlli con specrails_settings (verification) prima, o accettalo.",
+  "preview.hand_off_unchecked": "Nessun controllo configurato o rilevato per {{repositories}}: lì la verifica dipende dai comandi proposti dalla modifica dell'Intent; senza, l'esecuzione si ferma non verificata. Configura i controlli con specrails_settings (verification) prima, o fai l'hand-off con options.verifyInCi per lasciare la verifica alla CI.",
   "preview.intent_discard": "Scarta {{ref}}: il suo worktree e il branch {{branch}} vengono rimossi.",
   "preview.intent_hand_off": "Affida {{ref}} (branch {{branch}}) a un rail che ricava la spec e consegna.",
   "preview.intent_relaunch": "Rilancia l'esecuzione Intent → Spec di {{ref}} sullo stesso worktree.",
@@ -176,5 +176,6 @@
   "choice.workspace_approve": "Clona o crea i repository e prepara il progetto.",
   "summary.created_opening": "{{mission}} creata con l'invito dell'agente (data.ask): mostralo così com'è alla persona, poi invia la sua risposta con send.",
   "reply.prepare_workspace": "Prima di esplorare, prepara il progetto per questo intent: proponi il suo spazio di lavoro (il progetto e i suoi repository).",
-  "next.prepare_workspace": "La missione propone il suo spazio di lavoro; approvare quella scheda la collega al progetto."
+  "next.prepare_workspace": "La missione propone il suo spazio di lavoro; approvare quella scheda la collega al progetto.",
+  "preview.verify_in_ci": "Verifica lasciata alla CI: un controllo che qui non può essere eseguito non ferma più l'esecuzione; la consegna indica che non è stata verificata in locale."
 }

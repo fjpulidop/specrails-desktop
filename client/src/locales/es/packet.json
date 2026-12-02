@@ -107,6 +107,7 @@
   "watch": {
     "humanReviewRecommended": "El revisor IA puntuó esto {{overall}}/100 y recomienda que lo mire una persona.",
     "lowConfidence": "El revisor IA puntuó esto solo {{overall}}/100.",
+    "verificationLeftToCi": "Sin verificar en local: una comprobación no pudo ejecutarse aquí y la verificación se dejó a la CI. Revisa la CI del pull request antes de mergear.",
     "environmentInstallFailed": "No se pudieron instalar las dependencias, así que las comprobaciones que las necesitan no se ejecutaron:",
     "reviewerFlag": "El revisor señaló:",
     "noTestsForChangedCode": "{{files}} archivos de código cambiados sin cambios en tests."

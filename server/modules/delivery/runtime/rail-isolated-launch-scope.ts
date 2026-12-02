@@ -6,6 +6,7 @@
  * PR-delivery mode and the isolation units.
  */
 import { loadConstantMap } from '../../loops/runtime/loop-constants'
+import { FLOW_VERIFY_IN_CI_CONSTANT } from '../../loops/runtime/loop-flow-spec-recipe'
 import { getProjectRepositories } from '../../../project-repositories'
 import { isRailPrDeliveryEnabled } from './rail-isolation'
 import { claimSpecAddendaForRun, planSpecAddendaAt, ticketStorePathForProject } from '../../specs/runtime/spec-addenda'
@@ -78,6 +79,9 @@ export function freezeLaunchScope(input: IsolatedLaunchInput) {
         REVISION_OF_DELIVERY_ID: input.revision.ofDeliveryId,
       }
     : loadConstantMap(ctx.desktopDb)
+  // Intent hand-off option, per run (a launch constant, never a stored one): the
+  // Intent → Spec graph reads it to go on when a check cannot run here.
+  if (input.launchConfig?.verifyInCi === true) constants[FLOW_VERIFY_IN_CI_CONSTANT] = '1'
   // Spec addenda (spec-addenda): the iteration notes the specs carry are
   // planned ONCE at launch entry (frozen on the delivery row below), then
   // claimed per allocated unit with that unit's run id and rendered into the

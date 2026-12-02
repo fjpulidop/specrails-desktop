@@ -109,6 +109,12 @@ describe('rails launch with flowId (Intent hand-off)', () => {
     expect(res.body.error).toBe('flow_id_required')
   })
 
+  it('accepts leaving verification to CI only on an Intent hand-off', async () => {
+    setRailTickets(db, 0, [7], 'implement')
+    expect((await request(app()).post('/rails/0/launch').send({ verifyInCi: true })).body.error).toBe('verify_in_ci_requires_intent')
+    expect((await request(app()).post('/rails/0/launch').send({ verifyInCi: 'yes' })).body.error).toBe('invalid_verify_in_ci')
+  })
+
   it('refuses the Intent -> Spec loop on a Core without derive-change and launches its graph otherwise', async () => {
     setRailTickets(db, 0, [7], 'implement')
     const refused = await request(app(authority())).post('/rails/0/launch').send({ loopId: FLOW_SPEC_LOOP_ID, flowId: 'flow-1' })

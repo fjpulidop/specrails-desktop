@@ -107,6 +107,7 @@
   "watch": {
     "humanReviewRecommended": "Der KI-Reviewer gab {{overall}}/100 und empfiehlt eine menschliche Prüfung.",
     "lowConfidence": "Der KI-Reviewer gab nur {{overall}}/100.",
+    "verificationLeftToCi": "Lokal nicht verifiziert: Eine Prüfung konnte hier nicht laufen, die Verifikation wurde der CI überlassen. Prüfe die CI des Pull Requests vor dem Mergen.",
     "environmentInstallFailed": "Abhängigkeiten konnten nicht installiert werden, daher liefen Prüfungen, die sie brauchen, nicht:",
     "reviewerFlag": "Der Reviewer merkte an:",
     "noTestsForChangedCode": "{{files}} Code-Dateien geändert, ohne Teständerungen."

@@ -55,7 +55,7 @@
   "preview.detach": "Deletes the attachment {{name}} from {{mission}}.",
   "preview.hand_off_new_rail": "No rail is free: a new rail is created for it.",
   "preview.hand_off_rail": "On {{rail}}.",
-  "preview.hand_off_unchecked": "No configured or detected check for {{repositories}}: verification there relies on the commands the Intent's change proposes; with none, the run stops unverified. Configure checks with specrails_settings (verification) first, or accept that.",
+  "preview.hand_off_unchecked": "No configured or detected check for {{repositories}}: verification there relies on the commands the Intent's change proposes; with none, the run stops unverified. Configure checks with specrails_settings (verification) first, or hand off with options.verifyInCi to leave verification to CI.",
   "preview.intent_discard": "Discards {{ref}}: its worktree and branch {{branch}} are removed.",
   "preview.intent_hand_off": "Hands {{ref}} (branch {{branch}}) to a rail that derives the spec and delivers.",
   "preview.intent_relaunch": "Relaunches the Intent → Spec run of {{ref}} on the same worktree.",
@@ -176,5 +176,6 @@
   "choice.workspace_approve": "Clones or creates the repositories and sets the project up.",
   "summary.created_opening": "{{mission}} created with the agent's invitation (data.ask): show it to the person as it is, then send their answer with send.",
   "reply.prepare_workspace": "Before exploring, set up the project for this intent: propose its workspace (the project and its repositories).",
-  "next.prepare_workspace": "The mission proposes its workspace; approving that card pins it."
+  "next.prepare_workspace": "The mission proposes its workspace; approving that card pins it.",
+  "preview.verify_in_ci": "Leaving verification to CI: a check that cannot run here no longer stops the run; the delivery says it was not verified locally."
 }

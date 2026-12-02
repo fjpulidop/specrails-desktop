@@ -879,6 +879,18 @@ describe('Back to Intent and Relaunch (Intent → Spec requested changes)', () =
     await handedOff(failing)
     await expect(failing.service.returnToFlow({ deliveryId: 'delivery-1' })).resolves.toMatchObject({ state: 'active' })
 
+    // Relaunch keeps the stopped run's choice to leave verification to CI unless the person changes it.
+    const ci = setup()
+    ci.rails.stoppedDelivery.mockImplementation(() => ({ railIndex: 2, options: { verifyInCi: true }, findings: null }))
+    await handedOff(ci)
+    await ci.service.relaunchFlow({ deliveryId: 'delivery-1' })
+    expect(ci.rails.launch).toHaveBeenLastCalledWith(expect.objectContaining({ options: expect.objectContaining({ verifyInCi: true }) }))
+    const changed = setup()
+    changed.rails.stoppedDelivery.mockImplementation(() => ({ railIndex: 2, options: { verifyInCi: true }, findings: null }))
+    await handedOff(changed)
+    await changed.service.relaunchFlow({ deliveryId: 'delivery-1', verifyInCi: false })
+    expect(changed.rails.launch.mock.calls.at(-1)![0].options).not.toHaveProperty('verifyInCi')
+
     // Relaunch path unchanged: no card, no automatic turn.
     const relaunch = setup({ conversation: { postReturnCard: vi.fn(), startReturnTurn: vi.fn(async () => {}) } })
     await handedOff(relaunch)
