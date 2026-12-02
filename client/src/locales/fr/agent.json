@@ -1128,6 +1128,7 @@
         "suggested": "Suggéré par l’agent",
         "noGit": "Ce projet n’a pas de dépôt Git. Intent en a besoin pour sa branche.",
         "target": "S’exécute dans {{name}}",
+        "targets": "Travaille dans {{names}}, une copie de chacun sur la même branche",
         "change": "Changer",
         "changeLabel": "Changer le dépôt où s’exécute cet Intent"
       },

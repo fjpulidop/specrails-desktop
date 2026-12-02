@@ -76,8 +76,37 @@ export interface IntentSession {
    * multi-repository or workspace project). Absent/null ⇒ the primary
    * repository at the project root, as every Intent before workspaces. */
   repositoryId?: string | null
+  /**
+   * The other project repositories this Intent works in, each with its own
+   * worktree on the SAME branch name as the anchor (`branch`/`worktreePath`
+   * above, the session's working directory). One solution across several
+   * repositories: one spec, one OpenSpec change and one pull request per
+   * repository, delivered as one group. Absent ⇒ a single-repository Intent.
+   */
+  companions?: IntentRepositoryWorktree[]
+  /**
+   * The order the repositories' deliveries can ship in: each repository and the
+   * ones that must be merged before it (A → B: B depends on A). Absent ⇒ no
+   * order (independent pull requests).
+   */
+  launchOrder?: IntentLaunchStep[]
   createdAt: string
   updatedAt: string
+}
+
+/** One repository's worktree of a multi-repository Intent. */
+export interface IntentRepositoryWorktree {
+  repositoryId: string
+  branch: string
+  worktreePath: string
+  baseSha: string | null
+  headSha: string | null
+}
+
+/** A repository and the repositories whose pull requests must be merged before its own. */
+export interface IntentLaunchStep {
+  repositoryId: string
+  dependsOn: string[]
 }
 
 export type IntentCommand =
@@ -96,7 +125,8 @@ export type IntentCommand =
    * worktree left behind and the spec stay; the conversation leaves Intent. */
   | { type: 'close'; now: string }
   | { type: 'begin-hand-off'; railIndex: number; now: string }
-  | { type: 'frozen'; headSha: string; now: string }
+  /** `companionHeads`: the frozen HEAD of every other repository's worktree. */
+  | { type: 'frozen'; headSha: string; companionHeads?: Record<string, string>; now: string }
   | { type: 'handed-off'; railIndex: number; deliveryId: string | null; headSha: string; now: string }
   | { type: 'hand-off-failed'; now: string }
   /** The launch rolled back after adopting the worktree: ownership returns to the Intent. */
@@ -110,6 +140,10 @@ export type IntentCommand =
   | { type: 'session-renewed'; coreSessionId: string; now: string }
   /** Startup reconciliation: sessions never survive a restart. */
   | { type: 'restart'; worktreePresent: boolean; now: string }
+  /** Another project repository joined the Intent: its worktree is on the Intent's branch. */
+  | { type: 'companion-reserved'; worktree: IntentRepositoryWorktree; now: string }
+  /** The launch order across the Intent's repositories (`repositoryIds`: every repository the Intent has). */
+  | { type: 'launch-order-set'; order: IntentLaunchStep[]; repositoryIds: string[]; now: string }
 
 export type IntentEffect =
   | { kind: 'createPlaceholderTicket' }
@@ -126,7 +160,7 @@ export type IntentEffect =
   | { kind: 'closeAgentSession'; coreSessionId: string }
   /** Remove a worktree Intent created. A null path means the reservation may have
    * happened without being recorded; the adapter derives the Intent-owned path. */
-  | { kind: 'releaseWorktree'; ticketId: number; worktreePath: string | null; branch: string | null }
+  | { kind: 'releaseWorktree'; ticketId: number; worktreePath: string | null; branch: string | null; repositoryId?: string | null }
   | { kind: 'deletePlaceholderTicket'; ticketId: number }
   | { kind: 'setTicketFlowState'; ticketId: number; state: IntentTicketState }
   | { kind: 'freezeWorktree' }
@@ -229,12 +263,18 @@ function releaseSpec(session: IntentSession & { ticketId: number }): IntentEffec
     : { kind: 'deletePlaceholderTicket', ticketId: session.ticketId }
 }
 
+/** Remove the other repositories' worktrees (the anchor's own release follows). */
+function companionReleases(session: IntentSession): IntentEffect[] {
+  if (session.ticketId === null) return []
+  return (session.companions ?? []).map((companion) => ({ kind: 'releaseWorktree' as const, ticketId: session.ticketId!, worktreePath: companion.worktreePath, branch: companion.branch, repositoryId: companion.repositoryId }))
+}
+
 /** Compensation for an unfinished start, in reverse order of the saga steps. */
 function startCompensation(session: IntentSession): IntentEffect[] {
   const effects: IntentEffect[] = []
   if (session.coreSessionId) effects.push({ kind: 'closeAgentSession', coreSessionId: session.coreSessionId })
   if (session.ticketId !== null && (session.worktreePath || session.step === 'start:worktree')) {
-    effects.push({ kind: 'releaseWorktree', ticketId: session.ticketId, worktreePath: session.worktreePath, branch: session.branch })
+    effects.push(...companionReleases(session), { kind: 'releaseWorktree', ticketId: session.ticketId, worktreePath: session.worktreePath, branch: session.branch })
   }
   if (session.ticketId !== null) effects.push(releaseSpec({ ...session, ticketId: session.ticketId }))
   return effects
@@ -328,7 +368,7 @@ export function transition(session: IntentSession | null, command: IntentCommand
       const effects: IntentEffect[] = [{ kind: 'stopProcesses' }]
       if (session.coreSessionId) effects.push({ kind: 'closeAgentSession', coreSessionId: session.coreSessionId })
       if (session.ticketId !== null) {
-        effects.push({ kind: 'releaseWorktree', ticketId: session.ticketId, worktreePath: session.worktreePath, branch: session.branch })
+        effects.push(...companionReleases(session), { kind: 'releaseWorktree', ticketId: session.ticketId, worktreePath: session.worktreePath, branch: session.branch })
         effects.push(releaseSpec({ ...session, ticketId: session.ticketId }))
       }
       return { session: next(session, { state: 'discarded', coreSessionId: null }, now), effects }
@@ -359,7 +399,10 @@ export function transition(session: IntentSession | null, command: IntentCommand
     case 'frozen':
       if (session.step !== 'handoff:freeze') illegal(session, command)
       return {
-        session: next(session, { headSha: command.headSha, step: 'handoff:launch' }, now),
+        session: next(session, {
+          headSha: command.headSha, step: 'handoff:launch',
+          ...(session.companions?.length ? { companions: session.companions.map((companion) => ({ ...companion, headSha: command.companionHeads?.[companion.repositoryId] ?? companion.headSha })) } : {}),
+        }, now),
         effects: [{ kind: 'launchRail', railIndex: session.railIndex ?? 0 }],
       }
     case 'handed-off':
@@ -404,6 +447,20 @@ export function transition(session: IntentSession | null, command: IntentCommand
       return { session: next(session, { returnBriefing: null }, now), effects: [] }
     case 'restart':
       return restart(session, command.worktreePresent, now)
+    case 'companion-reserved': {
+      const worktree = command.worktree
+      if (!worktree.repositoryId || !worktree.worktreePath || !worktree.branch) throw new IntentTransitionError('invalid_command', 'A repository worktree needs a repository, a path and a branch')
+      if ((session.companions ?? []).some((companion) => companion.repositoryId === worktree.repositoryId)) return { session, effects: [] }
+      if (worktree.repositoryId === (session.repositoryId ?? null)) throw new IntentTransitionError('invalid_command', 'This repository is already the Intent\'s own worktree')
+      // The anchor worktree exists and the work is still the Intent's (not on a rail).
+      if (!session.worktreePath || !isOpenFlow(session) || (session.step !== null && session.step !== 'start:session')) illegal(session, command)
+      return { session: next(session, { companions: [...(session.companions ?? []), worktree] }, now), effects: [] }
+    }
+    case 'launch-order-set': {
+      if (!isOpenFlow(session) || session.step !== null) illegal(session, command)
+      const order = normalizeLaunchOrder(command.order, command.repositoryIds)
+      return { session: next(session, { launchOrder: order.length ? order : undefined }, now), effects: [] }
+    }
   }
   return illegal(session, command)
 }
@@ -426,6 +483,61 @@ function restart(session: IntentSession, worktreePresent: boolean, now: string):
     ? [{ kind: 'setTicketFlowState', ticketId: session.ticketId, state: 'paused' }]
     : []
   return { session: next(session, { state: 'paused', step: null, coreSessionId: null, ...(session.step?.startsWith('handoff:') ? { railIndex: null } : {}) }, now), effects }
+}
+
+/**
+ * A launch order as stored: every step names a repository of the Intent, its
+ * dependencies are other repositories of the Intent (deduplicated), and the
+ * graph has no cycle (A → B → A cannot ship). Repositories without a step are
+ * independent. Throws `IntentValidationError` on an invalid order.
+ */
+export function normalizeLaunchOrder(order: readonly IntentLaunchStep[], repositoryIds: readonly string[]): IntentLaunchStep[] {
+  const known = new Set(repositoryIds)
+  const steps = new Map<string, Set<string>>()
+  for (const step of order) {
+    if (!known.has(step.repositoryId)) throw new IntentValidationError('launch_order_unknown_repository', `Repository ${step.repositoryId} is not part of this Intent`)
+    const deps = steps.get(step.repositoryId) ?? new Set<string>()
+    for (const dependency of step.dependsOn ?? []) {
+      if (!known.has(dependency)) throw new IntentValidationError('launch_order_unknown_repository', `Repository ${dependency} is not part of this Intent`)
+      if (dependency === step.repositoryId) throw new IntentValidationError('launch_order_cycle', 'A repository cannot depend on itself')
+      deps.add(dependency)
+    }
+    steps.set(step.repositoryId, deps)
+  }
+  // Depth-first cycle check.
+  const state = new Map<string, 'visiting' | 'done'>()
+  const visit = (id: string): void => {
+    if (state.get(id) === 'done') return
+    if (state.get(id) === 'visiting') throw new IntentValidationError('launch_order_cycle', 'The launch order has a cycle: no repository could ship first')
+    state.set(id, 'visiting')
+    for (const dependency of steps.get(id) ?? []) visit(dependency)
+    state.set(id, 'done')
+  }
+  for (const id of steps.keys()) visit(id)
+  return [...steps].filter(([, deps]) => deps.size > 0).map(([repositoryId, deps]) => ({ repositoryId, dependsOn: [...deps] }))
+}
+
+/** The repositories that must be merged before `repositoryId` ships (direct dependencies). */
+export function launchDependencies(order: readonly IntentLaunchStep[] | undefined, repositoryId: string): string[] {
+  return order?.find((step) => step.repositoryId === repositoryId)?.dependsOn ?? []
+}
+
+/**
+ * The launch order as text: waves of repositories that can ship together, in
+ * order (`A → B & C → D`). `name` maps a repository id to its display name.
+ */
+export function describeLaunchOrder(order: readonly IntentLaunchStep[] | undefined, repositoryIds: readonly string[], name: (id: string) => string = (id) => id): string {
+  if (!order?.length) return repositoryIds.map(name).join(' & ')
+  const remaining = new Set(repositoryIds)
+  const shipped = new Set<string>()
+  const waves: string[][] = []
+  while (remaining.size) {
+    const wave = [...remaining].filter((id) => launchDependencies(order, id).every((dependency) => shipped.has(dependency)))
+    if (!wave.length) break
+    waves.push(wave)
+    for (const id of wave) { remaining.delete(id); shipped.add(id) }
+  }
+  return waves.map((wave) => wave.map(name).join(' & ')).join(' → ')
 }
 
 /** The conversation already has an open Intent, or the operation conflicts with the Intent's state. */

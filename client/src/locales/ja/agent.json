@@ -1128,6 +1128,7 @@
         "suggested": "エージェントの提案",
         "noGit": "このプロジェクトには Git リポジトリがありません。Intent のブランチに必要です。",
         "target": "{{name}} で実行",
+        "targets": "{{names}} で作業します（それぞれ同じブランチのコピー）",
         "change": "変更",
         "changeLabel": "この Intent を実行するリポジトリを変更"
       },

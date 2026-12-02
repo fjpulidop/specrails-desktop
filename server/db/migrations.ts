@@ -2346,6 +2346,15 @@ const MIGRATIONS: Migration[] = [
     const cols = new Set((db.prepare('PRAGMA table_info(mobile_test_runs)').all() as Array<{ name: string }>).map((c) => c.name))
     if (!cols.has('options')) db.exec('ALTER TABLE mobile_test_runs ADD COLUMN options TEXT')
   },
+
+  // Migration 104: an Intent across several repositories (server/modules/intent/domain.ts):
+  // `companions` (JSON) — the other repositories' worktrees on the Intent's branch;
+  // `launch_order` (JSON) — which repositories' pull requests must merge before others.
+  (db) => {
+    const cols = new Set((db.prepare('PRAGMA table_info(flow_sessions)').all() as Array<{ name: string }>).map((c) => c.name))
+    if (!cols.has('companions')) db.exec('ALTER TABLE flow_sessions ADD COLUMN companions TEXT')
+    if (!cols.has('launch_order')) db.exec('ALTER TABLE flow_sessions ADD COLUMN launch_order TEXT')
+  },
 ]
 
 export function applyMigrations(db: DbInstance): void {

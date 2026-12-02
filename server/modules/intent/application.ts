@@ -27,6 +27,8 @@ import {
   type IntentCommand,
   type IntentEffect,
   type IntentRunFailure,
+  type IntentLaunchStep,
+  type IntentRepositoryMember,
   type IntentSession,
 } from './domain'
 import type { IntentBoundary, IntentDeliveredSummaryInput, IntentDiffSummary, IntentLaunchOptions, IntentPorts, IntentProviderCost } from './ports'
@@ -58,6 +60,10 @@ export interface StartFlowInput {
    * triage or the person's pick). Omitted ⇒ `defaultFlowRepositoryId`: the Git
    * primary, else the project's last Intent repository, else the first Git member. */
   repositoryId?: string | null
+  /** Every repository the solution needs (the intent's `repositoryIds`): the
+   * Intent works in all of them, one worktree each on one branch. The first
+   * (or `repositoryId`) is where the session runs; the rest are companions. */
+  repositoryIds?: string[]
   /** The intent the session starts from (the mission's intent card): stored on
    * the placeholder spec and seeded into the first turn. Validated by the
    * inbound adapter; the tickets port normalizes it. */
@@ -141,7 +147,7 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
         await ports.agent.close({ flowId: session.id, conversationId: session.conversationId, coreSessionId: effect.coreSessionId })
         return
       case 'releaseWorktree':
-        await ports.worktrees.release({ flowId: session.id, ticketId: effect.ticketId, worktreePath: effect.worktreePath, branch: effect.branch, ...repositoryOf(session) })
+        await ports.worktrees.release({ flowId: session.id, ticketId: effect.ticketId, worktreePath: effect.worktreePath, branch: effect.branch, ...(effect.repositoryId !== undefined ? portRepository(effect.repositoryId) : repositoryOf(session)) })
         return
       case 'deletePlaceholderTicket':
         ports.tickets.deletePlaceholder(effect.ticketId)
@@ -159,6 +165,54 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
         // Forward saga effects are driven explicitly by their use case.
         throw new IntentTransitionError('invalid_command', `Effect ${effect.kind} is not a settlement effect`)
     }
+  }
+
+  /** The project's primary repository id (null when the project lists no repository). */
+  function primaryRepositoryId(): string | null {
+    const members = ports.repositories?.list() ?? []
+    return (members.find((member) => member.isPrimary) ?? members[0])?.id ?? null
+  }
+
+  /** A real repository id as a worktree/launch argument (nothing for the primary). */
+  function portRepository(repositoryId: string | null): { repositoryId?: string } {
+    return repositoryId && repositoryId !== primaryRepositoryId() ? { repositoryId } : {}
+  }
+
+  /** Every repository the Intent works in, as real ids: its own first, then its companions. */
+  function intentRepositoryIds(session: IntentSession): string[] {
+    const anchor = session.repositoryId ?? primaryRepositoryId()
+    return [...(anchor ? [anchor] : []), ...(session.companions ?? []).map((companion) => companion.repositoryId)]
+  }
+
+  /** A repository the Intent can work in: a registered, available Git member. */
+  function assertGitMember(members: readonly IntentRepositoryMember[], repositoryId: string): void {
+    const member = members.find((candidate) => candidate.id === repositoryId)
+    if (!member) throw new IntentValidationError('flow_repository_unknown', 'This project has no repository with that id')
+    if (member.kind !== 'git' || member.available === false) throw new IntentValidationError('flow_repository_not_git', `${member.name} is not an available Git repository; Intent needs one to create its worktree`)
+  }
+
+  /** Another repository's worktree on the Intent's branch (the anchor reserved first). */
+  async function reserveCompanion(session: IntentSession, repositoryId: string): Promise<IntentSession> {
+    if (!session.branch || session.ticketId === null) throw new IntentConflictError('flow_not_ready', 'The Intent has no worktree yet', session.id)
+    const reserved = await ports.worktrees.reserve({ flowId: session.id, conversationId: session.conversationId, ticketId: session.ticketId, branch: session.branch, ...portRepository(repositoryId) })
+    const updated = apply(session, { type: 'companion-reserved', worktree: { repositoryId, branch: reserved.branch, worktreePath: reserved.worktreePath, baseSha: reserved.baseSha, headSha: reserved.headSha }, now: ports.clock.now() })
+    if (updated.worktreePath) ports.worktrees.shareRunDirectories?.(updated.worktreePath, (updated.companions ?? []).map((companion) => companion.worktreePath))
+    return updated
+  }
+
+  /** The repositories a new Intent works in: its own (anchor, null ⇒ primary) and the others (real ids). */
+  function triageRepositories(requested: readonly string[]): { anchor: string | null; companions: string[] } {
+    const members = ports.repositories?.list() ?? []
+    const wanted = [...new Set(requested.map((id) => id.trim()).filter(Boolean))]
+    const primary = primaryRepositoryId()
+    // The session runs in the primary when the solution touches it, else in the first named repository.
+    const anchorWanted = wanted.length ? (primary && wanted.includes(primary) ? primary : wanted[0]!) : null
+    const anchor = resolveFlowRepository(members, anchorWanted, ports.repository.lastRepositoryId?.() ?? null)
+    const anchorId = anchor ?? primary
+    const companions = wanted.filter((id) => id !== anchorId)
+    // Every companion must be an available Git member (same rules as the anchor).
+    for (const id of companions) assertGitMember(members, id)
+    return { anchor, companions }
   }
 
   /** The repository argument of a worktree/launch call (nothing for the primary). */
@@ -205,8 +259,9 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
       // Target triage before any effect: an unusable choice leaves nothing
       // behind. A spec that targets exactly one repository runs there.
       const specRepositories = inspected?.spec?.repositoryIds ?? []
-      const requestedRepository = input.repositoryId ?? (specRepositories.length === 1 ? specRepositories[0] : null)
-      const repositoryId = resolveFlowRepository(ports.repositories?.list() ?? [], requestedRepository, ports.repository.lastRepositoryId?.() ?? null)
+      // Every repository the solution needs: the named one first, then the intent's and the spec's.
+      const requested = [...(input.repositoryId ? [input.repositoryId] : []), ...(input.repositoryIds ?? []), ...specRepositories]
+      const { anchor: repositoryId, companions } = triageRepositories(input.repositoryId && !input.repositoryIds?.length && !specRepositories.length ? [input.repositoryId] : requested)
       await assertAvailable()
       await ports.agent.assertReady({ conversationId })
 
@@ -222,7 +277,7 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
         } else {
           const ticketId = ports.tickets.createPlaceholder({
             flowId, conversationId, title: placeholderTitle(idea, input.title), description: idea, startedAt: session.createdAt,
-            ...(repositoryId ? { repositoryIds: [repositoryId] } : {}),
+            ...(companions.length ? { repositoryIds: [repositoryId ?? primaryRepositoryId()!, ...companions] } : repositoryId ? { repositoryIds: [repositoryId] } : {}),
             ...(input.intent ? { intent: input.intent } : {}),
           })
           // Started from an intent: the stored intent seeds the first turn.
@@ -231,6 +286,8 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
         }
         const reserved = await ports.worktrees.reserve({ flowId, conversationId, ticketId: session.ticketId!, ...repositoryOf(session) })
         session = apply(session, { type: 'worktree-reserved', ...reserved, now: ports.clock.now() })
+        // The other repositories of the solution: one worktree each, on the same branch.
+        for (const companion of companions) session = await reserveCompanion(session, companion)
         const opened = await ports.agent.open({ flowId, conversationId, worktreePath: reserved.worktreePath })
         const started = apply(session, { type: 'session-opened', coreSessionId: opened.coreSessionId, now: ports.clock.now() })
         boundary(started, 'entered', 'started')
@@ -353,7 +410,13 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
       // A change the Intent's own earlier run left under another name is the
       // Intent's: the next run re-derives it instead of being blocked by it.
       if (frozen.adoptedChange) session = commit({ ...session, derivedChanges: withDerivedChange(session, frozen.adoptedChange) })
-      session = apply(session, { type: 'frozen', headSha: frozen.headSha, now: ports.clock.now() })
+      // Every other repository's worktree is committed on the same branch (its own OpenSpec change allowed).
+      const companionHeads: Record<string, string> = {}
+      for (const companion of session.companions ?? []) {
+        const companionFrozen = await ports.worktrees.freeze({ flowId: session.id, conversationId: session.conversationId, ticketId: session.ticketId!, worktreePath: companion.worktreePath, baseSha: companion.baseSha, allowedChanges: session.derivedChanges ?? [], branch: companion.branch, ...portRepository(companion.repositoryId) })
+        companionHeads[companion.repositoryId] = companionFrozen.headSha
+      }
+      session = apply(session, { type: 'frozen', headSha: frozen.headSha, ...(Object.keys(companionHeads).length ? { companionHeads } : {}), now: ports.clock.now() })
       const launched = await ports.rails.launch({
         flowId: session.id, conversationId: session.conversationId, ticketId: session.ticketId!, railIndex: input.railIndex, options: input.missionEngine ? handOffOptions(session.conversationId, input.options ?? {}) : input.options ?? {},
         ...repositoryOf(session),
@@ -864,8 +927,53 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     return { flowId, ...ports.usage.costSoFar({ conversationId: session.conversationId, from: session.createdAt, to }) }
   }
 
+  /**
+   * Another repository joins a running Intent (the agent found the solution needs
+   * it): a worktree on the Intent's branch, and the spec targets it too.
+   */
+  function addRepository(input: { flowId: string; repositoryId: string }): Promise<IntentSession> {
+    return serialized(`flow:${input.flowId}`, async () => {
+      const session = load(input.flowId)
+      if (!isOpenFlow(session) || session.step !== null) throw new IntentConflictError('flow_not_open', 'Repositories can be added only to an open Intent', session.id)
+      const repositoryId = typeof input.repositoryId === 'string' ? input.repositoryId.trim() : ''
+      if (intentRepositoryIds(session).includes(repositoryId)) return session
+      assertGitMember(ports.repositories?.list() ?? [], repositoryId)
+      const updated = await reserveCompanion(session, repositoryId)
+      if (updated.ticketId !== null) {
+        try { ports.tickets.setRepositories?.(updated.ticketId, intentRepositoryIds(updated)) } catch (error) {
+          log.warn(`[flow] could not record the spec's repositories for ${updated.id}: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+      ports.notifier.changed(updated)
+      return updated
+    })
+  }
+
+  /** The order the Intent's repositories can ship in (validated: known repositories, no cycle). */
+  function setLaunchOrder(input: { flowId: string; order: IntentLaunchStep[] }): Promise<IntentSession> {
+    return serialized(`flow:${input.flowId}`, async () => {
+      const session = load(input.flowId)
+      const updated = apply(session, { type: 'launch-order-set', order: input.order, repositoryIds: intentRepositoryIds(session), now: ports.clock.now() })
+      ports.notifier.changed(updated)
+      return updated
+    })
+  }
+
   return {
     startFlow,
+    addRepository,
+    setLaunchOrder,
+    repositoryIdsOf: (session: IntentSession) => intentRepositoryIds(session),
+    /** Every worktree of the Intent with its repository's name (its own first). Empty for a single-repository Intent. */
+    worktreesOf: (session: IntentSession): Array<{ repositoryId: string; name: string; path: string; branch: string | null; own: boolean }> => {
+      if (!session.companions?.length || !session.worktreePath) return []
+      const names = new Map((ports.repositories?.list() ?? []).map((member) => [member.id, member.name]))
+      const anchor = session.repositoryId ?? primaryRepositoryId() ?? ''
+      return [
+        { repositoryId: anchor, name: names.get(anchor) ?? anchor, path: session.worktreePath, branch: session.branch, own: true },
+        ...session.companions.map((companion) => ({ repositoryId: companion.repositoryId, name: names.get(companion.repositoryId) ?? companion.repositoryId, path: companion.worktreePath, branch: companion.branch, own: false })),
+      ]
+    },
     pauseFlow,
     resumeFlow,
     discardFlow,

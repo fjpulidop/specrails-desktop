@@ -86,6 +86,8 @@
   "summary.get_running": "„{{title}}“ arbeitet an einem Turn: {{count}} Nachricht(en), {{cards}} Karte(n) warten.",
   "summary.idle": "In {{mission}} lief nichts.",
   "summary.intent_closed": "{{ref}} geschlossen; Branch und Spec bleiben erhalten.",
+  "summary.intent_repository_added": "Repository zu {{ref}} hinzugefügt: mit eigenem Worktree auf dem Branch der Intent.",
+  "summary.intent_launch_order_set": "Merge-Reihenfolge von {{ref}} gespeichert: ein Pull Request kann nicht vor denen gemergt werden, von denen er abhängt.",
   "summary.intent_cost": "Der Intent hat {{usd}} USD über {{turns}} abgerechnete(n) Turn(s) gekostet.",
   "summary.intent_diff": "{{files}} Datei(en) geändert, +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} verworfen.",

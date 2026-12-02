@@ -1128,6 +1128,7 @@
         "suggested": "Suggerito dall’agente",
         "noGit": "Questo progetto non ha un repository Git. Intent ne ha bisogno per il suo branch.",
         "target": "Viene eseguito in {{name}}",
+        "targets": "Lavora in {{names}}, una copia di ciascuno sullo stesso branch",
         "change": "Cambia",
         "changeLabel": "Cambia il repository in cui viene eseguito questo Intent"
       },

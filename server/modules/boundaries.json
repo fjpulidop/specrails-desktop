@@ -110,6 +110,7 @@
         "../../../feature-flags",
         "../../../path-resolver",
         "../../../util/specrails-home",
+        "../domain/run-dirs",
         "../domain/settings",
         "../hook/policy-hook-bundle.generated",
         "fs",
@@ -132,6 +133,7 @@
         "../../../git-guardrails",
         "./shell"
       ],
+      "domain/run-dirs.ts": [],
       "domain/settings.ts": [],
       "domain/shell.ts": [],
       "hook/main.ts": [
@@ -146,7 +148,8 @@
       "hook/policy-hook.ts": [
         "../domain/denial",
         "../domain/report",
-        "../domain/rules"
+        "../domain/rules",
+        "../domain/run-dirs"
       ],
       "index.ts": [
         "./adapters/ingest",
@@ -2798,6 +2801,7 @@
         "../../../worktree-manager",
         "../../../worktree-node-modules",
         "../../../worktree-overlay",
+        "../../agent-policy",
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../agents/runtime/agent-store",
         "../../delivery/runtime/delivery-evidence",

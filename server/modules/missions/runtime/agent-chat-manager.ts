@@ -946,7 +946,9 @@ export class AgentChatManager {
       : ''
     const flowNote = flowTurn
       // The plan reminder rides every Intent turn: in the persona alone, agents skipped it for short changes.
-      ? ` | Intent: worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it) | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_missions plan)`
+      ? ` | Intent: ${flowTurn.worktrees?.length
+        ? `worktrees=${flowTurn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${flowTurn.branch ? ` branch=${flowTurn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${flowTurn.launchOrder ?? 'not set'} (set it with specrails_missions intent_launch_order)`
+        : `worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it)`} | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_missions plan)`
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''

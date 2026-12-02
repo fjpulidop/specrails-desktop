@@ -1128,6 +1128,7 @@
         "suggested": "由智能体建议",
         "noGit": "此项目没有 Git 仓库。Intent 需要它来创建分支。",
         "target": "在 {{name}} 中运行",
+        "targets": "在 {{names}} 中工作，每个仓库一份副本，使用同一分支",
         "change": "更改",
         "changeLabel": "更改此 Intent 运行的仓库"
       },

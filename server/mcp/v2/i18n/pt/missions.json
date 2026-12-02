@@ -86,6 +86,8 @@
   "summary.get_running": "“{{title}}” está trabalhando em um turno: {{count}} mensagem(ns), {{cards}} card(s) aguardando.",
   "summary.idle": "Nada estava em andamento em {{mission}}.",
   "summary.intent_closed": "{{ref}} fechado; a branch e a spec permanecem.",
+  "summary.intent_repository_added": "Repositório adicionado a {{ref}}: tem o seu próprio worktree no branch da Intent.",
+  "summary.intent_launch_order_set": "Ordem de merge de {{ref}} registada: um pull request não pode ser integrado antes daqueles de que depende.",
   "summary.intent_cost": "O Intent custou {{usd}} USD em {{turns}} turno(s) cobrado(s).",
   "summary.intent_diff": "{{files}} arquivo(s) alterado(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} descartado.",

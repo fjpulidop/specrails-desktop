@@ -76,6 +76,7 @@ const coreDependencies: Record<string, string[]> = {
   'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell'],
   'agent-policy/domain/denial.ts': ['./rules'],
   'agent-policy/domain/settings.ts': [],
+  'agent-policy/domain/run-dirs.ts': [],
   'agent-policy/domain/report.ts': ['./rules'],
   'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report'],
   // Restart continuity: pure marker/offer rules; use cases depend only on their own port.

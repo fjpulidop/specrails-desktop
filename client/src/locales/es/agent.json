@@ -1128,6 +1128,7 @@
         "suggested": "Sugerido por el agente",
         "noGit": "Este proyecto no tiene repositorio Git. Intent necesita uno para su rama.",
         "target": "Se ejecuta en {{name}}",
+        "targets": "Trabaja en {{names}}, con una copia de cada uno en la misma rama",
         "change": "Cambiar",
         "changeLabel": "Cambiar el repositorio donde se ejecuta esta Intent"
       },

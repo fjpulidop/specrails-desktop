@@ -65,6 +65,8 @@ export interface PolicyFacts {
   specrailsHome: string
   /** The run directory: Claude's project dir (worktree or the app-owned mission cwd). */
   projectDir: string
+  /** Further run directories of the same run (the other worktrees of a multi-repository Intent). */
+  runDirs?: readonly string[]
   /** The session's current working directory. */
   cwd: string
   /** Temp roots where recursive deletes are always fine. */
@@ -185,7 +187,7 @@ function evaluateGit(command: SimpleCommand, facts: PolicyFacts): PolicyDecision
     return null
   }
   if (sub === 'reset' && isHardReset(args)) {
-    if (uncertainDir || dir === null || !within(dir, facts.projectDir)) {
+    if (uncertainDir || dir === null || !withinRun(dir, facts)) {
       return { rule: 'git-reset-hard', reason: 'git reset --hard outside the run directory is not allowed.' }
     }
     const own = facts.git(facts.projectDir).branch
@@ -198,7 +200,7 @@ function evaluateGit(command: SimpleCommand, facts: PolicyFacts): PolicyDecision
   if (sub === 'branch') {
     const targets = branchDeleteTargets(args)
     if (targets.length === 0) return null
-    if (uncertainDir || dir === null || !within(dir, facts.projectDir)) {
+    if (uncertainDir || dir === null || !withinRun(dir, facts)) {
       return { rule: 'git-branch-delete', reason: 'Deleting branches outside the run directory is not allowed.' }
     }
     const protectedSet = protectedBranches(facts, dir)
@@ -208,11 +210,16 @@ function evaluateGit(command: SimpleCommand, facts: PolicyFacts): PolicyDecision
     return null
   }
   if (sub === 'clean' && args.slice(1).some((a) => a === '--force' || /^-[a-zA-Z]*f/.test(a))) {
-    if (uncertainDir || dir === null || !within(dir, facts.projectDir)) {
+    if (uncertainDir || dir === null || !withinRun(dir, facts)) {
       return { rule: 'rm-outside-run', reason: 'git clean outside the run directory is not allowed.' }
     }
   }
   return null
+}
+
+/** Inside the run directory or one of the run's other directories. */
+function withinRun(dir: string, facts: PolicyFacts): boolean {
+  return [facts.projectDir, ...(facts.runDirs ?? [])].some((root) => within(dir, root))
 }
 
 // ─── Recursive deletion ──────────────────────────────────────────────────────
@@ -235,7 +242,7 @@ function deletionAllowed(word: ShellWord, cwd: string | null, facts: PolicyFacts
   // plain operand is the link itself, so only its parent is resolved).
   const followsLink = globbed || text.endsWith('/') || text.endsWith('/.')
   const real = followsLink ? facts.realpath(target) : joinPath(facts.realpath(joinPath(target, '..')), target.split('/').pop() ?? '')
-  const roots = [facts.projectDir, facts.realpath(facts.projectDir)]
+  const roots = [facts.projectDir, ...(facts.runDirs ?? [])].flatMap((dir) => [dir, facts.realpath(dir)])
   const temps = facts.tempDirs.flatMap((t) => [t, facts.realpath(t)])
   const ok = (p: string) => roots.some((root) => (globbed ? within(p, root) : strictlyWithin(p, root))) || temps.some((t) => (globbed ? within(p, t) && p !== t : strictlyWithin(p, t)))
   return ok(target) && ok(real)

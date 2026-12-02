@@ -86,6 +86,8 @@
   "summary.get_running": "“{{title}}”正在进行一个回合：{{count}} 条消息，{{cards}} 张卡片等待中。",
   "summary.idle": "{{mission}} 中没有正在运行的内容。",
   "summary.intent_closed": "已关闭 {{ref}}；分支和规格保留。",
+  "summary.intent_repository_added": "已将仓库加入 {{ref}}：它在 Intent 的分支上有自己的 worktree。",
+  "summary.intent_launch_order_set": "已记录 {{ref}} 的合并顺序：拉取请求不能先于其依赖的请求合并。",
   "summary.intent_cost": "Intent 在 {{turns}} 个计费回合中花费 {{usd}} USD。",
   "summary.intent_diff": "{{files}} 个文件已更改，+{{add}} −{{del}}。",
   "summary.intent_discarded": "已丢弃 {{ref}}。",

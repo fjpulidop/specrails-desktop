@@ -237,6 +237,8 @@ export interface MissionIntentExploreProps {
   english?: { title?: string; intent: SpecIntent }
   /** The repository the agent placed the work in (several Git repositories), when any. */
   repositoryId?: string
+  /** Every repository the solution needs: the Intent works in all of them (one worktree each). */
+  repositoryIds?: string[]
   /** A turn is in flight or the card is not the newest one. */
   disabled: boolean
   /** No project yet (Home): asks the agent to propose the workspace (sends a reply). */

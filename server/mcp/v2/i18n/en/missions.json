@@ -86,6 +86,8 @@
   "summary.get_running": "“{{title}}” is working on a turn: {{count}} message(s), {{cards}} card(s) waiting.",
   "summary.idle": "Nothing was running in {{mission}}.",
   "summary.intent_closed": "Closed {{ref}}; the branch and spec stay.",
+  "summary.intent_repository_added": "Added the repository to {{ref}}: it has its own worktree on the Intent's branch.",
+  "summary.intent_launch_order_set": "Recorded the merge order of {{ref}}: a pull request can't merge before the ones it depends on.",
   "summary.intent_cost": "The Intent cost {{usd}} USD over {{turns}} billed turn(s).",
   "summary.intent_diff": "{{files}} file(s) changed, +{{add}} −{{del}}.",
   "summary.intent_discarded": "Discarded {{ref}}.",

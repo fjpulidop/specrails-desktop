@@ -375,6 +375,9 @@ function intentView(target: IntentTarget): Row {
     ref: target.ref, mission: missionRef(flow.conversationId), state: flow.state,
     ...(flow.step ? { step: flow.step } : {}),
     ...(flow.branch ? { branch: flow.branch } : {}),
+    // A multi-repository Intent: every other repository's worktree (same branch) and the merge order.
+    ...(flow.companions?.length ? { repositories: [flow.repositoryId ?? 'primary', ...flow.companions.map((companion) => companion.repositoryId)] } : {}),
+    ...(flow.launchOrder?.length ? { launchOrder: flow.launchOrder } : {}),
     ...(flow.ticketId ? { spec: formatRef('spec', flow.ticketId, target.row.slug) } : {}),
     ...(flow.deliveryId ? { delivery: formatRef('delivery', flow.deliveryId, target.row.slug) } : {}),
     ...(typeof flow.railIndex === 'number' ? { rail: formatRef('rail', flow.railIndex, target.row.slug) } : {}),
@@ -598,7 +601,7 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
     if (!draft?.ready) throw new V2ToolError('conflict', ctx.v2.t('missions.error.card_unreadable', { card: card.id }))
     // The Intent (its spec and intent.md) keeps the English copy of a card written in another language.
     const kept = specIntentOf(draft)
-    const flow = record(record(await apiCall(ctx, 'POST', flowBase(project), { conversationId: id, idea: kept.intent.problem, intent: kept.intent, ...(kept.title ? { title: kept.title } : {}) })).flow) as unknown as IntentSession
+    const flow = record(record(await apiCall(ctx, 'POST', flowBase(project), { conversationId: id, idea: kept.intent.problem, intent: kept.intent, ...(kept.title ? { title: kept.title } : {}), ...(draft.repositoryIds?.length ? { repositoryIds: draft.repositoryIds } : draft.repositoryId ? { repositoryId: draft.repositoryId } : {}) })).flow) as unknown as IntentSession
     return intentResult(ctx, { row: project, flowId: flow.id, ref: intentRef(project, flow.id), flow }, flow, 'missions.summary.intent_started')
   }
   if (card.kind === 'options' || card.kind === 'intent-draft') {
@@ -1327,7 +1330,7 @@ export const missionsTool = defineTool({
     },
     intent_start: {
       tier: 'ai-spawn', confirm: 'costly', oneOf: ['message', 'options.spec'], maxTokens: CONVERSE_TOKENS,
-      doc: 'Starts Intent (build in an isolated worktree, then hand off): message = the idea, or options.spec (start from that spec); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects.',
+      doc: 'Starts Intent (build in an isolated worktree, then hand off): message = the idea, or options.spec (start from that spec); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects; options.repositories = every repository the solution spans (one worktree each, one branch).',
       preview: async (ctx, args) => {
         const row = args.ref ? null : ctx.v2.project(args)
         return { effect: ctx.v2.t('missions.preview.intent_start', { project: row?.slug ?? String(args.ref) }), refs: args.ref ? [String(args.ref)] : [], version: `i${shortHash({ r: args.ref ?? null, p: row?.id ?? null })}`, cost: { forecastUsd: null, runs: 1 } }
@@ -1356,6 +1359,8 @@ export const missionsTool = defineTool({
         const { response, settled } = await sendAndWait(ctx, conversationId, async () => {
           flow = record(record(await apiCall(ctx, 'POST', flowBase(row), {
             conversationId, idea: str(args.message) ?? '', ...(ticketId ? { ticketId } : {}), ...(str(args.title) ? { title: str(args.title) } : {}), ...(str(options.repository) ? { repositoryId: str(options.repository) } : {}),
+            // Several repositories: one Intent across all of them (one worktree each, one branch).
+            ...(Array.isArray(options.repositories) ? { repositoryIds: options.repositories.filter((value): value is string => typeof value === 'string') } : {}),
           })).flow) as unknown as IntentSession
           return {}
         }, { waitMs: waitMsOf(args), queueId: null, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], waitsFor: () => Boolean(flow?.returnBriefing) })
@@ -1433,6 +1438,27 @@ export const missionsTool = defineTool({
       handler: simpleIntent('discard', 'missions.summary.intent_discarded'),
     },
     intent_close: { ...write, doc: 'Closes an Intent that needs review, keeping the branch and spec.', handler: simpleIntent('close', 'missions.summary.intent_closed') },
+    intent_add_repository: {
+      ...write, doc: 'Adds a project repository to an open Intent: its own worktree on the Intent\'s branch; the solution then spans it (options.repository).',
+      handler: async (ctx, args) => {
+        const repository = str(optionsOf(args).repository)
+        if (!repository) throw new V2ToolError('invalid_input', 'options.repository is required (a repository id of the project).')
+        const target = await intentTarget(ctx, args)
+        const flow = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/repositories`, { repositoryId: repository })).flow
+        return intentResult(ctx, target, flow, 'missions.summary.intent_repository_added')
+      },
+    },
+    intent_launch_order: {
+      ...write, doc: 'Sets which repositories\' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced.',
+      handler: async (ctx, args) => {
+        const dependsOn = optionsOf(args).dependsOn
+        if (!dependsOn || typeof dependsOn !== 'object' || Array.isArray(dependsOn)) throw new V2ToolError('invalid_input', 'options.dependsOn must map a repository id to the repository ids merged before it.')
+        const order = Object.entries(dependsOn as Record<string, unknown>).map(([repositoryId, deps]) => ({ repositoryId, dependsOn: Array.isArray(deps) ? deps.filter((dep): dep is string => typeof dep === 'string') : [] }))
+        const target = await intentTarget(ctx, args)
+        const flow = record(await apiCall(ctx, 'PUT', `${flowBase(target.row)}/${enc(target.flowId)}/launch-order`, { order })).flow
+        return intentResult(ctx, target, flow, 'missions.summary.intent_launch_order_set')
+      },
+    },
     intent_diff: {
       ...read, doc: 'Files changed on the Intent branch (paged).',
       handler: async (ctx, args) => {

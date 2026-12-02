@@ -85,12 +85,15 @@ export function missionsTools(): McpToolSpec[] {
       'The app\'s Agent/Mission conversations. Actions: list (read; title, project, provider/model, running, context usage %), active (read; missions running now), ' +
       'get (read; recent messages, live state and context usage of conversationId), send (ai-spawn; post a message — it starts or queues a paid turn on the mission\'s own provider), ' +
       'ask (ai-spawn; a one-turn side question about the mission that never writes to it), abort (destructive; stop the running turn), ' +
-      'plan (in-app agent: show your plan of work in your mission and keep each step\'s status current). ' +
+      'plan (in-app agent: show your plan of work in your mission and keep each step\'s status current), ' +
+      'intent_add_repository (in-app Intent agent: repositoryId gets a worktree on your branch), intent_launch_order (in-app Intent agent: dependsOn = PRs merged first). ' +
       'Cannot change a mission\'s permission level, provider or project pin.',
     hintTier: 'read',
     tier: (args) => args.action === 'abort' ? 'destructive' : args.action === 'send' || args.action === 'ask' ? 'ai-spawn' : 'read',
     inputSchema: {
-      action: z.enum(['list', 'active', 'get', 'send', 'ask', 'abort', 'plan']).describe('Operation to perform'),
+      action: z.enum(['list', 'active', 'get', 'send', 'ask', 'abort', 'plan', 'intent_add_repository', 'intent_launch_order']).describe('Operation to perform'),
+      repositoryId: z.string().min(1).max(200).optional().describe('intent_add_repository: project repository id'),
+      dependsOn: z.record(z.string(), z.array(z.string())).optional().describe('intent_launch_order: repositoryId → ids merged before it'),
       steps: z.array(z.object({ content: z.string().min(1).max(400), status: z.enum(['pending', 'in_progress', 'completed']) })).max(40).optional().describe('plan: every step, in order, with its status'),
       title: z.string().max(200).optional().describe('plan: a short name for the plan'),
       conversationId: z.string().min(1).max(200).optional().describe('get/send/ask/abort: the mission id from list'),
@@ -106,6 +109,25 @@ export function missionsTools(): McpToolSpec[] {
     async handler(ctx, args) {
       const action = args.action as string
       switch (action) {
+        case 'intent_add_repository':
+        case 'intent_launch_order': {
+          // Only the calling mission's own Intent (its conversation comes from the agent's capability).
+          if (!ctx.firstPartyAgent || !ctx.originConversationId) throw new Error(`${action} is for an in-app Intent agent: it changes its own Intent.`)
+          const conversation = (await apiCall(ctx, 'GET', `/agent/conversations/${encodeURIComponent(ctx.originConversationId)}`) as { conversation?: { pinned_project_id?: string | null } }).conversation
+          const projectId = conversation?.pinned_project_id
+          const flow = projectId ? (await apiCall(ctx, 'GET', `/projects/${encodeURIComponent(projectId)}/intent/by-conversation/${encodeURIComponent(ctx.originConversationId)}`) as { flow?: { id?: string } | null }).flow : null
+          if (!projectId || !flow?.id) throw new Error('This mission has no Intent session.')
+          const base = `/projects/${encodeURIComponent(projectId)}/intent/${encodeURIComponent(flow.id)}`
+          const updated = action === 'intent_add_repository'
+            ? await apiCall(ctx, 'POST', `${base}/repositories`, { repositoryId: args.repositoryId })
+            : await apiCall(ctx, 'PUT', `${base}/launch-order`, { order: Object.entries((args.dependsOn ?? {}) as Record<string, string[]>).map(([repositoryId, dependsOn]) => ({ repositoryId, dependsOn })) })
+          const next = (updated as { flow?: { companions?: Array<{ repositoryId: string; worktreePath: string }>; launchOrder?: unknown } }).flow
+          return toolResponse({ ok: true, worktrees: next?.companions ?? [], launchOrder: next?.launchOrder ?? [] }, {
+            summary: action === 'intent_add_repository'
+              ? 'Repository added: its worktree is on your branch; the next turn lists it. Work there like in your own worktree.'
+              : 'Launch order recorded: Specrails blocks merging a pull request before the ones it depends on.',
+          })
+        }
         case 'plan': {
           // Only the calling mission's own plan: the conversation comes from the agent's capability.
           if (!ctx.firstPartyAgent || !ctx.originConversationId) throw new Error('plan is for an in-app agent: it shows the plan in its own mission.')

@@ -32,7 +32,7 @@ export interface IntentExploreActionProps extends MissionIntentExploreProps {
   onExploreState?: (state: IntentExploreState) => void
 }
 
-export function IntentExploreAction({ projectId, conversationId, intent, title, english, repositoryId, disabled, onPrepareWorkspace, onExploreState }: IntentExploreActionProps) {
+export function IntentExploreAction({ projectId, conversationId, intent, title, english, repositoryId, repositoryIds, disabled, onPrepareWorkspace, onExploreState }: IntentExploreActionProps) {
   const { t } = useTranslation('agent')
   const { active } = useAgentChat()
   const { flow } = useConversationFlow(conversationId, projectId)
@@ -72,6 +72,7 @@ export function IntentExploreAction({ projectId, conversationId, intent, title, 
           {...(english ? { kept: english } : {})}
           {...(onPrepareWorkspace ? { onPrepareWorkspace: () => { setEntry(false); onPrepareWorkspace() } } : {})}
           repositoryId={repositoryId ?? null}
+          repositoryIds={repositoryIds ?? null}
           embedded
           projectId={projectId}
           conversationId={conversationId}

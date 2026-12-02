@@ -34,6 +34,7 @@ export {
   installPolicyHookIn,
   policyHookDir,
   policyHookSupported,
+  shareRunDirectories,
   updateClaudeLocalSettings,
 } from './adapters/install'
 export { DENIAL_SPOOL_GRACE_MS, denialSpoolDir, drainDenialSpool, startDenialSpool, type DenialIngestResult } from './adapters/spool'

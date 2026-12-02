@@ -86,6 +86,8 @@
   "summary.get_running": "「{{title}}」はターンの作業中です: メッセージ {{count}} 件、待機中のカード {{cards}} 枚。",
   "summary.idle": "{{mission}} で実行中のものはありませんでした。",
   "summary.intent_closed": "{{ref}} を閉じました。ブランチとスペックは残ります。",
+  "summary.intent_repository_added": "{{ref}} にリポジトリを追加しました。Intent のブランチ上に専用の worktree があります。",
+  "summary.intent_launch_order_set": "{{ref}} のマージ順を記録しました。依存先より先にプルリクエストをマージすることはできません。",
   "summary.intent_cost": "Intent のコストは課金ターン {{turns}} 回で {{usd}} USD です。",
   "summary.intent_diff": "{{files}} ファイル変更、+{{add}} −{{del}}。",
   "summary.intent_discarded": "{{ref}} を破棄しました。",

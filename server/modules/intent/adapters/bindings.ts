@@ -40,6 +40,7 @@ import { RepositoryHasNoCommitsError, isolatedRepositoryTarget, prepareIsolatedW
 import { IntentHandOffNotReadyError, type IntentHandOffAuthority } from '../../delivery/runtime/flow-worktree-handoff'
 import { getRail } from '../../delivery/runtime/rails-store'
 import { buildFlowSystemPrompt } from '../../missions/runtime/agent-flow-prompt'
+import { shareRunDirectories } from '../../agent-policy'
 import { FAILURE_BRIEFING_REF_KIND } from '../../missions/runtime/agent-failure-briefing'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
 import { isFlowHeldTicket, mutateStore, readStore, type Ticket, type TicketStatus } from '../../specs/runtime/ticket-store'
@@ -48,7 +49,7 @@ import { openAddenda, readSpecAddenda } from '../../specs/runtime/spec-addenda-c
 import { getRails } from '../../delivery/runtime/rails-store'
 import { getActivePrDeliveryByRail } from '../../delivery/runtime/rail-pr-store'
 import {
-  FLOW_SPEC_LOOP_ID, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
+  FLOW_SPEC_LOOP_ID, describeLaunchOrder, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
   type DerivedChangeText, type IntentRunFailure, type IntentSession, type IntentSpecSnapshot, type IntentTranscriptMessage,
 } from '../domain'
 import type { Clock, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
@@ -216,6 +217,17 @@ export function createFlowTickets(ctx: Pick<ProjectContext, 'project' | 'broadca
         const ticket = s.tickets[String(ticketId)]
         if (!ticket?.metadata?.flow || ticket.metadata.flow.state === state) return
         ticket.metadata.flow = { ...ticket.metadata.flow, state }
+        ticket.updated_at = clock.now()
+        updated = ticket
+      })
+      if (updated) announce(store.revision, { type: 'ticket_updated', ticket: updated as never, projectId: ctx.project.id, timestamp: clock.now() })
+    },
+    setRepositories(ticketId, repositoryIds) {
+      let updated: Ticket | undefined
+      const store = mutateStore(file(), (s) => {
+        const ticket = s.tickets[String(ticketId)]
+        if (!ticket || JSON.stringify(ticket.repositoryIds ?? []) === JSON.stringify(repositoryIds)) return
+        ticket.repositoryIds = [...repositoryIds]
         ticket.updated_at = clock.now()
         updated = ticket
       })
@@ -425,6 +437,8 @@ export function createFlowWorktrees(
           // The Intent id is the mount id: the worktree path is provably Intent-owned.
           runId: input.flowId,
           ...(input.repositoryId ? { repositoryId: input.repositoryId } : {}),
+          // Every repository of one Intent works on the same branch name.
+          ...(input.branch ? { branch: input.branch } : {}),
         }, { git })
       } catch (error) {
         if (error instanceof RepositoryHasNoCommitsError) throw new IntentConflictError(error.code, error.message)
@@ -495,6 +509,9 @@ export function createFlowWorktrees(
     },
     exists(worktreePath) {
       return fs.existsSync(path.join(worktreePath, '.git'))
+    },
+    shareRunDirectories(worktreePath, worktreePaths) {
+      shareRunDirectories(worktreePath, worktreePaths)
     },
     async diff(input) {
       const overlay = readOverlayManifest(input.worktreePath)
@@ -886,9 +903,15 @@ export function createFlowHandOffAuthority(
 }
 
 /** The turn of an active Intent with a session (null otherwise). */
-function toFlowTurn(session: IntentSession | null): IntentTurn | null {
+function toFlowTurn(session: IntentSession | null, service?: Partial<Pick<IntentService, 'worktreesOf'>> | null): IntentTurn | null {
   if (!session || session.state !== 'active' || session.step !== null || !session.worktreePath || !session.coreSessionId) return null
+  const worktrees = service?.worktreesOf?.(session) ?? []
+  const names = new Map(worktrees.map((worktree) => [worktree.repositoryId, worktree.name]))
   return {
+    ...(worktrees.length ? {
+      worktrees: worktrees.map((worktree) => ({ name: worktree.name, path: worktree.path })),
+      launchOrder: describeLaunchOrder(session.launchOrder, worktrees.map((worktree) => worktree.repositoryId), (id) => names.get(id) ?? id),
+    } : {}),
     flowId: session.id,
     cwd: session.worktreePath,
     branch: session.branch,
@@ -905,7 +928,7 @@ function toFlowTurn(session: IntentSession | null): IntentTurn | null {
  */
 export function createFlowTurnContext(deps: {
   conversationProject: (conversationId: string) => string | null
-  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession'>> | null
+  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession' | 'worktreesOf'>> | null
   /** Core capability gate (flowSessions + deriveChange); absent ⇒ never offerable. */
   availability?: () => Promise<{ available: boolean }>
 }): IntentTurnContext {
@@ -922,13 +945,14 @@ export function createFlowTurnContext(deps: {
     forConversation(conversationId) {
       const projectId = deps.conversationProject(conversationId)
       if (!projectId) return null
-      return toFlowTurn(deps.flowServiceFor(projectId)?.getByConversation(conversationId) ?? null)
+      const service = deps.flowServiceFor(projectId)
+      return toFlowTurn(service?.getByConversation(conversationId) ?? null, service)
     },
     async renewSession(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)
       const service = projectId ? deps.flowServiceFor(projectId) : null
       if (!service?.renewSession) return null
-      return toFlowTurn(await service.renewSession(flowId))
+      return toFlowTurn(await service.renewSession(flowId), service)
     },
     async briefingDelivered(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)

@@ -52,6 +52,8 @@ export interface IntentTickets {
   /** `repositoryIds`: the Intent's non-primary target repository (absent ⇒ primary). */
   createPlaceholder(input: { flowId: string; conversationId: string; title: string; description: string; startedAt: string; repositoryIds?: string[]; intent?: unknown }): number
   setFlowState(ticketId: number, state: IntentTicketState): void
+  /** The repositories the spec targets (an Intent that grew to another repository). */
+  setRepositories?(ticketId: number, repositoryIds: string[]): void
   /** Idempotent: a missing ticket is not an error. */
   deletePlaceholder(ticketId: number): void
   /** Settlement: `metadata.flow.state = 'delivered'` (the "In Intent" label
@@ -112,7 +114,8 @@ export interface IntentDiffSummary {
  * root; otherwise that Git member's checkout and its own mount root. */
 export interface WorktreeReservation {
   /** Fresh worktree + branch for the placeholder ticket, owned by this Intent. */
-  reserve(input: { flowId: string; conversationId: string; ticketId: number; repositoryId?: string | null }): Promise<ReservedWorktree>
+  /** `branch`: reuse this branch name (another repository of the same Intent). */
+  reserve(input: { flowId: string; conversationId: string; ticketId: number; repositoryId?: string | null; branch?: string }): Promise<ReservedWorktree>
   /** Remove only what Intent created. A null path derives the Intent-owned mount. */
   release(input: { flowId: string; ticketId: number; worktreePath: string | null; branch: string | null; repositoryId?: string | null }): Promise<void>
   /** Commit the worktree's deliverable changes (overlay excluded) and return HEAD. */
@@ -120,6 +123,8 @@ export interface WorktreeReservation {
    * derived; the delivery hygiene still blocks every other new active change. */
   freeze(input: { flowId: string; conversationId: string; ticketId: number; worktreePath: string; baseSha: string | null; allowedChanges: string[]; repositoryId?: string | null; branch?: string | null }): Promise<{ headSha: string; adoptedChange?: string }>
   exists(worktreePath: string): boolean
+  /** A multi-repository Intent: the session's guard treats every worktree as part of the run (best effort). */
+  shareRunDirectories?(worktreePath: string, worktreePaths: string[]): void
   diff(input: { worktreePath: string; baseSha: string | null; branch: string | null; repositoryId?: string | null }): Promise<IntentDiffSummary>
   /** Totals of the committed change between two commits of the Intent's
    * repository (the project checkout, not the worktree: a delivered Intent's

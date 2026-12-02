@@ -86,6 +86,8 @@
   "summary.get_running": "« {{title}} » travaille sur un tour : {{count}} message(s), {{cards}} carte(s) en attente.",
   "summary.idle": "Rien n'était en cours dans {{mission}}.",
   "summary.intent_closed": "{{ref}} fermé ; la branche et la spec restent.",
+  "summary.intent_repository_added": "Dépôt ajouté à {{ref}} : il a son propre worktree sur la branche de l'Intent.",
+  "summary.intent_launch_order_set": "Ordre de merge de {{ref}} enregistré : une pull request ne peut pas être mergée avant celles dont elle dépend.",
   "summary.intent_cost": "L'Intent a coûté {{usd}} USD sur {{turns}} tour(s) facturé(s).",
   "summary.intent_diff": "{{files}} fichier(s) modifié(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} abandonné.",

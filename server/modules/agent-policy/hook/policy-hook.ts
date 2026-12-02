@@ -25,6 +25,7 @@
 import { DENY_LIST_HINT, evaluateToolCall, type GitFacts, type PolicyDecision, type PolicyFacts } from '../domain/rules'
 import { formatDenialReason } from '../domain/denial'
 import type { DenialReport } from '../domain/report'
+import { runDirsFile } from '../domain/run-dirs'
 
 export interface HookFs {
   readFile(path: string): string | null
@@ -105,6 +106,17 @@ function makeGit(fs: HookFs): (dir: string) => GitFacts {
   }
 }
 
+function readRunDirs(fs: HookFs, specrailsHome: string, projectDir: string): string[] {
+  const raw = fs.readFile(runDirsFile(specrailsHome, projectDir))
+  if (!raw) return []
+  try {
+    const value = JSON.parse(raw) as unknown
+    return Array.isArray(value) ? value.filter((dir): dir is string => typeof dir === 'string' && dir.startsWith('/') && dir !== '/') : []
+  } catch {
+    return []
+  }
+}
+
 export function policyFacts(input: { cwd?: unknown }, environment: HookEnvironment): PolicyFacts {
   const specrailsHome = argValue(environment.argv, '--specrails-home') ?? environment.env.SPECRAILS_REGISTRY_HOME ?? environment.home
   const cwd = typeof input.cwd === 'string' && input.cwd.startsWith('/') ? input.cwd : null
@@ -112,10 +124,12 @@ export function policyFacts(input: { cwd?: unknown }, environment: HookEnvironme
     ? environment.env.CLAUDE_PROJECT_DIR
     : cwd ?? '/'
   const realpath = makeRealpath(environment.fs)
+  const runDirs = readRunDirs(environment.fs, specrailsHome, projectDir)
   return {
     home: environment.home,
     specrailsHome,
     projectDir,
+    ...(runDirs.length ? { runDirs } : {}),
     cwd: cwd ?? projectDir,
     tempDirs: [...new Set([environment.tmpdir, '/tmp', '/private/tmp'].filter((dir) => dir && dir !== '/'))],
     git: makeGit(environment.fs),

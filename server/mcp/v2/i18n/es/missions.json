@@ -86,6 +86,8 @@
   "summary.get_running": "“{{title}}” está trabajando en un turno: {{count}} mensaje(s), {{cards}} tarjeta(s) en espera.",
   "summary.idle": "No había nada en marcha en {{mission}}.",
   "summary.intent_closed": "{{ref}} cerrado; la rama y la spec se conservan.",
+  "summary.intent_repository_added": "Añadí el repositorio a {{ref}}: tiene su propio worktree en la rama de la Intent.",
+  "summary.intent_launch_order_set": "Guardé el orden de merge de {{ref}}: un PR no se puede mergear antes que los PRs de los que depende.",
   "summary.intent_cost": "El Intent costó {{usd}} USD en {{turns}} turno(s) facturado(s).",
   "summary.intent_diff": "{{files}} archivo(s) cambiado(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} descartado.",
