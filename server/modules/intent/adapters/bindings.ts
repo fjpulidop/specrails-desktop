@@ -719,9 +719,9 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           return null
         }
       },
-      returnWorktree({ deliveryId, worktreePath, detail, commit }) {
+      returnWorktree({ deliveryId, worktreePath, companionWorktreePaths, detail, commit }) {
         try {
-          const closed = returnFlowWorktree(ctx.db, { deliveryId, worktreePath, detail }, commit)
+          const closed = returnFlowWorktree(ctx.db, { deliveryId, worktreePath, ...(companionWorktreePaths?.length ? { companionWorktreePaths } : {}), detail }, commit)
           announceReturnedDelivery(ctx.project.id, closed, (message) => ctx.broadcast(message))
         } catch (error) {
           if (error instanceof IntentReturnRejectedError) throw new IntentConflictError(error.code, error.message)

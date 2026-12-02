@@ -187,3 +187,51 @@ describe('an Intent session in a non-primary repository (one-repository group)',
   })
 })
 
+
+/** A multi-repository Intent's stopped group: two repositories, each child adopted its own Intent worktree. */
+function stoppedMultiGroup() {
+  const db = initDb(':memory:')
+  dbs.push(db)
+  const base = { railIndex: 0, loopId: FLOW_SPEC_LOOP_ID, railKey: `0-${FLOW_SPEC_LOOP_ID}`, ticketIds: [8], baseBranch: 'main', loopName: 'Intent → Spec', originSurface: 'agent-chat' as const, originConversationId: 'conv-1' }
+  const repos = [{ id: 'api', path: '/ws/api', worktree: '/wt/api/flow-1/ticket-8' }, { id: 'web', path: '/ws/web', worktree: '/wt/web/flow-1/ticket-8' }]
+  createPrDelivery(db, { ...base, id: 'group-1' })
+  for (const repo of repos) {
+    createPrDelivery(db, { ...base, id: `child-${repo.id}`, parentDeliveryId: 'group-1', repositoryId: repo.id, repositoryPath: repo.path, originConversationId: null })
+    createRailWorktree(db, { id: `ledger-${repo.id}`, railIndex: 0, ticketId: 8, runId: 'run-1', repositoryId: repo.id, repositoryPath: repo.path, branch: 'feat/8-lookup', worktreePath: repo.worktree, mergeState: 'needs-review' })
+  }
+  transitionDecision(db, 'group-1', 'building', 'building', {
+    runIds: ['run-1'],
+    executionManifest: { version: 1, groupId: 'group-1', projectId: 'proj-1', primaryRepositoryId: 'api', artifactRepositoryId: 'api', selectedRepositoryIds: ['api', 'web'], repositories: [] },
+  })
+  for (const repo of repos) {
+    transitionDecision(db, `child-${repo.id}`, 'building', 'implementation_failed', {
+      runIds: ['run-1'], implementationOutcome: 'failed', deliveryOutcome: 'blocked', statusCode: 'implementation_failed', statusDetail: 'Verification failed',
+      worktreeIds: [`ledger-${repo.id}`],
+      branches: [{ ticketId: 8, branch: 'feat/8-lookup', succeeded: false, runId: 'run-1', implementationOutcome: 'failed', deliveryOutcome: 'blocked', initialSha: 'a', finalSha: 'a', failureCode: 'implementation_failed', branchOwnership: 'adopted', worktreePath: repo.worktree }],
+    })
+  }
+  refreshRepositoryDeliveryGroup(db, 'group-1')
+  return { db, repos }
+}
+
+describe('a multi-repository Intent (one group of its repositories)', () => {
+  it('Back to Intent returns every repository\'s worktree and closes the whole group at once', () => {
+    const { db, repos } = stoppedMultiGroup()
+    const commit = vi.fn()
+    returnFlowWorktree(db, { deliveryId: 'group-1', worktreePath: repos[0]!.worktree, companionWorktreePaths: [repos[1]!.worktree], detail: 'Returned to Intent' }, commit)
+    expect(commit).toHaveBeenCalledTimes(1)
+    for (const repo of repos) {
+      expect(getRailWorktree(db, `ledger-${repo.id}`)).toBeUndefined()
+      expect(getPrDelivery(db, `child-${repo.id}`)).toMatchObject({ decision: 'discarded', status_code: 'returned_to_flow' })
+    }
+    expect(getPrDelivery(db, 'group-1')).toMatchObject({ decision: 'discarded', status_code: 'returned_to_flow' })
+  })
+
+  it('refuses to return only part of the group, and leaves everything in place', () => {
+    const { db, repos } = stoppedMultiGroup()
+    expect(() => returnFlowWorktree(db, { deliveryId: 'group-1', worktreePath: repos[0]!.worktree, detail: 'x' }, vi.fn())).toThrow(/not this Intent/)
+    expect(() => returnFlowWorktree(db, { deliveryId: 'group-1', worktreePath: repos[0]!.worktree, companionWorktreePaths: ['/wt/other'], detail: 'x' }, vi.fn())).toThrow(/did not adopt/)
+    for (const repo of repos) expect(getRailWorktree(db, `ledger-${repo.id}`)).toBeDefined()
+    expect(getPrDelivery(db, 'group-1')?.decision).toBe('implementation_failed')
+  })
+})

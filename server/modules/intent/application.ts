@@ -503,6 +503,9 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     if (!session.worktreePath || !ports.worktrees.exists(session.worktreePath)) {
       throw new IntentConflictError('flow_worktree_missing', 'The Intent worktree no longer exists; it cannot go back to the Intent', session.id)
     }
+    // A multi-repository Intent gets every repository's worktree back, or none.
+    const missing = (session.companions ?? []).find((companion) => !ports.worktrees.exists(companion.worktreePath))
+    if (missing) throw new IntentConflictError('flow_worktree_missing', `The Intent worktree of ${missing.repositoryId} no longer exists; it cannot go back to the Intent`, session.id)
     const stopped = ports.rails.stoppedDelivery(deliveryId)
     // Read before the return closes the delivery (its codes are replaced by `returned_to_flow`).
     const failure = await failureOf(deliveryId, stopped)
@@ -512,6 +515,7 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     ports.rails.returnWorktree({
       deliveryId,
       worktreePath: session.worktreePath,
+      ...(session.companions?.length ? { companionWorktreePaths: session.companions.map((companion) => companion.worktreePath) } : {}),
       detail: failure
         ? 'Returned to Intent: the run failed; the worktree is back in its Intent with the error.'
         : 'Returned to Intent: the worktree is back in its Intent for the requested changes.',

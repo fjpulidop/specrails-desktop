@@ -1283,6 +1283,25 @@ describe('an Intent across several repositories', () => {
     expect(repository.get(flow.id)!.companions?.[0]?.headSha).toBe('d'.repeat(40))
   })
 
+  it('Back to Intent returns every repository\'s worktree in one step, and refuses when one is gone', async () => {
+    const reserve = reserveBy()
+    const { service, worktrees, rails, repository } = setup({ repositories: project })
+    Object.assign(worktrees, { reserve })
+    const flow = await service.startFlow({ ...startInput, repositoryIds: ['api', 'tool'] })
+    await service.handOffFlow({ flowId: flow.id, railIndex: 0 })
+    expect(repository.get(flow.id)!.state).toBe('handed_off')
+    const returned = await service.returnToFlow({ deliveryId: 'delivery-1' })
+    // Back in the Intent (its session reopens), with both repositories.
+    expect(returned.state).toBe('active')
+    expect(rails.returnWorktree.mock.calls.at(-1)![0]).toMatchObject({ worktreePath: '/wt/api/flow-1/ticket-7', companionWorktreePaths: ['/wt/tool/flow-1/ticket-7'] })
+    expect(returned.companions).toHaveLength(1)
+    // A second hand-off and a vanished companion: the return is refused before anything moves.
+    await service.handOffFlow({ flowId: flow.id, railIndex: 0 })
+    worktrees.exists.mockImplementation((worktreePath: string) => !worktreePath.startsWith('/wt/tool'))
+    await expect(service.returnToFlow({ deliveryId: 'delivery-1' })).rejects.toMatchObject({ code: 'flow_worktree_missing' })
+    expect(repository.get(flow.id)!.state).toBe('handed_off')
+  })
+
   it('discarding removes every repository\'s worktree', async () => {
     const reserve = reserveBy()
     const { service, worktrees } = setup({ repositories: project })

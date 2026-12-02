@@ -30,6 +30,8 @@ export interface IntentWorktreeReturnInput {
   worktreePath: string
   /** Shown on the closed delivery (statusDetail). */
   detail: string
+  /** A multi-repository Intent: its other repositories' mounts, returned in the same transaction. */
+  companionWorktreePaths?: string[]
 }
 
 /**
@@ -48,19 +50,23 @@ export function returnFlowWorktree(db: DbInstance, input: IntentWorktreeReturnIn
     }
     if (row.operation_token || row.operation) throw new IntentReturnRejectedError('flow_return_busy', 'The delivery is busy; try again when its current action finishes')
     const snap = toPrDeliverySnapshot(row)
-    if (!snap.branches.some((unit) => unit.worktreePath === input.worktreePath)) {
+    // An Intent in a non-primary repository ran as a one-repository group, a
+    // multi-repository Intent as a group of its repositories: every child row
+    // closes with the parent (all before Intent commits), so no later group
+    // projection can reopen or re-settle the returned delivery.
+    const children = db.prepare('SELECT * FROM rail_pr_deliveries WHERE parent_delivery_id = ? ORDER BY rowid').all(row.id) as RailPrDeliveryRow[]
+    const paths = [input.worktreePath, ...(input.companionWorktreePaths ?? [])]
+    if (children.length > paths.length) throw new IntentReturnRejectedError('flow_return_not_allowed', 'This delivery spans repositories that are not this Intent\'s')
+    const snapshots = [snap, ...children.map((child) => toPrDeliverySnapshot(child))]
+    const adopted = new Set(snapshots.flatMap((entry) => entry.branches.map((unit) => unit.worktreePath)))
+    if (paths.some((worktreePath) => !adopted.has(worktreePath))) {
       throw new IntentReturnRejectedError('flow_return_worktree_mismatch', 'The delivery did not adopt this Intent worktree')
     }
-    const runIds = new Set(snap.runIds)
-    const ledger = (db.prepare('SELECT id, run_id FROM rail_worktrees WHERE worktree_path = ?').all(input.worktreePath) as Array<{ id: string; run_id: string | null }>)
-      .filter((entry) => entry.run_id === null || runIds.has(entry.run_id))
+    const runIds = new Set(snapshots.flatMap((entry) => entry.runIds))
+    const ledger = paths.flatMap((worktreePath) => (db.prepare('SELECT id, run_id FROM rail_worktrees WHERE worktree_path = ?').all(worktreePath) as Array<{ id: string; run_id: string | null }>)
+      .filter((entry) => entry.run_id === null || runIds.has(entry.run_id)))
     for (const entry of ledger) db.prepare('DELETE FROM rail_worktrees WHERE id = ?').run(entry.id)
     const released = new Set(ledger.map((entry) => entry.id))
-    // An Intent session in a non-primary repository ran as a one-repository group: its
-    // child row closes with the parent (both before Intent commits), so no
-    // later group projection can reopen or re-settle the returned delivery.
-    const children = db.prepare('SELECT * FROM rail_pr_deliveries WHERE parent_delivery_id = ? ORDER BY rowid').all(row.id) as RailPrDeliveryRow[]
-    if (children.length > 1) throw new IntentReturnRejectedError('flow_return_not_allowed', 'This delivery spans several repositories; an Intent session worktree belongs to one')
     if (children.some((child) => child.operation_token || child.operation)) throw new IntentReturnRejectedError('flow_return_busy', 'The delivery is busy; try again when its current action finishes')
     if (!transitionDecision(db, row.id, 'implementation_failed', 'discarded', {
       statusCode: 'returned_to_flow',

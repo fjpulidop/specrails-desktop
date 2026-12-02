@@ -182,7 +182,7 @@ export interface IntentRailLauncher {
    * closes the delivery in ONE transaction; `commit` (the Intent's own state
    * change) runs inside it, so ownership moves atomically. Throws (409) when
    * the delivery cannot give the worktree back. */
-  returnWorktree(input: { deliveryId: string; worktreePath: string; detail: string; commit: () => void }): void
+  returnWorktree(input: { deliveryId: string; worktreePath: string; companionWorktreePaths?: string[]; detail: string; commit: () => void }): void
 }
 
 /** What the closing success card is built from (see `IntentConversation.postDeliveredSummary`). */
