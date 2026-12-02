@@ -55,6 +55,7 @@
   "preview.detach": "从 {{mission}} 中删除附件 {{name}}。",
   "preview.hand_off_new_rail": "没有空闲的 rail：将为它新建一个。",
   "preview.hand_off_rail": "使用 {{rail}}。",
+  "preview.hand_off_unchecked": "{{repositories}} 没有已配置或检测到的检查：那里的验证依赖 Intent 变更提出的命令；没有的话，运行会在未验证时停止。请先用 specrails_settings（verification）配置检查，或接受这一点。",
   "preview.intent_discard": "丢弃 {{ref}}：其 worktree 和分支 {{branch}} 将被移除。",
   "preview.intent_hand_off": "将 {{ref}}（分支 {{branch}}）移交给一个 rail，由它推导规格并交付。",
   "preview.intent_relaunch": "在同一个 worktree 上重新启动 {{ref}} 的 Intent → 规格运行。",

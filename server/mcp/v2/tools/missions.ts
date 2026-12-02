@@ -463,6 +463,22 @@ async function intentName(ctx: V2CallContext, target: IntentTarget): Promise<str
   return target.ref
 }
 
+/** The Intent's repositories (from its diff) with no verification command configured or detected, by name. Never throws. */
+async function repositoriesWithoutChecks(ctx: V2CallContext, row: ProjectRow, repositories: Row[]): Promise<string[]> {
+  if (!repositories.length) return []
+  try {
+    const base = `/projects/${enc(row.id)}/agent-runtime`
+    const [config, suggestions] = await Promise.all([
+      apiCall(ctx, 'GET', `${base}/config`).then(record).catch(() => ({} as Row)),
+      apiCall(ctx, 'GET', `${base}/verification-suggestions`).then(record),
+    ])
+    const covered = new Set([...rows(record(config.config).verification), ...rows(suggestions.suggestions)].map((check) => str(check.repositoryId)).filter(Boolean))
+    return repositories.filter((repository) => str(repository.repositoryId) && !covered.has(str(repository.repositoryId)!)).map((repository) => str(repository.name) ?? str(repository.repositoryId)!)
+  } catch {
+    return []
+  }
+}
+
 async function intentPreview(ctx: V2CallContext, args: Row, effectKey: string, spend: 'turn' | 'launch' | null): Promise<PreviewInput> {
   const target = await intentTarget(ctx, args)
   const options = optionsOf(args)
@@ -1425,7 +1441,10 @@ export const missionsTool = defineTool({
           })
         }
         const rail = await handOffRail(ctx, target, optionsOf(args).rail, { create: false })
-        return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}`, version: `i${shortHash({ v: base.version, rail: rail.index })}` }
+        // Before the spend: name the repositories whose verification has nothing to run on its own.
+        const unchecked = await repositoriesWithoutChecks(ctx, target.row, rows(built.repositories))
+        const warning = unchecked.length ? ` ${ctx.v2.t('missions.preview.hand_off_unchecked', { repositories: unchecked.join(', ') })}` : ''
+        return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}${warning}`, version: `i${shortHash({ v: base.version, rail: rail.index, unchecked })}` }
       },
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)

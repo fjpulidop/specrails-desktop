@@ -55,6 +55,7 @@
   "preview.detach": "Löscht den Anhang {{name}} aus {{mission}}.",
   "preview.hand_off_new_rail": "Keine Rail ist frei: dafür wird eine neue Rail angelegt.",
   "preview.hand_off_rail": "Auf {{rail}}.",
+  "preview.hand_off_unchecked": "Keine konfigurierte oder erkannte Prüfung für {{repositories}}: Die Verifikation dort hängt von den Befehlen ab, die die Änderung des Intents vorschlägt; ohne sie endet der Lauf unverifiziert. Konfiguriere zuerst Prüfungen mit specrails_settings (verification) oder akzeptiere das.",
   "preview.intent_discard": "Verwirft {{ref}}: Sein Worktree und der Branch {{branch}} werden entfernt.",
   "preview.intent_hand_off": "Übergibt {{ref}} (Branch {{branch}}) an eine Rail, die daraus die Spec ableitet und liefert.",
   "preview.intent_relaunch": "Startet den Intent → Spec-Lauf von {{ref}} im selben Worktree neu.",

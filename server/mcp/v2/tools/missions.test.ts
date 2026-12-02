@@ -126,10 +126,13 @@ function fakeIntent(): IntentService {
     handOffFlow: async (input: Row) => { intentCalls.push({ op: 'hand-off', input }); const { flowId, railIndex } = input; const flow = { ...flows.get(flowId)!, state: 'handed_off' as const, railIndex, deliveryId: 'd1' }; flows.set(flowId, flow); return { flow, loopRunIds: ['lr1'], deliveryId: 'd1' } },
     returnToFlow: async ({ deliveryId }: Row) => { const flow = [...flows.values()].find((f) => f.deliveryId === deliveryId)!; const next = { ...flow, state: 'paused' as const }; flows.set(flow.id, next); return next },
     relaunchFlow: async ({ deliveryId }: Row) => ({ flow: [...flows.values()].find((f) => f.deliveryId === deliveryId)!, loopRunIds: ['lr2'], deliveryId }),
-    diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 } }),
+    diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 }, repositories: [{ repositoryId: 'primary-p1', name: 'shop-api', totals: { files: 1, additions: 3, deletions: 1 } }, { repositoryId: 'r-web', name: 'web', totals: { files: 0, additions: 0, deletions: 0 } }] }),
     costSoFar: (flowId: string) => ({ flowId, costUsd: 1.25, turns: 4, unpricedTurns: 0, providers: [] }),
   } as unknown as IntentService
 }
+
+/** Verification commands the project's settings/detection would give, by repository id. */
+let runtimeChecks: { configured: Row[]; suggested: Row[] } = { configured: [], suggested: [{ repositoryId: 'primary-p1' }, { repositoryId: 'r-web' }] }
 
 let workspaceCalls: Array<{ action: 'preview' | 'apply'; selection: Row; cloneIds?: Row }> = []
 
@@ -157,6 +160,8 @@ function stubProjectRoutes(): Router {
   const router = Router()
   const log = (req: express.Request) => routeLog.push({ method: req.method, path: req.path, body: req.body ?? {} })
   router.get('/:projectId/rails', (_req, res) => { res.json({ rails: railsState }) })
+  router.get('/:projectId/agent-runtime/config', (_req, res) => { res.json({ configured: true, config: { verification: runtimeChecks.configured } }) })
+  router.get('/:projectId/agent-runtime/verification-suggestions', (_req, res) => { res.json({ suggestions: runtimeChecks.suggested }) })
   router.get('/:projectId/tickets/:id', (req, res) => { res.json({ ticket: { id: Number(req.params.id), title: 'Measure frame pacing' } }) })
   // Only Implement runs are measured in this project: an Intent hand-off falls back to them.
   router.get('/:projectId/launch-forecast', (req, res) => { res.json(req.query.loopId === 'factory:implement' ? { cost: { lowUsd: 0.6, highUsd: 1.2, sampleCount: 5 }, time: null } : { cost: null, time: null }) })
@@ -786,6 +791,21 @@ describe('specrails_missions: continuing an open Intent from an external client'
     expect(routeLog.some((r) => r.method === 'POST' && r.path === '/p1/rails')).toBe(true)
     expect(intentCalls.at(-1)?.input).toMatchObject({ railIndex: 3, options: { aiEngine: 'codex' } })
     expect(intentCalls.at(-1)?.input.missionEngine).toBeUndefined()
+  })
+
+  it('names the repositories with no check of their own before a Hand off spends', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    const covered = await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1' })
+    expect(covered.envelope.error.preview.effect).not.toContain('No configured or detected check')
+    runtimeChecks = { configured: [{ repositoryId: 'primary-p1', command: 'npm', args: ['test'] }], suggested: [] }
+    try {
+      const preview = (await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1' })).envelope.error.preview
+      expect(preview.effect).toContain('No configured or detected check for web:')
+      expect(preview.effect).not.toContain('shop-api:')
+    } finally {
+      runtimeChecks = { configured: [], suggested: [{ repositoryId: 'primary-p1' }, { repositoryId: 'r-web' }] }
+    }
   })
 
   it('switches modes: Explore on a settled intent card enters Intent; pause leaves it, resume enters it again', async () => {

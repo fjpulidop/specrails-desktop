@@ -55,6 +55,7 @@
   "preview.detach": "{{mission}} から添付ファイル {{name}} を削除します。",
   "preview.hand_off_new_rail": "空いているレールがないため、新しいレールを作成します。",
   "preview.hand_off_rail": "{{rail}} を使います。",
+  "preview.hand_off_unchecked": "{{repositories}} には設定済みまたは検出されたチェックがありません。そこでの検証は Intent の変更が提案するコマンド次第で、無ければ実行は未検証で止まります。先に specrails_settings (verification) でチェックを設定するか、それを受け入れてください。",
   "preview.intent_discard": "{{ref}} を破棄します: worktree とブランチ {{branch}} が削除されます。",
   "preview.intent_hand_off": "{{ref}}（ブランチ {{branch}}）を、スペックを導き出してデリバリーするレールに引き渡します。",
   "preview.intent_relaunch": "同じ worktree で {{ref}} の Intent → スペックの実行を再起動します。",

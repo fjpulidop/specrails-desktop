@@ -55,6 +55,7 @@
   "preview.detach": "Deletes the attachment {{name}} from {{mission}}.",
   "preview.hand_off_new_rail": "No rail is free: a new rail is created for it.",
   "preview.hand_off_rail": "On {{rail}}.",
+  "preview.hand_off_unchecked": "No configured or detected check for {{repositories}}: verification there relies on the commands the Intent's change proposes; with none, the run stops unverified. Configure checks with specrails_settings (verification) first, or accept that.",
   "preview.intent_discard": "Discards {{ref}}: its worktree and branch {{branch}} are removed.",
   "preview.intent_hand_off": "Hands {{ref}} (branch {{branch}}) to a rail that derives the spec and delivers.",
   "preview.intent_relaunch": "Relaunches the Intent → Spec run of {{ref}} on the same worktree.",

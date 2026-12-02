@@ -55,6 +55,7 @@
   "preview.detach": "Elimina el adjunto {{name}} de {{mission}}.",
   "preview.hand_off_new_rail": "No hay ningún rail libre: se crea uno nuevo.",
   "preview.hand_off_rail": "En {{rail}}.",
+  "preview.hand_off_unchecked": "Sin comprobación configurada ni detectada para {{repositories}}: allí la verificación depende de los comandos que proponga el cambio del Intent; sin ninguno, la ejecución se detiene sin verificar. Configura comprobaciones con specrails_settings (verification) antes, o acéptalo.",
   "preview.intent_discard": "Descarta {{ref}}: se eliminan su worktree y la rama {{branch}}.",
   "preview.intent_hand_off": "Pasa {{ref}} (rama {{branch}}) a un rail que deriva la spec y la entrega.",
   "preview.intent_relaunch": "Relanza la ejecución Intent → Spec de {{ref}} en el mismo worktree.",
