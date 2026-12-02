@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "You stopped this run before it delivered. Its work stays in its worktree.",
     "continue": "Continue",
     "startOver": "Start over",
-    "startOverHint": "A fresh run from the base; this attempt's work stays in the old worktree."
+    "startOverHint": "A fresh run from the base; this attempt's work stays in the old worktree.",
+    "launchOrderBlocked": "Merge the pull requests it depends on first",
+    "launchOrderForce": "Ship it anyway"
   },
   "specDraft": {
     "heading": "Spec draft",
@@ -1420,7 +1422,9 @@
     "next": {
       "openSpec": "Open the spec",
       "viewPr": "View the pull request"
-    }
+    },
+    "repositoryNoPr": "no pull request yet",
+    "repositoryAfter": "after {{names}}"
   },
   "runStrip": {
     "launching": "Launching on {{rail}}…",

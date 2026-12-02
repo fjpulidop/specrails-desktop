@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "你在交付前停止了此次运行。其工作保留在 worktree 中。",
     "continue": "继续",
     "startOver": "从头开始",
-    "startOverHint": "从基线重新运行；此次尝试的工作保留在旧的 worktree 中。"
+    "startOverHint": "从基线重新运行；此次尝试的工作保留在旧的 worktree 中。",
+    "launchOrderBlocked": "请先合并它依赖的拉取请求",
+    "launchOrderForce": "仍然发布"
   },
   "specDraft": {
     "heading": "规格草稿",
@@ -1420,7 +1422,9 @@
     "next": {
       "openSpec": "打开规格",
       "viewPr": "查看拉取请求"
-    }
+    },
+    "repositoryNoPr": "尚无拉取请求",
+    "repositoryAfter": "在 {{names}} 之后"
   },
   "runStrip": {
     "launching": "正在 {{rail}} 上启动…",

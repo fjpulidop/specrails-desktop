@@ -3,7 +3,9 @@ import { deliverRailAsPr } from '../../runtime/rail-pr-delivery'
 import { durableBranchHeads, durableOverlayCleanupEvidence, durableSettlementIgnoredPaths, releaseRailWorktrees } from '../../runtime/rail-worktree-release'
 import { batchBranchNameFor, buildPrTitle, deliveredGoalLine } from '../../runtime/pr-naming'
 import { personAnsweredDuring } from '../../runtime/rail-isolated-launch-support'
-import { buildCanonicalPrBody, collectBranchChanges, type BranchChanges, type PrBodyReviewBrief } from '../../runtime/pr-body'
+import { buildCanonicalPrBody, collectBranchChanges, type BranchChanges, type PrBodyRelated, type PrBodyReviewBrief } from '../../runtime/pr-body'
+import { getPrDelivery } from '../../runtime/rail-pr-store'
+import { readExecutionManifest } from '../../runtime/multi-repo-execution-store'
 import { readSettleEvidence } from '../../runtime/delivery-evidence'
 import { buildWhatToLookAt } from '../../runtime/review-brief'
 import { sumInvocationCostForRuns } from '../../../accounting/runtime/ai-invocations'
@@ -130,6 +132,7 @@ export async function runCreatePr(deps: PrDecisionDeps, row: RailPrDeliveryRow):
     costUsd,
     reviewBrief,
     derivation: (() => { const d = packetDerivation(row, readSettleEvidence(row.settle_evidence)); return d?.status === 'available' ? d : null })(),
+    related: relatedRepositories(deps, row),
   })
 
   let next: PrDecision
@@ -258,6 +261,29 @@ export async function runCreatePr(deps: PrDecisionDeps, row: RailPrDeliveryRow):
 function deliveredChangeOf(rawEvidence: string | null | undefined, ticketId: number): string | null {
   try {
     return readSettleEvidence(rawEvidence)?.units.find((unit) => unit.ticketId === ticketId && unit.changeSummary)?.changeSummary?.whatChanges ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A repository child of a group: its sibling repositories, their PRs and the
+ * launch order, for the PR body. Null for a single delivery. Never throws.
+ */
+function relatedRepositories(deps: PrDecisionDeps, row: RailPrDeliveryRow): PrBodyRelated | null {
+  try {
+    if (!row.parent_delivery_id || !row.repository_id) return null
+    const parent = getPrDelivery(deps.db, row.parent_delivery_id)
+    const manifest = readExecutionManifest(parent?.execution_manifest)
+    if (!manifest || manifest.selectedRepositoryIds.length < 2) return null
+    const siblings = deps.db.prepare('SELECT * FROM rail_pr_deliveries WHERE parent_delivery_id = ?').all(row.parent_delivery_id) as RailPrDeliveryRow[]
+    const nameOf = (id: string) => manifest.repositories.find((repo) => repo.repositoryId === id)?.name ?? id
+    const after = (id: string) => (manifest.launchOrder ?? []).find((step) => step.repositoryId === id)?.dependsOn.map(nameOf) ?? []
+    return {
+      repository: nameOf(row.repository_id),
+      dependsOn: after(row.repository_id),
+      repositories: manifest.selectedRepositoryIds.map((id) => ({ name: nameOf(id), prUrl: siblings.find((sibling) => sibling.repository_id === id)?.pr_url ?? null, dependsOn: after(id) })),
+    }
   } catch {
     return null
   }

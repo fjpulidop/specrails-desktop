@@ -1218,3 +1218,77 @@ describe('Intent from an existing spec', () => {
     expect(gone.jira.enqueueCreate).toHaveBeenCalledWith(12, 'flow:flow-1:create')
   })
 })
+
+describe('an Intent across several repositories', () => {
+  const members = (...list: Array<{ id: string; kind: 'git' | 'folder'; isPrimary?: boolean }>) => ({
+    list: () => list.map((member) => ({ name: member.id, isPrimary: false, ...member })),
+  })
+  const project = members({ id: 'api', kind: 'git', isPrimary: true }, { id: 'tool', kind: 'git' }, { id: 'web', kind: 'git' }, { id: 'docs', kind: 'folder' })
+  const reserveBy = () => vi.fn(async ({ flowId, ticketId, repositoryId, branch }: { flowId: string; ticketId: number; repositoryId?: string | null; branch?: string }) => ({
+    branch: branch ?? `feat/${ticketId}-idea`, worktreePath: `/wt/${repositoryId ?? 'api'}/${flowId}/ticket-${ticketId}`, baseSha: BASE, headSha: HEAD,
+  }))
+
+  it('starts in the primary with one worktree per other repository, on the same branch, and the spec targets all of them', async () => {
+    const reserve = reserveBy()
+    const share = vi.fn()
+    const { service, tickets, worktrees } = setup({ repositories: project })
+    Object.assign(worktrees, { reserve, shareRunDirectories: share })
+    const flow = await service.startFlow({ ...startInput, repositoryIds: ['tool', 'api', 'web'] })
+    expect(flow.repositoryId).toBeUndefined()
+    expect(flow.companions?.map((companion) => [companion.repositoryId, companion.branch])).toEqual([['tool', 'feat/7-idea'], ['web', 'feat/7-idea']])
+    expect(reserve.mock.calls.map(([input]) => [input.repositoryId ?? null, input.branch ?? null])).toEqual([[null, null], ['tool', 'feat/7-idea'], ['web', 'feat/7-idea']])
+    expect(tickets.createPlaceholder.mock.calls[0]![0]).toMatchObject({ repositoryIds: ['api', 'tool', 'web'] })
+    expect(share).toHaveBeenLastCalledWith('/wt/api/flow-1/ticket-7', ['/wt/tool/flow-1/ticket-7', '/wt/web/flow-1/ticket-7'])
+    expect(service.worktreesOf(flow).map((worktree) => worktree.name)).toEqual(['api', 'tool', 'web'])
+  })
+
+  it('refuses a folder member before anything is created', async () => {
+    const { service, tickets } = setup({ repositories: project })
+    await expect(service.startFlow({ ...startInput, repositoryIds: ['api', 'docs'] })).rejects.toMatchObject({ code: 'flow_repository_not_git' })
+    expect(tickets.createPlaceholder).not.toHaveBeenCalled()
+  })
+
+  it('adds a repository on demand, records the launch order and rejects a cycle', async () => {
+    const reserve = reserveBy()
+    const setRepositories = vi.fn()
+    const { service, worktrees, tickets } = setup({ repositories: project })
+    Object.assign(worktrees, { reserve })
+    Object.assign(tickets, { setRepositories })
+    const flow = await service.startFlow(startInput)
+    const grown = await service.addRepository({ flowId: flow.id, repositoryId: 'tool' })
+    expect(grown.companions?.[0]).toMatchObject({ repositoryId: 'tool', branch: 'feat/7-idea' })
+    expect(setRepositories).toHaveBeenCalledWith(7, ['api', 'tool'])
+    // Idempotent: the same repository again changes nothing.
+    expect((await service.addRepository({ flowId: flow.id, repositoryId: 'tool' })).companions).toHaveLength(1)
+    const ordered = await service.setLaunchOrder({ flowId: flow.id, order: [{ repositoryId: 'tool', dependsOn: ['api'] }] })
+    expect(ordered.launchOrder).toEqual([{ repositoryId: 'tool', dependsOn: ['api'] }])
+    await expect(service.setLaunchOrder({ flowId: flow.id, order: [{ repositoryId: 'tool', dependsOn: ['api'] }, { repositoryId: 'api', dependsOn: ['tool'] }] })).rejects.toMatchObject({ code: 'launch_order_cycle' })
+    await expect(service.setLaunchOrder({ flowId: flow.id, order: [{ repositoryId: 'web', dependsOn: [] }] })).rejects.toMatchObject({ code: 'launch_order_unknown_repository' })
+  })
+
+  it('hands off every repository: each worktree is frozen and the launch names them all', async () => {
+    const reserve = reserveBy()
+    const freeze = vi.fn(async ({ repositoryId }: { repositoryId?: string | null }) => ({ headSha: repositoryId ? 'd'.repeat(40) : FROZEN }))
+    const { service, worktrees, rails, repository } = setup({ repositories: project })
+    Object.assign(worktrees, { reserve, freeze })
+    const flow = await service.startFlow({ ...startInput, repositoryIds: ['api', 'tool'] })
+    rails.launch.mockImplementationOnce(async ({ flowId, railIndex }: { flowId: string; railIndex: number }) => {
+      const current = repository.get(flowId)!
+      repository.save(transition(current, { type: 'handed-off', railIndex, deliveryId: 'delivery-1', headSha: current.headSha!, now: 't' }).session)
+      return { loopRunIds: ['run-1'], deliveryId: 'delivery-1' }
+    })
+    await service.handOffFlow({ flowId: flow.id, railIndex: 0 })
+    expect(freeze.mock.calls.map(([input]) => input.repositoryId ?? null)).toEqual([null, 'tool'])
+    expect(rails.launch.mock.calls.at(-1)![0]).toMatchObject({ repositoryIds: ['api', 'tool'] })
+    expect(repository.get(flow.id)!.companions?.[0]?.headSha).toBe('d'.repeat(40))
+  })
+
+  it('discarding removes every repository\'s worktree', async () => {
+    const reserve = reserveBy()
+    const { service, worktrees } = setup({ repositories: project })
+    Object.assign(worktrees, { reserve })
+    const flow = await service.startFlow({ ...startInput, repositoryIds: ['api', 'web'] })
+    await service.discardFlow(flow.id)
+    expect(worktrees.release.mock.calls.map(([input]) => (input as { repositoryId?: string }).repositoryId ?? null)).toEqual(['web', null])
+  })
+})

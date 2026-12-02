@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "納品前にこの実行を停止しました。作業は worktree に残っています。",
     "continue": "続行",
     "startOver": "最初からやり直す",
-    "startOverHint": "ベースから新しく実行します。この試行の作業は古い worktree に残ります。"
+    "startOverHint": "ベースから新しく実行します。この試行の作業は古い worktree に残ります。",
+    "launchOrderBlocked": "先に依存しているプルリクエストをマージしてください",
+    "launchOrderForce": "それでも出荷する"
   },
   "specDraft": {
     "heading": "スペック下書き",
@@ -1420,7 +1422,9 @@
     "next": {
       "openSpec": "スペックを開く",
       "viewPr": "プルリクエストを見る"
-    }
+    },
+    "repositoryNoPr": "まだプルリクエストはありません",
+    "repositoryAfter": "{{names}} の後"
   },
   "runStrip": {
     "launching": "{{rail}} で起動中…",

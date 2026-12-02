@@ -420,6 +420,8 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
       const launched = await ports.rails.launch({
         flowId: session.id, conversationId: session.conversationId, ticketId: session.ticketId!, railIndex: input.railIndex, options: input.missionEngine ? handOffOptions(session.conversationId, input.options ?? {}) : input.options ?? {},
         ...repositoryOf(session),
+        // A multi-repository Intent launches one group: every repository it worked in.
+        ...(session.companions?.length ? { repositoryIds: intentRepositoryIds(session) } : {}),
       })
       const after = load(session.id)
       if (after.state !== 'handed_off') {
@@ -964,6 +966,7 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     addRepository,
     setLaunchOrder,
     repositoryIdsOf: (session: IntentSession) => intentRepositoryIds(session),
+    primaryRepositoryId,
     /** Every worktree of the Intent with its repository's name (its own first). Empty for a single-repository Intent. */
     worktreesOf: (session: IntentSession): Array<{ repositoryId: string; name: string; path: string; branch: string | null; own: boolean }> => {
       if (!session.companions?.length || !session.worktreePath) return []

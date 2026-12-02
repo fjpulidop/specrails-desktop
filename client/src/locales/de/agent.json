@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "Du hast diesen Lauf vor der Lieferung angehalten. Seine Arbeit bleibt in seinem Worktree.",
     "continue": "Fortsetzen",
     "startOver": "Neu beginnen",
-    "startOverHint": "Ein neuer Lauf ab der Basis; die Arbeit dieses Versuchs bleibt im alten Worktree."
+    "startOverHint": "Ein neuer Lauf ab der Basis; die Arbeit dieses Versuchs bleibt im alten Worktree.",
+    "launchOrderBlocked": "Erst die Pull Requests mergen, von denen er abhängt",
+    "launchOrderForce": "Trotzdem ausliefern"
   },
   "specDraft": {
     "heading": "Spec-Entwurf",
@@ -1420,7 +1422,9 @@
     "next": {
       "openSpec": "Spec öffnen",
       "viewPr": "Pull Request ansehen"
-    }
+    },
+    "repositoryNoPr": "noch kein Pull Request",
+    "repositoryAfter": "nach {{names}}"
   },
   "runStrip": {
     "launching": "Wird auf {{rail}} gestartet…",

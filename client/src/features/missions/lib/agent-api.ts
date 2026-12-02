@@ -849,6 +849,8 @@ export type AgentPrDecisionOutcome =
   /** merge-local precondition failed — USER-fixable (checkout base / clean tree). */
   | { kind: 'blocked'; reason: 'wrong_branch' | 'dirty'; base: string; current: string | null; snapshot: RailPrStateSnapshot | null }
   | { kind: 'failed'; detail: string; snapshot: RailPrStateSnapshot | null }
+  /** A multi-repository delivery's launch order blocks this merge/publish (resend with force to override). */
+  | { kind: 'out_of_order'; detail: string; snapshot: RailPrStateSnapshot | null }
 
 /**
  * POST the user's decision to the CARD's project. The agent chat is app-global,
@@ -859,7 +861,7 @@ export type AgentPrDecisionOutcome =
  */
 export async function postRailPrDecision(
   projectId: string,
-  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string },
+  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string; force?: boolean },
 ): Promise<AgentPrDecisionOutcome> {
   const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/rails/pr-decision`, {
     method: 'POST',
@@ -894,6 +896,10 @@ export async function postRailPrDecision(
     }
   }
   if (res.status === 409) {
+    // The group's launch order: another repository's PR must merge first (forceable).
+    if (data?.error === 'launch_order_blocked') {
+      return { kind: 'out_of_order', detail: typeof data?.detail === 'string' ? data.detail : '', snapshot: null }
+    }
     if (data?.error === 'project_recovery_in_progress') {
       return { kind: 'recovering', snapshot: coerceRailPrStateSnapshot(data?.snapshot) }
     }

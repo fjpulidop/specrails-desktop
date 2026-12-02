@@ -170,7 +170,7 @@ export interface IntentLaunchOptions {
 export interface IntentRailLauncher {
   /** `repositoryId`: the Intent's non-primary repository, launched as that one
    * repository (absent ⇒ the primary repository, as before workspaces). */
-  launch(input: { flowId: string; conversationId: string; ticketId: number; railIndex: number; options: IntentLaunchOptions; repositoryId?: string | null }): Promise<{ loopRunIds: string[]; deliveryId: string | null }>
+  launch(input: { flowId: string; conversationId: string; ticketId: number; railIndex: number; options: IntentLaunchOptions; repositoryId?: string | null; repositoryIds?: string[] }): Promise<{ loopRunIds: string[]; deliveryId: string | null }>
   /** An Intent session → Spec delivery that stopped before delivery: its rail, its launch
    * choices (for Relaunch) and the review findings. Null when unknown. */
   stoppedDelivery(deliveryId: string): { railIndex: number; options: IntentLaunchOptions; findings: IntentReviewFindings | null; derivation?: IntentDerivationCoverage | null; failure?: IntentRunFailure | null } | null

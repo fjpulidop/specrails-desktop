@@ -108,7 +108,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_rails` |  | 9 |
 | `specrails_runs` | yes | 25 |
 | `specrails_deliveries` | yes | 3 |
-| `specrails_missions` |  | 46 |
+| `specrails_missions` |  | 48 |
 | `specrails_insights` |  | 12 |
 | `specrails_settings` |  | 5 |
 | `specrails_providers` |  | 21 |
@@ -284,7 +284,7 @@ Deliveries waiting for a decision first: review packet, changes, diffs, merge pr
 |---|---|---|---|
 | `list` | read | — | Deliveries, waiting for you first. filter: decision[] (decision or status), spec, since (ISO), pending. |
 | `get` | read | — | Requires `ref`. Review packet summary + state. detail fields: packet, changes (paged files), file_diff (path; paged lines), merge_preview, ci, local_changes. options.repositoryId for one repository. |
-| `decide` | per call | per call | Requires `ref`, `decision`. Run a legal decision (state.offers). approve = the repository's Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. |
+| `decide` | per call | per call | Requires `ref`, `decision`. Run a legal decision (state.offers). approve = the repository's Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order. |
 
 ### `specrails_missions`
 
@@ -320,7 +320,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text; intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; rail-launch: launch\|dismiss; flow-offer: intent\|implement\|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
 | `limit_continue` | per call | per call | Requires `ref`. After a usage limit: continue by itself at the reset (options.at ISO; default the reset time) or cancel (options.at null). |
 | `intent_list` | read | — | Missions in Intent in a project, and whether Intent can run here (availability, missing capabilities). |
-| `intent_start` | ai-spawn | costly | Starts Intent (build in an isolated worktree, then hand off): message = the idea, or options.spec (start from that spec); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects. |
+| `intent_start` | ai-spawn | costly | Starts Intent (build in an isolated worktree, then hand off): message = the idea, or options.spec (start from that spec); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects; options.repositories = every repository the solution spans (one worktree each, one branch). |
 | `intent_get` | read | — | Requires `ref`. The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards and preview apps (appUrls). view detail adds diff totals and cost. |
 | `intent_pause` | write | — | Requires `ref`. Pauses (stops its dev servers, closes the agent session). |
 | `intent_resume` | ai-spawn | costly | Requires `ref`. Resumes a paused Intent (reopens its agent session). |
@@ -329,6 +329,8 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `intent_relaunch` | ai-spawn | costly | Requires `ref`. Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref). |
 | `intent_discard` | destructive | irreversible | Requires `ref`. Discards the Intent: removes its worktree and branch (a placeholder spec is deleted; an existing spec is restored). Always confirmed. |
 | `intent_close` | write | — | Requires `ref`. Closes an Intent that needs review, keeping the branch and spec. |
+| `intent_add_repository` | write | — | Requires `ref`. Adds a project repository to an open Intent: its own worktree on the Intent's branch; the solution then spans it (options.repository). |
+| `intent_launch_order` | write | — | Requires `ref`. Sets which repositories' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. |
 | `intent_diff` | read | — | Requires `ref`. Files changed on the Intent branch (paged). |
 | `intent_cost` | read | — | Requires `ref`. Provider-billed cost of the Intent turns (never estimated). |
 | `chat_list` | read | — | Legacy project chat and Explore Spec conversations (project). |

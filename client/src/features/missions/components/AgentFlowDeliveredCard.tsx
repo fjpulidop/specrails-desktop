@@ -42,6 +42,8 @@ export interface IntentDeliveredRow {
   integration: IntentDeliveredIntegration | null
   prUrl: string | null
   prNumber: number | null
+  /** A solution across several repositories: one pull request each, with the merge order. */
+  repositories: Array<{ name: string; prUrl: string | null; prNumber: number | null; merged: boolean; dependsOn: string[] }>
   changeName: string | null
   changeArchived: boolean
   specRewrite: SettlementStatus
@@ -130,6 +132,11 @@ export function parseFlowDeliveredRow(content: string): IntentDeliveredRow | nul
     integration,
     prUrl,
     prNumber,
+    repositories: Array.isArray(o.repositories) ? o.repositories.flatMap((raw) => {
+      const entry = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+      const name = str(entry.name)
+      return name ? [{ name, prUrl: url(entry.prUrl), prNumber: int(entry.prNumber), merged: entry.decision === 'merged' || entry.decision === 'completed', dependsOn: Array.isArray(entry.dependsOn) ? entry.dependsOn.filter((item): item is string => typeof item === 'string') : [] }] : []
+    }) : [],
     changeName: str(o.changeName),
     changeArchived: o.changeArchived === true,
     specRewrite: status(o.specRewrite),
@@ -304,7 +311,19 @@ export function AgentFlowDeliveredCard({ row, projectId = null }: AgentFlowDeliv
       })}
 
       <ul className="mt-2.5 space-y-1.5 text-label">
-        {integration && (
+        {row.repositories.length > 1 && row.repositories.map((repository) => (
+          <Line key={repository.name} icon={GitPullRequest} lamp={repository.merged ? 'done' : 'pending'} testId="agent-flow-delivered-repository">
+            <span className="font-medium text-foreground">{repository.name}</span>{' '}
+            {repository.prUrl ? (
+              <a href={repository.prUrl} target="_blank" rel="noreferrer" data-agent-interactive className={LINK}>
+                {repository.prNumber !== null ? t('flowDelivered.prNumber', { number: repository.prNumber }) : t('flowDelivered.pr')}
+                <ExternalLink className="h-2.5 w-2.5 opacity-60" aria-hidden />
+              </a>
+            ) : <span className="text-muted-foreground">{t('flowDelivered.repositoryNoPr')}</span>}
+            {repository.dependsOn.length > 0 && <span className="text-muted-foreground"> · {t('flowDelivered.repositoryAfter', { names: repository.dependsOn.join(' & ') })}</span>}
+          </Line>
+        ))}
+        {integration && row.repositories.length <= 1 && (
           <Line icon={integration.kind === 'pr' ? GitPullRequest : GitMerge} lamp="done" testId="agent-flow-delivered-integration">
             {integration.kind === 'pr' && integration.prUrl ? (
               <>

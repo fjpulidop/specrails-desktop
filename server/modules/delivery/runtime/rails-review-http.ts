@@ -172,6 +172,8 @@ export function registerRailReviewRoutes(router: Router): void {
   router.post('/pr-decision', async (req: Request, res: Response) => {
     const c = ctx(req)
     const { prDeliveryId, action, expectedDecision, repositoryId } = req.body ?? {}
+    // Out of the launch order on purpose (the person confirmed it).
+    const force = req.body?.force === true
     if (repositoryId !== undefined && (typeof repositoryId !== 'string' || !repositoryId)) { res.status(400).json({ error: 'repositoryId must be a nonempty string' }); return }
     if (typeof prDeliveryId !== 'string' || !prDeliveryId) {
       res.status(400).json({ error: 'prDeliveryId is required' }); return
@@ -210,7 +212,7 @@ export function registerRailReviewRoutes(router: Router): void {
           broadcast: c.broadcast,
           jiraSyncManager: c.jiraSyncManager,
           assertAdmission: () => admission.assertCurrent(),
-        }, { prDeliveryId, action, expectedDecision, repositoryId })
+        }, { prDeliveryId, action, expectedDecision, repositoryId, ...(force ? { force } : {}) })
       }
       // Every decision that can touch refs/worktrees shares the same project
       // mutex as startup reconciliation, launch allocation and checkout. Local

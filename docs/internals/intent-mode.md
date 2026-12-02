@@ -254,6 +254,61 @@ rail child. A dev server started inside such an Intent session (MCP `background_
 `POST /background-processes` without `repositoryId`) runs in the Intent worktree,
 tagged with the Intent and its repository.
 
+#### One Intent across several repositories
+
+A solution that spans several repositories of the project is built in ONE
+Intent. The settled `intent-draft` carries `repositoryIds` (every repository
+the solution needs). Explore (the card, MCP `card_decide explore`,
+`intent_start` with `options.repositories`, or `POST …/flow` with
+`repositoryIds`) starts the Intent in the primary when it is among them (else
+in the first), and reserves one worktree per other repository on the SAME
+branch name (`companions`, migration 104). The placeholder spec's
+`repositoryIds` names them all.
+
+- **On demand:** the agent adds a repository with `specrails_missions`
+  `intent_add_repository` (v2: same action, `options.repository`;
+  `POST …/flow/:id/repositories`). The new worktree takes the Intent's branch,
+  and the spec's `repositoryIds` follows.
+- **Agent context:** the session's cwd stays the Intent's own worktree.
+  - The user-turn note lists every worktree (`worktrees=name:"path", …`), the
+    shared branch and the launch order.
+  - The persona's "Several repositories" section asks for one plan across the
+    repositories, one OpenSpec change per repository and tests in each.
+  - The policy hook treats every worktree as part of the run
+    (`shareRunDirectories` writes `~/.specrails/run-dirs/<projectDir>.json`,
+    read as `PolicyFacts.runDirs`).
+- **Launch order:** which repositories' pull requests must merge before others
+  (A → B: B depends on A; A & B → C). The agent records it with
+  `intent_launch_order` (`dependsOn`: repositoryId → the repositories merged
+  before it; v2 `options.dependsOn`; `PUT …/flow/:id/launch-order`).
+  - It is validated: known repositories only, no cycle (`normalizeLaunchOrder`).
+  - It is shown as waves (`A → B & C`), and stored on the Intent
+    (`launch_order`, migration 104).
+- **Hand-off:** every worktree is frozen on its branch. Each repository's
+  OpenSpec change is allowed by the freeze and kept active in its PR, so
+  settlement allows the changes its worktree froze (`keepsIntentChanges`).
+  - The launch is ONE repository group of exactly those repositories
+    (`RequiredFlowWorktree.companions`; the Intent's own repository is named by
+    id, even the primary).
+  - Each repository's child delivery adopts its own worktree
+    (`flowWorktreeForRepository`). Only the Intent's own repository's adoption
+    moves the Intent to `handed_off`.
+  - The group's execution manifest carries `launchOrder` and
+    `openSpecPerRepository`.
+- **Pull requests:** each one carries "Part of a multi-repository change". That
+  block lists the sibling repositories with their PR links and "Merge after: …"
+  (`buildRelatedBlock`).
+- **Merge order is enforced:** a group decision that merges locally or
+  publishes (`merge-local`, `publish`) refuses a repository whose dependencies
+  have not merged (`409 launch_order_blocked`, naming what it waits for).
+  - Shipping the whole group runs the repositories in dependency order.
+  - `force: true` (the app's "Ship it anyway", MCP `options.force` after the
+    person agreed) ships out of order.
+  - A merge made directly on GitHub cannot be blocked; the PR body states the
+    order.
+- **Closing card:** the delivered card lists one PR per repository, with the
+  ones it ships after.
+
 ### Turns
 
 While the Intent is `active`, `IntentTurnContext.forConversation` returns

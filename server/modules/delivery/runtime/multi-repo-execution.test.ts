@@ -337,6 +337,35 @@ describe('coordinated multi-repository execution', () => {
     }
   }, 20000)
 
+  it('merges in the launch order: a repository waits for the ones it depends on, unless forced', async () => {
+    const f = fixture()
+    await launchIsolatedRail(f.input, f.io)
+    const parentId = await settled(f.db)
+    // An Intent recorded that the frontend ships after the backend.
+    const manifest = JSON.parse((f.db.prepare('SELECT execution_manifest FROM rail_pr_deliveries WHERE id = ?').get(parentId) as { execution_manifest: string }).execution_manifest)
+    f.db.prepare('UPDATE rail_pr_deliveries SET execution_manifest = ? WHERE id = ?').run(JSON.stringify({ ...manifest, launchOrder: [{ repositoryId: 'frontend', dependsOn: ['backend'] }] }), parentId)
+    const early = await executePrDecision(f.deps, { prDeliveryId: parentId, action: 'merge-local', repositoryId: 'frontend', expectedDecision: 'on_review' })
+    expect(early.status).toBe(409)
+    expect(early.body).toMatchObject({ error: 'launch_order_blocked', blocked: [{ repositoryId: 'frontend', waitsFor: ['backend'] }] })
+    expect(fs.existsSync(path.join(f.repositories[1].path, 'contract.json'))).toBe(false)
+    // Shipping the whole group runs the backend first, then the frontend.
+    const all = await executePrDecision(f.deps, { prDeliveryId: parentId, action: 'merge-local', expectedDecision: 'on_review' })
+    expect(all.status, JSON.stringify(all.body)).toBe(200)
+    for (const repo of f.repositories) expect(fs.existsSync(path.join(repo.path, 'contract.json'))).toBe(true)
+  }, 20000)
+
+  it('forces an out-of-order merge when the person asked for it', async () => {
+    const f = fixture()
+    await launchIsolatedRail(f.input, f.io)
+    const parentId = await settled(f.db)
+    const manifest = JSON.parse((f.db.prepare('SELECT execution_manifest FROM rail_pr_deliveries WHERE id = ?').get(parentId) as { execution_manifest: string }).execution_manifest)
+    f.db.prepare('UPDATE rail_pr_deliveries SET execution_manifest = ? WHERE id = ?').run(JSON.stringify({ ...manifest, launchOrder: [{ repositoryId: 'frontend', dependsOn: ['backend'] }] }), parentId)
+    const forced = await executePrDecision(f.deps, { prDeliveryId: parentId, action: 'merge-local', repositoryId: 'frontend', expectedDecision: 'on_review', force: true })
+    expect(forced.status, JSON.stringify(forced.body)).toBe(200)
+    expect(fs.existsSync(path.join(f.repositories[1].path, 'contract.json'))).toBe(true)
+    expect(fs.existsSync(path.join(f.repositories[0].path, 'contract.json'))).toBe(false)
+  }, 20000)
+
   it('rejects a moved stacked base before starting any provider', async () => {
     const f = fixture()
     await expect(launchIsolatedRail({ ...f.input, repositoryBaseBranches: { frontend: 'main' }, repositoryBaseShas: { frontend: 'f'.repeat(40) } }, f.io)).rejects.toThrow('base changed')

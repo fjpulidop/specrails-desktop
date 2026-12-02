@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "Parou esta execução antes de entregar. O seu trabalho fica no worktree.",
     "continue": "Continuar",
     "startOver": "Começar de novo",
-    "startOverHint": "Uma execução nova a partir da base; o trabalho desta tentativa fica no worktree antigo."
+    "startOverHint": "Uma execução nova a partir da base; o trabalho desta tentativa fica no worktree antigo.",
+    "launchOrderBlocked": "Integre primeiro os pull requests de que depende",
+    "launchOrderForce": "Avançar mesmo assim"
   },
   "specDraft": {
     "heading": "Rascunho da spec",
@@ -1420,7 +1422,9 @@
     "next": {
       "openSpec": "Abrir a spec",
       "viewPr": "Ver o pull request"
-    }
+    },
+    "repositoryNoPr": "ainda sem pull request",
+    "repositoryAfter": "depois de {{names}}"
   },
   "runStrip": {
     "launching": "Iniciando em {{rail}}…",

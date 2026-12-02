@@ -612,7 +612,9 @@ async function execute(ctx: V2CallContext, dc: DecisionContext, args: Record<str
   const repository = l.repositoryId ? { repositoryId: l.repositoryId } : {}
   const prAction = PR_DECISION[decision]
   if (prAction) {
-    return apiCall(ctx, 'POST', `${rails}/pr-decision`, { prDeliveryId: l.row.id, action: prAction, expectedDecision: l.row.decision, ...repository }, { timeoutMs })
+    // options.force: ship a repository before the ones it depends on (the group's launch order), after the person agreed.
+    const force = (args.options as Record<string, unknown> | undefined)?.force === true ? { force: true } : {}
+    return apiCall(ctx, 'POST', `${rails}/pr-decision`, { prDeliveryId: l.row.id, action: prAction, expectedDecision: l.row.decision, ...repository, ...force }, { timeoutMs })
   }
   const local = LOCAL_CHANGES[decision]
   if (local) return apiCall(ctx, 'POST', `${rails}/pr-local-changes/${local}`, { prDeliveryId: l.row.id }, { timeoutMs })
@@ -684,7 +686,7 @@ export const deliveriesTool = defineTool({
     },
     decide: {
       tier: (args) => policyOf(args).tier, confirm: (args) => policyOf(args).confirm, required: ['ref', 'decision'],
-      doc: 'Run a legal decision (state.offers). approve = the repository\'s Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery.',
+      doc: 'Run a legal decision (state.offers). approve = the repository\'s Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order.',
       choose: { fields: ['decision'], point: decidePoint },
       preview: decidePreview, handler: decide,
     },

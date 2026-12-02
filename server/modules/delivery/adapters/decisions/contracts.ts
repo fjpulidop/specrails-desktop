@@ -53,6 +53,8 @@ export interface PrDecisionInput {
   prDeliveryId: string
   action: PrDecisionAction
   expectedDecision: string
+  /** Merge or publish a repository's pull request before the ones it depends on (the launch order). */
+  force?: boolean
 }
 
 

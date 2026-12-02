@@ -149,9 +149,15 @@ export function createIsolatedRunSettlement(ports: IsolatedRunSettlementPorts) {
       // A continuation may merge its PR's base mid-run (pr-ci-loop resolves
       // conflicts by merging the base into the PR branch): active OpenSpec
       // changes that already exist on that base are not this checkout's work.
-      const baseChanges = a.continuationTarget
+      const continuationChanges = a.continuationTarget
         ? await activeOpenSpecChangesAt(git, a.handle.worktreePath, `refs/remotes/origin/${a.continuationTarget.baseBranch}`)
         : []
+      // A multi-repository Intent's other repository: the change the Intent froze is
+      // its own part of the solution and stays active in its PR.
+      const intentChanges = a.keepsIntentChanges && a.worktreeOwnership === 'adopted' && a.initialSha
+        ? await activeOpenSpecChangesAt(git, a.handle.worktreePath, a.initialSha)
+        : []
+      const baseChanges = [...new Set([...continuationChanges, ...intentChanges])]
       commit = await commitWorktreeAndVerify(
         git,
         a.handle.worktreePath,

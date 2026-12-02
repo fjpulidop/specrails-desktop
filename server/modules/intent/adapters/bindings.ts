@@ -49,7 +49,7 @@ import { openAddenda, readSpecAddenda } from '../../specs/runtime/spec-addenda-c
 import { getRails } from '../../delivery/runtime/rails-store'
 import { getActivePrDeliveryByRail } from '../../delivery/runtime/rail-pr-store'
 import {
-  FLOW_SPEC_LOOP_ID, describeLaunchOrder, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
+  FLOW_SPEC_LOOP_ID, describeLaunchOrder, launchDependencies, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
   type DerivedChangeText, type IntentRunFailure, type IntentSession, type IntentSpecSnapshot, type IntentTranscriptMessage,
 } from '../domain'
 import type { Clock, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
@@ -656,7 +656,7 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
       },
     },
     rails: {
-      async launch({ flowId, conversationId, ticketId, railIndex, options, repositoryId }) {
+      async launch({ flowId, conversationId, ticketId, railIndex, options, repositoryId, repositoryIds }) {
         const rail = getRail(ctx.db, railIndex)
         if (rail.ticketIds.length > 0 && !(rail.ticketIds.length === 1 && rail.ticketIds[0] === ticketId)) {
           throw new IntentConflictError('rail_not_empty', `Rail ${railIndex} already carries other specs; pick a free rail`, flowId)
@@ -676,7 +676,7 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           // Never fall back to the rail's default loop: Intent hands off to Intent -> Spec unless told otherwise.
           loopId: options.loopId ?? FLOW_SPEC_LOOP_ID,
           // An Intent session in a non-primary repository launches exactly that repository.
-          ...(repositoryId ? { repositoryIds: [repositoryId] } : {}),
+          ...(repositoryIds && repositoryIds.length > 1 ? { repositoryIds } : repositoryId ? { repositoryIds: [repositoryId] } : {}),
           ...(options.aiEngine ? { aiEngine: options.aiEngine } : {}),
           ...(options.model ? { model: options.model } : {}),
           ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
@@ -770,12 +770,20 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
               ? { kind: 'local' as const, prUrl: null, prNumber: null, merged: true, draft: false, baseBranch: row.base_branch, sha: row.delivery_sha ?? session.headSha }
               : null
           : null
+        const names = new Map(getProjectRepositories(ctx.project as Parameters<typeof getProjectRepositories>[0]).map((repository) => [repository.id, repository.name]))
+        const deliveredRepositories = (rows: typeof children, flow: IntentSession) => rows.map((child) => ({
+          repositoryId: child.repository_id, name: names.get(child.repository_id ?? '') ?? child.repository_id,
+          prUrl: child.pr_url ?? null, prNumber: child.pr_number ?? null, decision: child.decision,
+          dependsOn: launchDependencies(flow.launchOrder, child.repository_id ?? '').map((id) => names.get(id) ?? id),
+        }))
         const content = {
           kind: 'flow-delivered', flowId, deliveryId, ticketId,
           specTitle: ticket?.title ?? null,
           branch: session.branch,
           integration,
           prUrl, prNumber: prRow?.pr_number ?? null,
+          // A multi-repository Intent: one pull request per repository, in their merge order.
+          ...(children.length > 1 ? { repositories: deliveredRepositories(children, session) } : {}),
           // Intent → Spec archives the change before it delivers (its `archive` step).
           changeName, changeArchived: Boolean(changeName),
           specRewrite: settlement.specRewrite, jiraCreate: settlement.jiraCreate, jiraKey,
@@ -855,6 +863,7 @@ function handOffContext(session: IntentSession, summarize?: (session: IntentSess
 export function createFlowHandOffAuthority(
   repository: IntentRepository, clock: Clock = systemClock, onChanged?: (session: IntentSession) => void,
   summarize?: (session: IntentSession) => string | IntentHandOffContext,
+  primaryRepositoryId?: () => string | null,
 ): IntentHandOffAuthority {
   return {
     resolve(flowId) {
@@ -866,7 +875,15 @@ export function createFlowHandOffAuthority(
         flowId,
         ticketId: session.ticketId,
         conversationId: session.conversationId,
-        ...(session.repositoryId ? { repositoryId: session.repositoryId } : {}),
+        // A multi-repository Intent names its own repository even when it is the primary (the launch is a group).
+        ...(session.repositoryId ? { repositoryId: session.repositoryId } : session.companions?.length && primaryRepositoryId?.() ? { repositoryId: primaryRepositoryId()! } : {}),
+        ...(session.companions?.length ? {
+          companions: session.companions.map((companion) => {
+            if (!companion.headSha) throw new IntentHandOffNotReadyError('A repository of this Intent was not frozen; hand off again')
+            return { repositoryId: companion.repositoryId, branch: companion.branch, worktreePath: companion.worktreePath, headSha: companion.headSha, baseSha: companion.baseSha }
+          }),
+        } : {}),
+        ...(session.launchOrder?.length ? { launchOrder: session.launchOrder } : {}),
         branch: session.branch,
         worktreePath: session.worktreePath,
         headSha: session.headSha,
