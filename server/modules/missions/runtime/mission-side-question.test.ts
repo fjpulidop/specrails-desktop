@@ -28,7 +28,7 @@ describe('side questions ("Ask about this")', () => {
   let app: express.Express
   let calls: Array<{ model?: string; systemPrompt: string; contents: string; reasoningEffort?: string }>
   let generate: ReturnType<typeof vi.fn>
-  const manager = { notifyConversationCreated: vi.fn(), notifyTitle: vi.fn(), sendMessage: vi.fn(), notifySpendingInvalidated: vi.fn() }
+  const manager = { notifyConversationCreated: vi.fn(), notifyTitle: vi.fn(), sendMessage: vi.fn(), notifySpendingInvalidated: vi.fn(), intentStateNote: vi.fn((_id: string): string | null => null) }
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -92,6 +92,17 @@ describe('side questions ("Ask about this")', () => {
     expect(rows[0]).toMatchObject({ surface: 'side-question', conversation_id: conversation.id, project_id: 'project-1', status: 'success', provider: 'claude', total_cost_usd: 0.0012, tokens_in: 120, num_turns: 1 })
     expect(agentLedgerSurface('side-question')).toBe('mission')
     expect(manager.notifySpendingInvalidated).toHaveBeenCalledWith('project-1')
+  })
+
+  it('adds what the app records about the mission\'s open Intent, which the transcript does not show', async () => {
+    const { conversation, cut } = mission()
+    await request(app).post(`/api/agent/conversations/${conversation.id}/side-questions`).send({ selection: 'retry', throughMessageId: cut.id })
+    expect(evidenceOf(0).currentState).toBeUndefined()
+    manager.intentStateNote.mockReturnValueOnce('The mission\'s Intent is open in api, web on branch intent/x. Launch order: api → web.')
+    await request(app).post(`/api/agent/conversations/${conversation.id}/side-questions`).send({ selection: 'retry', throughMessageId: cut.id })
+    expect(manager.intentStateNote).toHaveBeenCalledWith(conversation.id)
+    expect(evidenceOf(1).currentState).toBe('The mission\'s Intent is open in api, web on branch intent/x. Launch order: api → web.')
+    expect(calls[1].systemPrompt).toMatch(/currentState/)
   })
 
   it('passes the side thread and current question', async () => {

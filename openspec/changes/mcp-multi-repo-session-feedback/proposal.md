@@ -11,9 +11,11 @@ A real session drove a multi-repository change through the MCP alone. It worked,
   - A Hand off with nothing built is refused up front (app and MCP preview), and such a failure is diagnosed with the way on.
   - `intent_diff` covers every repository, and new files count their lines.
   - `intent_return` says it starts an agent turn.
+  - A side question (`ask`) sees what the app records about the open Intent (repositories, branch, launch order), which the transcript does not show.
   - The Hand off preview names the repositories with no configured or detected check, before anything is spent.
 - **Review:** the review packet measures an Intent delivery from the Intent's base. MCP `changes` on a group lists every repository.
 - **Review packet:** a repository group's proof counts every repository's files and test files from its frozen base; a failed dependency install is a watch-out.
+- **Run log:** a run across several repositories names each repository's worktree in its header.
 - **Commits:** the Hand off commit is named after the Intent's OpenSpec change, not the first message.
 - **CI repair:** refused up front, naming the repository, when one has no local check.
 - **MCP:**

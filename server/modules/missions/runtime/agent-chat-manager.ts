@@ -356,6 +356,18 @@ export class AgentChatManager {
     }
   }
 
+  /**
+   * What the mission's open Intent holds right now (repositories, branch, launch
+   * order), as one line for a side question: the agent's own Specrails actions
+   * (for example the launch order it set) are not in the transcript. Null without one.
+   */
+  intentStateNote(conversationId: string): string | null {
+    const turn = this._flowTurn(conversationId)
+    if (!turn) return null
+    const repositories = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.name).join(', ') : null
+    return `The mission's Intent is open${repositories ? ` in ${repositories}` : ''}${turn.branch ? ` on branch ${turn.branch}` : ''}. Launch order: ${turn.launchOrder ?? 'not set'}.`
+  }
+
   /** Whether this turn may offer Intent (never throws into a turn). */
   private async _flowOfferable(conversationId: string): Promise<boolean> {
     if (!this._flowTurns?.offerable) return false

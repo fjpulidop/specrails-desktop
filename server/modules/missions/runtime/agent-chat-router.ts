@@ -351,6 +351,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     try {
       const answer = await askSideQuestion({
         desktopDb,
+        currentState: (conversationId) => manager.intentStateNote(conversationId),
         ...deps.sideQuestion,
         onRecorded: (projectId) => { if (projectId) manager.notifySpendingInvalidated?.(projectId) },
       }, String(req.params.id), parsed.value, abort.signal)
