@@ -17,6 +17,7 @@
   "error.self": "Eine Mission kann ihrer eigenen Unterhaltung keine Nachricht senden, sie nicht stoppen und ihr keine Frage stellen.",
   "hold.cards": "{{count}} Karte(n) warten auf deine Entscheidung.",
   "hold.intent_needs_review": "Der Worktree des Intent existiert nicht mehr; schließe ihn, um Branch und Spec zu behalten.",
+  "hold.intent_your_turn": "Der Intent-Agent wartet auf deine nächste Nachricht.",
   "hold.limit_scheduled": "Am Nutzungslimit des Anbieters angehalten; es geht um {{at}} von selbst weiter.",
   "offer.abort": "Laufende Runde stoppen",
   "offer.ci_not_now": "Nicht jetzt",

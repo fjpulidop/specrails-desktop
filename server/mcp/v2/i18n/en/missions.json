@@ -17,6 +17,7 @@
   "error.self": "A mission cannot message, stop or question its own conversation.",
   "hold.cards": "{{count}} card(s) wait for your decision.",
   "hold.intent_needs_review": "The Intent's worktree is gone; close it to keep the branch and spec.",
+  "hold.intent_your_turn": "The Intent agent is waiting for your next message.",
   "hold.limit_scheduled": "Stopped at the provider's usage limit; it continues by itself at {{at}}.",
   "offer.abort": "Stop the running turn",
   "offer.ci_not_now": "Not now",

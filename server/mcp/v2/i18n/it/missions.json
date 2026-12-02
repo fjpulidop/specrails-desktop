@@ -17,6 +17,7 @@
   "error.self": "Una missione non può inviare messaggi alla propria conversazione, né fermarla o interrogarla.",
   "hold.cards": "{{count}} card attendono la tua decisione.",
   "hold.intent_needs_review": "Il worktree dell'Intent non c'è più; chiudilo per conservare il branch e la spec.",
+  "hold.intent_your_turn": "L'agente dell'Intent attende il tuo prossimo messaggio.",
   "hold.limit_scheduled": "Ferma al limite di utilizzo del provider; riprenderà da sola alle {{at}}.",
   "offer.abort": "Ferma il turno in corso",
   "offer.ci_not_now": "Non ora",

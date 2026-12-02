@@ -388,6 +388,10 @@ const changesPath = (l: Loaded, args: Record<string, unknown>, file?: { path: st
 }
 
 async function readChanges(ctx: V2CallContext, l: Loaded, args: Record<string, unknown>, paged: boolean) {
+  // A delivery across several repositories: every repository's change, each file under its
+  // repository's name (one repository with options.repositoryId or a child ref).
+  const manifest = l.snap.executionManifest as { selectedRepositoryIds?: string[]; repositories?: Array<{ repositoryId: string; name: string }> } | null | undefined
+  if (!l.repositoryId && (manifest?.selectedRepositoryIds?.length ?? 0) > 1) return readGroupChanges(ctx, l, args, paged, manifest!)
   const body = await apiCall(ctx, 'GET', changesPath(l, args)) as { changes?: Record<string, any> }
   const changes = body?.changes ?? {}
   if (!changes.available) return { data: { available: false, reason: changes.reason ?? null, annotations: clipDeep(changes.annotations ?? [], 400, 20) }, page: undefined }
@@ -399,6 +403,28 @@ async function readChanges(ctx: V2CallContext, l: Loaded, args: Record<string, u
       available: true, base: changes.base, head: changes.head, headSha: changes.headSha, totals: changes.totals, truncated: changes.truncated,
       files: items.map((f) => ({ path: f.path, ...(f.oldPath ? { oldPath: f.oldPath } : {}), status: f.status, add: f.additions, del: f.deletions, ...(f.binary ? { binary: true } : {}) })),
       annotations: clipDeep((changes.annotations ?? []).map((a: Record<string, any>) => ({ source: a.source, severity: a.severity, text: a.text, at: a.location ? `${a.location.path}${a.location.line ? `:${a.location.line}` : ''}` : null })), 400, 20),
+    },
+    page: { ...page, cursor: page.cursor ? encodeCursor({ offset: decodeCursor(page.cursor)!.offset, path: '/data/changes/files', key }) : null },
+  }
+}
+
+async function readGroupChanges(ctx: V2CallContext, l: Loaded, args: Record<string, unknown>, paged: boolean, manifest: { selectedRepositoryIds?: string[]; repositories?: Array<{ repositoryId: string; name: string }> }) {
+  const parts = await Promise.all((manifest.selectedRepositoryIds ?? []).map(async (repositoryId) => {
+    const name = manifest.repositories?.find((repo) => repo.repositoryId === repositoryId)?.name ?? repositoryId
+    const body = await apiCall(ctx, 'GET', changesPath({ ...l, repositoryId }, args)).catch(() => null) as { changes?: Record<string, any> } | null
+    return { repositoryId, name, changes: body?.changes ?? { available: false, reason: 'unavailable' } }
+  }))
+  const files = parts.flatMap(({ name, changes }) => (changes.available ? changes.files ?? [] : []).map((f: Record<string, any>) => ({ ...f, path: `${name}/${f.path}`, ...(f.oldPath ? { oldPath: `${name}/${f.oldPath}` } : {}) })))
+  const key = `changes:${l.row.id}:all`
+  const { items, page } = pageOf(files, { cursor: paged ? args.cursor : undefined, limit: args.limit, key, defaultLimit: FILES_DEFAULT })
+  const sum = (field: string) => parts.reduce((total, { changes }) => total + (changes.available ? Number(changes.totals?.[field] ?? 0) : 0), 0)
+  return {
+    data: {
+      available: parts.some(({ changes }) => changes.available),
+      totals: { files: files.length, additions: sum('additions'), deletions: sum('deletions') },
+      repositories: parts.map(({ repositoryId, name, changes }) => ({ repositoryId, name, available: Boolean(changes.available), ...(changes.available ? { base: changes.base, head: changes.head, totals: changes.totals } : { reason: changes.reason ?? null }) })),
+      files: items.map((f) => ({ path: f.path, ...(f.oldPath ? { oldPath: f.oldPath } : {}), status: f.status, add: f.additions, del: f.deletions, ...(f.binary ? { binary: true } : {}) })),
+      note: 'Paths start with the repository name; options.repositoryId (or file_diff with it) opens one repository.',
     },
     page: { ...page, cursor: page.cursor ? encodeCursor({ offset: decodeCursor(page.cursor)!.offset, path: '/data/changes/files', key }) : null },
   }

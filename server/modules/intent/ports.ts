@@ -99,6 +99,8 @@ export interface IntentDiffFile {
   /** Null for binary files or untracked files whose size is not counted. */
   additions: number | null
   deletions: number | null
+  /** A multi-repository Intent: the repository the file belongs to (its path is prefixed with the repository's name). */
+  repository?: string
 }
 
 export interface IntentDiffSummary {
@@ -107,6 +109,8 @@ export interface IntentDiffSummary {
   headSha: string | null
   files: IntentDiffFile[]
   totals: { files: number; additions: number; deletions: number }
+  /** A multi-repository Intent: each repository's own totals (the Intent's own first). */
+  repositories?: Array<{ repositoryId: string; name: string; totals: { files: number; additions: number; deletions: number } }>
 }
 
 /** The single worktree machinery (delivery) seen from Intent. Every call names

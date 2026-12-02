@@ -398,6 +398,15 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     }
     if (!Number.isSafeInteger(input.railIndex) || input.railIndex < 0) throw new IntentValidationError('invalid_rail_index', 'railIndex must be a non-negative integer')
     await assertAvailable()
+    // Hand off turns what the Intent BUILT into a spec and a delivery: with nothing
+    // built (no file differs from the base in any repository) it could only fail at
+    // its first step. Say so before anything is spent.
+    if (session.worktreePath && ports.worktrees.exists(session.worktreePath) && isOpenFlow(session)) {
+      const built = await diffSummary(session.id).catch(() => null)
+      if (built && built.totals.files === 0) {
+        throw new IntentConflictError('flow_nothing_to_hand_off', 'Nothing to hand off yet: no file differs from the base in the Intent\'s worktrees. Hand off turns what the Intent built into a spec and a delivery, so build the change first (ask the Intent agent to implement it), then hand off.', session.id)
+      }
+    }
     const begun = transition(session, { type: 'begin-hand-off', railIndex: input.railIndex, now: ports.clock.now() })
     // The change this Intent's earlier Intent → Spec run derived (recorded at the
     // return, or read from the returned delivery's evidence for Flows returned
@@ -924,7 +933,27 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     if (!session.worktreePath || !(isOpenFlow(session) || session.state === 'handed_off' || session.state === 'needs-review') || !ports.worktrees.exists(session.worktreePath)) {
       return { branch: session.branch, baseSha: session.baseSha, headSha: session.headSha, files: [], totals: { files: 0, additions: 0, deletions: 0 } }
     }
-    return ports.worktrees.diff({ worktreePath: session.worktreePath, baseSha: session.baseSha, branch: session.branch, ...repositoryOf(session) })
+    const own = await ports.worktrees.diff({ worktreePath: session.worktreePath, baseSha: session.baseSha, branch: session.branch, ...repositoryOf(session) })
+    if (!session.companions?.length) return own
+    // Every repository of the solution, each file under its repository's name.
+    const names = new Map((ports.repositories?.list() ?? []).map((member) => [member.id, member.name]))
+    const anchor = session.repositoryId ?? primaryRepositoryId() ?? ''
+    const parts = [{ repositoryId: anchor, summary: own }]
+    for (const companion of session.companions) {
+      if (!ports.worktrees.exists(companion.worktreePath)) continue
+      parts.push({ repositoryId: companion.repositoryId, summary: await ports.worktrees.diff({ worktreePath: companion.worktreePath, baseSha: companion.baseSha, branch: companion.branch, ...portRepository(companion.repositoryId) }) })
+    }
+    const files = parts.flatMap(({ repositoryId, summary }) => summary.files.map((file) => ({ ...file, path: `${names.get(repositoryId) ?? repositoryId}/${file.path}`, repository: names.get(repositoryId) ?? repositoryId })))
+    return {
+      ...own,
+      files,
+      totals: {
+        files: files.length,
+        additions: files.reduce((sum, file) => sum + (file.additions ?? 0), 0),
+        deletions: files.reduce((sum, file) => sum + (file.deletions ?? 0), 0),
+      },
+      repositories: parts.map(({ repositoryId, summary }) => ({ repositoryId, name: names.get(repositoryId) ?? repositoryId, totals: summary.totals })),
+    }
   }
 
   function costSoFar(flowId: string): IntentCost {

@@ -410,6 +410,22 @@ function excludedFromDiff(file: string, overlay: readonly string[]): boolean {
 
 const STATUS: Record<string, IntentDiffFile['status']> = { A: 'added', M: 'modified', D: 'deleted', R: 'renamed', T: 'modified', C: 'added' }
 
+/** Lines of a new text file (null for a binary, a directory or one over 1 MB). */
+function countTextLines(file: string): number | null {
+  try {
+    const stat = fs.statSync(file)
+    if (!stat.isFile() || stat.size > 1_000_000) return null
+    const content = fs.readFileSync(file)
+    if (content.includes(0)) return null
+    if (content.length === 0) return 0
+    let lines = 0
+    for (const byte of content) if (byte === 10) lines += 1
+    return content[content.length - 1] === 10 ? lines : lines + 1
+  } catch {
+    return null
+  }
+}
+
 export function createFlowWorktrees(
   ctx: Pick<ProjectContext, 'project' | 'db' | 'desktopDb' | 'getTicketSpec'>,
   deps: { git?: GitRunner; providerFor: (conversationId: string) => string; prepare?: typeof prepareIsolatedWorktree } = { providerFor: () => 'claude' },
@@ -541,7 +557,8 @@ export function createFlowWorktrees(
       if (untracked.code === 0) {
         for (const file of untracked.stdout.split('\n').map((line) => line.trim()).filter(Boolean)) {
           if (excludedFromDiff(file, overlay) || files.has(file)) continue
-          files.set(file, { path: file, status: 'untracked', additions: null, deletions: null })
+          // A new file's lines count as additions (text files up to 1 MB; binaries stay unknown).
+          files.set(file, { path: file, status: 'untracked', additions: countTextLines(path.join(input.worktreePath, file)), deletions: 0 })
         }
       }
       const list = [...files.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))

@@ -17,6 +17,7 @@
   "error.self": "ミッションは自分自身の会話にメッセージを送ったり、停止したり、質問したりできません。",
   "hold.cards": "{{count}} 枚のカードがあなたの判断を待っています。",
   "hold.intent_needs_review": "Intent の worktree がなくなりました。閉じるとブランチとスペックが残ります。",
+  "hold.intent_your_turn": "Intent のエージェントが次のメッセージを待っています。",
   "hold.limit_scheduled": "プロバイダーの使用量上限で停止しました。{{at}} に自動で続行します。",
   "offer.abort": "実行中のターンを止める",
   "offer.ci_not_now": "今はしない",

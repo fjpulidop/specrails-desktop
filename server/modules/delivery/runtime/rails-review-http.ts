@@ -113,7 +113,7 @@ export function registerRailReviewRoutes(router: Router): void {
   // branch (file list + counts + hashes) and the annotations the delivery already
   // holds. GET .../changes/file?path=&full=1 parses ONE file lazily. Read-only;
   // `path` is a lookup key against the diff's own listing, never a pathspec.
-  const changesScope = (req: Request, res: Response): { c: ProjectContext; row: NonNullable<ReturnType<typeof getPrDelivery>>; repoDir: string; repositoryId: string | null; source: string | null } | null => {
+  const changesScope = (req: Request, res: Response): { c: ProjectContext; row: NonNullable<ReturnType<typeof getPrDelivery>>; repoDir: string; repositoryId: string | null; source: string | null; frozenBaseSha: string | null } | null => {
     if (!isReviewPacketEnabled()) { res.status(404).json({ error: 'Not Found' }); return null }
     const c = ctx(req)
     let row = getPrDelivery(c.db, req.params.prDeliveryId as string)
@@ -131,14 +131,16 @@ export function registerRailReviewRoutes(router: Router): void {
     const manifest = readExecutionManifest(parent.execution_manifest)
     const frozen = row.repository_id ? manifest?.repositories.find((repository) => repository.repositoryId === row!.repository_id && repository.sourcePath === row!.repository_path) : undefined
     if (row.parent_delivery_id && !frozen) { res.status(409).json({ error: 'Repository delivery has no frozen source path' }); return null }
-    return { c, row, repoDir: frozen?.sourcePath ?? c.project.path, repositoryId: frozen?.repositoryId ?? null, source: source ?? null }
+    // A group's base per repository (an Intent's reservation commit) is frozen in its manifest.
+    const frozenBase = frozen?.baseSha ?? (manifest && !row.repository_id && manifest.repositories.length === 1 ? manifest.repositories[0]!.baseSha : null) ?? null
+    return { c, row, repoDir: frozen?.sourcePath ?? c.project.path, repositoryId: frozen?.repositoryId ?? null, source: source ?? null, frozenBaseSha: frozenBase }
   }
 
   router.get('/pr-deliveries/:prDeliveryId/changes', async (req: Request, res: Response) => {
     const scope = changesScope(req, res)
     if (!scope) return
     try {
-      const changes = await composeDeliveryChanges({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId })
+      const changes = await composeDeliveryChanges({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId, frozenBaseSha: scope.frozenBaseSha })
       res.json({ prDeliveryId: scope.row.id, repositoryId: scope.repositoryId, changes })
     } catch (err) {
       console.error('[rails-router] changes composition failed:', err)
@@ -152,7 +154,7 @@ export function registerRailReviewRoutes(router: Router): void {
     const filePath = req.query.path
     if (typeof filePath !== 'string' || !filePath || filePath.length > 1000 || filePath.includes('\0')) { res.status(400).json({ error: 'Invalid path' }); return }
     try {
-      const result = await composeFileDiff({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId, path: filePath, full: req.query.full === '1' })
+      const result = await composeFileDiff({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId, frozenBaseSha: scope.frozenBaseSha, path: filePath, full: req.query.full === '1' })
       if (!result.ok) { res.status(result.status).json({ error: result.error }); return }
       res.json({ prDeliveryId: scope.row.id, diff: result.diff })
     } catch (err) {

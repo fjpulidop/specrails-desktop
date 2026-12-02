@@ -17,6 +17,7 @@
   "error.self": "任务不能向自己的对话发送消息、停止或提问。",
   "hold.cards": "{{count}} 张卡片等待你的决定。",
   "hold.intent_needs_review": "Intent 的 worktree 已不存在；关闭它以保留分支和规格。",
+  "hold.intent_your_turn": "Intent 代理正在等待你的下一条消息。",
   "hold.limit_scheduled": "已因提供商的用量限额而停止；将于 {{at}} 自动继续。",
   "offer.abort": "停止当前回合",
   "offer.ci_not_now": "暂不",

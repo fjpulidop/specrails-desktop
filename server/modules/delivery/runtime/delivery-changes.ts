@@ -153,7 +153,7 @@ async function revParse(git: GitRun, cwd: string, ref: string): Promise<string |
 }
 
 export async function resolveChangeTarget(
-  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null },
+  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; frozenBaseSha?: string | null },
   git: GitRun = defaultGitRun,
 ): Promise<{ ok: true; target: ResolvedTarget; sources: ChangeSource[] } | { ok: false; reason: ChangesUnavailableReason; sources: ChangeSource[] }> {
   const { row, repoDir } = input
@@ -174,6 +174,13 @@ export async function resolveChangeTarget(
   for (const candidate of baseName ? [baseName, `refs/heads/${baseName}`, `origin/${baseName}`] : []) {
     baseSha = await revParse(git, repoDir, candidate)
     if (baseSha) break
+  }
+  // The commit the work started from, frozen at launch (an Intent's reservation commit): an
+  // adopted Intent worktree's first observed HEAD is the Intent's frozen work, not its base,
+  // so measuring from it would show only the last correction round.
+  if (!baseSha && input.frozenBaseSha && safeRef(input.frozenBaseSha)) {
+    baseSha = await revParse(git, repoDir, input.frozenBaseSha)
+    if (baseSha) baseLabel = input.frozenBaseSha.slice(0, 8)
   }
   if (!baseSha && unit?.initialSha && safeRef(unit.initialSha)) {
     baseSha = await revParse(git, repoDir, unit.initialSha)
@@ -380,7 +387,7 @@ export function collectAnnotations(row: Pick<RailPrDeliveryRow, 'settle_evidence
 // ─── Composition ────────────────────────────────────────────────────────────
 
 export async function composeDeliveryChanges(
-  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null },
+  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; frozenBaseSha?: string | null },
   git: GitRun = defaultGitRun,
 ): Promise<DeliveryChanges> {
   const annotations = collectAnnotations(input.row)
@@ -403,7 +410,7 @@ export type FileDiffResult =
   | { ok: false; status: 404 | 409 | 500; error: string }
 
 export async function composeFileDiff(
-  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; path: string; full?: boolean },
+  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; frozenBaseSha?: string | null; path: string; full?: boolean },
   git: GitRun = defaultGitRun,
 ): Promise<FileDiffResult> {
   const resolved = await resolveChangeTarget(input, git)

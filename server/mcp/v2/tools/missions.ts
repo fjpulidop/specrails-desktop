@@ -1330,7 +1330,7 @@ export const missionsTool = defineTool({
     },
     intent_start: {
       tier: 'ai-spawn', confirm: 'costly', oneOf: ['message', 'options.spec'], maxTokens: CONVERSE_TOKENS,
-      doc: 'Starts Intent (build in an isolated worktree, then hand off): message = the idea, or options.spec (start from that spec); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects; options.repositories = every repository the solution spans (one worktree each, one branch).',
+      doc: 'Starts Intent (Explore: the agent investigates and builds with you in isolated worktrees; Hand off = Delegate later): message = the idea, sent as your first message (the agent replies in the same call), or options.spec (start from that spec); title = the spec title and branch name (default: from the message); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects; options.repositories = every repository the solution spans (one worktree each, one branch).',
       preview: async (ctx, args) => {
         const row = args.ref ? null : ctx.v2.project(args)
         return { effect: ctx.v2.t('missions.preview.intent_start', { project: row?.slug ?? String(args.ref) }), refs: args.ref ? [String(args.ref)] : [], version: `i${shortHash({ r: args.ref ?? null, p: row?.id ?? null })}`, cost: { forecastUsd: null, runs: 1 } }
@@ -1365,6 +1365,21 @@ export const missionsTool = defineTool({
           return {}
         }, { waitMs: waitMsOf(args), queueId: null, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], waitsFor: () => Boolean(flow?.returnBriefing) })
         const target: IntentTarget = { row, flowId: flow.id, ref: intentRef(row, flow.id), flow }
+        // A free idea is the person's first message to the Intent agent: it starts the
+        // first turn (as typing it in the app would), not only the spec title and branch.
+        if (!flow.returnBriefing && !ticketId && str(args.message)) {
+          const sent = await sendMessage(ctx, { ref: missionRef(conversationId), message: args.message, options: { ...(options.waitMs !== undefined ? { waitMs: options.waitMs } : {}) } }, { skipSelf: true })
+          if (!isV2Result(sent)) return sent
+          const latest = record(record(await apiCall(ctx, 'GET', `${flowBase(row)}/${enc(flow.id)}`)).flow) as unknown as IntentSession
+          const { ref: _sentRef, accepted: _sentAccepted, queued: _sentQueued, ...sentData } = sent.data as Row
+          const current: IntentTarget = { ...target, flow: latest.id ? latest : flow }
+          return result({ ...intentView(current), turn: sentData }, {
+            summary: sent.summary, refs: { intent: current.ref, mission: missionRef(conversationId) },
+            // The Intent's own state (busy while the turn still runs), never the mission's.
+            state: intentState(ctx, current, (sentData as Row).status === 'working' || (sentData as Row).status === 'queued'),
+            untrusted: untrusted('/data/returnBriefing', '/data/turn/reply/text', '/data/turn/error'),
+          })
+        }
         if (!flow.returnBriefing) return intentResult(ctx, target, flow, 'missions.summary.intent_started')
         const turn = await turnResult(ctx, conversationId, missionRef(conversationId), response, settled, {
           keys: { replied: 'missions.summary.intent_replied', working: 'missions.summary.intent_working' }, vars: { ref: target.ref },
@@ -1398,10 +1413,17 @@ export const missionsTool = defineTool({
     intent_pause: { ...write, doc: 'Pauses (stops its dev servers, closes the agent session).', handler: simpleIntent('pause', 'missions.summary.intent_paused') },
     intent_resume: { ...spend, doc: 'Resumes a paused Intent (reopens its agent session).', preview: (ctx, args) => intentPreview(ctx, args, 'missions.preview.intent_resume', 'turn'), handler: simpleIntent('resume', 'missions.summary.intent_resumed') },
     intent_hand_off: {
-      ...spend, required: ['ref'], doc: 'Hands the worktree to a rail that derives the spec and delivers (Intent → Spec). Like the app\'s Hand off: options.rail (index or rail ref) defaults to the first free rail (a new one when none is free), the engine to the mission\'s (provider, model, effort override); options.loopId.',
+      ...spend, required: ['ref'], doc: 'Hand off (the app\'s Delegate step for built work): a rail turns what the Intent BUILT (its worktrees\' diff, every repository) into a spec, verifies, reviews and prepares one delivery (one PR per repository). Needs built changes: with an empty diff it is refused. Like the app\'s Hand off: options.rail (index or rail ref) defaults to the first free rail (a new one when none is free), the engine to the mission\'s (provider, model, effort override); options.loopId.',
       preview: async (ctx, args) => {
         const base = await intentPreview(ctx, args, 'missions.preview.intent_hand_off', 'launch')
         const target = await intentTarget(ctx, args)
+        // Nothing built yet: refuse before the confirmation, not after a failed run.
+        const built = record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/diff`).catch(() => null))
+        if (built.totals && record(built.totals).files === 0) {
+          throw new V2ToolError('conflict', 'Nothing to hand off yet: the Intent has not changed any file. Hand off turns what the Intent built into a spec and a delivery; ask the Intent agent to build the change first (specrails_missions send), then hand off.', {
+            next: [{ tool: 'specrails_missions', args: { action: 'send', ref: missionRef(target.flow.conversationId) }, why: 'Ask the Intent agent to build the change.' }],
+          })
+        }
         const rail = await handOffRail(ctx, target, optionsOf(args).rail, { create: false })
         return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}`, version: `i${shortHash({ v: base.version, rail: rail.index })}` }
       },

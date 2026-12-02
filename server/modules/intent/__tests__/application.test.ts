@@ -1302,6 +1302,29 @@ describe('an Intent across several repositories', () => {
     expect(repository.get(flow.id)!.state).toBe('handed_off')
   })
 
+  it('refuses a hand-off with nothing built, before anything is frozen or launched', async () => {
+    const reserve = reserveBy()
+    const { service, worktrees, rails } = setup({ repositories: project })
+    Object.assign(worktrees, { reserve, diff: vi.fn(async () => ({ branch: 'feat/7-idea', baseSha: BASE, headSha: HEAD, files: [], totals: { files: 0, additions: 0, deletions: 0 } })) })
+    const flow = await service.startFlow({ ...startInput, repositoryIds: ['api', 'tool'] })
+    await expect(service.handOffFlow({ flowId: flow.id, railIndex: 0 })).rejects.toMatchObject({ code: 'flow_nothing_to_hand_off' })
+    expect(worktrees.freeze).not.toHaveBeenCalled()
+    expect(rails.launch).not.toHaveBeenCalled()
+  })
+
+  it('summarizes every repository\'s diff, each file under its repository', async () => {
+    const reserve = reserveBy()
+    const diff = vi.fn(async ({ repositoryId }: { repositoryId?: string | null }) => ({ branch: 'feat/7-idea', baseSha: BASE, headSha: HEAD,
+      files: [{ path: 'a.ts', status: 'added' as const, additions: repositoryId ? 5 : 3, deletions: 0 }], totals: { files: 1, additions: repositoryId ? 5 : 3, deletions: 0 } }))
+    const { service, worktrees } = setup({ repositories: project })
+    Object.assign(worktrees, { reserve, diff })
+    const flow = await service.startFlow({ ...startInput, repositoryIds: ['api', 'tool'] })
+    const summary = await service.diffSummary(flow.id)
+    expect(summary.files.map((file) => [file.path, file.repository])).toEqual([['api/a.ts', 'api'], ['tool/a.ts', 'tool']])
+    expect(summary.totals).toEqual({ files: 2, additions: 8, deletions: 0 })
+    expect(summary.repositories?.map((repository) => [repository.name, repository.totals.additions])).toEqual([['api', 3], ['tool', 5]])
+  })
+
   it('discarding removes every repository\'s worktree', async () => {
     const reserve = reserveBy()
     const { service, worktrees } = setup({ repositories: project })

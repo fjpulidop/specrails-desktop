@@ -442,10 +442,13 @@ export function projectIntentState(session: IntentSession, refs: { intent: Ref; 
   if (legal(session, { type: 'close', now })) offers.push({ id: 'close', labelKey: 'missions.offer.intent_close', call: self('intent_close') })
   if (session.state === 'active' && facts.busy) offers.push({ id: 'interrupt', labelKey: 'missions.offer.intent_interrupt', call: { tool: TOOL, args: { action: 'send', ref: refs.mission, options: { deliveryMode: 'interrupt' } } }, needs: ['message'] })
   if (session.state === 'active' || session.state === 'paused') offers.push({ id: 'send', labelKey: facts.busy ? 'missions.offer.queue' : 'missions.offer.send', call: { tool: TOOL, args: { action: 'send', ref: refs.mission } }, needs: ['message'] })
-  const status = INTENT_STATUS[session.state] ?? 'waiting'
+  // An open Intent with no turn running waits for the person's next message: never "in progress".
+  const idle = session.state === 'active' && session.step === null && facts.busy === false
+  const status = idle ? 'waiting' : INTENT_STATUS[session.state] ?? 'waiting'
   const hold: HoldDraft | null = session.state === 'paused'
     ? { kind: 'paused', since: session.updatedAt }
-    : session.state === 'needs-review' ? { kind: 'question', reasonKey: 'missions.hold.intent_needs_review', since: session.updatedAt } : null
+    : session.state === 'needs-review' ? { kind: 'question', reasonKey: 'missions.hold.intent_needs_review', since: session.updatedAt }
+      : idle ? { kind: 'question', reasonKey: 'missions.hold.intent_your_turn', since: session.updatedAt } : null
   return {
     status,
     ...(session.step ? { phase: session.step } : session.state === 'active' && facts.busy ? { phase: 'turn' } : {}),
