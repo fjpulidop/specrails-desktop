@@ -974,7 +974,10 @@ export function addProject(
   const provider = project.provider ?? providers[0]
   // Low-level callers may register unavailable legacy roots. HTTP validates all
   // roots first; membership and project rows are still committed atomically here.
-  const roots = [inspectRepositoryPath({ path: project.path, name: project.name, workspacePaths: project.workspacePaths }, project.workspacePaths !== undefined), ...(project.repositories ?? []).map((input) => inspectRepositoryPath(input))]
+  // Several repositories: the primary is named after its own folder (as its siblings are), not
+  // after the project, so logs and repository lists say which repository is which.
+  const primaryName = project.repositories?.length ? path.basename(project.path) : project.name
+  const roots = [inspectRepositoryPath({ path: project.path, name: primaryName, workspacePaths: project.workspacePaths }, project.workspacePaths !== undefined), ...(project.repositories ?? []).map((input) => inspectRepositoryPath(input))]
   assertDistinctRepositories(roots)
   db.transaction(() => {
     db.prepare(`
