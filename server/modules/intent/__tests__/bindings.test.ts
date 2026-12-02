@@ -1036,3 +1036,18 @@ describe('Intent opening turn', () => {
     expect(FLOW_OPENING_TURN_TEXT).toContain('`specrails_missions` action `plan`')
   })
 })
+
+describe('intentFreezeCommitMessage', () => {
+  it('names the commit after the Intent\'s own OpenSpec change and keeps the spec in the body', async () => {
+    const { intentFreezeCommitMessage } = await import('../adapters/bindings')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'freeze-msg-'))
+    try {
+      fs.mkdirSync(path.join(dir, 'openspec', 'changes', 'add-export-panel'), { recursive: true })
+      const message = intentFreezeCommitMessage(dir, ['gone-change', 'add-export-panel'], 3, 'Goal: let admins export\nthe report', 'flow-1')
+      expect(message).toBe('feat: add export panel\n\nIntent: flow-1\nSpec #3: Goal: let admins export the report')
+      expect(intentFreezeCommitMessage(dir, [], 3, 'Goal: x', 'flow-1').split('\n')[0]).toBe('Intent #3: Goal: x')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

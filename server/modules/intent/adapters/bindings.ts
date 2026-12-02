@@ -514,7 +514,7 @@ export function createFlowWorktrees(
         const allowed = adoptedChange ? [...input.allowedChanges, adoptedChange] : input.allowedChanges
         // The launch adopts the worktree by its branch: commit on it, never on a detached HEAD.
         if (input.branch) await ensureIntentBranch(git, input.worktreePath, input.branch, input.flowId)
-        const commit = await commitWorktreeAndVerify(git, input.worktreePath, `Intent #${input.ticketId}: ${title}`, excludes, input.baseSha ?? undefined, { allowedActiveChanges: allowed })
+        const commit = await commitWorktreeAndVerify(git, input.worktreePath, intentFreezeCommitMessage(input.worktreePath, allowed, input.ticketId, title, input.flowId), excludes, input.baseSha ?? undefined, { allowedActiveChanges: allowed })
         if (!commit.clean) {
           throw new IntentConflictError('flow_freeze_failed', `The Intent worktree could not be committed: ${commit.error ?? commit.dirty.slice(0, 5).join(', ')}`, input.flowId)
         }
@@ -1205,4 +1205,18 @@ export async function ensureIntentBranch(git: GitRunner, worktreePath: string, b
   if (moved.code !== 0) refuse(`The Intent branch ${branch} moved while it was being reattached; hand off again`)
   const attached = await git.run(['symbolic-ref', 'HEAD', `refs/heads/${branch}`], worktreePath)
   if (attached.code !== 0) refuse(`HEAD could not be reattached to ${branch}; check out ${branch} and hand off again`)
+}
+
+const ONE_LINE = /[\p{Cc}\p{Zl}\p{Zp}]+/gu
+
+/**
+ * The Hand off commit: named after the Intent's own OpenSpec change in this
+ * worktree (what was built), not the spec's placeholder title, which is the
+ * start of the person's first message. The spec stays in the body.
+ */
+export function intentFreezeCommitMessage(worktreePath: string, changes: readonly string[], ticketId: number, title: string, flowId: string): string {
+  const change = changes.find((name) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && fs.existsSync(path.join(worktreePath, 'openspec', 'changes', name)))
+  const spec = title.replace(ONE_LINE, ' ').trim().slice(0, 300)
+  const subject = change ? `feat: ${change.replace(/[-_.]+/g, ' ')}`.slice(0, 72) : `Intent #${ticketId}: ${spec}`.slice(0, 72)
+  return `${subject}\n\nIntent: ${flowId.replace(ONE_LINE, ' ')}\nSpec #${ticketId}: ${spec}`
 }
