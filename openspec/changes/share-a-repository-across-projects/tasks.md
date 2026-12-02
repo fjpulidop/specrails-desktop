@@ -20,4 +20,4 @@
 ## 5. Verification
 
 - [x] 5.1 Unit tests (registry, migration, resolution; Core registry)
-- [ ] 5.2 Dev app: a second project on an already registered repository, with its own backlog
+- [x] 5.2 Dev app: a second project on an already registered repository, with its own backlog
