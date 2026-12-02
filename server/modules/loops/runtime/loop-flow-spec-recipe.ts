@@ -232,7 +232,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
     { id: FLOW_SCOPE_DECISION_END, type: 'end', position: { x: 1080, y: nodes.length * 140 }, data: { outcome: 'failure', reason: FLOW_SCOPE_DECISION_REASON } },
   )
   if (hostBlockers) {
-    const hostBlocked = (id: string, source: string) => ({ id, type: 'end' as const, position: { x: 1440, y: nodes.length * 140 }, data: { outcome: 'failure' as const, blockerFrom: source, reason: `Host blocker ({{outputs.${source}.blocker.kind}}): {{outputs.${source}.blocker.reason}} Required action: {{outputs.${source}.blocker.requiredAction}}` } })
+    const hostBlocked = (id: string, source: string) => ({ id, type: 'end' as const, position: { x: 1440, y: nodes.length * 140 }, data: { outcome: 'failure' as const, blockerFrom: source, reason: `Host blocker ({{outputs.${source}.blocker.kind}}): {{outputs.${source}.blocker.reason}}. Required action: {{outputs.${source}.blocker.requiredAction}}` } })
     nodes.push(hostBlocked('host-blocked', 'check'), hostBlocked('host-blocked-archive', 'verify'))
   }
   edges.unshift({ id: 'e-start', source: 'start', target: 'init' })

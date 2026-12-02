@@ -70,7 +70,7 @@ describe('host blockers', () => {
       expect(definition.nodes[id].params).toMatchObject({ commands: 'configured', additionalCommandsFrom: 'architect', setup: 'configured', hostBlockers: true })
       expect(definition.nodes[id].ends).toMatchObject({ blocked: id === 'verify' ? 'host-blocked' : 'host-blocked-archive' })
     }
-    expect(definition.nodes['host-blocked'].params).toMatchObject({ outcome: 'failure', blockerFrom: 'verify', reason: expect.stringContaining('Host blocker ({{outputs.verify.blocker.kind}}): {{outputs.verify.blocker.reason}} Required action: {{outputs.verify.blocker.requiredAction}}') })
+    expect(definition.nodes['host-blocked'].params).toMatchObject({ outcome: 'failure', blockerFrom: 'verify', reason: expect.stringContaining('Host blocker ({{outputs.verify.blocker.kind}}): {{outputs.verify.blocker.reason}}. Required action: {{outputs.verify.blocker.requiredAction}}') })
     expect(definition.nodes['host-blocked-archive'].params).toMatchObject({ blockerFrom: 'verify-archive' })
     expect(definition.nodes['fixer-blocked'].params).toMatchObject({ outcome: 'failure', blockerFrom: 'fixer', reason: expect.stringContaining('Fixer reported a host blocker ({{outputs.fixer.structured.blocker.kind}})') })
     expect(factoryLoopsForCapabilities(paired).find(loop => loop.id === 'factory:implement')!.graph.nodes.some(node => node.id === 'host-blocked')).toBe(true)
