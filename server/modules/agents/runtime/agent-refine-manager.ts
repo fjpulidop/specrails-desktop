@@ -72,6 +72,7 @@ export class AgentRefineManager {
   private _broadcast: (msg: WsMessage) => void
   private _db: DbInstance
   private _projectPath: string
+  private _projectSlug: string | undefined
   private _projectId: string | undefined
   private _adapter: ProviderAdapter
   private _activeProcesses = new Map<string, ChildProcess>()
@@ -100,7 +101,9 @@ export class AgentRefineManager {
     projectPath: string,
     projectId?: string,
     provider?: ProviderId,
+    projectSlug?: string,
   ) {
+    this._projectSlug = projectSlug
     this._broadcast = broadcast
     this._db = db
     this._projectPath = projectPath
@@ -299,7 +302,7 @@ export class AgentRefineManager {
     // stale repo copy the rails never see — and this path WRITES the refined
     // agent. Resolve through the gate so reads + writes hit the same tree the
     // rails consume. Legacy projects are byte-identical (root === project.path).
-    const exec = resolveProjectExecution({ path: this._projectPath })
+    const exec = resolveProjectExecution({ slug: this._projectSlug, path: this._projectPath })
     const root = exec.relocated && exec.workspaceDir ? exec.workspaceDir : this._projectPath
     return this._adapter.customRolePath?.(root, agentId)
       ?? path.join(root, this._adapter.projectDirName, 'agents', `${agentId}.md`)
@@ -376,7 +379,7 @@ export class AgentRefineManager {
     // stay here unchanged.
     // Relocate-artifacts gate: spawn from the workspace (with SPECRAILS_REPO_DIR)
     // when relocated, else cwd = project.path + empty env (byte-identical legacy).
-    const refineExec = resolveProjectExecution({ path: this._projectPath })
+    const refineExec = resolveProjectExecution({ slug: this._projectSlug, path: this._projectPath })
     const refineEnv = refineExec.relocated ? { ...process.env, ...refineExec.env } : process.env
     const run = await runAiCliInvocation({
       adapter: this._adapter,

@@ -21,6 +21,7 @@ export class TicketWatcher {
   private _watcher: FSWatcher | null = null
   private _debounceTimer: ReturnType<typeof setTimeout> | null = null
   private _projectPath: string
+  private _projectSlug: string | undefined
   private _projectId: string
   private _broadcast: (msg: WsMessage) => void
   private _lastRevision: number | null = null
@@ -30,8 +31,10 @@ export class TicketWatcher {
     projectPath: string,
     projectId: string,
     broadcast: (msg: WsMessage) => void,
+    projectSlug?: string,
   ) {
     this._projectPath = projectPath
+    this._projectSlug = projectSlug
     this._projectId = projectId
     this._broadcast = broadcast
   }
@@ -45,7 +48,7 @@ export class TicketWatcher {
 
     // Relocate-artifacts gate: watch the workspace ticket file when relocated,
     // else the repo-relative file (byte-identical for existing projects).
-    const filePath = resolveProjectTicketsPath({ path: this._projectPath })
+    const filePath = resolveProjectTicketsPath({ slug: this._projectSlug, path: this._projectPath })
 
     // Seed initial revision so we can detect external changes
     this._lastRevision = this._readRevision(filePath)

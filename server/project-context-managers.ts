@@ -75,7 +75,7 @@ export function createProjectAuthoringManagers(deps: {
     project.provider ?? 'claude',
     project.slug,
   )
-  const agentRefineManager = new AgentRefineManager(boundBroadcast, db, project.path, project.id, project.provider ?? 'claude')
+  const agentRefineManager = new AgentRefineManager(boundBroadcast, db, project.path, project.id, project.provider ?? 'claude', project.slug)
   // Retention prune: drop stale/abandoned refine sessions on project load.
   try { pruneStaleRefineSessions(db) } catch (err) {
     console.error('[project-registry] prune refine sessions failed:', err)
@@ -145,7 +145,7 @@ export function startProjectTicketWatcher(deps: {
   broadcast: (msg: WsMessage) => void
   jiraSyncManager: JiraSyncManager
 }): TicketWatcher {
-  const ticketWatcher = new TicketWatcher(deps.project.path, deps.project.id, deps.broadcast)
+  const ticketWatcher = new TicketWatcher(deps.project.path, deps.project.id, deps.broadcast, deps.project.slug)
   ticketWatcher.start()
   // Suppress the file-watcher echo for the Jira sync's own writes (the every-60s
   // poll would otherwise trigger a full-board refresh = flicker). Late-bound

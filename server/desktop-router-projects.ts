@@ -359,11 +359,11 @@ export function registerProjectRoutes(router: Router, deps: {
       res.status(201).json({ project: ctx.project, has_specrails: specrailsInstalled })
     } catch (err) {
       const message = (err as Error).message ?? ''
-      // SQLite UNIQUE constraint violation means path or slug already registered
+      // SQLite UNIQUE constraint violation: the slug is taken (several projects may share a path)
       if (err instanceof RepositoryValidationError) {
         res.status(err.status).json({ error: err.message, code: err.code, details: err.details })
       } else if (message.includes('UNIQUE')) {
-        res.status(409).json({ error: 'A project with this path is already registered' })
+        res.status(409).json({ error: 'A project with this name is already registered' })
       } else {
         console.error('[desktop] add project error:', err)
         res.status(500).json({ error: 'Failed to register project' })

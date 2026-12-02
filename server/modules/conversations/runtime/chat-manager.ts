@@ -461,7 +461,7 @@ export class ChatManager {
    */
   private _specrailsRoot(): string | undefined {
     if (!this._cwd) return undefined
-    const exec = resolveProjectExecution({ path: this._cwd })
+    const exec = resolveProjectExecution({ slug: this._projectSlug, path: this._cwd })
     return exec.relocated && exec.workspaceDir ? exec.workspaceDir : this._cwd
   }
 

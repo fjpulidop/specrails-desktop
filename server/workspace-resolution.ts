@@ -38,8 +38,9 @@ import { resolveTicketStoragePath } from './modules/specs/runtime/ticket-store'
 
 /** Minimal project shape this module needs (a subset of `ProjectRow`). */
 export interface ResolvableProject {
-  /** desktop.sqlite slug. Optional: only a fallback for the workspace symlink
-   *  when the registry entry (the authoritative slug) is somehow missing one. */
+  /** desktop.sqlite slug. Selects the project's own entry when several projects
+   *  share the repo; otherwise only a fallback for the workspace symlink when the
+   *  registry entry (the authoritative slug) is somehow missing one. */
   slug?: string
   /** The user's repo path — the canonical key into the registry. */
   path: string
@@ -111,7 +112,7 @@ export function resolveProjectExecution(
   const repoDir = project.path
   let art: ResolvedArtifacts
   try {
-    art = resolveArtifacts(project.path, { allocate: false }, home)
+    art = resolveArtifacts(project.path, { allocate: false, projectSlug: project.slug }, home)
   } catch {
     // A registry read failure must never break a spawn — fall back to legacy.
     return legacyExecution(repoDir)
@@ -230,6 +231,8 @@ export function resolveProjectTicketsPath(project: ResolvableProject, home?: str
  *  null when the project keeps (or will keep) its in-repo store. */
 function pendingWorkspaceTicketsPath(project: ResolvableProject, art: ResolvedArtifacts): string | null {
   if (art.isLegacy || !art.ticketsPath) return null
+  // A project sharing the repo never reads the repo's own in-repo store: that is the owner's.
+  if (art.shared) return art.ticketsPath
   // A repository with its own in-repo install (or an integration contract that
   // may name its store) keeps the in-repo store on purpose.
   if (fs.existsSync(path.join(project.path, '.specrails', 'specrails-version')) || fs.existsSync(path.join(project.path, '.specrails-version'))) return null

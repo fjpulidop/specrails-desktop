@@ -311,11 +311,13 @@ describe('desktop-router', () => {
       expect(res.body.project.name).toBe('Custom Name')
     })
 
-    it('returns 409 when path is already registered', async () => {
+    it('registers a second project on an already registered path, with its own slug', async () => {
       const { app } = createApp()
-      await request(app).post('/api/projects').send({ path: '/home/user/my-project' })
-      const res = await request(app).post('/api/projects').send({ path: '/home/user/my-project' })
-      expect(res.status).toBe(409)
+      const first = await request(app).post('/api/projects').send({ path: '/home/user/my-project' })
+      const res = await request(app).post('/api/projects').send({ path: '/home/user/my-project', name: 'Experiment' })
+      expect(res.status).toBe(201)
+      expect(res.body.project.slug).not.toBe(first.body.project.slug)
+      expect(res.body.project.path).toBe(first.body.project.path)
     })
 
     it('dedups the slug with a -N suffix for two same-basename repos (no false 409)', async () => {

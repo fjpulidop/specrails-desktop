@@ -730,3 +730,71 @@ describe('resolveArtifacts (read-side gate primitive)', () => {
     rmSync(repo, { recursive: true, force: true })
   })
 })
+
+describe('several projects on one repository', () => {
+  const repo = () => realpathSync(mkdtempSync(path.join(os.tmpdir(), 'shared-repo-')))
+
+  it('gives the second project its own entry and workspace; each resolves to its own', () => {
+    const r = repo()
+    const owner = mirrorProjectEntry({ repoPath: r, slug: 'ios-app', desktopProjectId: 'p1' }, home)
+    const shared = mirrorProjectEntry({ repoPath: r, slug: 'premium-markers', desktopProjectId: 'p2' }, home)
+    expect(shared.workspaceDir).toBe(workspaceLayout(home, 'premium-markers', canonicalizeRepoPath(r)).workspaceDir)
+    expect(shared.workspaceDir).not.toBe(owner.workspaceDir)
+    const reg = readRegistryOrEmpty(home)
+    expect(reg.projects[keyFor(r)]!.desktopProjectId).toBe('p1')
+    expect(reg.sharedProjects?.['premium-markers']?.desktopProjectId).toBe('p2')
+    expect(resolveArtifacts(r, { projectSlug: 'ios-app' }, home).ticketsPath).toBe(owner.ticketsPath)
+    const second = resolveArtifacts(r, { projectSlug: 'premium-markers' }, home)
+    expect(second.ticketsPath).toBe(shared.ticketsPath)
+    expect(second.shared).toBe(true)
+    // Re-mirroring either keeps them apart (no ownership flip).
+    mirrorProjectEntry({ repoPath: r, slug: 'ios-app', desktopProjectId: 'p1' }, home)
+    mirrorProjectEntry({ repoPath: r, slug: 'premium-markers', desktopProjectId: 'p2' }, home)
+    expect(readRegistryOrEmpty(home).projects[keyFor(r)]!.slug).toBe('ios-app')
+    rmSync(r, { recursive: true, force: true })
+  })
+
+  it('startup reconcile keeps the owner and the shared entries stable, in any order', () => {
+    const r = repo()
+    const projects = [
+      { repoPath: r, slug: 'ios-app', desktopProjectId: 'p1' },
+      { repoPath: r, slug: 'premium-markers', desktopProjectId: 'p2' },
+    ]
+    reconcileFromProjects(projects, home)
+    reconcileFromProjects([...projects].reverse(), home)
+    const reg = readRegistryOrEmpty(home)
+    expect(reg.projects[keyFor(r)]!.slug).toBe('ios-app')
+    expect(Object.keys(reg.sharedProjects ?? {})).toEqual(['premium-markers'])
+    rmSync(r, { recursive: true, force: true })
+  })
+
+  it('removing a shared project drops only its entry; removing the owner promotes a shared one', () => {
+    const r = repo()
+    mirrorProjectEntry({ repoPath: r, slug: 'ios-app', desktopProjectId: 'p1' }, home)
+    mirrorProjectEntry({ repoPath: r, slug: 'premium-markers', desktopProjectId: 'p2' }, home)
+    mirrorProjectEntry({ repoPath: r, slug: 'other-slice', desktopProjectId: 'p3' }, home)
+    removeRegistryEntry(r, home, 'other-slice')
+    let reg = readRegistryOrEmpty(home)
+    expect(reg.projects[keyFor(r)]!.slug).toBe('ios-app')
+    expect(Object.keys(reg.sharedProjects ?? {})).toEqual(['premium-markers'])
+    removeRegistryEntry(r, home, 'ios-app')
+    reg = readRegistryOrEmpty(home)
+    expect(reg.projects[keyFor(r)]!.slug).toBe('premium-markers')
+    expect(reg.projects[keyFor(r)]!.workspaceDir).toBe(workspaceLayout(home, 'premium-markers', canonicalizeRepoPath(r)).workspaceDir)
+    expect(reg.sharedProjects).toBeUndefined()
+    // The promoted project still resolves to its own workspace by its slug.
+    expect(resolveArtifacts(r, { projectSlug: 'premium-markers' }, home).entry?.slug).toBe('premium-markers')
+    rmSync(r, { recursive: true, force: true })
+  })
+
+  it('rolls a failed shared registration back to nothing', () => {
+    const r = repo()
+    mirrorProjectEntry({ repoPath: r, slug: 'ios-app', desktopProjectId: 'p1' }, home)
+    const mutation = mirrorProjectEntryWithPrevious({ repoPath: r, slug: 'premium-markers', desktopProjectId: 'p2' }, home)
+    expect(restoreRegistryEntry(r, mutation.previousEntry, mutation.entry, home)).toBe(true)
+    const reg = readRegistryOrEmpty(home)
+    expect(reg.sharedProjects?.['premium-markers']).toBeUndefined()
+    expect(reg.projects[keyFor(r)]!.slug).toBe('ios-app')
+    rmSync(r, { recursive: true, force: true })
+  })
+})

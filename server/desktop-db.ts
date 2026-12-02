@@ -865,9 +865,43 @@ function applyDesktopMigrations(db: DbInstance): void {
       if (!conversations.has('origin_client')) db.exec('ALTER TABLE agent_conversations ADD COLUMN origin_client TEXT;')
       if (!messages.has('surface')) db.exec("ALTER TABLE agent_messages ADD COLUMN surface TEXT CHECK (surface IS NULL OR surface = 'mcp');")
     },
+    // 43: one repository can belong to several projects (each with its own workspace and specs):
+    // `projects.path` is no longer UNIQUE. SQLite cannot drop a column constraint, so the table is
+    // rebuilt from its own current definition (every column added since migration 1 is kept);
+    // foreign keys are off while it runs (see below), so no child row cascades.
+    () => {
+      const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'projects'").get() as { sql: string } | undefined
+      if (!row || !/\bpath\s+TEXT\s+NOT\s+NULL\s+UNIQUE\b/i.test(row.sql)) return
+      const rebuilt = row.sql
+        .replace(/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?projects["`]?/i, 'CREATE TABLE projects_v43')
+        .replace(/\bpath(\s+)TEXT(\s+)NOT(\s+)NULL\s+UNIQUE\b/i, 'path$1TEXT$2NOT$3NULL')
+      const columns = (db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>).map((column) => `"${column.name}"`).join(', ')
+      db.exec(`
+        ${rebuilt};
+        INSERT INTO projects_v43 (${columns}) SELECT ${columns} FROM projects;
+        DROP TABLE projects;
+        ALTER TABLE projects_v43 RENAME TO projects;
+        CREATE INDEX IF NOT EXISTS idx_projects_slug ON projects(slug);
+        CREATE INDEX IF NOT EXISTS idx_projects_path ON projects(path);
+      `)
+    },
   ]
 
-  applyNumberedMigrations(db, migrations)
+  // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
+  // project's repositories and webhooks. The pragma cannot change inside a transaction, so it is
+  // switched off around the run and checked afterwards.
+  const rebuildPending = !(db.prepare('SELECT 1 FROM schema_migrations WHERE version = 43').get())
+  const foreignKeys = db.pragma('foreign_keys', { simple: true }) === 1
+  if (rebuildPending && foreignKeys) db.pragma('foreign_keys = OFF')
+  try {
+    applyNumberedMigrations(db, migrations)
+  } finally {
+    if (rebuildPending && foreignKeys) {
+      db.pragma('foreign_keys = ON')
+      const violations = db.pragma('foreign_key_check') as unknown[]
+      if (violations.length) console.warn(`[desktop-db] ${violations.length} foreign key violation(s) after the projects rebuild`)
+    }
+  }
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────

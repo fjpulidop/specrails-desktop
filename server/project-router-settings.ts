@@ -110,7 +110,7 @@ export function registerSettingsRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/context-budget', (req: Request, res: Response) => {
     const { project } = ctx(req)
     try {
-      const budget = getContextBudget(project.id, project.path)
+      const budget = getContextBudget(project.id, project.path, project.slug)
       res.json(budget)
     } catch (err) {
       console.error('[project-router] context-budget failed:', err)

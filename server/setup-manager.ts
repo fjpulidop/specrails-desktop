@@ -26,7 +26,7 @@ import { mirrorProjectEntry, resolveArtifacts, resolveHome } from './artifact-re
 import { installConfigPath, installConfigPathForProvider, type InstallConfigProject } from './install-config-path'
 import { getCoreRuntimeStatus } from './core-runtime'
 import { resolveBundledNodeExe } from './path-resolver'
-import { spawnBundledCoreInit, assembleProjectOffline } from './offline-assemble'
+import { spawnBundledCoreInit, assembleProjectOffline, projectSlugEnv } from './offline-assemble'
 import { FrameworkManager } from './framework-manager'
 import { resolveProjectExecution } from './workspace-resolution'
 import type { ProviderAdapter, SpawnAction, ProviderId } from './providers/types'
@@ -76,7 +76,7 @@ function buildCoreArgs(args: string[]): { bin: string; fullArgs: string[] } {
   return { bin, fullArgs }
 }
 
-function spawnCoreInit(args: string[], cwd: string): ChildProcess {
+function spawnCoreInit(args: string[], cwd: string, projectSlug?: string): ChildProcess {
   const { bin, fullArgs } = buildCoreArgs(['init', ...args])
   console.log(`[SetupManager] spawning core: ${bin} ${fullArgs.join(' ')} (cwd=${cwd}) (SPECRAILS_CORE_BIN=${process.env.SPECRAILS_CORE_BIN ?? '<unset>'})`)
   // M15: use the cross-spawn wrapper instead of `spawn(..., { shell: win32 })`.
@@ -92,7 +92,7 @@ function spawnCoreInit(args: string[], cwd: string): ChildProcess {
     // repo). The desktop manages the cwd (spawns rails with cwd=workspace), so
     // it MUST relocate to keep the user's imported repo pristine — independent of
     // whether the registry mirror already ran. See specrails-core init's gate.
-    env: { ...windowsSpawnEnv(), SPECRAILS_RELOCATE: '1' },
+    env: { ...windowsSpawnEnv(), SPECRAILS_RELOCATE: '1', ...projectSlugEnv(projectSlug) },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 }
@@ -1054,8 +1054,8 @@ export class SetupManager {
 
     // Bundled core (offline, node <cli> init) when available, else legacy npx.
     const child = useBundledCore
-      ? spawnBundledCoreInit(initArgs, projectPath)!
-      : spawnCoreInit(initArgs, projectPath)
+      ? spawnBundledCoreInit(initArgs, projectPath, this._projectSlugs.get(projectId))!
+      : spawnCoreInit(initArgs, projectPath, this._projectSlugs.get(projectId))
 
     this._installProcesses.set(projectId, child)
     this._installLogBuffer.set(projectId, diagHeader)
@@ -1204,7 +1204,7 @@ export class SetupManager {
 
     // Resolve the relocated artifact workspace before touching any provider
     // directories. The imported source repo must remain pristine.
-    const enrichSlug = resolveArtifacts(projectPath).entry?.slug
+    const enrichSlug = resolveArtifacts(projectPath, { projectSlug: this._projectSlugs.get(projectId) }).entry?.slug
     if (enrichSlug) this._projectSlugs.set(projectId, enrichSlug)
     const enrichRoot = this._artifactRoot(projectId, projectPath)
 

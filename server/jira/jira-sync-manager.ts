@@ -117,6 +117,8 @@ export interface JiraSyncManagerOpts {
   db: DbInstance
   projectId: string
   projectPath: string
+  /** The project's slug (its own workspace when several projects share the repo). */
+  projectSlug?: string
   broadcast: (msg: WsMessage) => void
   /** Injectable fetch for tests. */
   fetchImpl?: FetchImpl
@@ -136,6 +138,7 @@ export class JiraSyncManager {
   private db: DbInstance
   private projectId: string
   private projectPath: string
+  private projectSlug: string | undefined
   private broadcast: (msg: WsMessage) => void
   private fetchImpl?: FetchImpl
   private notifyLocalWriteCb?: (revision: number) => void
@@ -150,6 +153,7 @@ export class JiraSyncManager {
     this.db = opts.db
     this.projectId = opts.projectId
     this.projectPath = opts.projectPath
+    this.projectSlug = opts.projectSlug
     this.broadcast = opts.broadcast
     this.fetchImpl = opts.fetchImpl
     this.notifyLocalWriteCb = opts.notifyLocalWrite
@@ -164,7 +168,7 @@ export class JiraSyncManager {
    * funnels through here.
    */
   private _artifactRoot(): string {
-    const exec = resolveProjectExecution({ path: this.projectPath })
+    const exec = resolveProjectExecution({ slug: this.projectSlug, path: this.projectPath })
     return exec.relocated && exec.workspaceDir ? exec.workspaceDir : this.projectPath
   }
 

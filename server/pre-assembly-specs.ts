@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore } from './modules/specs/runtime/ticket-store'
+import { resolveArtifacts } from './artifact-registry'
 import { isWorkspacePopulated, resolveProjectExecution } from './workspace-resolution'
 
 /**
@@ -19,6 +20,8 @@ export function adoptPreAssemblySpecs(project: { slug: string; path: string }): 
   const legacyDir = path.join(project.path, '.specrails')
   const legacyStore = path.join(legacyDir, 'local-tickets.json')
   if (!fs.existsSync(legacyStore)) return 'none'
+  // A project sharing the repo never takes the repo's in-repo specs: they are the owner project's.
+  try { if (resolveArtifacts(project.path, { projectSlug: project.slug }).shared) return 'none' } catch { return 'none' }
   // A repository with its own in-repo install keeps using the legacy store on purpose.
   if (fs.existsSync(path.join(legacyDir, 'specrails-version')) || fs.existsSync(path.join(project.path, '.specrails-version'))) return 'none'
   const execution = resolveProjectExecution(project)

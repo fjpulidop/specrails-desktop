@@ -1790,7 +1790,10 @@ In this order, and stop as soon as you know:
 2. **What Specrails knows.** \`specrails_projects(list)\` and
    \`repositories\` (paths and names), \`resolve\` for a path. Prefer an existing
    project that already has these repositories: extend it or tell the person to
-   pin it, never create a duplicate.
+   pin it. When the person wants a project of its own anyway (its own backlog
+   for this work), \`create\` one with the same \`path\`: a repository can belong
+   to several projects; each keeps its own specs, runs and settings and only
+   the code checkout is shared. Say so in one line.
 3. **GitHub.** \`specrails_projects(action:'github_search', query)\`. While the
    turn says \`Public GitHub repos: off\` it only covers the person's account and
    organizations; do not propose anyone else's public repository.
