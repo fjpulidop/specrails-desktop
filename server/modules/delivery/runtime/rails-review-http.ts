@@ -12,7 +12,7 @@ import { refreshPrCiOffer } from './pr-ci/pr-ci-projection'
 import { getLoopRun } from '../../loops/runtime/loop-runs-store'
 import { resolveProjectExecution } from '../../../workspace-resolution'
 import { getActivePrDeliveryByRail, appendPrDeliverySafetyArchive, getPrDelivery, toPrDecisionCardEnvelope, toPrDeliverySnapshot, toRailPrStateMessage, transitionDecision, updatePrDeliverySettleEvidence } from './rail-pr-store'
-import { composeReviewPacket } from './review-packet'
+import { composeReviewPacket, measureDeliveryChanges, type MeasuredDeliveryChanges } from './review-packet'
 import { composeDeliveryChanges, composeFileDiff } from './delivery-changes'
 import { readSettleEvidence, groupSettleEvidence, healRuntimeEvidence, coreAnnouncesReviewBrief } from './delivery-evidence'
 import { probeDefinitionRuns } from '../../loops/runtime/loop-definition-recovery'
@@ -43,6 +43,34 @@ function recentlyHealed(key: string, now = Date.now()): boolean {
 function rememberHeal(key: string, now = Date.now()): void {
   healedAt.set(key, now)
   if (healedAt.size > 500) for (const [k, at] of healedAt) if (now - at >= HEAL_MEMO_MS || healedAt.size > 500) healedAt.delete(k)
+}
+
+type DeliveryRow = NonNullable<ReturnType<typeof getPrDelivery>>
+
+/**
+ * A repository group's delivered branches measured against each repository's
+ * frozen base (an Intent's reservation commit), so the packet's proof speaks for
+ * everything the pull requests carry. null when any repository cannot be read:
+ * the packet then falls back to the runs' own churn.
+ */
+async function measureGroupChanges(c: ProjectContext, parent: DeliveryRow, row: DeliveryRow, manifest: NonNullable<ReturnType<typeof readExecutionManifest>>, repositoryId: string | null): Promise<MeasuredDeliveryChanges | null> {
+  try {
+    const children = listRepositoryDeliveries(c.db, parent.id)
+    const repositories = manifest.repositories.filter((repository) => !repositoryId || repository.repositoryId === repositoryId)
+    if (!repositories.length) return null
+    const listings: Array<{ name: string; files: Array<{ path: string; additions: number | null; deletions: number | null }> }> = []
+    for (const repository of repositories) {
+      const target = repositoryId ? row : children.find((child) => child.repository_id === repository.repositoryId) ?? (manifest.repositories.length === 1 ? row : undefined)
+      if (!target) return null
+      const changes = await composeDeliveryChanges({ row: target, repoDir: repository.sourcePath, repositoryId: repository.repositoryId, frozenBaseSha: repository.baseSha })
+      if (!changes.available || changes.truncated) return null
+      listings.push({ name: repository.name, files: changes.files })
+    }
+    return measureDeliveryChanges(listings)
+  } catch (err) {
+    console.warn('[rails-router] packet change measurement skipped:', err instanceof Error ? err.message : String(err))
+    return null
+  }
 }
 
 export function registerRailReviewRoutes(router: Router): void {
@@ -97,7 +125,8 @@ export function registerRailReviewRoutes(router: Router): void {
         if (grouped) row = { ...row, settle_evidence: JSON.stringify(grouped) }
       }
       const repositoryNames = manifest ? Object.fromEntries(manifest.repositories.map((repository) => [repository.repositoryId, repository.name])) : undefined
-      const packet = composeReviewPacket({ db: c.db, row, flowSettlement: c.flow?.settlementForDelivery(row.id) ?? null, ...(repositoryNames ? { repositoryNames } : {}), ...(frozenRepository ? { repositoryId: frozenRepository.repositoryId, includeLegacyProvenance: frozenRepository.repositoryId === manifest?.primaryRepositoryId } : {}) })
+      const measured = manifest ? await measureGroupChanges(c, parent, row, manifest, frozenRepository?.repositoryId ?? null) : null
+      const packet = composeReviewPacket({ db: c.db, row, ...(measured ? { measured } : {}), flowSettlement: c.flow?.settlementForDelivery(row.id) ?? null, ...(repositoryNames ? { repositoryNames } : {}), ...(frozenRepository ? { repositoryId: frozenRepository.repositoryId, includeLegacyProvenance: frozenRepository.repositoryId === manifest?.primaryRepositoryId } : {}) })
       // Capability probes are read-only and offline; a failure degrades to the
       // confirm-gated local path rather than blocking the packet.
       const acceptCapability = await resolveAcceptCapability({ repoDir: frozenRepository?.sourcePath ?? c.project.path, exec: defaultExec })

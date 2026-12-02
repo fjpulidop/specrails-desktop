@@ -7,6 +7,7 @@ import {
   DRIFT_REVISION_COUNT,
   HUMAN_REVIEW_BAND,
   composeReviewPacket,
+  measureDeliveryChanges,
   computeDriftNudges,
   packetHasUnsourcedNumericClaim,
   selectVariant,
@@ -192,6 +193,24 @@ describe('composeReviewPacket — proof tiers', () => {
     expect(byTier('ai-reported')).toContain('proof.verificationPassed')
     expect(byTier('reviewer-score')).toContain('proof.reviewerScore')
     expect(byTier('reviewer-score')).toContain('proof.reviewerAspect')
+  })
+
+  it('counts the delivered branches of every repository over the runs\' own churn', () => {
+    // The run only touched the last correction; the Intent built the rest before Hand off.
+    churn([{ path: 'src/controller.ts' }])
+    delivery()
+    const measured = measureDeliveryChanges([
+      { name: 'web', files: [{ path: 'src/panel.tsx', additions: 40, deletions: 2 }, { path: 'scripts/check.sh', additions: 5, deletions: 0 }] },
+      { name: 'api', files: [{ path: 'src/controller.ts', additions: 30, deletions: 1 }, { path: 'tests/controller.test.ts', additions: 50, deletions: 0 }, { path: 'tests/service.test.ts', additions: 20, deletions: 0 }] },
+    ])
+    expect(measured).toEqual({ files: 5, added: 145, removed: 3, testFiles: ['api/tests/controller.test.ts', 'api/tests/service.test.ts'] })
+    const packet = composeReviewPacket({ db, row: getPrDelivery(db, 'del-1')!, measured })
+    expect(packet.proof).toContainEqual({ tier: 'app-verified', code: 'proof.filesChanged', values: { files: 5, added: 145, removed: 3 } })
+    expect(packet.proof).toContainEqual({ tier: 'app-verified', code: 'proof.testFilesChanged', values: { count: 2 } })
+  })
+
+  it('names files without a repository prefix for a single repository', () => {
+    expect(measureDeliveryChanges([{ name: 'api', files: [{ path: 'a.test.ts', additions: 1, deletions: null }] }]).testFiles).toEqual(['a.test.ts'])
   })
 
   it('states the honest negative when no test file changed', () => {
