@@ -60,15 +60,16 @@ function delivery(branch: string, sha: string, worktreeIds: string[] = []) {
   })
   return row
 }
-function deps(gitRunner = realGit): PrDecisionDeps {
+function deps(gitRunner = realGit, extra: Partial<PrDecisionDeps> = {}): PrDecisionDeps {
   return {
+    ...extra,
     db, project: { id: 'local-project', slug: 'local-project', path: repo }, git: gitRunner,
     exec: { run: vi.fn().mockRejectedValue(new Error('Local integration must never call GitHub')) },
     broadcast: vi.fn(), ticketFile: path.join(root, 'tickets.json'), assemblyRoot: path.join(root, 'assembly'),
   }
 }
-function integrate(id: string, gitRunner = realGit) {
-  return executePrDecision(deps(gitRunner), { prDeliveryId: id, action: 'merge-local', expectedDecision: 'on_review' })
+function integrate(id: string, gitRunner = realGit, extra: Partial<PrDecisionDeps> = {}) {
+  return executePrDecision(deps(gitRunner, extra), { prDeliveryId: id, action: 'merge-local', expectedDecision: 'on_review' })
 }
 
 beforeEach(() => {
@@ -325,6 +326,63 @@ describe('real Git local delivery acceptance', () => {
     expect((await integrate(row.id)).status).toBe(200)
     expect(git(['branch', '--show-current'])).toBe('external-branch')
     expect(git(['show', 'main:implemented.txt'])).toBe('implemented')
+  })
+})
+
+describe('real Git local delivery push to origin', () => {
+  function withOrigin(): string {
+    const origin = path.join(root, 'origin.git')
+    execFileSync('git', ['init', '--bare', '-q', '-b', 'main', origin], { env })
+    git(['remote', 'add', 'origin', origin])
+    git(['push', '-q', 'origin', 'main'])
+    return origin
+  }
+
+  it('pushes the integration branch to origin when the repository asks for it', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const row = delivery('feat/delivery', sha)
+    const pushAfterLocalMerge = vi.fn(() => true)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: true } })
+    expect(pushAfterLocalMerge).toHaveBeenCalledWith(null)
+    expect(git(['rev-parse', 'main'], origin)).toBe(git(['rev-parse', 'main']))
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'], origin)).toBe('')
+    expect(getPrDelivery(db, row.id)?.status_code).not.toBe('cleanup_incomplete')
+  })
+
+  it('leaves origin untouched when the repository does not ask for a push', async () => {
+    const origin = withOrigin()
+    const before = git(['rev-parse', 'main'], origin)
+    const sha = feature()
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => false })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged' } })
+    expect((result.body as { pushed?: boolean }).pushed).toBeFalsy()
+    expect(git(['rev-parse', 'main'], origin)).toBe(before)
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+  })
+
+  it('keeps the local integration and warns with the command when the push is rejected', async () => {
+    const origin = withOrigin()
+    // Someone else pushed to origin/main: a fast-forward push is rejected, never forced.
+    const other = path.join(root, 'other')
+    execFileSync('git', ['clone', '-q', origin, other], { env })
+    write('remote-only.txt', 'remote\n', other)
+    git(['add', 'remote-only.txt'], other)
+    git(['commit', '-q', '-m', 'remote work'], other)
+    git(['push', '-q', 'origin', 'main'], other)
+    const remoteHead = git(['rev-parse', 'main'], origin)
+    const sha = feature()
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: false } })
+    expect((result.body as { pushError?: string }).pushError).toMatch(/rejected|fetch first|non-fast-forward/)
+    // The warning reaches the delivery card with the command that finishes the job.
+    expect(getPrDelivery(db, row.id)?.cleanup_warnings).toContain('git push origin main')
+    expect(git(['rev-parse', 'main'], origin)).toBe(remoteHead)
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+    expect(getPrDelivery(db, row.id)?.decision).toBe('merged')
   })
 })
 

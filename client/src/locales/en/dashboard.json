@@ -160,6 +160,8 @@
     "viewRunLog": "View run log for {{ref}}",
     "cleanupIncomplete_one": "Cleanup is incomplete ({{count}} warning)",
     "cleanupIncomplete_other": "Cleanup is incomplete ({{count}} warnings)",
+    "integrationNotices_one": "Integrated with {{count}} notice",
+    "integrationNotices_other": "Integrated with {{count}} notices",
     "cleanupIncompleteHint": "Local recovery data was preserved. Inspect these details before removing anything manually.",
     "copyCleanupDetails": "Copy recovery details",
     "unit": {

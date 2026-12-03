@@ -10,6 +10,8 @@ export interface PrDecisionDeps {
   /** Internal authority granted only by the group coordinator after parent admission. */
   repositoryChildOf?: string
   repositoryIntegrationBranch?: string
+  /** Whether "Integrate locally" pushes the integration branch of this repository (null: the project's primary) to origin. */
+  pushAfterLocalMerge?: (repositoryId: string | null) => boolean
   db: DbInstance
   project: { id: string; slug: string; path: string }
   git: GitRunner

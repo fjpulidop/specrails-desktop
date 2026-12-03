@@ -58,6 +58,26 @@ and startup recovery:
 Real-Git tests: [`runtime/local-stash.test.ts`](runtime/local-stash.test.ts). See the
 [safe PR guide](../../../docs/internals/safe-pr-review-flow.md).
 
+### Pushing the integration branch after `merge-local`
+
+A repository with `pushAfterLocalMerge` (`project_repositories.push_after_local_merge`,
+desktop migration 44; settings UI and MCP `specrails_projects repository_update`)
+pushes its integration branch after a successful `merge-local`:
+`git push --porcelain origin refs/heads/<b>:refs/heads/<b>` with
+`credential.interactive=never`, never forced. The local merge stands either way.
+A rejected push adds a cleanup warning naming the reason and
+`git push origin <b>`. It keeps status `merged`, because the delivery landed.
+The response carries `pushed` / `pushError`, and the card titles those warnings
+as notices, not as incomplete cleanup.
+`pushIntegrationBranch` lives in
+[`adapters/decisions/merge-local.ts`](adapters/decisions/merge-local.ts). The
+resolver is wired in [`runtime/rails-review-http.ts`](runtime/rails-review-http.ts).
+
+New worktrees start from `origin/<b>` unless the local `<b>` has commits origin
+lacks (integrated, not pushed): then from the local branch, with a notice, or a
+warning when it also lacks origin commits (`resolveWorktreeBaseRef`,
+[`server/integration-branch.ts`](../../integration-branch.ts)).
+
 ## Review WIP limit
 
 [`domain/review-wip.ts`](domain/review-wip.ts) is the pure rule. `countPendingReview` counts

@@ -338,6 +338,13 @@ export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailP
       onSafetyArchive: safetyArchiveRecorder(deps, row),
     }))
     await deleteOwnedBranchesIfUnchanged(deps, row, snap, cleanupWarnings)
+    const cleanupIncomplete = cleanupWarnings.length > 0
+
+    // The repository asks for its integration branch to reach origin as well, so a
+    // new mission or a collaborator starts from it. The local merge stands either
+    // way: a failed push is reported with the command to finish it, never forced.
+    const push = deps.pushAfterLocalMerge?.(row.repository_id ?? null) ? await pushIntegrationBranch(deps, integrationTarget) : null
+    if (push && !push.ok) cleanupWarnings.push(`Integrated locally, but pushing ${integrationTarget} to origin failed: ${push.detail}. Run \`git push origin ${integrationTarget}\` to publish it.`)
 
     const conflict = casTransitionWithTicketEffect(deps, row, 'merged', {
       // Local merge is both the human decision (admitted at the lease claim)
@@ -345,7 +352,7 @@ export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailP
       decidedAt: decisionInstant(row),
       mergedAt: new Date().toISOString(),
       deliveryOutcome: 'delivered',
-      statusCode: localChangesNeedAttention ? 'local_changes_attention' : cleanupWarnings.length > 0 ? 'cleanup_incomplete' : 'merged',
+      statusCode: localChangesNeedAttention ? 'local_changes_attention' : cleanupIncomplete ? 'cleanup_incomplete' : 'merged',
       cleanupWarnings,
     }, {
       deliveryId: row.id,
@@ -359,12 +366,30 @@ export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailP
     finalizeTransition(deps, row.id)
     await sweepMergedChainAncestors(deps, row)
     if (restoredStash?.state === 'needs_attention') handleConflictingRestore(deps, row, restoredStash, integrationTarget)
-    return { status: 200, body: { ok: true, decision: 'merged', merged: true, local: true, ...(restoredStash ? { localChanges: localChangesBody(restoredStash) } : {}) } }
+    return { status: 200, body: { ok: true, decision: 'merged', merged: true, local: true, ...(push ? { pushed: push.ok, ...(push.ok ? {} : { pushError: push.detail }) } : {}), ...(restoredStash ? { localChanges: localChangesBody(restoredStash) } : {}) } }
   } finally {
     // Runner exceptions (spawn failures/timeouts) must release the temporary
     // assembly as well. A failed non-force removal leaves a recorded archive.
     await removeAssembly()
   }
+}
+
+/**
+ * `git push origin <branch>` after a local merge: a fast-forward of the remote
+ * branch only (never forced), without credential prompts. The first line of
+ * Git's own message explains a failure (rejected because the remote moved,
+ * no remote, authentication).
+ */
+export async function pushIntegrationBranch(deps: Pick<PrDecisionDeps, 'git' | 'project'>, branch: string): Promise<{ ok: true } | { ok: false; detail: string }> {
+  const result = await deps.git.run(['-c', 'credential.interactive=never', 'push', '--porcelain', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], deps.project.path)
+  if (result.code === 0) return { ok: true }
+  // --porcelain prints the ref's own verdict on stdout ("!\t<src>:<dst>\t[rejected] (fetch first)"),
+  // which says why; stderr's "failed to push some refs" does not.
+  const refLine = result.stdout.split('\n').find((line) => line.startsWith('!\t'))
+  const refReason = refLine?.split('\t').slice(2).join(' ').trim()
+  const lines = `${result.stderr}\n${result.stdout}`.split('\n').map((line) => line.trim()).filter((line) => line && !/^(To |Done$)/.test(line))
+  const reason = refReason || (lines.find((line) => /fatal|denied|could not|rejected|error/i.test(line)) ?? lines[0] ?? `exit ${result.code}`)
+  return { ok: false, detail: reason.slice(0, 300) }
 }
 
 /**

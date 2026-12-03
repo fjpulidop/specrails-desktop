@@ -445,7 +445,7 @@ export function registerProjectRepositoryRoutes(router: Router, deps: {
     try {
       const body = req.body ?? {}
       const input: Partial<ProjectRepositoryInput> = {}
-      for (const key of ['path', 'name', 'integrationBranch', 'workspacePath', 'workspacePaths'] as const) if (Object.prototype.hasOwnProperty.call(body, key)) Object.assign(input, { [key]: body[key] })
+      for (const key of ['path', 'name', 'integrationBranch', 'pushAfterLocalMerge', 'workspacePath', 'workspacePaths'] as const) if (Object.prototype.hasOwnProperty.call(body, key)) Object.assign(input, { [key]: body[key] })
       if (input.path !== undefined) {
         const inspected = inspectRepositoryPath(input as ProjectRepositoryInput)
         if (!isPathSafe(inspected.path)) throw new RepositoryValidationError('Registering system directories is not allowed')

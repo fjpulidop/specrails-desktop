@@ -82,6 +82,8 @@
     "viewRunLog": "Voir le journal d’exécution de {{ref}}",
     "cleanupIncomplete_one": "Nettoyage incomplet ({{count}} avertissement)",
     "cleanupIncomplete_other": "Nettoyage incomplet ({{count}} avertissements)",
+    "integrationNotices_one": "Intégré avec {{count}} avertissement",
+    "integrationNotices_other": "Intégré avec {{count}} avertissements",
     "cleanupIncompleteHint": "Les données de récupération locales ont été conservées. Examinez ces détails avant toute suppression manuelle.",
     "copyCleanupDetails": "Copier les détails de récupération",
     "unit": {

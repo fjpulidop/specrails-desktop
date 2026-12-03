@@ -51,6 +51,14 @@ describe('PR delivery semantic derivation', () => {
     expect(result.localOnly).toBe(true)
   })
 
+  it('tells a landed delivery\'s notices (a failed push) apart from cleanup that did not finish', () => {
+    const base = { ticketIds: [1], prUrl: null, prState: 'local-only' as const, decision: 'merged' as const }
+    expect(derivePrDeliveryPresentation({ ...base, statusCode: 'merged', cleanupWarnings: ['push rejected'] }).cleanupIncomplete).toBe(false)
+    expect(derivePrDeliveryPresentation({ ...base, statusCode: 'cleanup_incomplete', cleanupWarnings: ['worktree retained'] }).cleanupIncomplete).toBe(true)
+    expect(derivePrDeliveryPresentation({ ...base, statusCode: 'local_changes_attention', cleanupWarnings: ['stash kept'] }).cleanupIncomplete).toBe(true)
+    expect(derivePrDeliveryPresentation({ ...base, statusCode: 'merged' }).cleanupIncomplete).toBe(false)
+  })
+
   it('derives no-change, partial counts, and retryable push independently', () => {
     const partial = derivePrDeliveryPresentation({
       decision: 'on_review', ticketIds: [1, 2], prUrl: null, prState: 'none',

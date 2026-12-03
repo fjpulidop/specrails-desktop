@@ -160,6 +160,8 @@
     "viewRunLog": "Ver el registro de ejecución de {{ref}}",
     "cleanupIncomplete_one": "La limpieza está incompleta ({{count}} aviso)",
     "cleanupIncomplete_other": "La limpieza está incompleta ({{count}} avisos)",
+    "integrationNotices_one": "Integrado con {{count}} aviso",
+    "integrationNotices_other": "Integrado con {{count}} avisos",
     "cleanupIncompleteHint": "Se han conservado datos de recuperación locales. Revisa estos detalles antes de eliminar nada manualmente.",
     "copyCleanupDetails": "Copiar detalles de recuperación",
     "unit": {

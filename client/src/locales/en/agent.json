@@ -428,6 +428,8 @@
     "retryPushNote": "Implementation succeeded and the changes are safe locally. Retry only the push.",
     "cleanupIncomplete_one": "Cleanup is incomplete ({{count}} warning)",
     "cleanupIncomplete_other": "Cleanup is incomplete ({{count}} warnings)",
+    "integrationNotices_one": "Integrated with {{count}} notice",
+    "integrationNotices_other": "Integrated with {{count}} notices",
     "implementationFailedNote": "The run stopped before it had anything to deliver. Open its log to see why.",
     "degraded": {
       "pushed": "The branch was pushed but the PR could not be created. Retry to finish.",
@@ -463,6 +465,8 @@
     "mergeLocalBlockedDirty": "Cannot integrate: local changes on {{base}} overlap the delivery. Commit or stash those changes, then retry.",
     "mergeLocalBlockedBranch": "Cannot integrate: your checkout is on {{current}}, not {{base}}. Check out {{base}}, then retry.",
     "mergedLocally": "Integrated into {{base}} locally",
+    "mergedLocallyPushed": "Integrated into {{base}} locally and pushed to origin",
+    "pushAfterMergeFailed": "Integrated into {{base}} locally, but the push to origin failed",
     "confirm": {
       "mergeLocalTitle": "Integrate locally?",
       "mergeLocalBody": "The delivered branches will be merged into {{base}} locally. Existing changes are preserved; overlapping edits may require resolution before integration.",

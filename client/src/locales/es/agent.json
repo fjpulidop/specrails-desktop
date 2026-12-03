@@ -428,6 +428,8 @@
     "retryPushNote": "La implementación terminó correctamente y los cambios están seguros en local. Reintenta solo el push.",
     "cleanupIncomplete_one": "La limpieza está incompleta ({{count}} aviso)",
     "cleanupIncomplete_other": "La limpieza está incompleta ({{count}} avisos)",
+    "integrationNotices_one": "Integrado con {{count}} aviso",
+    "integrationNotices_other": "Integrado con {{count}} avisos",
     "implementationFailedNote": "La ejecución se detuvo antes de tener nada que entregar. Abre su log para ver por qué.",
     "degraded": {
       "pushed": "La rama se subió pero no se pudo crear la PR. Reintenta para terminar.",
@@ -463,6 +465,8 @@
     "mergeLocalBlockedDirty": "No se puede integrar: los cambios locales en {{base}} se solapan con la entrega. Haz commit o stash de esos cambios y reintenta.",
     "mergeLocalBlockedBranch": "No se puede integrar: tu checkout está en {{current}}, no en {{base}}. Cambia a {{base}} y reintenta.",
     "mergedLocally": "Integrado en {{base}} en local",
+    "mergedLocallyPushed": "Integrado en {{base}} en local y subido a origin",
+    "pushAfterMergeFailed": "Integrado en {{base}} en local, pero el push a origin ha fallado",
     "confirm": {
       "mergeLocalTitle": "¿Integrar en local?",
       "mergeLocalBody": "Las ramas entregadas se fusionarán en {{base}} localmente. Se conservan los cambios existentes; si se solapan, puede ser necesario resolverlos antes de integrar.",

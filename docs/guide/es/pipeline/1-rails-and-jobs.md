@@ -101,6 +101,13 @@ Si algo parece ir mal:
 - Los archivos ignorados nunca se guardan en el stash: si alguno choca con la entrega, Specrails te pide que lo muevas antes.
 - Si la app se detiene entre guardar y restaurar, restaura tus cambios la próxima vez que se abra el proyecto (solo si sigue en la misma rama).
 
+## Trabajar con una rama de integración {#integration-branch}
+
+Cada repositorio puede tener una rama de integración, por ejemplo `staging` (**Ajustes del proyecto → General → Repositorios y carpetas**). Los nuevos rails y misiones parten de ella, e **Integrar en local** fusiona en ella.
+
+- **El trabajo nuevo parte de la versión más reciente.** Specrails hace primero `fetch` de `origin`. Si tu rama local tiene commits integrados que `origin` aún no tiene, el trabajo nuevo parte de tu rama local, así que incluye lo que integraste y todavía no subiste. Si cada lado tiene commits que el otro no tiene, parte de tu rama local y lo registra como aviso: haz `pull` para incluir los demás.
+- **Hacer push tras integrar en local** (en los ajustes del repositorio) hace que **Integrar en local** suba también la rama de integración a `origin`, para que otras personas y otros ordenadores partan de ella. El push nunca se fuerza: si `origin` ha avanzado, la integración se queda en este ordenador, y el aviso y la tarjeta dicen que el push falló, con el comando para terminarlo. Está desactivado por defecto. Desde un agente: `specrails_projects` `repository_update` con `options.pushAfterLocalMerge`.
+
 ## Previsión de tiempo y coste {#launch-forecast}
 
 Antes de pulsar Lanzar, un rail puede mostrar cuánto suelen tardar las ejecuciones como esta y, cuando tiene sentido, cuánto suelen costar, por ejemplo *Normalmente 6–9 min · $2–4 en ejecuciones como esta*.

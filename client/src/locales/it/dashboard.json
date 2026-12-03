@@ -82,6 +82,8 @@
     "viewRunLog": "Visualizza il log di esecuzione di {{ref}}",
     "cleanupIncomplete_one": "Pulizia incompleta ({{count}} avviso)",
     "cleanupIncomplete_other": "Pulizia incompleta ({{count}} avvisi)",
+    "integrationNotices_one": "Integrato con {{count}} avviso",
+    "integrationNotices_other": "Integrato con {{count}} avvisi",
     "cleanupIncompleteHint": "I dati di recupero locali sono stati conservati. Controlla questi dettagli prima di rimuovere qualcosa manualmente.",
     "copyCleanupDetails": "Copia dettagli di recupero",
     "unit": {

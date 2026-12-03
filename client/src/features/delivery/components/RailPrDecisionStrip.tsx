@@ -1079,7 +1079,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
           )}
           {presentation.cleanupWarnings.length > 0 && (
             <div className={recoveredInterruptedOperation || (!interruptedOperationDetail && decision.statusDetail) ? 'mt-1' : undefined}>
-              <p className="font-medium">{t('railPr.cleanupIncomplete', { count: presentation.cleanupWarnings.length })}</p>
+              <p className="font-medium">{t(presentation.cleanupIncomplete ? 'railPr.cleanupIncomplete' : 'railPr.integrationNotices', { count: presentation.cleanupWarnings.length })}</p>
               <ul className="mt-0.5 list-disc pl-4 text-muted-foreground">
                 {presentation.cleanupWarnings.map((warning, index) => <li key={`${index}-${warning}`}>{warning}</li>)}
               </ul>

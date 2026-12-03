@@ -38,6 +38,8 @@ An Intent can work in several repositories of the project. Each repository gets 
 
 ## Change or detach a repository
 
+New work in a repository starts from its integration branch as fetched from `origin`, or from the local branch when it holds integrated commits `origin` lacks. **Push after integrating locally** makes **Integrate locally** push that repository's integration branch to `origin` as well (never forced; a rejected push leaves the local integration in place and a warning on the delivery). See [Work on an integration branch](guide/en/pipeline/1-rails-and-jobs.md#integration-branch).
+
 Names and integration branches can be edited without moving a checkout. Changing a secondary folder path or detaching it is blocked while specs or active execution records still refer to that membership. Update those specs and resolve the pending work first. Detaching a member never deletes its local files.
 
 An unavailable folder remains visible with an error. Specrails does not redirect an explicit repository selection to the primary folder. Frozen execution records keep their original paths so that recovery and review cannot follow a later membership edit into a different checkout.

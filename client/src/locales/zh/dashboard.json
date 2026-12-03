@@ -82,6 +82,8 @@
     "viewRunLog": "查看 {{ref}} 的运行日志",
     "cleanupIncomplete_one": "清理未完成（{{count}} 条警告）",
     "cleanupIncomplete_other": "清理未完成（{{count}} 条警告）",
+    "integrationNotices_one": "已集成（{{count}} 条提示）",
+    "integrationNotices_other": "已集成（{{count}} 条提示）",
     "cleanupIncompleteHint": "本地恢复数据已保留。手动删除任何内容前，请先检查以下详情。",
     "copyCleanupDetails": "复制恢复详情",
     "unit": {

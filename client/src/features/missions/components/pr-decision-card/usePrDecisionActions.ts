@@ -144,7 +144,9 @@ export function usePrDecisionActions(args: {
         if (r.localChanges?.state === 'restored') toast.success(t('prCard.mergedLocallyRestored', { tickets }))
         else if (r.localChanges?.state === 'needs_attention') toast.warning(t('prCard.mergedLocallyStashConflict', { tickets }), { description: r.localChanges.stashName })
         else if (r.localChanges?.state === 'saved') toast.warning(t('prCard.mergedLocallyStashKept', { tickets }), { description: r.localChanges.stashName })
-        else toast.success(t('prCard.mergedLocally', { base: targetBase }))
+        else toast.success(t(r.pushed === true ? 'prCard.mergedLocallyPushed' : 'prCard.mergedLocally', { base: targetBase }))
+        // The repository asked to push after integrating; the local merge stands either way.
+        if (r.pushed === false) toast.warning(t('prCard.pushAfterMergeFailed', { base: targetBase }), { description: [r.pushError, `git push origin ${targetBase}`].filter(Boolean).join('\n') })
       }
       // Repo-mutating decisions (branch created/pushed, branches deleted,
       // local merge commit) → git-state surfaces refresh immediately.

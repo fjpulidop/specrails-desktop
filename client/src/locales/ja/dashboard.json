@@ -82,6 +82,8 @@
     "viewRunLog": "{{ref}} の実行ログを表示",
     "cleanupIncomplete_one": "クリーンアップが不完全です（警告 {{count}} 件）",
     "cleanupIncomplete_other": "クリーンアップが不完全です（警告 {{count}} 件）",
+    "integrationNotices_one": "統合済み（お知らせ {{count}} 件）",
+    "integrationNotices_other": "統合済み（お知らせ {{count}} 件）",
     "cleanupIncompleteHint": "ローカルの復旧データを保持しました。手動で削除する前に、以下の詳細を確認してください。",
     "copyCleanupDetails": "復旧情報をコピー",
     "unit": {

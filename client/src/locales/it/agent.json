@@ -429,6 +429,8 @@
     "retryPushNote": "L’implementazione è riuscita e le modifiche sono al sicuro in locale. Riprova solo il push.",
     "cleanupIncomplete_one": "Pulizia incompleta ({{count}} avviso)",
     "cleanupIncomplete_other": "Pulizia incompleta ({{count}} avvisi)",
+    "integrationNotices_one": "Integrato con {{count}} avviso",
+    "integrationNotices_other": "Integrato con {{count}} avvisi",
     "confirm": {
       "recoverAndRetryTitle": "Creare il commit e inviare il risultato preservato?",
       "recoverAndRetryBody": "Specrails userà esclusivamente il worktree isolato o il branch registrato compatibile con il fast-forward per {{branch}}. Se necessario, creerà un commit con i file consegnabili e invierà quel commit esatto solo se la PR è ancora aperta sui branch di origine e destinazione previsti. La cartella principale del progetto e le sue modifiche senza commit non verranno toccate.",
@@ -484,6 +486,8 @@
     "mergeLocalBlockedDirty": "Impossibile integrare: le modifiche locali su {{base}} si sovrappongono alla consegna. Esegui il commit o lo stash di queste modifiche e riprova.",
     "mergeLocalBlockedBranch": "Impossibile integrare: il tuo checkout è su {{current}}, non su {{base}}. Passa a {{base}} e riprova.",
     "mergedLocally": "Integrato in {{base}} in locale",
+    "mergedLocallyPushed": "Integrato in {{base}} in locale e inviato su origin",
+    "pushAfterMergeFailed": "Integrato in {{base}} in locale, ma il push su origin non è riuscito",
     "discardStackedNote": "I rail successivi di questa milestone sono stati costruiti su questa consegna. Scartarla mette in pausa la catena della milestone; i rail successivi conservano il loro lavoro.",
     "resumeFromStep": "Riprendi da {{step}}",
     "resumeFromStepHint": "Il passaggio {{step}} interrotto riparte dall'inizio; il lavoro già su disco viene conservato.",

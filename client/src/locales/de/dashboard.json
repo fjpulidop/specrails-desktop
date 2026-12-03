@@ -82,6 +82,8 @@
     "viewRunLog": "Ausführungsprotokoll für {{ref}} anzeigen",
     "cleanupIncomplete_one": "Bereinigung unvollständig ({{count}} Warnung)",
     "cleanupIncomplete_other": "Bereinigung unvollständig ({{count}} Warnungen)",
+    "integrationNotices_one": "Integriert mit {{count}} Hinweis",
+    "integrationNotices_other": "Integriert mit {{count}} Hinweisen",
     "cleanupIncompleteHint": "Lokale Wiederherstellungsdaten wurden beibehalten. Prüfe diese Details, bevor du etwas manuell entfernst.",
     "copyCleanupDetails": "Wiederherstellungsdetails kopieren",
     "unit": {

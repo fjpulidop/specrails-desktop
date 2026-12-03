@@ -835,6 +835,8 @@ export type AgentPrDecisionOutcome =
       verifiedSha: string | null
       remoteHeadSha: string | null
       pushed: boolean | null
+      /** "Integrate locally" with push on: why pushing the integration branch failed. */
+      pushError: string | null
       recoveryUnavailable: boolean
       /** "Integrate locally" saved the person's uncommitted work (absent otherwise). */
       localChanges: LocalChangesOutcome | null
@@ -890,6 +892,7 @@ export async function postRailPrDecision(
       verifiedSha: typeof data?.verifiedSha === 'string' ? data.verifiedSha : null,
       remoteHeadSha: typeof data?.remoteHeadSha === 'string' ? data.remoteHeadSha : null,
       pushed: typeof data?.pushed === 'boolean' ? data.pushed : null,
+      pushError: typeof data?.pushError === 'string' && data.pushError ? data.pushError : null,
       recoveryUnavailable: data?.recoveryUnavailable === true,
       localChanges: coerceLocalChanges(data?.localChanges),
       snapshot,

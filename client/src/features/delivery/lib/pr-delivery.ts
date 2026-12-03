@@ -337,6 +337,8 @@ export interface PrDeliveryPresentation {
   totalCount: number
   units: RailPrUnitOutcome[]
   cleanupWarnings: string[]
+  /** The warnings mean cleanup did not finish (false: the delivery landed and only reports notices, e.g. a failed push). */
+  cleanupIncomplete: boolean
   safetyArchives: string[]
   recoveryWorktreePaths: string[]
 }
@@ -453,6 +455,7 @@ export function derivePrDeliveryPresentation(input: PrDeliverySemanticInput): Pr
     totalCount: units.length > 0 ? units.length : input.ticketIds.length,
     units,
     cleanupWarnings: input.cleanupWarnings ?? [],
+    cleanupIncomplete: (input.cleanupWarnings?.length ?? 0) > 0 && !(input.decision === 'merged' && input.statusCode === 'merged'),
     safetyArchives: input.safetyArchives ?? [],
     recoveryWorktreePaths,
   }

@@ -429,6 +429,8 @@
     "retryPushNote": "Die Implementierung war erfolgreich und die Änderungen sind lokal sicher. Wiederhole nur den Push.",
     "cleanupIncomplete_one": "Bereinigung unvollständig ({{count}} Warnung)",
     "cleanupIncomplete_other": "Bereinigung unvollständig ({{count}} Warnungen)",
+    "integrationNotices_one": "Integriert mit {{count}} Hinweis",
+    "integrationNotices_other": "Integriert mit {{count}} Hinweisen",
     "confirm": {
       "recoverAndRetryTitle": "Das gesicherte Ergebnis committen und pushen?",
       "recoverAndRetryBody": "Specrails verwendet ausschließlich den isolierten Worktree oder den aufgezeichneten Fast-Forward-Branch für {{branch}}. Falls nötig, werden die lieferbaren Dateien committet. Anschließend wird nur dieser exakte Commit gepusht und auch nur dann, wenn der PR noch mit den erwarteten Quell- und Ziel-Branches geöffnet ist. Der Hauptordner deines Projekts und seine nicht committeten Änderungen bleiben unberührt.",
@@ -484,6 +486,8 @@
     "mergeLocalBlockedDirty": "Integration nicht möglich: Lokale Änderungen auf {{base}} überschneiden sich mit der Lieferung. Committe oder stashe diese Änderungen und versuche es erneut.",
     "mergeLocalBlockedBranch": "Integration nicht möglich: dein Checkout steht auf {{current}}, nicht auf {{base}}. Wechsle zu {{base}} und versuche es erneut.",
     "mergedLocally": "Lokal in {{base}} integriert",
+    "mergedLocallyPushed": "Lokal in {{base}} integriert und nach origin gepusht",
+    "pushAfterMergeFailed": "Lokal in {{base}} integriert, aber der Push nach origin ist fehlgeschlagen",
     "discardStackedNote": "Spätere Rails dieses Meilensteins bauen auf dieser Lieferung auf. Sie zu verwerfen pausiert die Meilenstein-Kette; die späteren Rails behalten ihre Arbeit.",
     "resumeFromStep": "Ab {{step}} fortsetzen",
     "resumeFromStepHint": "Der unterbrochene Schritt {{step}} läuft erneut von vorn; die bereits gespeicherte Arbeit bleibt erhalten.",

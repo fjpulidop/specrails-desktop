@@ -167,7 +167,7 @@ Projects and setup: list, select the session default, add or clone, provision, r
 | `abort_install` | write | — |  |
 | `repositories` | read | — |  |
 | `repository_add` | write | — | Requires `path`. path, name; options: integrationBranch, workspacePaths[] (inside the repository; null resets). |
-| `repository_update` | write | — | Requires `repository`. path, name; options: integrationBranch (null clears), workspacePaths[]. |
+| `repository_update` | write | — | Requires `repository`. path, name; options: integrationBranch (null clears), pushAfterLocalMerge (true: Integrate locally then pushes the integration branch to origin; never forced), workspacePaths[]. |
 | `repository_remove` | destructive | irreversible | Requires `repository`. |
 | `unregister` | destructive | irreversible | Requires `project`. |
 | `sample_create` | write | — | path (exact folder) or options.parentDir; options.sampleId; the spec language follows lang. Creates no AI work. |

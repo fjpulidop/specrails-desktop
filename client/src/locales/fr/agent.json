@@ -429,6 +429,8 @@
     "retryPushNote": "L’implémentation a réussi et les modifications sont en sécurité localement. Réessayez uniquement le push.",
     "cleanupIncomplete_one": "Nettoyage incomplet ({{count}} avertissement)",
     "cleanupIncomplete_other": "Nettoyage incomplet ({{count}} avertissements)",
+    "integrationNotices_one": "Intégré avec {{count}} avertissement",
+    "integrationNotices_other": "Intégré avec {{count}} avertissements",
     "confirm": {
       "recoverAndRetryTitle": "Créer le commit et envoyer le résultat préservé ?",
       "recoverAndRetryBody": "Specrails utilisera uniquement le worktree isolé ou la branche enregistrée compatible avec une avance rapide pour {{branch}}. Si nécessaire, il créera un commit avec les fichiers livrables, puis enverra ce commit exact uniquement si la PR est toujours ouverte sur les branches source et cible attendues. Le dossier principal de votre projet et ses modifications non validées resteront intacts.",
@@ -484,6 +486,8 @@
     "mergeLocalBlockedDirty": "Intégration impossible : les modifications locales sur {{base}} chevauchent la livraison. Commitez ou remisez ces modifications, puis réessayez.",
     "mergeLocalBlockedBranch": "Impossible d'intégrer : votre checkout est sur {{current}}, pas sur {{base}}. Passez sur {{base}}, puis réessayez.",
     "mergedLocally": "Intégré dans {{base}} en local",
+    "mergedLocallyPushed": "Intégré dans {{base}} en local et poussé vers origin",
+    "pushAfterMergeFailed": "Intégré dans {{base}} en local, mais le push vers origin a échoué",
     "discardStackedNote": "Les rails suivants de ce jalon ont été construits sur cette livraison. L'abandonner met la chaîne du jalon en pause ; les rails suivants conservent leur travail.",
     "resumeFromStep": "Reprendre depuis {{step}}",
     "resumeFromStepHint": "L'étape {{step}} interrompue est relancée depuis son début ; le travail déjà sur le disque est conservé.",

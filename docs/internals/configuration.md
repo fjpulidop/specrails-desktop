@@ -511,6 +511,13 @@ a crash, or a PID now used by an unrelated process, does not block startup.
 `~/.specrails-dev` that can run next to the installed app. A bare `tauri dev`
 (without the launcher) also falls back to `~/.specrails-dev`.
 
+`npm run dev:desktop -- --core [dir]` runs a local specrails-core checkout instead
+of the installed or bundled Core: the launcher sets `SPECRAILS_CORE_RUNTIME_PATH`
+to `<dir>/dist/agent-runtime/index.js`. Without a folder it uses the sibling
+`../specrails-core`, also from a linked worktree (`.worktrees/<name>`) of the main
+checkout. It refuses to start when the checkout is missing or not built; rebuild
+Core (`npm run build` there) and restart the app to pick up Core changes.
+
 Neither app moves to another port by itself: the host profile
 (`src-tauri/src/host_profile.rs`) uses the configured port and reports a conflict
 if it is taken. Every per-user

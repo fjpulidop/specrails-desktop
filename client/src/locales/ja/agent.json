@@ -429,6 +429,8 @@
     "retryPushNote": "実装は成功し、変更はローカルに安全に保存されています。プッシュのみ再試行してください。",
     "cleanupIncomplete_one": "クリーンアップが不完全です（警告 {{count}} 件）",
     "cleanupIncomplete_other": "クリーンアップが不完全です（警告 {{count}} 件）",
+    "integrationNotices_one": "統合済み（お知らせ {{count}} 件）",
+    "integrationNotices_other": "統合済み（お知らせ {{count}} 件）",
     "confirm": {
       "recoverAndRetryTitle": "保存された結果をコミットして push しますか？",
       "recoverAndRetryBody": "Specrails は {{branch}} 用の隔離 worktree または記録済みの fast-forward 可能なブランチだけを使用します。必要に応じて配信対象ファイルをコミットし、PR が想定された head/base のまま開いている場合に限り、その正確なコミットだけを push します。メインのプロジェクトフォルダーと未コミットの変更には一切触れません。",
@@ -484,6 +486,8 @@
     "mergeLocalBlockedDirty": "統合できません：{{base}} のローカル変更が実装と重なっています。該当する変更をコミットまたはスタッシュしてから再試行してください。",
     "mergeLocalBlockedBranch": "統合できません：チェックアウトは {{current}} で、{{base}} ではありません。{{base}} に切り替えて再試行してください。",
     "mergedLocally": "ローカルで {{base}} に統合しました",
+    "mergedLocallyPushed": "ローカルで {{base}} に統合し、origin にプッシュしました",
+    "pushAfterMergeFailed": "ローカルで {{base}} に統合しましたが、origin へのプッシュに失敗しました",
     "discardStackedNote": "このマイルストーンの後続レールはこの納品を基に構築されています。破棄するとマイルストーンのチェーンが一時停止します。後続レールの作業は保持されます。",
     "resumeFromStep": "{{step}} から再開",
     "resumeFromStepHint": "中断された {{step}} ステップを最初から再実行します。ディスク上の作業内容は保持されます。",

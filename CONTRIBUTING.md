@@ -69,7 +69,8 @@ identifier, DEV icon and ports (server 4300, client 4301; override them with
 your projects from `~/.specrails`, so quit the installed Specrails first: only one
 server may use that data. To keep the installed app open, use
 `npm run dev:desktop -- --isolated`, which starts an empty environment in
-`~/.specrails-dev`. See
+`~/.specrails-dev`. Add `--core` to run your local `../specrails-core` build
+(or `--core <path>` for another checkout) instead of the bundled Core. See
 [configuration](docs/internals/configuration.md#development-build-next-to-the-installed-app).
 
 ## Running Tests
