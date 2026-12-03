@@ -1,5 +1,30 @@
 # Changelog
 
+## [3.8.0](https://github.com/fjpulidop/specrails-desktop/compare/v3.7.2...v3.8.0) (2026-12-03)
+
+
+### Features
+
+* **intent:** leave verification to CI when a check cannot run on this machine ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **intent:** one Intent across several repositories, with a launch order and linked pull requests ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **mcp:** drive workspace plans and multi-repository Intents entirely through the Specrails MCP ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **missions:** mission agent settings for your instructions, public GitHub repositories and the clone folder ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **missions:** set up projects and repositories from a mission ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **missions:** the mission plan follows the agent's own task list live, in Claude and Codex ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **projects:** several projects can share one repository ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+
+
+### Bug Fixes
+
+* **core:** bundle Core 6.13.0 for the next release ([#910](https://github.com/fjpulidop/specrails-desktop/issues/910)) ([f9c0e30](https://github.com/fjpulidop/specrails-desktop/commit/f9c0e3022a8fdfbea1a4b181bb418ef1d1518c8a))
+* **delivery:** archive every repository's OpenSpec change, and keep a group's merge order ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **i18n:** European Portuguese throughout the app, the MCP and the guide ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **intent:** refuse a Hand off while nothing is built, and name the Hand off commit after its OpenSpec change ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **intent:** stop an Intent to Spec run that cannot verify with the action to take ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **mcp:** clearer flow, safer previews and every repository in diffs ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+* **mobile:** set up Tapflow and run iOS/Android apps on a new Mac ([#907](https://github.com/fjpulidop/specrails-desktop/issues/907)) ([44129e1](https://github.com/fjpulidop/specrails-desktop/commit/44129e1e1c5c9c4c163472e7ba56fc8624c5757f))
+* **review:** measure every repository's changes from the Intent's base, and warn about failed dependency installs ([a850ce5](https://github.com/fjpulidop/specrails-desktop/commit/a850ce5328af3f19794044edba024ca3871b8678))
+
 ## [3.7.2](https://github.com/fjpulidop/specrails-desktop/compare/v3.7.1...v3.7.2) (2026-11-29)
 
 
