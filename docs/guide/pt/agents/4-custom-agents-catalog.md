@@ -4,10 +4,10 @@ Os perfis decidem *que agentes correm e com que modelos*. Mas de onde vêm os pr
 
 Abra **Agentes → Catálogo** em qualquer projeto. É um visualizador apenas de leitura de todos os agentes disponíveis para esse projeto, em dois grupos:
 
-- **Agentes upstream** — os papéis que o motor Core define em tempo de execução: o trio de base (`sr-architect`, `sr-developer`, `sr-reviewer`). Não são ficheiros do seu repositório; o catálogo mostra a definição em vigor de cada papel apenas em leitura, e edita-a em **Configurações → Motor de agentes**.
-- **Agentes personalizados** — agentes que adicionou você mesmo, com o nome `custom-*`.
+- **Agentes upstream** — os papéis que o motor Core define em tempo de execução: o trio de base (`sr-architect`, `sr-developer`, `sr-reviewer`). Não são ficheiros do seu repositório; o catálogo mostra a definição em vigor de cada papel apenas em leitura, e edita-a em **Definições → Motor de agentes**.
+- **Agentes personalizados** — agentes que adicionou por si próprio, com o nome `custom-*`.
 
-Cada entrada do catálogo mostra para que serve o agente; os agentes personalizados mostram também o seu modelo predefinido, enquanto os papéis de base correm com o fornecedor e o modelo definidos em **Configurações → Motor de agentes**. Em qualquer caso, pode ver toda a equipa antes de ligar os agentes a uma cadeia de perfil.
+Cada entrada do catálogo mostra para que serve o agente; os agentes personalizados mostram também o seu modelo predefinido, enquanto os papéis de base correm com o fornecedor e o modelo definidos em **Definições → Motor de agentes**. Em qualquer caso, pode ver toda a equipa antes de ligar os agentes a uma cadeia de perfil.
 
 ## Adicionar um agente personalizado
 

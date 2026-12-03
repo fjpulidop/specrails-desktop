@@ -3,17 +3,17 @@
   "description": "Todas as execuções de todos os projetos, ao vivo",
   "shortcutHint": "Abra ou feche com {{shortcut}}",
   "stale": "Este quadro pode estar desatualizado.",
-  "loading": "Lendo seus projetos…",
+  "loading": "A ler os seus projetos…",
   "openInWindow": "Abrir em janela",
   "summary": {
     "needsYou_one": "{{count}} pendente",
     "needsYou_other": "{{count}} pendentes",
-    "inProgress_one": "{{count}} em andamento",
-    "inProgress_other": "{{count}} em andamento",
+    "inProgress_one": "{{count}} em curso",
+    "inProgress_other": "{{count}} em curso",
     "today": "hoje {{cost}}",
     "todayEstimated": "hoje ~{{cost}} (inclui estimativas)",
-    "paused_one": "{{count}} pausado",
-    "paused_other": "{{count}} pausados"
+    "paused_one": "{{count}} em pausa",
+    "paused_other": "{{count}} em pausa"
   },
   "layout": {
     "label": "Visualização",
@@ -22,13 +22,13 @@
   },
   "columns": {
     "needs": "Requer atenção",
-    "working": "Em andamento",
+    "working": "Em curso",
     "done": "Concluído hoje",
     "doneHint": "Esvazia à meia-noite",
     "openInbox": "Abrir Pendências"
   },
   "columnEmpty": {
-    "needs": "Nada espera por você.",
+    "needs": "Nada está à sua espera.",
     "working": "Nada em execução.",
     "done": "Nada terminou hoje ainda."
   },
@@ -65,9 +65,9 @@
   },
   "card": {
     "now": "agora mesmo",
-    "waiting": "esperando há {{age}}",
+    "waiting": "à espera há {{age}}",
     "queuedFor": "na fila há {{age}}",
-    "queued": "Aguardando para começar",
+    "queued": "A aguardar para começar",
     "steps": "{{done}} de {{total}} etapas concluídas",
     "open": "Abrir",
     "openReview": "Abrir revisão",
@@ -78,8 +78,8 @@
     "costEstimated": "~{{cost}}",
     "costEstimatedHint": "Estimativa pela tabela de preços, não custo cobrado",
     "costIncludesEstimate": "Inclui {{cost}} estimado pela tabela de preços, não cobrado",
-    "mergeConflicts_one": "Conflita com a base em {{count}} arquivo",
-    "mergeConflicts_other": "Conflita com a base em {{count}} arquivos",
+    "mergeConflicts_one": "Conflito com a base em {{count}} ficheiro",
+    "mergeConflicts_other": "Conflitos com a base em {{count}} ficheiros",
     "mergeSiblings_one": "Colide com {{count}} outro run",
     "mergeSiblings_other": "Colide com {{count}} outros runs",
     "baseMoved_one": "A base avançou {{count}} commit",
@@ -104,7 +104,7 @@
   },
   "error": {
     "title": "Não foi possível carregar o quadro ao vivo",
-    "description": "O app não conseguiu ler seus projetos. Tente de novo em instantes.",
+    "description": "A app não conseguiu ler os seus projetos. Tente de novo em instantes.",
     "retry": "Tentar novamente"
   }
 }

@@ -34,10 +34,10 @@ Da primeira vez que abrir o specrails, vai dar com um **ecrã de boas-vindas** l
 Vai ver:
 
 - Uma breve descrição do que o specrails faz.
-- Um único botão **Adicionar o seu primeiro projeto**.
+- Um único botão **Adicione o seu primeiro projeto**.
 
 É todo o processo de arranque — sem conta para criar, sem registo. O specrails funciona inteiramente na sua máquina.
 
-Clique em **Adicionar o seu primeiro projeto** e continue para [Adicionar o seu primeiro projeto](adding-your-first-project).
+Clique em **Adicione o seu primeiro projeto** e continue para [Adicionar o seu primeiro projeto](adding-your-first-project).
 
 Ou começa com o [projeto de exemplo](try-the-sample-project): um pequeno jogo e três specs já escritas, com o custo indicado de antemão.

@@ -27,7 +27,7 @@ Vê cada fase à medida que decorre, com logs em direto a fluir diretamente da I
 
 Tudo no specrails está organizado em torno de **projetos**. Um projeto é simplesmente uma pasta no seu computador que contém uma base de código. Pode adicionar tantos projetos quantos quiser e alternar entre eles instantaneamente — cada um guarda as suas próprias specs, histórico de jobs, analytics e definições.
 
-O specrails nunca toca em código que não lhe tenha pedido. Trabalha dentro do seu repositório existente, e é você quem mantém o controlo sobre o que vai para commit.
+O specrails nunca toca em código que não lhe tenha pedido. Trabalha dentro do seu repositório existente, e o controlo sobre o que vai para commit continua a ser seu.
 
 ## Escolha o seu fornecedor de IA
 

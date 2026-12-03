@@ -2,7 +2,7 @@
   "report": {
     "open": "Reportar um problema…",
     "title": "Reportar um problema",
-    "description": "Guarda neste computador um ZIP com os registos recentes e as definições. Nada é enviado: decide você se o partilha.",
+    "description": "Guarda neste computador um ZIP com os registos recentes e as definições. Nada é enviado: a decisão de o partilhar é sua.",
     "building": "A recolher registos…",
     "buildFailed": "Não foi possível criar o relatório: {{error}}",
     "retry": "Tentar novamente",

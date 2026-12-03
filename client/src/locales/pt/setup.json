@@ -24,12 +24,12 @@
       "registered": "Projeto \"{{name}}\" registado"
     },
     "chooser": {
-      "description": "Traga um repositório existente ou construa um projeto novinho a partir de uma ideia.",
+      "description": "Traga um repositório existente ou construa um projeto novo de raiz a partir de uma ideia.",
       "existingTitle": "Projeto existente",
       "existingDescription": "Use um repositório local ou clone um do GitHub.",
       "newTitle": "Projeto novo",
       "newDescription": "Descreva uma ideia e receba um repo inicializado com um backlog do Marco 1.",
-      "missionTitle": "Falar sobre isso numa missão",
+      "missionTitle": "Falar sobre isto numa missão",
       "missionDescription": "Diga ao agente o que quer alcançar: ele encontra os repositórios adequados (ou cria um novo) e prepara o projeto para si."
     }
   },
@@ -95,13 +95,13 @@
   },
   "welcome": {
     "title": "Bem-vindo ao <spec>spec</spec><rails>rails</rails>",
-    "tagline": "Specs entram, pull requests revisadas saem.",
+    "tagline": "Specs entram, pull requests revistos saem.",
     "description": "O Specrails gere vários projetos a partir de uma única interface. Adicione o seu primeiro projeto para começar.",
     "addFirstProject": "Adicione o seu primeiro projeto",
     "jiraHint": "Ligue cada projeto ao seu próprio quadro Jira — as specs ficam sincronizadas nos dois sentidos.",
     "mcpHint": "Liga ferramentas de IA externas ao Specrails através de um servidor MCP local seguro: ligado por defeito, gere-o em Definições → MCP.",
-    "agentChatHint": "Opere o Specrails conversando — um agente integrado gere specs, rails e análises por si através do MCP local. Abra-o pela bolha ou com ⌘⇧A.",
-    "localEnginesHint": "Só um modelo local? Adicione um endpoint compatível com OpenAI em Configurações → Specrails Agents e todas as superfícies — rails, chat, missões — passam a usá-lo por padrão.",
+    "agentChatHint": "Opere o Specrails a conversar — um agente integrado gere specs, rails e análises por si através do MCP local. Abra-o pela bolha ou com ⌘⇧A.",
+    "localEnginesHint": "Só um modelo local? Adicione um endpoint compatível com OpenAI em Definições → Agentes Specrails e todas as superfícies — rails, chat, missões — passam a usá-lo por predefinição.",
     "replayTour": "Repetir tour"
   },
   "onboarding": {
@@ -113,7 +113,7 @@
     "getStarted": "Começar",
     "flow": {
       "architect": "Arquiteto",
-      "developer": "Desenvolvedor",
+      "developer": "Programador",
       "reviewer": "Revisor",
       "describe": "Descrever",
       "specs": "Specs",
@@ -255,7 +255,7 @@
       "honestLabel": "Números honestos",
       "honestBody": "O custo do Claude é informado pelo fornecedor; o custo do Codex pode ser estimado e marcado com <mono>~</mono>.",
       "budgetsLabel": "Orçamentos e alertas",
-      "budgetsBody": "Defina um orçamento diário e um alerta de custo por job; a aplicação pausa automaticamente a fila quando freestylepassa o limite. Exporte tudo para CSV ou JSON."
+      "budgetsBody": "Defina um orçamento diário e um alerta de custo por job; a aplicação põe automaticamente a fila em pausa quando ultrapassa o limite. Exporte tudo para CSV ou JSON."
     },
     "workspace": {
       "nav": "Espaço de trabalho",

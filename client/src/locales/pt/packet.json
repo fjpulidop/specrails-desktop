@@ -119,7 +119,7 @@
     "actionFailed": "Essa ação não foi concluída.",
     "revisionStale": "Isto acabou de ser resolvido noutro lugar — recarregue para ver o estado.",
     "revisionFailed": "Não foi possível iniciar a alteração. O seu texto foi guardado.",
-    "revisionBudget": "O orçamento diário está esgotado, então a alteração não foi iniciada. Seu texto foi mantido."
+    "revisionBudget": "O orçamento diário está esgotado, por isso a alteração não foi iniciada. O seu texto foi mantido."
   },
   "versions": {
     "title": "Versões anteriores ({{count}})",
@@ -146,26 +146,26 @@
   "outcome": {
     "succeeded": "Implementado",
     "failed": "Não foi possível concluir",
-    "noChanges": "Nada precisava de mudar",
+    "noChanges": "Não era preciso alterar nada",
     "notStarted": "Não iniciado",
     "unknown": "Resultado desconhecido"
   },
   "followUp": {
     "title": "Comentários de revisão a resolver ({{count}})",
-    "caveat": "O que você pediu para corrigir, congelado no lançamento. Os veredictos são o relatório da própria execução — não uma garantia de que tudo está bem porque os testes passaram.",
+    "caveat": "O que pediu para corrigir, congelado no lançamento. Os veredictos são o relatório da própria execução — não uma garantia de que está tudo bem porque os testes passaram.",
     "verdict": {
       "resolved": "Resolvido",
       "partial": "Parcialmente resolvido",
       "blocked": "Bloqueado",
-      "unreported": "Sem relato"
+      "unreported": "Não reportado"
     },
-    "files": "Arquivos",
+    "files": "Ficheiros",
     "tests": "Testes",
     "notes": "Notas",
-    "noReport": "A execução não relatou este comentário. Verifique as alterações e as evidências abaixo.",
+    "noReport": "A execução não reportou este comentário. Verifique as alterações e as evidências abaixo.",
     "excluded": "Excluído",
     "source": {
-      "pasted": "colado por você",
+      "pasted": "colado por si",
       "github": "do GitHub"
     }
   },
@@ -188,8 +188,8 @@
   },
   "derivation": {
     "title": "Derivação",
-    "coverage": "{{explained}} de {{files}} arquivos alterados são explicados pelo design derivado",
-    "change": "Mudança OpenSpec",
+    "coverage": "{{explained}} de {{files}} ficheiros alterados são explicados pelo design derivado",
+    "change": "Alteração OpenSpec",
     "requirements": "Requisitos",
     "requirementsValue": "{{added}} adicionados · {{modified}} modificados",
     "confidence": "Confiança do derivador",
@@ -198,17 +198,17 @@
       "medium": "Média",
       "low": "Baixa"
     },
-    "confidenceUnknown": "Não informada",
+    "confidenceUnknown": "Não indicada",
     "caveat": "A cobertura é medida pelo Specrails com git; a confiança é a autoavaliação do agente.",
-    "unexplainedTitle_one": "{{count}} arquivo alterado não está explicado",
-    "unexplainedTitle_other": "{{count}} arquivos alterados não estão explicados",
-    "more_one": "…e mais {{count}} arquivo",
-    "more_other": "…e mais {{count}} arquivos",
+    "unexplainedTitle_one": "{{count}} ficheiro alterado não está explicado",
+    "unexplainedTitle_other": "{{count}} ficheiros alterados não estão explicados",
+    "more_one": "…e mais {{count}} ficheiro",
+    "more_other": "…e mais {{count}} ficheiros",
     "unavailable": "Não foi possível ler o relatório de derivação desta entrega Intent. Revise o diff diretamente.",
-    "rewriteFailed": "Não foi possível reescrever a spec a partir da mudança derivada; ela mantém o rascunho do Intent. A mudança OpenSpec continua sendo o registro técnico."
+    "rewriteFailed": "Não foi possível reescrever a spec a partir da alteração derivada; mantém o rascunho do Intent. A alteração OpenSpec continua a ser o registo técnico."
   },
   "brief": {
-    "title": "O que olhar",
+    "title": "O que ver",
     "caveat": "Resumo orientativo do revisor de IA: onde uma pessoa deve olhar primeiro. Não é um resultado de verificação e nunca bloqueia uma decisão.",
     "severity": {
       "high": "Alto",
@@ -226,14 +226,14 @@
     },
     "sections": {
       "risks": "Riscos",
-      "behaviourChanges": "Mudanças de comportamento",
+      "behaviourChanges": "Alterações de comportamento",
       "invariantsTouched": "Invariantes afetados",
       "untested": "Caminhos sem teste",
       "humanChecks": "Verificações humanas",
       "divergences": "Divergências da spec",
       "reviewNotes": "Notas do revisor, não aplicadas"
     },
-    "userVisible": "Visível para usuários",
+    "userVisible": "Visível para os utilizadores",
     "invariantStatus": {
       "kept": "Mantido",
       "changed": "Alterado",
@@ -245,21 +245,21 @@
     "topRisk": "Principal risco",
     "moreRisks_one": "+{{count}} outro",
     "moreRisks_other": "+{{count}} outros",
-    "reviewNotesCaveat": "Constatações que o revisor marcou como fora desta execução. Nenhuma rodada de correção atuou sobre elas.",
+    "reviewNotesCaveat": "Constatações que o revisor marcou como fora desta execução. Nenhuma ronda de correção atuou sobre elas.",
     "noteKind": {
       "advice": "Conselho",
-      "out-of-scope": "Fora do escopo",
+      "out-of-scope": "Fora do âmbito",
       "host-only-check": "Verificação manual",
       "regenerated-lockfile": "Lockfile regenerado",
-      "frozen-artifact": "Artefato congelado",
-      "withdrawn-criterion": "Retirado por você",
+      "frozen-artifact": "Artefacto congelado",
+      "withdrawn-criterion": "Retirado por si",
       "other": "Nota"
     }
   },
   "agentActions": {
     "total_one": "{{count}} ação",
     "total_other": "{{count}} ações",
-    "countsLabel": "Ações do agente registradas por tipo",
+    "countsLabel": "Ações do agente registadas por tipo",
     "kinds": {
       "read": "leituras",
       "write": "escritas",
@@ -267,28 +267,28 @@
       "mcp": "chamadas MCP",
       "network": "pedidos web"
     },
-    "caveat": "Registrado a partir dos próprios streams dos agentes: as leituras são tão completas quanto cada provedor as reporta. Conteúdos e valores de ambiente nunca são armazenados.",
+    "caveat": "Registado a partir dos próprios streams dos agentes: as leituras são tão completas quanto cada fornecedor as reporta. Conteúdos e valores de ambiente nunca são armazenados.",
     "run": "Execução {{id}}",
     "download": "{{format}}",
-    "downloadFailed": "Não foi possível baixar as ações do agente"
+    "downloadFailed": "Não foi possível transferir as ações do agente"
   },
   "requirements": {
     "title": "Requisitos demonstrados {{demonstrated}}/{{total}}",
-    "touched": "Tocados por esta mudança: {{demonstrated}}/{{total}} demonstrados",
-    "caveat": "Medido pelo Specrails: um requisito conta quando um teste marcado com o seu id rodou numa verificação aprovada. Indicativo; não altera a revisão.",
-    "caveatNoReceipt": "Parte deste rastreio não tem recibo de verificação, então esses requisitos ainda não podem contar como demonstrados.",
+    "touched": "Abrangidos por esta alteração: {{demonstrated}}/{{total}} demonstrados",
+    "caveat": "Medido pelo Specrails: um requisito conta quando um teste marcado com o seu id correu numa verificação aprovada. Indicativo; não altera a revisão.",
+    "caveatNoReceipt": "Parte deste rastreio não tem recibo de verificação, por isso esses requisitos ainda não podem contar como demonstrados.",
     "undemonstratedTitle_one": "{{count}} requisito não demonstrado",
     "undemonstratedTitle_other": "{{count}} requisitos não demonstrados",
     "demonstratedTitle_one": "{{count}} requisito demonstrado",
     "demonstratedTitle_other": "{{count}} requisitos demonstrados",
     "reason": {
       "no-test": "sem teste marcado",
-      "not-executed": "o teste marcado não rodou",
+      "not-executed": "o teste marcado não correu",
       "failed": "o teste marcado falhou"
     },
     "touchedBadge": "alterado aqui",
-    "untagged_one": "{{count}} marcação de teste não corresponde a nenhum requisito ({{tags}}): um erro de digitação ou um requisito renomeado.",
-    "untagged_other": "{{count}} marcações de teste não correspondem a nenhum requisito ({{tags}}): erros de digitação ou requisitos renomeados.",
+    "untagged_one": "{{count}} marcação de teste não corresponde a nenhum requisito ({{tags}}): um erro de escrita ou um requisito renomeado.",
+    "untagged_other": "{{count}} marcações de teste não correspondem a nenhum requisito ({{tags}}): erros de escrita ou requisitos renomeados.",
     "showAll_one": "Mostrar mais {{count}}",
     "showAll_other": "Mostrar mais {{count}}",
     "showLess": "Mostrar menos"
@@ -296,25 +296,25 @@
   "baseline": {
     "title": "Spec criada por onde o trabalho passou",
     "status": {
-      "planned": "Baseline planejado: {{requirements}} requisitos as-built, {{tests}} testes de caracterização",
+      "planned": "Baseline planeado: {{requirements}} requisitos as-built, {{tests}} testes de caracterização",
       "passed": "Baseline comprovado no código inalterado: {{requirements}} requisitos as-built, {{tests}} testes de caracterização",
-      "failed": "Baseline bloqueado: os testes de caracterização não passaram no código inalterado, então o módulo não foi editado",
-      "violated": "Baseline bloqueado: a etapa de baseline editou código que não era de teste, então a execução parou",
-      "not-needed": "Não é preciso baseline: as specs já cobrem o código que esta mudança toca"
+      "failed": "Baseline bloqueado: os testes de caracterização não passaram no código inalterado, por isso o módulo não foi editado",
+      "violated": "Baseline bloqueado: a etapa de baseline editou código que não era de teste, por isso a execução parou",
+      "not-needed": "Não é preciso baseline: as specs já cobrem o código em que esta alteração mexe"
     },
     "module": "Módulo descrito:",
-    "more_one": "e mais {{count}} arquivo",
-    "more_other": "e mais {{count}} arquivos",
+    "more_one": "e mais {{count}} ficheiro",
+    "more_other": "e mais {{count}} ficheiros",
     "spec": "Spec as-built:",
     "capability": "{{capability}} ({{demonstrated}}/{{requirements}} demonstrados)",
-    "cost": "Custo do baseline {{amount}} em {{turns}} turnos, contado à parte da mudança",
-    "costUnknown": "Custo do baseline não informado pelo provedor",
-    "caveat": "Os testes de caracterização descrevem o comportamento atual; o Core os executou no código inalterado antes de qualquer edição."
+    "cost": "Custo do baseline {{amount}} em {{turns}} turnos, contado à parte da alteração",
+    "costUnknown": "Custo do baseline não indicado pelo fornecedor",
+    "caveat": "Os testes de caracterização descrevem o comportamento atual; o Core executou-os no código inalterado antes de qualquer edição."
   },
   "humanEyes": {
     "title_one": "Precisa de olhos humanos: {{count}} regra do projeto",
     "title_other": "Precisa de olhos humanos: {{count}} regras do projeto",
-    "caveat": "Regras escritas para este projeto que nenhuma verificação automática consegue impor. Confira-as você mesmo antes de aceitar."
+    "caveat": "Regras escritas para este projeto que nenhuma verificação automática consegue impor. Confirme-as pessoalmente antes de aceitar."
   },
   "tabs": {
     "label": "Visões da revisão",
@@ -323,45 +323,45 @@
   },
   "changes": {
     "tab": "Alterações",
-    "loading": "Carregando as alterações…",
+    "loading": "A carregar as alterações…",
     "error": "Não foi possível carregar as alterações.",
     "refresh": "Recarregar as alterações",
-    "empty": "Esta entrega não alterou nenhum arquivo.",
+    "empty": "Esta entrega não alterou nenhum ficheiro.",
     "unavailable": {
-      "not_a_repository": "A pasta do projeto não é um repositório Git, então não há o que comparar.",
-      "no_branch": "Esta entrega ainda não tem uma branch para comparar.",
-      "head_missing": "A branch da entrega não existe mais neste repositório.",
-      "base_missing": "A branch em que esta entrega se baseou não existe mais, então as alterações não podem ser medidas.",
+      "not_a_repository": "A pasta do projeto não é um repositório Git, por isso não há nada a comparar.",
+      "no_branch": "Esta entrega ainda não tem um branch para comparar.",
+      "head_missing": "O branch da entrega já não existe neste repositório.",
+      "base_missing": "O branch em que esta entrega se baseou já não existe, por isso as alterações não podem ser medidas.",
       "git_failed": "O Git não conseguiu gerar as alterações desta entrega."
     },
-    "summary": "Arquivos alterados: {{count}}",
+    "summary": "Ficheiros alterados: {{count}}",
     "viewedCount": "{{viewed}} de {{total}} vistos",
-    "truncatedList": "Mostrando apenas os primeiros {{count}} arquivos.",
+    "truncatedList": "A mostrar apenas os primeiros {{count}} ficheiros.",
     "source": "Alterações de",
     "sourceDelivery": "Entrega inteira",
     "sourceTicket": "Spec #{{id}}",
     "tree": {
-      "label": "Arquivos alterados"
+      "label": "Ficheiros alterados"
     },
     "status": {
       "added": "Adicionado",
       "modified": "Modificado",
-      "deleted": "Excluído",
+      "deleted": "Eliminado",
       "renamed": "Renomeado",
       "copied": "Copiado",
       "typechange": "Tipo alterado"
     },
     "renamedFrom": "Renomeado de {{path}}",
     "binaryShort": "binário",
-    "binary": "Arquivo binário: não há diff de texto para mostrar.",
-    "noTextChanges": "Sem alterações de linhas (só o nome ou o modo do arquivo mudou).",
-    "fileError": "Não foi possível carregar o diff deste arquivo.",
-    "largeDiff": "Mostrando as primeiras {{shown}} de {{total}} linhas alteradas.",
-    "loadFull": "Carregar o diff completo do arquivo",
+    "binary": "Ficheiro binário: não há diff de texto para mostrar.",
+    "noTextChanges": "Sem alterações de linhas (só mudou o nome ou o modo do ficheiro).",
+    "fileError": "Não foi possível carregar o diff deste ficheiro.",
+    "largeDiff": "A mostrar as primeiras {{shown}} de {{total}} linhas alteradas.",
+    "loadFull": "Carregar o diff completo do ficheiro",
     "viewed": {
       "mark": "Marcar como visto",
       "unmark": "Visto",
-      "changedSince": "Alterado desde que você viu"
+      "changedSince": "Alterado desde que o viu"
     },
     "mode": {
       "label": "Layout do diff",
@@ -381,31 +381,31 @@
       "clear": "Limpar a seleção"
     },
     "ask": {
-      "button": "Pedir uma mudança ao agente",
+      "button": "Pedir uma alteração ao agente",
       "title": "O que deve mudar em",
-      "placeholder": "Descreva a mudança que você quer…",
+      "placeholder": "Descreva a alteração que pretende…",
       "ticket": "Spec",
       "submit": "Adicionar à spec",
-      "hint": "Salvo como feedback de revisão na spec; a próxima execução dela o receberá.",
+      "hint": "Guardado como feedback de revisão na spec; a próxima execução da spec irá recebê-lo.",
       "created": "Adicionado à spec #{{id}} como feedback de revisão.",
       "open": "Abrir spec",
       "failed": "Não foi possível adicionar a nota à spec."
     },
     "editor": {
       "open": "Abrir no {{editor}}",
-      "rootRepository": "Abre o arquivo na sua cópia do projeto; a branch da revisão pode não estar ativa lá.",
+      "rootRepository": "Abre o ficheiro na sua cópia do projeto; o branch da revisão pode não estar ativo lá.",
       "names": {
         "vscode": "VS Code",
         "cursor": "Cursor",
         "jetbrains": "JetBrains"
       },
-      "failed": "Não foi possível abrir {{editor}}. Está instalado? Altere em Configurações ▸ Código."
+      "failed": "Não foi possível abrir {{editor}}. Está instalado? Altere em Definições ▸ Código."
     },
     "annotations": {
       "title": "Sem linha associada ({{count}})",
-      "ask": "Pedir uma mudança ao agente",
+      "ask": "Pedir uma alteração ao agente",
       "source": {
-        "reviewer-finding": "Achado do revisor",
+        "reviewer-finding": "Constatação do revisor",
         "review-risk": "Risco a verificar",
         "review-untested": "Sem cobertura de testes",
         "follow-up-comment": "Comentário de revisão"
@@ -417,7 +417,7 @@
       }
     },
     "keys": {
-      "files": "arquivos",
+      "files": "ficheiros",
       "annotations": "anotações",
       "viewed": "marcar como visto"
     }

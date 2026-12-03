@@ -39,7 +39,7 @@ Isto não é uma consola básica. O terminal vem com os mimos que esperaria de u
 
 ## Definições
 
-As preferências do terminal vivem em duas camadas: um padrão para toda a aplicação e uma substituição opcional por projeto. A definição por projeto prevalece quando existe, para poder manter um aspeto geral comum e, ao mesmo tempo, afinar um projeto que precise de algo diferente.
+As preferências do terminal vivem em duas camadas: uma predefinição para toda a aplicação e uma substituição opcional por projeto. A definição por projeto prevalece quando existe, para poder manter um aspeto geral comum e, ao mesmo tempo, afinar um projeto que precise de algo diferente.
 
 ## Desligá-lo
 

@@ -36,7 +36,7 @@
     "metered": "≈ {{usd}} · {{time}} (estimativa)",
     "unknown": "≈ {{usd}} se faturado por utilização · {{time}} (estimativa)",
     "using": "Modo rápido com {{model}} em {{provider}}",
-    "cap": "Pára e pergunta antes de ultrapassar {{cap}}."
+    "cap": "Para e pergunta antes de ultrapassar {{cap}}."
   },
   "guide": {
     "label": "Guia do projeto de exemplo",
@@ -56,7 +56,7 @@
     },
     "rail": {
       "title": "O rail",
-      "body": "Um rail leva uma spec até uma alteração concluída: escreve-a, testa-a e pára para ti. Inicia a primeira."
+      "body": "Um rail leva uma spec até uma alteração concluída: escreve-a, testa-a e fica à tua espera. Inicia a primeira."
     },
     "review": {
       "title": "A revisão",

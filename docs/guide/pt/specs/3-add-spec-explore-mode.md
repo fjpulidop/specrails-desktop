@@ -1,6 +1,6 @@
 # Adicionar Spec — modo Explore
 
-O modo Explore é uma conversa. Em vez de escrever a spec você mesmo, conversa sobre a ideia com a IA — ela age como parceira de raciocínio, faz perguntas, propõe estrutura e constrói um **rascunho ao vivo** da spec à medida que avança. Quando estiver satisfeito, confirma o rascunho numa spec a sério.
+O modo Explore é uma conversa. Em vez de escrever a spec sozinho, conversa sobre a ideia com a IA — ela age como parceira de raciocínio, faz perguntas, propõe estrutura e constrói um **rascunho ao vivo** da spec à medida que avança. Quando estiver satisfeito, confirma o rascunho numa spec a sério.
 
 Recorra ao Explore quando a ideia ainda não está totalmente formada, quando há compromissos a discutir, ou quando quer que a IA olhe para o seu código real antes de fixar a spec.
 

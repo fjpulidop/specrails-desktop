@@ -1,37 +1,37 @@
 # Atualizações {#updates}
 
-O Specrails mantém duas coisas atualizadas: o próprio app **Specrails Desktop** e o framework **specrails-core** usado pelos seus projetos. Ambos ficam em **Configurações ▸ Atualizações**.
+O Specrails mantém duas coisas atualizadas: a própria aplicação **Specrails Desktop** e a framework **specrails-core** usada pelos seus projetos. Ambas estão em **Definições ▸ Atualizações**.
 
 ## Canal de atualização
 
-Escolha com que rapidez você recebe novas versões:
+Escolha com que rapidez recebe novas versões:
 
-- **Mais recente** (padrão): cada versão assim que é publicada. Você recebe novidades e correções primeiro.
-- **Estável**: apenas versões que passaram pelo menos uma semana em Mais recente com CI verde e depois foram promovidas pelos mantenedores. Escolha se sua equipe prefere menos atualizações, bem testadas.
+- **Mais recente** (predefinição): cada versão assim que é publicada. Recebe as novidades e as correções primeiro.
+- **Estável**: apenas versões que passaram pelo menos uma semana em Mais recente com CI verde e que depois foram promovidas pelos responsáveis pela manutenção. Escolha-o se a sua equipa prefere menos atualizações, bem testadas.
 
-O canal vale para o app e para o specrails-core. Se o specrails-core ainda não tiver versão estável, o Core segue Mais recente e o cartão do Core avisa.
+O canal aplica-se à aplicação e ao specrails-core. Se o specrails-core ainda não tiver versão estável, o Core segue Mais recente e o cartão do Core avisa.
 
-No Estável, se nenhuma versão tiver sido promovida ainda, **Verificar atualizações** avisa em vez de oferecer uma versão de Mais recente.
+No Estável, se ainda nenhuma versão tiver sido promovida, **Verificar atualizações** avisa em vez de oferecer uma versão de Mais recente.
 
 ## Como as atualizações chegam
 
-- **Specrails Desktop** verifica ao iniciar e a cada 6 horas. Quando há uma atualização, um pequeno botão **Atualizar** aparece na barra de estado assim que o app fica inativo por cerca de 30 segundos, nunca por cima de uma janela ou de um diálogo abertos. Clique nele para abrir o cartão de atualização: baixe, instale e reinicie a partir dele. **Dispensar** ignora essa versão. Você também pode clicar em **Verificar atualizações** aqui; o cartão aparece então diretamente nas Configurações.
-- **specrails-core** nunca se atualiza sozinho. Clique em **Procurar atualizações** no cartão do Core e depois em **Atualizar**. Seus projetos passam para o novo framework sem reiniciar o app.
+- **Specrails Desktop** verifica ao iniciar e a cada 6 horas. Quando há uma atualização, surge um pequeno botão **Atualizar** na barra de estado assim que a aplicação fica inativa durante cerca de 30 segundos, nunca por cima de uma janela ou de uma caixa de diálogo abertas. Clique nele para abrir o cartão de atualização: transfira, instale e reinicie a partir dele. **Dispensar** ignora essa versão. Também pode clicar em **Verificar atualizações** aqui; o cartão aparece então diretamente nas Definições.
+- **specrails-core** nunca se atualiza sozinho. Clique em **Procurar atualizações** no cartão do Core e depois em **Atualizar**. Os seus projetos passam para a nova framework sem reiniciar a aplicação.
 
 ## Bom saber
 
-- Trocar de Mais recente para Estável nunca faz downgrade. Você fica na sua versão até o Estável alcançá-la.
-- Toda atualização é assinada e verificada antes de ser instalada, nos dois canais.
+- Mudar de Mais recente para Estável nunca faz downgrade. Fica na sua versão até o Estável a alcançar.
+- Todas as atualizações são assinadas e verificadas antes de serem instaladas, nos dois canais.
 
-## Quando há trabalho em andamento
+## Quando há trabalho em curso
 
-O cartão de atualização verifica o que um reinício interromperia. Se ainda há turnos de missão ou execuções em andamento, ele avisa e oferece:
+O cartão de atualização verifica o que um reinício interromperia. Se ainda houver turnos de missão ou execuções em curso, avisa e oferece:
 
-- **Instalar quando nada estiver em execução**: o cartão espera e reinicia sozinho assim que o último turno ou execução termina.
-- **Reiniciar agora**: reinicia mesmo assim. O trabalho interrompido é oferecido de novo depois do reinício.
+- **Instalar quando nada estiver em execução**: o cartão aguarda e reinicia sozinho assim que o último turno ou execução terminar.
+- **Reiniciar agora**: reinicia na mesma. O trabalho interrompido volta a ser oferecido depois do reinício.
 
 ## Depois de um reinício
 
-Se o Specrails fechar, reiniciar para uma atualização ou parar inesperadamente com trabalho em andamento, a próxima abertura mostra **Continue de onde parou**: as missões que estavam no meio de um turno e as execuções que o reinício pausou, cada uma com sua caixa de seleção. Nada é retomado sozinho. As missões continuam na própria sessão (com uma nota curta de que o app reiniciou); as execuções usam o Retomar de sempre. **Agora não** descarta a lista; as execuções pausadas continuam na Caixa de entrada. Escape ou um clique fora apenas a ocultam: ela volta a aparecer na próxima abertura.
+Se o Specrails fechar, reiniciar para uma atualização ou parar inesperadamente com trabalho em curso, a abertura seguinte mostra **Continue de onde parou**: as missões que estavam a meio de um turno e as execuções que o reinício pôs em pausa, cada uma com a sua caixa de verificação. Nada é retomado sozinho. As missões continuam na própria sessão (com uma nota curta a indicar que a aplicação reiniciou); as execuções usam o Retomar de sempre. **Agora não** descarta a lista; as execuções em pausa continuam na Caixa de entrada. Escape ou um clique fora apenas a ocultam: volta a aparecer na abertura seguinte.
 
-É a única janela que se abre sozinha ao iniciar. Se o app também parou inesperadamente, a explicação aparece como uma barra no topo da janela (ela nunca bloqueia você). Em uma primeira instalação, o tour da plataforma espera por uma abertura sem nenhuma das duas.
+É a única janela que se abre sozinha ao iniciar. Se a aplicação também parou inesperadamente, a explicação aparece como uma barra no topo da janela (nunca o bloqueia). Numa primeira instalação, a visita guiada da plataforma aguarda por uma abertura sem nenhuma das duas.

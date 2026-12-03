@@ -4,7 +4,7 @@ Queres ver uma spec tornar-se uma alteração revista antes de apontar o specrai
 
 ## Começar
 
-No ecrã de boas-vindas, clica em **Experimente num projeto de exemplo** (ao lado de **Adicionar o teu primeiro projeto**). O diálogo diz-te, antes de acontecer qualquer coisa:
+No ecrã de boas-vindas, clica em **Experimente num projeto de exemplo** (ao lado de **Adicione o seu primeiro projeto**). O diálogo diz-te, antes de acontecer qualquer coisa:
 
 - **O que é criado**: um pequeno jogo web no seu próprio repositório git, com três specs já no teu quadro.
 - **Onde**: por defeito `~/Specrails Samples/tic-tac-toe`, dentro da tua pasta pessoal. Podes mudar a pasta; uma pasta existente nunca é substituída.

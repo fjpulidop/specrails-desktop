@@ -7,20 +7,20 @@ Quer que as suas specs vivam num **quadro Jira** real em vez de dentro do Specra
 O Specrails atua como uma **camada de sincronização** entre o Jira e o seu projeto. A ideia central: o seu repositório local de specs continua a ser a fonte canónica que o pipeline lê, e o Specrails é responsável por mantê-lo de acordo com o Jira.
 
 - Quando lança um rail, o Specrails move a issue Jira associada para **Em curso**.
-- Quando um trabalho termina, o Specrails transita a issue: em caso de sucesso, move-a para o seu estado de **revisão** mapeado e só chega a **Concluído** quando a PR de entrega é mergeada ou aceita o resultado local; em caso de falha, volta a **A fazer** com um comentário de conclusão que inclui resultado, id da execução, custo, duração e a alteração de estado no Jira.
+- Quando um trabalho termina, o Specrails transita a issue: em caso de sucesso, move-a para o seu estado de **revisão** mapeado e só chega a **Concluído** quando a PR de entrega é integrada ou aceita o resultado local; em caso de falha, volta a **A fazer** com um comentário de conclusão que inclui resultado, id da execução, custo, duração e a alteração de estado no Jira.
 - Se pedir alterações de seguimento quando a issue Jira já está em revisão, o Specrails tenta continuar a branch da PR aberta existente para essa spec em vez de criar uma nova branch. Se o seu estado de revisão do Jira não estiver explicitamente mapeado e ainda aparecer localmente como **Em curso**, o Specrails ainda pode continuar a PR quando a chave Jira corresponde ao pull request aberto.
 - Periodicamente, o Specrails faz **polling** ao Jira em busca de alterações que alguém tenha feito no quadro e reflete-as de volta nas suas specs.
 
 Todas as escritas de retorno passam por uma fila de saída (outbox) durável e resistente a falhas, por isso um soluço momentâneo do Jira nunca quebra um trabalho — a atualização simplesmente volta a tentar.
 
-## Conectar um quadro
+## Ligar um quadro
 
-Conecta-se a partir da página **Plugins** na barra lateral esquerda: clique em **Instalar** no cartão do Jira e escolha o projeto. O assistente de ligação guia-o através de:
+Liga-se a partir da página **Plugins** na barra lateral esquerda: clique em **Instalar** no cartão do Jira e escolha o projeto. O assistente de ligação guia-o através de:
 
 1. **Testar** — introduza o URL e as credenciais do seu Jira, e o Specrails verifica a ligação.
 2. **Escolher um projeto** — escolha com que projeto Jira sincronizar.
 3. **Mapa de estados (opcional)** — associe os estados do seu fluxo de trabalho Jira aos estados do Specrails, caso a deteção automática precise de uma ajuda (mais abaixo).
-4. **Conectar** — feito. As suas specs passam a espelhar esse quadro.
+4. **Ligar** — feito. As suas specs passam a espelhar esse quadro.
 
 ### Autenticação
 
@@ -52,7 +52,7 @@ Por isso pode experimentar à vontade — ligue, corra uns quantos rails, deslig
 
 ## No dia a dia
 
-Uma vez conectada, o cartão do Jira na página **Plugins** passa a **Gerir**. Escolha aí o projeto para abrir o seu **cartão de ligação**, onde pode:
+Uma vez ligada, o cartão do Jira na página **Plugins** passa a **Gerir**. Escolha aí o projeto para abrir o seu **cartão de ligação**, onde pode:
 
 - **Sincronizar agora** — forçar um polling imediato em vez de esperar pelo temporizador.
 - **Tentar dead-letters de novo** — voltar a correr quaisquer escritas de retorno que tenham ficado presas.

@@ -96,7 +96,7 @@
     "turnsAtLeast_other": "{{count}}+ turnos do agente",
     "active": "{{duration}} ativo",
     "breakdownItem": "{{n}} {{label}}",
-    "estimatedTooltip": "Estimado a partir da tabela de preços local — este provedor não informa o custo nativamente.",
+    "estimatedTooltip": "Estimado a partir da tabela de preços local — este fornecedor não reporta o custo nativamente.",
     "costUnavailableTooltip": "Nenhuma invocação desta spec forneceu telemetria de custo.",
     "costPartiallyUnavailableTooltip": "Apenas o subtotal conhecido de custo; algumas invocações não forneceram telemetria de custo.",
     "turnsUnavailableTooltip": "A telemetria de turnos está indisponível para esta spec.",
@@ -109,7 +109,7 @@
   },
   "addenda": {
     "lint": {
-      "edits_planning_artifacts": "Pede a uma execução que edite specs principais ou artefatos de planejamento, o que nenhum papel pode fazer. Descreva o resultado em vez disso.",
+      "edits_planning_artifacts": "Pede a uma execução que edite specs principais ou artefactos de planeamento, o que nenhum papel pode fazer. Descreva o resultado em vez disso.",
       "workflow_gate": "Adiciona uma barreira que nenhuma etapa do fluxo executa. Indique o resultado ou o critério de aceitação, ou configure-a como comando de verificação.",
       "host_access": "Pede a uma execução que obtenha acesso ao host (como o Docker). Disponibilize-o antes de lançar ou configure um comando de verificação que o use."
     },
@@ -177,22 +177,22 @@
   "regressionOf": {
     "label": "Regressão de",
     "hint": "Entrega que introduziu este bug (conta como defeito escapado do seu loop)",
-    "none": "Não vinculado",
-    "loading": "Carregando entregas…",
+    "none": "Não associado",
+    "loading": "A carregar entregas…",
     "unavailable": "Não foi possível carregar as entregas.",
-    "empty": "Ainda não há mudanças entregues.",
+    "empty": "Ainda não há alterações entregues.",
     "option": "{{loop}} · {{date}}",
     "tickets": "#{{ids}}",
     "missing": "Entrega desconhecida ({{id}})"
   },
   "intent": {
     "title": "Intent",
-    "add": "Adicione o intent: o problema, o resultado e como você saberá",
+    "add": "Adicione o intent: o problema, o resultado e como saberá",
     "addShort": "Adicionar intent",
     "editorHint": "Descreva o problema, não a solução. Os agentes derivam o como a partir disto.",
-    "save": "Salvar intent",
+    "save": "Guardar intent",
     "problem": "Problema",
-    "outcome": "Resultado buscado",
+    "outcome": "Resultado pretendido",
     "hypothesis": "Hipótese (opcional)",
     "successSignals": "Como saberemos",
     "affects": "Quem e o que é afetado",
@@ -206,7 +206,7 @@
     "outcomePlaceholder": "O que será verdade quando estiver resolvido",
     "hypothesisPlaceholder": "Acreditamos que … produzirá …; saberemos quando …",
     "successSignalsPlaceholder": "Sinais observáveis de que o resultado aconteceu",
-    "affectsPlaceholder": "Pessoas, equipes, telas ou sistemas",
+    "affectsPlaceholder": "Pessoas, equipas, ecrãs ou sistemas",
     "constraintsPlaceholder": "Limites que qualquer solução deve respeitar",
     "questionPlaceholder": "O que ninguém sabe ainda",
     "answerPlaceholder": "Resposta (vazia enquanto estiver em aberto)",
@@ -220,8 +220,8 @@
     "openCount_other": "{{count}} perguntas em aberto"
   },
   "nonGoals": {
-    "title": "Fora do escopo",
-    "ariaLabel": "Fora do escopo, um item por linha",
+    "title": "Fora do âmbito",
+    "ariaLabel": "Fora do âmbito, um item por linha",
     "placeholder": "O que esta spec deliberadamente não muda nem entrega. Um item por linha",
     "onePerLine": "Um item por linha",
     "add": "Adicione o que esta spec deixa de fora"
@@ -264,7 +264,7 @@
     "expand": "Mostrar detalhes",
     "collapse": "Ocultar detalhes",
     "actors": {
-      "user": "Você",
+      "user": "Tu",
       "mcp": "Cliente externo",
       "system": "Sistema",
       "agent": "Agente"
@@ -291,7 +291,7 @@
       "pr_delivery_started": "Entrega iniciada",
       "pr_ready_for_review": "Pronta para revisão",
       "pr_published": "Pull request publicado",
-      "pr_merged": "Mesclada",
+      "pr_merged": "Integrada",
       "pr_failed": "Entrega falhou",
       "pr_discarded": "Entrega descartada",
       "pr_superseded": "Entrega substituída",

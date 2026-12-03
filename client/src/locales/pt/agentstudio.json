@@ -156,8 +156,8 @@
         "description": "Revisão de código geral — o gate de qualidade final"
       }
     },
-    "coreTeamTitle": "Sua equipe de agentes",
-    "coreTeamNote": "Esses três papéis principais são definidos pelo runtime do specrails-core — nada a instalar nem a escolher. Adicione especialistas depois com perfis e agentes custom-*."
+    "coreTeamTitle": "A sua equipa de agentes",
+    "coreTeamNote": "Estes três papéis principais são definidos pelo runtime do specrails-core — nada a instalar nem a escolher. Adicione especialistas depois com perfis e agentes custom-*."
   },
   "templates": {
     "security-reviewer": {
