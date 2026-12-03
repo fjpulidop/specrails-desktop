@@ -8,7 +8,7 @@
       "name": "bundled-core-stage",
       "version": "0.0.0",
       "dependencies": {
-        "specrails-core": "6.12.3"
+        "specrails-core": "6.13.0"
       }
     },
     "node_modules/@cfworker/json-schema": {
@@ -2095,9 +2095,9 @@
       }
     },
     "node_modules/specrails-core": {
-      "version": "6.12.3",
-      "resolved": "https://registry.npmjs.org/specrails-core/-/specrails-core-6.12.3.tgz",
-      "integrity": "sha512-hak36LFZGn4wRS+tXVrIgXWzUTw88uRw6BNiP9OTxdlYLcPAR2Z3s6b2UxC3QpBW6mlosnwpYnLyF8T+bQGKMw==",
+      "version": "6.13.0",
+      "resolved": "https://registry.npmjs.org/specrails-core/-/specrails-core-6.13.0.tgz",
+      "integrity": "sha512-dlVuHbUMYd3O8HWwpaq1zHxvqAEQnDVkeGDaWQBELWLzBJXirdH2+WZHyZvpqmspsOO9kXPMsT2BMmtZ6+VlRA==",
       "license": "MIT",
       "dependencies": {
         "@fission-ai/openspec": "1.14.3",
