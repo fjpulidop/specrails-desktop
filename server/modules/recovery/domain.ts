@@ -207,6 +207,7 @@ export interface DeriveInput {
 }
 
 const BASELINE_CODE = /baseline_characterization_failed|^Baseline blocked:/i
+const EMPTY_CHANGE_SET = /empty_change_set|Nothing to derive: no file/i
 // The Implement recipe's own end reasons (Desktop data, fixed templates): known causes even when
 // an older Core sends no classification, or a low-confidence one.
 const INCOMPLETE_TASKS = /approved tasks (?:are )?still incomplete/i
@@ -280,6 +281,9 @@ export function deriveFailureDiagnosis(input: DeriveInput): FailureDiagnosis {
   const limit = classifyProviderLimit(text)
   if (limit) return make('provider_limit', 'high', { resetAt: limit.resetsAt, detail: oneSentence(limit.message) })
   if (BASELINE_CODE.test(text)) return make('blocked', 'high')
+  // An Intent handed off before it built anything: nothing to derive, and a retry of the same run
+  // ends the same way. The way on is Back to Intent (build there), then Hand off again.
+  if (EMPTY_CHANGE_SET.test(text)) return make('blocked', 'high', { detail: 'Nothing was built yet: no file in the repositories differs from the base, so there was nothing to turn into a spec. Go back to the Intent, ask the agent to build the change, then hand off again.' })
   if (HOST_PRECONDITION.test(text)) return make('environment', 'high')
   // Core refused to re-run a step that writes files because a restart cut it off and the
   // resume did not authorize recovering it. Nothing about the work failed: Continue re-runs it.

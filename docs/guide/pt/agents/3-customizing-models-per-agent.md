@@ -15,7 +15,7 @@ Em **Agentes → Perfis**, selecione um perfil e abra o seu editor de cadeia de 
 
 Os valores de modelo são aliases — para o Claude são `opus`, `sonnet` e `haiku` (do mais capaz → ao mais rápido). Defina o alias que quiser por agente:
 
-- Deixe o modelo de um agente **em branco** para recorrer à predefinição do próprio papel — no trio de base são o fornecedor e o modelo definidos em **Configurações → Motor de agentes**; um agente personalizado recorre ao frontmatter do seu ficheiro.
+- Deixe o modelo de um agente **em branco** para recorrer à predefinição do próprio papel — no trio de base são o fornecedor e o modelo definidos em **Definições → Motor de agentes**; um agente personalizado recorre ao frontmatter do seu ficheiro.
 - Defina-o explicitamente para o substituir apenas neste perfil.
 
 Guarde, e o próximo rail lançado com esse perfil usa os novos modelos. Os jobs já em execução mantêm o seu snapshot.
@@ -37,7 +37,7 @@ O padrão natural é um par de perfis com nome a que recorre consoante o trabalh
 ### Duas formas de construir um
 
 1. **Duplicar e ajustar** *(recomendado).* Selecione o seu perfil `default`, **Duplique-o**, dê à cópia um nome em kebab-case como `fast` ou `max`, e depois ajuste o modelo de cada agente. Herda uma cadeia e um encaminhamento que sabe estarem bons e muda apenas o que pretende.
-2. **Começar do zero.** Crie um **Perfil em branco** e monte a cadeia você mesmo. Tem ainda assim de incluir o trio de base (`sr-architect`, `sr-developer`, `sr-reviewer`) — o pipeline depende dos três — e exatamente uma regra de encaminhamento terminal do tipo apanha-tudo, que tem de ser a última.
+2. **Começar do zero.** Crie um **Perfil em branco** e monte a cadeia por si próprio. Tem ainda assim de incluir o trio de base (`sr-architect`, `sr-developer`, `sr-reviewer`) — o pipeline depende dos três — e exatamente uma regra de encaminhamento terminal do tipo apanha-tudo, que tem de ser a última.
 
 Os nomes de perfil são em kebab-case minúsculo (p. ex. `fast`, `max`, `cheap-and-cheerful`).
 

@@ -44,7 +44,7 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'setup and core updates': ['setup is quick-only', 'never suggest a CLI command to update Core', '`core_update_check`'],
     'support first': ['Support first', "`specrails_support(action:'triage')` first", 'never become specs unless the user pivots to product work', 'app-global specrails-core framework', 'not a core health signal', 'must not trigger `specrails_setup(install)`'],
     'intent gate': ['ONE fenced `intent-draft` JSON block', 'readings{restated, alternative, discriminator}', 'never how', 'genuinely DIFFERENT reading', 'The question ends the turn', '`commit_draft` refuses until an intent has been answered', 'one intent authorises ONE spec', 'never work around it', 'Only the USER waives the intent step, by sending #noframe', '#frame', 'never skip it because you feel certain', 'equal weight', 'never start an Intent session yourself'],
-    'spec drafts and persistence': ['ground it in the real codebase FIRST', 'ONE fenced `spec-draft` JSON block', 'title, description, labels, priority, acceptanceCriteria', 'no persisting call before that yes', 'no conversationId', 'never through create/generate', 'The Contract Layer is added by default: never ask about it', '`contractRefine: false`', 'Spec CONTENT is written in English'],
+    'spec drafts and persistence': ['ground it in the real codebase FIRST', 'ONE fenced `spec-draft` JSON block', 'title, description, labels, priority, acceptanceCriteria', 'no persisting call before that yes', 'no conversationId', 'never through create/generate', 'The Contract Layer is added by default: never ask about it', '`contractRefine: false`', 'intent-draft: the App language; spec content: English'],
     'decision guide': ['## Decision guide', 'diagnosis first, never a restart', '`Intent: offerable`', 'an addendum plus a normal launch', 'offer SMASH', 'offer a loop'],
     'reporting': ['Be concise', 'understanding the request comes before dispatch', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', '"Rail N" for railIndex N-1', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the diagnostic export'],
     'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'Never emit this block when you are not asking the user to choose'],
@@ -86,7 +86,7 @@ describe('operator core — topic index', () => {
 
   it('every topic named anywhere in the core is a real topic', () => {
     const named = new Set([...core().matchAll(/`([a-z]+(?:-[a-z]+)+)`/g)].map((match) => match[1]))
-    const unknown = [...named].filter((id) => !GUIDE_TOPIC_IDS.includes(id) && !['intent-draft', 'spec-draft'].includes(id))
+    const unknown = [...named].filter((id) => !GUIDE_TOPIC_IDS.includes(id) && !['intent-draft', 'spec-draft', 'workspace-plan'].includes(id))
     expect(unknown).toEqual([])
   })
 
@@ -427,5 +427,55 @@ describe('content preserved across core + topics', () => {
   it('the rail-launch card example is one JSON object with the documented keys', () => {
     const example = JSON.parse(RAIL_LAUNCH_CARD_SECTION.split('```rail-launch\n')[1].split('\n```')[0])
     expect(example).toMatchObject({ version: 1, ticketIds: [12, 14], mode: 'implement' })
+  })
+})
+
+describe('the person\'s instructions and workspace plans', () => {
+  it('appends the instructions after the whole core under the fixed preamble', async () => {
+    const { PERSON_INSTRUCTIONS_PREAMBLE } = await import('./agent-operator-prompt')
+    const base = buildOperatorSystemPrompt()
+    const withText = buildOperatorSystemPrompt('  Search the kb MCP before proposing repositories.  ')
+    expect(withText.startsWith(base)).toBe(true)
+    expect(withText.slice(base.length)).toBe(`${PERSON_INSTRUCTIONS_PREAMBLE}\nSearch the kb MCP before proposing repositories.\n`)
+    expect(flat(PERSON_INSTRUCTIONS_PREAMBLE)).toContain(flat('never relax them: the permission ladder, confirmations'))
+  })
+
+  it('leaves the prompt byte-identical without instructions', () => {
+    expect(buildOperatorSystemPrompt('')).toBe(buildOperatorSystemPrompt())
+    expect(buildOperatorSystemPrompt('   \n ')).toBe(buildOperatorSystemPrompt())
+  })
+
+  it('teaches the workspace plan in the core and details it in a topic', async () => {
+    for (const phrase of ['Code out of reach', '`workspace-setup`', 'ONE `workspace-plan` card (Home: BEFORE the settled intent)', 'never invent repo URLs or clone otherwise']) {
+      expect(coreHas(phrase), phrase).toBe(true)
+    }
+    const text = topic('workspace-setup')
+    for (const phrase of ['Ask the person', '`specrails_projects(action:\'github_search\', query)`', 'Public GitHub repos: off', 'Never invent a URL or a path', 'never clone, register']) {
+      expect(flat(text), phrase).toContain(flat(phrase))
+    }
+    const { parseWorkspacePlan } = await import('../../workspace-setup/domain')
+    const { detectProtocolShape } = await import('./agent-fence-promotion')
+    const example = JSON.parse(text.split('```workspace-plan\n')[1].split('\n```')[0])
+    expect(parseWorkspacePlan(example).ok).toBe(true)
+    expect(detectProtocolShape(example)).toBe('workspace-plan')
+  })
+})
+
+describe('intent card language', () => {
+  it('the intent topic asks for the App language and an English copy on settled cards only', () => {
+    const text = flat(topic('intent-and-framing'))
+    for (const phrase of ["in the turn's `app language`", 'spec content stays english', 'a settled card (`"ready": true`) whose language is not english also carries `"english"`', 'never put it on an unsettled card']) {
+      expect(text, phrase).toContain(flat(phrase))
+    }
+  })
+})
+
+describe('workspace before the settled intent (Home)', () => {
+  it('orders the project first and keeps Explore on the card', () => {
+    const text = flat(topic('workspace-setup'))
+    for (const phrase of ['the project comes FIRST, the settled intent second', 'emit ONLY the `workspace-plan` block', 'emit the final `intent-draft` with `"ready": true`', 'never offer Explore or Delegate as `options` chips']) {
+      expect(text, phrase).toContain(flat(phrase))
+    }
+    expect(flat(topic('intent-and-framing'))).toContain(flat('propose the `workspace-plan` FIRST and settle the intent only once the person approved it'))
   })
 })

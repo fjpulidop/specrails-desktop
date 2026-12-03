@@ -1,8 +1,8 @@
 {
   "palette": {
     "label": "Paleta de comandos",
-    "searchPlaceholder": "Pesquise, ou digite # @ / ? para filtrar…",
-    "searchPlaceholderAgent": "Pesquise, ou digite # @ / ? para filtrar…",
+    "searchPlaceholder": "Pesquise, ou escreva # @ / ? para filtrar…",
+    "searchPlaceholderAgent": "Pesquise, ou escreva # @ / ? para filtrar…",
     "noResults": "Nenhum resultado encontrado.",
     "activeBadge": "ativo",
     "groups": {
@@ -15,9 +15,9 @@
       "actions": "Ações",
       "recentActions": "Ações recentes",
       "recentPlaces": "Lugares recentes",
-      "settings": "Configurações",
+      "settings": "Definições",
       "specs": "Specs",
-      "files": "Arquivos",
+      "files": "Ficheiros",
       "logs": "Logs de jobs",
       "docs": "Guia"
     },
@@ -44,20 +44,20 @@
       "close": "fechar",
       "actions": "ações",
       "back": "voltar",
-      "removeScope": "remover escopo"
+      "removeScope": "remover âmbito"
     },
     "missions": {
       "home": "Início"
     },
     "dialogTitle": "Pesquisar e executar ações",
-    "dialogDescription": "Digite para filtrar e pressione Enter para abrir o resultado destacado.",
+    "dialogDescription": "Escreva para filtrar e prima Enter para abrir o resultado destacado.",
     "actions": {
-      "verbs": "novo,nova,criar,adicionar,lançar,executar,mover,abrir,trocar,alternar,ir,entregar,pausar,retomar,desfazer,mostrar,iniciar,restaurar,new,launch,move,open,switch,run,toggle,go,undo,selecionar,salvar,limpar,excluir,select,save,clear,delete",
+      "verbs": "novo,nova,criar,adicionar,lançar,executar,mover,abrir,trocar,mudar,alternar,ir,entregar,pausar,retomar,desfazer,mostrar,iniciar,restaurar,new,launch,move,open,switch,run,toggle,go,undo,selecionar,guardar,limpar,eliminar,apagar,select,save,clear,delete",
       "back": "Voltar",
       "newSpec": "Nova spec",
       "newSpecExplore": "Nova spec (Explorar)",
-      "launchSpec": "Lançar spec em um rail",
-      "launchSpecN": "Lançar #{{id}} em um rail",
+      "launchSpec": "Lançar spec num rail",
+      "launchSpecN": "Lançar #{{id}} num rail",
       "moveSpec": "Mover spec para",
       "moveSpecN": "Mover #{{id}} para",
       "openReview": "Abrir revisão",
@@ -70,7 +70,7 @@
       "switchToMission": "Mudar para o modo Missão",
       "switchToBoard": "Mudar para o modo Quadro",
       "openAppSettings": "Abrir definições",
-      "openProjectSettings": "Abrir configurações do projeto",
+      "openProjectSettings": "Abrir definições do projeto",
       "switchProject": "Trocar de projeto",
       "runLoop": "Executar loop",
       "toggleLeftSidebar": "Alternar barra lateral esquerda",
@@ -78,7 +78,7 @@
       "goBack": "Voltar",
       "goForward": "Avançar",
       "undoLast": "Desfazer: {{label}}",
-      "recentlyDeleted": "Excluídos recentemente",
+      "recentlyDeleted": "Eliminados recentemente",
       "pages": {
         "railTitle": "Rail para #{{id}}",
         "railPlaceholder": "Escolha um rail...",
@@ -86,26 +86,26 @@
         "railHasSpec": "já está aqui",
         "noRails": "Nenhum rail disponível.",
         "statusTitle": "Mover #{{id}} para",
-        "statusPlaceholder": "Escolha um status...",
-        "noStatuses": "Nenhum status disponível.",
+        "statusPlaceholder": "Escolha um estado...",
+        "noStatuses": "Nenhum estado disponível.",
         "current": "atual",
         "specTitle": "Escolha uma spec",
-        "specPlaceholder": "Buscar specs...",
+        "specPlaceholder": "Pesquisar specs...",
         "noSpecs": "Nenhuma spec correspondente.",
         "themeTitle": "Tema",
         "themePlaceholder": "Escolha um tema...",
         "noThemes": "Nenhum tema disponível.",
         "appSettingsTitle": "Definições",
-        "projectSettingsTitle": "Configurações do projeto",
-        "sectionPlaceholder": "Escolha uma seção...",
-        "noSections": "Nenhuma seção.",
+        "projectSettingsTitle": "Definições do projeto",
+        "sectionPlaceholder": "Escolha uma secção...",
+        "noSections": "Nenhuma secção.",
         "projectTitle": "Projetos",
         "projectPlaceholder": "Escolha um projeto...",
         "noProjects": "Nenhum outro projeto.",
-        "loopTitle": "Loops que você pode executar agora",
+        "loopTitle": "Loops que pode executar agora",
         "loopPlaceholder": "Escolha um loop...",
-        "noLoops": "Nenhum loop pode rodar sem uma spec.",
-        "loading": "Carregando...",
+        "noLoops": "Nenhum loop pode ser executado sem uma spec.",
+        "loading": "A carregar...",
         "loadFailed": "Não foi possível carregar as opções.",
         "statusSelectedTitle": "Mover a seleção para",
         "labelSelectedTitle": "Adicionar uma etiqueta à seleção",
@@ -115,9 +115,9 @@
         "priorityPlaceholder": "Escolha uma prioridade...",
         "noPriorities": "Nenhuma prioridade disponível.",
         "railSelectedTitle": "Rail para a seleção",
-        "viewTitle": "Visões salvas",
-        "viewPlaceholder": "Escolha uma visão...",
-        "noViews": "Nenhuma visão salva."
+        "viewTitle": "Vistas guardadas",
+        "viewPlaceholder": "Escolha uma vista...",
+        "noViews": "Nenhuma vista guardada."
       },
       "openInbox": "Abrir Pendências",
       "openInboxCount": "Abrir Pendências ({{count}})",
@@ -139,11 +139,11 @@
       "launchSelected": "Lançar as specs selecionadas",
       "launchSelectedN_one": "Lançar {{count}} spec selecionada",
       "launchSelectedN_other": "Lançar {{count}} specs selecionadas",
-      "deleteSelected": "Excluir as specs selecionadas",
-      "deleteSelectedN_one": "Excluir {{count}} spec selecionada",
-      "deleteSelectedN_other": "Excluir {{count}} specs selecionadas",
-      "saveView": "Salvar a visão atual",
-      "switchView": "Trocar de visão",
+      "deleteSelected": "Eliminar as specs selecionadas",
+      "deleteSelectedN_one": "Eliminar {{count}} spec selecionada",
+      "deleteSelectedN_other": "Eliminar {{count}} specs selecionadas",
+      "saveView": "Guardar a vista atual",
+      "switchView": "Mudar de vista",
       "openBudget": "Abrir Orçamento (limites, projeção, e se…)",
       "openBudgetKeywords": "orçamento, limite, semanal, mensal, gasto, custo, budget",
       "exportHandoffN": "Exportar passagem de #{{id}}",
@@ -152,46 +152,46 @@
       "copyPrDescription": "Copiar descrição de PR",
       "moveFocusedSpec": "Mover a spec em foco…",
       "openLiveBoard": "Abrir quadro ao vivo",
-      "openLiveBoardKeywords": "quadro, ao vivo, execuções, em andamento, todos os projetos, missões, estado",
+      "openLiveBoardKeywords": "quadro, ao vivo, execuções, em curso, todos os projetos, missões, estado",
       "toggleKeepAwake": "Manter o computador acordado (ativar / desativar)",
       "toggleKeepAwakeKeywords": "manter acordado, impedir repouso, repouso, suspensão"
     },
     "scopes": {
-      "remove": "Remover escopo",
-      "needsProject": "Abra um projeto para buscar aqui.",
-      "searching": "Buscando…",
-      "failed": "A busca não está disponível agora.",
+      "remove": "Remover âmbito",
+      "needsProject": "Abra um projeto para pesquisar aqui.",
+      "searching": "A pesquisar…",
+      "failed": "A pesquisa não está disponível agora.",
       "empty": "Nada encontrado para “{{query}}”.",
       "specs": {
         "label": "Specs",
-        "placeholder": "Busque specs por título, descrição, etiquetas ou notas…",
-        "prompt": "Digite para buscar specs."
+        "placeholder": "Pesquise specs por título, descrição, etiquetas ou notas…",
+        "prompt": "Escreva para pesquisar specs."
       },
       "missions": {
         "label": "Missões",
-        "placeholder": "Busque missões por título ou conteúdo…",
-        "prompt": "Digite para buscar missões."
+        "placeholder": "Pesquise missões por título ou conteúdo…",
+        "prompt": "Escreva para pesquisar missões."
       },
       "settings": {
-        "label": "Configurações",
-        "placeholder": "Buscar configurações…",
-        "prompt": "Digite para buscar configurações.",
+        "label": "Definições",
+        "placeholder": "Pesquisar definições…",
+        "prompt": "Escreva para pesquisar definições.",
         "commandsFallback": "Comandos que correspondem a “/{{query}}”"
       },
       "files": {
-        "label": "Arquivos",
-        "placeholder": "Encontre um arquivo por nome ou caminho…",
-        "prompt": "Digite um nome ou caminho de arquivo."
+        "label": "Ficheiros",
+        "placeholder": "Encontre um ficheiro por nome ou caminho…",
+        "prompt": "Escreva um nome ou caminho de ficheiro."
       },
       "logs": {
         "label": "Logs de jobs",
-        "placeholder": "Busque comandos, fases e falhas de jobs…",
-        "prompt": "Digite para buscar o que suas execuções fizeram e por que falharam."
+        "placeholder": "Pesquise comandos, fases e falhas de jobs…",
+        "prompt": "Escreva para pesquisar o que as suas execuções fizeram e porque falharam."
       },
       "docs": {
         "label": "Guia",
-        "placeholder": "Buscar no guia…",
-        "prompt": "Digite para buscar no guia."
+        "placeholder": "Pesquisar no guia…",
+        "prompt": "Escreva para pesquisar no guia."
       }
     },
     "specs": {
@@ -201,7 +201,7 @@
         "summary": "Resumo",
         "description": "Descrição",
         "label": "Etiqueta",
-        "nonGoal": "Fora do escopo",
+        "nonGoal": "Fora do âmbito",
         "intent": "Intent",
         "addendum": "Adendo",
         "comment": "Comentário"
@@ -218,7 +218,7 @@
     },
     "settings": {
       "appScope": "Definições",
-      "projectScope": "Configurações do projeto",
+      "projectScope": "Definições do projeto",
       "entries": {
         "theme": {
           "label": "Aparência e tema",
@@ -238,15 +238,15 @@
         },
         "codeSection": {
           "label": "Explorador de código",
-          "keywords": "código, explorador, arquivos, sintaxe, destaque, code"
+          "keywords": "código, explorador, ficheiros, sintaxe, destaque, code"
         },
         "terminalApp": {
           "label": "Painel de terminal (Desktop)",
           "keywords": "terminal, console, shell, fonte, copiar ao selecionar"
         },
         "providers": {
-          "label": "Provedores de IA e conexões",
-          "keywords": "provedor, claude, codex, gemini, chave de api, login, motor, local, provider"
+          "label": "Fornecedores de IA e ligações",
+          "keywords": "fornecedor, claude, codex, gemini, chave de api, login, motor, local, provider"
         },
         "subagentsApp": {
           "label": "Sub-agentes (Desktop)",
@@ -258,11 +258,11 @@
         },
         "mobileCompanion": {
           "label": "App móvel complementar",
-          "keywords": "móvel, celular, companion, telefone, parear, qr, ipad, remoto, mobile"
+          "keywords": "móvel, telemóvel, companion, telefone, emparelhar, qr, ipad, remoto, mobile"
         },
         "registeredProjects": {
-          "label": "Projetos registrados",
-          "keywords": "projetos, remover projeto, repositórios, registrados, projects"
+          "label": "Projetos registados",
+          "keywords": "projetos, remover projeto, repositórios, registados, projects"
         },
         "budgetAlerts": {
           "label": "Orçamento diário e alertas de custo",
@@ -294,7 +294,7 @@
         },
         "about": {
           "label": "Informações do Desktop",
-          "keywords": "sobre, info, porta, banco de dados, versão, about"
+          "keywords": "sobre, info, porta, base de dados, versão, about"
         },
         "reportProblem": {
           "label": "Reportar um problema",
@@ -342,11 +342,11 @@
         },
         "telemetry": {
           "label": "Telemetria do pipeline",
-          "keywords": "telemetria, rastreamento, logs, diagnóstico, métricas, telemetry"
+          "keywords": "telemetria, rastreio, logs, diagnóstico, métricas, telemetry"
         },
         "agentAudit": {
           "label": "Auditoria de ações dos agentes",
-          "keywords": "auditoria, ações dos agentes, registro, chamadas de ferramentas, histórico, audit"
+          "keywords": "auditoria, ações dos agentes, registo, chamadas de ferramentas, histórico, audit"
         },
         "anchoring": {
           "label": "Ancoragem de projeto existente",
@@ -361,8 +361,8 @@
           "keywords": "terminal, console, shell, terminal do projeto, fonte"
         },
         "recentlyDeleted": {
-          "label": "Excluídos recentemente",
-          "keywords": "excluídos, lixeira, restaurar, recuperar, deleted, trash"
+          "label": "Eliminados recentemente",
+          "keywords": "eliminados, reciclagem, lixo, restaurar, recuperar, deleted, trash"
         },
         "density": {
           "label": "Densidade",
@@ -378,7 +378,11 @@
         },
         "safetyArchives": {
           "label": "Arquivos guardados fora de um PR",
-          "keywords": "armazenamento, disco, arquivo de segurança, arquivos guardados, quarentena, limpar, excluir"
+          "keywords": "armazenamento, disco, arquivo de segurança, arquivos guardados, quarentena, limpar, eliminar"
+        },
+        "missionAgent": {
+          "label": "Agente de missão",
+          "keywords": "agente, instruções, prompt, regras, github, público, repositórios, clonar, pasta, base de conhecimento"
         },
         "autoContinue": {
           "label": "Continuar automaticamente execuções falhadas",
@@ -393,8 +397,8 @@
           "keywords": "instalar, brew, toda a máquina, ferramenta, aprovação, revogar"
         },
         "envFiles": {
-          "label": "Arquivos de ambiente nas execuções",
-          "keywords": "arquivos env, .env, dotenv, APP_KEY, segredos, ambiente, worktree"
+          "label": "Ficheiros de ambiente nas execuções",
+          "keywords": "ficheiros env, .env, dotenv, APP_KEY, segredos, ambiente, worktree"
         }
       }
     },
@@ -456,17 +460,17 @@
       "goSettings": "Ir para Definições",
       "nextItem": "Item seguinte na lista",
       "prevItem": "Item anterior na lista",
-      "runStripFocus": "Ir para a faixa de execuções da missão (pressione de novo para mostrar ou ocultar os detalhes)",
+      "runStripFocus": "Ir para a faixa de execuções da missão (prima de novo para mostrar ou ocultar os detalhes)",
       "runStripCycle": "Execução anterior / próxima na faixa (fora dos campos de texto)",
-      "runStripBack": "Sair da faixa de execuções e voltar para onde você estava",
+      "runStripBack": "Sair da faixa de execuções e voltar para onde estava",
       "flowPause": "Pausar ou retomar o Intent (com a faixa de execuções em foco)",
       "flowHandOff": "Passar o Intent a um rail (com a faixa de execuções em foco)",
       "historyBackForward": "Voltar / avançar para o lugar anterior ou seguinte",
       "undoLast": "Desfazer a última alteração",
       "openInbox": "Abrir Pendências",
-      "reviewFiles": "Revisão: arquivo alterado seguinte / anterior",
+      "reviewFiles": "Revisão: ficheiro alterado seguinte / anterior",
       "reviewAnnotations": "Revisão: anotação seguinte / anterior",
-      "reviewViewed": "Revisão: marcar o arquivo como visto",
+      "reviewViewed": "Revisão: marcar o ficheiro como visto",
       "boardSelect": "Quadro: selecionar / desmarcar a spec em foco",
       "boardSelectClick": "Quadro: clique alterna uma spec, Shift+clique seleciona um intervalo",
       "boardSelectColumn": "Quadro: selecionar todas as specs da coluna",
@@ -484,7 +488,7 @@
     "guidesHeading": "No guia",
     "openGuide": "Abrir guia: {{title}}",
     "noGuides": "Nenhum guia corresponde a “{{query}}”.",
-    "searching": "Pesquisando no guia…"
+    "searching": "A pesquisar no guia…"
   },
   "update": {
     "title": {
@@ -493,8 +497,8 @@
       "installing": "A instalar atualização",
       "ready": "Atualização pronta",
       "error": "Falha na atualização",
-      "busy": "Ainda há trabalho em andamento",
-      "waiting": "Aguardando para reiniciar"
+      "busy": "Ainda há trabalho em curso",
+      "waiting": "A aguardar para reiniciar"
     },
     "desc": {
       "available": "Está pronta a instalar uma nova versão do Specrails.",
@@ -510,7 +514,7 @@
       "downloading": "A transferir",
       "installing": "A instalar",
       "ready": "Pronta",
-      "waiting": "Aguardando"
+      "waiting": "A aguardar"
     },
     "actions": {
       "restart": "Reiniciar",
@@ -536,7 +540,7 @@
       "missions_other": "{{count}} turnos de missão",
       "runs_one": "{{count}} execução",
       "runs_other": "{{count}} execuções",
-      "something": "o trabalho em andamento"
+      "something": "o trabalho em curso"
     },
     "chip": {
       "text": "Atualizar",
@@ -546,7 +550,7 @@
   "notifications": {
     "jobCompleted": "Job concluído",
     "jobFailed": "Job falhou",
-    "jobStuck": "A execução parece travada",
+    "jobStuck": "A execução parece bloqueada",
     "jobStuckBody_one": "Sem atividade há {{count}} minuto — abra para verificar",
     "jobStuckBody_other": "Sem atividade há {{count}} minutos — abra para verificar",
     "unknownCommand": "Comando desconhecido",
@@ -561,21 +565,21 @@
       "openInbox": "Abrir caixa de entrada",
       "actions": {
         "answer": "Responder",
-        "review": "Revisar",
+        "review": "Rever",
         "view": "Ver",
         "open": "Abrir"
       },
       "single": {
-        "question": "{{subject}} aguarda sua resposta",
+        "question": "{{subject}} aguarda a sua resposta",
         "approval": "{{subject}} precisa da sua aprovação",
         "review": "{{subject}} está pronto para revisão",
         "stopped": "{{subject}} parou",
         "stuck": "{{subject}}: um run não avança",
         "paused": "{{subject}} está pausado por um limite",
-        "pausedByYou": "{{subject}} está pausado (por você)",
+        "pausedByYou": "{{subject}} está pausado (por si)",
         "held": "{{subject}} está pausado",
         "done": "{{subject}} terminou",
-        "generic": "{{subject}} requer sua atenção"
+        "generic": "{{subject}} requer a sua atenção"
       },
       "pending_one": "{{count}} pendência",
       "pending_other": "{{count}} pendências",
@@ -589,7 +593,7 @@
         "review_other": "{{count}} revisões"
       },
       "missionReplied": "{{title}} respondeu",
-      "untitledMission": "Sua missão"
+      "untitledMission": "A sua missão"
     }
   },
   "templates": {

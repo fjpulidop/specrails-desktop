@@ -34,7 +34,7 @@ Quanto mais contexto lhe der, mais demora a geração (passa a multi-turno para 
 
 ## Quando usar o modo Quick vs Explore
 
-Use o **Quick** quando a ideia já está clara na sua cabeça — podia escrever a spec você mesmo, mas prefere que a IA o faça. Use o [**Explore**](add-spec-explore-mode.md) quando ainda está a pensar no assunto e quer um parceiro que o ajude a dar-lhe forma.
+Use o **Quick** quando a ideia já está clara na sua cabeça — podia escrever a spec sozinho, mas prefere que a IA o faça. Use o [**Explore**](add-spec-explore-mode.md) quando ainda está a pensar no assunto e quer um parceiro que o ajude a dar-lhe forma.
 
 Uma spec criada no modo Quick é uma spec perfeitamente normal: pode mais tarde abri-la e **Continuar a editar** numa sessão de Explore, se precisar de refinamento.
 

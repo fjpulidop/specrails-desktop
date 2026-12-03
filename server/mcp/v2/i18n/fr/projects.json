@@ -6,7 +6,8 @@
   "summary.is_default": " ; le projet par défaut de la session",
   "summary.selected": "{{name}} est désormais le projet par défaut de cette session.",
   "summary.cleared": "Cette session n'a plus de projet par défaut.",
-  "summary.added": "{{name}} enregistré sous {{slug}} ; son espace de travail s'assemble en arrière-plan. Vérifiez specrails_projects(install_status).",
+  "summary.added": "{{name}} est enregistré sous {{slug}} et prêt : missions, Intent et specs fonctionnent déjà (Specrails prépare son propre workspace hors de vos dépôts). provision est facultatif : il ajoute des agents adaptés à ce code (IA, payant).",
+  "summary.added_shared": "Ses dépôts sont aussi utilisés par {{projects}} : chaque projet garde ses propres specs, exécutions et worktrees, ils ne se gênent donc pas, mais le travail dans les deux touche le même code.",
   "summary.cloned": "Cloné dans {{path}}.",
   "summary.cloned_added": "Cloné dans {{path}} et enregistré sous {{slug}}.",
   "summary.provisioning": "Configuration démarrée pour {{name}} ({{providers}}). Appelez specrails_wait(until, refs) ou install_status.",
@@ -44,5 +45,12 @@
   "choice.install_status": "Montre où en est l'installation ; rien ne change.",
   "choice.abort_install": "Arrête l'installation en cours.",
   "choice.provision": "Installe les agents Specrails dans le projet.",
-  "choice.assemble": "Reconstruit l'espace multi-dépôts."
+  "choice.assemble": "Reconstruit l'espace multi-dépôts.",
+  "summary.github_search_own": "{{count}} dépôts GitHub de votre compte et de vos organisations.",
+  "summary.github_search_all": "{{count}} dépôts GitHub.",
+  "error.no_query": "github_search a besoin de options.query.",
+  "error.github_unavailable": "La CLI GitHub n'est pas installée ou pas connectée sur cet ordinateur (gh auth login).",
+  "summary.repository_created": "Nouveau dépôt créé dans {{path}}.",
+  "summary.repository_created_added": "Nouveau dépôt créé dans {{path}} et ajouté comme project:{{slug}}.",
+  "error.no_new_destination": "create_repository a besoin de path, options.destination ou d'un name (il va alors dans le dossier de clonage)."
 }

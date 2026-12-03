@@ -7,6 +7,8 @@ import {
   DRIFT_REVISION_COUNT,
   HUMAN_REVIEW_BAND,
   composeReviewPacket,
+  measureDeliveryChanges,
+  deliveredWithoutLocalVerification,
   computeDriftNudges,
   packetHasUnsourcedNumericClaim,
   selectVariant,
@@ -194,6 +196,24 @@ describe('composeReviewPacket — proof tiers', () => {
     expect(byTier('reviewer-score')).toContain('proof.reviewerAspect')
   })
 
+  it('counts the delivered branches of every repository over the runs\' own churn', () => {
+    // The run only touched the last correction; the Intent built the rest before Hand off.
+    churn([{ path: 'src/controller.ts' }])
+    delivery()
+    const measured = measureDeliveryChanges([
+      { name: 'web', files: [{ path: 'src/panel.tsx', additions: 40, deletions: 2 }, { path: 'scripts/check.sh', additions: 5, deletions: 0 }] },
+      { name: 'api', files: [{ path: 'src/controller.ts', additions: 30, deletions: 1 }, { path: 'tests/controller.test.ts', additions: 50, deletions: 0 }, { path: 'tests/service.test.ts', additions: 20, deletions: 0 }] },
+    ])
+    expect(measured).toEqual({ files: 5, added: 145, removed: 3, testFiles: ['api/tests/controller.test.ts', 'api/tests/service.test.ts'] })
+    const packet = composeReviewPacket({ db, row: getPrDelivery(db, 'del-1')!, measured })
+    expect(packet.proof).toContainEqual({ tier: 'app-verified', code: 'proof.filesChanged', values: { files: 5, added: 145, removed: 3 } })
+    expect(packet.proof).toContainEqual({ tier: 'app-verified', code: 'proof.testFilesChanged', values: { count: 2 } })
+  })
+
+  it('names files without a repository prefix for a single repository', () => {
+    expect(measureDeliveryChanges([{ name: 'api', files: [{ path: 'a.test.ts', additions: 1, deletions: null }] }]).testFiles).toEqual(['a.test.ts'])
+  })
+
   it('states the honest negative when no test file changed', () => {
     churn([{ path: 'src/auth.ts' }])
     const packet = delivery()
@@ -292,6 +312,27 @@ describe('composeReviewPacket — watch out', () => {
     churn([{ path: 'src/auth.ts' }, { path: 'src/session.ts' }])
     const packet = delivery()
     expect(packet.watchOut.map((item) => item.code)).toContain('watch.noTestsForChangedCode')
+  })
+
+  it('warns first when the host could not install dependencies for the run', () => {
+    churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+    db.prepare("INSERT INTO jobs (id, command, started_at, status) VALUES ('run-1', '/x', datetime('now'), 'completed') ON CONFLICT(id) DO NOTHING").run()
+    const event = (seq: number, text: string) => db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES ('run-1', ?, 'verification-output', 'stdout', ?)").run(seq, JSON.stringify({ text }))
+    event(1, 'Environment: installed node dependencies in web')
+    event(2, 'Environment: npm install failed in api: npm error code E401\nnoise')
+    event(3, 'Environment: npm install failed in api: npm error code E401')
+    const packet = delivery({ evidence: evidence({ confidence: { changeName: 'c', overall: 96, aspects: {}, flags: [], raw: null } }) })
+    expect(packet.watchOut).toEqual([{ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: 'npm install failed in api: npm error code E401' }])
+  })
+
+  it('says first when the run delivered without local verification (left to CI)', () => {
+    churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+    db.prepare("INSERT INTO jobs (id, command, started_at, status) VALUES ('run-1', '/x', datetime('now'), 'completed') ON CONFLICT(id) DO NOTHING").run()
+    db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES ('run-1', 1, 'loop_step_end', 'stdout', ?)").run(JSON.stringify({ nodeId: 'done-unverified', status: 'ok' }))
+    const packet = delivery({ evidence: evidence({ confidence: { changeName: 'c', overall: 96, aspects: {}, flags: [], raw: null } }) })
+    expect(packet.watchOut[0]).toEqual({ tier: 'app-verified', code: 'watch.verificationLeftToCi' })
+    expect(deliveredWithoutLocalVerification(db, ['run-1'])).toBe(true)
+    expect(deliveredWithoutLocalVerification(db, ['run-2'])).toBe(false)
   })
 
   it('stays silent when there is nothing real to warn about', () => {

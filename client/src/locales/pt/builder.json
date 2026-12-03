@@ -3,13 +3,13 @@
     "title": "Construtor de projetos",
     "subtitle": "Da ideia ao backlog do Marco 1",
     "close": "Fechar o Construtor",
-    "emptyTitle": "Descreva sua ideia de app",
-    "emptyHint": "Uma ou duas frases bastam — o Construtor fará uma breve entrevista e proporá um blueprint completo. Você também pode deixá-lo decidir tudo.",
+    "emptyTitle": "Descreva a sua ideia de app",
+    "emptyHint": "Uma ou duas frases bastam — o Construtor fará uma breve entrevista e proporá um blueprint completo. Também pode deixá-lo decidir tudo.",
     "surpriseMe": "Surpreenda-me",
-    "inputPlaceholder": "Um app que…",
+    "inputPlaceholder": "Uma app que…",
     "createSpecs": "Criar specs",
     "createSpecsHint": "Disponível quando as specs do Marco 1 passarem na auditoria",
-    "providerUnavailable": "O Construtor requer um provedor com modo nativo sem ferramentas ou somente leitura. Este provedor não está disponível aqui."
+    "providerUnavailable": "O Construtor requer um fornecedor com modo nativo sem ferramentas ou apenas de leitura. Este fornecedor não está disponível aqui."
   },
   "panel": {
     "title": "Blueprint",
@@ -18,62 +18,62 @@
     "platform": "Plataforma",
     "stack": "Stack",
     "milestones": "Marcos",
-    "milestonesValue": "{{count}} planejados",
+    "milestonesValue": "{{count}} planeados",
     "assumptions": "Suposições",
     "m1Specs": "Specs do Marco 1 ({{count}})",
     "dependsOn": "depende de #{{index}}",
     "criteriaCount": "{{count}} critérios de aceitação",
     "laterMilestones": "Marcos posteriores",
-    "empty": "O blueprint se preenche enquanto você conversa.",
+    "empty": "O blueprint preenche-se enquanto conversa.",
     "specsComplete": "Completas",
-    "specsInProgress": "Em andamento",
+    "specsInProgress": "Em curso",
     "specWriting": "a escrever…",
     "specPendingBody": "ainda por escrever"
   },
   "commit": {
     "title": "Criar o projeto",
-    "description": "Nada toca o disco até você confirmar. O repo fica intocado — os artefatos do Specrails vivem fora dele.",
+    "description": "Nada toca no disco até confirmar. O repo fica intocado — os artefactos do Specrails vivem fora dele.",
     "nameLabel": "Nome do projeto",
     "locationLabel": "Local",
     "locationHint": "Uma nova pasta será criada aqui (vazia ou inexistente).",
-    "providersLabel": "Provedores de IA",
+    "providersLabel": "Fornecedores de IA",
     "githubLabel": "Criar repositório privado no GitHub",
     "githubAuthHint": "Inicie sessão primeiro: gh auth login",
     "back": "Voltar",
     "submit": "Criar projeto",
-    "creating": "Criando…",
+    "creating": "A criar…",
     "errors": {
-      "generic": "O commit não pôde iniciar. Verifique os valores e tente de novo.",
+      "generic": "Não foi possível iniciar o commit. Verifique os valores e tente de novo.",
       "invalid_name": "O nome do projeto é obrigatório.",
       "invalid_location": "O local é obrigatório.",
-      "providers_required": "Selecione pelo menos um provedor.",
-      "unknown_provider": "Um dos provedores selecionados não está disponível.",
+      "providers_required": "Selecione pelo menos um fornecedor.",
+      "unknown_provider": "Um dos fornecedores selecionados não está disponível.",
       "invalid_blueprint": "O blueprint está incompleto — volte e termine com o Construtor.",
       "m1_specs_required": "O blueprint ainda não tem specs do Marco 1.",
-      "m1_specs_over_cap": "O Marco 1 tem specs demais (máx. 10). Peça ao Construtor para enxugá-lo.",
+      "m1_specs_over_cap": "O Marco 1 tem specs a mais (máx. 10). Peça ao Construtor para o reduzir.",
       "m1_spec_quality_invalid": "As specs geradas ainda não estão prontas para implementação. Volte ao Construtor e refine o item indicado.",
-      "bundled_framework_missing": "O framework embutido está ausente — reinstale o app Specrails.",
+      "bundled_framework_missing": "O framework incluído está em falta — reinstale a app Specrails.",
       "location_not_empty": "Essa pasta já existe e não está vazia. Escolha outro local.",
-      "location_already_registered": "Esse local já pertence a um projeto registrado.",
+      "location_already_registered": "Esse local já pertence a um projeto registado.",
       "commit_failed": "Não foi possível criar o projeto: veja o detalhe.",
       "core_unavailable": "O Specrails não consegue usar o framework Core agora: veja o detalhe e tente de novo."
     }
   },
   "progress": {
-    "title": "Criando seu projeto…",
+    "title": "A criar o seu projeto…",
     "steps": {
       "create-dir": "Criar a pasta do projeto",
       "git-init": "Inicializar o repositório git + README",
       "assemble": "Montar o workspace do Specrails (offline)",
       "blueprint": "Gravar o blueprint",
       "tickets": "Inserir as specs do Marco 1",
-      "register": "Registrar o projeto",
+      "register": "Registar o projeto",
       "github": "Criar o repositório no GitHub"
     },
     "githubErrors": {
       "gh_not_installed": "GitHub CLI (gh) não está instalado — repositório não criado",
       "gh_not_authenticated": "gh sem sessão (execute gh auth login) — repositório não criado",
-      "gh_scope": "Seu token do gh não pode criar repositórios (falta o scope repo)",
+      "gh_scope": "O seu token do gh não pode criar repositórios (falta o scope repo)",
       "gh_repo_exists": "Já existe um repositório com esse nome na sua conta",
       "gh_network": "Erro de rede com o GitHub — repositório não criado",
       "generic": "Falha ao criar o repositório do GitHub"
@@ -81,7 +81,7 @@
   },
   "done": {
     "title": "Projeto criado",
-    "description": "Seu backlog do Marco 1 está no quadro, com a etiqueta M1.",
+    "description": "O seu backlog do Marco 1 está no quadro, com a etiqueta M1.",
     "launchM1": "Lançar o Marco 1",
     "openProject": "Abrir o projeto",
     "launchFailed": "Não foi possível lançar o Marco 1"
@@ -92,7 +92,7 @@
     "launchM1": "Lançar o Marco 1",
     "generateNext": "Gerar M{{n}}",
     "generateHint": "Abre uma sessão de specs ancorada no código, semeada com o blueprint",
-    "generateUnavailable": "A geração de marcos requer um modo nativo somente leitura"
+    "generateUnavailable": "A geração de marcos requer um modo nativo apenas de leitura"
   },
   "errors": {
     "startFailed": "Não foi possível iniciar a conversa do Construtor.",
@@ -105,23 +105,23 @@
     "commit": "Confirmar {{count}} specs como {{label}}",
     "commitToast": "{{count}} specs adicionadas ao quadro como {{label}}",
     "commitFailed": "Não foi possível confirmar o marco",
-    "providerUnavailable": "A geração de marcos não está disponível porque este provedor não tem modo nativo somente leitura.",
+    "providerUnavailable": "A geração de marcos não está disponível porque este fornecedor não tem modo nativo apenas de leitura.",
     "send": "Enviar"
   },
   "mode": {
     "title": "Construtor de projetos",
-    "subtitle": "O agente está construindo um projeto novo",
+    "subtitle": "O agente está a construir um projeto novo",
     "exit": "Sair",
     "exitConfirmTitle": "Sair do Construtor?",
-    "exitConfirmBody": "O Construtor para agora. Seu blueprint fica salvo — retome-o em “Continue de onde parou” na próxima vez que abrir o Construtor.",
-    "exitConfirmCancel": "Continuar construindo",
+    "exitConfirmBody": "O Construtor para agora. O seu blueprint fica guardado — retome-o em “Continue de onde parou” na próxima vez que abrir o Construtor.",
+    "exitConfirmCancel": "Continuar a construir",
     "exitConfirmDiscard": "Descartar e sair"
   },
   "prompts": {
     "surpriseMe": "Surpreenda-me — proponha valores sensatos para todas as dimensões do blueprint, mantenha m1Specs vazio e deixe-me aprovar o plano antes de gerar as specs detalhadas.",
-    "milestoneSeed": "Gere as specs detalhadas do marco {{label}} (\"{{title}}\"). Leia primeiro o código real, valide o lote completo e só então emita TODAS as specs detalhadas do marco em uma única resposta/snapshot blueprint-draft.",
-    "milestoneSeedWithPlanned": "Gere as specs detalhadas do marco {{label}} (\"{{title}}\"). Títulos de specs planejadas: {{planned}}. Leia primeiro o código real, valide o lote completo e só então emita TODAS as specs detalhadas do marco em uma única resposta/snapshot blueprint-draft.",
-    "repairSnapshot": "Seu último bloco blueprint-draft não pôde ser usado pelo app ({{reason}}). Reemita o snapshot COMPLETO como JSON estritamente válido (quebras de linha dentro de strings escapadas como \\n, sem vírgulas finais, sem blocos de código aninhados) — apenas o bloco.",
+    "milestoneSeed": "Gere as specs detalhadas do marco {{label}} (\"{{title}}\"). Leia primeiro o código real, valide o lote completo e só então emita TODAS as specs detalhadas do marco numa única resposta/snapshot blueprint-draft.",
+    "milestoneSeedWithPlanned": "Gere as specs detalhadas do marco {{label}} (\"{{title}}\"). Títulos de specs planeadas: {{planned}}. Leia primeiro o código real, valide o lote completo e só então emita TODAS as specs detalhadas do marco numa única resposta/snapshot blueprint-draft.",
+    "repairSnapshot": "O seu último bloco blueprint-draft não pôde ser usado pela app ({{reason}}). Volte a emitir o snapshot COMPLETO como JSON estritamente válido (quebras de linha dentro de strings escapadas como \\n, sem vírgulas finais, sem blocos de código aninhados) — apenas o bloco.",
     "approve": "Aprovado — gera agora o backlog detalhado do Marco 1."
   },
   "specModal": {
@@ -147,12 +147,12 @@
     },
     "habitual": "Configuração habitual para as próximas iterações",
     "override": "Usar outra configuração apenas para M{{n}}",
-    "defaultEffort": "Padrão do fornecedor",
+    "defaultEffort": "Predefinição do fornecedor",
     "save": "Guardar configuração habitual",
     "saving": "A guardar…",
     "failed": "Não foi possível carregar ou guardar a configuração. Fecha e abre o Blueprint para tentar novamente.",
     "unavailable": "A configuração escolhida não está disponível. Escolhe uma IA instalada e um modelo compatível.",
-    "reset": "Usar os valores padrão do fornecedor"
+    "reset": "Usar as predefinições do fornecedor"
   },
   "readiness": {
     "title": "Pronto para criar as specs?",
@@ -175,7 +175,7 @@
       },
       "audit": {
         "done": "sem problemas",
-        "pending": "aguardando as specs",
+        "pending": "a aguardar as specs",
         "blocked": "{{count}} a corrigir",
         "writing": "quando as specs estiverem escritas"
       }
@@ -191,7 +191,7 @@
         "writing": "O Construtor está a escrever cada spec por completo — a auditoria de qualidade corre quando o lote estiver completo."
       },
       "audit": {
-        "pending": "Aguardando as specs.",
+        "pending": "A aguardar as specs.",
         "blocked": "{{count}} problema(s) de auditoria bloqueiam o commit — abra a lista abaixo.",
         "writing": "A auditoria corre quando todas as specs estiverem escritas."
       }
@@ -202,23 +202,23 @@
   },
   "snapshot": {
     "repairing": {
-      "invalid_json": "Reparando o snapshot (o último bloco não era JSON válido)…",
-      "truncated": "Solicitando o snapshot novamente (a resposta foi cortada)…",
-      "quality": "Pedindo ao Construtor para corrigir os problemas de auditoria…",
+      "invalid_json": "A reparar o snapshot (o último bloco não era JSON válido)…",
+      "truncated": "A pedir o snapshot novamente (a resposta foi cortada)…",
+      "quality": "A pedir ao Construtor para corrigir os problemas de auditoria…",
       "automatic": "automático"
     },
     "rejected": {
       "title": "O último snapshot do Construtor não pôde ser usado",
-      "invalid_json": "O bloco do blueprint não era JSON válido, então o painel ainda mostra o estado anterior.",
-      "missing_version": "O bloco não era um snapshot de blueprint (blueprintVersion ausente).",
-      "truncated": "A resposta foi cortada antes de fechar o bloco, então nada foi recebido.",
+      "invalid_json": "O bloco do blueprint não era JSON válido, pelo que o painel ainda mostra o estado anterior.",
+      "missing_version": "O bloco não era um snapshot de blueprint (blueprintVersion em falta).",
+      "truncated": "A resposta foi cortada antes de fechar o bloco, pelo que nada foi recebido.",
       "autoRepairFailed": "Uma reparação automática já foi tentada.",
       "retry": "Pedir o snapshot novamente"
     },
     "repairedNote": "Snapshot reparado automaticamente",
-    "nothingToRepair": "Não há nada para reparar — continue conversando com o Construtor.",
-    "noSession": "Esta conversa não pode ser retomada com seu provedor; envie uma nova mensagem.",
-    "alreadyStreaming": "O Construtor ainda está respondendo.",
+    "nothingToRepair": "Não há nada para reparar — continue a conversar com o Construtor.",
+    "noSession": "Esta conversa não pode ser retomada com o seu fornecedor; envie uma nova mensagem.",
+    "alreadyStreaming": "O Construtor ainda está a responder.",
     "halted": {
       "title": "A geração de specs parou cedo demais",
       "detail": "{{written}} de {{total}} specs escritas por completo. As restantes ainda são só títulos do esboço.",
@@ -229,7 +229,7 @@
     "title": "Continue de onde parou",
     "untitled": "Blueprint sem título",
     "specsComplete": "{{count}} specs prontas",
-    "specsInProgress": "{{count}} specs em andamento",
+    "specsInProgress": "{{count}} specs em curso",
     "dimensions": "{{filled}}/{{total}} dimensões",
     "pendingIssue": "snapshot a reparar",
     "discard": "Descartar",
@@ -249,10 +249,10 @@
     "title_duplicate": "A spec {{n}} repete o título da spec {{other}}.",
     "summary": "A spec {{n}} precisa de um resumo de uma linha com menos de 240 caracteres.",
     "invalid_priority": "A spec {{n}} precisa de uma prioridade válida.",
-    "canonical_sections": "Faltam à spec {{n}} as cinco seções canônicas em ordem.",
-    "empty_section": "A spec {{n}} tem a seção “{{heading}}” vazia.",
+    "canonical_sections": "Faltam à spec {{n}} as cinco secções canónicas por ordem.",
+    "empty_section": "A spec {{n}} tem a secção “{{heading}}” vazia.",
     "section_bullets": "A spec {{n}} precisa de pelo menos {{min}} marcadores em \"{{heading}}\".",
-    "complexity_format": "A spec {{n}} precisa de um nível de complexidade com justificativa.",
+    "complexity_format": "A spec {{n}} precisa de um nível de complexidade com justificação.",
     "scaffold_readme": "A spec de scaffold deve mencionar o README existente.",
     "criteria_count": "A spec {{n}} precisa de {{min}}–{{max}} critérios de aceitação (tem {{count}}).",
     "criterion_quality": "Spec {{n}}, critério {{criterion}}: não é concreto o suficiente.",
@@ -290,28 +290,28 @@
       "open": "Abrir o rail",
       "noDelivery": "Ainda sem entrega",
       "held": {
-        "pausedByYou": "Pausada por você",
+        "pausedByYou": "Pausada por si",
         "paused": "Em pausa",
-        "question": "Aguarda sua resposta",
-        "approval": "Aguarda sua aprovação",
+        "question": "Aguarda a sua resposta",
+        "approval": "Aguarda a sua aprovação",
         "budget": "Em pausa pelo limite de gasto",
-        "provider_limit": "Em pausa pelo limite de uso",
+        "provider_limit": "Em pausa pelo limite de utilização",
         "restart": "Em pausa por um reinício",
         "interrupted": "Interrompida",
-        "queued": "Aguardando capacidade"
+        "queued": "A aguardar capacidade"
       },
       "heldHint": {
-        "pausedByYou": "Você pausou esta execução; nada roda até você retomá-la",
+        "pausedByYou": "Pausou esta execução; nada é executado até a retomar",
         "paused": "A execução está em pausa; retome-a pela execução",
         "question": "A execução faz uma pergunta; responda pela execução",
-        "approval": "A execução aguarda sua aprovação; decida pela execução",
+        "approval": "A execução aguarda a sua aprovação; decida pela execução",
         "budget": "A execução atingiu o limite de gasto; aumente-o ou retome-a pela execução",
-        "provider_limit": "O provedor recusou pelo limite de uso; ela retoma quando o limite reiniciar",
-        "restart": "O app reiniciou durante a execução; ela continua de onde parou",
+        "provider_limit": "O fornecedor recusou pelo limite de utilização; a execução retoma quando o limite reiniciar",
+        "restart": "A app reiniciou durante a execução; esta continua de onde parou",
         "interrupted": "Uma etapa foi interrompida; retome-a pela execução",
         "queued": "Lançada; começa sozinha quando houver uma vaga livre"
       },
-      "ranFor": "Rodou {{elapsed}} antes de parar",
+      "ranFor": "Correu durante {{elapsed}} antes de parar",
       "resume": "Retomar",
       "answer": "Responder",
       "resumed": "Execução retomada",
@@ -338,7 +338,7 @@
       "cancelledToast": "Cadeia cancelada — os rails em curso continuam",
       "reasons": {
         "chunk_failed": "o último rail falhou",
-        "chunk_stalled": "o último rail travou (sem saída do fornecedor)",
+        "chunk_stalled": "o último rail bloqueou (sem saída do fornecedor)",
         "chunk_stopped": "o último rail foi parado",
         "launch_rejected": "o próximo rail não pôde ser lançado ({{detail}})",
         "head_missing": "o ramo de base já não existe",
@@ -406,15 +406,15 @@
         "conflict": "entra em conflito com a base atualizada",
         "conflict_unresolved": "entra em conflito com a base atualizada e a atualização automática não conseguiu resolvê-lo",
         "conflict_refresh_limit": "continua em conflito com a base após duas atualizações automáticas",
-        "merge_failed": "o Git não conseguiu mesclá-la"
+        "merge_failed": "o Git não conseguiu fazer o merge"
       },
       "held": {
-        "pausedByYou": "Você pausou o Rail {{k}}",
+        "pausedByYou": "Pausou o Rail {{k}}",
         "paused": "Rail {{k}} em pausa",
-        "question": "O rail {{k}} aguarda sua resposta",
-        "approval": "O rail {{k}} aguarda sua aprovação",
+        "question": "O rail {{k}} aguarda a sua resposta",
+        "approval": "O rail {{k}} aguarda a sua aprovação",
         "budget": "Rail {{k}} em pausa pelo limite de gasto",
-        "provider_limit": "Rail {{k}} em pausa pelo limite de uso",
+        "provider_limit": "Rail {{k}} em pausa pelo limite de utilização",
         "restart": "Rail {{k}} em pausa por um reinício",
         "interrupted": "Rail {{k}} interrompido",
         "queued": "O rail {{k}} aguarda capacidade"
@@ -424,7 +424,7 @@
       "nextEngineChanged": "O próximo rail usará a nova configuração: {{engine}}",
       "engineSource": {
         "milestone": "A configuração própria deste marco",
-        "usual": "Sua configuração habitual",
+        "usual": "A sua configuração habitual",
         "launch": "A configuração escolhida ao lançar"
       },
       "integrationPhase": {

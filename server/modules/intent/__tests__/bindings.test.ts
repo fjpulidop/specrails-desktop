@@ -240,9 +240,9 @@ describe('worktree reservation binding (real git)', () => {
     const diff = await worktrees.diff({ worktreePath: reserved.worktreePath, baseSha: reserved.baseSha, branch: reserved.branch })
     expect(diff.files).toEqual([
       { path: 'README.md', status: 'modified', additions: 1, deletions: 0 },
-      { path: 'board.ts', status: 'untracked', additions: null, deletions: null },
+      { path: 'board.ts', status: 'untracked', additions: 1, deletions: 0 },
     ])
-    expect(diff.totals).toEqual({ files: 2, additions: 1, deletions: 0 })
+    expect(diff.totals).toEqual({ files: 2, additions: 2, deletions: 0 })
 
     const frozen = await worktrees.freeze({ flowId: 'flow-1', conversationId: 'conv-1', ticketId, worktreePath: reserved.worktreePath, baseSha: reserved.baseSha, allowedChanges: [] })
     expect(frozen.headSha).toBe(git(['rev-parse', 'HEAD'], reserved.worktreePath))
@@ -258,7 +258,7 @@ describe('worktree reservation binding (real git)', () => {
     fs.appendFileSync(path.join(reserved.worktreePath, 'board.ts'), 'export const more = 2\n')
     const withNew = await worktrees.diff({ worktreePath: reserved.worktreePath, baseSha: reserved.baseSha, branch: reserved.branch })
     expect(withNew.files.map((file) => [file.path, file.status])).toEqual([['README.md', 'modified'], ['board.ts', 'added'], ['fx.ts', 'untracked']])
-    expect(withNew.totals).toMatchObject({ files: 3, additions: 3 })
+    expect(withNew.totals).toMatchObject({ files: 3, additions: 4 })
     // A legacy session that never recorded its base measures from the fork point, not HEAD.
     const legacy = await worktrees.diff({ worktreePath: reserved.worktreePath, baseSha: null, branch: reserved.branch })
     expect(legacy.files.map((file) => file.path)).toEqual(['README.md', 'board.ts', 'fx.ts'])
@@ -1034,5 +1034,28 @@ describe('Intent opening turn', () => {
     const { FLOW_OPENING_TURN_TEXT } = await import('../adapters/bindings')
     expect(FLOW_OPENING_TURN_TEXT).toMatch(/show your plan before the first change/)
     expect(FLOW_OPENING_TURN_TEXT).toContain('`specrails_missions` action `plan`')
+  })
+})
+
+describe('launchOptionsOf', () => {
+  it('keeps the choice to leave verification to CI for a relaunch', async () => {
+    const { launchOptionsOf } = await import('../adapters/bindings')
+    expect(launchOptionsOf(JSON.stringify({ loopId: 'factory:flow-spec', verifyInCi: true }))).toEqual({ loopId: 'factory:flow-spec', verifyInCi: true })
+    expect(launchOptionsOf(JSON.stringify({ verifyInCi: 'true' }))).toEqual({})
+  })
+})
+
+describe('intentFreezeCommitMessage', () => {
+  it('names the commit after the Intent\'s own OpenSpec change and keeps the spec in the body', async () => {
+    const { intentFreezeCommitMessage } = await import('../adapters/bindings')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'freeze-msg-'))
+    try {
+      fs.mkdirSync(path.join(dir, 'openspec', 'changes', 'add-export-panel'), { recursive: true })
+      const message = intentFreezeCommitMessage(dir, ['gone-change', 'add-export-panel'], 3, 'Goal: let admins export\nthe report', 'flow-1')
+      expect(message).toBe('feat: add export panel\n\nIntent: flow-1\nSpec #3: Goal: let admins export the report')
+      expect(intentFreezeCommitMessage(dir, [], 3, 'Goal: x', 'flow-1').split('\n')[0]).toBe('Intent #3: Goal: x')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

@@ -64,7 +64,9 @@ export function createProjectIntent(deps: {
         summary: flowConversationSummary(deps.desktopDb, { ...window, idea: ticket?.description ?? null, intent: renderIntentForAgents(intent) }),
         acceptedScope: flowAcceptedScope(deps.desktopDb, { ...window, constraints: intent?.constraints ?? [] }),
       }
-    })
+    },
+    // A multi-repository Intent's group names its own repository by id, even the primary.
+    () => flow.primaryRepositoryId())
   ctx.flowHandOff = flowHandOff
   return { flow, flowHandOff }
 }

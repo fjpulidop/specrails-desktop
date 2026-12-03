@@ -8,7 +8,7 @@ Una entrega lista para revisar tiene dos vistas: **Resumen** (el veredicto, la e
 
 La lista de archivos de la izquierda muestra cada archivo cambiado con su estado (añadido, modificado, eliminado, renombrado), sus recuentos de líneas `+` y `−` y una marca cuando lo das por visto. El diff de la derecha carga un archivo cada vez, así que un cambio grande sigue siendo ágil. Alterna entre las disposiciones **Unificado** y **Dividido**; Specrails recuerda tu elección. Un archivo muy grande muestra sus primeras líneas con **Cargar el diff completo del archivo**; un archivo binario se indica como binario.
 
-Los cambios se miden desde el punto en que la entrega se separó de su rama base, así que lo que llegó a la base después no aparece. Si la entrega aún no tiene una rama combinada, puedes elegir la rama de qué spec leer.
+Los cambios se miden desde el punto en que la entrega se separó de su rama base, así que lo que llegó a la base después no aparece. Si la entrega aún no tiene una rama combinada, puedes elegir la rama de qué spec leer. Una entrega de un Intent que trabajó en varios repositorios muestra los cambios de todos ellos, medidos desde el commit en el que empezó el Intent.
 
 ## Notas del revisor sobre el código
 
@@ -33,6 +33,10 @@ Cada entrega que te espera se compara con su rama base **tal como está ahora** 
 
 En el tablero en vivo el resultado es un chip corto (**2 conflictos**, **Choca con 1 ejecución**, **Base avanzada**) cuya frase completa aparece al pasar el puntero por encima o al darle el foco. La vista previa se actualiza cuando una entrega cambia de estado o termina una ejecución. Cuando Specrails fusiona varios resultados por su cuenta, fusiona primero los que entran limpios. Hace falta Git 2.38 o posterior; con un Git más antiguo la vista previa indica que no está disponible.
 
+## Merece un vistazo antes de aceptar {#watch-outs}
+
+El bloque **Merece un vistazo antes de aceptar** del paquete de revisión lista lo que pide tu atención. Las dependencias que no se pudieron instalar (por ejemplo, un registro privado que respondió 401) van primero, porque las comprobaciones que las necesitan no se ejecutaron. Cuando la verificación se dejó a la CI, el paquete avisa *Sin verificar en local: una comprobación no pudo ejecutarse aquí y la verificación se dejó a la CI. Revisa la CI del pull request antes de mergear.* En una entrega que abarca varios repositorios, los recuentos de archivos de prueba cubren todos los repositorios.
+
 ## Elige qué pasa con una entrega {#pr-decision}
 
 Una ejecución terminada te pide una sola cosa: qué hacer con su resultado. La tarjeta muestra un botón principal para el siguiente paso (crear el PR, publicarlo o verificarlo) y, a su lado, **Revisar**, que abre el paquete de revisión en lenguaje claro. Todo lo demás está en **Más acciones**:
@@ -42,6 +46,8 @@ Una ejecución terminada te pide una sola cosa: qué hacer con su resultado. La 
 - **Descartar** elimina el resultado y su rama. Confirmas antes.
 
 Si una acción falla, el aviso dice qué no se pudo hacer y ofrece **Reintentar**.
+
+Cuando una entrega tiene un pull request por repositorio y unos dependen de otros, mergear o publicar un repositorio antes que aquellos de los que depende se rechaza con **Primero mergea los PRs de los que depende**. Aun así puedes forzarlo tras confirmarlo, con **Forzar de todos modos**.
 
 ## Deja que Specrails mantenga la PR en verde {#pr-ci}
 

@@ -5,7 +5,8 @@ import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { registerV2Surface } from '../index'
 import { buildToolSpecs } from '../../tools/catalog'
 import { approxTokens } from '../core/size-guard'
-import { addProject, listProjects } from '../../../desktop-db'
+import { addProject, listProjects, setDesktopSetting } from '../../../desktop-db'
+import { setAgentGithubPortForTests } from '../../../modules/repository-access/adapters/runtime'
 import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
 // specrails_projects: registry reads in-process, every write through the app's own
@@ -25,7 +26,15 @@ async function boot(projects?: Array<{ id: string; slug: string; name: string; p
   client = await h.connect()
 }
 beforeEach(async () => { await boot() })
-afterEach(async () => { await client.close(); await desktop.close() })
+// No real GitHub in tests: acme is the person's organization, everything else is public.
+beforeEach(() => {
+  setAgentGithubPortForTests({
+    identity: async () => ({ login: 'jdoe', organizations: ['acme'] }),
+    visibility: async () => 'public',
+    search: async () => [],
+  })
+})
+afterEach(async () => { setAgentGithubPortForTests(null); await client.close(); await desktop.close() })
 
 const projects = (args: Record<string, unknown>) => call(client, 'specrails_projects', args)
 const posts = () => desktop.calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.path, c.body])
@@ -109,6 +118,28 @@ describe('add / clone / provision / install', () => {
     const { envelope } = await projects({ action: 'add', path: '/tmp/v2-blog' })
     expect(envelope.ok).toBe(false)
     expect(envelope.error.message).toMatch(/already registered/)
+  })
+
+  it('[spec:agent-repository-access] refuses another owner\'s public repository unless the setting allows it', async () => {
+    desktop.on('POST', '/repositories/clone', (req: Req, res: Res) => { res.status(201).json({ path: req.body.destination }) })
+    const refused = await projects({ action: 'clone', url: 'https://github.com/someone/lib', path: '/tmp/clones/lib', options: { register: false } })
+    expect(refused.envelope.error).toMatchObject({ code: 'unauthorized', reason: 'public_repository_blocked' })
+    expect(posts()).toEqual([])
+    setDesktopSetting(h.ctx.desktopDb, 'agent_public_github_repos', 'true')
+    const allowed = await projects({ action: 'clone', url: 'https://github.com/someone/lib', path: '/tmp/clones/lib', options: { register: false } })
+    expect(allowed.envelope.data).toEqual({ path: '/tmp/clones/lib' })
+  })
+
+  it('[spec:mission-workspace-plan] create_repository creates an empty repository in the clone folder and registers it', async () => {
+    desktop.on('GET', '/settings', (_req: Req, res: Res) => { res.json({ agentCloneRoot: '/home/me/repos' }) })
+    desktop.on('POST', '/repositories/create', (req: Req, res: Res) => { res.status(201).json({ path: req.body.destination }) })
+    desktop.on('POST', '/projects', (req: Req, res: Res) => { res.status(201).json({ project: { id: 'p9', slug: 'snake', name: req.body.name, path: req.body.path } }) })
+    const { envelope } = await projects({ action: 'create_repository', name: 'snake' })
+    expect(envelope.data).toMatchObject({ path: '/home/me/repos/snake', project: { ref: 'project:snake', id: 'p9' } })
+    expect(posts()).toEqual([['POST', '/repositories/create', { destination: '/home/me/repos/snake', name: 'snake' }], ['POST', '/projects', { path: '/home/me/repos/snake', name: 'snake' }]])
+    const only = await projects({ action: 'create_repository', path: '/tmp/new/app', options: { register: false } })
+    expect(only.envelope.data).toEqual({ path: '/tmp/new/app' })
+    expect((await projects({ action: 'create_repository' })).envelope.error.code).toBe('invalid_input')
   })
 
   it('clone clones then registers; register:false only clones; a destination is required', async () => {

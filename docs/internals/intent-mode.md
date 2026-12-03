@@ -254,6 +254,63 @@ rail child. A dev server started inside such an Intent session (MCP `background_
 `POST /background-processes` without `repositoryId`) runs in the Intent worktree,
 tagged with the Intent and its repository.
 
+#### One Intent across several repositories
+
+A solution that spans several repositories of the project is built in ONE
+Intent. The settled `intent-draft` carries `repositoryIds` (every repository
+the solution needs). Explore (the card, MCP `card_decide explore`,
+`intent_start` with `options.repositories`, or `POST …/flow` with
+`repositoryIds`) starts the Intent in the primary when it is among them (else
+in the first), and reserves one worktree per other repository on the SAME
+branch name (`companions`, migration 104). The placeholder spec's
+`repositoryIds` names them all.
+
+- **On demand:** the agent adds a repository with `specrails_missions`
+  `intent_add_repository` (v2: same action, `options.repository`;
+  `POST …/flow/:id/repositories`). The new worktree takes the Intent's branch,
+  and the spec's `repositoryIds` follows.
+- **Agent context:** the session's cwd stays the Intent's own worktree.
+  - The user-turn note lists every worktree (`worktrees=name:"path", …`), the
+    shared branch and the launch order.
+  - The persona's "Several repositories" section asks for one plan across the
+    repositories, one OpenSpec change per repository and tests in each.
+  - The policy hook treats every worktree as part of the run
+    (`shareRunDirectories` writes `~/.specrails/run-dirs/<projectDir>.json`,
+    read as `PolicyFacts.runDirs`).
+- **Launch order:** which repositories' pull requests must merge before others
+  (A → B: B depends on A; A & B → C). The agent records it with
+  `intent_launch_order` (`dependsOn`: repositoryId → the repositories merged
+  before it; v2 `options.dependsOn`; `PUT …/flow/:id/launch-order`).
+  - It is validated: known repositories only, no cycle (`normalizeLaunchOrder`).
+  - It is shown as waves (`A → B & C`), and stored on the Intent
+    (`launch_order`, migration 104).
+- **Hand-off:** every worktree is frozen on its branch. Each repository's
+  OpenSpec change is allowed by the freeze (`keepsIntentChanges`). When that
+  repository's run succeeds, settlement archives the change with the bundled
+  OpenSpec CLI (`companion-openspec-archive.ts`) before the commit; a change
+  that cannot be archived stays active in its PR and is logged.
+  - The launch is ONE repository group of exactly those repositories
+    (`RequiredFlowWorktree.companions`; the Intent's own repository is named by
+    id, even the primary).
+  - Each repository's child delivery adopts its own worktree
+    (`flowWorktreeForRepository`). Only the Intent's own repository's adoption
+    moves the Intent to `handed_off`.
+  - The group's execution manifest carries `launchOrder` and
+    `openSpecPerRepository`.
+- **Pull requests:** each one carries "Part of a multi-repository change". That
+  block lists the sibling repositories with their PR links and "Merge after: …"
+  (`buildRelatedBlock`).
+- **Merge order is enforced:** a group decision that merges locally or
+  publishes (`merge-local`, `publish`) refuses a repository whose dependencies
+  have not merged (`409 launch_order_blocked`, naming what it waits for).
+  - Shipping the whole group runs the repositories in dependency order.
+  - `force: true` (the app's "Ship it anyway", MCP `options.force` after the
+    person agreed) ships out of order.
+  - A merge made directly on GitHub cannot be blocked; the PR body states the
+    order.
+- **Closing card:** the delivered card lists one PR per repository, with the
+  ones it ships after.
+
 ### Turns
 
 While the Intent is `active`, `IntentTurnContext.forConversation` returns
@@ -352,12 +409,26 @@ an active Intent:
   Outside an active Intent, or without confirmation, the ladder applies as before.
 
 **The plan.** The persona's "Your plan" section has the agent keep its plan of
-work visible: Claude's own `TodoWrite` list is read from the turn's tool calls,
-other providers call `specrails_missions` action `plan` (its own mission only).
-The plan is a silent `mission-plan` system row
+work visible and moving step by step (`in_progress` right before a step starts,
+`completed` the moment it ends). The agent's own task list is mirrored live from
+the turn's tool calls (`planFromTodoCall`): Claude's `TaskCreate`/`TaskUpdate`
+(one task per call, folded per mission; the create result names the task id the
+updates use; a create after a finished list starts a new plan), its older
+`TodoWrite`, and Codex's `update_plan` on each of its paths: Core sessions and
+the Desktop app-server session (`codex-live-session.ts`) report
+`turn/plan/updated` as an `update_plan` tool call; `codex exec --json` reports
+its `todo_list` item (started / updated / completed, done or not, the first
+unfinished step in progress). Other providers call `specrails_missions` action `plan`
+(its own mission only). A call seen on both the Core projector and the legacy
+event stream is applied once (keyed by tool-use id). Each turn's user message
+carries the still-open plan (`missionPlanNote`), so the agent resumes it as the
+person sees it. Outside Intent (no native task list: mission agents work
+through Specrails MCP tools) each turn asks for `specrails_missions plan` before
+the first step and again as each step starts and ends; the action's reply names
+the next step and says when one call closed several steps at once. The plan is a silent `mission-plan` system row
 (server/modules/missions/runtime/mission-plan.ts) shown in the composer's Plan
 pill (`MissionPlanPill`) and readable with `specrails_missions get` field `plan`
-(OpenSpec change `add-mission-plan`).
+(OpenSpec changes `add-mission-plan`, `mirror-agent-task-lists-in-mission-plan`).
 
 **A mobile app on a device.** When the user asks to run the iOS or Android
 app, the persona's "Running a mobile app on a device" section sends the agent
@@ -491,6 +562,22 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
                                                           └→ derive (the change is updated in place)
 ```
 
+- With Core's `hostBlockers` capability, `check` and the archive `verify` pass
+  `hostBlockers: true` and end at `host-blocked` / `host-blocked-archive` when
+  a check cannot run: a repository with no check at all, a failing setup
+  command or a missing toolchain. The run's reason names the action to take
+  instead of a bare validation error.
+- **Leaving verification to CI.** The Hand off and Relaunch option
+  `verifyInCi` (HTTP body, `IntentLaunchOptions`, MCP `options.verifyInCi`) is
+  frozen in the delivery's launch config, so a Relaunch keeps it unless the
+  person changes it. The launch sets the per-run constant `VERIFY_IN_CI=1`.
+  - A blocked `check` then goes to `review` (`check-blocked`).
+  - An approved review goes through `archive-gate` to `archive-unverified`
+    and the success end `done-unverified`. The definition sets
+    `delivery.requiresVerified: false`; `done` keeps `requiresVerified: true`.
+  - A check that runs still gates the run as before.
+  - The packet leads with `watch.verificationLeftToCi`, and the PR body opens
+    with "Not verified locally" (`deliveredWithoutLocalVerification`).
 - Strict `openspec validate` and the archive preflight run inside the
   `derive-change` piece; its `fail` outcome is the one-visit repair loop, so
   there is no separate `openspec-validate` node. Each correction round resets

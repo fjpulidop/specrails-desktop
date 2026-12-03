@@ -107,6 +107,8 @@
   "watch": {
     "humanReviewRecommended": "Il revisore IA ha dato {{overall}}/100 e consiglia che una persona lo guardi.",
     "lowConfidence": "Il revisore IA ha dato solo {{overall}}/100.",
+    "verificationLeftToCi": "Non verificato in locale: un controllo non è stato eseguito qui e la verifica è stata lasciata alla CI. Controlla la CI della pull request prima di unire.",
+    "environmentInstallFailed": "Non è stato possibile installare le dipendenze, quindi i controlli che le richiedono non sono stati eseguiti:",
     "reviewerFlag": "Il revisore ha segnalato:",
     "noTestsForChangedCode": "{{files}} file di codice modificati senza modifiche ai test."
   },

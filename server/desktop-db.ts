@@ -865,9 +865,43 @@ function applyDesktopMigrations(db: DbInstance): void {
       if (!conversations.has('origin_client')) db.exec('ALTER TABLE agent_conversations ADD COLUMN origin_client TEXT;')
       if (!messages.has('surface')) db.exec("ALTER TABLE agent_messages ADD COLUMN surface TEXT CHECK (surface IS NULL OR surface = 'mcp');")
     },
+    // 43: one repository can belong to several projects (each with its own workspace and specs):
+    // `projects.path` is no longer UNIQUE. SQLite cannot drop a column constraint, so the table is
+    // rebuilt from its own current definition (every column added since migration 1 is kept);
+    // foreign keys are off while it runs (see below), so no child row cascades.
+    () => {
+      const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'projects'").get() as { sql: string } | undefined
+      if (!row || !/\bpath\s+TEXT\s+NOT\s+NULL\s+UNIQUE\b/i.test(row.sql)) return
+      const rebuilt = row.sql
+        .replace(/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?projects["`]?/i, 'CREATE TABLE projects_v43')
+        .replace(/\bpath(\s+)TEXT(\s+)NOT(\s+)NULL\s+UNIQUE\b/i, 'path$1TEXT$2NOT$3NULL')
+      const columns = (db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>).map((column) => `"${column.name}"`).join(', ')
+      db.exec(`
+        ${rebuilt};
+        INSERT INTO projects_v43 (${columns}) SELECT ${columns} FROM projects;
+        DROP TABLE projects;
+        ALTER TABLE projects_v43 RENAME TO projects;
+        CREATE INDEX IF NOT EXISTS idx_projects_slug ON projects(slug);
+        CREATE INDEX IF NOT EXISTS idx_projects_path ON projects(path);
+      `)
+    },
   ]
 
-  applyNumberedMigrations(db, migrations)
+  // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
+  // project's repositories and webhooks. The pragma cannot change inside a transaction, so it is
+  // switched off around the run and checked afterwards.
+  const rebuildPending = !(db.prepare('SELECT 1 FROM schema_migrations WHERE version = 43').get())
+  const foreignKeys = db.pragma('foreign_keys', { simple: true }) === 1
+  if (rebuildPending && foreignKeys) db.pragma('foreign_keys = OFF')
+  try {
+    applyNumberedMigrations(db, migrations)
+  } finally {
+    if (rebuildPending && foreignKeys) {
+      db.pragma('foreign_keys = ON')
+      const violations = db.pragma('foreign_key_check') as unknown[]
+      if (violations.length) console.warn(`[desktop-db] ${violations.length} foreign key violation(s) after the projects rebuild`)
+    }
+  }
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -940,7 +974,10 @@ export function addProject(
   const provider = project.provider ?? providers[0]
   // Low-level callers may register unavailable legacy roots. HTTP validates all
   // roots first; membership and project rows are still committed atomically here.
-  const roots = [inspectRepositoryPath({ path: project.path, name: project.name, workspacePaths: project.workspacePaths }, project.workspacePaths !== undefined), ...(project.repositories ?? []).map((input) => inspectRepositoryPath(input))]
+  // Several repositories: the primary is named after its own folder (as its siblings are), not
+  // after the project, so logs and repository lists say which repository is which.
+  const primaryName = project.repositories?.length ? path.basename(project.path) : project.name
+  const roots = [inspectRepositoryPath({ path: project.path, name: primaryName, workspacePaths: project.workspacePaths }, project.workspacePaths !== undefined), ...(project.repositories ?? []).map((input) => inspectRepositoryPath(input))]
   assertDistinctRepositories(roots)
   db.transaction(() => {
     db.prepare(`
@@ -1040,6 +1077,63 @@ export function getResumeOnDailyReset(db: DbInstance): boolean {
 export const MOBILE_FLOWS_OUTSIDE_INTENT_KEY = 'mobile_flows_outside_intent'
 export function getMobileFlowsOutsideIntent(db: DbInstance): boolean {
   return getDesktopSetting(db, MOBILE_FLOWS_OUTSIDE_INTENT_KEY) === 'true'
+}
+
+/**
+ * The person's own instructions for the mission agent (Settings → Specrails Agents), appended after the
+ * operator core on every mission turn. Trimmed; empty = unset (the prompt stays byte-identical).
+ */
+export const MISSION_AGENT_INSTRUCTIONS_KEY = 'mission_agent_instructions'
+export const MISSION_AGENT_INSTRUCTIONS_MAX = 8000
+
+export function getMissionAgentInstructions(db: DbInstance): string {
+  return (getDesktopSetting(db, MISSION_AGENT_INSTRUCTIONS_KEY) ?? '').trim()
+}
+
+/** The stored form of the instructions; throws on a non-string or over-long value. */
+export function normalizeMissionAgentInstructions(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('missionAgentInstructions must be a string')
+  const text = value.replace(/\r\n?/g, '\n').trim()
+  if (text.length > MISSION_AGENT_INSTRUCTIONS_MAX) throw new Error(`missionAgentInstructions must be at most ${MISSION_AGENT_INSTRUCTIONS_MAX} characters`)
+  return text
+}
+
+/** An empty value removes the setting. */
+export function setMissionAgentInstructions(db: DbInstance, value: unknown): void {
+  const text = normalizeMissionAgentInstructions(value)
+  if (text) setDesktopSetting(db, MISSION_AGENT_INSTRUCTIONS_KEY, text)
+  else db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(MISSION_AGENT_INSTRUCTIONS_KEY)
+}
+
+/** Agents may find and clone public GitHub repositories of other owners (default off). See server/modules/repository-access. */
+export const AGENT_PUBLIC_GITHUB_REPOS_KEY = 'agent_public_github_repos'
+export function getAgentPublicGithubRepos(db: DbInstance): boolean {
+  return getDesktopSetting(db, AGENT_PUBLIC_GITHUB_REPOS_KEY) === 'true'
+}
+
+/** Where agent-proposed clones go by default: `<clone root>/<repository name>` (default `<home>/repos`). */
+export const AGENT_CLONE_ROOT_KEY = 'agent_clone_root'
+export function defaultAgentCloneRoot(): string {
+  return path.join(process.env.SPECRAILS_REGISTRY_HOME || os.homedir(), 'repos')
+}
+export function getAgentCloneRoot(db: DbInstance): string {
+  const stored = getDesktopSetting(db, AGENT_CLONE_ROOT_KEY)
+  return stored && path.isAbsolute(stored) ? stored : defaultAgentCloneRoot()
+}
+/** The stored clone root: an absolute path (a leading `~/` expands to home), or null (empty = default). Throws otherwise. */
+export function normalizeAgentCloneRoot(value: unknown): string | null {
+  if (typeof value !== 'string') throw new Error('agentCloneRoot must be a string')
+  let text = value.trim()
+  if (!text) return null
+  if (text === '~' || text.startsWith('~/')) text = path.join(os.homedir(), text.slice(1))
+  if (!path.isAbsolute(text)) throw new Error('agentCloneRoot must be an absolute folder path')
+  return path.resolve(text)
+}
+
+export function setAgentCloneRoot(db: DbInstance, value: unknown): void {
+  const root = normalizeAgentCloneRoot(value)
+  if (root) setDesktopSetting(db, AGENT_CLONE_ROOT_KEY, root)
+  else db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(AGENT_CLONE_ROOT_KEY)
 }
 
 /** App-global "Allow sub-agents" for missions without a project (default on; only an explicit opt-out disables it). */

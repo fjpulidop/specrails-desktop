@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 // The Intent → Spec hand-off card runs on the Intent conversation's CURRENT engine.
@@ -129,6 +129,28 @@ describe('Intent → Spec hand-off draft', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('rail-card-play')) })
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/flow/f1/hand-off'))).toBe(true))
     expect(calls.find((c) => c.url.endsWith('/flow/f1/hand-off'))!.body).toMatchObject({ aiEngine: 'claude' })
+  })
+})
+
+describe('Intent → Spec hand-off verification', () => {
+  it('runs every check by default and leaves verification to CI only when the person ticks it', async () => {
+    await openHandOff()
+    await waitFor(() => expect(screen.getByTestId('rail-card-play')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('rail-card-hand-off-how'))
+    const option = within(screen.getByTestId('flow-hand-off-verify-in-ci')).getByRole('checkbox')
+    expect(option).not.toBeChecked()
+    fireEvent.click(option)
+    await act(async () => { fireEvent.click(screen.getByTestId('rail-card-play')) })
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/flow/f1/hand-off'))).toBe(true))
+    expect(calls.find((c) => c.url.endsWith('/flow/f1/hand-off'))!.body).toMatchObject({ verifyInCi: true })
+  })
+
+  it('sends no verification choice when the option stays off', async () => {
+    await openHandOff()
+    await waitFor(() => expect(screen.getByTestId('rail-card-play')).toBeEnabled())
+    await act(async () => { fireEvent.click(screen.getByTestId('rail-card-play')) })
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/flow/f1/hand-off'))).toBe(true))
+    expect(calls.find((c) => c.url.endsWith('/flow/f1/hand-off'))!.body).not.toHaveProperty('verifyInCi')
   })
 })
 

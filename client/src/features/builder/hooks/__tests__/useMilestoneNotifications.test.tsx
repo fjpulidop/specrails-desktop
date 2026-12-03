@@ -64,7 +64,7 @@ describe('useMilestoneNotifications', () => {
     expect(toastSuccess).not.toHaveBeenCalled()
     send({ type: 'milestone.chain_changed', projectId: 'p1', chain: chain({ nextChunk: 2 }) })
     expect(toastSuccess).toHaveBeenCalledTimes(1)
-    expect(toastSuccess).toHaveBeenCalledWith('M1 — rail 2 of 3 launched', { id: 'chain-launch:c1:2', description: 'Running · 38m total' })
+    expect(toastSuccess).toHaveBeenCalledWith('M1 — rail 2 of 3 launched', { id: 'chain-launch:c1:2', description: 'Running' })
     // A repeated frame for the same chunk is inert.
     send({ type: 'milestone.chain_changed', projectId: 'p1', chain: chain({ nextChunk: 2 }) })
     expect(toastSuccess).toHaveBeenCalledTimes(1)
@@ -77,7 +77,9 @@ describe('useMilestoneNotifications', () => {
     expect(toastWarning).toHaveBeenCalledTimes(1)
     const [title, opts] = toastWarning.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }]
     expect(title).toBe('M1 — paused — the next rail could not launch (rail_limit_reached)')
-    expect(opts).toMatchObject({ id: 'chain-paused:c1', duration: 30_000, description: 'Paused · 38m total' })
+    expect(opts).toMatchObject({ id: 'chain-paused:c1', duration: 30_000 })
+    // The title says it paused and why; no time since the chain began (it read as how long it worked).
+    expect((opts as { description?: string }).description).toBeUndefined()
     expect(opts.action.label).toBe('Resume')
     await act(async () => { opts.action.onClick() })
     expect(resumeChain).toHaveBeenCalledWith('p1', 'c1')
@@ -111,7 +113,7 @@ describe('useMilestoneNotifications', () => {
     const [title, opts] = toastWarning.mock.calls[1] as [string, { id: string; description: string; action: { label: string; onClick: () => void } }]
     expect(title).toBe('M1 — paused — the delivery the next rail builds on was discarded')
     expect(opts.id).toBe('chain-paused:c1')
-    expect(opts.description).toBe('Paused · 38m total · Next: Continue with the next spec (#7 Animate the tabletop)')
+    expect(opts.description).toBe('Next: Continue with the next spec (#7 Animate the tabletop)')
     expect(opts.action.label).toBe('Continue with #7')
     await act(async () => { opts.action.onClick() })
     expect(resumeChain).toHaveBeenCalledWith('p1', 'c1', expect.any(Function), 'recommended')
@@ -129,7 +131,7 @@ describe('useMilestoneNotifications', () => {
     expect(toastSuccess).toHaveBeenCalledTimes(1)
     const [title, opts] = toastSuccess.mock.calls[0] as [string, { id: string; action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } }]
     expect(title).toBe('M1 — rail 1 of 3 delivered. Launch the next rail?')
-    expect(opts).toMatchObject({ id: 'chain-checkpoint:c1:1', duration: 60_000, description: 'Awaiting approval · 38m total' })
+    expect(opts).toMatchObject({ id: 'chain-checkpoint:c1:1', duration: 60_000, description: 'Awaiting approval' })
     expect(opts.action.label).toBe('Launch next rail')
     expect(opts.cancel.label).toBe('Auto-continue')
     // Same checkpoint frame again → no duplicate.
@@ -216,10 +218,10 @@ describe('milestone notification context', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
   it.each([
-    ['running', 'specrails · M1 — rail 2 of 3 launched', 'Running · 3h 00m total'],
-    ['awaiting_approval', 'specrails · M1 — rail 2 of 3 delivered. Launch the next rail?', 'Awaiting approval · 3h 00m total'],
-    ['paused', 'specrails · M1 — paused — the last rail failed', 'Paused · 3h 00m total'],
-  ])('qualifies %s events with project, progress and static total', (status, title, description) => {
+    ['running', 'specrails · M1 — rail 2 of 3 launched', 'Running'],
+    ['awaiting_approval', 'specrails · M1 — rail 2 of 3 delivered. Launch the next rail?', 'Awaiting approval'],
+    ['paused', 'specrails · M1 — paused — the last rail failed', undefined],
+  ])('qualifies %s events with project and progress, without an in-progress time', (status, title, description) => {
     renderHook(() => useMilestoneNotifications({ projectsById: new Map([['p1', 'specrails']]) }), { wrapper })
     send({ type: 'milestone.chain_changed', projectId: 'p1', chain: chain({ status, nextChunk: 2, pauseReason: 'chunk_failed' }) })
     expect([...toastSuccess.mock.calls, ...toastWarning.mock.calls]).toEqual([[title, expect.objectContaining({ description })]])
@@ -286,7 +288,7 @@ describe('milestone notification context', () => {
   })
 
   it.each([
-    [undefined, 'Running'], ['invalid', 'Running'], ['2026-09-05T10:00:00.000Z', 'Running · 0s total'],
+    [undefined, 'Running'], ['invalid', 'Running'], ['2026-09-05T10:00:00.000Z', 'Running'],
   ])('handles legacy/invalid/future start %s at the WS boundary', (createdAt, description) => {
     renderHook(() => useMilestoneNotifications({ projectsById: new Map([['p1', '  ']]) }), { wrapper })
     send({ type: 'milestone.chain_changed', projectId: 'p1', chain: chain({ nextChunk: 2, createdAt }) })

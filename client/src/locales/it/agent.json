@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "Hai fermato questa esecuzione prima della consegna. Il suo lavoro resta nel suo worktree.",
     "continue": "Continua",
     "startOver": "Ricomincia da capo",
-    "startOverHint": "Una nuova esecuzione dalla base; il lavoro di questo tentativo resta nel vecchio worktree."
+    "startOverHint": "Una nuova esecuzione dalla base; il lavoro di questo tentativo resta nel vecchio worktree.",
+    "launchOrderBlocked": "Prima unisci le pull request da cui dipende",
+    "launchOrderForce": "Procedi comunque"
   },
   "specDraft": {
     "heading": "Bozza della spec",
@@ -578,7 +580,7 @@
     "delegateHint": "L’agente scrive la spec da questo intent perché tu la riveda, poi un rail la costruisce.",
     "delegateReply": "Scrivi la spec a partire da questo intent, così la rivedo.",
     "inIntent": "Questa missione sta esplorando sul suo branch Intent. Continua nella barra di esecuzione.",
-    "answerHint": "Rispondi nella chat; l’agente aggiorna questa scheda.",
+    "answerHint": "Rispondi qui; invia tutte le risposte insieme.",
     "answer": "Risposta",
     "open": "Aperta",
     "readingConfirmed": "Lettura confermata",
@@ -587,7 +589,17 @@
     "more": "+{{count}} altri",
     "openCount_one": "{{count}} aperta",
     "openCount_other": "{{count}} aperte",
-    "pickDescription": "Invia questa lettura come tua risposta"
+    "pickDescription": "Invia questa lettura come tua risposta",
+    "answerHere": "Rispondi qui",
+    "answerPlaceholder": "La tua risposta…",
+    "answerKeys": "Invio per salvarla e passare alla successiva · Maiusc+Invio per andare a capo · Esc per chiudere",
+    "answered": "Risposta",
+    "yourAnswer": "La tua risposta",
+    "clearAnswers": "Cancella",
+    "sendAnswers_one": "Invia la risposta",
+    "sendAnswers_other": "Invia {{count}} risposte",
+    "prepareWorkspaceReply": "Prima di esplorare, prepara il progetto per questo intent: proponi il suo spazio di lavoro (il progetto e i suoi repository).",
+    "needsProject": "Esplora e Delega hanno bisogno di un progetto. Prima l'agente lo prepara; poi questo intent potrà seguire uno dei due percorsi."
   },
   "problemFrame": {
     "heading": "Inquadramento",
@@ -1118,6 +1130,7 @@
         "suggested": "Suggerito dall’agente",
         "noGit": "Questo progetto non ha un repository Git. Intent ne ha bisogno per il suo branch.",
         "target": "Viene eseguito in {{name}}",
+        "targets": "Lavora in {{names}}, una copia di ciascuno sullo stesso branch",
         "change": "Cambia",
         "changeLabel": "Cambia il repository in cui viene eseguito questo Intent"
       },
@@ -1126,7 +1139,9 @@
         "open": "Questa missione ha già un Intent.",
         "missing": "Intent richiede uno Specrails Core più recente:",
         "unavailable": "Intent non è disponibile al momento.",
-        "goToFlow": "Vai a quell’Intent"
+        "goToFlow": "Vai a quell’Intent",
+        "prepareWorkspace": "Chiedi all'agente di preparare il progetto",
+        "prepareWorkspaceHint": "Ti proporrà il progetto e i suoi repository; quando li approvi, potrai esplorare."
       },
       "cancel": "Annulla",
       "start": "Inizia a esplorare",
@@ -1254,7 +1269,9 @@
       "costUnknown": "ancora nessun costo fatturato",
       "line_one": "{{rail}} trasformerà il tuo file modificato in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro.",
       "line_other": "{{rail}} trasformerà i tuoi {{count}} file modificati in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro.",
-      "lineNoCount": "{{rail}} trasformerà le tue modifiche in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro."
+      "lineNoCount": "{{rail}} trasformerà le tue modifiche in una PR revisionata. Se fallisce, il tuo lavoro è al sicuro.",
+      "verifyInCi": "Lascia la verifica alla CI se un controllo non può essere eseguito qui",
+      "verifyInCiHint": "Se a questa macchina manca un controllo, la sua toolchain o il token di un registry privato, l'esecuzione passa alla revisione e la PR indica che non è stata verificata in locale. I controlli che vengono eseguiti decidono comunque."
     },
     "review": {
       "backToFlow": "Torna in Intent",
@@ -1407,7 +1424,9 @@
     "next": {
       "openSpec": "Apri la spec",
       "viewPr": "Vedi la pull request"
-    }
+    },
+    "repositoryNoPr": "nessuna pull request ancora",
+    "repositoryAfter": "dopo {{names}}"
   },
   "runStrip": {
     "launching": "Avvio su {{rail}}…",
@@ -2065,5 +2084,85 @@
     "again": "Esegui di nuovo",
     "restarted": "Il test è di nuovo in esecuzione.",
     "failed": "Non è stato possibile riavviare il test."
+  },
+  "workspacePlan": {
+    "heading": "Spazio di lavoro per questo lavoro",
+    "checking": "Controllo di ciò che c'è già su questo computer…",
+    "unreadable": "Impossibile leggere questo piano dello spazio di lavoro.",
+    "newProject": "Nuovo progetto",
+    "extendProject": "Aggiungi al progetto «{{project}}»",
+    "forSpec": "per la spec #{{id}}",
+    "repositories": "Repository",
+    "destination": "Destinazione del clone di {{name}}",
+    "action": {
+      "clone": "Verrà clonato qui:",
+      "existing_clone": "Già clonato in {{path}}",
+      "registered": "Già in Specrails in {{path}}",
+      "already_member": "Già in questo progetto",
+      "local_folder": "Cartella di questo computer: {{path}}",
+      "new_repository": "Verrà creato qui:"
+    },
+    "cloning": "Clonazione… {{percent}}%",
+    "blocked": {
+      "destination_exists": "Questa cartella esiste già e non è un clone di questo repository. Scegli un'altra cartella.",
+      "folder_missing": "Questa cartella non esiste su questo computer.",
+      "invalid_destination": "La destinazione deve essere un percorso di cartella assoluto.",
+      "invalid_repository": "Non è un repository GitHub che questa scheda può clonare.",
+      "public_repository_blocked": "Repository pubblico di un altro proprietario: consentito solo con Impostazioni ▸ Provider di IA ▸ Agente di missione ▸ Repository GitHub pubblici.",
+      "repository_access_unknown": "Impossibile sapere se questo repository è pubblico. Accedi alla CLI di GitHub (gh auth login) o aggiungilo tu da Aggiungi progetto."
+    },
+    "errors": {
+      "clone_failed": "Impossibile clonare {{name}}. Controlla il repository, la rete e le credenziali Git di questo computer, poi riprova. I cloni completati vengono riutilizzati.",
+      "clone_destination_exists": "{{name}}: la cartella di destinazione esiste già. Scegli un'altra cartella.",
+      "project_not_found": "Il progetto esteso da questo piano non esiste più.",
+      "nothing_to_do": "Tutti i repository selezionati sono già in questo progetto.",
+      "nothing_selected": "Seleziona almeno un repository.",
+      "invalid_plan": "Il piano dell'agente non è valido; chiedigliene uno nuovo.",
+      "already_decided": "Questo piano è già stato deciso.",
+      "public_repository_blocked": "{{name}} è un repository pubblico di un altro proprietario.",
+      "repository_access_unknown": "Impossibile sapere se {{name}} è pubblico.",
+      "repository_create_failed": "Impossibile creare {{name}}. Controlla di poter scrivere nella sua cartella, poi riprova."
+    },
+    "applying": "Preparazione dello spazio di lavoro…",
+    "waitForReply": "In attesa della risposta dell'agente…",
+    "notNow": "Non ora",
+    "approveCreate": "Crea progetto",
+    "approveExtend": "Aggiungi al progetto",
+    "dismissed": "Piano dello spazio di lavoro ignorato.",
+    "readyCreated": "Spazio di lavoro pronto: progetto «{{project}}» creato con {{repositories}}.",
+    "readyExtended": "Spazio di lavoro pronto: {{repositories}} aggiunto a «{{project}}».",
+    "replyCreated": "Spazio di lavoro pronto: creato il progetto «{{project}}» (projectId {{projectId}}) con {{repositories}}. La missione è collegata a esso; continua.",
+    "replyExtended": "Spazio di lavoro pronto: aggiunto al progetto «{{project}}» (projectId {{projectId}}): {{repositories}}. Continua.",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "Aggiunto alla spec #{{id}}.",
+    "creating": "Creazione del repository…",
+    "newRepository": "Nuovo repository"
+  },
+  "workspaceMission": {
+    "opening": "Quale obiettivo vuoi raggiungere? Qual è la tua missione di oggi? Raccontami l'idea: trovo i repository che le si adattano e ti creo un progetto. E se preferisci un progetto completamente nuovo, chiedimelo: lo creerò e lo aggiungerò a Specrails per te.",
+    "startFailed": "Impossibile avviare la missione"
+  },
+  "missionOpening": {
+    "listening": "Ti ascolto",
+    "started": "Missione avviata",
+    "title": "Qual è la tua missione oggi?",
+    "lead": "Raccontami l'idea o l'obiettivo da raggiungere. Trovo i repository adatti e ti preparo il progetto.",
+    "stepsLabel": "Cosa succede dopo",
+    "steps": {
+      "find": {
+        "title": "Cerco il codice",
+        "hint": "Nei tuoi progetti Specrails, nel tuo GitHub o dove mi dici."
+      },
+      "repositories": {
+        "title": "Preparo i repository",
+        "hint": "Clonati, riutilizzati o creati da zero."
+      },
+      "project": {
+        "title": "Ci mettiamo al lavoro",
+        "hint": "Il tuo progetto pronto in Specrails, e continuiamo qui."
+      }
+    },
+    "newProject": "Preferisci un progetto completamente nuovo? Chiedimelo: lo creo e lo aggiungo a Specrails per te.",
+    "prompt": "Scrivi la tua idea qui sotto"
   }
 }

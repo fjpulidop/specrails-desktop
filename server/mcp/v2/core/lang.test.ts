@@ -36,3 +36,17 @@ describe('language resolution', () => {
     expect(interpolate('{{a}} and {{ b }} and {{c}}', { a: 1, b: 'two' })).toBe('1 and two and {{c}}')
   })
 })
+
+describe('the language a client chose', () => {
+  it('outlives its MCP session (a reconnect keeps answering in it)', () => {
+    const db = initDesktopDb(':memory:')
+    setDesktopSetting(db, 'ui_language', 'en')
+    const first = { lang: null as never }
+    expect(resolveLang({ explicit: 'es', session: first, db })).toBe('es')
+    // A new session that names no language: the person's choice, not the app's.
+    const second: { lang?: never } = {}
+    expect(resolveLang({ session: second, db })).toBe('es')
+    expect(resolveLang({ explicit: 'fr', session: {}, db })).toBe('fr')
+    expect(resolveLang({ session: {}, db })).toBe('fr')
+  })
+})

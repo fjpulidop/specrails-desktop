@@ -12,6 +12,8 @@ Fai clic su **Aggiungi il tuo primo progetto** nella schermata di benvenuto (o s
 
 Indica a specrails la cartella che contiene il tuo codice. Nell'app desktop puoi fare clic sull'icona della cartella per sfogliare e sceglierla visivamente, oppure incollare il percorso completo. Deve essere la radice del tuo repository — la cartella che contiene il codice e (di solito) una directory `.git`.
 
+La cartella può essere un repository che un altro progetto usa già. Sono progetti indipendenti, ciascuno con le proprie spec, esecuzioni, impostazioni e workspace di Specrails; si condivide solo la copia del codice. Rimuoverne uno lascia intatti gli altri.
+
 **Nome del progetto** *(facoltativo)*
 
 Un'etichetta amichevole mostrata nella barra laterale. Se lo lasci vuoto, specrails usa il nome della cartella.
@@ -23,6 +25,8 @@ Questo è tutto il modulo — fai clic su **Aggiungi** e hai finito.
 ## La configurazione avviene in silenzio
 
 Non c'è alcuna procedura guidata. Nel momento in cui fai clic su **Aggiungi**, il progetto è registrato e appare nella barra laterale — puoi aprirlo subito. In background, specrails assembla il workspace del progetto (pochi secondi, completamente offline): un piccolo punto pulsante sulla riga del progetto indica che sta lavorando, e scompare quando tutto è pronto. Se qualcosa fallisce per un provider, il progetto continua a funzionare con gli altri — appare un punto ambra e un clic riprova.
+
+Non serve nessun altro passo di configurazione per iniziare a lavorare: missioni, Intent e spec funzionano subito. La configurazione più approfondita descritta sotto è facoltativa; aggiunge agenti su misura per il tuo codice.
 
 ## Cosa viene installato — e dove
 

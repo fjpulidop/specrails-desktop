@@ -24,7 +24,7 @@
     "composerAriaLabel": "Ideia de spec",
     "stop": "Parar",
     "send": "Enviar",
-    "you": "Você",
+    "you": "Tu",
     "closePrompt": {
       "title": "Guardar esta exploração?",
       "description": "Guardar como rascunho mantém a conversa para a retomar mais tarde a partir do quadro. Descartar elimina-a."
@@ -39,7 +39,7 @@
       "specCreated": "Spec criada — #{{id}} {{title}}",
       "createNetworkError": "Erro de rede ao criar a spec",
       "unsupportedFileType": "Tipo de ficheiro não suportado: {{name}}",
-      "uploadFailed": "Falha no upload de {{name}}"
+      "uploadFailed": "Falha no carregamento de {{name}}"
     },
     "fromWebsite": "A partir de um website",
     "fromWebsiteTitle": "Abra uma página web real, selecione uma área e converta-a numa spec",
@@ -72,11 +72,11 @@
     "removeCriterionAriaLabel": "Remover critério {{number}}",
     "addCriterion": "Adicionar critério",
     "addCriterionAriaLabel": "Adicionar critério de aceitação",
-    "nonGoalsLabel": "Fora do escopo",
+    "nonGoalsLabel": "Fora do âmbito",
     "nonGoalPlaceholder": "Algo que esta spec deixa de fora",
-    "nonGoalAriaLabel": "Item fora do escopo {{number}}",
-    "removeNonGoalAriaLabel": "Remover o item fora do escopo {{number}}",
-    "addNonGoalAriaLabel": "Adicionar um item fora do escopo",
+    "nonGoalAriaLabel": "Item fora do âmbito {{number}}",
+    "removeNonGoalAriaLabel": "Remover o item fora do âmbito {{number}}",
+    "addNonGoalAriaLabel": "Adicionar um item fora do âmbito",
     "addNonGoal": "Adicionar item"
   },
   "priority": {

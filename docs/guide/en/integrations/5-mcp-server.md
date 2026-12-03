@@ -41,6 +41,8 @@ When a person asks an agent to connect, read the [dedicated MCP connection runbo
 
 For a quick look at everything, the assistant calls `specrails_overview`: what is running, what needs you, recent failures, today's spend and the machine's CPU and memory, in one call. `specrails_inbox` reads and answers the **Needs attention** inbox, `specrails_missions` lists and messages your missions, `specrails_specs` and `specrails_rails` show a project's backlog and rails, `specrails_insights` your spend and limits, and `specrails_wait` waits for a run to finish instead of asking over and over. A failed run comes with its diagnosis and the end of its log.
 
+Intent sessions work from your assistant too. `intent_start` sends its message as the Intent's first turn. `intent_add_repository` adds a repository to an Intent, and `intent_launch_order` records the order in which its pull requests go in. `intent_hand_off` and `intent_relaunch` accept `options.verifyInCi` to leave verification to CI when a check can't run here, and the Hand off preview names the repositories that have no check.
+
 Every answer starts with a short plain-language summary and the possible next steps, with the recommended one marked, and errors say what went wrong and whether retrying helps. Before anything irreversible, or paid work above your limit, the assistant shows you a preview and asks you first. Your yes only works for that exact action and expires if things change in the meantime.
 
 Before acting, the assistant can ask `specrails_overview` for a current briefing on one project: specs, runs and Git state. Unavailable sections are reported explicitly; they do not mean the project is empty. It can also search and read your source code, line by line, without changing it.

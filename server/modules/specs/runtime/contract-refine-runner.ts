@@ -49,8 +49,8 @@ const CLAUDE_MISSING_SESSION_DIAGNOSTIC = 'No conversation found with session ID
  * `resolveTicketStoragePath(projectPath)` (preserves integration-contract.json
  * custom-storagePath behaviour for existing repos).
  */
-function resolveContractTicketsPath(projectPath: string): string {
-  return resolveProjectTicketsPath({ path: projectPath })
+function resolveContractTicketsPath(projectPath: string, projectSlug?: string): string {
+  return resolveProjectTicketsPath({ slug: projectSlug, path: projectPath })
 }
 
 export type RefineFailureReason =
@@ -538,7 +538,7 @@ export async function runContractRefine(
   if (adapter.id === 'claude' && resumedFromRelocatedWorkspace && resumeFailed && missingSessionDiagnostic) {
     let ticket: Ticket | null = null
     try {
-      ticket = readStore(resolveContractTicketsPath(deps.projectPath)).tickets[String(ticketId)] ?? null
+      ticket = readStore(resolveContractTicketsPath(deps.projectPath, deps.projectSlug)).tickets[String(ticketId)] ?? null
     } catch (err) {
       console.error('[contract-refine-runner] unable to read ticket for missing-session recovery:', err)
     }
@@ -645,7 +645,7 @@ export async function runContractRefine(
   // Patch the ticket description.
   let updated: Ticket | null = null
   try {
-    const filePath = resolveContractTicketsPath(deps.projectPath)
+    const filePath = resolveContractTicketsPath(deps.projectPath, deps.projectSlug)
     updated = applyContractLayerToTicket(filePath, ticketId, parse.value, finishedAt)
   } catch (err) {
     console.error('[contract-refine-runner] PATCH failed:', err)
@@ -838,7 +838,7 @@ export async function runContractRefineForQuick(
 
   let updated: Ticket | null = null
   try {
-    const filePath = resolveContractTicketsPath(deps.projectPath)
+    const filePath = resolveContractTicketsPath(deps.projectPath, deps.projectSlug)
     updated = applyContractLayerToTicket(filePath, ticketId, parse.value, finishedAt)
   } catch (err) {
     console.error('[contract-refine-runner] quick PATCH failed:', err)

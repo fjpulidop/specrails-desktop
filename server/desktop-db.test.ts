@@ -76,10 +76,10 @@ describe('desktop-db', () => {
       expect(names).toContain('idx_projects_path')
     })
 
-    it('applies migrations 1 through 42 and records them', () => {
+    it('applies migrations 1 through 43 and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(42)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 42 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(43)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 43 }, (_, i) => i + 1))
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
       expect(columns.map((c) => c.name)).toContain('context_refs')
       // 23: durable Builder snapshots
@@ -92,6 +92,39 @@ describe('desktop-db', () => {
     it('migration 40 adds a nullable context_usage snapshot to missions', () => {
       db.prepare("INSERT INTO agent_conversations (id, provider) VALUES ('ctx', 'claude')").run()
       expect(db.prepare("SELECT context_usage FROM agent_conversations WHERE id = 'ctx'").get()).toEqual({ context_usage: null })
+    })
+
+    it('migration 43 lets several projects share a path, keeping every repository and webhook', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-desktop-v43-'))
+      const file = path.join(dir, 'desktop.sqlite')
+      let connection: DbInstance | undefined
+      try {
+        connection = initDesktopDb(file)
+        addProject(connection, makeProjectOpts('a'))
+        addWebhook(connection, { projectId: 'proj-a', url: 'https://example.test/hook', events: ['job.completed'] } as never)
+        const repositoriesBefore = (connection.prepare('SELECT COUNT(*) AS n FROM project_repositories').get() as { n: number }).n
+        // Back to the pre-43 shape: path UNIQUE, the migration not applied.
+        connection.pragma('foreign_keys = OFF')
+        const sql = (connection.prepare("SELECT sql FROM sqlite_master WHERE name = 'projects'").get() as { sql: string }).sql
+        connection.exec(`${sql.replace(/CREATE TABLE "?projects"?/, 'CREATE TABLE projects_old').replace(/path(\s+)TEXT(\s+)NOT(\s+)NULL/, 'path TEXT NOT NULL UNIQUE')};
+          INSERT INTO projects_old SELECT * FROM projects; DROP TABLE projects; ALTER TABLE projects_old RENAME TO projects;
+          DELETE FROM schema_migrations WHERE version = 43;`)
+        connection.pragma('foreign_keys = ON')
+        expect(() => addProject(connection!, { ...makeProjectOpts('b'), path: makeProjectOpts('a').path })).toThrow(/UNIQUE/)
+        connection.close()
+
+        connection = initDesktopDb(file)
+        expect(connection.pragma('foreign_keys', { simple: true })).toBe(1)
+        expect((connection.prepare('SELECT COUNT(*) AS n FROM project_repositories').get() as { n: number }).n).toBe(repositoriesBefore)
+        expect(listWebhooksForProject(connection, 'proj-a')).toHaveLength(1)
+        addProject(connection, { ...makeProjectOpts('b'), path: makeProjectOpts('a').path })
+        expect(listProjects(connection).filter((project) => project.path === makeProjectOpts('a').path).map((project) => project.id)).toEqual(['proj-a', 'proj-b'])
+        // Slugs stay unique.
+        expect(() => addProject(connection!, { ...makeProjectOpts('c'), slug: 'my-project-a' })).toThrow(/UNIQUE/)
+      } finally {
+        if (connection?.open) connection.close()
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
     })
 
     it('migration 38 defaults fresh missions to active', () => {
@@ -180,7 +213,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(42)
+      expect(versions).toHaveLength(43)
     })
   })
 
@@ -242,10 +275,11 @@ describe('desktop-db', () => {
       expect(() => addProject(db, opts2)).toThrow(/UNIQUE/)
     })
 
-    it('throws on duplicate path', () => {
+    it('lets several projects share a path (each with its own slug)', () => {
       addProject(db, makeProjectOpts())
       const opts2 = { ...makeProjectOpts(), id: 'proj-dup', slug: 'other-slug' }
-      expect(() => addProject(db, opts2)).toThrow(/UNIQUE/)
+      expect(() => addProject(db, opts2)).not.toThrow()
+      expect(() => addProject(db, { ...makeProjectOpts(), id: 'proj-dup-2' })).toThrow(/UNIQUE/)
     })
   })
 
@@ -894,7 +928,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 42 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 43 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -913,7 +947,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 42 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 43 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.

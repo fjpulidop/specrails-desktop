@@ -28,7 +28,9 @@
       "existingTitle": "Existing project",
       "existingDescription": "Use a local repository or clone one from GitHub.",
       "newTitle": "New project",
-      "newDescription": "Describe an idea and get a bootstrapped repo with a Milestone-1 backlog."
+      "newDescription": "Describe an idea and get a bootstrapped repo with a Milestone-1 backlog.",
+      "missionTitle": "Talk it through in a mission",
+      "missionDescription": "Tell the agent what you want to achieve: it finds the repositories that fit (or creates a new one) and sets the project up for you."
     }
   },
   "prerequisites": {

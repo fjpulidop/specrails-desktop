@@ -35,12 +35,21 @@ import { getAdapter } from './providers'
  * Returns null when no bundled core is present. Callers may then use the npx
  * fallback outside the packaged desktop app.
  */
-export function spawnBundledCoreInit(args: string[], cwd: string): ChildProcess | null {
+/**
+ * The Desktop project Core installs for. Several projects can share one repository,
+ * each with its own workspace; Core's `init` resolves the repo's registry entry, and
+ * this slug selects the project's own entry among them.
+ */
+export function projectSlugEnv(projectSlug: string | undefined): Record<string, string> {
+  return projectSlug ? { SPECRAILS_PROJECT_SLUG: projectSlug } : {}
+}
+
+export function spawnBundledCoreInit(args: string[], cwd: string, projectSlug?: string): ChildProcess | null {
   const runtime = resolveCoreRuntime()
   if (!runtime) return null
   const { cli, root: coreRoot } = runtime
   const fullArgs = [cli, 'init', ...args]
-  const env: NodeJS.ProcessEnv = { ...windowsSpawnEnv(), SPECRAILS_CORE_SCRIPT_DIR: coreRoot, SPECRAILS_RELOCATE: '1' }
+  const env: NodeJS.ProcessEnv = { ...windowsSpawnEnv(), SPECRAILS_CORE_SCRIPT_DIR: coreRoot, SPECRAILS_RELOCATE: '1', ...projectSlugEnv(projectSlug) }
 
   const openspecCli = getBundledOpenspecCli()
   if (openspecCli) {
@@ -88,14 +97,14 @@ function resolveCoreBinary(bin: string): string {
  * the network fallback SetupManager uses when no bundle is present. Forces
  * RELOCATION so the user's repo stays pristine.
  */
-export function spawnNpxCoreInit(args: string[], cwd: string): ChildProcess {
+export function spawnNpxCoreInit(args: string[], cwd: string, projectSlug?: string): ChildProcess {
   const override = process.env.SPECRAILS_CORE_BIN
   const bin = override ? resolveCoreBinary(override) : 'npx'
   const fullArgs = override ? ['init', ...args] : ['--yes', '--prefer-online', CORE_PACKAGE_SPEC, 'init', ...args]
   console.log(`[offline-assemble] spawning npx core: ${bin} ${fullArgs.join(' ')} (cwd=${cwd})`)
   return spawnCli(bin, fullArgs, {
     cwd,
-    env: { ...windowsSpawnEnv(), SPECRAILS_RELOCATE: '1' },
+    env: { ...windowsSpawnEnv(), SPECRAILS_RELOCATE: '1', ...projectSlugEnv(projectSlug) },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 }
@@ -260,7 +269,7 @@ async function assembleProjectOfflineNow(opts: OfflineAssembleOptions): Promise<
 
     const delays = opts.io?.lockRetryDelaysMs ?? LOCK_RETRY_DELAYS_MS
     for (let attempt = 0; ; attempt++) {
-      const child = spawnInit(['--yes', '--from-config', configPath], projectPath)
+      const child = spawnInit(['--yes', '--from-config', configPath], projectPath, slug)
       if (!child) {
         throw new Error('specrails-core is not available — reinstall the Specrails app')
       }

@@ -16,6 +16,38 @@ function completed(row: RailPrDeliveryRow): boolean {
   return row.decision === 'merged' || row.decision === 'completed'
 }
 
+/** Decisions that ship a repository: they follow the group's launch order. */
+const ORDERED_ACTIONS = new Set<string>(['merge-local', 'publish'])
+
+function dependenciesOf(order: ReadonlyArray<{ repositoryId: string; dependsOn: string[] }>, repositoryId: string | null | undefined): string[] {
+  return order.find((step) => step.repositoryId === repositoryId)?.dependsOn ?? []
+}
+
+function repositoryName(children: readonly RailPrDeliveryRow[], repositoryId: string): string {
+  const row = children.find((child) => child.repository_id === repositoryId)
+  return row?.repository_path ? row.repository_path.split(/[\\/]/).pop() || repositoryId : repositoryId
+}
+
+/** Steps in launch order (dependencies first); independent repositories keep their order. */
+function orderSteps<T extends { row: RailPrDeliveryRow }>(steps: T[], order: ReadonlyArray<{ repositoryId: string; dependsOn: string[] }>): T[] {
+  if (!order.length) return steps
+  const result: T[] = []
+  const placed = new Set<string>()
+  const visit = (step: T, trail: Set<string>): void => {
+    const id = step.row.repository_id ?? ''
+    if (placed.has(id) || trail.has(id)) return
+    trail.add(id)
+    for (const dependency of dependenciesOf(order, id)) {
+      const before = steps.find((candidate) => candidate.row.repository_id === dependency)
+      if (before) visit(before, trail)
+    }
+    placed.add(id)
+    result.push(step)
+  }
+  for (const step of steps) visit(step, new Set())
+  return result
+}
+
 /** A parent operation has one lease; each child keeps its own existing safe Git
  * decision and immutable SHA. A retry never reintegrates accepted repositories. */
 export async function executeRepositoryGroupDecision(deps: PrDecisionDeps, input: PrDecisionInput): Promise<PrDecisionResult> {
@@ -43,6 +75,27 @@ export async function executeRepositoryGroupDecision(deps: PrDecisionDeps, input
     return actionAllowed(action, parent.is_continuation === 1 ? { ...row, is_continuation: 1 } : row) ? [{ row, action }] : []
   })
   if (steps.length === 0) return { status: 409, body: { error: 'stale_decision', current: parent.decision, reason: 'illegal_action' } }
+  // The launch order: a repository's pull request merges (or is published) only after the
+  // ones it depends on are merged. Steps run in that order, so one call can ship a whole chain.
+  const launchOrder = readExecutionManifest(parent.execution_manifest)?.launchOrder ?? []
+  const ordered = orderSteps(steps, launchOrder)
+  if (!input.force && ORDERED_ACTIONS.has(input.action)) {
+    const shipping = new Set(ordered.map((step) => step.row.repository_id))
+    const blocked = ordered.flatMap(({ row }) => {
+      const waiting = dependenciesOf(launchOrder, row.repository_id).filter((dependency) => {
+        const child = children.find((candidate) => candidate.repository_id === dependency)
+        return child && !completed(child) && !shipping.has(dependency)
+      })
+      return waiting.length ? [{ repositoryId: row.repository_id!, waitsFor: waiting }] : []
+    })
+    if (blocked.length) {
+      return { status: 409, body: {
+        error: 'launch_order_blocked',
+        detail: `Merge first: ${blocked.map((entry) => `${repositoryName(children, entry.repositoryId)} waits for ${entry.waitsFor.map((id) => repositoryName(children, id)).join(' & ')}`).join('; ')}. Resend with force to ship it out of order.`,
+        blocked,
+      } }
+    }
+  }
   const token = newId()
   if (!claimPrDeliveryOperation(deps.db, parent.id, parent.decision, input.action, token)) {
     return { status: 409, body: { error: 'operation_in_progress', current: getPrDelivery(deps.db, parent.id)?.decision } }
@@ -51,7 +104,18 @@ export async function executeRepositoryGroupDecision(deps: PrDecisionDeps, input
   try {
     deps.assertAdmission?.()
     const ticketFile = deps.ticketFile ?? resolveProjectTicketsPath(deps.project)
-    for (const { row, action } of steps) {
+    for (const { row, action } of ordered) {
+      // A dependency that failed in this same call stops the repositories after it (unless forced).
+      if (!input.force && ORDERED_ACTIONS.has(input.action)) {
+        const failed = dependenciesOf(launchOrder, row.repository_id).find((dependency) => {
+          const child = getPrDelivery(deps.db, children.find((candidate) => candidate.repository_id === dependency)?.id ?? '')
+          return child && !completed(child)
+        })
+        if (failed) {
+          outcomes.push({ repositoryId: row.repository_id!, status: 409, body: { error: 'launch_order_blocked', detail: `${repositoryName(children, failed)} has not merged yet.` } })
+          continue
+        }
+      }
       const current = getPrDelivery(deps.db, row.id)
       if (!current || current.parent_delivery_id !== parent.id || current.repository_path !== row.repository_path) {
         outcomes.push({ repositoryId: row.repository_id!, status: 409, body: { error: 'repository_delivery_changed' } })

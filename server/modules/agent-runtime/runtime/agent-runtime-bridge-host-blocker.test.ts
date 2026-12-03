@@ -23,7 +23,7 @@ afterEach(() => { vi.restoreAllMocks(); rmSync(root, { recursive: true, force: t
 const blocker = { kind: 'network', reason: 'the Playwright browser download cannot reach its CDN from the verification environment', command: 'npx', args: ['playwright', 'install', 'chromium'], cwd: 'ticket-1', requiredAction: 'Run `npx playwright install chromium` in ticket-1 with network access, then retry the run' }
 const definition = () => ({ schemaVersion: 1, id: 'implement', entry: 'verify', delivery: { requiresVerified: true }, nodes: {
   verify: { kind: 'verify', params: { commands: 'configured', hostBlockers: true, setup: 'configured' }, ends: { pass: 'done', fail: 'failed', failed: 'failed', blocked: 'host-blocked' } },
-  'host-blocked': { kind: 'end', params: { outcome: 'failure', blockerFrom: 'verify', reason: 'Host blocker ({{outputs.verify.blocker.kind}}): {{outputs.verify.blocker.reason}} Required action: {{outputs.verify.blocker.requiredAction}}' }, ends: {} },
+  'host-blocked': { kind: 'end', params: { outcome: 'failure', blockerFrom: 'verify', reason: 'Host blocker ({{outputs.verify.blocker.kind}}): {{outputs.verify.blocker.reason}}. Required action: {{outputs.verify.blocker.requiredAction}}' }, ends: {} },
 } })
 
 it('maps a host-blocked end (Core succeeded exit, completion not ok) to runtimeStatus blocked and keeps the structured blocker', async () => {

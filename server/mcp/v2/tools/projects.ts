@@ -14,6 +14,8 @@ import { getProjectRepositories, type ProjectRepository } from '../../../project
 import { refKey, type JournalEvent } from '../../../modules/events-journal'
 import { runningClones, settleInterruptedClones, settledWithin, startClone } from '../core/clone-jobs'
 import { waitMsOf } from '../core/bus'
+import { agentRepositoryAccess } from '../../../modules/repository-access/adapters/runtime'
+import { GithubUnavailableError } from '../../../modules/repository-access'
 
 /**
  * WP2 `specrails_projects` (app level): the registered projects, the session
@@ -275,12 +277,22 @@ export const projectsTool = defineTool({
           const value = options[key] ?? args[key]
           if (value !== undefined) body[key] = value
         }
+        // Repositories another project already uses: allowed (each project keeps its own specs,
+        // runs and worktrees), but the person should know.
+        const wanted = [str(args.path), ...(Array.isArray(body.repositories) ? (body.repositories as Row[]).map((repo) => str(record(repo).path)) : [])].filter((value): value is string => !!value)
+        const before = record(await apiCall(ctx, 'GET', '/projects').catch(() => ({})))
+        const key = (value: string) => value.replace(/[\\/]+$/, '').toLowerCase()
         const response = record(await apiCall(ctx, 'POST', '/projects', body))
         const project = record(response.project)
         const slug = String(project.slug ?? '')
+        const sharedWith = (Array.isArray(before.projects) ? before.projects as Row[] : []).flatMap((other) => {
+          const paths = [str(other.path), ...(Array.isArray(other.repositories) ? (other.repositories as Row[]).map((repo) => str(record(repo).path)) : [])].filter((value): value is string => !!value).map(key)
+          const shared = wanted.filter((value) => paths.includes(key(value)))
+          return shared.length && other.id !== project.id ? [{ project: formatRef('project', String(other.slug ?? '')), name: other.name ?? other.slug, paths: shared }] : []
+        })
         if (options.select === true && typeof project.id === 'string') ctx.sessionState.activeProjectId = project.id
-        return result({ project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name, path: project.path, providers: project.providers }, hasSpecrails: response.has_specrails === true }, {
-          summary: ctx.v2.t('projects.summary.added', { name: String(project.name ?? slug), slug }),
+        return result({ project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name, path: project.path, providers: project.providers }, hasSpecrails: response.has_specrails === true, ...(sharedWith.length ? { sharedWith } : {}) }, {
+          summary: ctx.v2.t('projects.summary.added', { name: String(project.name ?? slug), slug }) + (sharedWith.length ? ` ${ctx.v2.t('projects.summary.added_shared', { projects: sharedWith.map((entry) => String(entry.name)).join(', ') })}` : ''),
           refs: { project: formatRef('project', slug) },
         })
       },
@@ -293,6 +305,9 @@ export const projectsTool = defineTool({
         const options = optionsOf(args)
         const destination = str(options.destination) ?? str(args.path)
         if (!destination) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.no_destination'))
+        // Agents clone only within the person's repository access (Settings → Specrails Agents → Public GitHub repositories).
+        const access = await agentRepositoryAccess(ctx.desktopDb).checkClone(args.url)
+        if (!access.allowed) throw new V2ToolError(access.code === 'invalid_repository' ? 'invalid_input' : 'unauthorized', access.message, { reason: access.code })
         const job = startClone(ctx, {
           url: args.url, destination, register: options.register !== false,
           name: str(args.name), providers: strings(options.providers), select: options.select === true,
@@ -311,6 +326,32 @@ export const projectsTool = defineTool({
         return result({ ref, status: 'running', path: destination, accepted: true }, {
           summary: ctx.v2.t('projects.summary.clone_started', { path: destination, ref }),
           refs: { clone: ref },
+        })
+      },
+    },
+    create_repository: {
+      tier: 'write',
+      doc: 'A brand-new empty Git repository (main, README, first commit) at path (or options.destination; default <clone folder>/<name>); then registers it as a project (options.register: false to skip), name and options of add apply. Never over an existing folder.',
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const name = str(args.name)
+        const settings = record(await apiCall(ctx, 'GET', '/settings'))
+        const destination = str(options.destination) ?? str(args.path) ?? (name && typeof settings.agentCloneRoot === 'string' ? `${settings.agentCloneRoot.replace(/[\\/]+$/, '')}/${name}` : null)
+        if (!destination) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.no_new_destination'))
+        const created = record(await apiCall(ctx, 'POST', '/repositories/create', { destination, ...(name ? { name } : {}) }))
+        const path = String(created.path)
+        if (options.register === false) return result({ path }, { summary: ctx.v2.t('projects.summary.repository_created', { path }) })
+        const body: Row = { path }
+        if (name) body.name = name
+        const providers = strings(options.providers)
+        if (providers?.length) body.providers = providers
+        const response = record(await apiCall(ctx, 'POST', '/projects', body))
+        const project = record(response.project)
+        const slug = String(project.slug ?? '')
+        if (options.select === true && typeof project.id === 'string') ctx.sessionState.activeProjectId = project.id
+        return result({ path, project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name } }, {
+          summary: ctx.v2.t('projects.summary.repository_created_added', { path, slug }),
+          refs: { project: formatRef('project', slug) },
         })
       },
     },
@@ -472,6 +513,25 @@ export const projectsTool = defineTool({
         const response = record(await apiCall(ctx, 'DELETE', `/onboarding/sample${deleteFolder ? '?deleteFolder=1' : ''}`))
         if (ctx.sessionState.activeProjectId === sample.projectId) ctx.sessionState.activeProjectId = null
         return result({ removed: true, ...response }, { summary: ctx.v2.t('projects.summary.sample_removed', { folder: deleteFolder ? ctx.v2.t('projects.summary.sample_folder') : '' }) })
+      },
+    },
+    github_search: {
+      tier: 'read',
+      doc: 'options.query: GitHub repositories through the GitHub CLI (options.limit ≤ 30). While the app setting Public GitHub repositories is off, only the person\'s account and organizations.',
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const query = str(options.query)
+        if (!query) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.no_query'))
+        try {
+          const found = await agentRepositoryAccess(ctx.desktopDb).search(query, options.limit)
+          return result(found, {
+            summary: ctx.v2.t(found.scope === 'own' ? 'projects.summary.github_search_own' : 'projects.summary.github_search_all', { count: found.results.length }),
+            untrusted: untrusted('/data/results/*/description'),
+          })
+        } catch (error) {
+          if (error instanceof GithubUnavailableError) throw new V2ToolError('provider_unavailable', ctx.v2.t('projects.error.github_unavailable'))
+          throw error
+        }
       },
     },
     prerequisites: {

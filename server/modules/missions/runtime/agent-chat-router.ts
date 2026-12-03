@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { normalizeAppLanguage } from './agent-operator-prompt'
 import { listSubagents, pageSubagentEvents } from './agent-session-store'
 import multer from 'multer'
 import { Router, type Request, type Response, type NextFunction } from 'express'
@@ -30,6 +31,7 @@ import {
   listExpiredAgentConversationIds,
   AGENT_TRASH_RETENTION_MS,
   listAgentMessages,
+  addAgentMessage,
   setAgentMessageIntent,
   isAgentMessageIntentKind,
   isIntentStatusFor,
@@ -141,6 +143,9 @@ const attachmentUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
 })
+
+/** Marks the app-written invitation that opens a workspace mission (Add project ▸ Talk it through in a mission). */
+export const MISSION_OPENING_REF_KIND = 'mission-opening'
 
 export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   const { manager, desktopDb } = deps
@@ -284,6 +289,16 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       ...(typeof body.title === 'string' && body.title.trim() ? { title: body.title.trim().slice(0, 200) } : {}),
       ...(body.origin === 'mcp' ? { origin: { kind: 'mcp' as const, client: typeof body.originClient === 'string' ? body.originClient : null } } : {}),
     })
+    // "Talk it through in a mission" (Add project): the mission opens with the agent's invitation, written by
+    // the app in the person's language. Only this one kind is accepted, and it is plain text.
+    const opening = body.opening as { kind?: unknown; text?: unknown } | undefined
+    if (opening && opening.kind === 'workspace' && typeof opening.text === 'string' && opening.text.trim() && opening.text.length <= 1000) {
+      addAgentMessage(desktopDb, {
+        conversationId: conversation.id, role: 'assistant', content: opening.text.trim(),
+        // The app draws this row as its welcome card (MissionOpeningCard); the agent and MCP read the plain text.
+        contextRefs: [{ kind: MISSION_OPENING_REF_KIND, id: 'workspace', label: '', token: '' }],
+      })
+    }
     manager.notifyConversationCreated(conversation.id)
     res.status(201).json({ conversation })
   })
@@ -336,6 +351,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     try {
       const answer = await askSideQuestion({
         desktopDb,
+        currentState: (conversationId) => manager.intentStateNote(conversationId),
         ...deps.sideQuestion,
         onRecorded: (projectId) => { if (projectId) manager.notifySpendingInvalidated?.(projectId) },
       }, String(req.params.id), parsed.value, abort.signal)
@@ -760,6 +776,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const contextRefs = sanitizeContextRefs(body.contextRefs)
     // `surface: 'mcp'`: written from the person's own MCP client (v2 send); the turn tells the agent so.
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
+    // The app's (or MCP session's) language: the agent writes its intent card in it.
+    const language = normalizeAppLanguage(body.language) ?? undefined
     // Fire-and-forget: the turn streams over WS. Persist the chosen tier first so
     // a refresh mid-turn restores the right level.
     // isBusy here and sendMessage's own busy/enqueue branch run in the same
@@ -768,7 +786,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const queued = manager.isBusy(conversation.id)
     try {
       const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
-      void manager.sendMessage(conversation.id, text, { tierLevel, model, attachmentIds, queueId, contextRefs, deliveryMode, ...(surface ? { surface } : {}) }).catch((e) =>
+      void manager.sendMessage(conversation.id, text, { tierLevel, model, attachmentIds, queueId, contextRefs, deliveryMode, ...(surface ? { surface } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
       if (tierLevel !== undefined) updateAgentConversation(desktopDb, conversation.id, { tier_level: tierLevel })
@@ -805,7 +823,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   // decisions need mission rail cards; Intent cards are gated by Intent itself.
   router.patch('/conversations/:id/messages/:messageId/intent', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>
-    if (!isAgentMessageIntentKind(body.kind)) { res.status(400).json({ error: 'kind must be "rail-launch", "flow-offer" or "flow-hand-off"' }); return }
+    if (!isAgentMessageIntentKind(body.kind)) { res.status(400).json({ error: 'kind must be "rail-launch", "flow-offer", "flow-hand-off" or "workspace-plan"' }); return }
     const kind = body.kind
     if (kind === 'rail-launch' && !isMissionRailCardsEnabled()) { res.status(403).json({ error: 'mission_rail_cards_disabled' }); return }
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
@@ -814,7 +832,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(400).json({ error: 'proposalIndex must be a non-negative integer' }); return
     }
     if (!isIntentStatusFor(kind, body.status)) {
-      res.status(400).json({ error: kind === 'flow-offer' ? 'status must be "accepted" or "dismissed"' : 'status must be "launched" or "dismissed"' }); return
+      res.status(400).json({ error: kind === 'flow-offer' || kind === 'workspace-plan' ? 'status must be "accepted" or "dismissed"' : 'status must be "launched" or "dismissed"' }); return
     }
     const runIds = Array.isArray(body.runIds) ? body.runIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 50) : undefined
     const railIndex = typeof body.railIndex === 'number' && Number.isInteger(body.railIndex) && body.railIndex >= 0 ? body.railIndex : undefined

@@ -30,7 +30,7 @@ Tudo fica na sua máquina, dentro da sua pasta pessoal (`~/.specrails/`) — nun
 
 A coisa mais útil que a telemetria desbloqueia é a **exportação de diagnóstico** — um único ZIP que empacota tudo sobre um job para resolução de problemas ou partilha.
 
-Quando um job tem telemetria registada, surge um **botão de exportação** no respetivo cartão de job. Clique nele para descarregar um ZIP que contém:
+Quando um job tem telemetria registada, surge um **botão de exportação** no respetivo cartão de job. Clique nele para transferir um ZIP que contém:
 
 - **`job-metadata.json`** — a identidade e os parâmetros do job
 - **`telemetry.ndjson`** — os sinais registados em bruto
@@ -43,7 +43,7 @@ Este é o pacote a obter quando quer perceber uma execução complicada, guardar
 
 ## Como desativar
 
-Desligue o interruptor a qualquer momento. Os novos jobs deixam de registar de imediato. Tudo o que já foi capturado fica no disco até ser compactado ou até remover o projeto — nada é enviado para parte nenhuma nem se perde sem você saber.
+Desligue o interruptor a qualquer momento. Os novos jobs deixam de registar de imediato. Tudo o que já foi capturado fica no disco até ser compactado ou até remover o projeto — nada é enviado para parte nenhuma nem se perde sem que saiba.
 
 
 ## Evidências de conclusão

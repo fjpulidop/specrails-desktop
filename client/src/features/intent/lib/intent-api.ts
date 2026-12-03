@@ -28,6 +28,10 @@ export interface IntentSession {
   returnBriefing?: string | null
   /** The non-primary repository the Intent runs in (absent ⇒ the primary). */
   repositoryId?: string | null
+  /** The other repositories of a multi-repository Intent: one worktree each, on the same branch. */
+  companions?: Array<{ repositoryId: string; branch: string; worktreePath: string; baseSha: string | null; headSha: string | null }>
+  /** Which repositories' pull requests must merge before others. */
+  launchOrder?: Array<{ repositoryId: string; dependsOn: string[] }>
   /** `existing`: started from the person's own spec (absent ⇒ its placeholder spec). */
   specOrigin?: 'placeholder' | 'existing'
   createdAt?: string
@@ -157,7 +161,7 @@ export const flowApi = {
   },
   /** `ticketId`: start from that existing spec (the idea is then optional). */
   /** `intent`: start from the mission's settled intent card (stored on the placeholder spec). */
-  async start(projectId: string, input: { conversationId: string; idea: string; title?: string; repositoryId?: string; ticketId?: number; intent?: SpecIntent }): Promise<IntentSession> {
+  async start(projectId: string, input: { conversationId: string; idea: string; title?: string; repositoryId?: string; repositoryIds?: string[]; ticketId?: number; intent?: SpecIntent }): Promise<IntentSession> {
     return (await call<{ flow: IntentSession }>(flowBase(projectId), post(input))).flow
   },
   /** The project's repositories (the entry card's target picker). */
@@ -189,7 +193,7 @@ export const flowApi = {
   async close(projectId: string, flowId: string): Promise<IntentSession> {
     return (await call<{ flow: IntentSession }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/close`, post())).flow
   },
-  async handOff(projectId: string, flowId: string, input: { railIndex: number; loopId?: string; aiEngine?: string; model?: string; reasoningEffort?: string }): Promise<IntentHandOffResult> {
+  async handOff(projectId: string, flowId: string, input: { railIndex: number; loopId?: string; aiEngine?: string; model?: string; reasoningEffort?: string; verifyInCi?: boolean }): Promise<IntentHandOffResult> {
     return call<IntentHandOffResult>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/hand-off`, post(input))
   },
   /** Back to Intent: the stopped Intent → Spec delivery gives the worktree back to its Intent. */

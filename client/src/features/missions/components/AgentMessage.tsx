@@ -35,8 +35,10 @@ import { fetchAgentAttachmentBlob, type AgentAttachment, type AgentContextRefere
 import { AgentRefChip } from './AgentRefChip'
 import { AgentDeliveryReceipt } from './AgentDeliveryReceipt'
 import { extractExtensionFences } from './agent-extension-fences'
+import { AgentWorkspacePlanCard } from './AgentWorkspacePlanCard'
+import { WORKSPACE_PLAN_TAG } from '../lib/workspace-plan'
 import { useIsConversationStreaming } from '../hooks/useAgentLive'
-import { extensionFenceTags, modeAccent, useMissionExtensions, type MissionFenceCardProps, type MissionModeBadge } from '../context/MissionExtensionsContext'
+import { modeAccent, useMissionExtensions, type MissionFenceCardProps, type MissionModeBadge } from '../context/MissionExtensionsContext'
 import { LiveDot } from '../../../components/ui/live-dot'
 
 // Token-based markdown styling — works across ALL themes (no prose-invert, which
@@ -621,6 +623,9 @@ function LiveBusyFrameCard({ conversationId, isStreaming, ...rest }: ComponentPr
 function LiveBusyIntentCard({ conversationId, isStreaming, ...rest }: ComponentProps<typeof AgentIntentDraftCard> & { conversationId: string | null }) {
   return <AgentIntentDraftCard {...rest} conversationId={conversationId} isStreaming={useConversationBusy(conversationId, !!isStreaming)} />
 }
+/** Fence cards missions renders itself (no extension needed). */
+const MISSION_FENCE_CARDS: Readonly<Record<string, ComponentType<MissionFenceCardProps>>> = Object.freeze({ [WORKSPACE_PLAN_TAG]: AgentWorkspacePlanCard })
+
 function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenceCardProps> } & MissionFenceCardProps) {
   const busy = useConversationBusy(props.conversationId, props.isStreaming)
   return <Card {...props} isStreaming={busy} />
@@ -630,7 +635,9 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
   const { t } = useTranslation('agent')
   const localIntents = useLocalIntents()
   const extensions = useMissionExtensions()
-  const extensionTags = extensionFenceTags(extensions).join(',')
+  // Missions' own fence cards (workspace plans) beside the extensions' ones.
+  const fenceCards = useMemo(() => ({ ...MISSION_FENCE_CARDS, ...extensions.fenceCards }), [extensions])
+  const extensionTags = Object.keys(fenceCards).sort().join(',')
   const isUser = role === 'user'
   const { openWebView, canOpenWebView } = useWebViewModal()
 
@@ -812,7 +819,7 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
       })}
       {rail.pending && <AgentRailLaunchPending />}
       {!streaming && extensionBlocks.map((block) => {
-        const Card = extensions.fenceCards?.[block.tag]
+        const Card = fenceCards[block.tag]
         return Card ? (
           <LiveBusyFenceCard
             Card={Card}

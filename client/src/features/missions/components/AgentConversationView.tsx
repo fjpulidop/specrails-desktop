@@ -26,6 +26,7 @@ import type { AgentRefTarget } from '../lib/agent-refs'
 import { AgentActivityChip } from './AgentActivityChip'
 import { AgentActivityLogModal } from './AgentActivityLogModal'
 import { AgentMessage } from './AgentMessage'
+import { MissionOpeningCard, isMissionOpening } from './MissionOpeningCard'
 import { AgentQueuedMessage } from './AgentQueuedMessage'
 import { AgentComposer } from './AgentComposer'
 import { AgentPrDecisionCard } from './AgentPrDecisionCard'
@@ -629,6 +630,8 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
             if (FEATURE_MISSION_RAIL_CARDS && systemBriefingRunId(m)) {
               return <AgentSystemBriefing key={m.id} content={m.content} contextRefs={m.context_refs} />
             }
+            // Add project ▸ Talk it through in a mission: the app-written invitation is a welcome card.
+            if (isMissionOpening(m)) return <MissionOpeningCard key={m.id} waiting={i === messages.length - 1} />
             const railPinned = railProposals.pinnedMessageIds.has(m.id)
             const turnSubagents = m.role === 'assistant' ? subagentsForTurn(session, m.core_turn_id) : []
             const continuation = m.role === 'assistant' && (m.turn_origin === 'subagent' || m.turn_origin === 'system') ? m.turn_origin : null

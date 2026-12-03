@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import type { ProjectRow } from '../../desktop-db'
-import type { McpToolSpec } from './types'
+import type { McpToolContext, McpToolSpec } from './types'
 import { apiCall, projectPath, getActiveProject, projectChoices } from './types'
 import { McpToolError } from './envelope'
 import { canonicalRepositoryPath, getProjectRepositories, repositoryPathKey } from '../../project-repositories'
+import { GithubUnavailableError } from '../../modules/repository-access'
+import { agentRepositoryAccess } from '../../modules/repository-access/adapters/runtime'
 
 export function serializeProject(p: ProjectRow): Record<string, unknown> {
   return {
@@ -20,6 +22,24 @@ export function serializeProject(p: ProjectRow): Record<string, unknown> {
   }
 }
 
+/** `github_search`: GitHub repositories within the person's repository access (server/modules/repository-access). */
+async function githubSearch(ctx: McpToolContext, args: Record<string, unknown>): Promise<unknown> {
+  const query = typeof args.query === 'string' ? args.query : ''
+  if (!query.trim()) throw new Error('github_search requires query.')
+  try {
+    const found = await agentRepositoryAccess(ctx.desktopDb).search(query)
+    return {
+      ...found,
+      note: found.scope === 'own'
+        ? 'Public GitHub repositories are off: only the person\'s account and organizations were searched. Propose only these; never another owner\'s public repository.'
+        : 'Public GitHub repositories are on: results cover all of GitHub.',
+    }
+  } catch (error) {
+    if (error instanceof GithubUnavailableError) throw new McpToolError('provider_unavailable', `${error.message} Ask the person where the code lives, or to sign in with \`gh auth login\`.`, { retryable: true })
+    throw error
+  }
+}
+
 export function projectsTools(): McpToolSpec[] {
   return [
     {
@@ -27,11 +47,13 @@ export function projectsTools(): McpToolSpec[] {
       title: 'Projects',
       description:
         'List and inspect registered Specrails projects, resolve a project by filesystem path, or unregister one. ' +
-        'Actions: list, get, resolve (by project/repository/workspace path), repositories (inventory), repository_add / repository_update (write, configure registered code workspacePaths), repository_remove (destructive), unregister (destructive — removes the project and its workspace).',
+        'Actions: list, get, resolve (by project/repository/workspace path), repositories (inventory), repository_add / repository_update (write, configure registered code workspacePaths), repository_remove (destructive), unregister (destructive — removes the project and its workspace), ' +
+        'github_search (read: GitHub repositories by query; scoped by the public-repositories setting). Clones and new projects go through a workspace-plan card (topic workspace-setup).',
       hintTier: 'read',
       tier: (args) => ['unregister', 'repository_remove'].includes(String(args.action)) ? 'destructive' : ['repository_add', 'repository_update'].includes(String(args.action)) ? 'write' : 'read',
       inputSchema: {
-        action: z.enum(['list', 'get', 'resolve', 'repositories', 'repository_add', 'repository_update', 'repository_remove', 'unregister']).describe('Operation to perform'),
+        action: z.enum(['list', 'get', 'resolve', 'repositories', 'repository_add', 'repository_update', 'repository_remove', 'unregister', 'github_search']).describe('Operation to perform'),
+        query: z.string().optional().describe('search text'),
         projectId: z.string().optional().describe('Project id; defaults to the active project for get and repository operations; required for unregister'),
         path: z.string().optional().describe('Filesystem path for resolve or repository_add/update; repository root retains its Git/delivery identity'),
         repositoryId: z.string().min(1).optional().describe('Required for repository_update/remove; discover from repositories/get'),
@@ -57,6 +79,8 @@ export function projectsTools(): McpToolSpec[] {
             if (!Object.keys(body).length) throw new Error('repository_update requires at least one field to update.')
             return apiCall(ctx, action === 'repository_add' ? 'POST' : 'PATCH', action === 'repository_add' ? base : `${base}/${encodeURIComponent(id!)}`, body)
           }
+          case 'github_search':
+            return githubSearch(ctx, args)
           case 'list':
             return ctx.registry.listProjects().map((p) => ({ ...serializeProject(p), available: !!ctx.registry.getContext(p.id) }))
           case 'get': {

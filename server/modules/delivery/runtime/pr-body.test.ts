@@ -164,6 +164,13 @@ describe('extractSpecNarrative', () => {
 describe('buildCanonicalPrBody', () => {
   const base = { loopName: 'Implement', baseBranch: 'main' }
 
+  it('says up front when the change was not verified locally', () => {
+    const t = ticket()
+    const unverified = buildCanonicalPrBody({ ...base, tickets: [t], changes: changesFor(t.branch!), unverified: true })
+    expect(unverified.split('\n\n')[1]).toContain('**Not verified locally.**')
+    expect(buildCanonicalPrBody({ ...base, tickets: [t], changes: changesFor(t.branch!) })).not.toContain('Not verified locally')
+  })
+
   it('single local ticket: summary + #id heading + Problem/Solution/Tests + Changes', () => {
     const t = ticket()
     const body = buildCanonicalPrBody({
@@ -343,5 +350,44 @@ describe('buildCanonicalPrBody — reviewer risk brief', () => {
     expect(buildCanonicalPrBody({ ...base, tickets: [t], changes: changesFor(t.branch!), reviewBrief: null })).toBe(plain)
     expect(buildCanonicalPrBody({ ...base, tickets: [t], changes: changesFor(t.branch!), reviewBrief: { risks: [reviewBrief.risks[2]], untested: [], humanChecks: [] } })).toBe(plain)
     expect(buildReviewBriefBlock(undefined)).toBeNull()
+  })
+})
+
+describe('multi-repository PR block', () => {
+  it('names the sibling PRs and what must merge first', async () => {
+    const { buildRelatedBlock, buildCanonicalPrBody } = await import('./pr-body')
+    const related = {
+      repository: 'tool',
+      dependsOn: ['api'],
+      repositories: [
+        { name: 'api', prUrl: 'https://example.test/api/pull/4', dependsOn: [] },
+        { name: 'tool', prUrl: null, dependsOn: ['api'] },
+      ],
+    }
+    const block = buildRelatedBlock(related)!
+    expect(block).toContain('### Part of a multi-repository change')
+    expect(block).toContain('**Merge after:** `api`')
+    expect(block).toContain('- `api` — https://example.test/api/pull/4')
+    expect(block).toContain('- `tool` (this PR) — PR not opened yet · after `api`')
+    expect(buildRelatedBlock({ ...related, repositories: related.repositories.slice(0, 1) })).toBeNull()
+    expect(buildCanonicalPrBody({ loopName: 'Intent', baseBranch: 'main', tickets: [], related })).toContain('Merge after')
+  })
+})
+
+describe('flow worktree per repository', () => {
+  it('gives each repository its own worktree; only the Intent\'s own adopts', async () => {
+    const { flowRepositoryIds, flowWorktreeForRepository } = await import('./flow-worktree-handoff')
+    const adopt = () => { throw new Error('adopted') }
+    const flow = {
+      flowId: 'f', repositoryId: 'api', branch: 'feat/1', worktreePath: '/wt/api', headSha: 'a', baseSha: 'b', changeId: 'own-change',
+      companions: [{ repositoryId: 'tool', branch: 'feat/1', worktreePath: '/wt/tool', headSha: 'c', baseSha: 'd' }],
+      adopt, release: () => {},
+    }
+    expect(flowRepositoryIds(flow)).toEqual(['api', 'tool'])
+    expect(flowWorktreeForRepository(flow, 'api')).toBe(flow)
+    const companion = flowWorktreeForRepository(flow, 'tool')!
+    expect(companion).toMatchObject({ repositoryId: 'tool', worktreePath: '/wt/tool', headSha: 'c', baseSha: 'd', changeId: null })
+    expect(() => companion.adopt({ railIndex: 0, runId: 'r', ledgerId: 'l', deliveryId: null, headSha: 'c' })).not.toThrow()
+    expect(flowWorktreeForRepository(flow, 'web')).toBeNull()
   })
 })

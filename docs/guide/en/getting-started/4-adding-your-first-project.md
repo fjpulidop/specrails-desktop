@@ -12,6 +12,8 @@ Click **Add your first project** on the welcome screen (or the **Add project** b
 
 Point specrails at the folder that holds your code. On the desktop app you can click the folder icon to browse and pick it visually, or paste the full path. This should be the root of your repository — the folder that contains your code and (usually) a `.git` directory.
 
+The folder can be a repository that another project already uses. The two are independent projects, each with its own specs, runs, settings and Specrails workspace; only the code checkout is shared. Removing one leaves the others intact.
+
 **Project name** *(optional)*
 
 A friendly label shown in the sidebar. If you leave it blank, specrails uses the folder name.
@@ -23,6 +25,8 @@ That's the whole form — click **Add** and you're done.
 ## Setup happens silently
 
 There is no setup wizard. The moment you click **Add**, the project is registered and appears in your sidebar — you can open it immediately. In the background, specrails assembles the project's workspace (a few seconds, fully offline): a tiny pulsing dot on the project's sidebar row shows it's working, and it simply disappears when everything is ready. If something goes wrong for one provider, the project still works with the others — an amber dot appears, and clicking it retries.
+
+You don't need any other setup step to start working: missions, Intent and specs work right away. The deeper setup described below is optional; it adds agents tailored to your code.
 
 ## What gets installed — and where
 

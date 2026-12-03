@@ -38,4 +38,4 @@ Tokens, chaves de API, palavras-passe, chaves privadas e credenciais em URL são
 
 ## Capacidade de resposta {#responsiveness}
 
-O painel **Recursos da app** da barra de estado mostra também a **Capacidade de resposta**: quantas lentidões houve (momentos de 200 ms ou mais em que a app não conseguiu responder), a mais longa e quando ocorreu a última. Lentidões longas e frequentes justificam um relatório, que inclui o detalhe técnico.
+O painel **Recursos da app** da barra de estado mostra também a **Capacidade de resposta**: quantas lentidões houve (momentos de 200 ms ou mais em que a aplicação não conseguiu responder), a mais longa e quando ocorreu a última. Lentidões longas e frequentes justificam um relatório, que inclui o detalhe técnico.

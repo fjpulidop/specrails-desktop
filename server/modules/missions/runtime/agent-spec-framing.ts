@@ -30,7 +30,7 @@ import type { DbInstance } from '../../../db'
 import { addAgentMessage, listAgentMessages, getAgentConversation } from '../../agents/runtime/agent-store'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { isLocalAdapterId } from '../../../providers/registry'
-import { parseIntentDraft, type IntentDraft, type SpecIntent } from '../../specs/domain/intent'
+import { parseIntentDraft, specIntentOf, type IntentDraft, type SpecIntent } from '../../specs/domain/intent'
 
 /** User-typed command word that switches framing off for the conversation. */
 export const FRAMING_WAIVER_TOKEN = '#noframe'
@@ -190,7 +190,8 @@ export function evaluateFramingState(messages: readonly FramingMessage[], opts?:
       if (draft || hasValidProblemFrame(msg.content, opts)) {
         pendingFrame = true
         sawFrame = true
-        pendingIntent = draft?.intent ?? null
+        // A settled card in another language carries the English copy the spec keeps.
+        pendingIntent = draft ? specIntentOf(draft).intent : null
       }
       continue
     }

@@ -34,6 +34,8 @@ const IDENTICAL_OK: Record<string, readonly string[]> = {
   'integrations.summary.webhooks_list': ['es', 'fr', 'pt'], 'integrations.word.ok': ['es', 'fr', 'de', 'pt', 'it'],
   'providers.summary.catalog_get': ['fr', 'de'], 'system.summary.updates': ['es', 'de', 'pt', 'it'],
   'integrations.summary.git_gh': ['es', 'de', 'pt', 'it'], 'integrations.summary.git_pr': ['es', 'de', 'pt', 'it'],
+  // A machine reference the agent reads back (name, ids, path): no words to translate.
+  'missions.reply.workspace_repository': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'],
 }
 /** Only placeholders, numbers, symbols and product names: nothing to translate. */
 const nothingToTranslate = (text: string) => !/\p{L}{2,}/u.test(text.replace(/\{\{[^}]*\}\}|\b(USD|CPU|PR|gh|git|GitHub)\b/g, ''))

@@ -1648,6 +1648,27 @@ describe('LoopRunManager interactive ai-steps', () => {
     children[0].stdout.push(resultFrame({ result: 'done' }))
     const res = await p
     expect(res.outcome).toBe('success')
+    expect(getJobEvents(db, 'run-int-9').some((e) => (e.payload ?? '').includes('Isolated worktree: /wt/ticket-42 (branch sr/t-42)'))).toBe(true)
+  })
+
+  it('names one isolated worktree per repository of a run across several repositories', async () => {
+    const { executors, children } = interactiveExecutors()
+    const mgr = manager(executors)
+    const repository = (name: string) => ({ repositoryId: name, name, sourcePath: `/src/${name}`, gitCommonDir: `/src/${name}/.git`, baseBranch: 'main', baseSha: 'a'.repeat(40), worktreePath: `/wt/${name}`, branch: 'sr/t-42', worktreeId: `w-${name}` })
+    const p = mgr.run({
+      ...baseReq(),
+      runId: 'run-int-10',
+      cwd: '/wt/api', repoDir: '/wt/api',
+      graph: singleInteractiveGraph(2),
+      isolation: { branch: 'sr/t-42', worktreePath: '/wt/api' },
+      executionManifest: { repositories: [repository('api'), repository('web')] } as never,
+    })
+    await waitFor(() => children.length === 1, 'session spawn')
+    children[0].stdout.push(resultFrame({ result: 'done' }))
+    await p
+    const header = getJobEvents(db, 'run-int-10').map((e) => e.payload ?? '').filter((payload) => payload.includes('Isolated worktree'))
+    expect(header.some((line) => line.includes('Isolated worktree (api): /wt/api'))).toBe(true)
+    expect(header.some((line) => line.includes('Isolated worktree (web): /wt/web'))).toBe(true)
   })
 })
 

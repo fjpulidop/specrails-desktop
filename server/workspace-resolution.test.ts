@@ -184,3 +184,22 @@ describe('resolveLoopBaseEnv (loop-executor base env)', () => {
     expect(env.SPECRAILS_WORKSPACE_DIR).toBe(ws)
   })
 })
+
+describe('a project that shares its repository with another', () => {
+  it('runs in its own workspace, and never in the repo or the owner\'s workspace', () => {
+    const ownerWs = seedRelocated('ios-app')
+    mirrorProjectEntry({ repoPath: repo, slug: 'premium-markers', providers: ['claude'], desktopProjectId: 'p2' }, home)
+    const sharedWs = workspaceLayout(resolveHome(home), 'premium-markers', repo).workspaceDir
+    // The owner keeps an in-repo install; the shared project's workspace is still assembling.
+    mkdirSync(path.join(repo, '.specrails'), { recursive: true })
+    writeFileSync(path.join(repo, '.specrails', 'specrails-version'), '4.8.0\n')
+    const pending = resolveProjectExecution({ slug: 'premium-markers', path: repo }, home)
+    expect(pending.ticketsPath).toBe(path.join(sharedWs, '.specrails', 'local-tickets.json'))
+    mkdirSync(path.join(sharedWs, '.specrails'), { recursive: true })
+    writeFileSync(path.join(sharedWs, '.specrails', 'specrails-version'), '4.8.0\n')
+    const ready = resolveProjectExecution({ slug: 'premium-markers', path: repo }, home)
+    expect(ready.relocated).toBe(true)
+    expect(ready.cwd).toBe(sharedWs)
+    expect(resolveProjectExecution({ slug: 'ios-app', path: repo }, home).cwd).toBe(ownerWs)
+  })
+})

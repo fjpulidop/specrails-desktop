@@ -38,6 +38,19 @@ function optionalString(value: unknown, field: string): string | undefined {
   return value.trim()
 }
 
+function optionalBoolean(value: unknown, field: string): boolean | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'boolean') throw new IntentValidationError(`invalid_${field}`, `${field} must be true or false`)
+  return value
+}
+
+function stringList(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.length > 20 || value.some((item) => typeof item !== 'string' || !item.trim() || item.length > 200)) {
+    throw new IntentValidationError(`invalid_${field}`, `${field} must be a list of up to 20 ids`)
+  }
+  return value.map((item) => (item as string).trim())
+}
+
 export function registerIntentHttp(router: Router, serviceForRequest: (request: Request) => IntentService | undefined): void {
   const withService = (handler: (service: IntentService, req: Request, res: Response) => Promise<void> | void) =>
     async (req: Request, res: Response): Promise<void> => {
@@ -85,8 +98,31 @@ export function registerIntentHttp(router: Router, serviceForRequest: (request: 
       ...(body.flowId !== undefined ? { flowId: String(body.flowId) } : {}),
       // The repository the Intent runs in (workspace / multi-repository projects).
       ...(body.repositoryId !== undefined && body.repositoryId !== null ? { repositoryId: optionalString(body.repositoryId, 'repositoryId') ?? null } : {}),
+      // Every repository the solution needs: one worktree each, on one branch.
+      ...(body.repositoryIds !== undefined ? { repositoryIds: stringList(body.repositoryIds, 'repositoryIds') } : {}),
     })
     res.status(201).json({ flow })
+  }))
+
+  // Another project repository joins the Intent (a worktree on the Intent's branch).
+  router.post(routes('/:flowId/repositories'), withService(async (service, req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const repositoryId = optionalString(body.repositoryId, 'repositoryId')
+    if (!repositoryId) throw new IntentValidationError('repository_required', 'repositoryId is required')
+    res.json({ flow: await service.addRepository({ flowId: flowId(req), repositoryId }) })
+  }))
+
+  // Which repositories' pull requests must merge before others (A → B: B depends on A).
+  router.put(routes('/:flowId/launch-order'), withService(async (service, req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    if (!Array.isArray(body.order) || body.order.length > 20) throw new IntentValidationError('invalid_launch_order', 'order must be an array of { repositoryId, dependsOn[] }')
+    const order = body.order.map((raw) => {
+      const step = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+      const repositoryId = optionalString(step.repositoryId, 'repositoryId')
+      if (!repositoryId) throw new IntentValidationError('invalid_launch_order', 'Each step needs a repositoryId')
+      return { repositoryId, dependsOn: stringList(step.dependsOn ?? [], 'dependsOn') }
+    })
+    res.json({ flow: await service.setLaunchOrder({ flowId: flowId(req), order }) })
   }))
 
   // The project's conversations in Intent mode (the mission list marks them).
@@ -114,7 +150,8 @@ export function registerIntentHttp(router: Router, serviceForRequest: (request: 
 
   // Relaunch Intent -> Spec on the SAME worktree (same rail and engine choices).
   router.post(routes('/by-delivery/:deliveryId/relaunch'), withService(async (service, req, res) => {
-    res.status(202).json(await service.relaunchFlow({ deliveryId: deliveryId(req) }))
+    const verifyInCi = optionalBoolean((req.body ?? {}).verifyInCi, 'verifyInCi')
+    res.status(202).json(await service.relaunchFlow({ deliveryId: deliveryId(req), ...(verifyInCi !== undefined ? { verifyInCi } : {}) }))
   }))
 
   router.get(routes('/:flowId'), withService((service, req, res) => {
@@ -147,6 +184,7 @@ export function registerIntentHttp(router: Router, serviceForRequest: (request: 
       aiEngine: optionalString(body.aiEngine, 'aiEngine'),
       model: optionalString(body.model, 'model'),
       reasoningEffort: optionalString(body.reasoning_effort ?? body.reasoningEffort, 'reasoning_effort'),
+      ...(optionalBoolean(body.verifyInCi, 'verifyInCi') ? { verifyInCi: true } : {}),
     }
     // `engine: 'mission'`: no engine given ⇒ the Intent conversation's (what the hand-off card preselects).
     const missionEngine = body.engine === 'mission'

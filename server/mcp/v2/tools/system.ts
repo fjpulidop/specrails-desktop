@@ -102,9 +102,11 @@ function pageText(text: string, cursor: unknown, key: string, size = PAGE_CHARS)
 const catalogTools = (ctx: V2CallContext): readonly V2ToolDef[] => ctx.v2.catalog.tools
 
 function findAction(ctx: V2CallContext, target: string): { tool: V2ToolDef; action: string } | null {
-  const match = target.trim().match(/^(specrails_[a-z]+)?[.(\s:]*([a-z][a-z0-9_]*)?\)?$/)
-  if (!match) return null
-  const tool = catalogTools(ctx).find((def) => def.name === match[1])
+  // `specrails_blueprint.start`, and the short form `blueprint.start` (the tool without its prefix).
+  const match = target.trim().match(/^((?:specrails_)?[a-z]+)?[.(\s:]*([a-z][a-z0-9_]*)?\)?$/)
+  if (!match || !match[1]) return null
+  const name = match[1].startsWith('specrails_') ? match[1] : `specrails_${match[1]}`
+  const tool = catalogTools(ctx).find((def) => def.name === name)
   if (!tool) return null
   const action = match[2] ?? ''
   return { tool, action }

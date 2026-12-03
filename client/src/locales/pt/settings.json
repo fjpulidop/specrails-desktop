@@ -48,16 +48,16 @@
     "dailyNone": "Sem limite diário",
     "resumeOnDailyReset": {
       "label": "Retomar as execuções retidas pelo limite diário quando o dia reiniciar",
-      "helper": "Quando o dia reinicia, uma execução retida apenas pelo limite diário continua sozinha assim que houver capacidade. Uma execução que você pausou, ou que o próprio limite por execução ainda retém, continua esperando por você.",
+      "helper": "Quando o dia reinicia, uma execução retida apenas pelo limite diário continua sozinha assim que houver capacidade. Uma execução que pausou, ou que o próprio limite por execução ainda retém, continua à sua espera.",
       "enabled": "As execuções retidas pelo limite diário serão retomadas quando o dia reiniciar",
-      "disabled": "As execuções retidas pelo limite diário vão esperar por você",
-      "saveFailed": "Não foi possível salvar a configuração"
+      "disabled": "As execuções retidas pelo limite diário vão esperar por si",
+      "saveFailed": "Não foi possível guardar a definição"
     }
   },
   "desktop": {
     "nav": {
       "appearance": "Aparência",
-      "specrailsAgents": "Provedores de IA",
+      "specrailsAgents": "Fornecedores de IA",
       "code": "Código",
       "terminal": "Terminal",
       "updates": "Atualizações",
@@ -68,7 +68,7 @@
       "webhooks": "Webhooks",
       "about": "Sobre",
       "effects": "Efeitos",
-      "subscriptionUsage": "Uso de assinaturas",
+      "subscriptionUsage": "Utilização de subscrições",
       "notifications": "Notificações",
       "storage": "Armazenamento"
     },
@@ -167,7 +167,7 @@
       "obsidian-dark": "Grafite pro — quase preto neutro com um único acento violeta suave",
       "specrails": "Tema da marca — azul-marinho-índigo profundo com acentos ciano saturados",
       "code-rain": "Terminal de fósforo — menta suave sobre quase preto esverdeado",
-      "galaxy": "Azul de espaço profundo com um rastro brilhante de lâmina"
+      "galaxy": "Azul de espaço profundo com um rasto brilhante de lâmina"
     },
     "heading": "Aspeto",
     "themeGroupLabel": "Tema",
@@ -237,14 +237,14 @@
       "global": "CLI externa"
     },
     "repair": "Concluir atualização {{version}}",
-    "stableFallback": "O specrails-core ainda não tem versão estável, então o Core segue Mais recente por enquanto.",
+    "stableFallback": "O specrails-core ainda não tem versão estável, pelo que o Core segue Mais recente por agora.",
     "updateFailed": "Falha ao atualizar o Core",
     "checkFailed": "Falha ao procurar atualizações",
     "loadError": "Não foi possível atualizar o estado do Core."
   },
   "updateChannel": {
     "heading": "Canal de atualização",
-    "loading": "Carregando canal…",
+    "loading": "A carregar canal…",
     "scope": "Aplica-se ao Specrails Desktop e ao framework specrails-core.",
     "saved": "Canal de atualização: {{channel}}",
     "saveFailed": "Não foi possível alterar o canal de atualização",
@@ -254,24 +254,24 @@
     },
     "stable": {
       "label": "Estável",
-      "description": "Apenas versões promovidas após pelo menos uma semana em Mais recente com CI verde. O Core segue sua tag stable."
+      "description": "Apenas versões promovidas após pelo menos uma semana em Mais recente com CI verde. O Core segue a sua tag stable."
     }
   },
   "appUpdate": {
     "heading": "Specrails Desktop",
     "installed": "Instalada:",
     "check": "Verificar atualizações",
-    "checking": "Verificando…",
-    "upToDate": "Você está na versão mais recente",
+    "checking": "A verificar…",
+    "upToDate": "Está na versão mais recente",
     "updateAvailable": "Atualização disponível: {{version}}",
     "autoHint": "Verificação automática ao iniciar e a cada 6 horas.",
-    "unavailable": "Atualizações estão disponíveis apenas no app desktop.",
+    "unavailable": "As atualizações só estão disponíveis na app de desktop.",
     "toastUpToDate": "O Specrails Desktop está atualizado",
     "toastCheckFailed": "Falha ao verificar atualizações",
-    "stableUnavailable": "Nenhuma versão foi promovida ao canal Estável ainda. Mude para Mais recente ou tente novamente mais tarde."
+    "stableUnavailable": "Ainda nenhuma versão foi promovida ao canal Estável. Mude para Mais recente ou tente novamente mais tarde."
   },
   "projectDialog": {
-    "title": "{{name}} — Configurações",
+    "title": "{{name}} — Definições",
     "description": "Configuração do projeto: prompts, branch, ambiente, orçamento, telemetria, regras e terminal.",
     "nav": {
       "general": "Geral",
@@ -283,14 +283,14 @@
       "agentRuntime": "Comandos de verificação",
       "subagents": "Subagentes",
       "rules": "Regras",
-      "recentlyDeleted": "Excluídos recentemente"
+      "recentlyDeleted": "Eliminados recentemente"
     },
     "navLabel": "Secções das definições do projeto"
   },
   "integrationBranch": {
     "title": "Ramo de integração",
-    "description": "O ramo a partir do qual os rails paralelos derivam e para o qual apontam os seus PRs em rascunho. Deixe vazio para resolver automaticamente para o ramo padrão do repositório.",
-    "placeholder": "automático (ramo padrão)",
+    "description": "O ramo a partir do qual os rails paralelos derivam e para o qual apontam os seus PRs em rascunho. Deixe vazio para resolver automaticamente para o ramo predefinido do repositório.",
+    "placeholder": "automático (ramo predefinido)",
     "resolved": "Os rails derivam de <mono>{{branch}}</mono>",
     "save": "Guardar ramo",
     "saved": "Ramo de integração guardado",
@@ -316,20 +316,20 @@
       "notDefined": "Não definida",
       "probeTimeout": "Tempo do shell esgotado",
       "probeFailed": "Falha ao ler o shell",
-      "pending": "Verificando…"
+      "pending": "A verificar…"
     },
     "hint": {
-      "defaultShell": "seu login shell",
+      "defaultShell": "o seu login shell",
       "inherited": "Disponível no ambiente com que o Specrails foi iniciado.",
-      "recovered": "Recuperada de {{shell}}. As execuções a recebem automaticamente; o valor nunca é exibido.",
+      "recovered": "Recuperada de {{shell}}. As execuções recebem-na automaticamente; o valor nunca é mostrado.",
       "notDefined": "{{shell}} não exporta {{name}}. Adicione um export no perfil do shell e verifique novamente.",
       "notDefinedInherited": "{{name}} não está definida no ambiente com que o Specrails foi iniciado. Defina-a lá e reinicie o Specrails.",
-      "probeTimeout": "{{shell}} levou mais de {{seconds}} s para iniciar. Acelere o perfil ou aumente SPECRAILS_LOGIN_SHELL_TIMEOUT_MS e verifique novamente.",
+      "probeTimeout": "{{shell}} levou mais de {{seconds}} s a iniciar. Acelere o perfil ou aumente SPECRAILS_LOGIN_SHELL_TIMEOUT_MS e verifique novamente.",
       "probeFailed": "O Specrails não conseguiu ler {{shell}}. Corrija o perfil ou abra o Specrails a partir de um terminal e verifique novamente.",
-      "pending": "O Specrails está lendo seu login shell."
+      "pending": "O Specrails está a ler o seu login shell."
     },
     "recheck": "Verificar novamente",
-    "checking": "Verificando…",
+    "checking": "A verificar…",
     "lastChecked": "Última verificação às {{time}}",
     "statusUnavailable": "Não foi possível ler o estado do ambiente.",
     "unresolvedTitle": "As execuções começam sem estas variáveis:"
@@ -339,26 +339,26 @@
     "description": "Escolha quais variáveis de ambiente os agentes deste projeto recebem: jobs de rail, loops, missões, chats e assistentes de specs.",
     "modes": {
       "inherit": {
-        "label": "Herdar (padrão)",
+        "label": "Herdar (predefinição)",
         "description": "Os agentes recebem todo o ambiente com que o Specrails iniciou, mais os nomes acima. Mesmo comportamento de antes."
       },
       "minimal": {
         "label": "Mínimo",
-        "description": "Os agentes recebem só uma lista permitida (PATH, HOME, idioma, temporários, terminal, proxy e certificados), as variáveis do próprio Specrails, as de login do provedor escolhido e os nomes acima. O resto, como credenciais de nuvem ou de banco de dados, é retido."
+        "description": "Os agentes recebem só uma lista permitida (PATH, HOME, idioma, temporários, terminal, proxy e certificados), as variáveis do próprio Specrails, as de início de sessão do fornecedor escolhido e os nomes acima. O resto, como credenciais de nuvem ou de base de dados, é retido."
       }
     },
     "saved": {
       "inherit": "Os agentes herdam todo o ambiente",
-      "minimal": "Os agentes agora recebem o ambiente mínimo"
+      "minimal": "Os agentes recebem agora o ambiente mínimo"
     },
-    "saveFailed": "Não foi possível salvar o ambiente dos agentes",
+    "saveFailed": "Não foi possível guardar o ambiente dos agentes",
     "namesTitle": "Variáveis passadas no modo mínimo",
     "shared": "Todos os agentes",
     "passthrough": "Nomes do projeto (acima)",
     "noPassthrough": "Nenhum nome de projeto configurado.",
     "provider": "Além disso, para {{provider}}",
     "noProviderNames": "Nenhuma definida agora (aceita {{patterns}}).",
-    "namesHelp": "Só os nomes são mostrados; os valores nunca aparecem. As mudanças valem para agentes iniciados depois; sessões de missão abertas mantêm o ambiente até reiniciar. Se uma ferramenta precisar de outra variável, adicione o nome dela acima.",
+    "namesHelp": "Só os nomes são mostrados; os valores nunca aparecem. As alterações aplicam-se aos agentes iniciados depois; as sessões de missão abertas mantêm o ambiente até reiniciarem. Se uma ferramenta precisar de outra variável, adicione o nome dela acima.",
     "statusUnavailable": "Não foi possível ler a lista de variáveis."
   },
   "gradleProperties": {
@@ -405,37 +405,37 @@
     "title": "Subagentes",
     "stateOn": "Os agentes podem lançar subagentes.",
     "stateOff": "Os agentes trabalham sozinhos, sem subagentes.",
-    "explainParallel": "Os subagentes permitem que um agente distribua trabalho para ajudantes que rodam em paralelo, continuam após a resposta dele e avisam quando terminam.",
-    "explainCost": "Cada subagente consome os próprios tokens, então um único pedido pode custar bem mais.",
+    "explainParallel": "Os subagentes permitem que um agente distribua trabalho por ajudantes que correm em paralelo, continuam após a resposta dele e avisam quando terminam.",
+    "explainCost": "Cada subagente consome os próprios tokens, pelo que um único pedido pode custar bastante mais.",
     "enabled": "Subagentes permitidos",
     "disabled": "Subagentes desativados",
-    "saveFailed": "Não foi possível salvar a configuração de subagentes",
+    "saveFailed": "Não foi possível guardar a definição de subagentes",
     "project": {
-      "description": "Permite que missões, exploração e refinamentos deste projeto usem subagentes. Desativado por padrão.",
+      "description": "Permite que missões, exploração e refinamentos deste projeto usem subagentes. Desativado por omissão.",
       "toggleLabel": "Permitir subagentes neste projeto",
-      "explainScope": "Os pipelines de Implement não são afetados. Missões com subagentes em execução aplicam a mudança quando eles terminam."
+      "explainScope": "Os pipelines de Implement não são afetados. As missões com subagentes em execução aplicam a alteração quando estes terminam."
     },
     "global": {
-      "description": "Permite que missões sem projeto usem subagentes. Desativado por padrão.",
+      "description": "Permite que missões sem projeto usem subagentes. Desativado por omissão.",
       "toggleLabel": "Permitir subagentes em missões sem projeto",
-      "explainScope": "Cada projeto tem sua própria configuração nas configurações do projeto. Missões com subagentes em execução aplicam a mudança quando eles terminam."
+      "explainScope": "Cada projeto tem a sua própria definição nas definições do projeto. As missões com subagentes em execução aplicam a alteração quando estes terminam."
     },
     "runtime": {
       "label": "Executar subagentes com",
       "same": "Igual ao agente da missão",
-      "sameHint": "Os subagentes usam o provedor, o modelo e o esforço do agente da missão, iniciados nativamente pelo próprio CLI.",
-      "chosenHint": "Missões em {{provider}} iniciam os próprios subagentes com este modelo. Com qualquer outro provedor, o Specrails os inicia em {{provider}}.",
-      "providerLabel": "Provedor dos subagentes",
+      "sameHint": "Os subagentes usam o fornecedor, o modelo e o esforço do agente da missão, iniciados nativamente pelo próprio CLI.",
+      "chosenHint": "As missões em {{provider}} iniciam os próprios subagentes com este modelo. Com qualquer outro fornecedor, o Specrails inicia-os em {{provider}}.",
+      "providerLabel": "Fornecedor dos subagentes",
       "modelLabel": "Modelo dos subagentes",
       "effortLabel": "Esforço dos subagentes",
-      "claudeEffortHint": "Os subagentes próprios do Claude ignoram o esforço; ele se aplica quando o Specrails os inicia.",
-      "saved": "Os subagentes agora rodam com {{provider}}",
+      "claudeEffortHint": "Os subagentes próprios do Claude ignoram o esforço; este aplica-se quando o Specrails os inicia.",
+      "saved": "Os subagentes executam agora com {{provider}}",
       "reset": "Os subagentes voltam a seguir o agente da missão",
       "confirm": {
         "title": "Executar os subagentes com {{provider}}?",
-        "body": "Em missões com outro provedor, os subagentes deixam de ser nativos: o Specrails inicia cada um como uma sessão própria do {{provider}} em vez do CLI da missão.",
-        "cost": "Mais lento e possivelmente mais caro: cada subagente começa a frio, sem o cache de prompt que compartilharia com o agente da missão.",
-        "control": "Mais controle e flexibilidade: combine provedores, escolha modelo e esforço, veja o custo real de cada subagente e deixe-os trabalhando após a resposta da missão.",
+        "body": "Em missões com outro fornecedor, os subagentes deixam de ser nativos: o Specrails inicia cada um como uma sessão própria do {{provider}} em vez do CLI da missão.",
+        "cost": "Mais lento e possivelmente mais caro: cada subagente começa a frio, sem a cache de prompt que partilharia com o agente da missão.",
+        "control": "Mais controlo e flexibilidade: combine fornecedores, escolha modelo e esforço, veja o custo real de cada subagente e deixe-os a trabalhar após a resposta da missão.",
         "native": "Missões que já usam {{provider}} mantêm subagentes nativos, agora com este modelo e esforço.",
         "cancel": "Manter igual à missão",
         "accept": "Usar {{provider}}"
@@ -443,38 +443,38 @@
     }
   },
   "agentAudit": {
-    "title": "Registro de ações dos agentes",
-    "description": "Um registro por projeto do que os agentes leram, escreveram, executaram, chamaram via MCP ou buscaram — exportável em JSONL ou CSV a partir de cada job e do pacote de revisão.",
+    "title": "Registo de ações dos agentes",
+    "description": "Um registo por projeto do que os agentes leram, escreveram, executaram, chamaram via MCP ou procuraram — exportável em JSONL ou CSV a partir de cada job e do pacote de revisão.",
     "retentionLabel": "Manter entradas por",
     "daysUnit": "dias",
-    "caveat": "Entradas antigas são removidas na inicialização e diariamente. As leituras são tão completas quanto o stream de cada provedor; conteúdos e valores de ambiente nunca são armazenados.",
-    "save": "Salvar retenção",
+    "caveat": "As entradas antigas são removidas no arranque e diariamente. As leituras são tão completas quanto o stream de cada fornecedor; os conteúdos e os valores de ambiente nunca são guardados.",
+    "save": "Guardar retenção",
     "saved_one": "Ações dos agentes mantidas por {{count}} dia",
     "saved_other": "Ações dos agentes mantidas por {{count}} dias",
-    "saveFailed": "Não foi possível salvar a retenção do registro",
-    "invalidDays": "Informe um número inteiro de dias entre 1 e {{max}}"
+    "saveFailed": "Não foi possível guardar a retenção do registo",
+    "invalidDays": "Indique um número inteiro de dias entre 1 e {{max}}"
   },
   "reviewWip": {
     "title": "Limite de revisão",
-    "description": "Limite quantas entregas podem aguardar sua revisão ao mesmo tempo, para que o trabalho novo não se acumule mais rápido do que você consegue decidir.",
-    "label": "Entregas aguardando revisão",
-    "help": "Sugerimos {{suggested}}: o suficiente para manter os rails ocupados enquanto você revisa. Contam as entregas em execução, as não decididas e os PRs abertos criados pelo app. Alterações em uma entrega existente são sempre permitidas. Deixe vazio para não ter limite.",
+    "description": "Limite quantas entregas podem aguardar a sua revisão ao mesmo tempo, para que o trabalho novo não se acumule mais depressa do que consegue decidir.",
+    "label": "Entregas a aguardar revisão",
+    "help": "Sugerimos {{suggested}}: o suficiente para manter os rails ocupados enquanto revê. Contam as entregas em execução, as não decididas e os PRs abertos criados pela app. As alterações numa entrega existente são sempre permitidas. Deixe vazio para não ter limite.",
     "placeholder": "Sem limite",
     "useSuggested": "Usar {{suggested}}",
-    "invalid": "Digite um número inteiro de 1 a {{max}}, ou deixe vazio para não ter limite.",
+    "invalid": "Introduza um número inteiro de 1 a {{max}}, ou deixe vazio para não ter limite.",
     "saved_one": "Limite de revisão definido em {{count}}",
     "saved_other": "Limite de revisão definido em {{count}}",
     "removed": "Limite de revisão removido",
-    "saveFailed": "Não foi possível salvar o limite de revisão"
+    "saveFailed": "Não foi possível guardar o limite de revisão"
   },
   "anchoring": {
     "title": "Ancoragem em projetos existentes",
     "description": "Comportamentos opcionais que ajudam as execuções a respeitar o que o projeto já faz. Cada um precisa de um Core que o suporte.",
     "coreRequired": "O Core instalado ainda não suporta isto. Atualize o Core para ativar.",
-    "saveFailed": "Não foi possível salvar a configuração",
+    "saveFailed": "Não foi possível guardar a definição",
     "jiraPostClarifications": {
       "label": "Publicar esclarecimentos do arquiteto no Jira",
-      "description": "Quando uma execução pausa com perguntas do arquiteto, ou segue com suposições, elas são publicadas como comentário na issue do Jira vinculada. Uma resposta lá é registrada na spec como esclarecimento.",
+      "description": "Quando uma execução pausa com perguntas do arquiteto, ou segue com suposições, estas são publicadas como comentário na issue do Jira associada. Uma resposta lá é registada na spec como esclarecimento.",
       "enabled": "Os esclarecimentos serão publicados no Jira",
       "disabled": "Os esclarecimentos ficarão no Specrails"
     },
@@ -487,34 +487,34 @@
   },
   "rules": {
     "title": "Regras do projeto",
-    "description": "As verificações que o projeto já executa e cada regra escrita, classificada como aplicada, automatizável ou somente humana. As regras somente humanas aparecem em cada pacote de revisão.",
+    "description": "As verificações que o projeto já executa e cada regra escrita, classificada como aplicada, automatizável ou apenas humana. As regras apenas humanas aparecem em cada pacote de revisão.",
     "rerun": "Refazer inventário",
-    "running": "Inventariando…",
+    "running": "A inventariar…",
     "coreRequired": "O Core instalado não suporta o inventário de regras. Atualize o Core para executá-lo.",
     "missing": "Ainda não há inventário. Execute-o para listar os gates e as regras do projeto.",
-    "invalid": "Não foi possível ler o arquivo de regras: {{message}}",
+    "invalid": "Não foi possível ler o ficheiro de regras: {{message}}",
     "inventoryDone": "Inventário de regras atualizado",
     "inventoryFailed": "O inventário de regras falhou",
     "specCreated": "Spec #{{id}} criada",
     "specFailed": "Não foi possível criar a spec",
     "status": {
       "automatable": "Automatizável",
-      "humanOnly": "Somente humana",
+      "humanOnly": "Apenas humana",
       "enforcedBy": "Aplicada",
       "unclassified": "Não classificada"
     },
     "generatedAt": "Gerado {{date}}",
     "gates_one": "{{count}} gate",
     "gates_other": "{{count}} gates",
-    "gatesHint": "Comandos de gate simples são oferecidos primeiro como verificações nas configurações do agent runtime quando nenhuma está configurada.",
+    "gatesHint": "Os comandos de gate simples são oferecidos primeiro como verificações nas definições do agent runtime quando nenhuma está configurada.",
     "enforcedBy": "Aplicada por {{check}}",
     "proposedCheck": "Verificação proposta: {{check}}",
     "createSpec": "Criar spec",
     "dropped_one": "{{count}} entrada não seguia o formato e foi ignorada",
     "dropped_other": "{{count}} entradas não seguiam o formato e foram ignoradas",
     "classification": {
-      "offline": "As regras foram inventariadas offline e ainda não estão classificadas. Refaça o inventário com um provedor configurado.",
-      "unavailable": "Nenhum provedor está configurado para classificar as regras.",
+      "offline": "As regras foram inventariadas offline e ainda não estão classificadas. Refaça o inventário com um fornecedor configurado.",
+      "unavailable": "Nenhum fornecedor está configurado para classificar as regras.",
       "failed": "A classificação das regras falhou.",
       "empty": "Nenhuma regra escrita foi encontrada.",
       "unknown": "As regras não estão classificadas."
@@ -529,8 +529,8 @@
   },
   "editorSection": {
     "heading": "Editor",
-    "description": "O editor que «Abrir no editor» usa no pacote de revisão. Fica salvo neste computador.",
-    "label": "Abrir arquivos em",
+    "description": "O editor que «Abrir no editor» usa no pacote de revisão. Fica guardado neste computador.",
+    "label": "Abrir ficheiros em",
     "names": {
       "vscode": "VS Code",
       "cursor": "Cursor",
@@ -539,7 +539,7 @@
   },
   "budgetMoved": "Os limites são editados em Análises ▸ Orçamento.",
   "openBudget": "Abrir Orçamento",
-  "openSettings": "Abrir configurações",
+  "openSettings": "Abrir definições",
   "accessibility": {
     "density": {
       "title": "Densidade",
@@ -564,20 +564,20 @@
   },
   "missionConnectors": {
     "title": "Conectores nas missões",
-    "description": "As missões podem usar os conectores e servidores MCP que você já configurou em cada provedor. Todos começam ativados; desative os que suas missões não precisam.",
+    "description": "As missões podem usar os conectores e servidores MCP que já configurou em cada fornecedor. Todos começam ativados; desative aqueles de que as suas missões não precisam.",
     "refresh": "Atualizar",
     "measure": "Medir tamanhos",
-    "measuring": "Medindo…",
-    "loadFailed": "Não foi possível listar os conectores dos provedores.",
+    "measuring": "A medir…",
+    "loadFailed": "Não foi possível listar os conectores dos fornecedores.",
     "measureFailed": "Não foi possível medir os conectores.",
     "saveFailed": "Não foi possível atualizar {{name}}.",
-    "empty": "Nenhum conector ou servidor MCP encontrado nos seus provedores.",
-    "appliesNextTurn": "Uma alteração vale a partir do próximo turno da missão. Esse turno reconstrói uma vez o cache de prompts do provedor, por isso custa um pouco mais.",
-    "claudeListStale": "O Claude Code não respondeu, então esta lista mostra os conectores de conta que ele lembra.",
-    "waitsForToolSearch": "Seus próprios servidores MCP serão carregados nas missões do Claude quando o Claude puder buscar ferramentas sob demanda (requer atualizar o Core).",
+    "empty": "Nenhum conector ou servidor MCP encontrado nos seus fornecedores.",
+    "appliesNextTurn": "Uma alteração aplica-se a partir do próximo turno da missão. Esse turno reconstrói uma vez a cache de prompts do fornecedor, por isso custa um pouco mais.",
+    "claudeListStale": "O Claude Code não respondeu, pelo que esta lista mostra os conectores de conta de que ele se lembra.",
+    "waitsForToolSearch": "Os seus próprios servidores MCP serão carregados nas missões do Claude quando o Claude puder procurar ferramentas a pedido (requer atualizar o Core).",
     "notLoadedYet": "Ainda não carregado",
     "toggleLabel": "Usar {{name}} nas missões do {{provider}}",
-    "sizeTitle": "Tamanho aproximado das definições de ferramentas se o provedor as enviar completas",
+    "sizeTitle": "Tamanho aproximado das definições de ferramentas se o fornecedor as enviar completas",
     "size_one": "{{count}} ferramenta · ≈{{tokens}} tokens",
     "size_other": "{{count}} ferramentas · ≈{{tokens}} tokens",
     "kind": {
@@ -585,17 +585,17 @@
       "mcp-server": "Servidor MCP"
     },
     "status": {
-      "needsAuth": "Requer login no provedor",
-      "failed": "Não conectou"
+      "needsAuth": "Requer início de sessão no fornecedor",
+      "failed": "Não se ligou"
     },
     "lock": {
       "specrails-duplicate": "Mesmo servidor que o MCP do Specrails: sempre excluído (as missões já o têm).",
       "disabled-in-provider": "Desativado na sua configuração do {{provider}}.",
-      "external-mcp": "Adicionado por Servidores MCP externos (Configurações ▸ MCP).",
-      "unsupported": "O {{provider}} o carrega por conta própria; o Specrails não pode desativá-lo."
+      "external-mcp": "Adicionado por Servidores MCP externos (Definições ▸ MCP).",
+      "unsupported": "O {{provider}} carrega-o por conta própria; o Specrails não o pode desativar."
     },
     "providerNote": {
-      "claude": "Conectores de conta do claude.ai e os servidores MCP em ~/.claude.json. O Claude envia as definições completas de ferramentas de cada conector em toda requisição.",
+      "claude": "Conectores de conta do claude.ai e os servidores MCP em ~/.claude.json. O Claude envia as definições completas de ferramentas de cada conector em cada pedido.",
       "codex": "Servidores em ~/.codex/config.toml. O Codex carrega as definições de ferramentas só quando o agente as procura.",
       "gemini": "Servidores em ~/.gemini/settings.json.",
       "kimi": "Servidores em ~/.kimi-code/mcp.json."
@@ -603,18 +603,18 @@
   },
   "attention": {
     "heading": "Notificações",
-    "description": "O que requer sua atenção: uma notificação do sistema quando você está fora, um aviso quando está em outra parte do app e nada quando já está na tela.",
-    "enable": "Me avisar",
+    "description": "O que requer a sua atenção: uma notificação do sistema quando está fora, um aviso quando está noutra parte da app e nada quando já está no ecrã.",
+    "enable": "Avisar-me",
     "enableHint": "Desative para parar todas as notificações e avisos abaixo.",
-    "categoriesLegend": "Me avisar sobre",
+    "categoriesLegend": "Avisar-me sobre",
     "categories": {
       "question": {
         "label": "Perguntas e respostas",
-        "hint": "Um agente espera sua resposta ou uma missão respondeu"
+        "hint": "Um agente espera a sua resposta ou uma missão respondeu"
       },
       "review": {
         "label": "Revisões prontas",
-        "hint": "Uma entrega ou pull request espera sua decisão"
+        "hint": "Uma entrega ou pull request espera a sua decisão"
       },
       "failed": {
         "label": "Falhas",
@@ -622,21 +622,21 @@
       },
       "budget": {
         "label": "Limites de gasto",
-        "hint": "Uma execução foi pausada por um orçamento, um teto de gasto ou o limite de uso do provedor"
+        "hint": "Uma execução foi pausada por um orçamento, um teto de gasto ou o limite de utilização do fornecedor"
       },
       "done": {
         "label": "Jobs concluídos",
-        "hint": "Um job foi concluído (só quando você não está no app)"
+        "hint": "Um job foi concluído (só quando não está na app)"
       }
     },
     "sound": "Tocar um som",
     "soundHint": "O som de notificação do sistema",
     "dockBadge": "Selo do Dock",
-    "dockBadgeHint": "O ícone do app mostra quantos itens da caixa de entrada você não viu",
-    "dockBadgeDesktopOnly": "No app para desktop, o ícone do app mostra quantos itens da caixa de entrada você não viu",
+    "dockBadgeHint": "O ícone da app mostra quantos itens da caixa de entrada ainda não viu",
+    "dockBadgeDesktopOnly": "Na app de desktop, o ícone da app mostra quantos itens da caixa de entrada ainda não viu",
     "projectsHeading": "Projetos",
-    "projectsDescription": "Desative um projeto para silenciar suas notificações. Os itens dele continuam na caixa de entrada.",
-    "saveFailed": "Não foi possível salvar as configurações de notificação"
+    "projectsDescription": "Desative um projeto para silenciar as suas notificações. Os itens dele continuam na caixa de entrada.",
+    "saveFailed": "Não foi possível guardar as definições de notificação"
   },
   "autoContinue": {
     "title": "Continuar execuções falhadas",
@@ -664,8 +664,8 @@
   },
   "machineInstalls": {
     "title": "Instalações lembradas",
-    "description": "Instalações para toda a máquina que você aprovou para uma execução. O Specrails as executa de novo sem perguntar; revogue uma para ser perguntado na próxima vez.",
-    "empty": "Nada lembrado ainda. Quando uma execução precisar instalar uma ferramenta em toda a máquina, ela pergunta antes.",
+    "description": "Instalações para toda a máquina que aprovou para uma execução. O Specrails executa-as de novo sem perguntar; revogue uma para voltar a ser consultado da próxima vez.",
+    "empty": "Ainda nada lembrado. Quando uma execução precisar de instalar uma ferramenta em toda a máquina, pergunta antes.",
     "approvedAt": "Aprovada em {{date}}",
     "uses_one": "Usada uma vez",
     "uses_other": "Usada {{count}} vezes",
@@ -675,12 +675,38 @@
     "loadFailed": "Não foi possível carregar as instalações lembradas"
   },
   "envFiles": {
-    "title": "Arquivos de ambiente nas execuções",
-    "description": "Copia os arquivos .env ignorados pelo Git deste projeto (.env, .env.local, .env.test e outros .env.<nome>) de cada repositório para o worktree de cada execução, para que os testes que precisam deles possam rodar. Desativado por padrão.",
-    "label": "Copiar os arquivos .env deste projeto para as execuções",
-    "consequence": "Os agentes nas execuções deste projeto podem ler esses arquivos. Eles nunca são incluídos em commits nem mostrados nas revisões.",
-    "enabled": "As execuções agora recebem os arquivos .env deste projeto",
-    "disabled": "As execuções não recebem mais os arquivos .env deste projeto",
-    "saveFailed": "Não foi possível salvar a configuração de arquivos de ambiente"
+    "title": "Ficheiros de ambiente nas execuções",
+    "description": "Copia os ficheiros .env ignorados pelo Git deste projeto (.env, .env.local, .env.test e outros .env.<nome>) de cada repositório para o worktree de cada execução, para que os testes que precisam deles possam correr. Desativado por omissão.",
+    "label": "Copiar os ficheiros .env deste projeto para as execuções",
+    "consequence": "Os agentes nas execuções deste projeto podem ler esses ficheiros. Nunca são incluídos em commits nem mostrados nas revisões.",
+    "enabled": "As execuções recebem agora os ficheiros .env deste projeto",
+    "disabled": "As execuções já não recebem os ficheiros .env deste projeto",
+    "saveFailed": "Não foi possível guardar a definição de ficheiros de ambiente"
+  },
+  "missionAgent": {
+    "title": "Agente de missão",
+    "description": "Como o agente de missão trabalha para si: as suas próprias instruções, que repositórios do GitHub pode usar e onde os clona.",
+    "instructions": {
+      "label": "As suas instruções",
+      "hint": "Acrescentadas depois das regras integradas em cada turno de missão. Nunca se sobrepõem a confirmações nem permissões.",
+      "placeholder": "Por exemplo: antes de propor repositórios, procura no MCP da nossa base de conhecimento (kb) os serviços envolvidos.",
+      "count": "{{count}} / {{max}} caracteres"
+    },
+    "publicRepos": {
+      "label": "Repositórios públicos do GitHub",
+      "stateOn": "Ativado: os agentes podem encontrar e clonar repositórios públicos de qualquer proprietário.",
+      "stateOff": "Desativado: apenas repositórios da sua conta e organizações do GitHub, ou privados.",
+      "enabled": "Os agentes podem usar repositórios públicos do GitHub",
+      "disabled": "Os agentes usam apenas os seus repositórios"
+    },
+    "cloneRoot": {
+      "label": "Pasta de clonagem",
+      "hint": "Onde são clonados os repositórios que o agente propõe (pode alterar cada destino antes de aprovar). Deixe vazio para usar a predefinição."
+    },
+    "save": "Guardar",
+    "saving": "A guardar…",
+    "discard": "Descartar",
+    "saved": "Definições do agente de missão guardadas",
+    "saveFailed": "Não foi possível guardar as definições do agente de missão"
   }
 }

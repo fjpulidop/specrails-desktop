@@ -12,7 +12,7 @@ import { refreshPrCiOffer } from './pr-ci/pr-ci-projection'
 import { getLoopRun } from '../../loops/runtime/loop-runs-store'
 import { resolveProjectExecution } from '../../../workspace-resolution'
 import { getActivePrDeliveryByRail, appendPrDeliverySafetyArchive, getPrDelivery, toPrDecisionCardEnvelope, toPrDeliverySnapshot, toRailPrStateMessage, transitionDecision, updatePrDeliverySettleEvidence } from './rail-pr-store'
-import { composeReviewPacket } from './review-packet'
+import { composeReviewPacket, measureDeliveryChanges, type MeasuredDeliveryChanges } from './review-packet'
 import { composeDeliveryChanges, composeFileDiff } from './delivery-changes'
 import { readSettleEvidence, groupSettleEvidence, healRuntimeEvidence, coreAnnouncesReviewBrief } from './delivery-evidence'
 import { probeDefinitionRuns } from '../../loops/runtime/loop-definition-recovery'
@@ -43,6 +43,34 @@ function recentlyHealed(key: string, now = Date.now()): boolean {
 function rememberHeal(key: string, now = Date.now()): void {
   healedAt.set(key, now)
   if (healedAt.size > 500) for (const [k, at] of healedAt) if (now - at >= HEAL_MEMO_MS || healedAt.size > 500) healedAt.delete(k)
+}
+
+type DeliveryRow = NonNullable<ReturnType<typeof getPrDelivery>>
+
+/**
+ * A repository group's delivered branches measured against each repository's
+ * frozen base (an Intent's reservation commit), so the packet's proof speaks for
+ * everything the pull requests carry. null when any repository cannot be read:
+ * the packet then falls back to the runs' own churn.
+ */
+async function measureGroupChanges(c: ProjectContext, parent: DeliveryRow, row: DeliveryRow, manifest: NonNullable<ReturnType<typeof readExecutionManifest>>, repositoryId: string | null): Promise<MeasuredDeliveryChanges | null> {
+  try {
+    const children = listRepositoryDeliveries(c.db, parent.id)
+    const repositories = manifest.repositories.filter((repository) => !repositoryId || repository.repositoryId === repositoryId)
+    if (!repositories.length) return null
+    const listings: Array<{ name: string; files: Array<{ path: string; additions: number | null; deletions: number | null }> }> = []
+    for (const repository of repositories) {
+      const target = repositoryId ? row : children.find((child) => child.repository_id === repository.repositoryId) ?? (manifest.repositories.length === 1 ? row : undefined)
+      if (!target) return null
+      const changes = await composeDeliveryChanges({ row: target, repoDir: repository.sourcePath, repositoryId: repository.repositoryId, frozenBaseSha: repository.baseSha })
+      if (!changes.available || changes.truncated) return null
+      listings.push({ name: repository.name, files: changes.files })
+    }
+    return measureDeliveryChanges(listings)
+  } catch (err) {
+    console.warn('[rails-router] packet change measurement skipped:', err instanceof Error ? err.message : String(err))
+    return null
+  }
 }
 
 export function registerRailReviewRoutes(router: Router): void {
@@ -97,7 +125,8 @@ export function registerRailReviewRoutes(router: Router): void {
         if (grouped) row = { ...row, settle_evidence: JSON.stringify(grouped) }
       }
       const repositoryNames = manifest ? Object.fromEntries(manifest.repositories.map((repository) => [repository.repositoryId, repository.name])) : undefined
-      const packet = composeReviewPacket({ db: c.db, row, flowSettlement: c.flow?.settlementForDelivery(row.id) ?? null, ...(repositoryNames ? { repositoryNames } : {}), ...(frozenRepository ? { repositoryId: frozenRepository.repositoryId, includeLegacyProvenance: frozenRepository.repositoryId === manifest?.primaryRepositoryId } : {}) })
+      const measured = manifest ? await measureGroupChanges(c, parent, row, manifest, frozenRepository?.repositoryId ?? null) : null
+      const packet = composeReviewPacket({ db: c.db, row, ...(measured ? { measured } : {}), flowSettlement: c.flow?.settlementForDelivery(row.id) ?? null, ...(repositoryNames ? { repositoryNames } : {}), ...(frozenRepository ? { repositoryId: frozenRepository.repositoryId, includeLegacyProvenance: frozenRepository.repositoryId === manifest?.primaryRepositoryId } : {}) })
       // Capability probes are read-only and offline; a failure degrades to the
       // confirm-gated local path rather than blocking the packet.
       const acceptCapability = await resolveAcceptCapability({ repoDir: frozenRepository?.sourcePath ?? c.project.path, exec: defaultExec })
@@ -113,7 +142,7 @@ export function registerRailReviewRoutes(router: Router): void {
   // branch (file list + counts + hashes) and the annotations the delivery already
   // holds. GET .../changes/file?path=&full=1 parses ONE file lazily. Read-only;
   // `path` is a lookup key against the diff's own listing, never a pathspec.
-  const changesScope = (req: Request, res: Response): { c: ProjectContext; row: NonNullable<ReturnType<typeof getPrDelivery>>; repoDir: string; repositoryId: string | null; source: string | null } | null => {
+  const changesScope = (req: Request, res: Response): { c: ProjectContext; row: NonNullable<ReturnType<typeof getPrDelivery>>; repoDir: string; repositoryId: string | null; source: string | null; frozenBaseSha: string | null } | null => {
     if (!isReviewPacketEnabled()) { res.status(404).json({ error: 'Not Found' }); return null }
     const c = ctx(req)
     let row = getPrDelivery(c.db, req.params.prDeliveryId as string)
@@ -131,14 +160,16 @@ export function registerRailReviewRoutes(router: Router): void {
     const manifest = readExecutionManifest(parent.execution_manifest)
     const frozen = row.repository_id ? manifest?.repositories.find((repository) => repository.repositoryId === row!.repository_id && repository.sourcePath === row!.repository_path) : undefined
     if (row.parent_delivery_id && !frozen) { res.status(409).json({ error: 'Repository delivery has no frozen source path' }); return null }
-    return { c, row, repoDir: frozen?.sourcePath ?? c.project.path, repositoryId: frozen?.repositoryId ?? null, source: source ?? null }
+    // A group's base per repository (an Intent's reservation commit) is frozen in its manifest.
+    const frozenBase = frozen?.baseSha ?? (manifest && !row.repository_id && manifest.repositories.length === 1 ? manifest.repositories[0]!.baseSha : null) ?? null
+    return { c, row, repoDir: frozen?.sourcePath ?? c.project.path, repositoryId: frozen?.repositoryId ?? null, source: source ?? null, frozenBaseSha: frozenBase }
   }
 
   router.get('/pr-deliveries/:prDeliveryId/changes', async (req: Request, res: Response) => {
     const scope = changesScope(req, res)
     if (!scope) return
     try {
-      const changes = await composeDeliveryChanges({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId })
+      const changes = await composeDeliveryChanges({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId, frozenBaseSha: scope.frozenBaseSha })
       res.json({ prDeliveryId: scope.row.id, repositoryId: scope.repositoryId, changes })
     } catch (err) {
       console.error('[rails-router] changes composition failed:', err)
@@ -152,7 +183,7 @@ export function registerRailReviewRoutes(router: Router): void {
     const filePath = req.query.path
     if (typeof filePath !== 'string' || !filePath || filePath.length > 1000 || filePath.includes('\0')) { res.status(400).json({ error: 'Invalid path' }); return }
     try {
-      const result = await composeFileDiff({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId, path: filePath, full: req.query.full === '1' })
+      const result = await composeFileDiff({ row: scope.row, repoDir: scope.repoDir, sourceId: scope.source, repositoryId: scope.repositoryId, frozenBaseSha: scope.frozenBaseSha, path: filePath, full: req.query.full === '1' })
       if (!result.ok) { res.status(result.status).json({ error: result.error }); return }
       res.json({ prDeliveryId: scope.row.id, diff: result.diff })
     } catch (err) {
@@ -172,6 +203,8 @@ export function registerRailReviewRoutes(router: Router): void {
   router.post('/pr-decision', async (req: Request, res: Response) => {
     const c = ctx(req)
     const { prDeliveryId, action, expectedDecision, repositoryId } = req.body ?? {}
+    // Out of the launch order on purpose (the person confirmed it).
+    const force = req.body?.force === true
     if (repositoryId !== undefined && (typeof repositoryId !== 'string' || !repositoryId)) { res.status(400).json({ error: 'repositoryId must be a nonempty string' }); return }
     if (typeof prDeliveryId !== 'string' || !prDeliveryId) {
       res.status(400).json({ error: 'prDeliveryId is required' }); return
@@ -210,7 +243,7 @@ export function registerRailReviewRoutes(router: Router): void {
           broadcast: c.broadcast,
           jiraSyncManager: c.jiraSyncManager,
           assertAdmission: () => admission.assertCurrent(),
-        }, { prDeliveryId, action, expectedDecision, repositoryId })
+        }, { prDeliveryId, action, expectedDecision, repositoryId, ...(force ? { force } : {}) })
       }
       // Every decision that can touch refs/worktrees shares the same project
       // mutex as startup reconciliation, launch allocation and checkout. Local

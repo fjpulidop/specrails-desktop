@@ -7,6 +7,7 @@
 import type { SpecIntent } from '../../specs/domain/intent'
 import { materializeIntent } from './intent-materialization'
 import { retireSupersededForkChanges } from './fork-change-supersession'
+import { archiveCompanionOpenSpecChange } from './companion-openspec-archive'
 import {
   commitWorktreeAndVerify, activeOpenSpecChangesAt, type GitRunner, type CommitWorktreeResult,
 } from '../../../worktree-manager'
@@ -39,6 +40,8 @@ export interface IsolatedRunSettlementPorts {
   intentFor?(run: AllocatedRun): { intent: SpecIntent; title: string | null } | null
   /** Fork runs (nearest first) whose superseded source changes this run may retire before commit. */
   forkChain?(runId: string): string[]
+  /** Archives an Intent companion repository's OpenSpec change (default: the bundled OpenSpec CLI). */
+  archiveCompanionChange?(worktreePath: string, change: string): Promise<void>
 }
 
 /** Shared by fresh execution and durable reattachment; one owner of Git settlement. */
@@ -149,9 +152,27 @@ export function createIsolatedRunSettlement(ports: IsolatedRunSettlementPorts) {
       // A continuation may merge its PR's base mid-run (pr-ci-loop resolves
       // conflicts by merging the base into the PR branch): active OpenSpec
       // changes that already exist on that base are not this checkout's work.
-      const baseChanges = a.continuationTarget
+      const continuationChanges = a.continuationTarget
         ? await activeOpenSpecChangesAt(git, a.handle.worktreePath, `refs/remotes/origin/${a.continuationTarget.baseBranch}`)
         : []
+      // A multi-repository Intent's other repository: the change the Intent froze is
+      // its own part of the solution and stays active in its PR.
+      const frozenChanges = a.keepsIntentChanges && a.worktreeOwnership === 'adopted' && a.initialSha
+        ? await activeOpenSpecChangesAt(git, a.handle.worktreePath, a.initialSha)
+        : []
+      // A successful leg archives its repository's change like the primary's; one
+      // that cannot be archived stays active in the PR instead of blocking it.
+      const intentChanges: string[] = []
+      for (const change of frozenChanges) {
+        if (implementationOutcome !== 'succeeded') { intentChanges.push(change); continue }
+        try {
+          await (ports.archiveCompanionChange ?? archiveCompanionOpenSpecChange)(a.handle.worktreePath, change)
+        } catch (err) {
+          console.warn(`[rail-isolated] run ${a.runId}: OpenSpec change ${change} stays active: ${errorDetail(err)}`)
+          intentChanges.push(change)
+        }
+      }
+      const baseChanges = [...new Set([...continuationChanges, ...intentChanges])]
       commit = await commitWorktreeAndVerify(
         git,
         a.handle.worktreePath,

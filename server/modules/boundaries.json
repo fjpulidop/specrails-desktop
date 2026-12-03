@@ -110,6 +110,7 @@
         "../../../feature-flags",
         "../../../path-resolver",
         "../../../util/specrails-home",
+        "../domain/run-dirs",
         "../domain/settings",
         "../hook/policy-hook-bundle.generated",
         "fs",
@@ -132,6 +133,7 @@
         "../../../git-guardrails",
         "./shell"
       ],
+      "domain/run-dirs.ts": [],
       "domain/settings.ts": [],
       "domain/shell.ts": [],
       "hook/main.ts": [
@@ -146,7 +148,8 @@
       "hook/policy-hook.ts": [
         "../domain/denial",
         "../domain/report",
-        "../domain/rules"
+        "../domain/rules",
+        "../domain/run-dirs"
       ],
       "index.ts": [
         "./adapters/ingest",
@@ -177,6 +180,7 @@
       "runtime/agent-runtime-route-overrides.ts",
       "runtime/agent-runtime-settings-router.ts",
       "runtime/agent-runtime-settings.ts",
+      "runtime/agent-runtime-verification-suggestions.ts",
       "runtime/core-capabilities.ts",
       "runtime/host-task-dispatcher.ts"
     ],
@@ -1186,6 +1190,7 @@
       "adapters/decisions/create.ts": [
         "../../../accounting/runtime/ai-invocations",
         "../../runtime/delivery-evidence",
+        "../../runtime/multi-repo-execution-store",
         "../../runtime/pr-body",
         "../../runtime/pr-naming",
         "../../runtime/pr-publisher",
@@ -1367,6 +1372,13 @@
         "./rail-pr-store",
         "./rail-worktrees-store",
         "fs"
+      ],
+      "runtime/companion-openspec-archive.ts": [
+        "../../../openspec-shim",
+        "../../loops/runtime/loop-shell-invocation",
+        "child_process",
+        "fs",
+        "path"
       ],
       "runtime/definition-fork.ts": [
         "../../../db",
@@ -1843,6 +1855,7 @@
       "runtime/rail-isolated-launch-scope.ts": [
         "../../../project-repositories",
         "../../loops/runtime/loop-constants",
+        "../../loops/runtime/loop-flow-spec-recipe",
         "../../loops/runtime/loop-graph",
         "../../specs/runtime/spec-addenda",
         "./multi-repo-execution",
@@ -1952,6 +1965,7 @@
         "../../../worktree-overlay",
         "../../specs/domain/intent",
         "../../terminals/runtime/worktree-process-reaper",
+        "./companion-openspec-archive",
         "./fork-change-supersession",
         "./intent-materialization",
         "./isolated-worktree",
@@ -2148,10 +2162,13 @@
       ],
       "runtime/rails-launch-http.ts": [
         "../../../feature-flags",
+        "../../../project-repositories",
         "../../../types",
         "../../../worktree-manager",
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../agent-runtime/runtime/agent-runtime-loader",
+        "../../agent-runtime/runtime/agent-runtime-settings",
+        "../../agent-runtime/runtime/agent-runtime-verification-suggestions",
         "../../loops/runtime/loop-pr-ci-recipe",
         "../../loops/runtime/loop-runs-store",
         "../domain/decision-policy",
@@ -2170,7 +2187,8 @@
         "./rail-pr-store",
         "./rails-http-shared",
         "./rails-store",
-        "express"
+        "express",
+        "path"
       ],
       "runtime/rails-merge-preview-http.ts": [
         "./merge-preview",
@@ -2798,6 +2816,7 @@
         "../../../worktree-manager",
         "../../../worktree-node-modules",
         "../../../worktree-overlay",
+        "../../agent-policy",
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../agents/runtime/agent-store",
         "../../delivery/runtime/delivery-evidence",
@@ -2951,6 +2970,7 @@
       "runtime/loop-effect.ts",
       "runtime/loop-executors.ts",
       "runtime/loop-factory.ts",
+      "runtime/loop-flow-spec-recipe.ts",
       "runtime/loop-graph.ts",
       "runtime/loop-limit-pauses.ts",
       "runtime/loop-mobile-test-recipe.ts",
@@ -2961,6 +2981,7 @@
       "runtime/loop-run-hold.ts",
       "runtime/loop-run-manager.ts",
       "runtime/loop-runs-store.ts",
+      "runtime/loop-shell-invocation.ts",
       "runtime/loop-turn-limits.ts",
       "runtime/loop-user-pauses.ts",
       "runtime/loops-router.ts",
@@ -3502,6 +3523,7 @@
       "runtime/agent-chat-router.ts",
       "runtime/agent-cwd-manager.ts",
       "runtime/agent-failure-briefing.ts",
+      "runtime/agent-fence-promotion.ts",
       "runtime/agent-flow-prompt.ts",
       "runtime/agent-spec-framing.ts",
       "runtime/agent-steering.ts",
@@ -3584,6 +3606,7 @@
         "../../agents/runtime/agent-store",
         "./agent-chat-manager",
         "./agent-input-store",
+        "./agent-operator-prompt",
         "./agent-session-store",
         "./agent-tier",
         "./mission-plan",
@@ -3948,6 +3971,42 @@
         "./verification-tests"
       ],
       "verification-tests.ts": []
+    }
+  },
+  "repository-access": {
+    "publicEntries": [
+      "adapters/runtime.ts",
+      "application.ts",
+      "domain.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/github-cli.ts": [
+        "../domain",
+        "../ports",
+        "node:child_process",
+        "node:util"
+      ],
+      "adapters/runtime.ts": [
+        "../../../db/types",
+        "../../../desktop-db",
+        "../application",
+        "../ports",
+        "./github-cli"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain"
+      ]
     }
   },
   "specs": {
@@ -4743,6 +4802,50 @@
         "../domain/worktree-leftovers",
         "./resource-sampler",
         "node:child_process"
+      ]
+    }
+  },
+  "workspace-setup": {
+    "publicEntries": [
+      "adapters/app.ts",
+      "adapters/http.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/app.ts": [
+        "../../../db/types",
+        "../../../desktop-db",
+        "../../../internal-api",
+        "../../../project-repositories",
+        "../../../util/path-safety",
+        "../../repository-access/application",
+        "../../repository-access/domain",
+        "../ports",
+        "node:child_process",
+        "node:fs/promises",
+        "node:path",
+        "node:util"
+      ],
+      "adapters/http.ts": [
+        "../application",
+        "../domain",
+        "../ports",
+        "express"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [
+        "../repository-access/domain"
+      ],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "../repository-access/domain"
       ]
     }
   }

@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { specIntentOf } from '../../../modules/specs/domain/intent'
 import { asRecord, clip } from '../core/text'
 import { launchForecast, scaledCost, turnCostFromLedger } from '../core/forecast'
 import path from 'path'
@@ -374,6 +375,9 @@ function intentView(target: IntentTarget): Row {
     ref: target.ref, mission: missionRef(flow.conversationId), state: flow.state,
     ...(flow.step ? { step: flow.step } : {}),
     ...(flow.branch ? { branch: flow.branch } : {}),
+    // A multi-repository Intent: every other repository's worktree (same branch) and the merge order.
+    ...(flow.companions?.length ? { repositories: [flow.repositoryId ?? `primary-${target.row.id}`, ...flow.companions.map((companion) => companion.repositoryId)] } : {}),
+    ...(flow.launchOrder?.length ? { launchOrder: flow.launchOrder } : {}),
     ...(flow.ticketId ? { spec: formatRef('spec', flow.ticketId, target.row.slug) } : {}),
     ...(flow.deliveryId ? { delivery: formatRef('delivery', flow.deliveryId, target.row.slug) } : {}),
     ...(typeof flow.railIndex === 'number' ? { rail: formatRef('rail', flow.railIndex, target.row.slug) } : {}),
@@ -459,8 +463,26 @@ async function intentName(ctx: V2CallContext, target: IntentTarget): Promise<str
   return target.ref
 }
 
-async function intentPreview(ctx: V2CallContext, args: Row, effectKey: string, spend: 'turn' | 'launch' | null): Promise<PreviewInput> {
-  const target = await intentTarget(ctx, args)
+/** The Intent's repositories (from its diff) with no verification command configured or detected, by name. Never throws. */
+async function repositoriesWithoutChecks(ctx: V2CallContext, row: ProjectRow, repositories: Row[]): Promise<string[]> {
+  if (!repositories.length) return []
+  try {
+    const base = `/projects/${enc(row.id)}/agent-runtime`
+    const [config, suggestions] = await Promise.all([
+      apiCall(ctx, 'GET', `${base}/config`).then(record).catch(() => ({} as Row)),
+      apiCall(ctx, 'GET', `${base}/verification-suggestions`).then(record),
+    ])
+    const covered = new Set([...rows(record(config.config).verification), ...rows(suggestions.suggestions)].map((check) => str(check.repositoryId)).filter(Boolean))
+    const names = new Map(rows(suggestions.repositories).map((repository) => [str(repository.id), str(repository.name)]))
+    return repositories.filter((repository) => str(repository.repositoryId) && !covered.has(str(repository.repositoryId)!))
+      .map((repository) => str(repository.name) ?? names.get(str(repository.repositoryId)) ?? str(repository.repositoryId)!)
+  } catch {
+    return []
+  }
+}
+
+async function intentPreview(ctx: V2CallContext, args: Row, effectKey: string, spend: 'turn' | 'launch' | null, resolved?: IntentTarget): Promise<PreviewInput> {
+  const target = resolved ?? await intentTarget(ctx, args)
   const options = optionsOf(args)
   const launch = spend === 'launch' ? await launchForecast(ctx, target.row, { loopId: str(options.loopId) ?? FLOW_SPEC_LOOP_ID, provider: str(args.provider) ?? str(options.provider) }) : null
   const forecastUsd = spend === 'turn' ? missionForecast(ctx, target.flow.conversationId) : spend === 'launch' ? scaledCost(launch, 1) : null
@@ -531,12 +553,63 @@ async function recordDecision(ctx: V2CallContext, id: string, card: MissionCard,
   await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/messages/${enc(card.messageId)}/intent`, { kind: card.kind, proposalIndex: Number(card.id.split(':').pop()), ...body })
 }
 
+/** The person's choices on a workspace plan (options.include, options.destinations, options.projectName), as the card sends them. */
+function workspaceChoices(args: Row): Row {
+  const options = optionsOf(args)
+  const include = Array.isArray(options.include) ? options.include.filter((value): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0) : undefined
+  const destinations = options.destinations && typeof options.destinations === 'object' && !Array.isArray(options.destinations)
+    ? Object.fromEntries(Object.entries(options.destinations as Row).filter(([, value]) => typeof value === 'string'))
+    : undefined
+  return { ...(include ? { include } : {}), ...(destinations ? { destinations } : {}), ...(str(options.projectName) ? { projectName: str(options.projectName) } : {}) }
+}
+
+const workspacePlanPath = (id: string, card: MissionCard) => `${AGENT}/${enc(id)}/messages/${enc(card.messageId)}/workspace-plan`
+
+/** What approving a workspace plan would do, per repository (the app's own preview). */
+async function workspacePreview(ctx: V2CallContext, id: string, card: MissionCard, args: Row): Promise<Row> {
+  return record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/preview`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) })).preview)
+}
+
+/** Approve: clone/create what is missing, create or extend the project, pin the mission, tell the agent (a turn). */
+async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, ref: Ref, card: MissionCard): Promise<unknown> {
+  const decision = String(args.decision)
+  if (decision === 'dismiss') {
+    await recordDecision(ctx, id, card, { status: 'dismissed' })
+    return result({ mission: ref, card: card.id, decision }, { summary: ctx.v2.t('missions.summary.card_dismissed', { card: card.id, mission: ref }), refs: { mission: ref } })
+  }
+  if (decision !== 'approve') throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.card_decided', { card: card.id, decisions: 'approve, dismiss' }))
+  // Clones can take minutes: the app route holds the request until every clone and registration settled.
+  const applied = record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/apply`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) }, { timeoutMs: 20 * 60_000 })).applied)
+  const projectId = String(applied.projectId)
+  await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, { pinnedProjectId: projectId })
+  const repositories = (Array.isArray(applied.repositories) ? applied.repositories : []).map(record)
+  const list = repositories.map((repository) => ctx.v2.t('missions.reply.workspace_repository', { name: String(repository.name), id: String(repository.repositoryId), path: String(repository.path) })).join('; ')
+  const vars = { project: String(applied.projectName), projectId, repositories: list }
+  const reply = `${ctx.v2.t(applied.created === true ? 'missions.reply.workspace_created' : 'missions.reply.workspace_extended', vars)}${typeof applied.specId === 'number' ? ` ${ctx.v2.t('missions.reply.workspace_spec', { id: applied.specId })}` : ''}`
+  const row = ctx.registry.getProjectRow(projectId)
+  const projectRefValue = row ? formatRef('project', row.slug) : null
+  // The agent continues from the person's reply, exactly as after the card in the app.
+  const sent = await sendMessage(ctx, { ref, message: reply, options: optionsOf(args) }, { skipSelf: true })
+  if (!isV2Result(sent)) return sent
+  return result({ ...(sent.data as Row), workspace: { project: projectRefValue, projectId, created: applied.created === true, repositories: repositories.map((repository) => ({ name: repository.name, repositoryId: repository.repositoryId, path: repository.path, action: repository.action })) } }, {
+    ...sent,
+    summary: `${ctx.v2.t('missions.summary.workspace_ready', { project: String(applied.projectName) })} ${sent.summary ?? ''}`.trim(),
+    refs: { ...(sent.refs ?? {}), mission: ref, ...(projectRefValue ? { project: projectRefValue } : {}) },
+  })
+}
+
 async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref, read, card, row } = await cardOf(ctx, args)
   refuseSelf(ctx, id)
   const decision = String(args.decision)
   const done = (key: string, data: Row, refs: Record<string, Ref> = {}) => result({ mission: ref, card: card.id, decision, ...data }, { summary: ctx.v2.t(key, { card: card.id, mission: ref }), refs: { mission: ref, ...refs } })
-  const needRow = () => { if (!row) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.no_pin', { mission: ref })); return row }
+  const needRow = () => {
+    if (row) return row
+    // Home: the way out is the mission's own workspace plan (it creates or picks the project and pins the mission).
+    throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.no_pin', { mission: ref }), {
+      next: [{ tool: 'specrails_missions', args: { action: 'send', ref, message: ctx.v2.t('missions.reply.prepare_workspace') }, why: ctx.v2.t('missions.next.prepare_workspace') }],
+    })
+  }
 
   if (card.kind === 'intent-draft' && decision === 'explore') {
     // The card's Explore: an Intent session from this intent (its placeholder spec carries it), as the app starts it.
@@ -544,7 +617,9 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
     const message = read.messages.find((item) => item.id === card.messageId)
     const draft = message ? intentDraftOf(message.content) : null
     if (!draft?.ready) throw new V2ToolError('conflict', ctx.v2.t('missions.error.card_unreadable', { card: card.id }))
-    const flow = record(record(await apiCall(ctx, 'POST', flowBase(project), { conversationId: id, idea: draft.intent.problem, intent: draft.intent, ...(draft.title ? { title: draft.title } : {}) })).flow) as unknown as IntentSession
+    // The Intent (its spec and intent.md) keeps the English copy of a card written in another language.
+    const kept = specIntentOf(draft)
+    const flow = record(record(await apiCall(ctx, 'POST', flowBase(project), { conversationId: id, idea: kept.intent.problem, intent: kept.intent, ...(kept.title ? { title: kept.title } : {}), ...(draft.repositoryIds?.length ? { repositoryIds: draft.repositoryIds } : draft.repositoryId ? { repositoryId: draft.repositoryId } : {}) })).flow) as unknown as IntentSession
     return intentResult(ctx, { row: project, flowId: flow.id, ref: intentRef(project, flow.id), flow }, flow, 'missions.summary.intent_started')
   }
   if (card.kind === 'options' || card.kind === 'intent-draft') {
@@ -599,6 +674,7 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
     await recordDecision(ctx, id, card, { status: 'accepted', chosenMode: 'flow', config: { flowId: flow.id, ...(offer.ticketId ? { ticketId: offer.ticketId } : {}) } })
     return intentResult(ctx, { row: project, flowId: flow.id, ref: intentRef(project, flow.id), flow }, flow, 'missions.summary.intent_started')
   }
+  if (card.kind === 'workspace-plan') return decideWorkspacePlan(ctx, args, id, ref, card)
   if (card.kind === 'pr-ci-offer') {
     const project = needRow()
     const rails = `/projects/${enc(project.id)}/rails`
@@ -638,6 +714,22 @@ async function cardPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | n
 async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
   const { id, ref, read, cards, card } = await cardOf(ctx, args)
   const state = missionState(ctx, id, read, cards)
+  if (card.kind === 'workspace-plan') {
+    const preview = await workspacePreview(ctx, id, card, args)
+    const project = record(preview.project)
+    const lines = (Array.isArray(preview.repositories) ? preview.repositories : []).map(record).filter((repository) => repository.selected === true).map((repository) => {
+      const action = record(repository.action)
+      return ctx.v2.t(`missions.preview.workspace_${String(action.kind)}`, { name: String(repository.name), path: String(action.destination ?? action.path ?? ''), reason: String(action.message ?? action.reason ?? '') })
+    })
+    if (preview.canApply !== true) throw new V2ToolError('conflict', `${ctx.v2.t('missions.error.workspace_blocked')} ${lines.join(' ')}`.trim())
+    return {
+      effect: `${ctx.v2.t(project.mode === 'create' ? 'missions.preview.workspace_create' : 'missions.preview.workspace_extend', { project: String(project.name ?? project.projectId ?? ''), mission: ref })} ${lines.join(' ')}`.trim(),
+      refs: [ref],
+      version: `w${shortHash({ state: state.version, choices: workspaceChoices(args) })}`,
+      // Approving also starts the agent's next turn (it continues from the set-up workspace).
+      cost: { forecastUsd: missionForecast(ctx, id), runs: 1 },
+    }
+  }
   const explore = card.kind === 'intent-draft' && String(args.decision) === 'explore'
   const kind = explore ? 'flow-offer' : card.kind === 'options' || card.kind === 'intent-draft' ? 'reply' : card.kind
   return {
@@ -665,6 +757,8 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
     text, queueId, ...(deliveryMode ? { deliveryMode } : {}), ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}),
     // The person writes from their own client: the turn tells the agent, so it names MCP actions, never app buttons.
     ...(ctx.firstPartyAgent ? {} : { surface: 'mcp' }),
+    // The session language (or the app's): the mission writes its intent card in it.
+    language: ctx.v2.lang,
   })), { waitMs: waitMsOf(args), queueId, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] })
   return turnResult(ctx, id, ref, response, settled, { queueId })
 }
@@ -975,16 +1069,17 @@ export const missionsTool = defineTool({
       // Like typing the goal in the app: no confirmation, the reply arrives whole.
       confirm: null,
       maxTokens: CONVERSE_TOKENS,
-      doc: 'New mission. message = what the person wants: it starts working on it now (the mission names itself; title optional). Without message, ask the person its goal in one open question, then send. project pins it (omit for Home); provider, model, effort.',
+      doc: 'New mission. message = what the person wants: it starts working on it now (the mission names itself; title optional). Without message, ask the person its goal in one open question, then send. project pins it (omit for Home); provider, model, effort. options.opening:"workspace" (Home): the mission opens with the agent\'s invitation to find or create the repositories and set the project up (Add project ▸ Talk it through in a mission).',
       preview: (ctx, args) => {
         const pin = args.project !== undefined && args.project !== null && args.project !== 'home' ? ctx.v2.project(args) : null
         return { effect: ctx.v2.t('missions.preview.create_send', { project: pin?.slug ?? 'Home' }), refs: [], version: `c${shortHash({ p: pin?.id ?? null, m: str(args.message) ?? '' })}`, cost: { forecastUsd: newMissionForecast(ctx), runs: 1 } }
       },
       handler: async (ctx, args) => {
         const pin = args.project !== undefined && args.project !== null && args.project !== 'home' ? ctx.v2.project(args) : null
+        const opening = optionsOf(args).opening === 'workspace' ? ctx.v2.t('missions.opening.workspace') : null
         const created = record(record(await apiCall(ctx, 'POST', AGENT, {
           pinnedProjectId: pin?.id ?? null, ...(args.provider ? { provider: args.provider } : {}), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
-          ...(str(args.title) ? { title: str(args.title) } : {}), ...mcpOrigin(ctx),
+          ...(str(args.title) ? { title: str(args.title) } : {}), ...(opening ? { opening: { kind: 'workspace', text: opening } } : {}), ...mcpOrigin(ctx),
         })).conversation)
         const id = String(created.id)
         const ref = missionRef(id)
@@ -999,8 +1094,8 @@ export const missionsTool = defineTool({
           }
           return sent
         }
-        return result({ ref, ...engine, ask: ctx.v2.t('missions.ask.goal') }, {
-          summary: ctx.v2.t('missions.summary.created', { mission: ref }), refs: { mission: ref },
+        return result({ ref, ...engine, ask: opening ?? ctx.v2.t('missions.ask.goal') }, {
+          summary: ctx.v2.t(opening ? 'missions.summary.created_opening' : 'missions.summary.created', { mission: ref }), refs: { mission: ref },
         })
       },
     },
@@ -1201,11 +1296,12 @@ export const missionsTool = defineTool({
     },
     card_decide: {
       tier: (args) => isSpendDecision(args) ? 'ai-spawn' : 'write',
-      confirm: (args) => LAUNCH_DECISIONS.has(String(args.decision)) ? 'costly' : null,
+      // Approving a workspace plan clones from the network and writes folders and a project: external.
+      confirm: (args) => String(args.decision) === 'approve' ? 'external' : LAUNCH_DECISIONS.has(String(args.decision)) ? 'costly' : null,
       maxTokens: CONVERSE_TOKENS,
       required: ['ref', 'cardId', 'decision'],
       choose: { fields: ['decision'], point: cardPoint },
-      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text; intent-draft: restated|alternative|explore (start Intent from it)|delegate; rail-launch: launch|dismiss; flow-offer: intent|implement|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
+      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated|alternative|explore (start Intent from it)|delegate; rail-launch: launch|dismiss; flow-offer: intent|implement|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
       preview: cardPreview,
       handler: decideCard,
     },
@@ -1252,7 +1348,7 @@ export const missionsTool = defineTool({
     },
     intent_start: {
       tier: 'ai-spawn', confirm: 'costly', oneOf: ['message', 'options.spec'], maxTokens: CONVERSE_TOKENS,
-      doc: 'Starts Intent (build in an isolated worktree, then hand off): message = the idea, or options.spec (start from that spec); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects.',
+      doc: 'Starts Intent (Explore: the agent investigates and builds with you in isolated worktrees; Hand off = Delegate later): message = the idea, sent as your first message (the agent replies in the same call), or options.spec (start from that spec); title = the spec title and branch name (default: from the message); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects; options.repositories = every repository the solution spans (one worktree each, one branch).',
       preview: async (ctx, args) => {
         const row = args.ref ? null : ctx.v2.project(args)
         return { effect: ctx.v2.t('missions.preview.intent_start', { project: row?.slug ?? String(args.ref) }), refs: args.ref ? [String(args.ref)] : [], version: `i${shortHash({ r: args.ref ?? null, p: row?.id ?? null })}`, cost: { forecastUsd: null, runs: 1 } }
@@ -1281,10 +1377,27 @@ export const missionsTool = defineTool({
         const { response, settled } = await sendAndWait(ctx, conversationId, async () => {
           flow = record(record(await apiCall(ctx, 'POST', flowBase(row), {
             conversationId, idea: str(args.message) ?? '', ...(ticketId ? { ticketId } : {}), ...(str(args.title) ? { title: str(args.title) } : {}), ...(str(options.repository) ? { repositoryId: str(options.repository) } : {}),
+            // Several repositories: one Intent across all of them (one worktree each, one branch).
+            ...(Array.isArray(options.repositories) ? { repositoryIds: options.repositories.filter((value): value is string => typeof value === 'string') } : {}),
           })).flow) as unknown as IntentSession
           return {}
         }, { waitMs: waitMsOf(args), queueId: null, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], waitsFor: () => Boolean(flow?.returnBriefing) })
         const target: IntentTarget = { row, flowId: flow.id, ref: intentRef(row, flow.id), flow }
+        // A free idea is the person's first message to the Intent agent: it starts the
+        // first turn (as typing it in the app would), not only the spec title and branch.
+        if (!flow.returnBriefing && !ticketId && str(args.message)) {
+          const sent = await sendMessage(ctx, { ref: missionRef(conversationId), message: args.message, options: { ...(options.waitMs !== undefined ? { waitMs: options.waitMs } : {}) } }, { skipSelf: true })
+          if (!isV2Result(sent)) return sent
+          const latest = record(record(await apiCall(ctx, 'GET', `${flowBase(row)}/${enc(flow.id)}`)).flow) as unknown as IntentSession
+          const { ref: _sentRef, accepted: _sentAccepted, queued: _sentQueued, ...sentData } = sent.data as Row
+          const current: IntentTarget = { ...target, flow: latest.id ? latest : flow }
+          return result({ ...intentView(current), turn: sentData }, {
+            summary: sent.summary, refs: { intent: current.ref, mission: missionRef(conversationId) },
+            // The Intent's own state (busy while the turn still runs), never the mission's.
+            state: intentState(ctx, current, (sentData as Row).status === 'working' || (sentData as Row).status === 'queued'),
+            untrusted: untrusted('/data/returnBriefing', '/data/turn/reply/text', '/data/turn/error'),
+          })
+        }
         if (!flow.returnBriefing) return intentResult(ctx, target, flow, 'missions.summary.intent_started')
         const turn = await turnResult(ctx, conversationId, missionRef(conversationId), response, settled, {
           keys: { replied: 'missions.summary.intent_replied', working: 'missions.summary.intent_working' }, vars: { ref: target.ref },
@@ -1318,25 +1431,39 @@ export const missionsTool = defineTool({
     intent_pause: { ...write, doc: 'Pauses (stops its dev servers, closes the agent session).', handler: simpleIntent('pause', 'missions.summary.intent_paused') },
     intent_resume: { ...spend, doc: 'Resumes a paused Intent (reopens its agent session).', preview: (ctx, args) => intentPreview(ctx, args, 'missions.preview.intent_resume', 'turn'), handler: simpleIntent('resume', 'missions.summary.intent_resumed') },
     intent_hand_off: {
-      ...spend, required: ['ref'], doc: 'Hands the worktree to a rail that derives the spec and delivers (Intent → Spec). Like the app\'s Hand off: options.rail (index or rail ref) defaults to the first free rail (a new one when none is free), the engine to the mission\'s (provider, model, effort override); options.loopId.',
+      ...spend, required: ['ref'], doc: 'Hand off (the app\'s Delegate step for built work): a rail turns what the Intent BUILT (its worktrees\' diff, every repository) into a spec, verifies, reviews and prepares one delivery (one PR per repository). Needs built changes: with an empty diff it is refused. Like the app\'s Hand off: options.rail (index or rail ref) defaults to the first free rail (a new one when none is free), the engine to the mission\'s (provider, model, effort override); options.loopId; options.verifyInCi: true leaves verification to CI when a check cannot run here (no check, missing toolchain, private registry), only with the person\'s OK.',
       preview: async (ctx, args) => {
         const base = await intentPreview(ctx, args, 'missions.preview.intent_hand_off', 'launch')
         const target = await intentTarget(ctx, args)
+        // Nothing built yet: refuse before the confirmation, not after a failed run.
+        const built = record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/diff`).catch(() => null))
+        if (built.totals && record(built.totals).files === 0) {
+          throw new V2ToolError('conflict', 'Nothing to hand off yet: the Intent has not changed any file. Hand off turns what the Intent built into a spec and a delivery; ask the Intent agent to build the change first (specrails_missions send), then hand off.', {
+            next: [{ tool: 'specrails_missions', args: { action: 'send', ref: missionRef(target.flow.conversationId) }, why: 'Ask the Intent agent to build the change.' }],
+          })
+        }
         const rail = await handOffRail(ctx, target, optionsOf(args).rail, { create: false })
-        return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}`, version: `i${shortHash({ v: base.version, rail: rail.index })}` }
+        // Before the spend: name the repositories whose verification has nothing to run on its own.
+        // A one-repository Intent's diff lists no repositories: its own is the one to check.
+        const own = target.flow.repositoryId ?? `primary-${target.row.id}`
+        const unchecked = await repositoriesWithoutChecks(ctx, target.row, rows(built.repositories).length ? rows(built.repositories) : [{ repositoryId: own }])
+        const verifyInCi = optionsOf(args).verifyInCi === true
+        const warning = verifyInCi ? ` ${ctx.v2.t('missions.preview.verify_in_ci')}` : unchecked.length ? ` ${ctx.v2.t('missions.preview.hand_off_unchecked', { repositories: unchecked.join(', ') })}` : ''
+        return { ...base, effect: `${base.effect} ${rail.index === null ? ctx.v2.t('missions.preview.hand_off_new_rail') : ctx.v2.t('missions.preview.hand_off_rail', { rail: `Rail ${rail.index + 1}` })}${warning}`, version: `i${shortHash({ v: base.version, rail: rail.index, unchecked, ci: verifyInCi })}` }
       },
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
         const options = optionsOf(args)
         const { index: railIndex } = await handOffRail(ctx, target, options.rail, { create: true })
         const body = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/hand-off`, {
-          railIndex, ...(str(options.loopId) ? { loopId: str(options.loopId) } : {}), ...(args.provider ? { aiEngine: args.provider } : { engine: 'mission' }), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
+          railIndex, ...(str(options.loopId) ? { loopId: str(options.loopId) } : {}), ...(options.verifyInCi === true ? { verifyInCi: true } : {}), ...(args.provider ? { aiEngine: args.provider } : { engine: 'mission' }), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
         }))
         return intentResult(ctx, target, body.flow, 'missions.summary.intent_handed_off', runsOf(target.row, body))
       },
     },
     intent_return: {
-      ...write, doc: 'Back to Intent: the stopped Intent → Spec run gives the worktree back (intent or delivery ref).',
+      // Like the app's Back to Intent it also starts one agent turn (AI) that reads why the run stopped.
+      ...converse, doc: 'Back to Intent: the stopped Intent → Spec run gives every worktree back (intent or delivery ref), and the Intent agent starts ONE turn on its own that reads why the run stopped (AI, billed like a message). Wait for that turn (intent_get turn.running) before sending yours, or send yours right away: it queues after it.',
       handler: async (ctx, args) => {
         const { target, deliveryId } = await byDelivery(ctx, args)
         const flow = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/by-delivery/${enc(deliveryId)}/return`)).flow
@@ -1344,11 +1471,17 @@ export const missionsTool = defineTool({
       },
     },
     intent_relaunch: {
-      ...spend, doc: 'Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref).',
-      preview: (ctx, args) => intentPreview(ctx, args, 'missions.preview.intent_relaunch', 'launch'),
+      ...spend, doc: 'Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref). options.verifyInCi: true leaves verification to CI when a check cannot run here (false runs every check again); omitted keeps the stopped run\'s choice.',
+      // An intent or delivery ref, like the handler.
+      preview: async (ctx, args) => {
+        const base = await intentPreview(ctx, args, 'missions.preview.intent_relaunch', 'launch', (await byDelivery(ctx, args)).target)
+        const verifyInCi = optionsOf(args).verifyInCi
+        return verifyInCi === true ? { ...base, effect: `${base.effect} ${ctx.v2.t('missions.preview.verify_in_ci')}`, version: `i${shortHash({ v: base.version, ci: true })}` } : base
+      },
       handler: async (ctx, args) => {
         const { target, deliveryId } = await byDelivery(ctx, args)
-        const body = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/by-delivery/${enc(deliveryId)}/relaunch`))
+        const verifyInCi = optionsOf(args).verifyInCi
+        const body = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/by-delivery/${enc(deliveryId)}/relaunch`, typeof verifyInCi === 'boolean' ? { verifyInCi } : undefined))
         return intentResult(ctx, target, body.flow, 'missions.summary.intent_relaunched', runsOf(target.row, body))
       },
     },
@@ -1358,6 +1491,27 @@ export const missionsTool = defineTool({
       handler: simpleIntent('discard', 'missions.summary.intent_discarded'),
     },
     intent_close: { ...write, doc: 'Closes an Intent that needs review, keeping the branch and spec.', handler: simpleIntent('close', 'missions.summary.intent_closed') },
+    intent_add_repository: {
+      ...write, doc: 'Adds a project repository to an open Intent: its own worktree on the Intent\'s branch; the solution then spans it (options.repository).',
+      handler: async (ctx, args) => {
+        const repository = str(optionsOf(args).repository)
+        if (!repository) throw new V2ToolError('invalid_input', 'options.repository is required (a repository id of the project).')
+        const target = await intentTarget(ctx, args)
+        const flow = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/repositories`, { repositoryId: repository })).flow
+        return intentResult(ctx, target, flow, 'missions.summary.intent_repository_added')
+      },
+    },
+    intent_launch_order: {
+      ...write, doc: 'Sets which repositories\' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced.',
+      handler: async (ctx, args) => {
+        const dependsOn = optionsOf(args).dependsOn
+        if (!dependsOn || typeof dependsOn !== 'object' || Array.isArray(dependsOn)) throw new V2ToolError('invalid_input', 'options.dependsOn must map a repository id to the repository ids merged before it.')
+        const order = Object.entries(dependsOn as Record<string, unknown>).map(([repositoryId, deps]) => ({ repositoryId, dependsOn: Array.isArray(deps) ? deps.filter((dep): dep is string => typeof dep === 'string') : [] }))
+        const target = await intentTarget(ctx, args)
+        const flow = record(await apiCall(ctx, 'PUT', `${flowBase(target.row)}/${enc(target.flowId)}/launch-order`, { order })).flow
+        return intentResult(ctx, target, flow, 'missions.summary.intent_launch_order_set')
+      },
+    },
     intent_diff: {
       ...read, doc: 'Files changed on the Intent branch (paged).',
       handler: async (ctx, args) => {

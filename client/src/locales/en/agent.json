@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "You stopped this run before it delivered. Its work stays in its worktree.",
     "continue": "Continue",
     "startOver": "Start over",
-    "startOverHint": "A fresh run from the base; this attempt's work stays in the old worktree."
+    "startOverHint": "A fresh run from the base; this attempt's work stays in the old worktree.",
+    "launchOrderBlocked": "Merge the pull requests it depends on first",
+    "launchOrderForce": "Ship it anyway"
   },
   "specDraft": {
     "heading": "Spec draft",
@@ -578,7 +580,7 @@
     "delegateHint": "The agent writes the spec from this intent for you to review, then a rail builds it.",
     "delegateReply": "Write the spec from this intent for me to review.",
     "inIntent": "This mission is exploring on its Intent branch. Continue in the run strip.",
-    "answerHint": "Reply in the chat to answer; the agent updates this card.",
+    "answerHint": "Answer here; send all your answers together.",
     "answer": "Answer",
     "open": "Open",
     "readingConfirmed": "Reading confirmed",
@@ -587,7 +589,17 @@
     "more": "+{{count}} more",
     "openCount_one": "{{count}} open",
     "openCount_other": "{{count}} open",
-    "pickDescription": "Sends this reading as your reply"
+    "pickDescription": "Sends this reading as your reply",
+    "answerHere": "Answer here",
+    "answerPlaceholder": "Your answer…",
+    "answerKeys": "Enter to keep it and go to the next · Shift+Enter for a new line · Esc to close",
+    "answered": "Answered",
+    "yourAnswer": "Your answer",
+    "clearAnswers": "Clear",
+    "sendAnswers_one": "Send answer",
+    "sendAnswers_other": "Send {{count}} answers",
+    "prepareWorkspaceReply": "Before exploring, set up the project for this intent: propose its workspace (the project and its repositories).",
+    "needsProject": "Explore and Delegate need a project. The agent sets it up first; then this intent can go either way."
   },
   "problemFrame": {
     "heading": "Framing",
@@ -1118,6 +1130,7 @@
         "suggested": "Suggested by the agent",
         "noGit": "This project has no Git repository. Intent needs one for its branch.",
         "target": "Runs in {{name}}",
+        "targets": "Works in {{names}}, one copy of each on the same branch",
         "change": "Change",
         "changeLabel": "Change the repository this Intent runs in"
       },
@@ -1126,7 +1139,9 @@
         "open": "This mission already has an Intent.",
         "missing": "Intent needs a newer Specrails Core:",
         "unavailable": "Intent is not available right now.",
-        "goToFlow": "Go to that Intent"
+        "goToFlow": "Go to that Intent",
+        "prepareWorkspace": "Ask the agent to set up the project",
+        "prepareWorkspaceHint": "It proposes the project and its repositories; once you approve them, you can explore."
       },
       "cancel": "Cancel",
       "start": "Start exploring",
@@ -1254,7 +1269,9 @@
       "costUnknown": "no billed cost yet",
       "line_one": "{{rail}} will turn your changed file into a reviewed PR. If it fails, your work is safe.",
       "line_other": "{{rail}} will turn your {{count}} changed files into a reviewed PR. If it fails, your work is safe.",
-      "lineNoCount": "{{rail}} will turn your changes into a reviewed PR. If it fails, your work is safe."
+      "lineNoCount": "{{rail}} will turn your changes into a reviewed PR. If it fails, your work is safe.",
+      "verifyInCi": "Leave verification to CI if a check can't run here",
+      "verifyInCiHint": "When this machine lacks a check, its toolchain or a private registry token, the run goes on to review and the PR says it was not verified locally. Checks that run still decide."
     },
     "review": {
       "backToFlow": "Back to Intent",
@@ -1407,7 +1424,9 @@
     "next": {
       "openSpec": "Open the spec",
       "viewPr": "View the pull request"
-    }
+    },
+    "repositoryNoPr": "no pull request yet",
+    "repositoryAfter": "after {{names}}"
   },
   "runStrip": {
     "launching": "Launching on {{rail}}…",
@@ -2065,5 +2084,85 @@
     "again": "Run again",
     "restarted": "The test is running again.",
     "failed": "The test could not be started again."
+  },
+  "workspacePlan": {
+    "heading": "Workspace for this work",
+    "checking": "Checking what is already on this computer…",
+    "unreadable": "This workspace plan could not be read.",
+    "newProject": "New project",
+    "extendProject": "Add to project “{{project}}”",
+    "forSpec": "for spec #{{id}}",
+    "repositories": "Repositories",
+    "destination": "Clone destination for {{name}}",
+    "action": {
+      "clone": "Will be cloned here:",
+      "existing_clone": "Already cloned at {{path}}",
+      "registered": "Already in Specrails at {{path}}",
+      "already_member": "Already in this project",
+      "local_folder": "Folder on this computer: {{path}}",
+      "new_repository": "Will be created here:"
+    },
+    "cloning": "Cloning… {{percent}}%",
+    "blocked": {
+      "destination_exists": "This folder already exists and is not a clone of this repository. Choose another folder.",
+      "folder_missing": "This folder does not exist on this computer.",
+      "invalid_destination": "The destination must be an absolute folder path.",
+      "invalid_repository": "Not a GitHub repository this card can clone.",
+      "public_repository_blocked": "Public repository of another owner: allowed only with Settings ▸ AI providers ▸ Mission agent ▸ Public GitHub repositories.",
+      "repository_access_unknown": "Could not tell whether this repository is public. Sign in to the GitHub CLI (gh auth login) or add it yourself from Add project."
+    },
+    "errors": {
+      "clone_failed": "Could not clone {{name}}. Check the repository, your network and Git credentials on this computer, then try again. Clones that finished are reused.",
+      "clone_destination_exists": "{{name}}: the destination folder already exists. Choose another folder.",
+      "project_not_found": "The project this plan extends no longer exists.",
+      "nothing_to_do": "Every selected repository is already in this project.",
+      "nothing_selected": "Select at least one repository.",
+      "invalid_plan": "The agent's plan is not valid; ask it for a new one.",
+      "already_decided": "This plan was already decided.",
+      "public_repository_blocked": "{{name}} is a public repository of another owner.",
+      "repository_access_unknown": "Could not tell whether {{name}} is public.",
+      "repository_create_failed": "Could not create {{name}}. Check that you can write in its folder, then try again."
+    },
+    "applying": "Setting up the workspace…",
+    "waitForReply": "Waiting for the agent's reply…",
+    "notNow": "Not now",
+    "approveCreate": "Create project",
+    "approveExtend": "Add to project",
+    "dismissed": "Workspace plan dismissed.",
+    "readyCreated": "Workspace ready: created project “{{project}}” with {{repositories}}.",
+    "readyExtended": "Workspace ready: added {{repositories}} to “{{project}}”.",
+    "replyCreated": "Workspace ready: created project “{{project}}” (projectId {{projectId}}) with {{repositories}}. The mission is pinned to it; continue.",
+    "replyExtended": "Workspace ready: added to project “{{project}}” (projectId {{projectId}}): {{repositories}}. Continue.",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "Added to spec #{{id}}.",
+    "creating": "Creating the repository…",
+    "newRepository": "New repository"
+  },
+  "workspaceMission": {
+    "opening": "What do you want to achieve? What's your mission for today? Tell me the idea and I'll find the repositories that fit it and create a project for you. And if you'd rather start a brand-new project, just ask: I'll create it and add it to Specrails for you.",
+    "startFailed": "Could not start the mission"
+  },
+  "missionOpening": {
+    "listening": "Listening",
+    "started": "Mission started",
+    "title": "What's your mission today?",
+    "lead": "Tell me the idea or the goal you want to reach. I'll find the repositories that fit and set the project up for you.",
+    "stepsLabel": "What happens next",
+    "steps": {
+      "find": {
+        "title": "I look for the code",
+        "hint": "In your Specrails projects, your GitHub, or wherever you tell me."
+      },
+      "repositories": {
+        "title": "I prepare the repositories",
+        "hint": "Cloned, reused, or created from scratch."
+      },
+      "project": {
+        "title": "We get to work",
+        "hint": "Your project ready in Specrails, and we keep going here."
+      }
+    },
+    "newProject": "Want a brand-new project? Just ask: I'll create it and add it to Specrails for you.",
+    "prompt": "Write your idea below"
   }
 }

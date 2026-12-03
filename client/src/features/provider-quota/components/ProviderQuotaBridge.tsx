@@ -1,7 +1,9 @@
 /**
  * Mounted once in the main window: keeps the quota and subscription-usage
  * stores live from the server's pushes and announces escalations (≥80 %,
- * ≥90 %, refused) through the attention pipeline (category `budget`).
+ * ≥90 %, refused) through the attention pipeline (category `budget`), once
+ * per level and usage period (lib/quota-attention.ts); the status-bar chip
+ * shows the level the rest of the time.
  */
 import { useEffect, useRef } from 'react'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
@@ -11,7 +13,7 @@ import type { AttentionCenter } from '../../../lib/attention/attention-center'
 import { requestOpenInbox } from '../../../lib/inbox-events'
 import { usageStore } from '../../subscription-usage/lib/store'
 import { quotaStore } from '../lib/quota-store'
-import { quotaEscalations } from '../lib/quota-attention'
+import { loadAnnouncedQuotaLevels, quotaEscalations, rememberQuotaAnnouncement } from '../lib/quota-attention'
 import { formatResetTime } from '../lib/format-reset'
 import { providerLabel, windowLabel } from '../lib/labels'
 import type { ProviderQuota } from '../lib/types'
@@ -24,7 +26,9 @@ export function ProviderQuotaBridge({ center = appAttention }: { center?: Attent
     return quotaStore.subscribe(() => {
       const current = quotaStore.getSnapshot().providers
       // The first read is the baseline: only changes after it are news.
-      if (previous.current !== null) for (const escalation of quotaEscalations(previous.current, current)) {
+      // Once per usage period: levels already announced (this session or an earlier one) stay quiet.
+      if (previous.current !== null) for (const escalation of quotaEscalations(previous.current, current, loadAnnouncedQuotaLevels())) {
+        rememberQuotaAnnouncement(escalation)
         const provider = providerLabel(escalation.providerId)
         const { quota } = escalation
         const refused = escalation.level === 'rejected'

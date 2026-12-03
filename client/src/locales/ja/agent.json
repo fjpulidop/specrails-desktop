@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "納品前にこの実行を停止しました。作業は worktree に残っています。",
     "continue": "続行",
     "startOver": "最初からやり直す",
-    "startOverHint": "ベースから新しく実行します。この試行の作業は古い worktree に残ります。"
+    "startOverHint": "ベースから新しく実行します。この試行の作業は古い worktree に残ります。",
+    "launchOrderBlocked": "先に依存しているプルリクエストをマージしてください",
+    "launchOrderForce": "それでも出荷する"
   },
   "specDraft": {
     "heading": "スペック下書き",
@@ -578,7 +580,7 @@
     "delegateHint": "エージェントがこの Intent から spec を書き、あなたがレビューした後にレールが実装します。",
     "delegateReply": "この intent から spec を書いてください。確認します。",
     "inIntent": "このミッションは Intent ブランチで探索中です。実行ストリップで続けてください。",
-    "answerHint": "チャットで答えてください。エージェントがこのカードを更新します。",
+    "answerHint": "ここで回答し、まとめて送信できます。",
     "answer": "回答",
     "open": "未回答",
     "readingConfirmed": "解釈を確認済み",
@@ -587,7 +589,17 @@
     "more": "他 {{count}} 件",
     "openCount_one": "未回答 {{count}} 件",
     "openCount_other": "未回答 {{count}} 件",
-    "pickDescription": "この解釈をあなたの返信として送ります"
+    "pickDescription": "この解釈をあなたの返信として送ります",
+    "answerHere": "ここで回答",
+    "answerPlaceholder": "回答を入力…",
+    "answerKeys": "Enter で保存して次へ · Shift+Enter で改行 · Esc で閉じる",
+    "answered": "回答済み",
+    "yourAnswer": "あなたの回答",
+    "clearAnswers": "クリア",
+    "sendAnswers_one": "回答を送信",
+    "sendAnswers_other": "{{count}} 件の回答を送信",
+    "prepareWorkspaceReply": "探索の前に、この intent のプロジェクトを準備してください。ワークスペース (プロジェクトとリポジトリ) を提案してください。",
+    "needsProject": "探索と委任にはプロジェクトが必要です。まずエージェントがプロジェクトを準備し、その後この intent をどちらの方法でも進められます。"
   },
   "problemFrame": {
     "heading": "認識の整理",
@@ -1118,6 +1130,7 @@
         "suggested": "エージェントの提案",
         "noGit": "このプロジェクトには Git リポジトリがありません。Intent のブランチに必要です。",
         "target": "{{name}} で実行",
+        "targets": "{{names}} で作業します（それぞれ同じブランチのコピー）",
         "change": "変更",
         "changeLabel": "この Intent を実行するリポジトリを変更"
       },
@@ -1126,7 +1139,9 @@
         "open": "このミッションにはすでに Intent があります。",
         "missing": "Intent には新しい Specrails Core が必要です:",
         "unavailable": "現在 Intent は利用できません。",
-        "goToFlow": "その Intent へ移動"
+        "goToFlow": "その Intent へ移動",
+        "prepareWorkspace": "エージェントにプロジェクトの準備を依頼",
+        "prepareWorkspaceHint": "プロジェクトとリポジトリを提案します。承認すると探索できます。"
       },
       "cancel": "キャンセル",
       "start": "探索を始める",
@@ -1254,7 +1269,9 @@
       "costUnknown": "請求済みコストはまだありません",
       "line_one": "{{rail}} が、あなたが変更した 1 個のファイルをレビュー済みの PR にします。失敗しても作業は失われません。",
       "line_other": "{{rail}} が、あなたが変更した {{count}} 個のファイルをレビュー済みの PR にします。失敗しても作業は失われません。",
-      "lineNoCount": "{{rail}} が、あなたの変更内容をレビュー済みの PR にします。失敗しても作業は失われません。"
+      "lineNoCount": "{{rail}} が、あなたの変更内容をレビュー済みの PR にします。失敗しても作業は失われません。",
+      "verifyInCi": "ここでチェックを実行できない場合は検証を CI に任せる",
+      "verifyInCiHint": "このマシンにチェック、そのツールチェーン、またはプライベートレジストリのトークンがない場合、実行はレビューに進み、PR にはローカルで未検証と記されます。実行できるチェックは引き続き判定します。"
     },
     "review": {
       "backToFlow": "Intent に戻る",
@@ -1407,7 +1424,9 @@
     "next": {
       "openSpec": "スペックを開く",
       "viewPr": "プルリクエストを見る"
-    }
+    },
+    "repositoryNoPr": "まだプルリクエストはありません",
+    "repositoryAfter": "{{names}} の後"
   },
   "runStrip": {
     "launching": "{{rail}} で起動中…",
@@ -2065,5 +2084,85 @@
     "again": "再実行",
     "restarted": "テストを再実行しています。",
     "failed": "テストを再開できませんでした。"
+  },
+  "workspacePlan": {
+    "heading": "この作業のワークスペース",
+    "checking": "このコンピューターに既にあるものを確認しています…",
+    "unreadable": "このワークスペースプランを読み取れませんでした。",
+    "newProject": "新しいプロジェクト",
+    "extendProject": "プロジェクト「{{project}}」に追加",
+    "forSpec": "スペック #{{id}} 用",
+    "repositories": "リポジトリ",
+    "destination": "{{name}} のクローン先",
+    "action": {
+      "clone": "ここにクローンします:",
+      "existing_clone": "{{path}} にクローン済み",
+      "registered": "Specrails に登録済み: {{path}}",
+      "already_member": "このプロジェクトに含まれています",
+      "local_folder": "このコンピューターのフォルダー: {{path}}",
+      "new_repository": "ここに作成します:"
+    },
+    "cloning": "クローン中… {{percent}}%",
+    "blocked": {
+      "destination_exists": "このフォルダーは既に存在し、このリポジトリのクローンではありません。別のフォルダーを選んでください。",
+      "folder_missing": "このフォルダーはこのコンピューターに存在しません。",
+      "invalid_destination": "クローン先は絶対パスで指定してください。",
+      "invalid_repository": "このカードでクローンできる GitHub リポジトリではありません。",
+      "public_repository_blocked": "他の所有者の公開リポジトリです: 設定 ▸ AI プロバイダー ▸ ミッションエージェント ▸ 公開 GitHub リポジトリ がオンの場合のみ許可されます。",
+      "repository_access_unknown": "このリポジトリが公開かどうか判断できませんでした。GitHub CLI にサインイン (gh auth login) するか、プロジェクトを追加から自分で追加してください。"
+    },
+    "errors": {
+      "clone_failed": "{{name}} をクローンできませんでした。リポジトリ、ネットワーク、このコンピューターの Git 認証情報を確認して再試行してください。完了したクローンは再利用されます。",
+      "clone_destination_exists": "{{name}}: クローン先フォルダーが既に存在します。別のフォルダーを選んでください。",
+      "project_not_found": "このプランが拡張するプロジェクトは存在しなくなりました。",
+      "nothing_to_do": "選択したリポジトリはすべてこのプロジェクトに含まれています。",
+      "nothing_selected": "リポジトリを 1 つ以上選択してください。",
+      "invalid_plan": "エージェントのプランが無効です。新しいプランを依頼してください。",
+      "already_decided": "このプランは既に決定済みです。",
+      "public_repository_blocked": "{{name}} は他の所有者の公開リポジトリです。",
+      "repository_access_unknown": "{{name}} が公開かどうか判断できませんでした。",
+      "repository_create_failed": "{{name}} を作成できませんでした。フォルダーに書き込めるか確認して再試行してください。"
+    },
+    "applying": "ワークスペースを準備しています…",
+    "waitForReply": "エージェントの返信を待っています…",
+    "notNow": "今はしない",
+    "approveCreate": "プロジェクトを作成",
+    "approveExtend": "プロジェクトに追加",
+    "dismissed": "ワークスペースプランを却下しました。",
+    "readyCreated": "ワークスペース準備完了: {{repositories}} でプロジェクト「{{project}}」を作成しました。",
+    "readyExtended": "ワークスペース準備完了: {{repositories}} を「{{project}}」に追加しました。",
+    "replyCreated": "ワークスペース準備完了: {{repositories}} でプロジェクト「{{project}}」(projectId {{projectId}}) を作成しました。ミッションはこのプロジェクトに固定されています。続けてください。",
+    "replyExtended": "ワークスペース準備完了: プロジェクト「{{project}}」(projectId {{projectId}}) に追加: {{repositories}}。続けてください。",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "スペック #{{id}} に追加しました。",
+    "creating": "リポジトリを作成しています…",
+    "newRepository": "新しいリポジトリ"
+  },
+  "workspaceMission": {
+    "opening": "どんな目標を達成したいですか？今日のミッションは何ですか？アイデアを教えてください。合うリポジトリを探してプロジェクトを作成します。まったく新しいプロジェクトにしたい場合も、言ってくれれば作成して Specrails に追加します。",
+    "startFailed": "ミッションを開始できませんでした"
+  },
+  "missionOpening": {
+    "listening": "聞いています",
+    "started": "ミッション開始",
+    "title": "今日のミッションは何ですか？",
+    "lead": "アイデアや達成したい目標を教えてください。合うリポジトリを探して、プロジェクトを用意します。",
+    "stepsLabel": "このあとの流れ",
+    "steps": {
+      "find": {
+        "title": "コードを探す",
+        "hint": "Specrails のプロジェクト、GitHub、または指定された場所から。"
+      },
+      "repositories": {
+        "title": "リポジトリを用意",
+        "hint": "クローン、再利用、またはゼロから作成。"
+      },
+      "project": {
+        "title": "作業開始",
+        "hint": "Specrails でプロジェクトを準備し、ここで続けます。"
+      }
+    },
+    "newProject": "まったく新しいプロジェクトにしたいですか？言ってくれれば作成して Specrails に追加します。",
+    "prompt": "下にアイデアを書いてください"
   }
 }

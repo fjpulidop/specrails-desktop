@@ -27,7 +27,7 @@ import { recordAgentInvocation, type AgentInvocationStatus, type AgentInvocation
 import { isMissionFailureTurnEnabled } from '../../../feature-flags'
 import type { RunFailureRow } from '../../../types'
 import { ensureAgentConversationCwd, ensureAgentCwd } from './agent-cwd-manager'
-import { buildOperatorSystemPrompt, providerLoadsOperatorCore } from './agent-operator-prompt'
+import { appLanguageNote, buildOperatorSystemPrompt, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
@@ -64,7 +64,7 @@ import { readClaudeTranscriptTail } from './claude-transcript-reader'
 import { classifyProviderLimit } from '../../../provider-limit'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, quotaView, reportProviderRefusal, scheduleLimitResume } from '../../provider-quota/runtime/quota-reports'
-import { getDesktopSetting, setDesktopSetting } from '../../../desktop-db'
+import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, setDesktopSetting } from '../../../desktop-db'
 import type { PrDecisionCardEnvelope } from '../../../types'
 import { generateAutoTitle } from '../../conversations/runtime/explore-draft-title'
 import {
@@ -89,7 +89,7 @@ import { FAILURE_BRIEFING_REF_KIND } from './agent-failure-briefing'
 import { buildSessionSeedBlock, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 import { conversationSessionState, listActiveSessionCursors, listSubagents, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
-import { isTodoTool, planFromTodoWrite, publishMissionPlan } from './mission-plan'
+import { isTodoTool, missionPlanNote, planFromTodoCall, publishMissionPlan } from './mission-plan'
 
 export type { AgentContextReference } from './agent-context-resolver'
 
@@ -125,6 +125,8 @@ export interface AgentTurnOptions {
   deliveryMode?: 'queue' | 'steer'
   /** `mcp`: the person wrote from their own MCP client (the turn says so; no app buttons to point at). */
   surface?: 'mcp'
+  /** The app (or MCP session) language: the intent card is written in it. Falls back to the app's ui_language. */
+  language?: string
 }
 
 interface QueuedTurn {
@@ -352,6 +354,18 @@ export class AgentChatManager {
       console.error(`[agent-chat] Intent lookup failed (${conversationId}):`, error)
       return null
     }
+  }
+
+  /**
+   * What the mission's open Intent holds right now (repositories, branch, launch
+   * order), as one line for a side question: the agent's own Specrails actions
+   * (for example the launch order it set) are not in the transcript. Null without one.
+   */
+  intentStateNote(conversationId: string): string | null {
+    const turn = this._flowTurn(conversationId)
+    if (!turn) return null
+    const repositories = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.name).join(', ') : null
+    return `The mission's Intent is open${repositories ? ` in ${repositories}` : ''}${turn.branch ? ` on branch ${turn.branch}` : ''}. Launch order: ${turn.launchOrder ?? 'not set'}.`
   }
 
   /** Whether this turn may offer Intent (never throws into a turn). */
@@ -944,14 +958,24 @@ export class AgentChatManager {
       : ''
     const flowNote = flowTurn
       // The plan reminder rides every Intent turn: in the persona alone, agents skipped it for short changes.
-      ? ` | Intent: worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it) | Plan: if this turn's work has more than one step, show your plan before the first change and update it as each step starts and ends (your todo list, or specrails_missions plan)`
+      ? ` | Intent: ${flowTurn.worktrees?.length
+        ? `worktrees=${flowTurn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${flowTurn.branch ? ` branch=${flowTurn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${flowTurn.launchOrder ?? 'not set'} (set it with specrails_missions intent_launch_order)`
+        : `worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it)`} | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_missions plan)`
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
+    // Outside Intent the plan comes from specrails_missions plan: agents marked the first step and then all at once.
+    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_missions plan before the first one, then work one step at a time: never batch tool calls of different steps in one message; mark each step in_progress before its calls and completed right after; mark the last step completed before your final reply'
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
-    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${surfaceNote}`
+    // Repository access (Settings → Specrails Agents): the server enforces it on every agent clone; the note keeps proposals inside it.
+    const repoAccessNote = flowTurn ? '' : getAgentPublicGithubRepos(this._db)
+      ? ' | Public GitHub repos: on'
+      : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
+    // The intent card follows the app's language; spec content stays English.
+    const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
+    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${repoAccessNote}${languageNote}${surfaceNote}`
     const contextPrefix = conversation.pinned_project_id
       ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.]`
       : `[No project pinned (Home) | ${turnSettings}]`
@@ -965,8 +989,13 @@ export class AgentChatManager {
     // the prefix carries no receipt instruction (one model request less per turn).
     // Back to Intent: the review the Intent agent must address rides this user turn once.
     const flowBriefing = flowTurn?.briefing ? `${flowTurn.briefing}\n\n` : ''
-    const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${userWithAttachments}`
-    const basePrompt = flowTurn ? flowTurn.systemPrompt : buildOperatorSystemPrompt()
+    // The plan still open from earlier turns: the agent resumes it as the person sees it.
+    const openPlan = missionPlanNote(conversationId)
+    const planBlock = openPlan ? `${openPlan}\n\n` : ''
+    const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${planBlock}${userWithAttachments}`
+    // The person's instructions (Settings) ride after the core; read per turn so an edit applies next turn.
+    const operatorPrompt = buildOperatorSystemPrompt(getMissionAgentInstructions(this._db))
+    const basePrompt = flowTurn ? flowTurn.systemPrompt : operatorPrompt
     const systemPrompt = hasAttachments
       ? `${basePrompt}\n\n${USER_ATTACHMENT_SYSTEM_NOTE}`
       : basePrompt
@@ -1010,8 +1039,8 @@ export class AgentChatManager {
       const cwd = flowTurn
         ? flowTurn.cwd
         : needsConversationMcpCwd
-          ? ensureAgentConversationCwd(conversationId)
-          : ensureAgentCwd()
+          ? ensureAgentConversationCwd(conversationId, operatorPrompt)
+          : ensureAgentCwd(operatorPrompt)
       const timestamp = (): string => new Date().toISOString()
 
       interface TurnOutcome {
@@ -1355,9 +1384,10 @@ export class AgentChatManager {
                 break
               case 'tool-use':
                 if (ev.toolUseId) legacyToolCalls.set(ev.toolUseId, { name: ev.name, input: ev.inputPreview })
-                // The agent's own todo list is the mission's plan (a preview cut short is skipped).
+                // The agent's own todo list is the mission's plan (a preview cut short is skipped;
+                // a Core turn's full input reaches the session projector, same call applied once).
                 if (isTodoTool(ev.name)) {
-                  const plan = planFromTodoWrite(ev.inputPreview)
+                  const plan = planFromTodoCall(conversationId, { phase: 'started', name: ev.name, toolUseId: ev.toolUseId ?? null, input: ev.input ?? ev.inputPreview })
                   if (plan) publishMissionPlan(conversationId, plan, 'todo-tool')
                 }
                 // Core-session turns are audited by the session projector (full
@@ -1380,6 +1410,10 @@ export class AgentChatManager {
                 }
                 break
               case 'tool-result':
+                // A task the agent created gets its id here ("Task #7 created successfully").
+                if (ev.toolUseId && isTodoTool(legacyToolCalls.get(ev.toolUseId)?.name ?? '')) {
+                  planFromTodoCall(conversationId, { phase: 'completed', name: legacyToolCalls.get(ev.toolUseId)!.name, toolUseId: ev.toolUseId, output: ev.outputPreview })
+                }
                 // A call the in-turn policy hook denied (agent-policy): audit it
                 // and show it in the mission as a system row. Core-session turns
                 // are handled by the session projector.

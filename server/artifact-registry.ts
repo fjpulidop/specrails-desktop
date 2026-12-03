@@ -91,8 +91,15 @@ export interface RegistryFile {
   schemaVersion: number
   generator?: string
   updatedAt?: string
-  /** Map: canonical-repo-key -> ProjectEntry. */
+  /** Map: canonical-repo-key -> ProjectEntry (the repo's first project: its "owner"). */
   projects: Record<string, ProjectEntry>
+  /**
+   * Further Desktop projects on a repo that already has an owner entry, keyed by
+   * their (unique) slug. Each has its own workspace, specs and state under its own
+   * slug; only the code checkout is shared. Desktop-only: Core reads `projects`
+   * and carries this map over untouched when it rewrites the file.
+   */
+  sharedProjects?: Record<string, ProjectEntry>
 }
 
 /**
@@ -618,6 +625,21 @@ function buildMirroredEntry(
   return entry
 }
 
+/** The repo's owner entry is another Desktop project's (a core-standalone entry is adopted instead). */
+function ownedByAnotherProject(owner: ProjectEntry | undefined, desktopProjectId: string | undefined, liveProjectIds?: ReadonlySet<string>): boolean {
+  if (!owner || owner.source !== 'desktop' || !owner.desktopProjectId || !desktopProjectId) return false
+  if (owner.desktopProjectId === desktopProjectId) return false
+  // At startup the live project list is known: an owner left by a removed project is taken over.
+  return liveProjectIds ? liveProjectIds.has(owner.desktopProjectId) : true
+}
+
+/** A shared project's entry for this repo, by slug (case-folded repo comparison). */
+function sharedEntryFor(reg: RegistryFile, key: string, slug: string | undefined): ProjectEntry | undefined {
+  if (!slug) return undefined
+  const entry = reg.sharedProjects?.[slug]
+  return entry && isCompleteEntry(entry) && normalizeKey(entry.repoPath) === key ? entry : undefined
+}
+
 /**
  * Upsert a desktop-owned entry for a repo, keyed by the canonical repo path.
  *
@@ -644,6 +666,26 @@ export function mirrorProjectEntryWithPrevious(
   return withFileLock(home, () => {
     const reg = readRegistryOrEmpty(home)
     const now = new Date().toISOString()
+    // The repo's owner entry belongs to another Desktop project: this project shares the
+    // repo and gets its own entry (own workspace and specs) under its slug.
+    const alreadyShared = sharedEntryFor(reg, key, input.slug)
+    if ((alreadyShared && alreadyShared.desktopProjectId === input.desktopProjectId) || ownedByAnotherProject(reg.projects[key], input.desktopProjectId)) {
+      const shared = (reg.sharedProjects ??= {})
+      const existingShared = shared[input.slug]
+      const sharedEntry = buildMirroredEntry(existingShared, canon, input.slug, {
+        providers,
+        primaryProvider,
+        providersExplicit: Array.isArray(input.providers) && input.providers.length > 0,
+        coreVersion: input.coreVersion,
+        desktopProjectId: input.desktopProjectId,
+      }, now, true, home)
+      shared[input.slug] = sharedEntry
+      reg.schemaVersion = REGISTRY_SCHEMA_VERSION
+      reg.generator = 'specrails-desktop'
+      reg.updatedAt = now
+      atomicWrite(registryPath(home), JSON.stringify(reg, null, 2) + '\n')
+      return { entry: sharedEntry, previousEntry: existingShared }
+    }
     const existing = reg.projects[key]
 
     const entry = buildMirroredEntry(
@@ -713,6 +755,8 @@ export interface ResolvedArtifacts {
   stateDir: string
   /** The matched registry entry, present only when `isLegacy === false`. */
   entry?: ProjectEntry
+  /** The project shares its repo with the repo's owner project: its artifacts are always its own workspace's. */
+  shared?: boolean
 }
 
 export interface ResolveArtifactsOptions {
@@ -720,6 +764,8 @@ export interface ResolveArtifactsOptions {
    *  When false (default) a missing entry yields a legacy resolution — it never
    *  writes the registry. Allocation stays an explicit `mirrorProjectEntry`. */
   allocate?: boolean
+  /** The Desktop project's slug: a project that shares its repo with another resolves to its own entry. */
+  projectSlug?: string
 }
 
 /**
@@ -735,7 +781,8 @@ export function resolveArtifacts(
   const canon = canonicalizeRepoPath(repoPath)
   const key = normalizeKey(canon)
   const reg = readRegistryForResolve(home)
-  const rawEntry = reg.projects[key]
+  const sharedEntry = sharedEntryFor(reg, key, _options?.projectSlug)
+  const rawEntry = sharedEntry ?? reg.projects[key]
   // A hand-edited / partially-written entry missing a path field must fall back
   // to legacy (repo-relative) — never return `ticketsPath: undefined`.
   // Callers get their own copy: the parsed registry is shared between calls.
@@ -770,17 +817,35 @@ export function resolveArtifacts(
     fileSummariesDir: entry.fileSummariesDir,
     stateDir: entry.stateDir,
     entry,
+    ...(sharedEntry ? { shared: true } : {}),
   }
 }
 
-/** Delete a repo's registry entry (no-op if absent). Keyed by canonical path. */
-export function removeRegistryEntry(repoPath: string, home?: string): void {
+/**
+ * Delete a project's registry entry (no-op if absent). With `projectSlug`, a project
+ * that shares the repo loses only its own entry; removing the repo's owner promotes
+ * one of the projects that share it, so their workspaces and specs stay put.
+ */
+export function removeRegistryEntry(repoPath: string, home?: string, projectSlug?: string, desktopProjectId?: string): void {
   const canon = canonicalizeRepoPath(repoPath)
   const key = normalizeKey(canon)
   withFileLock(home, () => {
     const reg = readRegistryOrEmpty(home)
-    if (!reg.projects[key]) return
-    delete reg.projects[key]
+    if (projectSlug && sharedEntryFor(reg, key, projectSlug)) {
+      delete reg.sharedProjects![projectSlug]
+    } else {
+      if (!reg.projects[key]) return
+      // Never another project's owner entry (an adopted entry's slug may differ from the Desktop slug: match by id).
+      const owner = reg.projects[key]!
+      if (desktopProjectId && owner.desktopProjectId && owner.desktopProjectId !== desktopProjectId) return
+      delete reg.projects[key]
+      const heir = Object.entries(reg.sharedProjects ?? {}).find(([, entry]) => isCompleteEntry(entry) && normalizeKey(entry.repoPath) === key)
+      if (heir) {
+        reg.projects[key] = heir[1]
+        delete reg.sharedProjects![heir[0]]
+      }
+    }
+    if (reg.sharedProjects && Object.keys(reg.sharedProjects).length === 0) delete reg.sharedProjects
     reg.schemaVersion = REGISTRY_SCHEMA_VERSION
     reg.generator = 'specrails-desktop'
     reg.updatedAt = new Date().toISOString()
@@ -805,9 +870,17 @@ export function restoreRegistryEntry(
     // desktop process updated this repo meanwhile, that newer entry is no
     // longer our mutation to undo. Leave it intact instead of restoring stale
     // state over a lock-respecting concurrent writer.
-    if (!isDeepStrictEqual(reg.projects[key], expectedCurrentEntry)) return false
-    if (previousEntry) reg.projects[key] = previousEntry
-    else delete reg.projects[key]
+    const sharedSlug = expectedCurrentEntry.slug
+    // As written to disk (an `undefined` field does not survive the JSON round trip).
+    const expectedOnDisk = JSON.parse(JSON.stringify(expectedCurrentEntry)) as ProjectEntry
+    if (reg.sharedProjects && isDeepStrictEqual(reg.sharedProjects[sharedSlug], expectedOnDisk)) {
+      if (previousEntry) reg.sharedProjects[sharedSlug] = previousEntry
+      else delete reg.sharedProjects[sharedSlug]
+    } else {
+      if (!isDeepStrictEqual(reg.projects[key], expectedCurrentEntry)) return false
+      if (previousEntry) reg.projects[key] = previousEntry
+      else delete reg.projects[key]
+    }
     reg.schemaVersion = REGISTRY_SCHEMA_VERSION
     reg.generator = 'specrails-desktop'
     reg.updatedAt = new Date().toISOString()
@@ -844,10 +917,26 @@ export function reconcileFromProjects(projects: ReconcileProjectInput[], home?: 
     const now = new Date().toISOString()
     let changed = false
 
+    const liveIds = new Set(projects.map((p) => p.desktopProjectId).filter((id): id is string => !!id))
     for (const p of projects) {
       const canon = canonicalizeRepoPath(p.repoPath)
       const key = normalizeKey(canon)
       const { providers, primaryProvider } = normalizeProviders(p.providers, p.primaryProvider)
+      // A project sharing its repo with the owner keeps its own entry under its slug.
+      // (Once shared, always shared: its workspace never moves to the owner's slot.)
+      const alreadyShared = sharedEntryFor(reg, key, p.slug)
+      if ((alreadyShared && alreadyShared.desktopProjectId === p.desktopProjectId) || ownedByAnotherProject(reg.projects[key], p.desktopProjectId, liveIds)) {
+        const shared = (reg.sharedProjects ??= {})
+        shared[p.slug] = buildMirroredEntry(shared[p.slug], canon, p.slug, {
+          providers,
+          primaryProvider,
+          providersExplicit: Array.isArray(p.providers) && p.providers.length > 0,
+          coreVersion: p.coreVersion,
+          desktopProjectId: p.desktopProjectId,
+        }, now, false, home)
+        changed = true
+        continue
+      }
       const existing = reg.projects[key]
 
       // Startup reconcile (touchInstall=false): preserve the immutable

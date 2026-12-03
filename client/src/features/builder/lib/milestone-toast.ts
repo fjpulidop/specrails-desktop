@@ -8,8 +8,8 @@ export interface FormatMilestoneToastInput {
   event: MilestoneToastEvent
   status: string
   startedAt: string | null
+  /** Delivered / completed: the end snapshot the total runs to (in-progress events carry no time). */
   endedAt: string | null
-  now: number
   railProgress?: { current: number; total: number }
   reviewCount?: number
   pauseReason?: string
@@ -44,9 +44,14 @@ export function formatMilestoneToast(
   const project = input.projectName?.trim()
   const title = project ? t(`${PREFIX}.projectTitle`, { project, title: milestone }) : milestone
   const status = t(`${PREFIX}.statuses.${event}`)
+  // A pause's title already says it is paused and why; the time since the chain
+  // began (pauses included) read as how long it worked, so in-progress events
+  // carry no time at all. The hook adds the next step after this line.
+  if (event === 'paused') return { title, description: null }
+  if (event !== 'delivered' && event !== 'completed') return { title, description: status }
+  // Delivered / completed: the milestone's real span, chain start → end snapshot.
   const start = input.startedAt ? Date.parse(input.startedAt) : NaN
-  const terminal = event === 'delivered' || event === 'completed'
-  const end = terminal ? (input.endedAt ? Date.parse(input.endedAt) : NaN) : input.now
+  const end = input.endedAt ? Date.parse(input.endedAt) : NaN
   if (!Number.isFinite(start) || !Number.isFinite(end)) return { title, description: status }
   const elapsed = formatElapsed(Math.max(0, end - start))
   const description = event === 'completed'

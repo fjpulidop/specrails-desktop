@@ -619,6 +619,7 @@ async function allocateUnit(stage: AllocationStageInput, plan: AllocationPlan, u
       initialSha,
       branchOwnership,
       worktreeOwnership,
+      ...(flowWorktree?.companion ? { keepsIntentChanges: true } : {}),
     }
   } catch (err) {
     // A handle that never reached `allocated` is still our responsibility,

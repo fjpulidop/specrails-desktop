@@ -682,5 +682,31 @@
     "enabled": "运行现在会获得此项目的 .env 文件",
     "disabled": "运行不再获得此项目的 .env 文件",
     "saveFailed": "无法保存环境文件设置"
+  },
+  "missionAgent": {
+    "title": "任务代理",
+    "description": "任务代理如何为你工作：你自己的指令、它可以使用哪些 GitHub 仓库以及克隆到哪里。",
+    "instructions": {
+      "label": "你的指令",
+      "hint": "在每个任务回合中追加在内置规则之后。它们永远不会覆盖确认或权限。",
+      "placeholder": "例如：在提议仓库之前，先在我们知识库的 MCP (kb) 中搜索涉及的服务。",
+      "count": "{{count}} / {{max}} 个字符"
+    },
+    "publicRepos": {
+      "label": "公开 GitHub 仓库",
+      "stateOn": "开启：代理可以查找并克隆任何所有者的公开仓库。",
+      "stateOff": "关闭：仅限你的 GitHub 账户和组织的仓库，或私有仓库。",
+      "enabled": "代理可以使用公开 GitHub 仓库",
+      "disabled": "代理仅使用你的仓库"
+    },
+    "cloneRoot": {
+      "label": "克隆文件夹",
+      "hint": "代理提议的仓库克隆到哪里（批准前可以更改每个目标）。留空则使用默认值。"
+    },
+    "save": "保存",
+    "saving": "正在保存…",
+    "discard": "放弃",
+    "saved": "任务代理设置已保存",
+    "saveFailed": "无法保存任务代理设置"
   }
 }

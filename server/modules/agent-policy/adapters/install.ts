@@ -12,6 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import { resolveBundledNodeExe } from '../../../path-resolver'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
+import { runDirsFile } from '../domain/run-dirs'
 import { isAgentPolicyHookEnabled } from '../../../feature-flags'
 import { POLICY_HOOK_SOURCE, POLICY_HOOK_VERSION } from '../hook/policy-hook-bundle.generated'
 import {
@@ -120,4 +121,19 @@ export function installPolicyHookIn(dir: string, specrailsHome: string = resolve
     console.warn(`[agent-policy] policy hook not installed in ${dir}: ${(error as Error).message}`)
     return false
   }
+}
+
+/**
+ * Let one run work in several directories (a multi-repository Intent): the policy
+ * hook of `projectDir` treats `dirs` as part of the run, so cleaning up or resetting
+ * inside another of its worktrees is allowed like inside its own. Best effort.
+ */
+export function shareRunDirectories(projectDir: string, dirs: readonly string[], home: string = resolveSpecrailsHome()): void {
+  const file = runDirsFile(home, projectDir)
+  try {
+    const others = [...new Set(dirs.filter((dir) => path.isAbsolute(dir) && dir !== projectDir))]
+    if (!others.length) { fs.rmSync(file, { force: true }); return }
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify(others) + '\n')
+  } catch { /* the hook then only knows the run's own directory */ }
 }

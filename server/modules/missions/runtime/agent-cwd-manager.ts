@@ -28,16 +28,16 @@ export function agentCwdPath(): string {
  *   their instructions file natively, so the core lives there.
  * See providerLoadsOperatorCore() (agent-operator-prompt.ts) for the turn side.
  */
-const INSTRUCTION_FILES: ReadonlyArray<{ name: string; content: () => string }> = [
+const INSTRUCTION_FILES: ReadonlyArray<{ name: string; content: (operatorPrompt: string) => string }> = [
   { name: 'CLAUDE.md', content: () => OPERATOR_CWD_INSTRUCTIONS },
-  { name: 'AGENTS.md', content: buildOperatorSystemPrompt },
-  { name: 'GEMINI.md', content: buildOperatorSystemPrompt },
-  { name: path.join('.kimi-code', 'AGENTS.md'), content: buildOperatorSystemPrompt },
+  { name: 'AGENTS.md', content: (operatorPrompt) => operatorPrompt },
+  { name: 'GEMINI.md', content: (operatorPrompt) => operatorPrompt },
+  { name: path.join('.kimi-code', 'AGENTS.md'), content: (operatorPrompt) => operatorPrompt },
 ]
 
 const AGENT_CONVERSATION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
-function ensureCwd(dir: string): string {
+function ensureCwd(dir: string, operatorPrompt: string): string {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   try { fs.chmodSync(dir, 0o700) } catch { /* best-effort on platforms without chmod */ }
   for (const file of INSTRUCTION_FILES) {
@@ -45,18 +45,20 @@ function ensureCwd(dir: string): string {
     // effect and the full manual older builds wrote here is replaced.
     const target = path.join(dir, file.name)
     fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 })
-    fs.writeFileSync(target, file.content(), 'utf-8')
+    fs.writeFileSync(target, file.content(operatorPrompt), 'utf-8')
   }
   return dir
 }
 
 /**
  * Ensures the app-level agent cwd exists with its operator pointer files.
- * Idempotent; safe to call on every turn. Returns the cwd path.
+ * `operatorPrompt` is the turn's operator prompt (the person's instructions
+ * included); file-reading providers load it from here. Idempotent; safe to
+ * call on every turn. Returns the cwd path.
  */
-export function ensureAgentCwd(): string {
+export function ensureAgentCwd(operatorPrompt: string = buildOperatorSystemPrompt()): string {
   const dir = agentCwdPath()
-  ensureCwd(dir)
+  ensureCwd(dir, operatorPrompt)
 
   // Older builds wrote Gemini's per-turn MCP registration into this shared cwd.
   // Claude also discovers `.mcp.json` from cwd, so leaving that stale file in
@@ -83,8 +85,8 @@ export function agentConversationCwdPath(conversationId: string): string {
  * Materialise an isolated agent cwd for one conversation. Cwd-discovered
  * provider MCP files can never be overwritten by another conversation.
  */
-export function ensureAgentConversationCwd(conversationId: string): string {
-  return ensureCwd(agentConversationCwdPath(conversationId))
+export function ensureAgentConversationCwd(conversationId: string, operatorPrompt: string = buildOperatorSystemPrompt()): string {
+  return ensureCwd(agentConversationCwdPath(conversationId), operatorPrompt)
 }
 
 /** Removes the agent cwd (used on full teardown / reset). Best-effort. */

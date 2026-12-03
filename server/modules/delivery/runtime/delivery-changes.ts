@@ -153,7 +153,7 @@ async function revParse(git: GitRun, cwd: string, ref: string): Promise<string |
 }
 
 export async function resolveChangeTarget(
-  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null },
+  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; frozenBaseSha?: string | null },
   git: GitRun = defaultGitRun,
 ): Promise<{ ok: true; target: ResolvedTarget; sources: ChangeSource[] } | { ok: false; reason: ChangesUnavailableReason; sources: ChangeSource[] }> {
   const { row, repoDir } = input
@@ -175,13 +175,29 @@ export async function resolveChangeTarget(
     baseSha = await revParse(git, repoDir, candidate)
     if (baseSha) break
   }
+  // The commit the work started from, frozen at launch (an Intent's reservation commit): an
+  // adopted Intent worktree's first observed HEAD is the Intent's frozen work, not its base,
+  // so measuring from it would show only the last correction round.
+  if (!baseSha && input.frozenBaseSha && safeRef(input.frozenBaseSha)) {
+    baseSha = await revParse(git, repoDir, input.frozenBaseSha)
+    if (baseSha) baseLabel = input.frozenBaseSha.slice(0, 8)
+  }
   if (!baseSha && unit?.initialSha && safeRef(unit.initialSha)) {
     baseSha = await revParse(git, repoDir, unit.initialSha)
     baseLabel = unit.initialSha.slice(0, 8)
   }
   if (!baseSha) return { ok: false, reason: 'base_missing', sources }
   const mergeBase = await git(['merge-base', baseSha, headSha], repoDir)
-  const fork = mergeBase.code === 0 && /^[0-9a-f]{40,64}$/i.test(mergeBase.stdout.trim()) ? mergeBase.stdout.trim() : baseSha
+  let fork = mergeBase.code === 0 && /^[0-9a-f]{40,64}$/i.test(mergeBase.stdout.trim()) ? mergeBase.stdout.trim() : baseSha
+  // Already integrated: the base now contains the head, so the merge-base IS the head and
+  // the diff would be empty. The frozen start commit still measures what was delivered.
+  if (fork === headSha && input.frozenBaseSha && safeRef(input.frozenBaseSha)) {
+    const frozen = await revParse(git, repoDir, input.frozenBaseSha)
+    if (frozen && frozen !== headSha && (await git(['merge-base', '--is-ancestor', frozen, headSha], repoDir)).code === 0) {
+      fork = frozen
+      baseLabel = input.frozenBaseSha.slice(0, 8)
+    }
+  }
   const worktree = unit?.worktreePath && fs.existsSync(unit.worktreePath) ? unit.worktreePath : null
   return { ok: true, sources, target: { source, head: source.branch, base: baseLabel, baseSha: fork, headSha, root: worktree ?? repoDir, rootKind: worktree ? 'worktree' : 'repository' } }
 }
@@ -380,7 +396,7 @@ export function collectAnnotations(row: Pick<RailPrDeliveryRow, 'settle_evidence
 // ─── Composition ────────────────────────────────────────────────────────────
 
 export async function composeDeliveryChanges(
-  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null },
+  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; frozenBaseSha?: string | null },
   git: GitRun = defaultGitRun,
 ): Promise<DeliveryChanges> {
   const annotations = collectAnnotations(input.row)
@@ -403,7 +419,7 @@ export type FileDiffResult =
   | { ok: false; status: 404 | 409 | 500; error: string }
 
 export async function composeFileDiff(
-  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; path: string; full?: boolean },
+  input: { row: RailPrDeliveryRow; repoDir: string; sourceId?: string | null; repositoryId?: string | null; frozenBaseSha?: string | null; path: string; full?: boolean },
   git: GitRun = defaultGitRun,
 ): Promise<FileDiffResult> {
   const resolved = await resolveChangeTarget(input, git)

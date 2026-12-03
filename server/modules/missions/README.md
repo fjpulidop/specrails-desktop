@@ -48,6 +48,19 @@ core from their instructions file there (`AGENTS.md`, `GEMINI.md`,
 each user turn (`providerLoadsOperatorCore`); local engines, which read no
 file, get it folded into the turn.
 
+## The person's instructions and workspaces
+
+**The person's instructions.** Settings ▸ AI providers ▸ Mission agent holds free text, up to 8,000 characters (`mission_agent_instructions`).
+
+- `buildOperatorSystemPrompt(instructions)` appends it after the whole core, under a fixed preamble saying it never relaxes the core rules.
+- The chat manager reads it every turn and passes the same prompt to the system-prompt argument and to the cwd instructions files.
+- Empty instructions leave the prompt byte-identical, so prompt caching holds until the person edits them.
+- Intent turns keep their own prompt.
+
+**The `Public GitHub repos` turn note.** Every non-Intent turn states whether agents may use public GitHub repositories of other owners. The server enforces the same rule on every agent clone ([repository-access](../repository-access/README.md)).
+
+**Workspace plans.** When work needs code out of reach, the agent proposes a `workspace-plan` card instead of cloning or registering anything itself: in Home, or when the pinned project lacks a repository. The [workspace-setup](../workspace-setup/README.md) module carries the plan out after the person approves it. The card then pins the mission and tells the agent what was set up.
+
 ## Sub-agent tool
 
 "Allow sub-agents" (project setting, or the app setting without a project) is

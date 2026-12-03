@@ -6,7 +6,8 @@
   "summary.is_default": "; il progetto predefinito della sessione",
   "summary.selected": "{{name}} è ora il progetto predefinito di questa sessione.",
   "summary.cleared": "Questa sessione ora non ha un progetto predefinito.",
-  "summary.added": "{{name}} registrato come {{slug}}; il suo workspace viene assemblato in background. Controlla specrails_projects(install_status).",
+  "summary.added": "{{name}} è registrato come {{slug}} ed è pronto: missioni, Intent e spec funzionano già (Specrails prepara da solo il proprio workspace fuori dai tuoi repository). provision è facoltativo: aggiunge agenti adattati a questo codice (IA, a pagamento).",
+  "summary.added_shared": "I suoi repository sono usati anche da {{projects}}: ogni progetto ha le proprie spec, esecuzioni e worktree, quindi non si scontrano, ma il lavoro in entrambi tocca lo stesso codice.",
   "summary.cloned": "Clonato in {{path}}.",
   "summary.cloned_added": "Clonato in {{path}} e registrato come {{slug}}.",
   "summary.provisioning": "Configurazione avviata per {{name}} ({{providers}}). Chiama specrails_wait(until, refs) o install_status.",
@@ -44,5 +45,12 @@
   "choice.install_status": "Mostra a che punto è; non cambia nulla.",
   "choice.abort_install": "Ferma l'installazione in corso.",
   "choice.provision": "Installa gli agenti Specrails nel progetto.",
-  "choice.assemble": "Ricostruisce lo spazio multi-repository."
+  "choice.assemble": "Ricostruisce lo spazio multi-repository.",
+  "summary.github_search_own": "{{count}} repository GitHub del tuo account e delle tue organizzazioni.",
+  "summary.github_search_all": "{{count}} repository GitHub.",
+  "error.no_query": "github_search richiede options.query.",
+  "error.github_unavailable": "La CLI di GitHub non è installata o non ha effettuato l'accesso su questo computer (gh auth login).",
+  "summary.repository_created": "Nuovo repository creato in {{path}}.",
+  "summary.repository_created_added": "Nuovo repository creato in {{path}} e aggiunto come project:{{slug}}.",
+  "error.no_new_destination": "create_repository richiede path, options.destination o un name (allora va nella cartella di clonazione)."
 }

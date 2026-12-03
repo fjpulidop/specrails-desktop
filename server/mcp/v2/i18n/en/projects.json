@@ -6,7 +6,8 @@
   "summary.is_default": "; the session default",
   "summary.selected": "{{name}} is now this session's default project.",
   "summary.cleared": "This session has no default project now.",
-  "summary.added": "{{name}} registered as {{slug}}; its workspace assembles in the background. Check specrails_projects(install_status).",
+  "summary.added": "{{name}} is registered as {{slug}} and ready: missions, Intent and specs work now (Specrails sets up its own workspace outside your repositories by itself). provision is optional: it adds agents tailored to this codebase (AI, costs).",
+  "summary.added_shared": "Its repositories are also used by {{projects}}: each project keeps its own specs, runs and worktrees, so they do not clash, but work in both touches the same code.",
   "summary.cloned": "Cloned into {{path}}.",
   "summary.cloned_added": "Cloned into {{path}} and registered as {{slug}}.",
   "summary.provisioning": "Setup started for {{name}} ({{providers}}). Call specrails_wait(until, refs) or install_status.",
@@ -44,5 +45,12 @@
   "choice.install_status": "Shows how the setup is going; changes nothing.",
   "choice.abort_install": "Stops the running setup.",
   "choice.provision": "Installs Specrails' agents in the project.",
-  "choice.assemble": "Builds the multi-repository workspace again."
+  "choice.assemble": "Builds the multi-repository workspace again.",
+  "summary.github_search_own": "{{count}} GitHub repositories of your account and organizations.",
+  "summary.github_search_all": "{{count}} GitHub repositories.",
+  "error.no_query": "github_search needs options.query.",
+  "error.github_unavailable": "The GitHub CLI is not installed or not signed in on this computer (gh auth login).",
+  "summary.repository_created": "Created a new repository at {{path}}.",
+  "summary.repository_created_added": "Created a new repository at {{path}} and added it as project:{{slug}}.",
+  "error.no_new_destination": "create_repository needs path, options.destination or a name (it then goes to the clone folder)."
 }

@@ -122,6 +122,34 @@ export interface CanonicalPrBodyInput {
   reviewBrief?: PrBodyReviewBrief | null
   /** Intent -> Spec only: Core's derivation coverage (one short line). */
   derivation?: { change: string | null; files: number; explained: number; unexplainedFiles: string[]; unexplainedOmitted: number } | null
+  /** One solution across several repositories: this PR's place in it. */
+  related?: PrBodyRelated | null
+  /** Delivered without local verification (the person left it to CI): said up front. */
+  unverified?: boolean
+}
+
+/** The other repositories of the same solution, and the merge order. */
+export interface PrBodyRelated {
+  /** This PR's repository. */
+  repository: string
+  /** Repositories whose pull requests must merge before this one. */
+  dependsOn: string[]
+  /** Every repository of the solution (this one included), with its PR when it exists. */
+  repositories: Array<{ name: string; prUrl: string | null; dependsOn: string[] }>
+}
+
+/** `### Part of a multi-repository change` — siblings, PR links and the merge order. */
+export function buildRelatedBlock(related: PrBodyRelated | null | undefined): string | null {
+  if (!related || related.repositories.length < 2) return null
+  const lines = ['### Part of a multi-repository change']
+  if (related.dependsOn.length) lines.push(`**Merge after:** ${related.dependsOn.map(codeSpan).join(', ')} — this change depends on them being merged (and deployed) first.`)
+  for (const repository of related.repositories) {
+    const here = repository.name === related.repository ? ' (this PR)' : ''
+    const link = repository.prUrl ? ` — ${repository.prUrl}` : ' — PR not opened yet'
+    const after = repository.dependsOn.length ? ` · after ${repository.dependsOn.map(codeSpan).join(', ')}` : ''
+    lines.push(`- ${codeSpan(repository.name)}${here}${link}${after}`)
+  }
+  return lines.join('\n')
 }
 
 /** The slice of the reviewer brief a PR body carries: what a human must look at. */
@@ -176,6 +204,10 @@ export function buildDerivationLine(derivation: CanonicalPrBodyInput['derivation
 
 export function buildCanonicalPrBody(input: CanonicalPrBodyInput): string {
   const parts: string[] = [summaryParagraph(input)]
+  if (input.unverified) parts.push('> **Not verified locally.** A check could not run on the machine that built this change, and verification was left to CI: review the CI results of this pull request before merging.')
+
+  const relatedBlock = buildRelatedBlock(input.related)
+  if (relatedBlock) parts.push(relatedBlock)
 
   const briefBlock = buildReviewBriefBlock(input.reviewBrief)
   if (briefBlock) parts.push(briefBlock)

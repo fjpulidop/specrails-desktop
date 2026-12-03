@@ -9,28 +9,28 @@
     "builtIn": "Integrados"
   },
   "gallery": {
-    "search": "Buscar modelos…",
+    "search": "Procurar modelos…",
     "noResults": "Nenhum modelo corresponde aos seus filtros.",
     "clearFilter": "Limpar filtros",
     "resultCount_one": "{{count}} modelo",
     "resultCount_other": "{{count}} modelos",
     "needsSpec": "Requer spec",
-    "standalone": "Autônoma",
-    "needsSpecHint": "Roda em um rail com uma spec arrastada",
-    "standaloneHint": "Roda sozinha — basta escolher um projeto"
+    "standalone": "Autónoma",
+    "needsSpecHint": "Executa num rail com uma spec arrastada",
+    "standaloneHint": "Executa sozinha — basta escolher um projeto"
   },
   "categories": {
     "API": "API",
     "Automation": "Automação",
     "CI": "CI",
-    "Database": "Banco de dados",
+    "Database": "Base de dados",
     "Debugging": "Depuração",
     "DevOps": "DevOps",
     "Docs": "Docs",
     "Git": "Git",
     "Maintenance": "Manutenção",
     "Performance": "Desempenho",
-    "Planning": "Planejamento",
+    "Planning": "Planeamento",
     "Quality": "Qualidade",
     "Review": "Revisão",
     "Security": "Segurança",
@@ -99,9 +99,9 @@
       "maxIterations": "Iterações máximas",
       "timeout": "Tempo limite (min)",
       "maxIterationsHint": "Limite de iterações do Loop Decider — o loop para ao atingi-lo mesmo que o objetivo não seja cumprido. Evita loops infinitos.",
-      "timeoutHint": "Limite de tempo real de toda a execução, em minutos. Se excedido, a execução é interrompida e marcada como falha — uma rede de segurança junto com as iterações máximas. 0 desativa este limite de tempo; os outros orçamentos e o cancelamento continuam ativos.",
+      "timeoutHint": "Limite de tempo real de toda a execução, em minutos. Se for excedido, a execução é interrompida e marcada como falhada — uma rede de segurança juntamente com as iterações máximas. 0 desativa este limite de tempo; os outros orçamentos e o cancelamento continuam ativos.",
       "maxCost": "Custo máx ($)",
-      "maxCostHint": "Orçamento opcional em USD para toda a execução. Verificado ENTRE passos (o custo de um passo só é conhecido ao terminá-lo), o loop para antes do próximo passo quando o total freestylepassa — pode passar um passo. Em provedores não-Claude o custo é estimado. Vazio = sem limite.",
+      "maxCostHint": "Orçamento opcional em USD para toda a execução. Verificado ENTRE passos (o custo de um passo só é conhecido quando termina), por isso o loop para antes do próximo passo quando o total o ultrapassa — pode excedê-lo num passo. Em fornecedores que não sejam Claude, o custo é estimado. Vazio = sem limite.",
       "title": "Limites de execução"
     },
     "nodes": {
@@ -123,7 +123,7 @@
       "join": "Junção",
       "outcome": "Resultado",
       "startNote": "O ponto de entrada do loop. Ligue-o ao primeiro passo.",
-      "promptHint": "Clique ou arraste um token para inseri-lo no prompt.",
+      "promptHint": "Clique ou arraste um token para o inserir no prompt.",
       "tokensSpec": "Campos da spec",
       "tokensJira": "Jira",
       "tokensCommands": "Comandos",
@@ -134,28 +134,28 @@
       "stop": "✓ Parar"
     },
     "edgesHelp": {
-      "label": "Como as etapas se conectam",
-      "body": "As setas definem a ORDEM de execução, não os dados — as caixas não têm portas de entrada e as conexões não carregam parâmetros. Cada AI Step retoma automaticamente sua sessão (todo o contexto anterior) mais um breve resumo das etapas anteriores; nada é ligado manualmente. O Loop Decider tem duas saídas: ↻ Continuar (objetivo não atingido → volta ao loop) e ✓ Parar (objetivo atingido → sai)."
+      "label": "Como as etapas se ligam",
+      "body": "As setas definem a ORDEM de execução, não os dados — as caixas não têm portas de entrada e as ligações não transportam parâmetros. Cada AI Step retoma automaticamente a sua sessão (todo o contexto anterior) mais um breve resumo das etapas anteriores; nada é ligado manualmente. O Loop Decider tem duas saídas: ↻ Continuar (objetivo não atingido → volta ao loop) e ✓ Parar (objetivo atingido → sai)."
     },
     "arrange": {
       "label": "Organizar",
       "vertical": "Vertical",
       "horizontal": "Horizontal",
-      "grid": "Grade",
-      "reset": "Redefinir"
+      "grid": "Grelha",
+      "reset": "Repor"
     },
     "constants": {
       "label": "Constantes",
-      "manage": "Gerenciar constantes",
+      "manage": "Gerir constantes",
       "title": "Constantes do loop",
       "empty": "Ainda não há constantes personalizadas.",
       "name": "NOME",
       "value": "valor",
       "add": "Adicionar",
       "builtinBadge": "Integradas",
-      "deleteConfirmTitle": "Excluir a constante {{name}}?",
-      "deleteConfirmBody": "As constantes são compartilhadas por todos os loops. Etapas que ainda a referenciam não conseguirão mais resolvê-la.",
-      "description": "Valores reutilizáveis compartilhados por todos os loops. Insira um em uma etapa como token; ele é resolvido na execução."
+      "deleteConfirmTitle": "Eliminar a constante {{name}}?",
+      "deleteConfirmBody": "As constantes são partilhadas por todos os loops. As etapas que ainda a referenciam deixarão de conseguir resolvê-la.",
+      "description": "Valores reutilizáveis partilhados por todos os loops. Insira um numa etapa como token; é resolvido na execução."
     },
     "paste": {
       "done_one": "{{count}} passo colado",
@@ -169,10 +169,10 @@
       "NO_END": "Adicione pelo menos um nó de Fim.",
       "ORPHAN": "Este passo não é acessível a partir do Início.",
       "DECIDER_BRANCHES": "O Loop Decider precisa de uma ramificação Continuar e uma Parar.",
-      "EMPTY_PROMPT": "O AI Step está com o prompt vazio.",
-      "EMPTY_COMMAND": "O passo Shell está com o comando vazio.",
+      "EMPTY_PROMPT": "O AI Step tem o prompt vazio.",
+      "EMPTY_COMMAND": "O passo Shell tem o comando vazio.",
       "EMPTY_GOAL": "O Loop Decider não tem objetivo.",
-      "DEAD_END": "Este passo não tem conexão de saída.",
+      "DEAD_END": "Este passo não tem ligação de saída.",
       "MIXED_ENGINES": "Não misture etapas antigas com etapas Core.",
       "CORE_OUTCOMES": "Ligue resultados distintos e válidos.",
       "CORE_PIECE": "Selecione uma etapa e os seus parâmetros.",
@@ -184,7 +184,7 @@
     "preview": {
       "label": "Pré-visualizar",
       "title": "Pré-visualização (dry-run)",
-      "sampleNote": "Os valores do spec são exemplos; comandos e constantes são resolvidos como em execução.",
+      "sampleNote": "Os valores da spec são exemplos; comandos e constantes são resolvidos como numa execução.",
       "empty": "Nenhum passo para pré-visualizar.",
       "error": "Falha na pré-visualização"
     },
@@ -223,8 +223,8 @@
         "end": "Fim",
         "assign": "Definir variáveis",
         "implementation-step": "Passo de implementação",
-        "artifact-contract": "Verificar artefatos",
-        "derive-change": "Derivar mudança"
+        "artifact-contract": "Verificar artefactos",
+        "derive-change": "Derivar alteração"
       },
       "groups": {
         "ai": "IA",
@@ -247,9 +247,9 @@
     "loopSettings": "Definições avançadas",
     "nameLabel": "Nome do loop",
     "unsaved": {
-      "title": "Salvar as alterações antes de sair?",
-      "body": "Este loop tem alterações não salvas. Se você descartá-las, elas serão perdidas.",
-      "save": "Salvar e sair",
+      "title": "Guardar as alterações antes de sair?",
+      "body": "Este loop tem alterações não guardadas. Se as descartar, perder-se-ão.",
+      "save": "Guardar e sair",
       "discard": "Descartar alterações"
     }
   },
@@ -265,36 +265,36 @@
     "title": "Executar {{name}}",
     "subtitle": "Inicia este loop num projeto (sem spec).",
     "project": "Projeto",
-    "provider": "Provedor",
+    "provider": "Fornecedor",
     "model": "Modelo",
     "effort": "Esforço de raciocínio",
     "execute": "Executar",
     "noProjects": "Sem projetos disponíveis.",
-    "launched": "Executando {{name}}",
+    "launched": "A executar {{name}}",
     "runCap": "Pausar e perguntar em (USD)",
-    "runCapPlaceholder": "Padrão do projeto",
-    "runCapHint": "Opcional. A execução pausa quando o custo dela chega a este valor e pergunta se deve continuar."
+    "runCapPlaceholder": "Predefinição do projeto",
+    "runCapHint": "Opcional. A execução fica em pausa quando o seu custo atinge este valor e pergunta se deve continuar."
   },
   "catalog": {
     "ship-and-green": {
       "name": "Ship & Green",
-      "description": "Totalmente autônomo: implementa a spec, verifica e refina (corrige) em caso de falha — repetindo verificar → corrigir → verificar até tudo ficar verde. Sem intervenção humana."
+      "description": "Totalmente autónomo: implementa a spec, verifica e refina (corrige) em caso de falha — repetindo verificar → corrigir → verificar até tudo ficar verde. Sem intervenção humana."
     },
     "verify-pass": {
       "name": "Verificação",
-      "description": "Verificação e correção autônomas: detecta e executa o build/lint/testes do projeto e, em caso de falha, refina — verificar → corrigir → verificar até ficar verde."
+      "description": "Verificação e correção autónomas: deteta e executa o build/lint/testes do projeto e, em caso de falha, refina — verificar → corrigir → verificar até ficar verde."
     },
     "ci-watch": {
-      "name": "Monitorar CI",
-      "description": "Consulta as verificações de CI no PR aberto (o agente usa as ferramentas de CI do repositório) até que todas fiquem verdes."
+      "name": "Monitorizar CI",
+      "description": "Consulta as verificações de CI na PR aberta (o agente usa as ferramentas de CI do repositório) até que todas fiquem verdes."
     },
     "lint-and-fix": {
       "name": "Lint & Corrigir",
-      "description": "O agente detecta e executa o lint do projeto e corrige cada problema, iterando até o código ficar limpo."
+      "description": "O agente deteta e executa o lint do projeto e corrige cada problema, iterando até o código ficar limpo."
     },
     "type-safe": {
       "name": "Tipos Seguros",
-      "description": "O agente detecta e executa o verificador de tipos do projeto e resolve cada erro, iterando até passar sem problemas."
+      "description": "O agente deteta e executa o verificador de tipos do projeto e resolve cada erro, iterando até passar sem problemas."
     },
     "coverage-climb": {
       "name": "Subir Cobertura",
@@ -302,11 +302,11 @@
     },
     "build-fix": {
       "name": "Corrigir Build",
-      "description": "O agente detecta e executa o build de produção do projeto e corrige erros de compilação/empacotamento até ficar verde."
+      "description": "O agente deteta e executa o build de produção do projeto e corrige erros de compilação/empacotamento até ficar verde."
     },
     "deploy-check": {
-      "name": "Checar Deploy",
-      "description": "O agente consulta o status de deploy/saúde (usando as ferramentas de deploy do projeto) até o serviço reportar que está saudável."
+      "name": "Verificar Deploy",
+      "description": "O agente consulta o estado de deploy/saúde (usando as ferramentas de deploy do projeto) até o serviço indicar que está saudável."
     },
     "factory_implement": {
       "name": "Implementar",
@@ -314,18 +314,18 @@
     },
     "drift-sweep": {
       "name": "Varredura de drift",
-      "description": "Somente leitura: compara o que a spec de cada capacidade afirma com o que o código faz e lista cada contradição com arquivo:linha. Não altera nada; execute quando quiser."
+      "description": "Só de leitura: compara o que a spec de cada capacidade afirma com o que o código faz e lista cada contradição com ficheiro:linha. Não altera nada; execute quando quiser."
     },
     "quick-sdd-openspec": {
       "name": "SDD Quick (OpenSpec)",
-      "description": "Ciclo OpenSpec rápido, guiado pela spec, para pequenas alterações regidas por contrato: prepara os artefatos, aplica e testa, valida pela CLI e arquiva."
+      "description": "Ciclo OpenSpec rápido, guiado pela spec, para pequenas alterações regidas por contrato: prepara os artefactos, aplica e testa, valida pela CLI e arquiva."
     },
     "freestyle": {
       "name": "Freestyle",
-      "description": "Entrega a spec diretamente ao modelo com total liberdade — sem pipeline, ele trabalha como um agente de código normal, depois verifica + refina até ficar verde."
+      "description": "Entrega a spec diretamente ao modelo com total liberdade — sem pipeline, trabalha como um agente de código normal e depois verifica + refina até ficar verde."
     },
     "factory_pr-ci": {
-      "name": "Corrigir CI do PR",
+      "name": "Corrigir CI da PR",
       "description": "Acompanha a CI de um pull request: espera pelos checks, corrige falhas e conflitos com o branch base, verifica localmente e faz push, até os checks passarem."
     },
     "factory_mobile-test": {
@@ -338,7 +338,7 @@
     "done_other": "{{count}} loops importados",
     "skipped_one": "{{count}} duplicado ignorado: {{names}}",
     "skipped_other": "{{count}} duplicados ignorados: {{names}}",
-    "invalid": "Esse arquivo não é uma exportação de loops válida."
+    "invalid": "Esse ficheiro não é uma exportação de loops válida."
   },
   "core": {
     "selectInterrupt": "Selecionar pergunta ou aprovação pendente",
@@ -356,7 +356,7 @@
       "toolchain": "Ferramentas",
       "setup": "Comando de preparação",
       "environment": "Ambiente",
-      "scope": "Fora do escopo"
+      "scope": "Fora do âmbito"
     },
     "failingCommand": "Comando com falha",
     "inDirectory": "em {{cwd}}",
@@ -367,9 +367,9 @@
       "question": "Esta execução precisa de {{tool}}. Instalar com este comando?",
       "install": "Instalar",
       "installMeaning": "O Specrails executa este comando uma vez, fora da execução, e a execução continua sozinha.",
-      "self": "Eu mesmo faço",
-      "selfMeaning": "Nada é instalado; a execução para com este comando para você executar.",
-      "once": "Isso altera esta máquina para todos os projetos. O Specrails lembra sua aprovação e não perguntará de novo por este comando (Configurações ▸ Instalações lembradas)."
+      "self": "Faço eu",
+      "selfMeaning": "Nada é instalado; a execução para com este comando para que o execute.",
+      "once": "Isto altera esta máquina para todos os projetos. O Specrails lembra-se da sua aprovação e não voltará a perguntar por este comando (Definições ▸ Instalações lembradas)."
     }
   },
   "conversion": {
@@ -402,8 +402,8 @@
     "open": "Abrir numa janela",
     "openFailed": "Não foi possível abrir a janela do loop"
   },
-  "confirmDeleteTitle": "Excluir “{{name}}”?",
-  "confirmDeleteAction": "Excluir loop",
+  "confirmDeleteTitle": "Eliminar “{{name}}”?",
+  "confirmDeleteAction": "Eliminar loop",
   "runOnPr": {
     "title": "Corrigir o CI de um pull request",
     "description": "O Specrails acompanha os checks da PR, corrige as falhas e envia para o seu branch só correções verificadas. O progresso e o resultado aparecem numa missão do projeto a que pertence o repositório.",

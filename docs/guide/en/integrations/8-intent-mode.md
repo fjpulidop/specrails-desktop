@@ -56,11 +56,22 @@ The spec itself goes **In Intent**: no placeholder is created, and the agent's f
 
 **Discard** gives the spec back exactly as it was, with its previous status: your spec is never deleted. When the Intent is delivered, the spec is rewritten from what was built, and its original text is first kept as a comment, **Original spec before Intent**, so nothing is lost. The intent itself is never rewritten: only its open questions gain the answers the work settled. A spec already linked to Jira updates that same issue and moves it to the status mapped for review; no second issue is created.
 
+## Work across several repositories {#intent-multi-repo}
+
+In a project with several repositories, one Intent can work in more than one of them. The Intent card names them (*Works in A, B, C*), and the agent can add another repository when the work needs it.
+
+- Each repository gets its own worktree, and all of them are on the same branch. The agent writes only inside them, and the run log names each repository's worktree.
+- When one repository's pull request must go in before another's, the agent records that launch order (A → B, or A & B → C). Each pull request then names the ones it must merge after, and merging out of that order is refused.
+- Each repository has its own OpenSpec change.
+- **View changes**, the delivery's **Changes** and the review packet cover every repository, measured from the commit the Intent started from.
+
+**Hand off** freezes every worktree and launches one delivery for the whole group, with one pull request per repository. Each pull request's description has a *Part of a multi-repository change* block that lists the sibling repositories with their pull request links and *Merge after: …*. Merging or publishing a repository before the ones it depends on is refused with **Merge the pull requests it depends on first**; you can still force it after confirming, with **Ship it anyway**. When the run succeeds, each repository's OpenSpec change is archived and its specs merged; a change that cannot be archived stays active in that pull request. **Back to Intent** and **Relaunch** work for every repository.
+
 ## While you are in Intent
 
 Intent mode is named where you look, in its own Intent color: the composer shows a **Intent** chip next to the autonomy chip and the hint *Tell the agent what to change in this Intent…*; the mission title reads **In Intent**, and so does its row in the mission list. The conversation marks where you entered and left Intent, and the agent's replies written in Intent carry a small **Intent** mark next to their time.
 
-The strip just above the composer shows the Intent in one short row: its status, **Exploring · 7 files**, **Pause** and **Hand off**. **Hand off** is always there and becomes the main, filled action once files have changed on the Intent branch; before that, the rail can still derive the spec from your conversation. When an action is unavailable (the Intent is still saving, another action runs), hovering it says why. Open the row with its chevron, like any other run, to see the rest:
+The strip just above the composer shows the Intent in one short row: its status, **Exploring · 7 files**, **Pause** and **Hand off**. **Hand off** is always there and becomes the main, filled action once files have changed on the Intent branch. While nothing has been built yet (no file changed in any repository), hand off is refused and says so: ask the agent to build the change first. When an action is unavailable (the Intent is still saving, another action runs), hovering it says why. Open the row with its chevron, like any other run, to see the rest:
 
 - the **branch** (click to copy its name), the **changes** with lines added and removed (click to list every changed file with its status and +/−), and the **cost so far** as billed by the provider. It shows `—` until a turn has a reported cost, and never an estimate; a `*` marks a total that leaves out unpriced turns, with a note saying how many;
 - **Preview** while the Intent's app runs (see below);
@@ -83,6 +94,12 @@ When you are happy with the result, press **Hand off**. The row reads **Ready to
 The rail, engine, model and effort are already chosen for you (a free rail and your conversation's engine). To change them, open **Change how**; it also shows what changed. The cost so far is on the main line. Your choices are kept if you press **Not yet** and hand off again later. While the hand-off starts, the strip shows it launching, with no gap, and then follows the run step by step. If the review limit or a budget is reached, the line says so and nothing launches. If the run has not shown after 45 seconds, the strip stops spinning and reads **Still handing off to Rail 2…** with **Refresh**, which checks again and keeps waiting until the run shows.
 
 The rail derives the spec and its spec change from what you built, verifies and reviews it, and the delivery card appears in the mission as with any run.
+
+### Checks before the review {#intent-checks}
+
+The run verifies with the project's verification commands or, when there are none, with each repository's own tests (its test script, pytest, go test or cargo test), plus the commands the change's tasks propose. When a check cannot run on this machine (there is no check at all, a toolchain is missing, or a private registry answers 401), the run stops at the check and says what to add.
+
+If your CI verifies the change anyway, open **Change how** and turn on **Leave verification to CI if a check can't run here**. It is off by default. With it, a check that cannot run here no longer stops the run: the run goes on to the review, where the reviewer reads the code and the tests, archives the change and delivers. Checks that can run still decide. The review packet then warns *Not verified locally: a check could not run here and verification was left to CI. Check the pull request's CI before merging.*, and the pull request description opens with *Not verified locally.* **Relaunch** keeps your choice. When a run comes back because a check could not run, the Intent agent offers this option.
 
 If the run fails for a technical reason, the work comes back to this Intent on its own, intact: the card says in plain words what failed (the codes stay under **Technical details**) and the agent receives the error and explains it. If the review asks for changes, the card offers **Back to Intent** or **Relaunch**. As soon as the work is integrated, the mission closes the Intent with a success card named after your spec: how much changed (files, cost, time, branch), how it reached the project (the pull request, or *Integrated locally into main*), the spec rewritten from what you built, the archived spec change, the Jira issue when there is one and the open questions the work answered. It appears right away and fills in while the spec is rewritten. Underneath, **Open the spec**, **View the pull request** takes you on.
 

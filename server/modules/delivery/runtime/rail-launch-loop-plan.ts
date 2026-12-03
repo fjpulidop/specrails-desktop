@@ -97,7 +97,7 @@ export function planRailLoopRun(
   door: RailLaunchDoor, scope: RailLaunchScope, engine: RailLaunchEngine, loopGraph: LoopGraph,
 ): RailLoopRunPlan | null {
   const { c, req, res, launch } = door
-  const { mode, loopId, model, reasoning_effort, runtimeProviderOverride, baseBranch, baseDeliveryIds, targetPrNumber, followUp } = launch
+  const { mode, loopId, model, reasoning_effort, runtimeProviderOverride, baseBranch, baseDeliveryIds, targetPrNumber, followUp, verifyInCi } = launch
   const { repositoryIds, workspaceSelection } = scope
   const { railProvider, ownsLoopEngine, loopAgents, resolvedProfile, rolesMode, loopRoleEngines, localEngine } = engine
   const loopProvider = railProvider ?? c.project.provider ?? 'claude'
@@ -192,6 +192,7 @@ export function planRailLoopRun(
     ...(baseDeliveryIds ? { baseDeliveryIds } : {}),
     ...(typeof targetPrNumber === 'number' ? { targetPrNumber } : {}),
     ...(followUp ? { followUp } : {}),
+    ...(verifyInCi ? { verifyInCi: true } : {}),
   }
   return { loopProvider, loopModel, effort, deciderEngine, ticketScope, launchConfig }
 }

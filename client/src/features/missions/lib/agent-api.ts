@@ -1,6 +1,6 @@
 import { API_ORIGIN } from '../../../lib/origin'
 import { ApiResponseError, parseApiJson, readApiJson as json, requestJson } from '../../../lib/api-response'
-import i18n from '../../../lib/i18n'
+import i18n, { getActiveLanguage } from '../../../lib/i18n'
 import { coerceRailPrStateSnapshot } from '../../delivery/lib/pr-delivery'
 import type {
   RailDeliveryOutcome,
@@ -84,9 +84,9 @@ export interface AgentMessage {
 
 /** A persisted card decision. Unique per (kind, proposalIndex) on a message. */
 export interface AgentMessageIntent {
-  kind: 'rail-launch' | 'flow-offer' | 'flow-hand-off'
+  kind: 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan'
   proposalIndex: number
-  /** `accepted` only for flow-offer; launches are `launched`. */
+  /** `accepted` for flow-offer and workspace-plan; launches are `launched`. */
   status: 'launched' | 'dismissed' | 'accepted'
   at: string
   railIndex?: number
@@ -316,6 +316,8 @@ export async function createAgentConversation(input: {
   pinnedProjectId?: string | null
   tierLevel?: AgentTierLevel
   reasoningEffort?: string | null
+  /** The agent's first message, written by the app (Add project ▸ Talk it through in a mission). */
+  opening?: { kind: 'workspace'; text: string }
 }): Promise<AgentConversation> {
   return (await requestJson<{ conversation: AgentConversation }>(`${base}/conversations`, {
     method: 'POST',
@@ -464,14 +466,15 @@ export async function sendAgentMessage(
     body: JSON.stringify(payload),
   })
   try {
-    let res = await post({ text, ...opts })
+    // The app's language rides every turn: the agent writes its intent card in it (specs stay English).
+    let res = await post({ text, ...opts, language: getActiveLanguage() })
     // The Intent ended between render and send (paused, handed off): the server
     // refused the interrupt WITHOUT admitting the input — send it normally.
     if (opts.deliveryMode === 'interrupt' && res.status === 409) {
       const refused = await res.clone().json().catch(() => null) as { error?: string } | null
       if (refused?.error === 'interrupt_requires_flow') {
         const { deliveryMode: _interrupt, ...rest } = opts
-        res = await post({ text, ...rest })
+        res = await post({ text, ...rest, language: getActiveLanguage() })
       }
     }
     body = await json(res)
@@ -846,6 +849,8 @@ export type AgentPrDecisionOutcome =
   /** merge-local precondition failed — USER-fixable (checkout base / clean tree). */
   | { kind: 'blocked'; reason: 'wrong_branch' | 'dirty'; base: string; current: string | null; snapshot: RailPrStateSnapshot | null }
   | { kind: 'failed'; detail: string; snapshot: RailPrStateSnapshot | null }
+  /** A multi-repository delivery's launch order blocks this merge/publish (resend with force to override). */
+  | { kind: 'out_of_order'; detail: string; snapshot: RailPrStateSnapshot | null }
 
 /**
  * POST the user's decision to the CARD's project. The agent chat is app-global,
@@ -856,7 +861,7 @@ export type AgentPrDecisionOutcome =
  */
 export async function postRailPrDecision(
   projectId: string,
-  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string },
+  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string; force?: boolean },
 ): Promise<AgentPrDecisionOutcome> {
   const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/rails/pr-decision`, {
     method: 'POST',
@@ -891,6 +896,10 @@ export async function postRailPrDecision(
     }
   }
   if (res.status === 409) {
+    // The group's launch order: another repository's PR must merge first (forceable).
+    if (data?.error === 'launch_order_blocked') {
+      return { kind: 'out_of_order', detail: typeof data?.detail === 'string' ? data.detail : '', snapshot: null }
+    }
     if (data?.error === 'project_recovery_in_progress') {
       return { kind: 'recovering', snapshot: coerceRailPrStateSnapshot(data?.snapshot) }
     }

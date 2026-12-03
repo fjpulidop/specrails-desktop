@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 const published = vi.hoisted(() => [] as Array<{ conversationId: string; plan: unknown; source: string }>)
+const open = vi.hoisted(() => ({ plan: null as null | { title: string | null; steps: Array<{ content: string; status: string }> } }))
 vi.mock('../../modules/missions/runtime/mission-plan', async (load) => ({
   ...(await load<typeof import('../../modules/missions/runtime/mission-plan')>()),
+  currentMissionPlan: () => open.plan,
   publishMissionPlan: (conversationId: string, plan: unknown, source: string) => { published.push({ conversationId, plan, source }); return true },
 }))
 
@@ -23,5 +25,19 @@ describe('specrails_missions plan (in-app agents)', () => {
   it('refuses a client that is not a mission agent, and a plan without steps', async () => {
     await expect(spec.handler(ctx({ firstPartyAgent: false }), { action: 'plan', steps: [{ content: 'x', status: 'pending' }] })).rejects.toThrow(/in-app agent/)
     await expect(spec.handler(ctx(), { action: 'plan', steps: [] })).rejects.toThrow(/needs steps/)
+  })
+
+  it('paces the agent: names the next step, and flags steps closed all at once', async () => {
+    open.plan = null
+    const first = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'in_progress' }, { content: 'Fix', status: 'pending' }, { content: 'Test', status: 'pending' }] }))
+    expect(first).toContain('Next: mark \\"Read\\" completed the moment it is done')
+    open.plan = { title: null, steps: [{ content: 'Read', status: 'in_progress' }, { content: 'Fix', status: 'pending' }, { content: 'Test', status: 'pending' }] }
+    const jump = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'completed' }, { content: 'Test', status: 'completed' }] }))
+    expect(jump).toContain('3 steps closed in one call')
+    const one = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'in_progress' }, { content: 'Test', status: 'pending' }] }))
+    expect(one).not.toContain('closed in one call')
+    expect(one).toContain('mark \\"Fix\\" completed the moment it is done; mark the last step completed before your final reply')
+    const fresh = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'pending' }] }))
+    expect(fresh).toContain('mark \\"Fix\\" in_progress right before its first tool call')
   })
 })

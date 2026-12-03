@@ -391,14 +391,14 @@ function parseClaudeStreamLine(line: string): AdapterEvent | null {
     // assistant frame anyway).
     const tool = blocks.find((b) => b.type === 'tool_use')
     if (tool?.name) {
-      const input = JSON.stringify(
-        (parsed.message as { content?: Array<{ input?: unknown }> })?.content?.[0]?.input ?? {},
-      )
+      const toolInput = (tool as { input?: unknown }).input ?? {}
+      const input = JSON.stringify(toolInput)
       return withParent(withAssistantUsage(
         {
           kind: 'tool-use',
           name: tool.name,
           inputPreview: input.slice(0, 200),
+          input: toolInput,
           ...(typeof (tool as { id?: unknown }).id === 'string'
             ? { toolUseId: (tool as unknown as { id: string }).id }
             : {}),
@@ -416,6 +416,7 @@ function parseClaudeStreamLine(line: string): AdapterEvent | null {
       kind: 'tool-use',
       name,
       inputPreview: input.slice(0, 200),
+      input: parsed.input ?? {},
       ...(typeof parsed.id === 'string' ? { toolUseId: parsed.id } : {}),
     }
   }

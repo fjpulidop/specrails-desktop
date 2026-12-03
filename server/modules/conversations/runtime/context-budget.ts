@@ -115,13 +115,13 @@ export function computeContextBudget(
   }
 }
 
-export function getContextBudget(projectId: string, projectPath: string): ContextBudget {
+export function getContextBudget(projectId: string, projectPath: string, projectSlug?: string): ContextBudget {
   const now = Date.now()
   const hit = cache.get(projectId)
   if (hit && hit.expiresAt > now) return hit.value
   // Relocate-artifacts: resolve the workspace root so the tickets + .mcp.json
   // estimates reflect what the relocated CLI loads (legacy ⇒ === projectPath).
-  const exec = resolveProjectExecution({ path: projectPath })
+  const exec = resolveProjectExecution({ slug: projectSlug, path: projectPath })
   const specrailsRoot = exec.relocated && exec.workspaceDir ? exec.workspaceDir : projectPath
   const value = computeContextBudget(projectPath, specrailsRoot)
   cache.set(projectId, { value, expiresAt: now + CACHE_TTL_MS })

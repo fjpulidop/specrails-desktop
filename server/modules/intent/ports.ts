@@ -52,6 +52,8 @@ export interface IntentTickets {
   /** `repositoryIds`: the Intent's non-primary target repository (absent ⇒ primary). */
   createPlaceholder(input: { flowId: string; conversationId: string; title: string; description: string; startedAt: string; repositoryIds?: string[]; intent?: unknown }): number
   setFlowState(ticketId: number, state: IntentTicketState): void
+  /** The repositories the spec targets (an Intent that grew to another repository). */
+  setRepositories?(ticketId: number, repositoryIds: string[]): void
   /** Idempotent: a missing ticket is not an error. */
   deletePlaceholder(ticketId: number): void
   /** Settlement: `metadata.flow.state = 'delivered'` (the "In Intent" label
@@ -97,6 +99,8 @@ export interface IntentDiffFile {
   /** Null for binary files or untracked files whose size is not counted. */
   additions: number | null
   deletions: number | null
+  /** A multi-repository Intent: the repository the file belongs to (its path is prefixed with the repository's name). */
+  repository?: string
 }
 
 export interface IntentDiffSummary {
@@ -105,6 +109,8 @@ export interface IntentDiffSummary {
   headSha: string | null
   files: IntentDiffFile[]
   totals: { files: number; additions: number; deletions: number }
+  /** A multi-repository Intent: each repository's own totals (the Intent's own first). */
+  repositories?: Array<{ repositoryId: string; name: string; totals: { files: number; additions: number; deletions: number } }>
 }
 
 /** The single worktree machinery (delivery) seen from Intent. Every call names
@@ -112,7 +118,8 @@ export interface IntentDiffSummary {
  * root; otherwise that Git member's checkout and its own mount root. */
 export interface WorktreeReservation {
   /** Fresh worktree + branch for the placeholder ticket, owned by this Intent. */
-  reserve(input: { flowId: string; conversationId: string; ticketId: number; repositoryId?: string | null }): Promise<ReservedWorktree>
+  /** `branch`: reuse this branch name (another repository of the same Intent). */
+  reserve(input: { flowId: string; conversationId: string; ticketId: number; repositoryId?: string | null; branch?: string }): Promise<ReservedWorktree>
   /** Remove only what Intent created. A null path derives the Intent-owned mount. */
   release(input: { flowId: string; ticketId: number; worktreePath: string | null; branch: string | null; repositoryId?: string | null }): Promise<void>
   /** Commit the worktree's deliverable changes (overlay excluded) and return HEAD. */
@@ -120,6 +127,8 @@ export interface WorktreeReservation {
    * derived; the delivery hygiene still blocks every other new active change. */
   freeze(input: { flowId: string; conversationId: string; ticketId: number; worktreePath: string; baseSha: string | null; allowedChanges: string[]; repositoryId?: string | null; branch?: string | null }): Promise<{ headSha: string; adoptedChange?: string }>
   exists(worktreePath: string): boolean
+  /** A multi-repository Intent: the session's guard treats every worktree as part of the run (best effort). */
+  shareRunDirectories?(worktreePath: string, worktreePaths: string[]): void
   diff(input: { worktreePath: string; baseSha: string | null; branch: string | null; repositoryId?: string | null }): Promise<IntentDiffSummary>
   /** Totals of the committed change between two commits of the Intent's
    * repository (the project checkout, not the worktree: a delivered Intent's
@@ -158,6 +167,8 @@ export interface IntentLaunchOptions {
   aiEngine?: string
   model?: string
   reasoningEffort?: string
+  /** A check that cannot run here (no check, no toolchain) leaves verification to CI instead of stopping the run. */
+  verifyInCi?: boolean
 }
 
 /** Launch the Intent ticket on a rail through the single launch authority. The
@@ -165,7 +176,7 @@ export interface IntentLaunchOptions {
 export interface IntentRailLauncher {
   /** `repositoryId`: the Intent's non-primary repository, launched as that one
    * repository (absent ⇒ the primary repository, as before workspaces). */
-  launch(input: { flowId: string; conversationId: string; ticketId: number; railIndex: number; options: IntentLaunchOptions; repositoryId?: string | null }): Promise<{ loopRunIds: string[]; deliveryId: string | null }>
+  launch(input: { flowId: string; conversationId: string; ticketId: number; railIndex: number; options: IntentLaunchOptions; repositoryId?: string | null; repositoryIds?: string[] }): Promise<{ loopRunIds: string[]; deliveryId: string | null }>
   /** An Intent session → Spec delivery that stopped before delivery: its rail, its launch
    * choices (for Relaunch) and the review findings. Null when unknown. */
   stoppedDelivery(deliveryId: string): { railIndex: number; options: IntentLaunchOptions; findings: IntentReviewFindings | null; derivation?: IntentDerivationCoverage | null; failure?: IntentRunFailure | null } | null
@@ -177,7 +188,7 @@ export interface IntentRailLauncher {
    * closes the delivery in ONE transaction; `commit` (the Intent's own state
    * change) runs inside it, so ownership moves atomically. Throws (409) when
    * the delivery cannot give the worktree back. */
-  returnWorktree(input: { deliveryId: string; worktreePath: string; detail: string; commit: () => void }): void
+  returnWorktree(input: { deliveryId: string; worktreePath: string; companionWorktreePaths?: string[]; detail: string; commit: () => void }): void
 }
 
 /** What the closing success card is built from (see `IntentConversation.postDeliveredSummary`). */

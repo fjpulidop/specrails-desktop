@@ -34,5 +34,7 @@
   "gui_only.mcp_enabled": "このクライアントが通信している MCP サーバーそのものです。",
   "gui_only.mcp_connect": "別のアプリの設定ファイルを編集します。設定 ▸ MCP ▸ 接続 か specrails-desktop mcp connect を使ってください。",
   "gui_only.mcp_token": "このクライアントがサインインに使う秘密です。新しくすると開いているセッションが閉じます。",
-  "gui_only.pairing": "ペアリングには 2 台の端末間で QR コードを読み取る必要があります。"
+  "gui_only.pairing": "ペアリングには 2 台の端末間で QR コードを読み取る必要があります。",
+  "risk.public_repos_on": "エージェントが任意の所有者の公開 GitHub リポジトリを検索・クローンできます。",
+  "risk.agent_instructions_change": "すべてのミッションエージェントが従う指示を変更します。"
 }

@@ -1,8 +1,9 @@
 /**
  * The mission's work plan: the steps the agent set out to do and how far it got, shown in the mission's
  * Plan pill (client: MissionPlanPill) and readable over MCP. Two sources feed it:
- * - the agent's own todo list when its provider has one (Claude's `TodoWrite`, seen in the turn's tool
- *   calls): nothing extra to ask of the agent;
+ * - the agent's own todo list when its provider has one, seen live in the turn's tool calls: Claude's
+ *   task list (`TaskCreate` / `TaskUpdate`, one task per call, folded here per mission) or its older
+ *   `TodoWrite`, and Codex's `update_plan`: nothing extra to ask of the agent, and it moves step by step;
  * - Specrails' `specrails_missions(plan)` (in-app agents of any provider; the Intent persona asks for it).
  *
  * Stored as a silent system row (`mission-plan`), so it persists, reaches every window over the usual
@@ -48,16 +49,107 @@ export function normalizePlan(input: { title?: unknown; steps?: unknown }): Miss
   return { title, steps }
 }
 
-/** Claude's `TodoWrite` input (`{ todos: [{ content, status, activeForm }] }`) as a plan, or null. */
-export function planFromTodoWrite(input: unknown): MissionPlan | null {
+const parseInput = (input: unknown): Record<string, unknown> | null => {
   const value = typeof input === 'string' ? (() => { try { return JSON.parse(input) as unknown } catch { return null } })() : input
-  const todos = value && typeof value === 'object' ? (value as { todos?: unknown }).todos : undefined
-  return Array.isArray(todos) ? normalizePlan({ steps: todos }) : null
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+}
+
+/**
+ * A whole-list todo tool's input as a plan, or null: Claude's `TodoWrite`
+ * (`{ todos: [{ content, status, activeForm }] }`) or Codex's `update_plan`
+ * (`{ plan: [{ step, status }], explanation }`).
+ */
+export function planFromTodoWrite(input: unknown): MissionPlan | null {
+  const value = parseInput(input)
+  const list = value ? (Array.isArray(value.todos) ? value.todos : Array.isArray(value.plan) ? value.plan : undefined) : undefined
+  return list ? normalizePlan({ steps: list }) : null
 }
 
 /** A todo-list tool Specrails reads as the plan (the provider's own name for it). */
 export function isTodoTool(name: string): boolean {
-  return name === 'TodoWrite'
+  return name === 'TodoWrite' || name === 'update_plan' || name === 'TaskCreate' || name === 'TaskUpdate'
+}
+
+// ─── Claude's task list: one task per call, folded per mission ───────────────
+
+interface TaskListState {
+  tasks: Array<{ id: string; content: string; status: PlanStepStatus }>
+  /** Calls already applied (a Core turn reports each tool twice: projector and re-emitted event). */
+  applied: Set<string>
+  /** TaskCreate calls waiting for the id their result names. */
+  creating: Map<string, number>
+  /** Claude numbers tasks per session (#1, #2…); the guess until a result says otherwise. */
+  lastId: number
+}
+
+const taskLists = new Map<string, TaskListState>()
+const TASK_STATUS: Record<string, PlanStepStatus | 'deleted'> = { pending: 'pending', in_progress: 'in_progress', completed: 'completed', deleted: 'deleted' }
+
+function taskListOf(conversationId: string): TaskListState {
+  let state = taskLists.get(conversationId)
+  if (!state) {
+    state = { tasks: [], applied: new Set(), creating: new Map(), lastId: 0 }
+    taskLists.set(conversationId, state)
+  }
+  return state
+}
+
+const taskPlan = (state: TaskListState): MissionPlan | null => normalizePlan({ steps: state.tasks })
+
+/**
+ * One todo tool call (`started` with its input, `completed` with its output)
+ * folded into the mission's plan, or null when it changes nothing.
+ * Whole-list tools (`TodoWrite`, `update_plan`) replace the plan; Claude's task
+ * tools edit one task at a time: a create after a finished list starts a new
+ * plan, an update moves a task's status (or removes it when deleted).
+ */
+export function planFromTodoCall(conversationId: string, call: { phase: 'started' | 'completed'; name: string; toolUseId?: string | null; input?: unknown; output?: string | null }): MissionPlan | null {
+  if (call.name === 'TodoWrite' || call.name === 'update_plan') return call.phase === 'started' ? planFromTodoWrite(call.input) : null
+  if (call.name !== 'TaskCreate' && call.name !== 'TaskUpdate') return null
+  const state = taskListOf(conversationId)
+  const callKey = call.toolUseId ? `${call.phase}:${call.toolUseId}` : null
+  if (callKey && state.applied.has(callKey)) return null
+
+  if (call.phase === 'completed') {
+    // "Task #7 created successfully: …": the id the agent's later updates use.
+    const index = call.toolUseId ? state.creating.get(call.toolUseId) : undefined
+    const id = /Task #(\S+) created successfully/.exec(call.output ?? '')?.[1]
+    if (index === undefined || !id || !state.tasks[index]) return null
+    if (callKey) state.applied.add(callKey)
+    state.creating.delete(call.toolUseId!)
+    state.tasks[index]!.id = id
+    const numeric = Number(id)
+    if (Number.isInteger(numeric) && numeric > state.lastId) state.lastId = numeric
+    return null
+  }
+
+  const input = parseInput(call.input)
+  if (!input) return null
+  if (call.name === 'TaskCreate') {
+    const subject = [input.subject, input.title, input.content].find((value) => typeof value === 'string' && value.trim()) as string | undefined
+    if (!subject) return null
+    // A new list of work once the previous one is finished (older calls are done with).
+    if (state.tasks.length && state.tasks.every((task) => task.status === 'completed')) {
+      state.tasks = []
+      state.applied.clear()
+      state.creating.clear()
+    }
+    if (callKey) state.applied.add(callKey)
+    state.lastId += 1
+    state.tasks.push({ id: String(state.lastId), content: subject, status: 'pending' })
+    if (call.toolUseId) state.creating.set(call.toolUseId, state.tasks.length - 1)
+    return taskPlan(state)
+  }
+
+  const taskId = typeof input.taskId === 'string' || typeof input.taskId === 'number' ? String(input.taskId) : null
+  const task = taskId ? state.tasks.find((item) => item.id === taskId) : undefined
+  if (!task) return null
+  if (callKey) state.applied.add(callKey)
+  const status = typeof input.status === 'string' ? TASK_STATUS[input.status] : undefined
+  if (status === 'deleted') state.tasks = state.tasks.filter((item) => item !== task)
+  else if (status) task.status = status
+  if (typeof input.subject === 'string' && input.subject.trim()) task.content = input.subject
+  return taskPlan(state)
 }
 
 const done = (plan: MissionPlan) => plan.steps.every((step) => step.status === 'completed')
@@ -89,6 +181,24 @@ export function publishMissionPlan(conversationId: string, plan: MissionPlan, so
     console.error('[mission-plan] could not publish the plan:', err)
     return false
   }
+}
+
+/** The plan the mission is working through now (this server's lifetime), or null once it is finished. */
+export function currentMissionPlan(conversationId: string): MissionPlan | null {
+  const plan = current.get(conversationId)?.plan
+  return plan && !done(plan) ? plan : null
+}
+
+/**
+ * The open plan as a turn note, so the agent starts the turn from the plan the
+ * person sees (and keeps it moving step by step), or '' when none is open.
+ */
+export function missionPlanNote(conversationId: string): string {
+  const plan = currentMissionPlan(conversationId)
+  if (!plan) return ''
+  const mark: Record<PlanStepStatus, string> = { completed: 'x', in_progress: '>', pending: ' ' }
+  const lines = plan.steps.map((step) => `[${mark[step.status]}] ${step.content}`)
+  return `Open plan (the person sees it; mark each step in_progress right before you start it and completed the moment it is done):\n${lines.join('\n')}`
 }
 
 /** The mission's latest plan (MCP reads it), or null. */

@@ -20,7 +20,7 @@ Na app de desktop, um job aberto a partir de uma missão aparece **na sua própr
 
 ## Fases do pipeline
 
-Para os jobs `Implement`, a execução percorre as fases definidas pelo slash command — por default:
+Para os jobs `Implement`, a execução percorre as fases definidas pelo slash command — por predefinição:
 
 ```
 Architect ──► Developer ──► Reviewer ──► Ship
@@ -43,7 +43,7 @@ O cabeçalho compacto mostra estado, duração, atividade, passos e ações. Os 
 
 | Métrica | Quando vê o valor real |
 |--------|------------------------------|
-| **Duração** | **Ao vivo.** Um contador de 1 segundo vai subindo enquanto o job corre — este é o único número genuinamente ao vivo. |
+| **Duração** | **Ao vivo.** Um contador avança segundo a segundo enquanto o job corre — este é o único número genuinamente ao vivo. |
 | **Turnos** | Derivados incrementalmente dos eventos de assistant transmitidos à medida que chegam. |
 | **Tokens** | Agregados incrementalmente a partir do mesmo stream (tolerante a eventos sem campos de uso). |
 | **Custo** | Mostrado como `—` até o job terminar, e depois revelado como o valor autoritativo `total_cost_usd`. |
@@ -82,7 +82,7 @@ Numa **execução de loop** (ver [O Loop Builder](the-loop-builder)), dois separ
 
 **Detalhe do registo** reúne o rasto de passos e o log, e abre no passo que falhou:
 
-- **A faixa de passos** no topo lista apenas os passos que a execução alcançou, por ordem, com um contador de iterações (`Iteração 3/10`) à direita. Os chips ficam esmaecidos enquanto esperam, pulsam enquanto correm, e depois mostram um visto ou uma cruz; o chip de um Decisor mostra ainda o veredicto pelo qual encaminhou. Clique num chip para saltar para esse passo.
+- **A faixa de passos** no topo lista apenas os passos que a execução alcançou, por ordem, com um contador de iterações (`Iteração 3/10`) à direita. Os chips ficam esbatidos enquanto esperam, pulsam enquanto correm, e depois mostram um visto ou uma cruz; o chip de um Decisor mostra ainda o veredicto pelo qual encaminhou. Clique num chip para saltar para esse passo.
 - **Uma caixa recolhível por passo.** Cada passagem por um nó vira a sua própria secção, com o número do passo, o nome, um selo de iteração, a duração ao terminar — e o seu próprio botão de copiar, para levar exatamente a saída de um passo. (O copiar da barra de ferramentas continua a levar o log inteiro.) Tudo o que foi impresso antes do primeiro passo — o banner de arranque, o aviso de worktree — fica arrumado numa secção de **Preparação**.
 - **O modo de acompanhamento** vem ligado por defeito: o passo em execução permanece aberto e com auto-scroll enquanto os anteriores se recolhem. No momento em que sobe o scroll ou abre um passo antigo, o acompanhamento pausa para poder ler — uma pílula flutuante **Retomar acompanhamento** devolve-o ao direto. **Expandir tudo / Recolher tudo** vivem na barra de ferramentas, e escrever na pesquisa procura em todos os passos ao mesmo tempo.
 - **Os passos interrompidos também são honestos.** Um passo que nunca chegou a reportar o seu desfecho — a execução foi cancelada ou a app fechou a meio do passo — é marcado como **Interrompido** com uma borda tracejada, em vez de fingir que terminou.
@@ -116,10 +116,10 @@ Se a [telemetria](../settings/pipeline-telemetry-and-diagnostics) estava ativada
 
 Nos jobs falhados ou cancelados com diagnóstico, **Motivos da falha** abre com o **cartão de diagnóstico**, que explica a causa e porque aconteceu, quando se sabe. Quando o runtime registou que passo falhou, o cartão indica-o: o passo, a tentativa, a iteração e a hora. As causas:
 
-- **Testes falharam**: as verificações continuam falhando após as rodadas de correção.
-- **Limite do fornecedor** — foi atingido o limite de utilização do fornecedor de IA. O cartão diz quando é reposto, na tua hora local quando o fornecedor indicou a hora exata, senão nas palavras do fornecedor. Uma execução ainda em pausa no limite mostra o seu próprio cartão: quando retoma sozinha, **Retomar agora** e **Continuar agora com** outro fornecedor. Vê [Limites de utilização](1-rails-and-jobs.md#usage-limits).
-- **Ambiente**: a máquina não consegue executar as verificações (credenciais, uma ferramenta ausente, um comando de preparação que falha). *Corrigir o ambiente* mostra exatamente o que executar ou mudar.
-- **Porta em uso**: a verificação ou o servidor da própria execução não pôde iniciar porque outro processo já ocupava sua porta (`EADDRINUSE`). Não conta como testes falhos. Cada worktree de execução recebe portas próprias por `PORT` e `SPECRAILS_RUN_PORT_RANGE_START`/`_END`; um projeto que lê `PORT` nunca colide. Pare o outro processo, ou faça o projeto ler `PORT`, e depois **Executar novamente**.
+- **Testes falharam**: as verificações continuam a falhar após as rondas de correção.
+- **Limite do fornecedor** — foi atingido o limite de utilização do fornecedor de IA. O cartão diz quando é reposto, na sua hora local quando o fornecedor indicou a hora exata, senão nas palavras do fornecedor. Uma execução ainda em pausa no limite mostra o seu próprio cartão: quando retoma sozinha, **Retomar agora** e **Continuar agora com** outro fornecedor. Veja [Limites de utilização](1-rails-and-jobs.md#usage-limits).
+- **Ambiente**: a máquina não consegue executar as verificações (credenciais, uma ferramenta ausente, um comando de preparação que falha). *Corrigir o ambiente* mostra exatamente o que executar ou mudar. Quando uma instalação com yarn falha só porque o Node desta máquina está fora do intervalo que o pacote declara nos seus engines, a execução repete-a ignorando os engines, e o registo indica-o.
+- **Porta em uso**: a verificação ou o servidor da própria execução não pôde iniciar porque outro processo já ocupava a sua porta (`EADDRINUSE`). Não conta como testes falhados. Cada worktree de execução recebe portas próprias por `PORT` e `SPECRAILS_RUN_PORT_RANGE_START`/`_END`; um projeto que lê `PORT` nunca colide. Pare o outro processo, ou faça o projeto ler `PORT`, e depois **Executar novamente**.
 - **Bloqueada**, **sem tempo**, **em silêncio** e **parou inesperadamente** nomeiam o limite ou o processo que interrompeu a execução.
 - **Tarefas por terminar**: a execução fez o trabalho mas deixou tarefas aprovadas por marcar, por exemplo uma verificação visual. O cartão lista-as. **Continuar** mantém o trabalho e reinicia o programador com a ferramenta de navegador e a regra de instalar o que falta, para exatamente essas tarefas; quando só restam verificações que uma pessoa tem de fazer, **Continuar para revisão** envia-a para revisão com elas como *verificações manuais* no pacote de revisão.
 - **Especificação rejeitada**: o OpenSpec rejeitou o plano ou a especificação e o planeamento não conseguiu corrigi-lo. **Editar a spec e relançar**.
@@ -127,7 +127,7 @@ Nos jobs falhados ou cancelados com diagnóstico, **Motivos da falha** abre com 
 
 Sob o diagnóstico há até três remédios ordenados, e só os que podem funcionar aqui, cada um com uma linha por baixo a dizer o que faz ao seu trabalho: **Continuar**, **Continuar para revisão**, **Editar a spec e relançar** (os adendos da spec levam a sua alteração para a execução seguinte), **Corrigir o ambiente** e **Abrir os logs na falha**. **Começar de novo** espera no menu **⋯**: inicia uma execução nova a partir da base e o trabalho desta tentativa não é aproveitado (fica no worktree antigo). A mesma causa aparece como uma linha na [caixa de entrada](../getting-started/the-dashboard-tour), e o cartão de execução da missão mostra o mesmo cartão.
 
-As execuções de Implement verificam sozinhas a interface e o comportamento visual: cada execução tem uma ferramenta de navegador headless (`$SPECRAILS_BROWSE`) que abre a app na porta própria da execução, ou uma página do repositório, em tamanho de computador e de telemóvel, e devolve capturas que o agente lê. Uma verificação que só uma pessoa pode fazer (gosto, um dispositivo real, credenciais reais) é planeada como *verificação manual*: a execução nunca falha por ela, e chega-lhe no pacote de revisão.
+As execuções de Implement verificam sozinhas a interface e o comportamento visual: cada execução tem uma ferramenta de navegador headless (`$SPECRAILS_BROWSE`) que abre a app na porta própria da execução, ou uma página do repositório, em tamanho de computador e de telemóvel, e devolve capturas que o agente lê. Uma verificação que só uma pessoa pode fazer (gosto, um dispositivo real, credenciais reais) é planeada como *verificação manual*: a execução nunca falha por ela, e chega-lhe no pacote de revisão. Para verificar uma app móvel, a execução usa um simulador de iOS instalado quando o pedido não está disponível.
 
 ### Continuar uma execução {#continue}
 
@@ -154,9 +154,9 @@ A análise está identificada como uma leitura de IA e nunca substitui o cartão
 
 ## Após reiniciar um workflow
 
-Após uma falha, retome o workflow salvo com a configuração e os repositórios originais. Uma escrita interrompida exige selecionar a tentativa exata depois de revisar o diff do worktree. As etapas concluídas são preservadas. Uma chamada ao provedor cuja resposta foi perdida continua contabilizada como interrompida, com consumo desconhecido; nunca é apresentada como gratuita. Se os registros salvos não comprovarem a entrega original, a recuperação mostra um erro e preserva o worktree.
+Após uma falha, retome o workflow guardado com a configuração e os repositórios originais. Uma escrita interrompida exige selecionar a tentativa exata depois de rever o diff do worktree. As etapas concluídas são preservadas. Uma chamada ao fornecedor cuja resposta se perdeu continua contabilizada como interrompida, com consumo desconhecido; nunca é apresentada como gratuita. Se os registos guardados não comprovarem a entrega original, a recuperação mostra um erro e preserva o worktree.
 
-Quando uma etapa de decisão pausa para fazer uma pergunta, a retomada reutiliza a decisão salva e transmite a resposta humana à próxima etapa. O modelo não é chamado novamente para essa mesma decisão. Um prompt pausado pode precisar de outro turno do modelo para aplicar sua resposta.
+Quando uma etapa de decisão faz uma pausa para fazer uma pergunta, a retoma reutiliza a decisão guardada e transmite a resposta humana à etapa seguinte. O modelo não é chamado novamente para essa mesma decisão. Um prompt em pausa pode precisar de outro turno do modelo para aplicar a sua resposta.
 
 ## Retenção do histórico
 

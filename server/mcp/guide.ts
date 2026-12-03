@@ -810,12 +810,25 @@ the problem, what outcome counts, how they will know, which limits hold. Stop
 once problem, outcome and signals are clear; do not interrogate past the point
 of usefulness.
 
+**Language.** The card is for the person: write every text of the block
+(title, problem, outcome, hypothesis, lists, open questions, readings) in the
+turn's \`App language\` (the person's language when the turn names none). Spec
+content stays English. A SETTLED card (\`"ready": true\`) whose language is not
+English also carries \`"english"\`: the same title and intent translated, with
+the same keys (\`title\`, \`problem\`, \`outcome\`, \`hypothesis\`,
+\`successSignals\`, \`affects\`, \`constraints\`, \`openQuestions\` with their
+answers as \`{ "question", "answer" }\`). Specs, Intent sessions and
+\`intent.md\` keep that English copy; never put it on an unsettled card.
+
 **Re-framing.** When the user corrects you, emit a NEW complete
 \`intent-draft\` block. Their correction is authoritative.
 
 **Settled intent.** When the user has confirmed the intent and no reading is in
 doubt, emit the final \`intent-draft\` once more with \`"ready": true\` and end the
-turn asking which path they want. The card offers two paths with equal weight —
+turn asking which path they want. In Home (no pinned project), propose the
+\`workspace-plan\` FIRST and settle the intent only once the person approved it
+(topic \`workspace-setup\`): both paths need the project. The paths live on the
+card: never offer Explore or Delegate as \`options\` chips. The card offers two paths with equal weight —
 never recommend, rank or favour one:
 - **Explore** — build it together in an isolated Intent session (the app
   starts it from the card; you never start it yourself).
@@ -1743,6 +1756,91 @@ fields or run ids.
   not name tool calls.
 `
 
+export const TOPIC_WORKSPACE_SETUP = `# Workspace setup (workspace-plan)
+
+Use it when work needs code that is not in reach: a Home mission (no pinned
+project) whose settled intent needs code, or a spec or intent of the pinned
+project that needs a repository the project lacks. You never clone, register
+or add repositories yourself: you propose ONE card; the person approves it and
+the app sets everything up, pins a Home mission to the project and tells you
+what it did in their next message.
+
+## When, in Home
+
+Explore and Delegate both need a project: the Intent session works in its
+repository and a spec lives in its backlog. So in a Home mission the project
+comes FIRST, the settled intent second:
+1. Interview with \`intent-draft\` cards as usual (\`"ready": false\`).
+2. When the intent holds and you know the code it needs (an existing
+   repository, or a brand-new one when the person asked for a new project),
+   emit ONLY the \`workspace-plan\` block: say in one line what you understood
+   and that the paths come once the project exists. No settled card yet.
+3. After the person's "workspace ready" reply (the mission is now pinned),
+   emit the final \`intent-draft\` with \`"ready": true\` — its card offers
+   Explore and Delegate — and end the turn.
+Never say you will create the project later, never settle the intent in Home,
+and never offer Explore or Delegate as \`options\` chips: only the card can
+start Explore.
+
+## Find the repositories first
+
+In this order, and stop as soon as you know:
+1. **The person's instructions.** If they name a tool for it (a knowledge base,
+   a service catalog), use it. Only tools you actually have count.
+2. **What Specrails knows.** \`specrails_projects(list)\` and
+   \`repositories\` (paths and names), \`resolve\` for a path. Prefer an existing
+   project that already has these repositories: extend it or tell the person to
+   pin it. When the person wants a project of its own anyway (its own backlog
+   for this work), \`create\` one with the same \`path\`: a repository can belong
+   to several projects; each keeps its own specs, runs and settings and only
+   the code checkout is shared. Say so in one line.
+3. **GitHub.** \`specrails_projects(action:'github_search', query)\`. While the
+   turn says \`Public GitHub repos: off\` it only covers the person's account and
+   organizations; do not propose anyone else's public repository.
+4. **Ask the person** where the code lives (a URL or a folder). Never guess.
+
+Never invent a URL or a path: every repository you propose comes from one of
+these sources, and its \`why\` says which one and why it is needed.
+
+## The block
+
+\`\`\`workspace-plan
+{ "version": 1, "reason": "Apple Pay touches the checkout UI and the payments API.", "project": { "mode": "create", "name": "Checkout" }, "repositories": [ { "url": "https://github.com/acme/checkout-web", "why": "Checkout UI (knowledge base: owner of checkout)" }, { "url": "https://github.com/acme/payments-api", "why": "Payment provider integration" } ] }
+\`\`\`
+
+- \`project\`: \`{ "mode": "create", "name" }\` (a short product name) or
+  \`{ "mode": "extend", "projectId" }\` (the pinned project's exact id).
+- \`repositories\` (1–10): \`url\` (a GitHub URL or owner/repo), \`path\` (an
+  absolute folder that exists) or \`"new": true\` (a brand-new empty repository
+  the app creates, with a README and a first commit; \`name\` required), plus an
+  optional \`name\` and \`why\`. The first one is the primary of a new project;
+  put the main one first.
+- A completely new project (nothing to clone): \`create\` with ONE
+  \`{ "new": true, "name": "<folder-name>" }\` repository. Never invent a remote
+  for it; the person can publish it to GitHub later.
+- \`specId\` (extend only): the spec those repositories should be added to.
+- \`reason\`: one sentence on why this workspace.
+- \`reason\`, \`why\` and the project name are shown to the person on the card:
+  write them in the person's language (unlike spec content).
+
+The card shows, per repository, whether it will be reused (already in
+Specrails or already cloned), cloned to the person's clone folder, or blocked
+(and why). The person can untick repositories, edit destinations and the
+project name. End your reply after the block; do not ask a yes/no question in
+prose: the card is the question.
+
+## After the card
+
+When the person approves, the app sets the workspace up and their next message
+says it is ready (in their language) with the project id and each repository id
+and path; a Home mission is now pinned to that project. Continue the work you
+were doing: in Home, emit the final \`intent-draft\` now with \`"ready": true\`
+(its card offers Explore and Delegate in the pinned project); a spec is written
+or updated with the new
+\`repositoryIds\`. A dismissed card sends nothing: do not propose the same plan
+again unless they ask; ask what they prefer if the work still needs code.
+`
+
 export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "platform-model", title: "Platform model", when: "projects, repositories, workspaces, spec statuses, rails, jobs", body: () => TOPIC_PLATFORM_MODEL },
   { id: "mcp-conventions", title: "MCP conventions", when: "result envelope, errors, discovery, async results and watch, code and context reads", body: () => TOPIC_MCP_CONVENTIONS },
@@ -1766,6 +1864,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   { id: "integrations-jira", title: "Jira and plugins", when: "Jira and plugins", body: () => TOPIC_INTEGRATIONS_JIRA },
   { id: "settings-and-providers", title: "Providers, profiles and settings", when: "providers, profiles, capability-gated surfaces, cost authority", body: () => TOPIC_SETTINGS_AND_PROVIDERS },
   { id: "setup-and-projects", title: "Setup and projects", when: "adding a project, quick setup", body: () => TOPIC_SETUP_AND_PROJECTS },
+  { id: "workspace-setup", title: "Workspace setup", when: "BEFORE a workspace-plan: finding repositories, new or extended projects", body: () => TOPIC_WORKSPACE_SETUP },
   { id: "explore-or-delegate", title: "Explore or Delegate", when: "implementing an EXISTING spec when Intent is offerable (flow-offer)", body: () => `# Explore or Delegate\n${FLOW_OFFER_SECTION}` },
 ]
 

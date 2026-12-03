@@ -28,6 +28,10 @@ import { registerIntentHttp } from '../../../modules/intent/adapters/http'
 import { IntentTransitionError, transition, type IntentService, type IntentSession } from '../../../modules/intent'
 import { addAgentMessage, createAgentConversation, getAgentConversation, setMissionDefaultTierLevel } from '../../../modules/agents/runtime/agent-store'
 import { recordAgentInvocation } from '../../../desktop-db'
+import { createWorkspacePlanRouter } from '../../../modules/workspace-setup/adapters/http'
+import { extractWorkspacePlanBlocks } from '../../../modules/workspace-setup/domain'
+import type { WorkspaceSetup } from '../../../modules/workspace-setup/application'
+import { getAgentMessage, setAgentMessageIntent } from '../../../modules/agents/runtime/agent-store'
 import { coerceRailLaunch, openLimit, parseOptions, projectCards, projectIntentState } from '../projectors/mission-state'
 
 // End to end: the MCP tool → loopback HTTP → the real /api/agent router and the
@@ -122,15 +126,44 @@ function fakeIntent(): IntentService {
     handOffFlow: async (input: Row) => { intentCalls.push({ op: 'hand-off', input }); const { flowId, railIndex } = input; const flow = { ...flows.get(flowId)!, state: 'handed_off' as const, railIndex, deliveryId: 'd1' }; flows.set(flowId, flow); return { flow, loopRunIds: ['lr1'], deliveryId: 'd1' } },
     returnToFlow: async ({ deliveryId }: Row) => { const flow = [...flows.values()].find((f) => f.deliveryId === deliveryId)!; const next = { ...flow, state: 'paused' as const }; flows.set(flow.id, next); return next },
     relaunchFlow: async ({ deliveryId }: Row) => ({ flow: [...flows.values()].find((f) => f.deliveryId === deliveryId)!, loopRunIds: ['lr2'], deliveryId }),
-    diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 } }),
+    diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 }, ...(oneRepositoryDiff ? {} : { repositories: [{ repositoryId: 'primary-p1', name: 'shop-api', totals: { files: 1, additions: 3, deletions: 1 } }, { repositoryId: 'r-web', name: 'web', totals: { files: 0, additions: 0, deletions: 0 } }] }) }),
     costSoFar: (flowId: string) => ({ flowId, costUsd: 1.25, turns: 4, unpricedTurns: 0, providers: [] }),
   } as unknown as IntentService
+}
+
+/** Verification commands the project's settings/detection would give, by repository id. */
+/** A one-repository Intent: its diff lists no repositories. */
+let oneRepositoryDiff = false
+let runtimeChecks: { configured: Row[]; suggested: Row[] } = { configured: [], suggested: [{ repositoryId: 'primary-p1' }, { repositoryId: 'r-web' }] }
+
+let workspaceCalls: Array<{ action: 'preview' | 'apply'; selection: Row; cloneIds?: Row }> = []
+
+/** The workspace setup as the app answers it: one clone, then a project p1. */
+function fakeWorkspaceSetup(): WorkspaceSetup {
+  const preview = (selection: Row) => ({
+    project: { mode: 'create' as const, name: String(selection.projectName ?? 'Checkout') },
+    repositories: [
+      { index: 0, name: 'checkout-web', url: 'acme/checkout-web', path: null, create: false, why: 'UI', destination: '/r/checkout-web', action: { kind: 'clone' as const, destination: '/r/checkout-web' }, selected: true },
+      { index: 1, name: 'lib', url: 'someone/lib', path: null, create: false, why: null, destination: '/r/lib', action: { kind: 'blocked' as const, reason: 'public_repository_blocked' as const, message: 'blocked' }, selected: Array.isArray(selection.include) ? (selection.include as number[]).includes(1) : true },
+    ],
+    specId: null, cloneRoot: '/r',
+    canApply: Array.isArray(selection.include) && !(selection.include as number[]).includes(1),
+  })
+  return {
+    preview: async (_plan, selection = {}) => { workspaceCalls.push({ action: 'preview', selection: selection as Row }); return preview(selection as Row) },
+    apply: async (_plan, selection, cloneIds) => {
+      workspaceCalls.push({ action: 'apply', selection: selection as Row, cloneIds: cloneIds as Row })
+      return { projectId: 'p1', projectName: 'Checkout', created: true, specId: null, repositories: [{ index: 0, name: 'checkout-web', path: '/r/checkout-web', repositoryId: 'r1', action: 'clone' }] }
+    },
+  }
 }
 
 function stubProjectRoutes(): Router {
   const router = Router()
   const log = (req: express.Request) => routeLog.push({ method: req.method, path: req.path, body: req.body ?? {} })
   router.get('/:projectId/rails', (_req, res) => { res.json({ rails: railsState }) })
+  router.get('/:projectId/agent-runtime/config', (_req, res) => { res.json({ configured: true, config: { verification: runtimeChecks.configured } }) })
+  router.get('/:projectId/agent-runtime/verification-suggestions', (_req, res) => { res.json({ repositories: [{ id: 'primary-p1', name: 'shop-api' }, { id: 'r-web', name: 'web' }], suggestions: runtimeChecks.suggested }) })
   router.get('/:projectId/tickets/:id', (req, res) => { res.json({ ticket: { id: Number(req.params.id), title: 'Measure frame pacing' } }) })
   // Only Implement runs are measured in this project: an Intent hand-off falls back to them.
   router.get('/:projectId/launch-forecast', (req, res) => { res.json(req.query.loopId === 'factory:implement' ? { cost: { lowUsd: 0.6, highUsd: 1.2, sampleCount: 5 }, time: null } : { cost: null, time: null }) })
@@ -161,6 +194,13 @@ beforeEach(async () => {
   h = createHarness()
   const app = express()
   app.use(express.json())
+  workspaceCalls = []
+  app.use('/api/agent', createWorkspacePlanRouter({
+    setup: fakeWorkspaceSetup(),
+    message: (conversationId, messageId) => { const m = getAgentMessage(h.db, messageId); return m && m.conversation_id === conversationId ? { role: m.role, content: m.content, intents: m.intents } : null },
+    planBlocks: extractWorkspacePlanBlocks,
+    recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(h.db, messageId, { kind: 'workspace-plan', proposalIndex, status: 'accepted', at: 'now', config }).ok,
+  }))
   app.use('/api/agent', createAgentChatRouter({ manager: fakeManager(), desktopDb: h.db }))
   const intent = Router()
   registerIntentHttp(intent, () => fakeIntent())
@@ -614,6 +654,9 @@ describe('specrails_missions: Intent', () => {
 
     const relaunched = await confirmed({ action: 'intent_relaunch', ref: 'intent:shop-api/f1' })
     expect(relaunched.envelope.data.runs).toEqual(['run:shop-api/lr2'])
+    // A delivery ref works for Relaunch too, preview included.
+    const byDelivery = await confirmed({ action: 'intent_relaunch', ref: 'delivery:shop-api/d1' })
+    expect(byDelivery.envelope.data.runs).toEqual(['run:shop-api/lr2'])
     const returned = await missions({ action: 'intent_return', ref: 'delivery:shop-api/d1' })
     expect(returned.envelope.data).toMatchObject({ ref: 'intent:shop-api/f1', state: 'paused' })
   })
@@ -755,6 +798,34 @@ describe('specrails_missions: continuing an open Intent from an external client'
     expect(intentCalls.at(-1)?.input.missionEngine).toBeUndefined()
   })
 
+  it('names the repositories with no check of their own before a Hand off spends', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    const covered = await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1' })
+    expect(covered.envelope.error.preview.effect).not.toContain('No configured or detected check')
+    runtimeChecks = { configured: [{ repositoryId: 'primary-p1', command: 'npm', args: ['test'] }], suggested: [] }
+    try {
+      const preview = (await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1' })).envelope.error.preview
+      expect(preview.effect).toContain('No configured or detected check for web:')
+      expect(preview.effect).not.toContain('shop-api:')
+      expect(preview.effect).toContain('options.verifyInCi')
+      // With the person's OK the check that cannot run is left to CI: the preview says what that means.
+      const ci = await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1', options: { verifyInCi: true } })
+      expect(ci.envelope.error.preview.effect).toContain('Leaving verification to CI')
+      expect(ci.envelope.error.preview.effect).not.toContain('No configured or detected check')
+      await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1', options: { verifyInCi: true }, confirm: ci.envelope.error.confirmToken })
+      expect(intentCalls.at(-1)).toMatchObject({ op: 'hand-off', input: { options: { verifyInCi: true } } })
+      // A one-repository Intent with no check is named too.
+      runtimeChecks = { configured: [], suggested: [] }
+      oneRepositoryDiff = true
+      const single = (await missions({ action: 'intent_hand_off', ref: 'intent:shop-api/f1' })).envelope.error.preview
+      expect(single.effect).toContain('No configured or detected check for shop-api:')
+    } finally {
+      oneRepositoryDiff = false
+      runtimeChecks = { configured: [], suggested: [{ repositoryId: 'primary-p1' }, { repositoryId: 'r-web' }] }
+    }
+  })
+
   it('switches modes: Explore on a settled intent card enters Intent; pause leaves it, resume enters it again', async () => {
     const id = mission()
     say(id, 'assistant', `Here is what I understood.\n\n${SETTLED}`)
@@ -826,5 +897,67 @@ describe('mission-state projector', () => {
       expect(offers.includes('discard'), state).toBe(legal({ type: 'discard', now: 'n' }))
       expect(offers.includes('close'), state).toBe(legal({ type: 'close', now: 'n' }))
     }
+  })
+})
+
+describe('specrails_missions: workspace plans', () => {
+  const plan = '```workspace-plan\n{"project":{"mode":"create","name":"Checkout"},"repositories":[{"url":"acme/checkout-web","why":"UI"},{"url":"someone/lib"}]}\n```'
+
+  it('[spec:mission-workspace-plan] projects a pending plan card with approve and dismiss', async () => {
+    const id = mission({ pinnedProjectId: null })
+    say(id, 'assistant', `Here is the workspace.\n${plan}`)
+    const got = (await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })).envelope
+    const card = got.data.cards.find((c: Row) => c.kind === 'workspace-plan')
+    expect(card).toMatchObject({ decisions: ['approve', 'dismiss'], data: { project: { mode: 'create', name: 'Checkout' }, repositories: [{ index: 0, name: 'checkout-web', url: 'acme/checkout-web', why: 'UI' }, { index: 1, name: 'lib' }] } })
+    expect(got.state.offers.map((o: Row) => o.id)).toEqual(expect.arrayContaining([`workspace.${card.id}`, `dismiss.${card.id}`]))
+    expectUntrusted(got, '/data/cards/0/data')
+  })
+
+  it('[spec:mission-workspace-plan] refuses a blocked selection, then approves with a confirmation, pins the mission and tells the agent', async () => {
+    const id = mission({ pinnedProjectId: null })
+    say(id, 'assistant', plan)
+    const card = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'workspace-plan')
+    const blocked = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' })
+    expect(blocked.envelope.error.code).toBe('conflict')
+    expect(blocked.envelope.error.message).toContain('lib is blocked')
+    const args = { action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve', options: { include: [0], projectName: 'Shop' } }
+    const first = await missions(args)
+    expect(first.envelope.error.code, JSON.stringify(first.envelope.error)).toBe('confirmation_required')
+    expect(first.envelope.error.preview.effect).toContain('Clones checkout-web into /r/checkout-web.')
+    const res = await missions({ ...args, confirm: first.envelope.error.confirmToken })
+    expect(res.envelope.ok, JSON.stringify(res.envelope)).toBe(true)
+    expect(res.envelope.data.workspace).toMatchObject({ projectId: 'p1', created: true, repositories: [{ name: 'checkout-web', repositoryId: 'r1' }] })
+    expect(workspaceCalls.at(-1)).toMatchObject({ action: 'apply', selection: { include: [0], projectName: 'Shop' } })
+    expect(getAgentConversation(h.db, id)?.pinned_project_id).toBe('p1')
+    expect(sent.at(-1)?.text).toContain('Workspace ready: created project "Checkout" (projectId p1) with checkout-web (repositoryId r1, /r/checkout-web)')
+  })
+
+  it('dismisses a plan without setting anything up', async () => {
+    const id = mission({ pinnedProjectId: null })
+    say(id, 'assistant', plan)
+    const card = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'workspace-plan')
+    const res = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'dismiss' })
+    expect(res.envelope.ok).toBe(true)
+    expect(workspaceCalls.filter((c) => c.action === 'apply')).toEqual([])
+    const after = (await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })).envelope.data.cards.find((c: Row) => c.id === card.id)
+    expect(after).toMatchObject({ decided: 'dismissed' })
+  })
+
+  it('[spec:mission-workspace-plan] creates a Home mission that opens with the workspace invitation', async () => {
+    const res = await missions({ action: 'create', options: { opening: 'workspace' } })
+    expect(res.envelope.data.ask).toContain('What do you want to achieve?')
+    expect(res.envelope.summary).toContain("created with the agent's invitation")
+    const id = String(res.envelope.data.ref).replace('mission:', '')
+    expect(getAgentConversation(h.db, id)?.pinned_project_id).toBeNull()
+    const messages = (await missions({ action: 'get', ref: res.envelope.data.ref, view: 'detail', fields: ['messages'] })).envelope.data.messageList
+    expect(messages.map((m: Row) => m.role)).toEqual(['assistant'])
+  })
+})
+
+describe('specrails_missions: app language', () => {
+  it('sends the session language with every turn', async () => {
+    const id = mission()
+    await missions({ action: 'send', ref: `mission:${id}`, message: 'hola', lang: 'es', options: { waitMs: 1000 } })
+    expect(sent.at(-1)?.options).toMatchObject({ language: 'es' })
   })
 })

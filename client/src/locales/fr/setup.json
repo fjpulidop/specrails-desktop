@@ -28,7 +28,9 @@
       "existingTitle": "Projet existant",
       "existingDescription": "Utilisez un dépôt local ou clonez-en un depuis GitHub.",
       "newTitle": "Nouveau projet",
-      "newDescription": "Décrivez une idée et obtenez un dépôt initialisé avec un backlog du Jalon 1."
+      "newDescription": "Décrivez une idée et obtenez un dépôt initialisé avec un backlog du Jalon 1.",
+      "missionTitle": "En parler dans une mission",
+      "missionDescription": "Dites à l'agent ce que vous voulez accomplir : il trouve les dépôts adaptés (ou en crée un nouveau) et prépare le projet pour vous."
     }
   },
   "prerequisites": {

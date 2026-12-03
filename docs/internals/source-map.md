@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2030 source/build files. Nearby tests are linked where names
+Includes 2051 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -756,6 +756,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentThinkingHalo.tsx](../../client/src/features/missions/components/AgentThinkingHalo.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentThinkingHalo.test.tsx)
 - [AgentTierChip.tsx](../../client/src/features/missions/components/AgentTierChip.tsx)
 - [AgentToolbarSelector.tsx](../../client/src/features/missions/components/AgentToolbarSelector.tsx)
+- [AgentWorkspacePlanCard.tsx](../../client/src/features/missions/components/AgentWorkspacePlanCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentWorkspacePlanCard.test.tsx)
 - [AgentWorkspaceSidebar.tsx](../../client/src/features/missions/components/AgentWorkspaceSidebar.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentWorkspaceSidebar.test.tsx)
 - [MissionAskDialog.tsx](../../client/src/features/missions/components/MissionAskDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionAskDialog.test.tsx)
 - [MissionConversationMenu.tsx](../../client/src/features/missions/components/MissionConversationMenu.tsx)
@@ -763,6 +764,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionHomeHeader.tsx](../../client/src/features/missions/components/MissionHomeHeader.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionHomeHeader.test.tsx)
 - [MissionModeBadge.tsx](../../client/src/features/missions/components/MissionModeBadge.tsx)
 - [MissionOpenRequests.tsx](../../client/src/features/missions/components/MissionOpenRequests.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionOpenRequests.test.tsx)
+- [MissionOpeningCard.tsx](../../client/src/features/missions/components/MissionOpeningCard.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionOpeningCard.test.tsx)
 - [MissionPaneLayoutMenu.tsx](../../client/src/features/missions/components/MissionPaneLayoutMenu.tsx)
 - [MissionPlanPill.tsx](../../client/src/features/missions/components/MissionPlanPill.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionPlanPill.test.tsx)
 - [MissionSelectionMenu.tsx](../../client/src/features/missions/components/MissionSelectionMenu.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSelectionMenu.test.tsx)
@@ -901,6 +903,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-activity.ts](../../client/src/features/missions/lib/spec-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/spec-activity.test.ts)
 - [stream-markdown-blocks.ts](../../client/src/features/missions/lib/stream-markdown-blocks.ts) · [test](../../client/src/features/missions/lib/__tests__/stream-markdown-blocks.test.ts)
 - [subagent-result.ts](../../client/src/features/missions/lib/subagent-result.ts) · [test](../../client/src/features/missions/lib/__tests__/subagent-result.test.ts)
+- [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts)
+- [workspace-plan.ts](../../client/src/features/missions/lib/workspace-plan.ts)
 
 ## client/src/features/onboarding/components
 
@@ -1071,6 +1075,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [McpConnectCard.tsx](../../client/src/features/settings/components/McpConnectCard.tsx) · [test](../../client/src/features/settings/components/__tests__/McpConnectCard.test.tsx)
 - [McpPreferencesCard.tsx](../../client/src/features/settings/components/McpPreferencesCard.tsx)
 - [McpSettingsSection.tsx](../../client/src/features/settings/components/McpSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/McpSettingsSection.test.tsx)
+- [MissionAgentSection.tsx](../../client/src/features/settings/components/MissionAgentSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionAgentSection.test.tsx)
 - [MissionConnectorsSection.tsx](../../client/src/features/settings/components/MissionConnectorsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionConnectorsSection.test.tsx)
 - [MobileAccessSection.tsx](../../client/src/features/settings/components/MobileAccessSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileAccessSection.test.tsx)
 - [MobileFlowsSection.tsx](../../client/src/features/settings/components/MobileFlowsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileFlowsSection.test.tsx)
@@ -1575,6 +1580,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [json-tolerant.ts](../../server/json-tolerant.ts) · [test](../../server/json-tolerant.test.ts)
 - [legacy-migration.ts](../../server/legacy-migration.ts) · [test](../../server/legacy-migration.test.ts)
 - [local-engine-detection.ts](../../server/local-engine-detection.ts) · [test](../../server/local-engine-detection.test.ts)
+- [local-repository.ts](../../server/local-repository.ts) · [test](../../server/local-repository.test.ts)
 - [offline-assemble.ts](../../server/offline-assemble.ts) · [test](../../server/offline-assemble.test.ts)
 - [openspec-runtime-plugin.ts](../../server/openspec-runtime-plugin.ts) · [test](../../server/openspec-runtime-plugin.test.ts)
 - [openspec-shim.ts](../../server/openspec-shim.ts) · [test](../../server/openspec-shim.test.ts)
@@ -1869,6 +1875,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [denial.ts](../../server/modules/agent-policy/domain/denial.ts)
 - [report.ts](../../server/modules/agent-policy/domain/report.ts)
 - [rules.ts](../../server/modules/agent-policy/domain/rules.ts)
+- [run-dirs.ts](../../server/modules/agent-policy/domain/run-dirs.ts)
 - [settings.ts](../../server/modules/agent-policy/domain/settings.ts)
 - [shell.ts](../../server/modules/agent-policy/domain/shell.ts)
 
@@ -2104,6 +2111,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/delivery/runtime
 
 - [active-pr-continuation.ts](../../server/modules/delivery/runtime/active-pr-continuation.ts) · [test](../../server/modules/delivery/runtime/active-pr-continuation.test.ts)
+- [companion-openspec-archive.ts](../../server/modules/delivery/runtime/companion-openspec-archive.ts) · [test](../../server/modules/delivery/runtime/companion-openspec-archive.test.ts)
 - [definition-fork.ts](../../server/modules/delivery/runtime/definition-fork.ts) · [test](../../server/modules/delivery/runtime/definition-fork.test.ts)
 - [delivery-base-refresh.ts](../../server/modules/delivery/runtime/delivery-base-refresh.ts) · [test](../../server/modules/delivery/runtime/delivery-base-refresh.test.ts)
 - [delivery-changes.ts](../../server/modules/delivery/runtime/delivery-changes.ts) · [test](../../server/modules/delivery/runtime/delivery-changes.test.ts)
@@ -2515,6 +2523,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [sqlite.ts](../../server/modules/recovery/adapters/sqlite.ts)
 
+## server/modules/repository-access
+
+- [application.ts](../../server/modules/repository-access/application.ts) · [test](../../server/modules/repository-access/__tests__/application.test.ts)
+- [domain.ts](../../server/modules/repository-access/domain.ts) · [test](../../server/modules/repository-access/__tests__/domain.test.ts)
+- [index.ts](../../server/modules/repository-access/index.ts)
+- [ports.ts](../../server/modules/repository-access/ports.ts)
+
+## server/modules/repository-access/adapters
+
+- [github-cli.ts](../../server/modules/repository-access/adapters/github-cli.ts)
+- [runtime.ts](../../server/modules/repository-access/adapters/runtime.ts)
+
 ## server/modules/specs/adapters
 
 - [timeline-http.ts](../../server/modules/specs/adapters/timeline-http.ts)
@@ -2650,6 +2670,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [worktree-container-reaper.ts](../../server/modules/terminals/runtime/worktree-container-reaper.ts) · [test](../../server/modules/terminals/runtime/worktree-container-reaper.test.ts)
 - [worktree-process-reaper.ts](../../server/modules/terminals/runtime/worktree-process-reaper.ts) · [test](../../server/modules/terminals/runtime/worktree-process-reaper.test.ts)
 
+## server/modules/workspace-setup
+
+- [application.ts](../../server/modules/workspace-setup/application.ts) · [test](../../server/modules/workspace-setup/__tests__/application.test.ts)
+- [domain.ts](../../server/modules/workspace-setup/domain.ts) · [test](../../server/modules/workspace-setup/__tests__/domain.test.ts)
+- [index.ts](../../server/modules/workspace-setup/index.ts)
+- [ports.ts](../../server/modules/workspace-setup/ports.ts)
+
+## server/modules/workspace-setup/adapters
+
+- [app.ts](../../server/modules/workspace-setup/adapters/app.ts)
+- [http.ts](../../server/modules/workspace-setup/adapters/http.ts)
+
 ## server/plugins
 
 - [claude-approval.ts](../../server/plugins/claude-approval.ts) · [test](../../server/plugins/claude-approval.test.ts)
@@ -2724,6 +2756,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [local-day.ts](../../server/util/local-day.ts)
 - [log-rejection.ts](../../server/util/log-rejection.ts)
 - [page-cursor.ts](../../server/util/page-cursor.ts) · [test](../../server/util/page-cursor.test.ts)
+- [path-safety.ts](../../server/util/path-safety.ts)
 - [search-snippet.ts](../../server/util/search-snippet.ts) · [test](../../server/util/search-snippet.test.ts)
 - [secure-fs.ts](../../server/util/secure-fs.ts) · [test](../../server/util/secure-fs.test.ts)
 - [secure-token-file.ts](../../server/util/secure-token-file.ts) · [test](../../server/util/secure-token-file.test.ts)

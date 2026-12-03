@@ -20,6 +20,14 @@ describe('agent cwd instruction files', () => {
     }
   })
 
+  it('writes the turn\'s operator prompt, the person\'s instructions included', () => {
+    const prompt = buildOperatorSystemPrompt('Prefer the kb MCP.')
+    for (const dir of [ensureAgentCwd(prompt), ensureAgentConversationCwd('conv-2', prompt)]) {
+      expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf-8')).toBe(prompt)
+      expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf-8')).toBe(OPERATOR_CWD_INSTRUCTIONS)
+    }
+  })
+
   it('names exactly the providers that read their cwd instructions file', () => {
     expect(['claude', 'codex', 'gemini', 'kimi', 'local'].filter(providerLoadsOperatorCore)).toEqual(['codex', 'gemini', 'kimi'])
   })

@@ -604,8 +604,9 @@ export class ProjectRegistry {
     // no-ops on a missing dir.)
     if (repoPath) {
       try {
-        const art = resolveArtifacts(repoPath)
-        if (!art.isLegacy && art.entry?.slug) {
+        // This project's own entry: a project sharing the repo never removes the owner's workspace.
+        const art = resolveArtifacts(repoPath, { projectSlug: ctx?.project.slug ?? persistedProject?.slug })
+        if (!art.isLegacy && art.entry?.slug && (!art.entry.desktopProjectId || art.entry.desktopProjectId === id)) {
           // Use the SAME home the registry/workspace live under (== os.homedir()
           // in production; overridable via SPECRAILS_REGISTRY_HOME in tests) so
           // the workspace dir resolves identically to the registry entry.
@@ -618,7 +619,7 @@ export class ProjectRegistry {
     // Drop the shared artifact-registry entry for this repo. Wrapped so a
     // registry write failure never blocks project removal.
     if (repoPath) {
-      try { removeRegistryEntry(repoPath) } catch (err) {
+      try { removeRegistryEntry(repoPath, undefined, ctx?.project.slug ?? persistedProject?.slug, id) } catch (err) {
         console.error('[project-registry] registry remove failed (non-fatal):', err)
       }
     }
@@ -844,7 +845,7 @@ export class ProjectRegistry {
 
     // ── Integrations + audit (needed by the queue's terminal effects) ────────
     // Jira sync (per-project, inert until a connection is configured).
-    const jiraSyncManager = new JiraSyncManager({ db, projectId: project.id, projectPath: project.path, broadcast: boundBroadcast })
+    const jiraSyncManager = new JiraSyncManager({ db, projectId: project.id, projectPath: project.path, projectSlug: project.slug, broadcast: boundBroadcast })
     // Agent actions audit (one batched writer per project connection). Retention
     // runs shortly after startup and daily, reading the project setting each time.
     const agentAudit = createProjectAgentAudit(db, {

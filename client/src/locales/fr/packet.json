@@ -107,6 +107,8 @@
   "watch": {
     "humanReviewRecommended": "Le relecteur IA a noté {{overall}}/100 et recommande une relecture humaine.",
     "lowConfidence": "Le relecteur IA n'a noté que {{overall}}/100.",
+    "verificationLeftToCi": "Non vérifié localement : une vérification n'a pas pu tourner ici et la vérification a été laissée à la CI. Consultez la CI de la pull request avant de fusionner.",
+    "environmentInstallFailed": "Les dépendances n'ont pas pu être installées ; les vérifications qui en ont besoin n'ont pas tourné :",
     "reviewerFlag": "Le relecteur a signalé :",
     "noTestsForChangedCode": "{{files}} fichiers de code modifiés sans changement de test."
   },

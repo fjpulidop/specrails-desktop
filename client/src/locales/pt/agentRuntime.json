@@ -26,38 +26,38 @@
     "addLocal": "Adicionar fornecedor local / API",
     "show": "Mostrar ligações a fornecedores",
     "hide": "Ocultar ligações a fornecedores",
-    "globalTitle": "Provedores de IA",
-    "globalHint": "Dois tipos de provedor alimentam cada projeto: as CLIs de programação detectadas nesta máquina e os motores locais compatíveis com OpenAI que registares aqui. Atribui-os às fases do pipeline em Definições do projeto ▸ Motor de agentes. As alterações aplicam-se a novas execuções.",
-    "label": "Nome de exibição (opcional)",
+    "globalTitle": "Fornecedores de IA",
+    "globalHint": "Dois tipos de fornecedor alimentam cada projeto: as CLI de programação detetadas nesta máquina e os motores locais compatíveis com OpenAI que registares aqui. Atribui-os às fases do pipeline em Definições do projeto ▸ Motor de agentes. As alterações aplicam-se a novas execuções.",
+    "label": "Nome a apresentar (opcional)",
     "labelPlaceholder": "ex.: Máquina LAN",
-    "defaultModel": "Modelo padrão",
-    "defaultModelNone": "Sem padrão (primeiro descoberto)",
+    "defaultModel": "Modelo predefinido",
+    "defaultModelNone": "Sem predefinição (primeiro descoberto)",
     "defaultModelPlaceholder": "ID do modelo ou alias personalizado",
     "customModel": "Alias personalizado…",
     "discoveredModels": "Modelos descobertos",
-    "noModels": "Nenhum modelo descoberto ainda — teste a conexão.",
+    "noModels": "Ainda nenhum modelo descoberto — teste a ligação.",
     "rates": "Tarifas (USD por 1M de tokens, opcional)",
-    "ratesHint": "Os custos são exibidos como estimativas; deixe ambas vazias e o custo permanece desconhecido.",
+    "ratesHint": "Os custos são apresentados como estimativas; deixe ambas vazias e o custo fica desconhecido.",
     "inputRate": "Entrada por 1M",
     "outputRate": "Saída por 1M",
-    "ratesInvalid": "Informe ambas as tarifas como números não negativos ou deixe as duas vazias.",
+    "ratesInvalid": "Indique ambas as tarifas como números não negativos ou deixe as duas vazias.",
     "reasoningEffort": "O endpoint aceita esforço de raciocínio",
     "reasoningEffortHint": "Envia o campo reasoning_effort da OpenAI: o esforço configurado do papel em cada chamada, elevado a alto enquanto o arquiteto compacto escreve o plano. Deixe desligado a menos que o servidor o respeite.",
-    "apiKeyEnvMissing": "{{name}} não está definida no processo do app. Defina-a no ambiente a partir do qual o app é iniciado.",
-    "test": "Testar conexão",
-    "testing": "Testando…",
-    "testFailed": "Não foi possível testar a conexão.",
+    "apiKeyEnvMissing": "{{name}} não está definida no processo da app. Defina-a no ambiente a partir do qual a app é iniciada.",
+    "test": "Testar ligação",
+    "testing": "A testar…",
+    "testFailed": "Não foi possível testar a ligação.",
     "rename": "Renomear",
-    "renameHint": "Renomear mantém as atribuições de papéis apontando para esta conexão.",
-    "idLocked": "O id fica bloqueado após salvar. Use Renomear para alterá-lo.",
+    "renameHint": "Renomear mantém as atribuições de papéis a apontar para esta ligação.",
+    "idLocked": "O id fica bloqueado depois de guardar. Use Renomear para o alterar.",
     "localBadge": "Motor local",
     "cliBadge": "CLI",
-    "notDetected": "Não detectado nesta máquina",
-    "unsaved": "Alterações não salvas",
-    "empty": "Ainda não há conexões. Adicione um provedor local / API para começar.",
-    "fixBeforeSave": "Corrija os campos destacados antes de salvar.",
+    "notDetected": "Não detetado nesta máquina",
+    "unsaved": "Alterações não guardadas",
+    "empty": "Ainda não há ligações. Adicione um fornecedor local / API para começar.",
+    "fixBeforeSave": "Corrija os campos destacados antes de guardar.",
     "status": {
-      "probing": "Verificando…",
+      "probing": "A verificar…",
       "reachable": "Acessível",
       "unauthorized": "Não autorizado",
       "unreachable": "Inacessível",
@@ -71,11 +71,11 @@
     "agentLoop": "Loop do agente",
     "agentLoopHint": "como o pipeline implement conduz este modelo",
     "agentLoop_compact": "Compacto",
-    "agentLoop_compactHint": "Micropassos conduzidos pelo app com saída estruturada. Recomendado para modelos abaixo de ~30B.",
+    "agentLoop_compactHint": "Micropassos conduzidos pela app com saída estruturada. Recomendado para modelos abaixo de ~30B.",
     "agentLoop_free": "Livre",
-    "agentLoop_freeHint": "Um loop agêntico por papel, como um provedor CLI. Exige um modelo forte.",
+    "agentLoop_freeHint": "Um loop agêntico por papel, como um fornecedor CLI. Exige um modelo forte.",
     "contextWindow": "Janela de contexto (tokens)",
-    "contextWindowHint": "Iguale ao tamanho de contexto do servidor (n_ctx / num_ctx). Usado para compactar resultados antigos de ferramentas antes de encher a janela. Padrão 32768.",
+    "contextWindowHint": "Iguale ao tamanho de contexto do servidor (n_ctx / num_ctx). Usado para compactar resultados antigos de ferramentas antes de encher a janela. Predefinição 32768.",
     "maxOutput": "Orçamento de saída por turno (tokens)",
     "maxOutputHint": "max_tokens de um turno de ferramentas; um turno cortado é repetido uma vez com o dobro. Conta dentro da janela de contexto, por isso é sempre limitado ao espaço restante — aumente-o se o modelo raciocina em privado (o thinking consome-o). Predefinição 8192.",
     "reasoningEffortRailHint": "Desligado: o seletor de esforço de raciocínio não aparece no cabeçalho do rail para este motor.",
@@ -84,7 +84,7 @@
     "presetSmallModelApplied": "Predefinição para modelos pequenos aplicada",
     "presetSmallModelHint": "Ativa o loop Compacto, encaminha o esforço de raciocínio e fixa uma janela de contexto de 32k: a combinação validada com modelos de 7–14B. Cada campo continua editável.",
     "cliGroup": "Ferramentas CLI",
-    "cliGroupHint": "Detectadas nesta máquina: usam o seu próprio início de sessão, nada a configurar.",
+    "cliGroupHint": "Detetadas nesta máquina: usam o seu próprio início de sessão, nada a configurar.",
     "localGroup": "Motores locais",
     "localGroupHint": "Endpoints compatíveis com OpenAI (llama.cpp, Ollama, vLLM, LM Studio…) acessíveis a partir desta app.",
     "models_one": "{{count}} modelo",
@@ -94,7 +94,7 @@
     "overflow": "Mais ações",
     "addLocalHero": "Adicionar motor local",
     "emptyLocalPitch": "Ainda não há motores locais. Aponta a app para um endpoint compatível com OpenAI para executar o pipeline no teu próprio hardware: o custo fica sob o teu controlo e nada sai da tua rede.",
-    "defaultsGroup": "Predefinições do provedor"
+    "defaultsGroup": "Predefinições do fornecedor"
   },
   "cliNames": {
     "claude": "Claude",
@@ -104,7 +104,7 @@
   },
   "roles": {
     "architect": "Arquiteto",
-    "developer": "Desenvolvedor",
+    "developer": "Programador",
     "reviewer": "Revisor",
     "fixer": "Corretor",
     "verify": "Verificação",
@@ -112,10 +112,10 @@
   },
   "agents": {
     "title": "Atribuição de funções",
-    "hint": "Cada papel pode usar um fornecedor e um modelo diferentes. Conexões: Definições gerais → Provedores de IA. Limite padrão: {{turns}} turnos por agente.",
+    "hint": "Cada papel pode usar um fornecedor e um modelo diferentes. Ligações: Definições gerais → Fornecedores de IA. Limite predefinido: {{turns}} turnos por agente.",
     "provider": "Fornecedor",
     "model": "Modelo",
-    "modelPlaceholder": "ID do modelo ou padrão do CLI",
+    "modelPlaceholder": "ID do modelo ou predefinição do CLI",
     "maxTurns": "Máximo de turnos (por defeito {{turns}})",
     "defaultModel": "Por defeito ({{model}})",
     "thinking": "Raciocínio oculto",
@@ -186,7 +186,7 @@
       "unavailable": "Indisponível",
       "expired": "Expirado"
     },
-    "question": "A execução aguarda sua resposta",
+    "question": "A execução aguarda a sua resposta",
     "answerLabel": "A sua resposta",
     "answerPlaceholder": "Responda à pergunta; o arquiteto continua com ela.",
     "answer": "Responder",
@@ -196,11 +196,11 @@
     "reviewDelivery": "Implementação concluída. Reveja o resultado no log antes da entrega; esta continuação não o publicou.",
     "prepareDelivery": "Preparar entrega",
     "dismiss": "Descartar",
-    "selectRecovery": "Escolha quais etapas interrompidas continuar",
+    "selectRecovery": "Escolha que etapas interrompidas continuar",
     "continue": "Continuar",
-    "continueConsequence": "A etapa {{step}} retoma de onde parou; suas alterações parciais são mantidas.",
-    "continueConsequenceMany": "As etapas interrompidas retomam de onde pararam; suas alterações parciais são mantidas.",
-    "recoveryHint": "Cada uma retoma de onde parou e mantém suas alterações parciais. Uma etapa deixada de fora continua interrompida.",
+    "continueConsequence": "A etapa {{step}} retoma de onde parou; as suas alterações parciais são mantidas.",
+    "continueConsequenceMany": "As etapas interrompidas retomam de onde pararam; as suas alterações parciais são mantidas.",
+    "recoveryHint": "Cada uma retoma de onde parou e mantém as suas alterações parciais. Uma etapa deixada de fora continua interrompida.",
     "recoveryBranch": "{{step}} · ramo {{index}}"
   },
   "roleHints": {
@@ -211,13 +211,13 @@
   "review": {
     "title": "Limite de revisão",
     "hint": "Campos vazios usam o limite do Core. Os valores só podem elevá-lo: pontuação geral de pelo menos {{score}}, segurança de pelo menos {{security}}, outros aspetos de pelo menos {{aspect}}.",
-    "minScore": "Pontuação geral mínima (padrão {{score}})",
+    "minScore": "Pontuação geral mínima (predefinição {{score}})",
     "aspects": {
-      "type_correctness": "Correção de tipos (padrão {{score}})",
-      "pattern_adherence": "Aderência a padrões (padrão {{score}})",
-      "test_coverage": "Cobertura de testes (padrão {{score}})",
-      "security": "Segurança (padrão {{score}})",
-      "architectural_alignment": "Alinhamento arquitetural (padrão {{score}})"
+      "type_correctness": "Correção de tipos (predefinição {{score}})",
+      "pattern_adherence": "Aderência a padrões (predefinição {{score}})",
+      "test_coverage": "Cobertura de testes (predefinição {{score}})",
+      "security": "Segurança (predefinição {{score}})",
+      "architectural_alignment": "Alinhamento arquitetural (predefinição {{score}})"
     }
   },
   "architect": {
@@ -250,7 +250,7 @@
     "title": "Eficiência da implementação",
     "scope": "Aplica-se a novas execuções. As execuções guardadas mantêm a configuração e o motor originais.",
     "effort": "Esforço de raciocínio",
-    "providerDefault": "Padrão do fornecedor",
+    "providerDefault": "Predefinição do fornecedor",
     "unconfirmed": "Não confirmado",
     "unknownSupport": "O suporte deste modelo e transporte não está confirmado.",
     "escalation": "Permitir um nível superior com o mesmo fornecedor",
@@ -260,7 +260,7 @@
       "architect": "Apenas a investigação aprofundada existente pode selecionar este nível.",
       "developer": "Após dois candidatos falhados, a próxima tentativa permitida pode selecionar este nível.",
       "reviewer": "Apenas para reparar respostas inválidas; rejeitar código não ativa este nível.",
-      "fixer": "Só uma rodada de correção pode alcançar este nível; as primeiras passagens nunca executam o corretor."
+      "fixer": "Só uma ronda de correção pode alcançar este nível; as primeiras passagens nunca executam o corretor."
     },
     "contextMode": "Contexto do repositório",
     "reviewMode": "Revisão de correções",
@@ -269,9 +269,9 @@
     "full": "Completo",
     "developerChecks": "Aceitar verificações adicionais propostas pelo programador",
     "concurrency": "Máximo de verificações simultâneas",
-    "concurrencyHint": "Padrão: 1. Apenas verificações independentes declaradas pelo anfitrião em repositórios diferentes podem executar em conjunto. Sem reutilização por padrão.",
+    "concurrencyHint": "Predefinição: 1. Apenas verificações independentes declaradas pelo anfitrião em repositórios diferentes podem executar em conjunto. Sem reutilização por omissão.",
     "checkCapabilities": "Verificar compatibilidade dos modelos",
-    "capabilitiesFailed": "Compatibilidade não confirmada. Atualize Core ou mantenha os padrões do fornecedor."
+    "capabilitiesFailed": "Compatibilidade não confirmada. Atualize o Core ou mantenha as predefinições do fornecedor."
   },
   "evidence": {
     "title": "Evidências de verificação",
@@ -315,7 +315,7 @@
       "developer": "Programador",
       "frozen-runtime-config": "Configuração guardada",
       "project-role": "Papel do projeto",
-      "default": "Padrão",
+      "default": "Predefinição",
       "explicit-launch-override": "Fornecedor escolhido para esta execução",
       "loop-role": "Papel do loop"
     },
@@ -346,7 +346,7 @@
     "host": "Host",
     "noCommand": "sem comando",
     "inherits": "Herda o principal",
-    "inheritsDeveloper": "Herda do desenvolvedor",
+    "inheritsDeveloper": "Herda do programador",
     "open": "Abrir",
     "collapse": "Recolher",
     "groups": {
@@ -366,16 +366,16 @@
         "purpose": "Lê o código e escreve a proposta, o design e as tarefas."
       },
       "developer": {
-        "name": "Desenvolvedor",
+        "name": "Programador",
         "purpose": "Implementa as tarefas com testes."
       },
       "verification": {
         "name": "Verificação",
-        "purpose": "O host executa as suas verificações; as falhas voltam ao desenvolvedor."
+        "purpose": "O host executa as suas verificações; as falhas voltam ao programador."
       },
       "fixer": {
         "name": "Corretor",
-        "purpose": "Corrige o que a verificação ou a revisão rejeitam; herda do desenvolvedor se não for configurado."
+        "purpose": "Corrige o que a verificação ou a revisão rejeitam; herda do programador se não for configurado."
       },
       "reviewer": {
         "name": "Revisor",
@@ -393,27 +393,27 @@
   },
   "fixer": {
     "title": "Motor do corretor",
-    "inherit": "Herdar desenvolvedor",
+    "inherit": "Herdar programador",
     "own": "Motor próprio",
-    "hint": "Só é executado em rodadas de correção: após uma verificação falha ou uma revisão rejeitada; as primeiras passagens continuam no desenvolvedor. Um modelo mais forte ou na nuvem aqui compensa quando o desenvolvedor é um modelo local barato."
+    "hint": "Só é executado em rondas de correção: após uma verificação falhada ou uma revisão rejeitada; as primeiras passagens continuam no programador. Um modelo mais forte ou na nuvem aqui compensa quando o programador é um modelo local barato."
   },
   "guardrails": {
     "title": "Guarda-corpos",
-    "intro": "Regras de processo que o host aplica em torno dos modelos locais para que um modelo pequeno não descarrile. Todas ativas por padrão; desative uma apenas para ajustar o processo. Provedores CLI nunca são afetados.",
+    "intro": "Regras de processo que o host aplica em torno dos modelos locais para que um modelo pequeno não descarrile. Todas ativas por omissão; desative uma apenas para ajustar o processo. Os fornecedores CLI nunca são afetados.",
     "unsupported": "Esta instalação do Core não expõe guarda-corpos configuráveis. Atualize o Core para ajustá-los; as regras integradas continuam a aplicar-se.",
     "active": "{{on}} de {{total}} ativos",
-    "reset": "Restaurar padrões",
+    "reset": "Repor predefinições",
     "phases": {
       "architect": "Arquiteto",
-      "developer": "Desenvolvedor",
+      "developer": "Programador",
       "host": "Host"
     },
-    "unknown": "Um guarda-corpo adicionado por um Core mais recente; este app ainda não tem descrição para ele.",
+    "unknown": "Um guarda-corpo adicionado por um Core mais recente; esta app ainda não tem descrição para ele.",
     "items": {
       "plan-validation": {
         "title": "Plano de tarefas validado",
-        "description": "Rejeita planos que apontam para openspec/, listam nomes de arquivo soltos como tarefas, têm poucas tarefas/grupos para a spec ou deixam critérios de aceitação descobertos; o arquiteto tenta novamente.",
-        "why": "Um plano vago ou incompleto é a razão nº 1 para um modelo desenvolvedor pequeno escrever stubs."
+        "description": "Rejeita planos que apontam para openspec/, listam nomes de ficheiro soltos como tarefas, têm poucas tarefas/grupos para a spec ou deixam critérios de aceitação descobertos; o arquiteto tenta novamente.",
+        "why": "Um plano vago ou incompleto é a razão nº 1 para um modelo programador pequeno escrever stubs."
       },
       "genuine-blocking-question": {
         "title": "Apenas perguntas bloqueantes reais",
@@ -421,59 +421,59 @@
         "why": "Modelos pequenos repetem os marcadores do prompt e bloqueariam todas as execuções."
       },
       "plan-language-hint": {
-        "title": "Planejar na linguagem do repositório",
-        "description": "Informa ao arquiteto a linguagem principal para que os nomes de arquivo das tarefas tenham a extensão correta.",
+        "title": "Planear na linguagem do repositório",
+        "description": "Indica ao arquiteto a linguagem principal para que os nomes de ficheiro das tarefas tenham a extensão correta.",
         "why": "Um plano JS num repo TypeScript torna impossível marcar as tarefas."
       },
       "frozen-plan-writes": {
-        "title": "Artefatos de planejamento estão congelados",
-        "description": "O desenvolvedor não pode escrever em openspec/; o plano pertence ao host.",
-        "why": "Modelos 'implementam' editando o plano em vez do código."
+        "title": "Os artefactos de planeamento estão congelados",
+        "description": "O programador não pode escrever em openspec/; o plano pertence ao host.",
+        "why": "Os modelos 'implementam' ao editar o plano em vez do código."
       },
       "primary-language": {
         "title": "Lembrete da linguagem principal",
-        "description": "Cada grupo de tarefas recebe a linguagem principal do repositório; arquivos novos devem usá-la.",
-        "why": "Evita uma segunda implementação em outra linguagem."
+        "description": "Cada grupo de tarefas recebe a linguagem principal do repositório; os ficheiros novos devem usá-la.",
+        "why": "Evita uma segunda implementação noutra linguagem."
       },
       "duplicate-sibling": {
-        "title": "Sem módulos gêmeos entre linguagens",
+        "title": "Sem módulos gémeos entre linguagens",
         "description": "Recusa board.js quando board.ts já existe; estenda o módulo existente.",
-        "why": "Gêmeos compilam ambos e os testes importam o errado."
+        "why": "Os gémeos compilam ambos e os testes importam o errado."
       },
       "one-test-per-module": {
-        "title": "Um arquivo de teste por módulo",
+        "title": "Um ficheiro de teste por módulo",
         "description": "Recusa board.tick.test.ts quando board.test.ts existe; estenda-o em vez disso.",
-        "why": "Senão cada passada de correção adiciona uma suíte nova."
+        "why": "Senão cada passagem de correção adiciona uma suite nova."
       },
       "empty-write": {
         "title": "Sem sobrescritas vazias",
-        "description": "Uma escrita vazia sobre um arquivo com conteúdo é recusada; escreva o conteúdo completo ou aplique um patch.",
-        "why": "Uma passada de 'limpeza' certa vez deixou index.ts com 0 linhas."
+        "description": "Uma escrita vazia sobre um ficheiro com conteúdo é recusada; escreva o conteúdo completo ou aplique um patch.",
+        "why": "Uma passagem de 'limpeza' deixou uma vez index.ts com 0 linhas."
       },
       "evidence-gated-ticking": {
         "title": "Evidência antes de marcar uma tarefa",
-        "description": "Uma tarefa que nomeia arquivos só está concluída quando eles existem e não são stubs (extensões irmãs aceitas).",
-        "why": "Sem isso, 'concluído' é só uma afirmação e a verificação roda contra nada."
+        "description": "Uma tarefa que nomeia ficheiros só está concluída quando estes existem e não são stubs (extensões irmãs aceites).",
+        "why": "Sem isso, 'concluído' é só uma afirmação e a verificação corre contra nada."
       },
       "inventory-retry": {
         "title": "Tentar de novo com o inventário real",
-        "description": "Quando o modelo desiste alegando que o repo está vazio sem estar, tenta uma vez mais com a lista de arquivos.",
-        "why": "Segunda chance barata em vez de um passo falhado."
+        "description": "Quando o modelo desiste alegando que o repo está vazio sem estar, tenta uma vez mais com a lista de ficheiros.",
+        "why": "Segunda oportunidade barata em vez de um passo falhado."
       },
       "synthetic-corrections": {
         "title": "Transformar feedback em tarefas",
-        "description": "Quando todas as tarefas estão marcadas mas review/verify falharam, o feedback vira tarefas de correção concretas.",
-        "why": "Senão o desenvolvedor responde 'já está feito' e nada muda."
+        "description": "Quando todas as tarefas estão marcadas mas review/verify falharam, o feedback transforma-se em tarefas de correção concretas.",
+        "why": "Senão o programador responde 'já está feito' e nada muda."
       },
       "silent-group-closure": {
-        "title": "Fechar grupos silenciosos, manter seus arquivos",
-        "description": "Um grupo cujo modelo para de responder é fechado creditando os arquivos que escreveu e deixando suas tarefas abertas, em vez de falhar a execução.",
-        "why": "Um modelo 9B escreveu cinco módulos, silenciou e toda a execução falhou."
+        "title": "Fechar grupos silenciosos, manter os seus ficheiros",
+        "description": "Um grupo cujo modelo deixa de responder é fechado, creditando os ficheiros que escreveu e deixando as suas tarefas abertas, em vez de falhar a execução.",
+        "why": "Um modelo 9B escreveu cinco módulos, ficou em silêncio e toda a execução falhou."
       },
       "environment-repair": {
         "title": "O host repara o ambiente",
-        "description": "Dependências ou ferramentas de teste ausentes (npm install, ts-jest, @types/jest, módulos de config do Jest) são instaladas pelo host e a verificação roda de novo uma vez.",
-        "why": "O modelo não consegue consertar o ambiente e gasta correções tentando."
+        "description": "Dependências ou ferramentas de teste em falta (npm install, ts-jest, @types/jest, módulos de config do Jest) são instaladas pelo host e a verificação corre de novo uma vez.",
+        "why": "O modelo não consegue reparar o ambiente e gasta correções a tentar."
       },
       "lockfile-repair": {
         "title": "Descartar lockfiles escritos à mão",
@@ -481,9 +481,9 @@
         "why": "Hashes inventados nunca instalam."
       },
       "verify-idle-timeout": {
-        "title": "Parar testes travados",
-        "description": "Um comando de verificação sem saída por 5 minutos é interrompido e reportado como provável travamento (última saída incluída).",
-        "why": "Senão um laço while num teste segura a execução até o limite de 15 minutos."
+        "title": "Parar testes bloqueados",
+        "description": "Um comando de verificação sem saída durante 5 minutos é interrompido e reportado como provável bloqueio (última saída incluída).",
+        "why": "Senão um ciclo while num teste prende a execução até ao limite de 15 minutos."
       },
       "verify-per-group": {
         "title": "Verificar após cada grupo",
@@ -514,23 +514,23 @@
     "unsupported": "Atualize o Core para editar funções personalizadas.",
     "remove": "Remover {{id}}",
     "access": "Acesso ao código",
-    "read": "Somente leitura",
+    "read": "Apenas leitura",
     "write": "Leitura e escrita",
-    "artifacts": "Acesso aos artefatos OpenSpec",
+    "artifacts": "Acesso aos artefactos OpenSpec",
     "none": "Nenhum",
-    "tasks": "Somente caixas de tarefas",
-    "all": "Todos os artefatos da alteração",
+    "tasks": "Apenas caixas de tarefas",
+    "all": "Todos os artefactos da alteração",
     "skill": "Skill do OpenSpec",
     "noSkill": "Nenhuma skill associada",
     "prompt": "Instruções da função",
     "id": "ID da função",
     "add": "Adicionar função",
-    "invalidId": "Use um ID único em minúsculas que comece com uma letra, com até 64 letras, números ou hífens. Os IDs integrados são reservados.",
-    "escalationHint": "Somente uma correção permitida do protocolo pode usar o modelo de escalonamento. Nenhuma tentativa extra é adicionada."
+    "invalidId": "Use um ID único em minúsculas que comece por uma letra, com até 64 letras, números ou hífenes. Os IDs integrados são reservados.",
+    "escalationHint": "Apenas uma correção permitida do protocolo pode usar o modelo de escalonamento. Nenhuma tentativa extra é adicionada."
   },
   "steering": {
     "title": "Instruções de execução",
-    "hint": "Aplicadas no próximo turno compatível do agente; não respondem perguntas nem concedem aprovações.",
+    "hint": "Aplicadas no próximo turno compatível do agente; não respondem a perguntas nem concedem aprovações.",
     "about": "Sobre as instruções de execução",
     "placeholder": "Diga algo ao agente para o próximo passo…",
     "label": "Instruções adicionais",
@@ -540,17 +540,17 @@
     "queuedCount_other": "{{count}} na fila",
     "appliedCount_one": "{{count}} aplicada",
     "appliedCount_other": "{{count}} aplicadas",
-    "accepted": "Recebidas pelo Core; aguardando utilização.",
+    "accepted": "Recebidas pelo Core; a aguardar utilização.",
     "pending": "Na fila para o próximo turno do agente",
     "consumed": "Aplicada pelo agente",
     "failed": "Não foi possível enviar as instruções. Tente novamente para confirmar a mesma mensagem.",
     "unavailable": "Os detalhes dos recibos estão indisponíveis.",
-    "unreported": "Esta versão do Core não informa a utilização.",
+    "unreported": "Esta versão do Core não indica a utilização.",
     "truncated": "São apresentados apenas os recibos recentes e as mensagens pendentes."
   },
   "studioRole": {
-    "title": "Valores padrão do papel do Core",
-    "hint": "Estes valores do arquivo aplicam-se a novos workflows. As configurações explícitas do projeto têm prioridade; as execuções salvas mantêm as configurações fixadas.",
+    "title": "Valores predefinidos do papel do Core",
+    "hint": "Estes valores do ficheiro aplicam-se a novos workflows. As configurações explícitas do projeto têm prioridade; as execuções guardadas mantêm as configurações fixadas.",
     "invalid": "Corrija o cabeçalho YAML no editor antes de alterar os campos do papel.",
     "escalationEffort": "Esforço de raciocínio do modelo superior"
   },
@@ -625,19 +625,19 @@
   "reviewerSuggestion": {
     "label": "Sugestão de família de modelos para o revisor",
     "title": "Execute o revisor com {{provider}}: uma família de modelos diferente encontra erros diferentes",
-    "body": "O desenvolvedor e o revisor usam atualmente o mesmo provedor. É apenas uma sugestão: nada muda a menos que você a aplique.",
+    "body": "O programador e o revisor usam atualmente o mesmo fornecedor. É apenas uma sugestão: nada muda a menos que a aplique.",
     "apply": "Aplicar",
     "dismiss": "Dispensar"
   },
   "triageEngine": {
     "title": "Motor da triagem de specs",
-    "hint": "A triagem lê cada spec nova ou editada e recomenda o loop com que lançá-la. É uma chamada curta e estruturada por spec. Por padrão, usa o provedor principal do projeto com o seu modelo mais barato.",
-    "provider": "Provedor da triagem",
-    "inherit": "Provedor principal",
+    "hint": "A triagem lê cada spec nova ou editada e recomenda o loop com que a lançar. É uma chamada curta e estruturada por spec. Por omissão, usa o fornecedor principal do projeto com o seu modelo mais barato.",
+    "provider": "Fornecedor da triagem",
+    "inherit": "Fornecedor principal",
     "model": "Modelo",
-    "cheapestModel": "Modelo mais barato (padrão)",
-    "loading": "Carregando o motor da triagem…",
-    "loadFailed": "Não foi possível ler o motor da triagem. A triagem continua usando o provedor principal; reabra estas configurações para tentar de novo.",
-    "saveFailed": "O motor da triagem não foi salvo. A escolha anterior é mantida."
+    "cheapestModel": "Modelo mais barato (predefinição)",
+    "loading": "A carregar o motor da triagem…",
+    "loadFailed": "Não foi possível ler o motor da triagem. A triagem continua a usar o fornecedor principal; reabra estas definições para tentar de novo.",
+    "saveFailed": "O motor da triagem não foi guardado. A escolha anterior é mantida."
   }
 }

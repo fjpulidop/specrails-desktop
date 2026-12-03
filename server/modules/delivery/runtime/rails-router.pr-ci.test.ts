@@ -3,6 +3,12 @@
 // the ordinary continuation contract with the delivery's frozen launch choices.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
+// Every repository in these fixtures has a local check (the CI loop refuses one without).
+const checks = vi.hoisted(() => ({ none: false }))
+vi.mock('../../agent-runtime/runtime/agent-runtime-verification-suggestions', async (actual) => ({
+  ...await actual<typeof import('../../agent-runtime/runtime/agent-runtime-verification-suggestions')>(),
+  suggestVerificationCommands: (repositories: Array<{ id: string }>) => checks.none ? [] : repositories.map((repository) => ({ repositoryId: repository.id, command: 'npm', args: ['test'], reason: 'test script' })),
+}))
 import request from 'supertest'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
@@ -77,6 +83,19 @@ describe('POST /rails/:railIndex/pr-ci', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(202)
     expect((launch.mock.calls[0][0] as Record<string, unknown>).ticketIds).toEqual([7])
     expect(getRail(db, 0).ticketIds).toEqual([7])
+  })
+
+  it('refuses a repository with no local check before anything changes, naming it', async () => {
+    checks.none = true
+    try {
+      const id = draft()
+      const res = await request(app()).post('/rails/0/pr-ci').send({ prDeliveryId: id })
+      expect(res.status).toBe(409)
+      expect(res.body).toMatchObject({ error: 'verification_checks_missing' })
+      expect(res.body.detail).toContain('nothing was changed')
+      expect(launch).not.toHaveBeenCalled()
+      expect(lifecycle).not.toHaveBeenCalled()
+    } finally { checks.none = false }
   })
 
   it('answers 403 when the feature flag is off', async () => {

@@ -2,27 +2,27 @@
   "section": {
     "title": "Jira",
     "subtitle": "Sincronize as specs deste projeto com um quadro Jira",
-    "connectCta": "Conectar ao Jira"
+    "connectCta": "Ligar ao Jira"
   },
   "wizard": {
     "step": "Passo {{current}} de {{total}}",
-    "step1Title": "Conecte a sua conta Jira",
+    "step1Title": "Ligue a sua conta Jira",
     "step2Title": "Escolha um projeto Jira",
     "step3Title": "Mapear estados (opcional)",
-    "step4Title": "Revisar e conectar",
+    "step4Title": "Rever e ligar",
     "next": "Seguinte",
     "back": "Voltar",
     "cancel": "Cancelar",
-    "connect": "Conectar",
-    "connecting": "A conectar…",
+    "connect": "Ligar",
+    "connecting": "A ligar…",
     "later": "Fazer mais tarde"
   },
   "creds": {
     "baseUrlLabel": "URL do Jira",
-    "baseUrlPlaceholder": "https://sua-empresa.atlassian.net",
+    "baseUrlPlaceholder": "https://a-sua-empresa.atlassian.net",
     "baseUrlHelp": "O URL do seu site Jira Cloud ou servidor Data Center.",
     "emailLabel": "E-mail da conta",
-    "emailPlaceholder": "voce@empresa.com",
+    "emailPlaceholder": "nome@empresa.com",
     "emailHelp": "Necessário para o Jira Cloud — o e-mail da sua conta Atlassian.",
     "tokenLabel": "Token de API",
     "tokenHelp": "Crie um em id.atlassian.com → Segurança → Tokens de API. É armazenado cifrado nesta máquina e nunca a abandona.",
@@ -104,8 +104,8 @@
   },
   "detail": {
     "saveTitle": "Atualizar ticket do Jira",
-    "saveBody": "Ao salvar, o ticket do Jira {{key}} será atualizado com estas alterações.",
-    "saveConfirm": "Salvar e atualizar Jira",
+    "saveBody": "Ao guardar, o ticket do Jira {{key}} será atualizado com estas alterações.",
+    "saveConfirm": "Guardar e atualizar o Jira",
     "detailsTitle": "Detalhes do Jira",
     "developmentTitle": "Desenvolvimento",
     "dev": {
@@ -119,15 +119,15 @@
   "discard": {
     "moveButton": "Mover para {{status}}",
     "title": "Mover a spec para {{status}}?",
-    "body": "O ticket do Jira {{key}} desta spec será movido para \"{{status}}\" em vez de ser excluído. Adicione um motivo opcional.",
+    "body": "O ticket do Jira {{key}} desta spec será movido para \"{{status}}\" em vez de ser eliminado. Adicione um motivo opcional.",
     "commentLabel": "Motivo (opcional)",
-    "commentPlaceholder": "Por que está movendo esta spec?",
+    "commentPlaceholder": "Porque está a mover esta spec?",
     "confirm": "Mover para {{status}}",
-    "moving": "Movendo…",
+    "moving": "A mover…",
     "movedToast": "{{key}} movido para {{status}}",
     "configLabel": "Ao descartar, mover o ticket para",
-    "configHelp": "Quando você descarta uma spec vinculada ao Jira, o ticket é movido para este status em vez de ser excluído.",
-    "configNone": "Nenhum — excluir normalmente",
+    "configHelp": "Quando descarta uma spec associada ao Jira, o ticket é movido para este estado em vez de ser eliminado.",
+    "configNone": "Nenhum — eliminar normalmente",
     "reviewLabel": "Descartar move para"
   },
   "errors": {

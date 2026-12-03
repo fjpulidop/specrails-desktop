@@ -40,6 +40,7 @@ import { RepositoryHasNoCommitsError, isolatedRepositoryTarget, prepareIsolatedW
 import { IntentHandOffNotReadyError, type IntentHandOffAuthority } from '../../delivery/runtime/flow-worktree-handoff'
 import { getRail } from '../../delivery/runtime/rails-store'
 import { buildFlowSystemPrompt } from '../../missions/runtime/agent-flow-prompt'
+import { shareRunDirectories } from '../../agent-policy'
 import { FAILURE_BRIEFING_REF_KIND } from '../../missions/runtime/agent-failure-briefing'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
 import { isFlowHeldTicket, mutateStore, readStore, type Ticket, type TicketStatus } from '../../specs/runtime/ticket-store'
@@ -48,7 +49,7 @@ import { openAddenda, readSpecAddenda } from '../../specs/runtime/spec-addenda-c
 import { getRails } from '../../delivery/runtime/rails-store'
 import { getActivePrDeliveryByRail } from '../../delivery/runtime/rail-pr-store'
 import {
-  FLOW_SPEC_LOOP_ID, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
+  FLOW_SPEC_LOOP_ID, describeLaunchOrder, launchDependencies, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
   type DerivedChangeText, type IntentRunFailure, type IntentSession, type IntentSpecSnapshot, type IntentTranscriptMessage,
 } from '../domain'
 import type { Clock, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
@@ -221,6 +222,17 @@ export function createFlowTickets(ctx: Pick<ProjectContext, 'project' | 'broadca
       })
       if (updated) announce(store.revision, { type: 'ticket_updated', ticket: updated as never, projectId: ctx.project.id, timestamp: clock.now() })
     },
+    setRepositories(ticketId, repositoryIds) {
+      let updated: Ticket | undefined
+      const store = mutateStore(file(), (s) => {
+        const ticket = s.tickets[String(ticketId)]
+        if (!ticket || JSON.stringify(ticket.repositoryIds ?? []) === JSON.stringify(repositoryIds)) return
+        ticket.repositoryIds = [...repositoryIds]
+        ticket.updated_at = clock.now()
+        updated = ticket
+      })
+      if (updated) announce(store.revision, { type: 'ticket_updated', ticket: updated as never, projectId: ctx.project.id, timestamp: clock.now() })
+    },
     deletePlaceholder(ticketId) {
       let deleted = false
       const store = mutateStore(file(), (s) => {
@@ -367,7 +379,7 @@ export function launchOptionsOf(raw: string | null | undefined): IntentLaunchOpt
   try { const parsed: unknown = raw ? JSON.parse(raw) : null; if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) config = parsed as Record<string, unknown> } catch { /* defaults */ }
   const text = (value: unknown): string | undefined => typeof value === 'string' && value.trim() && value.length <= 200 ? value.trim() : undefined
   const loopId = text(config.loopId), aiEngine = text(config.aiEngine), model = text(config.model), reasoningEffort = text(config.reasoning_effort ?? config.reasoningEffort)
-  return { ...(loopId ? { loopId } : {}), ...(aiEngine ? { aiEngine } : {}), ...(model ? { model } : {}), ...(reasoningEffort ? { reasoningEffort } : {}) }
+  return { ...(loopId ? { loopId } : {}), ...(aiEngine ? { aiEngine } : {}), ...(model ? { model } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), ...(config.verifyInCi === true ? { verifyInCi: true } : {}) }
 }
 
 // ─── Worktree reservation (delivery's single machinery) ───────────────────────
@@ -398,6 +410,22 @@ function excludedFromDiff(file: string, overlay: readonly string[]): boolean {
 
 const STATUS: Record<string, IntentDiffFile['status']> = { A: 'added', M: 'modified', D: 'deleted', R: 'renamed', T: 'modified', C: 'added' }
 
+/** Lines of a new text file (null for a binary, a directory or one over 1 MB). */
+function countTextLines(file: string): number | null {
+  try {
+    const stat = fs.statSync(file)
+    if (!stat.isFile() || stat.size > 1_000_000) return null
+    const content = fs.readFileSync(file)
+    if (content.includes(0)) return null
+    if (content.length === 0) return 0
+    let lines = 0
+    for (const byte of content) if (byte === 10) lines += 1
+    return content[content.length - 1] === 10 ? lines : lines + 1
+  } catch {
+    return null
+  }
+}
+
 export function createFlowWorktrees(
   ctx: Pick<ProjectContext, 'project' | 'db' | 'desktopDb' | 'getTicketSpec'>,
   deps: { git?: GitRunner; providerFor: (conversationId: string) => string; prepare?: typeof prepareIsolatedWorktree } = { providerFor: () => 'claude' },
@@ -425,6 +453,8 @@ export function createFlowWorktrees(
           // The Intent id is the mount id: the worktree path is provably Intent-owned.
           runId: input.flowId,
           ...(input.repositoryId ? { repositoryId: input.repositoryId } : {}),
+          // Every repository of one Intent works on the same branch name.
+          ...(input.branch ? { branch: input.branch } : {}),
         }, { git })
       } catch (error) {
         if (error instanceof RepositoryHasNoCommitsError) throw new IntentConflictError(error.code, error.message)
@@ -484,7 +514,7 @@ export function createFlowWorktrees(
         const allowed = adoptedChange ? [...input.allowedChanges, adoptedChange] : input.allowedChanges
         // The launch adopts the worktree by its branch: commit on it, never on a detached HEAD.
         if (input.branch) await ensureIntentBranch(git, input.worktreePath, input.branch, input.flowId)
-        const commit = await commitWorktreeAndVerify(git, input.worktreePath, `Intent #${input.ticketId}: ${title}`, excludes, input.baseSha ?? undefined, { allowedActiveChanges: allowed })
+        const commit = await commitWorktreeAndVerify(git, input.worktreePath, intentFreezeCommitMessage(input.worktreePath, allowed, input.ticketId, title, input.flowId), excludes, input.baseSha ?? undefined, { allowedActiveChanges: allowed })
         if (!commit.clean) {
           throw new IntentConflictError('flow_freeze_failed', `The Intent worktree could not be committed: ${commit.error ?? commit.dirty.slice(0, 5).join(', ')}`, input.flowId)
         }
@@ -495,6 +525,9 @@ export function createFlowWorktrees(
     },
     exists(worktreePath) {
       return fs.existsSync(path.join(worktreePath, '.git'))
+    },
+    shareRunDirectories(worktreePath, worktreePaths) {
+      shareRunDirectories(worktreePath, worktreePaths)
     },
     async diff(input) {
       const overlay = readOverlayManifest(input.worktreePath)
@@ -524,7 +557,8 @@ export function createFlowWorktrees(
       if (untracked.code === 0) {
         for (const file of untracked.stdout.split('\n').map((line) => line.trim()).filter(Boolean)) {
           if (excludedFromDiff(file, overlay) || files.has(file)) continue
-          files.set(file, { path: file, status: 'untracked', additions: null, deletions: null })
+          // A new file's lines count as additions (text files up to 1 MB; binaries stay unknown).
+          files.set(file, { path: file, status: 'untracked', additions: countTextLines(path.join(input.worktreePath, file)), deletions: 0 })
         }
       }
       const list = [...files.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
@@ -639,7 +673,7 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
       },
     },
     rails: {
-      async launch({ flowId, conversationId, ticketId, railIndex, options, repositoryId }) {
+      async launch({ flowId, conversationId, ticketId, railIndex, options, repositoryId, repositoryIds }) {
         const rail = getRail(ctx.db, railIndex)
         if (rail.ticketIds.length > 0 && !(rail.ticketIds.length === 1 && rail.ticketIds[0] === ticketId)) {
           throw new IntentConflictError('rail_not_empty', `Rail ${railIndex} already carries other specs; pick a free rail`, flowId)
@@ -659,10 +693,11 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           // Never fall back to the rail's default loop: Intent hands off to Intent -> Spec unless told otherwise.
           loopId: options.loopId ?? FLOW_SPEC_LOOP_ID,
           // An Intent session in a non-primary repository launches exactly that repository.
-          ...(repositoryId ? { repositoryIds: [repositoryId] } : {}),
+          ...(repositoryIds && repositoryIds.length > 1 ? { repositoryIds } : repositoryId ? { repositoryIds: [repositoryId] } : {}),
           ...(options.aiEngine ? { aiEngine: options.aiEngine } : {}),
           ...(options.model ? { model: options.model } : {}),
           ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
+          ...(options.verifyInCi ? { verifyInCi: true } : {}),
         })
         if (!launched.ok) {
           const reason = internalApiError(launched)
@@ -702,9 +737,9 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           return null
         }
       },
-      returnWorktree({ deliveryId, worktreePath, detail, commit }) {
+      returnWorktree({ deliveryId, worktreePath, companionWorktreePaths, detail, commit }) {
         try {
-          const closed = returnFlowWorktree(ctx.db, { deliveryId, worktreePath, detail }, commit)
+          const closed = returnFlowWorktree(ctx.db, { deliveryId, worktreePath, ...(companionWorktreePaths?.length ? { companionWorktreePaths } : {}), detail }, commit)
           announceReturnedDelivery(ctx.project.id, closed, (message) => ctx.broadcast(message))
         } catch (error) {
           if (error instanceof IntentReturnRejectedError) throw new IntentConflictError(error.code, error.message)
@@ -753,12 +788,20 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
               ? { kind: 'local' as const, prUrl: null, prNumber: null, merged: true, draft: false, baseBranch: row.base_branch, sha: row.delivery_sha ?? session.headSha }
               : null
           : null
+        const names = new Map(getProjectRepositories(ctx.project as Parameters<typeof getProjectRepositories>[0]).map((repository) => [repository.id, repository.name]))
+        const deliveredRepositories = (rows: typeof children, flow: IntentSession) => rows.map((child) => ({
+          repositoryId: child.repository_id, name: names.get(child.repository_id ?? '') ?? child.repository_id,
+          prUrl: child.pr_url ?? null, prNumber: child.pr_number ?? null, decision: child.decision,
+          dependsOn: launchDependencies(flow.launchOrder, child.repository_id ?? '').map((id) => names.get(id) ?? id),
+        }))
         const content = {
           kind: 'flow-delivered', flowId, deliveryId, ticketId,
           specTitle: ticket?.title ?? null,
           branch: session.branch,
           integration,
           prUrl, prNumber: prRow?.pr_number ?? null,
+          // A multi-repository Intent: one pull request per repository, in their merge order.
+          ...(children.length > 1 ? { repositories: deliveredRepositories(children, session) } : {}),
           // Intent → Spec archives the change before it delivers (its `archive` step).
           changeName, changeArchived: Boolean(changeName),
           specRewrite: settlement.specRewrite, jiraCreate: settlement.jiraCreate, jiraKey,
@@ -838,6 +881,7 @@ function handOffContext(session: IntentSession, summarize?: (session: IntentSess
 export function createFlowHandOffAuthority(
   repository: IntentRepository, clock: Clock = systemClock, onChanged?: (session: IntentSession) => void,
   summarize?: (session: IntentSession) => string | IntentHandOffContext,
+  primaryRepositoryId?: () => string | null,
 ): IntentHandOffAuthority {
   return {
     resolve(flowId) {
@@ -849,7 +893,15 @@ export function createFlowHandOffAuthority(
         flowId,
         ticketId: session.ticketId,
         conversationId: session.conversationId,
-        ...(session.repositoryId ? { repositoryId: session.repositoryId } : {}),
+        // A multi-repository Intent names its own repository even when it is the primary (the launch is a group).
+        ...(session.repositoryId ? { repositoryId: session.repositoryId } : session.companions?.length && primaryRepositoryId?.() ? { repositoryId: primaryRepositoryId()! } : {}),
+        ...(session.companions?.length ? {
+          companions: session.companions.map((companion) => {
+            if (!companion.headSha) throw new IntentHandOffNotReadyError('A repository of this Intent was not frozen; hand off again')
+            return { repositoryId: companion.repositoryId, branch: companion.branch, worktreePath: companion.worktreePath, headSha: companion.headSha, baseSha: companion.baseSha }
+          }),
+        } : {}),
+        ...(session.launchOrder?.length ? { launchOrder: session.launchOrder } : {}),
         branch: session.branch,
         worktreePath: session.worktreePath,
         headSha: session.headSha,
@@ -886,9 +938,15 @@ export function createFlowHandOffAuthority(
 }
 
 /** The turn of an active Intent with a session (null otherwise). */
-function toFlowTurn(session: IntentSession | null): IntentTurn | null {
+function toFlowTurn(session: IntentSession | null, service?: Partial<Pick<IntentService, 'worktreesOf'>> | null): IntentTurn | null {
   if (!session || session.state !== 'active' || session.step !== null || !session.worktreePath || !session.coreSessionId) return null
+  const worktrees = service?.worktreesOf?.(session) ?? []
+  const names = new Map(worktrees.map((worktree) => [worktree.repositoryId, worktree.name]))
   return {
+    ...(worktrees.length ? {
+      worktrees: worktrees.map((worktree) => ({ name: worktree.name, path: worktree.path })),
+      launchOrder: describeLaunchOrder(session.launchOrder, worktrees.map((worktree) => worktree.repositoryId), (id) => names.get(id) ?? id),
+    } : {}),
     flowId: session.id,
     cwd: session.worktreePath,
     branch: session.branch,
@@ -905,7 +963,7 @@ function toFlowTurn(session: IntentSession | null): IntentTurn | null {
  */
 export function createFlowTurnContext(deps: {
   conversationProject: (conversationId: string) => string | null
-  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession'>> | null
+  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession' | 'worktreesOf'>> | null
   /** Core capability gate (flowSessions + deriveChange); absent ⇒ never offerable. */
   availability?: () => Promise<{ available: boolean }>
 }): IntentTurnContext {
@@ -922,13 +980,14 @@ export function createFlowTurnContext(deps: {
     forConversation(conversationId) {
       const projectId = deps.conversationProject(conversationId)
       if (!projectId) return null
-      return toFlowTurn(deps.flowServiceFor(projectId)?.getByConversation(conversationId) ?? null)
+      const service = deps.flowServiceFor(projectId)
+      return toFlowTurn(service?.getByConversation(conversationId) ?? null, service)
     },
     async renewSession(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)
       const service = projectId ? deps.flowServiceFor(projectId) : null
       if (!service?.renewSession) return null
-      return toFlowTurn(await service.renewSession(flowId))
+      return toFlowTurn(await service.renewSession(flowId), service)
     },
     async briefingDelivered(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)
@@ -1147,4 +1206,18 @@ export async function ensureIntentBranch(git: GitRunner, worktreePath: string, b
   if (moved.code !== 0) refuse(`The Intent branch ${branch} moved while it was being reattached; hand off again`)
   const attached = await git.run(['symbolic-ref', 'HEAD', `refs/heads/${branch}`], worktreePath)
   if (attached.code !== 0) refuse(`HEAD could not be reattached to ${branch}; check out ${branch} and hand off again`)
+}
+
+const ONE_LINE = /[\p{Cc}\p{Zl}\p{Zp}]+/gu
+
+/**
+ * The Hand off commit: named after the Intent's own OpenSpec change in this
+ * worktree (what was built), not the spec's placeholder title, which is the
+ * start of the person's first message. The spec stays in the body.
+ */
+export function intentFreezeCommitMessage(worktreePath: string, changes: readonly string[], ticketId: number, title: string, flowId: string): string {
+  const change = changes.find((name) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && fs.existsSync(path.join(worktreePath, 'openspec', 'changes', name)))
+  const spec = title.replace(ONE_LINE, ' ').trim().slice(0, 300)
+  const subject = change ? `feat: ${change.replace(/[-_.]+/g, ' ')}`.slice(0, 72) : `Intent #${ticketId}: ${spec}`.slice(0, 72)
+  return `${subject}\n\nIntent: ${flowId.replace(ONE_LINE, ' ')}\nSpec #${ticketId}: ${spec}`
 }

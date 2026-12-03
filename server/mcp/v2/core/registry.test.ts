@@ -67,6 +67,8 @@ afterAll(async () => { await client.close() })
 beforeEach(() => {
   Object.assign(control, { version: 'v1aaaa', cost: { forecastUsd: [0.1, 0.3], runs: 1 }, merged: 0, spent: 0 })
   harness.ctx.sessionState = { activeProjectId: null, sessionKey: 'session-a' } as never
+  // The language a client last chose outlives its session: each test starts from none.
+  try { harness.ctx.desktopDb?.prepare("DELETE FROM desktop_settings WHERE key = 'mcp_last_lang'").run() } catch { /* no settings table */ }
   harness.broadcasts.length = 0
   legacyCalls.length = 0
 })

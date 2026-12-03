@@ -20,6 +20,11 @@ export interface IntentTurn {
   /** Back to Intent: the review the agent must see on this turn (rides the user
    * turn, never the byte-stable system prompt). Absent once delivered. */
   briefing?: string
+  /** A solution across several repositories: every worktree the agent may work
+   * in (the cwd's first), all on the same branch. Absent ⇒ only `cwd`. */
+  worktrees?: Array<{ name: string; path: string }>
+  /** The order the repositories' pull requests can merge in, as text (`A → B & C`). */
+  launchOrder?: string
 }
 
 export interface IntentTurnContext {

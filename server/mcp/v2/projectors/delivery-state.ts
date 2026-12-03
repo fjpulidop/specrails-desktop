@@ -92,10 +92,15 @@ export function projectDeliveryState(ref: Ref, facts: DeliveryStateFacts): Decis
     deliversByPr: facts.accept === 'create-pr',
   }, facts.since ?? null)
   const busy = snap.operation !== null
-  const offers = busy ? [] : [...projected.offers, ...deliveryExtraOffers(ref, facts)]
+  // A repository group whose every repository already has its pull request: the
+  // group row carries no URL of its own, yet creating or merging locally is over.
+  const prsOpen = !snap.prUrl && Boolean(snap.repositoryDeliveries?.length) && snap.repositoryDeliveries!.every((repository) => repository.prUrl)
+  const done = prsOpen ? new Set(['decide.create_pr', 'decide.merge_local']) : null
+  const offers = busy ? [] : [...projected.offers, ...deliveryExtraOffers(ref, facts)].filter((offer) => !done?.has(offer.id))
+  const projectedRecommended = projected.recommended && !done?.has(projected.recommended) ? projected.recommended : undefined
   // The chain's own rule before it pauses on an integration conflict: bring the base in first.
   const recommended = busy ? undefined
-    : projected.recommended ?? (offers.some((offer) => offer.id === 'decide.refresh_on_base') ? 'decide.refresh_on_base' : undefined)
+    : projectedRecommended ?? (offers.some((offer) => offer.id === 'decide.refresh_on_base') ? 'decide.refresh_on_base' : undefined)
   const stash = snap.localStash
   return {
     status: statusFromDelivery(snap.decision),

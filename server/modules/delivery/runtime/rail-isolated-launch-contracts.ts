@@ -181,6 +181,8 @@ export interface AllocatedRun {
    *  PR branch or a pre-existing/resumable local branch. */
   branchOwnership: IsolatedBranchOwnership
   worktreeOwnership: IsolatedWorktreeOwnership
+  /** A multi-repository Intent's other repository: the OpenSpec change it froze stays active in its PR. */
+  keepsIntentChanges?: boolean
   /** Historical reconstruction cannot grant new automatic cleanup authority. */
   automaticRelease?: false
 }

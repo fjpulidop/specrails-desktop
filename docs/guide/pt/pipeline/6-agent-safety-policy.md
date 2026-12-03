@@ -1,38 +1,38 @@
 # Política de segurança dos agentes {#agent-safety-policy}
 
-Os agentes de rails, loops e missões trabalham sem perguntar a você antes de cada comando. Isso os deixa rápidos, mas algumas ações são arriscadas demais para ficar a cargo do agente. O Specrails verifica cada chamada de ferramenta de um agente **Claude** contra uma lista curta de proibições, antes da execução, e bloqueia as que estão na lista.
+Os agentes de rails, loops e missões trabalham sem lhe perguntar nada antes de cada comando. Isso torna-os rápidos, mas algumas ações são demasiado arriscadas para ficarem a cargo do agente. O Specrails verifica cada chamada de ferramenta de um agente **Claude** contra uma lista curta de proibições, antes da execução, e bloqueia as que constam da lista.
 
-## O que é bloqueado e por quê
+## O que é bloqueado e porquê
 
-| Bloqueado | Por quê |
+| Bloqueado | Porquê |
 |---|---|
-| **Push forçado** (`--force`, `--force-with-lease`, `+branch`, `--mirror`) | Reescreve o histórico compartilhado. |
-| **Push para a branch de integração** (branch padrão do projeto, `main` ou `master`) | O trabalho só chega lá por um pull request que uma pessoa faz merge. |
-| **Exclusão de uma branch remota** | As branches são limpas com a entrega, não pelo agente. |
-| **`git reset --hard` fora da branch do run** | Permitido na branch do run, dentro do run; em qualquer outro lugar pode destruir o trabalho de alguém. |
-| **Exclusão de branches** protegidas, da própria do run ou fora do run | Pelo mesmo motivo. |
-| **Merge de um pull request** (`gh pr merge`) | Quem decide o que entra é você. |
-| **Exclusões recursivas fora do run** (`rm -rf`, `rimraf`, `find -delete`, `git clean -f`) | Só o worktree do run e pastas temporárias podem ser esvaziados. Uma exclusão cujo alvo não dá para saber (`rm -rf "$DIR"`, `xargs rm -rf`) também é bloqueada. |
-| **Ler ou escrever credenciais**: `~/.ssh`, `~/.aws`, `~/.gnupg`, chaveiros e o cofre de segredos do Specrails | Agentes nunca precisam das suas chaves. |
-| **Alterar os arquivos da própria política** | Para que um agente não possa desativá-la. |
+| **Push forçado** (`--force`, `--force-with-lease`, `+branch`, `--mirror`) | Reescreve o histórico partilhado. |
+| **Push para o branch de integração** (branch predefinido do projeto, `main` ou `master`) | O trabalho só chega lá através de um pull request a que uma pessoa faz merge. |
+| **Eliminação de um branch remoto** | Os branches são limpos com a entrega, não pelo agente. |
+| **`git reset --hard` fora do branch do run** | Permitido no branch do run, dentro do run; em qualquer outro lado pode destruir o trabalho de alguém. |
+| **Eliminação de branches** protegidos, do próprio run ou fora do run | Pelo mesmo motivo. |
+| **Merge de um pull request** (`gh pr merge`) | Quem decide o que entra é o utilizador. |
+| **Eliminações recursivas fora do run** (`rm -rf`, `rimraf`, `find -delete`, `git clean -f`) | Só o worktree do run e as pastas temporárias podem ser esvaziados. Uma eliminação cujo alvo não é possível determinar (`rm -rf "$DIR"`, `xargs rm -rf`) também é bloqueada. |
+| **Ler ou escrever credenciais**: `~/.ssh`, `~/.aws`, `~/.gnupg`, porta-chaves e o cofre de segredos do Specrails | Os agentes nunca precisam das suas chaves. |
+| **Alterar os ficheiros da própria política** | Para que um agente não a possa desativar. |
 
-Todo o resto funciona como antes.
+Tudo o resto funciona como antes.
 
-## O que você vê
+## O que vê
 
-- O agente recebe o motivo e segue sem essa ação, ou explica do que precisa.
+- O agente recebe o motivo e continua sem essa ação, ou explica de que precisa.
 - O log do run ou a missão mostra uma linha **Bloqueado pela política do Specrails** com a regra e o motivo.
-- A [auditoria de ações dos agentes](3-reviewing-a-delivery.md) registra cada bloqueio (origem `policy-hook`) ao lado da ação tentada.
+- A [auditoria de ações dos agentes](3-reviewing-a-delivery.md) regista cada bloqueio (origem `policy-hook`) ao lado da ação tentada.
 
 ## Onde se aplica
 
-- Rails isolados, loops e sessões de Intent (cada um no próprio worktree) e missões.
-- **Só Claude.** O Codex não tem um equivalente que o Specrails possa instalar sem alterar a sua própria configuração do Codex; nos runs do Codex, o Specrails continua verificando a branch e a entrega depois de cada turno.
-- Runs que trabalham direto na pasta do seu projeto (sem isolamento) não estão cobertos: o Specrails nunca escreve na sua própria cópia.
+- Rails isolados, loops e sessões de Intent (cada um no seu próprio worktree) e missões.
+- **Só Claude.** O Codex não tem um equivalente que o Specrails possa instalar sem alterar a sua própria configuração do Codex; nos runs do Codex, o Specrails continua a verificar o branch e a entrega depois de cada turno.
+- Os runs que trabalham diretamente na pasta do seu projeto (sem isolamento) não estão abrangidos: o Specrails nunca escreve na sua própria cópia.
 - macOS e Linux. No Windows a política ainda não é instalada.
 
 ## Bom saber
 
-- É um guarda-corpo, não uma sandbox. Barra os comandos destrutivos comuns; não torna seguro um agente hostil.
-- Se a própria verificação falhar, a chamada segue, a menos que pareça algo da lista: aí é bloqueada. Uma verificação quebrada nunca para todos os agentes.
-- Para desativá-la numa emergência, inicie o Specrails com `SPECRAILS_AGENT_POLICY_HOOK=false`.
+- É uma proteção, não uma sandbox. Trava os comandos destrutivos comuns; não torna seguro um agente hostil.
+- Se a própria verificação falhar, a chamada prossegue, a menos que pareça algo da lista: nesse caso é bloqueada. Uma verificação avariada nunca para todos os agentes.
+- Para a desativar numa emergência, inicie o Specrails com `SPECRAILS_AGENT_POLICY_HOOK=false`.

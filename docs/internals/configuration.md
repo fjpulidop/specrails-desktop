@@ -53,6 +53,7 @@ The Global Settings page is organised into the sections below (it also surfaces 
 | **OS Notifications** | Desktop notification preferences for long-running jobs and budget events. | — |
 | **Outbound Webhooks** | HTTP webhooks fired on `job.completed`, `job.failed`, `job.canceled`, `daily_budget_exceeded`, and `desktop_daily_budget_exceeded`. | webhooks table (a hook created without an explicit events list defaults to `["job.completed","job.failed","job.canceled"]`) |
 | **Code section** | Plain-language file-summary language (`en` / `es`) and the monthly summary budget cap. | `summary_language` = `en`, `summary_monthly_budget_usd` = `5.00` |
+| **Mission agent** (AI providers) | The person's own instructions for the mission agent, appended after the operator core on every turn (≤ 8,000 characters); whether agents may find and clone public GitHub repositories of other owners (enforced server-side on every agent clone, [repository-access](../../server/modules/repository-access/README.md)); the folder agent-proposed clones go to. | `mission_agent_instructions` (unset), `agent_public_github_repos` = `false`, `agent_clone_root` (unset = `<home>/repos`) |
 | **Terminal Panel** | App-wide defaults for the integrated terminal (font, render mode, copy-on-select, shell integration, image rendering, long-command threshold). | `terminal.*` keys |
 
 > There is **no** global provider-model setting. The default is the adapter

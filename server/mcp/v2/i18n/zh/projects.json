@@ -6,7 +6,8 @@
   "summary.is_default": "；会话默认项目",
   "summary.selected": "{{name}} 现在是此会话的默认项目。",
   "summary.cleared": "此会话现在没有默认项目。",
-  "summary.added": "{{name}} 已注册为 {{slug}}；其工作区正在后台组装。请查看 specrails_projects(install_status)。",
+  "summary.added": "{{name}} 已注册为 {{slug}}，可以直接使用：任务、Intent 和规格现在就能用（Specrails 会在你的仓库之外自动准备自己的工作区）。provision 是可选的：它会添加适合这套代码的代理（AI，需付费）。",
+  "summary.added_shared": "{{projects}} 也在使用这些仓库：每个项目都有自己的规格、运行和 worktree，所以不会冲突，但两边的工作改的是同一份代码。",
   "summary.cloned": "已克隆到 {{path}}。",
   "summary.cloned_added": "已克隆到 {{path}} 并注册为 {{slug}}。",
   "summary.provisioning": "已为 {{name}}（{{providers}}）开始设置。调用 specrails_wait(until, refs) 或 install_status。",
@@ -44,5 +45,12 @@
   "choice.install_status": "显示安装进度；不做更改。",
   "choice.abort_install": "停止正在进行的安装。",
   "choice.provision": "在项目中安装 Specrails 的代理。",
-  "choice.assemble": "重新组装多仓库工作区。"
+  "choice.assemble": "重新组装多仓库工作区。",
+  "summary.github_search_own": "你的账户和组织的 {{count}} 个 GitHub 仓库。",
+  "summary.github_search_all": "{{count}} 个 GitHub 仓库。",
+  "error.no_query": "github_search 需要 options.query。",
+  "error.github_unavailable": "这台电脑未安装 GitHub CLI 或未登录 (gh auth login)。",
+  "summary.repository_created": "已在 {{path}} 创建新仓库。",
+  "summary.repository_created_added": "已在 {{path}} 创建新仓库并添加为 project:{{slug}}。",
+  "error.no_new_destination": "create_repository 需要 path、options.destination 或 name（此时创建在克隆文件夹中）。"
 }

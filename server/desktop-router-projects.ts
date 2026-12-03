@@ -8,6 +8,8 @@
  * paths) and deterministic slug allocation.
  */
 import type { Router } from 'express'
+import { createEmptyGitRepository } from './local-repository'
+import { isPathSafe } from './util/path-safety'
 import { randomUUID } from 'crypto'
 import path from 'path'
 import fs from 'fs'
@@ -52,31 +54,6 @@ function allocateSlug(name: string, existing: ReadonlySet<string>): string {
 // is matched against forward-slash-normalized, lowercased paths; on Windows it
 // was a complete no-op (no path matches `/etc`), so add a Windows deny-list and
 // fold case (Windows FS is case-insensitive).
-const DENIED_PATH_PREFIXES = [
-  '/etc', '/usr', '/bin', '/sbin', '/lib', '/lib64',
-  '/sys', '/proc', '/dev', '/boot', '/run',
-]
-// Windows: deny the Windows dir, Program Files variants, and any bare drive root.
-const DENIED_WINDOWS_PREFIXES = [
-  'c:/windows', 'c:/program files', 'c:/program files (x86)', 'c:/programdata',
-]
-
-function isPathSafe(resolvedPath: string): boolean {
-  const slashed = resolvedPath.replace(/\\/g, '/')
-  const normalized = slashed.endsWith('/') ? slashed : slashed + '/'
-  if (process.platform === 'win32') {
-    const lower = normalized.toLowerCase()
-    // Bare drive root (C:/) is never a valid project location.
-    if (/^[a-z]:\/$/.test(lower)) return false
-    return !DENIED_WINDOWS_PREFIXES.some(
-      (prefix) => lower.startsWith(prefix + '/') || lower === prefix + '/'
-    )
-  }
-  return !DENIED_PATH_PREFIXES.some(
-    (prefix) => normalized.startsWith(prefix + '/') || normalized === prefix + '/'
-  )
-}
-
 function deriveProjectName(projectPath: string): string {
   return path.basename(projectPath)
 }
@@ -201,6 +178,16 @@ export function registerProjectRoutes(router: Router, deps: {
       if (err instanceof RepositoryValidationError) res.status(err.status).json({ error: err.message, code: err.code })
       else res.status(500).json({ error: 'Could not clone repository' })
     } finally { res.off('close', abort) }
+  })
+
+  // POST /api/repositories/create — a brand-new local Git repository (main, README, first commit), not registered.
+  router.post('/repositories/create', async (req, res) => {
+    try {
+      res.status(201).json({ path: await createEmptyGitRepository(req.body ?? {}) })
+    } catch (err) {
+      if (err instanceof RepositoryValidationError) res.status(err.status).json({ error: err.message, code: err.code })
+      else res.status(500).json({ error: 'Could not create the repository' })
+    }
   })
 
   router.post('/projects', async (req, res) => {
@@ -372,11 +359,11 @@ export function registerProjectRoutes(router: Router, deps: {
       res.status(201).json({ project: ctx.project, has_specrails: specrailsInstalled })
     } catch (err) {
       const message = (err as Error).message ?? ''
-      // SQLite UNIQUE constraint violation means path or slug already registered
+      // SQLite UNIQUE constraint violation: the slug is taken (several projects may share a path)
       if (err instanceof RepositoryValidationError) {
         res.status(err.status).json({ error: err.message, code: err.code, details: err.details })
       } else if (message.includes('UNIQUE')) {
-        res.status(409).json({ error: 'A project with this path is already registered' })
+        res.status(409).json({ error: 'A project with this name is already registered' })
       } else {
         console.error('[desktop] add project error:', err)
         res.status(500).json({ error: 'Failed to register project' })

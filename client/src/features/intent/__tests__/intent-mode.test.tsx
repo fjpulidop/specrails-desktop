@@ -906,6 +906,31 @@ describe('IntentExploreAction (intent card Explore path)', () => {
     expect(calls.find((c) => c.url.endsWith('/api/projects/p1/flow') && c.method === 'POST')!.body).toEqual({ conversationId: 'c1', idea: 'Dashboards are noisy', title: 'Calm dashboard', intent })
   })
 
+  it('shows the card in the person\'s language and starts the Intent with its English copy', async () => {
+    current = null
+    const spanish = { ...intent, problem: 'Los paneles tienen demasiado ruido', outcome: 'Un panel tranquilo' }
+    render(<Providers><IntentExploreAction projectId="p1" conversationId="c1" intent={spanish} title="Panel tranquilo" english={{ title: 'Calm dashboard', intent }} disabled={false} /></Providers>)
+    fireEvent.click(await screen.findByTestId('intent-explore-action'))
+    expect(screen.getByTestId('flow-entry-idea')).toHaveTextContent('Los paneles tienen demasiado ruido')
+    await waitFor(() => expect(screen.getByTestId('flow-entry-start')).toBeEnabled())
+    await act(async () => { fireEvent.click(screen.getByTestId('flow-entry-start')) })
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/projects/p1/flow') && c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.url.endsWith('/api/projects/p1/flow') && c.method === 'POST')!.body).toEqual({ conversationId: 'c1', idea: 'Dashboards are noisy', title: 'Calm dashboard', intent })
+  })
+
+  it('without a project, offers to have the agent set the workspace up instead of a dead end', async () => {
+    current = null
+    const onPrepareWorkspace = vi.fn()
+    render(<Providers><IntentExploreAction projectId={null} conversationId="c1" intent={intent} disabled={false} onPrepareWorkspace={onPrepareWorkspace} /></Providers>)
+    fireEvent.click(await screen.findByTestId('intent-explore-action'))
+    expect(screen.getByTestId('flow-entry-blocked')).toHaveTextContent('Pin this mission to a project to use Intent.')
+    expect(screen.getByTestId('flow-entry-start')).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent to set up the project' }))
+    expect(onPrepareWorkspace).toHaveBeenCalledTimes(1)
+    // The entry card folds back: the agent's workspace card comes next.
+    expect(screen.queryByTestId('flow-entry-blocked')).toBeNull()
+  })
+
   it('becomes a status line once the mission is in Intent', async () => {
     current = flow()
     render(<Providers><IntentExploreAction projectId="p1" conversationId="c1" intent={intent} disabled={false} /></Providers>)

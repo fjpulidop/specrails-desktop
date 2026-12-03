@@ -314,14 +314,16 @@ function buildProof(
   settled = false,
   /** The repository this packet speaks for (none: the whole delivery) and display names by id. */
   scope: { repositoryId?: string; repositoryNames?: Record<string, string> } = {},
+  /** The delivered branches measured against their base (wins over the runs' own churn). */
+  measured: MeasuredDeliveryChanges | null = null,
 ): PacketProofItem[] {
   const proof: PacketProofItem[] = []
 
   // ── Tier 1: what Specrails measured itself ────────────────────────────────
-  const testFiles = [...new Set(churn.filter((row) => isTestFilePath(row.file_path)).map(churnIdentity))]
-  const totalFiles = new Set(churn.map(churnIdentity)).size
-  const added = churn.reduce((sum, row) => sum + (row.added_lines || 0), 0)
-  const removed = churn.reduce((sum, row) => sum + (row.removed_lines || 0), 0)
+  const testFiles = measured ? measured.testFiles : [...new Set(churn.filter((row) => isTestFilePath(row.file_path)).map(churnIdentity))]
+  const totalFiles = measured ? measured.files : new Set(churn.map(churnIdentity)).size
+  const added = measured ? measured.added : churn.reduce((sum, row) => sum + (row.added_lines || 0), 0)
+  const removed = measured ? measured.removed : churn.reduce((sum, row) => sum + (row.removed_lines || 0), 0)
   if (totalFiles > 0) {
     proof.push({
       tier: 'app-verified',
@@ -435,12 +437,60 @@ function buildProof(
  * reviewer flags, the human-review band, and a code-changed-without-tests
  * observation. Confabulated caution would train the user to ignore the section.
  */
+/**
+ * Dependency installs the host could not complete for these runs (a private
+ * registry's 401, a missing toolchain), from the "Environment: … failed in …"
+ * lines Core writes to the verification output. Without them, checks that need
+ * the dependencies could not run, which the person must know before deciding.
+ */
+export function environmentInstallFailures(db: DbInstance, runIds: readonly string[]): string[] {
+  if (!runIds.length) return []
+  const found = new Set<string>()
+  try {
+    const read = db.prepare("SELECT payload FROM events WHERE job_id = ? AND event_type = 'verification-output' ORDER BY seq")
+    for (const runId of runIds) {
+      for (const row of read.iterate(runId) as Iterable<{ payload: string | null }>) {
+        let text: unknown
+        try { text = (JSON.parse(row.payload ?? '{}') as { text?: unknown }).text } catch { continue }
+        if (typeof text !== 'string' || !text.includes('Environment: ')) continue
+        for (const line of text.split('\n')) {
+          const match = /^Environment: (.+? failed in .+)$/.exec(line.trim())
+          if (match) found.add(match[1]!.slice(0, 300))
+          if (found.size >= 3) return [...found]
+        }
+      }
+    }
+  } catch { /* events table missing (old project): nothing to report */ }
+  return [...found]
+}
+
+/** The Intent → Spec end a run reaches when the person left verification to CI and a check could not run here. */
+const UNVERIFIED_END_NODE = 'done-unverified'
+
+/**
+ * Whether these runs delivered without local verification: the person left it to CI
+ * at Hand off or Relaunch, and a check could not run here (the run's own end says so).
+ */
+export function deliveredWithoutLocalVerification(db: DbInstance, runIds: readonly string[]): boolean {
+  if (!runIds.length) return false
+  try {
+    const read = db.prepare("SELECT 1 FROM events WHERE job_id = ? AND event_type = 'loop_step_end' AND json_extract(payload, '$.nodeId') = ? LIMIT 1")
+    return runIds.some((runId) => read.get(runId, UNVERIFIED_END_NODE) !== undefined)
+  } catch { return false }
+}
+
 function buildWatchOut(
   confidence: DeliveryConfidenceScore | null,
   churn: ChurnRow[],
   variant: PacketVariant,
+  environmentFailures: readonly string[] = [],
+  unverified = false,
 ): PacketProofItem[] {
   const out: PacketProofItem[] = []
+  if (unverified) out.push({ tier: 'app-verified', code: 'watch.verificationLeftToCi' })
+  for (const failure of environmentFailures.slice(0, 2)) {
+    out.push({ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: failure })
+  }
   if (confidence?.overall !== null && confidence?.overall !== undefined) {
     if (confidence.overall >= HUMAN_REVIEW_BAND.min && confidence.overall <= HUMAN_REVIEW_BAND.max) {
       out.push({ tier: 'reviewer-score', code: 'watch.humanReviewRecommended', values: { overall: confidence.overall } })
@@ -537,6 +587,27 @@ export interface ComposeReviewPacketInput {
   flowSettlement?: PacketFlowSettlement | null
   /** Repository display names of a multi-repository delivery, by id (from its frozen manifest). */
   repositoryNames?: Record<string, string>
+  /**
+   * The delivered branches measured with git against their frozen base, every
+   * repository included. An Intent's runs record churn only for what they touched
+   * themselves (the last correction), not what the Intent built before Hand off.
+   */
+  measured?: MeasuredDeliveryChanges | null
+}
+
+/** Files, lines and test files of the delivered branches against their base. */
+export interface MeasuredDeliveryChanges { files: number; added: number; removed: number; testFiles: string[] }
+
+/** Sums per-repository change listings; test files are prefixed with their repository's name when there are several. */
+export function measureDeliveryChanges(listings: ReadonlyArray<{ name: string; files: ReadonlyArray<{ path: string; additions: number | null; deletions: number | null }> }>): MeasuredDeliveryChanges {
+  const several = listings.length > 1
+  const files = listings.flatMap((listing) => listing.files.map((file) => ({ ...file, label: several ? `${listing.name}/${file.path}` : file.path })))
+  return {
+    files: files.length,
+    added: files.reduce((sum, file) => sum + (file.additions ?? 0), 0),
+    removed: files.reduce((sum, file) => sum + (file.deletions ?? 0), 0),
+    testFiles: files.filter((file) => isTestFilePath(file.path)).map((file) => file.label),
+  }
 }
 
 /** The derivation an Intent session -> Spec delivery recorded at settle (first unit that has one). */
@@ -560,7 +631,7 @@ function changeNarrative(evidence: DeliverySettleEvidence | null, ticketId: numb
   return { whatChanged: summary?.whatChanges ?? null, whyChanged: summary?.why ?? null }
 }
 
-export function composeReviewPacket({ db, row, repositoryId = row.repository_id ?? undefined, includeLegacyProvenance = false, flowSettlement = null, repositoryNames }: ComposeReviewPacketInput): ReviewPacket {
+export function composeReviewPacket({ db, row, repositoryId = row.repository_id ?? undefined, includeLegacyProvenance = false, flowSettlement = null, repositoryNames, measured = null }: ComposeReviewPacketInput): ReviewPacket {
   const repository = repositoryId ? { repositoryId, includeLegacy: includeLegacyProvenance } : undefined
   const ticketIds = safeParse<number[]>(row.ticket_ids, [])
   const units = safeParse<DeliverBranchRecord[]>(row.branches, [])
@@ -664,8 +735,8 @@ export function composeReviewPacket({ db, row, repositoryId = row.repository_id 
     failedCount,
     totalCount: units.length > 0 ? new Set(units.map((u) => u.ticketId)).size : ticketIds.length,
     sections,
-    proof: buildProof(units, evidence?.units ?? null, churn, confidence, variant !== 'failed', { ...(repositoryId ? { repositoryId } : {}), ...(repositoryNames ? { repositoryNames } : {}) }),
-    watchOut: buildWatchOut(confidence, churn, variant),
+    proof: buildProof(units, evidence?.units ?? null, churn, confidence, variant !== 'failed', { ...(repositoryId ? { repositoryId } : {}), ...(repositoryNames ? { repositoryNames } : {}) }, measured),
+    watchOut: buildWatchOut(confidence, churn, variant, environmentInstallFailures(db, runIds), deliveredWithoutLocalVerification(db, runIds)),
     confidence,
     whatToLookAt: buildWhatToLookAt(evidence?.units ?? []),
     riskSummary: summarizeReviewBriefs((evidence?.units ?? []).map((unit) => unit.reviewBrief)),

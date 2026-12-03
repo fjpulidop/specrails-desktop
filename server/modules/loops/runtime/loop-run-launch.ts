@@ -144,7 +144,10 @@ export function writeRunHeader(ctx: LoopRunContext, adapter: ProviderAdapter): v
   const { host, req, runId, state } = ctx
   const { logLine, emitRunEvent } = ctx.events
   logLine(`▶ Loop "${req.loopName ?? req.loopId}" started${req.spec?.title ? ` — spec: ${req.spec.title}` : ''}`)
-  if (req.isolation) logLine(`⎇ Isolated worktree: ${req.isolation.worktreePath} (branch ${req.isolation.branch})`)
+  // A run across several repositories works in one worktree per repository: name each.
+  const repositories = req.executionManifest?.repositories ?? []
+  if (repositories.length > 1) for (const repository of repositories) logLine(`⎇ Isolated worktree (${repository.name}): ${repository.worktreePath} (branch ${repository.branch})`)
+  else if (req.isolation) logLine(`⎇ Isolated worktree: ${req.isolation.worktreePath} (branch ${req.isolation.branch})`)
   if (!ctx.continuation) for (const notice of req.launchNotices ?? []) logLine(notice)
   let environmentNotice: string | null = null
   try { environmentNotice = host.executors.environmentNotice?.() ?? null } catch { /* diagnostic only */ }

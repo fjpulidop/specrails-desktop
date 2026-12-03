@@ -1,8 +1,8 @@
 import type { DbInstance } from '../../../db/types'
-import { IntentConflictError, isOpenSpecChangeId, type IntentEffectStatus, type IntentSession, type IntentSettlementEffect, type IntentSettlementKind, type IntentState, type IntentStep } from '../domain'
+import { IntentConflictError, isOpenSpecChangeId, type IntentEffectStatus, type IntentLaunchStep, type IntentRepositoryWorktree, type IntentSession, type IntentSettlementEffect, type IntentSettlementKind, type IntentState, type IntentStep } from '../domain'
 import type { IntentEffectsStore, IntentRepository } from '../ports'
 
-/** `flow_sessions` row (migration 74; `return_briefing` migration 78; `repository_id` migration 80; `closed` migration 81; `spec_origin` migration 82; project database). */
+/** `flow_sessions` row (migration 74; `return_briefing` migration 78; `repository_id` migration 80; `closed` migration 81; `spec_origin` migration 82; `companions`/`launch_order` migration 104; project database). */
 interface IntentSessionRow {
   id: string
   conversation_id: string
@@ -20,6 +20,8 @@ interface IntentSessionRow {
   derived_changes?: string | null
   repository_id?: string | null
   spec_origin?: string | null
+  companions?: string | null
+  launch_order?: string | null
   created_at: string
   updated_at: string
 }
@@ -42,9 +44,36 @@ function toSession(row: IntentSessionRow): IntentSession {
     ...(parseDerivedChanges(row.derived_changes).length ? { derivedChanges: parseDerivedChanges(row.derived_changes) } : {}),
     ...(row.repository_id ? { repositoryId: row.repository_id } : {}),
     ...(row.spec_origin === 'existing' ? { specOrigin: 'existing' as const } : {}),
+    ...(parseCompanions(row.companions).length ? { companions: parseCompanions(row.companions) } : {}),
+    ...(parseLaunchOrder(row.launch_order).length ? { launchOrder: parseLaunchOrder(row.launch_order) } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
+}
+
+const parseJsonArray = (raw: string | null | undefined): unknown[] => {
+  if (!raw) return []
+  try { const value = JSON.parse(raw) as unknown; return Array.isArray(value) ? value : [] } catch { return [] }
+}
+const str = (value: unknown): string | null => typeof value === 'string' && value ? value : null
+
+/** `companions` (migration 104): the other repositories' worktrees; malformed entries read as absent. */
+function parseCompanions(raw: string | null | undefined): IntentRepositoryWorktree[] {
+  return parseJsonArray(raw).flatMap((entry): IntentRepositoryWorktree[] => {
+    const value = entry && typeof entry === 'object' ? entry as Record<string, unknown> : {}
+    const repositoryId = str(value.repositoryId), branch = str(value.branch), worktreePath = str(value.worktreePath)
+    return repositoryId && branch && worktreePath ? [{ repositoryId, branch, worktreePath, baseSha: str(value.baseSha), headSha: str(value.headSha) }] : []
+  })
+}
+
+/** `launch_order` (migration 104). */
+function parseLaunchOrder(raw: string | null | undefined): IntentLaunchStep[] {
+  return parseJsonArray(raw).flatMap((entry): IntentLaunchStep[] => {
+    const value = entry && typeof entry === 'object' ? entry as Record<string, unknown> : {}
+    const repositoryId = str(value.repositoryId)
+    const dependsOn = Array.isArray(value.dependsOn) ? value.dependsOn.filter((id): id is string => typeof id === 'string' && !!id) : []
+    return repositoryId && dependsOn.length ? [{ repositoryId, dependsOn }] : []
+  })
 }
 
 /** `derived_changes` (migration 79): a JSON array of OpenSpec change ids; anything else reads as none. */
@@ -63,7 +92,10 @@ function params(session: IntentSession): unknown[] {
     session.conversationId, session.ticketId, session.state, session.branch, session.worktreePath,
     session.baseSha, session.headSha, session.coreSessionId, session.railIndex, session.deliveryId,
     session.step, session.returnBriefing ?? null, session.derivedChanges?.length ? JSON.stringify(session.derivedChanges) : null, session.repositoryId ?? null,
-    session.specOrigin === 'existing' ? 'existing' : null, session.createdAt, session.updatedAt, session.id,
+    session.specOrigin === 'existing' ? 'existing' : null,
+    session.companions?.length ? JSON.stringify(session.companions) : null,
+    session.launchOrder?.length ? JSON.stringify(session.launchOrder) : null,
+    session.createdAt, session.updatedAt, session.id,
   ]
 }
 
@@ -82,7 +114,7 @@ export function createSqliteFlowRepository(db: DbInstance): IntentRepository {
     insert(session) {
       try {
         db.prepare(`INSERT INTO flow_sessions (conversation_id, ticket_id, state, branch, worktree_path, base_sha, head_sha,
-          core_session_id, rail_index, delivery_id, step, return_briefing, derived_changes, repository_id, spec_origin, created_at, updated_at, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(...params(session))
+          core_session_id, rail_index, delivery_id, step, return_briefing, derived_changes, repository_id, spec_origin, companions, launch_order, created_at, updated_at, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(...params(session))
       } catch (error) {
         if (!isUniqueViolation(error)) throw error
         const open = select(`conversation_id = ? AND state IN ('active','paused')`, session.conversationId)
@@ -91,7 +123,7 @@ export function createSqliteFlowRepository(db: DbInstance): IntentRepository {
     },
     save(session) {
       const result = db.prepare(`UPDATE flow_sessions SET conversation_id = ?, ticket_id = ?, state = ?, branch = ?, worktree_path = ?,
-        base_sha = ?, head_sha = ?, core_session_id = ?, rail_index = ?, delivery_id = ?, step = ?, return_briefing = ?, derived_changes = ?, repository_id = ?, spec_origin = ?, created_at = ?, updated_at = ?
+        base_sha = ?, head_sha = ?, core_session_id = ?, rail_index = ?, delivery_id = ?, step = ?, return_briefing = ?, derived_changes = ?, repository_id = ?, spec_origin = ?, companions = ?, launch_order = ?, created_at = ?, updated_at = ?
         WHERE id = ?`).run(...params(session))
       if (result.changes === 0) throw new Error(`Intent ${session.id} does not exist`)
     },

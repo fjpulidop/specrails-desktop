@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { compileLoopToDefinition } from './loop-definition'
 import { canonicalFactoryLoopId, factoryLoopMode, factoryLoopsForCapabilities, FLOW_SPEC_LOOP_ID, getFactoryLoop, supportsFlowSpec } from './loop-factory'
-import { FLOW_CHANGES_REQUESTED_END, FLOW_CHANGE_ID_MAX, FLOW_CORRECTION_ROUNDS, FLOW_SCOPE_DECISION_END, FLOW_SCOPE_DECISION_REASON, FLOW_SUMMARY_FILE, FLOW_UNREQUESTED_PREFIX, FLOW_SUMMARY_LIMIT_BYTES, flowChangeId, flowChangeIdStem, flowSpecGraph } from './loop-flow-spec-recipe'
+import { FLOW_CHANGES_REQUESTED_END, FLOW_CHANGE_ID_MAX, FLOW_CORRECTION_ROUNDS, FLOW_SCOPE_DECISION_END, FLOW_SCOPE_DECISION_REASON, FLOW_SUMMARY_FILE, FLOW_UNREQUESTED_PREFIX, FLOW_SUMMARY_LIMIT_BYTES, FLOW_UNVERIFIED_END, flowChangeId, flowChangeIdStem, flowSpecGraph } from './loop-flow-spec-recipe'
 import { CORE_NODE_KINDS, validateLoopGraph } from './loop-graph'
 import { builtinLoopDefaults, EDITABLE_BUILTIN_LOOP_IDS } from './builtin-loops'
 import { flowChangeHolder, flowDerivationChangeId, writeFlowSummary } from './loop-executors'
@@ -43,6 +43,38 @@ describe('factory:flow-spec gating', () => {
   it('knows derive-change as a Core node kind', () => {
     expect(CORE_NODE_KINDS).toContain('derive-change')
     expect(validateLoopGraph(flowSpecGraph()).valid).toBe(true)
+  })
+})
+
+describe('flow-spec host blockers', () => {
+  const compile = (constants: Record<string, string> = {}) => compileLoopToDefinition(flowSpecGraph({ hostBlockers: 1 }), { id: FLOW_SPEC_LOOP_ID, title: 'Intent → Spec', constants, provider: 'claude', roles: { reviewer: { access: 'read' } } })
+
+  it('ends a check that cannot run with the action to take when Core reports host blockers', () => {
+    const graph = flowSpecGraph({ hostBlockers: 1 })
+    expect(validateLoopGraph(graph).valid).toBe(true)
+    const definition = compile()
+    expect(definition.nodes.check!.params).toMatchObject({ hostBlockers: true })
+    expect(definition.nodes.check!.ends).toMatchObject({ blocked: 'check-blocked' })
+    expect(definition.nodes['check-blocked']!).toMatchObject({ kind: 'condition', ends: { true: 'review', false: 'host-blocked' } })
+    expect(definition.nodes.verify!.ends).toMatchObject({ blocked: 'host-blocked-archive' })
+    for (const end of ['host-blocked', 'host-blocked-archive']) expect(JSON.stringify(definition.nodes[end])).toContain('. Required action')
+    // Without the capability the definition stays exactly as an older Core expects it.
+    expect(JSON.stringify(flowSpecGraph())).not.toContain('hostBlockers')
+    expect(JSON.stringify(flowSpecGraph())).not.toContain(FLOW_UNVERIFIED_END)
+  })
+
+  it('delivers without local verification only when the person left it to CI and the check could not run', () => {
+    const ci = compile({ VERIFY_IN_CI: '1' })
+    expect(ci.nodes.init!.params).toMatchObject({ set: { verifyInCi: '1' } })
+    expect(compile().nodes.init!.params).toMatchObject({ set: { verifyInCi: '' } })
+    expect(ci.nodes['review-policy']!.ends).toMatchObject({ true: 'archive-gate' })
+    expect(ci.nodes['archive-gate']!).toMatchObject({ kind: 'condition', params: { expr: '$vars.verifyInCi == "1" && exists($outputs.check.blocker)' }, ends: { true: 'archive-unverified', false: 'archive' } })
+    expect(ci.nodes['archive-unverified']!.params).not.toHaveProperty('requiresVerified')
+    expect(ci.nodes['archive-unverified']!.ends).toMatchObject({ next: FLOW_UNVERIFIED_END })
+    expect(ci.nodes[FLOW_UNVERIFIED_END]!.params).toMatchObject({ outcome: 'success', requiresVerified: false })
+    // The verified path keeps requiring verification; only the explicit end opts out.
+    expect(ci.nodes.done!.params).toMatchObject({ outcome: 'success', requiresVerified: true })
+    expect(ci.delivery).toEqual({ requiresVerified: false })
   })
 })
 

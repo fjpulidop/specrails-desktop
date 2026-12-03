@@ -28,7 +28,9 @@
       "existingTitle": "Proyecto existente",
       "existingDescription": "Usa un repositorio local o clona uno desde GitHub.",
       "newTitle": "Proyecto nuevo",
-      "newDescription": "Describe una idea y recibe un repo inicializado con un backlog del Hito 1."
+      "newDescription": "Describe una idea y recibe un repo inicializado con un backlog del Hito 1.",
+      "missionTitle": "Hablarlo en una misión",
+      "missionDescription": "Cuéntale al agente qué quieres conseguir: busca los repositorios que encajan (o crea uno nuevo) y te prepara el proyecto."
     }
   },
   "prerequisites": {

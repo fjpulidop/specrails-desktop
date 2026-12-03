@@ -111,7 +111,8 @@ describe('agent-api', () => {
     const sendQueued = mockFetch({ accepted: true, queued: true })
     expect(await api.sendAgentMessage('c1', 'later', { queueId: 'q-1' })).toEqual({ queued: true })
     const [, init] = sendQueued.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(String(init.body))).toMatchObject({ text: 'later', queueId: 'q-1' })
+    // The app's language rides every turn (the agent writes its intent card in it).
+    expect(JSON.parse(String(init.body))).toMatchObject({ text: 'later', queueId: 'q-1', language: 'en' })
     mockFetch({ accepted: true, queued: true, deliveryMode: 'steer' })
     expect(await api.sendAgentMessage('c1', 'steer', { queueId: 'q-2', attachments: { ids: ['a1'] } })).toEqual({ queued: true, deliveryMode: 'steer' })
     const ab = mockFetch(undefined)
@@ -135,7 +136,7 @@ describe('agent-api', () => {
     vi.stubGlobal('fetch', fallback)
     expect(await api.sendAgentMessage('c1', 'late', { queueId: 'q-10', deliveryMode: 'interrupt' })).toEqual({ queued: true })
     const second = JSON.parse(String((fallback.mock.calls[1] as unknown as [string, RequestInit])[1].body))
-    expect(second).toMatchObject({ text: 'late', queueId: 'q-10' })
+    expect(second).toMatchObject({ text: 'late', queueId: 'q-10', language: 'en' })
     expect(second).not.toHaveProperty('deliveryMode')
   })
 
@@ -180,7 +181,7 @@ describe('agent-api', () => {
     vi.stubGlobal('fetch', fetch)
     await expect(api.sendAgentMessage('c1', 'keep this draft', { queueId: 'stable-input' })).rejects.toThrow(/web page instead of JSON.*draft is kept/)
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch.mock.calls[0]).toEqual([expect.stringContaining('/c1/send'), expect.objectContaining({ body: JSON.stringify({ text: 'keep this draft', queueId: 'stable-input' }) })])
+    expect(fetch.mock.calls[0]).toEqual([expect.stringContaining('/c1/send'), expect.objectContaining({ body: JSON.stringify({ text: 'keep this draft', queueId: 'stable-input', language: 'en' }) })])
   })
 
   it.each([undefined, {}, { accepted: false, queued: false }, { accepted: true }, { accepted: true, queued: 'false' }])('requires an explicit valid admission acknowledgement: %j', async (body) => {

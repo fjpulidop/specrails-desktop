@@ -682,5 +682,31 @@
     "enabled": "Las ejecuciones reciben ahora los archivos .env de este proyecto",
     "disabled": "Las ejecuciones ya no reciben los archivos .env de este proyecto",
     "saveFailed": "No se pudo guardar el ajuste de archivos de entorno"
+  },
+  "missionAgent": {
+    "title": "Agente de misiones",
+    "description": "Cómo trabaja para ti el agente de misiones: tus propias instrucciones, qué repositorios de GitHub puede usar y dónde los clona.",
+    "instructions": {
+      "label": "Tus instrucciones",
+      "hint": "Se añaden tras las reglas integradas en cada turno de misión. Nunca anulan confirmaciones ni permisos.",
+      "placeholder": "Por ejemplo: antes de proponer repositorios, busca en el MCP de nuestra base de conocimiento (kb) qué servicios intervienen.",
+      "count": "{{count}} / {{max}} caracteres"
+    },
+    "publicRepos": {
+      "label": "Repositorios públicos de GitHub",
+      "stateOn": "Activado: los agentes pueden buscar y clonar repositorios públicos de cualquier propietario.",
+      "stateOff": "Desactivado: solo repositorios de tu cuenta y organizaciones de GitHub, o privados.",
+      "enabled": "Los agentes pueden usar repositorios públicos de GitHub",
+      "disabled": "Los agentes solo usan tus repositorios"
+    },
+    "cloneRoot": {
+      "label": "Carpeta para clonar",
+      "hint": "Dónde se clonan los repositorios que propone el agente (puedes cambiar cada destino antes de aprobar). Déjala vacía para usar la predeterminada."
+    },
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "discard": "Descartar",
+    "saved": "Ajustes del agente de misiones guardados",
+    "saveFailed": "No se pudieron guardar los ajustes del agente de misiones"
   }
 }

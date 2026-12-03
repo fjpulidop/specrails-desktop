@@ -28,6 +28,11 @@ export interface RunExecutionManifest {
   artifactRepositoryId: string
   selectedRepositoryIds: string[]
   repositories: RunRepositorySnapshot[]
+  /** Which repositories' pull requests must merge before others (an Intent's
+   * launch order): a merge out of this order is refused unless forced. */
+  launchOrder?: Array<{ repositoryId: string; dependsOn: string[] }>
+  /** Each repository keeps its own OpenSpec change (a multi-repository Intent). */
+  openSpecPerRepository?: boolean
 }
 
 export interface RepositoryDeliverySnapshot {
@@ -105,7 +110,10 @@ export function executionManifestPrompt(manifest?: RunExecutionManifest): string
       repositories: manifest.repositories.map((repo) => ({ repositoryId: repo.repositoryId, name: repo.name, path: repo.worktreePath, branch: repo.branch, base: repo.baseSha })),
     }),
     'This is ONE shared spec and ONE coordinated implementation. Complete and verify every required repository and their shared contracts before reporting success.',
-    'Edit only the listed worktree paths. The original checkouts are not implementation targets. Keep the shared backlog in the project artifact workspace; keep OpenSpec changes in its designated artifact repository.',
+    manifest.openSpecPerRepository
+      ? 'Edit only the listed worktree paths. The original checkouts are not implementation targets. Keep the shared backlog in the project artifact workspace; every repository keeps its own OpenSpec change (its part of the solution), each referencing the same spec.'
+      : 'Edit only the listed worktree paths. The original checkouts are not implementation targets. Keep the shared backlog in the project artifact workspace; keep OpenSpec changes in its designated artifact repository.',
+    ...(manifest.launchOrder?.length ? [`Launch order (a repository's pull request merges only after the ones it depends on): ${JSON.stringify(manifest.launchOrder)}.`] : []),
     'Specrails owns Git delivery: do not merge, push, delete branches or open pull requests yourself.',
   ].join('\n')
 }

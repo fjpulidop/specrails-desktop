@@ -281,10 +281,19 @@ export const GENERATED_ARTIFACT_EXCLUDES = [
   '*.tsbuildinfo', '.DS_Store', '__pycache__/', '*.py[co]', '.pytest_cache/', '.mypy_cache/', '.ruff_cache/',
   '.swiftpm/', '/.build/', '.dart_tool/', '.gradle/', 'node_modules/', '/target/',
 ] as const
+// The framework surface the overlay links into every worktree (Specrails' own commands, skills
+// and agents). Commits already leave the overlay out; untracked it still showed in `git status`,
+// so agents asked whether it would reach the pull request. Ignored only while untracked: a
+// repository that installed Specrails in-repo and tracks these keeps them.
+export const FRAMEWORK_SURFACE_EXCLUDES = [
+  '/.claude/commands/specrails/', '/.claude/skills/sr-*/', '/.claude/agents/sr-*',
+  '/.codex/skills/sr-*/', '/.agents/skills/sr-*/', '/.gemini/commands/specrails/', '/.kimi-code/skills/sr-*/',
+] as const
 const PR_NEVER_STAGE_EXCLUDE_BLOCK = [
   PR_NEVER_STAGE_EXCLUDE_MARKER_BEGIN,
   ...PR_NEVER_STAGE_PATHS,
   OVERLAY_MANIFEST_EXCLUDE,
+  ...FRAMEWORK_SURFACE_EXCLUDES,
   ...GENERATED_ARTIFACT_EXCLUDES,
   PR_NEVER_STAGE_EXCLUDE_MARKER_END,
 ].join('\n')

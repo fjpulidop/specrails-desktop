@@ -9,7 +9,7 @@
       "archived": "Nenhuma missão arquivada",
       "all": "Nenhuma missão"
     },
-    "loading": "Carregando missões…",
+    "loading": "A carregar missões…",
     "loadFailed": "Não foi possível carregar as missões. Tentar novamente"
   },
   "sidebarPin": {
@@ -37,11 +37,11 @@
     "removed": "Projeto removido",
     "expand": "Expandir {{name}}",
     "collapse": "Recolher {{name}}",
-    "settings": "Configurações de {{name}}",
+    "settings": "Definições de {{name}}",
     "assembling": "A preparar o workspace…",
     "assembleFailed": "Falha ao preparar o workspace — clique para tentar novamente",
     "retrySetup": "Repetir configuração",
-    "removeConfirmHint": "Pressione novamente para remover {{project}}"
+    "removeConfirmHint": "Prima novamente para remover {{project}}"
   },
   "arcSidebar": {
     "desktopTitle": "Desktop",
@@ -123,7 +123,7 @@
   "errorBoundary": {
     "title": "Ocorreu um erro",
     "occurredIn": "Ocorreu um erro em <strong>{{name}}</strong>",
-    "description": "Esta visualização parou de funcionar. Tente novamente para recarregá-la; o restante do seu trabalho não é afetado.",
+    "description": "Esta vista deixou de funcionar. Tente novamente para a recarregar; o resto do seu trabalho não é afetado.",
     "details": "Detalhes técnicos"
   },
   "healthWidget": {
@@ -162,7 +162,7 @@
     "turnOff": "Permitir de novo a suspensão",
     "activeHint": "O computador mantém-se ativo. Clique para permitir a suspensão."
   },
-  "skipToContent": "Pular para o conteúdo principal",
+  "skipToContent": "Saltar para o conteúdo principal",
   "places": {
     "routes": {
       "dashboard": "Painel",
@@ -172,7 +172,7 @@
       "agents": "Agentes",
       "code": "Código",
       "integrations": "Integrações",
-      "settings": "Configurações do projeto",
+      "settings": "Definições do projeto",
       "docs": "Documentação",
       "loops": "Loops",
       "plugins": "Plugins"
@@ -192,10 +192,10 @@
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "Essa spec não existe mais e foi ignorada.",
-      "mission": "Essa missão não existe mais e foi ignorada.",
-      "job": "Esse job não existe mais e foi ignorado.",
-      "review": "Esse pacote de revisão não existe mais e foi ignorado."
+      "spec": "Essa spec já não existe e foi ignorada.",
+      "mission": "Essa missão já não existe e foi ignorada.",
+      "job": "Esse job já não existe e foi ignorado.",
+      "review": "Esse pacote de revisão já não existe e foi ignorado."
     }
   }
 }

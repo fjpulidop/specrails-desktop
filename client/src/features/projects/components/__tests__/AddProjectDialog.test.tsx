@@ -305,4 +305,17 @@ describe('AddProjectDialog', () => {
     expect(screen.getByRole('heading', { name: /Add project/i })).toBeInTheDocument()
   })
 
+
+  it('[spec:mission-workspace-plan] offers to talk the project through in a mission', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const onTalkInMission = vi.fn()
+    render(<AddProjectDialog open={true} onClose={onClose} onTalkInMission={onTalkInMission} />)
+    expect(screen.getByTestId('chooser-existing')).toBeInTheDocument()
+    expect(screen.queryByTestId('chooser-new')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Talk it through in a mission/ }))
+    expect(onTalkInMission).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalled()
+  })
+
 })

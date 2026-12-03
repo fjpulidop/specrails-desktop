@@ -159,7 +159,13 @@ export function projectFailure(ref: Ref, facts: FailureFacts, analysis?: { optio
     if (offers.some((offer) => offer.id === id)) continue
     if (remedy === 'open-logs') offers.push({ id, labelKey: 'core.offer.remedy.open-logs', call: runCall(ref, 'get', { view: 'detail', fields: ['logs'] }) })
     else if (remedy === 'copy-env-files') offers.push({ id, labelKey: 'core.offer.remedy.copy-env-files', call: runCall(ref, 'remedy', { choice: 'continue', options: { copyEnvFiles: true } }) })
-    else if (REMEDY_CHOICE[remedy]) offers.push({ id, labelKey: `core.offer.remedy.${remedy}`, call: runCall(ref, 'remedy', { choice: REMEDY_CHOICE[remedy] }) })
+    else if (REMEDY_CHOICE[remedy]) {
+      const call = runCall(ref, 'remedy', { choice: REMEDY_CHOICE[remedy] })
+      // Two remedies that make the same call (Continue and Fix the environment both continue
+      // the run over MCP) are one choice, not two that read different and do the same.
+      if (offers.some((offer) => JSON.stringify(offer.call) === JSON.stringify(call))) continue
+      offers.push({ id, labelKey: `core.offer.remedy.${remedy}`, call })
+    }
   }
   offers.push({ id: 'diagnose', labelKey: 'core.offer.run.diagnose', call: runCall(ref, 'diagnose', { options: { generate: true } }) })
   const pick = options.find((option) => option.recommended && option.risk !== 'high') ?? options.find((option) => option.risk === 'low')

@@ -547,7 +547,9 @@
     "runStoppedNoteNoContinue": "你在交付前停止了此次运行。其工作保留在 worktree 中。",
     "continue": "继续",
     "startOver": "从头开始",
-    "startOverHint": "从基线重新运行；此次尝试的工作保留在旧的 worktree 中。"
+    "startOverHint": "从基线重新运行；此次尝试的工作保留在旧的 worktree 中。",
+    "launchOrderBlocked": "请先合并它依赖的拉取请求",
+    "launchOrderForce": "仍然发布"
   },
   "specDraft": {
     "heading": "规格草稿",
@@ -578,7 +580,7 @@
     "delegateHint": "智能体根据这个 Intent 撰写规格供你审阅,然后由 rail 实现。",
     "delegateReply": "根据这个 intent 撰写规格，我来审阅。",
     "inIntent": "此任务正在其 Intent 分支上探索。请在运行条中继续。",
-    "answerHint": "在聊天中回复即可；智能体会更新这张卡片。",
+    "answerHint": "在这里回答；把所有回答一起发送。",
     "answer": "回答",
     "open": "待定",
     "readingConfirmed": "理解已确认",
@@ -587,7 +589,17 @@
     "more": "还有 {{count}} 项",
     "openCount_one": "{{count}} 个待定",
     "openCount_other": "{{count}} 个待定",
-    "pickDescription": "将此理解作为你的回复发送"
+    "pickDescription": "将此理解作为你的回复发送",
+    "answerHere": "在这里回答",
+    "answerPlaceholder": "你的回答…",
+    "answerKeys": "Enter 保存并跳到下一个 · Shift+Enter 换行 · Esc 关闭",
+    "answered": "已回答",
+    "yourAnswer": "你的回答",
+    "clearAnswers": "清除",
+    "sendAnswers_one": "发送回答",
+    "sendAnswers_other": "发送 {{count}} 个回答",
+    "prepareWorkspaceReply": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。",
+    "needsProject": "探索和委托都需要一个项目。代理会先准备好项目，之后这个 intent 就可以走任一条路径。"
   },
   "problemFrame": {
     "heading": "理解框架",
@@ -1118,6 +1130,7 @@
         "suggested": "由智能体建议",
         "noGit": "此项目没有 Git 仓库。Intent 需要它来创建分支。",
         "target": "在 {{name}} 中运行",
+        "targets": "在 {{names}} 中工作，每个仓库一份副本，使用同一分支",
         "change": "更改",
         "changeLabel": "更改此 Intent 运行的仓库"
       },
@@ -1126,7 +1139,9 @@
         "open": "此任务已有一个 Intent。",
         "missing": "Intent 需要更新版本的 Specrails Core：",
         "unavailable": "Intent 目前不可用。",
-        "goToFlow": "前往该 Intent"
+        "goToFlow": "前往该 Intent",
+        "prepareWorkspace": "请代理准备项目",
+        "prepareWorkspaceHint": "它会提议项目及其仓库；你批准后即可探索。"
       },
       "cancel": "取消",
       "start": "开始探索",
@@ -1254,7 +1269,9 @@
       "costUnknown": "尚无计费成本",
       "line_one": "{{rail}} 会把你更改的 1 个文件变成经过评审的 PR。即使失败，你的工作也不会丢失。",
       "line_other": "{{rail}} 会把你更改的 {{count}} 个文件变成经过评审的 PR。即使失败，你的工作也不会丢失。",
-      "lineNoCount": "{{rail}} 会把你的更改变成经过评审的 PR。即使失败，你的工作也不会丢失。"
+      "lineNoCount": "{{rail}} 会把你的更改变成经过评审的 PR。即使失败，你的工作也不会丢失。",
+      "verifyInCi": "如果此处无法运行某项检查，则把验证交给 CI",
+      "verifyInCiHint": "若本机缺少检查、其工具链或私有仓库的令牌，运行会继续进入评审，PR 会注明未在本地验证。能运行的检查仍然决定结果。"
     },
     "review": {
       "backToFlow": "回到 Intent",
@@ -1407,7 +1424,9 @@
     "next": {
       "openSpec": "打开规格",
       "viewPr": "查看拉取请求"
-    }
+    },
+    "repositoryNoPr": "尚无拉取请求",
+    "repositoryAfter": "在 {{names}} 之后"
   },
   "runStrip": {
     "launching": "正在 {{rail}} 上启动…",
@@ -2065,5 +2084,85 @@
     "again": "重新运行",
     "restarted": "测试正在重新运行。",
     "failed": "无法重新开始测试。"
+  },
+  "workspacePlan": {
+    "heading": "此项工作的工作区",
+    "checking": "正在检查这台电脑上已有的内容…",
+    "unreadable": "无法读取此工作区计划。",
+    "newProject": "新项目",
+    "extendProject": "添加到项目“{{project}}”",
+    "forSpec": "用于规格 #{{id}}",
+    "repositories": "仓库",
+    "destination": "{{name}} 的克隆目标",
+    "action": {
+      "clone": "将克隆到此处：",
+      "existing_clone": "已克隆在 {{path}}",
+      "registered": "已在 Specrails 中：{{path}}",
+      "already_member": "已在此项目中",
+      "local_folder": "这台电脑上的文件夹：{{path}}",
+      "new_repository": "将创建在此处："
+    },
+    "cloning": "正在克隆… {{percent}}%",
+    "blocked": {
+      "destination_exists": "此文件夹已存在且不是此仓库的克隆。请选择其他文件夹。",
+      "folder_missing": "这台电脑上不存在此文件夹。",
+      "invalid_destination": "目标必须是绝对文件夹路径。",
+      "invalid_repository": "这不是此卡片可以克隆的 GitHub 仓库。",
+      "public_repository_blocked": "其他所有者的公开仓库：仅在 设置 ▸ AI 提供商 ▸ 任务代理 ▸ 公开 GitHub 仓库 开启时允许。",
+      "repository_access_unknown": "无法判断此仓库是否公开。请登录 GitHub CLI (gh auth login)，或从“添加项目”自行添加。"
+    },
+    "errors": {
+      "clone_failed": "无法克隆 {{name}}。请检查仓库、网络和这台电脑的 Git 凭据后重试。已完成的克隆会被重复使用。",
+      "clone_destination_exists": "{{name}}：目标文件夹已存在。请选择其他文件夹。",
+      "project_not_found": "此计划扩展的项目已不存在。",
+      "nothing_to_do": "所选仓库都已在此项目中。",
+      "nothing_selected": "请至少选择一个仓库。",
+      "invalid_plan": "代理的计划无效；请让它给出新的计划。",
+      "already_decided": "此计划已经决定。",
+      "public_repository_blocked": "{{name}} 是其他所有者的公开仓库。",
+      "repository_access_unknown": "无法判断 {{name}} 是否公开。",
+      "repository_create_failed": "无法创建 {{name}}。请确认可以写入其文件夹后重试。"
+    },
+    "applying": "正在准备工作区…",
+    "waitForReply": "正在等待代理回复…",
+    "notNow": "暂不",
+    "approveCreate": "创建项目",
+    "approveExtend": "添加到项目",
+    "dismissed": "已忽略工作区计划。",
+    "readyCreated": "工作区就绪：已用 {{repositories}} 创建项目“{{project}}”。",
+    "readyExtended": "工作区就绪：已将 {{repositories}} 添加到“{{project}}”。",
+    "replyCreated": "工作区就绪：已用 {{repositories}} 创建项目“{{project}}”(projectId {{projectId}})。任务已固定到该项目；请继续。",
+    "replyExtended": "工作区就绪：已添加到项目“{{project}}”(projectId {{projectId}})：{{repositories}}。请继续。",
+    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
+    "replySpec": "已添加到规格 #{{id}}。",
+    "creating": "正在创建仓库…",
+    "newRepository": "新仓库"
+  },
+  "workspaceMission": {
+    "opening": "你想实现什么目标？今天的任务是什么？告诉我你的想法，我会找到合适的仓库并为你创建项目。如果你想要一个全新的项目，也尽管说：我会创建它并替你添加到 Specrails。",
+    "startFailed": "无法启动任务"
+  },
+  "missionOpening": {
+    "listening": "我在听",
+    "started": "任务已开始",
+    "title": "今天的任务是什么？",
+    "lead": "告诉我你的想法或想实现的目标。我会找到合适的仓库，并为你准备好项目。",
+    "stepsLabel": "接下来会发生什么",
+    "steps": {
+      "find": {
+        "title": "查找代码",
+        "hint": "在你的 Specrails 项目、GitHub 或你告诉我的地方。"
+      },
+      "repositories": {
+        "title": "准备仓库",
+        "hint": "克隆、复用或从零创建。"
+      },
+      "project": {
+        "title": "开始工作",
+        "hint": "项目在 Specrails 中就绪，我们在这里继续。"
+      }
+    },
+    "newProject": "想要一个全新的项目？尽管说：我会创建它并替你添加到 Specrails。",
+    "prompt": "在下方写下你的想法"
   }
 }

@@ -296,6 +296,14 @@ describe('Back to Intent briefing', () => {
     expect(text).toContain('hand off to Intent → Spec again')
   })
 
+  it('offers leaving verification to CI only when a check could not run here', () => {
+    const failure = (cause: string) => ({ stepId: 'check', cause, statusCode: 'implementation_failed', failureCode: null, statusDetail: null })
+    const blocked = buildReturnBriefing(null, null, failure('Host blocker (setup): demo-web has no check the run can execute. Required action: Add a check'))
+    expect(blocked).toContain('options.verifyInCi')
+    expect(blocked).toContain('Leave verification to CI')
+    expect(buildReturnBriefing(null, null, failure('A verification command failed: exit 1'))).not.toContain('verifyInCi')
+  })
+
   it('explains failing checks, an unknown outcome, and stays bounded', () => {
     expect(buildReturnBriefing({ reason: 'check', summary: null, issues: [], issuesOmitted: 0, score: null, failingChecks: [{ command: 'npm test', exitCode: null }] })).toContain('the host checks still fail')
     expect(buildReturnBriefing(null)).toContain('Ask the person how to proceed')
@@ -438,5 +446,34 @@ describe('Intent state machine — Intent from an existing spec', () => {
     expect(transition(midStart, { type: 'restart', worktreePresent: false, now: LATER }).effects).toEqual([{ kind: 'restoreTicket', ticketId: 12 }])
     // A placeholder Intent keeps deleting its own spec.
     expect(transition(flow(), commands.discard).effects).toContainEqual({ kind: 'deletePlaceholderTicket', ticketId: 7 })
+  })
+})
+
+describe('launch order', () => {
+  it('keeps known repositories, drops empty steps, rejects unknown ids and cycles', async () => {
+    const { normalizeLaunchOrder } = await import('../domain')
+    expect(normalizeLaunchOrder([{ repositoryId: 'b', dependsOn: ['a', 'a'] }, { repositoryId: 'c', dependsOn: [] }], ['a', 'b', 'c'])).toEqual([{ repositoryId: 'b', dependsOn: ['a'] }])
+    expect(() => normalizeLaunchOrder([{ repositoryId: 'x', dependsOn: [] }], ['a'])).toThrow(/not part of this Intent/)
+    expect(() => normalizeLaunchOrder([{ repositoryId: 'a', dependsOn: ['a'] }], ['a'])).toThrow(/itself/)
+    expect(() => normalizeLaunchOrder([{ repositoryId: 'a', dependsOn: ['c'] }, { repositoryId: 'b', dependsOn: ['a'] }, { repositoryId: 'c', dependsOn: ['b'] }], ['a', 'b', 'c'])).toThrow(/cycle/)
+  })
+
+  it('describes the order as waves: A → B & C → D', async () => {
+    const { describeLaunchOrder, launchDependencies } = await import('../domain')
+    const order = [{ repositoryId: 'b', dependsOn: ['a'] }, { repositoryId: 'c', dependsOn: ['a'] }, { repositoryId: 'd', dependsOn: ['b', 'c'] }]
+    expect(describeLaunchOrder(order, ['a', 'b', 'c', 'd'], (id) => id.toUpperCase())).toBe('A → B & C → D')
+    expect(describeLaunchOrder(undefined, ['a', 'b'])).toBe('a & b')
+    expect(launchDependencies(order, 'd')).toEqual(['b', 'c'])
+  })
+
+  it('a companion joins only an open Intent with its own worktree, once', async () => {
+    const { transition } = await import('../domain')
+    const started = transition(null, { type: 'start', flowId: 'f', conversationId: 'c', now: 't0' }).session
+    const worktree = { repositoryId: 'tool', branch: 'feat/1', worktreePath: '/wt/tool', baseSha: null, headSha: null }
+    expect(() => transition(started, { type: 'companion-reserved', worktree, now: 't1' })).toThrow()
+    const active = { ...started, worktreePath: '/wt/api', branch: 'feat/1', step: null }
+    const joined = transition(active, { type: 'companion-reserved', worktree, now: 't1' }).session
+    expect(joined.companions).toEqual([worktree])
+    expect(transition(joined, { type: 'companion-reserved', worktree, now: 't2' }).session).toBe(joined)
   })
 })

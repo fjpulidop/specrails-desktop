@@ -1,4 +1,5 @@
 import { parseIntentDraft, type IntentDraft } from '../../../modules/specs/domain/intent'
+import { parseWorkspacePlan } from '../../../modules/workspace-setup'
 import { transition, IntentTransitionError, type IntentCommand, type IntentSession } from '../../../modules/intent'
 import type { CanonicalStatus } from '../core/status-map'
 import type { DecisionStateInput, HoldDraft, OfferDraft } from '../core/decision-state'
@@ -112,7 +113,7 @@ export function coerceFlowOffer(value: unknown): FlowOffer | null {
 
 // ── Cards ───────────────────────────────────────────────────────────────────
 
-export type CardKind = 'options' | 'intent-draft' | 'rail-launch' | 'flow-offer' | 'pr_decision' | 'pr-ci-offer' | 'usage-limit'
+export type CardKind = 'options' | 'intent-draft' | 'rail-launch' | 'flow-offer' | 'workspace-plan' | 'pr_decision' | 'pr-ci-offer' | 'usage-limit'
   | 'flow-delivered' | 'flow-return-briefing' | 'flow-boundary' | 'run-failure' | 'session-summary'
 
 /** One card of a mission, as the app renders it. `pending` cards wait for the person. */
@@ -237,6 +238,24 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
         at: message.created_at,
       })
     })
+    fences(content, 'workspace-plan').forEach((raw, index) => {
+      const parsed = parseWorkspacePlan(raw)
+      if (!parsed.ok) return
+      const plan = parsed.plan
+      const intent = decided('workspace-plan', index)
+      cards.push({
+        id: cardId(message.id, 'workspace-plan', index), kind: 'workspace-plan', messageId: message.id, pending: !intent,
+        ...(intent ? { decided: intent.status } : { decisions: ['approve', 'dismiss'] }),
+        data: {
+          project: plan.project,
+          repositories: plan.repositories.map((repository, at) => ({ index: at, name: repository.name, ...(repository.url ? { url: repository.url } : {}), ...(repository.path ? { path: repository.path } : {}), ...(repository.create ? { new: true } : {}), ...(repository.why ? { why: repository.why } : {}) })),
+          ...(plan.specId ? { specId: plan.specId } : {}),
+          ...(plan.reason ? { reason: plan.reason } : {}),
+          ...(intent?.config ? { result: pick(intent.config, ['projectId', 'projectName', 'created', 'repositories']) } : {}),
+        },
+        at: message.created_at,
+      })
+    })
   }
   return dedupeSystemCards(cards)
 }
@@ -322,6 +341,11 @@ export function projectMissionState(facts: MissionFacts): DecisionStateInput {
         offers.push({ id: `intent.${short}`, labelKey: 'missions.offer.flow_intent', call: self('card_decide', { cardId: short, decision: 'intent' }) })
         offers.push({ id: `implement.${short}`, labelKey: 'missions.offer.flow_implement', call: self('card_decide', { cardId: short, decision: 'implement' }) })
         offers.push({ id: `dismiss.${short}`, labelKey: 'missions.offer.dismiss_card', call: self('card_decide', { cardId: short, decision: 'dismiss' }) })
+        break
+      case 'workspace-plan':
+        offers.push({ id: `workspace.${short}`, labelKey: 'missions.offer.workspace_approve', call: self('card_decide', { cardId: short, decision: 'approve' }) })
+        offers.push({ id: `dismiss.${short}`, labelKey: 'missions.offer.dismiss_card', call: self('card_decide', { cardId: short, decision: 'dismiss' }) })
+        recommended ??= `workspace.${short}`
         break
       case 'pr-ci-offer':
         offers.push({ id: `ci.${short}`, labelKey: 'missions.offer.ci_start', call: self('card_decide', { cardId: short, decision: 'start' }) })
@@ -418,10 +442,13 @@ export function projectIntentState(session: IntentSession, refs: { intent: Ref; 
   if (legal(session, { type: 'close', now })) offers.push({ id: 'close', labelKey: 'missions.offer.intent_close', call: self('intent_close') })
   if (session.state === 'active' && facts.busy) offers.push({ id: 'interrupt', labelKey: 'missions.offer.intent_interrupt', call: { tool: TOOL, args: { action: 'send', ref: refs.mission, options: { deliveryMode: 'interrupt' } } }, needs: ['message'] })
   if (session.state === 'active' || session.state === 'paused') offers.push({ id: 'send', labelKey: facts.busy ? 'missions.offer.queue' : 'missions.offer.send', call: { tool: TOOL, args: { action: 'send', ref: refs.mission } }, needs: ['message'] })
-  const status = INTENT_STATUS[session.state] ?? 'waiting'
+  // An open Intent with no turn running waits for the person's next message: never "in progress".
+  const idle = session.state === 'active' && session.step === null && facts.busy === false
+  const status = idle ? 'waiting' : INTENT_STATUS[session.state] ?? 'waiting'
   const hold: HoldDraft | null = session.state === 'paused'
     ? { kind: 'paused', since: session.updatedAt }
-    : session.state === 'needs-review' ? { kind: 'question', reasonKey: 'missions.hold.intent_needs_review', since: session.updatedAt } : null
+    : session.state === 'needs-review' ? { kind: 'question', reasonKey: 'missions.hold.intent_needs_review', since: session.updatedAt }
+      : idle ? { kind: 'question', reasonKey: 'missions.hold.intent_your_turn', since: session.updatedAt } : null
   return {
     status,
     ...(session.step ? { phase: session.step } : session.state === 'active' && facts.busy ? { phase: 'turn' } : {}),

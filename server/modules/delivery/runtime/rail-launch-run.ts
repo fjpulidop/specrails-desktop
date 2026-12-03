@@ -20,7 +20,7 @@ import { getActivePrDeliveryByRail, PrDeliveryGenerationConflict, type PrDecisio
 import { ExplicitPrTargetError } from './active-pr-continuation'
 import { launchIsolatedRail, PrContinuationIsolationError } from './rail-isolated-launch'
 import { RepositoryHasNoCommitsError } from './isolated-worktree'
-import { IntentWorktreeMismatchError } from './flow-worktree-handoff'
+import { IntentWorktreeMismatchError, flowRepositoryIds } from './flow-worktree-handoff'
 import { restoreRelaunchRail, RailRelaunchError } from './rail-relaunch'
 import { repoIsolationStatus, defaultGitRunner } from '../../../worktree-manager'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -69,8 +69,9 @@ export function gateRailLaunchIsolation(
   }
   // An Intent session runs in exactly its own repository: the primary (no group), or
   // the one non-primary member its worktree belongs to.
+  const flowRepositories = flowWorktree ? flowRepositoryIds(flowWorktree) : []
   const flowRepositoryScope = !flowWorktree ? true : flowWorktree.repositoryId
-    ? repositoryIds.length === 1 && repositoryIds[0] === flowWorktree.repositoryId
+    ? repositoryIds.length === flowRepositories.length && repositoryIds.every((id) => flowRepositories.includes(id))
     : !requiresRepositoryIsolation
   if (flowWorktree && (!useIsolation || !flowRepositoryScope)) {
     res.status(409).json({ error: 'flow_requires_isolation', detail: 'An Intent session hand-off runs only on its own worktree, in the repository it belongs to.' }); return null

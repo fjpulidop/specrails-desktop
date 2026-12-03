@@ -17,7 +17,7 @@
 // choices (rail, engine, model, effort) are kept in IntentContext per Intent and
 // restored when the hand-off reopens after "Not yet" or a remount.
 
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAgentChat } from '../../missions/context/AgentChatContext'
 import { AgentRailLaunchCard, type RailLaunchHandOff } from '../../missions/components/AgentRailLaunchCard'
@@ -91,6 +91,10 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
   const setHandOffDraft = ctx?.setHandOffDraft
   const onDraftChange = useCallback((next: IntentHandOffDraft) => setHandOffDraft?.(flow.id, next), [setHandOffDraft, flow.id])
 
+  // A check that cannot run on this machine (no check, no toolchain, a private
+  // registry) can be left to CI instead of stopping the run: the person's call.
+  const [verifyInCi, setVerifyInCi] = useState(false)
+
   const partialTurns = costView.partial && costView.usd ? cost?.unpricedTurns ?? 0 : 0
   const costWords = costView.usd ? t('flow.handOff.cost', { cost: `${costView.usd}${partialTurns ? '*' : ''}` }) : t('flow.handOff.costUnknown')
   const partialWords = partialTurns ? t('flow.bar.costPartial', { count: partialTurns }) : null
@@ -102,13 +106,22 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
       ? t('flow.handOff.line', { rail, count: fileCount })
       : t('flow.handOff.lineNoCount', { rail }),
     details: (
-      <p data-testid="flow-hand-off-recap" className="text-label leading-4 tabular-nums text-muted-foreground">
-        {totals ? t('flow.bar.files', { count: totals.files }) : '—'}
-        {totals && totals.files > 0 && <> <span className="text-accent-success">+{totals.additions}</span> <span className="text-destructive">−{totals.deletions}</span></>}
-        {' · '}
-        {costWords}
-        {partialWords && <span className="sr-only"> ({partialWords})</span>}
-      </p>
+      <>
+        <p data-testid="flow-hand-off-recap" className="text-label leading-4 tabular-nums text-muted-foreground">
+          {totals ? t('flow.bar.files', { count: totals.files }) : '—'}
+          {totals && totals.files > 0 && <> <span className="text-accent-success">+{totals.additions}</span> <span className="text-destructive">−{totals.deletions}</span></>}
+          {' · '}
+          {costWords}
+          {partialWords && <span className="sr-only"> ({partialWords})</span>}
+        </p>
+        <label data-testid="flow-hand-off-verify-in-ci" className="flex items-start gap-2 text-label leading-4 text-muted-foreground">
+          <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 shrink-0" checked={verifyInCi} onChange={(event) => setVerifyInCi(event.target.checked)} />
+          <span>
+            <span className="text-foreground">{t('flow.handOff.verifyInCi')}</span>
+            <span className="block">{t('flow.handOff.verifyInCiHint')}</span>
+          </span>
+        </label>
+      </>
     ),
     lineAside: (
       <span data-testid="flow-hand-off-cost" className="tabular-nums text-muted-foreground">
@@ -131,7 +144,7 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
     launch: async (input) => {
       if (!ctx) return { ok: false, error: 'network' }
       try {
-        const result = await ctx.handOff(projectId, flow, input)
+        const result = await ctx.handOff(projectId, flow, verifyInCi ? { ...input, verifyInCi: true } : input)
         return { ok: true, runIds: result.loopRunIds, prDeliveryId: result.deliveryId }
       } catch (error) {
         // The launch card names the error by rail code when it has words for it;
@@ -146,7 +159,7 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
         return { ok: false, error: message, detail: detail ?? undefined }
       }
     },
-  }), [anchor, ctx, flow, projectId, t, fileCount, totals, costWords, partialWords, engine.fallbackFrom, draft, onDraftChange])
+  }), [anchor, ctx, flow, projectId, t, fileCount, totals, costWords, partialWords, engine.fallbackFrom, draft, onDraftChange, verifyInCi])
 
   const intent: AgentMessageIntent | null = receipt
     ? { kind: 'flow-hand-off', proposalIndex: 0, status: 'launched', at: '', railIndex: receipt.railIndex, runIds: receipt.runIds, prDeliveryId: receipt.deliveryId }

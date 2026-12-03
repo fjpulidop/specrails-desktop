@@ -49,10 +49,10 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     fields: { conversationId: 'Mission id; omit for app-wide', top: 'Heaviest items per category (default 5)' },
   },
   specrails_projects: {
-    description: 'Registered projects. Actions: list, get, resolve (by path), repositories, repository_add / repository_update (write), repository_remove (destructive), unregister (destructive — removes the project).',
+    description: 'Registered projects. Actions: list, get, resolve, repositories, repository_add / repository_update (write), repository_remove, unregister (destructive), github_search.',
     fields: {
-      path: 'resolve / repository_add / repository_update: filesystem path',
-      repositoryId: 'repository_update / repository_remove (from get/repositories)',
+      path: 'resolve / repository_add/update: absolute path',
+      repositoryId: 'repository_update/remove (from repositories)',
       workspacePaths: 'repository_add/update: code dirs in the repo; null = repo root',
     },
   },
@@ -70,18 +70,20 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     fields: { runId: 'question/answer/resume: the item\'s subjectId', sourceId: 'retry: delivery id or run:<id> from the item' },
   },
   specrails_missions: {
-    description: 'Agent missions. Actions: list, active, get (messages, context usage), send / ask (ai-spawn; ask never writes to the mission), abort (destructive — stop the running turn), plan (in-app: your plan and step status). Never changes permissions, provider or pin.',
+    description: 'Agent missions. Actions: list, active, get, send / ask (ai-spawn; ask: no writes), abort (destructive), plan (in-app), intent_add_repository / intent_launch_order (in-app Intent). Never changes permissions, provider or pin.',
     fields: {
-      limit: 'list: missions (default 20); get: recent messages (default 10)',
+      limit: 'list (default 20); get: messages (default 10)',
       steps: 'plan: steps with status',
       title: 'plan: name',
+      repositoryId: 'intent_add_repository',
+      dependsOn: 'intent_launch_order: repo → repos merged 1st',
       deliveryMode: 'send while a turn runs: queue (default) or steer',
       selection: 'ask: passage asked about (default latest reply)',
       throughMessageId: 'ask: read history up to this message',
     },
   },
   specrails_mission: {
-    description: 'First-party mission only. acknowledge_updates(revision): after reading mission_user_updates, in a separate call before other tools. acknowledge_inputs(inputIds): read receipt for native messages with queueId. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: only when Specrails launches this mission\'s sub-agents. Never changes permissions, provider or pin.',
+    description: 'First-party mission only. acknowledge_updates(revision): after reading mission_user_updates, alone, before other tools. acknowledge_inputs(inputIds): read receipt for native messages with queueId. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: only when Specrails launches this mission\'s sub-agents. Never changes permissions, provider or pin.',
     fields: {
       contextTurns: 'subagent_start: recent turns to hand over',
       subagentIds: 'subagent_wait/stop: these sub-agents (default all)',
@@ -121,7 +123,7 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_specs_write: {
-    description: 'Create and change specs. Actions: create (ai-spawn, async — THE way to add a spec from a request), commit_draft (persist a spec you authored or an Explore draft; Contract Layer by default, never ask), from_prompt (verbatim), generate (ai-spawn, from idea), update, delete (destructive, soft: 30 days), restore, save_draft, ai_edit / contract_refine / smash (ai-spawn), cancel_ai_edit, smash_undo / delete_epic_children (destructive), add_addendum (THE way to iterate on a spec: rides into the next launch), update_addendum / dismiss_addendum / reopen_addendum, delete_addendum (destructive). Others are write. Await AI actions with specrails_watch. Recipes: specrails_guide.',
+    description: 'Create and change specs. Actions: create (ai-spawn, async — THE way to add a spec from a request), commit_draft (persist your or an Explore draft; Contract Layer by default), from_prompt (verbatim), generate (ai-spawn, from idea), update, delete (destructive, soft: 30 days), restore, save_draft, ai_edit / contract_refine / smash (ai-spawn), cancel_ai_edit, smash_undo / delete_epic_children (destructive), add_addendum (THE way to iterate a spec: rides the next launch), update_addendum / dismiss_addendum / reopen_addendum, delete_addendum (destructive). Others are write. Await AI actions: specrails_watch. Recipes: specrails_guide.',
     fields: {
       repositoryIds: 'Repository memberships of the spec (omit to keep)',
       status: 'update: job outcomes set statuses automatically; do not fight them',
@@ -150,7 +152,7 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_rails: {
-    description: 'Rail slots (up to 12; create_rail when every rail is busy — never wait) and the pipeline on them. Actions: list (availability, runs, deliveries), pr_candidates, review_packet (evidence of prDeliveryId), create_rail / set_tickets / set_profile / set_engine / set_name (write), launch / launch_all (ai-spawn — runs the provider CLI in isolated worktrees; 202 with jobId/loopRunIds), ci_fix (write — prepares the Fix PR CI card), stop (destructive — kills the rail\'s runs). railIndex is 0-based: say "Rail <railIndex + 1>". Launch rules, budget refusals and PR continuation: specrails_guide.',
+    description: 'Rail slots (up to 12; create_rail when all are busy — never wait) and their pipeline. Actions: list (availability, runs, deliveries), pr_candidates, review_packet (evidence of prDeliveryId), create_rail / set_tickets / set_profile / set_engine / set_name (write), launch / launch_all (ai-spawn — isolated worktrees; 202 with jobId/loopRunIds), ci_fix (write: Fix PR CI card), stop (destructive). railIndex is 0-based: say "Rail <railIndex + 1>". Rules, budgets, PR continuation: specrails_guide.',
     fields: {
       repositoryIds: 'launch: memberships, incl. every one the specs need',
       workspaceSelection: 'launch: repository id → workspace paths (default all)',
@@ -171,7 +173,7 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_jobs: {
-    description: `AI job queue and jobs. Actions: list, get, logs (failed step first), diagnose_failure (why it stopped; generate:true is ai-spawn), queue, cancel (destructive), stats, spawn (ai-spawn — slash-command job; prefer specrails_rails(launch) for specs), interactive_turn (ai-spawn), finalize, pause / resume, reorder / priority (write), purge (destructive), compare, export, diagnostic, run_state, pipeline, activity, metrics, phase_breakdown, default_spec_model, audit. Runtime runs: specrails_runs; background processes: specrails_background. ${DETAIL}`,
+    description: `AI jobs. Actions: list, get, logs (failed step first), diagnose_failure (generate:true: ai-spawn), queue, cancel (destructive), stats, spawn (ai-spawn slash-command job; specs: specrails_rails(launch)), interactive_turn (ai-spawn), finalize, pause / resume, reorder / priority (write), purge (destructive), compare, export, diagnostic, run_state, pipeline, activity, metrics, phase_breakdown, default_spec_model, audit. Runs: specrails_runs; processes: specrails_background. ${DETAIL}`,
     fields: {
       limit: 'list: page size; activity: rows; logs: lines (default 200, max 1000)',
       eventLimit: 'get: max events (default 50, latest)',
@@ -192,7 +194,7 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_runs: {
-    description: `Runtime state and recovery of a job/rail run (jobId). Actions: state, diagnose (read before recommending a retry), evidence, steer (write), resume (ai-spawn; mode recover replays steps, mode approve is write; only after the person confirmed), settle / dismiss (write), cancel (destructive). ${DETAIL}`,
+    description: `Runtime state and recovery of a job/rail run (jobId). Actions: state, diagnose (read before suggesting a retry), evidence, steer (write), resume (ai-spawn; recover replays steps, approve is write; only once the person confirmed), settle / dismiss (write), cancel (destructive). ${DETAIL}`,
     fields: {
       railIndex: 'state: latest run of this rail',
       requestId: 'steer: idempotency key; reuse only with identical text',
@@ -245,7 +247,7 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_agents: {
-    description: 'Provider-aware agent profiles and catalog (provider = a non-primary installed provider). Profiles: list, get, resolve, create, update, delete (destructive), duplicate, rename, migrate, analytics, core_version. Catalog: catalog_list, catalog_get, versions, create_custom, update_custom, delete_custom (destructive), generate / test / refine_start / refine_turn (ai-spawn), refine_list, refine_get, refine_patch, refine_cancel, refine_apply.',
+    description: 'Agent profiles and catalog (provider: non-primary installed). Profiles: list, get, resolve, create, update, delete (destructive), duplicate, rename, migrate, analytics, core_version. Catalog: catalog_list, catalog_get, versions, create_custom, update_custom, delete_custom (destructive), generate / test / refine_start / refine_turn (ai-spawn), refine_list, refine_get, refine_patch, refine_cancel, refine_apply.',
     fields: {
       provider: 'Installed provider (default the primary)',
       name: 'Profile name; the new one goes in newName',
@@ -281,7 +283,7 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_loops: {
-    description: 'App-wide loop library (no projectId except run/run_get). Actions: list, get, templates, factory, commands, constants_list, constant_create / constant_update (write), constant_delete (destructive), preview, import, create, from_template, fork, duplicate, update, publish, unpublish, restore_builtin, delete (destructive), run (ai-spawn — a Published loop; 202 with loopRunId), run_get. To run on specs: specrails_rails(launch, mode:"loop", loopId). Lifecycle: specrails_guide.',
+    description: 'App-wide loop library (projectId only for run/run_get). Actions: list, get, templates, factory, commands, constants_list, constant_create / constant_update (write), constant_delete (destructive), preview, import, create, from_template, fork, duplicate, update, publish, unpublish, restore_builtin, delete (destructive), run (ai-spawn — a Published loop; 202 loopRunId), run_get. On specs: specrails_rails(launch, mode:"loop", loopId).',
     fields: {
       loopId: 'Loop id (built-ins: factory:implement); run needs Published',
       repositoryIds: 'run: memberships to include (default primary only)',

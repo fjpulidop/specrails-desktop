@@ -59,7 +59,13 @@ import { createTurnContinuity, type TurnContinuity } from './modules/continuity'
 import { createFileContinuityStore } from './modules/continuity/adapters/file-store'
 import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { createFlowTurnContext } from './modules/intent/adapters/bindings'
-import { getAgentConversation } from './modules/agents/runtime/agent-store'
+import { getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
+import { createInternalApi } from './internal-api'
+import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
+import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
+import { createWorkspaceSetup, extractWorkspacePlanBlocks } from './modules/workspace-setup'
+import { createAppWorkspacePort } from './modules/workspace-setup/adapters/app'
+import { createWorkspacePlanRouter } from './modules/workspace-setup/adapters/http'
 import { SessionHostRegistry } from './modules/agent-sessions/runtime/session-host-registry'
 import { createSessionHostsRouter } from './modules/agent-sessions/adapters/http'
 import { CoreHostLauncher } from './modules/agent-sessions/adapters/host-process'
@@ -981,6 +987,24 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   setAgentChatManager(isAgentChatEnabled() ? agentChatManager : null)
   // Before the agent router: `/api/agent/session-hosts` is not a conversation route.
   app.use('/api/agent/session-hosts', createSessionHostsRouter(sessionHosts))
+  // Workspace plans (mission-workspace-plan): the person approves the agent's plan on its card and the
+  // server sets the workspace up through the app's own routes (clone, projects, memberships, spec scope).
+  app.use('/api/agent', createWorkspacePlanRouter({
+    setup: createWorkspaceSetup(createAppWorkspacePort({
+      desktopDb: registry.desktopDb,
+      listProjects: () => registry.listProjects(),
+      api: createInternalApi({ port }),
+      access: agentRepositoryAccess(registry.desktopDb),
+    })),
+    message: (conversationId, messageId) => {
+      const message = getAgentMessage(registry.desktopDb, messageId)
+      return message && message.conversation_id === conversationId ? { role: message.role, content: message.content, intents: message.intents } : null
+    },
+    planBlocks: (content) => extractWorkspacePlanBlocks(promoteAgentProtocolFences(content)),
+    recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(registry.desktopDb, messageId, {
+      kind: 'workspace-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config,
+    }).ok,
+  }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,
     onPermanentlyDeleted: (id) => {

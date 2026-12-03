@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup as cleanupAll, fireEvent, render, screen, within } from '@testing-library/react'
 import { AgentIntentDraftCard } from '../AgentIntentDraftCard'
 import { latestSettledIntentMessageId, extractAgentIntentDraft } from '../agent-intent-draft'
 import { MissionExtensionsProvider, type MissionIntentExploreProps } from '../../context/MissionExtensionsContext'
@@ -80,25 +80,57 @@ describe('AgentIntentDraftCard', () => {
     expect(screen.getByTestId('agent-intent-draft-discriminator').className).not.toContain('accent-primary')
   })
 
-  it('open questions on the newest card seed the composer with the question; answered ones show their answer', () => {
+  it('open questions on the newest card are answered in place and sent together as one reply', () => {
+    const onSelect = vi.fn()
+    const questions = ['Should project settings be included?', 'Which shortcut opens it?', 'Mobile too?']
+    const { rerender, unmount } = render(<AgentIntentDraftCard draft={draft({ openQuestions: questions })} isLatest conversationId="c1" onSelect={onSelect} />)
+    const [first] = screen.getAllByTestId('agent-intent-draft-question')
+    expect(first.tagName).toBe('BUTTON')
+    expect(document.getElementById(first.getAttribute('aria-describedby')!)).toHaveTextContent('Answer here; send all your answers together.')
+    fireEvent.click(first)
+    const field = screen.getByTestId('agent-intent-draft-answer-field')
+    expect(field).toHaveFocus()
+    fireEvent.change(field, { target: { value: 'Yes, both' } })
+    // Enter keeps it and opens the next open question; Shift+Enter would add a line.
+    fireEvent.keyDown(field, { key: 'Enter' })
+    const second = screen.getByTestId('agent-intent-draft-answer-field')
+    expect(screen.getByLabelText(/Which shortcut opens it\?/)).toBe(second)
+    fireEvent.change(second, { target: { value: 'Cmd+K' } })
+    fireEvent.keyDown(second, { key: 'Escape' })
+    expect(screen.queryByTestId('agent-intent-draft-answer-field')).toBeNull()
+    expect(screen.getAllByTestId('agent-intent-draft-question')[0]).toHaveTextContent('Your answerYes, both')
+    expect(composerDrafts.get('c1')).toBeUndefined()
+
+    // The drafts survive the card being re-rendered elsewhere (switching missions).
+    unmount()
+    render(<AgentIntentDraftCard draft={draft({ openQuestions: questions })} isLatest conversationId="c1" onSelect={onSelect} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 answers' }))
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(onSelect).toHaveBeenCalledWith('Should project settings be included? — Yes, both\n\nWhich shortcut opens it? — Cmd+K')
+    expect(screen.queryByRole('button', { name: /Send .*answer/ })).toBeNull()
+    cleanupAll()
+  })
+
+  it('without a send, answers wait in the composer; a running turn disables answering', () => {
+    render(<AgentIntentDraftCard draft={draft()} isLatest conversationId="c2" />)
+    fireEvent.click(screen.getByTestId('agent-intent-draft-question'))
+    fireEvent.change(screen.getByTestId('agent-intent-draft-answer-field'), { target: { value: 'No' } })
+    fireEvent.keyDown(screen.getByTestId('agent-intent-draft-answer-field'), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+    expect(composerDrafts.get('c2')).toBe('Should project settings be included? — No')
+    cleanupAll()
+    render(<AgentIntentDraftCard draft={draft()} isLatest isStreaming conversationId="c3" onSelect={vi.fn()} />)
+    expect(screen.getByTestId('agent-intent-draft-question')).toBeDisabled()
+    cleanupAll()
+  })
+
+  it('older cards keep their questions as text; answered ones show their answer', () => {
     const onSelect = vi.fn()
     const { rerender, unmount } = render(<AgentIntentDraftCard draft={draft()} isLatest conversationId="c1" onSelect={onSelect} />)
-    const question = screen.getByTestId('agent-intent-draft-question')
-    expect(question.tagName).toBe('BUTTON')
-    expect(document.getElementById(question.getAttribute('aria-describedby')!)).toHaveTextContent('Reply in the chat to answer; the agent updates this card.')
-    fireEvent.click(question)
-    expect(composerDrafts.get('c1')).toBe('Should project settings be included? — ')
-    expect(onSelect).not.toHaveBeenCalled()
-
-    // Without a conversation to seed, the question goes out as the reply.
-    rerender(<AgentIntentDraftCard draft={draft()} isLatest onSelect={onSelect} />)
-    fireEvent.click(screen.getByTestId('agent-intent-draft-question'))
-    expect(onSelect).toHaveBeenCalledWith('Should project settings be included? — ')
-
     // Older cards keep their questions as text.
     rerender(<AgentIntentDraftCard draft={draft()} isLatest={false} conversationId="c1" onSelect={onSelect} />)
     expect(screen.getByTestId('agent-intent-draft-question').tagName).toBe('LI')
-    expect(screen.queryByText('Reply in the chat to answer; the agent updates this card.')).toBeNull()
+    expect(screen.queryByText('Answer here; send all your answers together.')).toBeNull()
     unmount()
 
     render(<AgentIntentDraftCard draft={draft({ openQuestions: [{ question: 'Which locale first?', answer: 'Spanish' }] })} isLatest conversationId="c1" onSelect={onSelect} />)
@@ -188,16 +220,16 @@ describe('AgentIntentDraftCard', () => {
   })
 
   it('keeps the paths on the latest settled intent even after later messages, and drops them from older ones', () => {
-    const { rerender } = render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} conversationId="c1" onSelect={vi.fn()} />)
+    const { rerender } = render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     expect(screen.queryByTestId('agent-intent-draft-paths')).toBeNull()
-    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} isLatestSettledIntent conversationId="c1" onSelect={vi.fn()} />)
+    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest={false} isLatestSettledIntent conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     expect(screen.getByTestId('agent-intent-draft-paths')).toBeTruthy()
-    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isLatestSettledIntent={false} conversationId="c1" onSelect={vi.fn()} />)
+    rerender(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isLatestSettledIntent={false} conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     expect(screen.queryByTestId('agent-intent-draft-paths')).toBeNull()
   })
 
   it('says why the paths wait while a turn streams, without dimming them', () => {
-    render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isStreaming conversationId="c1" onSelect={vi.fn()} />)
+    render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isStreaming conversationId="c1" projectId="p1" onSelect={vi.fn()} />)
     const delegate = screen.getByTestId('agent-intent-draft-delegate')
     expect(delegate).toHaveProperty('disabled', true)
     expect(delegate.className).toContain('text-muted-foreground')
@@ -243,5 +275,14 @@ describe('latestSettledIntentMessageId', () => {
     expect(latestSettledIntentMessageId([agreed, { id: 'a3', role: 'assistant', content: 'Spec written.' }])).toBeNull()
     expect(latestSettledIntentMessageId([{ id: 'a1', role: 'assistant', content: ready(false) }])).toBeNull()
     expect(latestSettledIntentMessageId([])).toBeNull()
+  })
+
+  it('in Home, a settled card asks for the project first instead of offering the paths', () => {
+    const onSelect = vi.fn()
+    render(<AgentIntentDraftCard draft={draft({ ready: true })} isLatest isLatestSettledIntent conversationId="c1" projectId={null} onSelect={onSelect} />)
+    expect(screen.queryByTestId('agent-intent-draft-paths')).toBeNull()
+    expect(screen.getByTestId('agent-intent-draft-needs-project')).toHaveTextContent('Explore and Delegate need a project.')
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent to set up the project' }))
+    expect(onSelect).toHaveBeenCalledWith(expect.stringContaining('propose its workspace'))
   })
 })

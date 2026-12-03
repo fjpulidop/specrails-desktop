@@ -19,7 +19,7 @@ import {
 import { getAgentChatManager } from '../../missions/runtime/agent-chat-registry'
 import { transitionClaimedDecisionWithTicketEffect } from './rail-pr-ticket-effects'
 import { readExecutionManifest, type RunExecutionManifest, type RepositoryDeliverySnapshot } from './multi-repo-execution-store'
-import { IntentWorktreeMismatchError } from './flow-worktree-handoff'
+import { IntentWorktreeMismatchError, flowRepositoryIds, flowWorktreeForRepository } from './flow-worktree-handoff'
 import { FLOW_SPEC_DELIVERY_LOOP_ID } from './flow-review-outcome'
 import { readSettleEvidence } from './delivery-evidence'
 import { RUN_STOPPED_DETAIL } from './rail-isolated-launch-contracts'
@@ -210,8 +210,10 @@ export async function launchMultiRepositoryRail(input: IsolatedLaunchInput, io: 
   // An Intent session hand-off adopts ONE worktree of ONE repository: the group must be
   // exactly that repository (checked before any delivery row exists).
   const flowWorktree = input.requiredFlowWorktree
-  if (flowWorktree && (selected.length !== 1 || !flowWorktree.repositoryId || selected[0].id !== flowWorktree.repositoryId)) {
-    throw new IntentWorktreeMismatchError('An Intent session hand-off launches exactly the repository its worktree belongs to')
+  // An Intent hand-off launches exactly its repositories: its own, plus the companions of a multi-repository Intent.
+  const flowRepositories = flowWorktree ? flowRepositoryIds(flowWorktree) : []
+  if (flowWorktree && (!flowWorktree.repositoryId || selected.length !== flowRepositories.length || selected.some((repo) => !flowRepositories.includes(repo.id)))) {
+    throw new IntentWorktreeMismatchError('An Intent session hand-off launches exactly the repositories its worktrees belong to')
   }
   const artifactRepositoryId = selected.find((repo) => repo.isPrimary)?.id ?? selected[0].id
   const graph = structuredClone(input.loopGraph)
@@ -269,6 +271,9 @@ export async function launchMultiRepositoryRail(input: IsolatedLaunchInput, io: 
   const manifest: RunExecutionManifest = {
     version: 1, groupId: parentId, projectId: ctx.project.id, primaryRepositoryId: primary.id,
     artifactRepositoryId, selectedRepositoryIds: selected.map((repo) => repo.id), repositories: [],
+    // A multi-repository Intent: its merge order, and one OpenSpec change per repository.
+    ...(flowWorktree?.companions?.length ? { openSpecPerRepository: true } : {}),
+    ...(flowWorktree?.launchOrder?.length ? { launchOrder: flowWorktree.launchOrder } : {}),
   }
   const generation = createPrDeliveryGeneration(ctx.db, {
     launchConfig: input.launchConfig,
@@ -347,8 +352,11 @@ export async function launchMultiRepositoryRail(input: IsolatedLaunchInput, io: 
         jiraSyncManager: Object.assign(Object.create(ctx.jiraSyncManager), { onRailLaunch: () => {} }),
         broadcast: (message) => { if (message.type !== 'rail.pr_state') ctx.broadcast(message) },
       }
+      // Each repository's child adopts its own Intent worktree (the Intent's ownership moves with its own repository's).
+      const legFlowWorktree = flowWorktree ? flowWorktreeForRepository(flowWorktree, repository.id) ?? undefined : undefined
       await launchIsolatedRail({
         ...input, ctx: childCtx, scope: effectiveScope, loopGraph: graph,
+        requiredFlowWorktree: legFlowWorktree,
         runtimeStateProject: ctx.project,
         revision: input.revision && previous ? { ...input.revision, ofDeliveryId: previous.id, decision: previous.decision } : undefined,
         retryOfDelivery: input.retryOfDelivery && previous ? { deliveryId: previous.id, decision: previous.decision } : undefined,
@@ -382,7 +390,7 @@ export async function launchMultiRepositoryRail(input: IsolatedLaunchInput, io: 
           ...(repository.workspacePaths ? { workspacePaths: [...repository.workspacePaths] } : {}),
           ...((input.workspaceSelection?.[repository.id] ?? previousRepository?.selectedWorkspacePaths) ? { selectedWorkspacePaths: [...(input.workspaceSelection?.[repository.id] ?? previousRepository!.selectedWorkspacePaths!)] } : {}),
           // An Intent session worktree is measured from the Intent's reservation commit, never its frozen HEAD.
-          gitCommonDir: repositoryLockKey(repository.path), baseBranch: child.base_branch, integrationBranch: integrationBranches.get(repository.id) ?? previousRepository?.integrationBranch ?? child.base_branch, baseSha: flowWorktree?.baseSha ?? head.stdout.trim(),
+          gitCommonDir: repositoryLockKey(repository.path), baseBranch: child.base_branch, integrationBranch: integrationBranches.get(repository.id) ?? previousRepository?.integrationBranch ?? child.base_branch, baseSha: (flowWorktree ? flowWorktreeForRepository(flowWorktree, repository.id)?.baseSha : null) ?? head.stdout.trim(),
           worktreePath: worktree.worktree_path, branch: worktree.branch, worktreeId: worktree.id })
       }
     }
