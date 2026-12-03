@@ -1,4 +1,4 @@
-// Re-runs a CI run's failed jobs when the only failures are jobs GitHub never
+// Re-runs a CI or Desktop Release run's failed jobs when the only failures are jobs GitHub never
 // started for lack of hosted runner capacity (macOS arm64 queues): those jobs
 // end `cancelled` with the annotation "The job was not acquired by Runner …".
 // A real failure, a timeout or a cancellation anyone asked for is never retried,
@@ -7,7 +7,7 @@
 import { pathToFileURL } from 'node:url'
 
 export const MAX_ATTEMPTS = 3
-/** The summary gate that fails whenever any other job did not succeed. */
+/** CI's summary gate, which fails whenever any other job did not succeed. */
 export const GATE_JOB = 'test'
 const NOT_STARTED = /not acquired by Runner|capacity constraints/i
 

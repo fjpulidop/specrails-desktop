@@ -1,20 +1,22 @@
 name: CI capacity retry
 
 # GitHub sometimes never starts a hosted macOS job ("The job was not acquired by
-# Runner …"): the job ends cancelled, the CI gate fails although every test that
-# ran passed, and the Release workflow (which waits for a green CI on main)
-# stalls. This re-runs only those jobs, at most twice per run; any real failure
-# leaves the run red. The script and its rules: scripts/ci-capacity-retry.mjs.
+# Runner …"): the job ends cancelled although every test or build that ran
+# passed. In CI the gate then fails and the Release workflow (which waits for a
+# green CI on main) stalls; in Desktop Release the macOS installer is missing and
+# nothing is deployed. This re-runs only those jobs, at most twice per run; any
+# real failure leaves the run red. The script and its rules:
+# scripts/ci-capacity-retry.mjs.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Desktop Release]
     types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-capacity-retry-${{ github.event.workflow_run.id }}
+  group: capacity-retry-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
 
 jobs:
