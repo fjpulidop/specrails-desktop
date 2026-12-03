@@ -552,6 +552,15 @@
     "launchOrderForce": "それでも出荷する"
   },
   "specDraft": {
+    "create": "作成",
+    "creating": "作成中…",
+    "created": "仕様 #{{id}} を作成しました",
+    "intentIncomplete": "Intent が未完了です。仕様を作成する前に Intent に回答してください。",
+    "createError": "仕様を作成できませんでした。もう一度お試しください。",
+    "followup": "仕様 #{{id}} をレールに割り当てますか？",
+    "assign": "割り当て",
+    "discard": "破棄",
+    "followupError": "選択を保存できませんでした。もう一度お試しください。",
     "heading": "スペック下書き",
     "drafting": "下書きを更新中…",
     "acceptanceCriteria": "受け入れ基準",

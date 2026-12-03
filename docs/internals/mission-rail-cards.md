@@ -28,6 +28,11 @@ Mission mode (Agent Mode) replaces the routed dashboard, so `RailsBoard`, `Specs
                                           + ONE automatic briefing turn
 ```
 
+A mission draft created through its **Create** button offers **Assign** and
+**Discard**. Assign opens a rail launch card with the new spec and its
+repository scope already selected. **Play** confirms launch. The follow-up
+choice survives reloading the conversation.
+
 - **Proposal** — an assistant message with one or more fenced `rail-launch` blocks. Each block is one `AgentRailLaunchCard`; undecided proposals are live runs of the mission's run strip (above the composer; Launch performs the card's Play) and leave a one-line "Launch proposed" event in their history slot.
 - **Launched** — Play succeeded (202). The proposal freezes into a "Launched → Rail N" stub (persisted on the message row), and the run takes over the run strip (a launching skeleton until its first step shows).
 - **Running / settled / delivery** — the SAME envelope (`PrDecisionCardEnvelope`) carries `phase`, `runtime` and `hasDelivery`. With git, the delivery phase is the pre-existing PR-decision card. Without git, the card is run-only and ends at `completed` / `implementation_failed` / `discarded`.

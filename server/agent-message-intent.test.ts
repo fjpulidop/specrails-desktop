@@ -122,3 +122,25 @@ describe('run-only card dismiss (POST /rails/pr-decision with a run: id)', () =>
     expect(broadcasts.filter((b) => (b as { type: string }).type === 'agent_pr_decision').length).toBeGreaterThanOrEqual(3)
   })
 })
+
+describe('spec creation follow-up', () => {
+  it('requires a receipt, scopes the decision to its conversation and returns the winner on conflict', async () => {
+    const { conv, msg } = seed()
+    const another = createAgentConversation(db, { provider: 'claude' })
+    const url = `/api/agent/conversations/${conv.id}/messages/${msg.id}/intent`
+    const dismiss = { kind: 'spec-created-followup', decision: 'dismissed', proposalIndex: 0 }
+    expect((await request(app()).patch(url).send(dismiss)).body.error).toBe('spec_not_created')
+    expect((await request(app()).patch(url).send({ kind: 'spec-draft-created', status: 'created', ticketId: 42, proposalIndex: 0 })).status).toBe(400)
+
+    setAgentMessageIntent(db, msg.id, { kind: 'spec-draft-created', status: 'created', proposalIndex: 0, ticketId: 42, at: 'now' })
+    expect((await request(app()).patch(`/api/agent/conversations/${another.id}/messages/${msg.id}/intent`).send(dismiss)).status).toBe(404)
+    const result = await request(app()).patch(url).send(dismiss)
+    expect(result.status).toBe(200)
+    expect(result.body.message.intents[1]).toMatchObject(dismiss)
+    const conflict = await request(app()).patch(url).send({ ...dismiss, decision: 'assigned' })
+    expect(conflict.status).toBe(409)
+    expect(conflict.body.message.intents[1]).toMatchObject(dismiss)
+    const reloaded = await request(app()).get(`/api/agent/conversations/${conv.id}`)
+    expect(reloaded.body.messages[0].intents[1]).toMatchObject(dismiss)
+  })
+})

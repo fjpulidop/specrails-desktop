@@ -4,6 +4,10 @@
 
 import type { Request, Response } from 'express'
 import { getConversation, getMessages } from './db'
+import { getAgentConversation, getAgentMessage, listAgentMessages, setAgentMessageIntent, type AgentMessage } from './modules/agents/runtime/agent-store'
+import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
+import { answeredSpecIntent, checkSpecFraming, recordSpecCommitted, specDraftSnapshot } from './modules/missions/runtime/agent-spec-framing'
+import { RepositoryValidationError, validateTicketRepositoryIds } from './project-repositories'
 import { getAdapter } from './providers'
 import { extractOutOfScopeSection, validateNonGoals } from './modules/specs/domain/non-goals'
 import { validateSpecIntent } from './modules/specs/domain/intent'
@@ -11,7 +15,7 @@ import { runContractRefine, runContractRefineForQuick } from './modules/specs/ru
 import { updateTicketIdForConversation } from './modules/accounting/runtime/ai-invocations'
 import { supportsContractRefine } from './providers/runtime'
 import { validateRequestedProvider } from './provider-selection'
-import { mutateStore, isValidPriority, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
+import { readStore, mutateStore, isValidPriority, clampShortSummary, normalizeRegressionOfMetadata, type Ticket, type TicketStore } from './modules/specs/runtime/ticket-store'
 import { generateAutoTitle } from './modules/conversations/runtime/explore-draft-title'
 import type { TicketCreatedMessage, TicketUpdatedMessage, LocalTicket } from './types'
 import { attachmentManager } from './attachment-manager'
@@ -20,7 +24,7 @@ import { createRepositoryScope, maybePromoteSpecToJira, resolveConversationProvi
 import type { ProjectRoutesDeps } from './project-router-helpers'
 
 export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
-  const { router, ctx, ticketPath } = deps
+  const { router, ctx, registry, ticketPath } = deps
   const repositoryScope = createRepositoryScope(ctx)
 
   // POST /:projectId/tickets/save-as-draft — Persist an in-progress Explore session as a draft ticket
@@ -167,7 +171,77 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
   //       status='draft' ticket → update that ticket in place to status='todo',
   //       set priority, replace title/description, preserve origin_conversation_id.
   router.post('/:projectId/tickets/from-draft', async (req: Request, res: Response) => {
-    const body = req.body ?? {}
+    let body = req.body ?? {}
+    const desktopDb = registry.desktopDb
+    let agentMessage: AgentMessage | undefined
+    let recovery: { ticket: Ticket; store: TicketStore } | undefined
+    const recordAgentCreation = (message: AgentMessage, ticketId: number, projectId: string) => {
+      const intent = { kind: 'spec-draft-created', proposalIndex: 0, status: 'created', ticketId, projectId, at: new Date().toISOString() } as const
+      return desktopDb.transaction(() => {
+        const result = setAgentMessageIntent(desktopDb, message.id, intent)
+        if (!result.ok) throw new Error(`Failed to record spec creation: ${result.reason}`)
+        recordSpecCommitted(desktopDb, message.conversation_id)
+        return intent
+      })()
+    }
+    if (body.agentDraft !== undefined) {
+      const { project: targetProject } = ctx(req)
+      const reference = body.agentDraft
+      if (typeof reference?.missionId !== 'string' || typeof reference?.messageId !== 'string') {
+        res.status(400).json({ error: 'agentDraft requires missionId and messageId' }); return
+      }
+      const conversation = getAgentConversation(desktopDb, reference.missionId)
+      agentMessage = getAgentMessage(desktopDb, reference.messageId)
+      if (!conversation || conversation.pinned_project_id !== targetProject.id ||
+          agentMessage?.conversation_id !== conversation.id || agentMessage.role !== 'assistant') {
+        res.status(404).json({ error: 'Unknown spec draft' }); return
+      }
+
+      const recorded = agentMessage.intents.find((intent) => intent.kind === 'spec-draft-created' && intent.proposalIndex === 0)
+      if (recorded) {
+        if (recorded.projectId !== targetProject.id) {
+          res.status(409).json({ error: 'This draft was created in another project', code: 'draft_project_changed' }); return
+        }
+        res.json({ ticket: { id: recorded.ticketId }, intent: recorded }); return
+      }
+      try {
+        // The ticket store and desktop DB commit separately. If a write
+        // reached disk before its receipt, recover it on a retry.
+        const store = readStore(ticketPath(req))
+        const saved = Object.values(store.tickets).find((ticket) => ticket.agentDraftMessageId === reference.messageId)
+        if (saved) recovery = { ticket: saved, store }
+      } catch (err) {
+        console.error('[project-router] agent draft recovery failed:', err)
+        res.status(500).json({ error: 'Failed to recover spec creation' }); return
+      }
+
+      const snapshot = specDraftSnapshot(agentMessage.content, conversation.provider)
+      if (!snapshot) { res.status(404).json({ error: 'Unknown spec draft' }); return }
+      if (!recovery) {
+        if (getAgentChatManager()?.isBusy(conversation.id)) {
+          res.status(409).json({ error: 'Wait for the mission turn to finish', code: 'draft_streaming' }); return
+        }
+        const latest = listAgentMessages(desktopDb, conversation.id).reverse().find((message) => message.role === 'assistant')
+        if (latest?.id !== agentMessage.id || conversation.archivedAt || conversation.deleted_at) {
+          res.status(409).json({ error: 'This spec draft is no longer current', code: 'draft_superseded' }); return
+        }
+        const refusal = checkSpecFraming(desktopDb, conversation.id)
+        if (refusal) {
+          res.status(409).json({ error: refusal, code: 'intent_incomplete' }); return
+        }
+        try {
+          res.locals.repositoryIds = validateTicketRepositoryIds(targetProject, snapshot.repositoryIds)
+        } catch (err) {
+          if (!(err instanceof RepositoryValidationError)) throw err
+          res.status(err.status).json({ error: err.message, code: err.code }); return
+        }
+      }
+      // Only the stored snapshot supplies spec fields. Keep Explore's origin,
+      // draft-flip and upload identifiers out of the mission path.
+      const { title, description, labels, priority, acceptanceCriteria, nonGoals } = snapshot
+      const intent = recovery ? recovery.ticket.intent : answeredSpecIntent(desktopDb, conversation.id)
+      body = { title, description, labels, priority, acceptanceCriteria, nonGoals, intent: intent ?? undefined, contractRefine: true, agentProvider: conversation.provider }
+    }
     const rawTitle = typeof body.title === 'string' ? body.title.trim() : ''
     if (!rawTitle) {
       res.status(400).json({ error: 'title is required' }); return
@@ -257,10 +331,10 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
     try {
       const filePath = ticketPath(req)
       const now = new Date().toISOString()
-      let created: Ticket | undefined
+      let created = recovery?.ticket
       let wasFlip = false
       let explicitDraftMissing = false
-      const store = mutateStore(filePath, (s) => {
+      const store = recovery?.store ?? mutateStore(filePath, (s) => {
         // Resolve flip target: explicit `draftTicketId` wins; otherwise look up
         // an existing draft ticket whose origin_conversation_id matches the
         // current conversation so a resumed session commits in place even when
@@ -346,6 +420,7 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
           metadata,
           comments: [],
           origin_conversation_id: conversationId,
+          ...(agentMessage ? { agentDraftMessageId: agentMessage.id } : {}),
           is_epic: false,
           parent_epic_id: null,
           execution_order: null,
@@ -364,6 +439,7 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
         res.status(404).json({ error: 'Draft ticket not found or not in draft status' }); return
       }
       const { broadcast, ticketWatcher, project, specTriage } = ctx(req)
+      const intent = agentMessage && created ? recordAgentCreation(agentMessage, created.id, project.id) : undefined
       ticketWatcher.notifyDesktopWrite(store.revision)
 
       // The mission that initiates the save owns every AI step it triggers.
@@ -422,7 +498,7 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
         }
       }
 
-      res.status(201).json({ ticket: created!, revision: store.revision })
+      res.status(recovery ? 200 : 201).json({ ticket: created!, revision: store.revision, ...(intent ? { intent } : {}) })
 
       // Add Spec (Explore) → Jira: promote the committed ticket to a Jira issue
       // when the project is Jira-backed (unless the user opted to keep it local).

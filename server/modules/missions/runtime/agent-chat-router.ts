@@ -23,6 +23,7 @@ import {
   copyAgentHistory,
   listAgentConversations,
   getAgentConversation,
+  getAgentMessage,
   updateAgentConversation,
   deleteAgentConversation,
   softDeleteAgentConversation,
@@ -823,7 +824,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   // decisions need mission rail cards; Intent cards are gated by Intent itself.
   router.patch('/conversations/:id/messages/:messageId/intent', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>
-    if (!isAgentMessageIntentKind(body.kind)) { res.status(400).json({ error: 'kind must be "rail-launch", "flow-offer", "flow-hand-off" or "workspace-plan"' }); return }
+    if (!isAgentMessageIntentKind(body.kind) || body.kind === 'spec-draft-created') { res.status(400).json({ error: 'Unsupported card decision kind' }); return }
     const kind = body.kind
     if (kind === 'rail-launch' && !isMissionRailCardsEnabled()) { res.status(403).json({ error: 'mission_rail_cards_disabled' }); return }
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
@@ -831,7 +832,22 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     if (typeof body.proposalIndex !== 'number' || !Number.isInteger(body.proposalIndex) || body.proposalIndex < 0) {
       res.status(400).json({ error: 'proposalIndex must be a non-negative integer' }); return
     }
-    if (!isIntentStatusFor(kind, body.status)) {
+    const message = getAgentMessage(desktopDb, String(req.params.messageId))
+    if (message?.conversation_id !== conversation.id) { res.status(404).json({ error: 'Unknown message' }); return }
+    if (kind === 'spec-created-followup') {
+      const receipt = message.intents.find((intent) => intent.kind === 'spec-draft-created' && intent.proposalIndex === 0)
+      if (body.proposalIndex !== 0 || !receipt) {
+        res.status(409).json({ error: 'spec_not_created' }); return
+      }
+      if (receipt.projectId && receipt.projectId !== conversation.pinned_project_id) {
+        res.status(409).json({ error: 'draft_project_changed' }); return
+      }
+      if (body.decision !== 'assigned' && body.decision !== 'dismissed') {
+        res.status(400).json({ error: 'decision must be "assigned" or "dismissed"' }); return
+      }
+    }
+    const status = kind === 'spec-created-followup' ? body.decision : body.status
+    if (!isIntentStatusFor(kind, status)) {
       res.status(400).json({ error: kind === 'flow-offer' || kind === 'workspace-plan' ? 'status must be "accepted" or "dismissed"' : 'status must be "launched" or "dismissed"' }); return
     }
     const runIds = Array.isArray(body.runIds) ? body.runIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 50) : undefined
@@ -845,7 +861,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const result = setAgentMessageIntent(desktopDb, String(req.params.messageId), {
       kind,
       proposalIndex: body.proposalIndex,
-      status: body.status,
+      status,
+      ...(status === 'assigned' || (kind === 'spec-created-followup' && status === 'dismissed') ? { decision: status } : {}),
       at: new Date().toISOString(),
       ...(railIndex !== undefined ? { railIndex } : {}),
       ...(runIds ? { runIds } : {}),
@@ -856,9 +873,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     })
     if (!result.ok) {
       if (result.reason === 'not_found') { res.status(404).json({ error: 'Unknown message' }); return }
-      res.status(409).json({ error: 'already_decided' }); return
+      res.status(409).json({ error: 'already_decided', ...(kind === 'spec-created-followup' ? { message } : {}) }); return
     }
-    if (result.message.conversation_id !== conversation.id) { res.status(404).json({ error: 'Unknown message' }); return }
     res.json({ message: result.message })
   })
 

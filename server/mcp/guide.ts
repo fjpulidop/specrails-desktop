@@ -970,13 +970,14 @@ the user's language.
 **The confirmation gate (mandatory).** The draft is ready when it has a title,
 a description following the template, at least one acceptance criterion, and
 you have no outstanding question. Then — and only then — emit the complete
-final \`spec-draft\` block one last time, state the one-line short summary you
-will attach, and ask exactly one question: whether to create it. The
-Contract Layer is always added: never ask about it, never offer to skip it and
-never present it as an option (the user does not want that question). Pass
-\`contractRefine: false\` only when the user asked for no contract layer on
-their own initiative. Do not call any persisting tool until the user answers
-yes to that render. If they edit, update and re-render.
+final \`spec-draft\` block one last time, state its one-line summary, and point
+the person to Create on the card. The click saves the draft and the new card
+offers Assign or Discard. If the person chooses Assign, the rail card still
+requires Play. The
+Contract Layer is always added: never ask about it, never offer to skip it,
+and pass \`contractRefine: false\` only if they explicitly request it for a tool commit.
+Do not call any persisting tool until the user expressly asks you in chat to
+save the draft. If they edit, update and re-render.
 
 **Pausing.** There is no draft-ticket path for you (\`save_draft\` needs a real
 app Explore conversation). If the user pauses, summarize the full draft state
@@ -985,7 +986,7 @@ summary later.
 
 ## Persisting a spec you authored
 
-- On yes, make ONE call: \`specrails_specs_write(action:'commit_draft', title,
+- When the person asks you in chat to save the draft, make ONE call: \`specrails_specs_write(action:'commit_draft', title,
   description, acceptanceCriteria, priority, labels, shortSummary)\` — with NO
   \`conversationId\` and NO \`draftTicketId\`. One write inserts the complete spec.
   Edit level; the write itself spawns no AI.

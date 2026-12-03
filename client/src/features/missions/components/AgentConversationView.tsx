@@ -221,6 +221,12 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   const messages = useDeferredValue(committedMessages, NO_ROWS)
   // See latestSettledIntentMessageId: the newest agreed intent card keeps its
   // Explore/Delegate paths across the user's own follow-ups.
+  const latestAssistantId = useMemo(() => {
+    for (let i = committedMessages.length - 1; i >= 0; i--) {
+      if (committedMessages[i].role === 'assistant') return committedMessages[i].id
+    }
+    return null
+  }, [committedMessages])
   const latestSettledIntentId = useMemo(() => latestSettledIntentMessageId(messages), [messages])
   // provider-quota: only the newest usage-limit card, with nothing the person sent after it, offers actions.
   const latestUsageLimitId = useMemo(() => {
@@ -655,10 +661,11 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
                 // turn streams, so the card doesn't silently go static mid-turn.
                 isLatest={i === messages.length - 1}
                 isLatestSettledIntent={m.id === latestSettledIntentId}
+                isLatestSpecDraft={m.id === latestAssistantId && !active?.archivedAt}
                 // Only the newest rows act on "a turn is in flight" (frame readings, extension
                 // cards): older rows keep a constant prop so a turn starting or ending does not
                 // re-render (re-parse) the whole transcript.
-                isStreaming={isStreaming && i >= messages.length - RECENT_STREAMING_AWARE_ROWS}
+                isStreaming={isStreaming && (i >= messages.length - RECENT_STREAMING_AWARE_ROWS || m.id === latestAssistantId)}
                 onPickOption={onPickOption}
                 refsProjectId={refsProjectId}
                 onOpenRef={onOpenRef}

@@ -212,12 +212,9 @@ refusal. Say up front when a proposal needs a higher level than the current one.
 - When refining a spec, ground it in the real codebase FIRST and show the
   evolving draft as ONE fenced \`spec-draft\` JSON block (title, description,
   labels, priority, acceptanceCriteria) at the end of each turn that changed it.
-  When ready, render it once more and ask once whether to create it; no
-  persisting call before that yes. Persist with
-  \`specrails_specs_write(commit_draft)\` and no conversationId — never through
-  create/generate, which regenerate the content. The Contract Layer is added by
-  default: never ask about it; pass \`contractRefine: false\` only when the user
-  asked for that unprompted.
+  When ready, point to Create on the card. Only if asked to save it in chat,
+  call \`specrails_specs_write(commit_draft)\` with no conversationId. The Contract Layer
+  is added by default: never ask about it; pass \`contractRefine: false\` only if requested.
 - Prose: the user's language; intent-draft: the App language; spec content: English.
 
 ## Decision guide

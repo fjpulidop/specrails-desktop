@@ -552,6 +552,15 @@
     "launchOrderForce": "Trotzdem ausliefern"
   },
   "specDraft": {
+    "create": "Erstellen",
+    "creating": "Wird erstellt…",
+    "created": "Spec #{{id}} erstellt",
+    "intentIncomplete": "Der Intent ist unvollständig. Beantworte den Intent, bevor du die Spec erstellst.",
+    "createError": "Die Spec konnte nicht erstellt werden. Versuche es erneut.",
+    "followup": "Spec #{{id}} einem Rail zuweisen?",
+    "assign": "Zuweisen",
+    "discard": "Verwerfen",
+    "followupError": "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
     "heading": "Spec-Entwurf",
     "drafting": "Entwurf wird aktualisiert…",
     "acceptanceCriteria": "Akzeptanzkriterien",

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('../../../browser/context/WebViewModalContext', () => ({
   useWebViewModal: () => ({ openWebView: vi.fn(), canOpenWebView: false }),
@@ -8,6 +8,12 @@ vi.mock('../../../browser/context/WebViewModalContext', () => ({
 import { extractAgentSpecDraft } from '../agent-spec-draft'
 import { AgentSpecDraftCard } from '../AgentSpecDraftCard'
 import { AgentMessage } from '../AgentMessage'
+import { resetLocalIntents } from '../../../rails/lib/rail-launch-intents'
+import type { AgentMessageIntent } from '../../lib/agent-api'
+
+vi.mock('../../../providers/hooks/useProviderDetection', () => ({
+  useProviderDetection: () => ({ detected: ['claude'], providers: {}, loading: false }),
+}))
 
 const draft = {
   title: 'Add dark-mode toggle',
@@ -137,5 +143,114 @@ describe('AgentMessage spec-draft integration', () => {
     render(<AgentMessage role="assistant" content={content} isLast onPickOption={vi.fn()} />)
     expect(screen.getByTestId('agent-spec-draft-card')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Looks good — create it' })).toBeInTheDocument()
+  })
+})
+
+describe('one-click creation in the mission chat', () => {
+  const repositoryIds = ['repo-api', 'repo-app']
+  const content = fence(JSON.stringify({ ...draft, repositoryIds }))
+  const props = { role: 'assistant' as const, content, conversationId: 'c1', messageId: 'm-spec', refsProjectId: 'p1', isLatestSpecDraft: true }
+  const created: AgentMessageIntent = { kind: 'spec-draft-created', proposalIndex: 0, status: 'created', ticketId: 42, projectId: 'p1', at: 'now' }
+  const dismissed: AgentMessageIntent = { kind: 'spec-created-followup', proposalIndex: 0, status: 'dismissed', decision: 'dismissed', at: 'now' }
+  const response = (data: unknown, status = 200) => Response.json(data, { status })
+
+  beforeEach(() => resetLocalIntents())
+
+  it('only offers Create on the latest settled draft', () => {
+    const { rerender } = render(<AgentMessage {...props} />)
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
+    rerender(<AgentMessage {...props} isLatestSpecDraft={false} />)
+    expect(screen.getByTestId('agent-spec-draft-card')).toHaveAttribute('data-superseded', 'true')
+    expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument()
+    rerender(<AgentMessage {...props} streaming content={content + '\n```spec-draft\n{"title":'} />)
+    expect(screen.getByTestId('agent-spec-draft-pending')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument()
+    rerender(<AgentMessage {...props} isStreaming />)
+    expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument()
+  })
+
+  it('posts the pinned draft once while busy and freezes when reloaded', async () => {
+    let finish!: (value: Response) => void
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const { unmount } = render(<AgentMessage {...props} />)
+    const create = screen.getByRole('button', { name: 'Create' })
+    fireEvent.click(create)
+    expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+    fireEvent.click(create)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const [url, options] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toMatch(/\/api\/projects\/p1\/tickets\/from-draft$/)
+    const payload = JSON.parse(String(options?.body))
+    expect(payload).toMatchObject({ title: draft.title, repositoryIds, agentDraft: { missionId: 'c1', messageId: 'm-spec' } })
+    expect(payload).not.toHaveProperty('conversationId')
+
+    finish(response({ ticket: { id: 42 } }, 201))
+    await screen.findByText('Spec #42 created')
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument()
+    unmount()
+    resetLocalIntents()
+    render(<AgentMessage {...props} intents={[created]} />)
+    expect(screen.getByText('Spec #42 created')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument()
+  })
+
+  it('keeps follow-up actions bound to the project that created the spec', () => {
+    const { rerender } = render(<AgentMessage {...props} intents={[created]} />)
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeEnabled()
+    rerender(<AgentMessage {...props} refsProjectId="p2" intents={[created]} />)
+    expect(screen.getByText('Spec #42 created')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('shows the framing warning and keeps network failures retryable', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({ code: 'intent_incomplete' }, 409))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(response({ ticket: { id: 42 } }, 201))
+    render(<AgentMessage {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The Intent is incomplete')
+    expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not create the spec')
+    expect(screen.getByText(draft.title)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await screen.findByText('Spec #42 created')
+  })
+
+  it('discards the follow-up, including on a conflicting retry and after reload', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(response({ message: { intents: [created, dismissed] } }, 409))
+    const { unmount } = render(<AgentMessage {...props} intents={[created]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument())
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Spec #42 created')).toBeInTheDocument()
+    unmount()
+    resetLocalIntents()
+    render(<AgentMessage {...props} intents={[created, dismissed]} />)
+    expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument()
+  })
+
+  it('opens the actual rail launch card with the new spec selected and waits for Play', async () => {
+    const assigned = { ...dismissed, status: 'assigned', decision: 'assigned' }
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const endpoint = String(url)
+      if (endpoint.endsWith('/intent')) return response({ message: { intents: [created, assigned] } })
+      if (endpoint.endsWith('/rails')) return response({ rails: [{ railIndex: 0, ticketIds: [], mode: 'implement' }] })
+      if (endpoint.endsWith('/tickets')) return response({ tickets: [{ id: 42, title: 'Saved spec', status: 'todo', repositoryIds }] })
+      if (endpoint.endsWith('/repositories')) return response({ repositories: [
+        { id: 'repo-app', name: 'App repo', path: '/app', projectId: 'p1', isPrimary: true, kind: 'git' },
+        { id: 'repo-api', name: 'API repo', path: '/api', projectId: 'p1', isPrimary: false, kind: 'git' },
+      ] })
+      return response({})
+    })
+    render(<AgentMessage {...props} intents={[created]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
+    expect(await screen.findByText(/Saved spec/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Play/ })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === 'POST' || options?.method === 'PUT')).toEqual([])
   })
 })

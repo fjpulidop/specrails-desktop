@@ -1,9 +1,7 @@
 // ─── In-conversation live spec-draft card ──────────────────────────────────────
 // Renders the agent's fenced ```spec-draft snapshot (see agent-spec-draft.ts)
 // as a premium card: title, priority pill, labels, expandable description and
-// the acceptance-criteria checklist. Purely presentational — the draft is
-// authoritative in the conversation text; committing goes through the agent's
-// commit_draft flow, not this card.
+// the acceptance-criteria checklist. The parent owns creation and persistence.
 //
 // Design (DESIGN.md): a resting card is hairline + shadow 1 on an opaque
 // surface; priority is NOT a lamp (amber is caution/cost, info is running),
@@ -16,6 +14,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Sparkles, ChevronDown, ChevronUp, Circle, AlertTriangle } from 'lucide-react'
+import { Button } from '../../../components/ui/button'
 import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
@@ -45,11 +44,16 @@ const DESC_MD = cn(
   '[&_strong]:font-semibold',
 )
 
+export type SpecDraftCreateStatus = 'idle' | 'creating' | 'created' | 'intent-incomplete' | 'error'
+
 interface Props {
   draft: SpecDraft
   /** An older snapshot in a refinement thread: the header is muted and
    *  labelled so several cards in a row do not all read as "the draft". */
   superseded?: boolean
+  onCreate?: () => Promise<void>
+  createdTicketId?: number | null
+  createState?: SpecDraftCreateStatus
 }
 
 /** True when the clamped description overflows its collapsed box. Measured
@@ -70,7 +74,7 @@ function useOverflows(ref: React.RefObject<HTMLElement | null>, enabled: boolean
   return overflows
 }
 
-export function AgentSpecDraftCard({ draft, superseded = false }: Props) {
+export function AgentSpecDraftCard({ draft, superseded = false, onCreate, createdTicketId, createState = 'idle' }: Props) {
   const { t } = useTranslation('agent')
   const [expanded, setExpanded] = useState(false)
   const descId = useId()
@@ -187,6 +191,21 @@ export function AgentSpecDraftCard({ draft, superseded = false }: Props) {
           </div>
         )}
       </div>
+      {(createdTicketId != null || (onCreate && !superseded)) && (
+        <footer className="flex flex-col items-start gap-2 border-t border-border/40 px-3.5 py-2.5">
+          {createdTicketId != null ? (
+            <p role="status" className="text-label text-foreground">{t('specDraft.created', { id: createdTicketId })}</p>
+          ) : (
+            <>
+              {createState === 'intent-incomplete' && <p role="alert" className="text-label text-accent-warning">{t('specDraft.intentIncomplete')}</p>}
+              {createState === 'error' && <p role="alert" className="text-label text-destructive">{t('specDraft.createError')}</p>}
+              <Button type="button" size="sm" data-agent-interactive disabled={createState === 'creating'} onClick={() => void onCreate?.()}>
+                {t(createState === 'creating' ? 'specDraft.creating' : 'specDraft.create')}
+              </Button>
+            </>
+          )}
+        </footer>
+      )}
     </div>
   )
 }

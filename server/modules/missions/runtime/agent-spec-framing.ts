@@ -265,3 +265,20 @@ export function recordSpecCommitted(db: DbInstance, conversationId: string): voi
     content: JSON.stringify({ kind: SPEC_FRAMING_MARKER_KIND, at: new Date().toISOString() }),
   })
 }
+
+/** Select the last valid full snapshot, including a complete JSON tail whose
+ * closing fence was omitted. The card uses the same snapshot precedence. */
+export function specDraftSnapshot(content: string, provider: string): Record<string, unknown> | null {
+  const text = isLocalAdapterId(provider) ? promoteAgentProtocolFences(content) : content
+  const fence = /```spec-draft[^\S\n]*\n([\s\S]*?)(?:\n[^\S\n]*```|$)/g
+  let snapshot: Record<string, unknown> | null = null
+  for (const match of text.matchAll(fence)) {
+    try {
+      const draft = JSON.parse(match[1]) as Record<string, unknown> | null
+      if (draft && (['title', 'description'] as const).some((key) => typeof draft[key] === 'string' && draft[key].trim())) snapshot = draft
+    } catch {
+      // Ignore malformed snapshots, as the card does.
+    }
+  }
+  return snapshot
+}

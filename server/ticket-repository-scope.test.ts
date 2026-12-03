@@ -6,6 +6,7 @@ import os from 'os'
 import path from 'path'
 import { initDb, createConversation, addMessage, type DbInstance } from './db'
 import { initDesktopDb, addProject } from './desktop-db'
+import { addAgentMessage, createAgentConversation, getAgentMessage } from './modules/agents/runtime/agent-store'
 import { createProjectRouter } from './project-router'
 import { readStore, resolveTicketStoragePath } from './modules/specs/runtime/ticket-store'
 import type { ProjectContext, ProjectRegistry } from './project-registry'
@@ -80,6 +81,90 @@ describe('shared ticket repository scope', () => {
     expect(retry.body.ticket.id).toBe(1); expect(retry.body.ticket.repositoryIds).toEqual(scope)
     const editing = await request(app).post('/api/projects/p/tickets/save-as-draft').send({ conversationId: 'conversation', editTicketId: 1, repositoryIds: [scope[1]] })
     expect(editing.status).toBe(200); expect(editing.body.ticket.repositoryIds).toEqual([scope[1]])
+    expect(Object.keys(readStore(resolveTicketStoragePath(ctx.project.path)).tickets)).toEqual(['1'])
+  })
+})
+
+describe('create from a mission spec draft', () => {
+  const post = (missionId: string, messageId: string, extra = {}) => request(app)
+    .post('/api/projects/p/tickets/from-draft')
+    .send({ agentDraft: { missionId, messageId }, ...extra })
+
+  function addDraft(conversationId: string, title: string, repositoryIds = scope) {
+    return addAgentMessage(desktopDb, {
+      conversationId,
+      role: 'assistant',
+      content: '```spec-draft\n' + JSON.stringify({
+        title, repositoryIds, description: 'Build the feature', acceptanceCriteria: ['It works'],
+      }) + '\n```',
+    })
+  }
+
+  it('refuses incomplete framing and ignores a forged intent in the payload', async () => {
+    const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
+    const draft = addDraft(mission.id, 'Feature')
+    const result = await post(mission.id, draft.id, { intent: { problem: 'Made up by the client' } })
+    expect(result.status).toBe(409)
+    expect(result.body.code).toBe('intent_incomplete')
+    expect(readStore(resolveTicketStoragePath(ctx.project.path)).tickets).toEqual({})
+    expect(getAgentMessage(desktopDb, draft.id)?.intents).toEqual([])
+    expect(ctx.broadcast).not.toHaveBeenCalled()
+  })
+
+  it('recovers the same backlog ticket after the message receipt fails', async () => {
+    const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
+    addAgentMessage(desktopDb, { conversationId: mission.id, role: 'user', content: '#noframe Create it' })
+    const draft = addDraft(mission.id, 'Feature')
+    desktopDb.exec(`CREATE TRIGGER reject_spec_receipt BEFORE UPDATE OF intent ON agent_messages
+      BEGIN SELECT RAISE(ABORT, 'receipt unavailable'); END`)
+
+    expect((await post(mission.id, draft.id)).status).toBe(500)
+    expect(getAgentMessage(desktopDb, draft.id)?.intents).toEqual([])
+    expect(readStore(resolveTicketStoragePath(ctx.project.path)).tickets['1']).toMatchObject({ title: 'Feature', status: 'todo' })
+
+    desktopDb.exec('DROP TRIGGER reject_spec_receipt')
+    const retry = await post(mission.id, draft.id)
+    expect(retry.status).toBe(200)
+    expect(retry.body.intent).toMatchObject({ kind: 'spec-draft-created', ticketId: 1, projectId: 'p' })
+    expect(ctx.broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'ticket_created', ticket: expect.objectContaining({ id: 1 }) }))
+    expect(Object.keys(readStore(resolveTicketStoragePath(ctx.project.path)).tickets)).toEqual(['1'])
+  })
+
+  it('creates only the newest draft once, with the reserved scope and answered intent', async () => {
+    const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
+    const stale = addDraft(mission.id, 'Earlier draft')
+    const framing = {
+      title: 'Find settings',
+      problem: 'People cannot find their settings.',
+      outcome: 'Settings are reachable in two steps.',
+      successSignals: ['Search succeeds'], affects: ['Users'], constraints: [], openQuestions: [],
+      readings: { restated: 'Search', alternative: 'Browse', discriminator: 'Which do you prefer?' },
+    }
+    addAgentMessage(desktopDb, { conversationId: mission.id, role: 'assistant', content: '```intent-draft\n' + JSON.stringify(framing) + '\n```' })
+    addAgentMessage(desktopDb, { conversationId: mission.id, role: 'user', content: 'Use search.' })
+    const draft = addDraft(mission.id, 'Latest draft', [...scope].reverse())
+
+    expect((await post(mission.id, stale.id)).body.code).toBe('draft_superseded')
+    const otherMission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
+    expect((await post(otherMission.id, draft.id)).status).toBe(404)
+
+    const results = await Promise.all([
+      post(mission.id, draft.id, { title: 'Client override', repositoryIds: [scope[0]] }),
+      post(mission.id, draft.id, { title: 'Client override', repositoryIds: [scope[0]] }),
+    ])
+    expect(results.map((result) => result.status).sort()).toEqual([200, 201])
+    const created = results.find((result) => result.status === 201)!
+    expect(created.body.ticket).toMatchObject({
+      id: 1, title: 'Latest draft', status: 'todo', origin_conversation_id: null,
+      repositoryIds: [...scope].reverse(), intent: { problem: framing.problem },
+    })
+    expect(ctx.broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'ticket_created', ticket: expect.objectContaining({ id: 1 }) }))
+    expect(getAgentMessage(desktopDb, draft.id)?.intents).toEqual([
+      expect.objectContaining({ kind: 'spec-draft-created', ticketId: 1, proposalIndex: 0 }),
+    ])
+    const next = addDraft(mission.id, 'Needs a new intent')
+    expect((await post(mission.id, next.id)).body.code).toBe('intent_incomplete')
+    expect((await post(mission.id, draft.id)).body.ticket.id).toBe(1)
     expect(Object.keys(readStore(resolveTicketStoragePath(ctx.project.path)).tickets)).toEqual(['1'])
   })
 })

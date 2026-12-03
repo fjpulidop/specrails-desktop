@@ -139,7 +139,12 @@ derives the gate from the stored messages: an answered `intent-draft` (or a
 legacy `problem-frame`) authorises ONE `commit_draft`, and `answeredSpecIntent`
 returns the intent the MCP `commit_draft` attaches to the spec. Payload rules are
 the shared `parseIntentDraft` (specs domain), so the client card and the gate
-accept the same blocks. `flow-offer` is for existing specs only.
+accept the same blocks. The chat card’s Create action calls
+`POST /tickets/from-draft` with an `agentDraft` mission/message reference and
+uses the stored snapshot and the same framing gate. Creation stores a receipt
+in the message’s intents and spends the frame. The follow-up decision also
+lives on the message. Assign opens an existing rail launch card and Play
+confirms the launch. `flow-offer` is for existing specs only.
 
 ## Context used
 

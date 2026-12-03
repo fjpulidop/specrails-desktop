@@ -552,6 +552,15 @@
     "launchOrderForce": "Livrer quand même"
   },
   "specDraft": {
+    "create": "Créer",
+    "creating": "Création…",
+    "created": "Spec nº {{id}} créée",
+    "intentIncomplete": "L’Intent est incomplet. Répondez à l’Intent avant de créer la spec.",
+    "createError": "Impossible de créer la spec. Réessayez.",
+    "followup": "Affecter la spec nº {{id}} à un rail ?",
+    "assign": "Affecter",
+    "discard": "Ignorer",
+    "followupError": "Impossible d’enregistrer votre choix. Réessayez.",
     "heading": "Brouillon de spec",
     "drafting": "Mise à jour du brouillon…",
     "acceptanceCriteria": "Critères d'acceptation",
