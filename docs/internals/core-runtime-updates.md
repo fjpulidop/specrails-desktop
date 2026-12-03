@@ -17,8 +17,11 @@ The release bundle pins Core 6.13.0 in `desktop-release.yml` and
 `scripts/assemble-bundled-core.lock.json`. Core 6 is the Desktop-only engine: it
 publishes integration contract 5.18 (no standalone `update`) and ships only the
 implement and retry workflows (Batch was folded into implement; Desktop no
-longer requires `batch-implement` but stays compatible with Cores that still ship it). Update both pins together and check compatibility against
-the staged published package; retained runs still use their original runtime.
+longer requires `batch-implement` but stays compatible with Cores that still ship it). Move every pin together with `node scripts/bump-bundled-core.mjs <version>`: it updates the
+lock's specrails-core entry, `CORE_BUNDLE_VERSION`, the paired CI commit (the `v<version>` tag)
+and this page, and refuses a version whose dependencies changed (regenerate the lock
+deliberately then). Release Core first, then bump Desktop before its release PR, and check
+compatibility against the staged published package; retained runs still use their original runtime.
 
 `scripts/assemble-bundled-core.mjs` relocates any pnpm virtual store a
 dependency leaks into its tarball (today `@langchain/langgraph-sdk` ships
