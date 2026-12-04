@@ -70,6 +70,7 @@ export interface PacketVerbInput {
    * merge-local, which is why it is never allowed to default silently to true.
    */
   canCreatePr: boolean
+  preferLocalIntegration?: boolean
 }
 
 const NONE = (over: Partial<PacketVerbResolution> = {}): PacketVerbResolution => ({
@@ -88,6 +89,10 @@ export function resolvePacketVerbs(input: PacketVerbInput): PacketVerbResolution
   if (decision === 'building') return NONE({ inFlight: true })
   if (decision === 'merged' || decision === 'discarded') return NONE({ terminal: true })
   if (presentation.superseded) return NONE({ terminal: true })
+
+  if (decision === 'on_review' && prUrl === null && input.preferLocalIntegration) {
+    return NONE({ verbs: ['accept', 'request-changes', 'discard'], acceptMeaning: 'merge-local', requiresIrreversibleConfirm: true })
+  }
 
   // The recovery family, a closed PR, and a degraded draft are all git work
   // with no honest plain-language reduction. Checked BEFORE the happy paths so

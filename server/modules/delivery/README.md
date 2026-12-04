@@ -591,3 +591,18 @@ OpenSpec artifacts never count. The launch still starts; each run logs one
 `GET /rails/:railIndex/launch-overlaps` answers before a launch. Merge such
 deliveries one after the other; the merge preview shows the sibling collision.
 
+
+## Local delivery conflict recovery
+
+A failed isolated local merge records `local_integration_failed`. The same
+delivery can retry `merge-local` through the usual confirmation. If the
+verified commit is already on the integration branch, the usual decision path
+settles the delivery and applies the repository's push setting.
+
+In review, a delivery for one repository with a confirmed conflict can run
+**Resolve and verify**. Recovery claims the delivery, compares the exact
+delivery and integration commits, and resolves in its retained isolated
+worktree. It repeats the frozen workflow's final verification on the resolved
+commit. The review only uses the new commit after verification passes and the
+delivery and integration base still match. The attempt records progress,
+unresolved paths, and its verification log. Integration is a separate decision.

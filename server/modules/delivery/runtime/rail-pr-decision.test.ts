@@ -3401,7 +3401,7 @@ function gitScript(responses: { head?: string; dirty?: boolean; failMergeOf?: st
       }
       if (args[0] === 'status') return { code: 0, stdout: responses.dirty ? ' M x.ts\n' : '', stderr: '' }
       if (args[0] === 'rev-parse' && args[1] === '--verify' && args[2] === 'HEAD') {
-        const ticket = /ticket-(\d+)/.exec(cwd)
+        const ticket = /^ticket-(\d+)$/.exec(path.basename(cwd))
         const sha = cwd === '/repo'
           ? baseAdvanced ? assembledSha : baseSha
           : ticket
@@ -3496,7 +3496,7 @@ describe('merge-local', () => {
     expect(getPrDelivery(db, row.id)!.decision).toBe('merged')
   })
 
-  it('a merge conflict ABORTS and returns 502 merge_failed — no transition, tickets untouched', async () => {
+  it('[spec:local-delivery-conflict-recovery/a-failed-local-integration-is-recorded-as-an-integration-failure] a merge conflict ABORTS and returns 502 merge_failed — no transition, tickets untouched', async () => {
     const script = gitScript({ failMergeOf: '2'.repeat(40) })
     const { deps, jira } = mkDeps({ git: script.git })
     const row = mkRow({ decision: 'on_review' })
@@ -3504,6 +3504,9 @@ describe('merge-local', () => {
     expect(res.status).toBe(502)
     expect(res.body.error).toBe('merge_failed')
     expect(String(res.body.detail)).toContain('CONFLICT')
+    expect(getPrDelivery(db, row.id)).toMatchObject({
+      decision: 'on_review', delivery_outcome: 'blocked', status_code: 'local_integration_failed',
+    })
     expect(script.calls.some((a) => a[0] === 'merge' && a[1] === '--abort')).toBe(true)
     expect(getPrDelivery(db, row.id)!.decision).toBe('on_review')
     expect(readTicketStatuses(ticketFile)).toMatchObject({ '1': 'on_review', '2': 'on_review' })
@@ -4055,7 +4058,7 @@ describe('race-safe and recoverable PR decisions', () => {
     expect(getRailWorktree(db, 'blocked-wt')?.merge_state).toBe('needs-review')
   })
 
-  it('assembles in a detached worktree so a second-branch conflict leaves the user checkout byte-identical', async () => {
+  it('[spec:local-delivery-conflict-recovery/a-failed-local-integration-is-recorded-as-an-integration-failure] [spec:local-delivery-conflict-recovery/retrying-integration-records-an-externally-integrated-delivery] assembles in a detached worktree so a second-branch conflict leaves the user checkout byte-identical', async () => {
     const repo = path.join(tmpDir, 'atomic-repo')
     const assemblyRoot = path.join(tmpDir, 'assembly')
     fs.mkdirSync(repo)
@@ -4116,6 +4119,23 @@ describe('race-safe and recoverable PR decisions', () => {
     expect(git(['status', '--porcelain'])).toBe(beforeStatus)
     expect(fs.readFileSync(path.join(repo, 'shared.txt'), 'utf8')).toBe('base\n')
     expect(getPrDelivery(db, row.id)?.decision).toBe('on_review')
+
+    const retry = () => executePrDecision(deps, {
+      prDeliveryId: row.id, action: 'merge-local', expectedDecision: 'on_review',
+    })
+    expect(await retry()).toMatchObject({ status: 502, body: { error: 'merge_failed' } })
+    expect(getPrDelivery(db, row.id)?.status_code).toBe('local_integration_failed')
+
+    git(['merge', '--ff-only', firstSha])
+    expect(() => git(['merge', '--no-ff', secondSha])).toThrow()
+    fs.writeFileSync(path.join(repo, 'shared.txt'), 'first and second\n')
+    git(['add', 'shared.txt'])
+    git(['commit', '-m', 'Resolve and integrate externally'])
+    const integrated = git(['rev-parse', 'HEAD'])
+
+    expect(await retry()).toMatchObject({ status: 200, body: { decision: 'merged' } })
+    expect(getPrDelivery(db, row.id)?.decision).toBe('merged')
+    expect(git(['rev-parse', 'HEAD'])).toBe(integrated)
   })
 })
 

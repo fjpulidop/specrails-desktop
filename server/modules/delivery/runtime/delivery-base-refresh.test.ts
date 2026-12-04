@@ -68,6 +68,19 @@ describe('mergeBaseIntoDelivery', () => {
     expect(prompt).toContain('Do not run git merge, git commit')
   })
 
+  it('preserves the original when a binary conflict stays unchanged', async () => {
+    const binary = path.join(worktree, 'cart.js')
+    writeFileSync(binary, Buffer.from([0, 1]))
+    git(worktree, ['commit', '-qam', 'binary delivery'])
+    const delivery = git(worktree, ['rev-parse', 'HEAD'])
+    writeFileSync(path.join(repo, 'cart.js'), Buffer.from([0, 2]))
+    git(repo, ['commit', '-qam', 'binary base'])
+    const result = await mergeBaseIntoDelivery({ git: defaultGitRunner, resolve: async () => {} }, input(delivery))
+    expect(result).toMatchObject({ ok: false, reason: 'conflict_unresolved', conflicts: ['cart.js'] })
+    expect(git(worktree, ['rev-parse', 'HEAD'])).toBe(delivery)
+    expect(git(worktree, ['status', '--porcelain'])).toBe('')
+  })
+
   it('gives the resolver a second round on the files its first round left conflicted', async () => {
     const delivery = commit(worktree, 'cart.js', 'line1\nline2 totals\nline3\n', 'feat: totals')
     commit(repo, 'cart.js', 'line1\nline2 discounts\nline3\n', 'feat: discounts')

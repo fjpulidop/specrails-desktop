@@ -95,6 +95,7 @@
     "settlement_interrupted": "Delivery settlement interrupted",
     "recovery_unavailable": "No single recoverable result could be proven on this computer",
     "operation_interrupted": "Previous delivery action interrupted",
+    "local_integration_failed": "Local integration failed",
     "delivery_failed": "Delivery failed",
     "pr_draft_ready": "Draft PR ready",
     "pr_ready": "PR ready",

@@ -1125,6 +1125,7 @@
   "delivery": {
     "publicEntries": [
       "adapters/decisions/metadata.ts",
+      "adapters/decisions/transitions.ts",
       "adapters/retained-worktrees-http.ts",
       "index.ts",
       "runtime/definition-fork.ts",
@@ -1140,6 +1141,7 @@
       "runtime/isolated-settlement-reconstruction.ts",
       "runtime/isolated-settlement-store.ts",
       "runtime/isolated-worktree.ts",
+      "runtime/merge-preview-git.ts",
       "runtime/merge-preview.ts",
       "runtime/multi-repo-execution-store.ts",
       "runtime/multi-repo-execution.ts",
@@ -1399,6 +1401,7 @@
       ],
       "runtime/delivery-base-refresh.ts": [
         "../../../worktree-manager",
+        "../../../worktree-overlay",
         "./pr-naming",
         "node:fs",
         "node:path"

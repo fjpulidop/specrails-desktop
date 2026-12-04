@@ -423,6 +423,7 @@
     "noChangesExisting": "No hacían falta cambios nuevos; la PR existente no se ha modificado.",
     "noChangesNote": "No hacían falta cambios de código. Marca las specs como hechas o devuélvelas al backlog para refinarlas.",
     "deliveryNeedsAttention": "Implementación completa; la entrega requiere atención",
+    "localIntegrationBlockedNote": "Revisa qué bloqueó la integración y vuelve a intentarlo cuando se resuelva.",
     "deliveryBlockedNote": "La implementación terminó correctamente, pero la entrega está bloqueada. Revisa la etapa y los registros antes de descartar el resultado local.",
     "partialDeliveryBlockedNote": "Parte de la implementación terminó correctamente, pero todavía no hay nada que se pueda entregar de forma segura. Revisa la evidencia por unidad y los registros antes de elegir la siguiente acción.",
     "retryPushNote": "La implementación terminó correctamente y los cambios están seguros en local. Reintenta solo el push.",
@@ -460,6 +461,7 @@
         "discarded": "Descartada"
       }
     },
+    "retryLocalIntegration": "Reintentar integración local",
     "mergeLocal": "Integrar en local",
     "mergeLocalTooltip": "Fusiona las ramas entregadas en {{base}} en tu checkout local (sin necesidad de GitHub)",
     "mergeLocalBlockedDirty": "No se puede integrar: los cambios locales en {{base}} se solapan con la entrega. Haz commit o stash de esos cambios y reintenta.",

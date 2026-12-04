@@ -106,7 +106,7 @@ export function applyTerminalTicketEffect(
  * (both surfaces converge on it) and, for agent-chat-originated launches,
  * update the persisted inline card in place.
  */
-export function finalizeTransition(deps: PrDecisionDeps, id: string): PrDeliverySnapshot | undefined {
+export function finalizeTransition(deps: Pick<PrDecisionDeps, 'db' | 'project' | 'broadcast' | 'agentChat' | 'repositoryChildOf'>, id: string): PrDeliverySnapshot | undefined {
   const row = getPrDelivery(deps.db, id)
   if (!row) return undefined
   const snap = toPrDeliverySnapshot(row)

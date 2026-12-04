@@ -1,3 +1,4 @@
+import { isLocalIntegrationFailure } from '../../../delivery/lib/pr-delivery'
 /**
  * Body of a settled PR decision card (the delivery phase): header, risk line
  * and arrival, the base/spec/PR chip row, status and failure notes, CI state,
@@ -174,7 +175,8 @@ export function SettledPrBody({ model }: { model: PrDecisionCardModel }) {
           <span>
             {presentation.recoveryUnavailable
               ? t('prCard.recoveryUnavailableBody')
-              : t(presentation.partial ? 'prCard.partialDeliveryBlockedNote' : 'prCard.deliveryBlockedNote')}
+              : t(isLocalIntegrationFailure(envelope) ? 'prCard.localIntegrationBlockedNote'
+                : presentation.partial ? 'prCard.partialDeliveryBlockedNote' : 'prCard.deliveryBlockedNote')}
             {envelope.statusDetail && !interruptedOperationDetail && !presentation.recoveryUnavailable
               ? <span className="mt-0.5 block text-muted-foreground">{statusDetail?.text}</span>
               : null}
