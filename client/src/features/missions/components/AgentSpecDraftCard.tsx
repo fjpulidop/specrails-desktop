@@ -105,7 +105,7 @@ export function AgentSpecDraftCard({ draft, superseded = false, onCreate, create
       )}>
         <h3 className={cn('m-0 flex items-center gap-1.5 text-label font-semibold', superseded ? 'text-muted-foreground' : 'text-accent-primary')}>
           <Sparkles className="h-3 w-3" aria-hidden />
-          {t('specDraft.heading')}
+          {createdTicketId != null ? t('specDraft.created', { id: createdTicketId }) : t('specDraft.heading')}
           {superseded && (
             <span className="font-normal text-muted-foreground" data-testid="agent-spec-draft-superseded">
               {' · '}{t('specDraft.superseded', { defaultValue: 'Superseded' })}
@@ -191,19 +191,13 @@ export function AgentSpecDraftCard({ draft, superseded = false, onCreate, create
           </div>
         )}
       </div>
-      {(createdTicketId != null || (onCreate && !superseded)) && (
+      {createdTicketId == null && onCreate && !superseded && (
         <footer className="flex flex-col items-start gap-2 border-t border-border/40 px-3.5 py-2.5">
-          {createdTicketId != null ? (
-            <p role="status" className="text-label text-foreground">{t('specDraft.created', { id: createdTicketId })}</p>
-          ) : (
-            <>
-              {createState === 'intent-incomplete' && <p role="alert" className="text-label text-accent-warning">{t('specDraft.intentIncomplete')}</p>}
-              {createState === 'error' && <p role="alert" className="text-label text-destructive">{t('specDraft.createError')}</p>}
-              <Button type="button" size="sm" className="self-end" data-agent-interactive disabled={createState === 'creating'} onClick={() => void onCreate?.()}>
-                {t(createState === 'creating' ? 'specDraft.creating' : 'specDraft.create')}
-              </Button>
-            </>
-          )}
+          {createState === 'intent-incomplete' && <p role="alert" className="text-label text-accent-warning">{t('specDraft.intentIncomplete')}</p>}
+          {createState === 'error' && <p role="alert" className="text-label text-destructive">{t('specDraft.createError')}</p>}
+          <Button type="button" size="sm" className="self-end" data-agent-interactive disabled={createState === 'creating'} onClick={() => void onCreate?.()}>
+            {t(createState === 'creating' ? 'specDraft.creating' : 'specDraft.create')}
+          </Button>
         </footer>
       )}
     </div>
