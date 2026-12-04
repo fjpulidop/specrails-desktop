@@ -126,7 +126,7 @@ describe('AgentMessage spec-draft integration', () => {
     expect(container.textContent).not.toContain('"acceptanceCriteria"')
   })
 
-  it('shows the pending chip while a spec-draft block is streaming in', () => {
+  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] shows the pending chip while a spec-draft block is streaming in', () => {
     render(
       <AgentMessage
         role="assistant"
@@ -155,6 +155,28 @@ describe('one-click creation in the mission chat', () => {
   const response = (data: unknown, status = 200) => Response.json(data, { status })
 
   beforeEach(() => resetLocalIntents())
+
+  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] [spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] applies the right-aligned draft and compact follow-up layout', () => {
+    const { rerender } = render(<AgentMessage {...props} />)
+    const create = screen.getByRole('button', { name: 'Create' })
+    expect(screen.getByTestId('agent-spec-draft-card')).toContainElement(create.closest('footer'))
+    expect(create).toHaveClass('self-end')
+
+    rerender(<AgentMessage {...props} intents={[created]} />)
+    const question = screen.getByRole('heading', { name: 'Assign spec #42 to a rail?' })
+    const row = question.parentElement
+    const followup = row?.parentElement
+    const assign = screen.getByRole('button', { name: 'Assign' })
+    const discard = screen.getByRole('button', { name: 'Discard' })
+
+    expect(screen.getByTestId('agent-spec-draft-card')).not.toContainElement(question)
+    expect(followup).toHaveClass('ms-auto', 'w-fit', 'max-w-full', 'border', 'border-accent-primary/25')
+    expect(question.firstElementChild).toHaveClass('bg-accent-primary/10', 'text-accent-primary')
+    expect(row).toHaveClass('flex', 'flex-wrap', 'justify-end')
+    expect(row).toContainElement(assign)
+    expect(assign.parentElement).toHaveClass('flex', 'flex-wrap', 'justify-end')
+    expect(assign.parentElement).toContainElement(discard)
+  })
 
   it.each(['', '\n```options\n["Review","Continue"]\n```'])('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] offers Create for inline closing backticks with options %j', (options) => {
     render(<AgentMessage {...props} content={'```spec-draft\n' + JSON.stringify(draft) + '```' + options} />)

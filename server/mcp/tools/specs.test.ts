@@ -234,12 +234,12 @@ describe('specrails_specs facade', () => {
     expect(lastBody().contractRefine).toBe(false)
   })
 
-  it('agent-authored commit_draft (no conversationId/draftTicketId) defaults contractRefine to TRUE', async () => {
+  it('[spec:agent-spec-framing/direct-the-operator-to-card-creation] agent-authored commit_draft (no conversationId/draftTicketId) defaults contractRefine to TRUE', async () => {
     await spec.handler(ctx, { action: 'commit_draft', projectId: 'p1', title: 'Refined spec' })
     expect(lastBody().contractRefine).toBe(true)
   })
 
-  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] agent-authored commit_draft honours contractRefine:false (user declined the enrichment)', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] [spec:agent-spec-framing/direct-the-operator-to-card-creation] agent-authored commit_draft honours contractRefine:false (user declined the enrichment)', async () => {
     await spec.handler(ctx, {
       action: 'commit_draft', projectId: 'p1', title: 'No layer please', contractRefine: false,
     })
@@ -398,7 +398,7 @@ describe('specrails_specs commit_draft — framing gate', () => {
     await expect(spec.handler(firstParty(), { ...commitArgs, title: 'Second' })).resolves.toEqual({ id: 42 })
   })
 
-  it('a failed write does not spend the frame', async () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] a failed write does not spend the frame', async () => {
     answeredFrame()
     fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 500, text: async () => 'boom' }))
     await expect(spec.handler(firstParty(), { ...commitArgs })).rejects.toThrow()

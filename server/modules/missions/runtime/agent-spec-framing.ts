@@ -47,6 +47,8 @@ const FENCE_RE = /```problem-frame[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```/g
 const OPEN_FENCE = '```problem-frame'
 const INTENT_FENCE_RE = /```intent-draft[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```/g
 const INTENT_OPEN_FENCE = '```intent-draft'
+const SPEC_DRAFT_FENCE_RE = /```spec-draft[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```/g
+const SPEC_DRAFT_OPEN_FENCE = '```spec-draft'
 
 export type FramingRefusalReason = 'no_frame' | 'frame_unanswered' | 'frame_consumed'
 
@@ -132,23 +134,24 @@ export function hasValidProblemFrame(rawContent: string, opts?: { tolerantFences
 export function lastIntentDraft(rawContent: string, opts?: { tolerantFences?: boolean }): IntentDraft | null {
   const content = opts?.tolerantFences ? promoteAgentProtocolFences(rawContent) : rawContent
   if (!content.includes(INTENT_OPEN_FENCE)) return null
-  const parse = (raw: string): IntentDraft | null => {
-    try { return parseIntentDraft(JSON.parse(raw)) } catch { return null }
-  }
   INTENT_FENCE_RE.lastIndex = 0
   let match: RegExpExecArray | null
   let last: IntentDraft | null = null
   let seenComplete = false
   while ((match = INTENT_FENCE_RE.exec(content)) !== null) {
     seenComplete = true
-    last = parse(match[1]) ?? last
+    last = parseIntentDraftPayload(match[1]) ?? last
   }
   if (last || seenComplete) return last
   const tail = content
     .slice(content.indexOf(INTENT_OPEN_FENCE) + INTENT_OPEN_FENCE.length)
     .replace(/^[^\S\n]*\n?/, '')
     .replace(/\s*(?:```)?\s*$/, '')
-  return parse(tail)
+  return parseIntentDraftPayload(tail)
+}
+
+function parseIntentDraftPayload(raw: string): IntentDraft | null {
+  try { return parseIntentDraft(JSON.parse(raw)) } catch { return null }
 }
 
 /** Standalone-token match — a command word, never a sentiment guess. */
@@ -348,22 +351,45 @@ function stripTrailingOptions(content: string): string {
   return content
 }
 
-/** Select the last valid full snapshot, including a complete JSON tail whose
- * closing fence was omitted. The card uses the same snapshot precedence. */
+function settledFenceTail(content: string, opening: string): { start: number; payload: string } | null {
+  const start = content.indexOf(opening)
+  if (start === -1) return null
+  const payload = content.slice(start + opening.length)
+    .replace(/^[^\S\n]*\n?/, '')
+    .replace(/\s*(?:```)?\s*$/, '')
+  return { start, payload }
+}
+
+function stripSettledFrame(content: string, opening: string, fence: RegExp, isValidPayload: (raw: string) => boolean): string {
+  if (!content.includes(opening)) return content
+  const stripped = content.replace(fence, '')
+  const tail = settledFenceTail(stripped, opening)
+  const body = tail && isValidPayload(tail.payload) ? stripped.slice(0, tail.start) : stripped
+  return body.replace(/\n{3,}/g, '\n\n').trim()
+}
+
+function parseSpecDraftPayload(raw: string): Record<string, unknown> | null {
+  try {
+    const draft = JSON.parse(raw) as Record<string, unknown> | null
+    if (draft && (['title', 'description'] as const).some((key) => typeof draft[key] === 'string' && draft[key].trim())) return draft
+  } catch {
+    // Both the card and publication skip malformed snapshots.
+  }
+  return null
+}
+
+/** Use AgentMessage's settled extraction order and keep the original fields
+ * for ticket validation. A frame's closing fence must not close a draft. */
 export function specDraftSnapshot(content: string, provider: string): Record<string, unknown> | null {
   const promoted = isLocalAdapterId(provider) ? promoteAgentProtocolFences(content) : content
-  const text = stripTrailingOptions(promoted)
-  const fence = /```spec-draft[^\S\n]*\n([\s\S]*?)(\n[^\S\n]*```|$)/g
+  const withoutOptions = stripTrailingOptions(promoted)
+  const withoutIntent = stripSettledFrame(withoutOptions, INTENT_OPEN_FENCE, INTENT_FENCE_RE, (raw) => parseIntentDraftPayload(raw) !== null)
+  const withoutFrame = stripSettledFrame(withoutIntent, OPEN_FENCE, FENCE_RE, payloadIsValidFrame)
   let snapshot: Record<string, unknown> | null = null
-  for (const match of text.matchAll(fence)) {
-    try {
-      // Mirror the card's leniency only for the unmatched, settled tail.
-      const payload = match[2] ? match[1] : match[1].replace(/\s*```\s*$/, '')
-      const draft = JSON.parse(payload) as Record<string, unknown> | null
-      if (draft && (['title', 'description'] as const).some((key) => typeof draft[key] === 'string' && draft[key].trim())) snapshot = draft
-    } catch {
-      // Ignore malformed snapshots, as the card does.
-    }
-  }
-  return snapshot
+  const stripped = withoutFrame.replace(SPEC_DRAFT_FENCE_RE, (_block, payload: string) => {
+    snapshot = parseSpecDraftPayload(payload) ?? snapshot
+    return ''
+  })
+  const tail = settledFenceTail(stripped, SPEC_DRAFT_OPEN_FENCE)
+  return (tail && parseSpecDraftPayload(tail.payload)) ?? snapshot
 }

@@ -4,7 +4,11 @@
 
 ### Requirement: Create a mission spec from its draft card
 
-The mission conversation SHALL offer Create on the latest committed assistant message’s titled, non-inherited spec draft when the conversation is pinned to a project, unarchived, and settled. One click SHALL submit publication without a further confirmation or chat turn.
+The mission conversation SHALL offer Create on the latest committed assistant message’s titled, non-inherited spec draft when the conversation is pinned to a project, unarchived, and settled. Create SHALL appear at the right edge of the card footer. One click SHALL submit publication without a further confirmation or chat turn.
+
+#### Scenario: Create appears on the settled draft
+- **WHEN** the current mission draft is eligible for publication
+- **THEN** the card SHALL show Create at the right edge of its footer
 
 #### Scenario: Superseded or streaming draft
 - **WHEN** another assistant message supersedes the draft, a turn is in flight, or the draft is still being streamed
@@ -16,7 +20,7 @@ The mission conversation SHALL offer Create on the latest committed assistant me
 - **AND** a later settled assistant draft SHALL take over eligibility
 
 #### Scenario: A settled draft has inline closing backticks
-- **WHEN** a valid titled draft ends with closing backticks on the same line as the settled JSON
+- **WHEN** a valid titled draft ends with closing backticks on the same line as the settled JSON, with or without a valid trailing options block
 - **THEN** the card SHALL display the draft and offer Create when otherwise eligible
 
 #### Scenario: Publication in progress
@@ -29,15 +33,23 @@ The mission conversation SHALL offer Create on the latest committed assistant me
 - **THEN** the draft card SHALL show its spec number in a created state and replace the Create action
 - **AND** reloading the conversation with its creation receipt SHALL restore that state
 
-#### Scenario: Publication fails
+#### Scenario: Framing is incomplete
 - **WHEN** the server refuses creation with `intent_incomplete`
 - **THEN** the draft SHALL show an inline warning that the Intent is incomplete
-- **WHEN** the request otherwise fails
+
+#### Scenario: Publication request fails
+- **WHEN** the publication request fails for another reason
 - **THEN** the draft SHALL show a retryable creation error and retain the draft content
 
 ### Requirement: Decide whether to assign a created mission spec
 
 After creation, when mission rail cards are enabled, the mission SHALL show a separate Assign and Discard card in the project where the spec was created. The first saved decision SHALL be retained on the draft message and restored with the conversation.
+
+#### Scenario: Compact follow-up layout
+- **WHEN** the post-creation offer is visible
+- **THEN** the separate card SHALL sit on the right and size to its content within the available width
+- **AND** the card SHALL use the rail-card border and accent treatment
+- **AND** the question and Assign and Discard controls SHALL align to the right in a row that wraps as space requires
 
 #### Scenario: Discard the offer
 - **WHEN** the user presses Discard and the decision is saved
@@ -48,6 +60,7 @@ After creation, when mission rail cards are enabled, the mission SHALL show a se
 - **WHEN** the user presses Assign and the decision is saved
 - **THEN** the existing rail launch card SHALL appear with the new spec selected and the draft’s explicit repository IDs carried into the proposal
 - **AND** launching SHALL require pressing Play on the rail card
+- **AND** reloading the conversation with Assign saved SHALL restore the rail card when it is still eligible
 
 #### Scenario: Save a follow-up decision
 - **WHEN** Assign or Discard is submitted
@@ -64,6 +77,8 @@ After creation, when mission rail cards are enabled, the mission SHALL show a se
 #### Scenario: Keep decisions bound to the creation receipt
 - **WHEN** a caller attempts to set the creation receipt via the message intent patch
 - **THEN** the server SHALL reject it
+
+#### Scenario: Refuse an ineligible follow-up
 - **WHEN** a follow-up decision references the wrong conversation, has no creation receipt, or targets a mission repinned away from the receipt’s project
 - **THEN** the server SHALL refuse to persist it
 
@@ -74,12 +89,32 @@ When a mission spec is ready, the operator guidance SHALL direct the user to Cre
 #### Scenario: A draft is ready to save
 - **WHEN** the operator presents the final spec draft
 - **THEN** the operator prompt and the embedded refinement guidance SHALL point the user to the card’s Create action
-- **AND** it SHALL describe Assign as opening rail configuration that still requires Play
+- **AND** the embedded refinement guidance SHALL describe Assign as opening rail configuration that still requires Play
 
 #### Scenario: The user asks the operator to save in chat
 - **WHEN** the user expressly asks the operator to save the draft in chat
 - **THEN** the guidance SHALL use the tool commit without an Explore `conversationId`
 - **AND** Contract Layer enrichment SHALL remain the default on tool commits, with the explicit user opt-out
+
+### Requirement: Offer spec creation and assignment in external MCP chat
+
+The external MCP guides SHALL describe a text-based refinement flow using the existing creation and rail tools for their respective MCP versions.
+
+#### Scenario: An external draft is ready
+- **WHEN** an external MCP agent has a complete draft
+- **THEN** the guidance SHALL have it show the draft in readable Markdown and offer Create spec or Keep editing in the user's language
+- **AND** it SHALL wait for approval of the current draft before calling the existing draft creation tool with the agreed repository scope
+
+#### Scenario: The external draft is saved
+- **WHEN** the creation tool succeeds
+- **THEN** the guidance SHALL have the agent report the saved spec and offer Assign or Discard in text
+- **AND** Assign SHALL prepare a rail proposal for the saved spec and its repository scope, with separate launch confirmation required before rail changes or launch
+- **AND** Discard SHALL close the offer and retain the saved spec in Backlog
+
+#### Scenario: External creation fails
+- **WHEN** the creation tool fails
+- **THEN** the guidance SHALL have the agent report the error and keep the draft available for retry
+- **AND** it SHALL offer Assign only after a successful creation
 
 ## MODIFIED Requirements
 
@@ -121,7 +156,10 @@ First-party `specrails_specs(commit_draft)` and mission draft Create SHALL use t
 
 - **WHEN** an eligible mission draft is created with an answered `intent-draft`
 - **THEN** the server SHALL attach the answered Intent derived from the conversation
-- **AND** an explicit user framing waiver SHALL still permit creation without an answered Intent
+
+#### Scenario: The user waived framing
+- **WHEN** the conversation carries an explicit user framing waiver
+- **THEN** an otherwise eligible mission draft SHALL be publishable without an answered Intent
 
 ### Requirement: One frame authorises one spec
 
@@ -148,3 +186,8 @@ While framing is on, a frame SHALL authorise one successful spec creation in its
 - **WHEN** the ticket write throws before the ticket is stored
 - **THEN** the server SHALL release that publication’s frame consumption record
 - **AND** the same answered frame SHALL remain available for an eligible retry or a revised draft
+
+#### Scenario: Reconcile an interrupted ticket write
+- **WHEN** an interruption leaves a mission publication reservation and the ticket number is still unallocated or belongs to a different originating draft
+- **THEN** the reservation SHALL release its frame for a later eligible draft
+- **AND** if the number now belongs to another ticket, replay of the original draft SHALL be refused instead of treating that ticket as its publication

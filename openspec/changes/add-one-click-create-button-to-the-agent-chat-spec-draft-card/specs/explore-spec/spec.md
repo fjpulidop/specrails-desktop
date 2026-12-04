@@ -4,7 +4,7 @@
 
 ### Requirement: Commit endpoint for structured draft
 
-The app SHALL expose `POST /api/projects/:projectId/tickets/from-draft` for direct persistence to the project’s `local-tickets.json` without regenerating the draft. It SHALL accept the existing structured payload for Explore and other callers, and resolve a mission draft from its saved assistant message when `agentDraft` is supplied. The route MUST reject an empty or whitespace-only title with HTTP 400.
+The app SHALL expose `POST /api/projects/:projectId/tickets/from-draft` for direct persistence to the project’s `local-tickets.json` without regenerating the draft. It SHALL accept the existing structured payload including title, description, labels, priority, and acceptance criteria for Explore and other callers, and resolve a mission draft from its saved assistant message when `agentDraft` is supplied. The route MUST reject an empty or whitespace-only title with HTTP 400.
 
 #### Scenario: Successful commit returns the ticket
 - **WHEN** the client posts a valid structured draft without `agentDraft`
@@ -44,22 +44,28 @@ The app SHALL expose `POST /api/projects/:projectId/tickets/from-draft` for dire
 - **WHEN** a mission publication request carries invalid body repository IDs but the saved draft’s selection is valid
 - **THEN** the server SHALL use the saved selection and publish the draft
 - **AND** invalid body repository IDs SHALL also be ignored on replay
+
+#### Scenario: The saved repository scope is invalid
 - **WHEN** the saved draft’s selection is invalid on fresh publication
 - **THEN** the server SHALL return HTTP 400 with `invalid_repository_ids` and create no ticket, even if the request body supplies valid IDs
 
 #### Scenario: A settled mission snapshot has inline closing backticks
-- **WHEN** the otherwise eligible saved draft ends with closing backticks on the same line as the settled JSON
+- **WHEN** the otherwise eligible saved draft ends with closing backticks on the same line as the settled JSON, optionally followed by valid choices
 - **THEN** the server SHALL accept the snapshot and publish it
 
-#### Scenario: Mission reference is invalid or no longer current
+#### Scenario: Mission reference does not resolve to a stored draft
 - **WHEN** the mission or message is outside the target project or conversation, the referenced message is not an assistant message, or it has no valid snapshot
 - **THEN** the server SHALL refuse creation with HTTP 404
+
+#### Scenario: Mission reference lacks identifiers
 - **WHEN** a mission draft reference lacks a string mission or message ID
 - **THEN** the server SHALL refuse creation with HTTP 400
 
 #### Scenario: A mission draft is ineligible for fresh publication
 - **WHEN** the draft is inherited in a fork or superseded, or its mission is archived or deleted
 - **THEN** the server SHALL return HTTP 409 with `draft_superseded`, with no ticket or creation receipt
+
+#### Scenario: A mission turn is busy
 - **WHEN** the mission turn is busy
 - **THEN** the server SHALL return HTTP 409 with `draft_streaming`, with no ticket or creation receipt
 
@@ -69,7 +75,7 @@ The app SHALL expose `POST /api/projects/:projectId/tickets/from-draft` for dire
 
 #### Scenario: Ticket insertion succeeded before receipt persistence failed
 - **WHEN** the user retries in the same project after a ticket was written but its receipt failed
-- **THEN** the server SHALL recover the existing ticket, write the missing receipt and return HTTP 200 using the original publication record
+- **THEN** the server SHALL recover the existing ticket, write the missing receipt and return HTTP 200 after matching the ticket to the originating draft message in the original project
 - **AND** it SHALL broadcast ticket creation without inserting a second ticket
 
 #### Scenario: A mission is repinned after the ticket is saved
@@ -79,5 +85,5 @@ The app SHALL expose `POST /api/projects/:projectId/tickets/from-draft` for dire
 - **AND** a retry after repinning to the original project SHALL be able to recover the existing ticket and receipt
 
 #### Scenario: A marked ticket is missing after its number was allocated
-- **WHEN** a draft has a publication record but no receipt or matching saved ticket, and the original store’s next ticket number has advanced beyond the publication’s ticket number
+- **WHEN** a draft has a publication record but no receipt or saved ticket with the same originating draft message, and the original store has already allocated the recorded ticket number
 - **THEN** the server SHALL return HTTP 409 with `draft_superseded` and create no replacement

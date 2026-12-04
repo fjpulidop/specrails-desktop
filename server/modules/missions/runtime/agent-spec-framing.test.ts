@@ -113,7 +113,7 @@ describe('evaluateFramingState — derived from the message list alone', () => {
     })
   })
 
-  it('a fresh frame after a commit re-arms the gate', () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] a fresh frame after a commit re-arms the gate', () => {
     const s = evaluateFramingState([A(fenced(frame)), U('yes'), MARKER, A(fenced(frame)), U('yes again')])
     expect(s.satisfied).toBe(true)
   })
@@ -127,7 +127,7 @@ describe('evaluateFramingState — derived from the message list alone', () => {
 })
 
 describe('the waiver is a user command word, not a sentiment', () => {
-  it('a user waiver satisfies the gate with no frame at all', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a user waiver satisfies the gate with no frame at all', () => {
     const s = evaluateFramingState([U(`just do it, ${FRAMING_WAIVER_TOKEN}`)])
     expect(s).toEqual({ satisfied: true, waived: true, reason: null, intent: null })
   })

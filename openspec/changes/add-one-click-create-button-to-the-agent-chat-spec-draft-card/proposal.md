@@ -2,14 +2,15 @@
 
 ## Why
 
-Once a mission draft is ready, saving it and setting up a rail each require another chat turn. The draft card already shows the spec the user is about to save, so the user can make those decisions directly in the conversation.
+Once a mission draft is ready, saving it and setting up a rail each require another chat turn. The draft already shows what will be saved, so the user can make those decisions directly on the cards.
 
 ## What Changes
 
-- Add one-click Create to the latest eligible mission spec draft, with progress, retry feedback, an incomplete-Intent warning, and a persistent spec number.
-- Reuse the project’s from-draft endpoint. For mission requests it verifies the saved assistant draft and its repository scope, applies the existing framing gate, and recovers a saved Backlog ticket in its original project even if the message receipt failed. Explore continues to publish through its existing Create Spec flow.
-- When mission rail cards are enabled, offer Assign and Discard after creation. Persist the choice on the message. Assign opens the existing rail launch card with the new spec and its repository scope selected. Play confirms launch.
+- Add one-click Create at the right edge of the latest eligible mission draft’s footer. Show progress, retry feedback, an incomplete-Intent warning, or the saved spec number.
+- Reuse the project’s from-draft endpoint. For mission requests it verifies the saved assistant draft and its repository scope, applies the existing framing gate, and recovers a saved Backlog ticket in its original project by checking the originating message. Explore continues to publish through its existing one-click Create Spec flow.
+- When mission rail cards are enabled, show a separate compact, right-aligned Assign and Discard card and persist the choice on the message. Assign opens the existing rail launch card with the new spec and its repository scope selected. Play confirms launch.
 - Direct the operator agent to Create on the card. Keep the tool commit available when the user explicitly asks in chat to save.
+- In external MCP clients, guide the agent to offer Create spec and Keep editing in text, then offer Assign or Discard after saving. Require separate confirmation before launching the proposed rail.
 
 ## Capabilities
 
@@ -22,4 +23,4 @@ Once a mission draft is ready, saving it and setting up a rail each require anot
 
 ## Impact
 
-Mission transcript cards, localized UI strings, per-message intents, project ticket creation and broadcast, the rail launch card, and the operator prompt and MCP guide are affected. The receipt uses the existing message intent column. A system marker records the publication project and consumes the frame before the ticket write. The ticket store carries a recovery key.
+The change touches the mission transcript and localized card copy, desktop message intents, project ticket creation and broadcast, rail launch configuration, and the operator prompt and MCP guide. The creation receipt uses the existing message intent column, and the project ticket stores its source draft message ID for recovery.

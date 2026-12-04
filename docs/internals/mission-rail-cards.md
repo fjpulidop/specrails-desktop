@@ -29,6 +29,7 @@ Mission mode (Agent Mode) replaces the routed dashboard, so `RailsBoard`, `Specs
 ```
 
 A mission draft’s **Create** button sits at the right edge of the card footer.
+It saves the displayed draft and validates its repository scope in the pinned project.
 After creation, a compact card on the right shows the question and its
 **Assign** and **Discard** buttons. Assign opens a rail launch card with the
 new spec and its repository scope already selected. **Play** confirms launch. The follow-up

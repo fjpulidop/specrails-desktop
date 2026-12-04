@@ -4,6 +4,10 @@ import request from 'supertest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { extractAgentIntentDraft } from '../client/src/features/missions/components/agent-intent-draft'
+import { extractAgentOptions } from '../client/src/features/missions/components/agent-options'
+import { extractAgentProblemFrame } from '../client/src/features/missions/components/agent-problem-frame'
+import { extractAgentSpecDraft } from '../client/src/features/missions/components/agent-spec-draft'
 import { initDb, createConversation, addMessage, type DbInstance } from './db'
 import { initDesktopDb, addProject } from './desktop-db'
 import { addAgentMessage, archiveAgentConversation, copyAgentHistory, createAgentConversation, getAgentMessage, listAgentMessages, softDeleteAgentConversation, updateAgentConversation } from './modules/agents/runtime/agent-store'
@@ -285,7 +289,7 @@ describe('create from a mission spec draft', () => {
     expect(result.body.ticket).toMatchObject({ title: 'Inline fence', repositoryIds: scope })
   })
 
-  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] publishes inline closing backticks before valid trailing options', async () => {
+  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] [spec:explore-spec/commit-endpoint-for-structured-draft] publishes inline closing backticks before valid trailing options', async () => {
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
     answerIntent(mission.id)
     const invalid = addDraft(mission.id, 'Invalid composed draft', scope, '```\n```options\n["Only one"]\n```')
@@ -296,6 +300,38 @@ describe('create from a mission spec draft', () => {
     const result = await post(mission.id, draft.id)
     expect(result.status).toBe(201)
     expect(result.body.ticket).toMatchObject({ title: 'Inline fence and options', repositoryIds: scope })
+  })
+
+  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] [spec:explore-spec/commit-endpoint-for-structured-draft] saves the newer inline snapshot before a legacy problem frame', async () => {
+    const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
+    const older = { title: 'Older snapshot', repositoryIds: [scope[0]] }
+    const newer = { title: 'Displayed snapshot', repositoryIds: [scope[1]] }
+    const frame = {
+      restated: { reading: 'Change the API' },
+      alternative: { reading: 'Change the app' },
+      discriminator: 'Which repository owns the change?',
+    }
+    const message = addAgentMessage(desktopDb, {
+      conversationId: mission.id,
+      role: 'assistant',
+      content: [
+        '```spec-draft\n' + JSON.stringify(older) + '\n```',
+        '```spec-draft\n' + JSON.stringify(newer) + '```',
+        '```problem-frame\n' + JSON.stringify(frame) + '\n```',
+      ].join('\n\n'),
+    })
+    addAgentMessage(desktopDb, { conversationId: mission.id, role: 'user', content: 'Change the API.' })
+
+    const withoutOptions = extractAgentOptions(message.content)
+    const withoutIntent = extractAgentIntentDraft(withoutOptions.body)
+    const withoutFrame = extractAgentProblemFrame(withoutIntent.body)
+    const displayed = extractAgentSpecDraft(withoutFrame.body).draft
+    expect(displayed).toMatchObject(newer)
+
+    const result = await post(mission.id, message.id)
+    expect(result.status).toBe(201)
+    expect(result.body.ticket).toMatchObject(newer)
+    expect(readStore(resolveTicketStoragePath(ctx.project.path)).tickets[result.body.ticket.id]).toMatchObject(newer)
   })
 
   it('[spec:explore-spec/commit-endpoint-for-structured-draft] refuses inherited unsaved history in a fork', async () => {
@@ -346,7 +382,7 @@ describe('create from a mission spec draft', () => {
     expect(ctx.broadcast).not.toHaveBeenCalled()
   })
 
-  it('[spec:explore-spec/commit-endpoint-for-structured-draft] refines the saved draft with the mission provider', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] [spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refines the saved draft with the mission provider', async () => {
     ctx.project.providers = ['claude', 'codex']
     vi.mocked(runContractRefineForQuick).mockClear()
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p', provider: 'codex' })
