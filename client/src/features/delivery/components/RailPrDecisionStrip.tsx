@@ -19,7 +19,7 @@ import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import type { RailPrDecision, RailPrDecisionAction, RailPrStateSnapshot } from '../../../types'
 import type { RailPrActResult, RailPrCheckoutResult } from '../context/RailPrDecisionContext'
-import { derivePrDeliveryPresentation, isInterruptedPrDeliveryOperation, isKnownPrDeliveryStatusCode, prDeliveryCheckoutBranch } from '../lib/pr-delivery'
+import { derivePrDeliveryPresentation, isInterruptedPrDeliveryOperation, isKnownPrDeliveryStatusCode, prDeliveryCheckoutBranch, isLocalIntegrationFailure } from '../lib/pr-delivery'
 import { isTauri, revealItemInDir } from '../../../lib/tauri-shell'
 import { DeliveryArrival } from '../../../components/brand/DeliveryArrival'
 import { RepositoryDeliveries } from './RepositoryDeliveries'
@@ -487,7 +487,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
       }`}
     >
       {inFlight === 'merge-local' ? spinner : <GitMerge className={iconCls} aria-hidden />}
-      {t('railPr.mergeLocal')}
+      {t(isLocalIntegrationFailure(decision) ? 'railPr.retryLocalIntegration' : 'railPr.mergeLocal')}
     </button>
   )
 
@@ -846,6 +846,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
     pill = statePill('blocked', t('railPr.deliveryBlocked'), { title: decision.statusDetail ?? undefined })
     actions = <>
       {linkChip}
+      {!decision.prUrl && isLocalIntegrationFailure(decision) && mergeLocalBtn}
       {inspectLocalResultBtn}
       {recoverAndRetryBtn}
       {presentation.continuation

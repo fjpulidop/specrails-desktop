@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2054 source/build files. Nearby tests are linked where names
+Includes 2056 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -443,6 +443,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/delivery/hooks
 
+- [useDeliveryRecovery.ts](../../client/src/features/delivery/hooks/useDeliveryRecovery.ts)
 - [useMergePreview.ts](../../client/src/features/delivery/hooks/useMergePreview.ts)
 - [useRowVirtualizer.ts](../../client/src/features/delivery/hooks/useRowVirtualizer.ts)
 
@@ -1638,6 +1639,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-context-services.ts](../../server/project-context-services.ts)
 - [project-context-tickets.ts](../../server/project-context-tickets.ts)
 - [project-delivery-base-refresh.ts](../../server/project-delivery-base-refresh.ts) · [test](../../server/project-delivery-base-refresh.test.ts)
+- [project-delivery-recovery.ts](../../server/project-delivery-recovery.ts) · [test](../../server/project-delivery-recovery.test.ts)
 - [project-env.ts](../../server/project-env.ts) · [test](../../server/project-env.test.ts)
 - [project-git.ts](../../server/project-git.ts) · [test](../../server/project-git.test.ts)
 - [project-profile-support.ts](../../server/project-profile-support.ts)

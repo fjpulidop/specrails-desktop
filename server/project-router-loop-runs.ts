@@ -16,6 +16,7 @@ import { isLoopsEnabled } from './feature-flags'
 import { getLoop } from './modules/loops/runtime/loops-store'
 import { definitionRunNeverReachedCore, getLoopRun, readDefinitionLineage, readDefinitionExecutionClaim, readDefinitionRun, readDefinitionSuccessor } from './modules/loops/runtime/loop-runs-store'
 import { forkDefinitionRun, validateDefinitionForkRequest } from './modules/delivery/runtime/definition-fork'
+import { readDeliveryRecovery, startDeliveryRecovery } from './project-delivery-recovery'
 import { refreshDeliveryOnBase } from './project-delivery-base-refresh'
 import { IncompleteTasksRemedyError } from './modules/delivery/runtime/incomplete-tasks-remedy'
 import { frozenRuntimeStateAvailable, normalizeContinueRemedy, planContinuation, withProviderSwitch, type ContinueRemedy } from './modules/delivery/runtime/run-continuation'
@@ -57,7 +58,7 @@ import { launchMultiRepositoryRail } from './modules/delivery/runtime/multi-repo
 import { getRails, getRail, createRail, deleteRail, MAX_RAILS } from './modules/delivery/runtime/rails-store'
 import { getActivePrDeliveryByRail } from './modules/delivery/runtime/rail-pr-store'
 import { isolationApplies } from './modules/delivery/runtime/rail-isolation'
-import { assertProcessAdmission, awaitProcessAdmission, ProcessAdmissionClosedError } from './process-admission'
+import { assertProcessAdmission, awaitProcessAdmission, captureProcessAdmission, ProcessAdmissionClosedError } from './process-admission'
 
 const pendingCancellations = new WeakMap<object, Map<string, Promise<void>>>()
 
@@ -236,6 +237,36 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
       res.status(outcome.status).json(outcome.body)
     } catch (error) {
       res.status(409).json({ ok: false, error: 'refresh_rejected', detail: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
+  router.get('/:projectId/pr-deliveries/:id/conflict-recovery', async (req: Request, res: Response) => {
+    if (!isLoopsEnabled()) { res.status(404).json({ error: 'Not Found' }); return }
+    try {
+      res.json(await readDeliveryRecovery(ctx(req), String(req.params.id)))
+    } catch (error) {
+      res.status(409).json({ detail: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
+  router.post('/:projectId/pr-deliveries/:id/conflict-recovery', async (req: Request, res: Response) => {
+    if (!isLoopsEnabled()) { res.status(404).json({ error: 'Not Found' }); return }
+    const { repositoryId, expectedDeliveryCommit, expectedBaseCommit } = req.body ?? {}
+    const commit = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/
+    if (typeof repositoryId !== 'string' || !repositoryId ||
+        typeof expectedDeliveryCommit !== 'string' || !commit.test(expectedDeliveryCommit) ||
+        typeof expectedBaseCommit !== 'string' || !commit.test(expectedBaseCommit)) {
+      res.status(400).json({ detail: 'The repository, exact delivery commit and exact base commit are required.' })
+      return
+    }
+    const c = ctx(req)
+    try {
+      const admission = captureProcessAdmission(c.project.id)
+      res.status(202).json(await startDeliveryRecovery(c, String(req.params.id), {
+        repositoryId, expectedDeliveryCommit, expectedBaseCommit,
+      }, () => admission.assertCurrent()))
+    } catch (error) {
+      res.status(409).json({ detail: error instanceof Error ? error.message : String(error) })
     }
   })
 

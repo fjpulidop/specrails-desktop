@@ -1195,6 +1195,23 @@ describe('AgentPrDecisionCard actions', () => {
     expect(vi.mocked(toast.info)).not.toHaveBeenCalledWith('Not merged yet')
   })
 
+  it.each([
+    { statusCode: 'local_integration_failed', statusDetail: 'CONFLICT in app.ts' },
+    { statusCode: 'delivery_failed', statusDetail: "merging 'abc': CONFLICT in app.ts" },
+  ])('retries local integration through confirmation after $statusCode', async (failure) => {
+    global.fetch = vi.fn(async () => httpRes(200, { ok: true, decision: 'merged' })) as unknown as typeof fetch
+    render(<AgentPrDecisionCard envelope={env({ ...failure, deliveryOutcome: 'blocked', runIds: ['run-1'] })} />)
+
+    expect(screen.queryByTestId('agent-pr-retry-delivery')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry local integration' }))
+    expect(vi.mocked(global.fetch).mock.calls.some(([url]) => String(url).includes('/rails/pr-decision'))).toBe(false)
+    await act(async () => { fireEvent.click(screen.getByTestId('agent-pr-merge-local-confirm-btn')) })
+    expect(global.fetch).toHaveBeenCalledWith('/api/projects/p1/rails/pr-decision', expect.objectContaining({
+      body: JSON.stringify({ prDeliveryId: 'd1', action: 'merge-local', expectedDecision: 'on_review' }),
+    }))
+    expect(vi.mocked(global.fetch).mock.calls.some(([url]) => String(url).endsWith('/resume'))).toBe(false)
+  })
+
   it('local integration requires an explicit repository-changing confirmation', async () => {
     global.fetch = vi.fn(async () => httpRes(200, { ok: true, decision: 'merged' })) as unknown as typeof fetch
     render(<AgentPrDecisionCard envelope={env()} />)

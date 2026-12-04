@@ -59,3 +59,9 @@ reads it; [`MergePreviewLine`](components/MergePreviewLine.tsx) draws it on the 
 when the merge is clean and the base did not move) and, detailed, in the packet's
 [`PacketMergePreview`](components/review-packet/PacketMergePreview.tsx). Conflicts with the base or a
 sibling take the `blocked` look (`mergePreviewRunState` in [`lib/merge-preview.ts`](lib/merge-preview.ts)).
+
+**Local conflict recovery.** Review offers **Resolve and verify** when an
+eligible local delivery conflicts with its integration branch. The merge
+preview shows the latest recovery attempt and links to the verification log.
+After recovery passes, review offers the existing confirmed local integration.
+The delivery card also offers **Retry local integration** after a failed merge.

@@ -149,6 +149,7 @@
     "dismissConfirmBody": "Se cerrará esta tarjeta de seguimiento. Su worktree solo se eliminará si sigue siendo seguro hacerlo; de lo contrario, se conservará y verás un aviso. La PR existente, su rama y su estado de revisión no cambiarán.",
     "discardLocalConfirmTitle": "¿Descartar el resultado local?",
     "discardLocalConfirmBody": "La iteración local recuperable solo se eliminará si sigue siendo seguro hacerlo; si ha cambiado, se conservará y verás un aviso. Cualquier PR existente y su rama no cambiarán. Un resultado eliminado no se puede recuperar.",
+    "retryLocalIntegration": "Reintentar integración local",
     "mergeLocal": "Integrar en local",
     "mergeLocalTooltip": "Fusiona las ramas entregadas en {{base}} en tu checkout local (sin necesidad de GitHub)",
     "mergeLocalConfirmTitle": "¿Integrar en local?",
@@ -350,6 +351,16 @@
     "pageTitleBare": "Tablero"
   },
   "mergePreview": {
+    "recovery": {
+      "start": "Resolver y verificar",
+      "confirm": "Specrails pedirá a un agente que resuelva el conflicto en el árbol de trabajo de la entrega y repetirá la verificación. Podrás decidir si integras el resultado verificado.",
+      "resolving": "Resolviendo conflictos…",
+      "verifying": "Verificando la entrega actualizada…",
+      "verified": "La entrega actualizada superó la verificación. Ya puedes revisarla e integrarla.",
+      "manual_intervention_required": "Algunos archivos necesitan intervención manual. La entrega original sigue disponible.",
+      "failed": "La recuperación se detuvo. La entrega original sigue disponible.",
+      "log": "Abrir registro de verificación"
+    },
     "conflictsWithBase_one": "Choca con {{base}} en {{files}}",
     "conflictsWithBase_other": "Choca con {{base}} en {{count}} archivos: {{files}}",
     "collidesWithRail": "Choca con el Rail {{rail}} en {{files}}",

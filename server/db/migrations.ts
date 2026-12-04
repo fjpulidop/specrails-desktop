@@ -2355,6 +2355,25 @@ const MIGRATIONS: Migration[] = [
     if (!cols.has('companions')) db.exec('ALTER TABLE flow_sessions ADD COLUMN companions TEXT')
     if (!cols.has('launch_order')) db.exec('ALTER TABLE flow_sessions ADD COLUMN launch_order TEXT')
   },
+  // Migration 105: review-time local conflict recovery attempts and their verification evidence.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS delivery_conflict_recoveries (
+        attempt_id TEXT PRIMARY KEY,
+        delivery_id TEXT NOT NULL REFERENCES rail_pr_deliveries(id) ON DELETE CASCADE,
+        repository_id TEXT NOT NULL,
+        original_commit TEXT NOT NULL,
+        base_commit TEXT NOT NULL,
+        phase TEXT NOT NULL,
+        candidate_commit TEXT,
+        verification_run_id TEXT,
+        unresolved_paths TEXT NOT NULL DEFAULT '[]',
+        failure_reason TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_delivery_conflict_recoveries_delivery ON delivery_conflict_recoveries(delivery_id);
+    `)
+  },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {
