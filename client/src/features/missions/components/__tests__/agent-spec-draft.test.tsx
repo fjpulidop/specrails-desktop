@@ -90,6 +90,16 @@ describe('extractAgentSpecDraft', () => {
 })
 
 describe('AgentSpecDraftCard', () => {
+  it('shows the created state in the header (not the footer) once created', () => {
+    const { rerender } = render(<AgentSpecDraftCard draft={draft as never} onCreate={async () => {}} />)
+    expect(screen.getByRole('heading', { name: /Spec draft/ })).toBeInTheDocument()
+    rerender(<AgentSpecDraftCard draft={draft as never} onCreate={async () => {}} createdTicketId={42} />)
+    expect(screen.getByRole('heading', { name: /Spec #42 created/ })).toBeInTheDocument()
+    expect(screen.queryByText('Spec draft')).toBeNull()
+    expect(screen.getAllByText('Spec #42 created')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull()
+  })
+
   it('renders title, priority pill, labels and the acceptance-criteria checklist', () => {
     render(<AgentSpecDraftCard draft={draft as never} />)
     expect(screen.getByTestId('agent-spec-draft-card')).toBeInTheDocument()
