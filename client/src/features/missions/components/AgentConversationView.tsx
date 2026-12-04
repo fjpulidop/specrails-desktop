@@ -661,7 +661,8 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
                 // turn streams, so the card doesn't silently go static mid-turn.
                 isLatest={i === messages.length - 1}
                 isLatestSettledIntent={m.id === latestSettledIntentId}
-                isLatestSpecDraft={m.id === latestAssistantId && !active?.archivedAt}
+                isLatestSpecDraft={m.id === latestAssistantId && !m.source_message_id && !active?.archivedAt}
+                missionRailCardsEnabled={active?.missionRailCardsEnabled}
                 // Only the newest rows act on "a turn is in flight" (frame readings, extension
                 // cards): older rows keep a constant prop so a turn starting or ending does not
                 // re-render (re-parse) the whole transcript.

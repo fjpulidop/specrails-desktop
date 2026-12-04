@@ -93,6 +93,7 @@ describe('evaluateFramingState — derived from the message list alone', () => {
     expect(s.waived).toBe(false)
   })
 
+  // spec: agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame
   it('treats a DISAGREEING answer as an answer (the gate never judges agreement)', () => {
     const s = evaluateFramingState([A(fenced(frame)), U('no, neither — I meant the sidebar')])
     expect(s.satisfied).toBe(true)
@@ -103,7 +104,7 @@ describe('evaluateFramingState — derived from the message list alone', () => {
     expect(s.reason).toBe('no_frame')
   })
 
-  it('spends the frame on a commit: the next spec needs its own', () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] spends the frame on a commit: the next spec needs its own', () => {
     const base = [A(fenced(frame)), U('yes')]
     expect(evaluateFramingState(base).satisfied).toBe(true)
     const afterCommit = [...base, MARKER]
@@ -330,7 +331,7 @@ describe('intent-draft framing', () => {
     expect(lastIntentDraft('```json\n' + JSON.stringify(intentDraft) + '\n```', { tolerantFences: true })?.readings.discriminator).toBe(intentDraft.readings.discriminator)
   })
 
-  it('an answered intent satisfies the gate and is the one attached; spending clears it', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] an answered intent satisfies the gate and is the one attached; spending clears it', () => {
     const state = evaluateFramingState([A(intentFenced(intentDraft)), U('the palette one')])
     expect(state).toMatchObject({ satisfied: true, reason: null })
     expect(state.intent).toMatchObject({ problem: intentDraft.problem, openQuestions: [{ question: 'Should project settings be included?' }] })
@@ -338,7 +339,7 @@ describe('intent-draft framing', () => {
     expect(evaluateFramingState([A(intentFenced(intentDraft)), U('ok'), MARKER])).toMatchObject({ satisfied: false, reason: 'frame_consumed', intent: null })
   })
 
-  it('a corrected intent supersedes the earlier one; a legacy frame attaches nothing', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a corrected intent supersedes the earlier one; a legacy frame attaches nothing', () => {
     const corrected = { ...intentDraft, outcome: 'Settings are grouped by task.' }
     expect(evaluateFramingState([A(intentFenced(intentDraft)), U('no, regroup'), A(intentFenced(corrected)), U('yes')]).intent?.outcome).toBe('Settings are grouped by task.')
     expect(evaluateFramingState([A(fenced(frame)), U('yes')])).toMatchObject({ satisfied: true, intent: null })

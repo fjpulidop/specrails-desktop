@@ -21,6 +21,7 @@ export type AgentTierName = (typeof AGENT_TIER_NAMES)[number]
 export type ArchiveScope = 'active' | 'archived' | 'all'
 
 export interface AgentConversation {
+  missionRailCardsEnabled?: boolean
   forkSource?: { conversationId: string; messageId: string; title: string | null }
   id: string
   title: string | null

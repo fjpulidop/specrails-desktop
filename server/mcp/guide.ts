@@ -861,10 +861,10 @@ const TOPIC_SPECS_AND_DRAFTS = `# Specs and drafts
   Appends a Contract Layer by default (pass \`contractRefine: false\` to skip).
 - **Spec refinement role-play (you)** — the default for anything you author.
   Write the intent first, then run the refinement conversation yourself (see "Spec
-  refinement mode") and persist with \`commit_draft\`. Do not decide a request is
-  clear enough to one-shot: that judgement is exactly the one you are worst
-  placed to make. No extra AI spend during refinement; persisting needs only
-  edit level.
+  refinement mode"). Direct the user to Create on the draft card. Use
+  \`commit_draft\` only if the user explicitly asks to save in chat. Do not decide a
+  request is clear enough to one-shot: that judgement is exactly the one you are worst
+  placed to make. Refinement itself incurs no extra AI spend.
 - **Nested app Explore** — ONLY when the user explicitly wants the session to
   live in the app UI (the Explore side-panel draft, resumable "Continue
   Explore"): \`specrails_chat(create, kind:'explore',
@@ -1037,9 +1037,10 @@ explicitly asks for product/backlog work.
      history), \`full\` (whole-repo access), \`mcp\` (project .mcp.json servers),
      \`userMcp\` (the user's own approved MCP servers), \`contractRefine\` (append
      a Contract Layer after commit).
-   An EMBEDDED agent may instead run the refinement conversation ITSELF (no
-   nested AI spawn, no extra cost) and persist via path 3 — use the app's
-   Explore when the user wants the draft visible and resumable in the UI.
+   An embedded agent running its own refinement conversation should direct the
+   user to Create on the draft card. Use path 3 only when the user explicitly
+   asks to save in chat. Use Explore when the user wants a resumable draft in
+   the app's Explore UI.
 3. **Direct insert** — for a COMPLETE spec you already hold:
    - \`specrails_specs_write(commit_draft)\` with NO \`conversationId\`/\`draftTicketId\`
      is the canonical rich insert: \`title\` (required), \`description\`,

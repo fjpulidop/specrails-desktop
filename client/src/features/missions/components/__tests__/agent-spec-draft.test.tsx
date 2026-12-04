@@ -9,7 +9,7 @@ import { extractAgentSpecDraft } from '../agent-spec-draft'
 import { AgentSpecDraftCard } from '../AgentSpecDraftCard'
 import { AgentMessage } from '../AgentMessage'
 import { resetLocalIntents } from '../../../rails/lib/rail-launch-intents'
-import type { AgentMessageIntent } from '../../lib/agent-api'
+import { createAgentConversation, type AgentMessageIntent } from '../../lib/agent-api'
 
 vi.mock('../../../providers/hooks/useProviderDetection', () => ({
   useProviderDetection: () => ({ detected: ['claude'], providers: {}, loading: false }),
@@ -156,7 +156,32 @@ describe('one-click creation in the mission chat', () => {
 
   beforeEach(() => resetLocalIntents())
 
-  it('only offers Create on the latest settled draft', () => {
+  it.each(['', '\n```options\n["Review","Continue"]\n```'])('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] offers Create for inline closing backticks with options %j', (options) => {
+    render(<AgentMessage {...props} content={'```spec-draft\n' + JSON.stringify(draft) + '```' + options} />)
+    expect(screen.getByText(draft.title)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
+  })
+
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] keeps Create usable and hides rail actions when the server disables mission rail cards', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({ conversation: { id: 'c1', pinned_project_id: 'p1', missionRailCardsEnabled: false } }, 201))
+      .mockResolvedValueOnce(response({ ticket: { id: 42 } }, 201))
+    const mission = await createAgentConversation({ pinnedProjectId: 'p1' })
+    const { unmount } = render(<AgentMessage {...props} conversationId={mission.id} missionRailCardsEnabled={mission.missionRailCardsEnabled} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await screen.findByText('Spec #42 created')
+    expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument()
+    unmount()
+    resetLocalIntents()
+
+    const assigned: AgentMessageIntent = { ...dismissed, status: 'assigned', decision: 'assigned' }
+    render(<AgentMessage {...props} conversationId={mission.id} missionRailCardsEnabled={mission.missionRailCardsEnabled} intents={[created, assigned]} />)
+    expect(screen.getByText('Spec #42 created')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Play/ })).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] only offers Create on the latest settled draft', () => {
     const { rerender } = render(<AgentMessage {...props} />)
     expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
     rerender(<AgentMessage {...props} isLatestSpecDraft={false} />)
@@ -169,7 +194,7 @@ describe('one-click creation in the mission chat', () => {
     expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument()
   })
 
-  it('posts the pinned draft once while busy and freezes when reloaded', async () => {
+  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] [spec:explore-spec/commit-endpoint-for-structured-draft] [spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] posts the pinned draft once while busy and freezes when reloaded', async () => {
     let finish!: (value: Response) => void
     vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
     const { unmount } = render(<AgentMessage {...props} />)
@@ -195,7 +220,7 @@ describe('one-click creation in the mission chat', () => {
     expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument()
   })
 
-  it('keeps follow-up actions bound to the project that created the spec', () => {
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] keeps follow-up actions bound to the project that created the spec', () => {
     const { rerender } = render(<AgentMessage {...props} intents={[created]} />)
     expect(screen.getByRole('button', { name: 'Assign' })).toBeEnabled()
     rerender(<AgentMessage {...props} refsProjectId="p2" intents={[created]} />)
@@ -204,7 +229,7 @@ describe('one-click creation in the mission chat', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('shows the framing warning and keeps network failures retryable', async () => {
+  it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] shows the framing warning and keeps network failures retryable', async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(response({ code: 'intent_incomplete' }, 409))
       .mockRejectedValueOnce(new Error('offline'))
@@ -220,7 +245,7 @@ describe('one-click creation in the mission chat', () => {
     await screen.findByText('Spec #42 created')
   })
 
-  it('discards the follow-up, including on a conflicting retry and after reload', async () => {
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] discards the follow-up, including on a conflicting retry and after reload', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(response({ message: { intents: [created, dismissed] } }, 409))
     const { unmount } = render(<AgentMessage {...props} intents={[created]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
@@ -233,7 +258,32 @@ describe('one-click creation in the mission chat', () => {
     expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument()
   })
 
-  it('opens the actual rail launch card with the new spec selected and waits for Play', async () => {
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] disables both decisions while saving and retries a failed discard', async () => {
+    let finish!: (value: Response) => void
+    vi.mocked(fetch)
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce(response({ message: { intents: [created, dismissed] } }))
+    render(<AgentMessage {...props} intents={[created]} />)
+
+    const assign = screen.getByRole('button', { name: 'Assign' })
+    const discard = screen.getByRole('button', { name: 'Discard' })
+    fireEvent.click(discard)
+    expect(assign).toBeDisabled()
+    expect(discard).toBeDisabled()
+    fireEvent.click(assign)
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    finish(response({ error: 'unavailable' }, 503))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your choice')
+    expect(assign).toBeEnabled()
+    expect(discard).toBeEnabled()
+    fireEvent.click(discard)
+    await waitFor(() => expect(discard).not.toBeInTheDocument())
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Spec #42 created')).toBeInTheDocument()
+  })
+
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] opens the actual rail launch card with the new spec selected and waits for Play', async () => {
     const assigned = { ...dismissed, status: 'assigned', decision: 'assigned' }
     vi.mocked(fetch).mockImplementation(async (url) => {
       const endpoint = String(url)

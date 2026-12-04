@@ -4,9 +4,9 @@
 
 import type { Request, Response } from 'express'
 import { getConversation, getMessages } from './db'
-import { getAgentConversation, getAgentMessage, listAgentMessages, setAgentMessageIntent, type AgentMessage } from './modules/agents/runtime/agent-store'
+import { deleteAgentMessagesByIds, getAgentConversation, getAgentMessage, setAgentMessageIntent, type AgentMessage } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
-import { answeredSpecIntent, checkSpecFraming, recordSpecCommitted, specDraftSnapshot } from './modules/missions/runtime/agent-spec-framing'
+import { answeredSpecIntent, checkSpecFraming, findMissionDraftPublication, reconcileSpecFramingMessages, recordSpecCommitted, specDraftSnapshot } from './modules/missions/runtime/agent-spec-framing'
 import { RepositoryValidationError, validateTicketRepositoryIds } from './project-repositories'
 import { getAdapter } from './providers'
 import { extractOutOfScopeSection, validateNonGoals } from './modules/specs/domain/non-goals'
@@ -177,12 +177,9 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
     let recovery: { ticket: Ticket; store: TicketStore } | undefined
     const recordAgentCreation = (message: AgentMessage, ticketId: number, projectId: string) => {
       const intent = { kind: 'spec-draft-created', proposalIndex: 0, status: 'created', ticketId, projectId, at: new Date().toISOString() } as const
-      return desktopDb.transaction(() => {
-        const result = setAgentMessageIntent(desktopDb, message.id, intent)
-        if (!result.ok) throw new Error(`Failed to record spec creation: ${result.reason}`)
-        recordSpecCommitted(desktopDb, message.conversation_id)
-        return intent
-      })()
+      const result = setAgentMessageIntent(desktopDb, message.id, intent)
+      if (!result.ok) throw new Error(`Failed to record spec creation: ${result.reason}`)
+      return intent
     }
     if (body.agentDraft !== undefined) {
       const { project: targetProject } = ctx(req)
@@ -204,12 +201,20 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
         }
         res.json({ ticket: { id: recorded.ticketId }, intent: recorded }); return
       }
+      const messages = reconcileSpecFramingMessages(desktopDb, conversation.id)
+      const publication = findMissionDraftPublication(messages, agentMessage.id)
+      if (publication && publication.projectId !== targetProject.id) {
+        res.status(409).json({ error: 'This draft was created in another project', code: 'draft_project_changed' }); return
+      }
       try {
         // The ticket store and desktop DB commit separately. If a write
         // reached disk before its receipt, recover it on a retry.
         const store = readStore(ticketPath(req))
         const saved = Object.values(store.tickets).find((ticket) => ticket.agentDraftMessageId === reference.messageId)
         if (saved) recovery = { ticket: saved, store }
+        else if (publication) {
+          res.status(409).json({ error: 'The ticket for this draft no longer exists', code: 'draft_superseded' }); return
+        }
       } catch (err) {
         console.error('[project-router] agent draft recovery failed:', err)
         res.status(500).json({ error: 'Failed to recover spec creation' }); return
@@ -221,8 +226,8 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
         if (getAgentChatManager()?.isBusy(conversation.id)) {
           res.status(409).json({ error: 'Wait for the mission turn to finish', code: 'draft_streaming' }); return
         }
-        const latest = listAgentMessages(desktopDb, conversation.id).reverse().find((message) => message.role === 'assistant')
-        if (latest?.id !== agentMessage.id || conversation.archivedAt || conversation.deleted_at) {
+        const latest = messages.reverse().find((message) => message.role === 'assistant')
+        if (latest?.id !== agentMessage.id || agentMessage.source_message_id || conversation.archivedAt || conversation.deleted_at) {
           res.status(409).json({ error: 'This spec draft is no longer current', code: 'draft_superseded' }); return
         }
         const refusal = checkSpecFraming(desktopDb, conversation.id)
@@ -328,6 +333,8 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
     const nonGoalsForStore = draftNonGoals?.ok ? draftNonGoals.nonGoals : outOfScope.nonGoals
     if (draftNonGoals?.ok || outOfScope.nonGoals.length > 0) descriptionForStore = outOfScope.description
 
+    let publicationMarkerId: string | undefined
+    let ticketStored = false
     try {
       const filePath = ticketPath(req)
       const now = new Date().toISOString()
@@ -432,9 +439,18 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
           created_by: 'sr-explore-spec',
           source: 'propose-spec',
         }
+        // Keep the frame boundary and original project durable before the
+        // ticket write. A receipt retry must never spend a newer frame.
+        if (agentMessage) {
+          const message = agentMessage
+          publicationMarkerId = desktopDb.transaction(() => recordSpecCommitted(desktopDb, message.conversation_id, {
+            messageId: message.id, projectId: ctx(req).project.id, ticketId: id, intent: ticket.intent ?? null,
+          }))()
+        }
         s.tickets[String(id)] = ticket
         created = ticket
       })
+      ticketStored = true
       if (explicitDraftMissing) {
         res.status(404).json({ error: 'Draft ticket not found or not in draft status' }); return
       }
@@ -594,6 +610,11 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
         }
       }
     } catch (err) {
+      if (publicationMarkerId && !ticketStored) {
+        // Atomic rename is mutateStore's final write. Before it succeeds no
+        // ticket exists, and the frame can be released for another attempt.
+        deleteAgentMessagesByIds(desktopDb, [publicationMarkerId])
+      }
       console.error('[project-router] from-draft create error:', err)
       res.status(500).json({ error: 'Failed to create ticket' })
     }

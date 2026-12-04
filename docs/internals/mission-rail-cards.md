@@ -28,9 +28,10 @@ Mission mode (Agent Mode) replaces the routed dashboard, so `RailsBoard`, `Specs
                                           + ONE automatic briefing turn
 ```
 
-A mission draft created through its **Create** button offers **Assign** and
-**Discard**. Assign opens a rail launch card with the new spec and its
-repository scope already selected. **Play** confirms launch. The follow-up
+A mission draft’s **Create** button sits at the right edge of the card footer.
+After creation, a compact card on the right shows the question and its
+**Assign** and **Discard** buttons. Assign opens a rail launch card with the
+new spec and its repository scope already selected. **Play** confirms launch. The follow-up
 choice survives reloading the conversation.
 
 - **Proposal** — an assistant message with one or more fenced `rail-launch` blocks. Each block is one `AgentRailLaunchCard`; undecided proposals are live runs of the mission's run strip (above the composer; Launch performs the card's Play) and leave a one-line "Launch proposed" event in their history slot.

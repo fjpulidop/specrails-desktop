@@ -301,7 +301,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       })
     }
     manager.notifyConversationCreated(conversation.id)
-    res.status(201).json({ conversation })
+    res.status(201).json({ conversation: { ...conversation, missionRailCardsEnabled: isMissionRailCardsEnabled() } })
   })
 
   // A selection always names its source and final committed message. Snapshot
@@ -412,7 +412,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     res.json({
-      conversation,
+      conversation: { ...conversation, missionRailCardsEnabled: isMissionRailCardsEnabled() },
       messages: decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
@@ -555,7 +555,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     const updated = updateAgentConversation(desktopDb, conversation.id, patch)
     if (patch.title !== undefined && patch.title !== conversation.title) manager.notifyTitle(conversation.id, updated?.title ?? null)
-    res.json({ conversation: updated })
+    res.json({ conversation: updated && { ...updated, missionRailCardsEnabled: isMissionRailCardsEnabled() } })
   })
 
   // Stop everything live in a mission (turn, Core session, background processes).
@@ -826,7 +826,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const body = (req.body ?? {}) as Record<string, unknown>
     if (!isAgentMessageIntentKind(body.kind) || body.kind === 'spec-draft-created') { res.status(400).json({ error: 'Unsupported card decision kind' }); return }
     const kind = body.kind
-    if (kind === 'rail-launch' && !isMissionRailCardsEnabled()) { res.status(403).json({ error: 'mission_rail_cards_disabled' }); return }
+    if ((kind === 'rail-launch' || (kind === 'spec-created-followup' && body.decision === 'assigned')) && !isMissionRailCardsEnabled()) {
+      res.status(403).json({ error: 'mission_rail_cards_disabled' }); return
+    }
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
     if (typeof body.proposalIndex !== 'number' || !Number.isInteger(body.proposalIndex) || body.proposalIndex < 0) {

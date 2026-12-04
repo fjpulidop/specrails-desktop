@@ -579,6 +579,7 @@ interface Props {
   /** True when this message's undecided rail-launch proposals are rendered in
    *  the pinned dock instead — the history slot shows a slim marker. */
   railProposalsPinned?: boolean
+  missionRailCardsEnabled?: boolean
 }
 
 type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
@@ -646,17 +647,18 @@ interface MissionSpecDraftProps {
   createdProjectId: string | undefined
   followup: SpecFollowupDecision | undefined
   railIntent: AgentMessageIntent | null
+  missionRailCardsEnabled: boolean
 }
 
 function MissionSpecDraft({
   draft, superseded, canCreate, conversationId, messageId, projectId,
-  railProposalIndex, createdTicketId, createdProjectId, followup, railIntent,
+  railProposalIndex, createdTicketId, createdProjectId, followup, railIntent, missionRailCardsEnabled,
 }: MissionSpecDraftProps) {
   const [createState, setCreateState] = useState<SpecDraftCreateStatus>('idle')
   const [followupState, setFollowupState] = useState<'idle' | 'saving' | 'error'>('idle')
   const creating = useRef(false)
   const deciding = useRef(false)
-  const canFollowUp = !createdProjectId || createdProjectId === projectId
+  const canFollowUp = missionRailCardsEnabled && (!createdProjectId || createdProjectId === projectId)
 
   async function create() {
     if (!canCreate || creating.current || createdTicketId != null) return
@@ -723,7 +725,7 @@ function MissionSpecDraft({
   )
 }
 
-export function AgentMessage({ role, content, createdAt, modeMark = null, streaming, isLast, isLatest, isLatestSettledIntent, isLatestSpecDraft = isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, railProposalsPinned = false, viaMcp = false }: Props) {
+export function AgentMessage({ role, content, createdAt, modeMark = null, streaming, isLast, isLatest, isLatestSettledIntent, isLatestSpecDraft = isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, railProposalsPinned = false, missionRailCardsEnabled = true, viaMcp = false }: Props) {
   const { t } = useTranslation('agent')
   const localIntents = useLocalIntents()
   const extensions = useMissionExtensions()
@@ -897,6 +899,7 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
           canCreate={!!isLatestSpecDraft && !streaming && !isStreaming && !pending && !!draft.title.trim()}
           conversationId={conversationId} messageId={messageId} projectId={refsProjectId}
           createdTicketId={createdSpec?.ticketId ?? null} createdProjectId={createdSpec?.projectId} followup={specFollowup?.decision}
+          missionRailCardsEnabled={FEATURE_MISSION_RAIL_CARDS && missionRailCardsEnabled}
           railProposalIndex={rail.proposals.length}
           railIntent={intentFor(localIntents, messageId, intents, rail.proposals.length)}
         />

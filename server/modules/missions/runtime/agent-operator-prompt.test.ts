@@ -52,10 +52,30 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'explore or delegate': ['never emit a flow-offer block for a new idea', 'never recommend, rank or favour either', 'ticketId = that spec id', 'never insist after a no'],
   }
   for (const [rule, phrases] of Object.entries(rules)) {
-    it(`keeps: ${rule}`, () => {
+    const requirement = rule === 'spec drafts and persistence' ? '[spec:agent-spec-framing/direct-the-operator-to-card-creation] ' : ''
+    it(`${requirement}keeps: ${rule}`, () => {
       for (const phrase of phrases) expect(coreHas(phrase), phrase).toBe(true)
     })
   }
+
+  it('[spec:agent-spec-framing/direct-the-operator-to-card-creation] guides card creation, the Play handoff, and explicit chat saves', () => {
+    const guide = flat(topic('specs-and-drafts'))
+    const [paths, refinement] = guide.split('## spec refinement mode')
+    expect(paths).toContain(flat('direct the user to Create on the draft card'))
+    expect(paths).toContain(flat('use `commit_draft` only if the user explicitly asks to save in chat'))
+    expect(refinement).toContain(flat('an embedded agent running its own refinement conversation should direct the user to Create on the draft card'))
+    expect(refinement).toContain(flat('use path 3 only when the user explicitly asks to save in chat'))
+    expect(refinement).toContain(flat('point the person to Create on the card'))
+    expect(guide).toContain(flat('If the person chooses Assign, the rail card still requires Play'))
+    expect(guide).toContain(flat("When the person asks you in chat to save the draft, make ONE call: `specrails_specs_write(action:'commit_draft'"))
+    expect(guide).toContain(flat('with NO `conversationId` and NO `draftTicketId`'))
+    expect(guide).toContain(flat('Contract Layer is always added'))
+    expect(guide).toContain(flat('pass `contractRefine: false` only if they explicitly request it for a tool commit'))
+  })
+
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] guides the operator to reframe after a correction', () => {
+    expect(flat(topic('intent-and-framing'))).toContain(flat('When the user corrects you, emit a NEW complete `intent-draft` block'))
+  })
 
   it('keeps Explore/Delegate neutral: the flow clause never says "recommended"', () => {
     expect(FLOW_OFFER_SYSTEM_CLAUSE).not.toContain('recommended')

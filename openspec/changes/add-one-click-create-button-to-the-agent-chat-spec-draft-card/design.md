@@ -1,0 +1,90 @@
+# Design
+
+## Context
+
+See [proposal.md](proposal.md) for the user flow. `ExploreSpecShell.handleCreate` already posts a structured draft to the project’s from-draft endpoint. A mission draft lives in a saved assistant message in the desktop database, while the Backlog ticket lives in the project ticket store.
+
+## Goals
+
+Use the saved mission message as the publication source, retain the shared framing gate and ticket creation path, and persist the card state across a reload and a retry.
+
+## Non-Goals
+
+- Editing spec text directly on the mission draft card.
+- Adding a new fence format. Stored draft parsing accepts the same settled JSON tail with inline closing backticks that the card already accepts.
+- Adding a new database table or schema migration.
+
+## Decisions
+
+- `AgentConversationView` tracks the newest committed assistant row, so a newer user row alone does not supersede a draft. Inherited fork rows and archived missions are ineligible, and an in-flight turn suspends Create. `AgentMessage` manages requests and receipt state, and the two card components render that state and call their supplied handlers.
+- The mission client sends `agentDraft: { missionId, messageId }` and a copy of the displayed snapshot. The route checks project and message ownership and uses the last valid stored snapshot for persisted fields and repository selection. It derives the Intent from saved messages. The mission reference is separate from the Explore `conversationId` used for origin linkage, fallback draft lookup, and provider resolution. The regular draft path still serves Explore. Shared repository middleware validates body scope on the structured path and defers mission scope validation to the saved-snapshot branch.
+- Fresh creation checks for a busy, archived, deleted, superseded, or inherited mission draft and applies the same framing gate as tool commits. The mission provider and refinement request pass through the existing post-persist handler. Before the project ticket write, the app records a framing marker carrying the message ID, project ID, proposed ticket ID, and answered Intent. The receipt is written after the ticket. Recovering a missing receipt uses the saved ticket and original publication record without writing a new marker at the transcript tail.
+- Of the two new intent kinds, the message intent endpoint accepts the follow-up decision from the client. The first valid decision at index zero wins. A conflict returns the saved message so the client can reconcile the matching decision by kind and index. The follow-up is tied to the creation project.
+- Assign uses the existing rail card with a proposal for the new ticket and its explicit repository IDs. Its proposal index follows the message’s parsed rail proposals so it has its own rail decision. Play retains launch authority. Conversation reads and updates return the server’s rail-card setting. The client combines it with its own rail-card flag, hides the follow-up and any derived rail card when disabled, and the server rejects Assign while disabled. Create is independent of the rail-card setting.
+
+## Risks / Trade-offs
+
+- Ticket and receipt writes use separate stores → the ticket carries `agentDraftMessageId` so a retry in the same project can complete a missing receipt without allocating another ticket. The prior marker keeps a durable ticket’s frame spent and binds the retry to the original project across repinning. A caught ticket-write failure removes the marker created by that attempt.
+- A response can be lost or another window can decide first → receipt replay returns the prior ticket ID and follow-up conflicts return the stored decision.
+- Repository membership and the mission’s pinned project can change → the server validates the stored selection and checks ownership at creation, and the follow-up is scoped to the receipt’s project.
+
+## Rejected alternatives
+
+- A second confirmation dialog would restore the extra action the user chose to remove.
+- A client-only write would bypass the authoritative server check.
+- A separate assignment form would duplicate rail configuration.
+
+## Assumptions
+
+- The original outcome called for the same card flow in Explore and chat. The Explore part was superseded at 2026-12-03 21:37 UTC by “Explore ya publica en un clic y seguirá con su flujo actual, tal como delimita la spec. El chat usará la misma ruta de publicación y validará el borrador guardado en la conversación antes de crear la spec.” The diff confirms that Explore uses its existing shell and payload, and the mission route reads its saved draft.
+- The planned contract described a separate client patch for `spec-draft-created` and creation reconciliation on a patch conflict. The implementation writes the receipt during publication and refuses to accept it through the message patch. Creation retries return the existing ticket through the POST. The patch conflict path reconciles only the follow-up.
+- The design plan described the client sending spec fields for persistence. The implementation sends them with the mission reference, but only the saved draft supplies those fields to the ticket. The middleware checks body repository IDs only for structured requests. Mission publication and replay ignore those body values.
+- The archived structured-draft scenario names HTTP 200 on insertion. The route already returned HTTP 201 for fresh writes at the base commit and still does. The mission addition uses HTTP 200 for recovery or receipt replay.
+- [tasks.md](tasks.md) links the tagged requirement tests. The mission tests verify a `todo` ticket and its creation broadcast at the API boundary and the rail card with Play in React. The session launch requests and an end-to-end board render have no evidence in these tests.
+
+## Accepted session requirements
+
+These requests describe session operations. The supplied record contains the requests and the agent’s intent to act. It provides no launch result or resolved Core path.
+
+- **2026-12-03 21:37 UTC** — “Start the app.” The session operator SHALL start Specrails for local use.
+- **2026-12-03 23:03 UTC** — “puedes levantar la app en desarrollo porfa de este worktree? dime las rutas de specrails-desktop y specrails-core que vas a usar”. The session operator SHALL launch development mode from this worktree and report the Desktop and Core paths used. The frozen repository scope supplies the Desktop worktree path. No Core checkout or runtime path is established by this diff.
+
+## Blast radius
+
+- `client/src/features/missions/components/__tests__/agent-spec-draft.test.tsx` — Tests eligibility, settled inline fences, duplicate clicks, request shape, reload, creation and follow-up error retries, project binding, Discard, the real rail card, and the disabled rail setting.
+- `client/src/features/missions/components/__tests__/streaming-store-regressions.test.tsx` — Tests newest-assistant eligibility across user replies and live turns through the actual transcript.
+- `client/src/features/missions/components/agent-spec-draft.ts` — Retains repository IDs from the displayed draft snapshot.
+- `client/src/features/missions/components/AgentConversationView.tsx` — Identifies the newest committed assistant row and passes fork, archive, streaming, and rail-card eligibility into the transcript.
+- `client/src/features/missions/components/AgentMessage.tsx` — Coordinates creation and follow-up requests, restores per-message decisions, and gates the existing rail launch card on the rail-card setting.
+- `client/src/features/missions/components/AgentSpecCreatedCard.tsx` — Renders the separate Assign and Discard card with saving and retry feedback.
+- `client/src/features/missions/components/AgentSpecDraftCard.tsx` — Renders Create, Creating, the created spec number, and inline warnings and errors.
+- `client/src/features/missions/lib/agent-api.ts` — Posts the mission draft reference, maps the typed refusal, reads matching intent decisions, and carries the server rail-card setting.
+- `client/src/features/rails/lib/rail-launch-draft.ts` — Builds a normal rail launch proposal for one new spec and its explicit repository IDs.
+- `client/src/features/rails/lib/rail-launch-intents.ts` — Shares the expanded intent kind type for local and persisted decision lookup.
+- `client/src/features/specs/components/explore-spec/__tests__/ExploreSpecShell.publishDraft.test.tsx` — Tests one-click publication of an existing Explore draft with its draft ticket ID and repository scope.
+- `client/src/features/specs/components/explore-spec/__tests__/ExploreSpecShell.test.tsx` — Tests one-click Explore creation through the shared endpoint and the success callbacks.
+- `client/src/locales/de/agent.json` — Adds German copy for creation and the follow-up card.
+- `client/src/locales/en/agent.json` — Adds English copy for creation and the follow-up card.
+- `client/src/locales/es/agent.json` — Adds Spanish copy for creation and the follow-up card.
+- `client/src/locales/fr/agent.json` — Adds French copy for creation and the follow-up card.
+- `client/src/locales/it/agent.json` — Adds Italian copy for creation and the follow-up card.
+- `client/src/locales/ja/agent.json` — Adds Japanese copy for creation and the follow-up card.
+- `client/src/locales/pt/agent.json` — Adds Portuguese copy for creation and the follow-up card.
+- `client/src/locales/zh/agent.json` — Adds Chinese copy for creation and the follow-up card.
+- `docs/internals/mission-rail-cards.md` — Documents the Assign, Discard, and Play sequence and persisted follow-up.
+- `docs/internals/source-map.md` — Indexes the new follow-up card and updates the source count.
+- `server/agent-message-intent.test.ts` — Tests receipt requirements, conversation ownership, project repinning, conflict reconciliation, reload, and the disabled Assign response.
+- `server/from-draft.test.ts` — Tests structured draft insert defaults, title validation, and returned ticket IDs.
+- `server/mcp/guide.ts` — Directs embedded refinements and the final handoff to card Create, with the tool write reserved for explicit chat requests.
+- `server/mcp/tools/specs.test.ts` — Tests first-party tool framing refusals, enrichment defaults and opt-out, and frame consumption.
+- `server/modules/agents/runtime/agent-store.ts` — Adds receipt and follow-up intent kinds, payload fields, and per-kind status validation.
+- `server/modules/missions/README.md` — Documents shared framing, the prewrite publication record, receipt recovery, and the rail handoff.
+- `server/modules/missions/runtime/agent-chat-router.ts` — Checks message ownership, persists receipt-backed project-scoped decisions, reports the rail-card setting, and rejects Assign when disabled.
+- `server/modules/missions/runtime/agent-operator-prompt.test.ts` — Tests card Create, Assign and Play, explicit chat persistence, and re-framing guidance.
+- `server/modules/missions/runtime/agent-operator-prompt.ts` — Changes the default ready-draft handoff to card Create.
+- `server/modules/missions/runtime/agent-spec-framing.test.ts` — Tests how the framing gate handles disagreement, corrected intents, and frame consumption.
+- `server/modules/missions/runtime/agent-spec-framing.ts` — Extracts the last valid stored snapshot, accepts inline closing backticks on a settled JSON tail, and reads and writes publication metadata on framing markers.
+- `server/modules/specs/runtime/ticket-store.ts` — Adds the optional ticket recovery key linking a saved spec to its draft message.
+- `server/project-router-tickets-drafts.ts` — Validates the stored mission draft and eligibility, records frame and project before the ticket write, and recovers receipts in the original project.
+- `server/project-router-tickets-shared.ts` — Applies body repository validation to structured draft requests and defers mission validation to the stored snapshot.
+- `server/ticket-repository-scope.test.ts` — Tests gate refusal, scope and inline fences, lifecycle and fork eligibility, duplicate submission, original-project recovery, frame consumption and release, and mission-provider refinement.

@@ -27,10 +27,13 @@
 // server/modules/specs/runtime/spec-draft-parser.ts and client/src/features/specs/lib/spec-draft.ts.
 
 import type { DbInstance } from '../../../db'
-import { addAgentMessage, listAgentMessages, getAgentConversation } from '../../agents/runtime/agent-store'
+import { getProject } from '../../../desktop-db'
+import { resolveProjectTicketsPath } from '../../../workspace-resolution'
+import { addAgentMessage, deleteAgentMessagesByIds, listAgentMessages, getAgentConversation, updateAgentMessageContent } from '../../agents/runtime/agent-store'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { isLocalAdapterId } from '../../../providers/registry'
 import { parseIntentDraft, specIntentOf, type IntentDraft, type SpecIntent } from '../../specs/domain/intent'
+import { withLock } from '../../specs/runtime/ticket-store'
 
 /** User-typed command word that switches framing off for the conversation. */
 export const FRAMING_WAIVER_TOKEN = '#noframe'
@@ -154,14 +157,72 @@ function containsToken(content: string, token: string): boolean {
   return re.test(content)
 }
 
-function isFramingMarker(content: string): boolean {
-  if (!content.includes(SPEC_FRAMING_MARKER_KIND)) return false
+interface MissionDraftPublication {
+  messageId: string
+  projectId: string
+  ticketId: number
+  intent: SpecIntent | null
+  frameReleased?: boolean
+}
+
+function framingMarkerOf(content: string): { publication?: MissionDraftPublication } | null {
+  if (!content.includes(SPEC_FRAMING_MARKER_KIND)) return null
   try {
-    const parsed = JSON.parse(content) as { kind?: unknown }
-    return parsed?.kind === SPEC_FRAMING_MARKER_KIND
+    const marker = JSON.parse(content) as { kind?: unknown; publication?: MissionDraftPublication } | null
+    return marker?.kind === SPEC_FRAMING_MARKER_KIND ? marker : null
   } catch {
-    return false
+    return null
   }
+}
+
+/** Find the write-ahead record for this draft in its own conversation. */
+export function findMissionDraftPublication(messages: readonly FramingMessage[], messageId: string): MissionDraftPublication | undefined {
+  for (const message of messages) {
+    if (message.role !== 'system') continue
+    const publication = framingMarkerOf(message.content)?.publication
+    if (publication?.messageId === messageId) return publication
+  }
+}
+
+/** Release frame reservations that never reached the ticket store. */
+export function reconcileSpecFramingMessages(db: DbInstance, conversationId: string) {
+  const messages = listAgentMessages(db, conversationId)
+  return messages.filter((message) => {
+    if (message.role !== 'system') return true
+    const marker = framingMarkerOf(message.content)
+    const publication = marker?.publication
+    if (!publication || publication.frameReleased) return true
+    if (messages.some((draft) =>
+      (draft.id === publication.messageId || draft.source_message_id === publication.messageId) &&
+      draft.intents.some((intent) => intent.kind === 'spec-draft-created' &&
+        intent.ticketId === publication.ticketId && intent.projectId === publication.projectId)
+    )) return true
+
+    const project = getProject(db, publication.projectId)
+    if (!project) return true
+    try {
+      return withLock(resolveProjectTicketsPath(project), (store) => {
+        const ticket = store.tickets[String(publication.ticketId)]
+        if (ticket?.agentDraftMessageId === publication.messageId) return true
+        if (store.next_id > publication.ticketId) {
+          // A missing allocated ticket may have been deleted. If we can see a
+          // different ticket at the number, release the frame for a new draft
+          // and keep the original message blocked from replay.
+          if (ticket) {
+            const content = JSON.stringify({ ...marker, publication: { ...publication, frameReleased: true } })
+            updateAgentMessageContent(db, message.id, content)
+            message.content = content
+          }
+          return true
+        }
+        deleteAgentMessagesByIds(db, [message.id])
+        return false
+      })
+    } catch (error) {
+      console.warn('[spec-framing] Could not reconcile the draft publication:', error)
+      return true
+    }
+  })
 }
 
 /**
@@ -182,7 +243,8 @@ export function evaluateFramingState(messages: readonly FramingMessage[], opts?:
 
   for (const msg of messages) {
     if (msg.role === 'system') {
-      if (isFramingMarker(msg.content)) { answeredFrame = false; answeredIntent = null } // spent
+      const marker = framingMarkerOf(msg.content)
+      if (marker && !marker.publication?.frameReleased) { answeredFrame = false; answeredIntent = null } // spent
       continue
     }
     if (msg.role === 'assistant') {
@@ -244,7 +306,7 @@ export function checkSpecFraming(db: DbInstance, conversationId: string): string
 
 function framingStateOf(db: DbInstance, conversationId: string): FramingState {
   const tolerantFences = isLocalAdapterId(getAgentConversation(db, conversationId)?.provider)
-  return evaluateFramingState(listAgentMessages(db, conversationId), { tolerantFences })
+  return evaluateFramingState(reconcileSpecFramingMessages(db, conversationId), { tolerantFences })
 }
 
 /** The answered intent a first-party commit_draft attaches to its spec (null when none). */
@@ -258,23 +320,46 @@ export function answeredSpecIntent(db: DbInstance, conversationId: string): Spec
  * gate already reads. The client skips this row silently — it is a record, not
  * a card.
  */
-export function recordSpecCommitted(db: DbInstance, conversationId: string): void {
-  addAgentMessage(db, {
+export function recordSpecCommitted(db: DbInstance, conversationId: string, publication?: MissionDraftPublication): string {
+  return addAgentMessage(db, {
     conversationId,
     role: 'system',
-    content: JSON.stringify({ kind: SPEC_FRAMING_MARKER_KIND, at: new Date().toISOString() }),
-  })
+    content: JSON.stringify({ kind: SPEC_FRAMING_MARKER_KIND, at: new Date().toISOString(), publication }),
+  }).id
+}
+
+/** Mirror extractAgentOptions: only valid trailing choices are removed. */
+function stripTrailingOptions(content: string): string {
+  for (const fence of content.matchAll(/(?<!`)```options/g)) {
+    const tail = content.slice(fence.index + fence[0].length)
+      .replace(/^[^\S\n]*\n?/, '')
+      .replace(/\s*(?:```)?\s*$/, '')
+    let options: unknown
+    try {
+      options = JSON.parse(tail)
+    } catch {
+      continue
+    }
+    if (Array.isArray(options) && options.length >= 2 && options.length <= 8 && options.every((option) => {
+      const label = typeof option === 'string' ? option.trim() : ''
+      return label.length > 0 && label.length <= 80
+    })) return content.slice(0, fence.index).trimEnd()
+  }
+  return content
 }
 
 /** Select the last valid full snapshot, including a complete JSON tail whose
  * closing fence was omitted. The card uses the same snapshot precedence. */
 export function specDraftSnapshot(content: string, provider: string): Record<string, unknown> | null {
-  const text = isLocalAdapterId(provider) ? promoteAgentProtocolFences(content) : content
-  const fence = /```spec-draft[^\S\n]*\n([\s\S]*?)(?:\n[^\S\n]*```|$)/g
+  const promoted = isLocalAdapterId(provider) ? promoteAgentProtocolFences(content) : content
+  const text = stripTrailingOptions(promoted)
+  const fence = /```spec-draft[^\S\n]*\n([\s\S]*?)(\n[^\S\n]*```|$)/g
   let snapshot: Record<string, unknown> | null = null
   for (const match of text.matchAll(fence)) {
     try {
-      const draft = JSON.parse(match[1]) as Record<string, unknown> | null
+      // Mirror the card's leniency only for the unmatched, settled tail.
+      const payload = match[2] ? match[1] : match[1].replace(/\s*```\s*$/, '')
+      const draft = JSON.parse(payload) as Record<string, unknown> | null
       if (draft && (['title', 'description'] as const).some((key) => typeof draft[key] === 'string' && draft[key].trim())) snapshot = draft
     } catch {
       // Ignore malformed snapshots, as the card does.

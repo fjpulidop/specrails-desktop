@@ -239,7 +239,7 @@ describe('specrails_specs facade', () => {
     expect(lastBody().contractRefine).toBe(true)
   })
 
-  it('agent-authored commit_draft honours contractRefine:false (user declined the enrichment)', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] agent-authored commit_draft honours contractRefine:false (user declined the enrichment)', async () => {
     await spec.handler(ctx, {
       action: 'commit_draft', projectId: 'p1', title: 'No layer please', contractRefine: false,
     })
@@ -329,19 +329,19 @@ describe('specrails_specs commit_draft — framing gate', () => {
     addAgentMessage(db, { conversationId, role: 'user', content: 'yes, the first one' })
   }
 
-  it('refuses a first-party commit with no frame, and writes nothing', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses a first-party commit with no frame, and writes nothing', async () => {
     await expect(spec.handler(firstParty(), { ...commitArgs })).rejects.toThrow(/intent-draft/)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(listAgentMessages(db, conversationId)).toHaveLength(0)
   })
 
-  it('refuses while the frame is still unanswered', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses while the frame is still unanswered', async () => {
     addAgentMessage(db, { conversationId, role: 'assistant', content: fenced })
     await expect(spec.handler(firstParty(), { ...commitArgs })).rejects.toThrow(/has not answered/)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('proceeds once the frame is answered, keeping the Contract Layer default', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] proceeds once the frame is answered, keeping the Contract Layer default', async () => {
     answeredFrame()
     const result = await spec.handler(firstParty(), { ...commitArgs })
     expect(result).toEqual({ id: 42 })
@@ -370,14 +370,14 @@ describe('specrails_specs commit_draft — framing gate', () => {
     expect(second.intent).toEqual(explicit)
   })
 
-  it('a legacy problem-frame commits without an intent', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a legacy problem-frame commits without an intent', async () => {
     answeredFrame()
     await spec.handler(firstParty(), { ...commitArgs })
     const body = JSON.parse((fetchMock.mock.calls.at(-1) as [string, { body?: string }])[1].body ?? '{}') as Record<string, unknown>
     expect(body).not.toHaveProperty('intent')
   })
 
-  it('spends the frame: a second spec in the same conversation is refused', async () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] spends the frame: a second spec in the same conversation is refused', async () => {
     answeredFrame()
     await spec.handler(firstParty(), { ...commitArgs })
     fetchMock.mockClear()
@@ -385,7 +385,7 @@ describe('specrails_specs commit_draft — framing gate', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('a fresh frame after the commit re-arms the path', async () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] a fresh frame after the commit re-arms the path', async () => {
     answeredFrame()
     await spec.handler(firstParty(), { ...commitArgs })
     answeredFrame()

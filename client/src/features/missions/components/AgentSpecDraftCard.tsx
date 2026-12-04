@@ -199,7 +199,7 @@ export function AgentSpecDraftCard({ draft, superseded = false, onCreate, create
             <>
               {createState === 'intent-incomplete' && <p role="alert" className="text-label text-accent-warning">{t('specDraft.intentIncomplete')}</p>}
               {createState === 'error' && <p role="alert" className="text-label text-destructive">{t('specDraft.createError')}</p>}
-              <Button type="button" size="sm" data-agent-interactive disabled={createState === 'creating'} onClick={() => void onCreate?.()}>
+              <Button type="button" size="sm" className="self-end" data-agent-interactive disabled={createState === 'creating'} onClick={() => void onCreate?.()}>
                 {t(createState === 'creating' ? 'specDraft.creating' : 'specDraft.create')}
               </Button>
             </>
