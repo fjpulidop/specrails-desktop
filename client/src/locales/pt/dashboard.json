@@ -162,6 +162,7 @@
     "discardConfirmBody": "A PR será fechada sem eliminar o branch remoto. Apenas os branches locais e worktrees pertencentes ao Specrails que ainda estejam no commit registado serão removidos; qualquer item alterado será preservado com um aviso. As specs voltarão ao backlog de Specs. Os recursos locais removidos não podem ser recuperados.",
     "implementationFailedDiscardTitle": "Descartar esta entrega com falha?",
     "implementationFailedDiscardBody": "O cartão será fechado e as specs voltarão a Specs. O trabalho local e os branches serão preservados para inspeção. Apenas recursos comprovadamente seguros para limpeza poderão ser removidos.",
+    "retryLocalIntegration": "Tentar novamente a integração local",
     "mergeLocal": "Integrar localmente",
     "mergeLocalTooltip": "Faz merge dos branches entregues em {{base}} no seu checkout local (sem GitHub)",
     "mergeLocalConfirmTitle": "Integrar localmente?",
@@ -350,6 +351,16 @@
     "pageTitleBare": "Quadro"
   },
   "mergePreview": {
+    "recovery": {
+      "start": "Resolver e verificar",
+      "confirm": "O Specrails pedirá a um agente que resolva o conflito no worktree da entrega e execute a verificação de novo. Você decide se integra o resultado verificado.",
+      "resolving": "Resolvendo conflitos…",
+      "verifying": "Verificando a entrega atualizada…",
+      "verified": "A entrega atualizada passou na verificação. Está pronta para ser revisada e integrada.",
+      "manual_intervention_required": "Alguns arquivos ainda precisam de atenção manual. A entrega original continua disponível.",
+      "failed": "A recuperação foi interrompida. A entrega original continua disponível.",
+      "log": "Abrir log de verificação"
+    },
     "conflictsWithBase_one": "Conflita com {{base}} em {{files}}",
     "conflictsWithBase_other": "Conflita com {{base}} em {{count}} ficheiros: {{files}}",
     "collidesWithRail": "Colide com o Rail {{rail}} em {{files}}",

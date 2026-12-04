@@ -95,6 +95,7 @@
     "settlement_interrupted": "Vorbereitung der Lieferung unterbrochen",
     "recovery_unavailable": "Auf diesem Computer konnte kein eindeutiges wiederherstellbares Ergebnis nachgewiesen werden",
     "operation_interrupted": "Vorherige Lieferaktion unterbrochen",
+    "local_integration_failed": "Lokale Integration fehlgeschlagen",
     "delivery_failed": "Lieferung fehlgeschlagen",
     "pr_draft_ready": "PR-Entwurf bereit",
     "pr_ready": "PR bereit",

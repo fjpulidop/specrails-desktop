@@ -116,7 +116,8 @@
     "notGit": "Pasta de contexto · sem Git",
     "retry": "Tentar novamente",
     "copyBranch": "Copiar nome do ramo",
-    "branchCopied": "Nome do ramo copiado"
+    "branchCopied": "Nome do ramo copiado",
+    "copyBranchOf": "Copiar nome do ramo de {{repository}}"
   },
   "provider": {
     "label": "Fornecedor",
@@ -424,6 +425,7 @@
     "noChangesExisting": "Nenhuma nova alteração foi necessária; a PR existente permanece inalterada.",
     "noChangesNote": "Nenhuma alteração de código foi necessária. Marque as specs como concluídas ou devolva-as ao backlog para refinamento.",
     "deliveryNeedsAttention": "Implementação concluída; a entrega requer atenção",
+    "localIntegrationBlockedNote": "Revise o que bloqueou a integração e tente novamente depois de resolver.",
     "deliveryBlockedNote": "A implementação foi concluída com sucesso, mas a entrega está bloqueada. Reveja os detalhes da etapa e os logs antes de descartar o resultado local.",
     "partialDeliveryBlockedNote": "Parte da implementação foi concluída com sucesso, mas ainda não há nada que possa ser entregue com segurança. Reveja as evidências por unidade e os logs antes de escolher a próxima ação.",
     "retryPushNote": "A implementação foi concluída com sucesso e as alterações estão seguras localmente. Tente novamente apenas o push.",
@@ -481,6 +483,7 @@
         "discarded": "Descartada"
       }
     },
+    "retryLocalIntegration": "Tentar novamente a integração local",
     "mergeLocal": "Integrar localmente",
     "mergeLocalTooltip": "Faz merge dos branches entregues em {{base}} no seu checkout local (sem GitHub)",
     "mergeLocalBlockedDirty": "Não é possível integrar: as alterações locais em {{base}} sobrepõem-se à entrega. Faça commit ou stash dessas alterações e tente novamente.",
@@ -1355,6 +1358,7 @@
     },
     "panel": {
       "branch": "Branch",
+      "branchPending": "Pendente",
       "changes": "Alterações",
       "cost": "Custo até agora",
       "actions": "Mais ações do Intent"

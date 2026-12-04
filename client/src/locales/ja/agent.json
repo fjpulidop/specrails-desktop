@@ -116,7 +116,8 @@
     "notGit": "コンテキストフォルダー · Git なし",
     "retry": "再試行",
     "copyBranch": "ブランチ名をコピー",
-    "branchCopied": "ブランチ名をコピーしました"
+    "branchCopied": "ブランチ名をコピーしました",
+    "copyBranchOf": "{{repository}} のブランチ名をコピー"
   },
   "provider": {
     "label": "プロバイダー",
@@ -424,6 +425,7 @@
     "noChangesExisting": "新しい変更は不要でした。既存の PR は変更されていません。",
     "noChangesNote": "コード変更は不要でした。spec を完了にするか、改善のためバックログに戻してください。",
     "deliveryNeedsAttention": "実装完了。配信に対応が必要です",
+    "localIntegrationBlockedNote": "統合をブロックした原因を確認し、解決してから再試行してください。",
     "deliveryBlockedNote": "実装は成功しましたが、配信がブロックされています。ローカル結果を破棄する前に、ステージの詳細と実行ログを確認してください。",
     "partialDeliveryBlockedNote": "実装の一部は成功しましたが、まだ安全に配信できるものはありません。次の操作を選ぶ前に、ユニットごとの結果と実行ログを確認してください。",
     "retryPushNote": "実装は成功し、変更はローカルに安全に保存されています。プッシュのみ再試行してください。",
@@ -481,6 +483,7 @@
         "discarded": "破棄済み"
       }
     },
+    "retryLocalIntegration": "ローカル統合を再試行",
     "mergeLocal": "ローカルに統合",
     "mergeLocalTooltip": "配信されたブランチをローカルチェックアウトの {{base}} にマージします（GitHub 不要）",
     "mergeLocalBlockedDirty": "統合できません：{{base}} のローカル変更が実装と重なっています。該当する変更をコミットまたはスタッシュしてから再試行してください。",
@@ -1355,6 +1358,7 @@
     },
     "panel": {
       "branch": "ブランチ",
+      "branchPending": "保留中",
       "changes": "変更",
       "cost": "これまでのコスト",
       "actions": "その他の Intent 操作"

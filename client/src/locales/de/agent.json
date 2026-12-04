@@ -116,7 +116,8 @@
     "notGit": "Kontextordner · ohne Git",
     "retry": "Erneut versuchen",
     "copyBranch": "Branch-Namen kopieren",
-    "branchCopied": "Branch-Name kopiert"
+    "branchCopied": "Branch-Name kopiert",
+    "copyBranchOf": "Branch-Namen von {{repository}} kopieren"
   },
   "provider": {
     "label": "Anbieter",
@@ -424,6 +425,7 @@
     "noChangesExisting": "Es waren keine neuen Änderungen nötig; der bestehende PR bleibt unverändert.",
     "noChangesNote": "Es waren keine Codeänderungen nötig. Markiere die Specs als erledigt oder lege sie zur Verfeinerung zurück in den Backlog.",
     "deliveryNeedsAttention": "Implementierung abgeschlossen; Bereitstellung erfordert Aufmerksamkeit",
+    "localIntegrationBlockedNote": "Prüfe, was die Integration blockiert hat, und versuche es erneut, sobald es behoben ist.",
     "deliveryBlockedNote": "Die Implementierung war erfolgreich, aber die Bereitstellung ist blockiert. Prüfe Stufendetail und Protokolle, bevor du das lokale Ergebnis verwirfst.",
     "partialDeliveryBlockedNote": "Ein Teil der Implementierung war erfolgreich, aber noch ist nichts sicher auslieferbar. Prüfe die Nachweise pro Einheit und die Protokolle, bevor du die nächste Aktion auswählst.",
     "retryPushNote": "Die Implementierung war erfolgreich und die Änderungen sind lokal sicher. Wiederhole nur den Push.",
@@ -481,6 +483,7 @@
         "discarded": "Verworfen"
       }
     },
+    "retryLocalIntegration": "Lokale Integration wiederholen",
     "mergeLocal": "Lokal integrieren",
     "mergeLocalTooltip": "Führt die gelieferten Branches lokal in {{base}} zusammen (ohne GitHub)",
     "mergeLocalBlockedDirty": "Integration nicht möglich: Lokale Änderungen auf {{base}} überschneiden sich mit der Lieferung. Committe oder stashe diese Änderungen und versuche es erneut.",
@@ -1355,6 +1358,7 @@
     },
     "panel": {
       "branch": "Branch",
+      "branchPending": "Ausstehend",
       "changes": "Änderungen",
       "cost": "Kosten bisher",
       "actions": "Weitere Intent-Aktionen"

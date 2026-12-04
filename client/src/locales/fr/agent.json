@@ -116,7 +116,8 @@
     "notGit": "Dossier de contexte · sans Git",
     "retry": "Réessayer",
     "copyBranch": "Copier le nom de la branche",
-    "branchCopied": "Nom de la branche copié"
+    "branchCopied": "Nom de la branche copié",
+    "copyBranchOf": "Copier le nom de la branche de {{repository}}"
   },
   "provider": {
     "label": "Fournisseur",
@@ -424,6 +425,7 @@
     "noChangesExisting": "Aucune nouvelle modification n’était nécessaire ; la PR existante reste inchangée.",
     "noChangesNote": "Aucune modification de code n’était nécessaire. Marquez les specs comme terminées ou renvoyez-les dans le backlog pour les affiner.",
     "deliveryNeedsAttention": "Implémentation terminée ; la livraison requiert votre attention",
+    "localIntegrationBlockedNote": "Examinez ce qui a bloqué l'intégration et réessayez une fois le problème résolu.",
     "deliveryBlockedNote": "L’implémentation a réussi, mais la livraison est bloquée. Consultez le détail de l’étape et les journaux avant de supprimer le résultat local.",
     "partialDeliveryBlockedNote": "Une partie de l’implémentation a réussi, mais rien ne peut encore être livré en toute sécurité. Consultez les éléments par unité et les journaux avant de choisir l’action suivante.",
     "retryPushNote": "L’implémentation a réussi et les modifications sont en sécurité localement. Réessayez uniquement le push.",
@@ -481,6 +483,7 @@
         "discarded": "Abandonnée"
       }
     },
+    "retryLocalIntegration": "Réessayer l'intégration locale",
     "mergeLocal": "Intégrer en local",
     "mergeLocalTooltip": "Fusionne les branches livrées dans {{base}} dans votre checkout local (sans GitHub)",
     "mergeLocalBlockedDirty": "Intégration impossible : les modifications locales sur {{base}} chevauchent la livraison. Commitez ou remisez ces modifications, puis réessayez.",
@@ -1355,6 +1358,7 @@
     },
     "panel": {
       "branch": "Branche",
+      "branchPending": "En attente",
       "changes": "Modifications",
       "cost": "Coût jusqu’ici",
       "actions": "Autres actions de l’Intent"

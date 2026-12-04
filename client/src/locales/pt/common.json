@@ -95,6 +95,7 @@
     "settlement_interrupted": "Preparação da entrega interrompida",
     "recovery_unavailable": "Não foi possível comprovar um único resultado recuperável neste computador",
     "operation_interrupted": "Ação de entrega anterior interrompida",
+    "local_integration_failed": "Falha na integração local",
     "delivery_failed": "Falha na entrega",
     "pr_draft_ready": "Rascunho da PR pronto",
     "pr_ready": "PR pronta",

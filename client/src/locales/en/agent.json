@@ -116,7 +116,8 @@
     "notGit": "Context folder · no Git",
     "retry": "Retry",
     "copyBranch": "Copy branch name",
-    "branchCopied": "Branch name copied"
+    "branchCopied": "Branch name copied",
+    "copyBranchOf": "Copy branch name of {{repository}}"
   },
   "provider": {
     "label": "Provider",
@@ -1357,6 +1358,7 @@
     },
     "panel": {
       "branch": "Branch",
+      "branchPending": "Pending",
       "changes": "Changes",
       "cost": "Cost so far",
       "actions": "More Intent actions"

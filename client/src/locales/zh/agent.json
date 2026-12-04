@@ -116,7 +116,8 @@
     "notGit": "上下文文件夹 · 无 Git",
     "retry": "重试",
     "copyBranch": "复制分支名",
-    "branchCopied": "已复制分支名"
+    "branchCopied": "已复制分支名",
+    "copyBranchOf": "复制 {{repository}} 的分支名"
   },
   "provider": {
     "label": "提供方",
@@ -424,6 +425,7 @@
     "noChangesExisting": "无需新的更改；现有 PR 保持不变。",
     "noChangesNote": "无需更改代码。请将 spec 标记为完成，或退回待办列表继续细化。",
     "deliveryNeedsAttention": "实现完成；交付需要处理",
+    "localIntegrationBlockedNote": "请检查阻止集成的原因,解决后再重试。",
     "deliveryBlockedNote": "实现已成功，但交付受阻。丢弃本地结果前，请查看阶段详情和运行日志。",
     "partialDeliveryBlockedNote": "部分实现已成功，但目前还没有可安全交付的内容。在选择下一步操作前，请查看各单元的结果和运行日志。",
     "retryPushNote": "实现已成功，更改安全保存在本地。请仅重试推送。",
@@ -481,6 +483,7 @@
         "discarded": "已丢弃"
       }
     },
+    "retryLocalIntegration": "重试本地集成",
     "mergeLocal": "本地集成",
     "mergeLocalTooltip": "将交付的分支合并到本地检出的 {{base}}（无需 GitHub）",
     "mergeLocalBlockedDirty": "无法集成：{{base}} 上的本地更改与交付内容重叠。请先提交或暂存这些更改，然后重试。",
@@ -1355,6 +1358,7 @@
     },
     "panel": {
       "branch": "分支",
+      "branchPending": "待定",
       "changes": "更改",
       "cost": "目前成本",
       "actions": "更多 Intent 操作"
