@@ -73,6 +73,14 @@ as notices, not as incomplete cleanup.
 [`adapters/decisions/merge-local.ts`](adapters/decisions/merge-local.ts). The
 resolver is wired in [`runtime/rails-review-http.ts`](runtime/rails-review-http.ts).
 
+Before integrating, the same repositories catch the local `<b>` up with origin
+(`catchUpIntegrationBranch`): fetch, then fast-forward only when the local
+branch lags behind (after a release brought `main` back into it): `merge
+--ff-only` in the project checkout, `update-ref` with the old value when the
+branch is not checked out. A branch with its own commits, one open in another
+worktree, or uncommitted work the fast-forward would overwrite is left alone;
+the push then reports it.
+
 New worktrees start from `origin/<b>` unless the local `<b>` has commits origin
 lacks (integrated, not pushed): then from the local branch, with a notice, or a
 warning when it also lacks origin commits (`resolveWorktreeBaseRef`,

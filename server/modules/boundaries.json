@@ -1266,6 +1266,7 @@
         "./metadata",
         "./ownership",
         "./transitions",
+        "fs",
         "path"
       ],
       "adapters/decisions/metadata.ts": [

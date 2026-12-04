@@ -1,3 +1,4 @@
+import * as fs from 'fs'
 import * as path from 'path'
 import { durableBranchHeads, durableOverlayCleanupEvidence, durableSettlementIgnoredPaths, releaseRailWorktrees } from '../../runtime/rail-worktree-release'
 import { formatConventionalSubject } from '../../runtime/pr-naming'
@@ -32,6 +33,14 @@ export async function runMergeLocalLocked(deps: PrDecisionDeps, row: RailPrDeliv
       body: { error: 'merge_local_blocked', reason: 'unresolved_head', base: integrationTarget,
         detail: 'Configure a local integration branch before accepting this delivery.' },
     }
+  }
+  // A repository that pushes after integrating treats origin as the shared
+  // integration branch: when origin moved on (a release brought main back into
+  // it) and the local branch only lags behind, catch up first, so this
+  // integration builds on it and its push is not rejected.
+  if (deps.pushAfterLocalMerge?.(row.repository_id ?? null)) {
+    const caughtUp = await catchUpIntegrationBranch(deps, integrationTarget)
+    if (caughtUp.state !== 'current') console.log(`[merge-local] ${integrationTarget}: ${caughtUp.detail}`)
   }
   const head = await deps.git.run(['symbolic-ref', '--quiet', 'HEAD'], deps.project.path)
   if (head.code !== 0 && head.code !== 1) {
@@ -372,6 +381,42 @@ export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailP
     // assembly as well. A failed non-force removal leaves a recorded archive.
     await removeAssembly()
   }
+}
+
+export type CatchUpResult =
+  | { state: 'current' | 'fast_forwarded'; detail: string }
+  | { state: 'skipped'; detail: string }
+
+/**
+ * Fast-forward the local integration branch to origin's when it only lags
+ * behind (no local commits origin lacks). Never forced and never merged: a
+ * branch with its own commits, one open in another worktree, or a checkout
+ * whose uncommitted changes the fast-forward would overwrite is left as is
+ * (`skipped`), and the push after integrating reports it. Fetches first.
+ */
+export async function catchUpIntegrationBranch(deps: Pick<PrDecisionDeps, 'git' | 'project'>, branch: string): Promise<CatchUpResult> {
+  const repo = deps.project.path
+  const fetched = await deps.git.run(['-c', 'credential.interactive=never', 'fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], repo)
+  if (fetched.code !== 0) return { state: 'skipped', detail: `could not fetch origin/${branch}: ${(fetched.stderr || fetched.stdout).trim().split('\n')[0] || `exit ${fetched.code}`}` }
+  const local = (await deps.git.run(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], repo)).stdout.trim()
+  const remote = (await deps.git.run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], repo)).stdout.trim()
+  if (!local || !remote || local === remote) return { state: 'current', detail: 'up to date with origin' }
+  const behindOnly = await deps.git.run(['merge-base', '--is-ancestor', local, remote], repo)
+  if (behindOnly.code !== 0) return { state: local && (await deps.git.run(['merge-base', '--is-ancestor', remote, local], repo)).code === 0 ? 'current' : 'skipped', detail: 'has commits origin lacks; integrating on the local branch' }
+  // Where is the branch open? Only this project's own checkout may be moved.
+  const worktrees = (await deps.git.run(['worktree', 'list', '--porcelain'], repo)).stdout.split('\n\n')
+  const holder = worktrees.find((entry) => entry.split('\n').includes(`branch refs/heads/${branch}`))?.split('\n')[0]?.replace(/^worktree /, '')
+  const short = remote.slice(0, 9)
+  if (!holder) {
+    const moved = await deps.git.run(['update-ref', `refs/heads/${branch}`, remote, local], repo)
+    return moved.code === 0 ? { state: 'fast_forwarded', detail: `fast-forwarded to origin/${branch} (${short})` } : { state: 'skipped', detail: `could not fast-forward: ${moved.stderr.trim()}` }
+  }
+  const realpath = (p: string) => { try { return fs.realpathSync(p) } catch { return path.resolve(p) } }
+  if (realpath(holder) !== realpath(repo)) return { state: 'skipped', detail: `open in another worktree (${holder}); not moved` }
+  const merged = await deps.git.run(['merge', '--ff-only', '--quiet', remote], repo)
+  return merged.code === 0
+    ? { state: 'fast_forwarded', detail: `fast-forwarded to origin/${branch} (${short})` }
+    : { state: 'skipped', detail: `could not fast-forward the checkout: ${(merged.stderr || merged.stdout).trim().split('\n')[0]}` }
 }
 
 /**

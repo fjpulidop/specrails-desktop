@@ -107,6 +107,7 @@ Cada repositorio puede tener una rama de integración, por ejemplo `staging` (**
 
 - **El trabajo nuevo parte de la versión más reciente.** Specrails hace primero `fetch` de `origin`. Si tu rama local tiene commits integrados que `origin` aún no tiene, el trabajo nuevo parte de tu rama local, así que incluye lo que integraste y todavía no subiste. Si cada lado tiene commits que el otro no tiene, parte de tu rama local y lo registra como aviso: haz `pull` para incluir los demás.
 - **Hacer push tras integrar en local** (en los ajustes del repositorio) hace que **Integrar en local** suba también la rama de integración a `origin`, para que otras personas y otros ordenadores partan de ella. El push nunca se fuerza: si `origin` ha avanzado, la integración se queda en este ordenador, y el aviso y la tarjeta dicen que el push falló, con el comando para terminarlo. Está desactivado por defecto. Desde un agente: `specrails_projects` `repository_update` con `options.pushAfterLocalMerge`.
+- **Ponerse al día tras una release.** Con esa opción activada, **Integrar en local** primero avanza tu rama de integración local cuando `origin` ha avanzado y tu rama solo va por detrás (por ejemplo, después de que una release devuelva `main` a `staging`), así la integración parte de ahí y el push entra. Nunca fusiona ni fuerza: una rama con commits propios sin subir, o cambios sin commit que el avance pisaría, se quedan como están y el push lo avisa.
 
 ## Previsión de tiempo y coste {#launch-forecast}
 

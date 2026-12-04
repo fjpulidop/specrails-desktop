@@ -104,6 +104,7 @@ Each repository can have an integration branch, for example `staging` (**Project
 
 - **New work starts from the newest version.** Specrails fetches `origin` first. If your local branch has integrated commits that `origin` does not have yet, new work starts from your local branch, so it includes what you integrated but have not pushed. If each side has commits the other lacks, it starts from your local branch and logs a warning: pull to include the others.
 - **Push after integrating locally** (in the repository's settings) makes **Integrate locally** also push the integration branch to `origin`, so other people and other computers start from it too. The push is never forced: if `origin` has moved on, the integration stays on this computer, and the toast and the card say the push failed with the command to finish it. It is off by default. From an agent: `specrails_projects` `repository_update` with `options.pushAfterLocalMerge`.
+- **Catching up after a release.** With that option on, **Integrate locally** first fast-forwards your local integration branch when `origin` moved on and your branch only lags behind (for example after a release brought `main` back into `staging`), so the integration builds on it and the push lands. It never merges or forces: a branch with its own unpushed commits, or uncommitted changes the fast-forward would overwrite, stay as they are and the push reports it.
 
 ## Time and cost forecast {#launch-forecast}
 

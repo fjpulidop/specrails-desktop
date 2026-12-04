@@ -373,6 +373,10 @@ describe('real Git local delivery push to origin', () => {
     git(['commit', '-q', '-m', 'remote work'], other)
     git(['push', '-q', 'origin', 'main'], other)
     const remoteHead = git(['rev-parse', 'main'], origin)
+    // Local main has its own unpushed commit too: diverged, so it cannot catch up.
+    write('local-only.txt', 'local\n')
+    git(['add', 'local-only.txt'])
+    git(['commit', '-q', '-m', 'local work'])
     const sha = feature()
     const row = delivery('feat/delivery', sha)
     const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => true })
@@ -383,6 +387,65 @@ describe('real Git local delivery push to origin', () => {
     expect(git(['rev-parse', 'main'], origin)).toBe(remoteHead)
     expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
     expect(getPrDelivery(db, row.id)?.decision).toBe('merged')
+  })
+  function moveOrigin(origin: string, file = 'released.txt'): string {
+    // A release brought main back into origin's integration branch.
+    const other = path.join(root, `other-${file}`)
+    execFileSync('git', ['clone', '-q', origin, other], { env })
+    write(file, 'release\n', other)
+    git(['add', file], other)
+    git(['commit', '-q', '-m', 'chore: bring main back'], other)
+    git(['push', '-q', 'origin', 'main'], other)
+    return git(['rev-parse', 'main'], origin)
+  }
+
+  it('catches the checked-out integration branch up with origin first, so the push lands', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const remoteHead = moveOrigin(origin)
+    write('tracked.txt', 'unrelated local edit\n')
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: true } })
+    expect(git(['merge-base', '--is-ancestor', remoteHead, 'main'])).toBe('')
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+    expect(git(['rev-parse', 'main'], origin)).toBe(git(['rev-parse', 'main']))
+    expect(read('released.txt')).toBe('release\n')
+    expect(read('tracked.txt')).toBe('unrelated local edit\n')
+  })
+
+  it('catches up a branch that is not checked out, by reference only', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const remoteHead = moveOrigin(origin)
+    git(['switch', '-q', '-c', 'elsewhere'])
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: true } })
+    expect(git(['branch', '--show-current'])).toBe('elsewhere')
+    expect(git(['merge-base', '--is-ancestor', remoteHead, 'main'])).toBe('')
+    expect(git(['rev-parse', 'main'], origin)).toBe(git(['rev-parse', 'main']))
+  })
+
+  it('never moves the branch when push is off', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    moveOrigin(origin)
+    const result = await integrate(delivery('feat/delivery', sha).id, realGit, { pushAfterLocalMerge: () => false })
+    expect(result.status).toBe(200)
+    expect(git(['ls-tree', '--name-only', 'main'])).not.toContain('released.txt')
+  })
+
+  it('leaves the branch when catching up would overwrite uncommitted work, and reports the rejected push', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const remoteHead = moveOrigin(origin)
+    write('released.txt', 'my untracked draft\n')
+    const result = await integrate(delivery('feat/delivery', sha).id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: false } })
+    expect(read('released.txt')).toBe('my untracked draft\n')
+    expect(git(['rev-parse', 'main'], origin)).toBe(remoteHead)
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
   })
 })
 
