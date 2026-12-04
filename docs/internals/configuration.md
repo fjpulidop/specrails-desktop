@@ -518,6 +518,11 @@ to `<dir>/dist/agent-runtime/index.js`. Without a folder it uses the sibling
 checkout. It refuses to start when the checkout is missing or not built; rebuild
 Core (`npm run build` there) and restart the app to pick up Core changes.
 
+The launcher also points the development server at this checkout's
+`node_modules/playwright` (`SPECRAILS_PLAYWRIGHT_DIR`, unless already set): the
+installed app ships Playwright next to its server, the development one runs from
+`src-tauri/target`, and without it runs get no `$SPECRAILS_BROWSE` browser tool.
+
 Neither app moves to another port by itself: the host profile
 (`src-tauri/src/host_profile.rs`) uses the configured port and reports a conflict
 if it is taken. Every per-user

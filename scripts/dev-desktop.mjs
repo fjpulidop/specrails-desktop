@@ -88,6 +88,17 @@ export function devDesktopCore(argv, { root, cwd = process.cwd(), mainRoot = roo
   return { runtimePath, coreDir, args }
 }
 
+/**
+ * The run browser tool (`$SPECRAILS_BROWSE`) needs Playwright. The installed app
+ * ships it next to its server; the development server runs from src-tauri/target,
+ * so point it at this checkout's own copy. An explicit SPECRAILS_PLAYWRIGHT_DIR wins.
+ */
+export function devPlaywrightEnv(root, env = process.env, exists = fs.existsSync) {
+  if (env.SPECRAILS_PLAYWRIGHT_DIR) return {}
+  const dir = path.join(root, 'node_modules', 'playwright')
+  return exists(path.join(dir, 'package.json')) ? { SPECRAILS_PLAYWRIGHT_DIR: dir } : {}
+}
+
 /** The main checkout of a linked worktree (itself otherwise). */
 function mainCheckout(root) {
   try {
@@ -176,7 +187,7 @@ async function main() {
     stdio: 'inherit',
     // Vite (beforeDevCommand) and the sidecar read these ports; the debug host
     // profile passes SPECRAILS_REGISTRY_HOME on to the sidecar.
-    env: { ...process.env, SPECRAILS_DEV_SERVER_PORT: String(ports.server), SPECRAILS_DEV_CLIENT_PORT: String(ports.client), SPECRAILS_REGISTRY_HOME: mode.dataHome, ...(core.runtimePath ? { SPECRAILS_CORE_RUNTIME_PATH: core.runtimePath } : {}) },
+    env: { ...process.env, SPECRAILS_DEV_SERVER_PORT: String(ports.server), SPECRAILS_DEV_CLIENT_PORT: String(ports.client), SPECRAILS_REGISTRY_HOME: mode.dataHome, ...(core.runtimePath ? { SPECRAILS_CORE_RUNTIME_PATH: core.runtimePath } : {}), ...devPlaywrightEnv(root) },
   })
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))
   child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)))
