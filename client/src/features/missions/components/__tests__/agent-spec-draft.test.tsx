@@ -90,7 +90,7 @@ describe('extractAgentSpecDraft', () => {
 })
 
 describe('AgentSpecDraftCard', () => {
-  it('shows the created state in the header (not the footer) once created', () => {
+  it('[spec:agent-spec-framing/draft-card-header-reflects-draft-or-created-state] shows the created state in the header (not the footer) once created', () => {
     const { rerender } = render(<AgentSpecDraftCard draft={draft as never} onCreate={async () => {}} />)
     expect(screen.getByRole('heading', { name: /Spec draft/ })).toBeInTheDocument()
     rerender(<AgentSpecDraftCard draft={draft as never} onCreate={async () => {}} createdTicketId={42} />)
