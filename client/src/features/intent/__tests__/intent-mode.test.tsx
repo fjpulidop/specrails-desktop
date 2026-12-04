@@ -344,7 +344,7 @@ describe('Intent mode in the conversation', () => {
     expect(screen.getByTestId('flow-bar-branch')).toHaveAccessibleName('Copy branch name of App: feat/7-calm-dashboard')
   })
 
-  it('lists every repository with its branch or a pending status, and updates a pending row in place', async () => {
+  it('[spec:explore-branch-status/every-participating-repository-is-listed-by-name] [spec:explore-branch-status/pending-branch-status] [spec:explore-branch-status/branch-confirmation-updates-the-open-panel] [spec:explore-branch-status/rows-stay-distinct-when-branch-names-match] [spec:explore-branch-status/per-repository-branch-copy] lists every repository with its branch or a pending status, and updates a pending row in place', async () => {
     current = flow({ repositoryId: 'primary', branch: 'feat/x', companions: [{ repositoryId: 'repo-b', branch: '', worktreePath: '/wt/b', baseSha: null, headSha: null }] })
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
