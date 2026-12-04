@@ -36,5 +36,6 @@
   "gui_only.mcp_token": "é o segredo com que este cliente se identifica; um novo fecha as sessões abertas.",
   "gui_only.pairing": "o emparelhamento exige ler um código QR entre os dois dispositivos.",
   "risk.public_repos_on": "Os agentes podem encontrar e clonar repositórios públicos do GitHub de qualquer proprietário.",
-  "risk.agent_instructions_change": "Altera as instruções que todos os agentes de missão seguem."
+  "risk.agent_instructions_change": "Altera as instruções que todos os agentes de missão seguem.",
+  "risk.project_agent_instructions_change": "Altera as instruções que o agente segue nas missões e Intents deste projeto (aqui substituem as globais)."
 }

@@ -55,7 +55,8 @@ file, get it folded into the turn.
 - `buildOperatorSystemPrompt(instructions)` appends it after the whole core, under a fixed preamble saying it never relaxes the core rules.
 - The chat manager reads it every turn and passes the same prompt to the system-prompt argument and to the cwd instructions files.
 - Empty instructions leave the prompt byte-identical, so prompt caching holds until the person edits them.
-- Intent turns keep their own prompt.
+- A pinned project's own instructions ([agent-instructions](../agent-instructions/README.md)) replace them for that project, under `PROJECT_INSTRUCTIONS_PREAMBLE`; Codex then reads the core from `agent-cwd/projects/<projectId>`.
+- Intent turns keep their own persona and get the same effective instructions appended (`instructionsBlock`).
 
 **The `Public GitHub repos` turn note.** Every non-Intent turn states whether agents may use public GitHub repositories of other owners. The server enforces the same rule on every agent clone ([repository-access](../repository-access/README.md)).
 

@@ -23,10 +23,12 @@ vi.mock('tree-kill', () => ({ default: vi.fn() }))
 const agentCwdMocks = vi.hoisted(() => ({
   ensureGlobal: vi.fn(() => '/tmp/agent-cwd-test'),
   ensureConversation: vi.fn((conversationId: string) => `/tmp/agent-cwd-test/conversations/${conversationId}`),
+  ensureProject: vi.fn((projectId: string, _prompt?: string) => `/tmp/agent-cwd-test/projects/${projectId}`),
 }))
 vi.mock('./agent-cwd-manager', () => ({
   ensureAgentCwd: agentCwdMocks.ensureGlobal,
   ensureAgentConversationCwd: agentCwdMocks.ensureConversation,
+  ensureAgentProjectCwd: agentCwdMocks.ensureProject,
 }))
 const agentMcpMocks = vi.hoisted(() => ({
   prepare: vi.fn((_opts: unknown) => ({ extraArgs: [], env: {} })),
@@ -49,7 +51,10 @@ import { MissionCoreSessions } from './mission-core-sessions'
 import { bindQuotaStore } from '../../provider-quota/runtime/quota-reports'
 import { createQuotaStore, realTimers } from '../../provider-quota/runtime/quota-store'
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { initDesktopDb } from '../../../desktop-db'
+import { addProject, initDesktopDb, setMissionAgentInstructions } from '../../../desktop-db'
+import fs from 'node:fs'
+import os from 'node:os'
+import nodePath from 'node:path'
 import { getAdapter } from '../../../providers'
 import {
   archiveAgentConversation,
@@ -593,6 +598,60 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
       const { args } = await turnArgs(provider, [JSON.stringify(frames)])
       expect(args.join('\n')).not.toContain(marker)
     }
+  })
+
+  describe('per-project agent instructions', () => {
+    let home: string
+    const previousHome = process.env.SPECRAILS_REGISTRY_HOME
+    beforeEach(() => {
+      home = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'agent-instr-chat-'))
+      process.env.SPECRAILS_REGISTRY_HOME = home
+      addProject(db, { id: 'p-instr', slug: 'instr', name: 'Instr', path: home })
+      setMissionAgentInstructions(db, 'GLOBAL-RULE')
+    })
+    afterEach(() => {
+      if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+      else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+      fs.rmSync(home, { recursive: true, force: true })
+    })
+    const writeProjectFile = (text: string) => {
+      const dir = nodePath.join(home, '.specrails', 'projects', 'instr')
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(nodePath.join(dir, 'agent-instructions.md'), text)
+    }
+    async function pinnedArgs(provider: string, lines: string[]): Promise<string[]> {
+      const conv = createAgentConversation(db, { provider, pinnedProjectId: 'p-instr' })
+      updateAgentConversation(db, conv.id, { title: 'Existing title' })
+      primeTurn(lines)
+      await mgr.sendMessage(conv.id, 'inspect the project')
+      return vi.mocked(mockSpawn).mock.calls[0][1] as string[]
+    }
+
+    it('inherits the app-wide instructions when the project has none', async () => {
+      const prompt = flagValue(await pinnedArgs('claude', [assistantLine('ok'), resultLine({ session_id: 's' })]), '--system-prompt')
+      expect(prompt).toBe(buildOperatorSystemPrompt('GLOBAL-RULE'))
+    })
+
+    it('replaces the app-wide instructions with the project\'s own', async () => {
+      writeProjectFile('PROJECT-RULE\n')
+      const prompt = flagValue(await pinnedArgs('claude', [assistantLine('ok'), resultLine({ session_id: 's' })]), '--system-prompt')
+      expect(prompt).toBe(buildOperatorSystemPrompt('PROJECT-RULE', 'project'))
+      expect(prompt).not.toContain('GLOBAL-RULE')
+      expect(agentCwdMocks.ensureProject).not.toHaveBeenCalled()
+    })
+
+    it('gives Codex the project\'s own cwd so projects never share its AGENTS.md', async () => {
+      writeProjectFile('PROJECT-RULE')
+      await pinnedArgs('codex', [JSON.stringify({ type: 'thread.started', thread_id: 't' })])
+      expect(agentCwdMocks.ensureProject).toHaveBeenCalledWith('p-instr', buildOperatorSystemPrompt('PROJECT-RULE', 'project'))
+      expect(agentCwdMocks.ensureGlobal).not.toHaveBeenCalled()
+    })
+
+    it('keeps Codex in the shared cwd when the project inherits', async () => {
+      await pinnedArgs('codex', [JSON.stringify({ type: 'thread.started', thread_id: 't' })])
+      expect(agentCwdMocks.ensureGlobal).toHaveBeenCalledWith(buildOperatorSystemPrompt('GLOBAL-RULE'))
+      expect(agentCwdMocks.ensureProject).not.toHaveBeenCalled()
+    })
   })
 
   it('keeps Kimi on its default tools because prompt mode has no native read-only boundary', async () => {

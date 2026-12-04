@@ -27,6 +27,12 @@ let state: Record<string, any>
 /** The DB whose MCP tiers the fake `/mcp-admin/tiers` route writes (the harness of the test). */
 let tierDb: Harness['db']
 
+/** The fake of GET/PUT /projects/p1/agent-instructions (project text, else the app-wide one). */
+const instructionsView = () => ({
+  instructions: state.instructions, updatedAt: state.instructions ? '2026-12-04T00:00:00.000Z' : null, file: '/home/me/.specrails/projects/p1/agent-instructions.md', max: 8000,
+  global: state.app.missionAgentInstructions ?? '', effective: state.instructions ? 'project' : state.app.missionAgentInstructions ? 'app' : 'none',
+})
+
 type Handler = (body: any, path: string, method: string) => { status?: number; body: unknown }
 const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/theme$/, () => ({ body: { theme: state.theme } })],
@@ -53,6 +59,8 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/projects\/p1\/agent-runtime\/config$/, () => ({ body: { configured: !!state.runtime, config: state.runtime, runtimeAvailable: true } })],
   ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, (b) => { state.runtime = b; return { body: { configured: true, config: b } } }],
   ['PATCH', /^\/mcp-admin\/tiers$/, (b) => { for (const [key, tier] of [['write', 'write'], ['aiSpawn', 'ai-spawn'], ['destructive', 'destructive']] as const) if (key in b) setDesktopSetting(tierDb, TIER_SETTING_KEY[tier], b[key] ? 'true' : 'false'); return { body: { ok: true } } }],
+  ['GET', /^\/projects\/p1\/agent-instructions$/, () => ({ body: instructionsView() })],
+  ['PUT', /^\/projects\/p1\/agent-instructions$/, (b) => { state.instructions = b.instructions.trim(); return { body: instructionsView() } }],
   ['GET', /^\/projects\/p1\/rules$/, () => ({ body: { supported: true, running: false, state: 'missing' } })],
   // "Ask before spending" and the in-client dialogs: the MCP window's route (its validation: 0–1000, booleans).
   ['PATCH', /^\/mcp-admin\/preferences$/, (b) => {
@@ -107,6 +115,7 @@ beforeEach(() => {
     attention: { enabled: true, categories: { question: true, review: true, failed: true, budget: true, done: false }, sound: true, dockBadge: true, mutedProjects: [] },
     terminal: { ...TERMINAL_DEFAULTS },
     connectors: [{ name: 'linear', kind: 'mcp-server', enabled: true }, { name: 'slack', kind: 'account-connector', enabled: false }],
+    instructions: '',
     scope: { specrails: true, openspec: false, full: false, mcp: false, contractRefine: true, userMcp: false },
     loopRoles: { triage: { provider: 'codex', model: 'gpt-5.5' } },
     retention: { days: 14 },
@@ -533,6 +542,24 @@ describe('specrails_settings coverage of the Settings window', () => {
     const userMcp = await call(client, T, { action: 'set', section: 'composer', values: { contextScope: { userMcp: true } } })
     expect(userMcp.envelope.error.preview.class).toBe('risky')
     expect(userMcp.envelope.error.preview.effect).toContain('own MCP servers')
+  })
+
+  it('agent_instructions: the project\'s own text replaces the app-wide one; changing it always confirms; person text is untrusted', async () => {
+    state.app.missionAgentInstructions = 'Global rules'
+    const got = await call(client, T, { action: 'get', section: 'agent_instructions' })
+    expect(got.envelope.data).toMatchObject({ scope: 'project', values: { instructions: '' }, source: { instructions: 'default' }, effective: 'app', global: 'Global rules', max: 8000, writable: ['instructions'] })
+    expect(got.envelope.data.file).toContain('agent-instructions.md')
+    expect(got.envelope.untrusted.some((pointer: string) => matchesPointer(pointer, '/data/global'))).toBe(true)
+    const tooLong = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: 'x'.repeat(8001) } })
+    expect(tooLong.envelope.error.code).toBe('invalid_input')
+    const first = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: 'Think in tests first.' } })
+    expect(first.envelope.error.preview.class).toBe('risky')
+    expect(first.envelope.error.preview.effect).toContain('this project')
+    const done = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: 'Think in tests first.' }, confirm: first.envelope.error.confirmToken })
+    expect(done.envelope.data).toMatchObject({ values: { instructions: 'Think in tests first.' }, source: { instructions: 'project' } })
+    expect(requests.some((r) => r.method === 'PUT' && r.path === '/projects/p1/agent-instructions' && r.body.instructions === 'Think in tests first.')).toBe(true)
+    const after = await call(client, T, { action: 'get', section: 'agent_instructions' })
+    expect(after.envelope.data.effective).toBe('project')
   })
 
   it('verification commands always confirm (they run on this machine), written as the window writes them', async () => {

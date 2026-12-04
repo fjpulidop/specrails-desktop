@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2056 source/build files. Nearby tests are linked where names
+Includes 2061 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1083,6 +1083,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MobileFlowsSection.tsx](../../client/src/features/settings/components/MobileFlowsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileFlowsSection.test.tsx)
 - [MobileGradlePropertiesSection.tsx](../../client/src/features/settings/components/MobileGradlePropertiesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileGradlePropertiesSection.test.tsx)
 - [PairWebCompanionModal.tsx](../../client/src/features/settings/components/PairWebCompanionModal.tsx)
+- [ProjectAgentInstructionsSection.tsx](../../client/src/features/settings/components/ProjectAgentInstructionsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectAgentInstructionsSection.test.tsx)
 - [ProjectAnchoringSections.tsx](../../client/src/features/settings/components/ProjectAnchoringSections.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectAnchoringSections.test.tsx)
 - [ProjectRepositoriesSection.tsx](../../client/src/features/settings/components/ProjectRepositoriesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRepositoriesSection.test.tsx)
 - [ProjectSettingsSections.tsx](../../client/src/features/settings/components/ProjectSettingsSections.tsx)
@@ -1864,6 +1865,16 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [telemetry-export.ts](../../server/modules/accounting/runtime/telemetry-export.ts) · [test](../../server/modules/accounting/runtime/telemetry-export.test.ts)
 - [telemetry-receiver.ts](../../server/modules/accounting/runtime/telemetry-receiver.ts) · [test](../../server/modules/accounting/runtime/telemetry-receiver.test.ts)
 - [what-if.ts](../../server/modules/accounting/runtime/what-if.ts) · [test](../../server/modules/accounting/runtime/what-if.test.ts)
+
+## server/modules/agent-instructions
+
+- [domain.ts](../../server/modules/agent-instructions/domain.ts) · [test](../../server/modules/agent-instructions/domain.test.ts)
+- [index.ts](../../server/modules/agent-instructions/index.ts)
+
+## server/modules/agent-instructions/adapters
+
+- [file-store.ts](../../server/modules/agent-instructions/adapters/file-store.ts) · [test](../../server/modules/agent-instructions/adapters/file-store.test.ts)
+- [http.ts](../../server/modules/agent-instructions/adapters/http.ts) · [test](../../server/modules/agent-instructions/adapters/http.test.ts)
 
 ## server/modules/agent-policy
 

@@ -26,8 +26,10 @@ import { finaliseInvocationResult, finaliseNormalisedResult } from '../../accoun
 import { recordAgentInvocation, type AgentInvocationStatus, type AgentInvocationSurface } from '../../../desktop-db'
 import { isMissionFailureTurnEnabled } from '../../../feature-flags'
 import type { RunFailureRow } from '../../../types'
-import { ensureAgentConversationCwd, ensureAgentCwd } from './agent-cwd-manager'
-import { appLanguageNote, buildOperatorSystemPrompt, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
+import { ensureAgentConversationCwd, ensureAgentCwd, ensureAgentProjectCwd } from './agent-cwd-manager'
+import { resolveAgentInstructions } from '../../agent-instructions'
+import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
+import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
@@ -64,7 +66,7 @@ import { readClaudeTranscriptTail } from './claude-transcript-reader'
 import { classifyProviderLimit } from '../../../provider-limit'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, quotaView, reportProviderRefusal, scheduleLimitResume } from '../../provider-quota/runtime/quota-reports'
-import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, setDesktopSetting } from '../../../desktop-db'
+import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, getProject, setDesktopSetting } from '../../../desktop-db'
 import type { PrDecisionCardEnvelope } from '../../../types'
 import { generateAutoTitle } from '../../conversations/runtime/explore-draft-title'
 import {
@@ -587,6 +589,12 @@ export class AgentChatManager {
     return projectAgentSourceEnv(db, providerEnvAllowlist(adapter))
   }
 
+  /** The pinned project's effective agent instructions: its own file, else the app-wide setting. */
+  private _agentInstructions(projectId: string | null | undefined): ReturnType<typeof resolveAgentInstructions> {
+    const slug = projectId ? (this._registry?.getProjectRow?.(projectId) ?? getProject(this._db, projectId))?.slug : null
+    return resolveAgentInstructions(readProjectAgentInstructions(slug), getMissionAgentInstructions(this._db))
+  }
+
   private _pluginMcpServers(providerId: string, projectId: string | null): AgentMcpServerSpec[] {
     const project = projectId ? this._registry?.getProjectRow?.(projectId) : null
     if (!project) return []
@@ -993,9 +1001,12 @@ export class AgentChatManager {
     const openPlan = missionPlanNote(conversationId)
     const planBlock = openPlan ? `${openPlan}\n\n` : ''
     const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${planBlock}${userWithAttachments}`
-    // The person's instructions (Settings) ride after the core; read per turn so an edit applies next turn.
-    const operatorPrompt = buildOperatorSystemPrompt(getMissionAgentInstructions(this._db))
-    const basePrompt = flowTurn ? flowTurn.systemPrompt : operatorPrompt
+    // The person's instructions ride after the core (mission) and after the Intent persona; read per
+    // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
+    const instructions = this._agentInstructions(conversation.pinned_project_id)
+    const instructionsSource = instructions.source === 'project' ? 'project' : 'app'
+    const operatorPrompt = buildOperatorSystemPrompt(instructions.text, instructionsSource)
+    const basePrompt = flowTurn ? `${flowTurn.systemPrompt}${instructionsBlock(instructions.text, instructionsSource)}` : operatorPrompt
     const systemPrompt = hasAttachments
       ? `${basePrompt}\n\n${USER_ATTACHMENT_SYSTEM_NOTE}`
       : basePrompt
@@ -1040,7 +1051,11 @@ export class AgentChatManager {
         ? flowTurn.cwd
         : needsConversationMcpCwd
           ? ensureAgentConversationCwd(conversationId, operatorPrompt)
-          : ensureAgentCwd(operatorPrompt)
+          // Codex reads the core from the shared cwd's AGENTS.md: a project with its own
+          // instructions gets its own cwd so concurrent projects never overwrite it.
+          : instructions.source === 'project' && conversation.pinned_project_id && providerLoadsOperatorCore(adapter.id)
+            ? ensureAgentProjectCwd(conversation.pinned_project_id, operatorPrompt)
+            : ensureAgentCwd(operatorPrompt)
       const timestamp = (): string => new Date().toISOString()
 
       interface TurnOutcome {

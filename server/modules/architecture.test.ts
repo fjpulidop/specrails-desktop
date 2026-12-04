@@ -23,6 +23,9 @@ const coreDependencies: Record<string, string[]> = {
   // Run capacity: pure admission rules; the queue and its probes are injected.
   'capacity/domain.ts': [],
   'capacity/index.ts': ['./domain', './admission'],
+  // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
+  'agent-instructions/domain.ts': [],
+  'agent-instructions/index.ts': ['./domain'],
   'project-settings/domain.ts': ['../../shared/git-branch-name'],
   'project-settings/ports.ts': ['./domain'],
   'project-settings/application.ts': ['./domain', './ports'],

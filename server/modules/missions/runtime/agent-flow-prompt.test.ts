@@ -10,6 +10,11 @@ describe('Intent persona prompt', () => {
     expect(FLOW_SYSTEM_PROMPT).not.toMatch(/\{\{|\$\{|\d{4}-\d{2}-\d{2}/)
   })
 
+  it('follows the repository\'s instructions and raises a contradiction instead of choosing', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain('as the project conventions to follow')
+    expect(FLOW_SYSTEM_PROMPT).toContain('never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block')
+  })
+
   it('asks for a fenced options block whenever it offers the user a choice, and only then', () => {
     expect(FLOW_SYSTEM_PROMPT).toContain('## Choices')
     expect(FLOW_SYSTEM_PROMPT).toContain('end the reply with a fenced code block with language `options` containing only a JSON array of 2-6 choice labels')

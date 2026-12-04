@@ -26,7 +26,8 @@ export function appTools(): McpToolSpec[] {
         'Actions: get, set, runtime_providers.list (connections + live status), runtime_providers.test (probe an OpenAI-compatible baseUrl without saving), runtime_providers.save (replace the connections list — local AI engines re-register live). ' +
         'The MCP enable flag and permission tiers are read-only here (user-controlled in the app). ' +
         '"Allow sub-agents" and "Run sub-agents with" are also read-only here (an agent must not grant itself sub-agents): get reports allowSubagentsWithoutProject and subagentRuntimeWithoutProject, and with projectId the project settings (null runtime = same as the mission agent). ' +
-        'dailyBudgetUsd here is APP-WIDE (all projects combined); per-project caps live in specrails_analytics(budget_set).',
+        'dailyBudgetUsd here is APP-WIDE (all projects combined); per-project caps live in specrails_analytics(budget_set). ' +
+        'With projectId: get also reports projectAgentInstructions (the project\'s own agent instructions, the inherited app-wide text and which one the agent follows); set projectAgentInstructions replaces them (\'\' = inherit the app-wide instructions again). Only on the person\'s request.',
       hintTier: 'read',
       tier: (args) => (args.action === 'set' || args.action === 'runtime_providers.save' ? 'write' : 'read'),
       inputSchema: {
@@ -49,7 +50,11 @@ export function appTools(): McpToolSpec[] {
         monthlyBudgetUsd: z.number().min(0).nullable().optional().describe('APP-WIDE monthly cap USD across all projects (local calendar month); null clears it.'),
         runCapUsd: z.number().min(0).nullable().optional().describe('APP-WIDE default per-run soft cap USD: a loop run pauses when its provider-reported cost reaches it; null clears it.'),
         costAlertThresholdUsd: z.number().min(0).nullable().optional(),
-        projectId: z.string().optional().describe('get: also report this project\'s "Allow sub-agents" setting'),
+        projectId: z.string().optional().describe('get: + its sub-agents and instructions'),
+        projectAgentInstructions: z
+          .string()
+          .optional()
+          .describe("needs projectId; '' inherits app-wide"),
         summaryLanguage: z
           .enum(['en', 'es'])
           .optional()
@@ -94,7 +99,7 @@ export function appTools(): McpToolSpec[] {
             allowSubagentsWithoutProject: getGlobalAllowSubagents(db),
             subagentRuntimeWithoutProject: getGlobalSubagentRuntime(db),
             ...(typeof args.projectId === 'string' && args.projectId
-              ? await projectSubagentSettings(ctx, args.projectId)
+              ? { ...await projectSubagentSettings(ctx, args.projectId), projectAgentInstructions: await projectAgentInstructions(ctx, args.projectId) }
               : {}),
             mcp: {
               enabled: isMcpEnabled(db),
@@ -141,12 +146,20 @@ export function appTools(): McpToolSpec[] {
           setDesktopSetting(db, 'summary_monthly_budget_usd', String(v))
           changed.push('summaryMonthlyBudgetUsd')
         }
+        // Per-project agent instructions — the project settings route (same validation, file and broadcast).
+        let instructions: Awaited<ReturnType<typeof projectAgentInstructions>> | undefined
+        if (args.projectAgentInstructions !== undefined) {
+          if (typeof args.projectId !== 'string' || !args.projectId) throw new Error('projectAgentInstructions requires projectId.')
+          if (typeof args.projectAgentInstructions !== 'string') throw new Error('projectAgentInstructions must be text.')
+          instructions = pickInstructions(await apiCall(ctx, 'PUT', `/projects/${encodeURIComponent(args.projectId)}/agent-instructions`, { instructions: args.projectAgentInstructions }))
+          changed.push('projectAgentInstructions')
+        }
         if (!changed.length) {
           throw new Error(
-            'set requires at least one field (theme, language, dailyBudgetUsd, costAlertThresholdUsd, summaryLanguage, summaryMonthlyBudgetUsd).',
+            'set requires at least one field (theme, language, dailyBudgetUsd, costAlertThresholdUsd, summaryLanguage, summaryMonthlyBudgetUsd, projectAgentInstructions with projectId).',
           )
         }
-        return { ok: true, changed }
+        return { ok: true, changed, ...(instructions ? { projectAgentInstructions: instructions } : {}) }
       },
     },
   ]
@@ -183,4 +196,21 @@ function writeNumOrClear(db: Parameters<typeof setDesktopSetting>[0], key: strin
 async function projectSubagentSettings(ctx: Parameters<typeof apiCall>[0], projectId: string) {
   const settings = (await apiCall(ctx, 'GET', `/projects/${encodeURIComponent(projectId)}/settings`)) as { allowSubagents?: boolean; subagentRuntime?: unknown }
   return { projectAllowSubagents: settings.allowSubagents !== false, projectSubagentRuntime: settings.subagentRuntime ?? null }
+}
+
+/** The project's agent instructions as the project settings screen shows them. */
+async function projectAgentInstructions(ctx: Parameters<typeof apiCall>[0], projectId: string) {
+  return pickInstructions(await apiCall(ctx, 'GET', `/projects/${encodeURIComponent(projectId)}/agent-instructions`))
+}
+
+function pickInstructions(raw: unknown) {
+  const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    instructions: typeof body.instructions === 'string' ? body.instructions : '',
+    effective: body.effective ?? 'none',
+    inheritedAppInstructions: typeof body.global === 'string' ? body.global : '',
+    file: body.file ?? null,
+    updatedAt: body.updatedAt ?? null,
+    max: body.max ?? 8000,
+  }
 }

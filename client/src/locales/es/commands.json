@@ -308,6 +308,10 @@
           "label": "Pre-prompt del rail",
           "keywords": "pre-prompt, preprompt, instrucciones, prompt, rail"
         },
+        "agentInstructionsProject": {
+          "label": "Instrucciones del agente del proyecto",
+          "keywords": "agente, instrucciones, prompt, reglas, proyecto, misión, intent, comportamiento, persona"
+        },
         "verificationCommands": {
           "label": "Comandos de verificación",
           "keywords": "verificación, comando de test, lint, typecheck, build, setup, comandos"

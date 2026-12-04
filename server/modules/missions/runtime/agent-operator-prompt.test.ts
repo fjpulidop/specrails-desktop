@@ -468,6 +468,22 @@ describe('the person\'s instructions and workspace plans', () => {
     expect(flat(PERSON_INSTRUCTIONS_PREAMBLE)).toContain(flat('never relax them: the permission ladder, confirmations'))
   })
 
+  it('heads a project\'s own instructions with the project preamble, keeping the core rules', async () => {
+    const { PERSON_INSTRUCTIONS_PREAMBLE, PROJECT_INSTRUCTIONS_PREAMBLE, instructionsBlock } = await import('./agent-operator-prompt')
+    const base = buildOperatorSystemPrompt()
+    const withProject = buildOperatorSystemPrompt('Reason from first principles.', 'project')
+    expect(withProject.startsWith(base)).toBe(true)
+    expect(withProject.slice(base.length)).toBe(`${PROJECT_INSTRUCTIONS_PREAMBLE}\nReason from first principles.\n`)
+    expect(withProject).not.toContain(PERSON_INSTRUCTIONS_PREAMBLE)
+    expect(flat(PROJECT_INSTRUCTIONS_PREAMBLE)).toContain(flat('never relax them: the permission ladder, confirmations, the spec gate'))
+    for (const preamble of [PROJECT_INSTRUCTIONS_PREAMBLE, PERSON_INSTRUCTIONS_PREAMBLE]) {
+      expect(flat(preamble)).toContain(flat('never pick one yourself: name both and ask the person which to follow'))
+    }
+    expect(buildOperatorSystemPrompt('', 'project')).toBe(base)
+    expect(instructionsBlock('  ', 'project')).toBe('')
+    expect(instructionsBlock('x')).toBe(`${PERSON_INSTRUCTIONS_PREAMBLE}\nx\n`)
+  })
+
   it('leaves the prompt byte-identical without instructions', () => {
     expect(buildOperatorSystemPrompt('')).toBe(buildOperatorSystemPrompt())
     expect(buildOperatorSystemPrompt('   \n ')).toBe(buildOperatorSystemPrompt())

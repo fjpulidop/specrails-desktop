@@ -308,6 +308,10 @@
           "label": "Rail 预提示词",
           "keywords": "预提示词, pre-prompt, 指令, 提示词, rail"
         },
+        "agentInstructionsProject": {
+          "label": "项目代理指令",
+          "keywords": "代理, 指令, 提示词, 规则, 项目, 任务, intent, 行为, agent, instructions"
+        },
         "verificationCommands": {
           "label": "验证命令",
           "keywords": "验证, 测试命令, lint, typecheck, 构建, setup, 命令"
