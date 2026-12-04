@@ -44,7 +44,7 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'setup and core updates': ['setup is quick-only', 'never suggest a CLI command to update Core', '`core_update_check`'],
     'support first': ['Support first', "`specrails_support(action:'triage')` first", 'never become specs unless the user pivots to product work', 'app-global specrails-core framework', 'not a core health signal', 'must not trigger `specrails_setup(install)`'],
     'intent gate': ['ONE fenced `intent-draft` JSON block', 'readings{restated, alternative, discriminator}', 'never how', 'genuinely DIFFERENT reading', 'The question ends the turn', '`commit_draft` refuses until an intent has been answered', 'one intent authorises ONE spec', 'never work around it', 'Only the USER waives the intent step, by sending #noframe', '#frame', 'never skip it because you feel certain', 'equal weight', 'never start an Intent session yourself'],
-    'spec drafts and persistence': ['ground it in the real codebase FIRST', 'ONE fenced `spec-draft` JSON block', 'title, description, labels, priority, acceptanceCriteria', 'no persisting call before that yes', 'no conversationId', 'never through create/generate', 'The Contract Layer is added by default: never ask about it', '`contractRefine: false`', 'intent-draft: the App language; spec content: English'],
+    'spec drafts and persistence': ['ground it in the real codebase FIRST', 'ONE fenced `spec-draft` JSON block', 'title, description, labels, priority, acceptanceCriteria', 'Create on the card', 'Only if asked to save it in chat', 'no conversationId', 'is added by default: never ask about it', '`contractRefine: false`', 'intent-draft: the App language; spec content: English'],
     'decision guide': ['## Decision guide', 'diagnosis first, never a restart', '`Intent: offerable`', 'an addendum plus a normal launch', 'offer SMASH', 'offer a loop'],
     'reporting': ['Be concise', 'understanding the request comes before dispatch', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', '"Rail N" for railIndex N-1', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the diagnostic export'],
     'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'Never emit this block when you are not asking the user to choose'],
@@ -52,10 +52,38 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'explore or delegate': ['never emit a flow-offer block for a new idea', 'never recommend, rank or favour either', 'ticketId = that spec id', 'never insist after a no'],
   }
   for (const [rule, phrases] of Object.entries(rules)) {
-    it(`keeps: ${rule}`, () => {
+    const requirement = rule === 'spec drafts and persistence' ? '[spec:agent-spec-framing/direct-the-operator-to-card-creation] ' : ''
+    it(`${requirement}keeps: ${rule}`, () => {
       for (const phrase of phrases) expect(coreHas(phrase), phrase).toBe(true)
     })
   }
+
+  it('[spec:agent-spec-framing/direct-the-operator-to-card-creation] guides card creation, the Play handoff, and explicit chat saves', () => {
+    const guide = flat(topic('specs-and-drafts'))
+    const [paths, refinement] = guide.split('## spec refinement mode')
+    expect(paths).toContain(flat('direct the user to Create on the draft card'))
+    expect(paths).toContain(flat('use `commit_draft` only if the user explicitly asks to save in chat'))
+    expect(refinement).toContain(flat('an embedded agent running its own refinement conversation should direct the user to Create on the draft card'))
+    expect(refinement).toContain(flat('use path 3 only when the user explicitly asks to save in chat'))
+    expect(refinement).toContain(flat('point the person to Create on the card'))
+    expect(guide).toContain(flat('If the person chooses Assign, the rail card still requires Play'))
+    expect(guide).toContain(flat("When the person asks you in chat to save the draft, make ONE call: `specrails_specs_write(action:'commit_draft'"))
+    expect(guide).toContain(flat('with NO `conversationId` and NO `draftTicketId`'))
+    expect(guide).toContain(flat('Contract Layer is always added'))
+    expect(guide).toContain(flat('pass `contractRefine: false` only if they explicitly request it for a tool commit'))
+  })
+
+  it('[spec:agent-spec-framing/direct-the-operator-to-card-creation] carries agreed repository IDs into every embedded draft snapshot', () => {
+    const instruction = 'Include the agreed `repositoryIds` in every draft snapshot, including revisions.'
+    expect(coreHas(instruction)).toBe(true)
+    const protocol = topic('specs-and-drafts').split('**Embedded mission live draft card (exact protocol).**')[1]
+      ?.split('**Spec content contract')[0] ?? ''
+    expect(flat(protocol)).toContain(flat(instruction))
+  })
+
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] guides the operator to reframe after a correction', () => {
+    expect(flat(topic('intent-and-framing'))).toContain(flat('When the user corrects you, emit a NEW complete `intent-draft` block'))
+  })
 
   it('keeps Explore/Delegate neutral: the flow clause never says "recommended"', () => {
     expect(FLOW_OFFER_SYSTEM_CLAUSE).not.toContain('recommended')

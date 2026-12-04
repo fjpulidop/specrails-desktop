@@ -556,6 +556,15 @@
     "launchOrderForce": "Ship it anyway"
   },
   "specDraft": {
+    "create": "Create",
+    "creating": "Creating…",
+    "created": "Spec #{{id}} created",
+    "intentIncomplete": "The Intent is incomplete. Answer the Intent before creating the spec.",
+    "createError": "Could not create the spec. Try again.",
+    "followup": "Assign spec #{{id}} to a rail?",
+    "assign": "Assign",
+    "discard": "Discard",
+    "followupError": "Could not save your choice. Try again.",
     "heading": "Spec draft",
     "drafting": "Updating draft…",
     "acceptanceCriteria": "Acceptance criteria",

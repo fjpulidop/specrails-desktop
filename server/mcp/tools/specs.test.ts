@@ -234,12 +234,12 @@ describe('specrails_specs facade', () => {
     expect(lastBody().contractRefine).toBe(false)
   })
 
-  it('agent-authored commit_draft (no conversationId/draftTicketId) defaults contractRefine to TRUE', async () => {
+  it('[spec:agent-spec-framing/direct-the-operator-to-card-creation] agent-authored commit_draft (no conversationId/draftTicketId) defaults contractRefine to TRUE', async () => {
     await spec.handler(ctx, { action: 'commit_draft', projectId: 'p1', title: 'Refined spec' })
     expect(lastBody().contractRefine).toBe(true)
   })
 
-  it('agent-authored commit_draft honours contractRefine:false (user declined the enrichment)', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] [spec:agent-spec-framing/direct-the-operator-to-card-creation] agent-authored commit_draft honours contractRefine:false (user declined the enrichment)', async () => {
     await spec.handler(ctx, {
       action: 'commit_draft', projectId: 'p1', title: 'No layer please', contractRefine: false,
     })
@@ -329,19 +329,19 @@ describe('specrails_specs commit_draft — framing gate', () => {
     addAgentMessage(db, { conversationId, role: 'user', content: 'yes, the first one' })
   }
 
-  it('refuses a first-party commit with no frame, and writes nothing', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses a first-party commit with no frame, and writes nothing', async () => {
     await expect(spec.handler(firstParty(), { ...commitArgs })).rejects.toThrow(/intent-draft/)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(listAgentMessages(db, conversationId)).toHaveLength(0)
   })
 
-  it('refuses while the frame is still unanswered', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses while the frame is still unanswered', async () => {
     addAgentMessage(db, { conversationId, role: 'assistant', content: fenced })
     await expect(spec.handler(firstParty(), { ...commitArgs })).rejects.toThrow(/has not answered/)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('proceeds once the frame is answered, keeping the Contract Layer default', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] proceeds once the frame is answered, keeping the Contract Layer default', async () => {
     answeredFrame()
     const result = await spec.handler(firstParty(), { ...commitArgs })
     expect(result).toEqual({ id: 42 })
@@ -351,7 +351,7 @@ describe('specrails_specs commit_draft — framing gate', () => {
     expect(body.contractRefine).toBe(true)
   })
 
-  it('attaches the answered intent-draft to the committed spec (an explicit intent wins)', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] attaches the answered intent-draft to the committed spec (an explicit intent wins)', async () => {
     const draft = {
       problem: 'Settings are hard to find.', outcome: 'Any setting in two keystrokes.', successSignals: [], affects: [], constraints: ['No new page'], openQuestions: [],
       readings: { restated: 'Palette search', alternative: 'Regroup the page', discriminator: 'Search or scan?' },
@@ -370,14 +370,14 @@ describe('specrails_specs commit_draft — framing gate', () => {
     expect(second.intent).toEqual(explicit)
   })
 
-  it('a legacy problem-frame commits without an intent', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a legacy problem-frame commits without an intent', async () => {
     answeredFrame()
     await spec.handler(firstParty(), { ...commitArgs })
     const body = JSON.parse((fetchMock.mock.calls.at(-1) as [string, { body?: string }])[1].body ?? '{}') as Record<string, unknown>
     expect(body).not.toHaveProperty('intent')
   })
 
-  it('spends the frame: a second spec in the same conversation is refused', async () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] spends the frame: a second spec in the same conversation is refused', async () => {
     answeredFrame()
     await spec.handler(firstParty(), { ...commitArgs })
     fetchMock.mockClear()
@@ -385,20 +385,20 @@ describe('specrails_specs commit_draft — framing gate', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('a fresh frame after the commit re-arms the path', async () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] a fresh frame after the commit re-arms the path', async () => {
     answeredFrame()
     await spec.handler(firstParty(), { ...commitArgs })
     answeredFrame()
     await expect(spec.handler(firstParty(), { ...commitArgs, title: 'Second' })).resolves.toEqual({ id: 42 })
   })
 
-  it('a user waiver lets several specs through untouched', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a user waiver lets several specs through untouched', async () => {
     addAgentMessage(db, { conversationId, role: 'user', content: '#noframe just do it' })
     await expect(spec.handler(firstParty(), { ...commitArgs })).resolves.toEqual({ id: 42 })
     await expect(spec.handler(firstParty(), { ...commitArgs, title: 'Second' })).resolves.toEqual({ id: 42 })
   })
 
-  it('a failed write does not spend the frame', async () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] a failed write does not spend the frame', async () => {
     answeredFrame()
     fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 500, text: async () => 'boom' }))
     await expect(spec.handler(firstParty(), { ...commitArgs })).rejects.toThrow()
@@ -406,7 +406,7 @@ describe('specrails_specs commit_draft — framing gate', () => {
     await expect(spec.handler(firstParty(), { ...commitArgs })).resolves.toEqual({ id: 42 })
   })
 
-  it('an EXTERNAL MCP client is unaffected — no frame required, no marker written', async () => {
+  it('[spec:agent-spec-framing/the-gate-applies-only-to-first-party-in-app-calls] an EXTERNAL MCP client is unaffected — no frame required, no marker written', async () => {
     await expect(spec.handler(baseCtx, { ...commitArgs })).resolves.toEqual({ id: 42 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(listAgentMessages(db, conversationId)).toHaveLength(0)

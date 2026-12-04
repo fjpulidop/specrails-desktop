@@ -94,7 +94,7 @@ export async function maybePromoteSpecToJira(
 }
 
 /** Paths whose request body may carry `repositoryIds` (validated before writes, uploads or AI). */
-const REPOSITORY_SCOPED_POSTS = ['/:projectId/tickets', '/:projectId/tickets/generate-spec', '/:projectId/tickets/save-as-draft', '/:projectId/tickets/from-draft', '/:projectId/tickets/from-prompt']
+const REPOSITORY_SCOPED_POSTS = ['/:projectId/tickets', '/:projectId/tickets/generate-spec', '/:projectId/tickets/save-as-draft', '/:projectId/tickets/from-prompt']
 
 /**
  * Install the repository-scope middleware. Must run before any ticket handler
@@ -114,6 +114,11 @@ export function registerRepositoryScopeValidation(deps: ProjectRoutesDeps): void
     }
   }
   router.post(REPOSITORY_SCOPED_POSTS, validateRepositoryScope)
+  router.post('/:projectId/tickets/from-draft', (req, res, next) => {
+    // The mission handoff ignores body scope and validates its stored snapshot.
+    if (req.body?.agentDraft !== undefined) next()
+    else validateRepositoryScope(req, res, next)
+  })
   router.patch('/:projectId/tickets/:id', validateRepositoryScope)
 }
 

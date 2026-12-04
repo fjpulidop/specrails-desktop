@@ -14,7 +14,7 @@ afterEach(() => { db.close(); delete process.env.SPECRAILS_MISSION_RAIL_CARDS })
 function app() {
   const a = express()
   a.use(express.json())
-  a.use('/api/agent', createAgentChatRouter({ manager: { pendingMessages: () => [], conversationLive: () => null, sessionState: () => null } as unknown as AgentChatManager, desktopDb: db }))
+  a.use('/api/agent', createAgentChatRouter({ manager: { notifyConversationCreated: () => {}, pendingMessages: () => [], conversationLive: () => null, sessionState: () => null } as unknown as AgentChatManager, desktopDb: db }))
   return a
 }
 
@@ -120,5 +120,61 @@ describe('run-only card dismiss (POST /rails/pr-decision with a run: id)', () =>
     manager.postPrDecisionCard(conv.id, delivery as never)
     expect(manager.dismissRunCard(conv.id, 'd1')).toBe(false)
     expect(broadcasts.filter((b) => (b as { type: string }).type === 'agent_pr_decision').length).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('spec creation follow-up', () => {
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] reports disabled rail cards on creation and refuses Assign', async () => {
+    process.env.SPECRAILS_MISSION_RAIL_CARDS = 'false'
+    const server = app()
+    const created = await request(server).post('/api/agent/conversations').send({ provider: 'claude', pinnedProjectId: 'p1' })
+    expect(created.status).toBe(201)
+    const conv = created.body.conversation
+    expect(conv.missionRailCardsEnabled).toBe(false)
+    const msg = addAgentMessage(db, { conversationId: conv.id, role: 'assistant', content: 'Saved spec draft' })
+    const base = `/api/agent/conversations/${conv.id}`
+    const receipt = { kind: 'spec-draft-created', status: 'created', proposalIndex: 0, ticketId: 42, projectId: 'p1', at: 'now' } as const
+    setAgentMessageIntent(db, msg.id, receipt)
+
+    const result = await request(server).patch(`${base}/messages/${msg.id}/intent`)
+      .send({ kind: 'spec-created-followup', decision: 'assigned', proposalIndex: 0 })
+    expect(result.status).toBe(403)
+    expect(result.body.error).toBe('mission_rail_cards_disabled')
+    const reloaded = await request(server).get(base)
+    expect(reloaded.body.conversation.missionRailCardsEnabled).toBe(false)
+    expect(reloaded.body.messages[0].intents).toEqual([expect.objectContaining(receipt)])
+  })
+
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] refuses a decision after the mission is repinned', async () => {
+    const conv = createAgentConversation(db, { pinnedProjectId: 'p2' })
+    const msg = addAgentMessage(db, { conversationId: conv.id, role: 'assistant', content: 'Draft' })
+    const receipt = { kind: 'spec-draft-created', status: 'created', proposalIndex: 0, ticketId: 42, projectId: 'p1', at: 'now' } as const
+    setAgentMessageIntent(db, msg.id, receipt)
+
+    const result = await request(app()).patch(`/api/agent/conversations/${conv.id}/messages/${msg.id}/intent`)
+      .send({ kind: 'spec-created-followup', decision: 'assigned', proposalIndex: 0 })
+    expect(result.status).toBe(409)
+    expect(result.body.error).toBe('draft_project_changed')
+    expect(listAgentMessages(db, conv.id)[0].intents).toEqual([expect.objectContaining(receipt)])
+  })
+
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] requires a receipt, scopes the decision to its conversation and returns the winner on conflict', async () => {
+    const { conv, msg } = seed()
+    const another = createAgentConversation(db, { provider: 'claude' })
+    const url = `/api/agent/conversations/${conv.id}/messages/${msg.id}/intent`
+    const dismiss = { kind: 'spec-created-followup', decision: 'dismissed', proposalIndex: 0 }
+    expect((await request(app()).patch(url).send(dismiss)).body.error).toBe('spec_not_created')
+    expect((await request(app()).patch(url).send({ kind: 'spec-draft-created', status: 'created', ticketId: 42, proposalIndex: 0 })).status).toBe(400)
+
+    setAgentMessageIntent(db, msg.id, { kind: 'spec-draft-created', status: 'created', proposalIndex: 0, ticketId: 42, at: 'now' })
+    expect((await request(app()).patch(`/api/agent/conversations/${another.id}/messages/${msg.id}/intent`).send(dismiss)).status).toBe(404)
+    const result = await request(app()).patch(url).send(dismiss)
+    expect(result.status).toBe(200)
+    expect(result.body.message.intents[1]).toMatchObject(dismiss)
+    const conflict = await request(app()).patch(url).send({ ...dismiss, decision: 'assigned' })
+    expect(conflict.status).toBe(409)
+    expect(conflict.body.message.intents[1]).toMatchObject(dismiss)
+    const reloaded = await request(app()).get(`/api/agent/conversations/${conv.id}`)
+    expect(reloaded.body.messages[0].intents[1]).toMatchObject(dismiss)
   })
 })

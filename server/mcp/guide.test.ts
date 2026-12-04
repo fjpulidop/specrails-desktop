@@ -69,6 +69,17 @@ describe('specrails_guide topics', () => {
     expect(guideTool().inputSchema.topic.safeParse(undefined).success).toBe(true)
   })
 
+  it('[spec:agent-spec-framing/offer-spec-creation-and-assignment-in-external-mcp-chat] serves the text choices and separate launch confirmation', async () => {
+    const body = String(await guideTool().handler(ctx(), { topic: 'specs-and-drafts' })).replace(/\s+/g, ' ')
+    const external = body.slice(body.indexOf('**External MCP chat:**'))
+    expect(external).toContain('**Create spec** or **Keep editing**')
+    expect(external).toContain('Wait for an explicit choice to create this draft before calling `commit_draft`')
+    expect(external).toContain("after a successful save of the conversation's draft, offer **Assign** or **Discard**")
+    expect(external).toContain('its saved repository scope')
+    expect(external).toContain('Wait for separate launch confirmation before changing the rail or launching it')
+    expect(external).toContain('Discard closes the offer and leaves the spec in Backlog')
+  })
+
   it('serves the rail-launch card protocol only while the feature is on', () => {
     expect(findGuideTopic('rail-launch-cards')?.body()).toContain('```rail-launch')
     process.env.SPECRAILS_MISSION_RAIL_CARDS = 'false'

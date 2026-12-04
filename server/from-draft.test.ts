@@ -63,7 +63,7 @@ describe('POST /tickets/from-draft', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   })
 
-  it('creates a ticket with the supplied fields and returns 201', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] creates a ticket with the supplied fields and returns 201', async () => {
     const app = createApp(ctx)
     const res = await request(app)
       .post('/api/projects/proj-1/tickets/from-draft')
@@ -88,7 +88,7 @@ describe('POST /tickets/from-draft', () => {
     expect(res.body.ticket.description).toContain('- Toggle visible')
   })
 
-  it('rejects empty title with 400', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] rejects empty title with 400', async () => {
     const app = createApp(ctx)
     const res = await request(app)
       .post('/api/projects/proj-1/tickets/from-draft')
@@ -97,7 +97,7 @@ describe('POST /tickets/from-draft', () => {
     expect(res.body.error).toContain('title')
   })
 
-  it('rejects whitespace-only title with 400', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] rejects whitespace-only title with 400', async () => {
     const app = createApp(ctx)
     const res = await request(app)
       .post('/api/projects/proj-1/tickets/from-draft')
@@ -105,7 +105,7 @@ describe('POST /tickets/from-draft', () => {
     expect(res.status).toBe(400)
   })
 
-  it('normalises invalid priority to medium', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] normalises invalid priority to medium', async () => {
     const app = createApp(ctx)
     const res = await request(app)
       .post('/api/projects/proj-1/tickets/from-draft')
@@ -114,7 +114,7 @@ describe('POST /tickets/from-draft', () => {
     expect(res.body.ticket.priority).toBe('medium')
   })
 
-  it('defaults missing labels and acceptanceCriteria', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] defaults missing labels and acceptanceCriteria', async () => {
     const app = createApp(ctx)
     const res = await request(app)
       .post('/api/projects/proj-1/tickets/from-draft')
@@ -125,7 +125,7 @@ describe('POST /tickets/from-draft', () => {
     expect(res.body.ticket.description).toBe('')
   })
 
-  it('assigns monotonic ids when called twice', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] assigns monotonic ids when called twice', async () => {
     const app = createApp(ctx)
     const r1 = await request(app).post('/api/projects/proj-1/tickets/from-draft').send({ title: 'A' })
     const r2 = await request(app).post('/api/projects/proj-1/tickets/from-draft').send({ title: 'B' })
@@ -144,7 +144,7 @@ describe('POST /tickets/from-draft', () => {
     )
   })
 
-  it('B62: a second commit for the same conversation does not insert a duplicate', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] B62: a second commit for the same conversation does not insert a duplicate', async () => {
     // conversationId must reference a real chat conversation (B5 guard).
     createConversation(db, { id: 'conv-dup', model: 'sonnet', kind: 'explore' })
     const app = createApp(ctx)
@@ -317,7 +317,7 @@ describe('POST /tickets/from-draft — flip-in-place', () => {
     return id
   }
 
-  it('flips an existing draft ticket to todo in place', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] flips an existing draft ticket to todo in place', async () => {
     const draftId = seedDraft({ conversationId: 'conv-A' })
     const app = createApp(ctx)
     const res = await request(app)
@@ -330,7 +330,7 @@ describe('POST /tickets/from-draft — flip-in-place', () => {
     expect(res.body.ticket.title).toBe('Final')
   })
 
-  it('preserves origin_conversation_id across the flip', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] preserves origin_conversation_id across the flip', async () => {
     const draftId = seedDraft({ conversationId: 'conv-keep' })
     const app = createApp(ctx)
     const res = await request(app)
@@ -340,7 +340,7 @@ describe('POST /tickets/from-draft — flip-in-place', () => {
     expect(res.body.ticket.origin_conversation_id).toBe('conv-keep')
   })
 
-  it('falls back to looking up the draft by conversationId', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] falls back to looking up the draft by conversationId', async () => {
     createConversation(db, { id: 'conv-fallback', model: 'sonnet', kind: 'explore' })
     const draftId = seedDraft({ conversationId: 'conv-fallback' })
     const app = createApp(ctx)

@@ -6,6 +6,10 @@ external clients by default; `SPECRAILS_MCP_V2=false` or
 `desktop_settings.mcp_v2='false'` serves the v1 catalog in `../tools`
 unchanged. In-app (first-party) mission turns always get the v1 catalog.
 
+The `specs-and-drafts` topic guides external clients through offering Create
+spec in chat and then Assign or Discard after a successful save. Assign prepares
+a rail proposal, and a separate confirmation is required to launch it.
+
 Contracts, file ownership per work package, helper APIs, test patterns and
 budgets: [docs/internals/mcp-v2.md](../../../docs/internals/mcp-v2.md).
 

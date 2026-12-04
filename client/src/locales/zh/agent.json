@@ -556,6 +556,15 @@
     "launchOrderForce": "仍然发布"
   },
   "specDraft": {
+    "create": "创建",
+    "creating": "正在创建…",
+    "created": "已创建规格 #{{id}}",
+    "intentIncomplete": "Intent 尚未完成。请先回答 Intent，再创建规格。",
+    "createError": "无法创建规格。请重试。",
+    "followup": "将规格 #{{id}} 分配到轨道？",
+    "assign": "分配",
+    "discard": "丢弃",
+    "followupError": "无法保存你的选择。请重试。",
     "heading": "规格草稿",
     "drafting": "正在更新草稿…",
     "acceptanceCriteria": "验收标准",

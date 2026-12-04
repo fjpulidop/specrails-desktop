@@ -556,6 +556,15 @@
     "launchOrderForce": "Procedi comunque"
   },
   "specDraft": {
+    "create": "Crea",
+    "creating": "Creazione…",
+    "created": "Spec #{{id}} creata",
+    "intentIncomplete": "L’Intent è incompleto. Rispondi all’Intent prima di creare la spec.",
+    "createError": "Impossibile creare la spec. Riprova.",
+    "followup": "Assegnare la spec #{{id}} a un rail?",
+    "assign": "Assegna",
+    "discard": "Scarta",
+    "followupError": "Impossibile salvare la tua scelta. Riprova.",
     "heading": "Bozza della spec",
     "drafting": "Aggiornamento della bozza…",
     "acceptanceCriteria": "Criteri di accettazione",

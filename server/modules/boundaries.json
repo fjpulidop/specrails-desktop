@@ -3655,9 +3655,12 @@
       ],
       "runtime/agent-spec-framing.ts": [
         "../../../db",
+        "../../../desktop-db",
         "../../../providers/registry",
+        "../../../workspace-resolution",
         "../../agents/runtime/agent-store",
         "../../specs/domain/intent",
+        "../../specs/runtime/ticket-store",
         "./agent-fence-promotion"
       ],
       "runtime/agent-steering.ts": [

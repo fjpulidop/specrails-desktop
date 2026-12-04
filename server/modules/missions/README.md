@@ -139,7 +139,19 @@ derives the gate from the stored messages: an answered `intent-draft` (or a
 legacy `problem-frame`) authorises ONE `commit_draft`, and `answeredSpecIntent`
 returns the intent the MCP `commit_draft` attaches to the spec. Payload rules are
 the shared `parseIntentDraft` (specs domain), so the client card and the gate
-accept the same blocks. `flow-offer` is for existing specs only.
+accept the same blocks. The chat card’s Create action calls
+`POST /tickets/from-draft` with an `agentDraft` mission/message reference and
+uses the stored snapshot and the same framing gate. Publication strips choices
+and framing blocks in the card's order before selecting the displayed draft,
+including settled drafts with inline closing backticks. Before writing the ticket,
+Create reserves the frame and records the publication project. After an
+interruption, the framing gate checks the reservation against the ticket store
+under its lock. An unused reservation releases the frame. A saved ticket
+consumes its frame even if the message receipt failed. A receipt retry in that
+project can recover the saved ticket even after a new frame has been answered.
+The creation receipt and follow-up decision live in the
+message’s intents. When mission rail cards are enabled, Assign opens the existing
+rail launch card and Play confirms the launch. `flow-offer` is for existing specs only.
 
 ## Context used
 

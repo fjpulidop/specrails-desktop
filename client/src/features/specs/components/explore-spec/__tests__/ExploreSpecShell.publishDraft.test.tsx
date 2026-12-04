@@ -170,7 +170,7 @@ describe('ExploreSpecShell — publish vs update on Continue editing', () => {
     return fetchMock
   }
 
-  it('draft edit: button reads "Update spec" but commit still flips the draft via from-draft', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] draft edit: button reads "Update spec" but commit still flips the draft via from-draft', async () => {
     const fetchMock = renderShell({
       id: 42,
       title: 'Saved draft',

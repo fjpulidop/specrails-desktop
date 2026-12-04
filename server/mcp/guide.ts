@@ -861,10 +861,12 @@ const TOPIC_SPECS_AND_DRAFTS = `# Specs and drafts
   Appends a Contract Layer by default (pass \`contractRefine: false\` to skip).
 - **Spec refinement role-play (you)** — the default for anything you author.
   Write the intent first, then run the refinement conversation yourself (see "Spec
-  refinement mode") and persist with \`commit_draft\`. Do not decide a request is
-  clear enough to one-shot: that judgement is exactly the one you are worst
-  placed to make. No extra AI spend during refinement; persisting needs only
-  edit level.
+  refinement mode"). In an embedded mission, direct the user to Create on the draft card
+  and use \`commit_draft\` only if the user explicitly asks to save in chat.
+  In an external MCP chat, offer Create spec and Keep editing in text and use
+  \`commit_draft\` after the user chooses to create. Do not decide a
+  request is clear enough to one-shot: that judgement is exactly the one you are worst
+  placed to make. Refinement itself incurs no extra AI spend.
 - **Nested app Explore** — ONLY when the user explicitly wants the session to
   live in the app UI (the Explore side-panel draft, resumable "Continue
   Explore"): \`specrails_chat(create, kind:'explore',
@@ -886,7 +888,8 @@ in this conversation; do not open a nested Explore chat unless the user
 explicitly asks for one in the app UI. The bar is a SUPER SPEC: every claim
 grounded in the real codebase, never in plausible-sounding memory.
 
-This mode ALWAYS opens with the intent card (topic \`intent-and-framing\`). The
+In an embedded mission, this mode ALWAYS opens with the intent card (topic \`intent-and-framing\`).
+In an external MCP chat, confirm the intent in prose. The
 \`spec-draft\` card below is what you emit AFTER the user has answered the
 intent — never in the same breath as your first reading of the request. Derive
 the spec FROM the intent: the Problem Statement restates its problem and
@@ -929,7 +932,7 @@ once you have enough for a small, clear, testable spec — do not interrogate
 past the point of usefulness. Offer 2-3 short literal reply options the user
 can copy when it helps ("Settings page only", "Looks good — create it").
 
-**Live draft card (exact protocol).** End every turn that changed the draft
+**Embedded mission live draft card (exact protocol).** End every turn that changed the draft
 with EXACTLY ONE fenced code block tagged \`spec-draft\` containing one
 complete JSON object — the app renders it as a live draft card:
 
@@ -937,8 +940,10 @@ complete JSON object — the app renders it as a live draft card:
 { "title": "…", "description": "…", "labels": ["…"], "priority": "medium", "acceptanceCriteria": ["…"] }
 \`\`\`
 
-- All five keys, every time — the block is a FULL SNAPSHOT that replaces the
+- All five keys above, every time — the block is a FULL SNAPSHOT that replaces the
   previous card, never a diff.
+- Include the agreed \`repositoryIds\` in every draft snapshot, including revisions.
+  Use the selected project repository IDs as a JSON array of strings.
 - Valid JSON only: double quotes, no comments, no trailing commas; newlines
   inside \`description\` escaped as \\n.
 - \`description\` carries the five \`##\` sections; the acceptance criteria live
@@ -969,14 +974,20 @@ the user's language.
 
 **The confirmation gate (mandatory).** The draft is ready when it has a title,
 a description following the template, at least one acceptance criterion, and
-you have no outstanding question. Then — and only then — emit the complete
-final \`spec-draft\` block one last time, state the one-line short summary you
-will attach, and ask exactly one question: whether to create it. The
-Contract Layer is always added: never ask about it, never offer to skip it and
-never present it as an option (the user does not want that question). Pass
-\`contractRefine: false\` only when the user asked for no contract layer on
-their own initiative. Do not call any persisting tool until the user answers
-yes to that render. If they edit, update and re-render.
+you have no outstanding question. Then show the final draft and its one-line summary.
+
+- **Embedded mission:** emit the final \`spec-draft\` block and point the person to Create on the card.
+  The click saves the draft. With mission rail cards enabled, the new card offers
+  Assign or Discard. If the person chooses Assign, the rail card still requires Play.
+  Do not call any persisting tool for the draft unless the person explicitly asks to save it in chat.
+- **External MCP chat:** show the complete draft as readable Markdown and offer
+  **Create spec** or **Keep editing** in text in the user's language. Wait for
+  an explicit choice to create this draft before calling \`commit_draft\`.
+  If they edit it, show the revised draft and ask again.
+
+The
+Contract Layer is always added: never ask about it, never offer to skip it,
+and pass \`contractRefine: false\` only if they explicitly request it for a tool commit.
 
 **Pausing.** There is no draft-ticket path for you (\`save_draft\` needs a real
 app Explore conversation). If the user pauses, summarize the full draft state
@@ -985,10 +996,11 @@ summary later.
 
 ## Persisting a spec you authored
 
-- On yes, make ONE call: \`specrails_specs_write(action:'commit_draft', title,
-  description, acceptanceCriteria, priority, labels, shortSummary)\` — with NO
+- When the person asks you in chat to save the draft, make ONE call: \`specrails_specs_write(action:'commit_draft', title,
+  description, acceptanceCriteria, priority, labels, shortSummary, repositoryIds)\` — with NO
   \`conversationId\` and NO \`draftTicketId\`. One write inserts the complete spec.
-  Edit level; the write itself spawns no AI.
+  Preserve the agreed repository scope when supplied. Contract Refine uses
+  the AI-spawn tier. A write without refinement uses the edit tier.
 - NEVER route a refined spec through \`create\` or \`generate\` — those re-generate
   the content with a fresh AI pass and destroy the refinement.
 - NEVER pass this conversation's id as \`conversationId\` — agent conversations
@@ -1001,8 +1013,16 @@ summary later.
   follow with one \`specrails_specs_write(update)\`.
 - After success, confirm with the new spec id verbatim and tell the user it is
   now in the Backlog column of the Specs board (with the Contract Layer
-  arriving shortly when enrichment ran). Then you MAY offer — never start —
-  the next step: assigning it to a rail and launching.
+  arriving shortly when enrichment ran).
+- **Embedded mission chat save:** after an explicit tool save, you may offer
+  to set up a rail. Wait for the person's choice before proceeding.
+- **External MCP chat only:** after a successful save of the conversation's draft,
+  offer **Assign** or **Discard** in text in the user's language. Assign prepares
+  a rail proposal for the new spec and its saved repository scope. Read
+  \`specrails_rails(list)\` to find an available rail and show the proposed configuration.
+  Wait for separate launch confirmation before changing the rail or launching it.
+  Discard closes the offer and leaves the spec in Backlog. After a failed save,
+  report the error and keep the draft available for retry.
 
 ## Creating specs — three paths, one decision rule
 
@@ -1036,9 +1056,11 @@ explicitly asks for product/backlog work.
      history), \`full\` (whole-repo access), \`mcp\` (project .mcp.json servers),
      \`userMcp\` (the user's own approved MCP servers), \`contractRefine\` (append
      a Contract Layer after commit).
-   An EMBEDDED agent may instead run the refinement conversation ITSELF (no
-   nested AI spawn, no extra cost) and persist via path 3 — use the app's
-   Explore when the user wants the draft visible and resumable in the UI.
+   An embedded agent running its own refinement conversation should direct the
+   user to Create on the draft card. Use path 3 only when the user explicitly
+   asks to save in chat. External MCP agents use path 3 after the user chooses
+   Create spec in chat. Use Explore when the user wants a resumable draft in
+   the app's Explore UI.
 3. **Direct insert** — for a COMPLETE spec you already hold:
    - \`specrails_specs_write(commit_draft)\` with NO \`conversationId\`/\`draftTicketId\`
      is the canonical rich insert: \`title\` (required), \`description\`,
