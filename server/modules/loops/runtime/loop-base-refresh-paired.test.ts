@@ -23,7 +23,7 @@ useFactoryPairing()
 let root: string | undefined
 afterEach(() => { if (root) rmSync(root, { recursive: true, force: true }) })
 
-it.skipIf(coreCliMissing).each([true, false])('verifies a detached candidate with the retained Core (passes: %s)', async (passes) => {
+it.skipIf(coreCliMissing).each([true, false])('[spec:local-delivery-conflict-recovery/recovery-verifies-a-resolved-candidate] verifies a detached candidate with the retained Core (passes: %s)', async (passes) => {
   root = realpathSync(mkdtempSync(path.join(tmpdir(), 'base-refresh-pairing-')))
   const repository = path.join(root, 'repository')
   const worktree = path.join(root, 'worktree')

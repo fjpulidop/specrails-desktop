@@ -102,7 +102,7 @@ async function waitForPhase(id: string, phase: string) {
 }
 
 describe('reviewing a local conflict', () => {
-  it.each([false, true])('makes the verified candidate reviewable in the same delivery (grouped: %s)', async (grouped) => {
+  it.each([false, true])('[spec:local-delivery-conflict-recovery/recovery-is-limited-to-eligible-local-deliveries] [spec:local-delivery-conflict-recovery/review-reads-a-confirmed-conflict-as-a-recovery-target] [spec:local-delivery-conflict-recovery/an-admitted-recovery-claims-the-delivery-and-runs-in-the-background] [spec:local-delivery-conflict-recovery/recovery-verifies-a-resolved-candidate] [spec:local-delivery-conflict-recovery/only-a-verified-candidate-replaces-the-delivery-commit] [spec:local-delivery-conflict-recovery/recovery-attempts-persist-per-project] makes the verified candidate reviewable in the same delivery (grouped: %s)', async (grouped) => {
     const { id, row, expected } = delivery(grouped)
     expect(await readDeliveryRecovery(c, id)).toMatchObject({ target: expected, conflictFiles: ['cart.js'] })
 
@@ -134,7 +134,7 @@ describe('reviewing a local conflict', () => {
     expect(git(repository, 'status', '--porcelain')).toBe('')
   })
 
-  it('reports unresolved paths and leaves the original delivery reviewable', async () => {
+  it('[spec:local-delivery-conflict-recovery/failed-recovery-preserves-the-original-delivery] reports unresolved paths and leaves the original delivery reviewable', async () => {
     const { id, row, expected } = delivery()
     const verify = vi.fn(async () => {})
     await startDeliveryRecovery(c, id, expected, allow, { resolve: async () => {}, verify })
@@ -146,7 +146,7 @@ describe('reviewing a local conflict', () => {
     expect(git(worktree, 'status', '--porcelain')).toBe('')
   })
 
-  it.each(['failed verification', 'base moved during verification'])('preserves the original after %s', async (failure) => {
+  it.each(['failed verification', 'base moved during verification'])('[spec:local-delivery-conflict-recovery/failed-recovery-preserves-the-original-delivery] preserves the original after %s', async (failure) => {
     const { id, row, expected } = delivery()
     const newBase = failure === 'base moved during verification'
     await startDeliveryRecovery(c, id, expected, allow, { resolve, verify: async () => {
@@ -162,7 +162,20 @@ describe('reviewing a local conflict', () => {
     expect(git(worktree, 'status', '--porcelain')).toBe('')
   })
 
-  it('refuses stale commits and a dirty worktree before recording or running an attempt', async () => {
+  it('[spec:local-delivery-conflict-recovery/recovery-attempts-persist-per-project] reads an active attempt left without its claim as interrupted', () => {
+    const { id, expected } = delivery()
+    c.db.prepare(`INSERT INTO delivery_conflict_recoveries
+      (attempt_id, delivery_id, repository_id, original_commit, base_commit, phase, candidate_commit, verification_run_id, unresolved_paths)
+      VALUES ('orphan', ?, ?, ?, ?, 'verifying', ?, 'verification-job', '[]')`)
+      .run(id, expected.repositoryId, original, base, base)
+    return readDeliveryRecovery(c, id).then((status) => expect(status.attempt).toMatchObject({
+      attemptId: 'orphan', deliveryId: id, repositoryId: expected.repositoryId, originalCommit: original, baseCommit: base,
+      candidateCommit: base, verificationRunId: 'verification-job', unresolvedPaths: [], phase: 'failed',
+      failureReason: 'Recovery was interrupted. The original delivery is still available.',
+    }))
+  })
+
+  it('[spec:local-delivery-conflict-recovery/recovery-is-limited-to-eligible-local-deliveries] [spec:local-delivery-conflict-recovery/starting-a-recovery-requires-exact-commits] refuses stale commits and a dirty worktree before recording or running an attempt', async () => {
     const { id, expected } = delivery()
     const resolver = vi.fn(resolve)
     await expect(startDeliveryRecovery(c, id, { ...expected, expectedBaseCommit: original }, allow, { resolve: resolver })).rejects.toThrow('integration branch changed')

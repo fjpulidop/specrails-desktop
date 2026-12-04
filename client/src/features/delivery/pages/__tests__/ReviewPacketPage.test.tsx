@@ -133,7 +133,7 @@ afterEach(() => { globalThis.fetch = realFetch })
 describe('ReviewPacketPage — conflict recovery', () => {
   const target = { repositoryId: 'repo', expectedDeliveryCommit: 'a'.repeat(40), expectedBaseCommit: 'b'.repeat(40) }
 
-  it('starts recovery after confirmation and displays durable progress', async () => {
+  it('[spec:local-delivery-conflict-recovery/review-starts-recovery-after-confirmation-and-shows-progress] starts recovery after confirmation and displays durable progress', async () => {
     respond({})
     const fetch = vi.mocked(globalThis.fetch)
     const packetResponse = fetch.getMockImplementation()!
@@ -163,7 +163,7 @@ describe('ReviewPacketPage — conflict recovery', () => {
     expect(mockAct).not.toHaveBeenCalled()
   })
 
-  it('reopens the manual outcome with the unresolved paths', async () => {
+  it('[spec:local-delivery-conflict-recovery/review-starts-recovery-after-confirmation-and-shows-progress] [spec:local-delivery-conflict-recovery/recovery-attempts-persist-per-project] reopens the manual outcome with the unresolved paths', async () => {
     respond({})
     const fetch = vi.mocked(globalThis.fetch)
     const packetResponse = fetch.getMockImplementation()!
@@ -177,6 +177,25 @@ describe('ReviewPacketPage — conflict recovery', () => {
     expect(await screen.findByText('Some files still need manual attention. The original delivery is available.')).toBeInTheDocument()
     expect(screen.getByText('src/cart.ts')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Resolve and verify' })).not.toBeInTheDocument()
+  })
+  it('[spec:local-delivery-conflict-recovery/integration-stays-a-separate-confirmed-decision-after-recovery] offers the confirmed local integration after a verified recovery, never integrating by itself', async () => {
+    const candidate = 'c'.repeat(40)
+    respond({ snapshot: { prDeliveryId: 'del-1', railIndex: 0, decision: 'on_review', deliverySha: candidate } })
+    const fetch = vi.mocked(globalThis.fetch)
+    const packetResponse = fetch.getMockImplementation()!
+    fetch.mockImplementation(async (url, init) => String(url).endsWith('/conflict-recovery')
+      ? new Response(JSON.stringify({ target: null, attempt: {
+        attemptId: 'attempt', phase: 'verified', candidateCommit: candidate, verificationRunId: 'verification', unresolvedPaths: [], failureReason: null,
+      } }))
+      : packetResponse(url, init))
+    renderPage()
+
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/conflict-recovery'))).toBe(true))
+    fireEvent.click(await screen.findByTestId('packet-accept'))
+    expect(mockAct).not.toHaveBeenCalled()
+    expect(screen.getByText(/writes the changes directly into your project/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('packet-accept-confirm'))
+    await waitFor(() => expect(mockAct).toHaveBeenCalledWith(0, 'merge-local', 'on_review', 'del-1'))
   })
 })
 

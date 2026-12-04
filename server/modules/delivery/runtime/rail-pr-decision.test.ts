@@ -3496,7 +3496,7 @@ describe('merge-local', () => {
     expect(getPrDelivery(db, row.id)!.decision).toBe('merged')
   })
 
-  it('a merge conflict ABORTS and returns 502 merge_failed — no transition, tickets untouched', async () => {
+  it('[spec:local-delivery-conflict-recovery/a-failed-local-integration-is-recorded-as-an-integration-failure] a merge conflict ABORTS and returns 502 merge_failed — no transition, tickets untouched', async () => {
     const script = gitScript({ failMergeOf: '2'.repeat(40) })
     const { deps, jira } = mkDeps({ git: script.git })
     const row = mkRow({ decision: 'on_review' })
@@ -4058,7 +4058,7 @@ describe('race-safe and recoverable PR decisions', () => {
     expect(getRailWorktree(db, 'blocked-wt')?.merge_state).toBe('needs-review')
   })
 
-  it('assembles in a detached worktree so a second-branch conflict leaves the user checkout byte-identical', async () => {
+  it('[spec:local-delivery-conflict-recovery/a-failed-local-integration-is-recorded-as-an-integration-failure] [spec:local-delivery-conflict-recovery/retrying-integration-records-an-externally-integrated-delivery] assembles in a detached worktree so a second-branch conflict leaves the user checkout byte-identical', async () => {
     const repo = path.join(tmpDir, 'atomic-repo')
     const assemblyRoot = path.join(tmpDir, 'assembly')
     fs.mkdirSync(repo)
