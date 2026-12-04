@@ -95,6 +95,7 @@
     "settlement_interrupted": "配信準備が中断されました",
     "recovery_unavailable": "このコンピューターでは復旧可能な結果を 1 つに特定できませんでした",
     "operation_interrupted": "以前の配信操作が中断されました",
+    "local_integration_failed": "ローカル統合に失敗",
     "delivery_failed": "配信に失敗",
     "pr_draft_ready": "PR 下書きの準備完了",
     "pr_ready": "PR の準備完了",

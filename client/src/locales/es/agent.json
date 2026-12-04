@@ -116,7 +116,8 @@
     "notGit": "Carpeta de contexto · sin Git",
     "retry": "Reintentar",
     "copyBranch": "Copiar nombre de la rama",
-    "branchCopied": "Nombre de la rama copiado"
+    "branchCopied": "Nombre de la rama copiado",
+    "copyBranchOf": "Copiar nombre de la rama de {{repository}}"
   },
   "provider": {
     "label": "Proveedor",
@@ -1357,6 +1358,7 @@
     },
     "panel": {
       "branch": "Rama",
+      "branchPending": "Pendiente",
       "changes": "Cambios",
       "cost": "Coste hasta ahora",
       "actions": "Más acciones del Intent"

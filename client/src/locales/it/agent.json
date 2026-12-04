@@ -116,7 +116,8 @@
     "notGit": "Cartella di contesto · senza Git",
     "retry": "Riprova",
     "copyBranch": "Copia il nome del branch",
-    "branchCopied": "Nome del branch copiato"
+    "branchCopied": "Nome del branch copiato",
+    "copyBranchOf": "Copia il nome del branch di {{repository}}"
   },
   "provider": {
     "label": "Provider",
@@ -424,6 +425,7 @@
     "noChangesExisting": "Non erano necessarie nuove modifiche; la PR esistente resta invariata.",
     "noChangesNote": "Non erano necessarie modifiche al codice. Segna le spec come completate oppure riportale nel backlog per perfezionarle.",
     "deliveryNeedsAttention": "Implementazione completa; la consegna richiede attenzione",
+    "localIntegrationBlockedNote": "Verifica cosa ha bloccato l'integrazione e riprova una volta risolto.",
     "deliveryBlockedNote": "L’implementazione è riuscita, ma la consegna è bloccata. Controlla il dettaglio della fase e i log prima di eliminare il risultato locale.",
     "partialDeliveryBlockedNote": "Una parte dell’implementazione è riuscita, ma non c’è ancora nulla che possa essere consegnato in sicurezza. Controlla le evidenze per unità e i log prima di scegliere l’azione successiva.",
     "retryPushNote": "L’implementazione è riuscita e le modifiche sono al sicuro in locale. Riprova solo il push.",
@@ -481,6 +483,7 @@
         "discarded": "Scartata"
       }
     },
+    "retryLocalIntegration": "Riprova integrazione locale",
     "mergeLocal": "Integra in locale",
     "mergeLocalTooltip": "Unisce i branch consegnati in {{base}} nel tuo checkout locale (senza GitHub)",
     "mergeLocalBlockedDirty": "Impossibile integrare: le modifiche locali su {{base}} si sovrappongono alla consegna. Esegui il commit o lo stash di queste modifiche e riprova.",
@@ -1355,6 +1358,7 @@
     },
     "panel": {
       "branch": "Branch",
+      "branchPending": "In sospeso",
       "changes": "Modifiche",
       "cost": "Costo finora",
       "actions": "Altre azioni dell’Intent"

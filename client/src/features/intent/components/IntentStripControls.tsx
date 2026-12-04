@@ -25,7 +25,7 @@ import { cn } from '../../../lib/utils'
 import { RUN_STRIP_PRIMARY } from '../../missions/components/AgentRunStrip'
 import { useFlowContext } from '../context/IntentContext'
 import { useRegisterPaletteSurface, type PaletteFlowControl } from '../../../lib/palette-bridge'
-import { flowApi, type IntentSession, type IntentCost, type IntentDiff } from '../lib/intent-api'
+import { flowApi, type IntentSession, type IntentCost, type IntentDiff, type IntentRepositoryOption } from '../lib/intent-api'
 import { flowErrorMessage } from '../lib/intent-failure'
 import { flowCostDisplay } from '../lib/intent-offer'
 import { IntentAppPreview } from './IntentAppPreview'
@@ -223,6 +223,22 @@ export function flowStripHeadline(t: (key: string, options?: Record<string, unkn
   return diff ? t('flow.strip.headline', { state, files: t('flow.bar.files', { count: diff.totals.files }) }) : state
 }
 
+export interface FlowBranchMember { repositoryId: string; name: string; branch: string | null }
+
+/** Every repository taking part in the session (membership never depends on its branch):
+ *  the Intent's own repository, then its companions. A repository without a confirmed
+ *  branch is `branch: null` (pending). The scalar `flow.branch` belongs to the first only. */
+export function flowBranchMembers(flow: IntentSession, repositories: readonly IntentRepositoryOption[]): FlowBranchMember[] {
+  const nameOf = (id: string): string => repositories.find((repository) => repository.id === id)?.name ?? id
+  const primaryId = flow.repositoryId ?? repositories.find((repository) => repository.isPrimary)?.id ?? 'primary'
+  const members: FlowBranchMember[] = [{ repositoryId: primaryId, name: nameOf(primaryId), branch: flow.branch || null }]
+  for (const companion of flow.companions ?? []) {
+    if (members.some((member) => member.repositoryId === companion.repositoryId)) continue
+    members.push({ repositoryId: companion.repositoryId, name: nameOf(companion.repositoryId), branch: companion.branch || null })
+  }
+  return members
+}
+
 /** The Intent's panel: branch, files ±, cost, Preview, Discard and the state note.
  *  needs-review keeps the branch and the stats and offers only the
  *  non-destructive **Close this Intent** (the branch is kept). */
@@ -241,9 +257,15 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
   // Unknown until the live stats measured the diff: "—", never "0 files".
   const filesLabel = totals ? t('flow.bar.files', { count: totals.files }) : '—'
   const waitReason = settling ? t('flow.bar.disabled.settling') : busy ? t('flow.bar.disabled.busy') : null
-  const copyBranch = () => {
-    if (!flow.branch) return
-    void navigator.clipboard?.writeText(flow.branch).then(() => toast.success(t('git.branchCopied')), () => undefined)
+  const [repositories, setRepositories] = useState<IntentRepositoryOption[]>([])
+  useEffect(() => {
+    let live = true
+    void flowApi.repositories(projectId).then((list) => { if (live) setRepositories(list) }, () => undefined)
+    return () => { live = false }
+  }, [projectId])
+  const members = useMemo(() => flowBranchMembers(flow, repositories), [flow, repositories])
+  const copyBranch = (branch: string) => {
+    void navigator.clipboard?.writeText(branch).then(() => toast.success(t('git.branchCopied')), () => undefined)
   }
   const discard: IntentBarControl = {
     id: 'discard', label: t('flow.bar.discard'), icon: Trash2, onSelect: () => setDiscardOpen(true), tone: 'danger', disabled: settling || !!busy, disabledReason: waitReason,
@@ -257,14 +279,28 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
   const label = 'w-20 shrink-0 text-muted-foreground'
   return (
     <div data-testid="flow-panel" className="space-y-2 px-0.5">
-      {flow.branch && (
-        <div className={row}>
+      {members.length > 0 && (
+        <div className={cn(row, 'items-start')} data-testid="flow-bar-branches">
           <span className={label}>{t('flow.panel.branch')}</span>
-          <button type="button" onClick={copyBranch} title={`${t('git.copyBranch')}: ${flow.branch}`} aria-label={`${t('git.copyBranch')}: ${flow.branch}`} data-agent-interactive data-testid="flow-bar-branch" className="inline-flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 font-mono text-label text-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50">
-            <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
-            <span className="truncate">{flow.branch}</span>
-            <Copy className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
-          </button>
+          <ul className="min-w-0 flex-1 space-y-0.5">
+            {members.map((member) => (
+              <li key={member.repositoryId} className="flex min-w-0 items-center gap-2" data-testid="flow-bar-repository" data-repository-id={member.repositoryId}>
+                <span className="min-w-0 max-w-[40%] shrink-0 truncate text-muted-foreground" data-testid="flow-bar-repository-name">{member.name}</span>
+                {member.branch ? (
+                  <button type="button" onClick={() => copyBranch(member.branch!)} title={`${t('git.copyBranchOf', { repository: member.name })}: ${member.branch}`} aria-label={`${t('git.copyBranchOf', { repository: member.name })}: ${member.branch}`} data-agent-interactive data-testid="flow-bar-branch" className="inline-flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 font-mono text-label text-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50">
+                    <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
+                    <span className="truncate">{member.branch}</span>
+                    <Copy className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
+                  </button>
+                ) : (
+                  <span data-testid="flow-bar-branch-pending" className="inline-flex items-center gap-1 px-1 py-0.5 italic text-muted-foreground">
+                    <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
+                    {t('flow.panel.branchPending')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {showChanges && (
