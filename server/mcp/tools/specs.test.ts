@@ -351,7 +351,7 @@ describe('specrails_specs commit_draft — framing gate', () => {
     expect(body.contractRefine).toBe(true)
   })
 
-  it('attaches the answered intent-draft to the committed spec (an explicit intent wins)', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] attaches the answered intent-draft to the committed spec (an explicit intent wins)', async () => {
     const draft = {
       problem: 'Settings are hard to find.', outcome: 'Any setting in two keystrokes.', successSignals: [], affects: [], constraints: ['No new page'], openQuestions: [],
       readings: { restated: 'Palette search', alternative: 'Regroup the page', discriminator: 'Search or scan?' },
@@ -392,7 +392,7 @@ describe('specrails_specs commit_draft — framing gate', () => {
     await expect(spec.handler(firstParty(), { ...commitArgs, title: 'Second' })).resolves.toEqual({ id: 42 })
   })
 
-  it('a user waiver lets several specs through untouched', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a user waiver lets several specs through untouched', async () => {
     addAgentMessage(db, { conversationId, role: 'user', content: '#noframe just do it' })
     await expect(spec.handler(firstParty(), { ...commitArgs })).resolves.toEqual({ id: 42 })
     await expect(spec.handler(firstParty(), { ...commitArgs, title: 'Second' })).resolves.toEqual({ id: 42 })
@@ -406,7 +406,7 @@ describe('specrails_specs commit_draft — framing gate', () => {
     await expect(spec.handler(firstParty(), { ...commitArgs })).resolves.toEqual({ id: 42 })
   })
 
-  it('an EXTERNAL MCP client is unaffected — no frame required, no marker written', async () => {
+  it('[spec:agent-spec-framing/the-gate-applies-only-to-first-party-in-app-calls] an EXTERNAL MCP client is unaffected — no frame required, no marker written', async () => {
     await expect(spec.handler(baseCtx, { ...commitArgs })).resolves.toEqual({ id: 42 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(listAgentMessages(db, conversationId)).toHaveLength(0)

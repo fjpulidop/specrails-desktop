@@ -31,6 +31,10 @@ The app SHALL expose `POST /api/projects/:projectId/tickets/from-draft` for dire
 - **AND** the mission framing gate and follow-up card SHALL apply only to the mission path
 - **AND** Explore’s structured repository selection SHALL continue to be validated from its request body
 
+#### Scenario: The structured repository scope is invalid
+- **WHEN** a structured from-draft request includes a repository ID outside the target project
+- **THEN** the server SHALL return HTTP 400 with `invalid_repository_ids` before authoring side effects
+
 #### Scenario: Mission submission uses the stored snapshot
 - **WHEN** a mission request supplies `agentDraft: { missionId, messageId }` for a current eligible assistant draft in the target project
 - **THEN** the server SHALL use the last valid stored spec snapshot for the ticket fields and validate its repository selection against that project
@@ -53,8 +57,12 @@ The app SHALL expose `POST /api/projects/:projectId/tickets/from-draft` for dire
 - **WHEN** the otherwise eligible saved draft ends with closing backticks on the same line as the settled JSON, optionally followed by valid choices
 - **THEN** the server SHALL accept the snapshot and publish it
 
+#### Scenario: A newer inline draft precedes a framing block
+- **WHEN** the saved reply contains an older complete snapshot and a newer valid snapshot with inline closing backticks before a legacy problem frame
+- **THEN** the server SHALL use the same snapshot displayed in the mission card and publish the newer snapshot’s fields and repository selection
+
 #### Scenario: Mission reference does not resolve to a stored draft
-- **WHEN** the mission or message is outside the target project or conversation, the referenced message is not an assistant message, or it has no valid snapshot
+- **WHEN** the mission or message is outside the target project or conversation, the referenced message is not an assistant message, or it has no valid snapshot for fresh publication
 - **THEN** the server SHALL refuse creation with HTTP 404
 
 #### Scenario: Mission reference lacks identifiers

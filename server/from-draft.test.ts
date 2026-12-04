@@ -144,7 +144,7 @@ describe('POST /tickets/from-draft', () => {
     )
   })
 
-  it('B62: a second commit for the same conversation does not insert a duplicate', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] B62: a second commit for the same conversation does not insert a duplicate', async () => {
     // conversationId must reference a real chat conversation (B5 guard).
     createConversation(db, { id: 'conv-dup', model: 'sonnet', kind: 'explore' })
     const app = createApp(ctx)
@@ -317,7 +317,7 @@ describe('POST /tickets/from-draft — flip-in-place', () => {
     return id
   }
 
-  it('flips an existing draft ticket to todo in place', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] flips an existing draft ticket to todo in place', async () => {
     const draftId = seedDraft({ conversationId: 'conv-A' })
     const app = createApp(ctx)
     const res = await request(app)
@@ -330,7 +330,7 @@ describe('POST /tickets/from-draft — flip-in-place', () => {
     expect(res.body.ticket.title).toBe('Final')
   })
 
-  it('preserves origin_conversation_id across the flip', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] preserves origin_conversation_id across the flip', async () => {
     const draftId = seedDraft({ conversationId: 'conv-keep' })
     const app = createApp(ctx)
     const res = await request(app)
@@ -340,7 +340,7 @@ describe('POST /tickets/from-draft — flip-in-place', () => {
     expect(res.body.ticket.origin_conversation_id).toBe('conv-keep')
   })
 
-  it('falls back to looking up the draft by conversationId', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] falls back to looking up the draft by conversationId', async () => {
     createConversation(db, { id: 'conv-fallback', model: 'sonnet', kind: 'explore' })
     const draftId = seedDraft({ conversationId: 'conv-fallback' })
     const app = createApp(ctx)

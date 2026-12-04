@@ -36,6 +36,7 @@ The mission conversation SHALL offer Create on the latest committed assistant me
 #### Scenario: Framing is incomplete
 - **WHEN** the server refuses creation with `intent_incomplete`
 - **THEN** the draft SHALL show an inline warning that the Intent is incomplete
+- **AND** the draft SHALL remain available for retry
 
 #### Scenario: Publication request fails
 - **WHEN** the publication request fails for another reason
@@ -59,8 +60,12 @@ After creation, when mission rail cards are enabled, the mission SHALL show a se
 #### Scenario: Assign the spec
 - **WHEN** the user presses Assign and the decision is saved
 - **THEN** the existing rail launch card SHALL appear with the new spec selected and the draft’s explicit repository IDs carried into the proposal
-- **AND** launching SHALL require pressing Play on the rail card
+- **AND** Assign SHALL leave the rail unmodified and unlaunched until the user presses Play on the rail card
 - **AND** reloading the conversation with Assign saved SHALL restore the rail card when it is still eligible
+
+#### Scenario: The draft explicitly selects an additional repository
+- **WHEN** Assign opens the rail launch card for a draft that explicitly includes a project repository beyond the saved ticket’s minimum scope
+- **THEN** the launch card SHALL also preselect the repository from the draft
 
 #### Scenario: Save a follow-up decision
 - **WHEN** Assign or Discard is submitted
@@ -91,9 +96,14 @@ When a mission spec is ready, the operator guidance SHALL direct the user to Cre
 - **THEN** the operator prompt and the embedded refinement guidance SHALL point the user to the card’s Create action
 - **AND** the embedded refinement guidance SHALL describe Assign as opening rail configuration that still requires Play
 
+#### Scenario: An embedded draft has an agreed repository scope
+- **WHEN** the embedded operator emits the draft or revises it after repository scope has been agreed
+- **THEN** the operator prompt and the embedded draft protocol SHALL instruct the operator to include the agreed `repositoryIds` in every full snapshot
+- **AND** the guide SHALL specify the selected project repository IDs as a JSON array of strings
+
 #### Scenario: The user asks the operator to save in chat
 - **WHEN** the user expressly asks the operator to save the draft in chat
-- **THEN** the guidance SHALL use the tool commit without an Explore `conversationId`
+- **THEN** the guidance SHALL use the tool commit without an Explore `conversationId` or `draftTicketId`
 - **AND** Contract Layer enrichment SHALL remain the default on tool commits, with the explicit user opt-out
 
 ### Requirement: Offer spec creation and assignment in external MCP chat
@@ -103,12 +113,14 @@ The external MCP guides SHALL describe a text-based refinement flow using the ex
 #### Scenario: An external draft is ready
 - **WHEN** an external MCP agent has a complete draft
 - **THEN** the guidance SHALL have it show the draft in readable Markdown and offer Create spec or Keep editing in the user's language
-- **AND** it SHALL wait for approval of the current draft before calling the existing draft creation tool with the agreed repository scope
+- **AND** it SHALL wait for approval of the current draft before calling `commit_draft` on MCP v1 or `specrails_specs(create, mode:"draft")` on MCP v2 with the agreed repository scope
+- **AND** if the person requests edits, the guidance SHALL have the agent show the revision and ask again
 
 #### Scenario: The external draft is saved
 - **WHEN** the creation tool succeeds
 - **THEN** the guidance SHALL have the agent report the saved spec and offer Assign or Discard in text
-- **AND** Assign SHALL prepare a rail proposal for the saved spec and its repository scope, with separate launch confirmation required before rail changes or launch
+- **AND** Assign SHALL prepare a rail proposal for the saved spec and its repository scope, listing available rails and showing the proposed configuration
+- **AND** the guidance SHALL require separate launch confirmation before rail changes or launch, using the existing preview and confirmation protocol in v2
 - **AND** Discard SHALL close the offer and retain the saved spec in Backlog
 
 #### Scenario: External creation fails
@@ -163,7 +175,7 @@ First-party `specrails_specs(commit_draft)` and mission draft Create SHALL use t
 
 ### Requirement: One frame authorises one spec
 
-While framing is on, a frame SHALL authorise one successful spec creation in its conversation, whether via `commit_draft` or mission draft Create. A new spec SHALL require fresh framing after the most recent commit. For mission publication, a saved ticket SHALL consume its original frame even if the message receipt fails, and receipt recovery SHALL leave later framing available.
+While framing is on, a frame SHALL authorise one successful spec creation in its conversation, whether via `commit_draft` or mission draft Create. A new spec SHALL require framing emitted and answered after the most recent commit. A commit clears both answered and pending framing from before that boundary. For mission publication, a saved ticket SHALL consume its original frame even if the message receipt fails, and receipt recovery SHALL leave later framing available.
 
 #### Scenario: A second spec in one conversation needs its own frame
 
@@ -176,6 +188,12 @@ While framing is on, a frame SHALL authorise one successful spec creation in its
 - **WHEN** the user creates a mission draft and then tries to create a different draft in the same conversation without fresh framing
 - **THEN** the second creation SHALL be refused with `intent_incomplete`
 - **AND** replaying the already-created draft SHALL return its existing ticket ID
+
+#### Scenario: Replying to a pre-commit frame cannot authorise the next spec
+- **WHEN** a mission spec is created using an answered frame while another frame is pending, and the user replies to that older pending frame after creation
+- **THEN** attempting to create the next draft SHALL return HTTP 409 with `intent_incomplete`
+- **AND** the refusal SHALL create no ticket or creation receipt and emit no creation broadcast
+- **AND** once a fresh frame is emitted and answered after the commit, an eligible revised draft SHALL be publishable using the fresh Intent
 
 #### Scenario: Ticket saved but receipt failed
 - **WHEN** the ticket write succeeds and recording the message receipt fails
@@ -191,3 +209,18 @@ While framing is on, a frame SHALL authorise one successful spec creation in its
 - **WHEN** an interruption leaves a mission publication reservation and the ticket number is still unallocated or belongs to a different originating draft
 - **THEN** the reservation SHALL release its frame for a later eligible draft
 - **AND** if the number now belongs to another ticket, replay of the original draft SHALL be refused instead of treating that ticket as its publication
+
+### Requirement: The gate applies only to first-party in-app calls
+
+The framing precondition SHALL apply to mission draft Create and to tool commits carrying a first-party agent capability. External MCP clients SHALL continue to use their existing draft creation tools without evaluating Desktop mission framing.
+
+#### Scenario: An external MCP client is unaffected
+
+- **WHEN** an external MCP client calls `commit_draft`
+- **THEN** the framing precondition SHALL NOT be evaluated
+- **AND** the call SHALL use the existing external tool behavior
+
+#### Scenario: The user creates a draft from the mission card
+
+- **WHEN** an eligible mission draft is submitted for fresh publication
+- **THEN** the app SHALL evaluate framing from the mission that owns the saved draft

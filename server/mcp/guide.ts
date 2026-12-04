@@ -940,8 +940,10 @@ complete JSON object — the app renders it as a live draft card:
 { "title": "…", "description": "…", "labels": ["…"], "priority": "medium", "acceptanceCriteria": ["…"] }
 \`\`\`
 
-- All five keys, every time — the block is a FULL SNAPSHOT that replaces the
+- All five keys above, every time — the block is a FULL SNAPSHOT that replaces the
   previous card, never a diff.
+- Include the agreed \`repositoryIds\` in every draft snapshot, including revisions.
+  Use the selected project repository IDs as a JSON array of strings.
 - Valid JSON only: double quotes, no comments, no trailing commas; newlines
   inside \`description\` escaped as \\n.
 - \`description\` carries the five \`##\` sections; the acceptance criteria live

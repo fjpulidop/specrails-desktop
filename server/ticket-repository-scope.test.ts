@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(() => { setAgentChatManager(null); db.close(); desktopDb.close(); fs.rmSync(temp, { recursive: true, force: true }) })
 
 describe('shared ticket repository scope', () => {
-  it.each(['', '/generate-spec', '/save-as-draft', '/from-draft', '/from-prompt'])('rejects foreign selection before any authoring side effect at POST tickets%s', async (suffix) => {
+  it.each(['', '/generate-spec', '/save-as-draft', '/from-draft', '/from-prompt'])('[spec:explore-spec/commit-endpoint-for-structured-draft] rejects foreign selection before any authoring side effect at POST tickets%s', async (suffix) => {
     const response = await request(app).post(`/api/projects/p/tickets${suffix}`).send({ title: 'Scoped', idea: 'Scoped', description: 'Scoped', conversationId: 'none', repositoryIds: ['foreign-project-repository'] })
     expect(response.status).toBe(400)
     expect(response.body.code).toBe('invalid_repository_ids')
@@ -125,7 +125,7 @@ describe('create from a mission spec draft', () => {
     })
   }
 
-  function answerIntent(conversationId: string, problem = 'People cannot find their settings.') {
+  function emitIntent(conversationId: string, problem = 'People cannot find their settings.') {
     const framing = {
       title: 'Find settings',
       problem,
@@ -134,6 +134,11 @@ describe('create from a mission spec draft', () => {
       readings: { restated: 'Search', alternative: 'Browse', discriminator: 'Which do you prefer?' },
     }
     addAgentMessage(desktopDb, { conversationId, role: 'assistant', content: '```intent-draft\n' + JSON.stringify(framing) + '\n```' })
+    return framing
+  }
+
+  function answerIntent(conversationId: string, problem?: string) {
+    const framing = emitIntent(conversationId, problem)
     addAgentMessage(desktopDb, { conversationId, role: 'user', content: 'Use search.' })
     return framing
   }
@@ -142,6 +147,32 @@ describe('create from a mission spec draft', () => {
     desktopDb.exec(`CREATE TRIGGER reject_spec_receipt BEFORE UPDATE OF intent ON agent_messages
       BEGIN SELECT RAISE(ABORT, 'receipt unavailable'); END`)
   }
+
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] requires a frame emitted after publication even if an older pending frame receives a reply', async () => {
+    const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
+    const answered = answerIntent(mission.id)
+    emitIntent(mission.id, 'An unanswered frame from before the first publication.')
+    const first = addDraft(mission.id, 'First')
+    const created = await post(mission.id, first.id)
+    expect(created.status).toBe(201)
+    expect(created.body.ticket.intent.problem).toBe(answered.problem)
+    vi.mocked(ctx.broadcast).mockClear()
+
+    addAgentMessage(desktopDb, { conversationId: mission.id, role: 'user', content: 'I agree with the earlier frame.' })
+    const next = addDraft(mission.id, 'Second')
+    const refused = await post(mission.id, next.id)
+    expect(refused.status).toBe(409)
+    expect(refused.body.code).toBe('intent_incomplete')
+    expect(getAgentMessage(desktopDb, next.id)?.intents).toEqual([])
+    expect(Object.keys(readStore(resolveTicketStoragePath(ctx.project.path)).tickets)).toEqual(['1'])
+    expect(ctx.broadcast).not.toHaveBeenCalled()
+
+    const fresh = answerIntent(mission.id, 'Fresh framing for the second spec.')
+    const revised = addDraft(mission.id, 'Second with fresh framing')
+    const retried = await post(mission.id, revised.id)
+    expect(retried.status).toBe(201)
+    expect(retried.body.ticket).toMatchObject({ id: 2, intent: { problem: fresh.problem } })
+  })
 
   it('[spec:agent-spec-framing/one-frame-authorises-one-spec] consumes the original frame even when its receipt fails and leaves a later answered frame available', async () => {
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
@@ -203,7 +234,7 @@ describe('create from a mission spec draft', () => {
     expect(readStore(resolveTicketStoragePath(ctx.project.path)).tickets).toEqual({})
   })
 
-  it.each([false, true])('[spec:agent-spec-framing/one-frame-authorises-one-spec] releases the interrupted frame after restart (number allocated elsewhere: %s)', async (numberReused) => {
+  it.each([false, true])('[spec:explore-spec/commit-endpoint-for-structured-draft] [spec:agent-spec-framing/one-frame-authorises-one-spec] releases the interrupted frame after restart (number allocated elsewhere: %s)', async (numberReused) => {
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
     answerIntent(mission.id)
     const draft = addDraft(mission.id, 'Interrupted draft')
@@ -280,7 +311,7 @@ describe('create from a mission spec draft', () => {
     expect(Object.keys(readStore(resolveTicketStoragePath(ctx.project.path)).tickets)).toEqual(['1'])
   })
 
-  it('[spec:explore-spec/commit-endpoint-for-structured-draft] publishes the displayed settled draft with trailing backticks on the JSON line', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] [spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] publishes the displayed settled draft with trailing backticks on the JSON line', async () => {
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
     answerIntent(mission.id)
     const draft = addDraft(mission.id, 'Inline fence', scope, '```')
@@ -371,7 +402,7 @@ describe('create from a mission spec draft', () => {
     expect(ctx.broadcast).not.toHaveBeenCalled()
   })
 
-  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses incomplete framing and ignores a forged intent in the payload', async () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] [spec:agent-spec-framing/the-gate-applies-only-to-first-party-in-app-calls] refuses incomplete framing and ignores a forged intent in the payload', async () => {
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
     const draft = addDraft(mission.id, 'Feature')
     const result = await post(mission.id, draft.id, { intent: { problem: 'Made up by the client' } })
@@ -416,7 +447,7 @@ describe('create from a mission spec draft', () => {
     expect(Object.keys(readStore(resolveTicketStoragePath(ctx.project.path)).tickets)).toEqual(['1'])
   })
 
-  it('[spec:explore-spec/commit-endpoint-for-structured-draft] [spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] [spec:agent-spec-framing/one-frame-authorises-one-spec] creates only the newest draft once, with the reserved scope and answered intent', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] [spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] [spec:agent-spec-framing/one-frame-authorises-one-spec] [spec:agent-spec-framing/the-gate-applies-only-to-first-party-in-app-calls] creates only the newest draft once, with the reserved scope and answered intent', async () => {
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p' })
     const stale = addDraft(mission.id, 'Earlier draft')
     const framing = answerIntent(mission.id)

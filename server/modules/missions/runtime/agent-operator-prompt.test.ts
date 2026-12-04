@@ -73,6 +73,14 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     expect(guide).toContain(flat('pass `contractRefine: false` only if they explicitly request it for a tool commit'))
   })
 
+  it('[spec:agent-spec-framing/direct-the-operator-to-card-creation] carries agreed repository IDs into every embedded draft snapshot', () => {
+    const instruction = 'Include the agreed `repositoryIds` in every draft snapshot, including revisions.'
+    expect(coreHas(instruction)).toBe(true)
+    const protocol = topic('specs-and-drafts').split('**Embedded mission live draft card (exact protocol).**')[1]
+      ?.split('**Spec content contract')[0] ?? ''
+    expect(flat(protocol)).toContain(flat(instruction))
+  })
+
   it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] guides the operator to reframe after a correction', () => {
     expect(flat(topic('intent-and-framing'))).toContain(flat('When the user corrects you, emit a NEW complete `intent-draft` block'))
   })

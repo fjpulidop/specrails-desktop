@@ -247,7 +247,13 @@ export function evaluateFramingState(messages: readonly FramingMessage[], opts?:
   for (const msg of messages) {
     if (msg.role === 'system') {
       const marker = framingMarkerOf(msg.content)
-      if (marker && !marker.publication?.frameReleased) { answeredFrame = false; answeredIntent = null } // spent
+      if (marker && !marker.publication?.frameReleased) {
+        // A new spec needs framing emitted after this commit.
+        pendingFrame = false
+        pendingIntent = null
+        answeredFrame = false
+        answeredIntent = null
+      }
       continue
     }
     if (msg.role === 'assistant') {

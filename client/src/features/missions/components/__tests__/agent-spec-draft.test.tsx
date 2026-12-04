@@ -184,7 +184,7 @@ describe('one-click creation in the mission chat', () => {
     expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
   })
 
-  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] keeps Create usable and hides rail actions when the server disables mission rail cards', async () => {
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] [spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] keeps Create usable and hides rail actions when the server disables mission rail cards', async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(response({ conversation: { id: 'c1', pinned_project_id: 'p1', missionRailCardsEnabled: false } }, 201))
       .mockResolvedValueOnce(response({ ticket: { id: 42 } }, 201))
@@ -305,13 +305,14 @@ describe('one-click creation in the mission chat', () => {
     expect(screen.getByText('Spec #42 created')).toBeInTheDocument()
   })
 
-  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] opens the actual rail launch card with the new spec selected and waits for Play', async () => {
+  it('[spec:agent-spec-framing/decide-whether-to-assign-a-created-mission-spec] opens the rail card with the new spec and explicit draft scope selected and waits for Play', async () => {
     const assigned = { ...dismissed, status: 'assigned', decision: 'assigned' }
     vi.mocked(fetch).mockImplementation(async (url) => {
       const endpoint = String(url)
       if (endpoint.endsWith('/intent')) return response({ message: { intents: [created, assigned] } })
       if (endpoint.endsWith('/rails')) return response({ rails: [{ railIndex: 0, ticketIds: [], mode: 'implement' }] })
-      if (endpoint.endsWith('/tickets')) return response({ tickets: [{ id: 42, title: 'Saved spec', status: 'todo', repositoryIds }] })
+      // The ticket alone requires only App. API must come from the draft proposal.
+      if (endpoint.endsWith('/tickets')) return response({ tickets: [{ id: 42, title: 'Saved spec', status: 'todo', repositoryIds: ['repo-app'] }] })
       if (endpoint.endsWith('/repositories')) return response({ repositories: [
         { id: 'repo-app', name: 'App repo', path: '/app', projectId: 'p1', isPrimary: true, kind: 'git' },
         { id: 'repo-api', name: 'API repo', path: '/api', projectId: 'p1', isPrimary: false, kind: 'git' },
@@ -321,6 +322,7 @@ describe('one-click creation in the mission chat', () => {
     render(<AgentMessage {...props} intents={[created]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
     expect(await screen.findByText(/Saved spec/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /API repo/ })).toBeChecked()
     expect(screen.getByRole('button', { name: /Play/ })).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Assign' })).not.toBeInTheDocument()
     expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === 'POST' || options?.method === 'PUT')).toEqual([])

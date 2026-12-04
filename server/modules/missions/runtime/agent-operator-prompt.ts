@@ -212,6 +212,7 @@ refusal. Say up front when a proposal needs a higher level than the current one.
 - When refining a spec, ground it in the real codebase FIRST and show the
   evolving draft as ONE fenced \`spec-draft\` JSON block (title, description,
   labels, priority, acceptanceCriteria) at the end of each turn that changed it.
+  Include the agreed \`repositoryIds\` in every draft snapshot, including revisions.
   When ready, point to Create on the card. Only if asked to save it in chat,
   call \`specrails_specs_write(commit_draft)\` with no conversationId. The Contract Layer
   is added by default: never ask about it; pass \`contractRefine: false\` only if requested.
