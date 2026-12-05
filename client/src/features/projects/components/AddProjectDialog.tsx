@@ -143,9 +143,9 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
                 type="button"
                 data-testid="chooser-mission"
                 onClick={() => { resetAndClose(); onTalkInMission() }}
-                className="col-span-2 flex items-start gap-3 rounded-lg border border-accent-primary/40 bg-accent-primary/5 p-4 text-left transition-colors hover:border-accent-primary/60 hover:bg-accent-primary/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="col-span-2 flex items-start gap-3 rounded-lg border border-foreground/20 bg-foreground/[0.03] p-4 text-left transition-colors hover:border-foreground/30 hover:bg-foreground/[0.06] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
-                <MessagesSquare className="mt-0.5 h-5 w-5 shrink-0 text-accent-primary" aria-hidden />
+                <MessagesSquare className="mt-0.5 h-5 w-5 shrink-0 text-foreground" aria-hidden />
                 <span className="flex flex-col gap-1">
                   <span className="text-sm font-medium">{t('addProject.chooser.missionTitle')}</span>
                   <span className="text-xs text-muted-foreground">{t('addProject.chooser.missionDescription')}</span>
@@ -156,9 +156,9 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
               type="button"
               data-testid="chooser-existing"
               onClick={() => setStep('existing')}
-              className={`${builderEnabled ? '' : 'col-span-2 '}flex flex-col items-start gap-2 rounded-lg border border-border/40 p-4 text-left transition-colors hover:border-accent-primary/50 hover:bg-accent-primary/5 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+              className={`${builderEnabled ? '' : 'col-span-2 '}group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
             >
-              <FolderGit2 className="h-5 w-5 text-accent-info" />
+              <FolderGit2 className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
               <span className="text-sm font-medium">{t('addProject.chooser.existingTitle')}</span>
               <span className="text-xs text-muted-foreground">{t('addProject.chooser.existingDescription')}</span>
             </button>
@@ -166,9 +166,9 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
               type="button"
               data-testid="chooser-new"
               onClick={() => { resetAndClose(); onOpenBuilder?.() }}
-              className="flex flex-col items-start gap-2 rounded-lg border border-border/40 p-4 text-left transition-colors hover:border-accent-highlight/50 hover:bg-accent-highlight/5 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <Sparkles className="h-5 w-5 text-accent-highlight" />
+              <Sparkles className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
               <span className="text-sm font-medium">{t('addProject.chooser.newTitle')}</span>
               <span className="text-xs text-muted-foreground">{t('addProject.chooser.newDescription')}</span>
             </button>}
@@ -277,13 +277,13 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
           </div>
 
           {/* Multi-repository fields are progressive: most projects are one repo. */}
-          <details className="group rounded-md border border-border/40 px-3 py-2" data-testid="add-project-advanced">
+          <details className="group rounded-md border border-border px-3 py-2" data-testid="add-project-advanced">
             <summary className="cursor-pointer select-none text-label text-foreground rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {t('common:repositories.advanced')}
             </summary>
             <div className="mt-3 space-y-4">
               <label className="block space-y-1.5 text-label">{t('common:repositories.workspacePath')}
-                <textarea className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={workspacePaths} disabled={isAdding} onChange={(event) => setWorkspacePaths(event.target.value)} placeholder={projectPath} />
+                <textarea className="flex min-h-20 w-full rounded-control border border-input bg-background px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={workspacePaths} disabled={isAdding} onChange={(event) => setWorkspacePaths(event.target.value)} placeholder={projectPath} />
                 <span className="block font-normal text-muted-foreground">{t('common:repositories.workspaceHint')}</span>
               </label>
               <fieldset className="space-y-2" disabled={isAdding}>

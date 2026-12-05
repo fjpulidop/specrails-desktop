@@ -47,9 +47,15 @@
         } catch (_) { /* storage unavailable — nothing to migrate */ }
         // macOS desktop window: the native vibrancy material sits behind the
         // page, and the graphite theme lets it show faintly through the left
-        // sidebar (globals.css, [data-vibrancy]).
+        // sidebar (globals.css, [data-vibrancy]). Only the main window is
+        // transparent: mission, loop and surface windows are opaque, and a
+        // see-through page there would show the bare webview behind it.
         try {
-          if (window.__TAURI_INTERNALS__ && /mac/i.test(navigator.platform)) {
+          var tauri = window.__TAURI_INTERNALS__
+          var windowLabel = tauri && tauri.metadata && tauri.metadata.currentWindow && tauri.metadata.currentWindow.label
+          // Every secondary window loads index.html with a query; the main one without.
+          var mainWindow = windowLabel ? windowLabel === 'main' : !location.search
+          if (tauri && mainWindow && /mac/i.test(navigator.platform)) {
             document.documentElement.dataset.vibrancy = 'on'
           }
         } catch (_) { /* not in the desktop shell */ }
