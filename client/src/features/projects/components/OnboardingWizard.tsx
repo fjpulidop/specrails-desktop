@@ -43,7 +43,7 @@ import { RailMark } from '../../../components/brand/RailMark'
 import { Button } from '../../../components/ui/button'
 import { DIALOG_PANEL_CLASS, DIALOG_SCRIM_CLASS, DialogCloseButton, DialogLayerProvider } from '../../../components/ui/dialog'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
-import { modalOverlayStyle } from '../../../lib/modal-safe-area'
+import { modalScrimStyle } from '../../../lib/modal-safe-area'
 import { LanguagePickerGrid } from '../../settings/components/pickers/LanguagePickerGrid'
 import { ThemePickerGrid } from '../../settings/components/pickers/ThemePickerGrid'
 import { COMPANION_WEB_URL } from '../../integrations/lib/companion'
@@ -661,7 +661,7 @@ export function OnboardingWizard({ open, onClose, onFinish }: OnboardingWizardPr
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(isOpen) => { if (!isOpen) handleClose() }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay style={modalOverlayStyle()} className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.base)} />
+        <DialogPrimitive.Overlay style={modalScrimStyle()} className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.base)} />
         <DialogPrimitive.Content
           ref={contentRef}
           // Fixed height (not just max-h) so EVERY step is exactly the same size —

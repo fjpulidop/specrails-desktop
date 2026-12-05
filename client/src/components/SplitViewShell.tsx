@@ -1,4 +1,4 @@
-import { modalOverlayStyle } from '../lib/modal-safe-area'
+import { modalOverlayStyle, modalScrimStyle } from '../lib/modal-safe-area'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -199,7 +199,7 @@ export function SplitViewShell({
   return (
     <DialogPrimitive.Root open onOpenChange={(next) => { if (!next) onCloseAll() }}>
     <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay style={modalOverlayStyle()} className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.entity)} />
+    <DialogPrimitive.Overlay style={modalScrimStyle()} className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.entity)} />
     <DialogPrimitive.Content
       ref={containerRef}
       data-testid="split-view-shell"

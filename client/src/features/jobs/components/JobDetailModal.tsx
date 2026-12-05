@@ -1,4 +1,4 @@
-import { modalDialogStyle, modalOverlayStyle } from '../../../lib/modal-safe-area'
+import { modalDialogStyle, modalScrimStyle } from '../../../lib/modal-safe-area'
 import { useEffect, useId, useState, useCallback, useRef, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { RunDetailTabs } from './job-run/RunDetailTabs'
@@ -371,7 +371,7 @@ function JobDetailModalContent({ jobId: initialJobId, onClose, projectId }: JobD
     <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogPrimitive.Portal>
         {!framed && <DialogPrimitive.Overlay
-          style={modalOverlayStyle()}
+          style={modalScrimStyle()}
           className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.entity)}
         />}
         <DialogPrimitive.Content

@@ -1,4 +1,4 @@
-import { modalDialogStyle, modalOverlayStyle } from '../../lib/modal-safe-area'
+import { modalDialogStyle, modalScrimStyle } from '../../lib/modal-safe-area'
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -184,7 +184,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     data-dialog-scrim=""
-    style={modalOverlayStyle()}
+    style={modalScrimStyle()}
     className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS[layer], className)}
     {...props}
   />

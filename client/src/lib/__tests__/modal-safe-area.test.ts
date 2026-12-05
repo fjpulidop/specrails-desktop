@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { modalDialogStyle, modalOverlayStyle, modalTitleBarInset } from '../modal-safe-area'
+import { modalDialogStyle, modalOverlayStyle, modalScrimStyle, modalTitleBarInset } from '../modal-safe-area'
 
 const original = Object.getOwnPropertyDescriptor(window, '__TAURI_INTERNALS__')
 afterEach(() => {
@@ -10,10 +10,12 @@ afterEach(() => {
 describe('modal safe area', () => {
   it('reserves desktop chrome for overlays and centers dialogs below it', () => {
     Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {}, configurable: true })
-    expect(modalTitleBarInset()).toBe(28)
-    expect(modalOverlayStyle()).toEqual({ top: 28 })
-    expect(modalDialogStyle().top).toBe('calc(50% + 14px)')
-    expect(modalDialogStyle().maxHeight).toContain('100dvh - 28px - 32px')
+    expect(modalTitleBarInset()).toBe(36)
+    expect(modalOverlayStyle()).toEqual({ top: 36 })
+    expect(modalDialogStyle().top).toBe('calc(50% + 18px)')
+    expect(modalDialogStyle().maxHeight).toContain('100dvh - 36px - 32px')
+    // The backdrop itself covers the whole window, title-bar band included.
+    expect(modalScrimStyle()).toEqual({ top: 0 })
   })
 
   it('does not reserve native chrome in the browser', () => {
