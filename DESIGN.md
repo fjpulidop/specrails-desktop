@@ -126,7 +126,7 @@ The one authored motion is rail travel: a pill decelerating along a hairline tra
 A night-ink neutral base with one cyan signal, a violet rail end, and a closed set of lamp hues. Values below are the `specrails` brand theme. The default theme is `graphite` (see Theme characters); every theme redefines the same semantic tokens in `client/src/globals.css`, with JS-side palettes (terminal, charts) mirrored in `client/src/features/settings/lib/themes.ts`.
 
 ### Primary
-- **Signal Cyan** (hsl(187 100% 44%)): primary actions, focus ring, the leading half of the rail pill and RailMark gradient, the active station.
+- **Signal Cyan** (hsl(187 100% 44%)): primary actions, focus ring, the leading half of the rail pill, the active station.
 
 ### Secondary
 - **Rail Violet** (hsl(280 45% 62%)): the trailing end of the rail gradient (`--color-rail-end`). Never used as a fill on its own surface.
@@ -184,7 +184,7 @@ Rules:
 Contrast is enforced per theme by `client/src/lib/__tests__/theme-contrast.test.ts`, which parses `globals.css`: foreground, muted foreground, destructive and every accent reach 4.5:1 on background, card and surface; primary foreground reads on primary. The same file keeps the `muted` fill visibly apart from `card` (contrast at least 1.15 in Dracula, Code Rain and Obsidian, never below 1.04 elsewhere) while text and accents stay at 4.5:1 on `muted`; when a token fails on the lighter `muted`, raise the token, never darken the surface.
 
 ### Theme characters
-- **graphite** (default): the register of the big desktop AI apps. A hue-free graphite work area (hsl(0 0% 10%)) with sidebars a step darker (hsl(0 0% 8%)), white type and icons, white primary actions, and active or selected states in white rather than a hue. Colour stays for lamps and the brand mark (cyan to violet, `--color-rail-start` / `--color-rail-end`); area accents are monochrome. On macOS the window carries the native sidebar material and the left sidebar shows it through a graphite veil (`--sidebar-veil`, 0.55); every other plane is opaque.
+- **graphite** (default): the register of the big desktop AI apps. A hue-free graphite work area (hsl(0 0% 10%)) with sidebars a step darker (hsl(0 0% 8%)), white type and icons, white primary actions, and active or selected states in white rather than a hue. Colour stays for lamps and the travelling rail pill (`--color-rail-start` / `--color-rail-end`); the brand mark is flat white and area accents are monochrome. On macOS the window carries the native sidebar material and the left sidebar shows it through a graphite veil (`--sidebar-veil`, 0.55); every other plane is opaque.
 - **specrails**: night signal box, indigo-black with cyan lamps.
 - **aurora-light**: daylight drafting table, paper and ink, elevation by shadow rather than tint.
 - **obsidian-dark**: graphite pro, neutral hue 220 at 8% saturation or less, a single desaturated violet accent.
@@ -197,7 +197,7 @@ Contrast is enforced per theme by `client/src/lib/__tests__/theme-contrast.test.
 
 **The Amber Rule.** Amber means caution or cost. Review has its own lamp; priority follows the status canon.
 
-**The Gradient Reservation Rule.** The cyan-to-violet gradient appears only on the RailMark and the travelling pill. No gradient text, no gradient cards.
+**The Gradient Reservation Rule.** The cyan-to-violet gradient appears only on the travelling rail pill. No gradient text, no gradient cards.
 
 ## Typography
 
@@ -277,7 +277,7 @@ One skeleton in Mission and Board mode (`components/StatusBar.tsx`), 28 px, capt
 
 ### Rail track and RailMark (signature)
 - **RailTrack:** a hairline with an optional gradient pill (cyan to the theme's rail end) and station lamps (pending, active, done, failed). Indeterminate it travels with `--ease-rail`; determinate it sits at progress. It replaces spinners wherever work is in flight.
-- **RailMark:** the brand glyph: the gradient pill with an arrow cut through it in negative space, the same image as the app icon. It is the identity of Mission Control, the boot splash and the shell. `travel` sends the arrow through the pill and back to its rest in a seamless loop; `arrive` is one decelerating run into the rest; at 28 px and below it switches to a heavier geometry so the cut stays legible. The mark never carries a wordmark.
+- **RailMark:** the brand glyph: a flat pill in the theme's foreground (white on the dark themes, no gradient, gloss or glow) with an arrow cut through it as a real hole, the same image as the app icon (white pill on a #121212 tile). It is the identity of Mission Control, the boot splash and the shell. `travel` sends the arrow through the pill and back to its rest in a seamless loop; `arrive` is one decelerating run into the rest; at 28 px and below it switches to a heavier geometry so the cut stays legible. The mark never carries a wordmark.
 - **Theme picker:** each card previews its theme through a live mini rail (track, lamps, pill) in that theme's own palette.
 
 ## Do's and Don'ts

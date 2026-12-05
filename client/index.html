@@ -163,25 +163,7 @@
       }
       /* The arrow cut travels through the pill (same motion as RailMark). */
       .specrails-splash__mark .arrow {
-        animation: splash-arrow-travel 2.4s linear infinite;
-      }
-      /* On the <svg> itself: WebKit ignores CSS filters on inner SVG elements. */
-      .specrails-splash__mark {
-        filter:
-          drop-shadow(0 0 14px var(--splash-primary))
-          drop-shadow(0 0 26px color-mix(in srgb, var(--splash-secondary) 55%, transparent));
-      }
-      .specrails-splash__glow {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background: radial-gradient(
-          ellipse 60% 45% at 50% 50%,
-          color-mix(in srgb, var(--splash-primary) 22%, transparent) 0%,
-          color-mix(in srgb, var(--splash-primary) 6%, transparent) 30%,
-          transparent 58%
-        );
-        animation: splash-glow 2.4s ease-in-out infinite;
+        animation: splash-arrow-travel 3.4s linear infinite;
       }
       /* The arrow leaves past the right end, re-enters from the left and
          decelerates into its rest; translations are in viewBox units. */
@@ -192,14 +174,8 @@
         62%    { transform: translateX(0); }
         100%   { transform: translateX(0); }
       }
-      @keyframes splash-glow {
-        0%, 100% { opacity: 0.35; }
-        30% { opacity: 0.12; }
-        62% { opacity: 0.45; }
-      }
       @media (prefers-reduced-motion: reduce) {
-        .specrails-splash__mark .arrow,
-        .specrails-splash__glow {
+        .specrails-splash__mark .arrow {
           animation: none;
         }
       }
@@ -207,7 +183,6 @@
   </head>
   <body>
     <div id="specrails-splash" aria-hidden="false" role="status" aria-label="Loading Specrails">
-      <div class="specrails-splash__glow" aria-hidden="true"></div>
       <svg
         class="specrails-splash__mark"
         viewBox="64 197 384 120"
@@ -215,16 +190,12 @@
         aria-label="Specrails"
       >
         <defs>
-          <linearGradient id="splash-pillfill" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="var(--splash-primary)"></stop>
-            <stop offset="100%" stop-color="var(--splash-secondary)"></stop>
-          </linearGradient>
           <mask id="splash-cut" maskUnits="userSpaceOnUse" x="64" y="197" width="384" height="120">
             <rect x="80" y="217" width="352" height="80" rx="40" fill="#fff"></rect>
             <polyline class="arrow" points="222,177 302,257 222,337" fill="none" stroke="#000" stroke-width="28"></polyline>
           </mask>
         </defs>
-        <rect x="80" y="217" width="352" height="80" rx="40" fill="url(#splash-pillfill)" mask="url(#splash-cut)"></rect>
+        <rect x="80" y="217" width="352" height="80" rx="40" fill="var(--splash-fg)" mask="url(#splash-cut)"></rect>
       </svg>
     </div>
     <div id="root"></div>

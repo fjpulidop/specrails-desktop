@@ -821,7 +821,7 @@ select {
   100% { transform: translateX(0); }
 }
 @utility animate-mark-travel {
-  animation: mark-travel 2.4s linear infinite;
+  animation: mark-travel 3.4s linear infinite;
 }
 @utility animate-mark-arrive {
   animation: mark-arrive var(--duration-peak) var(--ease-rail) forwards;

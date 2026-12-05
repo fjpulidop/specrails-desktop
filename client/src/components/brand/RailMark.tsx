@@ -18,8 +18,9 @@ const SMALL_SIZE = 28
 
 /**
  * The Specrails mark: the spec pill with an arrow cut through it in negative
- * space. The same image as the app icon and the boot splash; in motion the
- * arrow travels through the pill and settles back at its rest. Theme-driven gradient.
+ * space: a flat pill in the theme's foreground (white on the dark themes), the
+ * same image as the app icon and the boot splash. In motion the arrow travels
+ * through the pill and settles back at its rest.
  */
 export function RailMark({
   size = 48,
@@ -31,7 +32,6 @@ export function RailMark({
   ...rest
 }: RailMarkProps) {
   const id = React.useId().replace(/:/g, '')
-  const gradId = `railmark-grad-${id}`
   const maskId = `railmark-cut-${id}`
   const small = size <= SMALL_SIZE
   const pill = small
@@ -57,10 +57,6 @@ export function RailMark({
       {...rest}
     >
       <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="var(--color-rail-start, var(--color-accent-primary))" />
-          <stop offset="100%" stopColor="var(--color-rail-end, var(--color-accent-secondary))" />
-        </linearGradient>
         <mask id={maskId} maskUnits="userSpaceOnUse" x="64" y="197" width="384" height="120">
           <rect x="80" y={pill.y} width="352" height={pill.height} rx={pill.rx} fill="#fff" />
           <polyline
@@ -80,7 +76,7 @@ export function RailMark({
         width="352"
         height={pill.height}
         rx={pill.rx}
-        fill={`url(#${gradId})`}
+        fill="var(--color-rail-mark, var(--color-foreground))"
         mask={`url(#${maskId})`}
       />
     </svg>
