@@ -100,7 +100,7 @@ import { TerminalsProvider, useTerminals, useProjectTerminals } from './features
 import { usePipeline } from './features/jobs/hooks/usePipeline'
 import { BottomPanel } from './features/terminals/components/terminal/BottomPanel'
 import { StatusBar } from './components/StatusBar'
-import { PanelChevronButton } from './features/terminals/components/terminal/PanelChevronButton'
+import { TerminalPanelStatusToggle } from './components/TerminalPanelStatusToggle'
 import { useUiMode } from './context/UiModeContext'
 import { AgentWorkspaceProvider, useAgentWorkspace } from './features/missions/context/AgentWorkspaceContext'
 import { AgentWorkspaceSidebar } from './features/missions/components/AgentWorkspaceSidebar'
@@ -670,13 +670,6 @@ function DesktopApp() {
     if (!FEATURE_TERMINAL_PANEL || !activeProjectId) return
     terminals.ensureProject(activeProjectId)
   }, [activeProjectId, terminals])
-  const chevronSlot =
-    FEATURE_TERMINAL_PANEL && panelState.visibility === 'hidden' ? (
-      <PanelChevronButton
-        isOpen={false}
-        onClick={() => activeProjectId && terminals.setVisibility(activeProjectId, 'restored')}
-      />
-    ) : null
 
   if (isLoading) {
     return (
@@ -788,7 +781,10 @@ function DesktopApp() {
           />
         )}
         <ProviderQuotaBridge />
-        <StatusBar connectionStatus={connectionStatus} rightSlot={chevronSlot} />
+        <StatusBar
+          connectionStatus={connectionStatus}
+          rightSlot={<TerminalPanelStatusToggle enabled={FEATURE_TERMINAL_PANEL} projectId={activeProjectId} />}
+        />
       </div>
 
       {/* The current mode's right sidebar stays mounted through Project Settings. */}

@@ -183,8 +183,9 @@ describe('ProjectLayout (extended: cost alerts + terminal panel)', () => {
 
   it('no longer renders the BottomPanel/chevron (hoisted to DesktopApp, single instance for both modes)', () => {
     render(<ProjectLayout project={mockProject} />)
-    // The terminal panel + StatusBar + restore chevron moved up to DesktopApp so
-    // one instance serves Kanban AND Agent Mode (single-adopter invariant).
+    // The terminal panel + StatusBar moved up to DesktopApp so one instance
+    // serves Kanban AND Agent Mode (single-adopter invariant). The single
+    // status-bar panel toggle lives there too, via TerminalPanelStatusToggle.
     expect(screen.queryByTestId('bottom-panel')).not.toBeInTheDocument()
     expect(screen.queryByTestId('panel-chevron')).not.toBeInTheDocument()
   })

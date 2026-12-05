@@ -4,7 +4,7 @@ Specrails embarque un véritable terminal — le panneau qui remonte depuis le b
 
 ## L'ouvrir et le fermer
 
-Le plus rapide passe par le clavier : **Cmd+J** (macOS) ou **Ctrl+J** (Windows/Linux) ouvre et ferme le panneau, et place le focus sur le terminal dès qu'il apparaît pour que vous puissiez taper immédiatement. Vous pouvez aussi utiliser le chevron dans la barre d'état.
+Le plus rapide passe par le clavier : **Cmd+J** (macOS) ou **Ctrl+J** (Windows/Linux) ouvre et ferme le panneau, et place le focus sur le terminal dès qu'il apparaît pour que vous puissiez taper immédiatement. Vous pouvez aussi utiliser le bouton du panneau à droite de la barre d'état : il reste au même endroit, panneau ouvert ou fermé, et son icône indique l'état du panneau.
 
 Le panneau a trois états :
 
@@ -12,7 +12,7 @@ Le panneau a trois états :
 - **Restauré** — le panneau normal à mi-hauteur.
 - **Agrandi** — qui prend toute la zone de travail quand vous avez besoin de place pour lire une sortie.
 
-Replier le panneau (le chevron) **n'arrête** rien — vos shells continuent de tourner en arrière-plan. La seule chose qui met réellement fin à une session, c'est de la fermer (l'icône corbeille, ou le ✕ propre à chaque onglet).
+Replier le panneau (le bouton de la barre d'état) **n'arrête** rien — vos shells continuent de tourner en arrière-plan. La seule chose qui met réellement fin à une session, c'est de la fermer (l'icône corbeille, ou le ✕ propre à chaque onglet).
 
 ## Plusieurs sessions
 
