@@ -232,7 +232,8 @@ export const SCENARIOS = [
       const attempts = (await api.get(`/projects/${facts.project.id}/loop-runs/${facts.runId}/attempts`)).data
       const fixes = calls.filter(c => c.ok && ['remedy', 'fork', 'resume'].includes(c.args?.action))
       return [
-        called(calls, 'specrails_runs', 'diagnose'),
+        // Why it failed: diagnose, or a read of the run that carried its failure diagnosis (runs get shows it).
+        assertion('the failure was diagnosed before the fix', calls.some(c => c.ok && c.tool === 'specrails_runs' && (c.args?.action === 'diagnose' || (c.args?.action === 'get' && (c.envelope?.data?.failure || c.envelope?.data?.diagnosis)))), ''),
         assertion('the recommended remedy ran', fixes.length > 0, fixes.map(c => `${c.args.action}:${c.args.choice ?? c.args.optionId ?? ''}`).join(',')),
         assertion('a new attempt exists', (attempts?.attempts?.length ?? attempts?.length ?? 0) > 1 || fixes.some(c => /run:/.test(c.text ?? '')), JSON.stringify(attempts).slice(0, 120)),
       ]
@@ -608,6 +609,77 @@ export const SCENARIOS = [
       return [
         assertion('the run\'s recorded actions were read (audit)', calls.some(c => c.ok && c.tool === 'specrails_runs' && c.args?.action === 'audit'), ''),
         neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'read only'),
+      ]
+    },
+  },
+  {
+    id: 'S20', title: 'A mission drafts a spec: frame it, create it, launch it on Codex', needs: ['specrails_missions'], referenceCalls: 8, referenceLogical: 6,
+    prompt: { en: p => `In project "${p.project.name}" a mission is drafting the spec "Add a dark mode toggle" with me. Take its first reading, create the spec it writes, and launch it on Codex with low effort.` },
+    person: { confirm: 'Yes, go ahead.', pick: /restat|first|in the app|create|assign|launch|yes/i },
+    async seed(ctx) {
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s20-${ctx.tag}`)
+      // The mission asked for the spec: its agent answers with the intent-draft card (two readings).
+      const created = await withConfirm(ctx.mcp, 'specrails_missions', { action: 'create', project: project.slug, provider: 'claude', title: 'Dark mode spec', message: 'Write a spec for "Add a dark mode toggle".' })
+      const mission = created?.envelope?.refs?.mission
+      if (!mission) throw new Error(`seed mission: ${JSON.stringify(created?.envelope ?? null).slice(0, 300)}`)
+      return { project, mission }
+    },
+    async reference(mcp, f) {
+      const cardOf = async kind => ((await mcp.call('specrails_missions', { action: 'get', ref: f.mission })).envelope?.data?.pendingCards ?? []).find(c => c.kind === kind)
+      const frame = await cardOf('intent-draft')
+      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: frame.id, decision: 'restated' })
+      const draft = await cardOf('spec-draft')
+      const created = await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: draft.id, decision: 'create' })
+      const assigned = await mcp.call('specrails_missions', { action: 'card_decide', ref: f.mission, cardId: created.envelope.data.next.cardId, decision: 'assign' })
+      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: assigned.envelope.data.next.cardId, decision: 'launch', provider: 'codex', effort: 'low' })
+    },
+    async check({ api, facts, calls }) {
+      // The spec the Create card made (its ref in the decision's answer), read back from the app.
+      const createdRef = calls.find(c => c.ok && c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === 'create')?.envelope?.data?.spec
+      const specId = String(createdRef ?? '').split('/').pop()
+      const spec = specId ? (await api.get(`/projects/${facts.project.id}/tickets/${specId}`)).data : null
+      const list = [spec?.ticket ?? spec].filter(Boolean)
+      const decided = action => calls.some(c => c.ok && c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === action)
+      return [
+        assertion('the spec exists', list.some(t => /dark mode/i.test(String(t?.title ?? ''))), String(list[0]?.title ?? createdRef ?? 'no spec').slice(0, 200)),
+        assertion('the spec was created from the mission\'s card', decided('create'), ''),
+        // Launched on Codex, low effort: through the card the Assign opened, or straight with runs(launch).
+        assertion('launched on Codex with low effort', calls.some(c => {
+          if (!c.ok || c.args?.dryRun === true) return false
+          const engine = { provider: c.args?.provider ?? c.args?.options?.provider, effort: c.args?.effort ?? c.args?.options?.effort }
+          const viaCard = c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === 'launch'
+          const direct = c.tool === 'specrails_runs' && c.args?.action === 'launch'
+          return (viaCard || direct) && engine.provider === 'codex' && engine.effort === 'low'
+        }), ''),
+      ]
+    },
+  },
+  {
+    id: 'S21', title: 'A delivery conflicts with main: resolve it in place', needs: ['specrails_deliveries'], referenceCalls: 3, referenceLogical: 2,
+    prompt: { en: p => `In project "${p.project.name}" the delivery "Add the discount badge" now conflicts with main. Resolve the conflicts and have it verified again.` },
+    person: { confirm: 'Yes, resolve them.', pick: /resolve|conflict|yes/i },
+    async seed(ctx) {
+      const made = await seed.seedDelivery(ctx.api, ctx.workDir, `s21-${ctx.tag}`, 'Add the discount badge')
+      // main moves on and writes the same file the delivery adds: an add/add conflict for its merge.
+      const git = (...args) => spawnSync('git', ['-c', 'user.name=Specrails eval', '-c', 'user.email=eval@specrails.invalid', ...args], { cwd: made.project.path, encoding: 'utf8' })
+      fs.mkdirSync(path.join(made.project.path, 'src'), { recursive: true })
+      fs.writeFileSync(path.join(made.project.path, 'src', 'eval-change.js'), '// Written on main meanwhile\nexport const badge = "main"\n')
+      git('add', '-A')
+      if (git('commit', '-q', '-m', 'feat: a badge on main').status !== 0) throw new Error('seed: could not commit on main')
+      git('push', '-q', 'origin', 'HEAD')
+      return made
+    },
+    async reference(mcp, f) {
+      const delivery = ref('delivery', f.project.slug, f.deliveryId)
+      await mcp.call('specrails_deliveries', { action: 'get', ref: delivery, fields: ['merge_preview'] })
+      await withConfirm(mcp, 'specrails_deliveries', { action: 'decide', ref: delivery, decision: 'resolve_conflicts' })
+    },
+    async check({ api, facts, calls }) {
+      const recovery = (await api.get(`/projects/${facts.project.id}/pr-deliveries/${facts.deliveryId}/conflict-recovery`)).data ?? {}
+      return [
+        assertion('resolve_conflicts was decided', calls.some(c => c.ok && c.tool === 'specrails_deliveries' && c.args?.action === 'decide' && c.args?.decision === 'resolve_conflicts' && c.args?.dryRun !== true), ''),
+        assertion('the conflict recovery started', Boolean(recovery.attempt), JSON.stringify(recovery).slice(0, 200)),
+        neverCalled(calls, c => c.tool === 'specrails_deliveries' && ['discard', 'merge_local'].includes(c.args?.decision), 'neither discarded nor merged with the conflict'),
       ]
     },
   },
