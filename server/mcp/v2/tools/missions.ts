@@ -627,9 +627,11 @@ function launchOverrides(ctx: V2CallContext, proposal: RailLaunchProposal, args:
   if (str(options.loopId)) { next.loopId = str(options.loopId)!; next.mode = 'loop' }
   if (options.mode === 'implement' || options.mode === 'loop') next.mode = options.mode
   if (next.mode === 'implement') next.loopId = null
-  if (str(args.provider)) next.aiEngine = str(args.provider)!
-  if (str(args.model)) next.model = str(args.model)!
-  if (str(args.effort)) next.reasoningEffort = str(args.effort)!
+  // The engine may come top-level (the documented place) or inside options, where agents also put it.
+  const engine = (key: 'provider' | 'model' | 'effort') => str(args[key]) ?? str(options[key])
+  if (engine('provider')) next.aiEngine = engine('provider')!
+  if (engine('model')) next.model = engine('model')!
+  if (engine('effort')) next.reasoningEffort = engine('effort')!
   if (str(options.profile)) next.profileName = str(options.profile)!
   if (Array.isArray(options.repositoryIds)) next.repositoryIds = options.repositoryIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
   if (options.targetPr !== undefined) next.targetPrNumber = Number.isSafeInteger(Number(options.targetPr)) && Number(options.targetPr) > 0 ? Number(options.targetPr) : null
@@ -779,7 +781,7 @@ async function cardPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | n
 function launchEdits(args: Row): Row | null {
   const options = optionsOf(args)
   const edits: Row = {}
-  for (const key of ['provider', 'model', 'effort'] as const) if (str(args[key])) edits[key] = str(args[key])
+  for (const key of ['provider', 'model', 'effort'] as const) if (str(args[key]) ?? str(options[key])) edits[key] = str(args[key]) ?? str(options[key])
   for (const key of ['rail', 'railName', 'specIds', 'loopId', 'mode', 'profile', 'repositoryIds', 'targetPr'] as const) if (options[key] !== undefined) edits[key] = options[key]
   return Object.keys(edits).length ? edits : null
 }

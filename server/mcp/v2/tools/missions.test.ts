@@ -1042,6 +1042,9 @@ describe('specrails_missions: spec drafts and launch edits', () => {
     const swapped = await missions({ ...edits, options: { rail: 3 }, confirm: first.envelope.error.confirmToken })
     expect(swapped.envelope.error.code).not.toBe(undefined)
     const fresh = await missions(edits)
+    // The engine inside options (where agents also put it) is the same edit.
+    const nested = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: launchId, decision: 'launch', options: { rail: 2, profile: 'fast', provider: 'codex', effort: 'low' } })
+    expect(nested.envelope.error.preview.effect).toContain('"provider":"codex"')
     const launched = await missions({ ...edits, confirm: fresh.envelope.error.confirmToken })
     expect(launched.envelope.ok, JSON.stringify(launched.envelope)).toBe(true)
     expect(routeLog.at(-1)).toMatchObject({ path: '/p1/rails/launch-specs', body: { railIndex: 2, aiEngine: 'codex', reasoning_effort: 'low', profileName: 'fast' } })

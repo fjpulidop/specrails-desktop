@@ -199,5 +199,12 @@
   "progress.runs.pause": "等待当前步骤结束,然后运行将暂停… {{seconds}} 秒",
   "progress.runs.launch": "正在启动运行… {{seconds}} 秒",
   "progress.blueprint.commit": "正在创建项目及其规格… {{seconds}} 秒",
-  "progress.blueprint.start": "蓝图智能体正在起草… {{seconds}} 秒"
+  "progress.blueprint.start": "蓝图智能体正在起草… {{seconds}} 秒",
+  "progress.runs.remedy": "正在从失败处继续运行… {{seconds}} 秒",
+  "progress.runs.resume": "正在恢复运行… {{seconds}} 秒",
+  "progress.runs.limit": "正在将运行切换到另一个提供商… {{seconds}} 秒",
+  "progress.specs.create": "规格智能体正在编写规格… {{seconds}} 秒",
+  "progress.specs.refine": "正在添加 Contract Layer… {{seconds}} 秒",
+  "progress.missions.card_decide": "正在应用你的选择… {{seconds}} 秒",
+  "progress.missions.create": "正在启动任务及其第一轮… {{seconds}} 秒"
 }

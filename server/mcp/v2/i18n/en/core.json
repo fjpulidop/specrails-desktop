@@ -199,5 +199,12 @@
   "progress.runs.pause": "Waiting for the current step to end; then the run holds… {{seconds}} s",
   "progress.runs.launch": "Starting the runs… {{seconds}} s",
   "progress.blueprint.commit": "Creating the project and its specs… {{seconds}} s",
-  "progress.blueprint.start": "The blueprint agent is drafting… {{seconds}} s"
+  "progress.blueprint.start": "The blueprint agent is drafting… {{seconds}} s",
+  "progress.runs.remedy": "Continuing the run where it failed… {{seconds}} s",
+  "progress.runs.resume": "Resuming the run… {{seconds}} s",
+  "progress.runs.limit": "Moving the run to the other provider… {{seconds}} s",
+  "progress.specs.create": "The spec agent is writing the spec… {{seconds}} s",
+  "progress.specs.refine": "Adding the Contract Layer… {{seconds}} s",
+  "progress.missions.card_decide": "Applying your choice… {{seconds}} s",
+  "progress.missions.create": "Starting the mission and its first turn… {{seconds}} s"
 }

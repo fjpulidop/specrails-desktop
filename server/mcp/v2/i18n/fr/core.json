@@ -199,5 +199,12 @@
   "progress.runs.pause": "Attente de la fin de l'étape en cours, puis l'exécution se met en pause… {{seconds}} s",
   "progress.runs.launch": "Démarrage des exécutions… {{seconds}} s",
   "progress.blueprint.commit": "Création du projet et de ses specs… {{seconds}} s",
-  "progress.blueprint.start": "L'agent du blueprint rédige… {{seconds}} s"
+  "progress.blueprint.start": "L'agent du blueprint rédige… {{seconds}} s",
+  "progress.runs.remedy": "Reprise de l'exécution là où elle a échoué… {{seconds}} s",
+  "progress.runs.resume": "Reprise de l'exécution… {{seconds}} s",
+  "progress.runs.limit": "Passage de l'exécution à l'autre fournisseur… {{seconds}} s",
+  "progress.specs.create": "L'agent de specs rédige la spec… {{seconds}} s",
+  "progress.specs.refine": "Ajout de la Contract Layer… {{seconds}} s",
+  "progress.missions.card_decide": "Application de votre choix… {{seconds}} s",
+  "progress.missions.create": "Démarrage de la mission et de son premier tour… {{seconds}} s"
 }

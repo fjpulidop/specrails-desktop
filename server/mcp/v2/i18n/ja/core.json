@@ -199,5 +199,12 @@
   "progress.runs.pause": "現在のステップの終了を待っています。その後実行が停止します… {{seconds}} 秒",
   "progress.runs.launch": "実行を開始中… {{seconds}} 秒",
   "progress.blueprint.commit": "プロジェクトとスペックを作成中… {{seconds}} 秒",
-  "progress.blueprint.start": "ブループリントエージェントが作成中… {{seconds}} 秒"
+  "progress.blueprint.start": "ブループリントエージェントが作成中… {{seconds}} 秒",
+  "progress.runs.remedy": "失敗した箇所から実行を続行中… {{seconds}} 秒",
+  "progress.runs.resume": "実行を再開中… {{seconds}} 秒",
+  "progress.runs.limit": "実行を別のプロバイダーに移行中… {{seconds}} 秒",
+  "progress.specs.create": "スペックエージェントが作成中… {{seconds}} 秒",
+  "progress.specs.refine": "Contract Layer を追加中… {{seconds}} 秒",
+  "progress.missions.card_decide": "選択を適用中… {{seconds}} 秒",
+  "progress.missions.create": "ミッションと最初のターンを開始中… {{seconds}} 秒"
 }

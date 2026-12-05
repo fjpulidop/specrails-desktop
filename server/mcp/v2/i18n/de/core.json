@@ -199,5 +199,12 @@
   "progress.runs.pause": "Warten, bis der aktuelle Schritt endet; dann hält der Lauf… {{seconds}} s",
   "progress.runs.launch": "Läufe werden gestartet… {{seconds}} s",
   "progress.blueprint.commit": "Projekt und Specs werden erstellt… {{seconds}} s",
-  "progress.blueprint.start": "Der Blueprint-Agent entwirft… {{seconds}} s"
+  "progress.blueprint.start": "Der Blueprint-Agent entwirft… {{seconds}} s",
+  "progress.runs.remedy": "Lauf wird an der Fehlerstelle fortgesetzt… {{seconds}} s",
+  "progress.runs.resume": "Lauf wird fortgesetzt… {{seconds}} s",
+  "progress.runs.limit": "Lauf wechselt zum anderen Anbieter… {{seconds}} s",
+  "progress.specs.create": "Der Spec-Agent schreibt die Spec… {{seconds}} s",
+  "progress.specs.refine": "Contract Layer wird ergänzt… {{seconds}} s",
+  "progress.missions.card_decide": "Deine Wahl wird angewendet… {{seconds}} s",
+  "progress.missions.create": "Mission und ihr erster Zug starten… {{seconds}} s"
 }
