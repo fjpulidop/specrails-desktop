@@ -361,7 +361,7 @@ function inOwnActiveIntent(ctx: V2CallContext): boolean {
 export const integrationsTool = defineTool({
   name: 'specrails_integrations',
   title: 'Integrations',
-  description: 'jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* read-only info, webhooks, mobile.',
+  description: 'jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* (info, status, switch branch: git_checkout, initial commit), webhooks, mobile tests.',
   owner: 'WP10',
   fields: {
     ...WRITE_FIELDS,

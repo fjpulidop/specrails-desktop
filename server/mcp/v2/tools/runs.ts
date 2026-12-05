@@ -61,6 +61,8 @@ export interface LoadedRun {
   target: Target
   project: ProjectRow
   job: Row
+  /** The run's delivery already left it (discarded, returned to its Intent, superseded or merged): it cannot continue. */
+  deliveryClosed?: boolean
   events: EventRow[]
   loopRun: Row | null
   attempts: Row | null
@@ -86,6 +88,17 @@ function runTarget(ctx: V2CallContext, args: Row, kinds: Array<'run' | 'rail'> =
   return ctx.v2.target(compatArgs(args), 'run', kinds)
 }
 
+/** Whether every delivery a run produced has already left it (the fork and continue routes refuse those runs). */
+function deliveryClosed(ctx: V2CallContext, project: ProjectRow, runId: string): boolean {
+  const db = ctx.registry.getContext(project.id)?.db
+  if (!db) return false
+  try {
+    const rows = db.prepare('SELECT id FROM rail_pr_deliveries WHERE run_ids LIKE ?').all(`%${JSON.stringify(runId)}%`) as Array<{ id: string }>
+    const decisions = rows.map((row) => getPrDelivery(db, row.id)?.decision)
+    return decisions.length > 0 && decisions.every((decision) => decision !== undefined && ['discarded', 'superseded', 'merged', 'completed'].includes(decision))
+  } catch { return false }
+}
+
 export async function loadRun(ctx: V2CallContext, target: Target, need: { runtime?: boolean } = {}): Promise<LoadedRun> {
   const project = target.project!
   const base = `${projectBase(project)}`
@@ -106,7 +119,7 @@ export async function loadRun(ctx: V2CallContext, target: Target, need: { runtim
     failed ? maybe(ctx, `${base}/jobs/${id}/failure-analysis?language=${encodeURIComponent(ctx.v2.lang)}`) : null,
     need.runtime || TERMINAL.has(status) ? maybe(ctx, `${base}/agent-runtime/runs/${id}`).then((value) => value ? rec(arr(value.runs)[0]) : null) : null,
   ])
-  return { target, project, job, events, loopRun, attempts, analysis, runtime: runtime && Object.keys(runtime).length ? runtime : null, steps: splitSteps(events) }
+  return { target, project, job, events, loopRun, attempts, analysis, runtime: runtime && Object.keys(runtime).length ? runtime : null, steps: splitSteps(events), deliveryClosed: failed && loop ? deliveryClosed(ctx, project, target.id) : false }
 }
 
 function readyAnalysis(run: LoadedRun): Row | null {
@@ -143,6 +156,9 @@ export function runFacts(run: LoadedRun): RunFacts {
     versionFacts: { f: job.finished_at ?? null, a: run.analysis?.createdAt ?? null, c: run.attempts?.continuable ?? null },
   }
   if (typeof run.attempts?.continuable === 'boolean') facts.continuable = run.attempts.continuable
+  // Continuing forks the run in place, refused once its delivery left it (discarded, back in its Intent, merged):
+  // a new run on the rail (retry) and the delivery's own moves still apply.
+  if (run.deliveryClosed) facts.continuable = false
   const phase = phaseOf(run)
   if (phase) facts.phase = phase
   return facts
@@ -217,7 +233,8 @@ function runSummary(run: LoadedRun): Row {
 
 const RUN_FIELDS = ['steps', 'graph', 'logs', 'narrated', 'verification', 'cost', 'attempts', 'events'] as const
 type RunField = (typeof RUN_FIELDS)[number]
-const LOG_BYTES = 10_500
+// One page of log lines: enough to see a failure, small enough to keep reads cheap (page with the cursor).
+const LOG_BYTES = 5_000
 
 function stepMatches(step: LogStep, selector: unknown): boolean {
   if (typeof selector === 'number') return step.index === selector
@@ -255,7 +272,7 @@ function logsSection(run: LoadedRun, args: Row, t: V2CallContext['v2']['t']): Ro
   const lines = selected.flatMap((step) => step.lines)
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'logs' ? cursor.offset : 0
-  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 150))
+  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 60))
   const end = Math.max(0, lines.length - skip)
   const page: string[] = []
   let bytes = 0
@@ -366,7 +383,7 @@ function eventsSection(run: LoadedRun, args: Row): Row {
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'events' ? cursor.offset : 0
   const end = Math.max(0, run.events.length - skip)
-  const start = Math.max(0, end - 25)
+  const start = Math.max(0, end - 15)
   const items = run.events.slice(start, end).map((event) => {
     let text: string | null = null
     try { const payload = rec(JSON.parse(event.payload ?? '{}')); text = extractDisplayText(payload) ?? str(payload.line) ?? str(payload.text) ?? str(payload.title) } catch { text = event.payload }
@@ -637,7 +654,8 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
   const launched: Row[] = []
   const refused: Row[] = []
   const attempt = async (group: number[] | null, call: () => Promise<Row>) => {
-    try { launched.push(launchOutcome(plan.project, await call())) } catch (err) {
+    // Each launch names the specs it carries: following them needs no lookup per spec.
+    try { launched.push({ ...(group?.length ? { specs: group.map((id) => formatRef('spec', id, plan.project.slug)) } : {}), ...launchOutcome(plan.project, await call()) }) } catch (err) {
       if (plan.kind !== 'specs' || plan.groups.length === 1) throw err
       refused.push({ specs: (group ?? []).map((id) => formatRef('spec', id, plan.project.slug)), error: err instanceof McpApiError ? err.code ?? err.message : String(err), ...(err instanceof McpApiError ? { detail: rec(err.data).detail ?? null } : {}) })
     }
@@ -781,7 +799,7 @@ async function crossProjectList(ctx: V2CallContext, args: Row, opts: { limit: nu
 export const runsTool = defineTool({
   name: 'specrails_runs',
   title: 'Runs',
-  description: 'Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, recovery, queue.',
+  description: 'Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, finalize, audit (commands and files the agent touched), recovery, queue.',
   owner: 'WP3',
   alwaysLoad: true,
   fields: {

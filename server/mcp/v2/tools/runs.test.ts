@@ -221,7 +221,7 @@ describe('specrails_runs reads', () => {
     expect(envelope.data.narrated[0]).toMatchObject({ title: 'plan', status: 'succeeded', said: ['I will add the login form.'] })
     expect(envelope.data.graph).toMatchObject({ loop: { id: 'factory:implement' }, nextStep: 'developer', nodes: [{ id: 'plan', status: 'succeeded' }, { id: 'developer', status: 'running', visits: 2 }] })
     expect(envelope.data.steps).toHaveLength(3)
-    expect(envelope.data.events.items).toHaveLength(25)
+    expect(envelope.data.events.items).toHaveLength(15)
     expect(envelope.data.events.next).toBeTruthy()
     expect(envelope.state.offers.map((o: { id: string }) => o.id)).toEqual(['pause', 'stop'])
   })
@@ -493,7 +493,7 @@ describe('specrails_runs launch', () => {
     const { envelope } = await runs({ action: 'launch', target: { specIds: ['spec:shop-api/12'] }, provider: 'codex', model: 'gpt-5.5', effort: 'high', options: { runCapUsd: 3 } })
     expect(envelope.ok).toBe(true)
     expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/launch-specs`, body: { specIds: [12], aiEngine: 'codex', model: 'gpt-5.5', reasoning_effort: 'high', runCapUsd: 3 } })
-    expect(envelope.data.launched).toEqual([{ runs: ['run:shop-api/r5'], rail: 'rail:shop-api/1', railLabel: 'Rail 2', isolated: true }])
+    expect(envelope.data.launched).toEqual([{ specs: ['spec:shop-api/12'], runs: ['run:shop-api/r5'], rail: 'rail:shop-api/1', railLabel: 'Rail 2', isolated: true }])
     expect(envelope.refs).toEqual({ run1: 'run:shop-api/r5' })
     expect(envelope.summary).toContain('specrails_wait')
     expect(approxTokens(JSON.stringify(envelope))).toBeLessThan(600)
@@ -560,6 +560,19 @@ describe('specrails_runs launch', () => {
     const done = await runs({ action: 'launch_all', confirm: first.envelope.error.confirmToken })
     expect(done.envelope.data.results.map((item: { index: number; outcome: string }) => [item.index, item.outcome])).toEqual([[0, 'launched'], [1, 'skipped'], [2, 'skipped'], [3, 'launched']])
     expect(posts().at(0)?.body).toEqual({ mode: 'implement' })
+  })
+})
+
+describe('a run whose delivery left it', () => {
+  it('offers no continue (the fork route refuses it); a new run on the rail stays', async () => {
+    const db = initDb(':memory:')
+    ;(harnessRef.ctx.registry.getContext('p1') as unknown as { db: DbInstance }).db = db
+    createPrDelivery(db, { id: 'd2', railIndex: 0, loopId: 'loop-1', railKey: '0-loop-1', ticketIds: [12], baseBranch: 'main', loopName: 'Implement', originSurface: 'dashboard', specSnapshot: [] } as never)
+    transitionDecision(db, 'd2', 'building', 'discarded', { runIds: ['r1'] } as never)
+    useJob(JOBS.failed)
+    const ids = (await runs({ action: 'get', ref: RUN })).envelope.state.offers.map((offer: { id: string }) => offer.id)
+    expect(ids).not.toContain('remedy.continue')
+    expect(ids).toContain('remedy.retry')
   })
 })
 

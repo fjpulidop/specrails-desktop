@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { WRITE_FIELDS, optionsOf } from '../core/views'
 import { asRecord } from '../core/text'
-import { result, V2ToolError } from '../core/envelope'
+import { relay, result, V2ToolError } from '../core/envelope'
 import { formatRef, parseRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
 import { shortHash } from '../core/canonical'
@@ -406,6 +406,12 @@ export const projectsTool = defineTool({
         await apiCall(ctx, 'POST', `${base(row)}/setup/abort`, {})
         return result({ project: projectRef(row), aborted: true }, { summary: ctx.v2.t('projects.summary.aborted', { name: row.name }), refs: { project: projectRef(row) } })
       },
+    },
+    checkout: {
+      // Where people look first for "switch the project to branch X"; the same action as integrations(git_checkout).
+      tier: 'write', required: ['options.branch'],
+      doc: 'Switches the project\'s checkout to a local branch (options.branch; repository for one repository of several). Same as specrails_integrations(git_checkout).',
+      handler: async (ctx, args) => relay(await ctx.v2.dispatch({ tool: 'specrails_integrations', args: { ...args, action: 'git_checkout' } })),
     },
     repositories: {
       tier: 'read',

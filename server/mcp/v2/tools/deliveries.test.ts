@@ -205,6 +205,18 @@ describe(`specrails_${T}(get)`, () => {
     expect(covered(second, '/data/changes/annotations/0/text')).toBe(true)
   })
 
+  it('inlines the diffs of a small change so a review takes one call', async () => {
+    delivery('d1', 'on_review')
+    route(/\/changes(\?|$)/, () => ({ body: { changes: { available: true, base: 'main', head: 'feat/d1', headSha: SHA, totals: { files: 3 }, truncated: false, annotations: [],
+      files: [{ path: 'src/badge.js', status: 'added', additions: 2, deletions: 0 }, { path: 'test/badge.test.js', status: 'added', additions: 3, deletions: 0 }, { path: 'openspec/changes/x/proposal.md', status: 'added', additions: 9, deletions: 0 }] } } }))
+    route(/\/changes\/file/, (_b, path) => ({ body: { diff: { path: decodeURIComponent(path.split('path=')[1].split('&')[0]), status: 'added', truncated: false, hunks: [{ header: '@@ -0,0 +1,2 @@', lines: [{ type: 'add', text: 'export const badge = 1' }] }] } } }))
+    const got = (await call(client, 'specrails_deliveries', { action: 'get', ref: 'd1', fields: ['changes'] })).envelope
+    expect(got.data.changes.diffs.map((d: { path: string }) => d.path)).toEqual(['src/badge.js', 'test/badge.test.js'])
+    expect(got.data.changes.diffs[0].diff).toContain('+export const badge = 1')
+    expect(got.data.changes.diffsComplete).toBe(true)
+    expect(covered(got, '/data/changes/diffs/0/diff')).toBe(true)
+  })
+
   it('marks the OpenSpec record a delivery carries so a reviewer does not take it for stray files', async () => {
     delivery('d1', 'on_review')
     route(/\/changes(\?|$)/, () => ({ body: { changes: { available: true, base: 'main', head: 'feat/d1', headSha: SHA, totals: { files: 2 }, truncated: false, annotations: [],

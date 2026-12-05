@@ -362,6 +362,14 @@ describe('terminals', () => {
   })
 })
 
+describe('help describe in words', () => {
+  it('answers words that name no tool.action with what they match', async () => {
+    const { envelope } = await sys({ action: 'help', options: { describe: 'checkout branch' } })
+    expect(envelope.ok).toBe(true)
+    expect(JSON.stringify(envelope.data.matches)).toContain('checkout')
+  })
+})
+
 describe('browser and docs', () => {
   it('captures the viewport of the only session', async () => {
     route(`GET ${P}/browser/sessions`, { body: { sessions: [{ id: 'b1', url: 'http://localhost:3000', title: 'App', viewportWidth: 1024, viewportHeight: 700 }] } })

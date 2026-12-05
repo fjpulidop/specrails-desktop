@@ -37,6 +37,10 @@ const target = defineTool({
       tier: 'read',
       handler: async (ctx) => { ctx.v2.progress(1, 3, 'waiting'); ctx.v2.progress(2, 3); return 'ok' },
     },
+    long: {
+      tier: 'read',
+      handler: async () => { await new Promise((resolve) => setTimeout(resolve, 3_800)); return 'done' },
+    },
   },
 })
 
@@ -158,6 +162,14 @@ describe('ctx.v2.dispatch', () => {
 })
 
 describe('ctx.v2.progress', () => {
+  it('beats on its own while a call runs longer than a moment', async () => {
+    const updates: Array<{ progress: number; message?: string }> = []
+    await client.callTool({ name: 'specrails_target', arguments: { action: 'long' } }, CallToolResultSchema, { onprogress: (p) => { updates.push(p) } })
+    expect(updates.length).toBeGreaterThanOrEqual(2)
+    expect(updates[0].message).toContain('specrails_target(long)')
+    expect(updates[1].progress).toBeGreaterThan(updates[0].progress)
+  }, 10_000)
+
   it('sends notifications/progress for the request progressToken', async () => {
     const updates: Array<{ progress: number; total?: number; message?: string }> = []
     await client.callTool({ name: 'specrails_target', arguments: { action: 'slow' } }, CallToolResultSchema, { onprogress: (p) => { updates.push(p) } })

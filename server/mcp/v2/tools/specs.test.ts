@@ -221,6 +221,9 @@ describe('specrails_specs create and update', () => {
     expect(draft.envelope.data).toMatchObject({ title: 'Authored', priority: 'high', labels: ['api'] })
     const missing = await specs({ action: 'create', mode: 'verbatim' })
     expect(missing.envelope.error.code).toBe('invalid_input')
+    // An Explore conversation is saved through the window's Save as draft (it needs the person's first turn).
+    const explore = await specs({ action: 'create', mode: 'idea', title: 'From Explore', options: { conversationId: 'chat-without-turns' } })
+    expect(JSON.stringify(explore.envelope)).toContain('user-submitted turn')
   })
 
   it('create(request) asks to confirm the unknown cost, then waits for the spec agent', async () => {

@@ -448,6 +448,37 @@ interface DiffHunk { header: string; lines: DiffLine[] }
  * The server caps a diff at 4,000 lines unless asked for `full`; a page past
  * that cap asks for the full diff.
  */
+/** Inline diffs budget: a review of a small change reads every file in the same call. */
+const INLINE_DIFF_FILES = 4
+const INLINE_DIFF_CHARS = 4_000
+
+/**
+ * The diffs of a small change's code files (not binaries, not the OpenSpec record), smallest first, while they fit
+ * the budget. `diffsComplete` says whether every reviewable file is there; the rest stays one file_diff away.
+ */
+async function inlineDiffs(ctx: V2CallContext, l: Loaded, args: Record<string, unknown>, files: Array<Record<string, any>>) {
+  const reviewable = files.filter((f) => !f.binary && !f.specRecord && typeof f.path === 'string')
+  if (!reviewable.length) return null
+  const ordered = [...reviewable].sort((a, b) => ((a.add ?? 0) + (a.del ?? 0)) - ((b.add ?? 0) + (b.del ?? 0))).slice(0, INLINE_DIFF_FILES)
+  const fetched = await Promise.all(ordered.map(async (f) => {
+    try {
+      const diff = (await apiCall(ctx, 'GET', changesPath(l, args, { path: String(f.path), full: false })) as { diff?: Record<string, any> }).diff ?? {}
+      if (diff.truncated) return null
+      const text = (diff.hunks ?? []).map((hunk: DiffHunk) => [hunk.header, ...hunk.lines.map((line) => `${line.type === 'add' ? '+' : line.type === 'delete' ? '-' : ' '}${reveal(clip(line.text, DIFF_LINE_CHARS) ?? '')}`)].join('\n')).join('\n')
+      return { path: String(f.path), diff: text }
+    } catch { return null }
+  }))
+  const diffs: Array<{ path: string; diff: string }> = []
+  let chars = 0
+  for (const item of fetched) {
+    if (!item || chars + item.diff.length > INLINE_DIFF_CHARS) continue
+    diffs.push(item)
+    chars += item.diff.length
+  }
+  if (!diffs.length) return null
+  return { diffs, diffsComplete: diffs.length === reviewable.length }
+}
+
 async function readFileDiff(ctx: V2CallContext, l: Loaded, args: Record<string, unknown>) {
   // `options.path` is what agents reach for next to options.repositoryId; the field is `path`.
   const filePath = str(args.path) ?? str(optionsOf(args).path)
@@ -563,6 +594,11 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
     const changes = await readChanges(ctx, l, args, !fields.has('file_diff'))
     data.changes = changes.data
     if (changes.page && !fields.has('file_diff')) page = changes.page
+    // A small change comes with its diffs: reviewing it no longer takes one call per file.
+    if (!fields.has('file_diff') && !args.cursor) {
+      const diffs = await inlineDiffs(ctx, l, args, (changes.data as { files?: Array<Record<string, any>> }).files ?? [])
+      if (diffs) Object.assign(data.changes as Record<string, unknown>, diffs)
+    }
   }
   if (fields.has('file_diff')) {
     const diff = await readFileDiff(ctx, l, args)
@@ -584,7 +620,7 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
     ...(page ? { page } : {}),
     ...(warnings.length ? { warnings } : {}),
     untrusted: untrusted('/data/title', '/data/specs', '/data/statusDetail', '/data/revisionNote', '/data/review', '/data/packet',
-      '/data/changes/files', '/data/changes/annotations', '/data/file_diff/path', '/data/file_diff/oldPath', '/data/file_diff/hunks', '/data/ci', '/data/local_changes', '/data/merge_preview', '/data/recovery/conflictFiles', '/data/recovery/unresolvedPaths', '/data/recovery/failureReason'),
+      '/data/changes/files', '/data/changes/annotations', '/data/changes/diffs', '/data/file_diff/path', '/data/file_diff/oldPath', '/data/file_diff/hunks', '/data/ci', '/data/local_changes', '/data/merge_preview', '/data/recovery/conflictFiles', '/data/recovery/unresolvedPaths', '/data/recovery/failureReason'),
   })
 }
 
@@ -762,7 +798,7 @@ export const deliveriesTool = defineTool({
     },
     get: {
       tier: 'read', required: ['ref'], handler: getDelivery,
-      doc: 'Review packet summary + state. detail fields: packet, changes (paged files), file_diff (path; paged lines), merge_preview, ci, local_changes, recovery (conflict recovery: canStart, attempt phase). options.repositoryId for one repository.',
+      doc: 'Review packet summary + state. detail fields: packet, changes (paged files; a small change inlines its diffs, diffsComplete), file_diff (path; paged lines), merge_preview, ci, local_changes, recovery (conflict recovery: canStart, attempt phase). options.repositoryId for one repository.',
     },
     decide: {
       tier: (args) => policyOf(args).tier, confirm: (args) => policyOf(args).confirm, required: ['ref', 'decision'],

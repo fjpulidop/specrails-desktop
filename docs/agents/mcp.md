@@ -102,7 +102,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_overview` | yes | 4 |
 | `specrails_inbox` | yes | 8 |
 | `specrails_wait` | yes | 2 |
-| `specrails_projects` |  | 18 |
+| `specrails_projects` |  | 19 |
 | `specrails_specs` | yes | 22 |
 | `specrails_blueprint` |  | 17 |
 | `specrails_rails` |  | 10 |
@@ -165,6 +165,7 @@ Projects and setup: list, select the session default, add or clone, provision, r
 | `provision` | ai-spawn | costly | Quick (offline) setup of every registered provider; options.providers narrows it, options.config writes install-config first (tier forced quick), options.assemble retries the background workspace assembly instead. |
 | `install_status` | read | — |  |
 | `abort_install` | write | — |  |
+| `checkout` | write | — | Requires `options.branch`. Switches the project's checkout to a local branch (options.branch; repository for one repository of several). Same as specrails_integrations(git_checkout). |
 | `repositories` | read | — |  |
 | `repository_add` | write | — | Requires `path`. path, name; options: integrationBranch, workspacePaths[] (inside the repository; null resets). |
 | `repository_update` | write | — | Requires `repository`. path, name; options: integrationBranch (null clears), pushAfterLocalMerge (true: Integrate locally then pushes the integration branch to origin; never forced), workspacePaths[]. |
@@ -184,7 +185,7 @@ Specs: list, get views, search, create (request=AI, draft, verbatim, idea), edit
 | `list` | read | — | Paged backlog (default 25, max 100). filter: status (draft\|todo\|in_progress\|on_review\|done\|cancelled\|active\|all; array or CSV), label (any of), priority, milestone (2 or M2), rail (index or name), since (ISO), epic (ref); query = text; options.sort updated\|priority\|id\|created. view detail adds summary, triage, jira, order. |
 | `get` | read | — | One spec with its decision state. view detail (or fields) adds body and sections: criteria, addenda, timeline (runs, deliveries, edits; cursor/limit page it, options.kinds), handoff (options.format pr\|md\|html), attachments, files (options.repository), spend. options.request reads an async AI result (create request, ai_edit, smash). |
 | `search` | read | — | Requires `query`. Ranked text search over title, summary, body, labels, addenda, comments (≤ 30). With filter it narrows list instead. |
-| `create` | per call | per call | Requires `mode`. mode request: the spec agent writes the spec from the person's request or problem (AI; waits up to options.waitMs, default 45 s); draft: a complete spec you wrote (title, body, options.criteria/labels/priority/intent/summary); verbatim: the body as written (no AI); idea: a draft-status spec to shape later. options.repositoryIds, labels, priority, model, aiEngine, contractRefine. |
+| `create` | per call | per call | Requires `mode`. mode request: the spec agent writes the spec from the person's request or problem (AI; waits up to options.waitMs, default 45 s); draft: a complete spec you wrote (title, body, options.criteria/labels/priority/intent/summary); verbatim: the body as written (no AI); idea: a draft-status spec to shape later (options.conversationId: an Explore chat saved as its draft; options.editTicketId puts that spec back to draft). options.repositoryIds, labels, priority, model, aiEngine, contractRefine. |
 | `update` | write | — | Requires `ref`, `patch`. patch: title, body, status (done marks it done), priority, labels, addLabels, removeLabels, milestone (n or null), assignee, prerequisites, criteria, summary, intent, nonGoals, repositoryIds, metadata, regressionOf (delivery ref), rail (index/name; null removes). Returns an undo call. |
 | `bulk_update` | write | per call | Requires `refs`, `patch`. One operation on up to 200 specs. patch: status, priority, labels, addLabels, removeLabels, assignee, milestone, rail; or {trash: true} (restorable; over 20 specs confirmed), {restore: true}, {mergeInto: ref} (folds bodies into the target, trashes the rest; confirmed), {reorder: true} (execution order = refs order). Returns skipped specs with reasons and an undo call. |
 | `delete` | write | — | Requires `ref`. Moves to trash (restore undoes it). |
@@ -247,7 +248,7 @@ Rails of a project: list, create, rename, configure (specs, mode, loop, engine, 
 
 ### `specrails_runs`
 
-Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, recovery, queue.
+Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, finalize, audit (commands and files the agent touched), recovery, queue.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
@@ -287,7 +288,7 @@ Deliveries waiting for a decision first: review packet, changes, diffs, merge pr
 |---|---|---|---|
 | `list` | read | — | Deliveries, waiting for you first. filter: decision[] (decision or status), spec, since (ISO), pending. |
 | `pr_ci_offer` | write | — | Requires `options.prUrl`. Prepares the "Fix PR CI" card for any open pull request of the project (options.prUrl, the full URL); the person starts it on the card, nothing runs now. A Specrails delivery fixes its own CI with decide(ci_fix). |
-| `get` | read | — | Requires `ref`. Review packet summary + state. detail fields: packet, changes (paged files), file_diff (path; paged lines), merge_preview, ci, local_changes, recovery (conflict recovery: canStart, attempt phase). options.repositoryId for one repository. |
+| `get` | read | — | Requires `ref`. Review packet summary + state. detail fields: packet, changes (paged files; a small change inlines its diffs, diffsComplete), file_diff (path; paged lines), merge_preview, ci, local_changes, recovery (conflict recovery: canStart, attempt phase). options.repositoryId for one repository. |
 | `decide` | per call | per call | Requires `ref`, `decision`. Run a legal decision (state.offers). approve = the repository's Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order. |
 
 ### `specrails_missions`
@@ -407,7 +408,7 @@ AI providers (sign-in, CLI versions), models, runtime providers, agent profiles 
 
 ### `specrails_integrations`
 
-jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* read-only info, webhooks, mobile.
+jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* (info, status, switch branch: git_checkout, initial commit), webhooks, mobile tests.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|

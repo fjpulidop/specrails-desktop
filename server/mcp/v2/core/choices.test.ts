@@ -7,7 +7,7 @@ import { setDesktopSetting } from '../../../desktop-db'
 import { call, createHarness, type Harness } from '../__fixtures__/harness'
 import { V2_TOOLS } from '../tools'
 import { ConfirmationLedger } from './confirm'
-import { carriesMenu, choiceForm, compactChoices, freeTextOf, hasDecision, menuOtherOf, orderChoices, withField, type Choice, type ChoicePoint } from './choices'
+import { askOf, carriesMenu, choiceForm, compactChoices, freeTextOf, hasDecision, menuOtherOf, orderChoices, withField, type Choice, type ChoicePoint } from './choices'
 import { result } from './envelope'
 import { translator } from './lang'
 import { createCatalog, defineTool, registerV2Tool } from './registry'
@@ -190,5 +190,17 @@ describe('choice helpers', () => {
     expect(carriesMenu({ data: { items: [{ id: 'a', state: { offers: [{ id: 'x' }] } }] } })).toBe(true)
     expect(carriesMenu({ data: { items: [{ id: 'a', choices: [] }] } })).toBe(false)
     expect(menuOtherOf('ja', translator('ja'), { state: { offers: [{}] } })).toBe('その他（書いてください）')
+  })
+})
+
+describe('askOf', () => {
+  const t = (key: string) => ({ 'core.choose.other': 'Something else — write it', 'core.choose.recommended': 'recommended' } as Record<string, string>)[key] ?? key
+  it('renders a held decision as a numbered menu, recommended first, something else last', () => {
+    const ask = askOf(t, { hold: { reason: 'The delivery waits for your review.' }, recommended: 'decide.merge_local', offers: [{ id: 'decide.discard', label: 'Discard' }, { id: 'decide.merge_local', label: 'Merge locally' }] })
+    expect(ask).toBe('The delivery waits for your review.\n1. Merge locally (recommended)\n2. Discard\n3. Something else — write it')
+  })
+  it('is nothing when nothing waits on the person', () => {
+    expect(askOf(t, { offers: [{ id: 'a', label: 'A' }] })).toBeUndefined()
+    expect(askOf(t, { hold: { reason: 'r' }, offers: [] })).toBeUndefined()
   })
 })

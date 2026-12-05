@@ -123,6 +123,11 @@ function fieldDocs(tool: V2ToolDef): Array<{ name: string; description: string |
 function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): Row {
   const found = findAction(ctx, target)
   const tools = catalogTools(ctx)
+  // Words instead of a tool.action ("checkout branch"): answer with what they match rather than refuse.
+  if (!found && /\s/.test(target.trim())) {
+    const matches = searchHelp(ctx, target)
+    if (matches.length) return { query: target, matches: matches.slice(0, 8) }
+  }
   if (!found) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_tool', { target, tools: tools.map((tool) => tool.name).join(', ') }))
   const { tool, action } = found
   if (!action) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initDesktopDb, setDesktopSetting } from '../../../desktop-db'
-import { interpolate, normalizeLang, resolveLang, t } from './lang'
+import { detectLang, interpolate, normalizeLang, resolveLang, t } from './lang'
 
 describe('language resolution', () => {
   it('normalizes locale tags to the eight app languages', () => {
@@ -51,5 +51,24 @@ describe('the language a client chose', () => {
     expect(resolveLang({ session: { clientName: claude }, db, now: 1_000 + 11 * 60_000 })).toBe('en')
     expect(resolveLang({ explicit: 'fr', session: { clientName: claude }, db, now: 2_000 })).toBe('fr')
     expect(resolveLang({ session: { clientName: claude }, db, now: 3_000 })).toBe('fr')
+  })
+})
+
+describe('the language of the person\'s own words', () => {
+  it('tells the common languages apart and stays out of short or mixed text', () => {
+    expect(detectLang('Añade una función de despedida al módulo de saludos, con su test')).toBe('es')
+    expect(detectLang('Please add a farewell function to the greeting module, with a test for it')).toBe('en')
+    expect(detectLang('Ajoute une fonction pour dire au revoir dans le module, avec un test')).toBe('fr')
+    expect(detectLang('Bitte füge eine Abschiedsfunktion mit einem Test zu dem Modul hinzu, das ist wichtig')).toBe('de')
+    expect(detectLang('挨拶モジュールに別れの関数を追加してください')).toBe('ja')
+    expect(detectLang('merge it')).toBeNull()
+  })
+
+  it('sets the session language when the call names none', () => {
+    const session: { lang?: never } = {}
+    expect(resolveLang({ session, text: 'Quiero que revises la entrega y la fusiones en local si está bien' })).toBe('es')
+    expect(resolveLang({ session })).toBe('es')
+    // An explicit lang still wins.
+    expect(resolveLang({ explicit: 'en', session: {}, text: 'Quiero que revises la entrega y la fusiones' })).toBe('en')
   })
 })
