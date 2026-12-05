@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2064 source/build files. Nearby tests are linked where names
+Includes 2065 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -51,6 +51,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [SidebarResizeGrip.tsx](../../client/src/components/SidebarResizeGrip.tsx)
 - [SplitViewShell.tsx](../../client/src/components/SplitViewShell.tsx) · [test](../../client/src/components/__tests__/SplitViewShell.test.tsx)
 - [StatusBar.tsx](../../client/src/components/StatusBar.tsx) · [test](../../client/src/components/__tests__/StatusBar.test.tsx)
+- [TerminalPanelStatusToggle.tsx](../../client/src/components/TerminalPanelStatusToggle.tsx) · [test](../../client/src/components/__tests__/TerminalPanelStatusToggle.test.tsx)
 - [TitleBar.tsx](../../client/src/components/TitleBar.tsx) · [test](../../client/src/components/__tests__/TitleBar.test.tsx)
 - [WelcomeScreen.tsx](../../client/src/components/WelcomeScreen.tsx) · [test](../../client/src/components/__tests__/WelcomeScreen.test.tsx)
 

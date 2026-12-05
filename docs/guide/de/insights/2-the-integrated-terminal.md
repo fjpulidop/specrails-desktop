@@ -4,7 +4,7 @@ Specrails hat ein echtes Terminal direkt eingebaut – das Panel, das vom untere
 
 ## Öffnen und schließen
 
-Am schnellsten geht es über die Tastatur: **Cmd+J** (macOS) bzw. **Ctrl+J** (Windows/Linux) öffnet und schließt das Panel und fokussiert das Terminal in dem Moment, in dem es erscheint, sodass du sofort lostippen kannst. Du kannst auch das Chevron in der Statusleiste verwenden.
+Am schnellsten geht es über die Tastatur: **Cmd+J** (macOS) bzw. **Ctrl+J** (Windows/Linux) öffnet und schließt das Panel und fokussiert das Terminal in dem Moment, in dem es erscheint, sodass du sofort lostippen kannst. Du kannst auch den Panel-Schalter rechts in der Statusleiste verwenden: Er bleibt an derselben Stelle, egal ob das Panel offen oder geschlossen ist, und sein Symbol zeigt den aktuellen Zustand.
 
 Das Panel hat drei Zustände:
 
@@ -12,7 +12,7 @@ Das Panel hat drei Zustände:
 - **Wiederhergestellt** – das normale Panel in geteilter Höhe.
 - **Maximiert** – übernimmt den Arbeitsbereich, wenn du Platz brauchst, um Ausgaben zu lesen.
 
-Das Minimieren des Panels (über das Chevron) beendet **nichts** – deine Shells laufen im Hintergrund weiter. Das Einzige, was eine Sitzung wirklich beendet, ist das Schließen (das Papierkorb-Symbol oder das ✕ pro Tab).
+Das Minimieren des Panels (über den Schalter in der Statusleiste) beendet **nichts** – deine Shells laufen im Hintergrund weiter. Das Einzige, was eine Sitzung wirklich beendet, ist das Schließen (das Papierkorb-Symbol oder das ✕ pro Tab).
 
 ## Mehrere Sitzungen
 

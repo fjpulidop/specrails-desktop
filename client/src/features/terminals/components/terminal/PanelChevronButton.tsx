@@ -3,25 +3,28 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../../lib/utils'
 
 interface PanelChevronButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** Whether the panel is currently open (affects icon orientation). */
+  /** Whether the panel is currently open (selects the open or closed icon). */
   isOpen: boolean
 }
 
 /**
- * Shared chevron button used both in the StatusBar (when panel is hidden) and in
- * the panel's own top bar (when panel is open). Both instances share identical
- * geometry so that toggling the panel does not visually shift the chevron —
- * only the arrow orientation changes.
+ * Bottom terminal panel toggle. The StatusBar renders a single instance in every
+ * panel visibility so the toggle never moves; only a surface without a StatusBar
+ * (a native mission window) renders one in the panel's top bar. The closed and
+ * open states use distinct panel-bottom icons (empty vs filled lower region) so
+ * the state reads at a glance without hover or tooltip.
  */
 export const PanelChevronButton = forwardRef<HTMLButtonElement, PanelChevronButtonProps>(
   function PanelChevronButton({ isOpen, className, ...rest }, ref) {
     const { t } = useTranslation('terminal')
+    const label = isOpen ? t('panelChevron.collapse') : t('panelChevron.expand')
     return (
       <button
         ref={ref}
         type="button"
-        aria-label={isOpen ? t('panelChevron.collapse') : t('panelChevron.expand')}
+        aria-label={label}
         aria-expanded={isOpen}
+        title={label}
         className={cn(
           'panel-chevron',
           'inline-flex items-center justify-center',
@@ -34,28 +37,38 @@ export const PanelChevronButton = forwardRef<HTMLButtonElement, PanelChevronButt
         )}
         {...rest}
       >
-        <svg
-          width="14"
-          height="10"
-          viewBox="0 0 14 10"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {/* Panel frame */}
-          <rect x="1" y="1" width="12" height="8" rx="1.5" />
-          {isOpen ? (
-            // Down-pointing chevron (collapse)
-            <path d="M5 3.5 L7 5.5 L9 3.5" />
-          ) : (
-            // Up-pointing chevron (expand)
-            <path d="M5 6.5 L7 4.5 L9 6.5" />
-          )}
-        </svg>
+        {isOpen ? <PanelOpenIcon /> : <PanelClosedIcon />}
       </button>
     )
   },
 )
+
+const ICON_PROPS = {
+  className: 'h-4 w-4',
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.25,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+} as const
+
+function PanelClosedIcon() {
+  return (
+    <svg data-icon="panel-closed" {...ICON_PROPS}>
+      <rect x="2" y="2" width="12" height="12" rx="1.5" />
+      <path d="M2 10 H14" />
+      <path d="M6.5 12.75 L8 11.25 L9.5 12.75" />
+    </svg>
+  )
+}
+
+function PanelOpenIcon() {
+  return (
+    <svg data-icon="panel-open" {...ICON_PROPS}>
+      <rect x="2" y="2" width="12" height="12" rx="1.5" />
+      <path d="M2 10 H14 V12.5 A1.5 1.5 0 0 1 12.5 14 H3.5 A1.5 1.5 0 0 1 2 12.5 Z" fill="currentColor" />
+    </svg>
+  )
+}

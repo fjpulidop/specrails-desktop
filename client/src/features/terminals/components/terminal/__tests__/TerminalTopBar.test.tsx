@@ -65,10 +65,20 @@ describe('TerminalTopBar', () => {
     expect(onToggleMaximize).toHaveBeenCalledTimes(1)
   })
 
-  it('fires onCollapse when chevron clicked', () => {
+  // spec: project-terminal-panel/panel-top-bar-has-no-collapse-control-when-a-statusbar-is-present
+  it('fires onCollapse when the panel toggle is clicked', () => {
     const { getByLabelText, onCollapse } = renderBar()
     fireEvent.click(getByLabelText(/collapse terminal panel/i))
     expect(onCollapse).toHaveBeenCalledTimes(1)
+  })
+
+  // spec: project-terminal-panel/panel-top-bar-has-no-collapse-control-when-a-statusbar-is-present
+  it('renders no collapse control without onCollapse while keeping its other controls', () => {
+    const { queryByLabelText, getByLabelText } = renderBar({ onCollapse: undefined })
+    expect(queryByLabelText(/collapse terminal panel/i)).toBeNull()
+    expect(getByLabelText(/maximize panel/i)).toBeDefined()
+    expect(getByLabelText('New terminal')).toBeDefined()
+    expect(getByLabelText(/kill active terminal/i)).toBeDefined()
   })
 
   it('shows Restore button when maximized', () => {
