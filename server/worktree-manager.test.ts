@@ -797,4 +797,19 @@ describe('fresh launch and delivery artifact isolation with real Git', () => {
       expect(result.error).toContain('already committed on the delivery branch')
     })
   })
+
+  it('never stages framework-surface overlay SYMLINKS, even when the caller lost the overlay exclusions', async () => {
+    await repository(async (dir, git) => {
+      await ensurePrNeverStageExcludes(defaultGitRunner, dir)
+      const links = ['.claude/skills/sr-implement', '.claude/commands/specrails', '.codex/skills/sr-review', '.agents/skills/sr-implement', '.kimi-code/skills/sr-implement', '.gemini/commands/specrails']
+      for (const link of links) {
+        fs.mkdirSync(path.dirname(path.join(dir, link)), { recursive: true })
+        fs.symlinkSync(`/outside/framework/${link}`, path.join(dir, link))
+      }
+      fs.writeFileSync(path.join(dir, 'app.ts'), 'updated\n')
+      expect(await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery')).toMatchObject({ committed: true, clean: true })
+      expect(git(['show', '--format=', '--name-only', 'HEAD']).trim()).toBe('app.ts')
+      for (const link of links) expect(fs.lstatSync(path.join(dir, link)).isSymbolicLink()).toBe(true)
+    })
+  })
 })

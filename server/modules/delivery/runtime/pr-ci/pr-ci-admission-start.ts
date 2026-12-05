@@ -18,7 +18,7 @@ export interface PrCiStartDeps {
   withRepositoryLock<T>(repoDir: string, fn: () => Promise<T>): Promise<T>
   newRunId(): string
   /** Mount an isolated worktree on the PR head; throws when it cannot be proven to be exactly `headSha`. */
-  prepareWorktree(admission: PrCiAdmissionRow, headSha: string, runId: string): Promise<{ worktreePath: string }>
+  prepareWorktree(admission: PrCiAdmissionRow, headSha: string, runId: string): Promise<{ worktreePath: string; overlayExcludes?: string[] }>
   /** Start the canonical `factory:pr-ci` run in that worktree; it settles the admission itself. */
   launch(admission: PrCiAdmissionRow, worktreePath: string, runId: string): void
   /** Re-project the card after every state change. */
@@ -64,8 +64,8 @@ export async function startPrCiAdmission(deps: PrCiStartDeps, admissionId: strin
       return refuse(409, 'pr_ci_already_running', 'A CI repair is already running for this pull request.', getPrCiAdmission(deps.db, deps.project.id, admission.id)?.run_id ?? undefined)
     }
     try {
-      const { worktreePath } = await deps.prepareWorktree(admission, headSha, runId)
-      setPrCiAdmissionWorktree(deps.db, admission.id, worktreePath)
+      const { worktreePath, overlayExcludes } = await deps.prepareWorktree(admission, headSha, runId)
+      setPrCiAdmissionWorktree(deps.db, admission.id, worktreePath, overlayExcludes ?? [])
       const started = getPrCiAdmission(deps.db, deps.project.id, admission.id)!
       deps.announce(started)
       deps.launch(started, worktreePath, runId)

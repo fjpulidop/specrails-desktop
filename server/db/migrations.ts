@@ -2374,6 +2374,14 @@ const MIGRATIONS: Migration[] = [
     `)
   },
 
+  // Migration 106: pr_ci_admissions.overlay_excludes — the worktree-relative paths the overlay
+  // linked into a mission-origin PR CI worktree (JSON array). Its push must leave them out, as a
+  // delivery-backed run does with its settlement snapshot's `overlayExcludes`.
+  (db) => {
+    const cols = new Set((db.prepare('PRAGMA table_info(pr_ci_admissions)').all() as Array<{ name: string }>).map((c) => c.name))
+    if (!cols.has('overlay_excludes')) db.exec('ALTER TABLE pr_ci_admissions ADD COLUMN overlay_excludes TEXT')
+  },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {

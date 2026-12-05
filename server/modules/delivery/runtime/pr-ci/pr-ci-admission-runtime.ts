@@ -71,7 +71,7 @@ export function createPrCiAdmissionRuntime(c: ProjectContext): PrCiAdmissionRunt
     },
   }
 
-  const prepareWorktree = async (admission: PrCiAdmissionRow, headSha: string, runId: string): Promise<{ worktreePath: string }> => {
+  const prepareWorktree = async (admission: PrCiAdmissionRow, headSha: string, runId: string): Promise<{ worktreePath: string; overlayExcludes: string[] }> => {
     const target = isolatedRepositoryTarget(c.project, admission.repository_id)
     const fetched = await defaultGitRunner.run(['fetch', '--no-tags', 'origin', `+refs/heads/${admission.head_branch}:refs/remotes/origin/${admission.head_branch}`], admission.repository_path)
     if (fetched.code !== 0) throw new Error(`Could not fetch ${admission.head_branch} from origin: ${fetched.stderr.trim() || `exit ${fetched.code}`}`)
@@ -92,7 +92,7 @@ export function createPrCiAdmissionRuntime(c: ProjectContext): PrCiAdmissionRunt
       copyEnvFiles: getProjectSettings(c.db).worktreeEnvFiles,
       onDegraded: warnings => console.warn(`[pr-ci] worktree for ${admission.id} degraded: ${warnings.join('; ')}`),
     })
-    return { worktreePath: prepared.worktreePath }
+    return { worktreePath: prepared.worktreePath, overlayExcludes: prepared.overlayExcludes }
   }
 
   const launchFor = (capabilities: Record<string, number> | undefined) => (admission: PrCiAdmissionRow, worktreePath: string, runId: string): void => {

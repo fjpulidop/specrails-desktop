@@ -28,6 +28,8 @@ export interface PrCiAdmissionRow {
   pushes: number | null
   rounds: number | null
   worktree_path: string | null
+  /** JSON array of worktree-relative overlay paths that must never be committed (migration 106). */
+  overlay_excludes?: string | null
   created_at: string
   updated_at: string
 }
@@ -92,13 +94,26 @@ export function claimPrCiAdmission(db: DbInstance, projectId: string, id: string
   return result.changes === 1
 }
 
-export function setPrCiAdmissionWorktree(db: DbInstance, id: string, worktreePath: string): void {
-  db.prepare('UPDATE pr_ci_admissions SET worktree_path = ? WHERE id = ?').run(worktreePath, id)
+export function setPrCiAdmissionWorktree(db: DbInstance, id: string, worktreePath: string, overlayExcludes: readonly string[] = []): void {
+  db.prepare('UPDATE pr_ci_admissions SET worktree_path = ?, overlay_excludes = ? WHERE id = ?').run(worktreePath, JSON.stringify(overlayExcludes), id)
+}
+
+/** The admission's overlay paths; anything malformed (absolute, `..`, non-string) is dropped. */
+export function prCiAdmissionOverlayExcludes(admission: Pick<PrCiAdmissionRow, 'overlay_excludes'>): string[] {
+  if (!admission.overlay_excludes) return []
+  try {
+    const parsed = JSON.parse(admission.overlay_excludes) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((value): value is string => typeof value === 'string' && value.length > 0
+      && !value.includes('\0') && !value.startsWith('/') && !value.split(/[\\/]/).includes('..'))
+  } catch {
+    return []
+  }
 }
 
 /** Return a failed claim to `offered`, keeping the stated reason for the card. */
 export function releasePrCiAdmission(db: DbInstance, id: string, reason: string, now: () => number = Date.now): void {
-  db.prepare("UPDATE pr_ci_admissions SET state = 'offered', run_id = NULL, worktree_path = NULL, reason = ?, updated_at = ? WHERE id = ? AND state = 'started'")
+  db.prepare("UPDATE pr_ci_admissions SET state = 'offered', run_id = NULL, worktree_path = NULL, overlay_excludes = NULL, reason = ?, updated_at = ? WHERE id = ? AND state = 'started'")
     .run(reason.slice(0, 1200), new Date(now()).toISOString(), id)
 }
 

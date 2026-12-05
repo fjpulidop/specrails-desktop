@@ -3,7 +3,7 @@ import type { DbInstance } from '../../../../db'
 import { getPrDelivery } from '../rail-pr-store'
 import type { IsolatedSettlementSnapshot } from '../isolated-settlement-store'
 import type { PrCiTarget } from './pr-ci-handlers'
-import { getPrCiAdmissionByRun } from './pr-ci-admission'
+import { getPrCiAdmissionByRun, prCiAdmissionOverlayExcludes } from './pr-ci-admission'
 import { PR_CI_LOOP_ID } from '../../../loops/runtime/loop-pr-ci-recipe'
 
 /** The built-in loop that watches and fixes a PR's CI (`factory:pr-ci`): one id, owned by its recipe. */
@@ -60,6 +60,7 @@ function admissionTargets(db: DbInstance, projectId: string, runId: string): PrC
     baseBranch: admission.base_branch,
     worktreePath: admission.worktree_path,
     repoDir: admission.repository_path,
-    overlayExcludes: [],
+    // The overlay links Specrails' own skills/commands into the worktree; they never reach the PR.
+    overlayExcludes: prCiAdmissionOverlayExcludes(admission),
   }]
 }
