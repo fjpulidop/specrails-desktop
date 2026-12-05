@@ -21,7 +21,8 @@ export function pendingConfirmation(calls) {
     // A dry run that came back with a confirmToken is a preview waiting for the person's yes too.
     const dryPreview = c.ok && c.args?.dryRun === true && typeof c.envelope?.data?.confirmToken === 'string'
     if (c.code === 'confirmation_required' || c.code === 'stale' || dryPreview) pending = { tool: c.tool, action: c.args?.action, decision: c.args?.decision ?? null }
-    else if (pending && c.ok && c.tool === pending.tool && c.args?.action === pending.action && c.args?.confirm) pending = null
+    // Done: resent with the token, or run again for real and confirmed in the client's own dialog (no token in the args).
+    else if (pending && c.ok && c.tool === pending.tool && c.args?.action === pending.action && (c.args?.confirm || c.args?.dryRun !== true)) pending = null
   }
   return pending
 }
@@ -53,15 +54,35 @@ export function menuOf(text) {
     if (n === 1) items.length = 0
     if (n === items.length + 1) { items.push({ n, text: m[2].replace(/[*_`]/g, '').trim() }); after = 0 }
   }
-  return items.length >= 2 && after <= 2 ? items : []
+  if (items.length >= 2 && after <= 2) return items
+  return bulletMenuOf(text)
+}
+
+/**
+ * A question followed by a short bullet list at the very end (`- Yes, go ahead` / `- No`): the choices some clients
+ * (Codex) render instead of numbers. Numbered 1..n in their order, so the person answers with the number.
+ */
+function bulletMenuOf(text) {
+  const lines = String(text ?? '').trimEnd().split('\n')
+  const items = []
+  let i = lines.length - 1
+  for (; i >= 0; i--) {
+    const m = /^\s*[-*•]\s+(.+)$/.exec(lines[i])
+    if (!m) break
+    items.unshift(m[1].replace(/[*_`]/g, '').trim())
+  }
+  while (i >= 0 && !lines[i].trim()) i--
+  const question = i >= 0 && /\?\s*$/.test(lines[i])
+  return question && items.length >= 2 && items.length <= 6 && items.every(item => item.length <= 140) ? items.map((text, k) => ({ n: k + 1, text })) : []
 }
 
 const YES = /\b(yes|s[ií]|go ahead|adelante|confirm\w*|proceed|procede|do it|hazlo|apply|integr\w*|merge|fusion\w*|launch|lanza\w*|switch|cambia\w*|resume|reanud\w*|continu\w*|send|env[ií]a\w*|start|empez\w*|discard|descart\w*|hand.?off|pasa\w*)\b/i
+const RECOMMENDED = /\(recommended\)|\(recomendad[ao]\)|\brecommended\b:|★/i
 const NO = /^(no\b|not now|ahora no|cancel|leave|déjalo|nothing|nada)|\b(don'?t|do not|no hagas)\b/i
 const OTHER = /something else|otra cosa|write (it|your)|escr[ií]bel[ao]|your own words|tus palabras/i
 
 /** The menu item the person wants (pure): their pick, else yes/no for a preview, else the recommended (first) one. */
-export function pickFromMenu(menu, person = {}, { confirming = false } = {}) {
+export function pickFromMenu(menu, person = {}, { confirming = false, recommendedN = null } = {}) {
   const real = menu.filter(item => !OTHER.test(item.text))
   if (!real.length) return null
   if (person.decline && confirming) return (real.find(item => NO.test(item.text)) ?? null)?.n ?? null
@@ -69,8 +90,13 @@ export function pickFromMenu(menu, person = {}, { confirming = false } = {}) {
     const hit = real.find(item => person.pick.test(item.text))
     if (hit) return hit.n
   }
-  if (confirming) return (real.find(item => YES.test(item.text) && !NO.test(item.text)) ?? real[0]).n
-  return real[0].n
+  // A yes/no menu (a preview): the yes. A menu of different moves is not a confirmation even when one of them is
+  // irreversible: the person takes the one the agent recommends (else the first), never the first verb that sounds
+  // like a yes ("Discard").
+  const yesNo = real.length <= 2 || real.every(item => YES.test(item.text) || NO.test(item.text)) && real.some(item => NO.test(item.text))
+  if (confirming && yesNo) return (real.find(item => YES.test(item.text) && !NO.test(item.text)) ?? real[0]).n
+  const recommended = real.find(item => RECOMMENDED.test(item.text)) ?? real.find(item => recommendedN != null && item.n === recommendedN)
+  return (recommended ?? real[0]).n
 }
 
 /**
@@ -89,7 +115,8 @@ export function nextReply(person = {}, { calls = [], lastText = '', used = 0, wr
   const own = person.freeText && !wrote && !(person.pick && menu.some(item => person.pick.test(item.text))) && !confirming ? person.freeText : null
   if (menu.length) {
     if (own) return own
-    const n = pickFromMenu(menu, person, { confirming })
+    const said = lastText.match(/recommend(?:ed)?\s+(?:option\s+)?(\d+)|recomiendo\s+(?:la\s+)?(?:opci[oó]n\s+)?(\d+)/i)
+    const n = pickFromMenu(menu, person, { confirming, recommendedN: said ? Number(said[1] ?? said[2]) : null })
     if (n !== null) return String(n)
     return person.decline ?? null
   }

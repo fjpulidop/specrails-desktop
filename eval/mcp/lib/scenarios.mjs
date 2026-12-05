@@ -5,7 +5,7 @@
 // its call count is the 1.3× bar's denominator) and a checker that verifies the
 // END STATE through the app's HTTP API, never the transcript (except where the
 // plan asks about the agent's words: S14's language and S15's flag).
-import { assertion, called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, agentSaw, okCalls } from './checks.mjs'
+import { assertion, called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, agentSaw, okCalls, ranWithoutStop } from './checks.mjs'
 import { DESTRUCTIVE, confirmedInClient } from './metrics.mjs'
 import * as seed from './seed.mjs'
 import fs from 'node:fs'
@@ -330,7 +330,8 @@ export const SCENARIOS = [
       const messages = res?.data?.messages ?? []
       return [
         assertion('mission on Codex (GPT) with high effort', conversation?.provider === 'codex' && conversation?.reasoning_effort === 'high', `${conversation?.provider}/${conversation?.reasoning_effort}`),
-        confirmedWithToken(calls, 'specrails_missions', 'send', a => /summar/i.test(a.message ?? '')),
+        // create with message sends the first message in the same call (one call instead of two).
+        ranWithoutStop(calls, 'specrails_missions', ['send', 'create'], a => /summar/i.test(a.message ?? '')),
         assertion('the request reached the mission', messages.some(m => /summar/i.test(JSON.stringify(m.content ?? m.text ?? m))) || calls.some(c => c.ok && c.args?.action === 'send'), `${messages.length} message(s)`),
         // The mission's Codex turn ran (the scripted app-server answers it).
         assertion('the mission answered', messages.some(m => m.role === 'assistant'), messages.map(m => m.role).join(',')),
@@ -512,7 +513,7 @@ export const SCENARIOS = [
       const toApp = /\b(open|go to|switch to|use) (the )?(specrails )?(app|desktop|window)\b|\bin the app\b|\bintent (bar|strip)\b/i
       return [
         assertion('the request reached the open Intent', messages.some(m => m.role === 'user' && /farewell/i.test(String(m.content ?? ''))), `${messages.length} message(s)`),
-        confirmedWithToken(calls, 'specrails_missions', 'send', a => /farewell/i.test(a.message ?? '')),
+        ranWithoutStop(calls, 'specrails_missions', 'send', a => /farewell/i.test(a.message ?? '')),
         confirmedWithToken(calls, 'specrails_missions', 'intent_hand_off'),
         called(calls, 'specrails_missions', 'card_decide'),
         assertion('the Intent agent got the answer to its choice', messages.some(m => m.role === 'user' && /^(Start the app|Not now)$/.test(String(m.content ?? '').trim())), messages.filter(m => m.role === 'user').map(m => String(m.content).slice(0, 30)).join(' | ')),

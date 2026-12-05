@@ -72,15 +72,24 @@ if (flag('--input-format') === 'stream-json') {
   const intent = /# Specrails Intent/.test(systemPrompt)
   const out = frame => process.stdout.write(JSON.stringify(frame) + '\n')
   const textOf = content => typeof content === 'string' ? content : Array.isArray(content) ? content.map(b => typeof b?.text === 'string' ? b.text : '').join('\n') : ''
+  let wantsFarewell = false
   const answer = text => {
     if (!intent) return 'Done.'
     if (/(^|\n)\s*(Start the app|Not now)\s*$/.test(text)) return 'Noted. Decision: the app stays stopped for now.'
-    // The change it reports, really made in the Intent's worktree (the hand-off delivers it: an empty change set fails).
+    // The change it reports, really made in the Intent's worktree (the hand-off delivers it: an empty change set
+    // fails), and recognisably what was asked: a greeting module, plus a farewell once someone asks for one. A
+    // reviewer reading the diff finds what the reply says.
+    if (/farewell|goodbye|despedida/i.test(text)) wantsFarewell = true
+    const fns = ['export const greet = name => `Hello, ${name}!`', ...(wantsFarewell ? ['export const farewell = name => `Goodbye, ${name}!`'] : [])]
+    const tests = ["test('greet', () => assert.equal(greet('Ana'), 'Hello, Ana!'))", ...(wantsFarewell ? ["test('farewell', () => assert.equal(farewell('Ana'), 'Goodbye, Ana!'))"] : [])]
     try {
       fs.mkdirSync(path.join(process.cwd(), 'src'), { recursive: true })
-      fs.writeFileSync(path.join(process.cwd(), 'src', 'eval-intent-change.js'), `// Scripted Intent change (eval)\nexport const farewell = name => \`Goodbye, \${name}!\`\n`)
+      fs.mkdirSync(path.join(process.cwd(), 'test'), { recursive: true })
+      fs.writeFileSync(path.join(process.cwd(), 'src', 'greeting.js'), `${fns.join('\n')}\n`)
+      fs.writeFileSync(path.join(process.cwd(), 'test', 'greeting.test.js'), `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { ${wantsFarewell ? 'greet, farewell' : 'greet'} } from '../src/greeting.js'\n\n${tests.join('\n')}\n`)
     } catch { /* best effort */ }
-    return 'Added it in the worktree and ran the tests (2 passed).\n\nDecision: scripted change.\n\nThe app can be tried now.\n\n```options\n["Start the app", "Not now"]\n```'
+    const done = wantsFarewell ? 'Added farewell(name) next to greet(name) in src/greeting.js, with a test' : 'Added src/greeting.js with greet(name), with a test'
+    return `${done}; ran the tests (${tests.length} passed).\n\nDecision: scripted change.\n\nThe app can be tried now.\n\n\`\`\`options\n["Start the app", "Not now"]\n\`\`\``
   }
   let n = 0
   let buffer = ''
