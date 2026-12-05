@@ -98,6 +98,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Agent audit retention (days) | Telemetry ▸ Agent audit | `settings(set, telemetry | retention, {agentAuditRetentionDays})` | rw |
 | Post clarifications to Jira | Rules ▸ Anchoring | `settings(set, general, {jiraPostClarifications})` | rw, **policy** added: on is external |
 | Baseline on touch | Rules ▸ Anchoring | `settings(set, general, {baselineOnTouch})` | rw |
+| Agent instructions (project's own; '' inherits the app-wide ones) | Agent instructions | `settings(set, agent_instructions, {instructions})` (`info`: `effective`, `global`, `file`); v1: `specrails_settings(set, projectId, projectAgentInstructions)` | **added** (a change always confirms; the text is untrusted data) |
 | Project rules (inventory, spec from a rule) | Rules | `settings(get, rules)` | read; running the inventory is an action in the window |
 | Terminal overrides (the 10 terminal fields; null clears one) | Terminal | `settings(set, terminal, project, {…})` (`source`: `project` / `app`) | rw |
 | Recently deleted (restore, purge) | Recently deleted | `specs(trash / restore / purge)` | action |

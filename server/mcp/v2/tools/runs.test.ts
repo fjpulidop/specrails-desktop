@@ -487,6 +487,15 @@ describe('specrails_runs launch', () => {
     expect(approxTokens(JSON.stringify(envelope))).toBeLessThan(600)
   })
 
+  it('runs the loop a target names with its specs, takes a delivery ref as revisionOf, and spans repositories on a loop-only launch', async () => {
+    routes.set(`POST ${P}/rails/launch-specs`, { status: 202, body: { loopRunIds: ['r6'], railIndex: 0 } })
+    await runs({ action: 'launch', target: { loopId: 'custom:review', specIds: [12] }, options: { revisionOf: 'delivery:shop-api/d9', revisionNote: 'tighten' } })
+    expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/launch-specs`, body: { specIds: [12], loopId: 'custom:review', mode: 'loop', revisionOfDeliveryId: 'd9', revisionNote: 'tighten' } })
+    routes.set(`POST ${P}/loop-runs`, { status: 202, body: { loopRunId: 'r7' } })
+    await runs({ action: 'launch', target: { loopId: 'custom:audit' }, options: { repositoryIds: ['primary-p1', 'r-web'] } })
+    expect(posts().at(-1)).toMatchObject({ path: `${P}/loop-runs`, body: { loopId: 'custom:audit', repositoryIds: ['primary-p1', 'r-web'] } })
+  })
+
   it('confirms a parallel launch (several runs) with forecast, preflight and capacity in the preview', async () => {
     routes.set('GET /capacity', { body: { enabled: true, running: [{}, {}], queued: [{}] } })
     let n = 0

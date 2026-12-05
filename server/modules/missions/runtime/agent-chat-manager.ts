@@ -26,8 +26,10 @@ import { finaliseInvocationResult, finaliseNormalisedResult } from '../../accoun
 import { recordAgentInvocation, type AgentInvocationStatus, type AgentInvocationSurface } from '../../../desktop-db'
 import { isMissionFailureTurnEnabled } from '../../../feature-flags'
 import type { RunFailureRow } from '../../../types'
-import { ensureAgentConversationCwd, ensureAgentCwd } from './agent-cwd-manager'
-import { appLanguageNote, buildOperatorSystemPrompt, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
+import { ensureAgentConversationCwd, ensureAgentCwd, ensureAgentProjectCwd } from './agent-cwd-manager'
+import { resolveAgentInstructions } from '../../agent-instructions'
+import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
+import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
@@ -64,7 +66,7 @@ import { readClaudeTranscriptTail } from './claude-transcript-reader'
 import { classifyProviderLimit } from '../../../provider-limit'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, quotaView, reportProviderRefusal, scheduleLimitResume } from '../../provider-quota/runtime/quota-reports'
-import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, setDesktopSetting } from '../../../desktop-db'
+import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, getProject, setDesktopSetting } from '../../../desktop-db'
 import type { PrDecisionCardEnvelope } from '../../../types'
 import { generateAutoTitle } from '../../conversations/runtime/explore-draft-title'
 import {
@@ -587,6 +589,12 @@ export class AgentChatManager {
     return projectAgentSourceEnv(db, providerEnvAllowlist(adapter))
   }
 
+  /** The pinned project's effective agent instructions: its own file, else the app-wide setting. */
+  private _agentInstructions(projectId: string | null | undefined): ReturnType<typeof resolveAgentInstructions> {
+    const slug = projectId ? (this._registry?.getProjectRow?.(projectId) ?? getProject(this._db, projectId))?.slug : null
+    return resolveAgentInstructions(readProjectAgentInstructions(slug), getMissionAgentInstructions(this._db))
+  }
+
   private _pluginMcpServers(providerId: string, projectId: string | null): AgentMcpServerSpec[] {
     const project = projectId ? this._registry?.getProjectRow?.(projectId) : null
     if (!project) return []
@@ -959,13 +967,13 @@ export class AgentChatManager {
     const flowNote = flowTurn
       // The plan reminder rides every Intent turn: in the persona alone, agents skipped it for short changes.
       ? ` | Intent: ${flowTurn.worktrees?.length
-        ? `worktrees=${flowTurn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${flowTurn.branch ? ` branch=${flowTurn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${flowTurn.launchOrder ?? 'not set'} (set it with specrails_missions intent_launch_order)`
-        : `worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it)`} | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_missions plan)`
+        ? `worktrees=${flowTurn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${flowTurn.branch ? ` branch=${flowTurn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${flowTurn.launchOrder ?? 'not set'} (set it with specrails_missions intent_launch_order, options.dependsOn)`
+        : `worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it)`} | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_mission plan)`
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
-    // Outside Intent the plan comes from specrails_missions plan: agents marked the first step and then all at once.
-    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_missions plan before the first one, then work one step at a time: never batch tool calls of different steps in one message; mark each step in_progress before its calls and completed right after; mark the last step completed before your final reply'
+    // Outside Intent the plan comes from specrails_mission plan: agents marked the first step and then all at once.
+    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one, then work one step at a time: never batch tool calls of different steps in one message; mark each step in_progress before its calls and completed right after; mark the last step completed before your final reply'
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
@@ -993,24 +1001,29 @@ export class AgentChatManager {
     const openPlan = missionPlanNote(conversationId)
     const planBlock = openPlan ? `${openPlan}\n\n` : ''
     const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${planBlock}${userWithAttachments}`
-    // The person's instructions (Settings) ride after the core; read per turn so an edit applies next turn.
-    const operatorPrompt = buildOperatorSystemPrompt(getMissionAgentInstructions(this._db))
-    const basePrompt = flowTurn ? flowTurn.systemPrompt : operatorPrompt
+    // The person's instructions ride after the core (mission) and after the Intent persona; read per
+    // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
+    const instructions = this._agentInstructions(conversation.pinned_project_id)
+    const instructionsSource = instructions.source === 'project' ? 'project' : 'app'
+    const preferences = instructionsBlock(instructions.text, instructionsSource)
+    const operatorCore = buildOperatorSystemPrompt()
+    const operatorPrompt = operatorCore + preferences
+    const basePrompt = flowTurn ? flowTurn.systemPrompt + preferences : operatorPrompt
+    const fileBasedMission = !flowTurn && providerLoadsOperatorCore(adapter.id)
     const systemPrompt = hasAttachments
       ? `${basePrompt}\n\n${USER_ATTACHMENT_SYSTEM_NOTE}`
       : basePrompt
-    const effectivePrompt = (useResume: boolean): string => {
+    const effectivePrompt = (useResume: boolean, coreSession: boolean): string => {
       // An Intent session receives the conversation history once (its own Core
       // session journals the rest); a mission turn includes it when fresh.
       const withHistory = flowTurn ? !this._briefedFlowSessions.has(flowTurn.coreSessionId) : !useResume
       const freshPrompt = withHistory && historyBlock ? `${contextPrefix}\n\n${historyBlock}\n\n${prompt}` : prompt
-      if (adapter.capabilities.systemPromptArg) return freshPrompt
+      if ((coreSession && flowTurn) || adapter.capabilities.systemPromptArg) return freshPrompt
       // Codex, Gemini and Kimi read the operator core from their cwd
       // instructions file once per session; repeating it in every turn would
       // pile up in a resumed session's history. Only the attachment note rides
-      // the turn. Intent turns carry their own prompt, and local engines read
-      // no file, so those keep the folded prompt.
-      if (!flowTurn && providerLoadsOperatorCore(adapter.id)) {
+      // a file-reading mission's user turn. Local engines keep the folded prompt.
+      if (fileBasedMission) {
         return hasAttachments ? `${USER_ATTACHMENT_SYSTEM_NOTE}\n\n---\n\n${freshPrompt}` : freshPrompt
       }
       return `${systemPrompt}\n\n---\n\n${freshPrompt}`
@@ -1036,11 +1049,9 @@ export class AgentChatManager {
       const needsConversationMcpCwd =
         !!projectMcpPath &&
         path.dirname(projectMcpPath) !== '.'
-      const cwd = flowTurn
-        ? flowTurn.cwd
-        : needsConversationMcpCwd
-          ? ensureAgentConversationCwd(conversationId, operatorPrompt)
-          : ensureAgentCwd(operatorPrompt)
+      const operatorProjectId = adapter.id === 'codex' && instructions.source === 'project'
+        ? conversation.pinned_project_id
+        : null
       const timestamp = (): string => new Date().toISOString()
 
       interface TurnOutcome {
@@ -1065,6 +1076,7 @@ export class AgentChatManager {
         errorCode?: string
       }
 
+      let cwd: string
       let missionCoreTurn = false
       const invoke = async (useResume: boolean): Promise<TurnOutcome> => {
         // A stale-session retry is another process: its capability and bearer
@@ -1083,6 +1095,15 @@ export class AgentChatManager {
           ? await this._coreSessions.prepareTurn(conversation, adapter, { capability: agentCapability, external, plugins, flow: flowTurn })
           : null
         if (coreContext && !flowTurn) missionCoreTurn = true
+        // Core only needs the static operator rules in its native cwd files.
+        // Its updated system prompt places the same rules above the preferences.
+        const cwdPrompt = coreContext && fileBasedMission ? operatorCore : operatorPrompt
+        cwd = flowTurn ? flowTurn.cwd
+          : needsConversationMcpCwd ? ensureAgentConversationCwd(conversationId, cwdPrompt)
+            : operatorProjectId ? ensureAgentProjectCwd(operatorProjectId, cwdPrompt)
+              : ensureAgentCwd(cwdPrompt)
+        if (coreContext && !flowTurn && adapter.id === 'codex' && conversation.pinned_project_id) coreContext.operatorProjectId = operatorProjectId
+
         const reservedMcp = ['specrails', ...external.map((server) => server.name), ...plugins.map((server) => server.name)]
         // In-turn policy hook (agent-policy): Claude reads it from the app-owned
         // cwd's local settings at process start, next to the connector deny-list.
@@ -1123,8 +1144,10 @@ export class AgentChatManager {
 
         const buildOpts = {
           // A new mission session generation is seeded with the conversation history.
-          prompt: effectivePrompt(useResume && !coreContext?.freshSession),
-          systemPrompt: adapter.capabilities.systemPromptArg ? systemPrompt : undefined,
+          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext)),
+          systemPrompt: coreContext && fileBasedMission
+            ? (preferences ? operatorPrompt : '')
+            : (coreContext && flowTurn) || adapter.capabilities.systemPromptArg ? systemPrompt : undefined,
           model,
           sessionId: useResume && !flowTurn ? conversation.session_id ?? undefined : undefined,
           extraArgs: mcpArgs,
@@ -1593,16 +1616,16 @@ export class AgentChatManager {
         }
       }
 
-      // The mission's Core session is closed or was opened by another provider
-      // (e.g. a switch before this process knew the session's driver): continue
-      // in a new generation, seeded with the history, once. Nothing ran.
+      // A closed Core mission or a change to its fixed driver or cwd requires
+      // a new generation seeded with the history. No input has run yet.
       if (
         !flowTurn && missionCoreTurn && this._coreSessions &&
         !r.spawnFailed && !r.fullText && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
-        isClosedFlowSessionError(r.error, r.errorCode)
+        (r.errorCode === 'session_cwd_mismatch' || isClosedFlowSessionError(r.error, r.errorCode))
       ) {
-        const renewed = await this._coreSessions.renewMissionSession(conversation, adapter.id, r.errorCode === 'session_driver_mismatch' ? 'driver_mismatch' : 'session_closed')
+        const renewed = await this._coreSessions.renewMissionSession(conversation, adapter.id, r.errorCode === 'session_cwd_mismatch' ? 'operator_cwd_changed'
+          : r.errorCode === 'session_driver_mismatch' ? 'driver_mismatch' : 'session_closed')
         console.log(`[agent-chat] mission Core session unusable (${r.errorCode ?? r.error}) — retrying in ${renewed} conv=${conversationId}`)
         persistSession(null)
         r = await invoke(false)

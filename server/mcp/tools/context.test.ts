@@ -90,7 +90,7 @@ describe('live project context', () => {
     const result = await tool.handler(unavailable, { sections: ['overview', 'runs'] }) as any
     expect(result.sections.overview.data).toMatchObject({ id: 'p1', available: false })
     expect(result.sections.runs.jobs.status).toBe('unavailable')
-    await expect(tool.handler(ctx, { projectId: 'missing' })).rejects.toThrow('Unknown projectId')
+    await expect(tool.handler(ctx, { projectId: 'missing' })).rejects.toThrow('Unknown project "missing"')
     await expect(tool.handler({ ...ctx, requestProjectId: null }, {})).rejects.toThrow('No project selected')
   })
 })

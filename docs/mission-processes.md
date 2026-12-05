@@ -1,10 +1,10 @@
 # Aplicaciones y procesos de las misiones
 
-El agente arranca aplicaciones, servidores de desarrollo y watchers mediante `specrails_jobs(background_start)`. El proceso queda ligado a la misión, al proyecto y al repositorio elegido, y aparece como una pastilla sobre el compositor. En proyectos con varios repositorios, el agente indica `repositoryId` para arrancar cada aplicación en la carpeta correcta.
+El agente arranca aplicaciones, servidores de desarrollo y watchers mediante `specrails_system(background, op:"start")`, con el comando que la persona aprobó (`options.command`, `options.confirmed: true`). El proceso queda ligado a la misión, al proyecto y al repositorio elegido, y aparece como una pastilla sobre el compositor. En proyectos con varios repositorios, el agente indica `options.repositoryId` para arrancar cada aplicación en la carpeta correcta.
 
 El comando debe mantener el servidor en primer plano, por ejemplo `npm run dev`. No necesita `nohup` ni un `&` final: Specrails ya se encarga de ejecutarlo en segundo plano y conservar su control.
 
-Antes de lanzar otra copia, el agente consulta `background_list`. El arranque devuelve `pid` y `processId`: este último identifica la ejecución aunque el sistema operativo reutilice el PID más adelante. Aceptar un comando no demuestra que la aplicación esté lista; consultar sus logs para identificar la URL o un error de arranque forma parte de la petición de lanzamiento y no necesita otra confirmación para leerlos.
+Antes de lanzar otra copia, el agente consulta `specrails_system(background)` (`op: "list"`), que solo muestra los procesos de su propia conversación. El arranque devuelve `pid` y `processId`: este último identifica la ejecución aunque el sistema operativo reutilice el PID más adelante. Aceptar un comando no demuestra que la aplicación esté lista; consultar sus logs para identificar la URL o un error de arranque forma parte de la petición de lanzamiento y no necesita otra confirmación para leerlos.
 
 ## Detener una aplicación
 

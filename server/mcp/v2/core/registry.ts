@@ -290,6 +290,8 @@ export interface RegisterOptions {
   legacyEquivalent?: (tool: string, action: string) => string | null
   /** Resolves `ctx.v2.dispatch` (registerV2Surface: every registered v2 callback). */
   dispatch?: (call: { tool: string; args: Record<string, unknown> }, extra?: V2HandlerExtra) => Promise<CallToolResult>
+  /** Overrides `def.alwaysLoad` (an in-app session loads its tools up front). */
+  alwaysLoad?: boolean
 }
 
 const actionOf = (args: Record<string, unknown>) => typeof args.action === 'string' ? args.action : ''
@@ -584,7 +586,7 @@ export function registerV2Tool(server: McpServer, ctx: McpToolContext, def: V2To
     inputSchema: wireInput(def, hidden, options.legacy?.shape),
     outputSchema: V2_OUTPUT_SCHEMA,
     annotations: annotationsFor(def),
-    ...(def.alwaysLoad ? { _meta: { [ALWAYS_LOAD_META_KEY]: true } } : {}),
+    ...((options.alwaysLoad ?? def.alwaysLoad) ? { _meta: { [ALWAYS_LOAD_META_KEY]: true } } : {}),
   }, callback)
   return callback
 }

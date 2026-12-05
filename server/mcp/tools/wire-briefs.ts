@@ -70,11 +70,9 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     fields: { runId: 'question/answer/resume: the item\'s subjectId', sourceId: 'retry: delivery id or run:<id> from the item' },
   },
   specrails_missions: {
-    description: 'Agent missions. Actions: list, active, get, send / ask (ai-spawn; ask: no writes), abort (destructive), plan (in-app), intent_add_repository / intent_launch_order (in-app Intent). Never changes permissions, provider or pin.',
+    description: 'Agent missions. Actions: list, active, get, send / ask (ai-spawn; ask: no writes), abort (destructive), intent_add_repository / intent_launch_order (in-app Intent). Never changes permissions, provider or pin.',
     fields: {
       limit: 'list (default 20); get: messages (default 10)',
-      steps: 'plan: steps with status',
-      title: 'plan: name',
       repositoryId: 'intent_add_repository',
       dependsOn: 'intent_launch_order: repo → repos merged 1st',
       deliveryMode: 'send while a turn runs: queue (default) or steer',
@@ -83,8 +81,10 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_mission: {
-    description: 'First-party mission only. acknowledge_updates(revision): after reading mission_user_updates, alone, before other tools. acknowledge_inputs(inputIds): read receipt for native messages with queueId. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: only when Specrails launches this mission\'s sub-agents. Never changes permissions, provider or pin.',
+    description: 'First-party mission only. plan(title, steps): your plan, every step each time. acknowledge_updates(revision): after reading mission_user_updates, alone, before other tools. acknowledge_inputs(inputIds): read receipt for native messages with queueId. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: only when Specrails launches this mission\'s sub-agents.',
     fields: {
+      steps: 'plan: every step with status',
+      title: 'plan: name',
       contextTurns: 'subagent_start: recent turns to hand over',
       subagentIds: 'subagent_wait/stop: these sub-agents (default all)',
       timeoutSeconds: 'subagent_wait: default 60, max 300',
@@ -93,15 +93,17 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_settings: {
-    description: 'App-level settings. Actions: get, set (write), runtime_providers.list, runtime_providers.test (probe a baseUrl), runtime_providers.save (write — replace connections). Budgets here are APP-WIDE; per-project caps: specrails_analytics(budget_set). MCP tiers and sub-agent settings are read-only.',
+    description: 'App settings. Actions: get, set (write), runtime_providers.list, runtime_providers.test (probe baseUrl), runtime_providers.save (write: replace all). Budgets APP-WIDE (project caps: specrails_analytics). MCP tiers, sub-agents: read-only.',
     fields: {
+      projectAgentInstructions: "needs projectId; '' inherits app-wide",
       baseUrl: 'runtime_providers.test: OpenAI-compatible base URL',
-      apiKeyEnv: 'runtime_providers.test: env var NAME of the key, never the key',
-      providers: 'runtime_providers.save: the FULL connections list',
+      apiKeyEnv: 'runtime_providers.test: key env var NAME, not the key',
+      providers: 'runtime_providers.save: FULL connections list',
       dailyBudgetUsd: 'App-wide daily cap; null clears',
-      weeklyBudgetUsd: 'App-wide weekly cap (week starts Monday); null clears',
+      weeklyBudgetUsd: 'App-wide weekly cap (from Monday); null clears',
       monthlyBudgetUsd: 'App-wide monthly cap; null clears',
-      runCapUsd: 'App-wide default per-run soft cap; null clears',
+      runCapUsd: 'App-wide per-run soft cap; null clears',
+      summaryLanguage: 'Code Explorer summary language',
       summaryMonthlyBudgetUsd: 'Code Explorer monthly summary budget (default 5)',
     },
   },

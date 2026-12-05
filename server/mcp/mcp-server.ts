@@ -16,7 +16,7 @@ import { registerPrompts } from './prompts'
 import { registerV2Prompts } from './v2/prompts'
 import { registerV2GuideResources } from './v2/guide'
 import { verifyAgentCapability, onAgentCapabilityRevoked } from './agent-capability'
-import { isMcpV2Enabled, registerV2Surface, V2_INSTRUCTIONS, v2Catalog } from './v2'
+import { isMcpV2Enabled, registerV2Surface, V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS, v2Catalog } from './v2'
 import { textModeFor } from './v2/core/envelope'
 import { confirmationKey, elicitsForms } from './v2/core/confirm'
 
@@ -142,19 +142,17 @@ export class McpServerManager {
 
   /**
    * Build a fresh McpServer with the full tool, resource and prompt catalog
-   * registered. An external session with `mcp_v2` on (the default) gets the v2
-   * catalog, the v1 tools as hidden aliases and the server instructions; with
-   * it off, exactly the v1 catalog. An in-app (first-party) turn always gets the
-   * v1 catalog, loaded up front: the mission and Intent prompts, the operator
-   * guide topics and the permission ladder name v1 tools (`specrails_guide`,
-   * `specrails_background`, `specrails_git`, …), and a client only calls tools
-   * it was listed.
+   * registered. Every in-app (first-party) turn gets the v2 catalog, loaded up
+   * front, plus the first-party `specrails_mission`, with the in-app protocol
+   * instructions. An external session gets the v2 catalog while `mcp_v2` is on
+   * (the default), or exactly the v1 catalog with it off (the escape hatch for
+   * external clients). Either way the v1 tools stay callable as hidden aliases.
    */
   private buildServer(options: { inApp?: boolean; protocolVersion?: string } = {}): { server: McpServer; dispose: () => void } {
-    const v2 = options.inApp !== true && isMcpV2Enabled(this._ctx.desktopDb)
+    const v2 = options.inApp === true || isMcpV2Enabled(this._ctx.desktopDb)
     const server = new McpServer(
       { name: 'specrails-desktop', version: this._version },
-      { capabilities: { logging: {}, tools: {}, resources: { subscribe: true, listChanged: true }, prompts: {} }, ...(v2 ? { instructions: V2_INSTRUCTIONS } : {}) },
+      { capabilities: { logging: {}, tools: {}, resources: { subscribe: true, listChanged: true }, prompts: {} }, ...(v2 ? { instructions: options.inApp === true ? V2_IN_APP_INSTRUCTIONS : V2_INSTRUCTIONS } : {}) },
     )
     // Confirmations bind to the client, not to this connection (see `confirmationKey`); in-app turns keep a per-connection key.
     const connectionKey = randomUUID()
@@ -179,9 +177,8 @@ export class McpServerManager {
     if (v2) {
       disposeV2 = registerV2Surface(server, context, specs, { inApp: options.inApp === true, textMode: textModeFor(options.protocolVersion), resources: subscriptions }).dispose
     } else {
-      for (const spec of specs) {
-        registerTieredTool(server, context, spec, { alwaysLoad: options.inApp === true })
-      }
+      // External client with mcp_v2 off: exactly the v1 catalog, left to its own tool search.
+      for (const spec of specs) registerTieredTool(server, context, spec)
     }
     registerResources(server, context, specs)
     if (v2) {

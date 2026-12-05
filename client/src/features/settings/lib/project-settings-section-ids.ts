@@ -5,6 +5,6 @@
  * pins the two lists together.
  */
 export const PROJECT_SETTINGS_SECTION_IDS = [
-  'general', 'agentRuntime', 'subagents', 'branch', 'environment',
+  'general', 'agentInstructions', 'agentRuntime', 'subagents', 'branch', 'environment',
   'budget', 'telemetry', 'rules', 'terminal', 'recentlyDeleted',
 ] as const

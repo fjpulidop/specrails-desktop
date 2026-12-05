@@ -36,6 +36,7 @@
   "summary.background": "実行中のバックグラウンドプロセス {{running}} 個（{{count}} 個を表示）。",
   "summary.background_logs": "{{pid}} のログ {{lines}} 行（{{status}}）。",
   "summary.background_kill": "{{pid}} の停止を要求しました（{{status}}）。",
+  "summary.background_start": "{{pid}} を開始しました: {{command}}。",
   "summary.terminals": "ターミナル {{count}} 個。",
   "summary.terminal_read": "ターミナル {{name}} の {{lines}} 行。",
   "summary.terminal_run": "ターミナル {{name}} にコマンドを送りました。op: read で読み込んでください。",

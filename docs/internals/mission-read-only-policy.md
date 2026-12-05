@@ -124,10 +124,10 @@ read-only mission turn again.
 ## Operator features that need no native write tool
 
 Everything the operator manual asks for already goes through MCP on the server
-side. That includes code reads (`specrails_code`), git and gh diagnostics
-(`specrails_git`), background applications and their logs
-(`specrails_jobs background_*`), rails, specs, recovery patches
-(`specrails_recovery`) and support. The manual no longer promises a raw shell.
+side. That includes code reads (`specrails_integrations(code_*)`), git and gh
+diagnostics (`specrails_integrations(git_*)`), background applications and their
+logs (`specrails_system(background)`), rails, specs, recovery patches
+(`specrails_runs(recovery_*)`) and support (`specrails_system`). The manual no longer promises a raw shell.
 It says that a shell, if one exists, is only for read-only git/gh diagnostics.
 
 ## Verification

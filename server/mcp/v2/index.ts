@@ -8,7 +8,7 @@ import { registerWaitNotifications } from './tools/wait'
 import { hideTools, registerLegacyTools } from './legacy'
 
 export { isMcpV2Enabled, MCP_V2_KEY } from './flag'
-export { V2_INSTRUCTIONS } from './instructions'
+export { V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS } from './instructions'
 
 let catalog: V2Catalog | null = null
 
@@ -17,6 +17,15 @@ export function v2Catalog(): V2Catalog {
   catalog ??= createCatalog(V2_TOOLS)
   return catalog
 }
+
+/**
+ * v2 tools an in-app session leaves to Claude Code tool search while the rest
+ * load up front (a mission is about Specrails): agent profiles and the prompt
+ * catalog are rarely needed in a conversation, and one deferred Specrails tool
+ * keeps tool search on, so a connector that appears mid-session arrives as a
+ * deferred name rather than a prompt rewrite.
+ */
+export const DEFERRED_IN_APP_V2_TOOLS: ReadonlySet<string> = new Set(['specrails_providers'])
 
 export interface V2SurfaceOptions {
   inApp: boolean
@@ -50,7 +59,7 @@ export function registerV2Surface(server: McpServer, ctx: McpToolContext, v1Spec
     return callback(call.args, extra)
   }
   for (const def of built.tools) {
-    callbacks.set(def.name, registerV2Tool(server, ctx, def, { catalog: built, textMode: options.textMode, legacy: delegates.get(def.name), legacyEquivalent: v1EquivalentOf, dispatch }))
+    callbacks.set(def.name, registerV2Tool(server, ctx, def, { catalog: built, textMode: options.textMode, legacy: delegates.get(def.name), legacyEquivalent: v1EquivalentOf, dispatch, ...(options.inApp ? { alwaysLoad: !DEFERRED_IN_APP_V2_TOOLS.has(def.name) } : {}) }))
   }
   hideTools(server, hidden)
   let dispose = () => {}

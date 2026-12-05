@@ -275,6 +275,7 @@
     "description": "项目级配置：提示词、分支、环境、预算、遥测、规则和终端。",
     "nav": {
       "general": "常规",
+      "agentInstructions": "代理指令",
       "branch": "分支",
       "environment": "环境",
       "budget": "预算",
@@ -688,7 +689,7 @@
     "description": "任务代理如何为你工作：你自己的指令、它可以使用哪些 GitHub 仓库以及克隆到哪里。",
     "instructions": {
       "label": "你的指令",
-      "hint": "在每个任务回合中追加在内置规则之后。它们永远不会覆盖确认或权限。",
+      "hint": "在每个任务回合中追加在内置规则之后。它们永远不会覆盖确认或权限。 拥有自己指令的项目（项目设置 ▸ 代理指令）将改用其自己的指令。",
       "placeholder": "例如：在提议仓库之前，先在我们知识库的 MCP (kb) 中搜索涉及的服务。",
       "count": "{{count}} / {{max}} 个字符"
     },
@@ -708,5 +709,49 @@
     "discard": "放弃",
     "saved": "任务代理设置已保存",
     "saveFailed": "无法保存任务代理设置"
+  },
+  "projectAgentInstructions": {
+    "title": "代理指令",
+    "description": "Specrails 代理在此项目中如何思考和工作：在任务中以及在 Intent 中编程时。",
+    "effective": {
+      "label": "代理遵循",
+      "project": "此项目的指令",
+      "app": "全局指令",
+      "none": "无指令"
+    },
+    "mode": {
+      "label": "指令来源",
+      "inherit": "使用全局指令",
+      "own": "项目专属"
+    },
+    "inherit": {
+      "hint": "此项目使用“设置 ▸ {{section}} ▸ {{card}}”中的指令：",
+      "none": "没有全局指令：代理仅使用其基础行为。",
+      "editGlobal": "编辑全局指令",
+      "writeGlobal": "编写全局指令"
+    },
+    "own": {
+      "label": "此项目的指令",
+      "hint": "在此项目中取代全局指令，并叠加在 Specrails 的基础规则之上。",
+      "placeholder": "例如：先从业务领域出发推理，提出最小的改动，并在写代码之前先写测试。",
+      "startFromGlobal": "以全局指令为起点",
+      "empty": "请编写指令，或选择“使用全局指令”。",
+      "count": "{{count}} / {{max}} 个字符"
+    },
+    "scope": "从下一次任务或 Intent 回合开始生效。绝不会放宽权限、确认或规格关卡。",
+    "storage": "保存在仓库之外：",
+    "updated": "更新于 {{when}}",
+    "save": "保存",
+    "saving": "正在保存…",
+    "discard": "放弃",
+    "savedOwn": "此项目现在使用自己的代理指令",
+    "savedInherit": "此项目现在使用全局代理指令",
+    "saveFailed": "无法保存代理指令",
+    "confirmInherit": {
+      "title": "停止使用此项目的指令？",
+      "descriptionGlobal": "其指令将被删除，代理在此项目中重新使用全局指令。",
+      "descriptionNone": "其指令将被删除。由于没有全局指令，代理将仅使用其基础行为。",
+      "confirm": "删除并使用全局指令"
+    }
   }
 }

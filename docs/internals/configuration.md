@@ -53,7 +53,8 @@ The Global Settings page is organised into the sections below (it also surfaces 
 | **OS Notifications** | Desktop notification preferences for long-running jobs and budget events. | — |
 | **Outbound Webhooks** | HTTP webhooks fired on `job.completed`, `job.failed`, `job.canceled`, `daily_budget_exceeded`, and `desktop_daily_budget_exceeded`. | webhooks table (a hook created without an explicit events list defaults to `["job.completed","job.failed","job.canceled"]`) |
 | **Code section** | Plain-language file-summary language (`en` / `es`) and the monthly summary budget cap. | `summary_language` = `en`, `summary_monthly_budget_usd` = `5.00` |
-| **Mission agent** (AI providers) | The person's own instructions for the mission agent, appended after the operator core on every turn (≤ 8,000 characters); whether agents may find and clone public GitHub repositories of other owners (enforced server-side on every agent clone, [repository-access](../../server/modules/repository-access/README.md)); the folder agent-proposed clones go to. | `mission_agent_instructions` (unset), `agent_public_github_repos` = `false`, `agent_clone_root` (unset = `<home>/repos`) |
+| **Mission agent** (AI providers) | The person's own instructions for the mission agent, appended after the operator core on every turn (≤ 8,000 characters); whether agents may find and clone public GitHub repositories of other owners (enforced server-side on every agent clone, [repository-access](../../server/modules/repository-access/README.md)); the folder agent-proposed clones go to. | `mission_agent_instructions` (unset; a project's own instructions replace it, see below), `agent_public_github_repos` = `false`, `agent_clone_root` (unset = `<home>/repos`) |
+| **Agent instructions** (project settings) | The project's own instructions for the Specrails agent. When set they replace the app-wide Mission agent instructions in that project's mission and Intent turns; empty = inherit. Stored outside every repository ([agent-instructions](../../server/modules/agent-instructions/README.md)). | `<home>/.specrails/projects/<slug>/agent-instructions.md` (absent) |
 | **Terminal Panel** | App-wide defaults for the integrated terminal (font, render mode, copy-on-select, shell integration, image rendering, long-command threshold). | `terminal.*` keys |
 
 > There is **no** global provider-model setting. The default is the adapter
@@ -394,7 +395,7 @@ its native key/config, and Kimi via `kimi login` or user-managed
 
 | Variable / key | Effect |
 |----------|--------|
-| `SPECRAILS_MCP_V2` | Default on (unset). New external MCP sessions get the v2 catalog (15 tools, envelope v2, server instructions) with every v1 tool kept as a hidden, deprecated alias; `false` forces the v1 catalog (the escape hatch), `true` forces v2 over a stored `'false'`. In-app mission/Intent turns always get v1. See [MCP v2](mcp-v2.md). |
+| `SPECRAILS_MCP_V2` | Default on (unset). New external MCP sessions get the v2 catalog (15 tools, envelope v2, server instructions) with every v1 tool kept as a hidden, deprecated alias; `false` forces the v1 catalog (the escape hatch), `true` forces v2 over a stored `'false'`. In-app mission/Intent turns always get v2 (plus the first-party `specrails_mission`), whatever this variable or the setting says. See [MCP v2](mcp-v2.md). |
 | `desktop_settings.mcp_v2` | `'false'` (Settings ▸ MCP ▸ Simplified MCP tools off) serves v1 to new external sessions when the variable is unset; anything else is v2. |
 | `desktop_settings.mcp_confirm_above_usd` | v2 "Ask before spending" threshold in USD (default `0.5`): a costly MCP call whose forecast exceeds it, or that starts more than one run, needs a confirmToken. |
 
@@ -517,6 +518,11 @@ to `<dir>/dist/agent-runtime/index.js`. Without a folder it uses the sibling
 `../specrails-core`, also from a linked worktree (`.worktrees/<name>`) of the main
 checkout. It refuses to start when the checkout is missing or not built; rebuild
 Core (`npm run build` there) and restart the app to pick up Core changes.
+
+The launcher also points the development server at this checkout's
+`node_modules/playwright` (`SPECRAILS_PLAYWRIGHT_DIR`, unless already set): the
+installed app ships Playwright next to its server, the development one runs from
+`src-tauri/target`, and without it runs get no `$SPECRAILS_BROWSE` browser tool.
 
 Neither app moves to another port by itself: the host profile
 (`src-tauri/src/host_profile.rs`) uses the configured port and reports a conflict

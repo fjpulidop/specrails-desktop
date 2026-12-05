@@ -308,6 +308,10 @@
           "label": "レールのプリプロンプト",
           "keywords": "プリプロンプト, pre-prompt, 指示, プロンプト, レール"
         },
+        "agentInstructionsProject": {
+          "label": "プロジェクトのエージェント指示",
+          "keywords": "エージェント, 指示, プロンプト, ルール, プロジェクト, ミッション, intent, agent, instructions"
+        },
         "verificationCommands": {
           "label": "検証コマンド",
           "keywords": "検証, テストコマンド, lint, typecheck, ビルド, setup, コマンド"

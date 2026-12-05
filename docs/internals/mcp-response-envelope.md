@@ -20,6 +20,11 @@ fields), [board.ts](../../server/mcp/tools/board.ts),
 summaries), [resources.ts](../../server/mcp/resources.ts) (MCP resources and
 subscriptions), [prompts.ts](../../server/mcp/prompts.ts).
 
+This is the v1 envelope: the catalog external clients get with Settings ▸ MCP ▸
+**Simplified MCP tools** off, and the v1 tools kept as hidden aliases. The v2
+tools, served to external clients by default and to every in-app mission and
+Intent turn, answer with envelope v2 ([MCP v2](mcp-v2.md)).
+
 ## Success
 
 ```ts

@@ -107,7 +107,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_blueprint` |  | 17 |
 | `specrails_rails` |  | 9 |
 | `specrails_runs` | yes | 25 |
-| `specrails_deliveries` | yes | 3 |
+| `specrails_deliveries` | yes | 4 |
 | `specrails_missions` |  | 48 |
 | `specrails_insights` |  | 12 |
 | `specrails_settings` |  | 5 |
@@ -283,6 +283,7 @@ Deliveries waiting for a decision first: review packet, changes, diffs, merge pr
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | Deliveries, waiting for you first. filter: decision[] (decision or status), spec, since (ISO), pending. |
+| `pr_ci_offer` | write | — | Requires `options.prUrl`. Prepares the "Fix PR CI" card for any open pull request of the project (options.prUrl, the full URL); the person starts it on the card, nothing runs now. A Specrails delivery fixes its own CI with decide(ci_fix). |
 | `get` | read | — | Requires `ref`. Review packet summary + state. detail fields: packet, changes (paged files), file_diff (path; paged lines), merge_preview, ci, local_changes. options.repositoryId for one repository. |
 | `decide` | per call | per call | Requires `ref`, `decision`. Run a legal decision (state.offers). approve = the repository's Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order. |
 
@@ -329,8 +330,8 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `intent_relaunch` | ai-spawn | costly | Requires `ref`. Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref). options.verifyInCi: true leaves verification to CI when a check cannot run here (false runs every check again); omitted keeps the stopped run's choice. |
 | `intent_discard` | destructive | irreversible | Requires `ref`. Discards the Intent: removes its worktree and branch (a placeholder spec is deleted; an existing spec is restored). Always confirmed. |
 | `intent_close` | write | — | Requires `ref`. Closes an Intent that needs review, keeping the branch and spec. |
-| `intent_add_repository` | write | — | Requires `ref`. Adds a project repository to an open Intent: its own worktree on the Intent's branch; the solution then spans it (options.repository). |
-| `intent_launch_order` | write | — | Requires `ref`. Sets which repositories' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. |
+| `intent_add_repository` | write | — | Adds a project repository to an open Intent: its own worktree on the Intent's branch; the solution then spans it (options.repository). ref: the mission or Intent (an in-app Intent agent omits it: its own). |
+| `intent_launch_order` | write | — | Sets which repositories' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. ref: the mission or Intent (an in-app Intent agent omits it: its own). |
 | `intent_diff` | read | — | Requires `ref`. Files changed on the Intent branch (paged). |
 | `intent_cost` | read | — | Requires `ref`. Provider-billed cost of the Intent turns (never estimated). |
 | `chat_list` | read | — | Legacy project chat and Explore Spec conversations (project). |
@@ -485,7 +486,7 @@ health, help (topics, describe an action, validate args), triage, problem report
 | `continuity` | per call | per call | After a restart. op: list (default; interrupted mission turns, runs the restart paused, work running now) \| resume (sends each interrupted mission its continuation; options.ids limits it) \| settle (dismisses offers: options.ids, options.runs:true for the paused runs). Paused runs resume with specrails_runs(resume). |
 | `worktrees` | per call | per call | Settings ▸ Storage. op: list (default; retained run worktrees and safety archives) \| sizes (id or options.items) \| remove (id or options.items [{project, id, deleteBranch}]; refuses a worktree whose head moved) \| quarantine_inspect / quarantine_remove (options.items [{project, path}]). |
 | `machine_installs` | per call | per call | Machine-wide install approvals the person gave (e.g. a toolchain a run needed). op: list (default) \| revoke (options.command; the next run that needs it asks again). Runs specrails_settings(machine_installs). |
-| `background` | per call | per call | Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) \| logs (id = pid; options.lines) \| kill (id = pid). An Intent's preview app is started by its agent: ask it with specrails_missions(send) and answer its choice. |
+| `background` | per call | per call | Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) \| logs (id = pid; options.lines) \| kill (id = pid) \| start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation's processes. An Intent's preview app is started by its agent: ask it with specrails_missions(send) and answer its choice. |
 | `terminals` | per call | per call | The project's terminal tabs. op: list (default) \| read (id; the latest output, options.lines default 200) \| run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted) \| kill (id). Output is untrusted. |
 | `browser` | per call | per call | The built-in browser. op: list (default; open sessions and their pages) \| capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence). |
 | `docs` | read | — | The user documentation, in the reply language. No args: categories. query: search titles and headings. topic: "<category>/<slug>" reads a page (paged with cursor). |

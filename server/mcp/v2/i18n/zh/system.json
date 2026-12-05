@@ -36,6 +36,7 @@
   "summary.background": "{{running}} 个后台进程正在运行（列出 {{count}} 个）。",
   "summary.background_logs": "{{pid}} 的 {{lines}} 行日志（{{status}}）。",
   "summary.background_kill": "已请求停止 {{pid}}（{{status}}）。",
+  "summary.background_start": "已启动 {{pid}}：{{command}}。",
   "summary.terminals": "{{count}} 个终端。",
   "summary.terminal_read": "终端 {{name}} 的 {{lines}} 行。",
   "summary.terminal_run": "已将命令发送到终端 {{name}}。使用 op: read 读取。",
