@@ -1956,11 +1956,11 @@ describe('desktop-router', () => {
   // ─── Theme ──────────────────────────────────────────────────────────────────
 
   describe('GET /api/theme', () => {
-    it('returns specrails by default (seeded by migration)', async () => {
+    it('returns graphite by default (seeded by migration)', async () => {
       const { app } = createApp()
       const res = await request(app).get('/api/theme')
       expect(res.status).toBe(200)
-      expect(res.body.theme).toBe('specrails')
+      expect(res.body.theme).toBe('graphite')
     })
 
     it('returns the persisted theme', async () => {
@@ -1983,12 +1983,12 @@ describe('desktop-router', () => {
       expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe(current)
     })
 
-    it('falls back to specrails when persisted value is outside the allow-list', async () => {
+    it('falls back to graphite when persisted value is outside the allow-list', async () => {
       setDesktopSetting(desktopDb, 'ui_theme', 'totally-bogus-theme')
       const { app } = createApp()
       const res = await request(app).get('/api/theme')
       expect(res.status).toBe(200)
-      expect(res.body.theme).toBe('specrails')
+      expect(res.body.theme).toBe('graphite')
     })
   })
 
@@ -2030,7 +2030,7 @@ describe('desktop-router', () => {
         .send({ theme: 'matricks' })
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('invalid_theme')
-      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('graphite')
     })
 
     it.each(['matrix', 'star-wars'])('rejects legacy theme id %s with 400', async (theme) => {
@@ -2051,7 +2051,7 @@ describe('desktop-router', () => {
         .send({ theme: 'midnight-blue' })
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('invalid_theme')
-      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('graphite')
     })
 
     it('rejects non-string theme with 400', async () => {

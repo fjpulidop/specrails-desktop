@@ -164,16 +164,17 @@ function SearchPill({ projectName, hidden = false }: { projectName: string | nul
  * Must be mounted as the very first child of the root layout so it sits at
  * the top of the window and the drag region covers the full width.
  */
-export function TitleBar({ showSidebarToggles = true }: { showSidebarToggles?: boolean }) {
-  if (!isTauriEnv()) return <BrowserTitleBar />
-
-  const macOverlay = isMacOverlay()
-
-  if (macOverlay) {
-    return <MacTitleBar showSidebarToggles={showSidebarToggles} />
-  }
-
-  return <DefaultTitleBar showSidebarToggles={showSidebarToggles} />
+export function TitleBar({ showSidebarToggles = true, overlay = false }: { showSidebarToggles?: boolean; overlay?: boolean }) {
+  const bar = !isTauriEnv()
+    ? <BrowserTitleBar />
+    : isMacOverlay()
+      ? <MacTitleBar showSidebarToggles={showSidebarToggles} />
+      : <DefaultTitleBar showSidebarToggles={showSidebarToggles} />
+  // Main window: the bar floats, transparent, over the top of the sidebars and
+  // the work area, so both sidebars run to the very top of the window (the
+  // traffic lights sit on the left sidebar). The shell reserves the band
+  // (`--titlebar-h`, globals.css `.titlebar-overlay`).
+  return overlay ? <div className="titlebar-overlay" data-testid="titlebar-overlay">{bar}</div> : bar
 }
 
 /** Web users also need a visible way back when both sidebars are hidden. */
@@ -192,27 +193,22 @@ function BrowserTitleBar() {
 
 function SidebarWindowButton({ side }: { side: 'left' | 'right' }) {
   const { t } = useTranslation('nav')
-  const { leftMode, rightMode, cycleLeftMode, cycleRightMode, narrow, leftFlyoutOpen } = useSidebarPin()
-  const mode = side === 'left' ? leftMode : rightMode
-  // Narrow window: the left button shows/hides the sidebar overlay (see SidebarPinContext).
-  const flyout = side === 'left' && narrow
-  const key = flyout ? (leftFlyoutOpen ? 'hideOverlay' : 'showOverlay') : mode === 'pinned-open' ? 'pinnedOpen' : mode === 'pinned-collapsed' ? 'pinnedCollapsed' : 'unpinned'
-  const label = t(`sidebarPin.${side}.${key}`)
+  const { leftMode, rightMode, cycleLeftMode, cycleRightMode } = useSidebarPin()
+  const shown = (side === 'left' ? leftMode : rightMode) === 'pinned-open'
+  const label = t(`sidebarPin.${side}.${shown ? 'hide' : 'show'}`)
   const Icon = side === 'left' ? PanelLeft : PanelRight
-  const pinned = flyout ? leftFlyoutOpen : mode !== 'unpinned'
   // ⌘B = left sidebar, ⌥⌘B = right sidebar (VS Code / Cursor convention).
   return (
     <button
       type="button"
       aria-label={label}
-      aria-pressed={flyout ? undefined : pinned}
-      aria-expanded={flyout ? leftFlyoutOpen : undefined}
+      aria-pressed={shown}
       data-sidebar-toggle={side}
       title={t('sidebarPin.withShortcut', { label, shortcut: keyboardLabel(side === 'left' ? '⌘B' : '⌥⌘B') })}
       onClick={side === 'left' ? cycleLeftMode : cycleRightMode}
       className={cn(
         'flex h-6 w-7 shrink-0 items-center justify-center rounded focus-visible:outline focus-visible:outline-ring',
-        pinned ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+        shown ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
       )}
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >

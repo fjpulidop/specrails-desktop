@@ -97,102 +97,29 @@ describe('ArcSidebar', () => {
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
   })
 
-  it('renders collapsed when the stored mode is unpinned', () => {
+  it('reads the floating mode of earlier versions as hidden', () => {
     startUnpinned()
     render(<ArcSidebar {...defaultProps} />)
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('inert')
-    expect(screen.queryByRole('button', { name: /Pin left sidebar open/i })).not.toBeInTheDocument()
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('cycle from unpinned → pinned-open expands and updates label', () => {
-    startUnpinned()
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Cycle sidebar from header' }))
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-  })
-
-  it('cycle from pinned-open → pinned-collapsed collapses and keeps lit label', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Cycle sidebar from header' })) // → pinned-collapsed
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  it('cycle wraps pinned-collapsed → unpinned → pinned-open', () => {
-    render(<ArcSidebar {...defaultProps} />)
+  it('the toggle only shows and hides the sidebar', () => {
+    const { container } = render(<ArcSidebar {...defaultProps} />)
     const btn = () => screen.getByRole('button', { name: 'Cycle sidebar from header' })
-    fireEvent.click(btn()) // pinned-collapsed
-    fireEvent.click(btn()) // unpinned
-    expect(screen.getByTestId('sidebar-edge-left')).toBeInTheDocument()
-    fireEvent.click(btn()) // pinned-open
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-  })
-
-  it('expands on hover intent (after a short dwell) when unpinned, as an overlay', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
+    fireEvent.click(btn())
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    // The in-flow wrapper keeps the rail width; only the panel overlays.
     expect((sidebarRoot(container) as HTMLElement).style.width).toBe('0px')
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('data-overlay', 'true')
-  })
-
-  it('a pointer passing over the rail does not expand it', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(100) })
-    fireEvent.mouseLeave(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(500) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  it('collapses after a grace period on mouse leave when unpinned', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(150) })
-    fireEvent.mouseLeave(sidebarRoot(container))
+    fireEvent.click(btn())
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    act(() => { vi.advanceTimersByTime(250) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
+    expect((sidebarRoot(container) as HTMLElement).style.width).toBe('300px')
   })
 
-  it('Esc closes the hover overlay', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  it('retains focus access after opening and collapses when focus leaves', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    render(
-      <>
-        <ArcSidebar {...defaultProps} />
-        <button type="button">outside</button>
-      </>,
-    )
-    fireEvent.mouseEnter(screen.getByTestId('sidebar-edge-left'))
-    act(() => { vi.advanceTimersByTime(150) })
-    fireEvent.mouseLeave(screen.getByRole('complementary', { name: 'Projects and missions' }))
-    const addProject = screen.getByRole('button', { name: /Add project/i })
-    act(() => { addProject.focus() })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    act(() => { screen.getByRole('button', { name: 'outside' }).focus() })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
+  it('never floats over the content: no hover edge and no overlay', () => {
+    window.localStorage.setItem(LEFT_MODE_KEY, 'pinned-collapsed')
+    render(<ArcSidebar {...defaultProps} />)
+    expect(screen.queryByTestId('sidebar-edge-left')).not.toBeInTheDocument()
+    expect(screen.getByTestId('arc-sidebar-panel')).not.toHaveAttribute('data-overlay')
   })
 
   it('does not expand on mouse enter when pinned-collapsed', () => {
@@ -359,21 +286,13 @@ describe('ArcSidebar in a narrow window', () => {
   })
   afterEach(() => { window.matchMedia = originalMatchMedia })
 
-  it('the sidebar toggle opens it as an overlay, so Mission/Board and the live board stay one click away', () => {
+  it('stays docked and keeps the same show/hide toggle', () => {
     const { container } = render(<ArcSidebar {...defaultProps} onOpenLiveBoard={vi.fn()} />)
     const panel = screen.getByTestId('arc-sidebar-panel')
-    expect(panel).toHaveAttribute('aria-hidden', 'true')
+    expect(panel).toHaveAttribute('aria-hidden', 'false')
+    expect((sidebarRoot(container) as HTMLElement).style.width).toBe('300px')
+    expect(panel).not.toHaveAttribute('data-overlay')
     fireEvent.click(screen.getByText('Cycle sidebar from header'))
-    expect(panel).not.toHaveAttribute('aria-hidden', 'true')
-    expect(panel).toHaveAttribute('data-overlay', 'true')
-    expect(within(panel as HTMLElement).getAllByTestId('ui-mode-switch').length).toBeGreaterThan(0)
-    expect(within(panel as HTMLElement).getByRole('button', { name: 'Live board' })).toBeInTheDocument()
-    // A click outside closes it; Escape too.
-    fireEvent.pointerDown(document.body)
     expect(panel).toHaveAttribute('aria-hidden', 'true')
-    fireEvent.click(screen.getByText('Cycle sidebar from header'))
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(panel).toHaveAttribute('aria-hidden', 'true')
-    expect(sidebarRoot(container)).toBeInTheDocument()
   })
 })

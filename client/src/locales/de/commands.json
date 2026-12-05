@@ -31,12 +31,10 @@
       "replayTour": "Tour wiederholen"
     },
     "sidebar": {
-      "collapseLeftKeepPinned": "Linke Seitenleiste einklappen (angepinnt lassen)",
-      "unpinLeft": "Linke Seitenleiste lösen",
-      "pinLeftOpen": "Linke Seitenleiste offen anpinnen",
-      "collapseRightKeepPinned": "Rechte Seitenleiste einklappen (angepinnt lassen)",
-      "unpinRight": "Rechte Seitenleiste lösen",
-      "pinRightOpen": "Rechte Seitenleiste offen anpinnen"
+      "hideLeft": "Linke Seitenleiste ausblenden",
+      "showLeft": "Linke Seitenleiste einblenden",
+      "hideRight": "Rechte Seitenleiste ausblenden",
+      "showRight": "Rechte Seitenleiste einblenden"
     },
     "footer": {
       "navigate": "navigieren",

@@ -57,7 +57,7 @@ function ctx(overrides: Partial<PaletteContext> = {}): PaletteContext {
     undoLabel: null,
     inbox: null,
     liveBoard: null,
-    sidebarLabels: { left: 'Collapse left sidebar (keep pinned)', right: 'Pin right sidebar open' },
+    sidebarLabels: { left: 'Hide left sidebar', right: 'Show right sidebar' },
     go: {
       navigate: vi.fn(), setUiMode: vi.fn(), openAppSettings: vi.fn(), openProjectSettings: vi.fn(), newMission: vi.fn(), setProject: vi.fn(),
       toggleLeftSidebar: vi.fn(), toggleRightSidebar: vi.fn(), undoLast: vi.fn(),

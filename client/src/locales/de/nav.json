@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "Linke Seitenleiste einklappen (angepinnt lassen)",
-      "pinnedCollapsed": "Linke Seitenleiste lösen",
-      "unpinned": "Linke Seitenleiste offen anpinnen",
-      "showOverlay": "Seitenleiste einblenden",
-      "hideOverlay": "Seitenleiste ausblenden"
+      "hide": "Linke Seitenleiste ausblenden",
+      "show": "Linke Seitenleiste einblenden"
     },
     "right": {
-      "pinnedOpen": "Rechte Seitenleiste einklappen (angepinnt lassen)",
-      "pinnedCollapsed": "Rechte Seitenleiste lösen",
-      "unpinned": "Rechte Seitenleiste offen anpinnen"
+      "hide": "Rechte Seitenleiste ausblenden",
+      "show": "Rechte Seitenleiste einblenden"
     },
     "resize": "Seitenleiste skalieren"
   },

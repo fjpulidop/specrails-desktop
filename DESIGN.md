@@ -115,7 +115,7 @@ Specrails is a dispatch desk for specs travelling down rails to delivery. The ch
 The one authored motion is rail travel: a pill decelerating along a hairline track. It means "work is moving" while things run and "arrived" when work ships. All other motion is 100 to 200 ms state feedback. The app is a native desktop tool used for long sessions, so density and calm beat spectacle; peaks are reserved for three proportionate arrivals (PR created, Intent handed off, job completed).
 
 **Key Characteristics:**
-- Dark-first, six selectable themes sharing one token contract (see Colors).
+- Dark-first, seven selectable themes sharing one token contract (see Colors); the default, `graphite`, is a neutral graphite with white type.
 - Hierarchy from a role-based type scale and numerals, not from weight alone.
 - Status is a lamp (dot plus label), never colour alone.
 - Hairline borders and edge highlights create depth; shadows are structural, not decorative.
@@ -123,7 +123,7 @@ The one authored motion is rail travel: a pill decelerating along a hairline tra
 
 ## Colors
 
-A night-ink neutral base with one cyan signal, a violet rail end, and a closed set of lamp hues. Values below are the default `specrails` theme; every other theme redefines the same semantic tokens in `client/src/globals.css`, with JS-side palettes (terminal, charts) mirrored in `client/src/features/settings/lib/themes.ts`.
+A night-ink neutral base with one cyan signal, a violet rail end, and a closed set of lamp hues. Values below are the `specrails` brand theme. The default theme is `graphite` (see Theme characters); every theme redefines the same semantic tokens in `client/src/globals.css`, with JS-side palettes (terminal, charts) mirrored in `client/src/features/settings/lib/themes.ts`.
 
 ### Primary
 - **Signal Cyan** (hsl(187 100% 44%)): primary actions, focus ring, the leading half of the rail pill and RailMark gradient, the active station.
@@ -184,6 +184,7 @@ Rules:
 Contrast is enforced per theme by `client/src/lib/__tests__/theme-contrast.test.ts`, which parses `globals.css`: foreground, muted foreground, destructive and every accent reach 4.5:1 on background, card and surface; primary foreground reads on primary. The same file keeps the `muted` fill visibly apart from `card` (contrast at least 1.15 in Dracula, Code Rain and Obsidian, never below 1.04 elsewhere) while text and accents stay at 4.5:1 on `muted`; when a token fails on the lighter `muted`, raise the token, never darken the surface.
 
 ### Theme characters
+- **graphite** (default): the register of the big desktop AI apps. A hue-free graphite work area (hsl(0 0% 10%)) with sidebars a step darker (hsl(0 0% 8%)), white type and icons, white primary actions, and active or selected states in white rather than a hue. Colour stays for lamps and the brand mark (cyan to violet, `--color-rail-start` / `--color-rail-end`); area accents are monochrome. On macOS the window carries the native sidebar material and the left sidebar shows it through a graphite veil (`--sidebar-veil`, 0.55); every other plane is opaque.
 - **specrails**: night signal box, indigo-black with cyan lamps.
 - **aurora-light**: daylight drafting table, paper and ink, elevation by shadow rather than tint.
 - **obsidian-dark**: graphite pro, neutral hue 220 at 8% saturation or less, a single desaturated violet accent.
@@ -223,7 +224,7 @@ Tailwind utilities `text-caption` through `text-display-xl` come from `--text-*`
 
 ## Layout
 
-A dense three-zone desktop shell: project rail and sidebar on the left, the working surface in the centre, optional detail panels on the right. Density is deliberate: 4 px base unit, 8 to 16 px inside controls and cards, 24 px between sections. Group tightly, separate generously, and give headings more space above than below. Project switching keeps cached data on screen while it refreshes. Layouts collapse to a single column below the tablet breakpoint (the companion and web views rely on it); no fixed-width assumptions on text.
+A dense three-zone desktop shell: projects and missions sidebar on the left, the working surface in the centre, optional detail panels on the right. Each sidebar is shown (docked, the centre reflows beside it) or hidden; none ever floats over the content. In the main window both sidebars run to the top edge: the title bar floats transparent over a 36 px band that the sidebars and the centre reserve, and on macOS the window controls sit on the left sidebar. Density is deliberate: 4 px base unit, 8 to 16 px inside controls and cards, 24 px between sections. Group tightly, separate generously, and give headings more space above than below. Project switching keeps cached data on screen while it refreshes. Layouts collapse to a single column below the tablet breakpoint (the companion and web views rely on it); no fixed-width assumptions on text.
 
 ## Elevation & Depth
 
@@ -285,7 +286,7 @@ One skeleton in Mission and Board mode (`components/StatusBar.tsx`), 28 px, capt
 - **Do** use the role tokens for type (`text-body`, `text-title`), radius (`rounded-card`) and elevation (`shadow-1/2/3`).
 - **Do** express state as a lamp with a label, and reserve amber for caution and cost.
 - **Do** show running work as a travelling rail pill and finish with a proportionate arrival moment.
-- **Do** keep every text pair at 4.5:1 and every lamp at 3:1 in all six themes. Secondary text is `text-muted-foreground`, never an alpha of it (`/70`, `/80`); `theme-contrast.test.ts` fails on a failing token pair, on an alpha on any text colour (`text-primary/60`, `placeholder-*/50`) and on `opacity-N` over a text element; a decorative, `aria-hidden` mark is the only exception.
+- **Do** keep every text pair at 4.5:1 and every lamp at 3:1 in every theme. Secondary text is `text-muted-foreground`, never an alpha of it (`/70`, `/80`); `theme-contrast.test.ts` fails on a failing token pair, on an alpha on any text colour (`text-primary/60`, `placeholder-*/50`) and on `opacity-N` over a text element; a decorative, `aria-hidden` mark is the only exception.
 - **Do** show one loading indicator per region: `<RailTrack running />` for a panel or region, a `LiveDot` for a status chip, and a 12 to 14 px `Loader2` only inside a busy button.
 - **Do** add new copy to all eight locales and add new semantic tokens to every `[data-theme]` block.
 - **Do** write UI labels, titles and buttons in sentence case; capitalise only proper nouns (Specrails, GitHub, Jira, Claude). The product is always spelled "Specrails".

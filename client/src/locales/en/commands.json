@@ -31,12 +31,10 @@
       "replayTour": "Replay tour"
     },
     "sidebar": {
-      "collapseLeftKeepPinned": "Collapse left sidebar (keep pinned)",
-      "unpinLeft": "Unpin left sidebar",
-      "pinLeftOpen": "Pin left sidebar open",
-      "collapseRightKeepPinned": "Collapse right sidebar (keep pinned)",
-      "unpinRight": "Unpin right sidebar",
-      "pinRightOpen": "Pin right sidebar open"
+      "hideLeft": "Hide left sidebar",
+      "showLeft": "Show left sidebar",
+      "hideRight": "Hide right sidebar",
+      "showRight": "Show right sidebar"
     },
     "footer": {
       "navigate": "navigate",

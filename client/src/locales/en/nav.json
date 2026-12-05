@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "Collapse left sidebar (keep pinned)",
-      "pinnedCollapsed": "Unpin left sidebar",
-      "unpinned": "Pin left sidebar open",
-      "showOverlay": "Show sidebar",
-      "hideOverlay": "Hide sidebar"
+      "hide": "Hide left sidebar",
+      "show": "Show left sidebar"
     },
     "right": {
-      "pinnedOpen": "Collapse right sidebar (keep pinned)",
-      "pinnedCollapsed": "Unpin right sidebar",
-      "unpinned": "Pin right sidebar open"
+      "hide": "Hide right sidebar",
+      "show": "Show right sidebar"
     },
     "resize": "Resize sidebar"
   },

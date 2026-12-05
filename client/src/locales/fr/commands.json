@@ -31,12 +31,10 @@
       "replayTour": "Revoir la visite"
     },
     "sidebar": {
-      "collapseLeftKeepPinned": "Replier la barre latérale gauche (garder épinglée)",
-      "unpinLeft": "Désépingler la barre latérale gauche",
-      "pinLeftOpen": "Épingler la barre latérale gauche ouverte",
-      "collapseRightKeepPinned": "Replier la barre latérale droite (garder épinglée)",
-      "unpinRight": "Désépingler la barre latérale droite",
-      "pinRightOpen": "Épingler la barre latérale droite ouverte"
+      "hideLeft": "Masquer la barre latérale gauche",
+      "showLeft": "Afficher la barre latérale gauche",
+      "hideRight": "Masquer la barre latérale droite",
+      "showRight": "Afficher la barre latérale droite"
     },
     "footer": {
       "navigate": "naviguer",

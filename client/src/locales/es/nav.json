@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "Contraer barra lateral izquierda (mantener anclada)",
-      "pinnedCollapsed": "Desanclar barra lateral izquierda",
-      "unpinned": "Anclar barra lateral izquierda abierta",
-      "showOverlay": "Mostrar la barra lateral",
-      "hideOverlay": "Ocultar la barra lateral"
+      "hide": "Ocultar barra lateral izquierda",
+      "show": "Mostrar barra lateral izquierda"
     },
     "right": {
-      "pinnedOpen": "Contraer barra lateral derecha (mantener anclada)",
-      "pinnedCollapsed": "Desanclar barra lateral derecha",
-      "unpinned": "Anclar barra lateral derecha abierta"
+      "hide": "Ocultar barra lateral derecha",
+      "show": "Mostrar barra lateral derecha"
     },
     "resize": "Redimensionar barra lateral"
   },

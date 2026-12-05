@@ -42,7 +42,7 @@ import type { WsMessage } from './types'
 
 // Theme allow-list. Mirror of THEME_IDS in `client/src/features/settings/lib/themes.ts` —
 // kept duplicated to avoid pulling client code into the server bundle.
-const THEME_ID_ALLOWLIST = new Set<string>(['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
+const THEME_ID_ALLOWLIST = new Set<string>(['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
 const LEGACY_THEME_ID_MAP: Record<string, string> = {
   'star-wars': 'galaxy',
   matrix: 'code-rain',
@@ -369,7 +369,7 @@ function registerUiPreferenceRoutes(router: Router, registry: ProjectRegistry): 
   router.get('/theme', (_req, res) => {
     const stored = getDesktopSetting(registry.desktopDb, 'ui_theme')
     const migrated = stored ? LEGACY_THEME_ID_MAP[stored] : undefined
-    const theme = migrated ?? (stored && THEME_ID_ALLOWLIST.has(stored) ? stored : 'specrails')
+    const theme = migrated ?? (stored && THEME_ID_ALLOWLIST.has(stored) ? stored : 'graphite')
     if (migrated) setDesktopSetting(registry.desktopDb, 'ui_theme', migrated)
     res.json({ theme })
   })

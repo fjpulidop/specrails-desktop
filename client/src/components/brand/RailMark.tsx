@@ -58,7 +58,7 @@ export function RailMark({
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="var(--color-accent-primary)" />
+          <stop offset="0%" stopColor="var(--color-rail-start, var(--color-accent-primary))" />
           <stop offset="100%" stopColor="var(--color-rail-end, var(--color-accent-secondary))" />
         </linearGradient>
         <mask id={maskId} maskUnits="userSpaceOnUse" x="64" y="197" width="384" height="120">

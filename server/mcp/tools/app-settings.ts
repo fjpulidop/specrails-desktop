@@ -9,7 +9,7 @@ import { apiCall } from './types'
 // permission-tier toggles are intentionally NOT writable here — an external LLM
 // must never be able to escalate its own permissions. Those are user-only,
 // changed in the Settings ▸ MCP panel.
-const WRITABLE_THEMES = ['specrails', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'galaxy']
+const WRITABLE_THEMES = ['graphite', 'specrails', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'galaxy']
 const WRITABLE_LANGS = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja']
 const LEGACY_THEME_ID_MAP: Record<string, string> = {
   'star-wars': 'galaxy',
@@ -175,7 +175,7 @@ function normalizeStoredTheme(db: Parameters<typeof getDesktopSetting>[0]): stri
     setDesktopSetting(db, 'ui_theme', migrated)
     return migrated
   }
-  return WRITABLE_THEMES.includes(stored) ? stored : 'specrails'
+  return WRITABLE_THEMES.includes(stored) ? stored : 'graphite'
 }
 
 function num(v: string | undefined): number | null {

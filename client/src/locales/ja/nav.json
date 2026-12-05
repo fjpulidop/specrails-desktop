@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "左サイドバーを折りたたむ (ピン留めは維持)",
-      "pinnedCollapsed": "左サイドバーのピン留めを解除",
-      "unpinned": "左サイドバーを開いた状態でピン留め",
-      "showOverlay": "サイドバーを表示",
-      "hideOverlay": "サイドバーを隠す"
+      "hide": "左サイドバーを隠す",
+      "show": "左サイドバーを表示"
     },
     "right": {
-      "pinnedOpen": "右サイドバーを折りたたむ (ピン留めは維持)",
-      "pinnedCollapsed": "右サイドバーのピン留めを解除",
-      "unpinned": "右サイドバーを開いた状態でピン留め"
+      "hide": "右サイドバーを隠す",
+      "show": "右サイドバーを表示"
     },
     "resize": "サイドバーのサイズを変更"
   },

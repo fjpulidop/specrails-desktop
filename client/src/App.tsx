@@ -660,7 +660,8 @@ function DesktopApp() {
     // On first mount the isLoading skeleton renders WITHOUT the mainColRef div —
     // re-run when loading flips so the observer attaches to the real column.
     if (!el) return
-    const update = () => setViewportHeight(el.clientHeight)
+    // The column reserves the floating title bar's band as top padding.
+    const update = () => setViewportHeight(el.clientHeight - (parseFloat(getComputedStyle(el).paddingTop) || 0))
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
@@ -705,7 +706,7 @@ function DesktopApp() {
       />
 
       {/* Main area — navbar + content */}
-      <div ref={mainColRef} className="flex flex-col flex-1 overflow-hidden">
+      <div ref={mainColRef} className="shell-main-col surface-center flex flex-col flex-1 overflow-hidden">
         {/* Project switching progress bar */}
         {isSwitchingProject && (
           <div
@@ -1143,7 +1144,7 @@ function AppRoutes() {
                 <SmashTrackerProvider>
                 <SidebarPinProvider>
                   <InboxOwner enabled={!secondary}>
-                  <TitleBar showSidebarToggles={!secondary} />
+                  <TitleBar showSidebarToggles={!secondary} overlay={!secondary} />
                   <TerminalsProviderWithDesktop>
                     <RailMetricsProviderWithDesktop>
                     <RailPrDecisionProviderWithDesktop>

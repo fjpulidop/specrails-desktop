@@ -40,24 +40,25 @@
 /* ─────────────────────────────────────────────────────────────────────────────
  * Theme system
  *
- * Six first-class themes selectable via `<html data-theme="...">`:
+ * Seven first-class themes selectable via `<html data-theme="...">`:
+ *   - graphite       (neutral graphite, white type; the runtime default, see DEFAULT_THEME)
  *   - dracula        (legacy palette; the base `@theme` block below carries these values)
  *   - aurora-light   (daylight drafting table: paper and ink, elevation by shadow)
  *   - obsidian-dark  (graphite pro: neutral near-black, one muted violet accent)
  *   - code-rain      (phosphor terminal — green-tinted near-black)
- *   - specrails      (brand near-black; the runtime default, see DEFAULT_THEME)
+ *   - specrails      (brand near-black)
  *   - galaxy         (deep-space near-black)
  *
  * Components use SEMANTIC tokens only (e.g. `text-accent-primary`,
  * `bg-surface`, `border-border`). Brand-named tokens (`dracula-*`) MUST NOT
- * appear in component code — see `client/src/lib/themes.ts` for the registry
+ * appear in component code — see `client/src/features/settings/lib/themes.ts` for the registry
  * and `openspec/specs/desktop-theme-system/spec.md` for the contract.
  *
  * To add a new theme:
  *   1. Append a `[data-theme="<id>"] { ... }` block below redefining every
  *      `--color-*` listed in `@theme inline`.
  *   2. Add a matching descriptor (xterm + chart + syntax + metadata) to
- *      `client/src/lib/themes.ts`.
+ *      `client/src/features/settings/lib/themes.ts`.
  *   3. Extend the `ThemeId` allow-list in both client and server validators.
  * No component code changes required.
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -313,6 +314,56 @@
   &[data-theme="code-rain"] [role="radio"]:focus-visible {
     filter: var(--code-rain-glow);
   }
+}
+
+/* ─── Graphite (default — neutral, hue-free graphite) ─────────────────────────
+ * The register of the major desktop AI apps: a mid-dark grey that is not black,
+ * white text and icons, white primary actions, and colour reserved for state and
+ * the brand mark. Sidebars sit one step darker than the work area. */
+[data-theme="graphite"] {
+  --color-background:             hsl(0 0% 10%);    /* #1a1a1a work area */
+  --color-foreground:             hsl(0 0% 93%);
+  --color-card:                   hsl(0 0% 13%);
+  --color-card-foreground:        hsl(0 0% 93%);
+  --color-popover:                hsl(0 0% 13%);
+  --color-popover-foreground:     hsl(0 0% 93%);
+  --color-primary:                hsl(0 0% 93%);    /* white actions */
+  --color-primary-foreground:     hsl(0 0% 10%);
+  --color-secondary:              hsl(0 0% 16%);
+  --color-secondary-foreground:   hsl(0 0% 93%);
+  --color-muted:                  hsl(0 0% 17%);
+  --color-muted-foreground:       hsl(0 0% 64%);
+  --color-accent:                 hsl(0 0% 16%);
+  --color-accent-foreground:      hsl(0 0% 93%);
+  --color-destructive:            hsl(0 72% 68%);
+  --color-destructive-foreground: hsl(0 0% 10%);
+  --color-border:                 hsl(0 0% 100% / 0.09);
+  --color-input:                  hsl(0 0% 15%);
+  --color-ring:                   hsl(0 0% 70%);
+
+  --color-accent-primary:    hsl(0 0% 93%);     /* active/selected = white, as in the big desktop AI apps */
+  --color-rail-start:        hsl(187 72% 52%);  /* the brand mark keeps its cyan → violet */
+  --color-rail-end:          hsl(268 52% 72%);
+  --color-accent-info:       hsl(205 80% 66%);
+  --color-accent-intent:     hsl(168 50% 56%);
+  --color-accent-success:    hsl(145 52% 56%);
+  --color-accent-secondary:  hsl(268 52% 72%);  /* brand violet */
+  --color-accent-warning:    hsl(36 85% 62%);
+  --color-accent-review:     hsl(295 50% 74%);
+  --color-accent-highlight:  hsl(48 85% 64%);
+  --color-surface:            hsl(0 0% 13%);
+  --color-background-deep:    hsl(0 0% 8%);     /* #141414 sidebars */
+
+  --color-scrollbar-thumb:       hsl(0 0% 100% / 0.16);
+  --color-scrollbar-thumb-hover: hsl(0 0% 100% / 0.28);
+  --color-prose-table-stripe:    hsl(0 0% 100% / 0.03);
+  --color-prose-table-header:    hsl(0 0% 100% / 0.06);
+  --color-toast-shadow:          hsl(0 0% 0% / 0.5);
+  --glass-card-opacity:          30%;
+
+  color-scheme: dark;
+  --shadow-color:        hsl(0 0% 0% / 0.45);
+  --shadow-color-strong: hsl(0 0% 0% / 0.6);
 }
 
 /* ─── Obsidian Dark (premium dark theme — distinct from Dracula) ─── */
@@ -1466,6 +1517,8 @@ select {
 [data-theme="galaxy"] [data-area="specs"], [data-theme="galaxy"] [data-area="browser"], [data-theme="galaxy"] [data-area="docs"] { --area-accent: var(--color-accent-intent); }
 [data-theme="galaxy"] [data-area="loops"], [data-theme="galaxy"] [data-area="rails"], [data-theme="galaxy"] [data-area="review"] { --area-accent: var(--color-accent-review); }
 [data-theme="specrails"] [data-area="files"], [data-theme="specrails"] [data-area="builder"] { --area-accent: var(--color-accent-review); }
+/* Graphite keeps chrome monochrome: white type and icons, no per-area hue. */
+[data-theme="graphite"] [data-area] { --area-accent: var(--color-foreground); }
 .area-surface[data-area] h1 { color: var(--area-accent, var(--color-foreground)); }
 /* No top border per panel: the title bar's 1px hairline is the one continuous
    seam across left sidebar, centre and right sidebar. An accent rule here drew a
@@ -1497,6 +1550,40 @@ select {
   --surface-chrome-depth: 14%;
   --surface-center-depth: 6%;
 }
+/* Graphite: flat neutral planes like the major desktop AI apps — the work area
+   and title bar share one grey; sidebars sit a step darker, with no accent wash. */
+[data-theme="graphite"] {
+  --surface-chrome-depth: 0%;
+  --surface-center-depth: 0%;
+}
+[data-theme="graphite"] .surface-side {
+  background-color: var(--color-background-deep);
+  background-image: none;
+}
+/* macOS desktop window (data-vibrancy, set by the boot script): the window is
+   transparent over the native sidebar material. Graphite lets it through the
+   left sidebar only, under a graphite veil (--sidebar-veil), as in the big desktop AI
+   apps. Every other plane stays opaque, and other themes keep opaque sidebars. */
+html[data-vibrancy][data-theme="graphite"],
+html[data-vibrancy][data-theme="graphite"] body { background-color: transparent; }
+html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].surface-side {
+  background-color: hsl(0 0% 8% / var(--sidebar-veil, 0.55));
+}
+/* Main window: the title bar floats over the top band of the shell, so the
+   sidebars run to the top of the window like the big desktop AI apps. The
+   sidebar panels and the work-area column each reserve the band themselves. */
+:root:has(.titlebar-overlay) { --titlebar-h: 36px; }
+.titlebar-overlay { position: fixed; inset: 0 0 auto 0; z-index: 40; pointer-events: none; }
+.titlebar-overlay > * {
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+}
+.titlebar-overlay > * > * { pointer-events: auto; }
+.titlebar-overlay > header, .titlebar-overlay > div { pointer-events: auto; }
+.shell-main-col { padding-top: var(--titlebar-h, 0px); }
+[data-testid="arc-sidebar-panel"],
+[data-testid="project-right-sidebar-panel"],
+[data-testid="workspace-sidebar-panel"] { padding-top: var(--titlebar-h, 0px); }
 .surface-chrome { background-color: color-mix(in srgb, var(--surface-ink) var(--surface-chrome-depth), var(--color-background)); }
 .surface-center { background-color: color-mix(in srgb, var(--surface-ink) var(--surface-center-depth), var(--color-background)); }
 .surface-side {

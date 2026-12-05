@@ -211,10 +211,10 @@ describe('tool handlers', () => {
     const ctx = makeCtx(db)
     const t = tool('specrails_settings')
     const got = (await t.handler(ctx, { action: 'get' })) as { theme: string; mcp: { enabled: boolean } }
-    expect(got.theme).toBe('specrails')
+    expect(got.theme).toBe('graphite')
     expect(got.mcp.enabled).toBe(true)
     const themeOptions = ((t.inputSchema.theme as any)._def.innerType.options as string[])
-    expect(themeOptions).toEqual(['specrails', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'galaxy'])
+    expect(themeOptions).toEqual(['graphite', 'specrails', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'galaxy'])
     expect(themeOptions).not.toContain('matrix')
     expect(themeOptions).not.toContain('star-wars')
     await t.handler(ctx, { action: 'set', theme: 'galaxy' })

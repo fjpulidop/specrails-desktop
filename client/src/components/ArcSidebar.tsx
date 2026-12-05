@@ -13,7 +13,6 @@ import { useTranslation } from 'react-i18next'
 import { FolderOpen, Plus, BarChart3, BookOpen, Columns3, Settings, Smartphone, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, ListFilter, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
-import { useSidebarHoverIntent } from '../hooks/useSidebarHoverIntent'
 import { ArchiveScopeFilter } from './ArchiveScopeFilter'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { compactRelativeTime, absoluteTime } from '../lib/relative-time'
@@ -798,7 +797,7 @@ export function ArcSidebar({
   const onLoopsRoute = location.pathname.startsWith('/loops')
   const onPluginsRoute = location.pathname.startsWith('/plugins')
   const onGlobalRoute = onLoopsRoute || onPluginsRoute || location.pathname.startsWith('/docs')
-  const { effectiveLeftMode, setLeftMode, narrow, leftFlyoutOpen, setLeftFlyoutOpen } = useSidebarPin()
+  const { leftMode, setLeftMode } = useSidebarPin()
   const { uiMode, requestedMode, toggleUiMode } = useUiMode()
   const agentChat = useAgentChat()
   // A mission is live while a turn streams or its agents work in the background.
@@ -975,10 +974,9 @@ export function ArcSidebar({
     if (agentMode) {
       setActiveProjectId(projectId)
       if (!expanded) {
-        // Collapsed rail (including a pinned sidebar auto-collapsed in a narrow
-        // window): reveal the project's mission list instead of toggling a tree
-        // nobody can see.
-        hover.setHovered(true)
+        // Hidden sidebar: show it on the project's mission list instead of
+        // toggling a tree nobody can see.
+        setLeftMode('pinned-open')
         openTree(projectId)
         return
       }
@@ -998,62 +996,20 @@ export function ArcSidebar({
     setActiveProjectId(projectId)
   }
 
-  // `effectiveLeftMode` is the rendered mode: a pinned-open sidebar behaves as
-  // unpinned in a narrow window. `leftMode` stays the user's (persisted) choice.
-  const unpinned = effectiveLeftMode === 'unpinned'
-  const docked = effectiveLeftMode === 'pinned-open'
+  // The sidebar is either shown (docked, it takes its width from the content)
+  // or hidden. It never floats over the content.
+  const docked = leftMode === 'pinned-open'
+  const expanded = docked
   // Drag-resizable width (persisted), applied imperatively through the panel
   // ref — 300px expanded, 0px when hidden.
-  const [dragging, setDragging] = useState(false)
-  const hover = useSidebarHoverIntent({ enabled: unpinned, dragging })
-  // Narrow window: the title bar button (or ⌘B) opens the sidebar as an overlay.
-  const flyout = narrow && leftFlyoutOpen && !docked
-  const expanded = docked || (unpinned && hover.hovered) || flyout
-  // The in-flow wrapper only reserves the expanded width when pinned open; a
-  // hover-expanded unpinned panel overlays the content instead of reflowing it.
-  // The hover-intent hook keeps the panel open during a drag.
   const resize = useResizableSidebar('left-arc', {
     side: 'left', defaultWidth: 300, min: 200, max: 460, collapsedWidth: 0, expanded, docked,
   })
-  useEffect(() => { setDragging(resize.dragging) }, [resize.dragging])
-  // Esc closes the hover/flyout overlay of a collapsed or unpinned sidebar and
-  // returns focus to the active project's row (focus first: the focus handler
-  // re-opens the overlay, the explicit close right after wins).
-  const setHovered = hover.setHovered
-  const closeFlyout = useCallback((open: boolean) => { setHovered(open); if (!open) setLeftFlyoutOpen(false) }, [setHovered, setLeftFlyoutOpen])
-  const overlayOpen = (unpinned && hover.hovered) || flyout
-  useEffect(() => {
-    if (!overlayOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      const row = activeProjectId
-        ? document.querySelector<HTMLElement>(`[data-project-row="${CSS.escape(activeProjectId)}"]`)
-        : null
-      row?.focus()
-      closeFlyout(false)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [overlayOpen, activeProjectId, closeFlyout])
-  // A button-opened overlay closes on a click outside it (the toggle handles itself).
-  useEffect(() => {
-    if (!flyout) return
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Element | null
-      if (!target || resize.wrapperRef.current?.contains(target) || target.closest('[data-sidebar-toggle="left"], [data-sidebar-flyout]')) return
-      setLeftFlyoutOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [flyout, setLeftFlyoutOpen])
-  const overlaying = expanded && !docked
 
   /** Collapsed rail: a group header opens the sidebar (pinned) on that group. */
   const expandOnGroup = (key: string) => {
     if (expanded) { toggleTree(key); return }
     setLeftMode('pinned-open')
-    // A narrow window renders pinned-open as an overlay: open it now as well.
-    hover.setHovered(true)
     openTree(key)
   }
 
@@ -1095,26 +1051,22 @@ export function ArcSidebar({
   return (
     <aside
       ref={resize.wrapperRef}
-      tabIndex={unpinned && !expanded ? 0 : -1}
+      tabIndex={-1}
       aria-label={t('arcSidebar.landmark')}
       className="relative h-full flex-shrink-0 transition-[width] duration-200 ease-in-out"
-      {...hover.handlers}
     >
-    {unpinned && !expanded && <div aria-hidden="true" data-testid="sidebar-edge-left" className="absolute inset-y-0 left-0 z-30 w-2" />}
     <div
       ref={resize.panelRef}
       inert={!expanded}
       aria-hidden={!expanded}
       data-testid="arc-sidebar-panel"
       data-area="missions"
-      data-overlay={overlaying || undefined}
       className={cn(
         'area-surface absolute inset-y-0 left-0 z-30 flex flex-col border-r border-border surface-side overflow-hidden',
         // Width is set imperatively by useResizableSidebar (px). The transition
         // animates collapse/expand + keyboard nudges; a drag turns it off itself.
-        'transition-[width,box-shadow] duration-200 ease-in-out',
+        'transition-[width] duration-200 ease-in-out',
         !expanded && 'invisible border-none',
-        overlaying && 'shadow-xl',
       )}
     >
       {expanded && (

@@ -12,7 +12,7 @@
  * No component code changes required (OCP).
  */
 
-export const THEME_IDS = ['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'] as const
+export const THEME_IDS = ['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
 export const LEGACY_THEME_ID_MAP: Record<string, ThemeId> = {
@@ -30,7 +30,7 @@ export function isThemeId(v: unknown): v is ThemeId {
   return typeof v === 'string' && (THEME_IDS as readonly string[]).includes(v)
 }
 
-export const DEFAULT_THEME: ThemeId = 'specrails'
+export const DEFAULT_THEME: ThemeId = 'graphite'
 
 /**
  * Full xterm.js theme. Mirrors `ITheme` from xterm — duplicated to avoid a
@@ -460,9 +460,73 @@ const GALAXY: ThemeDescriptor = {
   },
 }
 
+// ─── Graphite (default) ─────────────────────────────────────────────────────
+// Neutral graphite in the register of the major desktop AI apps: a mid-dark,
+// hue-free grey (not black), white text and icons, and colour kept for state
+// and the brand mark. Primary actions are white-on-graphite.
+
+const GRAPHITE_PALETTE = {
+  bg:        'hsl(0 0% 10%)',
+  fg:        'hsl(0 0% 93%)',
+  surface:   'hsl(0 0% 13%)',
+  muted:     'hsl(0 0% 64%)',
+  primary:   'hsl(187 72% 52%)',
+  info:      'hsl(205 80% 66%)',
+  success:   'hsl(145 52% 56%)',
+  secondary: 'hsl(268 52% 72%)',
+  warning:   'hsl(36 85% 62%)',
+  destructive: 'hsl(0 72% 68%)',
+  highlight: 'hsl(48 85% 64%)',
+} as const
+
+const GRAPHITE: ThemeDescriptor = {
+  id: 'graphite',
+  displayName: 'Graphite',
+  tagline: 'Neutral graphite — white type, colour only where it means something',
+  scheme: 'dark',
+  previewSwatches: {
+    background: GRAPHITE_PALETTE.bg,
+    foreground: GRAPHITE_PALETTE.fg,
+    accents: [GRAPHITE_PALETTE.fg, GRAPHITE_PALETTE.primary, GRAPHITE_PALETTE.secondary, GRAPHITE_PALETTE.success],
+    railEnd: GRAPHITE_PALETTE.secondary,
+  },
+  xterm: {
+    background: GRAPHITE_PALETTE.bg,
+    foreground: GRAPHITE_PALETTE.fg,
+    cursor: GRAPHITE_PALETTE.fg,
+    cursorAccent: GRAPHITE_PALETTE.bg,
+    selectionBackground: 'hsl(0 0% 28%)',
+    black: 'hsl(0 0% 18%)',
+    red: GRAPHITE_PALETTE.destructive,
+    green: GRAPHITE_PALETTE.success,
+    yellow: GRAPHITE_PALETTE.warning,
+    blue: GRAPHITE_PALETTE.info,
+    magenta: GRAPHITE_PALETTE.secondary,
+    cyan: GRAPHITE_PALETTE.primary,
+    white: GRAPHITE_PALETTE.fg,
+    brightBlack: GRAPHITE_PALETTE.muted,
+    brightRed: 'hsl(0 80% 78%)',
+    brightGreen: 'hsl(145 60% 70%)',
+    brightYellow: 'hsl(42 95% 76%)',
+    brightBlue: 'hsl(205 90% 80%)',
+    brightMagenta: 'hsl(268 70% 84%)',
+    brightCyan: 'hsl(187 80% 72%)',
+    brightWhite: 'hsl(0 0% 100%)',
+  },
+  chart: [GRAPHITE_PALETTE.primary, GRAPHITE_PALETTE.secondary, GRAPHITE_PALETTE.success, GRAPHITE_PALETTE.info, GRAPHITE_PALETTE.warning],
+  status: {
+    completed: GRAPHITE_PALETTE.success,
+    failed:    GRAPHITE_PALETTE.destructive,
+    canceled:  GRAPHITE_PALETTE.warning,
+    running:   GRAPHITE_PALETTE.primary,
+    queued:    GRAPHITE_PALETTE.muted,
+  },
+}
+
 // ─── Public registry ───────────────────────────────────────────────────────
 
 export const THEMES: Record<ThemeId, ThemeDescriptor> = {
+  'graphite':      GRAPHITE,
   'dracula':       DRACULA,
   'aurora-light':  AURORA_LIGHT,
   'obsidian-dark': OBSIDIAN_DARK,

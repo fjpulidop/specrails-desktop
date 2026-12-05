@@ -45,10 +45,18 @@
             localStorage.removeItem(oldKey)
           }
         } catch (_) { /* storage unavailable — nothing to migrate */ }
+        // macOS desktop window: the native vibrancy material sits behind the
+        // page, and the graphite theme lets it show faintly through the left
+        // sidebar (globals.css, [data-vibrancy]).
+        try {
+          if (window.__TAURI_INTERNALS__ && /mac/i.test(navigator.platform)) {
+            document.documentElement.dataset.vibrancy = 'on'
+          }
+        } catch (_) { /* not in the desktop shell */ }
         try {
           var k = 'specrails-desktop:ui-theme'
           var legacyThemeIds = { 'star-wars': 'galaxy', matrix: 'code-rain' }
-          var allowed = ['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy']
+          var allowed = ['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy']
           var v = localStorage.getItem(k)
           var migrated = legacyThemeIds[v]
           if (migrated) {
@@ -56,9 +64,9 @@
             localStorage.setItem(k, migrated)
           }
           document.documentElement.dataset.theme =
-            v && allowed.indexOf(v) !== -1 ? v : 'specrails'
+            v && allowed.indexOf(v) !== -1 ? v : 'graphite'
         } catch (_) {
-          document.documentElement.dataset.theme = 'specrails'
+          document.documentElement.dataset.theme = 'graphite'
         }
       })()
     </script>
@@ -70,6 +78,13 @@
       /* Theme-aware splash. Three CSS variables set at <html> level by the
          anti-FOUC boot script via [data-theme="..."]; the splash reads them
          so the loading screen always matches the user's chosen theme. */
+      html[data-theme="graphite"] {
+        --splash-bg: #1a1a1a;
+        --splash-fg: #ededed;
+        --splash-primary: #1ccbe2;
+        --splash-secondary: #a374db;
+        --splash-muted: #a3a3a3;
+      }
       html[data-theme="dracula"] {
         --splash-bg: #282a36;
         --splash-fg: #f8f8f2;
