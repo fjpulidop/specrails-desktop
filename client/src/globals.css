@@ -1592,6 +1592,12 @@ html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].sur
 [data-testid="arc-sidebar-panel"],
 [data-testid="project-right-sidebar-panel"],
 [data-testid="workspace-sidebar-panel"] { padding-top: var(--titlebar-h, 0px); }
+/* The status bar's tools stay at the window's right edge (as the title bar's do), so an
+   open right sidebar holds them in a bottom band of its own, as tall as the status bar. */
+:root:has(.statusbar-dock) { --statusbar-h: 36px; }
+.statusbar-dock { position: fixed; right: 0.5rem; bottom: 0; height: 36px; z-index: 30; }
+[data-testid="project-right-sidebar-panel"],
+[data-testid="workspace-sidebar-panel"] { padding-bottom: var(--statusbar-h, 0px); }
 .surface-chrome { background-color: color-mix(in srgb, var(--surface-ink) var(--surface-chrome-depth), var(--color-background)); }
 .surface-center { background-color: color-mix(in srgb, var(--surface-ink) var(--surface-center-depth), var(--color-background)); }
 .surface-side {

@@ -20,8 +20,8 @@ export function TerminalPanelStatusToggle({ enabled, projectId }: TerminalPanelS
   return (
     <PanelChevronButton
       isOpen={isOpen}
-      // The status bar's controls are 24 px tall with 6 px corners.
-      className="h-6 rounded-md"
+      // The status bar's icons share the title bar's size: 28 × 24 with a 16 px icon.
+      className="mr-0 h-6 w-7 rounded hover:bg-muted/50"
       onClick={() => terminals.setVisibility(projectId, isOpen ? 'hidden' : 'restored')}
     />
   )

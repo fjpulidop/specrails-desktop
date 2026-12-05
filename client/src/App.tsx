@@ -137,7 +137,7 @@ import { SPECRAILS_TOAST_CLASS_NAMES } from './lib/toast-class-names'
 import { onOpenShellTool, type ShellTool } from './lib/shell-tool-events'
 import { ProviderQuotaBridge } from './features/provider-quota/components/ProviderQuotaBridge'
 
-const STATUSBAR_HEIGHT_PX = 28
+const STATUSBAR_HEIGHT_PX = 36
 
 /**
  * Standard dialog header for the full-screen global surfaces (Loops, Plugins,
