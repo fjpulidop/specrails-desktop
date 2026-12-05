@@ -93,6 +93,30 @@
       ]
     }
   },
+  "agent-instructions": {
+    "publicEntries": [
+      "adapters/file-store.ts",
+      "adapters/http.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/file-store.ts": [
+        "../../../util/specrails-home",
+        "fs",
+        "node:crypto",
+        "path"
+      ],
+      "adapters/http.ts": [
+        "../domain",
+        "./file-store",
+        "express"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./domain"
+      ]
+    }
+  },
   "agent-policy": {
     "publicEntries": [
       "domain/denial.ts",
@@ -3563,6 +3587,8 @@
         "../../../util/win-spawn",
         "../../../workspace-resolution",
         "../../accounting/runtime/result-event",
+        "../../agent-instructions",
+        "../../agent-instructions/adapters/file-store",
         "../../agent-policy",
         "../../agents/runtime/agent-store",
         "../../audit",

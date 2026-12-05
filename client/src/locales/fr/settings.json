@@ -275,6 +275,7 @@
     "description": "Configuration du projet : prompts, branche, environnement, budget, télémétrie, règles et terminal.",
     "nav": {
       "general": "Général",
+      "agentInstructions": "Instructions de l'agent",
       "branch": "Branche",
       "environment": "Environnement",
       "budget": "Budget",
@@ -688,7 +689,7 @@
     "description": "Comment l'agent de mission travaille pour vous : vos propres instructions, les dépôts GitHub qu'il peut utiliser et où il les clone.",
     "instructions": {
       "label": "Vos instructions",
-      "hint": "Ajoutées après les règles intégrées à chaque tour de mission. Elles ne remplacent jamais les confirmations ni les autorisations.",
+      "hint": "Ajoutées après les règles intégrées à chaque tour de mission. Elles ne remplacent jamais les confirmations ni les autorisations. Un projet qui a ses propres instructions (réglages du projet ▸ Instructions de l'agent) utilise celles-ci à la place.",
       "placeholder": "Par exemple : avant de proposer des dépôts, cherche dans le MCP de notre base de connaissances (kb) les services concernés.",
       "count": "{{count}} / {{max}} caractères"
     },
@@ -708,5 +709,49 @@
     "discard": "Annuler",
     "saved": "Réglages de l'agent de mission enregistrés",
     "saveFailed": "Impossible d'enregistrer les réglages de l'agent de mission"
+  },
+  "projectAgentInstructions": {
+    "title": "Instructions de l'agent",
+    "description": "Comment l'agent Specrails réfléchit et travaille dans ce projet : dans les missions et en codant dans Intent.",
+    "effective": {
+      "label": "L'agent suit",
+      "project": "Celles de ce projet",
+      "app": "Les instructions globales",
+      "none": "Aucune instruction"
+    },
+    "mode": {
+      "label": "Source des instructions",
+      "inherit": "Utiliser les globales",
+      "own": "Propres au projet"
+    },
+    "inherit": {
+      "hint": "Ce projet utilise les instructions de Réglages ▸ {{section}} ▸ {{card}} :",
+      "none": "Il n'y a pas d'instructions globales : l'agent n'utilise que son comportement de base.",
+      "editGlobal": "Modifier les globales",
+      "writeGlobal": "Écrire les globales"
+    },
+    "own": {
+      "label": "Instructions de ce projet",
+      "hint": "Elles remplacent les instructions globales dans ce projet et s'ajoutent aux règles de base de Specrails.",
+      "placeholder": "Par exemple : raisonne d'abord à partir du domaine, propose le plus petit changement et écris les tests avant le code.",
+      "startFromGlobal": "Partir des globales",
+      "empty": "Écris les instructions ou choisis Utiliser les globales.",
+      "count": "{{count}} / {{max}} caractères"
+    },
+    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de spec.",
+    "storage": "Enregistrées hors des dépôts, dans",
+    "updated": "mises à jour {{when}}",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "discard": "Annuler",
+    "savedOwn": "Ce projet utilise maintenant ses propres instructions",
+    "savedInherit": "Ce projet utilise maintenant les instructions globales",
+    "saveFailed": "Impossible d'enregistrer les instructions de l'agent",
+    "confirmInherit": {
+      "title": "Ne plus utiliser les instructions de ce projet ?",
+      "descriptionGlobal": "Ses instructions sont supprimées et l'agent revient aux instructions globales dans ce projet.",
+      "descriptionNone": "Ses instructions sont supprimées. Sans instructions globales, l'agent n'utilise que son comportement de base.",
+      "confirm": "Supprimer et utiliser les globales"
+    }
   }
 }

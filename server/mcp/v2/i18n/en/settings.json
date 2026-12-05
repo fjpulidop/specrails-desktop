@@ -36,5 +36,6 @@
   "gui_only.mcp_token": "it is the secret this client signs in with; a new one closes the open sessions.",
   "gui_only.pairing": "pairing needs a QR code scanned between the two devices.",
   "risk.public_repos_on": "Agents may find and clone public GitHub repositories of any owner.",
-  "risk.agent_instructions_change": "Changes the instructions every mission agent follows."
+  "risk.agent_instructions_change": "Changes the instructions every mission agent follows.",
+  "risk.project_agent_instructions_change": "Changes the instructions the agent follows in this project's missions and Intents (they replace the app-wide ones here)."
 }

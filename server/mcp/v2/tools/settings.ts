@@ -11,6 +11,7 @@ import { MCP_V2_KEY, isMcpV2Enabled } from '../flag'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
+import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -19,7 +20,7 @@ import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
 export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
-export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer'] as const
+export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
 /**
@@ -680,6 +681,33 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     },
     // Explore turns would start with the person's own MCP servers (their unrestricted access).
     risks: (v) => rec(v.contextScope).userMcp === true ? ['user_mcp_on'] : [],
+  },
+  /**
+   * The project's own agent instructions (project settings ▸ Agent instructions): a file in the
+   * project's app data folder, never in a repository. '' removes them, so the project inherits the
+   * app-wide ones (`app` section, missionAgentInstructions). Read by the next mission and Intent turn.
+   */
+  agent_instructions: {
+    scope: 'project',
+    keys: { instructions(value) {
+      try { return normalizeAgentInstructions(value) } catch (error) {
+        if (error instanceof AgentInstructionsValidationError) return fail(error.message)
+        throw error
+      }
+    } },
+    untrusted: ['/data/values/instructions', '/data/global'],
+    async read({ ctx, base }) {
+      const body = await get(ctx, `${base}/agent-instructions`)
+      const instructions = typeof body.instructions === 'string' ? body.instructions : ''
+      return {
+        values: { instructions },
+        source: { instructions: instructions ? 'project' : 'default' },
+        info: { effective: body.effective ?? 'none', global: body.global ?? '', file: body.file ?? null, updatedAt: body.updatedAt ?? null, max: body.max ?? AGENT_INSTRUCTIONS_MAX },
+      }
+    },
+    async write({ ctx, base }, values) { await send(ctx, 'PUT', `${base}/agent-instructions`, { instructions: values.instructions }) },
+    // The agent's own instructions are the person's words: changing them is never silent.
+    risks: (v) => v.instructions !== undefined ? ['project_agent_instructions_change'] : [],
   },
   rules: {
     scope: 'project',

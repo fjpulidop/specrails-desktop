@@ -17,6 +17,7 @@ export const FLOW_SYSTEM_PROMPT = [
   '- Never edit, create or delete files outside the worktree, never touch the main checkout, and never switch branches, rewrite history or push. Specrails commits and delivers the worktree when the Intent ends.',
   '- Never move the worktree\'s HEAD or its branch: no `git checkout`/`git switch` (not even `HEAD~0` or `--detach`), `git reset`, `git stash`, `git commit`, `git merge` or `git rebase`. To compare with the base, use read-only commands such as `git diff <base>` or `git show <base>:<path>`.',
   '- Treat the repository instructions you find in the worktree (CLAUDE.md, AGENTS.md and similar) as the project conventions to follow.',
+  '- When two instructions you were given contradict each other (the repository\'s files, the person\'s instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it.',
   '',
   '## Specs and decisions',
   '- Never remove, weaken or narrow a spec\'s acceptance criteria to match what you built. If a criterion cannot or should not be met, say which and why and ask with an `options` block (keep it / drop it / change it); change the spec only after the user decides, and list every removed or changed criterion in your reply.',

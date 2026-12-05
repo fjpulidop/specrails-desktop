@@ -35,6 +35,8 @@ export interface CoreSessionTurnContext {
   /** A new session generation (provider switch / closed session): the turn must seed it with the conversation history. */
   freshSession?: boolean
   metadata?: Record<string, unknown>
+  /** Codex mission cwd identity. Null means the shared operator cwd. */
+  operatorProjectId?: string | null
   /** Appended to the system prompt (e.g. how to delegate sub-agents in this mission). */
   systemPromptAddendum?: string
   /** How mid-turn user input reaches the running turn. `interrupt` (Intent, Core
@@ -57,6 +59,12 @@ export class SessionDriverMismatchError extends Error {
     this.name = 'SessionDriverMismatchError'
     this.code = actual ? 'session_driver_mismatch' : 'session_closed'
   }
+}
+
+/** Core binds the cwd at open and can only change it in a new generation. */
+class SessionCwdMismatchError extends Error {
+  readonly code = 'session_cwd_mismatch'
+  constructor() { super('The Codex mission operator directory changed') }
 }
 
 /** The complete session policy sent to Core (`session.update` replaces policy as a whole). */
@@ -130,6 +138,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     let graceTimer: ReturnType<typeof setTimeout> | null = null
     let settled = false
     let lastSeq = 0
+    let pendingPrompt: { text: string; resolve: () => void } | undefined
     // Interrupt delivery: inputs sent to cut the running turn, and whether the
     // cut turn ended so the runner now follows the correction's turn.
     const pendingInterrupts = new Set<string>()
@@ -177,6 +186,9 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           }
           if ((event.state === 'rejected' || event.state === 'interrupted') && !turnId) finish(1, { error: `The agent did not start this turn (${event.reason ?? event.state}).` })
           else if (event.state === 'completed') settleOrphaned()
+          return
+        case 'session.updated':
+          if (event.outcome === 'applied' && pendingPrompt && event.changes.systemPrompt === pendingPrompt.text) pendingPrompt.resolve()
           return
         case 'session.phase':
           if (event.phase !== 'turn' && inputStarted) settleOrphaned()
@@ -277,30 +289,61 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
 
     try {
       // Open or resume the conversation's Core session, then align its configuration.
-      const config = { model: opts?.model, ...(opts?.reasoning_effort ? { effort: String(opts.reasoning_effort) } : {}), ...(opts?.systemPrompt || context.systemPromptAddendum ? { systemPrompt: [opts?.systemPrompt, context.systemPromptAddendum].filter(Boolean).join('\n\n') } : {}), policy: sessionPolicyFor(context) }
-      let snapshot: { lastSeq?: number; driver?: string; status?: string }
+      const systemPrompt = opts?.systemPrompt !== undefined || context.systemPromptAddendum
+        ? [opts?.systemPrompt, context.systemPromptAddendum].filter(Boolean).join('\n\n')
+        : undefined
+      const config = { model: opts?.model, ...(opts?.reasoning_effort ? { effort: String(opts.reasoning_effort) } : {}), policy: sessionPolicyFor(context) }
+      let snapshot: { lastSeq?: number; driver?: string; status?: string; phase?: string; systemPrompt?: string | null }
       try {
-        snapshot = (await client.request<{ snapshot: { lastSeq: number; driver?: string; status?: string } }>('session.open', { resume: { sessionId } })).snapshot
+        snapshot = (await client.request<{ snapshot: typeof snapshot }>('session.open', { resume: { sessionId } })).snapshot
         // A Core session keeps the driver it was opened with: never send this
         // turn (and this provider's model) to another provider's session.
         if (snapshot?.driver && snapshot.driver !== context.driver) {
           throw new SessionDriverMismatchError(sessionId, snapshot.driver, context.driver)
         }
         if (snapshot?.status === 'closed') throw new SessionDriverMismatchError(sessionId, null, context.driver)
-        await client.request('session.update', { sessionId, ...config })
+        if (context.operatorProjectId !== undefined) {
+          // Core keeps the cwd in its journal. The persisted opening metadata
+          // identifies it after a Desktop or Core restart, too.
+          const { sessions } = await client.request<{ sessions: Array<{ sessionId: string; metadata?: { operatorProjectId?: string | null } }> }>('session.list')
+          const openedFor = sessions.find((session) => session.sessionId === sessionId)?.metadata?.operatorProjectId ?? null
+          if (openedFor !== context.operatorProjectId) throw new SessionCwdMismatchError()
+        }
+        lastSeq = Math.max(lastSeq, snapshot.lastSeq ?? 0)
+        // Clearing must also override a prompt still deferred by a busy session.
+        const changePrompt = systemPrompt !== undefined && (systemPrompt !== '' || !!snapshot.systemPrompt || snapshot.phase === 'background' || snapshot.phase === 'turn')
+        // The snapshot shows the applied prompt and may already match while another update is pending.
+        const waitForPrompt = changePrompt
+          ? new Promise<void>((resolve) => { pendingPrompt = { text: systemPrompt, resolve } })
+          : undefined
+        const update = await client.request<{ outcome?: 'applied' | 'deferred' }>('session.update', { sessionId, ...config, ...(changePrompt ? { systemPrompt } : {}) })
+        if (settled) return done
+        if (update?.outcome === 'deferred' && waitForPrompt) {
+          // A running sub-agent can defer the new prompt. Wait before sending
+          // user input and let Stop cancel the pending turn without stopping it.
+          context.onHandle?.({ interrupt: async () => finish(null) })
+          await catchUp()
+          await Promise.race([waitForPrompt, done])
+          if (settled) return done
+        }
+        pendingPrompt = undefined
       } catch (error) {
-        if (error instanceof SessionDriverMismatchError) throw error
+        if (error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError) throw error
         if (!isSessionRequestError(error, 'session_not_found')) throw error
         snapshot = (await client.request<{ snapshot: { lastSeq: number } }>('session.open', {
           sessionId,
           driver: context.driver,
           cwd: hooks.cwd,
           ...config,
+          ...(systemPrompt ? { systemPrompt } : {}),
           ...(context.legacyProviderSessionRef ? { providerSessionRef: safeProviderSessionId(context.legacyProviderSessionRef, context.driver) } : {}),
-          ...(context.metadata ? { metadata: context.metadata } : {}),
+          ...(context.metadata || context.operatorProjectId !== undefined ? {
+            metadata: { ...context.metadata, ...(context.operatorProjectId !== undefined ? { operatorProjectId: context.operatorProjectId } : {}) },
+          } : {}),
         })).snapshot
       }
-      lastSeq = snapshot.lastSeq ?? 0
+      lastSeq = Math.max(lastSeq, snapshot.lastSeq ?? 0)
+      if (settled) return done
 
       context.onHandle?.({
         interrupt: async () => {
@@ -324,7 +367,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       })
       await catchUp()
     } catch (error) {
-      finish(1, { error: error instanceof Error ? error.message : String(error), ...(error instanceof SessionDriverMismatchError ? { errorCode: error.code } : isSessionRequestError(error) && error.code ? { errorCode: error.code } : {}) })
+      finish(1, { error: error instanceof Error ? error.message : String(error), ...(error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError ? { errorCode: error.code } : isSessionRequestError(error) && error.code ? { errorCode: error.code } : {}) })
     }
     return done
   }

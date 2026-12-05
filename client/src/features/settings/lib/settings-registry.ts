@@ -57,6 +57,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
 
   project('repositories', 'general'),
   project('prePrompt', 'general'),
+  project('agentInstructionsProject', 'agentInstructions'),
   project('verificationCommands', 'agentRuntime'),
   project('subagentsProject', 'subagents'),
   project('integrationBranch', 'branch'),

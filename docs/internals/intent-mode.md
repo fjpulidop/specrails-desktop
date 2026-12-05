@@ -334,7 +334,11 @@ Intent turn:
   verify it. The Intent session has its own projection and bills `flow` (see
   [agent sessions](agent-sessions.md));
 - the static Intent persona ([agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts))
-  as the session `systemPrompt`, never a file in the worktree; per-turn facts
+  as the session `systemPrompt`, never a file in the worktree, followed by the
+  project's effective [agent instructions](../../server/modules/agent-instructions/README.md)
+  (its own, else the app-wide ones) when there are any. The repository's own
+  CLAUDE.md / AGENTS.md stay the project conventions; when two instructions
+  contradict each other the agent names both and asks which to follow; per-turn facts
   (worktree path, branch) ride the user turn. Its **Choices** rule ends every
   reply that offers a choice with the mission's fenced `options` block (2-6
   short, actionable labels; never otherwise), rendered as chips;

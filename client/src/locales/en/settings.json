@@ -275,6 +275,7 @@
     "description": "Project-level configuration: prompts, branch, environment, limit, telemetry, rules and terminal.",
     "nav": {
       "general": "General",
+      "agentInstructions": "Agent instructions",
       "branch": "Branch",
       "environment": "Environment",
       "budget": "Spend limits",
@@ -688,7 +689,7 @@
     "description": "How the mission agent works for you: your own instructions, which GitHub repositories it may use and where it clones them.",
     "instructions": {
       "label": "Your instructions",
-      "hint": "Added after the built-in rules on every mission turn. They never override confirmations or permissions.",
+      "hint": "Added after the built-in rules on every mission turn. They never override confirmations or permissions. A project with its own instructions (project settings ▸ Agent instructions) uses those instead.",
       "placeholder": "For example: before proposing repositories, search our knowledge base MCP (kb) for the services involved.",
       "count": "{{count}} / {{max}} characters"
     },
@@ -708,5 +709,49 @@
     "discard": "Discard",
     "saved": "Mission agent settings saved",
     "saveFailed": "Could not save the mission agent settings"
+  },
+  "projectAgentInstructions": {
+    "title": "Agent instructions",
+    "description": "How the Specrails agent thinks and works in this project: in missions and when coding in Intent.",
+    "effective": {
+      "label": "The agent follows",
+      "project": "This project's instructions",
+      "app": "The global instructions",
+      "none": "No instructions"
+    },
+    "mode": {
+      "label": "Instructions source",
+      "inherit": "Use global",
+      "own": "Project's own"
+    },
+    "inherit": {
+      "hint": "This project uses the instructions from Settings ▸ {{section}} ▸ {{card}}:",
+      "none": "There are no global instructions: the agent uses only its built-in behaviour.",
+      "editGlobal": "Edit global instructions",
+      "writeGlobal": "Write global instructions"
+    },
+    "own": {
+      "label": "This project's instructions",
+      "hint": "They replace the global instructions in this project and add to Specrails' built-in rules.",
+      "placeholder": "For example: reason from the domain first, propose the smallest change and write the tests before the code.",
+      "startFromGlobal": "Start from the global ones",
+      "empty": "Write the instructions, or choose Use global.",
+      "count": "{{count}} / {{max}} characters"
+    },
+    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the spec gate.",
+    "storage": "Stored outside the repositories, in",
+    "updated": "updated {{when}}",
+    "save": "Save",
+    "saving": "Saving…",
+    "discard": "Discard",
+    "savedOwn": "This project now uses its own agent instructions",
+    "savedInherit": "This project now uses the global agent instructions",
+    "saveFailed": "Could not save the agent instructions",
+    "confirmInherit": {
+      "title": "Stop using this project's instructions?",
+      "descriptionGlobal": "Its instructions are deleted and the agent goes back to the global ones in this project.",
+      "descriptionNone": "Its instructions are deleted. With no global instructions, the agent uses only its built-in behaviour.",
+      "confirm": "Delete and use global"
+    }
   }
 }

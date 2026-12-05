@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, it, expect, afterEach } from 'vitest'
 import { FLOW_OFFER_SYSTEM_CLAUSE, OPERATOR_CORE, OPERATOR_CWD_INSTRUCTIONS, OPERATOR_TOPIC_INDEX, RAIL_LAUNCH_CARD_SYSTEM_CLAUSE, buildOperatorSystemPrompt } from './agent-operator-prompt'
 import { FLOW_OFFER_SECTION, GUIDE_TOPICS, GUIDE_TOPIC_IDS, RAIL_LAUNCH_CARD_SECTION, findGuideTopic } from '../../../mcp/guide'
@@ -459,7 +460,7 @@ describe('content preserved across core + topics', () => {
 })
 
 describe('the person\'s instructions and workspace plans', () => {
-  it('appends the instructions after the whole core under the fixed preamble', async () => {
+  it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] appends the instructions after the whole core under the fixed preamble', async () => {
     const { PERSON_INSTRUCTIONS_PREAMBLE } = await import('./agent-operator-prompt')
     const base = buildOperatorSystemPrompt()
     const withText = buildOperatorSystemPrompt('  Search the kb MCP before proposing repositories.  ')
@@ -468,9 +469,29 @@ describe('the person\'s instructions and workspace plans', () => {
     expect(flat(PERSON_INSTRUCTIONS_PREAMBLE)).toContain(flat('never relax them: the permission ladder, confirmations'))
   })
 
-  it('leaves the prompt byte-identical without instructions', () => {
-    expect(buildOperatorSystemPrompt('')).toBe(buildOperatorSystemPrompt())
-    expect(buildOperatorSystemPrompt('   \n ')).toBe(buildOperatorSystemPrompt())
+  it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] [spec:project-agent-instructions/contradictions-are-raised-to-the-person] heads a project\'s own instructions with the project preamble, keeping the core rules', async () => {
+    const { PERSON_INSTRUCTIONS_PREAMBLE, PROJECT_INSTRUCTIONS_PREAMBLE, instructionsBlock } = await import('./agent-operator-prompt')
+    const base = buildOperatorSystemPrompt()
+    const withProject = buildOperatorSystemPrompt('Reason from first principles.', 'project')
+    expect(withProject.startsWith(base)).toBe(true)
+    expect(withProject.slice(base.length)).toBe(`${PROJECT_INSTRUCTIONS_PREAMBLE}\nReason from first principles.\n`)
+    expect(withProject).not.toContain(PERSON_INSTRUCTIONS_PREAMBLE)
+    expect(flat(PROJECT_INSTRUCTIONS_PREAMBLE)).toContain(flat('never relax them: the permission ladder, confirmations, the spec gate'))
+    for (const preamble of [PROJECT_INSTRUCTIONS_PREAMBLE, PERSON_INSTRUCTIONS_PREAMBLE]) {
+      expect(flat(preamble)).toContain(flat('never pick one yourself: name both and ask the person which to follow'))
+    }
+    expect(buildOperatorSystemPrompt('', 'project')).toBe(base)
+    expect(instructionsBlock('  ', 'project')).toBe('')
+    expect(instructionsBlock('x')).toBe(`${PERSON_INSTRUCTIONS_PREAMBLE}\nx\n`)
+  })
+
+  it('[spec:project-agent-instructions/project-instructions-replace-app-wide-ones] leaves the prompt byte-identical without instructions', () => {
+    process.env.SPECRAILS_MISSION_RAIL_CARDS = '0'
+    // Historical unadorned operator prompt from 3eab20a8b (rail cards off).
+    for (const text of ['', '   \n ']) {
+      const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
+      expect(digest).toBe('d1ea43883c86d8a080bb40e66573a81e829f51d5dd50f89261cdc19d49248bb1')
+    }
   })
 
   it('teaches the workspace plan in the core and details it in a topic', async () => {
