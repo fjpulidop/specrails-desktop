@@ -103,6 +103,8 @@ function fakeIntent(): IntentService {
     return flows.get(id)!
   }
   return {
+    addRepository: async (input: Row) => { intentCalls.push({ op: 'addRepository', input }); return flows.get(String(input.flowId)) },
+    setLaunchOrder: async (input: Row) => { intentCalls.push({ op: 'setLaunchOrder', input }); return flows.get(String(input.flowId)) },
     availability: async () => ({ available: true, missing: [] }),
     startFlow: async (input: Row) => {
       intentCalls.push({ op: 'start', input })
@@ -633,6 +635,38 @@ describe('specrails_missions: get, cards and links', () => {
     const deleted = await confirmed({ action: 'detach', ref, options: { attachmentId: attached.envelope.data.attachmentId } })
     expect(deleted.envelope.data.deleted).toBe(true)
     expect((await missions({ action: 'attach', ref, options: { file: path.join(testHome, 'missing.md') } })).envelope.error.code).toBe('not_found')
+  })
+})
+
+describe('specrails_missions: an in-app agent changes only its own mission', () => {
+  const asAgentOf = (conversationId: string) => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: conversationId, requestProjectId: 'p1', agentTierLevel: 1 })
+  afterEach(() => { Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentTierLevel: undefined }) })
+
+  it('adds a repository and sets the launch order on its own Intent without a ref, and refuses another mission\'s', async () => {
+    const own = mission()
+    const other = mission()
+    flows.set('f1', flowSession({ conversationId: own }))
+    asAgentOf(own)
+    const added = await missions({ action: 'intent_add_repository', options: { repository: 'r-web' } })
+    expect(added.isError, JSON.stringify(added.envelope)).toBe(false)
+    expect(intentCalls.at(-1)).toMatchObject({ op: 'addRepository', input: { flowId: 'f1', repositoryId: 'r-web' } })
+    const ordered = await missions({ action: 'intent_launch_order', options: { dependsOn: { 'r-web': ['primary-p1'] } } })
+    expect(ordered.isError, JSON.stringify(ordered.envelope)).toBe(false)
+    expect(intentCalls.at(-1)).toMatchObject({ op: 'setLaunchOrder', input: { flowId: 'f1', order: [{ repositoryId: 'r-web', dependsOn: ['primary-p1'] }] } })
+    expect((await missions({ action: 'intent_add_repository', ref: `mission:${other}`, options: { repository: 'r-web' } })).envelope.error.code).toBe('unauthorized')
+  })
+
+  it('needs a ref from any other caller', async () => {
+    expect((await missions({ action: 'intent_add_repository', options: { repository: 'r-web' } })).envelope.error.code).toBe('invalid_input')
+  })
+
+  it('may rename a mission but never re-engine or re-pin it', async () => {
+    const id = mission()
+    asAgentOf(id)
+    for (const change of [{ provider: 'codex' }, { model: 'opus' }, { effort: 'high' }, { options: { pin: null } }]) {
+      expect((await missions({ action: 'update', ref: `mission:${id}`, ...change })).envelope.error.code, JSON.stringify(change)).toBe('unauthorized')
+    }
+    expect((await missions({ action: 'update', ref: `mission:${id}`, title: 'Renamed' })).isError).toBe(false)
   })
 })
 

@@ -220,9 +220,15 @@ describe('plugins and Headroom', () => {
     expect(started.envelope.ok).toBe(true)
     // The mission comes from the agent's capability, never from its arguments.
     expect(calls(`POST ${P}/mobile-test/start`)[0].body).toEqual({ target: { kind: 'mission' }, platforms: ['android'], conversationId: 'conv-intent' })
+    // Testing the app it builds there is the same grant: its own tests, reload, device and flows.
+    route(`POST ${P}/mobile-test/tests/run`, { status: 202, body: { runId: 't-1' } })
+    expect((await tool({ action: 'mobile_tests' })).envelope.ok).toBe(true)
+    route(`POST ${P}/mobile-test/flows/run`, { status: 202, body: { files: ['a.yaml'], device: 'pixel' } })
+    expect((await tool({ action: 'mobile_flows_run' })).envelope.error?.code).not.toBe('unauthorized')
     // Observe level outside an Intent: the write tier still applies.
     flow.state = 'paused'
     expect((await tool({ action: 'mobile_test', options: { target: 'mission', platforms: ['ios'] } })).envelope.error.code).toBe('unauthorized')
+    expect((await tool({ action: 'mobile_tests' })).envelope.error.code).toBe('unauthorized')
   })
 
   it('[spec:mobile-device-testing/mcp-control] controls a mobile test end to end: options, status, open and release its device', async () => {

@@ -30,9 +30,9 @@ A connected client gets the **v2 catalog** by default. It is built so a person
 can use all of Specrails from Claude Code or Codex without opening the app.
 Settings ▸ MCP ▸ **Simplified MCP tools** is the switch: turn it off (or start
 the app with `SPECRAILS_MCP_V2=false`) to give new client sessions the
-[previous tool set](#the-previous-tool-set-v1) instead. The app's own mission
-and Intent agents always use the previous tool set, which their instructions
-are written for.
+[previous tool set](#the-previous-tool-set-v1) instead. The switch only applies
+to external clients: the app's own mission and Intent agents always get the v2
+tools (see [In-app agents](#in-app-agents)).
 
 - **15 tools** named after what they manage (`specrails_overview`,
   `specrails_inbox`, `specrails_wait`, `specrails_projects`, `specrails_specs`,
@@ -93,10 +93,41 @@ from the catalog, is in [the agent page](agents/mcp.md#catalog-reference). The
 previous tools stay callable (hidden from the list), with a deprecation note
 pointing to the new call, so scripts written for them keep working.
 
+### In-app agents
+
+The app's own mission and Intent agents get the same 15 v2 tools plus the
+first-party `specrails_mission` (`plan` shows the agent's plan in its mission;
+`acknowledge_updates` / `acknowledge_inputs`; `subagent_*` when Specrails
+launches the mission's sub-agents), whatever **Simplified MCP tools** says.
+All of them load up front except `specrails_providers`, which stays deferred so
+the client's tool search stays on. The server instructions are a shorter
+in-app version (refs, waiting, offers, untrusted fields; no confirmTokens: the
+mission's permission level and cards govern the agent). The previous tools stay
+callable as hidden aliases.
+
+- **Manual.** The agent's operator guide is written for the v2 tools and read
+  with `specrails_system(help, topic:"<id>")` (see [Guide topics](#guide-topics)).
+- **Background processes.** `specrails_system(background, op:"start",
+  options:{command, confirmed:true, repositoryId?, cwd?, allowWhileBusy?})`
+  starts a dev server or watcher after the person approved that exact command
+  (Autonomous; inside the agent's own active Intent it runs in the Intent
+  worktree, and `start` and `kill` are allowed below Autonomous). For an in-app
+  agent `list`, `logs` and `kill` only see its own conversation's processes.
+- **Own Intent.** Inside its active Intent the agent may, below the usual
+  level, run the mobile actions of `specrails_integrations` on its own Intent
+  (`mobile_test` target `mission`, `mobile_tests`, `mobile_reload`,
+  `mobile_device`, `mobile_flow_save`, `mobile_flow_delete`,
+  `mobile_flows_run`) and call `specrails_missions(intent_add_repository |
+  intent_launch_order)` without `ref` (another mission's Intent is refused).
+- **Limits.** `specrails_missions(update)` cannot change the provider, model,
+  effort or pin of a mission from an in-app agent.
+- **Size.** Every turn carries about 6.9k tokens of tools and instructions
+  (o200k), down from about 13.8k with the 33 previous tools.
+
 ## The previous tool set (v1)
 
-With **Simplified MCP tools** off, and for the app's own mission agents, the
-server registers the previous catalog of **domain-facade tools**
+With **Simplified MCP tools** off, the server registers for external clients
+the previous catalog of **domain-facade tools**
 plus a few **meta tools**, a set of read-only **resources**, and a self-contained
 **guide** an LLM can read to learn the platform with no prior knowledge.
 
@@ -239,17 +270,21 @@ case-insensitively with `_` or spaces read as `-`, and an unknown id answers
 `failure-diagnosis-and-recovery`, `git-and-local-delivery`,
 `intent-and-framing`, `specs-and-drafts`, `contract-refine`,
 `smash-and-epics`, `addenda`, `rails-and-launch`, `rail-launch-cards`,
-`pr-decisions-and-ci`, `background-processes-and-apps`, `loops`,
+`pr-decisions-and-ci`, `background-processes-and-apps`, `mobile-apps`, `loops`,
 `budgets-and-spend`, `integrations-jira`, `settings-and-providers`,
-`setup-and-projects` and `explore-or-delegate`. External clients should start
-with `platform-model`, `mcp-conventions` and `permissions-and-confirmations`;
-the topics written for the in-app agent say so.
+`setup-and-projects`, `workspace-setup` and `explore-or-delegate`. External
+clients should start with `platform-model`, `mcp-conventions` and
+`permissions-and-confirmations`; the topics written for the in-app agent say so.
 
-The topics ([`server/mcp/guide.ts`](../server/mcp/guide.ts)) are also the
-in-app mission agent's detailed manual: a mission always loads only a compact
+The topics ([`server/mcp/guide.ts`](../server/mcp/guide.ts), bodies in
+`server/mcp/operator-guide/`) are the in-app mission agent's detailed manual
+and are written for the v2 tools. A mission always loads only a compact
 operator core with the non-negotiable rules and this index, and reads a topic
-before the work it covers. The tool is read tier, so every mission permission
-level can call it. `rail-launch-cards` follows `SPECRAILS_MISSION_RAIL_CARDS`.
+before the work it covers with `specrails_system(help, topic:"<id>")`: an
+in-app agent gets these topics there (a v2 guide topic when the id is not one
+of them), while an external v2 client gets the shorter v2 guide. Help is read
+tier, so every mission permission level can call it. `rail-launch-cards`
+follows `SPECRAILS_MISSION_RAIL_CARDS`.
 
 ### Resources
 
@@ -296,8 +331,8 @@ failure; inspect `specrails_jobs(get)` or `specrails_loops(run_get)` for evidenc
 
 ### Catalog size
 
-Every mission turn resends the whole `tools/list`, so it carries a compact
-**wire** form of each tool ([`wire-briefs.ts`](../server/mcp/tools/wire-briefs.ts),
+Every client turn resends the whole `tools/list`, so the v1 catalog carries a
+compact **wire** form of each tool ([`wire-briefs.ts`](../server/mcp/tools/wire-briefs.ts),
 [`wire-schema.ts`](../server/mcp/tools/wire-schema.ts)): the tool's purpose,
 its actions with a few words and their tier, and short field descriptions
 (≤ 80 characters). The `action` field lists the required arguments per action
@@ -325,6 +360,11 @@ Claude does not).
 `wire-schema.test.ts` holds the budget (≤ 60 KB model payload, ≤ 6.5 KB per
 tool, ≤ 80 KB `tools/list`) and checks that every shortened description is
 returned verbatim by `specrails_describe`.
+
+The "Hola" row measured missions while they used this catalog. Mission and
+Intent turns now get the v2 tools: 6,898 o200k tokens for the 16 tools and the
+in-app instructions, against 13,840 for these 33 tools
+(`server/mcp/v2/catalog-budget.test.ts` keeps it ≤ 7,500 and under 60 % of v1).
 
 ## Runtime runs and rail availability (mission-rail-cards)
 
@@ -538,9 +578,11 @@ of these are reachable by an external MCP client authenticated
 only with the scoped MCP token:
 
 - **Raw terminal shell execution.** The built-in terminal panel is not exposed
-  to external MCP clients. `specrails_background(start)` and `(kill)` are a
-  private Agent Mode path: they require a live server-minted capability,
-  Autonomous permission, and explicit confirmation for the exact command.
+  to external MCP clients. Starting a background process
+  (`specrails_system(background, op:"start")`, v1 `specrails_background(start)`)
+  is a private Agent Mode path: it requires a live server-minted capability,
+  Autonomous permission (or the agent's own active Intent), and explicit
+  confirmation for the exact command; an external client's `start` is refused.
   Supplying legacy context headers or enabling the external Destructive tier
   does not grant access to that path.
 - **Browser capture.** No browser navigation / screenshot / capture tool.
@@ -599,9 +641,11 @@ is wrong or stale. Re-copy it from **Settings ▸ MCP ▸ Copy token**, or
 token-file access if it also reports an authentication failure.
 
 **The agent assumed a rail succeeded but it didn't** — cost-incurring actions
-return a reference, not a result. The agent must call `specrails_watch` with the
-returned `jobId`/`requestId` to get the real outcome. This is documented in
-`specrails_guide`; point the agent at it.
+return a reference, not a result. The agent must call `specrails_wait(until)`
+with the returned ref (v1: `specrails_watch` with the `jobId`/`requestId`) to
+get the real outcome. This is documented in the `waiting-and-events` guide topic
+(`specrails_system(help, topic:"waiting-and-events")`; v1 `specrails_guide`);
+point the agent at it.
 
 **Connection refused on `:4200`** — that's the default app port. If you changed
 the port in Settings, use the URL from **Copy client config**, which reflects

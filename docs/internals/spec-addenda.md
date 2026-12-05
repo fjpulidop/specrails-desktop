@@ -204,7 +204,7 @@ addenda (`tickets:addenda.lint.*`).
 ## Deferred
 
 - Importing GitHub review threads directly into addenda (today: paste, or the
-  agent quotes them via `specrails_git`).
+  agent quotes them via the `specrails_integrations` `git_*` reads).
 - An addendum-aware "Ask for changes" on the review packet that files the note
   as an addendum before the revision launch (today: `revisionNote` +, when the
   user wants it kept, an explicit addendum).

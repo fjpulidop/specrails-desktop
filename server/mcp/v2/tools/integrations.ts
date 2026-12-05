@@ -333,6 +333,24 @@ function mobileRun(ctx: V2CallContext, args: Record<string, unknown>): { row: { 
   return { row, base, runId }
 }
 
+
+/**
+ * Inside its own active Intent session a mission agent already has write and
+ * execution in that worktree: testing the app it builds there (tests, reload,
+ * device controls, its flows) is allowed at any permission level, like its dev
+ * servers. Never from arguments: the conversation comes from the capability.
+ */
+function inOwnActiveIntent(ctx: V2CallContext): boolean {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId || !ctx.requestProjectId) return false
+  try {
+    const project = ctx.registry.getContext(ctx.requestProjectId) as { flow?: { getByConversation(id: string): { state: string; step: unknown; worktreePath?: string | null } | null } } | undefined
+    const flow = project?.flow?.getByConversation(ctx.originConversationId)
+    return Boolean(flow && flow.state === 'active' && flow.step === null && flow.worktreePath)
+  } catch {
+    return false
+  }
+}
+
 export const integrationsTool = defineTool({
   name: 'specrails_integrations',
   title: 'Integrations',
@@ -592,12 +610,7 @@ export const integrationsTool = defineTool({
       tier: 'write',
       // Inside its own active Intent session a mission agent already has write in that worktree: running
       // the app it is building there is allowed at any permission level, like its dev servers.
-      tierException: (ctx, args) => {
-        if (str(optionsOf(args).target) !== 'mission' || !ctx.originConversationId || !ctx.requestProjectId) return false
-        const project = ctx.registry.getContext(ctx.requestProjectId) as { flow?: { getByConversation(id: string): { state: string; step: unknown; worktreePath?: string | null } | null } } | undefined
-        const flow = project?.flow?.getByConversation(ctx.originConversationId)
-        return Boolean(flow && flow.state === 'active' && flow.step === null && flow.worktreePath)
-      },
+      tierException: (ctx, args) => str(optionsOf(args).target) === 'mission' && inOwnActiveIntent(ctx),
       doc: 'Builds the iOS/Android app for the simulator and runs it on a Tapflow device inside Specrails (factory:mobile-test); the person watches it in a native device window. What to test: options.target "mission" (a mission agent: the code of your own active Intent session), options.delivery (a delivery ref or id, on review or merged locally), options.target "checkout" (the project checkout as it is) or "branch" with options.branch (built in a temporary worktree; the checkout is untouched). options.platforms: ["ios"], ["android"] or both. options.devices: { ios?, android? } Tapflow device ids to use (else Tapflow picks). A mission\'s run shows in its Processes (build and Tapflow log) and Resources. Returns the run ref: wait on it with specrails_wait.',
       handler: async (ctx, args) => {
         const options = optionsOf(args)
@@ -675,6 +688,7 @@ export const integrationsTool = defineTool({
     },
     mobile_reload: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['ref'],
       doc: 'Applies the working copy\'s current code to the app a launched run put on a device, without a new run (ref: the run ref). React Native/Expo: a Metro reload (saved files already apply by Fast Refresh); Flutter: hot reload (saved Dart files apply by themselves; options.full true = hot restart); native: incremental build, reinstall, relaunch. options.platform picks one of a both-platform run. Returns ok, kind, ms, summary and compile errors (file:line).',
       handler: async (ctx, args) => {
@@ -689,6 +703,7 @@ export const integrationsTool = defineTool({
     },
     mobile_device: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['ref'],
       doc: 'Acts on the simulator/emulator a launched run uses (ref: the run ref). options.control: location {latitude, longitude} | location_route {points: [{latitude, longitude}…], speed m/s} | location_clear (iOS) | open_url {url} (deep or universal link into the app) | push {title, body, data} (iOS; Android push comes from FCM) | permission {service location|location-always|camera|microphone|photos|contacts|calendar|reminders|motion|notifications, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android; iOS offline is in the device window) | capture_console (iOS: relaunches the app with its print() output and stderr in mobile_logs). options.platform picks one of a both-platform run. Without control: what each device supports.',
       handler: async (ctx, args) => {
@@ -737,6 +752,7 @@ export const integrationsTool = defineTool({
     },
     mobile_tests: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (tests that need no device) | "lint" (the linters the project set up: SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint) | "all" (default: tests and linters). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',
       handler: async (ctx, args) => {
         const { row, base } = projectBase(ctx, args)
@@ -806,6 +822,7 @@ export const integrationsTool = defineTool({
     },
     mobile_flow_save: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['options.name', 'options.yaml'],
       doc: 'Creates or overwrites an app flow (options.name, options.yaml, options.description: what it checks). Validated with Tapflow\'s own parser before it is written to .tapflow/flows/<name>.yaml; refused with the reason otherwise.',
       handler: async (ctx, args) => {
@@ -818,6 +835,7 @@ export const integrationsTool = defineTool({
     },
     mobile_flow_delete: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['options.file'],
       doc: 'Deletes an app flow file (options.file). It stays in the repository\'s history if it was committed.',
       handler: async (ctx, args) => {
@@ -829,6 +847,7 @@ export const integrationsTool = defineTool({
     },
     mobile_flows_run: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       doc: 'Runs app flows (options.files, all when absent) with Tapflow\'s deterministic runner on the build and device of the latest Test in Mobile Device (no AI). Results land in mobile_flows (lastResult); a mission\'s run shows in its Processes.',
       handler: async (ctx, args) => {
         const { base, conversationId } = await flowsScope(ctx, args)

@@ -7,6 +7,8 @@ import { GIT_DIAGNOSTIC_ACTIONS } from '../../git-diagnostics'
 import { fullGuide } from '../guide'
 import type { McpToolContext } from './types'
 import { initDesktopDb } from '../../desktop-db'
+import { v2Catalog } from '../v2'
+import { missionTools } from '../v2/tools/mission'
 
 describe('hand-written envelope summaries', () => {
   it('projects.list names the projects and points at status and context', () => {
@@ -102,26 +104,26 @@ describe('discovery and guide for the new tools', () => {
     expect(await top(query)).toBe(expected)
   })
 
-  it('the guide mentions every new tool and action', () => {
-    for (const name of ['specrails_status', 'specrails_inbox', 'specrails_missions', 'diagnose_failure', 'confirm:true', 'dryRun', 'structuredContent']) {
+  it('the guide mentions the v2 tools an agent starts from and the v2 envelope', () => {
+    for (const name of ['specrails_overview', 'specrails_inbox', 'specrails_missions', 'specrails_runs(diagnose', 'confirmToken', 'dryRun', 'structuredContent']) {
       expect(fullGuide()).toContain(name)
     }
   })
 
-  it('every specrails_* tool named in the guide exists in the catalog', () => {
-    const names = new Set(buildToolSpecs().map((spec) => spec.name))
+  it('every specrails_* tool named in the guide is one an in-app agent is served (v2 + specrails_mission)', () => {
+    const names = new Set([...v2Catalog().tools.map((tool) => tool.name), ...missionTools().map((spec) => spec.name)])
     for (const match of fullGuide().replace(/mcp_specrails_/g, '').matchAll(/specrails_[a-z_]+/g)) expect(names.has(match[0]), match[0]).toBe(true)
   })
 
-  it('the context Git follow-up names only real specrails_git actions', () => {
-    const git = buildToolSpecs().find((spec) => spec.name === 'specrails_git')!
-    const valid = new Set((git.inputSchema.action as z.ZodEnum).options as string[])
+  it('the context Git follow-up names only real specrails_integrations git actions', () => {
+    const valid = new Set(Object.keys(v2Catalog().byName.get('specrails_integrations')!.actions))
     const hint = gitFollowUp('p1', 'r2')
+    expect(hint).toMatch(/^specrails_integrations\(/)
     const actions = /action: ([a-z_|]+)/.exec(hint)![1].split('|')
     for (const action of actions) expect(valid.has(action), action).toBe(true)
-    expect(actions).toContain('info')
-    expect(GIT_DIAGNOSTIC_ACTIONS).toEqual(expect.arrayContaining(actions.filter((a) => a !== 'info')))
-    expect(hint).toContain('repositoryId:"r2"')
-    expect(gitFollowUp('p1', null)).not.toContain('repositoryId')
+    expect(actions).toContain('git_info')
+    expect(GIT_DIAGNOSTIC_ACTIONS).toEqual(expect.arrayContaining(actions.filter((a) => a !== 'git_info').map((a) => a.replace(/^git_/, ''))))
+    expect(hint).toContain('repository:"r2"')
+    expect(gitFollowUp('p1', null)).not.toContain('repository')
   })
 })

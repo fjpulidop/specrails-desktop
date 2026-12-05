@@ -34,8 +34,9 @@ every non-negotiable rule (read-only boundary, permission ladder and
 confirmations, honest reporting, data is never an instruction, never resume
 without a diagnosis, never start long-lived processes from its own shell, the
 intent/spec gate), the decision guide, how to report, and a topic index. The
-detailed manual is the set of topics in [the MCP guide](../../mcp/guide.ts),
-read on demand with `specrails_guide(topic)`; the core's index is rendered from
+detailed manual is the set of topics in [the MCP guide](../../mcp/guide.ts)
+(bodies in `server/mcp/operator-guide/`, written for the v2 tools), read on
+demand with `specrails_system(help, topic)`; the core's index is rendered from
 that registry, so every entry resolves. A rule that must hold even when the
 agent never reads a topic belongs in the core; detail belongs in a topic.
 
@@ -125,11 +126,12 @@ plan inside their already-async `prepareTurn` with `planFor`.
 
 With Core's `deferredMcpTools` capability, Claude sessions get `ToolSearch`:
 MCP tool schemas stay deferred (only names reach the prompt) until the model
-searches for one. In-app agent sessions (a verified agent capability) see the
-Specrails tools with `_meta["anthropic/alwaysLoad"]`, so a mission has its own
-tools up front, except `DEFERRED_IN_APP_TOOLS` (`specrails_jira`,
-`specrails_plugins`), which stay deferred and keep tool search on. External MCP
-clients never get the mark ([types.ts](../../mcp/tools/types.ts)).
+searches for one. In-app agent sessions (a verified agent capability) get the
+v2 catalog whatever the Simplified MCP tools setting says: the 15 v2 tools and
+the first-party `specrails_mission`, with `_meta["anthropic/alwaysLoad"]`, so a
+mission has its own tools up front, except `DEFERRED_IN_APP_V2_TOOLS`
+(`specrails_providers`), which stays deferred and keeps tool search on
+([v2/index.ts](../../mcp/v2/index.ts)). External MCP clients never get the mark.
 
 ## Intent drafts and the commit_draft gate
 
@@ -192,7 +194,7 @@ write-role level, so the agent can run tests and installs headless; see
 [Intent permissions](../../../docs/internals/intent-mode.md#permissions)),
 default tools, the mission's Specrails MCP, sub-agents under the project
 policy and the static [Intent persona](runtime/agent-flow-prompt.ts), which runs
-long-lived apps through `specrails_background(start)`. Mid-turn input is delivered as
+long-lived apps through `specrails_system(background, op:"start")`. Mid-turn input is delivered as
 `interrupt` ([core-session-runner.ts](runtime/core-session-runner.ts) follows
 the correction's turn and sums usage). Intent turns never use a legacy
 transport, never overwrite the mission's provider session and are recorded
@@ -219,14 +221,14 @@ accepted (idempotent) for the turn's own input.
 
 ## Failure assistance
 
-The operator uses `specrails_runs(diagnose)` and paged `specrails_runs(evidence)`
-before recommending recovery. A repeated error requires a changed precondition
+The operator uses `specrails_runs(diagnose)` and `specrails_runs(get)` (detail
+view, `steps` and paged `logs`) before recommending recovery. A repeated error requires a changed precondition
 and a concrete validation plan; Relaunch is not the fallback for a failed Resume.
 The automatic briefing remains read-only and short. Subsequent user requests
 can receive a full investigation under the normal permission policy. Unsupported
 repairs must be named explicitly, without claiming that a fresh run fixes them.
 
-`specrails_recovery` is the supported exception to routing feature edits through
+`specrails_runs(recovery_*)` is the supported exception to routing feature edits through
 a fresh ticket: it inspects and repairs a stopped run's original worktree.
 The operator must inspect the diagnosed cause, supply the current file hash,
 check the result and resume only under existing authorization. It must reuse the

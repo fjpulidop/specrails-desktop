@@ -995,6 +995,31 @@ async function chatSend(ctx: V2CallContext, args: Row): Promise<unknown> {
 
 // ── The tool ────────────────────────────────────────────────────────────────
 
+/**
+ * intent_add_repository / intent_launch_order from an in-app Intent agent: its
+ * own Intent only (from its capability, never another mission's), without ref,
+ * and at any permission level inside that active Intent (it already writes in
+ * those worktrees). Any other caller names the mission or Intent by ref.
+ */
+function ownIntentArgs(ctx: V2CallContext, args: Row): Row {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId) {
+    if (args.ref === undefined) throw new V2ToolError('invalid_input', 'ref is required (the mission or Intent).')
+    return args
+  }
+  const own = missionRef(ctx.originConversationId)
+  if (args.ref !== undefined && args.ref !== own && args.ref !== ctx.originConversationId) throw new V2ToolError('unauthorized', 'An in-app agent changes only its own Intent: omit ref.')
+  return { ...args, ref: own }
+}
+const ownIntentTierException = (ctx: V2CallContext): boolean => {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId || !ctx.requestProjectId) return false
+  try {
+    const project = ctx.registry.getContext(ctx.requestProjectId) as { flow?: { getByConversation(id: string): { state: string } | null } } | undefined
+    return project?.flow?.getByConversation(ctx.originConversationId)?.state === 'active'
+  } catch {
+    return false
+  }
+}
+
 const read: V2ActionDef = { tier: 'read', required: ['ref'] }
 const write: V2ActionDef = { tier: 'write', required: ['ref'] }
 const spend: V2ActionDef = { tier: 'ai-spawn', confirm: 'costly', required: ['ref'] }
@@ -1142,6 +1167,10 @@ export const missionsTool = defineTool({
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         const options = optionsOf(args)
+        // A mission's engine and pin are the person's: an in-app agent may rename, never re-engine or re-pin.
+        if (ctx.firstPartyAgent && (args.provider !== undefined || args.model !== undefined || args.effort !== undefined || 'pin' in options)) {
+          throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s provider, model, effort or project pin: ask the person to change it in the app.')
+        }
         const body: Row = {}
         if (args.title !== undefined) body.title = args.title
         if (args.provider !== undefined) body.provider = args.provider
@@ -1492,22 +1521,24 @@ export const missionsTool = defineTool({
     },
     intent_close: { ...write, doc: 'Closes an Intent that needs review, keeping the branch and spec.', handler: simpleIntent('close', 'missions.summary.intent_closed') },
     intent_add_repository: {
-      ...write, doc: 'Adds a project repository to an open Intent: its own worktree on the Intent\'s branch; the solution then spans it (options.repository).',
+      tier: 'write', tierException: ownIntentTierException,
+      doc: 'Adds a project repository to an open Intent: its own worktree on the Intent\'s branch; the solution then spans it (options.repository). ref: the mission or Intent (an in-app Intent agent omits it: its own).',
       handler: async (ctx, args) => {
         const repository = str(optionsOf(args).repository)
         if (!repository) throw new V2ToolError('invalid_input', 'options.repository is required (a repository id of the project).')
-        const target = await intentTarget(ctx, args)
+        const target = await intentTarget(ctx, ownIntentArgs(ctx, args))
         const flow = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/repositories`, { repositoryId: repository })).flow
         return intentResult(ctx, target, flow, 'missions.summary.intent_repository_added')
       },
     },
     intent_launch_order: {
-      ...write, doc: 'Sets which repositories\' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced.',
+      tier: 'write', tierException: ownIntentTierException,
+      doc: 'Sets which repositories\' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. ref: the mission or Intent (an in-app Intent agent omits it: its own).',
       handler: async (ctx, args) => {
         const dependsOn = optionsOf(args).dependsOn
         if (!dependsOn || typeof dependsOn !== 'object' || Array.isArray(dependsOn)) throw new V2ToolError('invalid_input', 'options.dependsOn must map a repository id to the repository ids merged before it.')
         const order = Object.entries(dependsOn as Record<string, unknown>).map(([repositoryId, deps]) => ({ repositoryId, dependsOn: Array.isArray(deps) ? deps.filter((dep): dep is string => typeof dep === 'string') : [] }))
-        const target = await intentTarget(ctx, args)
+        const target = await intentTarget(ctx, ownIntentArgs(ctx, args))
         const flow = record(await apiCall(ctx, 'PUT', `${flowBase(target.row)}/${enc(target.flowId)}/launch-order`, { order })).flow
         return intentResult(ctx, target, flow, 'missions.summary.intent_launch_order_set')
       },

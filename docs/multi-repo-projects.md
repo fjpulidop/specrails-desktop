@@ -46,12 +46,12 @@ An unavailable folder remains visible with an error. Specrails does not redirect
 
 ## MCP and API
 
-`specrails_projects` and `specrails_context` expose repository inventories. Individual code and Git operations accept `repositoryId`; on a multi-repository project the agent must identify the member. Code find/search can discover across members and reports truncation when its shared budget is exhausted.
+`specrails_projects(repositories)` and `specrails_overview(context)` expose repository inventories. Individual code and Git operations (`specrails_integrations` `code_*`, `git_*`) accept a repository; on a multi-repository project the agent must identify the member. Code find/search can discover across members and reports truncation when its shared budget is exhausted.
 
 Specs and launches accept `repositoryIds`. IDs belong to the selected logical project. Unknown, removed or foreign IDs produce an error before implementation starts.
 
-Use `specrails_rails` to implement a shared spec and `specrails_loops` for coordinated standalone work. Direct `specrails_jobs(spawn)` is a primary-repository operation; in a multi-repository project it requires that primary member's explicit ID and rejects secondary targets before enqueueing.
+Use `specrails_runs(launch)` with `target.specIds` to implement a shared spec, and `target.loopId` (with `options.repositoryIds` or `options.workspaceSelection`) for coordinated standalone loop work. A direct command launch (`target.command`) is a primary-repository operation; in a multi-repository project it requires that primary member's explicit ID and rejects secondary targets before enqueueing.
 
-To start a development server through the mission agent, use `specrails_jobs` with `action: "background_start"`, the intended `repositoryId`, and a command such as `npm run dev`. An optional `cwd` stays inside that repository. This keeps the existing Autonomous permission level and explicit command confirmation; selecting or reading a repository does not start a process.
+To start a development server through the mission agent, use `specrails_system(background, op:"start", options:{command, confirmed:true, repositoryId})` with the intended repository and a command such as `npm run dev`. An optional `options.cwd` stays inside that repository. This keeps the existing Autonomous permission level and explicit command confirmation; selecting or reading a repository does not start a process.
 
 REST membership lives at `/api/projects/:projectId/repositories`. Repository code and Git routes live under `/api/projects/:projectId/repositories/:repositoryId`; existing unscoped routes retain primary-repository behavior. Grouped delivery decisions retain the parent delivery ID and optionally specify `repositoryId`. Review packets accept a `repositoryId` query parameter.

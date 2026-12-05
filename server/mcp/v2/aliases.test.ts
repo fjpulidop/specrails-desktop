@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildToolSpecs } from '../tools/catalog'
 import { V1_TO_V2, V1_UNALIASED_TOOLS, deprecationTarget, v1EquivalentOf, v2Equivalent } from '../tools/actions'
 import { v2Catalog } from './index'
+import { missionTools } from './tools/mission'
 
 // The v1 → v2 alias bridge (tools/actions.ts): every v1 tool action names the
 // v2 call that replaces it, and that call exists in the v2 catalog.
@@ -12,6 +13,9 @@ const actionsOf = (spec: (typeof v1)[number]) => {
   return Array.isArray(field?.options) ? field.options as string[] : []
 }
 const { byName } = v2Catalog()
+// specrails_mission: the first-party tool listed to in-app sessions next to the 15 v2 tools.
+const missionActions = new Set((missionTools()[0].inputSchema.action as { options: string[] }).options)
+const exists = (tool: string, action: string) => tool === 'specrails_mission' ? missionActions.has(action) : Boolean(byName.get(tool)?.actions[action])
 
 describe('v1 → v2 alias bridge', () => {
   it('maps every v1 tool and action (advertised and hidden) to an existing v2 call', () => {
@@ -21,7 +25,7 @@ describe('v1 → v2 alias bridge', () => {
       const actions = actionsOf(spec)
       for (const action of actions.length ? actions : [null]) {
         const target = v2Equivalent(spec.name, action)
-        if (!target || !byName.get(target.tool)?.actions[target.action]) missing.push(`${spec.name}(${action ?? ''}) → ${target ? `${target.tool}(${target.action})` : '?'}`)
+        if (!target || !exists(target.tool, target.action)) missing.push(`${spec.name}(${action ?? ''}) → ${target ? `${target.tool}(${target.action})` : '?'}`)
       }
     }
     expect(missing).toEqual([])

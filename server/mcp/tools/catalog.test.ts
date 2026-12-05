@@ -465,9 +465,9 @@ describe('specrails_support tool', () => {
     expect(String(res.recommendedNextSteps)).toContain('Settings → Updates')
     expect(String(res.recommendedNextSteps)).not.toContain('npx specrails-core')
     expect(String(res.availableRepairActions)).not.toContain('npx specrails-core')
-    expect(String(res.availableRepairActions)).toContain('core_update_apply')
+    expect(String(res.availableRepairActions)).toContain('specrails_system(updates, op:"check") then op:"apply"')
     expect(String(res.availableRepairActions)).not.toContain('reassemble_project_workspace')
-    expect(String(res.recommendedNextSteps)).toContain('Never recommend specrails_setup(install)')
+    expect(String(res.recommendedNextSteps)).toContain('Never recommend specrails_projects(provision)')
     expect(String(res.supportPrompt)).toContain('Do not create or propose a spec')
   })
 

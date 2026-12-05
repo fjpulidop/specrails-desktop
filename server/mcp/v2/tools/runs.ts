@@ -508,6 +508,12 @@ export function launchBody(ctx: V2CallContext, args: Row): Row {
   if (str(args.effort)) body.reasoning_effort = args.effort
   const pass: Record<string, string> = { profile: 'profileName', runCapUsd: 'runCapUsd', targetPr: 'targetPrNumber', repositoryIds: 'repositoryIds', workspaceSelection: 'workspaceSelection', baseBranch: 'baseBranch', loopId: 'loopId', mode: 'mode', revisionOf: 'revisionOfDeliveryId', revisionNote: 'revisionNote', followUp: 'followUp', runtimeProviderOverride: 'runtimeProviderOverride' }
   for (const [from, to] of Object.entries(pass)) if (options[from] !== undefined) body[to] = options[from]
+  // target {loopId, specIds}: the loop runs those specs (never silently Implement).
+  const targetLoop = str(rec(args.target).loopId)
+  if (body.loopId === undefined && targetLoop) body.loopId = targetLoop
+  // revisionOf takes the delivery ref results return, or its bare id.
+  const revision = parseRef(body.revisionOfDeliveryId)
+  if (revision?.kind === 'delivery') body.revisionOfDeliveryId = revision.id
   if (body.loopId && body.loopId !== IMPLEMENT_LOOP && body.mode === undefined) body.mode = 'loop'
   if (ctx.originConversationId) {
     body.originConversationId = ctx.originConversationId
@@ -626,7 +632,9 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
   } else if (plan.kind === 'rail') {
     await attempt(null, async () => ({ railIndex: plan.rail, ...await api(ctx, 'POST', `${base}/rails/${plan.rail}/launch`, body) }))
   } else if (plan.kind === 'loop') {
-    await attempt(null, () => api(ctx, 'POST', `${base}/loop-runs`, { loopId: plan.forecast?.loopId, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}), ...(body.runCapUsd !== undefined ? { runCapUsd: body.runCapUsd } : {}) }))
+    await attempt(null, () => api(ctx, 'POST', `${base}/loop-runs`, { loopId: plan.forecast?.loopId, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}), ...(body.runCapUsd !== undefined ? { runCapUsd: body.runCapUsd } : {}),
+      // A loop run with no specs spans the repositories it names (default: the primary).
+      ...(body.repositoryIds !== undefined ? { repositoryIds: body.repositoryIds } : {}), ...(body.workspaceSelection !== undefined ? { workspaceSelection: body.workspaceSelection } : {}) }))
   } else if (plan.kind === 'command') {
     await attempt(null, () => api(ctx, 'POST', `${base}/spawn`, { command: target.command, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.profileName !== undefined ? { profileName: body.profileName } : {}) }))
   } else {

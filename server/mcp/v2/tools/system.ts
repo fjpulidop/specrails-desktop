@@ -14,7 +14,9 @@ import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { apiCall } from '../../tools/types'
 import { supportTools } from '../../tools/support'
+import { backgroundTool, flowBackgroundException } from '../../tools/background'
 import { GUIDE_TOPICS, findGuideTopic } from '../guide'
+import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } from '../../guide'
 import { buildZip } from '../../../util/zip'
 import { getTerminalManager } from '../../../modules/terminals/runtime/terminal-manager'
 import type { ProjectRow } from '../../../desktop-db'
@@ -42,7 +44,7 @@ const op = (args: Record<string, unknown>) => typeof args.op === 'string' ? args
 const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmClass | null }>> = {
   updates: { apply: { tier: 'destructive', confirm: 'irreversible' }, check: { tier: 'write', confirm: null } },
   worktrees: { remove: { tier: 'destructive', confirm: 'irreversible' }, quarantine_remove: { tier: 'destructive', confirm: 'irreversible' } },
-  background: { kill: { tier: 'destructive', confirm: 'irreversible' } },
+  background: { start: { tier: 'destructive', confirm: 'risky' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   continuity: { settle: { tier: 'write', confirm: null }, resume: { tier: 'ai-spawn', confirm: 'costly' } },
   terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   machine_installs: { revoke: { tier: 'write', confirm: null } },
@@ -54,7 +56,7 @@ const OPS: Record<string, readonly string[]> = {
   continuity: ['list', 'resume', 'settle'],
   worktrees: ['list', 'sizes', 'remove', 'quarantine_inspect', 'quarantine_remove'],
   machine_installs: ['list', 'revoke'],
-  background: ['list', 'logs', 'kill'],
+  background: ['list', 'logs', 'kill', 'start'],
   terminals: ['list', 'read', 'run', 'kill'],
   browser: ['list', 'capture'],
 }
@@ -168,7 +170,7 @@ function searchHelp(ctx: V2CallContext, query: string): Array<Row> {
       if (s) hits.push({ kind: 'action', describe: `${tool.name}.${action}`, doc: spec.doc ?? null, score: s })
     }
   }
-  for (const topic of GUIDE_TOPICS) {
+  for (const topic of sessionTopics(ctx)) {
     const s = score(`${topic.id} ${topic.title} ${topic.when}`)
     if (s) hits.push({ kind: 'topic', topic: topic.id, title: topic.title, when: topic.when, score: s + 0.5 })
   }
@@ -264,6 +266,16 @@ function quarantineChoices(ctx: V2CallContext, args: Row): QuarantineChoice[] {
   return raw.map((item) => ({ projectId: ctx.v2.project({ project: item.project ?? args.project }).id, path: String(item.path ?? '') }))
 }
 
+// ── Guide ───────────────────────────────────────────────────────────────────
+
+/**
+ * The guide a session reads: an in-app agent gets the operator manual (cards,
+ * Intent framing, rail launch protocol…; server/mcp/guide.ts), falling back to
+ * a v2 topic it does not cover; an external client gets the v2 guide (./guide.ts).
+ */
+const sessionTopics = (ctx: V2CallContext) => ctx.firstPartyAgent ? OPERATOR_TOPICS : GUIDE_TOPICS
+const findSessionTopic = (ctx: V2CallContext, id: string) => ctx.firstPartyAgent ? findOperatorTopic(id) ?? findGuideTopic(id) : findGuideTopic(id)
+
 // ── Background processes ────────────────────────────────────────────────────
 
 async function processRow(ctx: V2CallContext, base: string, pid: number): Promise<Row> {
@@ -272,6 +284,23 @@ async function processRow(ctx: V2CallContext, base: string, pid: number): Promis
   if (!found) throw new V2ToolError('not_found', ctx.v2.t('system.error.process_not_found', { pid }))
   return found
 }
+/**
+ * An in-app agent's own processes: the v1 handler is the one implementation of
+ * start, and of list/logs/kill scoped to the calling conversation (and its
+ * active Intent's worktree). v2 op/options → v1 arguments.
+ */
+function ownBackgroundArgs(ctx: V2CallContext, sub: string, args: Row): Row {
+  const options = optionsOf(args)
+  const pid = num(options.pid) ?? (args.id !== undefined ? Number(args.id) : undefined)
+  const projectId = ctx.requestProjectId ?? ctx.v2.project(args).id
+  switch (sub) {
+    case 'start': return { action: 'start', projectId, command: options.command, confirmed: options.confirmed === true, ...(str(options.repositoryId) ? { repositoryId: options.repositoryId } : {}), ...(str(options.cwd) ? { cwd: options.cwd } : {}), ...(options.allowWhileBusy === true ? { allowWhileBusy: true } : {}) }
+    case 'logs': return { action: 'logs', projectId, pid, ...(str(options.processId) ? { processId: options.processId } : {}), limit: Math.min(num(options.lines) ?? 100, 200) }
+    case 'kill': return { action: 'kill', projectId, pid, ...(str(options.processId) ? { processId: options.processId } : {}) }
+    default: return { action: 'list', projectId, includeFinished: options.includeFinished !== false, ...(num(args.limit) ? { limit: num(args.limit) } : {}) }
+  }
+}
+
 const pidOf = (args: Row): number => {
   const pid = num(optionsOf(args).pid) ?? Number(args.id)
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new V2ToolError('invalid_input', 'Pass the process pid as id (or options.pid).')
@@ -388,8 +417,8 @@ export const systemTool = defineTool({
           return result(checked, { summary: checked.valid ? ctx.v2.t('system.summary.help_validate_ok', { label }) : ctx.v2.t('system.summary.help_validate_bad', { label, problems: asArray(checked.problems).join('; ') }) })
         }
         if (str(args.topic)) {
-          const topic = findGuideTopic(String(args.topic))
-          if (!topic) throw new V2ToolError('not_found', `No guide topic "${String(args.topic)}". Topics: ${GUIDE_TOPICS.map((entry) => entry.id).join(', ')}.`)
+          const topic = findSessionTopic(ctx, String(args.topic))
+          if (!topic) throw new V2ToolError('not_found', `No guide topic "${String(args.topic)}". Topics: ${sessionTopics(ctx).map((entry) => entry.id).join(', ')}.`)
           const paged = pageText(topic.body(), args.cursor, `topic:${topic.id}`)
           return result({ topic: topic.id, title: topic.title, text: paged.text }, { summary: ctx.v2.t('system.summary.help_topic', { topic: topic.id, more: paged.page?.truncated ? ' (more: cursor)' : '' }), ...(paged.page ? { page: paged.page } : {}) })
         }
@@ -398,8 +427,9 @@ export const systemTool = defineTool({
           return result({ items: hits }, { summary: ctx.v2.t('system.summary.help_search', { count: hits.length, query: neutralize(String(args.query)) }) })
         }
         const tools = catalogTools(ctx).map((tool) => ({ tool: tool.name, actions: Object.keys(tool.actions).length }))
-        return result({ tools, topics: GUIDE_TOPICS.map((topic) => ({ topic: topic.id, when: topic.when })), how: 'options.describe:"<tool>.<action>" for arguments; topic:"<id>" for a guide topic.' }, {
-          summary: ctx.v2.t('system.summary.help_index', { tools: tools.length, topics: GUIDE_TOPICS.length }),
+        const topics = sessionTopics(ctx)
+        return result({ tools, topics: topics.map((topic) => ({ topic: topic.id, when: topic.when })), how: 'options.describe:"<tool>.<action>" for arguments; topic:"<id>" for a guide topic.' }, {
+          summary: ctx.v2.t('system.summary.help_index', { tools: tools.length, topics: topics.length }),
         })
       },
     },
@@ -613,9 +643,16 @@ export const systemTool = defineTool({
     },
     background: {
       ...byOp('background'),
-      doc: 'Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) | logs (id = pid; options.lines) | kill (id = pid). An Intent\'s preview app is started by its agent: ask it with specrails_missions(send) and answer its choice.',
+      doc: 'Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) | logs (id = pid; options.lines) | kill (id = pid) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation\'s processes. An Intent\'s preview app is started by its agent: ask it with specrails_missions(send) and answer its choice.',
+      // Inside its own active Intent a mission agent may start (confirmed) and stop that Intent's processes below Autonomous.
+      tierException: (ctx, args) => {
+        const sub = typeof args.op === 'string' ? args.op : 'list'
+        if (sub !== 'start' && sub !== 'kill') return false
+        try { return flowBackgroundException(ctx, ownBackgroundArgs(ctx, sub, args)) } catch { return false }
+      },
       maxTokens: 4000,
       preview: async (ctx, args) => {
+        if (opFor(ctx, 'background', args) === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission.')
         const { base } = projectBase(ctx, args)
         const pid = pidOf(args)
         const process = await processRow(ctx, base, pid)
@@ -623,6 +660,18 @@ export const systemTool = defineTool({
       },
       handler: async (ctx, args) => {
         const sub = opFor(ctx, 'background', args)
+        if (ctx.firstPartyAgent) {
+          const out = asRecord(await backgroundTool().handler(ctx, ownBackgroundArgs(ctx, sub, args)))
+          const { hint, ...data } = out
+          const process = asRecord(data.process)
+          const summary = sub === 'list'
+            ? ctx.v2.t('system.summary.background', { running: asArray(data.processes).map(asRecord).filter((p) => p.status === 'running').length, count: num(data.total) ?? asArray(data.processes).length })
+            : sub === 'logs' ? ctx.v2.t('system.summary.background_logs', { lines: asArray(data.lines).length, pid: String(data.pid ?? process.pid ?? ''), status: String(process.status ?? '') })
+            : sub === 'kill' ? ctx.v2.t('system.summary.background_kill', { pid: String(data.pid ?? ''), status: String(data.status ?? process.status ?? '') })
+            : ctx.v2.t('system.summary.background_start', { pid: String(process.pid ?? ''), command: neutralize(String(process.command ?? '')).slice(0, 120) })
+          return result(data, { summary: typeof hint === 'string' ? `${summary} ${hint}` : summary, ...(sub === 'logs' ? { untrusted: untrusted('/data/lines') } : {}) })
+        }
+        if (sub === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission; ask the mission\'s agent with specrails_missions(send).')
         const { base } = projectBase(ctx, args)
         if (sub === 'logs' || sub === 'kill') {
           const pid = pidOf(args)

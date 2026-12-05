@@ -706,6 +706,17 @@ export const deliveriesTool = defineTool({
   },
   actions: {
     list: { tier: 'read', doc: 'Deliveries, waiting for you first. filter: decision[] (decision or status), spec, since (ISO), pending.', handler: listDeliveries },
+    pr_ci_offer: {
+      tier: 'write', required: ['options.prUrl'],
+      doc: 'Prepares the "Fix PR CI" card for any open pull request of the project (options.prUrl, the full URL); the person starts it on the card, nothing runs now. A Specrails delivery fixes its own CI with decide(ci_fix).',
+      handler: async (ctx, args) => {
+        const project = ctx.v2.project(args)
+        const prUrl = String((args.options as Record<string, unknown> | undefined)?.prUrl ?? '').trim()
+        if (!/^https?:\/\//.test(prUrl)) throw new V2ToolError('invalid_input', 'options.prUrl must be the full pull request URL.')
+        const out = await apiCall(ctx, 'POST', `${projectBase(project)}/rails/pr-ci/admissions`, { prUrl, ...(ctx.originConversationId ? { originConversationId: ctx.originConversationId } : {}) }) as Record<string, unknown>
+        return result(out, { summary: `Fix PR CI card prepared for ${prUrl}: the person starts it there.` })
+      },
+    },
     get: {
       tier: 'read', required: ['ref'], handler: getDelivery,
       doc: 'Review packet summary + state. detail fields: packet, changes (paged files), file_diff (path; paged lines), merge_preview, ci, local_changes. options.repositoryId for one repository.',

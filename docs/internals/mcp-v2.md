@@ -5,8 +5,9 @@ decision-ready state, bound confirmations, one blocking `wait`, localized text a
 freezes the shared contracts built in WP0 (`server/mcp/v2/core/**`). Work packages WP1–WP14 build on them in parallel
 and must not change them. A contract change is a WP0 change: it goes through its own reviewed commit and this page.
 
-Since the phase 4 cut-over v2 is the default for external clients. The v1 catalog (`server/mcp/tools/**`,
-[response envelope](mcp-response-envelope.md)) stays as the escape hatch and as the in-app catalog.
+Since the phase 4 cut-over v2 is the default for external clients, and in-app (mission and Intent) turns always get
+it (see [In-app sessions](#in-app-sessions)). The v1 catalog (`server/mcp/tools/**`,
+[response envelope](mcp-response-envelope.md)) stays as the external escape hatch and as hidden aliases.
 
 ## Feature flag
 
@@ -15,15 +16,15 @@ Since the phase 4 cut-over v2 is the default for external clients. The v1 catalo
 | unset (default) | New external MCP sessions get v2 |
 | `desktop_settings.mcp_v2 = 'false'` | Settings ▸ MCP ▸ **Simplified MCP tools** off: exactly the v1 catalog, no instructions, no v2 tool |
 | `SPECRAILS_MCP_V2=true` / `false` | Wins over the setting (tests, dogfooding, rollback) |
-| in-app turn (server-minted capability) | Always the v1 catalog, loaded up front: the mission/Intent prompts, operator guide topics and permission ladder name v1 tools (`specrails_guide`, `specrails_background`, `specrails_git`, …), and a client calls only what it was listed. `registerV2Surface({ inApp: true })` still works for a future migration of those prompts |
+| in-app turn (server-minted capability) | Always v2, whatever the setting or the environment variable: the 15 v2 tools plus the first-party `specrails_mission`, loaded up front except `specrails_providers`, with `V2_IN_APP_INSTRUCTIONS` |
 
-For an external session with the flag on, `McpServerManager.buildServer` (`server/mcp/mcp-server.ts`) calls `registerV2Surface`
+For an in-app session, or an external session with the flag on, `McpServerManager.buildServer` (`server/mcp/mcp-server.ts`) calls `registerV2Surface`
 (`server/mcp/v2/index.ts`). That call:
 
 - advertises the 15 v2 tools;
-- sends the server `instructions` (`v2/instructions.ts`, ≤ 600 tokens);
+- sends the server `instructions` (`v2/instructions.ts`, ≤ 600 tokens; `V2_IN_APP_INSTRUCTIONS` for an in-app session);
 - keeps every v1 tool callable but hidden from `tools/list` (`v2/legacy.ts`);
-- lists the first-party `specrails_mission` to in-app sessions only (when called with `inApp`, which production does not do today).
+- lists the first-party `specrails_mission` to in-app sessions only (`inApp: true`).
 
 `buildServer` also registers, with the flag on, the v2 prompts (`v2/prompts.ts`: start-my-day, review-waiting,
 ship-milestone, why-stuck — short recipes over the v2 tools, `prompts.test.ts`) and the v2 guide topics
@@ -85,6 +86,43 @@ The flag is read per session, so new sessions pick up a change without a restart
 - **The deprecation table** is `V1_TO_V2` in `server/mcp/tools/actions.ts` (the alias bridge). `v2/aliases.test.ts`
   proves every v1 action maps to an existing v2 call and snapshots the table. A v2 action that is still a stub
   answers `not_implemented` and names the v1 call that serves it today (`v1EquivalentOf`).
+
+## In-app sessions
+
+A turn that carries a verified server-minted capability (a mission or Intent agent, `ctx.firstPartyAgent`) is built
+with `buildServer({ inApp: true })`. Settings ▸ MCP ▸ **Simplified MCP tools** (`mcp_v2`) and `SPECRAILS_MCP_V2` only
+choose v1 or v2 for external clients; they never change an in-app session.
+
+- **Catalog.** `registerV2Surface({ inApp: true })` lists the 15 v2 tools and the first-party `specrails_mission`
+  (`v2/tools/mission.ts`: `plan`, `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`), all with `alwaysLoad`
+  except `DEFERRED_IN_APP_V2_TOOLS` (`specrails_providers`), which keeps Claude Code tool search on. The server
+  instructions are `V2_IN_APP_INSTRUCTIONS`: refs, waiting, offers, untrusted fields and help, without confirmTokens or
+  menus, since the permission ladder and cards govern the agent. The v1 tools stay callable as hidden aliases.
+- **Manual.** The operator guide (`server/mcp/guide.ts`, bodies in `server/mcp/operator-guide/{core,specs,delivery}.ts`)
+  names v2 calls. `specrails_system(help, topic)` serves it to a first-party agent (`sessionTopics` in
+  `v2/tools/system.ts`; an id it lacks falls back to a v2 guide topic) and the shorter v2 guide (`v2/guide.ts`) to
+  external clients. The mission operator core (`agent-operator-prompt.ts`) and the Intent persona
+  (`agent-flow-prompt.ts`) name v2 calls too.
+- **Actions added or changed for in-app agents:**
+  - `specrails_system(background, op:"start", options:{command, confirmed:true, repositoryId?, cwd?, allowWhileBusy?})`
+    is in-app only; inside the agent's own active Intent it runs in the Intent worktree and `start`/`kill` are allowed
+    below Autonomous. For an in-app agent `list`, `logs` and `kill` are scoped to its own conversation. The v1
+    `specrails_background` handler is the one implementation.
+  - `specrails_mission(plan, title, steps)` shows the agent's plan in its mission; v1 `specrails_missions(plan)` is
+    removed.
+  - The mobile actions of `specrails_integrations` (`mobile_tests`, `mobile_reload`, `mobile_device`,
+    `mobile_flow_save`, `mobile_flow_delete`, `mobile_flows_run`) admit the agent's own active Intent below the
+    required level, like `mobile_test` with target `mission`.
+  - `specrails_missions(intent_add_repository | intent_launch_order)`: an in-app Intent agent omits `ref` (its own
+    Intent; another mission's is refused) and is admitted inside its active Intent at any level.
+  - `specrails_missions(update)`: an in-app agent cannot change provider, model, effort or pin.
+  - `specrails_deliveries(pr_ci_offer, options:{prUrl})` prepares the "Fix PR CI" card for any open PR of the project
+    (v1 `specrails_rails(ci_fix)`).
+  - `specrails_runs(launch)`: `target.loopId` with `specIds` runs that loop; `options.revisionOf` accepts a
+    `delivery:` ref; a loop-only launch forwards `options.repositoryIds` / `workspaceSelection`.
+- **Size.** `v2/catalog-budget.test.ts` measures the in-app catalog in the Claude shape: 16 tools plus instructions
+  6,898 o200k tokens, against 13,840 for the 33 v1 tools in-app turns used to get. The test enforces ≤ 7,500 and
+  < 60 % of v1.
 
 ## File ownership
 
@@ -496,7 +534,8 @@ shape; 5,981 / 5,846 after phase 1). Per tool:
 | `specrails_integrations` | 525 | 506 |
 | `specrails_system` | 336 | 336 |
 
-That leaves about 375 tokens of headroom for phases 3–4.
+That leaves about 375 tokens of headroom for phases 3–4. With the in-app actions (see
+[In-app sessions](#in-app-sessions)) the external catalog measures 6,315.
 
 ## Notifications
 

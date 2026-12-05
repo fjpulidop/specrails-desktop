@@ -239,6 +239,18 @@ describe(`specrails_${T}(get)`, () => {
   })
 })
 
+describe(`specrails_${T}(pr_ci_offer)`, () => {
+  it('prepares the Fix PR CI card for any PR URL of the project, starting nothing', async () => {
+    let posted: { body: unknown; path: string } | null = null
+    route(/\/rails\/pr-ci\/admissions$/, (body, path) => { posted = { body, path }; return { status: 201, body: { admission: { id: 'a1', state: 'offered' } } } })
+    const { envelope, isError } = await call(client, 'specrails_deliveries', { action: 'pr_ci_offer', project: 'shop-api', options: { prUrl: 'https://github.com/acme/shop/pull/7' } })
+    expect(isError, JSON.stringify(envelope)).toBe(false)
+    expect(posted).toMatchObject({ path: '/projects/p1/rails/pr-ci/admissions', body: { prUrl: 'https://github.com/acme/shop/pull/7' } })
+    expect(envelope.summary).toContain('Fix PR CI card prepared')
+    expect((await call(client, 'specrails_deliveries', { action: 'pr_ci_offer', project: 'shop-api', options: { prUrl: 'shop#7' } })).envelope.error.code).toBe('invalid_input')
+  })
+})
+
 describe(`specrails_${T}(decide)`, () => {
   it('needs a ref; without a decision the person picks from the legal ones (menu, request changes as free text)', async () => {
     expect((await call(client, 'specrails_deliveries', { action: 'decide' })).envelope.error.code).toBe('invalid_input')

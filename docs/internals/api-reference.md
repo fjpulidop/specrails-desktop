@@ -623,7 +623,7 @@ fails the write that triggered it.
 
 ### Setup (API / MCP only)
 
-The app UI has no setup wizard: adding a project assembles its workspace in the background (see `POST /api/projects` and `POST /api/projects/:id/assemble-retry`). These per-project routes remain mounted for the MCP `specrails_setup` tool and other API callers. The `enrich/*` and `setup/start`+`setup/message` endpoints back the legacy AI-enriched flow.
+The app UI has no setup wizard: adding a project assembles its workspace in the background (see `POST /api/projects` and `POST /api/projects/:id/assemble-retry`). These per-project routes remain mounted for MCP `specrails_projects` (`provision`, `install_status`, `abort_install`; v1 `specrails_setup`) and other API callers. The `enrich/*` and `setup/start`+`setup/message` endpoints back the legacy AI-enriched flow.
 
 | Method | Path | Notes |
 |--------|------|-------|
@@ -1061,7 +1061,7 @@ Every project-scoped message includes a `projectId` field. App-level messages ha
 
 ### Setup (API / MCP install flow)
 
-Emitted by the legacy per-project `/setup/*` install flow (MCP `specrails_setup`). Background workspace assembly after `POST /api/projects` reports through the app-level `project.assemble_progress` event instead.
+Emitted by the legacy per-project `/setup/*` install flow (MCP `specrails_projects(provision)`, v1 `specrails_setup`). Background workspace assembly after `POST /api/projects` reports through the app-level `project.assemble_progress` event instead.
 
 | Type | Scope | Notes |
 |------|-------|-------|

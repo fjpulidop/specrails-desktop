@@ -36,6 +36,7 @@
   "summary.background": "{{running}} running background processes ({{count}} listed).",
   "summary.background_logs": "{{lines}} log lines of {{pid}} ({{status}}).",
   "summary.background_kill": "Stop requested for {{pid}} ({{status}}).",
+  "summary.background_start": "Started {{pid}}: {{command}}.",
   "summary.terminals": "{{count}} terminals.",
   "summary.terminal_read": "{{lines}} lines of terminal {{name}}.",
   "summary.terminal_run": "Sent the command to terminal {{name}}. Read it with op: read.",

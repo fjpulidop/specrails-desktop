@@ -12,6 +12,16 @@ vi.mock('../../../modules/terminals/runtime/terminal-manager', () => ({
   }),
 }))
 
+// The in-app path reuses the v1 background handler (start, and own-conversation list/logs/kill).
+const v1Background = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, intent: false }))
+vi.mock('../../tools/background', () => ({
+  backgroundTool: () => ({ handler: async (_ctx: unknown, args: Record<string, unknown>) => {
+    v1Background.calls.push(args)
+    return args.action === 'start' ? { ok: true, process: { pid: 77, processId: 'x7', command: args.command, status: 'running' }, hint: 'Read its logs now.' } : { processes: [], total: 0 }
+  } }),
+  flowBackgroundException: () => v1Background.intent,
+}))
+
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -266,6 +276,37 @@ describe('background processes', () => {
     expect(first.envelope.error.preview.effect).toContain('npm run dev')
     await sys({ action: 'background', op: 'kill', id: '42', confirm: first.envelope.error.confirmToken })
     expect(calls(`DELETE ${P}/background-processes/42`)).toHaveLength(1)
+  })
+})
+
+describe('background processes of an in-app agent', () => {
+  const firstParty = (tierLevel: 0 | 1 | 2 | 3) => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentTierLevel: tierLevel })
+  beforeEach(() => { v1Background.calls.length = 0; v1Background.intent = false })
+
+  it('starts through the v1 handler with the person\'s confirmation, never through the external API', async () => {
+    firstParty(3)
+    const started = await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true, cwd: 'web' } })
+    expect(started.isError).toBe(false)
+    expect(v1Background.calls).toEqual([{ action: 'start', projectId: 'p1', command: 'npm run dev', confirmed: true, cwd: 'web' }])
+    expect(started.envelope.summary).toContain('npm run dev')
+    expect(started.envelope.summary).toContain('Read its logs now.')
+    expect(calls('POST')).toHaveLength(0)
+    // list/logs/kill read the agent's own conversation through the same handler.
+    await sys({ action: 'background' })
+    expect(v1Background.calls[1]).toMatchObject({ action: 'list', projectId: 'p1' })
+  })
+
+  it('starts inside the agent\'s own active Intent below Autonomous, and nowhere else', async () => {
+    firstParty(1)
+    expect((await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })).envelope.error.code).toBe('unauthorized')
+    v1Background.intent = true
+    expect((await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })).isError).toBe(false)
+  })
+
+  it('refuses start to an external client', async () => {
+    const refused = await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })
+    expect(refused.envelope.error.code).toBe('unauthorized')
+    expect(v1Background.calls).toHaveLength(0)
   })
 })
 

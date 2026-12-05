@@ -25,16 +25,16 @@ describe('Intent persona prompt', () => {
   it('verifies its own work with the shell and runs long-lived apps only through Specrails background processes', () => {
     expect(FLOW_SYSTEM_PROMPT).toContain('run the typecheck, the linter and the tests yourself')
     expect(FLOW_SYSTEM_PROMPT).toContain('## Running the app')
-    expect(FLOW_SYSTEM_PROMPT).toContain('ALWAYS runs through the Specrails MCP tool `specrails_background` with action `start`')
+    expect(FLOW_SYSTEM_PROMPT).toContain('ALWAYS runs through the Specrails MCP tool `specrails_system` with action `background` and `op: "start"`')
     expect(FLOW_SYSTEM_PROMPT).toContain('never start it from your own shell')
     // Offered first through the option chips, then started with confirmed:true.
     expect(FLOW_SYSTEM_PROMPT).toContain('["Start the app", "Start and expose on the local network", "Not now"]')
-    expect(FLOW_SYSTEM_PROMPT).toContain('`confirmed: true`')
+    expect(FLOW_SYSTEM_PROMPT).toContain('confirmed: true')
     // LAN exposure follows the operator rule: host flag, honest warning.
     expect(FLOW_SYSTEM_PROMPT).toContain('anyone on that network can reach it')
     expect(FLOW_SYSTEM_PROMPT).toContain('`vite --host`')
     expect(FLOW_SYSTEM_PROMPT).toContain('give the user each address from `appUrls` as a clickable markdown link')
-    expect(FLOW_SYSTEM_PROMPT).toContain('`specrails_background(kill)`')
+    expect(FLOW_SYSTEM_PROMPT).toContain('`specrails_system(background, op: "kill"')
     // The worktree rule stays.
     expect(FLOW_SYSTEM_PROMPT).toContain('Never edit, create or delete files outside the worktree')
     expect(FLOW_SYSTEM_PROMPT.indexOf('## Running the app')).toBeLessThan(FLOW_SYSTEM_PROMPT.indexOf('## Choices'))
