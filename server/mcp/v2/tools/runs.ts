@@ -234,7 +234,7 @@ function runSummary(run: LoadedRun): Row {
 const RUN_FIELDS = ['steps', 'graph', 'logs', 'narrated', 'verification', 'cost', 'attempts', 'events'] as const
 type RunField = (typeof RUN_FIELDS)[number]
 // One page of log lines: enough to see a failure, small enough to keep reads cheap (page with the cursor).
-const LOG_BYTES = 5_000
+const LOG_BYTES = 8_000
 
 function stepMatches(step: LogStep, selector: unknown): boolean {
   if (typeof selector === 'number') return step.index === selector
@@ -272,7 +272,7 @@ function logsSection(run: LoadedRun, args: Row, t: V2CallContext['v2']['t']): Ro
   const lines = selected.flatMap((step) => step.lines)
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'logs' ? cursor.offset : 0
-  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 60))
+  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 100))
   const end = Math.max(0, lines.length - skip)
   const page: string[] = []
   let bytes = 0
@@ -383,7 +383,7 @@ function eventsSection(run: LoadedRun, args: Row): Row {
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'events' ? cursor.offset : 0
   const end = Math.max(0, run.events.length - skip)
-  const start = Math.max(0, end - 15)
+  const start = Math.max(0, end - 20)
   const items = run.events.slice(start, end).map((event) => {
     let text: string | null = null
     try { const payload = rec(JSON.parse(event.payload ?? '{}')); text = extractDisplayText(payload) ?? str(payload.line) ?? str(payload.text) ?? str(payload.title) } catch { text = event.payload }

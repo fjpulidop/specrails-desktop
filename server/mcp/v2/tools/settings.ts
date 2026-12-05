@@ -873,6 +873,48 @@ const showValue = (key: string, value: unknown): string => {
   return textValue === undefined ? 'unset' : textValue.length > 60 ? `${textValue.slice(0, 57)}…` : textValue
 }
 
+
+/** set_many's changes, each a set call's args (section, values, project). */
+function changesOf(args: Values): Values[] {
+  const changes = optionsOf(args).changes
+  if (!Array.isArray(changes) || !changes.length) throw new V2ToolError('invalid_input', 'set_many needs options.changes: [{section, values, project?}, …].')
+  return changes.map((change) => {
+    const row = rec(change)
+    if (typeof row.section !== 'string' || !row.values || typeof row.values !== 'object') throw new V2ToolError('invalid_input', 'Each change needs section and values.')
+    if (isDelegated(row.section)) throw new V2ToolError('invalid_input', `set_many does not take ${row.section}; use set for it.`)
+    return { ...(args.project !== undefined && row.project === undefined ? { project: args.project } : {}), ...row, action: 'set' }
+  })
+}
+
+const CONFIRM_ORDER: ReadonlyArray<ConfirmClass> = ['irreversible', 'risky', 'external', 'costly']
+function strictest(classes: ReadonlyArray<ConfirmClass | null>): ConfirmClass | null {
+  return CONFIRM_ORDER.find((level) => classes.includes(level)) ?? null
+}
+
+/** One section's write (set's handler), with its fresh values. */
+async function applySet(ctx: V2CallContext, args: Values) {
+  if (isDelegated(args.section)) {
+    const guiOnly = guiOnlyRefusal(ctx, args.section, rec(args.values))
+    if (guiOnly) throw guiOnly
+    return relay(await delegate(ctx, args, DELEGATED[args.section].set(rec(args.values))))
+  }
+  const { id, def } = sectionOf(ctx, args)
+  const io = ioFor(ctx, args, def)
+  const values = await checkedValues(ctx, id, def, io, args.values)
+  const current = await def.read(io)
+  try { await def.write!(io, values, current) } catch (err) {
+    if (err instanceof CheckError) throw new V2ToolError('invalid_input', ctx.v2.t('settings.error.invalid_value', { key: Object.keys(values).join(', '), expected: err.message }))
+    throw err
+  }
+  const after = await def.read(io)
+  const changed = Object.keys(values).filter((key) => key in after.values)
+  return result(envelopeOf(ctx, id, def, io, after, changed.length ? changed : Object.keys(after.values).slice(0, 10)), {
+    summary: ctx.v2.t('settings.summary.set', { section: id, scope: io.project?.name ?? ctx.v2.t('settings.scope.app'), keys: Object.keys(values).join(', ') }),
+    refs: refsOf(io.project),
+    ...(def.untrusted?.length ? { untrusted: untrusted(...def.untrusted) } : {}),
+  })
+}
+
 async function setPreview(ctx: V2CallContext, args: Values): Promise<PreviewInput> {
   const { id, def } = sectionOf(ctx, args)
   const io = ioFor(ctx, args, def)
@@ -940,8 +982,20 @@ export const settingsTool = defineTool({
   actions: {
     get: {
       tier: 'read',
-      doc: 'No section: the section index and guiOnly (what only the window changes, and why). Effective values plus source per key. terminal/budget: app-wide unless project is given.',
+      doc: 'No section: the section index and guiOnly (what only the window changes, and why). options.sections: several at once. Effective values plus source per key. terminal/budget: app-wide unless project is given.',
       handler: async (ctx, args) => {
+        // Several sections in one read: options.sections (the person changes a few things at once).
+        const many = optionsOf(args).sections
+        if (Array.isArray(many) && many.length) {
+          const sections: Values = {}
+          for (const section of many.map(String).slice(0, 8)) {
+            if (isDelegated(section)) continue
+            const { id, def } = sectionOf(ctx, { ...args, section })
+            const io = ioFor(ctx, { ...args, section }, def)
+            sections[id] = envelopeOf(ctx, id, def, io, await def.read(io))
+          }
+          return result({ sections }, { summary: ctx.v2.t('settings.summary.get_many', { sections: Object.keys(sections).join(', ') }) })
+        }
         if (args.section === undefined || args.section === null || args.section === '') return sectionIndex(ctx)
         if (isDelegated(args.section)) return relay(await delegate(ctx, args, DELEGATED[args.section].get(args)))
         const { id, def } = sectionOf(ctx, args)
@@ -961,26 +1015,31 @@ export const settingsTool = defineTool({
       required: ['section', 'values'],
       doc: 'Writes only the given keys; unknown keys fail, window-only keys say why. Lowering safety or adding verification commands always confirms; raising a cap confirms above "Ask before spending"; an outside address confirms as external.',
       preview: setPreview,
+      handler: (ctx, args) => applySet(ctx, args),
+    },
+    set_many: {
+      // Several sections in one call: one preview, the strictest confirmation of its parts, one token for all.
+      // A malformed batch is refused by the handler (an envelope), never by the tier or confirmation probes.
+      tier: (args) => { try { return changesOf(args).some((change) => tierFor(change) === 'destructive') ? 'destructive' : 'write' } catch { return 'write' } },
+      confirm: (args) => { try { return strictest(changesOf(args).map((change) => confirmFor(change))) } catch { return null } },
+      required: ['options.changes'],
+      doc: 'options.changes: [{section, values, project?}, …]: set several sections at once (one preview and one confirmation for all). Not for webhooks/mobile.',
+      preview: async (ctx, args) => {
+        const parts = await Promise.all(changesOf(args).map((change) => setPreview(ctx, change)))
+        const costs = parts.map((part) => part.cost?.forecastUsd).filter((range) => range !== undefined)
+        return {
+          effect: parts.map((part) => part.effect).join(' '),
+          refs: [...new Set(parts.flatMap((part) => part.refs).filter((ref): ref is string => typeof ref === 'string'))],
+          version: `m${shortHash(parts.map((part) => part.version))}`,
+          ...(costs.length ? { cost: { forecastUsd: costs.some((range) => range === null) ? null : [0, costs.reduce((sum, range) => sum + (range as [number, number])[1], 0)] as [number, number], runs: 1 } } : {}),
+        }
+      },
       handler: async (ctx, args) => {
-        if (isDelegated(args.section)) {
-          const guiOnly = guiOnlyRefusal(ctx, args.section, rec(args.values))
-          if (guiOnly) throw guiOnly
-          return relay(await delegate(ctx, args, DELEGATED[args.section].set(rec(args.values))))
-        }
-        const { id, def } = sectionOf(ctx, args)
-        const io = ioFor(ctx, args, def)
-        const values = await checkedValues(ctx, id, def, io, args.values)
-        const current = await def.read(io)
-        try { await def.write!(io, values, current) } catch (err) {
-          if (err instanceof CheckError) throw new V2ToolError('invalid_input', ctx.v2.t('settings.error.invalid_value', { key: Object.keys(values).join(', '), expected: err.message }))
-          throw err
-        }
-        const after = await def.read(io)
-        const changed = Object.keys(values).filter((key) => key in after.values)
-        return result(envelopeOf(ctx, id, def, io, after, changed.length ? changed : Object.keys(after.values).slice(0, 10)), {
-          summary: ctx.v2.t('settings.summary.set', { section: id, scope: io.project?.name ?? ctx.v2.t('settings.scope.app'), keys: Object.keys(values).join(', ') }),
-          refs: refsOf(io.project),
-          ...(def.untrusted?.length ? { untrusted: untrusted(...def.untrusted) } : {}),
+        const done: Values[] = []
+        for (const change of changesOf(args)) done.push(rec(await applySet(ctx, change)))
+        const sections = changesOf(args).map((change) => String(change.section))
+        return result({ sections: Object.fromEntries(sections.map((section, index) => [section, rec(rec(done[index]).data ?? done[index]).values ?? null])) }, {
+          summary: ctx.v2.t('settings.summary.set_many', { sections: sections.join(', ') }),
         })
       },
     },

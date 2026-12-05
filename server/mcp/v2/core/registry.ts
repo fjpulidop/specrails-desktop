@@ -16,6 +16,7 @@ import { askPerson, bindingArgs, carriesSecret, confirmationLedger, readConfirmI
 import { askChoice, askOf, compactChoices, hasDecision, menuOtherOf, readChoicesInClient, withField, type ChoicePoint } from './choices'
 import { buildDecisionState, confirmNeeded, type ActionPolicy, type ConfirmClass, type DecisionState, type DecisionStateInput, type PolicyLookup } from './decision-state'
 import { V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope, type V2Failure } from './envelope'
+import { resolveNamedRef } from './named-refs'
 import { freeTextOf, hasMessage, resolveLang, translator, type Lang, type Translate } from './lang'
 import { requireProjectRow, resolveTarget, type RefKind, type Target } from './refs'
 import { guardSize, viewCap } from './size-guard'
@@ -452,6 +453,9 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     }
 
     // A decision point called without the choice: the person picks (client form) or the agent gets the menu.
+    // A ref given as a name (the spec title a delivery, run or spec carries) becomes the ref it names.
+    try { args = await resolveNamedRef(callCtx, def.name, args) } catch (err) { return fail(err) }
+
     if (spec.choose && spec.handler) {
       const choice = spec.choose
       const otherMissing = (spec.required ?? []).filter((field) => !choice.fields.includes(field) && !present(fieldValue(args, field)))

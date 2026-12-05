@@ -221,7 +221,7 @@ describe('specrails_runs reads', () => {
     expect(envelope.data.narrated[0]).toMatchObject({ title: 'plan', status: 'succeeded', said: ['I will add the login form.'] })
     expect(envelope.data.graph).toMatchObject({ loop: { id: 'factory:implement' }, nextStep: 'developer', nodes: [{ id: 'plan', status: 'succeeded' }, { id: 'developer', status: 'running', visits: 2 }] })
     expect(envelope.data.steps).toHaveLength(3)
-    expect(envelope.data.events.items).toHaveLength(15)
+    expect(envelope.data.events.items).toHaveLength(20)
     expect(envelope.data.events.next).toBeTruthy()
     expect(envelope.state.offers.map((o: { id: string }) => o.id)).toEqual(['pause', 'stop'])
   })

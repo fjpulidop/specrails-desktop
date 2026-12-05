@@ -4,6 +4,7 @@ import { LoggingMessageNotificationSchema, ResourceUpdatedNotificationSchema } f
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { initDb } from '../../../db'
 import { createJob } from '../../../db/jobs'
+import { createPrDelivery, transitionDecision } from '../../../modules/delivery/runtime/rail-pr-store'
 import { startEventJournal, stopEventJournal, type JournalEvent } from '../../../modules/events-journal'
 import { buildToolSpecs } from '../../tools/catalog'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
@@ -150,6 +151,34 @@ describe('specrails_wait(until)', () => {
       if (envelope.data.timedOut) break
     }
     expect(seen.size).toBe(20)
+  })
+
+  it('a run that finished wakes with the delivery it produced as the next move, not a re-read of the run', async () => {
+    const { h, client, publish } = await setup()
+    const db = initDb(':memory:')
+    ;(h.ctx.registry.getContext('p1') as unknown as { db: unknown }).db = db
+    createPrDelivery(db, { id: 'd9', railIndex: 0, loopId: 'loop-1', railKey: '0-loop-1', ticketIds: [7], baseBranch: 'main', loopName: 'Implement', originSurface: 'dashboard' } as never)
+    transitionDecision(db, 'd9', 'building', 'on_review', { runIds: ['j9'] } as never)
+    publish(started('j9'))
+    publish(completed('j9'))
+    await tick()
+    const { envelope } = await wait(client, { action: 'until', refs: ['run:shop-api/j9'] })
+    expect(envelope.data.fired[0]).toMatchObject({ ref: 'run:shop-api/j9', status: 'succeeded', data: { delivery: 'delivery:shop-api/d9', deliveryStatus: 'on_review' }, next: { tool: 'specrails_deliveries', args: { action: 'get', ref: 'delivery:shop-api/d9' } } })
+    db.close()
+  })
+
+  it('a delivery that woke after a conflict recovery carries how the recovery ended', async () => {
+    const { h, client, publish } = await setup()
+    const db = initDb(':memory:')
+    ;(h.ctx.registry.getContext('p1') as unknown as { db: unknown }).db = db
+    createPrDelivery(db, { id: 'd7', railIndex: 0, loopId: 'loop-1', railKey: '0-loop-1', ticketIds: [7], baseBranch: 'main', loopName: 'Implement', originSurface: 'dashboard' } as never)
+    db.prepare(`INSERT INTO delivery_conflict_recoveries(attempt_id, delivery_id, repository_id, original_commit, base_commit, phase, unresolved_paths, failure_reason)
+      VALUES ('a1', 'd7', 'r', 'o', 'b', 'manual_intervention_required', '["src/a.ts"]', 'unresolved conflicts in src/a.ts')`).run()
+    publish({ type: 'rail.pr_state', projectId: 'p1', railIndex: 0, prDeliveryId: 'd7', decision: 'on_review' })
+    await tick()
+    const { envelope } = await wait(client, { action: 'until', refs: ['delivery:shop-api/d7'] })
+    expect(envelope.data.fired[0].data.recovery).toMatchObject({ phase: 'manual_intervention_required', unresolvedPaths: ['src/a.ts'] })
+    db.close()
   })
 
   it('reads the durable job row for a run the journal never saw', async () => {

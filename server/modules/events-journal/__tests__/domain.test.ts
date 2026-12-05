@@ -58,6 +58,11 @@ describe('classifyMessage', () => {
     expect(classifyMessage({ type: 'rail.pr_state', projectId: 'p1', railIndex: 0, prDeliveryId: 'd1', railKey: 'k', ticketIds: [1], baseBranch: 'main', branch: 'feat/x', prUrl: null, prNumber: null, prState: 'local-only', decision: 'on_review' })[0])
       .toMatchObject({ refKind: 'delivery', refId: 'd1', status: 'on_review', attention: 'review', settled: true, title: 'feat/x' })
     expect(classifyMessage({ type: 'rail.pr_state', projectId: 'p1', prDeliveryId: 'd1', decision: 'building' })[0]).toMatchObject({ settled: false, attention: null })
+    // An operation on a delivery on review is work in progress, and its start and end are distinct transitions.
+    const busy = classifyMessage({ type: 'rail.pr_state', projectId: 'p1', prDeliveryId: 'd1', decision: 'on_review', operation: 'refresh-on-base' })[0]
+    const idle = classifyMessage({ type: 'rail.pr_state', projectId: 'p1', prDeliveryId: 'd1', decision: 'on_review' })[0]
+    expect(busy).toMatchObject({ settled: false, attention: null })
+    expect(signatureOf(busy)).not.toBe(signatureOf(idle))
     expect(classifyMessage({ type: 'agent_pr_decision', conversationId: 'c', projectId: 'p1', prDeliveryId: 'd1', decision: 'pr_failed', statusCode: 'push_rejected' })[0])
       .toMatchObject({ refKind: 'delivery', attention: 'failed', detail: 'push_rejected' })
     expect(classifyMessage({ type: 'milestone.chain_changed', projectId: 'p1', timestamp: 't', chain: { id: 'ch1', milestoneN: 2, status: 'awaiting_approval', nextChunk: 1, totalChunks: 3, pauseReason: null } })[0])

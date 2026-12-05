@@ -110,7 +110,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_deliveries` | yes | 4 |
 | `specrails_missions` |  | 48 |
 | `specrails_insights` |  | 12 |
-| `specrails_settings` |  | 6 |
+| `specrails_settings` |  | 7 |
 | `specrails_providers` |  | 21 |
 | `specrails_integrations` |  | 65 |
 | `specrails_system` |  | 16 |
@@ -371,8 +371,9 @@ App and project settings by section (get/set; secrets write-only), env scan and 
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `get` | read | — | No section: the section index and guiOnly (what only the window changes, and why). Effective values plus source per key. terminal/budget: app-wide unless project is given. |
+| `get` | read | — | No section: the section index and guiOnly (what only the window changes, and why). options.sections: several at once. Effective values plus source per key. terminal/budget: app-wide unless project is given. |
 | `set` | per call | per call | Requires `section`, `values`. Writes only the given keys; unknown keys fail, window-only keys say why. Lowering safety or adding verification commands always confirms; raising a cap confirms above "Ask before spending"; an outside address confirms as external. |
+| `set_many` | per call | per call | Requires `options.changes`. options.changes: [{section, values, project?}, …]: set several sections at once (one preview and one confirmation for all). Not for webhooks/mobile. |
 | `env_scan` | read | — | Requires `project`. Finds env var names the repo references. Add them with set(env, values.addScanned). |
 | `env_status` | read | — | Requires `project`. options.recheck: true probes the login shell now. |
 | `maintain` | per call | per call | Requires `options.op`. options.op: rules_inventory (project; re-runs the rules inventory, AI classification) \| rule_spec (project, options.rule id or index: a spec from an automatable rule) \| retention_collect (project; options.dryRun lists what would be removed) \| connectors_measure (re-measures the mission connectors' token cost). |

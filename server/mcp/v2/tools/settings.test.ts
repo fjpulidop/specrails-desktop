@@ -409,6 +409,23 @@ describe('specrails_settings env and webhooks', () => {
   })
 })
 
+describe('specrails_settings several sections at once', () => {
+  it('reads several sections in one call and writes them with one preview and one confirmation', async () => {
+    const read = await call(client, T, { action: 'get', options: { sections: ['budget', 'notifications'] } })
+    expect(Object.keys(read.envelope.data.sections)).toEqual(['budget', 'notifications'])
+    const args = { action: 'set_many', options: { changes: [{ section: 'budget', values: { dailyBudgetUsd: 25 } }, { section: 'notifications', values: { categories: { done: false } } }] } }
+    const asked = await call(client, T, args)
+    expect(asked.envelope.error.code).toBe('confirmation_required')
+    expect(asked.envelope.error.preview.effect).toContain('dailyBudgetUsd')
+    expect(asked.envelope.error.preview.effect).toContain('categories')
+    const done = await call(client, T, { ...args, confirm: asked.envelope.error.confirmToken })
+    expect(done.envelope.ok, JSON.stringify(done.envelope)).toBe(true)
+    expect(Object.keys(done.envelope.data.sections)).toEqual(['budget', 'notifications'])
+    const refused = await call(client, T, { action: 'set_many', options: { changes: [{ section: 'webhooks', values: {} }] } })
+    expect(refused.envelope.error?.code, JSON.stringify(refused.envelope)).toBe('invalid_input')
+  })
+})
+
 describe('specrails_settings agent_models', () => {
   it('reads each agent\'s model and sets overrides through the Agents route', async () => {
     const got = await call(client, T, { action: 'get', section: 'agent_models', project: 'shop-api' })

@@ -40,5 +40,7 @@
   "risk.project_agent_instructions_change": "Ändert die Anweisungen, denen der Agent in Missionen und Intents dieses Projekts folgt (sie ersetzen hier die app-weiten).",
   "summary.maintain": "Erledigt: {{op}}.",
   "summary.rule_spec": "{{spec}} aus der Regel erstellt.",
-  "gui_only.agent_permissions": "es legt fest, was Missionsagenten ohne Nachfrage tun dürfen; nur die Person ändert es im Berechtigungsmenü der Mission."
+  "gui_only.agent_permissions": "es legt fest, was Missionsagenten ohne Nachfrage tun dürfen; nur die Person ändert es im Berechtigungsmenü der Mission.",
+  "summary.get_many": "Gelesen: {{sections}}.",
+  "summary.set_many": "Gespeichert: {{sections}}."
 }

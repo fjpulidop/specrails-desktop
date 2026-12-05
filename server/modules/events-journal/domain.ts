@@ -320,12 +320,16 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
       const id = str(msg.prDeliveryId)
       const decision = str(msg.decision)
       if (!id || !decision) return []
+      // An operation running on the delivery (merge, base refresh, conflict recovery…) is work in progress: not
+      // settled and nothing for the person yet. Its start and its end are transitions of their own (the version
+      // differs), so a wait on the delivery wakes when it ends even though the decision stayed the same.
+      const operation = str(msg.operation)
       return [draft(base, {
         refKind: 'delivery', refId: id, kind: 'delivery.decision', status: decision,
-        settled: decision !== 'building',
-        attention: REVIEW_DECISIONS.has(decision) ? 'review' : FAILED_DECISIONS.has(decision) ? 'failed' : null,
+        settled: decision !== 'building' && !operation,
+        attention: operation ? null : REVIEW_DECISIONS.has(decision) ? 'review' : FAILED_DECISIONS.has(decision) ? 'failed' : null,
         title: clip(msg.branch, 120), detail: clip(msg.statusDetail ?? msg.statusCode),
-        data: boundData({ railIndex: num(msg.railIndex), prUrl: str(msg.prUrl) ?? undefined, prNumber: num(msg.prNumber), ticketIds: ticketIds(msg.ticketIds) }),
+        data: boundData({ railIndex: num(msg.railIndex), prUrl: str(msg.prUrl) ?? undefined, prNumber: num(msg.prNumber), ticketIds: ticketIds(msg.ticketIds), ...(operation ? { version: `op:${operation}` } : {}) }),
       })]
     }
 
