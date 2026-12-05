@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2065 source/build files. Nearby tests are linked where names
+Includes 2066 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1796,6 +1796,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [lang.ts](../../server/mcp/v2/core/lang.ts) · [test](../../server/mcp/v2/core/lang.test.ts)
 - [loopback.ts](../../server/mcp/v2/core/loopback.ts)
 - [mission-journal.ts](../../server/mcp/v2/core/mission-journal.ts) · [test](../../server/mcp/v2/core/mission-journal.test.ts)
+- [named-refs.ts](../../server/mcp/v2/core/named-refs.ts)
 - [refs.ts](../../server/mcp/v2/core/refs.ts) · [test](../../server/mcp/v2/core/refs.test.ts)
 - [registry.ts](../../server/mcp/v2/core/registry.ts) · [test](../../server/mcp/v2/core/registry.test.ts)
 - [size-guard.ts](../../server/mcp/v2/core/size-guard.ts) · [test](../../server/mcp/v2/core/size-guard.test.ts)
