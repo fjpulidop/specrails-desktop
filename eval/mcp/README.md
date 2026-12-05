@@ -11,6 +11,7 @@ npm run eval:mcp -- --client claude --scenario S5 --repeat 3  # Claude Code (hai
 npm run eval:mcp -- --client codex  --scenario S3,S15
 npm run eval:mcp -- --client claude --scenario all --v1       # v1 baseline (flag off) for the token bar
 npm run eval:mcp -- --client codex  --scenario S14 --auth session  # the person's own sign-in, config untouched
+npm run eval:mcp:live -- --core-dir ../specrails-core            # weekly: Haiku then Codex low, the person's sign-ins (pass --core-dir to each run via the script if needed)
 npm run eval:mcp -- --client claude --baseline eval/mcp/results/<v1>.json
 npm run eval:mcp -- --client replay --scenario S15 --probe    # + load probe on the 100-project seed
 ```
@@ -26,14 +27,14 @@ Reports land in `eval/mcp/results/<date>-<client>[-v1]-<time>.{json,md}` (`--out
 | Logging proxy | `lib/proxy.mjs` | Stdio relay client ⇄ `mcp-bridge`, appending every JSON-RPC message with timestamps |
 | Clients | `lib/clients.mjs` | Claude: `claude -p --output-format stream-json --mcp-config <temp> --strict-mcp-config`, only `mcp__specrails` and `ToolSearch` allowed. Codex: `codex exec --json` with a temp `CODEX_HOME/config.toml` holding only the Specrails server (`tool_timeout_sec = 90`). Both run with `HOME` set to a fresh directory under the work dir and a scrubbed environment (`--auth session`: see Safety) |
 | Simulated person | `lib/person.mjs`, `lib/person-dialog.mjs` | Answers from the keyboard. Between turns (`--resume`): when the agent's message ends with a numbered menu, the number of the item the scenario wants (`person.pick`; yes/no for a preview; else the first, recommended one), never "Something else"; its one free-text answer (`person.freeText`) only where no item fits; without a menu, the old chat words (counted as free text). In the server's forms (MCP elicitation) it picks an option id or writes that free text (`formAnswer`): the replay client declares form elicitation and answers choice forms this way, cancelling confirmations so the token flow runs; Claude Code's project-level `Elicitation` hook (scenario's temp cwd) answers choice forms the same way and confirmations with the scenario's yes/no (`--no-dialog`: chat only). Codex `exec` declines forms, so it stays on the chat menus |
-| Scenarios | `lib/scenarios.mjs` | S1–S17 with seed, prompt, person, reference solution (`replay`), reference call count and checker |
+| Scenarios | `lib/scenarios.mjs` | S1–S19 with seed, prompt, person, reference solution (`replay`), reference call count and checker |
 | Metrics | `lib/metrics.mjs` | calls and logical actions (a preview plus the call that confirms it count as one: the protocol requires both, the preview does no work and the person's decision sits between them; the calls bar uses logical actions against `referenceLogical`, raw calls are reported next to it), confirmations given in the client dialog (counted only when the server marks `confirmed: "in_client"` and the log shows the dialog's accept during that call), tool names, errors (invalid args, wrong tool), confirmations requested/used, irreversible calls without a confirmToken, destructive calls, response tokens (o200k), catalog tokens (Codex shape, as the budget test), read latency, `wait` use, repeated identical reads |
 | Report | `lib/report.mjs` | Pass bars of the plan, per-scenario table, failed assertions, savings vs v1, probe, quota. Two choice bars (`decisionMetrics`): **every decision reaches the person as choices** (each server form, choice or confirmation, plus each agent turn that waited for the person, which counts only when its message carried a numbered menu) and **keyboard-only completion** (of the scenarios where the person answered, those that passed with numbers, option ids or form buttons and at most one free-text answer) |
 | Load probe | `lib/probe.mjs` | Read mix over the 100-project seed (`--fleet n`), and `wait` wake-up after an HTTP change |
 
 ## Scenarios that need more than HTTP
 
-All 17 scenarios have a seed, a reference solution and an HTTP checker. A scenario is reported `pending` only when a
+All 19 scenarios have a seed, a reference solution and an HTTP checker. A scenario is reported `pending` only when a
 v2 tool it needs is not implemented on the instance (probed at start: a stub answers `not_implemented`, a v1 action
 served through the legacy bridge carries a deprecation warning).
 
@@ -83,3 +84,12 @@ served through the legacy bridge carries a deprecation warning).
   again. Each turn's raw client stream is kept as `clients/<scenario>/turn-<n>.jsonl`.
 
 Tests: `node --test eval/mcp/*.test.mjs` (also part of `npm run test:scripts`; macOS/Linux).
+
+## Regression guard
+
+`.github/workflows/mcp-eval.yml` replays every scenario on each push or pull request that touches `server/mcp`,
+`server/modules` or `eval/mcp` (scripted engine, no AI provider, fleet skipped). The live runs (`eval:mcp:live`)
+need the person's own Claude and Codex sign-ins, so they run on their machine, about once a week and before a
+release. When a live scenario fails, read its trace before blaming the MCP: a careful model refusing scripted
+placeholder work, or the simulated person, has been the cause more often than the server.
+
