@@ -49,5 +49,7 @@
   "choice.resolve_conflicts": "就地解决冲突并重新验证(AI 工作)。",
   "error.recovery_running": "此交付的冲突恢复已在进行中;用 get(fields:[\"recovery\"]) 跟踪。",
   "error.recovery_unavailable": "冲突恢复现在无法开始(交付或其基线已变化,或工作树不干净);查看 get(fields:[\"recovery\"])。",
-  "summary.recovery_started": "冲突恢复已开始。"
+  "summary.recovery_started": "冲突恢复已开始。",
+  "hold.operation": "处理中:{{operation}}。结束前无需你操作。",
+  "summary.started": "已为 {{title}} 开始 {{decision}}:正在进行。请用 specrails_wait (data.follow) 跟踪,而不是重新读取。"
 }

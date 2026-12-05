@@ -40,5 +40,7 @@
   "risk.project_agent_instructions_change": "このプロジェクトのミッションと Intent でエージェントが従う指示を変更します（ここではアプリ全体の指示を置き換えます）。",
   "summary.maintain": "完了: {{op}}。",
   "summary.rule_spec": "ルールから {{spec}} を作成しました。",
-  "gui_only.agent_permissions": "ミッションのエージェントが確認なしで行えることを決めるため、ミッションの権限メニューで本人だけが変更します。"
+  "gui_only.agent_permissions": "ミッションのエージェントが確認なしで行えることを決めるため、ミッションの権限メニューで本人だけが変更します。",
+  "summary.get_many": "読み取り: {{sections}}。",
+  "summary.set_many": "保存: {{sections}}。"
 }

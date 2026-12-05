@@ -49,5 +49,7 @@
   "choice.resolve_conflicts": "Resolve os conflitos no local e volta a verificar (trabalho de IA).",
   "error.recovery_running": "Já há uma recuperação de conflitos em curso nesta entrega; acompanhe com get(fields:[\"recovery\"]).",
   "error.recovery_unavailable": "A recuperação de conflitos não pode começar agora (a entrega ou a base mudaram, ou o worktree não está limpo); veja get(fields:[\"recovery\"]).",
-  "summary.recovery_started": "Recuperação de conflitos iniciada."
+  "summary.recovery_started": "Recuperação de conflitos iniciada.",
+  "hold.operation": "A trabalhar: {{operation}}. Nada espera por ti até terminar.",
+  "summary.started": "{{decision}} iniciado para {{title}}: está a correr. Acompanha com specrails_wait (data.follow) em vez de o voltar a ler."
 }

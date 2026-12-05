@@ -40,5 +40,7 @@
   "risk.project_agent_instructions_change": "Modifie les instructions que suit l'agent dans les missions et Intents de ce projet (elles remplacent ici celles de l'app).",
   "summary.maintain": "Fait : {{op}}.",
   "summary.rule_spec": "{{spec}} créée à partir de la règle.",
-  "gui_only.agent_permissions": "il fixe ce que les agents de mission peuvent faire sans demander : seule la personne le change, dans le menu des permissions de la mission."
+  "gui_only.agent_permissions": "il fixe ce que les agents de mission peuvent faire sans demander : seule la personne le change, dans le menu des permissions de la mission.",
+  "summary.get_many": "Lues : {{sections}}.",
+  "summary.set_many": "Enregistrées : {{sections}}."
 }
