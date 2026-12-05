@@ -6,7 +6,7 @@ Com um projeto adicionado, está a olhar para o seu **dashboard do projeto** —
 
 A janela tem três zonas:
 
-- **Barra lateral esquerda** — a sua lista de projetos. Clique em qualquer projeto para mudar para ele instantaneamente; tudo o resto na janela atualiza-se em conformidade. O botão **Adicionar projeto** também vive aqui.
+- **Barra lateral esquerda** — a sua lista de projetos. Clique em qualquer projeto para mudar para ele instantaneamente; tudo o resto na janela atualiza-se em conformidade. O botão **Adicionar projeto** também vive aqui. Arraste um projeto para cima ou para baixo para reordenar a lista (ou use **Mover para cima** / **Mover para baixo** no menu de contexto).
 - **Área principal** — o dashboard do projeto ativo: as suas specs e o pipeline que as executa.
 - **Barra lateral direita** — a navegação entre as secções do projeto atual.
 

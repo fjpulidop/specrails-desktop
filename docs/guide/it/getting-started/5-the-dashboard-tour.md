@@ -6,7 +6,7 @@ Con un progetto aggiunto, ora hai davanti la tua **dashboard del progetto** — 
 
 La finestra è divisa in tre zone:
 
-- **Barra laterale sinistra** — l'elenco dei tuoi progetti. Clicca su un progetto qualsiasi per passarci all'istante; tutto il resto della finestra si aggiorna di conseguenza. Anche il pulsante **Aggiungi progetto** si trova qui.
+- **Barra laterale sinistra** — l'elenco dei tuoi progetti. Clicca su un progetto qualsiasi per passarci all'istante; tutto il resto della finestra si aggiorna di conseguenza. Anche il pulsante **Aggiungi progetto** si trova qui. Trascina un progetto su o giù per riordinare l'elenco (oppure usa **Sposta su** / **Sposta giù** nel suo menu contestuale).
 - **Area principale** — la dashboard del progetto attivo: le tue spec e la pipeline che le esegue.
 - **Barra laterale destra** — la navigazione tra le sezioni del progetto corrente.
 

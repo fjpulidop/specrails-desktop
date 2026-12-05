@@ -52,5 +52,7 @@
   "error.github_unavailable": "这台电脑未安装 GitHub CLI 或未登录 (gh auth login)。",
   "summary.repository_created": "已在 {{path}} 创建新仓库。",
   "summary.repository_created_added": "已在 {{path}} 创建新仓库并添加为 project:{{slug}}。",
-  "error.no_new_destination": "create_repository 需要 path、options.destination 或 name（此时创建在克隆文件夹中）。"
+  "error.no_new_destination": "create_repository 需要 path、options.destination 或 name（此时创建在克隆文件夹中）。",
+  "summary.reordered": "项目顺序：{{order}}。",
+  "error.reorder_input": "请提供 options.order（从第一个到最后一个的项目），或 project 加 options.position（1 = 第一个）。"
 }

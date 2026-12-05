@@ -1,6 +1,6 @@
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { isMacKeyboard, keyboardLabel } from '../lib/keyboard-label'
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -13,6 +13,7 @@ import { PlaceNavButtons } from './PlaceNavButtons'
 import { Kbd } from './ui/kbd'
 import { InboxButton } from '../features/inbox/components/InboxButton'
 import { requestOpenShellTool, type ShellTool } from '../lib/shell-tool-events'
+import { publishTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
 // ─── Detect Tauri environment ─────────────────────────────────────────────────
 
@@ -198,6 +199,21 @@ const SHELL_TOOL_GROUPS: { tool: ShellTool; label: string; Icon: typeof Columns3
 
 function ShellToolButtons() {
   const { t } = useTranslation('nav')
+  // The first tool's icon is the line the right sidebar's icons align to.
+  const firstRef = useRef<HTMLButtonElement | null>(null)
+  useLayoutEffect(() => {
+    const button = firstRef.current
+    if (!button) return
+    const measure = () => {
+      const icon = button.querySelector('svg') ?? button
+      publishTitleBarToolsInset(window.innerWidth - icon.getBoundingClientRect().left)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    if (button.parentElement?.parentElement) observer?.observe(button.parentElement.parentElement)
+    window.addEventListener('resize', measure)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); publishTitleBarToolsInset(null) }
+  }, [])
   return <>
     {SHELL_TOOL_GROUPS.map((group, i) => (
       <div key={i} className="flex items-center gap-1">
@@ -205,6 +221,7 @@ function ShellToolButtons() {
         {group.map(({ tool, label, Icon }) => (
           <button
             key={tool}
+            ref={tool === 'live-board' ? firstRef : undefined}
             type="button"
             aria-label={t(label)}
             title={t(label)}

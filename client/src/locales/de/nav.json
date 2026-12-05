@@ -37,7 +37,11 @@
     "assembling": "Workspace wird eingerichtet…",
     "assembleFailed": "Workspace-Einrichtung fehlgeschlagen — zum Wiederholen klicken",
     "retrySetup": "Einrichtung wiederholen",
-    "removeConfirmHint": "Noch einmal drücken, um {{project}} zu entfernen"
+    "removeConfirmHint": "Noch einmal drücken, um {{project}} zu entfernen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "reorderFailed": "Die neue Projektreihenfolge konnte nicht gespeichert werden",
+    "moved": "{{name}} ist jetzt an Position {{position}} von {{total}}"
   },
   "arcSidebar": {
     "desktopTitle": "Desktop",

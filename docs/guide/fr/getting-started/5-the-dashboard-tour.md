@@ -6,7 +6,7 @@ Un projet ajouté, vous voilà devant votre **tableau de bord de projet** — vo
 
 La fenêtre comporte trois zones :
 
-- **Barre latérale gauche** — la liste de vos projets. Cliquez sur n'importe quel projet pour y basculer instantanément ; tout le reste de la fenêtre se met à jour pour correspondre. Le bouton **Ajouter un projet** se trouve ici aussi.
+- **Barre latérale gauche** — la liste de vos projets. Cliquez sur n'importe quel projet pour y basculer instantanément ; tout le reste de la fenêtre se met à jour pour correspondre. Le bouton **Ajouter un projet** se trouve ici aussi. Faites glisser un projet vers le haut ou le bas pour réordonner la liste (ou utilisez **Monter** / **Descendre** dans son menu contextuel).
 - **Zone principale** — le tableau de bord du projet actif : vos specs et le pipeline qui les exécute.
 - **Barre latérale droite** — la navigation entre les sections du projet courant.
 

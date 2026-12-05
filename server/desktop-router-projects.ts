@@ -21,7 +21,7 @@ import { SAMPLE_CATALOG } from './modules/onboarding/catalog'
 import type { WsMessage } from './types'
 import type { ProjectRegistry } from './project-registry'
 import { RepositoryValidationError, inspectRepositoryPath, assertDistinctRepositories, getProjectRepositories, resolveRepositoryProject, type ProjectRepositoryInput } from './project-repositories'
-import { getDesktopSetting, setDesktopSetting, listProjects } from './desktop-db'
+import { getDesktopSetting, setDesktopSetting, listProjects, setProjectOrder } from './desktop-db'
 import { checkCoreCompat, coreCompatSupportsProvider } from './core-compat'
 import { getAdapter, hasAdapter, listAdapters } from './providers'
 import { getDetectionSnapshot, getDetectedIdsSync, refreshDetection, isCodexBetaDisabled, isGeminiBetaDisabled } from './provider-detection'
@@ -154,6 +154,25 @@ export function registerProjectRoutes(router: Router, deps: {
   // array for wire compat with clients that still destructure it.
   router.get('/projects', (_req, res) => {
     res.json({ projects: listProjects(registry.desktopDb), setupProjectIds: [] })
+  })
+
+  // PUT /api/projects/order — the person's order of their projects ({ ids }: first to last;
+  // projects it leaves out keep their order after them). Every window and the companion follow.
+  router.put('/projects/order', (req, res) => {
+    const ids = req.body?.ids
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+      res.status(400).json({ error: 'ids must be an array of project ids' })
+      return
+    }
+    let projects
+    try {
+      projects = setProjectOrder(registry.desktopDb, ids)
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Could not reorder the projects' })
+      return
+    }
+    broadcast({ type: 'desktop.projects', projects, timestamp: new Date().toISOString() })
+    res.json({ projects })
   })
 
   // POST /api/projects — register a new project by path

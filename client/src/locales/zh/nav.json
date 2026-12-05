@@ -37,7 +37,11 @@
     "assembling": "正在准备工作区…",
     "assembleFailed": "工作区准备失败 — 点击重试",
     "retrySetup": "重试设置",
-    "removeConfirmHint": "再按一次以移除 {{project}}"
+    "removeConfirmHint": "再按一次以移除 {{project}}",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "reorderFailed": "无法保存新的项目顺序",
+    "moved": "{{name}} 已移到第 {{position}} 位（共 {{total}} 个）"
   },
   "arcSidebar": {
     "desktopTitle": "Desktop",

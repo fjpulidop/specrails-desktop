@@ -6,8 +6,8 @@ const KEY = 'specrails-desktop:sidebar-width:test'
 
 // A tiny host that wires the hook to a real DOM panel + grip, mirroring the
 // sidebars. `side`/`expanded` are props so tests exercise both edges/states.
-function Host({ side = 'left' as 'left' | 'right', expanded = true }) {
-  const r = useResizableSidebar('test', { side, defaultWidth: 240, min: 200, max: 460, collapsedWidth: 44, expanded })
+function Host({ side = 'left' as 'left' | 'right', expanded = true, min = 200 }) {
+  const r = useResizableSidebar('test', { side, defaultWidth: 240, min, max: 460, collapsedWidth: 44, expanded })
   return (
     <div ref={r.panelRef} data-testid="panel">
       <div data-testid="grip" onPointerDown={r.onGripPointerDown} onKeyDown={r.onGripKeyDown} tabIndex={0} />
@@ -48,6 +48,16 @@ describe('useResizableSidebar (imperative, jank-free)', () => {
   it('applies the collapsed rail width when collapsed', () => {
     const { getByTestId } = render(<Host expanded={false} />)
     expect(panelWidth(getByTestId)).toBe('44px')
+  })
+
+  it('follows a minimum that grows later without rewriting the stored width', () => {
+    localStorage.setItem(KEY, '220')
+    const { getByTestId, rerender } = render(<Host side="right" />)
+    expect(panelWidth(getByTestId)).toBe('220px')
+    rerender(<Host side="right" min={264} />)
+    expect(panelWidth(getByTestId)).toBe('264px')
+    expect(getByTestId('w').textContent).toBe('264')
+    expect(localStorage.getItem(KEY)).toBe('220')
   })
 
   it('restores a stored width, clamped to [min,max]', () => {

@@ -19,6 +19,7 @@ const mockProjects: DesktopProject[] = [
 
 const mockSetActiveProjectId = vi.fn()
 const mockRemoveProject = vi.fn()
+const mockReorderProjects = vi.fn(() => Promise.resolve())
 
 vi.mock('../../hooks/useDesktop', () => ({
   useDesktop: () => ({
@@ -26,6 +27,7 @@ vi.mock('../../hooks/useDesktop', () => ({
     activeProjectId: 'proj-1',
     setActiveProjectId: mockSetActiveProjectId,
     removeProject: mockRemoveProject,
+    reorderProjects: mockReorderProjects,
     isLoading: false,
     setupProjectIds: new Set(),
     startSetupWizard: vi.fn(),
@@ -229,6 +231,41 @@ describe('removing a project without the hover X', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+})
+
+describe('ArcSidebar project order', () => {
+  beforeEach(() => { mockReorderProjects.mockClear() })
+
+  it('moves a project from its row menu (the keyboard way to drag), offering only the moves that exist', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    fireEvent.contextMenu(document.querySelector('[data-project-row="proj-1"]')!)
+    expect(screen.queryByRole('menuitem', { name: 'Move up' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
+    expect(mockReorderProjects).toHaveBeenCalledWith(['proj-2', 'proj-1'])
+
+    fireEvent.contextMenu(document.querySelector('[data-project-row="proj-2"]')!)
+    expect(screen.queryByRole('menuitem', { name: 'Move down' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    expect(mockReorderProjects).toHaveBeenLastCalledWith(['proj-2', 'proj-1'])
+  })
+
+  it('arrow keys walk the row menu', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    fireEvent.contextMenu(document.querySelector('[data-project-row="proj-1"]')!)
+    const menu = screen.getByRole('menu')
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Move down' }))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: /Remove Project Alpha/ }))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Move down' }))
+  })
+
+  it('makes every project a drag target without adding a tab stop', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    const sortable = screen.getByTestId('sortable-project-proj-1')
+    expect(sortable).not.toHaveAttribute('tabindex')
+    expect(sortable.querySelector('[data-project-handle]')).not.toBeNull()
   })
 })
 

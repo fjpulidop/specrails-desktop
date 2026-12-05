@@ -6,7 +6,7 @@ Con un proyecto ya añadido, estás viendo el **tablero de tu proyecto**: tu bas
 
 La ventana tiene tres zonas:
 
-- **Barra lateral izquierda** — tu lista de proyectos. Haz clic en cualquier proyecto para cambiar a él al instante; todo lo demás en la ventana se actualiza para reflejarlo. El botón **Añadir proyecto** también vive aquí.
+- **Barra lateral izquierda** — tu lista de proyectos. Haz clic en cualquier proyecto para cambiar a él al instante; todo lo demás en la ventana se actualiza para reflejarlo. El botón **Añadir proyecto** también vive aquí. Arrastra un proyecto hacia arriba o hacia abajo para reordenar la lista (o usa **Subir** / **Bajar** en su menú contextual).
 - **Área principal** — el tablero del proyecto activo: tus specs y el pipeline que las ejecuta.
 - **Barra lateral derecha** — la navegación entre las secciones del proyecto actual.
 

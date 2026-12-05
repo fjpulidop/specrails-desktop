@@ -7,6 +7,7 @@ import { SidebarPinProvider } from '../../context/SidebarPinContext'
 import { UiModeProvider } from '../../context/UiModeContext'
 import { TitleBar as TitleBarComponent } from '../TitleBar'
 import { OPEN_SHELL_TOOL_EVENT } from '../../lib/shell-tool-events'
+import { useTitleBarToolsInset } from '../../lib/titlebar-tools-inset'
 
 function TitleBar({ path = '/', showSidebarToggles }: { path?: string; showSidebarToggles?: boolean } = {}): ReactElement {
   return <MemoryRouter initialEntries={[path]}><TitleBarComponent showSidebarToggles={showSidebarToggles} /></MemoryRouter>
@@ -252,5 +253,14 @@ describe('TitleBar', () => {
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
     render(<SidebarPinProvider><TitleBar showSidebarToggles={false} /></SidebarPinProvider>)
     expect(screen.queryAllByTestId(/^titlebar-tool-/)).toHaveLength(0)
+  })
+
+  it("publishes how far its first tool's icon sits from the right edge, for the right sidebar to align to", () => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+    const seen: Array<number | null> = []
+    const Probe = () => { seen.push(useTitleBarToolsInset()); return null }
+    const { unmount } = render(<SidebarPinProvider><TitleBar /><Probe /></SidebarPinProvider>)
+    expect(seen.at(-1)).toBe(window.innerWidth)
+    unmount()
   })
 })

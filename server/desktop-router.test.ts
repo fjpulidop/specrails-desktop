@@ -208,6 +208,27 @@ describe('desktop-router', () => {
     })
   })
 
+  describe('PUT /api/projects/order', () => {
+    it("stores the person's order and broadcasts the reordered list", async () => {
+      for (const n of [1, 2, 3]) addProject(desktopDb, { id: `p${n}`, slug: `proj-${n}`, name: `Project ${n}`, path: `/path/${n}` })
+      const { app, broadcast } = createApp()
+      const res = await request(app).put('/api/projects/order').send({ ids: ['p3', 'p1'] })
+      expect(res.status).toBe(200)
+      expect(res.body.projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+      const listed = await request(app).get('/api/projects')
+      expect(listed.body.projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+      const frames = broadcast.mock.calls.map((c: any) => c[0]).filter((m: any) => m.type === 'desktop.projects')
+      expect(frames.at(-1).projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+    })
+
+    it('refuses a malformed or stale order', async () => {
+      addProject(desktopDb, { id: 'p1', slug: 'proj-1', name: 'Project 1', path: '/path/1' })
+      const { app } = createApp()
+      expect((await request(app).put('/api/projects/order').send({ ids: 'p1' })).status).toBe(400)
+      expect((await request(app).put('/api/projects/order').send({ ids: ['gone'] })).status).toBe(400)
+    })
+  })
+
   describe('multi-repository API', () => {
     it('creates all roots atomically and edits only membership through CRUD', async () => {
       const { app, broadcast } = createApp()

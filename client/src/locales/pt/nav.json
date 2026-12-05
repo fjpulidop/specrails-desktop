@@ -37,7 +37,11 @@
     "assembling": "A preparar o workspace…",
     "assembleFailed": "Falha ao preparar o workspace — clique para tentar novamente",
     "retrySetup": "Repetir configuração",
-    "removeConfirmHint": "Prima novamente para remover {{project}}"
+    "removeConfirmHint": "Prima novamente para remover {{project}}",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "reorderFailed": "Não foi possível guardar a nova ordem dos projetos",
+    "moved": "{{name}} passa para a posição {{position}} de {{total}}"
   },
   "arcSidebar": {
     "desktopTitle": "Desktop",

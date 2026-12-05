@@ -47,12 +47,15 @@ export function useResizableSidebar(id: string, opts: Options) {
     return opts.defaultWidth
   })
   const [dragging, setDragging] = useState(false)
+  // A minimum that grows later (e.g. measured from the title bar) widens the panel without
+  // rewriting what the person chose: the stored width stays, the shown one is clamped.
+  const shown = clamp(width, opts.min, opts.max)
 
   const panelRef = useRef<HTMLDivElement | null>(null)
   /** Optional in-flow wrapper around an overlaying panel (see `docked`). */
   const wrapperRef = useRef<HTMLDivElement | null>(null)
-  const widthRef = useRef(width)
-  widthRef.current = width
+  const widthRef = useRef(shown)
+  widthRef.current = shown
   const draggingRef = useRef(false)
   // Latest options in a ref so the pointer handlers (attached once per drag)
   // always read current values without re-binding.
@@ -67,14 +70,14 @@ export function useResizableSidebar(id: string, opts: Options) {
   useLayoutEffect(() => {
     if (draggingRef.current) return
     const el = panelRef.current
-    if (el) el.style.width = `${opts.expanded ? width : opts.collapsedWidth}px`
+    if (el) el.style.width = `${opts.expanded ? shown : opts.collapsedWidth}px`
     const wrapper = wrapperRef.current
-    if (wrapper) wrapper.style.width = `${docked ? width : opts.collapsedWidth}px`
+    if (wrapper) wrapper.style.width = `${docked ? shown : opts.collapsedWidth}px`
     // The left sidebar publishes the width it reserves, so floating surfaces
     // (the sample guide) can sit at the foot of the WORKSPACE instead of the
     // bottom-right corner shared by toasts and the agent chat button.
-    if (opts.side === 'left') document.documentElement.style.setProperty('--sidebar-width', `${docked ? width : opts.collapsedWidth}px`)
-  }, [width, opts.expanded, opts.collapsedWidth, docked, opts.side])
+    if (opts.side === 'left') document.documentElement.style.setProperty('--sidebar-width', `${docked ? shown : opts.collapsedWidth}px`)
+  }, [shown, opts.expanded, opts.collapsedWidth, docked, opts.side])
 
   const onGripPointerDown = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0 || !optsRef.current.expanded) return
@@ -133,12 +136,12 @@ export function useResizableSidebar(id: string, opts: Options) {
     let next: number | null = null
     if (e.key === grow) next = clamp(widthRef.current + step, o.min, o.max)
     else if (e.key === shrink) next = clamp(widthRef.current - step, o.min, o.max)
-    else if (e.key === 'Home') next = o.defaultWidth
+    else if (e.key === 'Home') next = clamp(o.defaultWidth, o.min, o.max)
     if (next === null) return
     e.preventDefault()
     setWidth(next)
     try { localStorage.setItem(storageKey, String(Math.round(next))) } catch { /* ignore */ }
   }, [storageKey])
 
-  return { width, dragging, panelRef, wrapperRef, onGripPointerDown, onGripKeyDown }
+  return { width: shown, dragging, panelRef, wrapperRef, onGripPointerDown, onGripKeyDown }
 }

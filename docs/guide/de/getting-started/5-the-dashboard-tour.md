@@ -6,7 +6,7 @@ Mit einem hinzugefügten Projekt blickst du nun auf dein **Projekt-Dashboard** �
 
 Das Fenster hat drei Bereiche:
 
-- **Linke Seitenleiste** – deine Projektliste. Klicke auf ein beliebiges Projekt, um sofort dorthin zu wechseln; alles andere im Fenster passt sich an. Auch die Schaltfläche **Projekt hinzufügen** ist hier zu Hause.
+- **Linke Seitenleiste** – deine Projektliste. Klicke auf ein beliebiges Projekt, um sofort dorthin zu wechseln; alles andere im Fenster passt sich an. Auch die Schaltfläche **Projekt hinzufügen** ist hier zu Hause. Ziehe ein Projekt nach oben oder unten, um die Liste neu zu ordnen (oder nutze **Nach oben** / **Nach unten** im Kontextmenü).
 - **Hauptbereich** – das Dashboard des aktiven Projekts: deine Specs und die Pipeline, die sie ausführt.
 - **Rechte Seitenleiste** – Navigation zwischen den Abschnitten des aktuellen Projekts.
 

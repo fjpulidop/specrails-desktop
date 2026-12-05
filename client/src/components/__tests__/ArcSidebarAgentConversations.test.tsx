@@ -666,7 +666,7 @@ describe('sidebar archive scopes', () => {
     agentChatState.empty = true
     agentChatState.loading = true
     renderExpanded()
-    expect(screen.getByRole('status')).toHaveTextContent('Loading missions…')
+    expect(screen.getAllByRole('status').some((status) => status.textContent === 'Loading missions…')).toBe(true)
     expect(screen.queryByText('No archived missions')).not.toBeInTheDocument()
   })
 

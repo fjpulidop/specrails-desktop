@@ -37,7 +37,11 @@
     "assembling": "Setting up workspace…",
     "assembleFailed": "Workspace setup failed — click to retry",
     "retrySetup": "Retry setup",
-    "removeConfirmHint": "Press again to remove {{project}}"
+    "removeConfirmHint": "Press again to remove {{project}}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "reorderFailed": "Couldn't save the new project order",
+    "moved": "{{name}} moved to position {{position}} of {{total}}"
   },
   "arcSidebar": {
     "desktopTitle": "Desktop",

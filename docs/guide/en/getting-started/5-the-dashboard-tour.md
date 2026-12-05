@@ -6,7 +6,7 @@ With a project added, you're looking at your **project dashboard** — your home
 
 The window has three zones:
 
-- **Left sidebar** — your list of projects. Click any project to switch to it instantly; everything else in the window updates to match. The **Add project** button lives here too.
+- **Left sidebar** — your list of projects. Click any project to switch to it instantly; everything else in the window updates to match. The **Add project** button lives here too. Drag a project up or down to reorder the list (or use **Move up** / **Move down** in its right-click menu).
 - **Main area** — the dashboard for the active project: your specs and the pipeline that runs them.
 - **Right sidebar** — navigation between the sections of the current project.
 

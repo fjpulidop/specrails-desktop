@@ -8,6 +8,7 @@ import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { FEATURE_CODE_EXPLORER } from '../lib/feature-flags'
 import { BuilderSidebarEntry } from '../features/builder/components/project-builder/BuilderSidebarEntry'
+import { rightSidebarMinWidth, useTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
 const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2'
 
@@ -18,8 +19,10 @@ export function ProjectRightSidebar() {
   const expanded = docked
   // Same chrome as the Agent-Mode workspace rail: drag-resizable (208px default),
   // fully hidden when collapsed.
+  // At least as wide as it takes for its row icons to line up under the title bar's first tool.
+  const minWidth = rightSidebarMinWidth(180, useTitleBarToolsInset())
   const resize = useResizableSidebar('right-project', {
-    side: 'right', defaultWidth: 208, min: 180, max: 460, collapsedWidth: 0, expanded, docked,
+    side: 'right', defaultWidth: Math.max(208, minWidth), min: minWidth, max: 460, collapsedWidth: 0, expanded, docked,
   })
 
   // Agents is intentionally HIDDEN in board mode (user decision 2026-07-22) —

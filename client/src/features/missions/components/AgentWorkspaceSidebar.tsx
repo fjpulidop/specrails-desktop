@@ -15,6 +15,7 @@ import { useAgentChat } from '../context/AgentChatContext'
 import { FEATURE_CODE_EXPLORER, FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { isBrowserCaptureEnabled } from '../../browser/lib/browser-capture'
 import { BuilderSidebarEntry } from '../../builder/components/project-builder/BuilderSidebarEntry'
+import { rightSidebarMinWidth, useTitleBarToolsInset } from '../../../lib/titlebar-tools-inset'
 
 /**
  * Agent-Mode right "On workspace" toolbar. Mirrors ProjectRightSidebar chrome
@@ -35,8 +36,10 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
   const docked = rightMode === 'pinned-open'
   const expanded = docked
   // Imperative drag-resize (208px expanded, no collapsed rail). 
+  // At least as wide as it takes for its row icons to line up under the title bar's first tool.
+  const minWidth = rightSidebarMinWidth(180, useTitleBarToolsInset())
   const resize = useResizableSidebar('right-workspace', {
-    side: 'right', defaultWidth: 208, min: 180, max: 460, collapsedWidth: 0, expanded, docked,
+    side: 'right', defaultWidth: Math.max(208, minWidth), min: minWidth, max: 460, collapsedWidth: 0, expanded, docked,
   })
   const noProject = !activeProjectId
   const terminalOpen = !!activeProjectId && terminals.getState(activeProjectId).visibility !== 'hidden'

@@ -102,7 +102,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_overview` | yes | 4 |
 | `specrails_inbox` | yes | 8 |
 | `specrails_wait` | yes | 2 |
-| `specrails_projects` |  | 19 |
+| `specrails_projects` |  | 20 |
 | `specrails_specs` | yes | 22 |
 | `specrails_blueprint` |  | 17 |
 | `specrails_rails` |  | 10 |
@@ -159,6 +159,7 @@ Projects and setup: list, select the session default, add or clone, provision, r
 | `list` | read | — | project (or options.query): fuzzy search by slug, name or path. Default limit 25. |
 | `get` | read | — | project defaults to the session default. view detail adds settings, setup and integration branch. ref clone:<id>: that clone (progress, the new project, or why it failed). |
 | `select` | read | — | Sets the session default project (and the session language with lang). options.clear removes the default. |
+| `reorder` | write | — | Sidebar order. options.order: projects first to last (the rest follow); or project + options.position (1 = first). |
 | `add` | write | — | Requires `path`. name; options: providers[], workspacePaths[], repositories[{path,name?,workspacePaths?,integrationBranch?}], select (make it the session default). |
 | `clone` | write | — | Requires `url`. path (or options.destination): new absolute folder; then registers it (options.register: false to skip), name and options of add apply. Answers done inline within options.waitMs (default 20 s, max 45 s); a longer clone answers 202 with ref clone:<id>: follow it with specrails_wait(until, refs:[clone:<id>]). |
 | `create_repository` | write | — | A brand-new empty Git repository (main, README, first commit) at path (or options.destination; default <clone folder>/<name>); then registers it as a project (options.register: false to skip), name and options of add apply. Never over an existing folder. |

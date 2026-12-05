@@ -10,8 +10,11 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, ListFilter, Archive, ArchiveRestore } from 'lucide-react'
+import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, ListFilter, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { ArchiveScopeFilter } from './ArchiveScopeFilter'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
@@ -384,6 +387,43 @@ interface ArcSidebarProps {
   onOpenPlugins: () => void
 }
 
+/** The move is announced by name once it lands (moveProject); dnd-kit's generic lines would read ids. */
+const SILENT_DRAG = { announcements: { onDragStart: () => undefined, onDragMove: () => undefined, onDragOver: () => undefined, onDragEnd: () => undefined, onDragCancel: () => undefined } }
+
+/** The lifted frame: a 4 px margin of the card's own colour, a hairline, then the drop shadow
+ *  (shadows, so the list underneath never moves). */
+const DRAG_FRAME = '0 0 0 4px var(--color-popover), 0 0 0 5px var(--color-border), 0 14px 32px -10px rgb(0 0 0 / 0.55)'
+
+/** Projects move up and down only. */
+const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 })
+
+/**
+ * A project (and its open missions) the person can drag up or down. While it
+ * moves it lifts into a framed card so it reads as one piece; a 4 px threshold
+ * keeps a plain click a click. The row itself stays the keyboard target (its
+ * menu offers Move up / Move down), so the wrapper adds no tab stop.
+ */
+function SortableProject({ id, children }: { id: string; children: React.ReactNode }) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id })
+  return (
+    <div
+      ref={setNodeRef}
+      // Grabbed by the project's own row; its missions below keep their clicks and menus.
+      onPointerDown={(event) => {
+        if ((event.target as Element).closest('[data-project-handle]')) listeners?.onPointerDown?.(event)
+      }}
+      data-testid={`sortable-project-${id}`}
+      data-dragging={isDragging || undefined}
+      style={{ transform: CSS.Translate.toString(transform), transition, ...(isDragging ? { boxShadow: DRAG_FRAME } : null) }}
+      className={cn('relative rounded-lg', isDragging && 'z-20 cursor-grabbing bg-popover')}
+    >
+      {children}
+    </div>
+  )
+}
+
+const MENU_ITEM = 'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none'
+
 function ProjectItem({
   project,
   isActive,
@@ -409,6 +449,8 @@ function ProjectItem({
   onOpenProjectSettings,
   assembleStatus = 'ready',
   onRetryAssemble,
+  onMoveUp,
+  onMoveDown,
 }: {
   project: DesktopProject
   isActive: boolean
@@ -439,6 +481,9 @@ function ProjectItem({
   /** Silent-add workspace assembly state (silent-project-add). */
   assembleStatus?: 'assembling' | 'failed' | 'ready'
   onRetryAssemble?: () => void
+  /** Reorder from the row menu (the keyboard's way to do what dragging does); absent at the edge. */
+  onMoveUp?: () => void
+  onMoveDown?: () => void
 }) {
   const { t } = useTranslation('nav')
   const [confirming, setConfirming] = useState(false)
@@ -544,6 +589,7 @@ function ProjectItem({
   return (
     <div>
       <div
+        data-project-handle
         onContextMenu={(e) => {
           e.preventDefault()
           // Opened from the keyboard (Menu key, Shift+F10) there is no pointer: anchor to the row.
@@ -678,9 +724,41 @@ function ProjectItem({
           style={{ position: 'fixed', left: menuAt.x, top: menuAt.y }}
           className="z-[80] min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-3"
           onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+            e.preventDefault()
+            const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+            const at = items.indexOf(document.activeElement as HTMLButtonElement)
+            items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+          }}
         >
+          {onMoveUp && (
+            <button
+              ref={menuItemRef}
+              type="button"
+              role="menuitem"
+              onClick={() => { setMenuAt(null); onMoveUp(); rowButtonRef.current?.focus() }}
+              className={MENU_ITEM}
+            >
+              <ArrowUp className="h-3 w-3" aria-hidden />
+              {t('projects.moveUp')}
+            </button>
+          )}
+          {onMoveDown && (
+            <button
+              ref={onMoveUp ? undefined : menuItemRef}
+              type="button"
+              role="menuitem"
+              onClick={() => { setMenuAt(null); onMoveDown(); rowButtonRef.current?.focus() }}
+              className={MENU_ITEM}
+            >
+              <ArrowDown className="h-3 w-3" aria-hidden />
+              {t('projects.moveDown')}
+            </button>
+          )}
+          {(onMoveUp || onMoveDown) && <div role="separator" className="my-1 h-px bg-border" />}
           <button
-            ref={menuItemRef}
+            ref={onMoveUp || onMoveDown ? undefined : menuItemRef}
             type="button"
             role="menuitem"
             onClick={() => { setMenuAt(null); rowButtonRef.current?.focus(); requestRemove() }}
@@ -779,7 +857,7 @@ export function ArcSidebar({
 }: ArcSidebarProps) {
   const { t } = useTranslation('nav')
   const { t: tAgent } = useTranslation('agent')
-  const { projects, activeProjectId, setActiveProjectId, removeProject } = useDesktop()
+  const { projects, activeProjectId, setActiveProjectId, removeProject, reorderProjects } = useDesktop()
   const assembleProgress = useAssembleProgress()
   const navigate = useNavigate()
   const location = useLocation()
@@ -1000,6 +1078,20 @@ export function ArcSidebar({
     if (expanded) { toggleTree(key); return }
     setLeftMode('pinned-open')
     openTree(key)
+  }
+
+  // The person's order of projects: dragged, or moved from a row's menu.
+  const dragSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  const moveProject = (from: number, to: number) => {
+    const ids = arrayMove(projects.map((project) => project.id), from, to)
+    announce(t('projects.moved', { name: projects[from].name, position: to + 1, total: projects.length }))
+    reorderProjects(ids).catch(() => notifyError(t('projects.reorderFailed')))
+  }
+  const handleProjectDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    const from = projects.findIndex((project) => project.id === active.id)
+    const to = projects.findIndex((project) => project.id === over.id)
+    if (from >= 0 && to >= 0) moveProject(from, to)
   }
 
   async function handleRemove(project: DesktopProject) {
@@ -1294,12 +1386,16 @@ export function ArcSidebar({
             )}
           </div>
         )}
-        {projects.map((project) => {
+        <DndContext sensors={dragSensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={handleProjectDragEnd} accessibility={SILENT_DRAG}>
+        <SortableContext items={projects.map((project) => project.id)} strategy={verticalListSortingStrategy}>
+        {projects.map((project, index) => {
           const convs = visibleGrouped.get(project.id) ?? []
           return (
+            <SortableProject key={project.id} id={project.id}>
             <ProjectItem
-              key={project.id}
               project={project}
+              onMoveUp={index > 0 ? () => moveProject(index, index - 1) : undefined}
+              onMoveDown={index < projects.length - 1 ? () => moveProject(index, index + 1) : undefined}
               isActive={project.id === activeProjectId && !onGlobalRoute}
               expanded={expanded}
               onSelect={() => handleSelectProject(project.id)}
@@ -1324,8 +1420,11 @@ export function ArcSidebar({
               onRetryAssemble={() => { void assembleProgress.retry(project.id) }}
               onOpenProjectSettings={agentMode ? () => openProjectSettings(undefined, undefined, project.id) : undefined}
             />
+            </SortableProject>
           )
         })}
+        </SortableContext>
+        </DndContext>
 
         {/* Add project */}
         <button
