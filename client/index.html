@@ -87,8 +87,9 @@
       html[data-theme="graphite"] {
         --splash-bg: #1a1a1a;
         --splash-fg: #ededed;
-        --splash-primary: #1ccbe2;
-        --splash-secondary: #a374db;
+        /* Graphite is flat: no tinted glow behind the mark. */
+        --splash-primary: transparent;
+        --splash-secondary: transparent;
         --splash-muted: #a3a3a3;
       }
       html[data-theme="dracula"] {
