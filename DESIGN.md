@@ -276,7 +276,7 @@ One skeleton in Mission and Board mode (`components/StatusBar.tsx`), 28 px, capt
 
 ### Rail track and RailMark (signature)
 - **RailTrack:** a hairline with an optional gradient pill (cyan to the theme's rail end) and station lamps (pending, active, done, failed). Indeterminate it travels with `--ease-rail`; determinate it sits at progress. It replaces spinners wherever work is in flight.
-- **RailMark:** the brand glyph with the same gradient; the identity of Mission Control, the boot splash and the shell.
+- **RailMark:** the brand glyph: the gradient pill with an arrow cut through it in negative space, the same image as the app icon. It is the identity of Mission Control, the boot splash and the shell. `travel` sends the arrow through the pill and back to its rest in a seamless loop; `arrive` is one decelerating run into the rest; at 28 px and below it switches to a heavier geometry so the cut stays legible. The mark never carries a wordmark.
 - **Theme picker:** each card previews its theme through a live mini rail (track, lamps, pill) in that theme's own palette.
 
 ## Do's and Don'ts

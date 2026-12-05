@@ -653,6 +653,8 @@ select {
 }
 :root[data-motion="reduce"] .animate-rail-travel { animation: none; opacity: 1; transform: translateX(var(--rail-progress, 0%)); }
 :root[data-motion="reduce"] .animate-rail-arrive { animation: none; transform: translateX(var(--rail-distance, 100%)); }
+:root[data-motion="reduce"] .animate-mark-travel,
+:root[data-motion="reduce"] .animate-mark-arrive { animation: none; transform: none; }
 :root[data-motion="reduce"] .title-shimmer { animation: none; }
 /* Spinners convey "working": they keep turning at a calm pace (same exception as the OS rule below). */
 :root[data-motion="reduce"] .animate-spin {
@@ -751,11 +753,35 @@ select {
 @utility animate-rail-arrive {
   animation: rail-arrive var(--duration-peak) var(--ease-rail) forwards;
 }
+
+/* Mark motion: the arrow cut travels through the Specrails pill (RailMark).
+   Translations are in the mark's viewBox units: it leaves past the right end,
+   re-enters from the left and decelerates into its rest, so the loop has no seam. */
+@keyframes mark-travel {
+  0%      { transform: translateX(0); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.5); }
+  30%     { transform: translateX(230px); animation-timing-function: steps(1, end); }
+  30.01%  { transform: translateX(-280px); animation-timing-function: cubic-bezier(0, 0.5, 0.35, 1); }
+  62%     { transform: translateX(0); }
+  100%    { transform: translateX(0); }
+}
+/* Arrival: one run from outside the pill that decelerates into the rest. */
+@keyframes mark-arrive {
+  0%   { transform: translateX(-280px); }
+  100% { transform: translateX(0); }
+}
+@utility animate-mark-travel {
+  animation: mark-travel 2.4s linear infinite;
+}
+@utility animate-mark-arrive {
+  animation: mark-arrive var(--duration-peak) var(--ease-rail) forwards;
+}
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="full"]) {
     /* Static pill at its progress position; arrive becomes instant. */
     .animate-rail-travel { animation: none; opacity: 1; transform: translateX(var(--rail-progress, 0%)); }
     .animate-rail-arrive { animation: none; transform: translateX(var(--rail-distance, 100%)); }
+    /* The mark's arrow rests in place. */
+    .animate-mark-travel, .animate-mark-arrive { animation: none; transform: none; }
   }
 }
 
