@@ -130,7 +130,7 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
         {/* Radial glow — always mounted so EMPTY⇄ACTIVE crossfades instead of popping. */}
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute inset-0 z-0"
+          className="accent-glow pointer-events-none absolute inset-0 z-0"
           animate={{ opacity: active === null ? 1 : 0 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
           style={{
