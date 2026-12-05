@@ -56,6 +56,11 @@ jobs:
           git config --global user.name "Specrails eval"
           git config --global user.email "eval@specrails.invalid"
           git config --global init.defaultBranch main
+      - name: A signed-in look for the scripted engine
+        # Core's installer checks that Claude Code is signed in (~/.claude.json with an oauthAccount) before it
+        # renders a project. The runner has no account, and the scripted engine never calls a provider (the harness
+        # fails a run that reaches a real one), so a placeholder answers that check.
+        run: echo '{"oauthAccount":{"emailAddress":"eval@specrails.invalid"}}' > "$HOME/.claude.json"
       - name: Harness unit tests
         run: node --test eval/mcp/harness.test.mjs
       - name: Replay every scenario
