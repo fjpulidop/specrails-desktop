@@ -59,7 +59,7 @@ Um item é descrito da mesma forma em todo o lado: a linha da caixa de entrada, 
 
 ## O quadro ao vivo {#live-board}
 
-O **quadro ao vivo** mostra num só lugar todas as execuções de todos os seus projetos: rails, loops, sessões de Intent e jobs. Abra-o em **Quadro ao vivo** na barra lateral esquerda, com **Cmd+Shift+B** (**Ctrl+Shift+B** no Windows e no Linux) ou com **Abrir quadro ao vivo** na paleta de comandos. Também é uma ligação (`?live=1`), por isso **Voltar** fecha-o.
+O **quadro ao vivo** mostra num só lugar todas as execuções de todos os seus projetos: rails, loops, sessões de Intent e jobs. Abra-o no ícone **Quadro ao vivo** da barra de título, com **Cmd+Shift+B** (**Ctrl+Shift+B** no Windows e no Linux) ou com **Abrir quadro ao vivo** na paleta de comandos. Também é uma ligação (`?live=1`), por isso **Voltar** fecha-o.
 
 Escolha como o quer ler com o seletor no cabeçalho (a sua escolha fica guardada):
 

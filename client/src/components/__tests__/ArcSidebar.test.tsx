@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLocation } from 'react-router-dom'
-import { render as baseRender, screen, fireEvent, act, within } from '../../test-utils'
+import { render as baseRender, screen, fireEvent, act } from '../../test-utils'
 import { useSidebarPin } from '../../context/SidebarPinContext'
 import { ArcSidebar } from '../ArcSidebar'
 import type { DesktopProject } from '../../hooks/useDesktop'
@@ -38,9 +38,6 @@ const defaultProps = {
   onAddProject: vi.fn(),
   onOpenLoops: vi.fn(),
   onOpenPlugins: vi.fn(),
-  onOpenAnalytics: vi.fn(),
-  onOpenDocs: vi.fn(),
-  onOpenSettings: vi.fn(),
 }
 
 function LocationProbe() {
@@ -74,22 +71,11 @@ describe('ArcSidebar', () => {
     expect(screen.queryByRole('button', { name: 'Show only active missions' })).not.toBeInTheDocument()
   })
 
-  it('opens Companion setup straight from the footer', () => {
-    const onOpenCompanion = vi.fn()
-    render(<ArcSidebar {...defaultProps} onOpenCompanion={onOpenCompanion} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Companion' }))
-    expect(onOpenCompanion).toHaveBeenCalledOnce()
-    expect(defaultProps.onOpenSettings).not.toHaveBeenCalled()
-  })
-
-  it('lists app tools as plain rows above Settings (no disclosure)', () => {
-    render(<ArcSidebar {...defaultProps} onOpenCompanion={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Expand', expanded: false })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Settings' })).not.toBeInTheDocument()
-    const footer = screen.getByRole('button', { name: 'Settings' }).parentElement as HTMLElement
-    expect(within(footer).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'All-projects analytics', 'Docs', 'Companion', 'Settings',
-    ])
+  it('leaves the app-level tools to the title bar (no footer rows)', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    for (const name of ['Live board', 'All-projects analytics', 'Docs', 'Companion', 'Settings']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
   })
 
   it('renders pinned open by default for a new user', () => {
@@ -186,25 +172,6 @@ describe('ArcSidebar', () => {
 
     expect(screen.getByTestId('location')).toHaveTextContent('/')
     expect(mockSetActiveProjectId).not.toHaveBeenCalled()
-  })
-
-  it('renders desktop nav items when expanded', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    expect(screen.getByRole('button', { name: /Docs/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'All-projects analytics' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
-  })
-
-  it('calls onOpenAnalytics when All-projects analytics is clicked', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'All-projects analytics' }))
-    expect(defaultProps.onOpenAnalytics).toHaveBeenCalledOnce()
-  })
-
-  it('calls onOpenSettings when Settings is clicked', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    expect(defaultProps.onOpenSettings).toHaveBeenCalledOnce()
   })
 
   it('shows confirm prompt then removes project on second click', async () => {

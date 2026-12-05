@@ -59,7 +59,7 @@ Un élément se lit de la même façon partout : la ligne de la boîte, sa carte
 
 ## Le tableau en direct {#live-board}
 
-Le **tableau en direct** réunit toutes les exécutions de tous vos projets : rails, boucles, sessions Intent et jobs. Ouvrez-le depuis **Tableau en direct** dans la barre latérale gauche, avec **Cmd+Shift+B** (**Ctrl+Shift+B** sous Windows et Linux) ou avec **Ouvrir le tableau en direct** dans la palette de commandes. C'est aussi un lien (`?live=1`) : **Retour** le ferme.
+Le **tableau en direct** réunit toutes les exécutions de tous vos projets : rails, boucles, sessions Intent et jobs. Ouvrez-le depuis l'icône **Tableau en direct** de la barre de titre, avec **Cmd+Shift+B** (**Ctrl+Shift+B** sous Windows et Linux) ou avec **Ouvrir le tableau en direct** dans la palette de commandes. C'est aussi un lien (`?live=1`) : **Retour** le ferme.
 
 Choisissez comment le lire avec le sélecteur de son en-tête (votre choix est mémorisé) :
 

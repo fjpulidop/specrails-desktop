@@ -134,6 +134,7 @@ import { usePlaceParam } from './hooks/usePlaceParam'
 import { useMissionPlaceSync } from './features/missions/hooks/useMissionPlaceSync'
 import { JOB_PARAM, MISSION_PARAM, OVERLAY_PARAM, PLACE_PUSH_STATE, PROJECT_PARAM, REVIEW_PARAM, jobIdFromPath, type OverlayKind } from './lib/places'
 import { SPECRAILS_TOAST_CLASS_NAMES } from './lib/toast-class-names'
+import { onOpenShellTool, type ShellTool } from './lib/shell-tool-events'
 import { ProviderQuotaBridge } from './features/provider-quota/components/ProviderQuotaBridge'
 
 const STATUSBAR_HEIGHT_PX = 28
@@ -671,6 +672,16 @@ function DesktopApp() {
     if (!FEATURE_TERMINAL_PANEL || !activeProjectId) return
     terminals.ensureProject(activeProjectId)
   }, [activeProjectId, terminals])
+  // The title bar's app-level tools (it sits outside this shell): open them here.
+  const openShellTool = useRef<(tool: ShellTool) => void>(() => {})
+  openShellTool.current = (tool) => {
+    if (tool === 'live-board') liveBoard?.openBoard()
+    else if (tool === 'analytics') setAnalyticsOpen(true)
+    else if (tool === 'docs') openOverlay('docs')
+    else if (tool === 'companion') { setSettingsSection('mobile'); setSettingsOpen(true) }
+    else { setSettingsSection('appearance'); setSettingsOpen(true) }
+  }
+  useEffect(() => onOpenShellTool(tool => openShellTool.current(tool)), [])
 
   if (isLoading) {
     return (
@@ -695,14 +706,9 @@ function DesktopApp() {
 
       {/* Arc-style collapsible sidebar */}
       <ArcSidebar
-        onOpenCompanion={() => { setSettingsSection('mobile'); setSettingsOpen(true) }}
         onAddProject={() => setAddDialogOpen(true)}
         onOpenLoops={() => { if (uiMode === 'agent') openOverlay('loops'); else navigate('/loops') }}
         onOpenPlugins={() => { if (uiMode === 'agent') openOverlay('plugins'); else navigate('/plugins') }}
-        onOpenAnalytics={() => setAnalyticsOpen(true)}
-        onOpenLiveBoard={liveBoard ? liveBoard.openBoard : undefined}
-        onOpenDocs={() => openOverlay('docs')}
-        onOpenSettings={() => { setSettingsSection('appearance'); setSettingsOpen(true) }}
       />
 
       {/* Main area — navbar + content */}

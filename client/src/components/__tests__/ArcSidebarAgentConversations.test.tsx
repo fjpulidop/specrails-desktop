@@ -110,9 +110,7 @@ const mockSetArchiveScope = vi.fn((scope: ArchiveScope) => { agentChatState.arch
 const defaultProps = {
   onAddProject: vi.fn(),
   onOpenLoops: vi.fn(),
-  onOpenAnalytics: vi.fn(),
-  onOpenDocs: vi.fn(),
-  onOpenSettings: vi.fn(),
+  onOpenPlugins: vi.fn(),
 }
 
 function renderExpanded() {

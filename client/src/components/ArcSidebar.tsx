@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { FolderOpen, Plus, BarChart3, BookOpen, Columns3, Settings, Smartphone, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, ListFilter, Archive, ArchiveRestore } from 'lucide-react'
+import { FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, ListFilter, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { ArchiveScopeFilter } from './ArchiveScopeFilter'
@@ -382,12 +382,6 @@ interface ArcSidebarProps {
   onAddProject: () => void
   onOpenLoops: () => void
   onOpenPlugins: () => void
-  onOpenAnalytics: () => void
-  /** The live board (every run of every project); absent where there is none. */
-  onOpenLiveBoard?: () => void
-  onOpenDocs: () => void
-  onOpenCompanion?: () => void
-  onOpenSettings: () => void
 }
 
 function ProjectItem({
@@ -782,11 +776,6 @@ export function ArcSidebar({
   onAddProject,
   onOpenLoops,
   onOpenPlugins,
-  onOpenAnalytics,
-  onOpenLiveBoard,
-  onOpenDocs,
-  onOpenSettings,
-  onOpenCompanion,
 }: ArcSidebarProps) {
   const { t } = useTranslation('nav')
   const { t: tAgent } = useTranslation('agent')
@@ -1012,13 +1001,6 @@ export function ArcSidebar({
     setLeftMode('pinned-open')
     openTree(key)
   }
-
-  const navItems = [
-    ...(onOpenLiveBoard ? [{ label: t('arcSidebar.liveBoard'), icon: Columns3, action: onOpenLiveBoard }] : []),
-    { label: t('arcSidebar.analytics'), icon: BarChart3, action: onOpenAnalytics },
-    { label: t('arcSidebar.docs'), icon: BookOpen, action: onOpenDocs },
-    ...(onOpenCompanion ? [{ label: t('arcSidebar.companion'), icon: Smartphone, action: onOpenCompanion }] : []),
-  ]
 
   async function handleRemove(project: DesktopProject) {
     try {
@@ -1357,34 +1339,6 @@ export function ArcSidebar({
           {expanded && <span className="text-xs whitespace-nowrap">{t('projects.addProject')}</span>}
         </button>
       </nav>
-
-      {/* App-level tools + settings */}
-      <div className="border-t border-border py-2 px-1.5 space-y-0.5">
-        {navItems.map(({ label, icon: Icon, action }) => (
-          <button
-            key={label}
-            type="button"
-            onClick={action}
-            className={rowClass(false)}
-            aria-label={label}
-            title={!expanded ? label : undefined}
-          >
-            <Icon className="w-4 h-4 flex-shrink-0" />
-            {expanded && <span className="text-xs truncate">{label}</span>}
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className={rowClass(false)}
-          aria-label={t('arcSidebar.settings')}
-          title={!expanded ? t('arcSidebar.settings') : undefined}
-        >
-          <Settings className="w-4 h-4 flex-shrink-0" />
-          {expanded && <span className="text-xs truncate">{t('arcSidebar.settings')}</span>}
-        </button>
-      </div>
-
     </div>
     </aside>
   )

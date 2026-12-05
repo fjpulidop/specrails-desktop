@@ -59,7 +59,7 @@ Ein Eintrag liest sich überall gleich: Die Zeile im Posteingang, ihre Karte auf
 
 ## Das Live-Board {#live-board}
 
-Das **Live-Board** zeigt jeden Lauf aus jedem Projekt an einem Ort: Rails, Loops, Intent-Sitzungen und Jobs. Öffne es über **Live-Board** in der linken Seitenleiste, mit **Cmd+Shift+B** (**Ctrl+Shift+B** unter Windows und Linux) oder mit **Live-Board öffnen** in der Befehlspalette. Es ist auch ein Link (`?live=1`), daher schließt **Zurück** es.
+Das **Live-Board** zeigt jeden Lauf aus jedem Projekt an einem Ort: Rails, Loops, Intent-Sitzungen und Jobs. Öffne es über das Symbol **Live-Board** in der Titelleiste, mit **Cmd+Shift+B** (**Ctrl+Shift+B** unter Windows und Linux) oder mit **Live-Board öffnen** in der Befehlspalette. Es ist auch ein Link (`?live=1`), daher schließt **Zurück** es.
 
 Wähle über den Umschalter in der Kopfzeile, wie du es liest (deine Wahl wird gemerkt):
 

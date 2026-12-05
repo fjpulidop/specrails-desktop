@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Copy, Minus, PanelLeft, PanelRight, Search, Square, X } from 'lucide-react'
+import { BarChart3, BookOpen, Columns3, Copy, Minus, PanelLeft, PanelRight, Search, Settings, Smartphone, Square, X } from 'lucide-react'
 import { useDesktop } from '../hooks/useDesktop'
 import { useUiMode } from '../context/UiModeContext'
 import { hasRightSidebar } from '../lib/sidebar-layout'
@@ -12,6 +12,7 @@ import { cn } from '../lib/utils'
 import { PlaceNavButtons } from './PlaceNavButtons'
 import { Kbd } from './ui/kbd'
 import { InboxButton } from '../features/inbox/components/InboxButton'
+import { requestOpenShellTool, type ShellTool } from '../lib/shell-tool-events'
 
 // ─── Detect Tauri environment ─────────────────────────────────────────────────
 
@@ -177,6 +178,50 @@ export function TitleBar({ showSidebarToggles = true, overlay = false }: { showS
   return overlay ? <div className="titlebar-overlay" data-testid="titlebar-overlay">{bar}</div> : bar
 }
 
+/**
+ * The app-level tools, left of the inbox, in three groups: what you watch (live
+ * board, all-projects analytics), where you take it (the mobile companion), and
+ * help and configuration (docs, settings). Main window only: mission windows
+ * have no shell to open them in.
+ */
+const SHELL_TOOL_GROUPS: { tool: ShellTool; label: string; Icon: typeof Columns3 }[][] = [
+  [
+    { tool: 'live-board', label: 'arcSidebar.liveBoard', Icon: Columns3 },
+    { tool: 'analytics', label: 'arcSidebar.analytics', Icon: BarChart3 },
+  ],
+  [{ tool: 'companion', label: 'arcSidebar.companion', Icon: Smartphone }],
+  [
+    { tool: 'docs', label: 'arcSidebar.docs', Icon: BookOpen },
+    { tool: 'settings', label: 'arcSidebar.settings', Icon: Settings },
+  ],
+]
+
+function ShellToolButtons() {
+  const { t } = useTranslation('nav')
+  return <>
+    {SHELL_TOOL_GROUPS.map((group, i) => (
+      <div key={i} className="flex items-center gap-1">
+        {i > 0 && <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />}
+        {group.map(({ tool, label, Icon }) => (
+          <button
+            key={tool}
+            type="button"
+            aria-label={t(label)}
+            title={t(label)}
+            data-testid={`titlebar-tool-${tool}`}
+            onClick={() => requestOpenShellTool(tool)}
+            className="flex h-6 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-ring"
+            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          >
+            <Icon className="h-4 w-4" aria-hidden />
+          </button>
+        ))}
+      </div>
+    ))}
+    <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
+  </>
+}
+
 /** Web users also need a visible way back when both sidebars are hidden. */
 function BrowserTitleBar() {
   const showRight = useRightSidebarMounted()
@@ -185,6 +230,7 @@ function BrowserTitleBar() {
     <span className="text-xs text-muted-foreground">Specrails</span>
     {/* Same right cluster as the desktop title bar: the inbox, then the right sidebar. */}
     <div className="flex items-center gap-1">
+      <ShellToolButtons />
       <InboxButton />
       {showRight ? <SidebarWindowButton side="right" /> : <span className="w-7" />}
     </div>
@@ -251,6 +297,7 @@ function MacTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }) {
       <div className="ml-[80px] flex items-center gap-2">{showSidebarToggles && <SidebarWindowButton side="left" />}<PlaceNavButtons /></div>
       <SearchPill projectName={activeProject?.name ?? null} hidden={uiMode === 'agent'} />
       <div className="ml-auto mr-2 flex items-center gap-1">
+        {showSidebarToggles && <ShellToolButtons />}
         <InboxButton />
         {showRight && showSidebarToggles && <SidebarWindowButton side="right" />}
       </div>
@@ -331,6 +378,7 @@ function DefaultTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }
           WebkitAppRegion: 'no-drag',
         } as React.CSSProperties}
       >
+        {showSidebarToggles && <ShellToolButtons />}
         <InboxButton />
         {showRight && showSidebarToggles && <SidebarWindowButton side="right" />}
         <WinButton

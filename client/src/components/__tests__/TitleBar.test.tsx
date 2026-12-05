@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 import { SidebarPinProvider } from '../../context/SidebarPinContext'
 import { UiModeProvider } from '../../context/UiModeContext'
 import { TitleBar as TitleBarComponent } from '../TitleBar'
+import { OPEN_SHELL_TOOL_EVENT } from '../../lib/shell-tool-events'
 
 function TitleBar({ path = '/', showSidebarToggles }: { path?: string; showSidebarToggles?: boolean } = {}): ReactElement {
   return <MemoryRouter initialEntries={[path]}><TitleBarComponent showSidebarToggles={showSidebarToggles} /></MemoryRouter>
@@ -230,5 +231,26 @@ describe('TitleBar', () => {
     expect(screen.getByRole('button', { name: 'Hide left sidebar' }).getAttribute('title')).toContain('⌘B')
     expect(screen.getByRole('button', { name: 'Show right sidebar' }).getAttribute('title')).toContain('⌥⌘B')
     localStorage.clear()
+  })
+
+  it('opens the app-level tools from the title bar, grouped and ordered, left of the inbox', () => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+    const opened: unknown[] = []
+    const listener = (event: Event) => opened.push((event as CustomEvent).detail)
+    window.addEventListener(OPEN_SHELL_TOOL_EVENT, listener)
+    render(<SidebarPinProvider><TitleBar /></SidebarPinProvider>)
+    const tools = screen.getAllByTestId(/^titlebar-tool-/)
+    expect(tools.map(b => b.getAttribute('aria-label'))).toEqual([
+      'Live board', 'All-projects analytics', 'Companion', 'Docs', 'Settings',
+    ])
+    for (const tool of tools) fireEvent.click(tool)
+    expect(opened).toEqual(['live-board', 'analytics', 'companion', 'docs', 'settings'])
+    window.removeEventListener(OPEN_SHELL_TOOL_EVENT, listener)
+  })
+
+  it('leaves the app-level tools out of mission windows', () => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+    render(<SidebarPinProvider><TitleBar showSidebarToggles={false} /></SidebarPinProvider>)
+    expect(screen.queryAllByTestId(/^titlebar-tool-/)).toHaveLength(0)
   })
 })

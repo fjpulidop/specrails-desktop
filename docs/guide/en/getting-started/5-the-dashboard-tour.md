@@ -59,7 +59,7 @@ An item reads the same everywhere: the inbox row, its live board card and its no
 
 ## The live board {#live-board}
 
-The **live board** shows every run of every project in one place: rails, loops, Intent sessions and jobs. Open it from **Live board** in the left sidebar, with **Cmd+Shift+B** (**Ctrl+Shift+B** on Windows and Linux) or with **Open live board** in the command palette. It is a link too (`?live=1`), so **Back** closes it.
+The **live board** shows every run of every project in one place: rails, loops, Intent sessions and jobs. Open it from the **Live board** icon in the title bar, with **Cmd+Shift+B** (**Ctrl+Shift+B** on Windows and Linux) or with **Open live board** in the command palette. It is a link too (`?live=1`), so **Back** closes it.
 
 Choose how to read it with the selector in its header (your choice is remembered):
 

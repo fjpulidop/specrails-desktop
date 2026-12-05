@@ -59,7 +59,7 @@ Un elemento si legge allo stesso modo ovunque: la riga della posta in arrivo, la
 
 ## La bacheca live {#live-board}
 
-La **bacheca live** mostra in un unico posto ogni esecuzione di ogni progetto: rail, loop, sessioni Intent e job. Aprila da **Bacheca live** nella barra laterale sinistra, con **Cmd+Shift+B** (**Ctrl+Shift+B** su Windows e Linux) o con **Apri bacheca live** nella palette dei comandi. È anche un link (`?live=1`), quindi **Indietro** la chiude.
+La **bacheca live** mostra in un unico posto ogni esecuzione di ogni progetto: rail, loop, sessioni Intent e job. Aprila dall'icona **Bacheca live** nella barra del titolo, con **Cmd+Shift+B** (**Ctrl+Shift+B** su Windows e Linux) o con **Apri bacheca live** nella palette dei comandi. È anche un link (`?live=1`), quindi **Indietro** la chiude.
 
 Scegli come leggerla con il selettore nell'intestazione (la scelta viene ricordata):
 
