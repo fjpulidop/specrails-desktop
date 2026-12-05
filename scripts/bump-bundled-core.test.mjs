@@ -44,7 +44,7 @@ test('moves the release, paired CI and documented pins of the real files', () =>
   assert.match(bumpCi(read(FILES.ci), '99.1.0', SHA), new RegExp(`ref: ${SHA} +# Core 99\\.1\\.0 release commit`))
   const docs = bumpDocs(read(FILES.docs), '99.1.0', SHA)
   assert.match(docs, /pins Core 99\.1\.0 in/)
-  assert.match(docs, new RegExp(`immutable Core 99\\.1\\.0 release commit\\n\`${SHA}\``))
+  assert.match(docs, new RegExp(`immutable Core 99\\.1\\.0 release commit\\r?\\n\`${SHA}\``))
 })
 
 test('names the pin it cannot find instead of writing a partial bump', () => {
