@@ -22,7 +22,7 @@ import { FLOW_SPEC_LOOP_ID, type IntentSession } from '../../../modules/intent'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import {
-  coerceFlowOffer, coerceRailLaunch, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
+  coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
   type MessageLike, type MissionCard,
 } from '../projectors/mission-state'
 
@@ -74,7 +74,15 @@ const AGENT = '/agent/conversations'
 
 // ── Targets ─────────────────────────────────────────────────────────────────
 
-function missionId(ctx: V2CallContext, args: Row): { id: string; ref: Ref } {
+/** A mission ref, or an Intent ref (its mission: an Intent session is a mission's conversation). */
+async function missionId(ctx: V2CallContext, args: Row): Promise<{ id: string; ref: Ref }> {
+  if (parseRef(args.ref)?.kind === 'intent') {
+    const target = ctx.v2.target(args, 'intent')
+    const flow = record(record(await apiCall(ctx, 'GET', `/projects/${enc(target.project!.id)}/flow/${enc(target.id)}`)).flow)
+    const id = typeof flow.conversationId === 'string' ? flow.conversationId : null
+    if (!id) throw new V2ToolError('not_found', `No mission found for ${target.ref}.`)
+    return { id, ref: formatRef('mission', id) }
+  }
   const target = ctx.v2.target(args, 'mission')
   return { id: target.id, ref: target.ref }
 }
@@ -293,7 +301,7 @@ export function newMissionForecast(ctx: V2CallContext): [number, number] | null 
 }
 
 async function spendPreview(ctx: V2CallContext, args: Row, effectKey: string): Promise<PreviewInput> {
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   const conversation = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)).conversation)
   return {
     effect: ctx.v2.t(effectKey, { title: str(conversation.title) ?? ref }),
@@ -414,7 +422,7 @@ async function intentProgress(ctx: V2CallContext, target: IntentTarget): Promise
     if (tail) marks.push('/data/turn/live')
     const last = [...read.messages].reverse().find((message) => message.role === 'assistant')
     if (last) { data.lastReply = { id: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, 800)) }; marks.push('/data/lastReply/text') }
-    const pending = projectCards(read.messages, { busy }).filter((card) => card.pending)
+    const pending = projectCards(read.messages, { busy, provider: String(read.conversation.provider ?? 'claude') }).filter((card) => card.pending)
     if (pending.length) data.pendingCards = pending.map(brief)
   }
   try {
@@ -523,9 +531,9 @@ async function handOffRail(ctx: V2CallContext, target: IntentTarget, asked: unkn
 // ── Cards ───────────────────────────────────────────────────────────────────
 
 async function cardOf(ctx: V2CallContext, args: Row): Promise<{ id: string; ref: Ref; read: MissionRead; cards: MissionCard[]; card: MissionCard; row: ProjectRow | null }> {
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   const read = await readMission(ctx, id)
-  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, provider: String(read.conversation.provider ?? 'claude') })
   const wanted = parseCardId(args.cardId)
   const card = wanted ? cards.find((item) => item.id === args.cardId) : undefined
   if (!card) throw new V2ToolError('not_found', ctx.v2.t('missions.error.card_unknown', { card: String(args.cardId) }), { next: [{ tool: 'specrails_missions', args: { action: 'get', ref, fields: ['cards'] }, why: 'The mission cards and their ids.' }] })
@@ -540,7 +548,7 @@ async function cardOf(ctx: V2CallContext, args: Row): Promise<{ id: string; ref:
 }
 
 /** Every decision but dismiss starts AI work (a reply turn, a launch, an Intent, a CI run). */
-const isSpendDecision = (args: Row) => String(args.decision) !== 'dismiss'
+const isSpendDecision = (args: Row) => !['dismiss', 'assign'].includes(String(args.decision))
 
 function proposalOf(read: MissionRead, card: MissionCard): unknown {
   const message = read.messages.find((item) => item.id === card.messageId)
@@ -598,6 +606,36 @@ async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, re
   })
 }
 
+/**
+ * The person's edits to a rail-launch card before Play, as the card's controls make them: rail (index, rail
+ * ref or "new" + options.railName), specs (options.specIds), loop (options.loopId, mode loop) or mode, engine
+ * (provider / model / effort), profile (options.profile), repositories (options.repositoryIds), target PR
+ * (options.targetPr).
+ */
+function launchOverrides(ctx: V2CallContext, proposal: RailLaunchProposal, args: Row): RailLaunchProposal {
+  const options = optionsOf(args)
+  const next: RailLaunchProposal = { ...proposal }
+  if (options.rail !== undefined) {
+    if (options.rail === 'new') { next.railIndex = null; next.newRail = { name: str(options.railName) ?? null } }
+    else { next.railIndex = railIndexOf(ctx, options.rail); next.newRail = null }
+  }
+  if (Array.isArray(options.specIds)) {
+    const ids = options.specIds.map((value) => { const parsed = parseRef(value); return Number(parsed?.kind === 'spec' ? parsed.id : value) }).filter((n) => Number.isSafeInteger(n) && n > 0)
+    if (!ids.length) throw new V2ToolError('invalid_input', 'options.specIds needs at least one spec (ref or number).')
+    next.ticketIds = ids
+  }
+  if (str(options.loopId)) { next.loopId = str(options.loopId)!; next.mode = 'loop' }
+  if (options.mode === 'implement' || options.mode === 'loop') next.mode = options.mode
+  if (next.mode === 'implement') next.loopId = null
+  if (str(args.provider)) next.aiEngine = str(args.provider)!
+  if (str(args.model)) next.model = str(args.model)!
+  if (str(args.effort)) next.reasoningEffort = str(args.effort)!
+  if (str(options.profile)) next.profileName = str(options.profile)!
+  if (Array.isArray(options.repositoryIds)) next.repositoryIds = options.repositoryIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+  if (options.targetPr !== undefined) next.targetPrNumber = Number.isSafeInteger(Number(options.targetPr)) && Number(options.targetPr) > 0 ? Number(options.targetPr) : null
+  return next
+}
+
 async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref, read, card, row } = await cardOf(ctx, args)
   refuseSelf(ctx, id)
@@ -627,11 +665,37 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
     if (!reply) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.card_decided', { card: card.id, decisions: (card.decisions ?? []).join(', ') }))
     return sendMessage(ctx, { ...args, ref, message: reply })
   }
+  if (card.kind === 'spec-draft') {
+    // The card's Create: the app persists the draft of that message (from-draft; the intent gate and the
+    // Contract Layer apply as in the window) and records it on the message.
+    const project = needRow()
+    const created = record(await apiCall(ctx, 'POST', `/projects/${enc(project.id)}/tickets/from-draft`, { agentDraft: { missionId: id, messageId: card.messageId } }))
+    const ticketId = Number(record(created.ticket).id)
+    if (!Number.isSafeInteger(ticketId) || ticketId <= 0) throw new V2ToolError('internal', 'The spec was not created.')
+    const spec = formatRef('spec', ticketId, project.slug)
+    return result({ mission: ref, card: card.id, decision, spec, next: { cardId: card.id.replace(/:spec-draft:0$/, ':spec-created:0'), decisions: ['assign', 'dismiss'] } }, {
+      summary: ctx.v2.t('missions.summary.spec_created', { spec, mission: ref }), refs: { mission: ref, spec },
+    })
+  }
+  if (card.kind === 'spec-created') {
+    const status = decision === 'assign' ? 'assigned' : 'dismissed'
+    await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/messages/${enc(card.messageId)}/intent`, { kind: 'spec-created-followup', proposalIndex: 0, status, decision: status })
+    if (status === 'dismissed') return done('missions.summary.card_dismissed', {})
+    // Assign opens the window's launch card for the new spec: decide it with launch (edits in options) or dismiss.
+    const fresh = await readMission(ctx, id)
+    const launch = projectCards(fresh.messages, { busy: false, provider: String(fresh.conversation.provider ?? 'claude') }).find((item) => item.kind === 'rail-launch' && item.messageId === card.messageId && item.data.fromSpecDraft === true && item.pending)
+    return result({ mission: ref, card: card.id, decision, ...(launch ? { next: { cardId: launch.id, decisions: launch.decisions } } : {}) }, {
+      summary: ctx.v2.t('missions.summary.spec_assigned', { mission: ref, card: launch?.id ?? '' }), refs: { mission: ref },
+    })
+  }
   if (card.kind === 'rail-launch') {
     if (decision === 'dismiss') { await recordDecision(ctx, id, card, { status: 'dismissed' }); return done('missions.summary.card_dismissed', {}) }
     const project = needRow()
-    const proposal = coerceRailLaunch(proposalOf(read, card))
-    if (!proposal) throw new V2ToolError('conflict', ctx.v2.t('missions.error.card_unreadable', { card: card.id }))
+    const written = coerceRailLaunch(card.data.fromSpecDraft === true
+      ? { ticketIds: card.data.ticketIds, ...(Array.isArray(card.data.repositoryIds) ? { repositoryIds: card.data.repositoryIds } : {}) }
+      : proposalOf(read, card))
+    if (!written) throw new V2ToolError('conflict', ctx.v2.t('missions.error.card_unreadable', { card: card.id }))
+    const proposal = launchOverrides(ctx, written, args)
     const name = proposal.newRail?.name ?? proposal.railName
     const engine = proposal.aiEngine ? { aiEngine: proposal.aiEngine } : {}
     const launchBody: Row = {
@@ -697,9 +761,9 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
 
 /** A pending card as a menu (its decisions, recommended first); the person's own words go to the agent as a message. */
 async function cardPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | null> {
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   const read = await readMission(ctx, id)
-  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, provider: String(read.conversation.provider ?? 'claude') })
   const card = cards.find((item) => item.id === args.cardId && item.pending)
   if (!card || card.kind === 'pr_decision') return null
   const state = missionState(ctx, id, read, cards)
@@ -709,6 +773,15 @@ async function cardPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | n
     question: oneLine(title ? `${title} — ${state.hold?.reason ?? state.label}` : state.hold?.reason ?? state.label, 300), choices,
     other: { call: { tool: 'specrails_missions', args: { action: 'send', ref } }, field: 'message', title: ctx.v2.t('core.choose.other_message') },
   }
+}
+
+/** The launch edits a card_decide call carries, or null when it launches the card as written. */
+function launchEdits(args: Row): Row | null {
+  const options = optionsOf(args)
+  const edits: Row = {}
+  for (const key of ['provider', 'model', 'effort'] as const) if (str(args[key])) edits[key] = str(args[key])
+  for (const key of ['rail', 'railName', 'specIds', 'loopId', 'mode', 'profile', 'repositoryIds', 'targetPr'] as const) if (options[key] !== undefined) edits[key] = options[key]
+  return Object.keys(edits).length ? edits : null
 }
 
 async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
@@ -732,10 +805,14 @@ async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput>
   }
   const explore = card.kind === 'intent-draft' && String(args.decision) === 'explore'
   const kind = explore ? 'flow-offer' : card.kind === 'options' || card.kind === 'intent-draft' ? 'reply' : card.kind
+  // A launch with edits: the preview names them and the token binds them (a token for one set cannot launch another).
+  const edits = card.kind === 'rail-launch' ? launchEdits(args) : null
+  const specIds = Array.isArray(edits?.specIds) ? edits.specIds as unknown[] : Array.isArray(card.data.ticketIds) ? card.data.ticketIds as unknown[] : []
+  const effect = ctx.v2.t(`missions.preview.card_${kind.replace(/-/g, '_')}`, { mission: ref, decision: String(args.decision), title: String(card.data.title ?? ''), specs: specIds.map((t) => `#${String(t).replace(/^.*\//, '')}`).join(', ') })
   return {
-    effect: ctx.v2.t(`missions.preview.card_${kind.replace(/-/g, '_')}`, { mission: ref, decision: String(args.decision), specs: Array.isArray(card.data.ticketIds) ? (card.data.ticketIds as number[]).map((t) => `#${t}`).join(', ') : '' }),
+    effect: edits ? `${effect} ${ctx.v2.t('missions.preview.card_launch_edits', { edits: JSON.stringify(edits) })}` : effect,
     refs: [ref],
-    version: state.version,
+    version: edits ? `e${shortHash({ state: state.version, edits })}` : state.version,
     cost: { forecastUsd: !explore && (card.kind === 'options' || card.kind === 'intent-draft') ? missionForecast(ctx, id) : null, runs: 1 },
   }
 }
@@ -744,7 +821,7 @@ async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput>
 
 async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?: boolean } = {}): Promise<unknown> {
   const args = rawArgs
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   if (!flags.skipSelf) refuseSelf(ctx, id)
   const options = optionsOf(args)
   const text = str(args.message)
@@ -790,7 +867,7 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
       read = await readMission(ctx, id).catch(() => null)
     }
     if (read) {
-      const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+      const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, provider: String(read.conversation.provider ?? 'claude') })
       const pending = cards.filter((card) => card.pending)
       if (pending.length) data.pendingCards = pending.map(brief)
       const row = projectOfPin(ctx, read.conversation.pinned_project_id)
@@ -814,7 +891,7 @@ export async function missionTurnDigest(ctx: V2CallContext, conversationId: stri
   if (!read || read.live.isStreaming === true) return null
   const last = [...read.messages].reverse().find((message) => message.role === 'assistant')
   if (!last) return null
-  const pending = projectCards(read.messages, { busy: false }).filter((card) => card.pending)
+  const pending = projectCards(read.messages, { busy: false, provider: String(read.conversation.provider ?? 'claude') }).filter((card) => card.pending)
   return { reply: { messageId: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, REPLY_CHARS)) }, ...(pending.length ? { pendingCards: pending.map(brief) } : {}) }
 }
 
@@ -824,12 +901,12 @@ async function missionFlow(ctx: V2CallContext, row: ProjectRow, id: string): Pro
 }
 
 async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   const read = await readMission(ctx, id)
   const conversation = read.conversation
   const row = projectOfPin(ctx, conversation.pinned_project_id)
   const busy = read.live.isStreaming === true
-  const cards = projectCards(read.messages, { busy })
+  const cards = projectCards(read.messages, { busy, provider: String(read.conversation.provider ?? 'claude') })
   const sections = resolveFields(args, MISSION_SECTIONS)
   // Intent mark: the mission's open Intent (project-scoped; only for a pinned mission).
   const flow = row && (sections.includes('intent') || sections.length === 0) ? await missionFlow(ctx, row, id) : null
@@ -930,14 +1007,14 @@ async function listMissions(ctx: V2CallContext, args: Row): Promise<unknown> {
 }
 
 async function lifecycle(ctx: V2CallContext, args: Row, method: 'POST' | 'DELETE', suffix: string, key: string, body?: unknown): Promise<unknown> {
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   const res = record(await apiCall(ctx, method, `${AGENT}/${enc(id)}${suffix}`, body))
   const conversation = record(res.conversation)
   return result({ ref, ...(conversation.id ? { archived: Boolean(conversation.archivedAt) } : {}), ...(res.restorable ? { restorable: true } : {}) }, { summary: ctx.v2.t(key, { mission: ref }), refs: { mission: ref } })
 }
 
 async function purgePreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   const trash = rows(record(await apiCall(ctx, 'GET', `${AGENT}/trash`)).items).map((item) => record(item.conversation)).find((c) => c.id === id)
   const conversation = trash ?? record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`).catch(() => ({}))).conversation)
   if (!conversation.id) throw new V2ToolError('not_found', `${ref} does not exist.`)
@@ -945,7 +1022,7 @@ async function purgePreview(ctx: V2CallContext, args: Row): Promise<PreviewInput
 }
 
 async function attachmentPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
-  const { id, ref } = missionId(ctx, args)
+  const { id, ref } = await missionId(ctx, args)
   const attachmentId = String(optionsOf(args).attachmentId)
   const hit = rows(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/attachments`)).attachments).find((a) => a.id === attachmentId)
   if (!hit) throw new V2ToolError('not_found', ctx.v2.t('missions.error.attachment_unknown', { id: attachmentId }))
@@ -995,6 +1072,31 @@ async function chatSend(ctx: V2CallContext, args: Row): Promise<unknown> {
 
 // ── The tool ────────────────────────────────────────────────────────────────
 
+/**
+ * intent_add_repository / intent_launch_order from an in-app Intent agent: its
+ * own Intent only (from its capability, never another mission's), without ref,
+ * and at any permission level inside that active Intent (it already writes in
+ * those worktrees). Any other caller names the mission or Intent by ref.
+ */
+function ownIntentArgs(ctx: V2CallContext, args: Row): Row {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId) {
+    if (args.ref === undefined) throw new V2ToolError('invalid_input', 'ref is required (the mission or Intent).')
+    return args
+  }
+  const own = missionRef(ctx.originConversationId)
+  if (args.ref !== undefined && args.ref !== own && args.ref !== ctx.originConversationId) throw new V2ToolError('unauthorized', 'An in-app agent changes only its own Intent: omit ref.')
+  return { ...args, ref: own }
+}
+const ownIntentTierException = (ctx: V2CallContext): boolean => {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId || !ctx.requestProjectId) return false
+  try {
+    const project = ctx.registry.getContext(ctx.requestProjectId) as { flow?: { getByConversation(id: string): { state: string } | null } } | undefined
+    return project?.flow?.getByConversation(ctx.originConversationId)?.state === 'active'
+  } catch {
+    return false
+  }
+}
+
 const read: V2ActionDef = { tier: 'read', required: ['ref'] }
 const write: V2ActionDef = { tier: 'write', required: ['ref'] }
 const spend: V2ActionDef = { tier: 'ai-spawn', confirm: 'costly', required: ['ref'] }
@@ -1004,7 +1106,8 @@ const spend: V2ActionDef = { tier: 'ai-spawn', confirm: 'costly', required: ['re
  */
 const converse: V2ActionDef = { tier: 'ai-spawn', confirm: null, required: ['ref'], maxTokens: CONVERSE_TOKENS }
 /** Card decisions that start work of their own (a rail, Intent, CI repair): confirmed like a launch. */
-const LAUNCH_DECISIONS = new Set(['launch', 'implement', 'intent', 'start', 'explore', 'delegate'])
+// create: the Contract Layer (AI) runs on the new spec, as the card's Create does.
+const LAUNCH_DECISIONS = new Set(['launch', 'implement', 'intent', 'start', 'explore', 'delegate', 'create'])
 
 const simpleIntent = (path: string, key: string): V2ActionDef['handler'] => async (ctx, args) => {
   const target = await intentTarget(ctx, args)
@@ -1051,7 +1154,7 @@ export const missionsTool = defineTool({
       ...read, maxTokens: 12_000,
       doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters.',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const read = await readMission(ctx, id)
         const wanted = str(optionsOf(args).message)
         const message = wanted ? read.messages.find((item) => item.id === wanted) : [...read.messages].reverse().find((item) => item.role === 'assistant')
@@ -1111,7 +1214,7 @@ export const missionsTool = defineTool({
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.ask'),
       handler: async (ctx, rawArgs) => {
         const args = rawArgs
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         refuseSelf(ctx, id)
         const options = optionsOf(args)
         let selection = str(options.selection) ?? str(args.selection)
@@ -1131,7 +1234,7 @@ export const missionsTool = defineTool({
     abort: {
       ...write, doc: 'Stops the running turn (queued messages stay).',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         refuseSelf(ctx, id)
         const res = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`))
         return result({ ref, aborted: res.aborted === true }, { summary: ctx.v2.t(res.aborted ? 'missions.summary.aborted' : 'missions.summary.idle', { mission: ref }), refs: { mission: ref } })
@@ -1140,8 +1243,12 @@ export const missionsTool = defineTool({
     update: {
       ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
+        // A mission's engine and pin are the person's: an in-app agent may rename, never re-engine or re-pin.
+        if (ctx.firstPartyAgent && (args.provider !== undefined || args.model !== undefined || args.effort !== undefined || 'pin' in options)) {
+          throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s provider, model, effort or project pin: ask the person to change it in the app.')
+        }
         const body: Row = {}
         if (args.title !== undefined) body.title = args.title
         if (args.provider !== undefined) body.provider = args.provider
@@ -1159,7 +1266,7 @@ export const missionsTool = defineTool({
     delete: {
       tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it). Archives first; stops live work. Permanent: purge.',
       handler: async (ctx, args) => {
-        const { id } = missionId(ctx, args)
+        const { id } = await missionId(ctx, args)
         const conversation = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)).conversation)
         if (!conversation.archivedAt) await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/archive`)
         return lifecycle(ctx, args, 'DELETE', '', 'missions.summary.deleted')
@@ -1181,7 +1288,7 @@ export const missionsTool = defineTool({
       tier: 'destructive', confirm: 'irreversible', required: ['ref'], doc: 'Deletes a mission permanently (history, attachments, process history). Always confirmed.',
       preview: purgePreview,
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const conversation = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`).catch(() => ({}))).conversation)
         if (conversation.id && !conversation.archivedAt) await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/archive`)
         await apiCall(ctx, 'DELETE', `${AGENT}/${enc(id)}?permanent=1`)
@@ -1191,7 +1298,7 @@ export const missionsTool = defineTool({
     branch: {
       tier: 'write', required: ['ref'], doc: 'New mission from this one: options.mode fork (history up to options.throughMessageId, default the last message) or empty.',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
         const mode = options.mode === 'empty' ? 'empty' : 'fork'
         let through = str(options.throughMessageId)
@@ -1209,7 +1316,7 @@ export const missionsTool = defineTool({
       ...spend, doc: 'Starts fresh with a summary: writes a summary of the mission (AI) and the next turn opens a new provider session from it. Refused while busy or in Intent.',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.renew'),
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/session/renew`, { language: ctx.v2.lang }))
         const summary = record(body.summary)
         return result({ ref, messageId: body.messageId, summary: neutralize(clip(String(summary.summary ?? summary.content ?? ''), 1_500)) }, { summary: ctx.v2.t('missions.summary.renewed', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/summary') })
@@ -1218,7 +1325,7 @@ export const missionsTool = defineTool({
     queue_edit: {
       tier: 'write', required: ['ref', 'options.queueId', 'message'], doc: 'Edits a queued message (refused once dispatched).',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/queue/${enc(String(optionsOf(args).queueId))}`, { text: String(args.message) })
         return result({ ref, queueId: optionsOf(args).queueId, edited: true }, { summary: ctx.v2.t('missions.summary.queue_edited', { mission: ref }), refs: { mission: ref } })
       },
@@ -1226,7 +1333,7 @@ export const missionsTool = defineTool({
     queue_steer: {
       tier: 'write', required: ['ref', 'options.queueId'], doc: 'Injects a queued message into the running turn now.',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/queue/${enc(String(optionsOf(args).queueId))}/steer`)
         return result({ ref, queueId: optionsOf(args).queueId, steered: true }, { summary: ctx.v2.t('missions.summary.queue_steered', { mission: ref }), refs: { mission: ref } })
       },
@@ -1234,7 +1341,7 @@ export const missionsTool = defineTool({
     queue_remove: {
       tier: 'write', required: ['ref', 'options.queueId'], doc: 'Drops a queued message.',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         await apiCall(ctx, 'DELETE', `${AGENT}/${enc(id)}/queue/${enc(String(optionsOf(args).queueId))}`)
         return result({ ref, queueId: optionsOf(args).queueId, removed: true }, { summary: ctx.v2.t('missions.summary.queue_removed', { mission: ref }), refs: { mission: ref } })
       },
@@ -1242,7 +1349,7 @@ export const missionsTool = defineTool({
     attach: {
       tier: 'write', required: ['ref', 'options.file'], doc: 'Uploads a local file (options.file path, ≤ 25 MB) or inline options.base64 (≤ 5 MB, options.file names it). Send it with send(options.attachmentIds).',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const file = await readUpload(ctx, args)
         const attachment = await upload(ctx, id, file)
         return result({ ref, ...attachmentView(attachment) }, { summary: ctx.v2.t('missions.summary.attached', { name: file.name, mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/name') })
@@ -1251,7 +1358,7 @@ export const missionsTool = defineTool({
     attachments: {
       ...read,
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const items = rows(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/attachments`)).attachments).map(attachmentView)
         return result({ ref, items }, { summary: ctx.v2.t('missions.summary.attachments', { count: items.length, mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/items/*/name') })
       },
@@ -1260,7 +1367,7 @@ export const missionsTool = defineTool({
       tier: 'destructive', confirm: 'irreversible', required: ['ref', 'options.attachmentId'], doc: 'Deletes an attachment file. Always confirmed.',
       preview: attachmentPreview,
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         await apiCall(ctx, 'DELETE', `${AGENT}/${enc(id)}/attachments/${enc(String(optionsOf(args).attachmentId))}`)
         return result({ ref, attachmentId: optionsOf(args).attachmentId, deleted: true }, { summary: ctx.v2.t('missions.summary.detached', { mission: ref }), refs: { mission: ref } })
       },
@@ -1268,7 +1375,7 @@ export const missionsTool = defineTool({
     subagents: {
       ...read, doc: 'Sub-agents of the mission\'s Core session; options.subagentId pages its activity (options.after seq, limit).',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
         if (str(options.subagentId)) {
           const after = typeof options.after === 'number' ? options.after : 0
@@ -1287,7 +1394,7 @@ export const missionsTool = defineTool({
     subagents_stop: {
       ...write, doc: 'Stops sub-agents (options.subagentIds; default all of the mission).',
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const ids = optionsOf(args).subagentIds
         const body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/subagents/stop`, Array.isArray(ids) ? { subagentIds: ids } : {}))
         const stopped = Array.isArray(body.stopped) ? body.stopped : []
@@ -1301,7 +1408,7 @@ export const missionsTool = defineTool({
       maxTokens: CONVERSE_TOKENS,
       required: ['ref', 'cardId', 'decision'],
       choose: { fields: ['decision'], point: cardPoint },
-      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated|alternative|explore (start Intent from it)|delegate; rail-launch: launch|dismiss; flow-offer: intent|implement|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
+      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated|alternative|explore (start Intent from it)|delegate; spec-draft: create (persists the agent\'s draft; then spec-created: assign|dismiss, and assign opens a rail-launch card); rail-launch: launch (options edit it first: rail index/ref/"new" + railName, specIds, loopId or mode, profile, repositoryIds, targetPr; provider/model/effort)|dismiss; flow-offer: intent|implement|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
       preview: cardPreview,
       handler: decideCard,
     },
@@ -1312,14 +1419,14 @@ export const missionsTool = defineTool({
       confirm: (args) => optionsOf(args).at === null ? null : 'costly',
       doc: 'After a usage limit: continue by itself at the reset (options.at ISO; default the reset time) or cancel (options.at null).',
       preview: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const readValue = await readMission(ctx, id)
         const limit = openLimit(readValue.messages)
         const at = 'at' in optionsOf(args) ? optionsOf(args).at : limit?.resumeAt ?? null
-        return { effect: ctx.v2.t(at ? 'missions.preview.limit_continue' : 'missions.preview.limit_cancel', { at: String(at ?? '') }), refs: [ref], version: missionState(ctx, id, readValue, projectCards(readValue.messages, { busy: readValue.live.isStreaming === true })).version, ...(at ? { cost: { forecastUsd: missionForecast(ctx, id), runs: 1 } } : {}) }
+        return { effect: ctx.v2.t(at ? 'missions.preview.limit_continue' : 'missions.preview.limit_cancel', { at: String(at ?? '') }), refs: [ref], version: missionState(ctx, id, readValue, projectCards(readValue.messages, { busy: readValue.live.isStreaming === true, provider: String(readValue.conversation.provider ?? 'claude') })).version, ...(at ? { cost: { forecastUsd: missionForecast(ctx, id), runs: 1 } } : {}) }
       },
       handler: async (ctx, args) => {
-        const { id, ref } = missionId(ctx, args)
+        const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
         let at = 'at' in options ? options.at : undefined
         if (at === undefined) {
@@ -1358,7 +1465,7 @@ export const missionsTool = defineTool({
         let conversationId: string
         let row: ProjectRow
         if (args.ref) {
-          conversationId = missionId(ctx, args).id
+          conversationId = (await missionId(ctx, args)).id
           const conversation = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(conversationId)}`)).conversation)
           row = projectOfPin(ctx, conversation.pinned_project_id) ?? ctx.v2.project(args)
         } else {
@@ -1492,22 +1599,24 @@ export const missionsTool = defineTool({
     },
     intent_close: { ...write, doc: 'Closes an Intent that needs review, keeping the branch and spec.', handler: simpleIntent('close', 'missions.summary.intent_closed') },
     intent_add_repository: {
-      ...write, doc: 'Adds a project repository to an open Intent: its own worktree on the Intent\'s branch; the solution then spans it (options.repository).',
+      tier: 'write', tierException: ownIntentTierException,
+      doc: 'Adds a project repository to an open Intent: its own worktree on the Intent\'s branch; the solution then spans it (options.repository). ref: the mission or Intent (an in-app Intent agent omits it: its own).',
       handler: async (ctx, args) => {
         const repository = str(optionsOf(args).repository)
         if (!repository) throw new V2ToolError('invalid_input', 'options.repository is required (a repository id of the project).')
-        const target = await intentTarget(ctx, args)
+        const target = await intentTarget(ctx, ownIntentArgs(ctx, args))
         const flow = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/repositories`, { repositoryId: repository })).flow
         return intentResult(ctx, target, flow, 'missions.summary.intent_repository_added')
       },
     },
     intent_launch_order: {
-      ...write, doc: 'Sets which repositories\' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced.',
+      tier: 'write', tierException: ownIntentTierException,
+      doc: 'Sets which repositories\' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. ref: the mission or Intent (an in-app Intent agent omits it: its own).',
       handler: async (ctx, args) => {
         const dependsOn = optionsOf(args).dependsOn
         if (!dependsOn || typeof dependsOn !== 'object' || Array.isArray(dependsOn)) throw new V2ToolError('invalid_input', 'options.dependsOn must map a repository id to the repository ids merged before it.')
         const order = Object.entries(dependsOn as Record<string, unknown>).map(([repositoryId, deps]) => ({ repositoryId, dependsOn: Array.isArray(deps) ? deps.filter((dep): dep is string => typeof dep === 'string') : [] }))
-        const target = await intentTarget(ctx, args)
+        const target = await intentTarget(ctx, ownIntentArgs(ctx, args))
         const flow = record(await apiCall(ctx, 'PUT', `${flowBase(target.row)}/${enc(target.flowId)}/launch-order`, { order })).flow
         return intentResult(ctx, target, flow, 'missions.summary.intent_launch_order_set')
       },

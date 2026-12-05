@@ -8,8 +8,8 @@ import { GIT_DIAGNOSTIC_ACTIONS } from '../../git-diagnostics'
 const GIT_FOLLOW_UP_ACTIONS = (['info', 'status', 'diff', 'log'] as const)
   .filter(action => action === 'info' || (GIT_DIAGNOSTIC_ACTIONS as readonly string[]).includes(action))
 export function gitFollowUp(projectId: string, repositoryId: string | null): string {
-  const scope = repositoryId ? `, repositoryId:"${repositoryId}"` : ''
-  return `specrails_git(action: ${GIT_FOLLOW_UP_ACTIONS.join('|')}, projectId:"${projectId}"${scope}) for details; delivery acceptance belongs to the verified review flow`
+  const scope = repositoryId ? `, repository:"${repositoryId}"` : ''
+  return `specrails_integrations(action: ${GIT_FOLLOW_UP_ACTIONS.map((action) => `git_${action}`).join('|')}, project:"${projectId}"${scope}) for details; delivery acceptance belongs to the verified review flow`
 }
 
 const SECTIONS = ['overview', 'backlog', 'runs', 'git', 'blueprint'] as const
@@ -56,9 +56,9 @@ export function contextTools(): McpToolSpec[] {
     },
     async handler(ctx, args) {
       const projectId = (args.projectId as string | undefined) ?? getActiveProject(ctx)
-      if (!projectId) throw new Error('No project selected. Provide projectId or use specrails_select_project.')
+      if (!projectId) throw new Error('No project selected. Pass a project or use specrails_projects(select).')
       const project = ctx.registry.getProjectRow(projectId)
-      if (!project) throw new Error(`Unknown projectId "${projectId}". Use specrails_projects(list).`)
+      if (!project) throw new Error(`Unknown project "${projectId}". Use specrails_projects(list).`)
       const base = `/projects/${encodeURIComponent(project.id)}`
       const selectedRepository = args.repositoryId === undefined ? undefined : resolveProjectRepository(project, args.repositoryId as string)
       const limit = typeof args.limit === 'number' ? args.limit : 10
@@ -95,7 +95,7 @@ export function contextTools(): McpToolSpec[] {
                 truncated: nextCursor !== null,
                 nextCursor,
                 next: nextCursor
-                  ? `specrails_context(sections:["backlog"], cursor:"${nextCursor}") for the next page; specrails_specs(list/get) for full specs`
+                  ? `specrails_specs(list) for the next page and full specs (nextCursor: "${nextCursor}"); specrails_specs(get) for one spec`
                   : 'specrails_specs(list/get) for full descriptions, acceptance criteria and filtered backlog',
               }
             })]
@@ -111,7 +111,7 @@ export function contextTools(): McpToolSpec[] {
                 prDeliveries: Object.fromEntries(Object.entries(record(data.prDeliveries)).slice(0, 12).map(([index, delivery]) =>
                   [index, pick(delivery, ['id', 'railIndex', 'ticketIds', 'branch', 'prUrl', 'prState', 'decision', 'implementationOutcome', 'deliveryOutcome', 'statusCode', 'statusDetail', 'deliverySha', 'operation', 'executionManifest', 'repositoryDeliveries', 'updatedAt'], limit)])),
                 total: rails.length, truncated: rails.length > limit,
-                next: 'specrails_rails(list/review_packet), specrails_jobs(get), specrails_loops(run_get)',
+                next: 'specrails_rails(list), specrails_deliveries(get), specrails_runs(get)',
               }
             }), probe(`${base}/jobs?limit=${limit}`, value => {
               const data = record(value)

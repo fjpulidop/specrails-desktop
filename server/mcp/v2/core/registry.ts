@@ -13,10 +13,10 @@ import { actionEnum } from '../../tools/actions'
 import { ALWAYS_LOAD_META_KEY, getActiveProject, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type ToolHandlerExtra } from '../../tools/types'
 import { shortHash } from './canonical'
 import { askPerson, bindingArgs, carriesSecret, confirmationLedger, readConfirmInClient, readConfirmThreshold, type ConfirmationLedger, type Preview, type VerifyFailure } from './confirm'
-import { askChoice, compactChoices, hasDecision, menuOtherOf, readChoicesInClient, withField, type ChoicePoint } from './choices'
+import { askChoice, askOf, compactChoices, hasDecision, menuOtherOf, readChoicesInClient, withField, type ChoicePoint } from './choices'
 import { buildDecisionState, confirmNeeded, type ActionPolicy, type ConfirmClass, type DecisionState, type DecisionStateInput, type PolicyLookup } from './decision-state'
 import { V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope, type V2Failure } from './envelope'
-import { resolveLang, translator, type Lang, type Translate } from './lang'
+import { freeTextOf, hasMessage, resolveLang, translator, type Lang, type Translate } from './lang'
 import { requireProjectRow, resolveTarget, type RefKind, type Target } from './refs'
 import { guardSize, viewCap } from './size-guard'
 import { present } from './text'
@@ -211,6 +211,8 @@ export interface V2SessionState extends JournalSessionState {
   /** Per MCP session; confirmTokens bind to it. */
   sessionKey?: string
   lang?: Lang | null
+  /** The first reply already said which language the session answers in. */
+  langHinted?: boolean
   /** The client can ask the person inside a call (MCP elicitation, form mode). */
   elicitation?: () => boolean
 }
@@ -290,6 +292,8 @@ export interface RegisterOptions {
   legacyEquivalent?: (tool: string, action: string) => string | null
   /** Resolves `ctx.v2.dispatch` (registerV2Surface: every registered v2 callback). */
   dispatch?: (call: { tool: string; args: Record<string, unknown> }, extra?: V2HandlerExtra) => Promise<CallToolResult>
+  /** Overrides `def.alwaysLoad` (an in-app session loads its tools up front). */
+  alwaysLoad?: boolean
 }
 
 const actionOf = (args: Record<string, unknown>) => typeof args.action === 'string' ? args.action : ''
@@ -328,6 +332,22 @@ const STALE_REASON: Record<VerifyFailure, { code: 'stale' | 'confirmation_requir
   malformed: { code: 'confirmation_required', key: 'core.confirm.malformed' },
 }
 
+/** Progress beats while a call runs longer than a moment: the action's own words when it has them. */
+const BEAT_AFTER_MS = 1500
+const BEAT_EVERY_MS = 2000
+
+function heartbeat(callCtx: V2CallContext, tool: string, action: string, t: Translate, label: string): () => void {
+  const started = Date.now()
+  const key = `core.progress.${tool.replace('specrails_', '')}.${action}`
+  const say = () => {
+    const seconds = Math.round((Date.now() - started) / 1000)
+    callCtx.v2.progress(seconds, undefined, hasMessage(key) ? t(key, { seconds }) : t('core.progress.working', { label, seconds }))
+  }
+  let interval: ReturnType<typeof setInterval> | null = null
+  const first = setTimeout(() => { say(); interval = setInterval(say, BEAT_EVERY_MS) }, BEAT_AFTER_MS)
+  return () => { clearTimeout(first); if (interval) clearInterval(interval) }
+}
+
 /** The call handler of one v2 tool (exported for tests; `registerV2Tool` wires it to a server). */
 export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: RegisterOptions): V2Callback {
   const ledger = options.ledger ?? confirmationLedger
@@ -337,9 +357,20 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const action = actionOf(args)
     const label = `${def.name}(${action})`
     const session = (ctx.sessionState ?? { activeProjectId: null }) as V2SessionState
-    const lang = resolveLang({ explicit: args.lang, session, db: ctx.desktopDb })
+    const lang = resolveLang({ explicit: args.lang, session, db: ctx.desktopDb, text: freeTextOf(args) })
     const t = translator(lang)
+    // An external session that never named a language gets the default (the app's). Say so once, in its first
+    // reply: a model talking to the person in Spanish learns to pass lang there, not after the dialogs went out
+    // in English (Haiku often skipped it, the instructions alone were not enough).
+    const langHint = session.external === true && !session.lang && !session.langHinted ? t('core.lang_hint', { lang }) : null
+    if (langHint) session.langHinted = true
     const reply = (envelope: V2Envelope) => {
+      if (langHint) (envelope as V2Envelope & { lang?: string; langHint?: string }).langHint = langHint
+      // An external client's decision that waits on the person: the menu, ready to show (in-app agents answer through cards).
+      if (envelope.ok && session.external === true) {
+        const ask = askOf(t, envelope.state as Parameters<typeof askOf>[1])
+        if (ask) (envelope as V2Envelope & { ask?: string }).ask = ask
+      }
       if (envelope.menuOther === undefined) {
         // A yes/no confirmation and a held entity's offers are menus as well.
         const other = envelope.ok ? menuOtherOf(lang, t, envelope)
@@ -539,12 +570,17 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           callCtx.v2.journalLater = (patch) => { if (handle) handle.amend(patch); else late = patch }
         }
         let value: unknown
+        // A call that takes a while tells the client it is alive (MCP progress), so a CLI shows "Merging… 6 s"
+        // instead of silence. specrails_wait reports its own progress.
+        const stopBeat = def.name === 'specrails_wait' ? () => {} : heartbeat(callCtx, def.name, action, t, label)
         try {
           value = await spec.handler(callCtx, args)
         } catch (err) {
+          stopBeat()
           if (journal) recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, error: { code: err instanceof V2ToolError ? err.code : 'internal', message: err instanceof Error ? err.message : String(err) } })
           throw err
         }
+        stopBeat()
         if (journaled) {
           journal ??= journalCreated(callCtx, value)
           if (journal) handle = recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, value })
@@ -584,7 +620,7 @@ export function registerV2Tool(server: McpServer, ctx: McpToolContext, def: V2To
     inputSchema: wireInput(def, hidden, options.legacy?.shape),
     outputSchema: V2_OUTPUT_SCHEMA,
     annotations: annotationsFor(def),
-    ...(def.alwaysLoad ? { _meta: { [ALWAYS_LOAD_META_KEY]: true } } : {}),
+    ...((options.alwaysLoad ?? def.alwaysLoad) ? { _meta: { [ALWAYS_LOAD_META_KEY]: true } } : {}),
   }, callback)
   return callback
 }

@@ -46,5 +46,6 @@
   "choice.stop": "Arrête l'exécution ; les étapes faites restent.",
   "choice.settle": "Transforme l'exécution finie en livraison.",
   "choice.dismiss": "La retire des attentes ; rien d'autre ne change.",
-  "choice.continue_on": "L'exécution continue sur {{provider}} (IA)."
+  "choice.continue_on": "L'exécution continue sur {{provider}} (IA).",
+  "summary.audit": "{{count}} action(s) d'agent enregistrée(s) pour {{scope}}."
 }

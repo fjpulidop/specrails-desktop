@@ -248,3 +248,15 @@ describe('specrails_overview at 100 projects', () => {
   // on the measured calls only, so give setup headroom under full-suite load.
   }, 60_000)
 })
+
+describe('the session language', () => {
+  it('says once, in an external session\'s first reply, which language it answers in and how to change it', async () => {
+    h.ctx.sessionState = { activeProjectId: null, sessionKey: 'lang-a', external: true } as typeof h.ctx.sessionState
+    const first = await overview({ action: 'app' })
+    expect(first.envelope.langHint).toContain('pass lang')
+    expect((await overview({ action: 'app' })).envelope.langHint).toBeUndefined()
+    // A session that named its language gets no hint.
+    h.ctx.sessionState = { activeProjectId: null, sessionKey: 'lang-b', external: true } as typeof h.ctx.sessionState
+    expect((await overview({ action: 'app', lang: 'es' })).envelope.langHint).toBeUndefined()
+  })
+})

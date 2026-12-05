@@ -62,6 +62,10 @@ export function deliveryExtraOffers(ref: Ref, facts: DeliveryStateFacts): OfferD
   if (snap.decision === 'on_review' && !snap.executionManifest && facts.mergePreview?.status === 'conflicts') {
     offers.push({ id: 'decide.refresh_on_base', labelKey: 'deliveries.offer.refresh_on_base', call: decideCall(ref, 'refresh_on_base') })
   }
+  // The review packet's conflict recovery for a local review (no PR yet): resolved in the delivery's own worktree.
+  if (snap.decision === 'on_review' && !snap.prUrl && facts.mergePreview?.status === 'conflicts') {
+    offers.push({ id: 'decide.resolve_conflicts', labelKey: 'deliveries.offer.resolve_conflicts', call: decideCall(ref, 'resolve_conflicts') })
+  }
   const stash = snap.localStash
   if (stash) {
     if (stash.state === 'saved' || stash.state === 'needs_attention') {

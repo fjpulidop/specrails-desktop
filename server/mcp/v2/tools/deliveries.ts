@@ -24,7 +24,7 @@ import { projectDeliveryState, type DeliveryStateFacts, type MergePreviewSummary
 
 export const DELIVERY_DECISIONS = [
   'create_pr', 'publish', 'merge_local', 'discard', 'dismiss', 'poll_merge', 'reopen', 'acknowledge_no_changes',
-  'recover_and_retry', 'request_changes', 'checkout', 'ci_fix', 'refresh_on_base', 'local_restore', 'local_bring_back', 'local_discard_branch',
+  'recover_and_retry', 'request_changes', 'checkout', 'ci_fix', 'refresh_on_base', 'resolve_conflicts', 'local_restore', 'local_bring_back', 'local_discard_branch',
   'approve',
 ] as const
 export type DeliveryDecision = (typeof DELIVERY_DECISIONS)[number]
@@ -34,6 +34,8 @@ export type DeliveryDecision = (typeof DELIVERY_DECISIONS)[number]
  * - `approve` is the review packet's one "Accept" verb: it resolves to
  *   `create_pr` or `merge_local` (accept-ladder.ts) and is confirmed like the stricter of the two.
  * - `refresh_on_base` runs the conflict resolver (an AI step) and a re-verification run, so it is costly.
+ * - `resolve_conflicts` is the review packet's conflict recovery for a local review: an agent resolves the
+ *   conflicts with the current base in the delivery's own worktree and the result is verified (costly).
  */
 export const DECISION_POLICY: Record<DeliveryDecision, { tier: McpTier; confirm: ConfirmClass | null }> = {
   create_pr: { tier: 'destructive', confirm: 'external' },
@@ -50,6 +52,7 @@ export const DECISION_POLICY: Record<DeliveryDecision, { tier: McpTier; confirm:
   local_restore: { tier: 'write', confirm: null },
   local_bring_back: { tier: 'write', confirm: null },
   refresh_on_base: { tier: 'ai-spawn', confirm: 'costly' },
+  resolve_conflicts: { tier: 'ai-spawn', confirm: 'costly' },
   recover_and_retry: { tier: 'ai-spawn', confirm: 'costly' },
   request_changes: { tier: 'ai-spawn', confirm: 'costly' },
   ci_fix: { tier: 'ai-spawn', confirm: 'costly' },
@@ -57,7 +60,7 @@ export const DECISION_POLICY: Record<DeliveryDecision, { tier: McpTier; confirm:
 
 const policyOf = (args: Record<string, unknown>) => DECISION_POLICY[args.decision as DeliveryDecision] ?? { tier: 'destructive' as const, confirm: 'irreversible' as const }
 
-const FIELDS = ['packet', 'changes', 'file_diff', 'merge_preview', 'ci', 'local_changes'] as const
+const FIELDS = ['packet', 'changes', 'file_diff', 'merge_preview', 'ci', 'local_changes', 'recovery'] as const
 type Section = (typeof FIELDS)[number]
 
 /** Decisions served by POST /rails/pr-decision (decision-policy.ts `PR_DECISION_ACTIONS`). */
@@ -80,6 +83,9 @@ const FILES_DEFAULT = 50
 // ── Small helpers ───────────────────────────────────────────────────────────
 
 const str = (value: unknown): string | null => typeof value === 'string' && value ? value : null
+/** A file of the OpenSpec record a delivery carries (its change folder, archived change or updated specs). */
+const isSpecRecord = (path: unknown) => typeof path === 'string' && /^openspec\//.test(path)
+const asRow = (value: unknown): Record<string, any> => value && typeof value === 'object' ? value as Record<string, any> : {}
 
 const projectBase = (project: ProjectRow) => `/projects/${encodeURIComponent(project.id)}`
 
@@ -202,7 +208,7 @@ async function stateOf(ctx: V2CallContext, l: Loaded, hints: FactsHints = {}, co
 }
 
 const DECISION_LABEL_KEY = (decision: string) =>
-  ['request_changes', 'checkout', 'refresh_on_base', 'local_restore', 'local_bring_back', 'local_discard_branch', 'approve'].includes(decision)
+  ['request_changes', 'checkout', 'refresh_on_base', 'resolve_conflicts', 'local_restore', 'local_bring_back', 'local_discard_branch', 'approve'].includes(decision)
     ? `deliveries.offer.${decision}` : `core.offer.delivery.${decision}`
 
 function titleOf(row: RailPrDeliveryRow): string {
@@ -401,7 +407,10 @@ async function readChanges(ctx: V2CallContext, l: Loaded, args: Record<string, u
   return {
     data: {
       available: true, base: changes.base, head: changes.head, headSha: changes.headSha, totals: changes.totals, truncated: changes.truncated,
-      files: items.map((f) => ({ path: f.path, ...(f.oldPath ? { oldPath: f.oldPath } : {}), status: f.status, add: f.additions, del: f.deletions, ...(f.binary ? { binary: true } : {}) })),
+      files: items.map((f) => ({ path: f.path, ...(f.oldPath ? { oldPath: f.oldPath } : {}), status: f.status, add: f.additions, del: f.deletions, ...(f.binary ? { binary: true } : {}), ...(isSpecRecord(f.path) ? { specRecord: true } : {}) })),
+      // OpenSpec's change folder and spec updates travel with every delivery on purpose (the project's record of
+      // what changed and why); reviewers should not mistake them for stray files.
+      ...(items.some((f) => isSpecRecord(f.path)) ? { specRecords: 'openspec/ files are the expected record of this change, not stray artifacts.' } : {}),
       annotations: clipDeep((changes.annotations ?? []).map((a: Record<string, any>) => ({ source: a.source, severity: a.severity, text: a.text, at: a.location ? `${a.location.path}${a.location.line ? `:${a.location.line}` : ''}` : null })), 400, 20),
     },
     page: { ...page, cursor: page.cursor ? encodeCursor({ offset: decodeCursor(page.cursor)!.offset, path: '/data/changes/files', key }) : null },
@@ -439,6 +448,37 @@ interface DiffHunk { header: string; lines: DiffLine[] }
  * The server caps a diff at 4,000 lines unless asked for `full`; a page past
  * that cap asks for the full diff.
  */
+/** Inline diffs budget: a review of a small change reads every file in the same call. */
+const INLINE_DIFF_FILES = 4
+const INLINE_DIFF_CHARS = 4_000
+
+/**
+ * The diffs of a small change's code files (not binaries, not the OpenSpec record), smallest first, while they fit
+ * the budget. `diffsComplete` says whether every reviewable file is there; the rest stays one file_diff away.
+ */
+async function inlineDiffs(ctx: V2CallContext, l: Loaded, args: Record<string, unknown>, files: Array<Record<string, any>>) {
+  const reviewable = files.filter((f) => !f.binary && !f.specRecord && typeof f.path === 'string')
+  if (!reviewable.length) return null
+  const ordered = [...reviewable].sort((a, b) => ((a.add ?? 0) + (a.del ?? 0)) - ((b.add ?? 0) + (b.del ?? 0))).slice(0, INLINE_DIFF_FILES)
+  const fetched = await Promise.all(ordered.map(async (f) => {
+    try {
+      const diff = (await apiCall(ctx, 'GET', changesPath(l, args, { path: String(f.path), full: false })) as { diff?: Record<string, any> }).diff ?? {}
+      if (diff.truncated) return null
+      const text = (diff.hunks ?? []).map((hunk: DiffHunk) => [hunk.header, ...hunk.lines.map((line) => `${line.type === 'add' ? '+' : line.type === 'delete' ? '-' : ' '}${reveal(clip(line.text, DIFF_LINE_CHARS) ?? '')}`)].join('\n')).join('\n')
+      return { path: String(f.path), diff: text }
+    } catch { return null }
+  }))
+  const diffs: Array<{ path: string; diff: string }> = []
+  let chars = 0
+  for (const item of fetched) {
+    if (!item || chars + item.diff.length > INLINE_DIFF_CHARS) continue
+    diffs.push(item)
+    chars += item.diff.length
+  }
+  if (!diffs.length) return null
+  return { diffs, diffsComplete: diffs.length === reviewable.length }
+}
+
 async function readFileDiff(ctx: V2CallContext, l: Loaded, args: Record<string, unknown>) {
   // `options.path` is what agents reach for next to options.repositoryId; the field is `path`.
   const filePath = str(args.path) ?? str(optionsOf(args).path)
@@ -488,6 +528,30 @@ async function readCi(ctx: V2CallContext, l: Loaded) {
   }
 }
 
+/** The review packet's conflict recovery: whether it can start (target) and the last attempt's phase. */
+async function recoveryStatus(ctx: V2CallContext, l: Loaded): Promise<Record<string, any>> {
+  return asRow(await apiCall(ctx, 'GET', `${projectBase(l.project)}/pr-deliveries/${encodeURIComponent(l.row.id)}/conflict-recovery`))
+}
+
+async function readRecovery(ctx: V2CallContext, l: Loaded) {
+  try {
+    const status = await recoveryStatus(ctx, l)
+    const attempt = status.attempt && typeof status.attempt === 'object' ? status.attempt as Record<string, unknown> : null
+    return {
+      canStart: Boolean(status.target) && !(attempt && (attempt.phase === 'resolving' || attempt.phase === 'verifying')),
+      conflictFiles: clipDeep(Array.isArray(status.conflictFiles) ? status.conflictFiles : [], 300, 50),
+      attempt: attempt ? {
+        phase: attempt.phase,
+        ...(typeof attempt.verificationRunId === 'string' ? { run: formatRef('run', attempt.verificationRunId, l.project.slug) } : {}),
+        unresolvedPaths: clipDeep(Array.isArray(attempt.unresolvedPaths) ? attempt.unresolvedPaths : [], 300, 50),
+        ...(typeof attempt.failureReason === 'string' ? { failureReason: clip(attempt.failureReason, 400) } : {}),
+      } : null,
+    }
+  } catch (err) {
+    return { canStart: false, conflictFiles: [], attempt: null, error: err instanceof Error ? clip(err.message, 200) : 'unavailable' }
+  }
+}
+
 async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
   const l = loadDelivery(ctx, args)
   const fields = new Set<Section>(resolveFields(args, FIELDS))
@@ -530,6 +594,11 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
     const changes = await readChanges(ctx, l, args, !fields.has('file_diff'))
     data.changes = changes.data
     if (changes.page && !fields.has('file_diff')) page = changes.page
+    // A small change comes with its diffs: reviewing it no longer takes one call per file.
+    if (!fields.has('file_diff') && !args.cursor) {
+      const diffs = await inlineDiffs(ctx, l, args, (changes.data as { files?: Array<Record<string, any>> }).files ?? [])
+      if (diffs) Object.assign(data.changes as Record<string, unknown>, diffs)
+    }
   }
   if (fields.has('file_diff')) {
     const diff = await readFileDiff(ctx, l, args)
@@ -539,6 +608,7 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
   if (fields.has('merge_preview')) data.merge_preview = preview ? clipDeep(preview, 200, 30) : null
   if (fields.has('ci')) data.ci = await readCi(ctx, l)
   if (fields.has('local_changes')) data.local_changes = snap.localStash ? clipDeep(snap.localStash, 200, 50) : null
+  if (fields.has('recovery')) data.recovery = await readRecovery(ctx, l)
   const recommended = state.offers.find((offer) => offer.id === state.recommended)
   return result(data, {
     summary: [
@@ -550,7 +620,7 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
     ...(page ? { page } : {}),
     ...(warnings.length ? { warnings } : {}),
     untrusted: untrusted('/data/title', '/data/specs', '/data/statusDetail', '/data/revisionNote', '/data/review', '/data/packet',
-      '/data/changes/files', '/data/changes/annotations', '/data/file_diff/path', '/data/file_diff/oldPath', '/data/file_diff/hunks', '/data/ci', '/data/local_changes', '/data/merge_preview'),
+      '/data/changes/files', '/data/changes/annotations', '/data/changes/diffs', '/data/file_diff/path', '/data/file_diff/oldPath', '/data/file_diff/hunks', '/data/ci', '/data/local_changes', '/data/merge_preview', '/data/recovery/conflictFiles', '/data/recovery/unresolvedPaths', '/data/recovery/failureReason'),
   })
 }
 
@@ -656,6 +726,15 @@ async function execute(ctx: V2CallContext, dc: DecisionContext, args: Record<str
       return apiCall(ctx, 'POST', `${rails}/${l.row.rail_index}/pr-ci`, { prDeliveryId: l.row.id, ...origin }, { timeoutMs })
     case 'refresh_on_base':
       return apiCall(ctx, 'POST', `${projectBase(l.project)}/pr-deliveries/${encodeURIComponent(l.row.id)}/refresh-on-base`, {}, { timeoutMs })
+    case 'resolve_conflicts': {
+      // The exact commits the packet showed: the server refuses if the delivery or the base moved since.
+      const status = await recoveryStatus(ctx, l)
+      const attempt = status.attempt as Record<string, unknown> | null
+      if (attempt && (attempt.phase === 'resolving' || attempt.phase === 'verifying')) throw new V2ToolError('conflict', ctx.v2.t('deliveries.error.recovery_running'))
+      if (!status.target) throw new V2ToolError('held', ctx.v2.t('deliveries.error.recovery_unavailable'), { state: dc.state })
+      const started = asRow(await apiCall(ctx, 'POST', `${projectBase(l.project)}/pr-deliveries/${encodeURIComponent(l.row.id)}/conflict-recovery`, status.target, { timeoutMs }))
+      return { ok: true, detail: ctx.v2.t('deliveries.summary.recovery_started'), ...(typeof started.verificationRunId === 'string' ? { runId: started.verificationRunId } : {}) }
+    }
     default:
       throw new V2ToolError('invalid_input', ctx.v2.t('deliveries.error.unknown_decision', { decision, decisions: DELIVERY_DECISIONS.join(', ') }))
   }
@@ -706,9 +785,20 @@ export const deliveriesTool = defineTool({
   },
   actions: {
     list: { tier: 'read', doc: 'Deliveries, waiting for you first. filter: decision[] (decision or status), spec, since (ISO), pending.', handler: listDeliveries },
+    pr_ci_offer: {
+      tier: 'write', required: ['options.prUrl'],
+      doc: 'Prepares the "Fix PR CI" card for any open pull request of the project (options.prUrl, the full URL); the person starts it on the card, nothing runs now. A Specrails delivery fixes its own CI with decide(ci_fix).',
+      handler: async (ctx, args) => {
+        const project = ctx.v2.project(args)
+        const prUrl = String((args.options as Record<string, unknown> | undefined)?.prUrl ?? '').trim()
+        if (!/^https?:\/\//.test(prUrl)) throw new V2ToolError('invalid_input', 'options.prUrl must be the full pull request URL.')
+        const out = await apiCall(ctx, 'POST', `${projectBase(project)}/rails/pr-ci/admissions`, { prUrl, ...(ctx.originConversationId ? { originConversationId: ctx.originConversationId } : {}) }) as Record<string, unknown>
+        return result(out, { summary: `Fix PR CI card prepared for ${prUrl}: the person starts it there.` })
+      },
+    },
     get: {
       tier: 'read', required: ['ref'], handler: getDelivery,
-      doc: 'Review packet summary + state. detail fields: packet, changes (paged files), file_diff (path; paged lines), merge_preview, ci, local_changes. options.repositoryId for one repository.',
+      doc: 'Review packet summary + state. detail fields: packet, changes (paged files; a small change inlines its diffs, diffsComplete), file_diff (path; paged lines), merge_preview, ci, local_changes, recovery (conflict recovery: canStart, attempt phase). options.repositoryId for one repository.',
     },
     decide: {
       tier: (args) => policyOf(args).tier, confirm: (args) => policyOf(args).confirm, required: ['ref', 'decision'],

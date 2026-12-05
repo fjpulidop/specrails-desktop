@@ -58,7 +58,7 @@ describe('specrails_settings get — sub-agents (read-only)', () => {
       subagentRuntimeWithoutProject: { provider: 'claude', model: 'sonnet', effort: null },
       projectSubagentRuntime: { provider: 'codex', model: 'gpt-5.6-luna', effort: 'low' },
     })
-    expect(apiCall).toHaveBeenLastCalledWith(ctx, 'GET', '/projects/p%201/settings')
+    expect(apiCall).toHaveBeenCalledWith(ctx, 'GET', '/projects/p%201/settings')
     expect(await tool.handler(ctx, { action: 'get' })).not.toHaveProperty('projectAllowSubagents')
     // Not writable: `set` has no such field.
     await expect(tool.handler(ctx, { action: 'set', allowSubagents: true })).rejects.toThrow('set requires at least one field')
@@ -66,3 +66,49 @@ describe('specrails_settings get — sub-agents (read-only)', () => {
   })
 })
 
+
+describe('specrails_settings — per-project agent instructions', () => {
+  const tool = appTools()[0]
+  const view = { instructions: 'Tests first.', updatedAt: '2026-12-04T00:00:00.000Z', file: '/h/.specrails/projects/p/agent-instructions.md', max: 8000, global: 'Global', effective: 'project' }
+
+  it('[spec:project-agent-instructions/mcp-parity] get with projectId reports them next to the inherited app-wide text', async () => {
+    const { initDesktopDb } = await import('../../desktop-db')
+    const ctx = { desktopDb: initDesktopDb(':memory:') } as unknown as McpToolContext
+    vi.mocked(apiCall).mockClear()
+    vi.mocked(apiCall).mockResolvedValueOnce({ allowSubagents: true }).mockResolvedValueOnce(view)
+    const result = await tool.handler(ctx, { action: 'get', projectId: 'p1' }) as Record<string, unknown>
+    expect(apiCall).toHaveBeenCalledWith(ctx, 'GET', '/projects/p1/agent-instructions')
+    expect(result.projectAgentInstructions).toEqual({ instructions: 'Tests first.', effective: 'project', inheritedAppInstructions: 'Global', file: view.file, updatedAt: view.updatedAt, max: 8000 })
+  })
+
+  it('[spec:project-agent-instructions/mcp-parity] set writes them through the project route, and needs projectId', async () => {
+    const ctx = {} as McpToolContext
+    vi.mocked(apiCall).mockClear()
+    vi.mocked(apiCall).mockResolvedValueOnce({ ...view, instructions: '', effective: 'app', updatedAt: null })
+    const result = await tool.handler(ctx, { action: 'set', projectId: 'p1', projectAgentInstructions: '' }) as Record<string, unknown>
+    expect(apiCall).toHaveBeenCalledWith(ctx, 'PUT', '/projects/p1/agent-instructions', { instructions: '' })
+    expect(result).toMatchObject({ ok: true, changed: ['projectAgentInstructions'], projectAgentInstructions: { instructions: '', effective: 'app' } })
+    await expect(tool.handler(ctx, { action: 'set', projectAgentInstructions: 'x' })).rejects.toThrow('requires projectId')
+  })
+  it('[spec:project-agent-instructions/mcp-parity] leaves app settings untouched when a mixed project write fails', async () => {
+    const { getDesktopSetting, initDesktopDb, setDesktopSetting } = await import('../../desktop-db')
+    const desktopDb = initDesktopDb(':memory:')
+    const ctx = { desktopDb } as McpToolContext
+    try {
+      setDesktopSetting(desktopDb, 'ui_theme', 'specrails')
+      setDesktopSetting(desktopDb, 'desktop_daily_budget_usd', '10')
+      const args = { action: 'set', theme: 'dracula', dailyBudgetUsd: 99, projectAgentInstructions: 'new instructions' }
+      await expect(tool.handler(ctx, args)).rejects.toThrow('requires projectId')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'desktop_daily_budget_usd')).toBe('10')
+
+      vi.mocked(apiCall).mockRejectedValueOnce(new Error('invalid_agent_instructions'))
+      await expect(tool.handler(ctx, { ...args, projectId: 'p1' })).rejects.toThrow('invalid_agent_instructions')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'desktop_daily_budget_usd')).toBe('10')
+    } finally {
+      desktopDb.close()
+    }
+  })
+
+})

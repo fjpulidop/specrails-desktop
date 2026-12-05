@@ -13,6 +13,9 @@ import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { matchesPointer } from '../core/untrusted'
 import { V2_TOOLS } from './index'
 import { settingsTool } from './settings'
+import express from 'express'
+import request from 'supertest'
+import { registerAgentInstructionsHttp } from '../../../modules/agent-instructions/adapters/http'
 import { TERMINAL_DEFAULTS } from '../../../modules/terminals/runtime/terminal-settings'
 
 // specrails_settings through the real v2 registry against a fake of the
@@ -26,6 +29,12 @@ let requests: Array<{ method: string; path: string; body: any }>
 let state: Record<string, any>
 /** The DB whose MCP tiers the fake `/mcp-admin/tiers` route writes (the harness of the test). */
 let tierDb: Harness['db']
+
+/** The fake of GET/PUT /projects/p1/agent-instructions (project text, else the app-wide one). */
+const instructionsView = () => ({
+  instructions: state.instructions, updatedAt: state.instructions ? '2026-12-04T00:00:00.000Z' : null, file: '/home/me/.specrails/projects/p1/agent-instructions.md', max: 8000,
+  global: state.app.missionAgentInstructions ?? '', effective: state.instructions ? 'project' : state.app.missionAgentInstructions ? 'app' : 'none',
+})
 
 type Handler = (body: any, path: string, method: string) => { status?: number; body: unknown }
 const routes: Array<[string, RegExp, Handler]> = [
@@ -53,7 +62,14 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/projects\/p1\/agent-runtime\/config$/, () => ({ body: { configured: !!state.runtime, config: state.runtime, runtimeAvailable: true } })],
   ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, (b) => { state.runtime = b; return { body: { configured: true, config: b } } }],
   ['PATCH', /^\/mcp-admin\/tiers$/, (b) => { for (const [key, tier] of [['write', 'write'], ['aiSpawn', 'ai-spawn'], ['destructive', 'destructive']] as const) if (key in b) setDesktopSetting(tierDb, TIER_SETTING_KEY[tier], b[key] ? 'true' : 'false'); return { body: { ok: true } } }],
+  ['GET', /^\/projects\/p1\/agent-instructions$/, () => ({ body: instructionsView() })],
+  ['PUT', /^\/projects\/p1\/agent-instructions$/, (b) => { state.instructions = b.instructions.trim(); return { body: instructionsView() } }],
   ['GET', /^\/projects\/p1\/rules$/, () => ({ body: { supported: true, running: false, state: 'missing' } })],
+  ['POST', /^\/projects\/p1\/rules\/specs$/, (b) => (b.index === 0 ? { status: 201, body: { ticket: { id: 41 } } } : { status: 400, body: { error: 'rule_not_automatable' } })],
+  ['POST', /^\/projects\/p1\/agent-runtime\/retention\/collect$/, (b) => ({ body: { dryRun: b.dryRun, removed: b.dryRun ? 0 : 3, wouldRemove: 3 } })],
+  ['POST', /^\/mission-connectors\/measure$/, () => ({ body: { providers: [] } })],
+  ['GET', /^\/projects\/p1\/agent-models$/, () => ({ body: { agents: [{ name: 'developer', model: 'sonnet' }, { name: 'reviewer', model: 'opus' }] } })],
+  ['PATCH', /^\/projects\/p1\/agent-models$/, (b) => (Object.values(b.overrides ?? {}).every((m) => ['sonnet', 'opus', 'haiku'].includes(String(m))) ? { body: { ok: true } } : { status: 400, body: { error: 'Invalid model alias' } })],
   // "Ask before spending" and the in-client dialogs: the MCP window's route (its validation: 0–1000, booleans).
   ['PATCH', /^\/mcp-admin\/preferences$/, (b) => {
     if ('confirmAboveUsd' in b && !(typeof b.confirmAboveUsd === 'number' && b.confirmAboveUsd >= 0 && b.confirmAboveUsd <= 1000)) return { status: 400, body: { error: 'confirmAboveUsd must be a number from 0 to 1000' } }
@@ -107,6 +123,7 @@ beforeEach(() => {
     attention: { enabled: true, categories: { question: true, review: true, failed: true, budget: true, done: false }, sound: true, dockBadge: true, mutedProjects: [] },
     terminal: { ...TERMINAL_DEFAULTS },
     connectors: [{ name: 'linear', kind: 'mcp-server', enabled: true }, { name: 'slack', kind: 'account-connector', enabled: false }],
+    instructions: '',
     scope: { specrails: true, openspec: false, full: false, mcp: false, contractRefine: true, userMcp: false },
     loopRoles: { triage: { provider: 'codex', model: 'gpt-5.5' } },
     retention: { days: 14 },
@@ -392,6 +409,30 @@ describe('specrails_settings env and webhooks', () => {
   })
 })
 
+describe('specrails_settings agent_models', () => {
+  it('reads each agent\'s model and sets overrides through the Agents route', async () => {
+    const got = await call(client, T, { action: 'get', section: 'agent_models', project: 'shop-api' })
+    expect(got.envelope.data.values.models).toEqual({ developer: 'sonnet', reviewer: 'opus' })
+    const set = await call(client, T, { action: 'set', section: 'agent_models', project: 'shop-api', values: { models: { developer: 'haiku' } } })
+    expect(set.envelope.ok, JSON.stringify(set.envelope)).toBe(true)
+    const bad = await call(client, T, { action: 'set', section: 'agent_models', project: 'shop-api', values: { models: { developer: 'gpt-9' } } })
+    expect(bad.envelope.ok).toBe(false)
+  })
+})
+
+describe('specrails_settings maintain (the settings pages\' action buttons)', () => {
+  it('creates a spec from a rule, previews retention, confirms a real collect and measures connectors', async () => {
+    const spec = await call(client, T, { action: 'maintain', project: 'shop-api', options: { op: 'rule_spec', rule: 0 } })
+    expect(spec.envelope.data.spec).toBe('spec:shop-api/41')
+    const dry = await call(client, T, { action: 'maintain', project: 'shop-api', options: { op: 'retention_collect', dryRun: true } })
+    expect(dry.envelope.data).toMatchObject({ dryRun: true, wouldRemove: 3 })
+    const real = await call(client, T, { action: 'maintain', project: 'shop-api', options: { op: 'retention_collect' } })
+    expect(real.envelope.error.code).toBe('confirmation_required')
+    expect((await call(client, T, { action: 'maintain', options: { op: 'connectors_measure' } })).envelope.ok).toBe(true)
+    expect((await call(client, T, { action: 'maintain', options: { op: 'nope' } })).envelope.error.code).toBe('invalid_input')
+  })
+})
+
 describe('specrails_settings section mcp (the permission tiers of MCP clients)', () => {
   let own: Harness
   let asking: Client
@@ -533,6 +574,59 @@ describe('specrails_settings coverage of the Settings window', () => {
     const userMcp = await call(client, T, { action: 'set', section: 'composer', values: { contextScope: { userMcp: true } } })
     expect(userMcp.envelope.error.preview.class).toBe('risky')
     expect(userMcp.envelope.error.preview.effect).toContain('own MCP servers')
+  })
+
+  it('[spec:project-agent-instructions/mcp-parity] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] [spec:project-agent-instructions/instructions-are-bounded-and-validated] agent_instructions: the project\'s own text replaces the app-wide one; changing it always confirms; person text is untrusted', async () => {
+    state.app.missionAgentInstructions = 'Global rules'
+    const got = await call(client, T, { action: 'get', section: 'agent_instructions' })
+    expect(got.envelope.data).toMatchObject({ scope: 'project', values: { instructions: '' }, source: { instructions: 'default' }, effective: 'app', global: 'Global rules', max: 8000, writable: ['instructions'] })
+    expect(got.envelope.data.file).toContain('agent-instructions.md')
+    expect(got.envelope.untrusted.some((pointer: string) => matchesPointer(pointer, '/data/global'))).toBe(true)
+    const tooLong = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: 'x'.repeat(8001) } })
+    expect(tooLong.envelope.error.code).toBe('invalid_input')
+    const first = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: 'Think in tests first.' } })
+    expect(first.envelope.error.preview.class).toBe('risky')
+    expect(first.envelope.error.preview.effect).toContain('this project')
+    const done = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: 'Think in tests first.' }, confirm: first.envelope.error.confirmToken })
+    expect(done.envelope.data).toMatchObject({ values: { instructions: 'Think in tests first.' }, source: { instructions: 'project' } })
+    expect(requests.some((r) => r.method === 'PUT' && r.path === '/projects/p1/agent-instructions' && r.body.instructions === 'Think in tests first.')).toBe(true)
+    const after = await call(client, T, { action: 'get', section: 'agent_instructions' })
+    expect(after.envelope.data.effective).toBe('project')
+  })
+
+  it('[spec:project-agent-instructions/mcp-parity] [spec:project-agent-instructions/instructions-are-bounded-and-validated] matches HTTP at the normalized length boundary', async () => {
+    const app = express()
+    app.use(express.json())
+    const router = express.Router()
+    let stored = { text: '', updatedAt: null }
+    registerAgentInstructionsHttp(router, () => ({
+      store: { file: '/app-data/agent-instructions.md', read: () => stored, write: (text) => (stored = { text, updatedAt: null }) },
+      readGlobal: () => '',
+    }))
+    app.use(router)
+    const normalized = `${'x'.repeat(7998)}\ny`
+    const raw = `  ${'x'.repeat(7998)}\r\ny  `
+    const path = '/p1/agent-instructions'
+    await request(app).put(path).send({ instructions: raw }).expect(200).expect(({ body }) => {
+      expect(body.instructions).toBe(normalized)
+    })
+    const values = { instructions: raw }
+    const first = await call(client, T, { action: 'set', section: 'agent_instructions', values })
+    expect(first.envelope.error.code).toBe('confirmation_required')
+    expect(requests.some((entry) => entry.method === 'PUT')).toBe(false)
+    const done = await call(client, T, { action: 'set', section: 'agent_instructions', values, confirm: first.envelope.error.confirmToken })
+    expect(done.envelope.ok).toBe(true)
+    expect(requests.find((entry) => entry.method === 'PUT')?.body.instructions).toBe(normalized)
+    const detail = await call(client, T, { action: 'get', section: 'agent_instructions', view: 'detail' })
+    expect(detail.envelope.data.values.instructions).toBe(normalized)
+
+    const tooLong = ` ${normalized}z `
+    await request(app).put(path).send({ instructions: tooLong }).expect(400).expect(({ body }) => {
+      expect(body.error).toBe('invalid_agent_instructions')
+    })
+    const bad = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: tooLong } })
+    expect(bad.envelope.error.code).toBe('invalid_input')
+    expect(requests.filter((entry) => entry.method === 'PUT')).toHaveLength(1)
   })
 
   it('verification commands always confirm (they run on this machine), written as the window writes them', async () => {

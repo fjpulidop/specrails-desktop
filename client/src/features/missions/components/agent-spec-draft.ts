@@ -60,6 +60,7 @@ function parseDraftPayload(raw: string): SpecDraft | null {
         ? (obj.priority as SpecDraftPriority)
         : SPEC_DRAFT_DEFAULTS.priority,
     acceptanceCriteria: coerceStringArray(obj.acceptanceCriteria),
+    ...(Array.isArray(obj.repositoryIds) ? { repositoryIds: coerceStringArray(obj.repositoryIds) } : {}),
   }
   // An all-empty object is not a draft — require some actual content.
   if (!draft.title.trim() && !draft.description.trim()) return null

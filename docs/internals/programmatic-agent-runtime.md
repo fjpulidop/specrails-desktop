@@ -83,7 +83,7 @@ under the loop's **Advanced settings → Turn limits**, or per step in its agent
 panel; steps sharing a role share the value. Save and publish: a run freezes its
 limits at launch, so a failed run needs a new launch, not a resume.
 
-`GET /api/loops/:id` (and MCP `specrails_loops get`) returns `turnLimits` with each
+`GET /api/loops/:id` (and MCP `specrails_integrations(loops_get)`) returns `turnLimits` with each
 step's role, effective value and source (`step`, `role` or `core-default`). The run
 log prints each used role as `[runtime] build: claude/opus · max 300 turns`, and a
 turn-limit failure names the step and the field to raise. Project agent-runtime
@@ -232,18 +232,18 @@ The paired `agent-runtime-efficiency` OpenSpec change in specrails-core document
 
 ## Diagnose before retrying
 
-`GET /agent-runtime/runs/:runId/diagnosis` (MCP: `specrails_jobs runtime_diagnose`)
+`GET /agent-runtime/runs/:runId/diagnosis` (MCP: `specrails_runs(diagnose, options.runtime)`)
 returns the original scope, historical completed steps, up to eight recent
 failed/interrupted attempts, verification and acceptance reasons, and a recovery
 recommendation. It performs no provider calls or mutations. Repeated matching
 step/error pairs recommend repairing the precondition before retrying. A missing
 history on an older retained Core is unknown, not zero failures.
 
-MCP `runtime_evidence` accepts `evidenceId`, `section`, `sourceId`, `cursor` and
+MCP v1 `runtime_evidence` accepts `evidenceId`, `section`, `sourceId`, `cursor` and
 `limit` to inspect the actual evidence beyond its index. `canResume` only means
 resume is available. Changed receipts can still cause verification and review
 to repeat; no zero-cost promise is made. A succeeded run awaiting settlement
-should use `runtime_settle`, preserving the existing implementation.
+should use `specrails_runs(settle)`, preserving the existing implementation.
 
 Paired Core now preserves OpenSpec's output when archive exits successfully
 without creating its destination, and distinguishes that from multiple matching
@@ -256,8 +256,9 @@ steps instead of being disguised as a reason to relaunch.
 
 ## Repair the original worktree
 
-`specrails_recovery` calls `POST /agent-runtime/runs/:runId/recovery` with a
-strict action-specific request. It never constructs a new context/worktree.
+`specrails_runs(recovery_inspect | recovery_read | recovery_diff | recovery_patch |
+recovery_check)` (v1 `specrails_recovery`) calls `POST /agent-runtime/runs/:runId/recovery`
+with a strict action-specific request (the actions below). It never constructs a new context/worktree.
 
 | Action | Inputs and permission | Result |
 | --- | --- | --- |

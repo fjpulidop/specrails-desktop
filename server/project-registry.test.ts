@@ -187,6 +187,24 @@ describe('ProjectRegistry', () => {
       registry.removeRepository(context.project.id, repository.id)
       expect(context.project.repositories).toHaveLength(1)
     })
+
+    it('saves a settings form that resends unchanged workspaces, and still refuses a real workspace change', () => {
+      const { context, repository } = makeMembershipProject()
+      fs.mkdirSync(path.join(repository.path, 'pkg'), { recursive: true })
+      fs.mkdirSync(path.join(repository.path, 'web'), { recursive: true })
+      createPrDelivery(context.db, { id: 'pending-edit', originSurface: 'rails', repositoryId: repository.id, railIndex: 0, railKey: 'edit-0', ticketIds: [], baseBranch: 'main', loopName: 'Implement' })
+      // No workspace: the form sends both fields empty.
+      const form = { name: 'API', integrationBranch: 'staging', workspacePath: null, workspacePaths: null, pushAfterLocalMerge: true }
+      expect(registry.updateRepository(context.project.id, repository.id, form)).toMatchObject({ name: 'API', integrationBranch: 'staging', pushAfterLocalMerge: true })
+      expect(() => registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: ['pkg'] })).toThrow('referenced by runs or pending deliveries')
+      // A stored workspace resent relative or absolute is no change either.
+      context.db.prepare("UPDATE rail_pr_deliveries SET decision = 'discarded' WHERE id = ?").run('pending-edit')
+      registry.updateRepository(context.project.id, repository.id, { workspacePaths: ['pkg'] })
+      createPrDelivery(context.db, { id: 'pending-edit-2', originSurface: 'rails', repositoryId: repository.id, railIndex: 1, railKey: 'edit-1', ticketIds: [], baseBranch: 'main', loopName: 'Implement' })
+      expect(registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: ['pkg'], pushAfterLocalMerge: false }).pushAfterLocalMerge).toBe(false)
+      expect(registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: [path.join(repository.path, 'pkg')] }).workspacePaths).toEqual([fs.realpathSync(path.join(repository.path, 'pkg'))])
+      expect(() => registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: ['pkg', 'web'] })).toThrow('referenced by runs or pending deliveries')
+    })
   })
 
   // ─── Constructor ────────────────────────────────────────────────────────────

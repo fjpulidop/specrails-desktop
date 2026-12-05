@@ -341,7 +341,31 @@ describe('Intent mode in the conversation', () => {
     await openFlowPanel()
     expect(within(screen.getByTestId('mission-run-strip-bar')).queryByTestId('flow-bar-discard')).toBeNull()
     await waitFor(() => expect(screen.getByTestId('flow-bar-changes')).toHaveAccessibleName('View changes · 3 files, +10 −2'))
-    expect(screen.getByTestId('flow-bar-branch')).toHaveAccessibleName('Copy branch name: feat/7-calm-dashboard')
+    expect(screen.getByTestId('flow-bar-branch')).toHaveAccessibleName('Copy branch name of App: feat/7-calm-dashboard')
+  })
+
+  it('[spec:explore-branch-status/every-participating-repository-is-listed-by-name] [spec:explore-branch-status/pending-branch-status] [spec:explore-branch-status/branch-confirmation-updates-the-open-panel] [spec:explore-branch-status/rows-stay-distinct-when-branch-names-match] [spec:explore-branch-status/per-repository-branch-copy] lists every repository with its branch or a pending status, and updates a pending row in place', async () => {
+    current = flow({ repositoryId: 'primary', branch: 'feat/x', companions: [{ repositoryId: 'repo-b', branch: '', worktreePath: '/wt/b', baseSha: null, headSha: null }] })
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<Providers><IntentStrip /></Providers>)
+    await openFlowPanel()
+    await waitFor(() => expect(screen.getAllByTestId('flow-bar-repository')).toHaveLength(2))
+    let rows = screen.getAllByTestId('flow-bar-repository')
+    expect(rows[0]).toHaveTextContent('App')
+    expect(rows[0]).toHaveTextContent('feat/x')
+    expect(rows[1]).toHaveTextContent('repo-b')
+    expect(within(rows[1]).getByTestId('flow-bar-branch-pending')).toHaveTextContent('Pending')
+    expect(within(rows[1]).queryByTestId('flow-bar-branch')).toBeNull()
+    // The pending repository's branch is created while the card stays mounted, with the same name as the other.
+    act(() => wsHandlers.get('flow-mode')!({ type: 'flow.state', projectId: 'p1', conversationId: 'c1', flowId: 'f1', flow: flow({ repositoryId: 'primary', branch: 'feat/x', companions: [{ repositoryId: 'repo-b', branch: 'feat/x', worktreePath: '/wt/b', baseSha: null, headSha: null }] }) }))
+    await waitFor(() => expect(screen.queryByTestId('flow-bar-branch-pending')).toBeNull())
+    rows = screen.getAllByTestId('flow-bar-repository')
+    expect(rows[0]).toHaveTextContent('feat/x')
+    expect(rows[1]).toHaveTextContent('feat/x')
+    fireEvent.click(within(rows[1]).getByTestId('flow-bar-branch'))
+    expect(writeText).toHaveBeenCalledWith('feat/x')
+    expect(within(rows[1]).getByTestId('flow-bar-branch')).toHaveAccessibleName('Copy branch name of repo-b: feat/x')
   })
 
   it('a disabled "Hand off" says why (tooltip and description)', async () => {

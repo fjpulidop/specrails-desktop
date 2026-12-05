@@ -14,5 +14,6 @@
   "summary.forecast_cost_none": "コスト不明",
   "preview.remove": "{{label}} を削除し、そのスペックをボードに戻します。",
   "error.launch_option": "{{keys}} はレールの設定ではなく起動オプションです: specrails_runs(launch) に渡してください。",
-  "error.config": "config は specIds、mode、engine、profile、name を受け付けます。model、effort、targetPr は起動オプションです。"
+  "error.config": "config は specIds、mode、engine、profile、name を受け付けます。model、effort、targetPr は起動オプションです。",
+  "summary.pr_candidates": "このレールが配信できるオープンなプルリクエスト: {{count}} 件。"
 }

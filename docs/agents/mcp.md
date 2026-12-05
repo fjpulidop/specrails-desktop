@@ -102,18 +102,18 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_overview` | yes | 4 |
 | `specrails_inbox` | yes | 8 |
 | `specrails_wait` | yes | 2 |
-| `specrails_projects` |  | 18 |
+| `specrails_projects` |  | 19 |
 | `specrails_specs` | yes | 22 |
 | `specrails_blueprint` |  | 17 |
-| `specrails_rails` |  | 9 |
-| `specrails_runs` | yes | 25 |
-| `specrails_deliveries` | yes | 3 |
+| `specrails_rails` |  | 10 |
+| `specrails_runs` | yes | 27 |
+| `specrails_deliveries` | yes | 4 |
 | `specrails_missions` |  | 48 |
 | `specrails_insights` |  | 12 |
-| `specrails_settings` |  | 5 |
+| `specrails_settings` |  | 6 |
 | `specrails_providers` |  | 21 |
-| `specrails_integrations` |  | 61 |
-| `specrails_system` |  | 15 |
+| `specrails_integrations` |  | 65 |
+| `specrails_system` |  | 16 |
 
 ### `specrails_overview`
 
@@ -165,9 +165,10 @@ Projects and setup: list, select the session default, add or clone, provision, r
 | `provision` | ai-spawn | costly | Quick (offline) setup of every registered provider; options.providers narrows it, options.config writes install-config first (tier forced quick), options.assemble retries the background workspace assembly instead. |
 | `install_status` | read | — |  |
 | `abort_install` | write | — |  |
+| `checkout` | write | — | Requires `options.branch`. Switches the project's checkout to a local branch (options.branch; repository for one repository of several). Same as specrails_integrations(git_checkout). |
 | `repositories` | read | — |  |
 | `repository_add` | write | — | Requires `path`. path, name; options: integrationBranch, workspacePaths[] (inside the repository; null resets). |
-| `repository_update` | write | — | Requires `repository`. path, name; options: integrationBranch (null clears), workspacePaths[]. |
+| `repository_update` | write | — | Requires `repository`. path, name; options: integrationBranch (null clears), pushAfterLocalMerge (true: Integrate locally then pushes the integration branch to origin; never forced), workspacePaths[]. |
 | `repository_remove` | destructive | irreversible | Requires `repository`. |
 | `unregister` | destructive | irreversible | Requires `project`. |
 | `sample_create` | write | — | path (exact folder) or options.parentDir; options.sampleId; the spec language follows lang. Creates no AI work. |
@@ -184,7 +185,7 @@ Specs: list, get views, search, create (request=AI, draft, verbatim, idea), edit
 | `list` | read | — | Paged backlog (default 25, max 100). filter: status (draft\|todo\|in_progress\|on_review\|done\|cancelled\|active\|all; array or CSV), label (any of), priority, milestone (2 or M2), rail (index or name), since (ISO), epic (ref); query = text; options.sort updated\|priority\|id\|created. view detail adds summary, triage, jira, order. |
 | `get` | read | — | One spec with its decision state. view detail (or fields) adds body and sections: criteria, addenda, timeline (runs, deliveries, edits; cursor/limit page it, options.kinds), handoff (options.format pr\|md\|html), attachments, files (options.repository), spend. options.request reads an async AI result (create request, ai_edit, smash). |
 | `search` | read | — | Requires `query`. Ranked text search over title, summary, body, labels, addenda, comments (≤ 30). With filter it narrows list instead. |
-| `create` | per call | per call | Requires `mode`. mode request: the spec agent writes the spec from the person's request or problem (AI; waits up to options.waitMs, default 45 s); draft: a complete spec you wrote (title, body, options.criteria/labels/priority/intent/summary); verbatim: the body as written (no AI); idea: a draft-status spec to shape later. options.repositoryIds, labels, priority, model, aiEngine, contractRefine. |
+| `create` | per call | per call | Requires `mode`. mode request: the spec agent writes the spec from the person's request or problem (AI; waits up to options.waitMs, default 45 s); draft: a complete spec you wrote (title, body, options.criteria/labels/priority/intent/summary); verbatim: the body as written (no AI); idea: a draft-status spec to shape later (options.conversationId: an Explore chat saved as its draft; options.editTicketId puts that spec back to draft). options.repositoryIds, labels, priority, model, aiEngine, contractRefine. |
 | `update` | write | — | Requires `ref`, `patch`. patch: title, body, status (done marks it done), priority, labels, addLabels, removeLabels, milestone (n or null), assignee, prerequisites, criteria, summary, intent, nonGoals, repositoryIds, metadata, regressionOf (delivery ref), rail (index/name; null removes). Returns an undo call. |
 | `bulk_update` | write | per call | Requires `refs`, `patch`. One operation on up to 200 specs. patch: status, priority, labels, addLabels, removeLabels, assignee, milestone, rail; or {trash: true} (restorable; over 20 specs confirmed), {restore: true}, {mergeInto: ref} (folds bodies into the target, trashes the rest; confirmed), {reorder: true} (execution order = refs order). Returns skipped specs with reasons and an undo call. |
 | `delete` | write | — | Requires `ref`. Moves to trash (restore undoes it). |
@@ -242,11 +243,12 @@ Rails of a project: list, create, rename, configure (specs, mode, loop, engine, 
 | `prepare_worktrees` | write | — | options.count (default 1): pre-create checkouts so the next launches start faster |
 | `release_worktrees` | write | — | release the prepared (unused) checkouts |
 | `overlaps` | read | — | rail: the other rails likely to touch the same files (every rail with specs when omitted) |
+| `pr_candidates` | read | — | Requires `rail`. open pull requests this rail's specs could be delivered into (launch with options.targetPr: number) |
 | `forecast` | read | — | Requires `rail`. time and cost of runs like this rail's next launch (measured history only) |
 
 ### `specrails_runs`
 
-Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, recovery, queue.
+Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, finalize, audit (commands and files the agent touched), recovery, queue.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
@@ -271,6 +273,8 @@ Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one
 | `recovery_diff` | read | — | Requires `ref`. options.repositoryId; options.history true for the repair history (options.offset) |
 | `recovery_patch` | write | — | Requires `ref`, `options.patch`. options.patch {repositoryId, path, expectedHash, oldText, newText, operationId (uuid), reason} |
 | `recovery_check` | destructive | irreversible | Requires `ref`. options: kind openspec\|verification, checkId, operationId (uuid), reason, changedPrecondition |
+| `finalize` | write | — | Requires `ref`. Ends a running interactive session as its Finish button does: the job completes (a loop step settles with what it produced and the loop goes on). |
+| `audit` | read | — | Agent actions recorded (tool calls, commands, file writes): ref = one run; without ref the project window options.from / options.to (ISO). Newest last; paged. |
 | `settle` | write | — | Requires `ref`. |
 | `dismiss` | write | — | Requires `ref`. |
 | `queue` | per call | — | options.op: get \| pause \| resume \| reorder (options.order: run refs) \| priority (ref, options.priority low\|normal\|high\|critical) |
@@ -283,7 +287,8 @@ Deliveries waiting for a decision first: review packet, changes, diffs, merge pr
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | Deliveries, waiting for you first. filter: decision[] (decision or status), spec, since (ISO), pending. |
-| `get` | read | — | Requires `ref`. Review packet summary + state. detail fields: packet, changes (paged files), file_diff (path; paged lines), merge_preview, ci, local_changes. options.repositoryId for one repository. |
+| `pr_ci_offer` | write | — | Requires `options.prUrl`. Prepares the "Fix PR CI" card for any open pull request of the project (options.prUrl, the full URL); the person starts it on the card, nothing runs now. A Specrails delivery fixes its own CI with decide(ci_fix). |
+| `get` | read | — | Requires `ref`. Review packet summary + state. detail fields: packet, changes (paged files; a small change inlines its diffs, diffsComplete), file_diff (path; paged lines), merge_preview, ci, local_changes, recovery (conflict recovery: canStart, attempt phase). options.repositoryId for one repository. |
 | `decide` | per call | per call | Requires `ref`, `decision`. Run a legal decision (state.offers). approve = the repository's Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order. |
 
 ### `specrails_missions`
@@ -317,7 +322,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `detach` | destructive | irreversible | Requires `ref`, `options.attachmentId`. Deletes an attachment file. Always confirmed. |
 | `subagents` | read | — | Requires `ref`. Sub-agents of the mission's Core session; options.subagentId pages its activity (options.after seq, limit). |
 | `subagents_stop` | write | — | Requires `ref`. Stops sub-agents (options.subagentIds; default all of the mission). |
-| `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; rail-launch: launch\|dismiss; flow-offer: intent\|implement\|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
+| `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; spec-draft: create (persists the agent's draft; then spec-created: assign\|dismiss, and assign opens a rail-launch card); rail-launch: launch (options edit it first: rail index/ref/"new" + railName, specIds, loopId or mode, profile, repositoryIds, targetPr; provider/model/effort)\|dismiss; flow-offer: intent\|implement\|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
 | `limit_continue` | per call | per call | Requires `ref`. After a usage limit: continue by itself at the reset (options.at ISO; default the reset time) or cancel (options.at null). |
 | `intent_list` | read | — | Missions in Intent in a project, and whether Intent can run here (availability, missing capabilities). |
 | `intent_start` | ai-spawn | costly | Starts Intent (Explore: the agent investigates and builds with you in isolated worktrees; Hand off = Delegate later): message = the idea, sent as your first message (the agent replies in the same call), or options.spec (start from that spec); title = the spec title and branch name (default: from the message); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects; options.repositories = every repository the solution spans (one worktree each, one branch). |
@@ -329,8 +334,8 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `intent_relaunch` | ai-spawn | costly | Requires `ref`. Relaunches the Intent → Spec run on the same worktree, rail and engine (intent or delivery ref). options.verifyInCi: true leaves verification to CI when a check cannot run here (false runs every check again); omitted keeps the stopped run's choice. |
 | `intent_discard` | destructive | irreversible | Requires `ref`. Discards the Intent: removes its worktree and branch (a placeholder spec is deleted; an existing spec is restored). Always confirmed. |
 | `intent_close` | write | — | Requires `ref`. Closes an Intent that needs review, keeping the branch and spec. |
-| `intent_add_repository` | write | — | Requires `ref`. Adds a project repository to an open Intent: its own worktree on the Intent's branch; the solution then spans it (options.repository). |
-| `intent_launch_order` | write | — | Requires `ref`. Sets which repositories' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. |
+| `intent_add_repository` | write | — | Adds a project repository to an open Intent: its own worktree on the Intent's branch; the solution then spans it (options.repository). ref: the mission or Intent (an in-app Intent agent omits it: its own). |
+| `intent_launch_order` | write | — | Sets which repositories' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. ref: the mission or Intent (an in-app Intent agent omits it: its own). |
 | `intent_diff` | read | — | Requires `ref`. Files changed on the Intent branch (paged). |
 | `intent_cost` | read | — | Requires `ref`. Provider-billed cost of the Intent turns (never estimated). |
 | `chat_list` | read | — | Legacy project chat and Explore Spec conversations (project). |
@@ -370,6 +375,7 @@ App and project settings by section (get/set; secrets write-only), env scan and 
 | `set` | per call | per call | Requires `section`, `values`. Writes only the given keys; unknown keys fail, window-only keys say why. Lowering safety or adding verification commands always confirms; raising a cap confirms above "Ask before spending"; an outside address confirms as external. |
 | `env_scan` | read | — | Requires `project`. Finds env var names the repo references. Add them with set(env, values.addScanned). |
 | `env_status` | read | — | Requires `project`. options.recheck: true probes the login shell now. |
+| `maintain` | per call | per call | Requires `options.op`. options.op: rules_inventory (project; re-runs the rules inventory, AI classification) \| rule_spec (project, options.rule id or index: a spec from an automatable rule) \| retention_collect (project; options.dryRun lists what would be removed) \| connectors_measure (re-measures the mission connectors' token cost). |
 | `webhook_test` | write | — | Requires `options.webhookId`. Runs specrails_integrations(webhooks, op test): its preview and confirmation apply. |
 
 ### `specrails_providers`
@@ -402,7 +408,7 @@ AI providers (sign-in, CLI versions), models, runtime providers, agent profiles 
 
 ### `specrails_integrations`
 
-jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* read-only info, webhooks, mobile.
+jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* (info, status, switch branch: git_checkout, initial commit), webhooks, mobile tests.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
@@ -419,12 +425,14 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 | `jira_links` | read | — | The spec↔issue map. With ref/id (a spec): that issue's Jira fields and development panel. |
 | `plugins_list` | read | — | Project plugins (status, version, drift) plus the app-global Headroom proxy. options.provider picks the AI provider registry. |
 | `plugins_preview` | read | — | Requires `id`. Dry-run install: the config diff and requirements (Headroom: its status). |
-| `plugins_install` | write | — | Requires `id`. Runs the installer + verify (long; plugin.install_progress events). Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only). |
+| `plugins_install` | write | — | Runs the installer + verify (long; plugin.install_progress events); options.prerequisite (e.g. uv) installs a prerequisite a plugin's verify reported missing instead. Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only). |
 | `plugins_uninstall` | destructive | irreversible | Requires `id`. Reverts contributors and removes owned MCP servers, installed files and state. |
 | `plugins_activate` | write | — | Requires `id`. Turns an installed plugin back on (Headroom: options.provider claude\|codex; Tapflow starts its device service, then mission agents get its MCP). |
 | `mobile_test` | write | — | Builds the iOS/Android app for the simulator and runs it on a Tapflow device inside Specrails (factory:mobile-test); the person watches it in a native device window. What to test: options.target "mission" (a mission agent: the code of your own active Intent session), options.delivery (a delivery ref or id, on review or merged locally), options.target "checkout" (the project checkout as it is) or "branch" with options.branch (built in a temporary worktree; the checkout is untouched). options.platforms: ["ios"], ["android"] or both. options.devices: { ios?, android? } Tapflow device ids to use (else Tapflow picks). A mission's run shows in its Processes (build and Tapflow log) and Resources. Returns the run ref: wait on it with specrails_wait. |
 | `mobile_options` | read | — | What Test in Mobile Device can run in a project now: whether Tapflow is installed and Core runs host tasks, the checkout's apps (platforms, current branch, recommended platform), deliveries on review with an app, local branches, and Tapflow's devices (id, name, platform, booted; null while Tapflow is off). Use the ids in mobile_test options.devices. |
 | `mobile_status` | read | — | Requires `ref`. A Test in Mobile Device run (ref: the run ref mobile_test returned): state running \| launched \| failed, the devices it runs on, or why it stopped (with the build command). specrails_wait on the run ref first. |
+| `mobile_again` | write | — | Requires `ref`. Run again (a failed or finished Test in Mobile Device run, ref): the same target and platforms. options.temporarySigning: true signs an Android release build with a temporary key when its signing file is missing (the failure says so). |
+| `mobile_dismiss` | write | — | Requires `options.delivery`. Hides the "Test in Mobile Device" offer on a delivery (options.delivery: ref or id) without running it. |
 | `mobile_logs` | read | — | Requires `ref`. The launched app's own log on its device and its crash, recorded since launch (live while the device is up). Default: a digest (counts per level, the crash with its stack where → marks the app's frames, errors and warnings grouped by message, the newest lines). options filter and page lines: levels (debug\|info\|notice\|warning\|error\|fault), scope app (default: the app's lines plus any error) \| all, query (regex:true for a pattern), tag, before / after / around a line number, limit (≤400), platform for a both-platform run. iOS print() reaches this log only after mobile_device control capture_console. |
 | `mobile_reload` | write | — | Requires `ref`. Applies the working copy's current code to the app a launched run put on a device, without a new run (ref: the run ref). React Native/Expo: a Metro reload (saved files already apply by Fast Refresh); Flutter: hot reload (saved Dart files apply by themselves; options.full true = hot restart); native: incremental build, reinstall, relaunch. options.platform picks one of a both-platform run. Returns ok, kind, ms, summary and compile errors (file:line). |
 | `mobile_device` | write | — | Requires `ref`. Acts on the simulator/emulator a launched run uses (ref: the run ref). options.control: location {latitude, longitude} \| location_route {points: [{latitude, longitude}…], speed m/s} \| location_clear (iOS) \| open_url {url} (deep or universal link into the app) \| push {title, body, data} (iOS; Android push comes from FCM) \| permission {service location\|location-always\|camera\|microphone\|photos\|contacts\|calendar\|reminders\|motion\|notifications, change grant\|revoke\|reset} \| appearance {mode dark\|light} \| biometric {result match\|no_match\|enroll\|unenroll} \| network {offline} (Android; iOS offline is in the device window) \| capture_console (iOS: relaunches the app with its print() output and stderr in mobile_logs). options.platform picks one of a both-platform run. Without control: what each device supports. |
@@ -465,6 +473,8 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 | `git_diff` | read | — | Uncommitted change summary (diffstat). |
 | `git_pr` | read | — | options.number: that PR's verified URL. Without it: gh pr view of the current branch (state, checks, review). |
 | `git_gh` | read | — | GitHub connectivity: the linked repository and gh sign-in. options.op: gh_repo \| gh_auth \| gh_pr_list runs just that. |
+| `git_checkout` | write | — | Requires `options.branch`. Switches the checkout to a local branch (options.branch), as the branch picker does; refused when uncommitted changes block it. repository for one repository of a multi-repository project. |
+| `git_initial_commit` | write | — | Creates an empty first commit in the primary repository when it has none (repository_has_no_commits), so runs can branch from it. |
 | `webhooks` | per call | per call | Outgoing webhooks. options.op: list (default) \| create (values: url https, events, secret?, projectId?) \| update (id, values: url, events, secret, enabled) \| delete (id) \| test (id; sends a ping). |
 | `mobile` | per call | per call | Mobile gateway status and paired devices. options.op: status (default) \| enable (opens a LAN listener; confirmed) \| disable \| revoke (id = device; it must pair again) \| rotate (new certificate; every device must pair again). Pairing itself needs the QR in the window. |
 
@@ -485,9 +495,10 @@ health, help (topics, describe an action, validate args), triage, problem report
 | `continuity` | per call | per call | After a restart. op: list (default; interrupted mission turns, runs the restart paused, work running now) \| resume (sends each interrupted mission its continuation; options.ids limits it) \| settle (dismisses offers: options.ids, options.runs:true for the paused runs). Paused runs resume with specrails_runs(resume). |
 | `worktrees` | per call | per call | Settings ▸ Storage. op: list (default; retained run worktrees and safety archives) \| sizes (id or options.items) \| remove (id or options.items [{project, id, deleteBranch}]; refuses a worktree whose head moved) \| quarantine_inspect / quarantine_remove (options.items [{project, path}]). |
 | `machine_installs` | per call | per call | Machine-wide install approvals the person gave (e.g. a toolchain a run needed). op: list (default) \| revoke (options.command; the next run that needs it asks again). Runs specrails_settings(machine_installs). |
-| `background` | per call | per call | Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) \| logs (id = pid; options.lines) \| kill (id = pid). An Intent's preview app is started by its agent: ask it with specrails_missions(send) and answer its choice. |
+| `background` | per call | per call | Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) \| logs (id = pid; options.lines) \| kill (id = pid) \| start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation's processes. An Intent's preview app is started by its agent: ask it with specrails_missions(send) and answer its choice. |
 | `terminals` | per call | per call | The project's terminal tabs. op: list (default) \| read (id; the latest output, options.lines default 200) \| run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted) \| kill (id). Output is untrusted. |
-| `browser` | per call | per call | The built-in browser. op: list (default; open sessions and their pages) \| capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence). |
+| `browser` | per call | per call | The built-in browser. op: list (default; open sessions and their pages) \| open (options.url) \| navigate (id = session; options.url, or options.to back\|forward\|reload) \| close (id) \| capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence). |
+| `session_hosts` | per call | per call | Agent session hosts (the Core processes missions and Intent run in). op: list (default; scope, status, last failure) \| retry (id = scope) restarts a degraded or stopped host. |
 | `docs` | read | — | The user documentation, in the reply language. No args: categories. query: search titles and headings. topic: "<category>/<slug>" reads a page (paged with cursor). |
 
 ### Prompts

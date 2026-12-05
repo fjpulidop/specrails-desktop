@@ -14,7 +14,9 @@ import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { apiCall } from '../../tools/types'
 import { supportTools } from '../../tools/support'
+import { backgroundTool, flowBackgroundException } from '../../tools/background'
 import { GUIDE_TOPICS, findGuideTopic } from '../guide'
+import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } from '../../guide'
 import { buildZip } from '../../../util/zip'
 import { getTerminalManager } from '../../../modules/terminals/runtime/terminal-manager'
 import type { ProjectRow } from '../../../desktop-db'
@@ -42,11 +44,12 @@ const op = (args: Record<string, unknown>) => typeof args.op === 'string' ? args
 const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmClass | null }>> = {
   updates: { apply: { tier: 'destructive', confirm: 'irreversible' }, check: { tier: 'write', confirm: null } },
   worktrees: { remove: { tier: 'destructive', confirm: 'irreversible' }, quarantine_remove: { tier: 'destructive', confirm: 'irreversible' } },
-  background: { kill: { tier: 'destructive', confirm: 'irreversible' } },
+  background: { start: { tier: 'destructive', confirm: 'risky' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   continuity: { settle: { tier: 'write', confirm: null }, resume: { tier: 'ai-spawn', confirm: 'costly' } },
   terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   machine_installs: { revoke: { tier: 'write', confirm: null } },
-  browser: { capture: { tier: 'write', confirm: null } },
+  session_hosts: { retry: { tier: 'write', confirm: null } },
+  browser: { capture: { tier: 'write', confirm: null }, open: { tier: 'write', confirm: null }, navigate: { tier: 'write', confirm: null }, close: { tier: 'write', confirm: null } },
 }
 /** Every op an action accepts (the first one is its default). */
 const OPS: Record<string, readonly string[]> = {
@@ -54,9 +57,10 @@ const OPS: Record<string, readonly string[]> = {
   continuity: ['list', 'resume', 'settle'],
   worktrees: ['list', 'sizes', 'remove', 'quarantine_inspect', 'quarantine_remove'],
   machine_installs: ['list', 'revoke'],
-  background: ['list', 'logs', 'kill'],
+  background: ['list', 'logs', 'kill', 'start'],
   terminals: ['list', 'read', 'run', 'kill'],
-  browser: ['list', 'capture'],
+  browser: ['list', 'capture', 'open', 'navigate', 'close'],
+  session_hosts: ['list', 'retry'],
 }
 const byOp = (action: string) => ({
   tier: (args: Record<string, unknown>) => MUTATING[action]?.[op(args)]?.tier ?? 'read',
@@ -119,6 +123,11 @@ function fieldDocs(tool: V2ToolDef): Array<{ name: string; description: string |
 function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): Row {
   const found = findAction(ctx, target)
   const tools = catalogTools(ctx)
+  // Words instead of a tool.action ("checkout branch"): answer with what they match rather than refuse.
+  if (!found && /\s/.test(target.trim())) {
+    const matches = searchHelp(ctx, target)
+    if (matches.length) return { query: target, matches: matches.slice(0, 8) }
+  }
   if (!found) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_tool', { target, tools: tools.map((tool) => tool.name).join(', ') }))
   const { tool, action } = found
   if (!action) {
@@ -168,7 +177,7 @@ function searchHelp(ctx: V2CallContext, query: string): Array<Row> {
       if (s) hits.push({ kind: 'action', describe: `${tool.name}.${action}`, doc: spec.doc ?? null, score: s })
     }
   }
-  for (const topic of GUIDE_TOPICS) {
+  for (const topic of sessionTopics(ctx)) {
     const s = score(`${topic.id} ${topic.title} ${topic.when}`)
     if (s) hits.push({ kind: 'topic', topic: topic.id, title: topic.title, when: topic.when, score: s + 0.5 })
   }
@@ -264,6 +273,16 @@ function quarantineChoices(ctx: V2CallContext, args: Row): QuarantineChoice[] {
   return raw.map((item) => ({ projectId: ctx.v2.project({ project: item.project ?? args.project }).id, path: String(item.path ?? '') }))
 }
 
+// ── Guide ───────────────────────────────────────────────────────────────────
+
+/**
+ * The guide a session reads: an in-app agent gets the operator manual (cards,
+ * Intent framing, rail launch protocol…; server/mcp/guide.ts), falling back to
+ * a v2 topic it does not cover; an external client gets the v2 guide (./guide.ts).
+ */
+const sessionTopics = (ctx: V2CallContext) => ctx.firstPartyAgent ? OPERATOR_TOPICS : GUIDE_TOPICS
+const findSessionTopic = (ctx: V2CallContext, id: string) => ctx.firstPartyAgent ? findOperatorTopic(id) ?? findGuideTopic(id) : findGuideTopic(id)
+
 // ── Background processes ────────────────────────────────────────────────────
 
 async function processRow(ctx: V2CallContext, base: string, pid: number): Promise<Row> {
@@ -272,6 +291,23 @@ async function processRow(ctx: V2CallContext, base: string, pid: number): Promis
   if (!found) throw new V2ToolError('not_found', ctx.v2.t('system.error.process_not_found', { pid }))
   return found
 }
+/**
+ * An in-app agent's own processes: the v1 handler is the one implementation of
+ * start, and of list/logs/kill scoped to the calling conversation (and its
+ * active Intent's worktree). v2 op/options → v1 arguments.
+ */
+function ownBackgroundArgs(ctx: V2CallContext, sub: string, args: Row): Row {
+  const options = optionsOf(args)
+  const pid = num(options.pid) ?? (args.id !== undefined ? Number(args.id) : undefined)
+  const projectId = ctx.requestProjectId ?? ctx.v2.project(args).id
+  switch (sub) {
+    case 'start': return { action: 'start', projectId, command: options.command, confirmed: options.confirmed === true, ...(str(options.repositoryId) ? { repositoryId: options.repositoryId } : {}), ...(str(options.cwd) ? { cwd: options.cwd } : {}), ...(options.allowWhileBusy === true ? { allowWhileBusy: true } : {}) }
+    case 'logs': return { action: 'logs', projectId, pid, ...(str(options.processId) ? { processId: options.processId } : {}), limit: Math.min(num(options.lines) ?? 100, 200) }
+    case 'kill': return { action: 'kill', projectId, pid, ...(str(options.processId) ? { processId: options.processId } : {}) }
+    default: return { action: 'list', projectId, includeFinished: options.includeFinished !== false, ...(num(args.limit) ? { limit: num(args.limit) } : {}) }
+  }
+}
+
 const pidOf = (args: Row): number => {
   const pid = num(optionsOf(args).pid) ?? Number(args.id)
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new V2ToolError('invalid_input', 'Pass the process pid as id (or options.pid).')
@@ -327,7 +363,14 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
   if (offers) issues.push(t('system.issue.resume_offers', { count: offers }))
   const runs = asArray(continuity.runs).length
   if (runs) issues.push(t('system.issue.interrupted_runs', { count: runs }))
+  const down = downHosts(facts)
+  if (down.length) issues.push(t('system.issue.session_hosts', { scopes: down.join(', ') }))
   return issues
+}
+
+/** Agent session hosts that stopped or degraded (Core sessions for missions and Intent cannot start there). */
+function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): string[] {
+  return asArray(asRecord(facts.hosts?.data).hosts).map(asRecord).filter((host) => host.status === 'degraded' || host.status === 'stopped').map((host) => String(host.scope))
 }
 
 /** WP11. Health, help, diagnostics, updates, continuity, housekeeping, background processes, terminals, browser and docs. */
@@ -348,12 +391,13 @@ export const systemTool = defineTool({
       tier: 'read',
       doc: 'One-call health: versions, unexplained restarts, event-loop stalls, pending updates, interrupted work and running work. view:detail adds every probe.',
       handler: async (ctx) => {
-        const [meta, crashes, stalls, core, desktop, continuity, active] = await Promise.all([
+        const [meta, crashes, stalls, core, desktop, continuity, active, hosts] = await Promise.all([
           probe(() => apiCall(ctx, 'GET', '/meta')), probe(() => apiCall(ctx, 'GET', '/diagnostics/crashes')), probe(() => apiCall(ctx, 'GET', '/diagnostics/stalls')),
           probe(() => apiCall(ctx, 'GET', '/core-update/status')), probe(() => apiCall(ctx, 'GET', '/desktop-updates/status')),
           probe(() => apiCall(ctx, 'GET', '/continuity/resume-offers')), probe(() => apiCall(ctx, 'GET', '/continuity/active-work')),
+          probe(() => apiCall(ctx, 'GET', '/agent/session-hosts')),
         ])
-        const facts = { meta, crashes, stalls, core, desktop, continuity, active }
+        const facts = { meta, crashes, stalls, core, desktop, continuity, active, hosts }
         const issues = healthIssues(ctx, facts)
         const m = asRecord(meta.ok ? meta.data : {})
         const version = String(m.appVersion ?? '?')
@@ -366,6 +410,7 @@ export const systemTool = defineTool({
         const next = issues.length ? [
           ...(asArray(asRecord(crashes.ok ? crashes.data : {}).notices).length ? [{ tool: 'specrails_system', args: { action: 'crashes' }, why: 'What restarted.' }] : []),
           ...(asArray(asRecord(continuity.ok ? continuity.data : {}).offers).length ? [{ tool: 'specrails_system', args: { action: 'continuity' }, why: 'Interrupted turns to resume.' }] : []),
+          ...(downHosts(facts).length ? [{ tool: 'specrails_system', args: { action: 'session_hosts', op: 'retry', id: downHosts(facts)[0] }, why: 'Restart the agent session host.' }] : []),
           ...(asRecord(core.ok ? core.data : {}).updateAvailable === true || asRecord(desktop.ok ? desktop.data : {}).available === true ? [{ tool: 'specrails_system', args: { action: 'updates' }, why: 'Updates waiting.' }] : []),
         ] : []
         if (next.length) data.next = next
@@ -388,8 +433,8 @@ export const systemTool = defineTool({
           return result(checked, { summary: checked.valid ? ctx.v2.t('system.summary.help_validate_ok', { label }) : ctx.v2.t('system.summary.help_validate_bad', { label, problems: asArray(checked.problems).join('; ') }) })
         }
         if (str(args.topic)) {
-          const topic = findGuideTopic(String(args.topic))
-          if (!topic) throw new V2ToolError('not_found', `No guide topic "${String(args.topic)}". Topics: ${GUIDE_TOPICS.map((entry) => entry.id).join(', ')}.`)
+          const topic = findSessionTopic(ctx, String(args.topic))
+          if (!topic) throw new V2ToolError('not_found', `No guide topic "${String(args.topic)}". Topics: ${sessionTopics(ctx).map((entry) => entry.id).join(', ')}.`)
           const paged = pageText(topic.body(), args.cursor, `topic:${topic.id}`)
           return result({ topic: topic.id, title: topic.title, text: paged.text }, { summary: ctx.v2.t('system.summary.help_topic', { topic: topic.id, more: paged.page?.truncated ? ' (more: cursor)' : '' }), ...(paged.page ? { page: paged.page } : {}) })
         }
@@ -398,8 +443,9 @@ export const systemTool = defineTool({
           return result({ items: hits }, { summary: ctx.v2.t('system.summary.help_search', { count: hits.length, query: neutralize(String(args.query)) }) })
         }
         const tools = catalogTools(ctx).map((tool) => ({ tool: tool.name, actions: Object.keys(tool.actions).length }))
-        return result({ tools, topics: GUIDE_TOPICS.map((topic) => ({ topic: topic.id, when: topic.when })), how: 'options.describe:"<tool>.<action>" for arguments; topic:"<id>" for a guide topic.' }, {
-          summary: ctx.v2.t('system.summary.help_index', { tools: tools.length, topics: GUIDE_TOPICS.length }),
+        const topics = sessionTopics(ctx)
+        return result({ tools, topics: topics.map((topic) => ({ topic: topic.id, when: topic.when })), how: 'options.describe:"<tool>.<action>" for arguments; topic:"<id>" for a guide topic.' }, {
+          summary: ctx.v2.t('system.summary.help_index', { tools: tools.length, topics: topics.length }),
         })
       },
     },
@@ -613,9 +659,16 @@ export const systemTool = defineTool({
     },
     background: {
       ...byOp('background'),
-      doc: 'Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) | logs (id = pid; options.lines) | kill (id = pid). An Intent\'s preview app is started by its agent: ask it with specrails_missions(send) and answer its choice.',
+      doc: 'Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) | logs (id = pid; options.lines) | kill (id = pid) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation\'s processes. An Intent\'s preview app is started by its agent: ask it with specrails_missions(send) and answer its choice.',
+      // Inside its own active Intent a mission agent may start (confirmed) and stop that Intent's processes below Autonomous.
+      tierException: (ctx, args) => {
+        const sub = typeof args.op === 'string' ? args.op : 'list'
+        if (sub !== 'start' && sub !== 'kill') return false
+        try { return flowBackgroundException(ctx, ownBackgroundArgs(ctx, sub, args)) } catch { return false }
+      },
       maxTokens: 4000,
       preview: async (ctx, args) => {
+        if (opFor(ctx, 'background', args) === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission.')
         const { base } = projectBase(ctx, args)
         const pid = pidOf(args)
         const process = await processRow(ctx, base, pid)
@@ -623,6 +676,18 @@ export const systemTool = defineTool({
       },
       handler: async (ctx, args) => {
         const sub = opFor(ctx, 'background', args)
+        if (ctx.firstPartyAgent) {
+          const out = asRecord(await backgroundTool().handler(ctx, ownBackgroundArgs(ctx, sub, args)))
+          const { hint, ...data } = out
+          const process = asRecord(data.process)
+          const summary = sub === 'list'
+            ? ctx.v2.t('system.summary.background', { running: asArray(data.processes).map(asRecord).filter((p) => p.status === 'running').length, count: num(data.total) ?? asArray(data.processes).length })
+            : sub === 'logs' ? ctx.v2.t('system.summary.background_logs', { lines: asArray(data.lines).length, pid: String(data.pid ?? process.pid ?? ''), status: String(process.status ?? '') })
+            : sub === 'kill' ? ctx.v2.t('system.summary.background_kill', { pid: String(data.pid ?? ''), status: String(data.status ?? process.status ?? '') })
+            : ctx.v2.t('system.summary.background_start', { pid: String(process.pid ?? ''), command: neutralize(String(process.command ?? '')).slice(0, 120) })
+          return result(data, { summary: typeof hint === 'string' ? `${summary} ${hint}` : summary, ...(sub === 'logs' ? { untrusted: untrusted('/data/lines') } : {}) })
+        }
+        if (sub === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission; ask the mission\'s agent with specrails_missions(send).')
         const { base } = projectBase(ctx, args)
         if (sub === 'logs' || sub === 'kill') {
           const pid = pidOf(args)
@@ -694,10 +759,27 @@ export const systemTool = defineTool({
     },
     browser: {
       ...byOp('browser'),
-      doc: 'The built-in browser. op: list (default; open sessions and their pages) | capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence).',
+      doc: 'The built-in browser. op: list (default; open sessions and their pages) | open (options.url) | navigate (id = session; options.url, or options.to back|forward|reload) | close (id) | capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence).',
       handler: async (ctx, args) => {
         const sub = opFor(ctx, 'browser', args)
         const { base } = projectBase(ctx, args)
+        const options = optionsOf(args)
+        if (sub === 'open') {
+          const opened = asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/browser/sessions`, str(options.url) ? { initialUrl: str(options.url) } : {})).session)
+          return result({ session: opened.id, url: opened.url ?? null }, { summary: ctx.v2.t('system.summary.browser_open', { id: String(opened.id), url: neutralize(String(opened.url ?? str(options.url) ?? 'about:blank')) }), untrusted: untrusted('/data/url') })
+        }
+        if (sub === 'navigate' || sub === 'close') {
+          const id = str(args.id)
+          if (!id) throw new V2ToolError('invalid_input', `browser op ${sub} needs id (the session; op list shows them).`)
+          if (sub === 'close') {
+            await apiCall(ctx, 'DELETE', `${base}/browser/sessions/${enc(id)}`)
+            return result({ session: id, closed: true }, { summary: ctx.v2.t('system.summary.browser_close', { id }) })
+          }
+          const to = str(options.to) ?? 'goto'
+          const moved = asRecord(await apiCall(ctx, 'POST', `${base}/browser/sessions/${enc(id)}/navigate`, to === 'goto' ? { action: 'goto', url: str(options.url) ?? '' } : { action: to }))
+          const page = asRecord(moved.session ?? moved)
+          return result({ session: id, url: page.url ?? null, title: page.title ?? null }, { summary: ctx.v2.t('system.summary.browser_navigate', { id, url: neutralize(String(page.url ?? options.url ?? to)) }), untrusted: untrusted('/data/url', '/data/title') })
+        }
         const out = asRecord(await apiCall(ctx, 'GET', `${base}/browser/sessions`))
         const sessions = asArray(out.sessions).map(asRecord)
         if (sub === 'capture') {
@@ -716,6 +798,22 @@ export const systemTool = defineTool({
         }
         const items = sessions.map((s) => ({ id: s.id, url: s.url, title: s.title, viewport: `${String(s.viewportWidth)}x${String(s.viewportHeight)}` }))
         return result({ items, lastUrl: out.lastUrl ?? null }, { summary: ctx.v2.t('system.summary.browser', { count: items.length }), untrusted: untrusted('/data/items/*/title', '/data/items/*/url') })
+      },
+    },
+    session_hosts: {
+      ...byOp('session_hosts'),
+      doc: 'Agent session hosts (the Core processes missions and Intent run in). op: list (default; scope, status, last failure) | retry (id = scope) restarts a degraded or stopped host.',
+      handler: async (ctx, args) => {
+        const sub = opFor(ctx, 'session_hosts', args)
+        if (sub === 'retry') {
+          const scope = str(args.id)
+          if (!scope) throw new V2ToolError('invalid_input', 'session_hosts op retry needs id (the host scope; op list shows them).')
+          const out = asRecord(await apiCall(ctx, 'POST', `/agent/session-hosts/${enc(scope)}/retry`))
+          const host = asRecord(out.host)
+          return result({ host }, { summary: ctx.v2.t('system.summary.session_host_retry', { scope, status: String(host.status ?? '?') }), untrusted: untrusted('/data/host/detail') })
+        }
+        const hosts = asArray(asRecord(await apiCall(ctx, 'GET', '/agent/session-hosts')).hosts).map(asRecord)
+        return result({ items: hosts }, { summary: ctx.v2.t('system.summary.session_hosts', { count: hosts.length, down: hosts.filter((h) => h.status === 'degraded' || h.status === 'stopped').length }), untrusted: untrusted('/data/items/*/detail') })
       },
     },
     docs: {

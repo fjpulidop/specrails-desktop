@@ -99,6 +99,14 @@ Si quelque chose semble anormal :
 - Les fichiers ignorés ne sont jamais mis dans le stash : si l'un d'eux entre en collision avec la livraison, Specrails vous demande de le déplacer d'abord.
 - Si l'application s'arrête entre la mise de côté et la restauration, elle restaure vos modifications à la prochaine ouverture du projet (uniquement si la même branche est extraite).
 
+## Travailler avec une branche d’intégration {#integration-branch}
+
+Chaque dépôt peut avoir une branche d’intégration, par exemple `staging` (**Paramètres du projet → Général → Dépôts et dossiers**). Les nouveaux rails et missions en partent, et **Intégrer en local** fusionne dedans.
+
+- **Le nouveau travail part de la version la plus récente.** Specrails fait d’abord un `fetch` de `origin`. Si votre branche locale contient des commits intégrés que `origin` n’a pas encore, le nouveau travail part de votre branche locale : il inclut ce que vous avez intégré sans l’avoir poussé. Si chaque côté a des commits que l’autre n’a pas, il part de votre branche locale et consigne un avertissement : faites un `pull` pour inclure les autres.
+- **Pousser après l’intégration locale** (dans les paramètres du dépôt) fait aussi pousser la branche d’intégration vers `origin` par **Intégrer en local**, pour que les autres personnes et les autres ordinateurs en partent aussi. Le push n’est jamais forcé : si `origin` a avancé, l’intégration reste sur cet ordinateur, et la notification et la carte indiquent l’échec du push avec la commande pour le terminer. Désactivé par défaut. Depuis un agent : `specrails_projects` `repository_update` avec `options.pushAfterLocalMerge`.
+- **Se remettre à jour après une release.** Avec cette option, **Intégrer en local** avance d’abord votre branche d’intégration locale quand `origin` a avancé et que votre branche est seulement en retard (par exemple après qu’une release a ramené `main` dans `staging`) : l’intégration en part et le push passe. Jamais de fusion ni de force : une branche avec ses propres commits non poussés, ou des modifications non commitées que l’avance écraserait, restent telles quelles et le push le signale.
+
 ## Prévision de durée et de coût {#launch-forecast}
 
 Avant d’appuyer sur Lancer, un rail peut afficher la durée habituelle des exécutions de ce type et, quand c’est pertinent, leur coût habituel, par exemple *En général 6–9 min · 2–4 $ pour ce type d’exécution*.

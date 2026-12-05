@@ -36,6 +36,7 @@
   "summary.background": "{{running}} 个后台进程正在运行（列出 {{count}} 个）。",
   "summary.background_logs": "{{pid}} 的 {{lines}} 行日志（{{status}}）。",
   "summary.background_kill": "已请求停止 {{pid}}（{{status}}）。",
+  "summary.background_start": "已启动 {{pid}}：{{command}}。",
   "summary.terminals": "{{count}} 个终端。",
   "summary.terminal_read": "终端 {{name}} 的 {{lines}} 行。",
   "summary.terminal_run": "已将命令发送到终端 {{name}}。使用 op: read 读取。",
@@ -65,5 +66,11 @@
   "error.no_update": "未知有更新的 {{target}} 版本；请先运行 op: check。",
   "error.update_target": "请传入 options.target：core 或 desktop。",
   "error.nothing_selected": "请传入 id 或 options.items 以选择要移除的内容。",
-  "error.process_not_found": "此项目中没有后台进程 {{pid}}。"
+  "error.process_not_found": "此项目中没有后台进程 {{pid}}。",
+  "summary.browser_open": "浏览器会话 {{id}} 已在 {{url}} 打开。",
+  "summary.browser_close": "浏览器会话 {{id}} 已关闭。",
+  "summary.browser_navigate": "浏览器会话 {{id}} 位于 {{url}}。",
+  "issue.session_hosts": "智能体会话主机已停止:{{scopes}}",
+  "summary.session_host_retry": "会话主机 {{scope}}:{{status}}。",
+  "summary.session_hosts": "{{count}} 个智能体会话主机,{{down}} 个停止。"
 }

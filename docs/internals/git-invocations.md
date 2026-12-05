@@ -30,7 +30,7 @@ Every git spawn routes its env through it:
 | PR/remote exec (`createBoundedExec`) | `server/modules/delivery/runtime/pr-publisher.ts` |
 | Review packet Changes reader | `server/modules/delivery/runtime/delivery-changes.ts` |
 | Git bar and checkout | `server/project-git.ts` |
-| `specrails_git` diagnostics | `server/git-diagnostics.ts` |
+| MCP Git diagnostics (`specrails_integrations` `git_*`, v1 `specrails_git`) | `server/git-diagnostics.ts` |
 | Code explorer ignore probe | `server/modules/code/runtime/code-explorer-router.ts` |
 | Sync probes (repository identity, change-id probe, verification suggestions) | `project-repositories.ts`, `loops/runtime/loop-executors.ts`, `agent-runtime/runtime/agent-runtime-verification-suggestions.ts` |
 
@@ -39,7 +39,7 @@ Write paths (clone, blueprint init, push, commit) are unaffected by design.
 ## index.lock awareness — `git-index-lock.ts`
 
 - **Live lock.** A `status` through the `GitRunner`, the git bar and the
-  `specrails_git` status/diff diagnostics first waits up to 1 s (50 ms polls) for
+  MCP `git_status`/`git_diff` diagnostics first waits up to 1 s (50 ms polls) for
   an existing `index.lock` to go away, so it reads the settled index instead of
   a half-staged commit.
 - **Stale lock.** The same lock (inode + mtime) that survives the full wait is

@@ -93,6 +93,30 @@
       ]
     }
   },
+  "agent-instructions": {
+    "publicEntries": [
+      "adapters/file-store.ts",
+      "adapters/http.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/file-store.ts": [
+        "../../../util/specrails-home",
+        "fs",
+        "node:crypto",
+        "path"
+      ],
+      "adapters/http.ts": [
+        "../domain",
+        "./file-store",
+        "express"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./domain"
+      ]
+    }
+  },
   "agent-policy": {
     "publicEntries": [
       "domain/denial.ts",
@@ -1125,6 +1149,7 @@
   "delivery": {
     "publicEntries": [
       "adapters/decisions/metadata.ts",
+      "adapters/decisions/transitions.ts",
       "adapters/retained-worktrees-http.ts",
       "index.ts",
       "runtime/definition-fork.ts",
@@ -1140,6 +1165,7 @@
       "runtime/isolated-settlement-reconstruction.ts",
       "runtime/isolated-settlement-store.ts",
       "runtime/isolated-worktree.ts",
+      "runtime/merge-preview-git.ts",
       "runtime/merge-preview.ts",
       "runtime/multi-repo-execution-store.ts",
       "runtime/multi-repo-execution.ts",
@@ -1266,6 +1292,7 @@
         "./metadata",
         "./ownership",
         "./transitions",
+        "fs",
         "path"
       ],
       "adapters/decisions/metadata.ts": [
@@ -1398,6 +1425,7 @@
       ],
       "runtime/delivery-base-refresh.ts": [
         "../../../worktree-manager",
+        "../../../worktree-overlay",
         "./pr-naming",
         "node:fs",
         "node:path"
@@ -3559,6 +3587,8 @@
         "../../../util/win-spawn",
         "../../../workspace-resolution",
         "../../accounting/runtime/result-event",
+        "../../agent-instructions",
+        "../../agent-instructions/adapters/file-store",
         "../../agent-policy",
         "../../agents/runtime/agent-store",
         "../../audit",
@@ -3654,9 +3684,12 @@
       ],
       "runtime/agent-spec-framing.ts": [
         "../../../db",
+        "../../../desktop-db",
         "../../../providers/registry",
+        "../../../workspace-resolution",
         "../../agents/runtime/agent-store",
         "../../specs/domain/intent",
+        "../../specs/runtime/ticket-store",
         "./agent-fence-promotion"
       ],
       "runtime/agent-steering.ts": [

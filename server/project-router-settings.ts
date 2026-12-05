@@ -3,6 +3,9 @@
 import { createProjectSettingsService } from './modules/project-settings'
 import { createSqliteProjectSettingsRepository } from './modules/project-settings/adapters/sqlite'
 import { registerAgentEnvStatusHttp, registerEnvPassthroughStatusHttp, registerProjectSettingsHttp } from './modules/project-settings/adapters/http'
+import { registerAgentInstructionsHttp } from './modules/agent-instructions/adapters/http'
+import { createFileAgentInstructionsStore } from './modules/agent-instructions/adapters/file-store'
+import { getMissionAgentInstructions } from './desktop-db'
 import { ensureProjectEnvFresh, getProjectAgentEnvStatus, getProjectEnvStatus, refreshProjectEnv } from './project-env'
 import { listAdapters } from './providers/registry'
 import { providerEnvAllowlist } from './providers/runtime'
@@ -63,6 +66,18 @@ export function registerSettingsRoutes(deps: ProjectRoutesDeps): void {
       if (JSON.stringify(settings.worktreeEnvPassthrough) !== JSON.stringify(previous.worktreeEnvPassthrough)) void refreshProjectEnv(ctx(req).db)
     },
   )
+
+  // Per-project agent instructions: a file in the project's app data folder
+  // (~/.specrails/projects/<slug>/), never in a repository. When set they
+  // replace the app-wide instructions for this project's mission and Intent turns.
+  registerAgentInstructionsHttp(router, (req) => {
+    const context = ctx(req)
+    return {
+      store: createFileAgentInstructionsStore(context.project.slug),
+      readGlobal: () => getMissionAgentInstructions(registry.desktopDb),
+      onChanged: () => context.broadcast({ type: 'project.agent_instructions_changed', projectId: context.project.id, timestamp: new Date().toISOString() }),
+    }
+  })
 
   // Value-free resolution status of the configured env names (+ recheck).
   registerEnvPassthroughStatusHttp(router, {

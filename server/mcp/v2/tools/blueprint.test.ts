@@ -265,6 +265,16 @@ describe('chains: every reconcile offer runs as its exact call', () => {
     expect(retry.envelope.error).toMatchObject({ code: 'confirmation_required', preview: { cost: { runs: 3, forecastUsd: [0.6, 1.2] }, effect: expect.stringContaining('Retry the failed spec (#1)') } })
   })
 
+  it('drops "continue from the failed step" when the run\'s recovery probe says it cannot continue', async () => {
+    setChain(chainSnapshot({ plan: SCENARIOS.resume_failed_step(), pauseReason: 'chunk_failed' }))
+    route(/\/loop-runs\/r1\/recovery/, () => ({ body: { resumable: false } }))
+    const got = await call(client, T, { action: 'chain_get', ref: 'chain:shop-api/c1' })
+    const ids = (got.envelope.state.offers as Array<{ id: string }>).map((offer) => offer.id)
+    expect(ids).not.toContain('chain.resume_failed_step')
+    expect(ids).toContain('chain.retry_from_start')
+    expect(got.envelope.state.recommended).toBe('chain.retry_from_start')
+  })
+
   it('a confirmation goes stale when the chain moves', async () => {
     setChain(chainSnapshot({ plan: SCENARIOS.retry() }))
     const first = await call(client, T, { action: 'chain_cancel', ref: 'chain:shop-api/c1' })

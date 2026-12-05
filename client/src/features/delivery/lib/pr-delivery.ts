@@ -30,7 +30,7 @@ const STATUS_CODES: ReadonlySet<string> = new Set([
   'implementation_running', 'implementation_failed', 'run_stopped', 'ready_for_review', 'restart_pending',
   'partial_success', 'partial_delivery', 'existing_pr_updated', 'ci_green', 'ci_needs_attention', 'no_changes',
   'commit_failed', 'branch_verification_failed', 'push_failed',
-  'settlement_interrupted', 'recovery_unavailable', 'operation_interrupted', 'delivery_failed', 'pr_draft_ready', 'pr_ready',
+  'settlement_interrupted', 'recovery_unavailable', 'operation_interrupted', 'delivery_failed', 'local_integration_failed', 'pr_draft_ready', 'pr_ready',
   'pr_closed', 'merged', 'discarded', 'superseded', 'cleanup_incomplete',
   'review_changes_requested', 'returned_to_flow', 'local_changes_attention',
   // Conservative legacy aliases retained by old recovered rows.
@@ -40,6 +40,12 @@ const STATUS_CODES: ReadonlySet<string> = new Set([
 /** Stable machine statuses that have localized primary copy on both surfaces. */
 export function isKnownPrDeliveryStatusCode(code: string | null | undefined): code is string {
   return typeof code === 'string' && STATUS_CODES.has(code)
+}
+
+/** Older merge-local failures used the generic delivery_failed status. */
+export function isLocalIntegrationFailure(delivery: { statusCode?: string | null; statusDetail?: string | null }): boolean {
+  return delivery.statusCode === 'local_integration_failed'
+    || (delivery.statusCode === 'delivery_failed' && /^(?:(?:merging|advancing) '[^']+': |isolated assembly produced no verifiable HEAD$)/.test(delivery.statusDetail ?? ''))
 }
 
 const INTERRUPTED_OPERATION_DETAIL_FRAGMENT = 'previous delivery action was interrupted by restart'
@@ -337,6 +343,8 @@ export interface PrDeliveryPresentation {
   totalCount: number
   units: RailPrUnitOutcome[]
   cleanupWarnings: string[]
+  /** The warnings mean cleanup did not finish (false: the delivery landed and only reports notices, e.g. a failed push). */
+  cleanupIncomplete: boolean
   safetyArchives: string[]
   recoveryWorktreePaths: string[]
 }
@@ -385,7 +393,7 @@ export function derivePrDeliveryPresentation(input: PrDeliverySemanticInput): Pr
   const deliveryBlocked = !implementationFailed && !retryableFailure && (
     partialUndeliverable || input.deliveryOutcome === 'blocked' || [
       'commit_failed', 'branch_verification_failed', 'settlement_interrupted', 'recovery_unavailable',
-      'status_failed', 'ref_mismatch', 'delivery_failed',
+      'status_failed', 'ref_mismatch', 'delivery_failed', 'local_integration_failed',
     ].includes(input.statusCode ?? '')
   )
   // Card/ticket semantics follow the durable generation contract. Per-unit
@@ -453,6 +461,7 @@ export function derivePrDeliveryPresentation(input: PrDeliverySemanticInput): Pr
     totalCount: units.length > 0 ? units.length : input.ticketIds.length,
     units,
     cleanupWarnings: input.cleanupWarnings ?? [],
+    cleanupIncomplete: (input.cleanupWarnings?.length ?? 0) > 0 && !(input.decision === 'merged' && input.statusCode === 'merged'),
     safetyArchives: input.safetyArchives ?? [],
     recoveryWorktreePaths,
   }

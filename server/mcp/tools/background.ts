@@ -18,7 +18,7 @@ import { mobileFlows, mobileOfferEnv, mobileTestRunView, startMobileTest } from 
 
 const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give the user each as a clickable markdown link: local opens on this computer; network opens from a phone or another device on the same Wi-Fi/VPN. No network URL means the server only listens on this computer (it was started without its host/LAN flag).'
 
-const FLOW_APP_HINT = 'Started in the Intent worktree. Read specrails_background(logs) now for the listening URL or a startup failure, then give the user the appUrls as clickable links. The Intent bar shows Preview and Stop while it runs; Specrails stops it when the Intent is paused, discarded or handed off.'
+const FLOW_APP_HINT = 'Started in the Intent worktree. Read specrails_system(background, op:"logs", id:<pid>, options:{processId}) now for the listening URL or a startup failure, then give the user the appUrls as clickable links. The Intent bar shows Preview and Stop while it runs; Specrails stops it when the Intent is paused, discarded or handed off.'
 
 export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_test', 'mobile_tests', 'mobile_status', 'mobile_logs', 'mobile_reload', 'mobile_device', 'flows', 'flow_get', 'flow_save', 'flow_delete', 'flows_run'] as const
 
@@ -42,9 +42,9 @@ export const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
 
 const FLOWS_HINT = 'App flows live in the repository at .tapflow/flows/<name>.yaml (inside your Intent worktree during an Intent, so they go with its delivery; outside an Intent you may save or delete them only when flows says writable, a setting the person turns on). flow_save validates with Tapflow\'s own parser and writes it (same name = overwrite); its description becomes the comment at the top. Run them with flows_run after mobile_test put the app on a device; results come back in flows (lastResult) and the mission\'s Processes.'
 
-const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device); the mission shows its card and opens the device window for the person. Wait with specrails_watch({ kind: "loop_run", loopRunId }) until it settles, then read specrails_background(mobile_status, runId) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. Once it runs, read specrails_background(mobile_logs) for errors or a crash. The build and Tapflow\'s log are in the mission\'s Processes.'
+const MOBILE_HINT = 'Building and installing on the device (Test in Mobile Device); the mission shows its card and opens the device window for the person. Wait with specrails_wait(until, refs:[the run ref]) until it settles, then read specrails_integrations(mobile_status, ref) and tell the user the device it runs on (they open it from Specrails) or the reason it failed. Once it runs, read specrails_integrations(mobile_logs, ref) for errors or a crash. The build and Tapflow\'s log are in the mission\'s Processes.'
 
-const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (the mission shows their card). Read specrails_background(mobile_status, runId) until state is passed, failed or error; for failures, read the file:line each one names and fix the code (or the test, when the test is wrong), then run mobile_tests again. Report passed/failed per suite in one or two lines. Linter suites list issues as error or warning with the rule and file:line: fix the errors (they fail the suite) and the warnings your change introduced.'
+const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (the mission shows their card). Read specrails_integrations(mobile_tests_status, options.runId) until state is passed, failed or error; for failures, read the file:line each one names and fix the code (or the test, when the test is wrong), then run mobile_tests again. Report passed/failed per suite in one or two lines. Linter suites list issues as error or warning with the rule and file:line: fix the errors (they fail the suite) and the warnings your change introduced.'
 
 const RELOAD_HINT = 'Applied to the app already running on the device (no new run). React Native/Expo: Fast Refresh applies saved files by itself; Flutter: saved Dart files hot reload by themselves (filter {full: true} = hot restart, for state or initState changes); native apps: an incremental build, reinstall and relaunch. On errors, fix the file:line they name and reload again; then check the screen or the log (mobile_logs).'
 
@@ -53,7 +53,7 @@ const DEVICE_HINT = 'Done on the device the app runs on; it is a marker in the a
 const PERF_HINT = 'CPU is % of one core (above 100 = several cores); memory is the footprint (iOS) or PSS (Android) in bytes. A memoryGrowthPerMinute that stays positive over minutes of the same screen suggests a leak; spikes line up with what the app logged (mobile_logs).'
 const NETWORK_HINT = 'Requests rebuilt from CFNetwork\'s log: hostOnly means the connection was reused, so only the host is certain. lines are #N in mobile_logs (cursor around:N for the context of a failure).'
 
-const LOGS_DIGEST_HINT = 'The app\'s log on the device, recorded since launch (live while the app\'s device is up). groups = errors and warnings by message (line = #N of the latest); crash = the last crash with its stack (→ = the app\'s own frames). Read lines with filter: { levels: ["error"], query (messages and tags; /pattern/ for a regular expression), scope: "all" for the system frameworks too, cursor: "before:N" / "after:N" / "around:N" }. iOS print() reaches this log only once captured: specrails_background(mobile_device, runId, filter: { control: "capture_console" }) relaunches the app with its stdout/stderr here (lasts for this run); for lasting diagnostics suggest Logger/os_log.'
+const LOGS_DIGEST_HINT = 'The app\'s log on the device, recorded since launch (live while the app\'s device is up). groups = errors and warnings by message (line = #N of the latest); crash = the last crash with its stack (→ = the app\'s own frames). Read lines with filter: { levels: ["error"], query (messages and tags; /pattern/ for a regular expression), scope: "all" for the system frameworks too, cursor: "before:N" / "after:N" / "around:N" }. iOS print() reaches this log only once captured: specrails_integrations(mobile_device, ref, options:{control:"capture_console"}) relaunches the app with its stdout/stderr here (lasts for this run); for lasting diagnostics suggest Logger/os_log.'
 const LOGS_PAGE_HINT = 'Lines: #N time level pid/tid tag message. Older: filter.cursor "before:<first #N>"; newer: "after:<last #N>"; a line\'s context: "around:<#N>" without other filters.'
 
 /** Tool arguments of mobile_logs as a page request: `/…/` is a regular expression, the cursor names one direction. */
@@ -90,7 +90,7 @@ export function activeFlowWorkspace(projectCtx: Pick<ProjectContext, 'flow'>, co
  * confirmation) and stop that Intent's background processes below the
  * Autonomous level. Everything else keeps the ladder.
  */
-function flowBackgroundException(ctx: McpToolContext, args: Record<string, unknown>): boolean {
+export function flowBackgroundException(ctx: McpToolContext, args: Record<string, unknown>): boolean {
   const action = args.action
   // Running the app of its own active Intent on a device is the same grant as its dev server.
   // Its own Intent's flows are files of its worktree: the same grant as editing them.
@@ -198,7 +198,7 @@ export function backgroundTool(): McpToolSpec {
           const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
             backgroundProcessHooks(ctx.broadcast), { repositoryId: repository.id, repositoryName: repository.name })
           return { ok: true, repositoryId: repository.id, process,
-            hint: 'Application command accepted, not proof of readiness. Preserve pid and processId; inspect specrails_background(logs) now for the listening URL or startup failure as part of this launch, without asking for another permission to read. The user can inspect persisted logs from its chip or mission process history.' }
+            hint: 'Application command accepted, not proof of readiness. Preserve pid and processId; inspect specrails_system(background, op:"logs", id:<pid>, options:{processId}) now for the listening URL or startup failure as part of this launch, without asking for another permission to read. The user can inspect persisted logs from its chip or mission process history.' }
         }
 
         case 'mobile_test': {
@@ -306,7 +306,7 @@ export function backgroundTool(): McpToolSpec {
         case 'flow_get': {
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
           const flow = mobileFlows.read(projectCtx, String(args.flowFile ?? ''), ctx.originConversationId ?? null)
-          if (!flow) throw new Error('No such flow: list them with specrails_background(flows).')
+          if (!flow) throw new Error('No such flow: list them with specrails_integrations(mobile_flows).')
           return flow
         }
 
@@ -322,7 +322,7 @@ export function backgroundTool(): McpToolSpec {
           requireFirstPartyConversation(ctx, 'background flow_delete')
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
           const out = mobileFlows.delete(projectCtx, String(args.flowFile ?? ''), ctx.originConversationId ?? null)
-          if (!out.ok) throw new Error(out.code === 'flow_not_found' ? 'No such flow: list them with specrails_background(flows).' : out.error)
+          if (!out.ok) throw new Error(out.code === 'flow_not_found' ? 'No such flow: list them with specrails_integrations(mobile_flows).' : out.error)
           return { ok: true }
         }
 
@@ -331,7 +331,7 @@ export function backgroundTool(): McpToolSpec {
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
           const out = await mobileFlows.run(projectCtx, { ...(Array.isArray(args.files) ? { files: args.files as string[] } : {}), conversationId: chatId })
           if (!out.ok) throw new Error(out.error)
-          return { ...out, hint: 'Running in the mission\'s Processes. When it ends, specrails_background(flows) shows each flow\'s lastResult; tell the user which passed and, for a failure, its reason.' }
+          return { ...out, hint: 'Running in the mission\'s Processes. When it ends, specrails_integrations(mobile_flows) shows each flow\'s lastResult; tell the user which passed and, for a failure, its reason.' }
         }
 
         case 'list': {
@@ -358,7 +358,7 @@ export function backgroundTool(): McpToolSpec {
           if (!process) throw new Error('kill requires a registered execution in the same project/chat.')
           if (process.error && !['stopping', 'exited', 'killed', 'failed'].includes(process.status)) throw new Error(process.error)
           return { ok: true, pid, process, status: process.status,
-            hint: process.status === 'stopping' ? 'Stop requested; inspect specrails_background(list) or (logs) until terminal before reporting the application stopped.' : 'Inspect the returned terminal status and retained logs.' }
+            hint: process.status === 'stopping' ? 'Stop requested; inspect specrails_system(background) op list or logs until terminal before reporting the application stopped.' : 'Inspect the returned terminal status and retained logs.' }
         }
 
         case 'logs': {

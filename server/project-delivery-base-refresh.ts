@@ -62,7 +62,7 @@ export function resolverRoute(route: { provider: string | null; model: string | 
 }
 
 /** The default resolver: the delivery run's route in the delivery worktree, with cost recorded. */
-function defaultResolver(c: ProjectContext, deliveryId: string, ticketId: number | null, route: { provider: string | null; model: string | null }): (input: ResolverInput) => Promise<void> {
+export function deliveryBaseResolver(c: ProjectContext, deliveryId: string, ticketId: number | null, route: { provider: string | null; model: string | null }): (input: ResolverInput) => Promise<void> {
   return async (input) => {
     // The delivery run's own provider and model when it recorded concrete ones, else the machine default.
     const { provider, model } = resolverRoute(route)
@@ -130,7 +130,7 @@ async function refreshDeliveryOnBaseSteps(c: ProjectContext, deliveryId: string,
   if (!claimPrDeliveryOperation(c.db, deliveryId, 'on_review', 'refresh-on-base', lease)) return refused(409, 'refresh_busy', 'another action on this delivery is in progress')
   publishDelivery(c, deliveryId)
   announce(c, deliveryId, 'merging')
-  const resolver = io.resolve ?? defaultResolver(c, deliveryId, snap.ticketIds[0] ?? null, { provider: loopRun.provider ?? null, model: loopRun.model ?? null })
+  const resolver = io.resolve ?? deliveryBaseResolver(c, deliveryId, snap.ticketIds[0] ?? null, { provider: loopRun.provider ?? null, model: loopRun.model ?? null })
   const resolve = async (input: ResolverInput) => {
     announce(c, deliveryId, 'resolving', { conflicts: [...input.conflictPaths] })
     await resolver(input)

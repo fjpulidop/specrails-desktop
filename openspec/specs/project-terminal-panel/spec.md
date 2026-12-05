@@ -11,15 +11,15 @@ Each project SHALL have an independent bottom terminal panel with three mutually
 #### Scenario: Panel defaults to hidden on first project open
 - **WHEN** a project is opened for the first time in a session and no persisted state exists
 - **THEN** the panel is in **hidden** state and no terminal UI is visible in the project viewport
-- **AND** a chevron-up icon (`△`) is visible in the StatusBar at the far right
+- **AND** the panel toggle is visible in the StatusBar at the far right, showing the closed-panel icon
 
 #### Scenario: Opening panel restores previous height
-- **WHEN** the user clicks the StatusBar chevron on a hidden panel
+- **WHEN** the user clicks the StatusBar panel toggle on a hidden panel
 - **THEN** the panel transitions to **restored** state using the user's last dragged height (default 320px if unset)
 - **AND** the active terminal receives keyboard focus
 
 #### Scenario: Minimizing panel preserves PTYs
-- **WHEN** the user clicks the top-bar chevron (`▽`) on a restored or maximized panel
+- **WHEN** the user clicks the StatusBar panel toggle on a restored or maximized panel
 - **THEN** the panel transitions to **hidden** state
 - **AND** no `kill` is sent to any PTY
 - **AND** all terminal sessions remain in the server-side registry
@@ -60,13 +60,6 @@ The panel SHALL be toggleable via `Cmd+J` on macOS and `Ctrl+J` on other platfor
 #### Scenario: Shortcut ignored when modal is open
 - **WHEN** a modal dialog is open and the user presses `Cmd+J`
 - **THEN** the panel state does not change
-
-### Requirement: Pixel-perfect chevron alignment
-The collapse chevron in the panel top-bar (visible when panel is open) and the expand chevron in the StatusBar (visible when panel is hidden) SHALL occupy the same viewport screen coordinates (within 1px) to produce an illusion of toggle continuity. Both toolbars MUST have equal height and the chevron MUST be positioned at identical `right` offset.
-
-#### Scenario: Chevron position stable across toggle
-- **WHEN** the user toggles the panel open then closed repeatedly
-- **THEN** the chevron's center pixel position on the screen is identical in both states (within 1px tolerance for subpixel rendering)
 
 ### Requirement: Manual height resize
 The panel SHALL have a drag handle along its top edge allowing the user to resize it between a minimum of 120px and a maximum of `viewportHeight - statusBarHeight - 40px`. The dragged value updates `userHeight` and persists.
@@ -197,3 +190,50 @@ The viewport SHALL coalesce ResizeObserver-driven `fit.fit()` invocations throug
 - **WHEN** the user collapses a sidebar that animates over 200ms
 - **THEN** during the animation the panel content does not visibly jitter
 - **AND** exactly one `resize` control frame is sent on the terminal WS once the animation settles
+
+### Requirement: Single status-bar panel toggle
+While the terminal panel feature is enabled and a project is active, the StatusBar SHALL render one panel toggle at its right end in every visibility state (hidden, restored, maximized). The toggle MUST keep the same position across states. A click on a hidden panel MUST open it to restored, and a click on a restored or maximized panel MUST hide it without killing any PTY.
+
+#### Scenario: Toggle stays in place when opening
+- **WHEN** the panel is hidden and the user clicks the StatusBar toggle
+- **THEN** the panel transitions to **restored**
+- **AND** the same toggle remains rendered at the same position in the StatusBar
+
+#### Scenario: Toggle collapses a restored panel
+- **WHEN** the panel is restored and the user clicks the StatusBar toggle without moving the pointer
+- **THEN** the panel transitions to **hidden** and no PTY is killed
+
+#### Scenario: Toggle collapses a maximized panel
+- **WHEN** the panel is maximized and the user clicks the StatusBar toggle
+- **THEN** the panel transitions to **hidden** and no PTY is killed
+
+#### Scenario: Shortcut keeps the toggle in sync
+- **WHEN** the user presses `Cmd+J` / `Ctrl+J` to open or close the panel
+- **THEN** the StatusBar toggle's icon, `aria-expanded` and `aria-label` reflect the new state
+
+#### Scenario: No toggle without a project or with the feature off
+- **WHEN** no project is active, or the terminal panel feature flag is off
+- **THEN** no panel toggle is rendered and no error is thrown
+
+### Requirement: Distinct open and closed toggle icons
+The panel toggle SHALL show one icon when the panel is hidden and a visibly different icon when it is open, readable at StatusBar size without hover or tooltip. It MUST expose `aria-expanded` equal to whether the panel is open, and an accessible label and tooltip that use the existing expand translation when hidden and the collapse translation when open.
+
+#### Scenario: Closed state
+- **WHEN** the panel is hidden
+- **THEN** the toggle shows the closed-panel icon, `aria-expanded="false"` and the expand label
+
+#### Scenario: Open state
+- **WHEN** the panel is restored or maximized
+- **THEN** the toggle shows the open-panel icon, which differs from the closed-panel icon, with `aria-expanded="true"` and the collapse label
+
+### Requirement: Panel top bar has no collapse control when a StatusBar is present
+When the panel is shown above a StatusBar, the panel top bar SHALL NOT render a collapse or expand control. Its maximize/restore, new terminal, CLI, browser, quick script and kill controls MUST remain. A surface without a StatusBar (a native mission window) MUST keep a collapse control in the panel top bar so the panel can always be closed with the pointer.
+
+#### Scenario: Main window top bar
+- **WHEN** the panel is open in the main window, which has a StatusBar
+- **THEN** the panel top bar shows no collapse control
+- **AND** its maximize, new terminal and kill controls are available
+
+#### Scenario: Footerless mission window
+- **WHEN** the panel is open in a native mission window, which has no StatusBar
+- **THEN** the panel top bar shows the panel toggle in its open state, and clicking it hides the panel without killing any PTY

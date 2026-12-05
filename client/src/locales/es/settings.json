@@ -275,6 +275,7 @@
     "description": "Configuración del proyecto: prompts, rama base, entorno, presupuesto, telemetría, reglas y terminal.",
     "nav": {
       "general": "General",
+      "agentInstructions": "Instrucciones del agente",
       "branch": "Rama base",
       "environment": "Entorno",
       "budget": "Presupuesto",
@@ -688,7 +689,7 @@
     "description": "Cómo trabaja para ti el agente de misiones: tus propias instrucciones, qué repositorios de GitHub puede usar y dónde los clona.",
     "instructions": {
       "label": "Tus instrucciones",
-      "hint": "Se añaden tras las reglas integradas en cada turno de misión. Nunca anulan confirmaciones ni permisos.",
+      "hint": "Se añaden tras las reglas integradas en cada turno de misión. Nunca anulan confirmaciones ni permisos. Un proyecto con instrucciones propias (ajustes del proyecto ▸ Instrucciones del agente) usa esas en su lugar.",
       "placeholder": "Por ejemplo: antes de proponer repositorios, busca en el MCP de nuestra base de conocimiento (kb) qué servicios intervienen.",
       "count": "{{count}} / {{max}} caracteres"
     },
@@ -708,5 +709,49 @@
     "discard": "Descartar",
     "saved": "Ajustes del agente de misiones guardados",
     "saveFailed": "No se pudieron guardar los ajustes del agente de misiones"
+  },
+  "projectAgentInstructions": {
+    "title": "Instrucciones del agente",
+    "description": "Cómo piensa y trabaja el agente de Specrails en este proyecto: en las misiones y al programar en Intent.",
+    "effective": {
+      "label": "El agente sigue",
+      "project": "Las de este proyecto",
+      "app": "Las globales",
+      "none": "Ninguna"
+    },
+    "mode": {
+      "label": "Origen de las instrucciones",
+      "inherit": "Usar las globales",
+      "own": "Propias del proyecto"
+    },
+    "inherit": {
+      "hint": "Este proyecto usa las instrucciones de Ajustes ▸ {{section}} ▸ {{card}}:",
+      "none": "No hay instrucciones globales: el agente usa solo su comportamiento base.",
+      "editGlobal": "Editar las globales",
+      "writeGlobal": "Escribir las globales"
+    },
+    "own": {
+      "label": "Instrucciones de este proyecto",
+      "hint": "Sustituyen a las globales en este proyecto y se suman a las reglas base de Specrails.",
+      "placeholder": "Por ejemplo: razona primero desde el dominio, propón el cambio más pequeño y escribe los tests antes que el código.",
+      "startFromGlobal": "Partir de las globales",
+      "empty": "Escribe las instrucciones o elige Usar las globales.",
+      "count": "{{count}} / {{max}} caracteres"
+    },
+    "scope": "Se aplican desde el próximo turno de misión o de Intent. Nunca relajan permisos, confirmaciones ni el paso de spec.",
+    "storage": "Se guardan fuera de los repositorios, en",
+    "updated": "actualizadas {{when}}",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "discard": "Descartar",
+    "savedOwn": "Este proyecto usa ahora sus propias instrucciones",
+    "savedInherit": "Este proyecto usa ahora las instrucciones globales",
+    "saveFailed": "No se pudieron guardar las instrucciones del agente",
+    "confirmInherit": {
+      "title": "¿Dejar de usar las instrucciones de este proyecto?",
+      "descriptionGlobal": "Se borran sus instrucciones y el agente vuelve a usar las globales en este proyecto.",
+      "descriptionNone": "Se borran sus instrucciones. Como no hay globales, el agente usará solo su comportamiento base.",
+      "confirm": "Borrar y usar las globales"
+    }
   }
 }

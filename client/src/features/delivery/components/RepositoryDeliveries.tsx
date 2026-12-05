@@ -4,6 +4,7 @@ import type { RailPrDecisionAction } from '../../../types'
 import type { RepositoryDeliverySnapshot } from '../../projects/types/multi-repo'
 import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
+import { isLocalIntegrationFailure } from '../lib/pr-delivery'
 import { cn } from '../../../lib/utils'
 
 /** Each action retains the parent generation and explicitly identifies its repository. */
@@ -28,6 +29,7 @@ export function RepositoryDeliveries({ deliveryId, repositories, busy, onAct, on
     {repositories.map((repository) => {
       const terminal = settled || ['merged', 'completed', 'discarded', 'superseded'].includes(repository.decision)
       const blocked = repository.deliveryOutcome === 'blocked'
+      const retryIntegration = !repository.prUrl && isLocalIntegrationFailure(repository)
       const deliverable = !!repository.deliverySha && !blocked && repository.implementationOutcome === 'succeeded'
       const action = (type: RailPrDecisionAction, label: string, confirm = false) => <Button size="sm" variant="outline" disabled={busy} onClick={() => {
         if (confirm) setConfirmation({ deliveryId, repositoryId: repository.repositoryId, action: type })
@@ -64,13 +66,13 @@ export function RepositoryDeliveries({ deliveryId, repositories, busy, onAct, on
           {!terminal && <>
             {deliverable && !repository.prUrl && action('create-pr', t('railPr.createPr'))}
             {deliverable && repository.prUrl && repository.deliveryOutcome === 'retryable_failure' && action('create-pr', t('railPr.retryPush'))}
-            {deliverable && action('merge-local', t('railPr.mergeLocal'), true)}
+            {(deliverable || retryIntegration) && action('merge-local', t(retryIntegration ? 'railPr.retryLocalIntegration' : 'railPr.mergeLocal'), true)}
             {deliverable && repository.branch && onCheckout && <Button size="sm" variant="outline" disabled={busy} onClick={() => void onCheckout(repository.repositoryId)}>{t('railPr.checkout')}</Button>}
             {repository.prUrl && repository.decision === 'pr_draft' && action('publish', t('railPr.publish'))}
             {repository.prUrl && repository.decision === 'pr_closed' && action('reopen', t('railPr.reopen'))}
             {repository.prUrl && action('poll-merge', t('railPr.verifyPr'))}
             {repository.decision === 'no_changes' && action('acknowledge-no-changes', t('railPr.markDone'), true)}
-            {blocked && action('recover-and-retry', t('railPr.retry'))}
+            {blocked && !retryIntegration && action('recover-and-retry', t('railPr.retry'))}
           </>}
         </div>
       </section>

@@ -197,7 +197,7 @@ export const V1_TO_V2: Record<string, V1Mapping> = {
   specrails_select_project: { tool: 'specrails_projects', action: 'select' },
   specrails_projects: { tool: 'specrails_projects', actions: { ...same('list', 'get', 'repositories', 'repository_add', 'repository_update', 'repository_remove', 'unregister', 'github_search'), resolve: 'get' } },
   specrails_inbox: { tool: 'specrails_inbox', actions: { ...same('list', 'open', 'answer'), question: 'open', resume: { tool: 'specrails_runs', action: 'resume' }, retry: { tool: 'specrails_runs', action: 'remedy' } } },
-  specrails_missions: { tool: 'specrails_missions', actions: { ...same('list', 'get', 'send', 'ask', 'abort'), active: 'list', plan: { tool: 'specrails_missions', action: 'get', args: { fields: ['plan'] } }, intent_add_repository: 'intent_add_repository', intent_launch_order: 'intent_launch_order' } },
+  specrails_missions: { tool: 'specrails_missions', actions: { ...same('list', 'get', 'send', 'ask', 'abort'), active: 'list', intent_add_repository: 'intent_add_repository', intent_launch_order: 'intent_launch_order' } },
   specrails_settings: {
     tool: 'specrails_settings',
     actions: {
@@ -222,7 +222,7 @@ export const V1_TO_V2: Record<string, V1Mapping> = {
     actions: {
       list: 'list', create_rail: 'create', set_tickets: 'configure', set_profile: 'configure', set_engine: 'configure', set_name: 'rename',
       pr_candidates: { tool: 'specrails_deliveries', action: 'list' }, review_packet: { tool: 'specrails_deliveries', action: 'get' },
-      ci_fix: { tool: 'specrails_deliveries', action: 'decide' },
+      ci_fix: { tool: 'specrails_deliveries', action: 'pr_ci_offer' },
       launch: { tool: 'specrails_runs', action: 'launch' }, launch_all: { tool: 'specrails_runs', action: 'launch_all' }, stop: { tool: 'specrails_runs', action: 'stop' },
     },
   },
@@ -230,18 +230,28 @@ export const V1_TO_V2: Record<string, V1Mapping> = {
     tool: 'specrails_runs',
     actions: {
       ...same('list', 'get', 'cancel'), logs: 'get', diagnose_failure: 'diagnose', queue: 'queue', spawn: 'launch', interactive_turn: 'steer',
-      finalize: 'settle', pause: 'queue', resume: 'queue', reorder: 'queue', priority: 'queue', purge: 'delete_history',
-      compare: 'get', diagnostic: 'get', run_state: 'get', pipeline: 'get', activity: 'get', phase_breakdown: 'get', audit: 'get',
+      finalize: 'finalize', pause: 'queue', resume: 'queue', reorder: 'queue', priority: 'queue', purge: 'delete_history',
+      compare: 'get', diagnostic: 'get', run_state: 'get', pipeline: 'get', activity: 'get', phase_breakdown: 'get', audit: 'audit',
       stats: { tool: 'specrails_insights', action: 'analytics' }, metrics: { tool: 'specrails_insights', action: 'analytics' },
       export: { tool: 'specrails_insights', action: 'export' }, default_spec_model: { tool: 'specrails_settings', action: 'get' },
       // v1 hidden aliases of specrails_runs and specrails_background.
       runtime_runs: 'list', runtime_diagnose: 'diagnose', runtime_evidence: 'get', runtime_steer: 'steer', runtime_resume: 'resume',
       runtime_recover: 'resume', runtime_approve: 'approve', runtime_settle: 'settle', runtime_dismiss: 'dismiss', runtime_cancel: 'cancel',
-      ...Object.fromEntries(['background_start', 'background_list', 'background_logs', 'background_kill'].map((name) => [name, { tool: 'specrails_system', action: 'background' }])),
+      background_start: { tool: 'specrails_system', action: 'background', args: { op: 'start' } }, background_list: { tool: 'specrails_system', action: 'background' },
+      background_logs: { tool: 'specrails_system', action: 'background', args: { op: 'logs' } }, background_kill: { tool: 'specrails_system', action: 'background', args: { op: 'kill' } },
     },
   },
   specrails_runs: { tool: 'specrails_runs', actions: { ...same('diagnose', 'steer', 'resume', 'settle', 'dismiss', 'cancel'), state: 'get', evidence: 'get' } },
-  specrails_background: { tool: 'specrails_system', action: 'background' },
+  specrails_background: {
+    tool: 'specrails_system',
+    action: 'background',
+    actions: {
+      start: { tool: 'specrails_system', action: 'background', args: { op: 'start' } }, list: 'background',
+      logs: { tool: 'specrails_system', action: 'background', args: { op: 'logs' } }, kill: { tool: 'specrails_system', action: 'background', args: { op: 'kill' } },
+      ...Object.fromEntries(['mobile_test', 'mobile_tests', 'mobile_status', 'mobile_logs', 'mobile_reload', 'mobile_device', 'flows', 'flow_get', 'flow_save', 'flow_delete', 'flows_run']
+        .map((name) => [name, { tool: 'specrails_integrations', action: name.startsWith('flow') ? `mobile_${name}` : name }])),
+    },
+  },
   specrails_recovery: {
     tool: 'specrails_runs',
     actions: { inspect: 'recovery_inspect', list_files: 'recovery_inspect', history: 'recovery_inspect', read_file: 'recovery_read', diff: 'recovery_diff', patch: 'recovery_patch', check: 'recovery_check' },

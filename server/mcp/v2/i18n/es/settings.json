@@ -36,5 +36,9 @@
   "gui_only.mcp_token": "es el secreto con el que se identifica este cliente; uno nuevo cierra las sesiones abiertas.",
   "gui_only.pairing": "el emparejamiento necesita escanear un código QR entre los dos dispositivos.",
   "risk.public_repos_on": "Los agentes pueden buscar y clonar repositorios públicos de GitHub de cualquier propietario.",
-  "risk.agent_instructions_change": "Cambia las instrucciones que siguen todos los agentes de misión."
+  "risk.agent_instructions_change": "Cambia las instrucciones que siguen todos los agentes de misión.",
+  "risk.project_agent_instructions_change": "Cambia las instrucciones que sigue el agente en las misiones e Intents de este proyecto (aquí sustituyen a las globales).",
+  "summary.maintain": "Hecho: {{op}}.",
+  "summary.rule_spec": "Creada {{spec}} a partir de la regla.",
+  "gui_only.agent_permissions": "define lo que los agentes de misión pueden hacer sin preguntar, así que solo lo cambia la persona, en el menú de permisos de la misión."
 }

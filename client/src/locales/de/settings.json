@@ -275,6 +275,7 @@
     "description": "Projektkonfiguration: Prompts, Branch, Umgebung, Budget, Telemetrie, Regeln und Terminal.",
     "nav": {
       "general": "Allgemein",
+      "agentInstructions": "Agent-Anweisungen",
       "branch": "Branch",
       "environment": "Umgebung",
       "budget": "Budget",
@@ -688,7 +689,7 @@
     "description": "Wie der Missions-Agent für Sie arbeitet: Ihre eigenen Anweisungen, welche GitHub-Repositorys er verwenden darf und wohin er sie klont.",
     "instructions": {
       "label": "Ihre Anweisungen",
-      "hint": "Werden in jedem Missionszug nach den eingebauten Regeln angefügt. Sie heben Bestätigungen und Berechtigungen nie auf.",
+      "hint": "Werden in jedem Missionszug nach den eingebauten Regeln angefügt. Sie heben Bestätigungen und Berechtigungen nie auf. Ein Projekt mit eigenen Anweisungen (Projekteinstellungen ▸ Agent-Anweisungen) verwendet stattdessen diese.",
       "placeholder": "Zum Beispiel: Suche vor dem Vorschlagen von Repositorys im MCP unserer Wissensdatenbank (kb) nach den beteiligten Diensten.",
       "count": "{{count}} / {{max}} Zeichen"
     },
@@ -708,5 +709,49 @@
     "discard": "Verwerfen",
     "saved": "Einstellungen des Missions-Agenten gespeichert",
     "saveFailed": "Einstellungen des Missions-Agenten konnten nicht gespeichert werden"
+  },
+  "projectAgentInstructions": {
+    "title": "Agent-Anweisungen",
+    "description": "Wie der Specrails-Agent in diesem Projekt denkt und arbeitet: in Missionen und beim Programmieren im Intent.",
+    "effective": {
+      "label": "Der Agent folgt",
+      "project": "Den Anweisungen dieses Projekts",
+      "app": "Den globalen Anweisungen",
+      "none": "Keinen Anweisungen"
+    },
+    "mode": {
+      "label": "Herkunft der Anweisungen",
+      "inherit": "Globale verwenden",
+      "own": "Eigene des Projekts"
+    },
+    "inherit": {
+      "hint": "Dieses Projekt verwendet die Anweisungen aus Einstellungen ▸ {{section}} ▸ {{card}}:",
+      "none": "Es gibt keine globalen Anweisungen: Der Agent nutzt nur sein Grundverhalten.",
+      "editGlobal": "Globale bearbeiten",
+      "writeGlobal": "Globale schreiben"
+    },
+    "own": {
+      "label": "Anweisungen dieses Projekts",
+      "hint": "Sie ersetzen in diesem Projekt die globalen Anweisungen und ergänzen die Grundregeln von Specrails.",
+      "placeholder": "Zum Beispiel: Denke zuerst von der Domäne her, schlage die kleinste Änderung vor und schreibe die Tests vor dem Code.",
+      "startFromGlobal": "Von den globalen ausgehen",
+      "empty": "Schreibe die Anweisungen oder wähle Globale verwenden.",
+      "count": "{{count}} / {{max}} Zeichen"
+    },
+    "scope": "Gelten ab dem nächsten Missions- oder Intent-Zug. Sie lockern nie Berechtigungen, Bestätigungen oder das Spec-Gate.",
+    "storage": "Außerhalb der Repositories gespeichert, in",
+    "updated": "aktualisiert {{when}}",
+    "save": "Speichern",
+    "saving": "Speichern…",
+    "discard": "Verwerfen",
+    "savedOwn": "Dieses Projekt verwendet jetzt eigene Agent-Anweisungen",
+    "savedInherit": "Dieses Projekt verwendet jetzt die globalen Agent-Anweisungen",
+    "saveFailed": "Die Agent-Anweisungen konnten nicht gespeichert werden",
+    "confirmInherit": {
+      "title": "Anweisungen dieses Projekts nicht mehr verwenden?",
+      "descriptionGlobal": "Seine Anweisungen werden gelöscht und der Agent verwendet in diesem Projekt wieder die globalen.",
+      "descriptionNone": "Seine Anweisungen werden gelöscht. Ohne globale Anweisungen nutzt der Agent nur sein Grundverhalten.",
+      "confirm": "Löschen und globale verwenden"
+    }
   }
 }

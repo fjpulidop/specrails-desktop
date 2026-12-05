@@ -43,5 +43,11 @@
   "choice.local_restore": "Devuelve tus cambios locales guardados.",
   "choice.local_bring_back": "Aplica los cambios restaurados en tu rama.",
   "choice.local_discard_branch": "Borra la rama de restauración; no se deshace.",
-  "choice.approve": "La acepta a la manera del repositorio; no se deshace."
+  "choice.approve": "La acepta a la manera del repositorio; no se deshace.",
+  "offer.resolve_conflicts": "Resolver conflictos aquí y verificar",
+  "effect.resolve_conflicts": "Un agente resuelve los conflictos con {{base}} actual en el worktree de la entrega y después se verifica el resultado.",
+  "choice.resolve_conflicts": "Resuelve los conflictos en su sitio y vuelve a verificar (trabajo de IA).",
+  "error.recovery_running": "Ya hay una recuperación de conflictos en marcha para esta entrega; síguela con get(fields:[\"recovery\"]).",
+  "error.recovery_unavailable": "La recuperación de conflictos no puede empezar ahora (la entrega o su base han cambiado, o el worktree no está limpio); consulta get(fields:[\"recovery\"]).",
+  "summary.recovery_started": "Recuperación de conflictos iniciada."
 }

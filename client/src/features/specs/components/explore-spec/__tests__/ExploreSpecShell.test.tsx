@@ -244,7 +244,7 @@ describe('ExploreSpecShell', () => {
     expect(sendBtn).toBeDisabled()
   })
 
-  it('calls onTicketCreated and onClose after a successful Create Spec POST', async () => {
+  it('[spec:explore-spec/commit-endpoint-for-structured-draft] calls onTicketCreated and onClose after a successful Create Spec POST', async () => {
     const ws = makeFakeWs()
     conversationsRef.value = [{
       id: 'conv-1', title: null, model: 'sonnet',

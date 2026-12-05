@@ -11,6 +11,8 @@ export interface ProjectRepository {
   isPrimary: boolean
   kind: 'git' | 'folder'
   integrationBranch: string | null
+  /** “Integrate locally” also pushes the integration branch to origin. */
+  pushAfterLocalMerge?: boolean
   addedAt: string
   available?: boolean
 }
@@ -21,6 +23,7 @@ export interface RepositoryInput {
   workspacePaths?: string[] | null
   name?: string
   integrationBranch?: string | null
+  pushAfterLocalMerge?: boolean
 }
 
 /** Older servers and saved project snapshots still identify one primary root. */

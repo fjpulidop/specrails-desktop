@@ -306,13 +306,29 @@ describe('BottomPanel', () => {
     expect(sawDelete).toBe(true)
   })
 
-  it('collapse chevron click does not throw and dispatches setVisibility', () => {
+  // spec: project-terminal-panel/panel-top-bar-has-no-collapse-control-when-a-statusbar-is-present
+  it('renders no collapse control above a StatusBar while maximize and kill remain', () => {
     const s: TerminalRef = { id: 's1', projectId: 'p', name: 'zsh', cols: 80, rows: 24, createdAt: 1 }
-    const { getByLabelText } = wrap(
+    const { queryByLabelText, getByLabelText } = wrap(
       <BottomPanel projectId="p" state={makeState({ visibility: 'restored', sessions: [s], activeId: 's1' })} viewportHeight={800} statusBarHeight={28} />,
     )
-    // Just exercise the handler — actual state transition is covered in TerminalsContext tests.
-    expect(() => fireEvent.click(getByLabelText(/collapse terminal panel/i))).not.toThrow()
+    expect(queryByLabelText(/collapse terminal panel/i)).toBeNull()
+    expect(getByLabelText(/maximize panel/i)).toBeDefined()
+    expect(getByLabelText(/kill active terminal/i)).toBeDefined()
+  })
+
+  // spec: project-terminal-panel/panel-top-bar-has-no-collapse-control-when-a-statusbar-is-present
+  it('footerless panel keeps a collapse control that hides the panel without killing a PTY', () => {
+    const s: TerminalRef = { id: 's1', projectId: 'p', name: 'zsh', cols: 80, rows: 24, createdAt: 1 }
+    localStorage.setItem('specrails-desktop:terminal-panel:p', JSON.stringify({ visibility: 'restored', userHeight: 320 }))
+    const { getByLabelText } = wrap(
+      <BottomPanel projectId="p" state={makeState({ visibility: 'restored', sessions: [s], activeId: 's1' })} viewportHeight={800} statusBarHeight={0} />,
+    )
+    fireEvent.click(getByLabelText(/collapse terminal panel/i))
+    const stored = JSON.parse(localStorage.getItem('specrails-desktop:terminal-panel:p')!) as { visibility: string }
+    expect(stored.visibility).toBe('hidden')
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls
+    expect(calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
   })
 
   it('maximize then restore toggles state', () => {

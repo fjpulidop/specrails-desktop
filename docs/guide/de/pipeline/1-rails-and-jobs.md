@@ -99,6 +99,14 @@ Wenn etwas nicht stimmt:
 - Ignorierte Dateien werden nie gestasht: kollidiert eine davon mit der Lieferung, bittet Specrails dich, sie vorher zu verschieben.
 - Stoppt die App zwischen Sichern und Wiederherstellen, stellt sie deine Änderungen beim nächsten Öffnen des Projekts wieder her (nur wenn derselbe Branch ausgecheckt ist).
 
+## Mit einem Integrationsbranch arbeiten {#integration-branch}
+
+Jedes Repository kann einen Integrationsbranch haben, zum Beispiel `staging` (**Projekteinstellungen → Allgemein → Repositories und Ordner**). Neue Rails und Missionen zweigen davon ab, und **Lokal integrieren** führt dort zusammen.
+
+- **Neue Arbeit startet von der neuesten Version.** Specrails holt zuerst `origin` (`fetch`). Hat Ihr lokaler Branch integrierte Commits, die `origin` noch nicht hat, startet neue Arbeit vom lokalen Branch und enthält so, was Sie integriert, aber noch nicht gepusht haben. Hat jede Seite Commits, die der anderen fehlen, startet sie vom lokalen Branch und protokolliert eine Warnung: Führen Sie `pull` aus, um die anderen einzubeziehen.
+- **Nach lokaler Integration pushen** (in den Einstellungen des Repositorys) lässt **Lokal integrieren** den Integrationsbranch auch nach `origin` pushen, damit andere Personen und andere Computer ebenfalls davon ausgehen. Der Push wird nie erzwungen: Ist `origin` weitergezogen, bleibt die Integration auf diesem Computer, und Hinweis und Karte melden den fehlgeschlagenen Push mit dem Befehl, um ihn abzuschließen. Standardmäßig aus. Von einem Agenten: `specrails_projects` `repository_update` mit `options.pushAfterLocalMerge`.
+- **Nach einem Release aufholen.** Mit dieser Option spult **Lokal integrieren** Ihren lokalen Integrationsbranch zuerst vor, wenn `origin` weitergezogen ist und Ihr Branch nur zurückliegt (zum Beispiel nachdem ein Release `main` zurück in `staging` gebracht hat), damit die Integration darauf aufbaut und der Push durchgeht. Es wird nie gemergt oder erzwungen: Ein Branch mit eigenen, nicht gepushten Commits oder nicht committete Änderungen, die das Vorspulen überschreiben würde, bleiben unverändert, und der Push meldet es.
+
 ## Zeit- und Kostenprognose {#launch-forecast}
 
 Bevor du auf Starten drückst, kann ein Rail zeigen, wie lange vergleichbare Läufe üblicherweise dauern und, wo es sinnvoll ist, was sie üblicherweise kosten, zum Beispiel *Üblicherweise 6–9 Min. · 2–4 $ für solche Läufe*.

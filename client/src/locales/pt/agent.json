@@ -116,7 +116,8 @@
     "notGit": "Pasta de contexto · sem Git",
     "retry": "Tentar novamente",
     "copyBranch": "Copiar nome do ramo",
-    "branchCopied": "Nome do ramo copiado"
+    "branchCopied": "Nome do ramo copiado",
+    "copyBranchOf": "Copiar nome do ramo de {{repository}}"
   },
   "provider": {
     "label": "Fornecedor",
@@ -424,11 +425,14 @@
     "noChangesExisting": "Nenhuma nova alteração foi necessária; a PR existente permanece inalterada.",
     "noChangesNote": "Nenhuma alteração de código foi necessária. Marque as specs como concluídas ou devolva-as ao backlog para refinamento.",
     "deliveryNeedsAttention": "Implementação concluída; a entrega requer atenção",
+    "localIntegrationBlockedNote": "Revise o que bloqueou a integração e tente novamente depois de resolver.",
     "deliveryBlockedNote": "A implementação foi concluída com sucesso, mas a entrega está bloqueada. Reveja os detalhes da etapa e os logs antes de descartar o resultado local.",
     "partialDeliveryBlockedNote": "Parte da implementação foi concluída com sucesso, mas ainda não há nada que possa ser entregue com segurança. Reveja as evidências por unidade e os logs antes de escolher a próxima ação.",
     "retryPushNote": "A implementação foi concluída com sucesso e as alterações estão seguras localmente. Tente novamente apenas o push.",
     "cleanupIncomplete_one": "Limpeza incompleta ({{count}} aviso)",
     "cleanupIncomplete_other": "Limpeza incompleta ({{count}} avisos)",
+    "integrationNotices_one": "Integrado com {{count}} aviso",
+    "integrationNotices_other": "Integrado com {{count}} avisos",
     "confirm": {
       "recoverAndRetryTitle": "Fazer commit e enviar o resultado preservado?",
       "recoverAndRetryBody": "O Specrails utilizará apenas o worktree isolado ou o ramo registado compatível com avanço rápido para {{branch}}. Se necessário, criará um commit com os ficheiros entregáveis e enviará esse commit exato apenas se a PR continuar aberta nos ramos de origem e destino esperados. A pasta principal do projeto e as respetivas alterações sem commit não serão afetadas.",
@@ -479,11 +483,14 @@
         "discarded": "Descartada"
       }
     },
+    "retryLocalIntegration": "Tentar novamente a integração local",
     "mergeLocal": "Integrar localmente",
     "mergeLocalTooltip": "Faz merge dos branches entregues em {{base}} no seu checkout local (sem GitHub)",
     "mergeLocalBlockedDirty": "Não é possível integrar: as alterações locais em {{base}} sobrepõem-se à entrega. Faça commit ou stash dessas alterações e tente novamente.",
     "mergeLocalBlockedBranch": "Não é possível integrar: o seu checkout está em {{current}}, não em {{base}}. Mude para {{base}} e tente de novo.",
     "mergedLocally": "Integrado em {{base}} localmente",
+    "mergedLocallyPushed": "Integrado em {{base}} localmente e enviado para a origin",
+    "pushAfterMergeFailed": "Integrado em {{base}} localmente, mas o push para a origin falhou",
     "discardStackedNote": "Os rails seguintes deste marco foram construídos sobre esta entrega. Descartá-la pausa a cadeia do marco; os rails seguintes mantêm o seu trabalho.",
     "resumeFromStep": "Retomar a partir de {{step}}",
     "resumeFromStepHint": "A etapa {{step}} interrompida é executada novamente desde o início; o trabalho já guardado em disco é mantido.",
@@ -552,6 +559,15 @@
     "launchOrderForce": "Avançar mesmo assim"
   },
   "specDraft": {
+    "create": "Criar",
+    "creating": "A criar…",
+    "created": "Spec #{{id}} criada",
+    "intentIncomplete": "O Intent está incompleto. Responde ao Intent antes de criar a spec.",
+    "createError": "Não foi possível criar a spec. Tenta novamente.",
+    "followup": "Atribuir a spec #{{id}} a um rail?",
+    "assign": "Atribuir",
+    "discard": "Descartar",
+    "followupError": "Não foi possível guardar a tua escolha. Tenta novamente.",
     "heading": "Rascunho da spec",
     "drafting": "A atualizar o rascunho…",
     "acceptanceCriteria": "Critérios de aceitação",
@@ -1342,6 +1358,7 @@
     },
     "panel": {
       "branch": "Branch",
+      "branchPending": "Pendente",
       "changes": "Alterações",
       "cost": "Custo até agora",
       "actions": "Mais ações do Intent"

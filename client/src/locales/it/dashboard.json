@@ -82,6 +82,8 @@
     "viewRunLog": "Visualizza il log di esecuzione di {{ref}}",
     "cleanupIncomplete_one": "Pulizia incompleta ({{count}} avviso)",
     "cleanupIncomplete_other": "Pulizia incompleta ({{count}} avvisi)",
+    "integrationNotices_one": "Integrato con {{count}} avviso",
+    "integrationNotices_other": "Integrato con {{count}} avvisi",
     "cleanupIncompleteHint": "I dati di recupero locali sono stati conservati. Controlla questi dettagli prima di rimuovere qualcosa manualmente.",
     "copyCleanupDetails": "Copia dettagli di recupero",
     "unit": {
@@ -160,6 +162,7 @@
     "discardConfirmBody": "La PR verrà chiusa senza eliminare il branch remoto. Verranno rimossi solo i branch locali e i worktree di proprietà di Specrails che si trovano ancora sul commit registrato; qualsiasi elemento modificato sarà conservato con un avviso. Le spec torneranno nel backlog di Specs. Le risorse locali rimosse non possono essere recuperate.",
     "implementationFailedDiscardTitle": "Scartare questa consegna non riuscita?",
     "implementationFailedDiscardBody": "La scheda verrà chiusa e le spec torneranno in Specs. Il lavoro locale e i branch saranno conservati per l'ispezione. Potranno essere rimosse solo le risorse la cui pulizia è dimostrata sicura.",
+    "retryLocalIntegration": "Riprova integrazione locale",
     "mergeLocal": "Integra in locale",
     "mergeLocalTooltip": "Unisce i branch consegnati in {{base}} nel tuo checkout locale (senza GitHub)",
     "mergeLocalConfirmTitle": "Integrare in locale?",
@@ -348,6 +351,16 @@
     "pageTitleBare": "Bacheca"
   },
   "mergePreview": {
+    "recovery": {
+      "start": "Risolvi e verifica",
+      "confirm": "Specrails chiederà a un agente di risolvere il conflitto nel worktree della consegna e di rieseguire la verifica. Potrai decidere se integrare il risultato verificato.",
+      "resolving": "Risoluzione dei conflitti…",
+      "verifying": "Verifica della consegna aggiornata…",
+      "verified": "La consegna aggiornata ha superato la verifica. È pronta per essere esaminata e integrata.",
+      "manual_intervention_required": "Alcuni file richiedono ancora un intervento manuale. La consegna originale resta disponibile.",
+      "failed": "Il ripristino si è interrotto. La consegna originale resta disponibile.",
+      "log": "Apri il log di verifica"
+    },
     "conflictsWithBase_one": "In conflitto con {{base}} in {{files}}",
     "conflictsWithBase_other": "In conflitto con {{base}} in {{count}} file: {{files}}",
     "collidesWithRail": "Collide con il Rail {{rail}} in {{files}}",

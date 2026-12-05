@@ -82,6 +82,8 @@
     "viewRunLog": "Voir le journal d’exécution de {{ref}}",
     "cleanupIncomplete_one": "Nettoyage incomplet ({{count}} avertissement)",
     "cleanupIncomplete_other": "Nettoyage incomplet ({{count}} avertissements)",
+    "integrationNotices_one": "Intégré avec {{count}} avertissement",
+    "integrationNotices_other": "Intégré avec {{count}} avertissements",
     "cleanupIncompleteHint": "Les données de récupération locales ont été conservées. Examinez ces détails avant toute suppression manuelle.",
     "copyCleanupDetails": "Copier les détails de récupération",
     "unit": {
@@ -160,6 +162,7 @@
     "discardConfirmBody": "La PR sera fermée sans supprimer sa branche distante. Seuls les branches locales et les worktrees appartenant à Specrails et toujours positionnés sur leur commit enregistré seront supprimés ; tout élément modifié sera conservé avec un avertissement. Les specs retourneront dans le backlog Specs. Les ressources locales supprimées ne peuvent pas être récupérées.",
     "implementationFailedDiscardTitle": "Abandonner cette livraison en échec ?",
     "implementationFailedDiscardBody": "La carte sera fermée et ses specs retourneront vers Specs. Le travail local et les branches seront conservés pour inspection. Seules les ressources dont le nettoyage est prouvé sûr pourront être supprimées.",
+    "retryLocalIntegration": "Réessayer l'intégration locale",
     "mergeLocal": "Intégrer en local",
     "mergeLocalTooltip": "Fusionne les branches livrées dans {{base}} dans votre checkout local (sans GitHub)",
     "mergeLocalConfirmTitle": "Intégrer en local ?",
@@ -348,6 +351,16 @@
     "pageTitleBare": "Tableau"
   },
   "mergePreview": {
+    "recovery": {
+      "start": "Résoudre et vérifier",
+      "confirm": "Specrails demandera à un agent de résoudre le conflit dans le worktree de la livraison et de relancer la vérification. Vous déciderez d'intégrer ou non le résultat vérifié.",
+      "resolving": "Résolution des conflits…",
+      "verifying": "Vérification de la livraison mise à jour…",
+      "verified": "La livraison mise à jour a réussi la vérification. Elle est prête à être examinée et intégrée.",
+      "manual_intervention_required": "Certains fichiers nécessitent encore une intervention manuelle. La livraison d'origine reste disponible.",
+      "failed": "La récupération s'est arrêtée. La livraison d'origine reste disponible.",
+      "log": "Ouvrir le journal de vérification"
+    },
     "conflictsWithBase_one": "Conflit avec {{base}} dans {{files}}",
     "conflictsWithBase_other": "Conflit avec {{base}} dans {{count}} fichiers : {{files}}",
     "collidesWithRail": "Entre en collision avec le Rail {{rail}} dans {{files}}",

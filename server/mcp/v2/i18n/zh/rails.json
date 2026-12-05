@@ -14,5 +14,6 @@
   "summary.forecast_cost_none": "费用未知",
   "preview.remove": "移除 {{label}}，并将其规格释放回看板。",
   "error.launch_option": "{{keys}} 是启动选项，不是 rail 设置：请将它们传给 specrails_runs(launch)。",
-  "error.config": "config 接受 specIds、mode、engine、profile、name；model、effort 和 targetPr 是启动选项。"
+  "error.config": "config 接受 specIds、mode、engine、profile、name；model、effort 和 targetPr 是启动选项。",
+  "summary.pr_candidates": "此轨道可交付到的打开的拉取请求:{{count}} 个。"
 }

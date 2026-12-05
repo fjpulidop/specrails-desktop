@@ -36,6 +36,7 @@
   "summary.background": "{{running}} processos em segundo plano em curso ({{count}} listados).",
   "summary.background_logs": "{{lines}} linhas de registo de {{pid}} ({{status}}).",
   "summary.background_kill": "Paragem pedida para {{pid}} ({{status}}).",
+  "summary.background_start": "Iniciado {{pid}}: {{command}}.",
   "summary.terminals": "{{count}} terminais.",
   "summary.terminal_read": "{{lines}} linhas do terminal {{name}}.",
   "summary.terminal_run": "Comando enviado ao terminal {{name}}. Leia-o com op: read.",
@@ -65,5 +66,11 @@
   "error.no_update": "Não se conhece nenhuma versão mais recente de {{target}}; execute primeiro op: check.",
   "error.update_target": "Passe options.target: core ou desktop.",
   "error.nothing_selected": "Passe id ou options.items para escolher o que remover.",
-  "error.process_not_found": "Não existe o processo em segundo plano {{pid}} neste projeto."
+  "error.process_not_found": "Não existe o processo em segundo plano {{pid}} neste projeto.",
+  "summary.browser_open": "Sessão do navegador {{id}} aberta em {{url}}.",
+  "summary.browser_close": "Sessão do navegador {{id}} fechada.",
+  "summary.browser_navigate": "Sessão do navegador {{id}} em {{url}}.",
+  "issue.session_hosts": "Host de sessões do agente em baixo: {{scopes}}",
+  "summary.session_host_retry": "Host de sessões {{scope}}: {{status}}.",
+  "summary.session_hosts": "{{count}} host(s) de sessões do agente, {{down}} em baixo."
 }

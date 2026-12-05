@@ -21,8 +21,14 @@ const TOOL_KEYS: Record<string, string> = {
 
 /** Specrails MCP suffixes that have a plain verb (same vocabulary as the built-ins). */
 const MCP_KEYS: Record<string, string> = {
+  // v2 catalog (what agents call today).
   specs: 'specs',
   rails: 'rails',
+  runs: 'rails',
+  deliveries: 'rails',
+  overview: 'reading',
+  integrations: 'reading',
+  // v1 names, still in the transcripts of older missions.
   jobs: 'rails',
   loops: 'rails',
   code: 'reading',

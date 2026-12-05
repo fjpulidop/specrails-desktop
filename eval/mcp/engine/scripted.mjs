@@ -2,6 +2,7 @@
 // `roleObject` are pure; `engineOutput` performs the role's file and OpenSpec
 // work for the `complete` mode.
 import fs from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { builderReply, platformFor, slicesFor } from './builder.mjs'
 
@@ -36,6 +37,8 @@ export function detectRole(schema) {
   if (required.includes('approved') && required.includes('score')) return 'reviewer'
   if (required.includes('incomplete') && required.includes('summary')) return 'developer'
   if (props.planningDepth || props.question || (props.confidence && props.clarifications)) return 'architect'
+  // The Intent hand-off's deriver: confidence plus verification proposals, nothing to plan.
+  if (required.includes('confidence') && required.includes('verification')) return 'deriver'
   if (schema) return 'structured'
   return 'text'
 }
@@ -83,6 +86,7 @@ function rawRoleObject(role, mode, schema) {
       questionOptions: [{ id: 'a', label: 'Option A: a JSON file', meaning: 'Store values in a JSON file' }, { id: 'b', label: 'Option B: SQLite', meaning: 'Store values in SQLite' }],
       recommendedOption: 'a', verification: [] }
     : { confidence: 'high', question: '', planningDepth: 'focused', planningReason: 'Small scripted change', verification: [] }
+  if (role === 'deriver') return { confidence: 'high', verification: [] }
   if (role === 'developer') return { summary: 'Implemented the scripted change.', files: ['src/eval-change.js', 'test/eval-change.test.js'], tests: ['test/eval-change.test.js'], verification: 'none', incomplete: [] }
   if (role === 'reviewer') return { approved: true, summary: 'Scripted review: the change matches the spec.', issues: [], score: 90,
     aspects: Object.fromEntries(Object.keys(schema?.properties?.aspects?.properties ?? {}).map(k => [k, 90])), acceptance: { criteria: [], checks: [], findings: [] } }
@@ -101,6 +105,18 @@ export function deliveredExport(prompt) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean)
   const name = words.length ? words.map((w, i) => i ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()).join('').replace(/^[0-9]/, '_$&') : 'scriptedChange'
   return { name, value: title }
+}
+
+/** Files the working tree changed against its base branch (committed, staged, unstaged and untracked), not OpenSpec's. */
+function changedFiles(cwd) {
+  const git = (...args) => spawnSync('git', args, { cwd, encoding: 'utf8' }).stdout ?? ''
+  const base = ['main', 'origin/main', 'master'].map(ref => git('merge-base', 'HEAD', ref).trim()).find(Boolean)
+  const names = [
+    ...(base ? git('diff', '--name-only', base).split('\n') : []),
+    ...git('diff', '--name-only', 'HEAD').split('\n'),
+    ...git('ls-files', '--others', '--exclude-standard').split('\n'),
+  ].map(f => f.trim()).filter(f => f && !f.startsWith('openspec/') && !f.startsWith('.specrails/'))
+  return [...new Set(names)].sort()
 }
 
 /** Active OpenSpec change folders under `root` (not the archive). */
@@ -143,12 +159,12 @@ export async function engineOutput({ mode, role, schema, prompt, cwd, mcpConfig,
   if (mode === 'limit') return { text: LIMIT_TEXT, isError: true, exitCode: 1, stderr: LIMIT_TEXT }
   if (mode === 'fail') return { text: 'API Error: 500 {"type":"error","error":{"type":"api_error","message":"Internal server error (scripted)"}}', isError: true, exitCode: 1 }
   const object = roleObject(role, mode, schema)
-  if (mode === 'complete' && ['architect', 'developer', 'reviewer'].includes(role)) {
+  if (mode === 'complete' && ['architect', 'developer', 'reviewer', 'deriver'].includes(role)) {
     const tools = await openspecClient(mcpConfig).catch(() => null)
     try {
       if (tools) {
         await tools.call({ action: 'load_skill' })
-        if (role !== 'architect') await tools.call({ action: 'instructions', artifact: 'apply' })
+        if (role !== 'architect' && role !== 'deriver') await tools.call({ action: 'instructions', artifact: 'apply' })
       }
       if (role === 'architect' && tools) {
         const title = (/title[":\s]+([^\n"]{3,80})/i.exec(prompt)?.[1] ?? 'Scripted change').trim()
@@ -162,6 +178,21 @@ export async function engineOutput({ mode, role, schema, prompt, cwd, mcpConfig,
           await tools.call({ action: 'instructions', artifact }).catch(() => null)
           await tools.call({ action: 'write_artifact', path: file, content })
         }
+      }
+      if (role === 'deriver' && tools) {
+        // Describe the change that exists (the Intent built it): every changed file in the Blast radius, tasks done.
+        const changed = changedFiles(cwd)
+        const files = [
+          ['proposal', 'proposal.md', '# Change built in Intent\n\n## Why\nThe person asked for it during the Intent session.\n\n## What Changes\n' + changed.map(f => `- ${f}`).join('\n') + '\n'],
+          ['design', 'design.md', '# Design\n\n## Blast radius\n' + changed.map(f => `- \`${f}\`: built in the Intent session`).join('\n') + '\n\n## Rejected alternatives\nNone were recorded.\n\n## Non-Goals\n- Nothing else changes.\n\n## Assumptions\n- None.\n'],
+          ['specs', 'specs/intent-change/spec.md', '## ADDED Requirements\n### Requirement: Built in Intent\nThe system SHALL provide what the Intent session built.\n#### Scenario: Available\n- **WHEN** the module is loaded\n- **THEN** its functions are exported\n'],
+          ['tasks', 'tasks.md', '## 1. Implementation\n- [x] 1.1 Build the change\n  - Evidence: ' + (changed.join(', ') || 'the working tree') + '\n'],
+        ]
+        for (const [artifact, file, content] of files) {
+          await tools.call({ action: 'instructions', artifact }).catch(() => null)
+          await tools.call({ action: 'write_artifact', path: file, content })
+        }
+        await tools.call({ action: 'validate' }).catch(() => null)
       }
       if (role === 'developer') {
         fs.mkdirSync(path.join(cwd, 'src'), { recursive: true })

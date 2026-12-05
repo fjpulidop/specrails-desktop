@@ -170,7 +170,7 @@ describe('tool handlers', () => {
     expect(String(text)).not.toContain('pass the canonical mode value `freestyle`')
     expect(String(text)).toContain('Explicit named profiles are validated against the selected provider')
     expect(String(text)).toContain('Kimi prompt mode cannot enforce')
-    expect(String(text)).toContain('specrails_support')
+    expect(String(text)).toContain('specrails_system(triage')
     expect(String(text)).toContain('APP-GLOBAL specrails-core framework')
     expect(String(text)).toContain('pending checkpoints or 0 agents/commands do not prove')
     expect(String(text)).toContain('Core 6 has no\n  standalone `update` command')

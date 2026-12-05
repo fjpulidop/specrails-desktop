@@ -27,10 +27,13 @@
 // server/modules/specs/runtime/spec-draft-parser.ts and client/src/features/specs/lib/spec-draft.ts.
 
 import type { DbInstance } from '../../../db'
-import { addAgentMessage, listAgentMessages, getAgentConversation } from '../../agents/runtime/agent-store'
+import { getProject } from '../../../desktop-db'
+import { resolveProjectTicketsPath } from '../../../workspace-resolution'
+import { addAgentMessage, deleteAgentMessagesByIds, listAgentMessages, getAgentConversation, updateAgentMessageContent } from '../../agents/runtime/agent-store'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { isLocalAdapterId } from '../../../providers/registry'
 import { parseIntentDraft, specIntentOf, type IntentDraft, type SpecIntent } from '../../specs/domain/intent'
+import { withLock } from '../../specs/runtime/ticket-store'
 
 /** User-typed command word that switches framing off for the conversation. */
 export const FRAMING_WAIVER_TOKEN = '#noframe'
@@ -44,6 +47,8 @@ const FENCE_RE = /```problem-frame[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```/g
 const OPEN_FENCE = '```problem-frame'
 const INTENT_FENCE_RE = /```intent-draft[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```/g
 const INTENT_OPEN_FENCE = '```intent-draft'
+const SPEC_DRAFT_FENCE_RE = /```spec-draft[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```/g
+const SPEC_DRAFT_OPEN_FENCE = '```spec-draft'
 
 export type FramingRefusalReason = 'no_frame' | 'frame_unanswered' | 'frame_consumed'
 
@@ -129,23 +134,24 @@ export function hasValidProblemFrame(rawContent: string, opts?: { tolerantFences
 export function lastIntentDraft(rawContent: string, opts?: { tolerantFences?: boolean }): IntentDraft | null {
   const content = opts?.tolerantFences ? promoteAgentProtocolFences(rawContent) : rawContent
   if (!content.includes(INTENT_OPEN_FENCE)) return null
-  const parse = (raw: string): IntentDraft | null => {
-    try { return parseIntentDraft(JSON.parse(raw)) } catch { return null }
-  }
   INTENT_FENCE_RE.lastIndex = 0
   let match: RegExpExecArray | null
   let last: IntentDraft | null = null
   let seenComplete = false
   while ((match = INTENT_FENCE_RE.exec(content)) !== null) {
     seenComplete = true
-    last = parse(match[1]) ?? last
+    last = parseIntentDraftPayload(match[1]) ?? last
   }
   if (last || seenComplete) return last
   const tail = content
     .slice(content.indexOf(INTENT_OPEN_FENCE) + INTENT_OPEN_FENCE.length)
     .replace(/^[^\S\n]*\n?/, '')
     .replace(/\s*(?:```)?\s*$/, '')
-  return parse(tail)
+  return parseIntentDraftPayload(tail)
+}
+
+function parseIntentDraftPayload(raw: string): IntentDraft | null {
+  try { return parseIntentDraft(JSON.parse(raw)) } catch { return null }
 }
 
 /** Standalone-token match — a command word, never a sentiment guess. */
@@ -154,14 +160,72 @@ function containsToken(content: string, token: string): boolean {
   return re.test(content)
 }
 
-function isFramingMarker(content: string): boolean {
-  if (!content.includes(SPEC_FRAMING_MARKER_KIND)) return false
+interface MissionDraftPublication {
+  messageId: string
+  projectId: string
+  ticketId: number
+  intent: SpecIntent | null
+  frameReleased?: boolean
+}
+
+function framingMarkerOf(content: string): { publication?: MissionDraftPublication } | null {
+  if (!content.includes(SPEC_FRAMING_MARKER_KIND)) return null
   try {
-    const parsed = JSON.parse(content) as { kind?: unknown }
-    return parsed?.kind === SPEC_FRAMING_MARKER_KIND
+    const marker = JSON.parse(content) as { kind?: unknown; publication?: MissionDraftPublication } | null
+    return marker?.kind === SPEC_FRAMING_MARKER_KIND ? marker : null
   } catch {
-    return false
+    return null
   }
+}
+
+/** Find the write-ahead record for this draft in its own conversation. */
+export function findMissionDraftPublication(messages: readonly FramingMessage[], messageId: string): MissionDraftPublication | undefined {
+  for (const message of messages) {
+    if (message.role !== 'system') continue
+    const publication = framingMarkerOf(message.content)?.publication
+    if (publication?.messageId === messageId) return publication
+  }
+}
+
+/** Release frame reservations that never reached the ticket store. */
+export function reconcileSpecFramingMessages(db: DbInstance, conversationId: string) {
+  const messages = listAgentMessages(db, conversationId)
+  return messages.filter((message) => {
+    if (message.role !== 'system') return true
+    const marker = framingMarkerOf(message.content)
+    const publication = marker?.publication
+    if (!publication || publication.frameReleased) return true
+    if (messages.some((draft) =>
+      (draft.id === publication.messageId || draft.source_message_id === publication.messageId) &&
+      draft.intents.some((intent) => intent.kind === 'spec-draft-created' &&
+        intent.ticketId === publication.ticketId && intent.projectId === publication.projectId)
+    )) return true
+
+    const project = getProject(db, publication.projectId)
+    if (!project) return true
+    try {
+      return withLock(resolveProjectTicketsPath(project), (store) => {
+        const ticket = store.tickets[String(publication.ticketId)]
+        if (ticket?.agentDraftMessageId === publication.messageId) return true
+        if (store.next_id > publication.ticketId) {
+          // A missing allocated ticket may have been deleted. If we can see a
+          // different ticket at the number, release the frame for a new draft
+          // and keep the original message blocked from replay.
+          if (ticket) {
+            const content = JSON.stringify({ ...marker, publication: { ...publication, frameReleased: true } })
+            updateAgentMessageContent(db, message.id, content)
+            message.content = content
+          }
+          return true
+        }
+        deleteAgentMessagesByIds(db, [message.id])
+        return false
+      })
+    } catch (error) {
+      console.warn('[spec-framing] Could not reconcile the draft publication:', error)
+      return true
+    }
+  })
 }
 
 /**
@@ -182,7 +246,14 @@ export function evaluateFramingState(messages: readonly FramingMessage[], opts?:
 
   for (const msg of messages) {
     if (msg.role === 'system') {
-      if (isFramingMarker(msg.content)) { answeredFrame = false; answeredIntent = null } // spent
+      const marker = framingMarkerOf(msg.content)
+      if (marker && !marker.publication?.frameReleased) {
+        // A new spec needs framing emitted after this commit.
+        pendingFrame = false
+        pendingIntent = null
+        answeredFrame = false
+        answeredIntent = null
+      }
       continue
     }
     if (msg.role === 'assistant') {
@@ -244,7 +315,7 @@ export function checkSpecFraming(db: DbInstance, conversationId: string): string
 
 function framingStateOf(db: DbInstance, conversationId: string): FramingState {
   const tolerantFences = isLocalAdapterId(getAgentConversation(db, conversationId)?.provider)
-  return evaluateFramingState(listAgentMessages(db, conversationId), { tolerantFences })
+  return evaluateFramingState(reconcileSpecFramingMessages(db, conversationId), { tolerantFences })
 }
 
 /** The answered intent a first-party commit_draft attaches to its spec (null when none). */
@@ -258,10 +329,73 @@ export function answeredSpecIntent(db: DbInstance, conversationId: string): Spec
  * gate already reads. The client skips this row silently — it is a record, not
  * a card.
  */
-export function recordSpecCommitted(db: DbInstance, conversationId: string): void {
-  addAgentMessage(db, {
+export function recordSpecCommitted(db: DbInstance, conversationId: string, publication?: MissionDraftPublication): string {
+  return addAgentMessage(db, {
     conversationId,
     role: 'system',
-    content: JSON.stringify({ kind: SPEC_FRAMING_MARKER_KIND, at: new Date().toISOString() }),
+    content: JSON.stringify({ kind: SPEC_FRAMING_MARKER_KIND, at: new Date().toISOString(), publication }),
+  }).id
+}
+
+/** Mirror extractAgentOptions: only valid trailing choices are removed. */
+function stripTrailingOptions(content: string): string {
+  for (const fence of content.matchAll(/(?<!`)```options/g)) {
+    const tail = content.slice(fence.index + fence[0].length)
+      .replace(/^[^\S\n]*\n?/, '')
+      .replace(/\s*(?:```)?\s*$/, '')
+    let options: unknown
+    try {
+      options = JSON.parse(tail)
+    } catch {
+      continue
+    }
+    if (Array.isArray(options) && options.length >= 2 && options.length <= 8 && options.every((option) => {
+      const label = typeof option === 'string' ? option.trim() : ''
+      return label.length > 0 && label.length <= 80
+    })) return content.slice(0, fence.index).trimEnd()
+  }
+  return content
+}
+
+function settledFenceTail(content: string, opening: string): { start: number; payload: string } | null {
+  const start = content.indexOf(opening)
+  if (start === -1) return null
+  const payload = content.slice(start + opening.length)
+    .replace(/^[^\S\n]*\n?/, '')
+    .replace(/\s*(?:```)?\s*$/, '')
+  return { start, payload }
+}
+
+function stripSettledFrame(content: string, opening: string, fence: RegExp, isValidPayload: (raw: string) => boolean): string {
+  if (!content.includes(opening)) return content
+  const stripped = content.replace(fence, '')
+  const tail = settledFenceTail(stripped, opening)
+  const body = tail && isValidPayload(tail.payload) ? stripped.slice(0, tail.start) : stripped
+  return body.replace(/\n{3,}/g, '\n\n').trim()
+}
+
+function parseSpecDraftPayload(raw: string): Record<string, unknown> | null {
+  try {
+    const draft = JSON.parse(raw) as Record<string, unknown> | null
+    if (draft && (['title', 'description'] as const).some((key) => typeof draft[key] === 'string' && draft[key].trim())) return draft
+  } catch {
+    // Both the card and publication skip malformed snapshots.
+  }
+  return null
+}
+
+/** Use AgentMessage's settled extraction order and keep the original fields
+ * for ticket validation. A frame's closing fence must not close a draft. */
+export function specDraftSnapshot(content: string, provider: string): Record<string, unknown> | null {
+  const promoted = isLocalAdapterId(provider) ? promoteAgentProtocolFences(content) : content
+  const withoutOptions = stripTrailingOptions(promoted)
+  const withoutIntent = stripSettledFrame(withoutOptions, INTENT_OPEN_FENCE, INTENT_FENCE_RE, (raw) => parseIntentDraftPayload(raw) !== null)
+  const withoutFrame = stripSettledFrame(withoutIntent, OPEN_FENCE, FENCE_RE, payloadIsValidFrame)
+  let snapshot: Record<string, unknown> | null = null
+  const stripped = withoutFrame.replace(SPEC_DRAFT_FENCE_RE, (_block, payload: string) => {
+    snapshot = parseSpecDraftPayload(payload) ?? snapshot
+    return ''
   })
+  const tail = settledFenceTail(stripped, SPEC_DRAFT_OPEN_FENCE)
+  return (tail && parseSpecDraftPayload(tail.payload)) ?? snapshot
 }

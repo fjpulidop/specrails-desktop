@@ -86,13 +86,16 @@ export interface AgentMessage {
  * that offer was handed to a rail (the launch card's decision). Decisions are
  * unique per (kind, proposalIndex).
  */
-export type AgentMessageIntentKind = 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan'
+export type AgentMessageIntentKind = 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan' | 'spec-draft-created' | 'spec-created-followup'
 export type AgentFlowMode = 'flow' | 'implement'
 
 export interface AgentMessageIntent {
   kind: AgentMessageIntentKind
   proposalIndex: number
-  status: 'launched' | 'dismissed' | 'accepted'
+  status: 'launched' | 'dismissed' | 'accepted' | 'created' | 'assigned'
+  ticketId?: number
+  projectId?: string
+  decision?: 'assigned' | 'dismissed'
   at: string
   railIndex?: number
   runIds?: string[]
@@ -102,11 +105,12 @@ export interface AgentMessageIntent {
   chosenMode?: AgentFlowMode | null
 }
 
-const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['rail-launch', 'flow-offer', 'flow-hand-off', 'workspace-plan'])
-const INTENT_STATUSES: ReadonlySet<string> = new Set(['launched', 'dismissed', 'accepted'])
+const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['rail-launch', 'flow-offer', 'flow-hand-off', 'workspace-plan', 'spec-draft-created', 'spec-created-followup'])
 
 /** Legal statuses per card kind (an offer is accepted, a launch is launched). */
 export function isIntentStatusFor(kind: AgentMessageIntentKind, status: unknown): status is AgentMessageIntent['status'] {
+  if (kind === 'spec-draft-created') return status === 'created'
+  if (kind === 'spec-created-followup') return status === 'assigned' || status === 'dismissed'
   // Offers and workspace plans are accepted; launches are launched.
   if (kind === 'flow-offer' || kind === 'workspace-plan') return status === 'accepted' || status === 'dismissed'
   return status === 'launched' || status === 'dismissed'
@@ -190,7 +194,7 @@ function mapMessage(row: AgentMessageRaw): AgentMessage {
 function isIntent(v: unknown): v is AgentMessageIntent {
   if (!v || typeof v !== 'object') return false
   const o = v as Record<string, unknown>
-  return isAgentMessageIntentKind(o.kind) && typeof o.proposalIndex === 'number' && typeof o.status === 'string' && INTENT_STATUSES.has(o.status)
+  return isAgentMessageIntentKind(o.kind) && typeof o.proposalIndex === 'number' && isIntentStatusFor(o.kind, o.status)
 }
 
 /** The column holds a JSON ARRAY (one decision per proposal index); a legacy

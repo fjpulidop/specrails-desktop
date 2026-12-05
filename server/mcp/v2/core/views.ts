@@ -15,7 +15,11 @@ export const VIEWS = ['summary', 'detail'] as const
 export type View = (typeof VIEWS)[number]
 
 export function resolveView(args: Record<string, unknown>): View {
-  return args.view === 'detail' ? 'detail' : 'summary'
+  // Asking for detail sections is asking for detail: under the summary cap they came back cut, and agents
+  // re-read each section on its own (four extra calls on one delivery in the live benchmark).
+  if (args.view === 'detail') return 'detail'
+  if (args.view === undefined && Array.isArray(args.fields) && args.fields.length) return 'detail'
+  return 'summary'
 }
 
 /**
@@ -26,9 +30,11 @@ export function resolveView(args: Record<string, unknown>): View {
 export function resolveFields<F extends string>(args: Record<string, unknown>, allowed: readonly F[]): F[] {
   const requested = Array.isArray(args.fields) ? args.fields.filter((value): value is string => typeof value === 'string') : null
   if (!requested) return resolveView(args) === 'detail' ? [...allowed] : []
-  const unknown = requested.filter((field) => !(allowed as readonly string[]).includes(field))
-  if (unknown.length) throw new V2ToolError('invalid_input', `Unknown fields ${unknown.join(', ')}. Allowed: ${allowed.join(', ')}.`)
-  return requested as F[]
+  const known = requested.filter((field): field is F => (allowed as readonly string[]).includes(field))
+  // Sections are views: a guessed name next to real ones only drops that name (a refusal would cost a whole
+  // round trip, and on a start that spawns AI a repeated one). Nothing it knows: the list of what it can ask.
+  if (requested.length && !known.length) throw new V2ToolError('invalid_input', `Unknown fields ${requested.join(', ')}. Allowed: ${allowed.join(', ')}.`)
+  return known
 }
 
 /** The `options` object of a call (rare fields), never null. */

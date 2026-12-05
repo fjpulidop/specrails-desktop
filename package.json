@@ -34,6 +34,7 @@
     "test:scripts": "node scripts/test-scripts.mjs",
     "benchmark": "node scripts/benchmark/index.mjs",
     "eval:mcp": "node eval/mcp/index.mjs",
+    "eval:mcp:live": "node eval/mcp/index.mjs --client claude --auth session --scenario all --stop-at-window 70 && node eval/mcp/index.mjs --client codex --auth session --effort low --scenario all",
     "check:package": "node scripts/check-package.mjs",
     "build:sidecar": "node scripts/build-sidecar.mjs",
     "build:mcp-bridge": "node scripts/build-mcp-bridge.mjs",

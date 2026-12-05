@@ -4,7 +4,7 @@ Specrails has a real terminal built right in — the panel that slides up from t
 
 ## Opening and closing it
 
-The fastest way is the keyboard: **Cmd+J** (macOS) or **Ctrl+J** (Windows/Linux) toggles the panel open and closed, and focuses the terminal the moment it appears so you can start typing immediately. You can also use the chevron in the status bar.
+The fastest way is the keyboard: **Cmd+J** (macOS) or **Ctrl+J** (Windows/Linux) toggles the panel open and closed, and focuses the terminal the moment it appears so you can start typing immediately. You can also use the panel toggle at the right end of the status bar: it stays in the same place whether the panel is open or closed, and its icon shows which one it is.
 
 The panel has three states:
 
@@ -12,7 +12,7 @@ The panel has three states:
 - **Restored** — the normal split-height panel.
 - **Maximized** — taking over the work area when you need room to read output.
 
-Minimizing the panel (the chevron) does **not** stop anything — your shells keep running in the background. The only thing that actually ends a session is closing it (the trash icon, or the per-tab ✕).
+Minimizing the panel (the status-bar toggle) does **not** stop anything — your shells keep running in the background. The only thing that actually ends a session is closing it (the trash icon, or the per-tab ✕).
 
 ## Multiple sessions
 

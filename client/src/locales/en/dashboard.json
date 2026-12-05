@@ -149,6 +149,7 @@
     "dismissConfirmBody": "This follow-up card will be cleared. Its owned worktree will be removed only if it is still safe; otherwise it will be preserved with a warning. The existing PR, its branch, and review state will remain unchanged.",
     "discardLocalConfirmTitle": "Discard the local result?",
     "discardLocalConfirmBody": "The recoverable local iteration will be removed only if it is still safe; if it changed, it will be preserved with a warning. Any existing PR and its branch will remain unchanged. A removed result cannot be recovered.",
+    "retryLocalIntegration": "Retry local integration",
     "mergeLocal": "Integrate locally",
     "mergeLocalTooltip": "Merge the delivered branches into {{base}} in your local checkout (no GitHub needed)",
     "mergeLocalConfirmTitle": "Integrate locally?",
@@ -160,6 +161,8 @@
     "viewRunLog": "View run log for {{ref}}",
     "cleanupIncomplete_one": "Cleanup is incomplete ({{count}} warning)",
     "cleanupIncomplete_other": "Cleanup is incomplete ({{count}} warnings)",
+    "integrationNotices_one": "Integrated with {{count}} notice",
+    "integrationNotices_other": "Integrated with {{count}} notices",
     "cleanupIncompleteHint": "Local recovery data was preserved. Inspect these details before removing anything manually.",
     "copyCleanupDetails": "Copy recovery details",
     "unit": {
@@ -348,6 +351,16 @@
     "pageTitleBare": "Board"
   },
   "mergePreview": {
+    "recovery": {
+      "start": "Resolve and verify",
+      "confirm": "Specrails will ask an agent to resolve the conflict in the delivery worktree and rerun verification. You can decide whether to integrate the verified result.",
+      "resolving": "Resolving conflicts…",
+      "verifying": "Verifying the updated delivery…",
+      "verified": "The updated delivery passed verification. It is ready to review and integrate.",
+      "manual_intervention_required": "Some files still need manual attention. The original delivery is available.",
+      "failed": "Recovery stopped. The original delivery is available.",
+      "log": "Open verification log"
+    },
     "conflictsWithBase_one": "Conflicts with {{base}} in {{files}}",
     "conflictsWithBase_other": "Conflicts with {{base}} in {{count}} files: {{files}}",
     "collidesWithRail": "Collides with Rail {{rail}} in {{files}}",

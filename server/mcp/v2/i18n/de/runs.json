@@ -46,5 +46,6 @@
   "choice.stop": "Stoppt den Lauf; fertige Schritte bleiben.",
   "choice.settle": "Macht aus dem fertigen Lauf eine Lieferung.",
   "choice.dismiss": "Nimmt ihn aus der Warteliste; sonst nichts.",
-  "choice.continue_on": "Der Lauf geht auf {{provider}} weiter (KI)."
+  "choice.continue_on": "Der Lauf geht auf {{provider}} weiter (KI).",
+  "summary.audit": "{{count}} Agentenaktion(en) für {{scope}} aufgezeichnet."
 }

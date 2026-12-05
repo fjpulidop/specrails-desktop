@@ -91,8 +91,8 @@ carries the reason (why no package is selected, else the load error, one line of
 form gets it as `coreError` in `GET /mobile-test/options`, and the server logs each reason once
 (`[tapflow] Core runtime could not be loaded: …`). The offer on a delivery is not made in either case.
 
-A mission sees its runs: the agent of an Intent session runs the app with `specrails_background`
-`mobile_test` (in-app v1 catalog; external clients: `specrails_integrations` `mobile_test` target `mission`) on the Intent worktree (persona section in
+A mission sees its runs: the agent of an Intent session runs the app with `specrails_integrations`
+`mobile_test` target `mission` (allowed inside its own active Intent below the usual level) on the Intent worktree (persona section in
 [agent-flow-prompt.ts](../missions/runtime/agent-flow-prompt.ts)). A run with a mission shows in its
 Processes as an observed background process ([adapters/mobile-run-process.ts](adapters/mobile-run-process.ts):
 the run log, Tapflow's service log tailed during the run, the build PID, the outcome; history in the
@@ -115,8 +115,8 @@ for the plugin, `mobile_options` (what can be tested, Tapflow's devices), `mobil
 checkout, branch, or `mission` = the caller's Intent), `mobile_status`, `mobile_open_device` (the main
 window opens it: WS `mobile_test.open_device`), `mobile_release_device` (grace period, or `now`); the run
 itself through `specrails_runs` / `specrails_wait`; the mission's processes and resources through
-`specrails_missions` and `specrails_insights` (`resources`). In-app agents use `specrails_background`
-`mobile_test` / `mobile_status`. A run the agent started shows in its mission as the offer card
+`specrails_missions` and `specrails_insights` (`resources`). In-app agents use the same v2 actions (the v1
+`specrails_background(mobile_*)` names stay as hidden aliases). A run the agent started shows in its mission as the offer card
 (`refreshMissionRunCard`), and the client opens the device once it runs (`autoOpen`, once per run).
 
 Routes under `/api/projects/:id/mobile-test`: `POST /start`, `GET /options` (what the dialog offers,

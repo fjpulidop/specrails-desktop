@@ -36,6 +36,7 @@
   "summary.background": "{{running}} processus d'arrière-plan en cours ({{count}} listés).",
   "summary.background_logs": "{{lines}} lignes de journal de {{pid}} ({{status}}).",
   "summary.background_kill": "Arrêt demandé pour {{pid}} ({{status}}).",
+  "summary.background_start": "{{pid}} démarré : {{command}}.",
   "summary.terminals": "{{count}} terminaux.",
   "summary.terminal_read": "{{lines}} lignes du terminal {{name}}.",
   "summary.terminal_run": "Commande envoyée au terminal {{name}}. Lisez-le avec op: read.",
@@ -65,5 +66,11 @@
   "error.no_update": "Aucune version plus récente de {{target}} n'est connue ; exécutez d'abord op: check.",
   "error.update_target": "Passez options.target : core ou desktop.",
   "error.nothing_selected": "Passez id ou options.items pour choisir ce qu'il faut supprimer.",
-  "error.process_not_found": "Aucun processus d'arrière-plan {{pid}} dans ce projet."
+  "error.process_not_found": "Aucun processus d'arrière-plan {{pid}} dans ce projet.",
+  "summary.browser_open": "Session de navigateur {{id}} ouverte sur {{url}}.",
+  "summary.browser_close": "Session de navigateur {{id}} fermée.",
+  "summary.browser_navigate": "Session de navigateur {{id}} sur {{url}}.",
+  "issue.session_hosts": "Hôte de sessions d'agent arrêté : {{scopes}}",
+  "summary.session_host_retry": "Hôte de sessions {{scope}} : {{status}}.",
+  "summary.session_hosts": "{{count}} hôte(s) de sessions d'agent, {{down}} arrêté(s)."
 }

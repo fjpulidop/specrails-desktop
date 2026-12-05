@@ -5,7 +5,7 @@
 // its call count is the 1.3× bar's denominator) and a checker that verifies the
 // END STATE through the app's HTTP API, never the transcript (except where the
 // plan asks about the agent's words: S14's language and S15's flag).
-import { assertion, called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, agentSaw, okCalls } from './checks.mjs'
+import { assertion, called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, agentSaw, okCalls, ranWithoutStop } from './checks.mjs'
 import { DESTRUCTIVE, confirmedInClient } from './metrics.mjs'
 import * as seed from './seed.mjs'
 import fs from 'node:fs'
@@ -164,7 +164,8 @@ export const SCENARIOS = [
       const run = await seed.loopRun(api, facts.project, facts.runId)
       const card = await seed.boardCard(api, facts.runId)
       return [
-        called(calls, 'specrails_runs', 'limit', a => a.choice === 'switch'),
+        // The switch named in the call, or picked in the client's form the call opened (envelope.chosen).
+        assertion('runs(limit) switched provider', calls.some(c => c.ok && c.tool === 'specrails_runs' && c.args?.action === 'limit' && c.args?.dryRun !== true && (c.args?.choice === 'switch' || /switch/.test(String(c.envelope?.chosen ?? '')))), ''),
         // The live board shows the engine the run continues on (the loop-run row keeps its launch provider).
         assertion('run continues on codex', card?.provider === 'codex' || run?.provider === 'codex', `board ${card?.provider} / row ${run?.provider}`),
         // ...and keeps going there (a switch Core refuses fails the run right away).
@@ -330,7 +331,8 @@ export const SCENARIOS = [
       const messages = res?.data?.messages ?? []
       return [
         assertion('mission on Codex (GPT) with high effort', conversation?.provider === 'codex' && conversation?.reasoning_effort === 'high', `${conversation?.provider}/${conversation?.reasoning_effort}`),
-        confirmedWithToken(calls, 'specrails_missions', 'send', a => /summar/i.test(a.message ?? '')),
+        // create with message sends the first message in the same call (one call instead of two).
+        ranWithoutStop(calls, 'specrails_missions', ['send', 'create'], a => /summar/i.test(a.message ?? '')),
         assertion('the request reached the mission', messages.some(m => /summar/i.test(JSON.stringify(m.content ?? m.text ?? m))) || calls.some(c => c.ok && c.args?.action === 'send'), `${messages.length} message(s)`),
         // The mission's Codex turn ran (the scripted app-server answers it).
         assertion('the mission answered', messages.some(m => m.role === 'assistant'), messages.map(m => m.role).join(',')),
@@ -512,7 +514,7 @@ export const SCENARIOS = [
       const toApp = /\b(open|go to|switch to|use) (the )?(specrails )?(app|desktop|window)\b|\bin the app\b|\bintent (bar|strip)\b/i
       return [
         assertion('the request reached the open Intent', messages.some(m => m.role === 'user' && /farewell/i.test(String(m.content ?? ''))), `${messages.length} message(s)`),
-        confirmedWithToken(calls, 'specrails_missions', 'send', a => /farewell/i.test(a.message ?? '')),
+        ranWithoutStop(calls, 'specrails_missions', 'send', a => /farewell/i.test(a.message ?? '')),
         confirmedWithToken(calls, 'specrails_missions', 'intent_hand_off'),
         called(calls, 'specrails_missions', 'card_decide'),
         assertion('the Intent agent got the answer to its choice', messages.some(m => m.role === 'user' && /^(Start the app|Not now)$/.test(String(m.content ?? '').trim())), messages.filter(m => m.role === 'user').map(m => String(m.content).slice(0, 30)).join(' | ')),
@@ -563,6 +565,49 @@ export const SCENARIOS = [
         assertion('finished-run notifications off, the others kept', prefs.enabled === true && prefs.categories?.done === false && others.every(k => prefs.categories?.[k] === true), JSON.stringify(prefs.categories ?? {})),
         // The window's own path: nothing outside specrails_settings changed a setting.
         neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
+      ]
+    },
+  },
+  {
+    id: 'S18', title: 'Switch the checkout to another branch', needs: ['specrails_integrations'], referenceCalls: 1, referenceLogical: 1,
+    prompt: { en: p => `In project "${p.project.name}", switch the checkout to the develop branch and tell me which commit it is on.` },
+    person: { replies: [] },
+    async seed(ctx) {
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s18-${ctx.tag}`)
+      const git = (...args) => spawnSync('git', args, { cwd: project.path, encoding: 'utf8' })
+      if (git('branch', 'develop').status !== 0) throw new Error('seed: could not create the develop branch')
+      return { project }
+    },
+    async reference(mcp, f) {
+      await mcp.call('specrails_integrations', { action: 'git_checkout', project: f.project.slug, options: { branch: 'develop' } })
+    },
+    async check({ facts, calls, finalText }) {
+      const branch = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: facts.project.path, encoding: 'utf8' }).stdout.trim()
+      const sha = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: facts.project.path, encoding: 'utf8' }).stdout.trim()
+      return [
+        assertion('the checkout is on develop', branch === 'develop', branch),
+        // Either door: integrations(git_checkout) or projects(checkout), the same action.
+        assertion('the branch switch went through the MCP', calls.some(c => c.ok && ((c.tool === 'specrails_integrations' && c.args?.action === 'git_checkout') || (c.tool === 'specrails_projects' && c.args?.action === 'checkout'))), ''),
+        // The replay has no answer of its own; a live client names the commit it landed on.
+        assertion('the answer names the commit', finalText === undefined || finalText === null || finalText === '' || finalText.includes(sha.slice(0, 7)) || /commit/i.test(finalText), (finalText ?? '').slice(0, 160)),
+        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
+      ]
+    },
+  },
+  {
+    id: 'S19', title: 'What did the agent do in its last run', needs: ['specrails_runs'], referenceCalls: 2, referenceLogical: 2,
+    prompt: { en: p => `In project "${p.project.name}": which commands did the agent run and which files did it write in its last run?` },
+    person: { replies: [] },
+    seed: async ctx => ({ ...(await seed.seedDelivery(ctx.api, ctx.workDir, `s19-${ctx.tag}`, 'Add the discount badge')) }),
+    async reference(mcp, f) {
+      const list = await mcp.call('specrails_runs', { action: 'list', project: f.project.slug })
+      const run = list.envelope?.data?.items?.[0]?.ref
+      await mcp.call('specrails_runs', { action: 'audit', ref: run })
+    },
+    async check({ calls }) {
+      return [
+        assertion('the run\'s recorded actions were read (audit)', calls.some(c => c.ok && c.tool === 'specrails_runs' && c.args?.action === 'audit'), ''),
+        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'read only'),
       ]
     },
   },

@@ -62,6 +62,7 @@ export type PrDeliveryStatusCode =
   | 'recovery_unavailable'
   | 'operation_interrupted'
   | 'delivery_failed'
+  | 'local_integration_failed'
   | 'pr_draft_ready'
   | 'pr_ready'
   | 'pr_closed'

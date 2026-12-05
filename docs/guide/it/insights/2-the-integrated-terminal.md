@@ -4,7 +4,7 @@ Specrails ha un vero terminale incorporato — il pannello che scorre verso l'al
 
 ## Aprirlo e chiuderlo
 
-Il modo più rapido è la tastiera: **Cmd+J** (macOS) o **Ctrl+J** (Windows/Linux) apre e chiude il pannello, e mette a fuoco il terminale nel momento in cui compare, così puoi iniziare a digitare subito. Puoi anche usare il chevron nella barra di stato.
+Il modo più rapido è la tastiera: **Cmd+J** (macOS) o **Ctrl+J** (Windows/Linux) apre e chiude il pannello, e mette a fuoco il terminale nel momento in cui compare, così puoi iniziare a digitare subito. Puoi anche usare il pulsante del pannello all'estremità destra della barra di stato: resta nello stesso punto sia a pannello aperto sia chiuso, e la sua icona mostra in quale stato si trova.
 
 Il pannello ha tre stati:
 
@@ -12,7 +12,7 @@ Il pannello ha tre stati:
 - **Ripristinato** — il normale pannello ad altezza dimezzata.
 - **Massimizzato** — occupa l'area di lavoro quando ti serve spazio per leggere l'output.
 
-Comprimere il pannello (il chevron) **non** ferma nulla — le tue shell continuano a girare in background. L'unica cosa che termina davvero una sessione è chiuderla (l'icona del cestino, o la ✕ del singolo tab).
+Comprimere il pannello (il pulsante della barra di stato) **non** ferma nulla — le tue shell continuano a girare in background. L'unica cosa che termina davvero una sessione è chiuderla (l'icona del cestino, o la ✕ del singolo tab).
 
 ## Più sessioni
 

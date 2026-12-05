@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { clipDeep } from '../core/text'
 import { getDesktopSetting, type ProjectRow } from '../../../desktop-db'
 import { scanWorktreeEnvRequirements } from '../../../worktree-env-discovery'
 import { getProjectRepositories } from '../../../project-repositories'
@@ -11,6 +12,7 @@ import { MCP_V2_KEY, isMcpV2Enabled } from '../flag'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
+import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -19,7 +21,7 @@ import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
 export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
-export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer'] as const
+export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
 /**
@@ -281,11 +283,13 @@ const isDelegated = (section: unknown): section is DelegatedSection => typeof se
  * Settings only the Specrails window can change, by section and key, with the reason (`settings.gui_only.<reason>`).
  * `get` without a section lists them; a `set` of one answers why instead of "unknown key".
  */
-export const GUI_ONLY: Record<string, Record<string, 'local_ui' | 'mcp_enabled' | 'mcp_connect' | 'mcp_token' | 'pairing'>> = {
+export const GUI_ONLY: Record<string, Record<string, 'local_ui' | 'mcp_enabled' | 'mcp_connect' | 'mcp_token' | 'pairing' | 'agent_permissions'>> = {
   appearance: { density: 'local_ui', reduceMotion: 'local_ui', agentThinkingHalo: 'local_ui', windowLayout: 'local_ui' },
   code: { editor: 'local_ui' },
   mcp: { enabled: 'mcp_enabled', connect: 'mcp_connect', token: 'mcp_token' },
   mobile: { pair: 'pairing' },
+  // A mission's permission level (and the default for new missions): what its agent may do without asking.
+  missions: { tierLevel: 'agent_permissions', defaultTierLevel: 'agent_permissions' },
 }
 
 function guiOnlyRefusal(ctx: V2CallContext, section: string, values: Values): V2ToolError | null {
@@ -681,6 +685,46 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     // Explore turns would start with the person's own MCP servers (their unrestricted access).
     risks: (v) => rec(v.contextScope).userMcp === true ? ['user_mcp_on'] : [],
   },
+  /**
+   * The project's own agent instructions (project settings ▸ Agent instructions): a file in the
+   * project's app data folder, never in a repository. '' removes them, so the project inherits the
+   * app-wide ones (`app` section, missionAgentInstructions). Read by the next mission and Intent turn.
+   */
+  agent_instructions: {
+    scope: 'project',
+    keys: { instructions(value) {
+      try { return normalizeAgentInstructions(value) } catch (error) {
+        if (error instanceof AgentInstructionsValidationError) return fail(error.message)
+        throw error
+      }
+    } },
+    untrusted: ['/data/values/instructions', '/data/global'],
+    async read({ ctx, base }) {
+      const body = await get(ctx, `${base}/agent-instructions`)
+      const instructions = typeof body.instructions === 'string' ? body.instructions : ''
+      return {
+        values: { instructions },
+        source: { instructions: instructions ? 'project' : 'default' },
+        info: { effective: body.effective ?? 'none', global: body.global ?? '', file: body.file ?? null, updatedAt: body.updatedAt ?? null, max: body.max ?? AGENT_INSTRUCTIONS_MAX },
+      }
+    },
+    async write({ ctx, base }, values) { await send(ctx, 'PUT', `${base}/agent-instructions`, { instructions: values.instructions }) },
+    // The agent's own instructions are the person's words: changing them is never silent.
+    risks: (v) => v.instructions !== undefined ? ['project_agent_instructions_change'] : [],
+  },
+  agent_models: {
+    // The model each Core agent of the project runs on (its install config): the project's Agents settings.
+    scope: 'project',
+    keys: { defaultModel: text(80), models: obj },
+    async read({ ctx, base }) {
+      const body = await get(ctx, `${base}/agent-models`)
+      const agents = Array.isArray(body.agents) ? body.agents as Values[] : []
+      return { values: { models: Object.fromEntries(agents.map((agent) => [String(agent.name), agent.model ?? null])) }, source: { models: 'project' } }
+    },
+    async write({ ctx, base }, values) {
+      await send(ctx, 'PATCH', `${base}/agent-models`, { ...(values.defaultModel !== undefined ? { defaultModel: values.defaultModel } : {}), ...(values.models !== undefined ? { overrides: values.models } : {}) })
+    },
+  },
   rules: {
     scope: 'project',
     untrusted: ['/data/values/inventory', '/data/values/message'],
@@ -689,6 +733,15 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       return { values: pick(body, ['supported', 'running', 'state', 'file', 'modifiedAt', 'inventory', 'message', 'lastRun']) }
     },
   },
+}
+
+/** settings(maintain) ops: tier and confirmation per op. */
+const MAINTAIN: Record<string, { tier?: (args: Values) => McpTier; confirm?: (args: Values) => ConfirmClass | null }> = {
+  rules_inventory: { tier: () => 'ai-spawn', confirm: () => 'costly' },
+  rule_spec: {},
+  // Collecting removes runtime artifacts for good; a dry run only lists them.
+  retention_collect: { tier: (args) => optionsOf(args).dryRun === true ? 'read' : 'destructive', confirm: (args) => optionsOf(args).dryRun === true ? null : 'irreversible' },
+  connectors_measure: {},
 }
 
 const APP_BUDGET_FIELD: Record<string, string> = { dailyBudgetUsd: 'desktopDailyBudgetUsd', weeklyBudgetUsd: 'desktopWeeklyBudgetUsd', monthlyBudgetUsd: 'desktopMonthlyBudgetUsd' }
@@ -962,6 +1015,36 @@ export const settingsTool = defineTool({
           summary: ctx.v2.t('settings.summary.env_status', { count: statuses.length, notReady }),
           refs: refsOf(project),
         })
+      },
+    },
+    maintain: {
+      // The settings pages' buttons that do something now rather than store a value.
+      tier: (args) => MAINTAIN[String(optionsOf(args).op)]?.tier?.(args) ?? 'write',
+      confirm: (args) => MAINTAIN[String(optionsOf(args).op)]?.confirm?.(args) ?? null,
+      required: ['options.op'],
+      doc: 'options.op: rules_inventory (project; re-runs the rules inventory, AI classification) | rule_spec (project, options.rule id or index: a spec from an automatable rule) | retention_collect (project; options.dryRun lists what would be removed) | connectors_measure (re-measures the mission connectors\' token cost).',
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const op = String(options.op)
+        if (!MAINTAIN[op]) throw new V2ToolError('invalid_input', `options.op: ${Object.keys(MAINTAIN).join(', ')}.`)
+        if (op === 'connectors_measure') {
+          const out = await send(ctx, 'POST', '/mission-connectors/measure')
+          return result(out, { summary: ctx.v2.t('settings.summary.maintain', { op }) })
+        }
+        const project = ctx.v2.project(args)
+        const base = `/projects/${project.id}`
+        let out: Values
+        if (op === 'rules_inventory') out = await send(ctx, 'POST', `${base}/rules/inventory`)
+        else if (op === 'rule_spec') {
+          const rule = options.rule
+          out = await send(ctx, 'POST', `${base}/rules/specs`, typeof rule === 'number' ? { index: rule } : { id: String(rule ?? '') })
+          const id = Number(rec(out.ticket).id)
+          if (Number.isSafeInteger(id)) {
+            const spec = formatRef('spec', id, project.slug)
+            return result({ spec }, { summary: ctx.v2.t('settings.summary.rule_spec', { spec }), refs: { ...refsOf(project), spec } })
+          }
+        } else out = await send(ctx, 'POST', `${base}/agent-runtime/retention/collect`, { dryRun: options.dryRun === true })
+        return result(clipDeep(out, 300, 40), { summary: ctx.v2.t('settings.summary.maintain', { op }), refs: refsOf(project), untrusted: untrusted('/data/output', '/data/inventory', '/data/message') })
       },
     },
     webhook_test: {

@@ -25,7 +25,9 @@ interface TerminalTopBarProps {
   onConfigureScript: (anchor: { x: number; y: number }) => void
   onKillActive: () => void
   onToggleMaximize: () => void
-  onCollapse: () => void
+  /** Only for surfaces without a StatusBar (native mission windows); the main
+   *  window collapses the panel from the single StatusBar toggle instead. */
+  onCollapse?: () => void
 }
 
 export function TerminalTopBar({
@@ -98,7 +100,7 @@ export function TerminalTopBar({
             ? <Minimize2 className="h-3.5 w-3.5" />
             : <Maximize2 className="h-3.5 w-3.5" />}
         </ActionButton>
-        <PanelChevronButton isOpen onClick={onCollapse} />
+        {onCollapse && <PanelChevronButton isOpen onClick={onCollapse} />}
       </div>
     </div>
   )

@@ -266,7 +266,8 @@ branch name (`companions`, migration 104). The placeholder spec's
 `repositoryIds` names them all.
 
 - **On demand:** the agent adds a repository with `specrails_missions`
-  `intent_add_repository` (v2: same action, `options.repository`;
+  `intent_add_repository` (`options.repository`; the in-app agent omits `ref`,
+  meaning its own Intent, and is admitted at any level inside its active Intent;
   `POST …/flow/:id/repositories`). The new worktree takes the Intent's branch,
   and the spec's `repositoryIds` follows.
 - **Agent context:** the session's cwd stays the Intent's own worktree.
@@ -280,7 +281,7 @@ branch name (`companions`, migration 104). The placeholder spec's
 - **Launch order:** which repositories' pull requests must merge before others
   (A → B: B depends on A; A & B → C). The agent records it with
   `intent_launch_order` (`dependsOn`: repositoryId → the repositories merged
-  before it; v2 `options.dependsOn`; `PUT …/flow/:id/launch-order`).
+  before it, as `options.dependsOn`; same `ref` rule; `PUT …/flow/:id/launch-order`).
   - It is validated: known repositories only, no cycle (`normalizeLaunchOrder`).
   - It is shown as waves (`A → B & C`), and stored on the Intent
     (`launch_order`, migration 104).
@@ -334,7 +335,11 @@ Intent turn:
   verify it. The Intent session has its own projection and bills `flow` (see
   [agent sessions](agent-sessions.md));
 - the static Intent persona ([agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts))
-  as the session `systemPrompt`, never a file in the worktree; per-turn facts
+  as the session `systemPrompt`, never a file in the worktree, followed by the
+  project's effective [agent instructions](../../server/modules/agent-instructions/README.md)
+  (its own, else the app-wide ones) when there are any. The repository's own
+  CLAUDE.md / AGENTS.md stay the project conventions; when two instructions
+  contradict each other the agent names both and asks which to follow; per-turn facts
   (worktree path, branch) ride the user turn. Its **Choices** rule ends every
   reply that offers a choice with the mission's fenced `options` block (2-6
   short, actionable labels; never otherwise), rendered as chips;
@@ -383,14 +388,14 @@ a rail. Normal (non-Intent) mission turns keep their read-only boundary
 
 The persona tells the agent to verify its work with its own shell
 (typecheck, tests) and to run every long-lived process (dev server, watcher)
-through `specrails_jobs background_start`, never from its shell. It offers it
+through `specrails_system(background, op:"start", options:{command, confirmed:true})`, never from its shell. It offers it
 first with the option chips **Start the app** / **Start and expose on the
 local network** / **Not now**. LAN exposure follows the operator rule: the
 framework's own host flag and a warning that anyone on that network can reach
 the app. Once the app is listening it gives the `appUrls` (local, then
 network) as links.
 
-`background_start` resolves the conversation's ACTIVE Intent through the
+Background `start` resolves the conversation's ACTIVE Intent through the
 project's Intent use cases (`ProjectContext.flow.getByConversation`, bound at
 composition; the authenticated capability supplies the conversation). Inside
 an active Intent:
@@ -402,10 +407,12 @@ an active Intent:
 - the call is admitted below the Autonomous level when the user confirmed it
   (`confirmed: true` after picking a start chip). Entering Intent already
   granted write and execution in that worktree, so asking for Autonomous
-  would only push the agent back to a raw shell. `background_kill` is admitted
+  would only push the agent back to a raw shell. `op:"kill"` is admitted
   the same way for a process tagged with that Intent. The exception is the
-  tool's `tierException` (`server/mcp/tools/types.ts`), consulted only for
-  in-app agent turns; external MCP clients keep the Settings ▸ MCP tiers.
+  `background` action's `tierException` (`server/mcp/v2/tools/system.ts`, which
+  reuses the v1 `flowBackgroundException` of `server/mcp/tools/background.ts`),
+  consulted only for in-app agent turns; external MCP clients cannot start a
+  background process and keep the Settings ▸ MCP tiers.
   Outside an active Intent, or without confirmation, the ladder applies as before.
 
 **The plan.** The persona's "Your plan" section has the agent keep its plan of
@@ -418,37 +425,38 @@ updates use; a create after a finished list starts a new plan), its older
 the Desktop app-server session (`codex-live-session.ts`) report
 `turn/plan/updated` as an `update_plan` tool call; `codex exec --json` reports
 its `todo_list` item (started / updated / completed, done or not, the first
-unfinished step in progress). Other providers call `specrails_missions` action `plan`
+unfinished step in progress). Other providers call `specrails_mission` action `plan`
 (its own mission only). A call seen on both the Core projector and the legacy
 event stream is applied once (keyed by tool-use id). Each turn's user message
 carries the still-open plan (`missionPlanNote`), so the agent resumes it as the
 person sees it. Outside Intent (no native task list: mission agents work
-through Specrails MCP tools) each turn asks for `specrails_missions plan` before
+through Specrails MCP tools) each turn asks for `specrails_mission(plan)` before
 the first step and again as each step starts and ends; the action's reply names
 the next step and says when one call closed several steps at once. The plan is a silent `mission-plan` system row
 (server/modules/missions/runtime/mission-plan.ts) shown in the composer's Plan
-pill (`MissionPlanPill`) and readable with `specrails_missions get` field `plan`
+pill (`MissionPlanPill`) and readable with `specrails_missions(get, fields:["plan"])`
 (OpenSpec changes `add-mission-plan`, `mirror-agent-task-lists-in-mission-plan`).
 
 **A mobile app on a device.** When the user asks to run the iOS or Android
 app, the persona's "Running a mobile app on a device" section sends the agent
-to `specrails_background` action `mobile_test` (in-app agents get the v1
-catalog; external clients use `specrails_integrations` `mobile_test` with
-`options.target: "mission"`): the server builds the Intent worktree with the built-in Test in Mobile Device loop
+to `specrails_integrations` action `mobile_test` with
+`options.target: "mission"`: the server builds the Intent worktree with the built-in Test in Mobile Device loop
 and opens it on a Tapflow device inside Specrails (never `xcodebuild`,
 `gradlew` or an emulator from the agent's shell). The mission comes from the
 agent's capability; the action's `tierException` admits it at any level inside
-the agent's own active Intent. The agent waits with `specrails_watch`
-(`loop_run`) and reads `specrails_background(mobile_status)`. The run shows in the mission's Processes (an
+the agent's own active Intent; `mobile_tests`, `mobile_reload`, `mobile_device`,
+`mobile_flow_save`, `mobile_flow_delete` and `mobile_flows_run` are admitted the
+same way. The agent waits with `specrails_wait(until)` on the returned run ref
+and reads `specrails_integrations(mobile_status)`. The run shows in the mission's Processes (an
 observed entry with the build and Tapflow's log) and its device in the
 mission's Resources (server/modules/tapflow/README.md).
 
 **App flows.** The persona's "App flows (Tapflow)" section tells the agent that
 flows are Tapflow YAML in `.tapflow/flows/<name>.yaml` of the Intent worktree
-(they travel with the delivery): it lists them (`specrails_background(flows)`)
-before writing, saves by name with a description (`flow_save`, validated by
+(they travel with the delivery): it lists them (`specrails_integrations(mobile_flows)`)
+before writing, saves by name with a description (`mobile_flow_save`, validated by
 Tapflow's parser; the same name overwrites), deletes obsolete ones
-(`flow_delete`) and runs them only when asked (`flows_run`, on the latest
+(`mobile_flow_delete`) and runs them only when asked (`mobile_flows_run`, on the latest
 launched build). The composer's Flows pill lists them when there are any
 (OpenSpec change `add-mobile-flows`).
 
