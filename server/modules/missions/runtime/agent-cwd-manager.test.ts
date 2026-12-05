@@ -28,7 +28,7 @@ describe('agent cwd instruction files', () => {
     }
   })
 
-  it('gives a project with its own instructions its own cwd inside the app cwd', () => {
+  it('[spec:project-agent-instructions/codex-isolation-per-project] gives a project with its own instructions its own cwd inside the app cwd', () => {
     const a = ensureAgentProjectCwd('proj-a', buildOperatorSystemPrompt('A rules', 'project'))
     const b = ensureAgentProjectCwd('proj-b', buildOperatorSystemPrompt('B rules', 'project'))
     expect(a.startsWith(agentCwdPath() + path.sep)).toBe(true)

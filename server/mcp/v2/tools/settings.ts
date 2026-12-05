@@ -11,6 +11,7 @@ import { MCP_V2_KEY, isMcpV2Enabled } from '../flag'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
+import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -688,7 +689,12 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
    */
   agent_instructions: {
     scope: 'project',
-    keys: { instructions: text(8000) },
+    keys: { instructions(value) {
+      try { return normalizeAgentInstructions(value) } catch (error) {
+        if (error instanceof AgentInstructionsValidationError) return fail(error.message)
+        throw error
+      }
+    } },
     untrusted: ['/data/values/instructions', '/data/global'],
     async read({ ctx, base }) {
       const body = await get(ctx, `${base}/agent-instructions`)
@@ -696,7 +702,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       return {
         values: { instructions },
         source: { instructions: instructions ? 'project' : 'default' },
-        info: { effective: body.effective ?? 'none', global: body.global ?? '', file: body.file ?? null, updatedAt: body.updatedAt ?? null, max: body.max ?? 8000 },
+        info: { effective: body.effective ?? 'none', global: body.global ?? '', file: body.file ?? null, updatedAt: body.updatedAt ?? null, max: body.max ?? AGENT_INSTRUCTIONS_MAX },
       }
     },
     async write({ ctx, base }, values) { await send(ctx, 'PUT', `${base}/agent-instructions`, { instructions: values.instructions }) },

@@ -26,21 +26,26 @@ Implementation rails are out of scope.
 - **Read per turn.** The chat manager reads the file on every turn of a pinned
   mission, so a change (window, MCP or a hand edit) applies on the next turn;
   Intent sessions receive it through the per-turn `session.update`.
-- **Byte-stable prompts.** No text adds nothing. The app-wide text keeps its
-  historical preamble, so prompts without project instructions are unchanged.
+- **Prompt compatibility.** With both instruction sources empty, the mission
+  operator prompt retains its previous bytes. The Intent persona gains the
+  conflict-escalation rule even when both sources are empty. Inherited app-wide
+  instructions carry the conflict-escalation rule in their preamble.
 - **Codex isolation.** Codex reads the core from `AGENTS.md` in the shared operator
   cwd; a project with its own instructions gets `agent-cwd/projects/<projectId>`
-  so two projects never overwrite each other's file (Gemini and Kimi already
-  use a per-conversation cwd; Claude gets the prompt as an argument).
+  so two projects never overwrite each other's file. Core updates preferences
+  in place and opens a new Codex generation, seeded with mission history, when
+  adding or clearing an override changes the cwd. Gemini and Kimi already use
+  a per-conversation cwd.
 - **Repository artifacts stay.** Intent still follows the repository's own AI
   artifacts (CLAUDE.md, AGENTS.md, skills, agents); they are only read, never
-  written. The app-wide text is empty by default, so without any instructions
-  Intent behaves as before.
+  written. The app-wide text is empty by default.
 - **Contradictions are raised, never resolved silently.** Both preambles and the
   Intent persona tell the agent to name two contradicting instructions and ask
   the person which to follow.
-- **Bounded.** Writes over 8,000 characters are rejected (400
-  `invalid_agent_instructions`); a hand-edited longer file is cut to the bound.
+- **Bounded.** HTTP and MCP v2 measure the same 8,000 UTF-16 code unit limit
+  after converting line endings to LF and trimming whitespace. HTTP returns
+  400 `invalid_agent_instructions` above the limit. A hand-edited longer file
+  is cut to the bound for prompt resolution.
 
 ## Reviewed public entry points
 

@@ -110,6 +110,22 @@ export function appTools(): McpToolSpec[] {
           }
         }
         // set
+        // Validate the Code Explorer fields before any write in the mixed request.
+        if (args.summaryLanguage !== undefined && args.summaryLanguage !== 'en' && args.summaryLanguage !== 'es') {
+          throw new Error("summaryLanguage must be one of: 'en', 'es'.")
+        }
+        const summaryBudget = args.summaryMonthlyBudgetUsd
+        if (summaryBudget !== undefined && (typeof summaryBudget !== 'number' || !Number.isFinite(summaryBudget) || summaryBudget < 0)) {
+          throw new Error('summaryMonthlyBudgetUsd must be a non-negative number.')
+        }
+
+        // Per-project agent instructions — the project settings route (same validation, file and broadcast).
+        let instructions: Awaited<ReturnType<typeof projectAgentInstructions>> | undefined
+        if (args.projectAgentInstructions !== undefined) {
+          if (typeof args.projectId !== 'string' || !args.projectId) throw new Error('projectAgentInstructions requires projectId.')
+          if (typeof args.projectAgentInstructions !== 'string') throw new Error('projectAgentInstructions must be text.')
+          instructions = pickInstructions(await apiCall(ctx, 'PUT', `/projects/${encodeURIComponent(args.projectId)}/agent-instructions`, { instructions: args.projectAgentInstructions }))
+        }
         const changed: string[] = []
         if (args.theme !== undefined) {
           setDesktopSetting(db, 'ui_theme', String(args.theme))
@@ -132,28 +148,14 @@ export function appTools(): McpToolSpec[] {
         }
         // Code Explorer settings — same validation as PATCH /api/code-explorer-settings.
         if (args.summaryLanguage !== undefined) {
-          if (args.summaryLanguage !== 'en' && args.summaryLanguage !== 'es') {
-            throw new Error("summaryLanguage must be one of: 'en', 'es'.")
-          }
           setDesktopSetting(db, 'summary_language', args.summaryLanguage)
           changed.push('summaryLanguage')
         }
-        if (args.summaryMonthlyBudgetUsd !== undefined) {
-          const v = args.summaryMonthlyBudgetUsd
-          if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) {
-            throw new Error('summaryMonthlyBudgetUsd must be a non-negative number.')
-          }
-          setDesktopSetting(db, 'summary_monthly_budget_usd', String(v))
+        if (summaryBudget !== undefined) {
+          setDesktopSetting(db, 'summary_monthly_budget_usd', String(summaryBudget))
           changed.push('summaryMonthlyBudgetUsd')
         }
-        // Per-project agent instructions — the project settings route (same validation, file and broadcast).
-        let instructions: Awaited<ReturnType<typeof projectAgentInstructions>> | undefined
-        if (args.projectAgentInstructions !== undefined) {
-          if (typeof args.projectId !== 'string' || !args.projectId) throw new Error('projectAgentInstructions requires projectId.')
-          if (typeof args.projectAgentInstructions !== 'string') throw new Error('projectAgentInstructions must be text.')
-          instructions = pickInstructions(await apiCall(ctx, 'PUT', `/projects/${encodeURIComponent(args.projectId)}/agent-instructions`, { instructions: args.projectAgentInstructions }))
-          changed.push('projectAgentInstructions')
-        }
+        if (instructions) changed.push('projectAgentInstructions')
         if (!changed.length) {
           throw new Error(
             'set requires at least one field (theme, language, dailyBudgetUsd, costAlertThresholdUsd, summaryLanguage, summaryMonthlyBudgetUsd, projectAgentInstructions with projectId).',

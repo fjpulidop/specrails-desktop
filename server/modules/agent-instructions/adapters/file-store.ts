@@ -1,6 +1,7 @@
 // Per-project instructions file under the project's app data folder:
 // <home>/.specrails/projects/<slug>/agent-instructions.md
 // Never inside a project repository. Owner-only permissions; atomic replace.
+import { randomUUID } from 'node:crypto'
 import fs from 'fs'
 import path from 'path'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
@@ -30,12 +31,39 @@ export function agentInstructionsPath(slug: string, home?: string): string {
 
 export function createFileAgentInstructionsStore(slug: string, home?: string): AgentInstructionsStore {
   const file = agentInstructionsPath(slug, home)
+  const projectDir = path.dirname(file)
+  const projectsDir = path.dirname(projectDir)
+  const dataDir = path.dirname(projectsDir)
+
+  function checkStorage(create: boolean): void {
+    // Check each app-owned component before reaching the next one.
+    for (const dir of [dataDir, projectsDir, projectDir]) {
+      let entry = fs.lstatSync(dir, { throwIfNoEntry: false })
+      if (!entry && create) {
+        try { fs.mkdirSync(dir, { mode: 0o700 }) } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        }
+        entry = fs.lstatSync(dir)
+      }
+      if (!entry) return
+      if (!entry.isDirectory()) throw new Error('Invalid agent instructions storage directory')
+    }
+    const entry = fs.lstatSync(file, { throwIfNoEntry: false })
+    if (entry && !entry.isFile()) throw new Error('Invalid agent instructions storage file')
+  }
+
   const read = (): StoredAgentInstructions => {
     try {
-      const text = fs.readFileSync(file, 'utf-8').replace(/\r\n?/g, '\n').trim()
-      if (!text) return { text: '', updatedAt: null }
-      return { text, updatedAt: fs.statSync(file).mtime.toISOString() }
-    } catch {
+      checkStorage(false)
+      const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0))
+      try {
+        const text = fs.readFileSync(fd, 'utf-8').replace(/\r\n?/g, '\n').trim()
+        return text ? { text, updatedAt: fs.fstatSync(fd).mtime.toISOString() } : { text: '', updatedAt: null }
+      } finally {
+        fs.closeSync(fd)
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       return { text: '', updatedAt: null }
     }
   }
@@ -43,15 +71,22 @@ export function createFileAgentInstructionsStore(slug: string, home?: string): A
     file,
     read,
     write(text) {
+      checkStorage(Boolean(text))
       if (!text) {
-        try { fs.unlinkSync(file) } catch { /* already absent */ }
+        try { fs.unlinkSync(file) } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
         return { text: '', updatedAt: null }
       }
-      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-      fs.writeFileSync(tmp, `${text}\n`, { encoding: 'utf-8', mode: 0o600 })
-      fs.renameSync(tmp, file)
-      try { fs.chmodSync(file, 0o600) } catch { /* best-effort on platforms without chmod */ }
+      const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
+      const fd = fs.openSync(tmp, 'wx', 0o600)
+      try {
+        try { fs.writeFileSync(fd, `${text}\n`, 'utf-8') } finally { fs.closeSync(fd) }
+        fs.renameSync(tmp, file)
+      } catch (error) {
+        try { fs.unlinkSync(tmp) } catch { /* preserve the original failure */ }
+        throw error
+      }
       return read()
     },
   }

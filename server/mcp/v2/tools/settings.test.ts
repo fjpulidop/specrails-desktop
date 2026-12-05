@@ -13,6 +13,9 @@ import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { matchesPointer } from '../core/untrusted'
 import { V2_TOOLS } from './index'
 import { settingsTool } from './settings'
+import express from 'express'
+import request from 'supertest'
+import { registerAgentInstructionsHttp } from '../../../modules/agent-instructions/adapters/http'
 import { TERMINAL_DEFAULTS } from '../../../modules/terminals/runtime/terminal-settings'
 
 // specrails_settings through the real v2 registry against a fake of the
@@ -544,7 +547,7 @@ describe('specrails_settings coverage of the Settings window', () => {
     expect(userMcp.envelope.error.preview.effect).toContain('own MCP servers')
   })
 
-  it('agent_instructions: the project\'s own text replaces the app-wide one; changing it always confirms; person text is untrusted', async () => {
+  it('[spec:project-agent-instructions/mcp-parity] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] [spec:project-agent-instructions/instructions-are-bounded-and-validated] agent_instructions: the project\'s own text replaces the app-wide one; changing it always confirms; person text is untrusted', async () => {
     state.app.missionAgentInstructions = 'Global rules'
     const got = await call(client, T, { action: 'get', section: 'agent_instructions' })
     expect(got.envelope.data).toMatchObject({ scope: 'project', values: { instructions: '' }, source: { instructions: 'default' }, effective: 'app', global: 'Global rules', max: 8000, writable: ['instructions'] })
@@ -560,6 +563,41 @@ describe('specrails_settings coverage of the Settings window', () => {
     expect(requests.some((r) => r.method === 'PUT' && r.path === '/projects/p1/agent-instructions' && r.body.instructions === 'Think in tests first.')).toBe(true)
     const after = await call(client, T, { action: 'get', section: 'agent_instructions' })
     expect(after.envelope.data.effective).toBe('project')
+  })
+
+  it('[spec:project-agent-instructions/mcp-parity] [spec:project-agent-instructions/instructions-are-bounded-and-validated] matches HTTP at the normalized length boundary', async () => {
+    const app = express()
+    app.use(express.json())
+    const router = express.Router()
+    let stored = { text: '', updatedAt: null }
+    registerAgentInstructionsHttp(router, () => ({
+      store: { file: '/app-data/agent-instructions.md', read: () => stored, write: (text) => (stored = { text, updatedAt: null }) },
+      readGlobal: () => '',
+    }))
+    app.use(router)
+    const normalized = `${'x'.repeat(7998)}\ny`
+    const raw = `  ${'x'.repeat(7998)}\r\ny  `
+    const path = '/p1/agent-instructions'
+    await request(app).put(path).send({ instructions: raw }).expect(200).expect(({ body }) => {
+      expect(body.instructions).toBe(normalized)
+    })
+    const values = { instructions: raw }
+    const first = await call(client, T, { action: 'set', section: 'agent_instructions', values })
+    expect(first.envelope.error.code).toBe('confirmation_required')
+    expect(requests.some((entry) => entry.method === 'PUT')).toBe(false)
+    const done = await call(client, T, { action: 'set', section: 'agent_instructions', values, confirm: first.envelope.error.confirmToken })
+    expect(done.envelope.ok).toBe(true)
+    expect(requests.find((entry) => entry.method === 'PUT')?.body.instructions).toBe(normalized)
+    const detail = await call(client, T, { action: 'get', section: 'agent_instructions', view: 'detail' })
+    expect(detail.envelope.data.values.instructions).toBe(normalized)
+
+    const tooLong = ` ${normalized}z `
+    await request(app).put(path).send({ instructions: tooLong }).expect(400).expect(({ body }) => {
+      expect(body.error).toBe('invalid_agent_instructions')
+    })
+    const bad = await call(client, T, { action: 'set', section: 'agent_instructions', values: { instructions: tooLong } })
+    expect(bad.envelope.error.code).toBe('invalid_input')
+    expect(requests.filter((entry) => entry.method === 'PUT')).toHaveLength(1)
   })
 
   it('verification commands always confirm (they run on this machine), written as the window writes them', async () => {

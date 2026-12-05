@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { act, render, screen, waitFor } from '../../../../test-utils'
 
-vi.mock('../../../../lib/api', () => ({ getApiBase: () => '/api/projects/p1' }))
+const desktop = vi.hoisted(() => ({ activeProjectId: 'p1' }))
+vi.mock('../../../../lib/api', () => ({ getApiBase: (id = desktop.activeProjectId) => `/api/projects/${id}` }))
 vi.mock('../../../../hooks/useDesktop', () => ({
-  useDesktop: () => ({ projects: [], activeProjectId: 'p1', setActiveProjectId: vi.fn() }),
+  useDesktop: () => ({ projects: [], activeProjectId: desktop.activeProjectId, setActiveProjectId: vi.fn() }),
 }))
 const ws = vi.hoisted(() => ({ handlers: new Map<string, (msg: unknown) => void>() }))
 vi.mock('../../../../hooks/useSharedWebSocket', async () => {
@@ -45,10 +46,10 @@ function serve(initial: AgentInstructionsView) {
   return { puts, set: (next: AgentInstructionsView) => { state = next } }
 }
 
-beforeEach(() => { vi.clearAllMocks(); ws.handlers.clear() })
+beforeEach(() => { vi.clearAllMocks(); ws.handlers.clear(); desktop.activeProjectId = 'p1' })
 
 describe('ProjectAgentInstructionsSection', () => {
-  it('shows the inherited global instructions and where the file lives (outside the repositories)', async () => {
+  it('[spec:project-agent-instructions/managed-from-project-settings] shows the inherited global instructions and where the file lives (outside the repositories)', async () => {
     serve(view({ global: 'Answer in Spanish.', effective: 'app' }))
     render(<ProjectAgentInstructionsSection />)
     expect(await screen.findByTestId('project-agent-instructions-effective')).toHaveTextContent('The global instructions')
@@ -61,7 +62,7 @@ describe('ProjectAgentInstructionsSection', () => {
     expect(screen.getByTestId('project-agent-instructions-save')).toBeDisabled()
   })
 
-  it('writes the project\'s own instructions, starting from the global ones', async () => {
+  it('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] writes the project\'s own instructions, starting from the global ones', async () => {
     const server = serve(view({ global: 'Answer in Spanish.', effective: 'app' }))
     render(<ProjectAgentInstructionsSection />)
     await userEvent.click(await screen.findByTestId('project-agent-instructions-mode-own'))
@@ -80,11 +81,12 @@ describe('ProjectAgentInstructionsSection', () => {
     expect(save).toBeDisabled()
   })
 
-  it('going back to the global ones confirms before deleting the project\'s text', async () => {
+  it.each(['Use global', 'empty editor'])('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] confirms removal via %s', async (method) => {
     const server = serve(view({ instructions: 'Tests first.', updatedAt: '2026-12-04T10:00:00.000Z', global: 'Global', effective: 'project' }))
     render(<ProjectAgentInstructionsSection />)
     expect(await screen.findByTestId('project-agent-instructions-text')).toHaveValue('Tests first.')
-    await userEvent.click(screen.getByTestId('project-agent-instructions-mode-inherit'))
+    if (method === 'Use global') await userEvent.click(screen.getByTestId('project-agent-instructions-mode-inherit'))
+    else await userEvent.clear(screen.getByTestId('project-agent-instructions-text'))
     await userEvent.click(screen.getByTestId('project-agent-instructions-save'))
     expect(await screen.findByText('Stop using this project\'s instructions?')).toBeInTheDocument()
     expect(server.puts).toEqual([])
@@ -93,7 +95,65 @@ describe('ProjectAgentInstructionsSection', () => {
     await waitFor(() => expect(screen.getByTestId('project-agent-instructions-effective')).toHaveTextContent('The global instructions'))
   })
 
-  it('blocks saving over the limit and discards edits', async () => {
+  it('[spec:project-agent-instructions/managed-from-project-settings] keeps a late save in the project that started it', async () => {
+    let finishSave!: (response: Response) => void
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') return new Promise<Response>((resolve) => { finishSave = resolve })
+      const instructions = url.includes('/p1/') ? 'First project' : 'Second project'
+      return Response.json(view({ instructions, effective: 'project' }))
+    })
+    global.fetch = fetch as typeof global.fetch
+    const { rerender } = render(<ProjectAgentInstructionsSection />)
+    const textarea = await screen.findByTestId('project-agent-instructions-text')
+    await userEvent.type(textarea, ' edited')
+    await userEvent.click(screen.getByTestId('project-agent-instructions-save'))
+    expect(fetch).toHaveBeenCalledWith('/api/projects/p1/agent-instructions', expect.objectContaining({ method: 'PUT' }))
+
+    desktop.activeProjectId = 'p2'
+    rerender(<ProjectAgentInstructionsSection />)
+    await waitFor(() => expect(screen.getByTestId('project-agent-instructions-text')).toHaveValue('Second project'))
+    await act(async () => { finishSave(Response.json(view({ instructions: 'First project edited', effective: 'project' }))) })
+    expect(screen.getByTestId('project-agent-instructions-text')).toHaveValue('Second project')
+  })
+
+  it('[spec:project-agent-instructions/managed-from-project-settings] retries a failed project load without exposing the previous draft, confirmation or save retry', async () => {
+    let secondProjectAvailable = false
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT' || (url.includes('/p2/') && !secondProjectAvailable)) return Response.json({}, { status: 500 })
+      if (url.includes('/p2/')) return Response.json(view({ instructions: 'Second project', effective: 'project' }))
+      return Response.json(view({ instructions: 'First project', effective: 'project' }))
+    })
+    global.fetch = fetch as typeof global.fetch
+    const { rerender } = render(<ProjectAgentInstructionsSection />)
+    const textarea = await screen.findByTestId('project-agent-instructions-text')
+    await userEvent.type(textarea, ' unsaved')
+    await userEvent.click(screen.getByTestId('project-agent-instructions-save'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    const retry = toast.error.mock.lastCall?.[1].action.onClick as () => void
+
+    await userEvent.click(screen.getByTestId('project-agent-instructions-mode-inherit'))
+    await userEvent.click(screen.getByTestId('project-agent-instructions-save'))
+    expect(await screen.findByText("Stop using this project's instructions?")).toBeInTheDocument()
+    desktop.activeProjectId = 'p2'
+    rerender(<ProjectAgentInstructionsSection />)
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the project configuration")
+    expect(screen.queryByText("Stop using this project's instructions?")).not.toBeInTheDocument()
+    expect(screen.queryByTestId('project-agent-instructions-effective')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('project-agent-instructions-text')).not.toBeInTheDocument()
+    await act(async () => { retry() })
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+
+    secondProjectAvailable = true
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(fetch).toHaveBeenLastCalledWith('/api/projects/p2/agent-instructions')
+    const recovered = await screen.findByTestId('project-agent-instructions-text')
+    expect(recovered).toHaveValue('Second project')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.type(recovered, ' edited')
+    expect(screen.getByTestId('project-agent-instructions-save')).toBeEnabled()
+  })
+
+  it('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/instructions-are-bounded-and-validated] blocks saving over the limit and discards edits', async () => {
     serve(view({ instructions: 'Short.', effective: 'project' }))
     render(<ProjectAgentInstructionsSection />)
     const textarea = await screen.findByTestId('project-agent-instructions-text')
@@ -106,7 +166,7 @@ describe('ProjectAgentInstructionsSection', () => {
     expect(textarea).toHaveValue('Short.')
   })
 
-  it('refreshes when the instructions change elsewhere (the MCP) for this project only', async () => {
+  it('[spec:project-agent-instructions/managed-from-project-settings] [spec:project-agent-instructions/read-and-write-over-http] refreshes when the instructions change elsewhere (the MCP) for this project only', async () => {
     const server = serve(view())
     render(<ProjectAgentInstructionsSection />)
     expect(await screen.findByTestId('project-agent-instructions-effective')).toHaveTextContent('No instructions')

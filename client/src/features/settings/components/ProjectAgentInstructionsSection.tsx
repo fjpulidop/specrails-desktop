@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { CopyPlus, FolderLock, ScrollText, ShieldCheck } from 'lucide-react'
@@ -11,6 +11,7 @@ import { Badge, type BadgeProps } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
+import { LoadError } from '../../../components/ui/load-error'
 import { SegmentedControl } from '../../../components/ui/segmented-control'
 import { Skeleton } from '../../../components/ui/skeleton'
 
@@ -50,8 +51,8 @@ function toView(raw: unknown): AgentInstructionsView {
   }
 }
 
-async function putInstructions(instructions: string): Promise<AgentInstructionsView> {
-  const res = await fetch(`${getApiBase()}/agent-instructions`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instructions }) })
+async function putInstructions(projectId: string, instructions: string): Promise<AgentInstructionsView> {
+  const res = await fetch(`${getApiBase(projectId)}/agent-instructions`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instructions }) })
   const data = await res.json().catch(() => null) as (AgentInstructionsView & { message?: string; error?: string }) | null
   if (!res.ok || !data) throw new Error(data?.message ?? data?.error ?? `HTTP ${res.status}`)
   return toView(data)
@@ -65,8 +66,12 @@ async function putInstructions(instructions: string): Promise<AgentInstructionsV
  * reads and writes the same route, and a change from it refreshes this card.
  */
 export function ProjectAgentInstructionsSection() {
-  const { t, i18n } = useTranslation('settings')
   const { activeProjectId } = useDesktop()
+  return activeProjectId ? <ProjectInstructionsEditor key={activeProjectId} projectId={activeProjectId} /> : null
+}
+
+function ProjectInstructionsEditor({ projectId }: { projectId: string }) {
+  const { t, i18n } = useTranslation('settings')
   // Optional: every app surface has the shared socket, but a pane must never crash without it.
   const ws = useContext(SharedWebSocketContext)
   const ids = useId()
@@ -77,8 +82,13 @@ export function ProjectAgentInstructionsSection() {
   const [saving, setSaving] = useState(false)
   const [confirmInherit, setConfirmInherit] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const activeProjectIdRef = useRef(activeProjectId)
-  useEffect(() => { activeProjectIdRef.current = activeProjectId }, [activeProjectId])
+  const active = useRef(false)
+  const savingRef = useRef(false)
+  const requestVersion = useRef(0)
+  useLayoutEffect(() => {
+    active.current = true
+    return () => { active.current = false; requestVersion.current++ }
+  }, [])
 
   const saved = view?.instructions ?? ''
   const dirty = mode === 'own' ? draft.trim() !== saved : saved !== ''
@@ -91,24 +101,18 @@ export function ProjectAgentInstructionsSection() {
     setDraft(next.instructions)
   }, [])
 
-  const load = useCallback(async (projectId: string | null, signal?: { cancelled: boolean }) => {
-    if (!projectId) return
+  const load = useCallback(async () => {
+    const version = ++requestVersion.current
     try {
-      const res = await fetch(`${getApiBase()}/agent-instructions`)
+      const res = await fetch(`${getApiBase(projectId)}/agent-instructions`)
       const data = res.ok ? toView(await res.json()) : null
-      if (signal?.cancelled || projectId !== activeProjectIdRef.current || !data) return
-      apply(data)
-    } catch { /* the card keeps its last state */ } finally {
-      if (!signal?.cancelled) setLoaded(true)
+      if (active.current && version === requestVersion.current && !dirtyRef.current && data) apply(data)
+    } catch { /* the card keeps its last state for this project */ } finally {
+      if (active.current && version === requestVersion.current) setLoaded(true)
     }
-  }, [apply])
+  }, [apply, projectId])
 
-  useEffect(() => {
-    const signal = { cancelled: false }
-    setLoaded(false)
-    void load(activeProjectId, signal)
-    return () => { signal.cancelled = true }
-  }, [activeProjectId, load])
+  useEffect(() => { void load() }, [load])
 
   // A change made elsewhere (the MCP, another window) refreshes the card unless the person is editing.
   useEffect(() => {
@@ -117,34 +121,44 @@ export function ProjectAgentInstructionsSection() {
     const id = 'project-agent-instructions'
     registerHandler(id, (msg) => {
       const m = msg as { type?: string; projectId?: string } | null
-      if (m?.type !== 'project.agent_instructions_changed' || m.projectId !== activeProjectIdRef.current) return
-      if (!dirtyRef.current) void load(activeProjectIdRef.current)
+      if (m?.type !== 'project.agent_instructions_changed' || m.projectId !== projectId || !active.current) return
+      if (!dirtyRef.current && !savingRef.current) void load()
     })
     return () => unregisterHandler(id)
-  }, [ws, load])
+  }, [ws, load, projectId])
 
   const max = view?.max ?? PROJECT_AGENT_INSTRUCTIONS_MAX
-  const count = draft.trim().length
+  const count = draft.replace(/\r\n?/g, '\n').trim().length
   const tooLong = mode === 'own' && count > max
   const ownEmpty = mode === 'own' && count === 0
   const global = view?.global ?? ''
 
   async function commit(text: string) {
+    if (!active.current || savingRef.current) return
+    const version = ++requestVersion.current
+    savingRef.current = true
     setSaving(true)
     try {
-      const next = await putInstructions(text)
+      const next = await putInstructions(projectId, text)
+      if (!active.current) return
       apply(next)
       toast.success(next.instructions ? t('projectAgentInstructions.savedOwn') : t('projectAgentInstructions.savedInherit'))
     } catch (err) {
-      notifyError(t('projectAgentInstructions.saveFailed'), { detail: (err as Error).message, retry: () => void commit(text) })
+      if (active.current) {
+        notifyError(t('projectAgentInstructions.saveFailed'), {
+          detail: (err as Error).message,
+          retry: () => { if (version === requestVersion.current) void commit(text) },
+        })
+      }
     } finally {
-      setSaving(false)
+      savingRef.current = false
+      if (active.current) setSaving(false)
     }
   }
 
   function save() {
-    if (!dirty || saving || tooLong || ownEmpty) return
-    if (mode === 'inherit') { setConfirmInherit(true); return }
+    if (!view || !dirty || saving || tooLong) return
+    if (mode === 'inherit' || ownEmpty) { setConfirmInherit(true); return }
     void commit(draft)
   }
 
@@ -166,7 +180,11 @@ export function ProjectAgentInstructionsSection() {
         </CardTitle>
         <CardDescription>{t('projectAgentInstructions.description')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      {!view ? (
+        <CardContent>
+          <LoadError message={t('page.loadFailed')} onRetry={() => { setLoaded(false); void load() }} />
+        </CardContent>
+      ) : <CardContent className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-label">{t('projectAgentInstructions.effective.label')}</span>
@@ -252,11 +270,11 @@ export function ProjectAgentInstructionsSection() {
           <Button variant="ghost" size="sm" disabled={!dirty || saving} onClick={() => view && apply(view)}>
             {t('projectAgentInstructions.discard')}
           </Button>
-          <Button size="sm" disabled={!dirty || tooLong || ownEmpty || saving} onClick={save} data-testid="project-agent-instructions-save">
+          <Button size="sm" disabled={!view || !dirty || tooLong || saving} onClick={save} data-testid="project-agent-instructions-save">
             {saving ? t('projectAgentInstructions.saving') : t('projectAgentInstructions.save')}
           </Button>
         </div>
-      </CardContent>
+      </CardContent>}
 
       <ConfirmDialog
         open={confirmInherit}
@@ -265,7 +283,7 @@ export function ProjectAgentInstructionsSection() {
         description={global ? t('projectAgentInstructions.confirmInherit.descriptionGlobal') : t('projectAgentInstructions.confirmInherit.descriptionNone')}
         confirmLabel={t('projectAgentInstructions.confirmInherit.confirm')}
         busy={saving}
-        onConfirm={async () => { await commit(''); setConfirmInherit(false) }}
+        onConfirm={async () => { await commit(''); if (active.current) setConfirmInherit(false) }}
       />
     </Card>
   )

@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { createHash } from 'node:crypto'
 import { FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, buildFlowSystemPrompt } from './agent-flow-prompt'
 
 describe('Intent persona prompt', () => {
   it('is static and byte-stable (no per-turn facts, same bytes on every build)', () => {
-    const digest = (text: string) => createHash('sha256').update(text).digest('hex')
     expect(buildFlowSystemPrompt()).toBe(FLOW_SYSTEM_PROMPT)
-    expect(digest(buildFlowSystemPrompt())).toBe(digest(buildFlowSystemPrompt()))
     expect(FLOW_SYSTEM_PROMPT).not.toMatch(/\{\{|\$\{|\d{4}-\d{2}-\d{2}/)
   })
 
-  it('follows the repository\'s instructions and raises a contradiction instead of choosing', () => {
+  it('[spec:project-agent-instructions/intent-applies-the-effective-instructions] [spec:project-agent-instructions/contradictions-are-raised-to-the-person] follows the repository\'s instructions and raises a contradiction instead of choosing', () => {
     expect(FLOW_SYSTEM_PROMPT).toContain('as the project conventions to follow')
     expect(FLOW_SYSTEM_PROMPT).toContain('never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block')
   })

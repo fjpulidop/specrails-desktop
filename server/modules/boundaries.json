@@ -103,6 +103,7 @@
       "adapters/file-store.ts": [
         "../../../util/specrails-home",
         "fs",
+        "node:crypto",
         "path"
       ],
       "adapters/http.ts": [

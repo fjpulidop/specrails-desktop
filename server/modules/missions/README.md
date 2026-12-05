@@ -53,8 +53,8 @@ file, get it folded into the turn.
 **The person's instructions.** Settings ▸ AI providers ▸ Mission agent holds free text, up to 8,000 characters (`mission_agent_instructions`).
 
 - `buildOperatorSystemPrompt(instructions)` appends it after the whole core, under a fixed preamble saying it never relaxes the core rules.
-- The chat manager reads it every turn and passes the same prompt to the system-prompt argument and to the cwd instructions files.
-- Empty instructions leave the prompt byte-identical, so prompt caching holds until the person edits them.
+- The chat manager reads it every turn. Core receives the operator rules and preferences together in its session system prompt when preferences are set. File-reading mission providers also load the static operator rules from their cwd.
+- Empty instructions leave the mission operator prompt byte-identical. The inherited preamble and Intent persona include the accepted conflict-escalation rule.
 - A pinned project's own instructions ([agent-instructions](../agent-instructions/README.md)) replace them for that project, under `PROJECT_INSTRUCTIONS_PREAMBLE`; Codex then reads the core from `agent-cwd/projects/<projectId>`.
 - Intent turns keep their own persona and get the same effective instructions appended (`instructionsBlock`).
 

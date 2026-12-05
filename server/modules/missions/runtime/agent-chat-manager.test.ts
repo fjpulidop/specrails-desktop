@@ -31,7 +31,7 @@ vi.mock('./agent-cwd-manager', () => ({
   ensureAgentProjectCwd: agentCwdMocks.ensureProject,
 }))
 const agentMcpMocks = vi.hoisted(() => ({
-  prepare: vi.fn((_opts: unknown) => ({ extraArgs: [], env: {} })),
+  prepare: vi.fn((_opts: unknown) => ({ extraArgs: [] as string[], env: {} })),
   removeCapabilityFile: vi.fn(),
 }))
 vi.mock('../../../agent-mcp-config', () => ({
@@ -68,6 +68,7 @@ import {
   setMissionDefaultTierLevel,
 } from '../../agents/runtime/agent-store'
 import type { DbInstance } from '../../../db'
+import type { WsMessage } from '../../../types'
 import { _resetAgentCapabilitiesForTest, verifyAgentCapability } from '../../../mcp/agent-capability'
 import { getAgentInput } from './agent-input-store'
 import { ensureSessionCursor, getSessionCursor, setResidentState } from './agent-session-store'
@@ -113,15 +114,15 @@ function resultLine(fields: Record<string, unknown>): string {
   return JSON.stringify({ type: 'result', ...fields })
 }
 
-function broadcastsOfType(broadcast: ReturnType<typeof vi.fn>, type: string) {
+function broadcastsOfType(broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>, type: string) {
   return broadcast.mock.calls
-    .map((args) => args[0] as Record<string, unknown>)
+    .map((args) => args[0] as unknown as Record<string, unknown>)
     .filter((m) => m.type === type)
 }
 
 describe('AgentChatManager cost accounting (HIGH-3)', () => {
   let db: DbInstance
-  let broadcast: ReturnType<typeof vi.fn>
+  let broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>
   let mgr: AgentChatManager
 
   beforeEach(() => {
@@ -354,7 +355,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
         projectId: 'proj-cap',
         tierLevel: 0,
       })
-      return { extraArgs: [], env: {} }
+      return { extraArgs: [] as string[], env: {} }
     })
     primeTurn([assistantLine('done')])
 
@@ -627,12 +628,12 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
       return vi.mocked(mockSpawn).mock.calls[0][1] as string[]
     }
 
-    it('inherits the app-wide instructions when the project has none', async () => {
+    it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] inherits the app-wide instructions when the project has none', async () => {
       const prompt = flagValue(await pinnedArgs('claude', [assistantLine('ok'), resultLine({ session_id: 's' })]), '--system-prompt')
       expect(prompt).toBe(buildOperatorSystemPrompt('GLOBAL-RULE'))
     })
 
-    it('replaces the app-wide instructions with the project\'s own', async () => {
+    it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] replaces the app-wide instructions with the project\'s own', async () => {
       writeProjectFile('PROJECT-RULE\n')
       const prompt = flagValue(await pinnedArgs('claude', [assistantLine('ok'), resultLine({ session_id: 's' })]), '--system-prompt')
       expect(prompt).toBe(buildOperatorSystemPrompt('PROJECT-RULE', 'project'))
@@ -640,14 +641,32 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
       expect(agentCwdMocks.ensureProject).not.toHaveBeenCalled()
     })
 
-    it('gives Codex the project\'s own cwd so projects never share its AGENTS.md', async () => {
+    it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] reads an edited file on the next turn of the same mission', async () => {
+      const conv = createAgentConversation(db, { provider: 'claude', pinnedProjectId: 'p-instr' })
+      updateAgentConversation(db, conv.id, { title: 'Existing title' })
+      const reply = [assistantLine('ok'), resultLine({ session_id: 'same-mission' })]
+      writeProjectFile('FIRST-RULE')
+      primeTurn(reply)
+      await mgr.sendMessage(conv.id, 'first question')
+      expect(flagValue(vi.mocked(mockSpawn).mock.calls[0][1] as string[], '--system-prompt'))
+        .toBe(buildOperatorSystemPrompt('FIRST-RULE', 'project'))
+
+      writeProjectFile('EDITED-RULE')
+      primeTurn(reply)
+      await mgr.sendMessage(conv.id, 'follow-up question')
+      const resumedArgs = vi.mocked(mockSpawn).mock.calls[1][1] as string[]
+      expect(flagValue(resumedArgs, '--resume')).toBe('same-mission')
+      expect(flagValue(resumedArgs, '--system-prompt')).toBe(buildOperatorSystemPrompt('EDITED-RULE', 'project'))
+    })
+
+    it('[spec:project-agent-instructions/codex-isolation-per-project] gives Codex the project\'s own cwd so projects never share its AGENTS.md', async () => {
       writeProjectFile('PROJECT-RULE')
       await pinnedArgs('codex', [JSON.stringify({ type: 'thread.started', thread_id: 't' })])
       expect(agentCwdMocks.ensureProject).toHaveBeenCalledWith('p-instr', buildOperatorSystemPrompt('PROJECT-RULE', 'project'))
       expect(agentCwdMocks.ensureGlobal).not.toHaveBeenCalled()
     })
 
-    it('keeps Codex in the shared cwd when the project inherits', async () => {
+    it('[spec:project-agent-instructions/codex-isolation-per-project] keeps Codex in the shared cwd when the project inherits', async () => {
       await pinnedArgs('codex', [JSON.stringify({ type: 'thread.started', thread_id: 't' })])
       expect(agentCwdMocks.ensureGlobal).toHaveBeenCalledWith(buildOperatorSystemPrompt('GLOBAL-RULE'))
       expect(agentCwdMocks.ensureProject).not.toHaveBeenCalled()
@@ -671,7 +690,7 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
 
 describe('AgentChatManager AI title', () => {
   let db: DbInstance
-  let broadcast: ReturnType<typeof vi.fn>
+  let broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>
   let mgr: AgentChatManager
 
   beforeEach(() => {
@@ -816,7 +835,7 @@ describe('AgentChatManager AI title', () => {
 
 describe('AgentChatManager lifecycle shutdown', () => {
   let db: DbInstance
-  let broadcast: ReturnType<typeof vi.fn>
+  let broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>
   let mgr: AgentChatManager
 
   beforeEach(() => {
