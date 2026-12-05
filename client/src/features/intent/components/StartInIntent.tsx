@@ -190,9 +190,10 @@ function StartInFlowEntryDialog({ spec, open, onClose, projectId, provider, star
 }
 
 const DOOR_BUTTON = cn(
-  'inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-label transition-colors',
+  // Same size and skin as the outline `Button size="sm"` beside it (Move to rail).
+  'inline-flex h-7 items-center gap-1.5 rounded-control border border-border bg-transparent px-2 text-xs font-medium transition-colors',
   'hover:border-accent-intent/50 hover:bg-accent-intent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-intent/50',
-  'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input disabled:hover:bg-background',
+  'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-transparent',
 )
 
 /** Spec detail header button, styled like "Move to Rail" (equal weight). */
@@ -320,7 +321,7 @@ export function IntentRailLaunchAlternative({ projectId, conversationId, ticketI
       disabled={disabled || !!blocked}
       title={reason ?? t('flow.startFromSpec.hint')}
       onClick={() => setEntry(true)}
-      className="inline-flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1 text-label text-foreground transition-colors hover:border-accent-intent/50 hover:bg-accent-intent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-intent/50 disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-label text-foreground transition-colors hover:border-accent-intent/50 hover:bg-accent-intent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-intent/50 disabled:cursor-not-allowed disabled:opacity-50"
     >
       <Waves className="h-3.5 w-3.5 text-accent-intent" aria-hidden />
       {t('flow.startFromSpec.action')}

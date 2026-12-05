@@ -1237,7 +1237,9 @@ function ContinueEditingButton({ ticket, title, description, priority, labels, r
   }
   return (
     <Button
-      variant="default"
+      // One primary per header: the next step (Move to rail / the status
+      // action) is filled; refining the spec is the quieter outline.
+      variant="outline"
       size="sm"
       onClick={handleClick}
       className="shrink-0 mr-2"

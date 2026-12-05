@@ -1253,7 +1253,8 @@ export function ArcSidebar({
                 aria-label={t('arcSidebar.activeFilter.label')}
                 title={t('arcSidebar.activeFilter.tooltip')}
                 className={cn(
-                  'flex h-5 w-5 items-center justify-center rounded transition-colors',
+                  // Same 24 px height and radius as the scope filter beside it.
+                  'flex h-6 w-6 items-center justify-center rounded-md transition-colors',
                   activeOnly
                     ? 'bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',

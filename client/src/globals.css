@@ -820,6 +820,10 @@ select {
   0%   { transform: translateX(-280px); }
   100% { transform: translateX(0); }
 }
+/* The selected segment of a segmented control. In most themes the page
+   background reads as the raised chip; graphite's background is its darkest
+   plane, so there the chip is a lighter grey. */
+@utility bg-segment { background-color: var(--segment-bg, var(--color-background)); }
 @utility animate-mark-travel {
   animation: mark-travel 3.4s linear infinite;
 }
@@ -1520,6 +1524,7 @@ select {
 /* Graphite is flat: no decorative accent glows (in it the accent is white, so
    they read as a spotlight). */
 [data-theme="graphite"] .accent-glow { display: none; }
+[data-theme="graphite"] { --segment-bg: hsl(0 0% 22%); }
 /* Graphite keeps chrome monochrome: white type and icons, no per-area hue. */
 [data-theme="graphite"] [data-area] { --area-accent: var(--color-foreground); }
 .area-surface[data-area] h1 { color: var(--area-accent, var(--color-foreground)); }
