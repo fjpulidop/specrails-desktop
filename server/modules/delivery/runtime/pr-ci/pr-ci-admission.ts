@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DbInstance } from '../../../../db'
+import type { GitRunner } from '../../../../worktree-manager'
 
 /**
  * Host-frozen admission of a PR whose CI a mission asked to repair without any
@@ -143,4 +144,27 @@ export function findActivePrCiAdmissionForPr(db: DbInstance, projectId: string, 
 /** A delivery generation still building on this exact PR (any loop): two writers on one branch are never allowed. */
 export function findBuildingDeliveryForPr(db: DbInstance, prUrl: string): { id: string } | undefined {
   return db.prepare("SELECT id FROM rail_pr_deliveries WHERE pr_url = ? AND decision = 'building' LIMIT 1").get(prUrl) as { id: string } | undefined
+}
+
+/** Private local branches a CI repair works on when it cannot use the PR's own branch name. */
+export const PR_CI_WORK_BRANCH_PREFIX = 'specrails-pr-ci/'
+
+export const isPrCiWorkBranch = (branch: string): boolean => branch.startsWith(PR_CI_WORK_BRANCH_PREFIX)
+
+/**
+ * The local branch a CI repair mounts. The push always goes `<sha>:refs/heads/<PR branch>`,
+ * so the local name is free. The PR's own name is used only when that local branch is free:
+ * absent, or present at exactly the PR head and checked out nowhere. Otherwise (the person's
+ * checkout has it, as an integration branch behind a release PR does, or it holds commits the
+ * PR does not) the run gets a private branch at the PR head and the person's branch is never
+ * touched.
+ */
+export async function prCiWorkBranch(git: GitRunner, input: { repoDir: string; headBranch: string; headSha: string; prNumber: number; runId: string }): Promise<string> {
+  const ref = `refs/heads/${input.headBranch}`
+  const listed = await git.run(['worktree', 'list', '--porcelain'], input.repoDir)
+  const busy = listed.code !== 0 || listed.stdout.split('\n').some(line => line.trim() === `branch ${ref}`)
+  const local = await git.run(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], input.repoDir)
+  const diverged = local.code === 0 && local.stdout.trim().toLowerCase() !== input.headSha.toLowerCase()
+  if (!busy && !diverged) return input.headBranch
+  return `${PR_CI_WORK_BRANCH_PREFIX}${input.prNumber}-${input.runId.replace(/[^A-Za-z0-9]/g, '').slice(0, 12)}`
 }
