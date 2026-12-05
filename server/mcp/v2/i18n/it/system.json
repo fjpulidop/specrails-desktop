@@ -66,5 +66,11 @@
   "error.no_update": "Non è nota nessuna versione più recente di {{target}}; esegui prima op: check.",
   "error.update_target": "Passa options.target: core o desktop.",
   "error.nothing_selected": "Passa id o options.items per scegliere cosa rimuovere.",
-  "error.process_not_found": "Nessun processo in background {{pid}} in questo progetto."
+  "error.process_not_found": "Nessun processo in background {{pid}} in questo progetto.",
+  "summary.browser_open": "Sessione del browser {{id}} aperta su {{url}}.",
+  "summary.browser_close": "Sessione del browser {{id}} chiusa.",
+  "summary.browser_navigate": "Sessione del browser {{id}} su {{url}}.",
+  "issue.session_hosts": "Host delle sessioni agente non attivo: {{scopes}}",
+  "summary.session_host_retry": "Host delle sessioni {{scope}}: {{status}}.",
+  "summary.session_hosts": "{{count}} host delle sessioni agente, {{down}} non attivi."
 }

@@ -37,5 +37,8 @@
   "gui_only.pairing": "o emparelhamento exige ler um código QR entre os dois dispositivos.",
   "risk.public_repos_on": "Os agentes podem encontrar e clonar repositórios públicos do GitHub de qualquer proprietário.",
   "risk.agent_instructions_change": "Altera as instruções que todos os agentes de missão seguem.",
-  "risk.project_agent_instructions_change": "Altera as instruções que o agente segue nas missões e Intents deste projeto (aqui substituem as globais)."
+  "risk.project_agent_instructions_change": "Altera as instruções que o agente segue nas missões e Intents deste projeto (aqui substituem as globais).",
+  "summary.maintain": "Feito: {{op}}.",
+  "summary.rule_spec": "Criada {{spec}} a partir da regra.",
+  "gui_only.agent_permissions": "define o que os agentes da missão podem fazer sem perguntar; só a pessoa o altera, no menu de permissões da missão."
 }

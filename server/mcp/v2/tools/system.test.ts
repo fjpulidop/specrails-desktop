@@ -91,6 +91,7 @@ function healthyRoutes() {
   route('GET /api/desktop-updates/status', { body: { currentVersion: '3.5.0', latest: null, available: false, checkedAt: null, window: { connected: true } } })
   route('GET /api/continuity/resume-offers', { body: { offers: [], runs: [], bootedAt: 'b' } })
   route('GET /api/continuity/active-work', { body: { missions: 0, runs: 1, total: 1 } })
+  route('GET /api/agent/session-hosts', { body: { hosts: [{ scope: 'p1', status: 'ready', detail: null }] } })
 }
 
 describe('health', () => {
@@ -100,6 +101,17 @@ describe('health', () => {
     expect(envelope.summary).toBe('Specrails 3.5.0 is healthy.')
     expect(envelope.data.healthy).toBe(true)
     expect(envelope.data.versions).toEqual({ app: '3.5.0', core: '6.10.0', api: 4, channel: 'latest' })
+  })
+
+  it('names a degraded agent session host and offers its retry', async () => {
+    healthyRoutes()
+    route('GET /api/agent/session-hosts', { body: { hosts: [{ scope: 'p1', status: 'degraded', detail: 'spawn failed' }] } })
+    route('POST /api/agent/session-hosts/p1/retry', { body: { host: { scope: 'p1', status: 'ready' } } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(false)
+    expect(envelope.data.next).toEqual(expect.arrayContaining([expect.objectContaining({ args: { action: 'session_hosts', op: 'retry', id: 'p1' } })]))
+    const retried = await sys({ action: 'session_hosts', op: 'retry', id: 'p1' })
+    expect(retried.envelope.data.host.status).toBe('ready')
   })
 
   it('names what needs attention and where to look', async () => {
@@ -358,6 +370,19 @@ describe('browser and docs', () => {
     expect(calls(`POST ${P}/browser/sessions/b1/capture`)[0].body).toMatchObject({ rect: { x: 0, y: 0, width: 1024, height: 700 } })
     expect(envelope.data.screenshot).toMatchObject({ id: 'a1', name: 'shot.png' })
     expect(JSON.stringify(envelope)).not.toContain('base64')
+  })
+
+  it('opens, navigates and closes a browser session', async () => {
+    route(`POST ${P}/browser/sessions`, { status: 201, body: { session: { id: 'b2', url: 'http://localhost:5173' } } })
+    route(`POST ${P}/browser/sessions/b2/navigate`, { body: { session: { id: 'b2', url: 'http://localhost:5173/login', title: 'Login' } } })
+    route(`DELETE ${P}/browser/sessions/b2`, { body: { ok: true } })
+    expect((await sys({ action: 'browser', op: 'open', options: { url: 'http://localhost:5173' } })).envelope.data.session).toBe('b2')
+    expect(calls(`POST ${P}/browser/sessions`)[0].body).toEqual({ initialUrl: 'http://localhost:5173' })
+    const moved = await sys({ action: 'browser', op: 'navigate', id: 'b2', options: { url: 'http://localhost:5173/login' } })
+    expect(moved.envelope.data).toMatchObject({ url: 'http://localhost:5173/login', title: 'Login' })
+    expect((await sys({ action: 'browser', op: 'navigate', id: 'b2', options: { to: 'back' } })).envelope.ok).toBe(true)
+    expect(calls(`POST ${P}/browser/sessions/b2/navigate`)[1].body).toEqual({ action: 'back' })
+    expect((await sys({ action: 'browser', op: 'close', id: 'b2' })).envelope.data.closed).toBe(true)
   })
 
   it('searches and reads docs in the reply language, paged', async () => {

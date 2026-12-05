@@ -46,5 +46,6 @@
   "choice.stop": "Detiene la ejecución; los pasos hechos quedan.",
   "choice.settle": "Convierte la ejecución terminada en entrega.",
   "choice.dismiss": "La quita de lo pendiente; nada más cambia.",
-  "choice.continue_on": "La ejecución sigue en {{provider}} (IA)."
+  "choice.continue_on": "La ejecución sigue en {{provider}} (IA).",
+  "summary.audit": "{{count}} acción(es) del agente registradas en {{scope}}."
 }

@@ -65,6 +65,11 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/projects\/p1\/agent-instructions$/, () => ({ body: instructionsView() })],
   ['PUT', /^\/projects\/p1\/agent-instructions$/, (b) => { state.instructions = b.instructions.trim(); return { body: instructionsView() } }],
   ['GET', /^\/projects\/p1\/rules$/, () => ({ body: { supported: true, running: false, state: 'missing' } })],
+  ['POST', /^\/projects\/p1\/rules\/specs$/, (b) => (b.index === 0 ? { status: 201, body: { ticket: { id: 41 } } } : { status: 400, body: { error: 'rule_not_automatable' } })],
+  ['POST', /^\/projects\/p1\/agent-runtime\/retention\/collect$/, (b) => ({ body: { dryRun: b.dryRun, removed: b.dryRun ? 0 : 3, wouldRemove: 3 } })],
+  ['POST', /^\/mission-connectors\/measure$/, () => ({ body: { providers: [] } })],
+  ['GET', /^\/projects\/p1\/agent-models$/, () => ({ body: { agents: [{ name: 'developer', model: 'sonnet' }, { name: 'reviewer', model: 'opus' }] } })],
+  ['PATCH', /^\/projects\/p1\/agent-models$/, (b) => (Object.values(b.overrides ?? {}).every((m) => ['sonnet', 'opus', 'haiku'].includes(String(m))) ? { body: { ok: true } } : { status: 400, body: { error: 'Invalid model alias' } })],
   // "Ask before spending" and the in-client dialogs: the MCP window's route (its validation: 0–1000, booleans).
   ['PATCH', /^\/mcp-admin\/preferences$/, (b) => {
     if ('confirmAboveUsd' in b && !(typeof b.confirmAboveUsd === 'number' && b.confirmAboveUsd >= 0 && b.confirmAboveUsd <= 1000)) return { status: 400, body: { error: 'confirmAboveUsd must be a number from 0 to 1000' } }
@@ -401,6 +406,30 @@ describe('specrails_settings env and webhooks', () => {
     expect(done.envelope.ok).toBe(true)
     const missing = await call(client, T, { action: 'webhook_test', options: { webhookId: 'nope' } })
     expect(missing.envelope.error.code).toBe('not_found')
+  })
+})
+
+describe('specrails_settings agent_models', () => {
+  it('reads each agent\'s model and sets overrides through the Agents route', async () => {
+    const got = await call(client, T, { action: 'get', section: 'agent_models', project: 'shop-api' })
+    expect(got.envelope.data.values.models).toEqual({ developer: 'sonnet', reviewer: 'opus' })
+    const set = await call(client, T, { action: 'set', section: 'agent_models', project: 'shop-api', values: { models: { developer: 'haiku' } } })
+    expect(set.envelope.ok, JSON.stringify(set.envelope)).toBe(true)
+    const bad = await call(client, T, { action: 'set', section: 'agent_models', project: 'shop-api', values: { models: { developer: 'gpt-9' } } })
+    expect(bad.envelope.ok).toBe(false)
+  })
+})
+
+describe('specrails_settings maintain (the settings pages\' action buttons)', () => {
+  it('creates a spec from a rule, previews retention, confirms a real collect and measures connectors', async () => {
+    const spec = await call(client, T, { action: 'maintain', project: 'shop-api', options: { op: 'rule_spec', rule: 0 } })
+    expect(spec.envelope.data.spec).toBe('spec:shop-api/41')
+    const dry = await call(client, T, { action: 'maintain', project: 'shop-api', options: { op: 'retention_collect', dryRun: true } })
+    expect(dry.envelope.data).toMatchObject({ dryRun: true, wouldRemove: 3 })
+    const real = await call(client, T, { action: 'maintain', project: 'shop-api', options: { op: 'retention_collect' } })
+    expect(real.envelope.error.code).toBe('confirmation_required')
+    expect((await call(client, T, { action: 'maintain', options: { op: 'connectors_measure' } })).envelope.ok).toBe(true)
+    expect((await call(client, T, { action: 'maintain', options: { op: 'nope' } })).envelope.error.code).toBe('invalid_input')
   })
 })
 

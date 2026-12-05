@@ -94,5 +94,9 @@
   "summary.mobile_device_done": "{{summary}} em {{device}}",
   "summary.mobile_device_supports": "O que os dispositivos do run podem fazer ({{count}})",
   "summary.mobile_perf": "CPU da app {{cpu}}% em média, memória {{memory}} MB",
-  "summary.mobile_network": "{{total}} pedidos, {{failed}} com falha"
+  "summary.mobile_network": "{{total}} pedidos, {{failed}} com falha",
+  "summary.git_checkout": "{{project}}: mudou para {{branch}}.",
+  "summary.git_initial_commit": "{{project}}: criado o commit inicial {{sha}}.",
+  "summary.mobile_again": "Iniciado de novo: {{run}}. Aguarde com specrails_wait.",
+  "summary.mobile_dismiss": "Oferta de teste móvel ocultada em {{delivery}}."
 }

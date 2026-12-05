@@ -48,7 +48,8 @@ const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmC
   continuity: { settle: { tier: 'write', confirm: null }, resume: { tier: 'ai-spawn', confirm: 'costly' } },
   terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   machine_installs: { revoke: { tier: 'write', confirm: null } },
-  browser: { capture: { tier: 'write', confirm: null } },
+  session_hosts: { retry: { tier: 'write', confirm: null } },
+  browser: { capture: { tier: 'write', confirm: null }, open: { tier: 'write', confirm: null }, navigate: { tier: 'write', confirm: null }, close: { tier: 'write', confirm: null } },
 }
 /** Every op an action accepts (the first one is its default). */
 const OPS: Record<string, readonly string[]> = {
@@ -58,7 +59,8 @@ const OPS: Record<string, readonly string[]> = {
   machine_installs: ['list', 'revoke'],
   background: ['list', 'logs', 'kill', 'start'],
   terminals: ['list', 'read', 'run', 'kill'],
-  browser: ['list', 'capture'],
+  browser: ['list', 'capture', 'open', 'navigate', 'close'],
+  session_hosts: ['list', 'retry'],
 }
 const byOp = (action: string) => ({
   tier: (args: Record<string, unknown>) => MUTATING[action]?.[op(args)]?.tier ?? 'read',
@@ -356,7 +358,14 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
   if (offers) issues.push(t('system.issue.resume_offers', { count: offers }))
   const runs = asArray(continuity.runs).length
   if (runs) issues.push(t('system.issue.interrupted_runs', { count: runs }))
+  const down = downHosts(facts)
+  if (down.length) issues.push(t('system.issue.session_hosts', { scopes: down.join(', ') }))
   return issues
+}
+
+/** Agent session hosts that stopped or degraded (Core sessions for missions and Intent cannot start there). */
+function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): string[] {
+  return asArray(asRecord(facts.hosts?.data).hosts).map(asRecord).filter((host) => host.status === 'degraded' || host.status === 'stopped').map((host) => String(host.scope))
 }
 
 /** WP11. Health, help, diagnostics, updates, continuity, housekeeping, background processes, terminals, browser and docs. */
@@ -377,12 +386,13 @@ export const systemTool = defineTool({
       tier: 'read',
       doc: 'One-call health: versions, unexplained restarts, event-loop stalls, pending updates, interrupted work and running work. view:detail adds every probe.',
       handler: async (ctx) => {
-        const [meta, crashes, stalls, core, desktop, continuity, active] = await Promise.all([
+        const [meta, crashes, stalls, core, desktop, continuity, active, hosts] = await Promise.all([
           probe(() => apiCall(ctx, 'GET', '/meta')), probe(() => apiCall(ctx, 'GET', '/diagnostics/crashes')), probe(() => apiCall(ctx, 'GET', '/diagnostics/stalls')),
           probe(() => apiCall(ctx, 'GET', '/core-update/status')), probe(() => apiCall(ctx, 'GET', '/desktop-updates/status')),
           probe(() => apiCall(ctx, 'GET', '/continuity/resume-offers')), probe(() => apiCall(ctx, 'GET', '/continuity/active-work')),
+          probe(() => apiCall(ctx, 'GET', '/agent/session-hosts')),
         ])
-        const facts = { meta, crashes, stalls, core, desktop, continuity, active }
+        const facts = { meta, crashes, stalls, core, desktop, continuity, active, hosts }
         const issues = healthIssues(ctx, facts)
         const m = asRecord(meta.ok ? meta.data : {})
         const version = String(m.appVersion ?? '?')
@@ -395,6 +405,7 @@ export const systemTool = defineTool({
         const next = issues.length ? [
           ...(asArray(asRecord(crashes.ok ? crashes.data : {}).notices).length ? [{ tool: 'specrails_system', args: { action: 'crashes' }, why: 'What restarted.' }] : []),
           ...(asArray(asRecord(continuity.ok ? continuity.data : {}).offers).length ? [{ tool: 'specrails_system', args: { action: 'continuity' }, why: 'Interrupted turns to resume.' }] : []),
+          ...(downHosts(facts).length ? [{ tool: 'specrails_system', args: { action: 'session_hosts', op: 'retry', id: downHosts(facts)[0] }, why: 'Restart the agent session host.' }] : []),
           ...(asRecord(core.ok ? core.data : {}).updateAvailable === true || asRecord(desktop.ok ? desktop.data : {}).available === true ? [{ tool: 'specrails_system', args: { action: 'updates' }, why: 'Updates waiting.' }] : []),
         ] : []
         if (next.length) data.next = next
@@ -743,10 +754,27 @@ export const systemTool = defineTool({
     },
     browser: {
       ...byOp('browser'),
-      doc: 'The built-in browser. op: list (default; open sessions and their pages) | capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence).',
+      doc: 'The built-in browser. op: list (default; open sessions and their pages) | open (options.url) | navigate (id = session; options.url, or options.to back|forward|reload) | close (id) | capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence).',
       handler: async (ctx, args) => {
         const sub = opFor(ctx, 'browser', args)
         const { base } = projectBase(ctx, args)
+        const options = optionsOf(args)
+        if (sub === 'open') {
+          const opened = asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/browser/sessions`, str(options.url) ? { initialUrl: str(options.url) } : {})).session)
+          return result({ session: opened.id, url: opened.url ?? null }, { summary: ctx.v2.t('system.summary.browser_open', { id: String(opened.id), url: neutralize(String(opened.url ?? str(options.url) ?? 'about:blank')) }), untrusted: untrusted('/data/url') })
+        }
+        if (sub === 'navigate' || sub === 'close') {
+          const id = str(args.id)
+          if (!id) throw new V2ToolError('invalid_input', `browser op ${sub} needs id (the session; op list shows them).`)
+          if (sub === 'close') {
+            await apiCall(ctx, 'DELETE', `${base}/browser/sessions/${enc(id)}`)
+            return result({ session: id, closed: true }, { summary: ctx.v2.t('system.summary.browser_close', { id }) })
+          }
+          const to = str(options.to) ?? 'goto'
+          const moved = asRecord(await apiCall(ctx, 'POST', `${base}/browser/sessions/${enc(id)}/navigate`, to === 'goto' ? { action: 'goto', url: str(options.url) ?? '' } : { action: to }))
+          const page = asRecord(moved.session ?? moved)
+          return result({ session: id, url: page.url ?? null, title: page.title ?? null }, { summary: ctx.v2.t('system.summary.browser_navigate', { id, url: neutralize(String(page.url ?? options.url ?? to)) }), untrusted: untrusted('/data/url', '/data/title') })
+        }
         const out = asRecord(await apiCall(ctx, 'GET', `${base}/browser/sessions`))
         const sessions = asArray(out.sessions).map(asRecord)
         if (sub === 'capture') {
@@ -765,6 +793,22 @@ export const systemTool = defineTool({
         }
         const items = sessions.map((s) => ({ id: s.id, url: s.url, title: s.title, viewport: `${String(s.viewportWidth)}x${String(s.viewportHeight)}` }))
         return result({ items, lastUrl: out.lastUrl ?? null }, { summary: ctx.v2.t('system.summary.browser', { count: items.length }), untrusted: untrusted('/data/items/*/title', '/data/items/*/url') })
+      },
+    },
+    session_hosts: {
+      ...byOp('session_hosts'),
+      doc: 'Agent session hosts (the Core processes missions and Intent run in). op: list (default; scope, status, last failure) | retry (id = scope) restarts a degraded or stopped host.',
+      handler: async (ctx, args) => {
+        const sub = opFor(ctx, 'session_hosts', args)
+        if (sub === 'retry') {
+          const scope = str(args.id)
+          if (!scope) throw new V2ToolError('invalid_input', 'session_hosts op retry needs id (the host scope; op list shows them).')
+          const out = asRecord(await apiCall(ctx, 'POST', `/agent/session-hosts/${enc(scope)}/retry`))
+          const host = asRecord(out.host)
+          return result({ host }, { summary: ctx.v2.t('system.summary.session_host_retry', { scope, status: String(host.status ?? '?') }), untrusted: untrusted('/data/host/detail') })
+        }
+        const hosts = asArray(asRecord(await apiCall(ctx, 'GET', '/agent/session-hosts')).hosts).map(asRecord)
+        return result({ items: hosts }, { summary: ctx.v2.t('system.summary.session_hosts', { count: hosts.length, down: hosts.filter((h) => h.status === 'degraded' || h.status === 'stopped').length }), untrusted: untrusted('/data/items/*/detail') })
       },
     },
     docs: {

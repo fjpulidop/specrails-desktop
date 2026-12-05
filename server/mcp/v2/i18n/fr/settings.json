@@ -37,5 +37,8 @@
   "gui_only.pairing": "l'appairage exige de scanner un code QR entre les deux appareils.",
   "risk.public_repos_on": "Les agents peuvent trouver et cloner des dépôts GitHub publics de n'importe quel propriétaire.",
   "risk.agent_instructions_change": "Modifie les instructions que suivent tous les agents de mission.",
-  "risk.project_agent_instructions_change": "Modifie les instructions que suit l'agent dans les missions et Intents de ce projet (elles remplacent ici celles de l'app)."
+  "risk.project_agent_instructions_change": "Modifie les instructions que suit l'agent dans les missions et Intents de ce projet (elles remplacent ici celles de l'app).",
+  "summary.maintain": "Fait : {{op}}.",
+  "summary.rule_spec": "{{spec}} créée à partir de la règle.",
+  "gui_only.agent_permissions": "il fixe ce que les agents de mission peuvent faire sans demander : seule la personne le change, dans le menu des permissions de la mission."
 }

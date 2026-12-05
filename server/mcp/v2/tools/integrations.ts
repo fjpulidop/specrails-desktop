@@ -123,6 +123,13 @@ async function pluginRow(ctx: V2CallContext, args: Row): Promise<Row> {
 }
 
 async function pluginOp(ctx: V2CallContext, args: Row, op: 'install' | 'uninstall' | 'activate' | 'deactivate' | 'update'): Promise<unknown> {
+  const prerequisite = op === 'install' ? str(optionsOf(args).prerequisite) : null
+  if (prerequisite) {
+    // A plugin's missing prerequisite (its verify names it), installed like the plugin card's "Install uv".
+    const { base } = projectBase(ctx, args)
+    const out = await apiCall(ctx, 'POST', `${base}/plugins/_prerequisites/${enc(prerequisite)}/install`, {})
+    return result(out, writeMeta(ctx.v2.t('integrations.summary.plugins_done', { id: prerequisite, op }), {}))
+  }
   const id = pluginName(args)
   let out: unknown
   if (isHeadroom(id)) {
@@ -594,7 +601,7 @@ export const integrationsTool = defineTool({
         return result(out, { summary: ctx.v2.t('integrations.summary.plugins_preview', { id }), refs: { plugin: formatRef('plugin', id) } })
       },
     },
-    plugins_install: { tier: 'write', required: ['id'], doc: 'Runs the installer + verify (long; plugin.install_progress events). Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only).', handler: (ctx, args) => pluginOp(ctx, args, 'install') },
+    plugins_install: { tier: 'write', doc: 'Runs the installer + verify (long; plugin.install_progress events); options.prerequisite (e.g. uv) installs a prerequisite a plugin\'s verify reported missing instead. Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only).', handler: (ctx, args) => pluginOp(ctx, args, 'install') },
     plugins_uninstall: {
       tier: 'destructive', confirm: 'irreversible', required: ['id'],
       doc: 'Reverts contributors and removes owned MCP servers, installed files and state.',
@@ -660,6 +667,29 @@ export const integrationsTool = defineTool({
         const { row, base, runId } = mobileRun(ctx, args)
         const out = asRecord(await apiCall(ctx, 'GET', `${base}/mobile-test/runs/${enc(runId)}`))
         return result(out, { summary: ctx.v2.t('integrations.summary.mobile_status', { state: String(out.state), detail: String(out.summary ?? out.detail ?? '') }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/detail', '/data/command') })
+      },
+    },
+    mobile_again: {
+      tier: 'write', required: ['ref'],
+      tierException: (ctx) => inOwnActiveIntent(ctx),
+      doc: 'Run again (a failed or finished Test in Mobile Device run, ref): the same target and platforms. options.temporarySigning: true signs an Android release build with a temporary key when its signing file is missing (the failure says so).',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/again`, optionsOf(args).temporarySigning === true ? { temporarySigning: true } : {}))
+        const next = formatRef('run', String(out.runId), row.slug)
+        return result({ run: next }, { summary: ctx.v2.t('integrations.summary.mobile_again', { run: next }), refs: { run: next } })
+      },
+    },
+    mobile_dismiss: {
+      tier: 'write', required: ['options.delivery'],
+      doc: 'Hides the "Test in Mobile Device" offer on a delivery (options.delivery: ref or id) without running it.',
+      handler: async (ctx, args) => {
+        const parsed = parseRef(optionsOf(args).delivery)
+        const deliveryId = parsed?.kind === 'delivery' ? parsed.id : str(optionsOf(args).delivery)
+        if (!deliveryId) throw new V2ToolError('invalid_input', 'mobile_dismiss needs options.delivery.')
+        const { row, base } = projectBase(ctx, parsed?.project && args.project === undefined ? { ...args, project: parsed.project } : args)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/dismiss`, { deliveryId }))
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_dismiss', { delivery: formatRef('delivery', deliveryId, row.slug) }) })
       },
     },
     mobile_logs: {
@@ -1175,6 +1205,28 @@ export const integrationsTool = defineTool({
           summary: ctx.v2.t('integrations.summary.git_gh', { repo: repoName, auth: authView.ok ? ctx.v2.t('integrations.word.authenticated') : ctx.v2.t('integrations.word.not_authenticated') }),
           untrusted: untrusted('/data/repo/stdout', '/data/repo/stderr', '/data/auth/stdout', '/data/auth/stderr'),
         })
+      },
+    },
+    // ── Git writes the window offers (branch picker, "Create initial commit") ──
+    git_checkout: {
+      tier: 'write', required: ['options.branch'],
+      doc: 'Switches the checkout to a local branch (options.branch), as the branch picker does; refused when uncommitted changes block it. repository for one repository of a multi-repository project.',
+      handler: async (ctx, args) => {
+        const scope = codeScope(ctx, args)
+        requireRepository(ctx, scope)
+        const branch = str(optionsOf(args).branch)
+        if (!branch) throw new V2ToolError('invalid_input', 'git_checkout needs options.branch.')
+        const out = asRecord(await apiCall(ctx, 'POST', `${scope.base}/git/checkout`, { branch }))
+        return result(out, { summary: ctx.v2.t('integrations.summary.git_checkout', { project: scope.row.name, branch: String(out.branch ?? out.currentBranch ?? branch) }) })
+      },
+    },
+    git_initial_commit: {
+      tier: 'write',
+      doc: 'Creates an empty first commit in the primary repository when it has none (repository_has_no_commits), so runs can branch from it.',
+      handler: async (ctx, args) => {
+        const row = ctx.v2.project(args)
+        const out = asRecord(await apiCall(ctx, 'POST', `/projects/${enc(row.id)}/git/initial-commit`, {}))
+        return result(out, { summary: ctx.v2.t('integrations.summary.git_initial_commit', { project: row.name, sha: String(out.sha ?? '').slice(0, 8) }) })
       },
     },
     // ── Webhooks (app-global) ──

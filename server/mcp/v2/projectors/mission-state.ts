@@ -1,5 +1,6 @@
 import { parseIntentDraft, type IntentDraft } from '../../../modules/specs/domain/intent'
 import { parseWorkspacePlan } from '../../../modules/workspace-setup'
+import { specDraftSnapshot } from '../../../modules/missions/runtime/agent-spec-framing'
 import { transition, IntentTransitionError, type IntentCommand, type IntentSession } from '../../../modules/intent'
 import type { CanonicalStatus } from '../core/status-map'
 import type { DecisionStateInput, HoldDraft, OfferDraft } from '../core/decision-state'
@@ -113,7 +114,7 @@ export function coerceFlowOffer(value: unknown): FlowOffer | null {
 
 // ── Cards ───────────────────────────────────────────────────────────────────
 
-export type CardKind = 'options' | 'intent-draft' | 'rail-launch' | 'flow-offer' | 'workspace-plan' | 'pr_decision' | 'pr-ci-offer' | 'usage-limit'
+export type CardKind = 'options' | 'intent-draft' | 'spec-draft' | 'spec-created' | 'rail-launch' | 'flow-offer' | 'workspace-plan' | 'pr_decision' | 'pr-ci-offer' | 'usage-limit'
   | 'flow-delivered' | 'flow-return-briefing' | 'flow-boundary' | 'run-failure' | 'session-summary'
 
 /** One card of a mission, as the app renders it. `pending` cards wait for the person. */
@@ -191,7 +192,7 @@ function pick(row: Row, keys: string[]): Row {
  * like the app (newest card only, not mid-turn). System rows re-posted in
  * place keep only their latest copy per dedupe identity.
  */
-export function projectCards(messages: readonly MessageLike[], options: { busy: boolean }): MissionCard[] {
+export function projectCards(messages: readonly MessageLike[], options: { busy: boolean; provider?: string }): MissionCard[] {
   const cards: MissionCard[] = []
   const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant')
   for (const message of messages) {
@@ -215,6 +216,45 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
         data: { title: draft.title ?? null, problem: draft.intent.problem, outcome: draft.intent.outcome, readings: draft.readings, ready: draft.ready, openQuestions: draft.intent.openQuestions.filter((item) => !item.answer).map((item) => item.question) },
         at: message.created_at,
       })
+    }
+    // The live spec draft (```spec-draft): Create persists it (from-draft), then the window offers
+    // Assign / Discard, and Assign opens a rail-launch card for the new spec (AgentMessage.tsx).
+    const specDraft = specDraftSnapshot(content, options.provider ?? 'claude')
+    if (specDraft) {
+      const created = decided('spec-draft-created', 0) as (NonNullable<MessageLike['intents']>[number] & { ticketId?: number }) | undefined
+      const ticketId = typeof created?.ticketId === 'number' ? created.ticketId : null
+      const repositoryIds = Array.isArray(specDraft.repositoryIds) ? (specDraft.repositoryIds as unknown[]).filter((id): id is string => typeof id === 'string') : []
+      cards.push({
+        id: cardId(message.id, 'spec-draft', 0), kind: 'spec-draft', messageId: message.id, pending: newest && ticketId === null,
+        ...(ticketId !== null ? { decided: 'created' } : newest ? { decisions: ['create'] } : { decided: 'superseded' }),
+        data: {
+          title: typeof specDraft.title === 'string' ? specDraft.title : null,
+          ...(typeof specDraft.priority === 'string' ? { priority: specDraft.priority } : {}),
+          criteria: Array.isArray(specDraft.acceptanceCriteria) ? specDraft.acceptanceCriteria.length : 0,
+          ...(repositoryIds.length ? { repositoryIds } : {}),
+          ...(ticketId !== null ? { specId: ticketId } : {}),
+        },
+        at: message.created_at,
+      })
+      if (ticketId !== null) {
+        const followup = decided('spec-created-followup', 0)
+        cards.push({
+          id: cardId(message.id, 'spec-created', 0), kind: 'spec-created', messageId: message.id, pending: !followup,
+          ...(followup ? { decided: followup.status } : { decisions: ['assign', 'dismiss'] }),
+          data: { specId: ticketId }, at: message.created_at,
+        })
+        if (followup?.status === 'assigned') {
+          // The window's own launch card for the new spec: its index follows the message's rail-launch blocks.
+          const index = fences(content, 'rail-launch').length
+          const intent = decided('rail-launch', index)
+          cards.push({
+            id: cardId(message.id, 'rail-launch', index), kind: 'rail-launch', messageId: message.id, pending: !intent,
+            ...(intent ? { decided: intent.status } : { decisions: ['launch', 'dismiss'] }),
+            data: { ticketIds: [ticketId], railIndex: intent?.railIndex ?? null, newRail: false, mode: 'implement', loopId: null, aiEngine: null, model: null, fromSpecDraft: true, ...(repositoryIds.length ? { repositoryIds } : {}), ...(intent?.runIds?.length ? { runIds: intent.runIds } : {}) },
+            at: message.created_at,
+          })
+        }
+      }
     }
     fences(content, 'rail-launch').forEach((raw, index) => {
       const proposal = coerceRailLaunch(raw)

@@ -46,5 +46,6 @@
   "choice.stop": "停止运行；已完成的步骤保留。",
   "choice.settle": "把完成的运行变成交付。",
   "choice.dismiss": "从待办中移除；其他不变。",
-  "choice.continue_on": "运行在 {{provider}} 上继续（AI 工作）。"
+  "choice.continue_on": "运行在 {{provider}} 上继续（AI 工作）。",
+  "summary.audit": "{{scope}} 记录了 {{count}} 条智能体操作。"
 }

@@ -46,5 +46,6 @@
   "choice.stop": "Para a execução; as etapas feitas ficam.",
   "choice.settle": "Transforma a execução concluída em entrega.",
   "choice.dismiss": "Retira da lista de pendências; nada mais muda.",
-  "choice.continue_on": "A execução continua no {{provider}} (IA)."
+  "choice.continue_on": "A execução continua no {{provider}} (IA).",
+  "summary.audit": "{{count}} ação(ões) do agente registada(s) em {{scope}}."
 }

@@ -38,15 +38,18 @@ describe('language resolution', () => {
 })
 
 describe('the language a client chose', () => {
-  it('outlives its MCP session (a reconnect keeps answering in it)', () => {
+  it('survives a reconnect of the same client, not another client or a later conversation', () => {
     const db = initDesktopDb(':memory:')
     setDesktopSetting(db, 'ui_language', 'en')
-    const first = { lang: null as never }
-    expect(resolveLang({ explicit: 'es', session: first, db })).toBe('es')
-    // A new session that names no language: the person's choice, not the app's.
-    const second: { lang?: never } = {}
-    expect(resolveLang({ session: second, db })).toBe('es')
-    expect(resolveLang({ explicit: 'fr', session: {}, db })).toBe('fr')
-    expect(resolveLang({ session: {}, db })).toBe('fr')
+    const claude = () => 'claude-code'
+    const first = { lang: null as never, clientName: claude }
+    expect(resolveLang({ explicit: 'es', session: first, db, now: 1_000 })).toBe('es')
+    // A reconnect a moment later that names no language keeps the person's choice.
+    expect(resolveLang({ session: { clientName: claude }, db, now: 60_000 })).toBe('es')
+    // Another client, or the same one in a conversation much later, starts from the app language.
+    expect(resolveLang({ session: { clientName: () => 'codex-mcp-client' }, db, now: 60_000 })).toBe('en')
+    expect(resolveLang({ session: { clientName: claude }, db, now: 1_000 + 11 * 60_000 })).toBe('en')
+    expect(resolveLang({ explicit: 'fr', session: { clientName: claude }, db, now: 2_000 })).toBe('fr')
+    expect(resolveLang({ session: { clientName: claude }, db, now: 3_000 })).toBe('fr')
   })
 })

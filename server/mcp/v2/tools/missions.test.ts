@@ -173,6 +173,13 @@ function stubProjectRoutes(): Router {
   router.put('/:projectId/rails/:i/tickets', (req, res) => { log(req); res.json({ ok: true }) })
   router.post('/:projectId/rails/:i/launch', (req, res) => { log(req); res.status(202).json({ loopRunIds: ['run-9'], prDeliveryId: 'del-9' }) })
   router.post('/:projectId/rails/launch-specs', (req, res) => { log(req); res.status(202).json({ loopRunIds: ['run-9'], prDeliveryId: 'del-9', railIndex: req.body.railIndex ?? 4 }) })
+  // The app's Create on a spec-draft card: persists the draft and records the receipt on the message.
+  router.post('/:projectId/tickets/from-draft', (req, res) => {
+    log(req)
+    const messageId = String(req.body.agentDraft?.messageId)
+    setAgentMessageIntent(h.db, messageId, { kind: 'spec-draft-created', proposalIndex: 0, status: 'created', ticketId: 31, projectId: 'p1', at: 'now' })
+    res.status(201).json({ ticket: { id: 31 } })
+  })
   router.post('/:projectId/rails/pr-ci-offer/dismiss', (req, res) => { log(req); res.json({ state: 'dismissed' }) })
   router.post('/:projectId/rails/:i/pr-ci', (req, res) => { log(req); res.status(202).json({ runId: 'ci-1' }) })
   router.get('/:projectId/missions/:chatId/resources', (_req, res) => { res.json({ supported: true, totals: { cpu: 1, rss: 10 }, entries: [{}], worktree: { path: '/tmp/wt' } }) })
@@ -671,6 +678,17 @@ describe('specrails_missions: an in-app agent changes only its own mission', () 
 })
 
 describe('specrails_missions: Intent', () => {
+  it('takes the Intent ref where a mission ref is expected (the Intent session is the mission\'s conversation)', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    say(id, 'assistant', 'Which one?\n```options\n["Ship it","Wait"]\n```')
+    const got = await missions({ action: 'get', ref: 'intent:shop-api/f1' })
+    expect(got.envelope.refs.mission ?? got.envelope.data.ref).toBe(`mission:${id}`)
+    const card = got.envelope.data.pendingCards.find((c: Row) => c.kind === 'options')
+    const decided = await missions({ action: 'card_decide', ref: 'intent:shop-api/f1', cardId: card.id, decision: '1' })
+    expect(decided.envelope.ok, JSON.stringify(decided.envelope)).toBe(true)
+  })
+
   it('reads an Intent through its mission, offers the domain-legal moves, pauses, hands off and returns', async () => {
     const id = mission()
     flows.set('f1', flowSession({ conversationId: id }))
@@ -993,5 +1011,51 @@ describe('specrails_missions: app language', () => {
     const id = mission()
     await missions({ action: 'send', ref: `mission:${id}`, message: 'hola', lang: 'es', options: { waitMs: 1000 } })
     expect(sent.at(-1)?.options).toMatchObject({ language: 'es' })
+  })
+})
+
+describe('specrails_missions: spec drafts and launch edits', () => {
+  const draft = '```spec-draft\n{"title":"Rate-limit login","description":"Throttle failed logins.","priority":"high","acceptanceCriteria":["429 after 5 tries"]}\n```'
+
+  it('Create persists the draft, Assign opens its launch card, and launch takes the edits', async () => {
+    const id = mission()
+    say(id, 'user', 'throttle logins')
+    say(id, 'assistant', `Here is the spec.\n${draft}`)
+    const cards = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards
+    const card = cards.find((c: Row) => c.kind === 'spec-draft')
+    expect(card).toMatchObject({ decisions: ['create'] })
+    const created = await confirmed({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'create' })
+    expect(created.envelope.data).toMatchObject({ spec: 'spec:shop-api/31', next: { decisions: ['assign', 'dismiss'] } })
+    expect(routeLog.at(-1)).toMatchObject({ method: 'POST', path: '/p1/tickets/from-draft', body: { agentDraft: { missionId: id } } })
+
+    // Assign spends nothing: no confirmation; it returns the launch card to decide next.
+    const assigned = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: created.envelope.data.next.cardId, decision: 'assign' })
+    expect(assigned.envelope.ok, JSON.stringify(assigned.envelope)).toBe(true)
+    const launchId = assigned.envelope.data.next.cardId
+    expect(launchId).toContain('rail-launch')
+
+    const edits = { action: 'card_decide', ref: `mission:${id}`, cardId: launchId, decision: 'launch', provider: 'codex', effort: 'low', options: { rail: 2, profile: 'fast' } }
+    const first = await missions(edits)
+    expect(first.envelope.error?.code, JSON.stringify(first.envelope)).toBe('confirmation_required')
+    expect(first.envelope.error.preview.effect).toContain('"provider":"codex"')
+    // A token for one set of edits cannot launch another.
+    const swapped = await missions({ ...edits, options: { rail: 3 }, confirm: first.envelope.error.confirmToken })
+    expect(swapped.envelope.error.code).not.toBe(undefined)
+    const fresh = await missions(edits)
+    const launched = await missions({ ...edits, confirm: fresh.envelope.error.confirmToken })
+    expect(launched.envelope.ok, JSON.stringify(launched.envelope)).toBe(true)
+    expect(routeLog.at(-1)).toMatchObject({ path: '/p1/rails/launch-specs', body: { railIndex: 2, aiEngine: 'codex', reasoning_effort: 'low', profileName: 'fast' } })
+    expect(routeLog.at(-1)!.body.specIds).toEqual([31])
+  })
+
+  it('Dismiss on the created spec closes it without a launch card', async () => {
+    const id = mission()
+    say(id, 'assistant', draft)
+    const card = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'spec-draft')
+    const created = await confirmed({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'create' })
+    const dismissed = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: created.envelope.data.next.cardId, decision: 'dismiss' })
+    expect(dismissed.envelope.ok).toBe(true)
+    const pending = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards ?? []
+    expect(pending.filter((c: Row) => c.kind === 'spec-created' || c.kind === 'rail-launch')).toEqual([])
   })
 })

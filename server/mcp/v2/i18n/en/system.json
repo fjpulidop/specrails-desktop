@@ -66,5 +66,11 @@
   "error.no_update": "No newer {{target}} version is known; run op: check first.",
   "error.update_target": "Pass options.target: core or desktop.",
   "error.nothing_selected": "Pass id or options.items to choose what to remove.",
-  "error.process_not_found": "No background process {{pid}} in this project."
+  "error.process_not_found": "No background process {{pid}} in this project.",
+  "summary.browser_open": "Browser session {{id}} opened at {{url}}.",
+  "summary.browser_close": "Browser session {{id}} closed.",
+  "summary.browser_navigate": "Browser session {{id}} at {{url}}.",
+  "issue.session_hosts": "Agent session host down: {{scopes}}",
+  "summary.session_host_retry": "Session host {{scope}}: {{status}}.",
+  "summary.session_hosts": "{{count}} agent session host(s), {{down}} down."
 }

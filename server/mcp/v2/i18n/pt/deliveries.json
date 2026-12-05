@@ -43,5 +43,11 @@
   "choice.local_restore": "Devolve as suas alterações locais guardadas.",
   "choice.local_bring_back": "Aplica as alterações restauradas no seu branch.",
   "choice.local_discard_branch": "Elimina o branch; não pode ser desfeito.",
-  "choice.approve": "Aceita à maneira do repositório; não pode ser desfeito."
+  "choice.approve": "Aceita à maneira do repositório; não pode ser desfeito.",
+  "offer.resolve_conflicts": "Resolver conflitos aqui e verificar",
+  "effect.resolve_conflicts": "Um agente resolve os conflitos com {{base}} atual no worktree da entrega e depois o resultado é verificado.",
+  "choice.resolve_conflicts": "Resolve os conflitos no local e volta a verificar (trabalho de IA).",
+  "error.recovery_running": "Já há uma recuperação de conflitos em curso nesta entrega; acompanhe com get(fields:[\"recovery\"]).",
+  "error.recovery_unavailable": "A recuperação de conflitos não pode começar agora (a entrega ou a base mudaram, ou o worktree não está limpo); veja get(fields:[\"recovery\"]).",
+  "summary.recovery_started": "Recuperação de conflitos iniciada."
 }

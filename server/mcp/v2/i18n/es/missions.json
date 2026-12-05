@@ -177,5 +177,9 @@
   "summary.created_opening": "{{mission}} creada con la invitación del agente (data.ask): muéstrasela a la persona tal cual y envía su respuesta con send.",
   "reply.prepare_workspace": "Antes de explorar, prepara el proyecto para este intent: propón su espacio de trabajo (el proyecto y sus repositorios).",
   "next.prepare_workspace": "La misión propone su espacio de trabajo; al aprobar esa tarjeta queda fijada.",
-  "preview.verify_in_ci": "Deja la verificación a la CI: una comprobación que no puede ejecutarse aquí ya no detiene la ejecución; la entrega indica que no se verificó en local."
+  "preview.verify_in_ci": "Deja la verificación a la CI: una comprobación que no puede ejecutarse aquí ya no detiene la ejecución; la entrega indica que no se verificó en local.",
+  "preview.card_spec_draft": "Crea la spec «{{title}}» a partir del borrador del agente en {{mission}} (la Contract Layer la refina).",
+  "preview.card_launch_edits": "Con cambios: {{edits}}.",
+  "summary.spec_created": "{{spec}} creada a partir del borrador de {{mission}}. Siguiente: asígnala (abre la tarjeta de lanzamiento) o descártala.",
+  "summary.spec_assigned": "Asignada. Tarjeta de lanzamiento {{card}}: decide launch (los cambios van en options) o dismiss."
 }

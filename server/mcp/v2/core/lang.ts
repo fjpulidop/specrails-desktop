@@ -32,22 +32,40 @@ export function appLanguage(db: DbInstance | undefined): Lang | null {
  * session language when the session had none (first call wins; later explicit
  * values apply to their own call only, `projects(select, lang)` re-sets it).
  */
-/** The language an MCP client last asked for, kept across its sessions (a reconnect starts a new one). */
+/**
+ * The language an MCP client last asked for, so a reconnect (a new MCP session of the same client a moment
+ * later) keeps answering in it. Bound to the client's name and to a short window: another client, or the
+ * same client much later (a new conversation), starts from the app language instead of inheriting it.
+ */
 const LAST_LANG_KEY = 'mcp_last_lang'
+const RECONNECT_WINDOW_MS = 10 * 60_000
 
-export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang | null }; db?: DbInstance }): Lang {
+interface LastLang { lang: Lang; client: string; at: number }
+
+function readLast(db: DbInstance): LastLang | null {
+  try {
+    const raw = getDesktopSetting(db, LAST_LANG_KEY)
+    if (!raw) return null
+    const value = JSON.parse(raw) as Partial<LastLang>
+    const lang = normalizeLang(value.lang)
+    return lang && typeof value.client === 'string' && typeof value.at === 'number' ? { lang, client: value.client, at: value.at } : null
+  } catch { return null }
+}
+
+export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang | null; clientName?: () => string | null }; db?: DbInstance; now?: number }): Lang {
+  const now = input.now ?? Date.now()
+  const client = (() => { try { return input.session?.clientName?.() ?? '' } catch { return '' } })()
   const explicit = normalizeLang(input.explicit)
   if (explicit) {
     if (input.session && !input.session.lang) input.session.lang = explicit
-    if (input.db) { try { if (getDesktopSetting(input.db, LAST_LANG_KEY) !== explicit) setDesktopSetting(input.db, LAST_LANG_KEY, explicit) } catch { /* the session still keeps it */ } }
+    if (input.db) { try { setDesktopSetting(input.db, LAST_LANG_KEY, JSON.stringify({ lang: explicit, client, at: now })) } catch { /* the session still keeps it */ } }
     return explicit
   }
   if (input.session?.lang) return input.session.lang
-  // A new MCP session (the client reconnected) keeps the language the person chose.
-  let last: Lang | null = null
-  if (input.db) { try { last = normalizeLang(getDesktopSetting(input.db, LAST_LANG_KEY)) } catch { last = null } }
-  if (last && input.session) input.session.lang = last
-  return last ?? appLanguage(input.db) ?? 'en'
+  const last = input.db ? readLast(input.db) : null
+  const reconnect = last && last.client === client && now - last.at <= RECONNECT_WINDOW_MS ? last.lang : null
+  if (reconnect && input.session) input.session.lang = reconnect
+  return reconnect ?? appLanguage(input.db) ?? 'en'
 }
 
 export type Params = Record<string, string | number | null | undefined>

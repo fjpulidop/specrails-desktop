@@ -177,5 +177,9 @@
   "summary.created_opening": "{{mission}} créée avec l'invitation de l'agent (data.ask) : montrez-la telle quelle à la personne, puis envoyez sa réponse avec send.",
   "reply.prepare_workspace": "Avant d'explorer, prépare le projet pour cet intent : propose son espace de travail (le projet et ses dépôts).",
   "next.prepare_workspace": "La mission propose son espace de travail ; approuver cette carte la rattache au projet.",
-  "preview.verify_in_ci": "Vérification laissée à la CI : une vérification qui ne peut pas tourner ici n'arrête plus l'exécution ; la livraison indique qu'elle n'a pas été vérifiée localement."
+  "preview.verify_in_ci": "Vérification laissée à la CI : une vérification qui ne peut pas tourner ici n'arrête plus l'exécution ; la livraison indique qu'elle n'a pas été vérifiée localement.",
+  "preview.card_spec_draft": "Crée la spec « {{title}} » depuis le brouillon de l'agent dans {{mission}} (la Contract Layer l'affine).",
+  "preview.card_launch_edits": "Avec modifications : {{edits}}.",
+  "summary.spec_created": "{{spec}} créée depuis le brouillon de {{mission}}. Ensuite : l'assigner (ouvre la carte de lancement) ou l'écarter.",
+  "summary.spec_assigned": "Assignée. Carte de lancement {{card}} : décidez launch (modifications dans options) ou dismiss."
 }

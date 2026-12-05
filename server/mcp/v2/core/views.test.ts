@@ -10,6 +10,12 @@ describe('views and fields', () => {
     expect(resolveFields({ view: 'detail' }, ['steps', 'logs'] as const)).toEqual(['steps', 'logs'])
     expect(resolveFields({ fields: ['logs'] }, ['steps', 'logs'] as const)).toEqual(['logs'])
     expect(() => resolveFields({ fields: ['nope'] }, ['steps', 'logs'] as const)).toThrow('Unknown fields nope. Allowed: steps, logs.')
+    // Detail sections asked by name come back in the detail view (not cut to the summary cap).
+    expect(resolveView({ fields: ['logs'] })).toBe('detail')
+    expect(resolveView({ fields: ['logs'], view: 'summary' })).toBe('summary')
+    expect(resolveView({ fields: [] })).toBe('summary')
+    // A guessed name next to real ones is dropped, not refused.
+    expect(resolveFields({ fields: ['logs', 'milestones'] }, ['steps', 'logs'] as const)).toEqual(['logs'])
   })
 
   it('reads options as an object, never null', () => {

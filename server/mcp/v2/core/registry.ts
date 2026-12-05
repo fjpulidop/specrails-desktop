@@ -211,6 +211,8 @@ export interface V2SessionState extends JournalSessionState {
   /** Per MCP session; confirmTokens bind to it. */
   sessionKey?: string
   lang?: Lang | null
+  /** The first reply already said which language the session answers in. */
+  langHinted?: boolean
   /** The client can ask the person inside a call (MCP elicitation, form mode). */
   elicitation?: () => boolean
 }
@@ -341,7 +343,13 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const session = (ctx.sessionState ?? { activeProjectId: null }) as V2SessionState
     const lang = resolveLang({ explicit: args.lang, session, db: ctx.desktopDb })
     const t = translator(lang)
+    // An external session that never named a language gets the default (the app's). Say so once, in its first
+    // reply: a model talking to the person in Spanish learns to pass lang there, not after the dialogs went out
+    // in English (Haiku often skipped it, the instructions alone were not enough).
+    const langHint = session.external === true && !session.lang && !session.langHinted ? t('core.lang_hint', { lang }) : null
+    if (langHint) session.langHinted = true
     const reply = (envelope: V2Envelope) => {
+      if (langHint) (envelope as V2Envelope & { lang?: string; langHint?: string }).langHint = langHint
       if (envelope.menuOther === undefined) {
         // A yes/no confirmation and a held entity's offers are menus as well.
         const other = envelope.ok ? menuOtherOf(lang, t, envelope)

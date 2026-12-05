@@ -230,8 +230,8 @@ export const V1_TO_V2: Record<string, V1Mapping> = {
     tool: 'specrails_runs',
     actions: {
       ...same('list', 'get', 'cancel'), logs: 'get', diagnose_failure: 'diagnose', queue: 'queue', spawn: 'launch', interactive_turn: 'steer',
-      finalize: 'settle', pause: 'queue', resume: 'queue', reorder: 'queue', priority: 'queue', purge: 'delete_history',
-      compare: 'get', diagnostic: 'get', run_state: 'get', pipeline: 'get', activity: 'get', phase_breakdown: 'get', audit: 'get',
+      finalize: 'finalize', pause: 'queue', resume: 'queue', reorder: 'queue', priority: 'queue', purge: 'delete_history',
+      compare: 'get', diagnostic: 'get', run_state: 'get', pipeline: 'get', activity: 'get', phase_breakdown: 'get', audit: 'audit',
       stats: { tool: 'specrails_insights', action: 'analytics' }, metrics: { tool: 'specrails_insights', action: 'analytics' },
       export: { tool: 'specrails_insights', action: 'export' }, default_spec_model: { tool: 'specrails_settings', action: 'get' },
       // v1 hidden aliases of specrails_runs and specrails_background.
