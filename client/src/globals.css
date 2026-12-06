@@ -1631,6 +1631,7 @@ html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].sur
     & :is(.lucide-search, .lucide-globe) { animation: icon-tilt 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
     & :is(.lucide-folder-open, .lucide-folder, .lucide-house, .lucide-message-square, .lucide-file-code-corner, .lucide-square-terminal) { animation: icon-lift 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
     & .lucide-archive { animation: icon-receive 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-messages-square { transform-origin: 30% 90%; animation: icon-chat 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
     & .lucide-ellipsis-vertical { animation: icon-lift 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
     & .lucide-chevron-down { animation: icon-drop 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
     & [data-icon="panel-closed"], & [data-icon="panel-open"] { animation: icon-receive 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -1659,3 +1660,5 @@ html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].sur
 @keyframes icon-wiggle { 25% { transform: rotate(-10deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-4deg); } }
 @keyframes icon-pop { 45% { transform: scale(1.14); } }
 @keyframes icon-tilt { 45% { transform: rotate(-14deg) scale(1.06); } }
+/* Conversations: a quick word, the bubbles bob up and tip as if speaking. */
+@keyframes icon-chat { 30% { transform: translateY(-1.5px) rotate(-8deg); } 60% { transform: translateY(0) rotate(4deg); } }
