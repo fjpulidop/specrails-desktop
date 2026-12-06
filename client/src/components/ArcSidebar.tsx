@@ -1163,9 +1163,10 @@ export function ArcSidebar({
         />
       )}
 
-      {/* Agent Mode cluster — mode switch (both modes), New agent + Search (agent) */}
+      {/* Agent Mode cluster — mode switch (both modes), New agent + Search (agent).
+          One group: 6 px between its controls, the same 8 px above and below. */}
       {FEATURE_AGENT_MODE && (
-        <div className="py-2 px-1.5 space-y-0.5 border-b border-border">
+        <div className="py-2 px-1.5 space-y-1.5 border-b border-border">
           {agentMode && (
             <NewMissionButton
               expanded={expanded}
