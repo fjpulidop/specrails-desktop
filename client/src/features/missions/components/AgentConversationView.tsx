@@ -61,6 +61,8 @@ import type { AgentSubagent } from '../lib/agent-api'
 import { useMissionConversationMode, useMissionTurnMark, type MissionModeBadge } from '../context/MissionExtensionsContext'
 import { useNewSinceAway } from '../hooks/useNewSinceAway'
 import { NewSinceAwayDivider } from './NewSinceAwayDivider'
+import { isUnstartedMission } from '../lib/mission-unstarted'
+import { MissionHome } from './MissionHome'
 
 // Only loads when a job-ref chip is actually clicked — keeps the conversation
 // chunk free of the log-explorer stack.
@@ -224,6 +226,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   // transcript follows as an interruptible low-priority render (windowed to the
   // newest rows, then backfilled) so a long history never blocks the switch.
   const messages = useDeferredValue(committedMessages, NO_ROWS)
+  const home = variant === 'inline' && !!active && isUnstartedMission(active, committedMessages.length, isStreaming)
   // Where the agent started writing while the person was away: the "New" line.
   const newSinceAway = useNewSinceAway(active?.id, messages, showsAsRow)
   // See latestSettledIntentMessageId: the newest agreed intent card keeps its
@@ -541,6 +544,21 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
       {inline && active && <AgentConversationHeader />}
 
       <div className={threadClass}>
+        {home ? (
+          // A mission nobody has written in yet reads as the new-mission screen (one
+          // piece, MissionHome): greeting for its project, the composer with its
+          // project selector, the starters. The card morphs into the dock on send.
+          <div className="relative flex min-h-0 flex-1 justify-center overflow-y-auto px-4" data-testid="mission-home-unstarted">
+            <motion.div
+              layoutId={composerLayoutId}
+              transition={{ layout: { type: 'spring', stiffness: 350, damping: 34 } }}
+              className="my-auto w-full max-w-[960px] py-4"
+              data-agent-empty-composer
+            >
+              <MissionHome draftKey={active!.id} projectId={active!.pinned_project_id} />
+            </motion.div>
+          </div>
+        ) : <>
         {/* Inline: the thread eases in once while the composer card morphs into
             place below — conversation switches keep it mounted (no re-fade). */}
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -809,6 +827,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
             <AgentComposer autoFocus={split.composerFocusId === active?.id} hideProjectSelector queueEditRequest={queueEditRequest} />
           </div>
         )}
+        </>}
       </div>
 
       {/* Job/loop-run ref chip clicked: the mission-mode job detail modal,

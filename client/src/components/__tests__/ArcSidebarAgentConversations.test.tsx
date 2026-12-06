@@ -249,8 +249,8 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     renderExpanded()
     // Home group renders null-pinned conversations behind its own toggle.
     fireEvent.click(screen.getByRole('button', { name: 'Unassigned missions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Untitled"' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Untitled"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete "Untitled mission"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Untitled mission"' }))
     expect(mockDeleteConversation).toHaveBeenCalledWith('c-2')
   })
 
@@ -283,7 +283,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     it('[spec:mission-project-follow/selection-leaves-the-project-unchanged-when-there-is-nothing-to-switch-to] does not switch for a Home mission and still opens it', () => {
       renderExpanded()
       fireEvent.click(screen.getByRole('button', { name: 'Unassigned missions' }))
-      fireEvent.click(screen.getByText('Untitled'))
+      fireEvent.click(screen.getByText('Untitled mission'))
       expect(mockSetActiveProjectId).not.toHaveBeenCalled()
       expect(mockSelectConversation).toHaveBeenCalledWith('c-2')
     })
@@ -514,7 +514,7 @@ describe('ArcSidebar active-missions filter', () => {
     renderExpanded()
     fireEvent.click(screen.getByRole('button', { name: 'Favorite missions' }))
     expect(screen.getAllByText('Fix the build').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Untitled')).not.toBeInTheDocument()
+    expect(screen.queryByText('Untitled mission')).not.toBeInTheDocument()
   })
 
   it('[spec:mission-sidebar-active-filter/filter-limits-missions-to-live-ones] hides the favorites group when no favorite is live', () => {
@@ -639,13 +639,13 @@ describe('sidebar archive scopes', () => {
     localStorage.setItem('specrails-desktop:agentTreeExpanded', JSON.stringify(['__favorites__', '__home__', 'proj-2']))
     const view = renderExpanded()
     expect(screen.queryByText('Fix the build')).not.toBeInTheDocument()
-    expect(screen.queryByText('Untitled')).not.toBeInTheDocument()
+    expect(screen.queryByText('Untitled mission')).not.toBeInTheDocument()
     expect(screen.getByText('Beta mission')).toBeInTheDocument()
     pickScope('archived')
     view.rerender(<ArcSidebar {...defaultProps} />)
     expect(mockSetArchiveScope).toHaveBeenCalledWith('archived')
     expect(screen.getByText('Fix the build')).toBeInTheDocument()
-    expect(screen.getByText('Untitled')).toBeInTheDocument()
+    expect(screen.getByText('Untitled mission')).toBeInTheDocument()
     expect(screen.queryByText('Beta mission')).not.toBeInTheDocument()
     pickScope('all')
     view.rerender(<ArcSidebar {...defaultProps} />)
@@ -681,10 +681,10 @@ describe('sidebar archive scopes', () => {
     expect(scopeTrigger()).toHaveTextContent('Archived')
     expect(screen.getByRole('button', { name: 'Show only active missions' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByText('Fix the build')).toHaveLength(2)
-    expect(screen.queryByText('Untitled')).not.toBeInTheDocument()
+    expect(screen.queryByText('Untitled mission')).not.toBeInTheDocument()
     live()
     expect(scopeTrigger()).toHaveTextContent('Archived')
-    expect(screen.getByText('Untitled')).toBeInTheDocument()
+    expect(screen.getByText('Untitled mission')).toBeInTheDocument()
   })
 
   it('hides scope selection in collapsed and Board modes', () => {
@@ -735,7 +735,7 @@ describe('sidebar archive actions', () => {
     localStorage.setItem('specrails-desktop:agentTreeExpanded', JSON.stringify(['__favorites__', '__home__']))
     renderExpanded()
     const id = group === 'home' ? 'c-2' : 'c-1'
-    const label = group === 'home' ? 'Untitled' : 'Fix the build'
+    const label = group === 'home' ? 'Untitled mission' : 'Fix the build'
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: `Archive "${label}"` })) })
     expect(mockArchiveConversation).toHaveBeenCalledWith(id)
     expect(mockSelectConversation).not.toHaveBeenCalled()

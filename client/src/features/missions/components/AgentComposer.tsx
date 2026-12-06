@@ -73,6 +73,7 @@ import { useAvailableProviders } from '../../providers/hooks/useAvailableProvide
 import { isPublicProvider, reasoningEffortsForProvider, defaultReasoningEffortForProvider } from '../../providers/lib/provider-capabilities'
 
 import { notifyError } from '../../../lib/notify-error'
+import { isUnstartedMission } from '../lib/mission-unstarted'
 
 // The resource charts (recharts) load when the popover first opens.
 const MissionResourcesPanel = lazy(() => import('../../background/components/MissionResourcesPanel').then(m => ({ default: m.MissionResourcesPanel })))
@@ -296,6 +297,8 @@ export function AgentComposer({
   const backgroundAccentVariants: BackgroundProcessAccent[] = ['accent-primary', 'accent-info', 'accent-highlight']
 
   const activeId = active?.id ?? null
+  // Nobody has written here yet: the composer reads as the new-mission one (project selector, no run pills).
+  const unstarted = isUnstartedMission(active, messages.length, isStreaming)
   useEffect(() => { setSelectedProcess(null); setProcessHistoryScope(null) }, [activeId, backgroundProjectId])
   // The composer survives conversation switches (no key/remount): pending chips
   // are keyed to the conversation they were uploaded to (foreign ids silently
@@ -914,7 +917,7 @@ export function AgentComposer({
                     : composerMode?.placeholder
                       // A mission in progress asks for a reply; only the EMPTY
                       // compose screen invites a new mission.
-                      ?? (active ? t('composerReplyPlaceholder') : t(`missionPlaceholders.${welcomeIndex}`, { defaultValue: t('composerPlaceholder') }))
+                      ?? (active && !unstarted ? t('composerReplyPlaceholder') : t(`missionPlaceholders.${welcomeIndex}`, { defaultValue: t('composerPlaceholder') }))
             }
             title={inQueueEdit ? t('queueEdit.hint') : inHistory ? t('history.hint') : undefined}
             className={`min-h-[2.5rem] max-h-64 min-w-0 w-full resize-none overflow-y-auto bg-transparent text-sm outline-none ${
@@ -944,10 +947,10 @@ export function AgentComposer({
           }}
         />}
           <AgentTierChip compact level={active?.tier_level ?? draftTierLevel} onCycle={cycleTier} />
-          {composerMode && (active === null || showModeBadge) && <MissionModeBadge badge={composerMode.badge} variant="composer" testId="agent-composer-mode-chip" />}
-          {activeId && <MissionPlanPill messages={messages} />}
-          {activeId && backgroundProjectId && <MissionFlowsPill projectId={backgroundProjectId} conversationId={activeId} workingCopy={conversationMode?.attributes?.['data-flow'] ?? ''} />}
-          {activeId && backgroundProjectId && (
+          {composerMode && (unstarted || showModeBadge) && <MissionModeBadge badge={composerMode.badge} variant="composer" testId="agent-composer-mode-chip" />}
+          {activeId && !unstarted && <MissionPlanPill messages={messages} />}
+          {activeId && !unstarted && backgroundProjectId && <MissionFlowsPill projectId={backgroundProjectId} conversationId={activeId} workingCopy={conversationMode?.attributes?.['data-flow'] ?? ''} />}
+          {activeId && !unstarted && backgroundProjectId && (
             <HoverPopover
               label={t('backgroundProcess.history.title')}
               description={t('backgroundProcess.history.description')}
@@ -974,7 +977,7 @@ export function AgentComposer({
                 onViewAll={() => setProcessHistoryScope({ chatId: activeId, projectId: backgroundProjectId })} />
             </HoverPopover>
           )}
-          {activeId && backgroundProjectId && (
+          {activeId && !unstarted && backgroundProjectId && (
             <HoverPopover
               label={t('missionResources.title')}
               description={t('missionResources.description')}
@@ -998,9 +1001,9 @@ export function AgentComposer({
               </Suspense>
             </HoverPopover>
           )}
-          {active === null && !hideProjectSelector && (
+          {unstarted && !hideProjectSelector && (
           <div className="flex min-w-0 items-center overflow-hidden [&_button]:h-8 [&_button]:text-sm [&_button_span]:max-w-20 @max-[640px]:[&_button_span]:hidden"><AgentProjectSelector
-            pinnedProjectId={draftPinnedProjectId}
+            pinnedProjectId={active ? active.pinned_project_id : draftPinnedProjectId}
             onSelect={(id) => void setPinnedProject(id)}
           /></div>
         )}
