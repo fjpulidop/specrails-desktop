@@ -33,7 +33,8 @@ vi.mock('../../../providers/hooks/useAvailableProviders', () => ({
 }))
 
 const api = {
-  conv: { id: 'c1', title: null, provider: 'claude', model: null, session_id: null, pinned_project_id: null, tier_level: 0 as const, created_at: '', updated_at: '' },
+  // A mission in progress (an agent session exists); an unstarted one reads as the new-mission screen.
+  conv: { id: 'c1', title: null, provider: 'claude', model: null, session_id: 'sess-1', pinned_project_id: null, tier_level: 0 as const, created_at: '', updated_at: '' },
 }
 vi.mock('../../lib/agent-api', async (orig) => {
   const actual = await orig<typeof import('../../lib/agent-api')>()

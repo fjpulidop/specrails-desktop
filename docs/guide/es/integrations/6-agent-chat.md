@@ -34,14 +34,16 @@ disponible.
 
 ## Varias misiones lado a lado {#split-view}
 
-Haz clic derecho en una misión de la barra lateral (o pulsa **Shift+F10** sobre ella) y elige **Vista dividida**, **Abrir a la derecha** o **Abrir debajo**. La vista dividida la coloca junto a la misión en la que estás si caben las dos; si no, debajo.
+Haz clic derecho en una misión de la barra lateral (o pulsa **Shift+F10** sobre ella) y elige **Vista dividida**, **Abrir a la derecha** o **Abrir debajo**. La vista dividida la coloca junto a la misión en la que estás si caben las dos; si no, debajo. Para abrir una misión **nueva** junto a la que tienes, usa la flecha de **New mission** (o haz clic derecho, o mantenlo pulsado): **Abrir a la derecha**, **Abrir abajo** o, en la app de escritorio, **Abrir en una ventana nueva**. También puedes arrastrar el botón **New mission** sobre una misión: se ilumina la mitad donde se abrirá y se abre ahí al soltar (Esc cancela). Las misiones de la barra lateral se arrastran igual: suelta una junto a otra misión para abrirla ahí, o sobre otro panel para moverla (la misión del panel principal no se mueve). Para renombrar una misión, elige **Renombrar** en ese mismo menú o haz doble clic en su nombre en la barra lateral: el nombre pasa a ser un campo con todo el texto seleccionado; **Intro** guarda, **Esc** mantiene el nombre anterior y un nombre vacío vuelve al título automático.
 
 - **Redimensionar:** arrastra la línea entre dos misiones. Se ajusta al centro; con doble clic reparte ese espacio a partes iguales. Con la línea enfocada, las flechas la mueven (Shift para pasos mayores) e Inicio la centra.
 - **Menú de disposición** (el botón de columnas en la cabecera de cada misión): abre otra misión a la derecha o debajo, mueve la misión a la izquierda, derecha, arriba o abajo, intercámbiala con otra, maximízala, iguala todas las misiones o ciérrala. Las opciones que dejarían una misión demasiado pequeña (menos de unos 360 × 240 px) aparecen desactivadas.
 - **Atajos:** **⌥⌘]** / **⌥⌘[** misión siguiente o anterior, **⌘⇧↵** maximizar o restaurar, **⌥⌘=** igualar, **⌥⌘W** cerrar la misión en la que estás (en Windows/Linux, Ctrl+Alt en lugar de ⌥⌘ y Ctrl+Shift+Enter).
-- **Ventanas pequeñas:** cuando las misiones ya no caben, se apilan: una fila de pestañas arriba elige la que se ve y las demás siguen funcionando.
+- **Ventanas pequeñas:** cuando las misiones ya no caben, se apilan: una fila de pestañas arriba elige la que se ve y las demás siguen funcionando. La pestaña abierta lleva los controles de esa misión (split, cerrar y el menú ⋮) junto a su nombre, y un doble clic en una pestaña renombra la misión; al ensanchar la ventana vuelven a la cabecera de cada misión.
 
 La disposición y sus tamaños se recuerdan en esta ventana entre reinicios; las misiones archivadas o eliminadas se descartan. Cerrar el panel de una misión nunca la detiene ni la elimina.
+
+Cuando el agente escribe mientras no estás (la app en segundo plano u otra misión abierta), una línea **Nuevo** marca desde dónde empezó; se queda mientras lees y desaparece cuando escribes en esa misión.
 
 ## Cuánto está lleno el contexto {#context-ring}
 
@@ -104,7 +106,7 @@ Los bloques de código muestran su lenguaje y tienen su propio botón de **copia
 - **Nueva conversación.** El botón **+** inicia un hilo limpio; el historial vive a nivel de app, por encima de cualquier proyecto concreto.
 - **Cambia de misión y archiva.** El selector junto al proyecto ordena las conversaciones de más reciente a más antigua, indica agentes trabajando y mensajes en cola, y ofrece búsqueda cuando hay más de ocho misiones. **Archivar** conserva una misión terminada y su historial sin caducidad; el trabajo en vivo debe terminar primero. Las archivadas se abren en solo lectura. **Restaurar** permite enviar de nuevo. Solo una misión archivada ofrece **Eliminar**, con confirmación: pasa a **Eliminado recientemente** durante 30 días. **Deshacer** (o **⌘Z**) la devuelve a Archivadas.
 
-En la sidebar expandida del modo Misión, junto a **Proyectos**, el filtro ofrece **Activas** (no archivadas, por defecto), **Archivadas** y **Todas**. Se aplica a Favoritas, Sin asignar y cada proyecto, y recuerda la elección al recargar. Se combina con el filtro de misiones en vivo sin que uno reinicie el otro. Las archivadas se atenúan y llevan una marca en Todas.
+En la sidebar expandida del modo Misión, el icono de filtro junto a **Proyectos** abre tres opciones: **Todas** (todas las misiones no archivadas, por defecto), **Activas** (solo las que están trabajando ahora) y **Archivadas**. La elección se aplica a Favoritas, Sin asignar y a todos los proyectos a la vez, y se recuerda al recargar. Mientras **Activas** o **Archivadas** está elegida, el icono queda iluminado con un punto, para que siempre sepas que la lista está filtrada.
 
 - **Encuentra una misión desde cualquier sitio.** Pulsa **⌘K** (o el botón **Buscar** del sidebar en modo Agente) y escribe cualquier fragmento que recuerdes: una palabra del título *o* de lo que se dijo dentro. Las misiones coinciden al instante por título desde memoria y, un latido después, llegan las coincidencias por contenido con el pasaje resaltado, más el proyecto anclado y cuándo tuvo actividad por última vez. En modo Agente las misiones son el primer grupo; en el tablero van justo después de Proyectos. Enter abre la misión.
 

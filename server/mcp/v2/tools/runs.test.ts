@@ -3,6 +3,8 @@ vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-runs-test-token
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { setDesktopSetting } from '../../../desktop-db'
 import { rankRemedies } from '../../../modules/recovery'
+import { initDb, type DbInstance } from '../../../db'
+import { createPrDelivery, transitionDecision } from '../../../modules/delivery/runtime/rail-pr-store'
 import { createHarness, call } from '../__fixtures__/harness'
 import { registerV2Tool } from '../core/registry'
 import { approxTokens } from '../core/size-guard'
@@ -56,8 +58,10 @@ function useJob(job: Record<string, unknown>, extra: { events?: unknown[]; loopR
   routes.set(`GET ${P}/loop-runs/r1`, { body: { loopRun: { ...LOOP_RUN, status: job.status === 'running' ? 'running' : 'completed', ...extra.loopRun } } })
 }
 
+let harnessRef: ReturnType<typeof createHarness>
 beforeAll(async () => {
   const harness = createHarness()
+  harnessRef = harness
   harness.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a' } as never
   setDesktopSetting(harness.db, 'mcp_confirm_above_usd', '0.5')
   const ledger = new ConfirmationLedger()
@@ -217,7 +221,7 @@ describe('specrails_runs reads', () => {
     expect(envelope.data.narrated[0]).toMatchObject({ title: 'plan', status: 'succeeded', said: ['I will add the login form.'] })
     expect(envelope.data.graph).toMatchObject({ loop: { id: 'factory:implement' }, nextStep: 'developer', nodes: [{ id: 'plan', status: 'succeeded' }, { id: 'developer', status: 'running', visits: 2 }] })
     expect(envelope.data.steps).toHaveLength(3)
-    expect(envelope.data.events.items).toHaveLength(25)
+    expect(envelope.data.events.items).toHaveLength(20)
     expect(envelope.data.events.next).toBeTruthy()
     expect(envelope.state.offers.map((o: { id: string }) => o.id)).toEqual(['pause', 'stop'])
   })
@@ -444,6 +448,14 @@ describe('specrails_runs offers execute the run window\'s routes', () => {
     expect(posts().some((entry) => entry.path.endsWith('/failure-analysis'))).toBe(false)
     await runs({ action: 'settle', ref: RUN })
     expect(posts().at(-1)?.path).toBe(`${P}/agent-runtime/runs/r1/settle`)
+    routes.set(`POST ${P}/jobs/r1/finalize`, { status: 202, body: { ok: true } })
+    await runs({ action: 'finalize', ref: RUN })
+    expect(posts().at(-1)?.path).toBe(`${P}/jobs/r1/finalize`)
+    routes.set(`GET ${P}/jobs/r1/audit`, { body: '{"tool":"Bash","command":"npm test"}\n{"tool":"Write","path":"src/a.ts"}\n' })
+    const audit = await runs({ action: 'audit', ref: RUN, limit: 1 })
+    expect(audit.envelope.data.items).toEqual([{ tool: 'Bash', command: 'npm test' }])
+    expect(audit.envelope.page).toMatchObject({ total: 2, truncated: true })
+    expect(audit.envelope.untrusted).toContain('/data/items')
     const read = await runs({ action: 'recovery_read', ref: RUN, options: { path: 'src/a.ts', repositoryId: 'main', startLine: 1 } })
     expect(read.envelope.data.echo).toEqual({ action: 'read_file', repositoryId: 'main', path: 'src/a.ts', startLine: 1 })
     const patch = await runs({ action: 'recovery_patch', ref: RUN, options: { patch: { path: 'a', oldText: 'x', newText: 'y', expectedHash: 'h', operationId: 'u', reason: 'r' } } })
@@ -481,10 +493,19 @@ describe('specrails_runs launch', () => {
     const { envelope } = await runs({ action: 'launch', target: { specIds: ['spec:shop-api/12'] }, provider: 'codex', model: 'gpt-5.5', effort: 'high', options: { runCapUsd: 3 } })
     expect(envelope.ok).toBe(true)
     expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/launch-specs`, body: { specIds: [12], aiEngine: 'codex', model: 'gpt-5.5', reasoning_effort: 'high', runCapUsd: 3 } })
-    expect(envelope.data.launched).toEqual([{ runs: ['run:shop-api/r5'], rail: 'rail:shop-api/1', railLabel: 'Rail 2', isolated: true }])
+    expect(envelope.data.launched).toEqual([{ specs: ['spec:shop-api/12'], runs: ['run:shop-api/r5'], rail: 'rail:shop-api/1', railLabel: 'Rail 2', isolated: true }])
     expect(envelope.refs).toEqual({ run1: 'run:shop-api/r5' })
     expect(envelope.summary).toContain('specrails_wait')
     expect(approxTokens(JSON.stringify(envelope))).toBeLessThan(600)
+  })
+
+  it('runs the loop a target names with its specs, takes a delivery ref as revisionOf, and spans repositories on a loop-only launch', async () => {
+    routes.set(`POST ${P}/rails/launch-specs`, { status: 202, body: { loopRunIds: ['r6'], railIndex: 0 } })
+    await runs({ action: 'launch', target: { loopId: 'custom:review', specIds: [12] }, options: { revisionOf: 'delivery:shop-api/d9', revisionNote: 'tighten' } })
+    expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/launch-specs`, body: { specIds: [12], loopId: 'custom:review', mode: 'loop', revisionOfDeliveryId: 'd9', revisionNote: 'tighten' } })
+    routes.set(`POST ${P}/loop-runs`, { status: 202, body: { loopRunId: 'r7' } })
+    await runs({ action: 'launch', target: { loopId: 'custom:audit' }, options: { repositoryIds: ['primary-p1', 'r-web'] } })
+    expect(posts().at(-1)).toMatchObject({ path: `${P}/loop-runs`, body: { loopId: 'custom:audit', repositoryIds: ['primary-p1', 'r-web'] } })
   })
 
   it('confirms a parallel launch (several runs) with forecast, preflight and capacity in the preview', async () => {
@@ -539,5 +560,31 @@ describe('specrails_runs launch', () => {
     const done = await runs({ action: 'launch_all', confirm: first.envelope.error.confirmToken })
     expect(done.envelope.data.results.map((item: { index: number; outcome: string }) => [item.index, item.outcome])).toEqual([[0, 'launched'], [1, 'skipped'], [2, 'skipped'], [3, 'launched']])
     expect(posts().at(0)?.body).toEqual({ mode: 'implement' })
+  })
+})
+
+describe('a run whose delivery left it', () => {
+  it('offers no continue (the fork route refuses it); a new run on the rail stays', async () => {
+    const db = initDb(':memory:')
+    ;(harnessRef.ctx.registry.getContext('p1') as unknown as { db: DbInstance }).db = db
+    createPrDelivery(db, { id: 'd2', railIndex: 0, loopId: 'loop-1', railKey: '0-loop-1', ticketIds: [12], baseBranch: 'main', loopName: 'Implement', originSurface: 'dashboard', specSnapshot: [] } as never)
+    transitionDecision(db, 'd2', 'building', 'discarded', { runIds: ['r1'] } as never)
+    useJob(JOBS.failed)
+    const ids = (await runs({ action: 'get', ref: RUN })).envelope.state.offers.map((offer: { id: string }) => offer.id)
+    expect(ids).not.toContain('remedy.continue')
+    expect(ids).toContain('remedy.retry')
+  })
+})
+
+describe('a delivery ref names its run', () => {
+  it('diagnoses the run that produced a delivery', async () => {
+    const db = initDb(':memory:')
+    ;(harnessRef.ctx.registry.getContext('p1') as unknown as { db: DbInstance }).db = db
+    createPrDelivery(db, { id: 'd1', railIndex: 0, loopId: 'loop-1', railKey: '0-loop-1', ticketIds: [12], baseBranch: 'main', loopName: 'Implement', originSurface: 'dashboard', specSnapshot: [] } as never)
+    transitionDecision(db, 'd1', 'building', 'implementation_failed', { runIds: ['r0', 'r1'] } as never)
+    useJob(JOBS.failed)
+    const diagnosis = await runs({ action: 'diagnose', ref: 'delivery:shop-api/d1' })
+    expect(diagnosis.envelope.ok, JSON.stringify(diagnosis.envelope)).toBe(true)
+    expect(diagnosis.envelope.refs.run).toBe(RUN)
   })
 })

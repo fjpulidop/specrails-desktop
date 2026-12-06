@@ -69,7 +69,8 @@ identifier, DEV icon and ports (server 4300, client 4301; override them with
 your projects from `~/.specrails`, so quit the installed Specrails first: only one
 server may use that data. To keep the installed app open, use
 `npm run dev:desktop -- --isolated`, which starts an empty environment in
-`~/.specrails-dev`. See
+`~/.specrails-dev`. Add `--core` to run your local `../specrails-core` build
+(or `--core <path>` for another checkout) instead of the bundled Core. See
 [configuration](docs/internals/configuration.md#development-build-next-to-the-installed-app).
 
 ## Running Tests
@@ -124,7 +125,7 @@ Both `server/` and `client/` have separate TypeScript configurations. Typecheck 
 
 ## Making Changes
 
-1. Fork the repository and create a branch from `main`.
+1. Fork the repository and create a branch from `staging` (see [Branches and releases](#branches-and-releases)).
 2. Make your changes. Keep PRs small and focused — one concern per PR.
 3. Run `npm run typecheck` — fix any TypeScript errors.
 4. Run `npm test` — all tests must pass.
@@ -173,11 +174,20 @@ feat!: change WebSocket message protocol format
 
 ## Submitting a Pull Request
 
-- Target the `main` branch.
+- Target the `staging` branch.
 - Write a clear PR description: what problem does it solve, how was it tested.
 - CI must pass before merge: a **gitleaks** secret scan, **typecheck**, **tests** (`npm test`), and the **coverage gates** (server + client). The coverage gate is the most common contributor PR failure — run it locally first.
 - One approving review required.
 - Tag your PR with the appropriate label (`feat`, `fix`, `docs`, `chore`).
+
+## Branches and releases
+
+Work lands on `staging`; `main` holds what has been released.
+
+- Every push to `staging` opens, or refreshes, one pull request **«chore: promote staging to main»** listing the unreleased commits by type (`.github/workflows/staging-promotion.yml`, `scripts/staging-promotion.mjs`). A pull request opened by the workflow starts CI on the next push to `staging`.
+- Release on demand: merge that pull request with a **merge commit** (not squash or rebase), so release-please sees every conventional commit; then merge the release pull request release-please opens on `main`.
+- Each push to `main` brings it back into `staging` automatically (fast-forward, or a merge commit). A conflicting change is never forced: the workflow opens a `main → staging` pull request to resolve it.
+- Before promoting Desktop, make sure the bundled Core is the one the release needs: `node scripts/bump-bundled-core.mjs <version>` on `staging` (see [Core runtime updates](docs/internals/core-runtime-updates.md)).
 
 ## Testing Guidelines
 

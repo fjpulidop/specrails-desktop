@@ -82,6 +82,8 @@
     "viewRunLog": "Ausführungsprotokoll für {{ref}} anzeigen",
     "cleanupIncomplete_one": "Bereinigung unvollständig ({{count}} Warnung)",
     "cleanupIncomplete_other": "Bereinigung unvollständig ({{count}} Warnungen)",
+    "integrationNotices_one": "Integriert mit {{count}} Hinweis",
+    "integrationNotices_other": "Integriert mit {{count}} Hinweisen",
     "cleanupIncompleteHint": "Lokale Wiederherstellungsdaten wurden beibehalten. Prüfe diese Details, bevor du etwas manuell entfernst.",
     "copyCleanupDetails": "Wiederherstellungsdetails kopieren",
     "unit": {
@@ -160,6 +162,7 @@
     "discardConfirmBody": "Der PR wird geschlossen, ohne seinen Remote-Branch zu löschen. Nur lokale Branches und Worktrees, die Specrails gehören und noch auf dem aufgezeichneten Commit stehen, werden entfernt; alles Veränderte bleibt mit einer Warnung erhalten. Die Specs kehren in den Specs-Backlog zurück. Entfernte lokale Ressourcen können nicht wiederhergestellt werden.",
     "implementationFailedDiscardTitle": "Diese fehlgeschlagene Lieferung verwerfen?",
     "implementationFailedDiscardBody": "Die Karte wird geschlossen und ihre Specs kehren zu Specs zurück. Lokale Arbeit und Branches bleiben zur Prüfung erhalten. Nur nachweislich sicher bereinigbare Ressourcen dürfen entfernt werden.",
+    "retryLocalIntegration": "Lokale Integration wiederholen",
     "mergeLocal": "Lokal integrieren",
     "mergeLocalTooltip": "Führt die gelieferten Branches lokal in {{base}} zusammen (ohne GitHub)",
     "mergeLocalConfirmTitle": "Lokal integrieren?",
@@ -348,6 +351,16 @@
     "pageTitleBare": "Board"
   },
   "mergePreview": {
+    "recovery": {
+      "start": "Lösen und prüfen",
+      "confirm": "Specrails bittet einen Agenten, den Konflikt im Worktree der Lieferung zu lösen und die Prüfung erneut auszuführen. Du entscheidest, ob das geprüfte Ergebnis integriert wird.",
+      "resolving": "Konflikte werden gelöst…",
+      "verifying": "Aktualisierte Lieferung wird geprüft…",
+      "verified": "Die aktualisierte Lieferung hat die Prüfung bestanden. Sie kann geprüft und integriert werden.",
+      "manual_intervention_required": "Einige Dateien brauchen noch manuelle Aufmerksamkeit. Die ursprüngliche Lieferung ist weiterhin verfügbar.",
+      "failed": "Die Wiederherstellung wurde gestoppt. Die ursprüngliche Lieferung ist weiterhin verfügbar.",
+      "log": "Prüfprotokoll öffnen"
+    },
     "conflictsWithBase_one": "Konflikt mit {{base}} in {{files}}",
     "conflictsWithBase_other": "Konflikt mit {{base}} in {{count}} Dateien: {{files}}",
     "collidesWithRail": "Kollidiert mit Rail {{rail}} in {{files}}",

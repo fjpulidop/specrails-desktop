@@ -6,7 +6,7 @@ Un projet ajouté, vous voilà devant votre **tableau de bord de projet** — vo
 
 La fenêtre comporte trois zones :
 
-- **Barre latérale gauche** — la liste de vos projets. Cliquez sur n'importe quel projet pour y basculer instantanément ; tout le reste de la fenêtre se met à jour pour correspondre. Le bouton **Ajouter un projet** se trouve ici aussi.
+- **Barre latérale gauche** — la liste de vos projets. Cliquez sur n'importe quel projet pour y basculer instantanément ; tout le reste de la fenêtre se met à jour pour correspondre. Le bouton **Ajouter un projet** se trouve ici aussi. Faites glisser un projet vers le haut ou le bas pour réordonner la liste (ou utilisez **Monter** / **Descendre** dans son menu contextuel).
 - **Zone principale** — le tableau de bord du projet actif : vos specs et le pipeline qui les exécute.
 - **Barre latérale droite** — la navigation entre les sections du projet courant.
 
@@ -59,7 +59,7 @@ Un élément se lit de la même façon partout : la ligne de la boîte, sa carte
 
 ## Le tableau en direct {#live-board}
 
-Le **tableau en direct** réunit toutes les exécutions de tous vos projets : rails, boucles, sessions Intent et jobs. Ouvrez-le depuis **Tableau en direct** dans la barre latérale gauche, avec **Cmd+Shift+B** (**Ctrl+Shift+B** sous Windows et Linux) ou avec **Ouvrir le tableau en direct** dans la palette de commandes. C'est aussi un lien (`?live=1`) : **Retour** le ferme.
+Le **tableau en direct** réunit toutes les exécutions de tous vos projets : rails, boucles, sessions Intent et jobs. Ouvrez-le depuis l'icône **Tableau en direct** de la barre de titre, avec **Cmd+Shift+B** (**Ctrl+Shift+B** sous Windows et Linux) ou avec **Ouvrir le tableau en direct** dans la palette de commandes. C'est aussi un lien (`?live=1`) : **Retour** le ferme.
 
 Choisissez comment le lire avec le sélecteur de son en-tête (votre choix est mémorisé) :
 

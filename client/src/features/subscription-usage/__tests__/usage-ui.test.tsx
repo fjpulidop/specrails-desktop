@@ -89,9 +89,9 @@ describe('subscription usage surfaces', () => {
     fixture.snapshot!.providers[1].windows[0].usedPercent = 29
     render(<SubscriptionUsageFooter />)
     const trigger = screen.getByRole('button', { name: 'Plan usage: Claude at 58%. Show details Plan usage: Codex at 29%. Show details' })
-    // Healthy: no names, no colour, one figure per provider in provider order.
-    expect(trigger).toHaveTextContent(/^58%29%$/)
-    expect(screen.getAllByTestId('usage-meter')).toHaveLength(2)
+    // Healthy: one ring per provider in provider order, no names, no figures, no colour.
+    expect(trigger).toHaveTextContent(/^$/)
+    expect(screen.getAllByTestId('usage-meter').map((ring) => ring.getAttribute('data-percent'))).toEqual(['58', '29'])
     expect(screen.getAllByTestId('usage-meter-reading').map((el) => el.getAttribute('data-provider'))).toEqual(['claude', 'codex'])
     for (const reading of screen.getAllByTestId('usage-meter-reading')) expect(reading).toHaveAttribute('data-level', 'ok')
     fireEvent.focus(trigger)
@@ -136,7 +136,7 @@ describe('subscription usage surfaces', () => {
     fixture.snapshot!.providers[1].windows[0].usedPercent = 85
     render(<SubscriptionUsageFooter details={<p>Spent today</p>} />)
     const trigger = screen.getByRole('button', { name: 'Plan usage: Claude at 40%. Show details Plan usage: Codex at 85%. Show details' })
-    expect(trigger).toHaveTextContent('40%Codex85%')
+    expect(trigger).toHaveTextContent(/^$/)
     const [claude, codex] = screen.getAllByTestId('usage-meter-reading')
     expect(claude).toHaveAttribute('data-level', 'ok')
     expect(claude).not.toHaveClass('text-accent-warning')
@@ -172,7 +172,7 @@ describe('Enterprise monthly spending surfaces', () => {
     enterprise()
     render(<SubscriptionUsageFooter />)
     const trigger = screen.getByRole('button', { name: /^Plan usage: Claude/ })
-    expect(trigger).toHaveTextContent('2%')
+    expect(screen.getAllByTestId('usage-meter')[0]).toHaveAttribute('data-percent', '2')
     fireEvent.focus(trigger)
     expect(screen.getByText('Enterprise · On demand')).toBeInTheDocument()
     expect(screen.getByText('$20.78 of $1,000.00 spent')).toBeInTheDocument()

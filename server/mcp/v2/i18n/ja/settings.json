@@ -36,5 +36,11 @@
   "gui_only.mcp_token": "このクライアントがサインインに使う秘密です。新しくすると開いているセッションが閉じます。",
   "gui_only.pairing": "ペアリングには 2 台の端末間で QR コードを読み取る必要があります。",
   "risk.public_repos_on": "エージェントが任意の所有者の公開 GitHub リポジトリを検索・クローンできます。",
-  "risk.agent_instructions_change": "すべてのミッションエージェントが従う指示を変更します。"
+  "risk.agent_instructions_change": "すべてのミッションエージェントが従う指示を変更します。",
+  "risk.project_agent_instructions_change": "このプロジェクトのミッションと Intent でエージェントが従う指示を変更します（ここではアプリ全体の指示を置き換えます）。",
+  "summary.maintain": "完了: {{op}}。",
+  "summary.rule_spec": "ルールから {{spec}} を作成しました。",
+  "gui_only.agent_permissions": "ミッションのエージェントが確認なしで行えることを決めるため、ミッションの権限メニューで本人だけが変更します。",
+  "summary.get_many": "読み取り: {{sections}}。",
+  "summary.set_many": "保存: {{sections}}。"
 }

@@ -4,6 +4,10 @@ import i18n from '../../../../lib/i18n'
 import { AgentPrCiOfferCard, parsePrCiOfferRow, type PrCiOfferRow } from '../AgentPrCiOfferCard'
 import { describePrCiStep } from '../../lib/pr-ci-steps'
 
+vi.mock('../../../jobs/components/JobDetailModal', () => ({
+  JobDetailModal: ({ jobId }: { jobId: string }) => <div data-testid="job-detail-modal">{jobId}</div>,
+}))
+
 const row = (over: Partial<PrCiOfferRow> = {}): PrCiOfferRow => ({ kind: 'pr-ci-offer', projectId: 'p1', prDeliveryId: 'd1', admissionId: null, repositoryId: null, repository: null, prNumber: 7, prUrl: 'https://github.com/acme/app/pull/7', prs: [], railIndex: 0,
   state: 'offered', runId: null, runDeliveryId: null, reason: null, pushes: null, rounds: null, ...over })
 afterEach(() => { vi.unstubAllGlobals() })
@@ -158,5 +162,39 @@ describe('PR CI run strip steps', () => {
     expect(describePrCiStep(t, 'factory:pr-ci', 'push')).toBe('Pushing the fix to the PR')
     expect(describePrCiStep(t, 'factory:implement', 'checks')).toBeNull()
     expect(describePrCiStep(t, 'factory:pr-ci', 'unknown')).toBeNull()
+  })
+})
+
+describe('AgentPrCiOfferCard log button', () => {
+  const missionRow = (over: Partial<PrCiOfferRow> = {}) => row({ prDeliveryId: null, railIndex: null, admissionId: 'a1', repositoryId: 'r-api', repository: 'api', ...over })
+
+  it.each([
+    ['started', { state: 'started' as const }],
+    ['green', { state: 'green' as const, pushes: 1, rounds: 1 }],
+    ['no-ci', { state: 'no-ci' as const }],
+    ['needs-attention', { state: 'needs-attention' as const, reason: 'Round budget exhausted' }],
+  ])('[spec:pr-ci-repair-log-access/view-log-opens-the-repair-job-log-for-any-origin] [spec:pr-ci-repair-log-access/log-access-in-every-result-state] opens the log of a mission-origin %s repair', async (_label, over) => {
+    render(<AgentPrCiOfferCard row={missionRow({ ...over, runId: 'r1' })} />)
+    expect(screen.queryByTestId('job-detail-modal')).toBeNull()
+    fireEvent.click(screen.getByTestId('agent-pr-ci-open-run'))
+    expect(await screen.findByTestId('job-detail-modal')).toHaveTextContent('r1')
+    expect(screen.getAllByTestId('job-detail-modal')).toHaveLength(1)
+  })
+
+  it('[spec:pr-ci-repair-log-access/other-card-actions-are-unchanged] keeps the Open PR link target on a mission-origin started card', () => {
+    render(<AgentPrCiOfferCard row={missionRow({ state: 'started', runId: 'r1' })} />)
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['https://github.com/acme/app/pull/7'])
+  })
+
+  it('[spec:pr-ci-repair-log-access/view-log-opens-the-repair-job-log-for-any-origin] opens the log once from a rail-origin history row', async () => {
+    render(<AgentPrCiOfferCard row={row({ state: 'started', runId: 'r1' })} />)
+    fireEvent.click(screen.getByTestId('agent-pr-ci-open-run'))
+    expect(await screen.findAllByTestId('job-detail-modal')).toHaveLength(1)
+  })
+
+  it('[spec:pr-ci-repair-log-access/without-a-run-id-the-button-focuses-the-pr-card] does not open the log without a run id', () => {
+    render(<AgentPrCiOfferCard row={row({ state: 'started', runDeliveryId: 'd2' })} />)
+    fireEvent.click(screen.getByTestId('agent-pr-ci-open-run'))
+    expect(screen.queryByTestId('job-detail-modal')).toBeNull()
   })
 })

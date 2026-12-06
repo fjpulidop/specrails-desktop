@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 const renameConversation = vi.fn(async () => {})
+const materializeDraftConversation = vi.fn(async () => ({ id: 'created', title: null, pinned_project_id: 'p1' }))
 const deleteConversation = vi.fn(async () => {})
 const startNewConversation = vi.fn()
 const toggleFavoriteConversation = vi.fn()
@@ -36,6 +37,8 @@ vi.mock('../../context/AgentChatContext', () => ({
     favoriteConversationIds,
     toggleFavoriteConversation,
     streamingConversationIds,
+    draftPinnedProjectId: 'p1',
+    materializeDraftConversation,
   }),
 }))
 vi.mock('../../../../hooks/useDesktop', () => ({
@@ -138,10 +141,21 @@ describe('AgentConversationHeader', () => {
     expect(screen.getByTestId('header-mode-icon')).toBeInTheDocument()
   })
 
-  it('renders nothing when there is no active conversation', () => {
+  it('gives a new mission the same header: its project, "New mission", and only what applies in ⋮', async () => {
     active = null
-    const { container } = render(<AgentConversationHeader />)
-    expect(container.firstChild).toBeNull()
+    renameConversation.mockClear()
+    render(<AgentConversationHeader />)
+    expect(screen.getByText('outrun')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /New mission/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Rename', 'Add to favorites', 'Copy project name', 'Copy project path'])
+    // Naming it creates the mission, as its first message would.
+    fireEvent.click(screen.getByTestId('agent-conv-rename'))
+    const input = screen.getByPlaceholderText(/name/i)
+    fireEvent.change(input, { target: { value: 'Ship the CLI' } })
+    await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }) })
+    expect(materializeDraftConversation).toHaveBeenCalledOnce()
+    expect(renameConversation).toHaveBeenCalledWith('created', 'Ship the CLI')
   })
 
   it('opens the ⋮ menu with Rename + copy items', () => {

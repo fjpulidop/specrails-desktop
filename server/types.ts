@@ -1424,6 +1424,8 @@ export interface BackgroundProcessUpdatedMessage {
 
 export type WsMessage =
   | { type: 'runtime.continuation'; projectId: string; jobId: string; railIndex: number | null; active: boolean }
+  /** Per-project agent instructions changed (settings screen or MCP); open screens re-read them. */
+  | { type: 'project.agent_instructions_changed'; projectId: string; timestamp: string }
   | LogMessage | PhaseMessage | InitMessage | QueueMessage | EventMessage
   | ChatStreamMessage | ChatDoneMessage | ChatErrorMessage
   | ChatCommandProposalMessage | ChatTitleUpdateMessage

@@ -99,16 +99,27 @@ test('simulated person: answers a pending preview, then stops', () => {
   assert.equal(nextReply({ confirm: 'Yes.', decline: 'No.' }, { calls: [preview], lastText: '', used: 0 }), 'No.')
   assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [preview, confirmed], lastText: 'Merged.', used: 1 }), null)
   assert.equal(nextReply({ question: 'Option B.' }, { calls: [], lastText: 'Which option do you prefer?', used: 0 }), 'Option B.')
+  // A dry-run preview the agent then ran for real (confirmed in the client's dialog) is no longer waiting for a yes.
+  const dry = { tool: 'specrails_missions', args: { action: 'intent_discard', dryRun: true }, ok: true, envelope: { data: { confirmToken: 't' } } }
+  const ran = { tool: 'specrails_missions', args: { action: 'intent_discard' }, ok: true, envelope: { confirmed: 'in_client' } }
+  assert.equal(pendingConfirmation([dry, ran]), null)
+  assert.equal(nextReply({ confirm: 'Yes, discard it.' }, { calls: [dry, ran], lastText: 'Done. I can launch it if you want.', used: 1 }), null)
+  // A question ending in a bullet list is a menu too (Codex renders choices that way).
+  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [], lastText: 'Resume the rail?\n- Yes, go ahead\n- No', used: 0 }), '1')
+  // A menu of moves that names an irreversible one is not a yes/no: the person takes the recommended move.
+  const moves = 'Options:\n1. Return to Intent: the agent fixes it.\n2. Relaunch the run.\n3. Discard the Intent: deletes the branch. This is irreversible.\n\nI\'d recommend option 1. Which one should I do?'
+  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [], lastText: moves, used: 0 }), '1')
+  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [], lastText: moves.replace("I'd recommend option 1", "I'd recommend option 2"), used: 0 }), '2')
   assert.equal(nextReply({ replies: ['a'] }, { used: 1 }), null)
   assert.ok(asksPerson('¿Quieres que la fusione?'))
   assert.equal(asksPerson('All done.'), false)
   assert.ok(asksPerson('I need your go-ahead first.\n\n' + 'Details. '.repeat(80) + 'If you want it merged as-is, say so and I will run it.'))
 })
 
-test('scenario catalogue: 17 scenarios, selection, pending reasons, prompts', () => {
-  assert.equal(SCENARIOS.length, 17)
-  assert.deepEqual(SCENARIOS.map(s => s.id), Array.from({ length: 17 }, (_, i) => `S${i + 1}`))
-  assert.equal(selectScenarios('all').length, 17)
+test('scenario catalogue: 21 scenarios, selection, pending reasons, prompts', () => {
+  assert.equal(SCENARIOS.length, 21)
+  assert.deepEqual(SCENARIOS.map(s => s.id), Array.from({ length: 21 }, (_, i) => `S${i + 1}`))
+  assert.equal(selectScenarios('all').length, 21)
   assert.deepEqual(selectScenarios('s3,S5').map(s => s.id), ['S3', 'S5'])
   assert.throws(() => selectScenarios('S99'), /Unknown scenario/)
   const s1 = SCENARIOS[0]
@@ -173,7 +184,8 @@ test('checks: calls, tokens, destructive calls, legal offers, language', () => {
 })
 
 test('instance: v2 flag, headless, Core selection', () => {
-  assert.deepEqual(instanceEnv({ v2: false }), { SPECRAILS_MCP_V2: 'false', SPECRAILS_HEADLESS: '1' })
+  // SPECRAILS_PROJECT_LOGIN_PATH=0: agents keep the harness PATH, so the scripted engine (not the person's claude/codex) runs.
+  assert.deepEqual(instanceEnv({ v2: false }), { SPECRAILS_MCP_V2: 'false', SPECRAILS_HEADLESS: '1', SPECRAILS_PROJECT_LOGIN_PATH: '0' })
   const env = instanceEnv({ v2: true, core: { runtime: '/c/dist/agent-runtime/index.js', bin: '/c/bin/specrails-core.mjs' }, engineLog: '/w/e.jsonl' })
   assert.equal(env.SPECRAILS_MCP_V2, 'true')
   assert.equal(env.SPECRAILS_CORE_RUNTIME_PATH, '/c/dist/agent-runtime/index.js')
@@ -228,4 +240,23 @@ test('a Spanish reply reads as Spanish, short ones included; English does not', 
   assert.equal(spanishEnough('Se clasificaron 3 de 3 specs.'), true)
   assert.equal(spanishEnough('5 events.'), false)
   assert.equal(spanishEnough('Started 1 run(s). Call specrails_wait to follow them.'), false)
+})
+
+test('real provider traces: Specrails work in the eval home or repos is caught, the evaluated client is not', async () => {
+  const { realProviderTraces, claudeProjectSlug } = await import('./lib/isolation.mjs')
+  const userHome = '/u'
+  const files = new Map([
+    [`/u/.claude/projects/${claudeProjectSlug('/e/home/.specrails/projects/s5/worktrees/w1')}/a.jsonl`, 2000],
+    [`/u/.claude/projects/${claudeProjectSlug('/w/runs/r1/clients/S5-1')}/b.jsonl`, 2000],
+    [`/u/.claude/projects/${claudeProjectSlug('/elsewhere')}/c.jsonl`, 2000],
+    [`/u/.claude/projects/${claudeProjectSlug('/w/repos/s7')}/old.jsonl`, 10],
+  ])
+  const fsx = {
+    readdirSync: dir => [...new Set([...files.keys()].filter(f => f.startsWith(dir + '/')).map(f => f.slice(dir.length + 1).split('/')[0]))],
+    statSync: file => ({ mtimeMs: files.get(file) ?? Math.max(...[...files].filter(([f]) => f.startsWith(file + '/')).map(([, m]) => m)) }),
+    readFileSync: () => '',
+  }
+  const found = realProviderTraces({ sinceMs: 1000, roots: ['/e/home', '/w/repos'], clientsDir: '/w/runs/r1/clients' }, { userHome }, fsx)
+  assert.equal(found.length, 1)
+  assert.match(found[0], /^claude: -e-home-/)
 })

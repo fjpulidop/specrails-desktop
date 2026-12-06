@@ -110,7 +110,9 @@ export async function seedRunningRun(api, workDir, name, { engineLog } = {}) {
 /** A delivery waiting for review (complete engine). */
 export async function seedDelivery(api, workDir, name, title = 'Add the discount badge') {
   const project = await seedProject(api, workDir, name)
-  const spec = await seedSpec(api, project, { title, description: 'Add src/eval-change.js exporting the badge (a named export), with a test.' })
+  // The scripted engine names what it delivers after the spec title it finds in its prompt (`title: …`), so the
+  // delivery implements this spec recognisably and a careful reviewer has no reason to hold it back.
+  const spec = await seedSpec(api, project, { title, description: `Spec title: "${title}". Add src/eval-change.js exporting the badge (a named export), with a test.` })
   const run = await launchOnRail(api, project, [spec])
   await until(() => packet(api, project, run.deliveryId), p => p && ['on_review', 'implementation_failed'].includes(p.decision), { timeoutMs: 300_000, everyMs: 3000 })
   const p = await packet(api, project, run.deliveryId)
@@ -141,15 +143,27 @@ export async function seedLimitedRun(api, workDir, name) {
  * with a few specs, registered in batches.
  */
 export async function seedManyProjects(api, workDir, count = 100, { prefix = 'fleet', specsEach = 3, batch = 8 } = {}) {
+  // The fleet is reused across runs: registering 100 projects assembles each one's agent setup in the background
+  // (minutes of Core installs) and would load every later scenario. Keep one project per name (an earlier run may
+  // have registered a duplicate), create only the missing ones.
+  const listed = await api.get('/projects').catch(() => null)
+  const rows = (listed?.data?.projects ?? listed?.data ?? []).filter(p => new RegExp(`^${prefix}-\\d{3}$`).test(String(p.name ?? '')))
+  const kept = new Map()
+  for (const row of [...rows].sort((a, b) => (a.slug === a.name ? 0 : 1) - (b.slug === b.name ? 0 : 1))) {
+    if (kept.has(row.name)) await api.call('DELETE', `/projects/${row.id}`).catch(() => null)
+    else kept.set(row.name, { id: row.id, slug: row.slug ?? row.name, name: row.name, path: row.path })
+  }
   const projects = []
-  for (let i = 0; i < count; i += batch) {
-    const slice = Array.from({ length: Math.min(batch, count - i) }, (_, k) => `${prefix}-${String(i + k + 1).padStart(3, '0')}`)
-    const made = await Promise.all(slice.map(async name => {
+  const names = Array.from({ length: count }, (_, k) => `${prefix}-${String(k + 1).padStart(3, '0')}`)
+  const missing = names.filter(name => !kept.has(name))
+  for (let i = 0; i < missing.length; i += batch) {
+    const made = await Promise.all(missing.slice(i, i + batch).map(async name => {
       const project = await seedProject(api, workDir, name)
       for (let s = 0; s < specsEach; s++) await seedSpec(api, project, { title: `${name} task ${s + 1}`, description: 'Routine maintenance.' })
       return project
     }))
-    projects.push(...made)
+    for (const project of made) kept.set(project.name, project)
   }
+  for (const name of names) projects.push(kept.get(name))
   return projects
 }

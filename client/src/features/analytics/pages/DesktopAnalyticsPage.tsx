@@ -153,21 +153,21 @@ function DesktopCostTimeline({ data }: { data: EstimatedTimelinePoint[] }) {
 
   return (
     <div className="rounded-lg border border-border/40 bg-card/50 p-4">
-      <div className="flex items-center justify-between mb-3">
+      {/* Title on its own line; the caveats sit under it as one quiet caption
+          (beside it they squeezed the title onto two lines). */}
+      <div className="mb-3 min-h-10 space-y-0.5">
         <h3 className="text-strong">{t('desktop.costOverTime')}</h3>
-        {anyEstimated && (
-          <span
-            data-testid="timeline-estimated-note"
-            className="text-xs text-muted-foreground italic"
-            title={t('desktop.timelineEstimatedTooltip')}
-          >
-            {t('desktop.includesEstimatedShort')}
-          <span className="sr-only"> ({t('desktop.timelineEstimatedTooltip')})</span></span>
-        )}
-        {costPartiallyUnavailable && (
-          <span className="text-xs text-muted-foreground italic">
-            {t('desktop.costPartiallyUnavailable', { count: unpricedCount })}
-          </span>
+        {(anyEstimated || costPartiallyUnavailable) && (
+          <p className="text-caption text-muted-foreground">
+            {anyEstimated && (
+              <span data-testid="timeline-estimated-note" title={t('desktop.timelineEstimatedTooltip')}>
+                {t('desktop.includesEstimatedShort')}
+                <span className="sr-only"> ({t('desktop.timelineEstimatedTooltip')})</span>
+              </span>
+            )}
+            {anyEstimated && costPartiallyUnavailable && <span aria-hidden> · </span>}
+            {costPartiallyUnavailable && <span>{t('desktop.costPartiallyUnavailable', { count: unpricedCount })}</span>}
+          </p>
         )}
       </div>
       {costUnavailable ? (
@@ -370,7 +370,8 @@ function ProjectCostBar({ projects }: { projects: EstimatedProjectStats[] }) {
 
   return (
     <div className="rounded-lg border border-border/40 bg-card/50 p-4">
-      <h3 className="text-strong mb-3">{t('desktop.costByProject')}</h3>
+      {/* Same header height as the cost-over-time card beside it, so both plots start on one line. */}
+      <div className="mb-3 min-h-10"><h3 className="text-strong">{t('desktop.costByProject')}</h3></div>
       {!hasKnownCost && hasUnavailableCost ? (
         <div
           data-testid="desktop-project-cost-unavailable"

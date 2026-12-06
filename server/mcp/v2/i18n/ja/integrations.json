@@ -94,5 +94,9 @@
   "summary.mobile_device_done": "{{device}} で {{summary}}",
   "summary.mobile_device_supports": "実行のデバイスでできること（{{count}}）",
   "summary.mobile_perf": "アプリの CPU 平均 {{cpu}}%、メモリ {{memory}} MB",
-  "summary.mobile_network": "{{total}} 件のリクエスト、失敗 {{failed}} 件"
+  "summary.mobile_network": "{{total}} 件のリクエスト、失敗 {{failed}} 件",
+  "summary.git_checkout": "{{project}}: {{branch}} に切り替えました。",
+  "summary.git_initial_commit": "{{project}}: 初期コミット {{sha}} を作成しました。",
+  "summary.mobile_again": "再実行しました: {{run}}。specrails_wait で待ってください。",
+  "summary.mobile_dismiss": "{{delivery}} のモバイルテストの提案を非表示にしました。"
 }

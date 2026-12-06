@@ -100,7 +100,7 @@ import { TerminalsProvider, useTerminals, useProjectTerminals } from './features
 import { usePipeline } from './features/jobs/hooks/usePipeline'
 import { BottomPanel } from './features/terminals/components/terminal/BottomPanel'
 import { StatusBar } from './components/StatusBar'
-import { PanelChevronButton } from './features/terminals/components/terminal/PanelChevronButton'
+import { TerminalPanelStatusToggle } from './components/TerminalPanelStatusToggle'
 import { useUiMode } from './context/UiModeContext'
 import { AgentWorkspaceProvider, useAgentWorkspace } from './features/missions/context/AgentWorkspaceContext'
 import { AgentWorkspaceSidebar } from './features/missions/components/AgentWorkspaceSidebar'
@@ -134,9 +134,10 @@ import { usePlaceParam } from './hooks/usePlaceParam'
 import { useMissionPlaceSync } from './features/missions/hooks/useMissionPlaceSync'
 import { JOB_PARAM, MISSION_PARAM, OVERLAY_PARAM, PLACE_PUSH_STATE, PROJECT_PARAM, REVIEW_PARAM, jobIdFromPath, type OverlayKind } from './lib/places'
 import { SPECRAILS_TOAST_CLASS_NAMES } from './lib/toast-class-names'
+import { onOpenShellTool, type ShellTool } from './lib/shell-tool-events'
 import { ProviderQuotaBridge } from './features/provider-quota/components/ProviderQuotaBridge'
 
-const STATUSBAR_HEIGHT_PX = 28
+const STATUSBAR_HEIGHT_PX = 36
 
 /**
  * Standard dialog header for the full-screen global surfaces (Loops, Plugins,
@@ -660,7 +661,8 @@ function DesktopApp() {
     // On first mount the isLoading skeleton renders WITHOUT the mainColRef div —
     // re-run when loading flips so the observer attaches to the real column.
     if (!el) return
-    const update = () => setViewportHeight(el.clientHeight)
+    // The column reserves the floating title bar's band as top padding.
+    const update = () => setViewportHeight(el.clientHeight - (parseFloat(getComputedStyle(el).paddingTop) || 0))
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
@@ -670,13 +672,16 @@ function DesktopApp() {
     if (!FEATURE_TERMINAL_PANEL || !activeProjectId) return
     terminals.ensureProject(activeProjectId)
   }, [activeProjectId, terminals])
-  const chevronSlot =
-    FEATURE_TERMINAL_PANEL && panelState.visibility === 'hidden' ? (
-      <PanelChevronButton
-        isOpen={false}
-        onClick={() => activeProjectId && terminals.setVisibility(activeProjectId, 'restored')}
-      />
-    ) : null
+  // The title bar's app-level tools (it sits outside this shell): open them here.
+  const openShellTool = useRef<(tool: ShellTool) => void>(() => {})
+  openShellTool.current = (tool) => {
+    if (tool === 'live-board') liveBoard?.openBoard()
+    else if (tool === 'analytics') setAnalyticsOpen(true)
+    else if (tool === 'docs') openOverlay('docs')
+    else if (tool === 'companion') { setSettingsSection('mobile'); setSettingsOpen(true) }
+    else { setSettingsSection('appearance'); setSettingsOpen(true) }
+  }
+  useEffect(() => onOpenShellTool(tool => openShellTool.current(tool)), [])
 
   if (isLoading) {
     return (
@@ -701,18 +706,13 @@ function DesktopApp() {
 
       {/* Arc-style collapsible sidebar */}
       <ArcSidebar
-        onOpenCompanion={() => { setSettingsSection('mobile'); setSettingsOpen(true) }}
         onAddProject={() => setAddDialogOpen(true)}
         onOpenLoops={() => { if (uiMode === 'agent') openOverlay('loops'); else navigate('/loops') }}
         onOpenPlugins={() => { if (uiMode === 'agent') openOverlay('plugins'); else navigate('/plugins') }}
-        onOpenAnalytics={() => setAnalyticsOpen(true)}
-        onOpenLiveBoard={liveBoard ? liveBoard.openBoard : undefined}
-        onOpenDocs={() => openOverlay('docs')}
-        onOpenSettings={() => { setSettingsSection('appearance'); setSettingsOpen(true) }}
       />
 
       {/* Main area — navbar + content */}
-      <div ref={mainColRef} className="flex flex-col flex-1 overflow-hidden">
+      <div ref={mainColRef} className="shell-main-col surface-center flex flex-col flex-1 overflow-hidden">
         {/* Project switching progress bar */}
         {isSwitchingProject && (
           <div
@@ -788,7 +788,10 @@ function DesktopApp() {
           />
         )}
         <ProviderQuotaBridge />
-        <StatusBar connectionStatus={connectionStatus} rightSlot={chevronSlot} />
+        <StatusBar
+          connectionStatus={connectionStatus}
+          rightSlot={<TerminalPanelStatusToggle enabled={FEATURE_TERMINAL_PANEL} projectId={activeProjectId} />}
+        />
       </div>
 
       {/* The current mode's right sidebar stays mounted through Project Settings. */}
@@ -1147,7 +1150,7 @@ function AppRoutes() {
                 <SmashTrackerProvider>
                 <SidebarPinProvider>
                   <InboxOwner enabled={!secondary}>
-                  <TitleBar showSidebarToggles={!secondary} />
+                  <TitleBar showSidebarToggles={!secondary} overlay={!secondary} />
                   <TerminalsProviderWithDesktop>
                     <RailMetricsProviderWithDesktop>
                     <RailPrDecisionProviderWithDesktop>

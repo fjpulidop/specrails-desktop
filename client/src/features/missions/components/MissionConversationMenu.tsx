@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useUiMode } from '../../../context/UiModeContext'
-import { PanelBottom, PanelRight, PanelsTopLeft } from 'lucide-react'
+import { MessageSquare, PanelBottom, PanelRight, PanelsTopLeft, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useMissionSplitViews, type SplitSide } from '../context/MissionSplitViewsContext'
+import { useDragPress, useSplitDrag } from './SplitDropDrag'
 
 const ITEMS: { key: string; side?: SplitSide; Icon: typeof PanelRight }[] = [
   { key: 'split.open', Icon: PanelsTopLeft },
@@ -15,9 +16,17 @@ const ITEMS: { key: string; side?: SplitSide; Icon: typeof PanelRight }[] = [
 
 /** Right-click or Shift+F10 offers the split actions without selecting the row:
  * Split view (right of the focused pane when it is wide enough, else below),
- * Open to the right and Open below. Arrows, Home/End move; Escape closes. */
-export function MissionConversationMenu({ conversationId, children, onOpen }: {
-  conversationId: string; children: ReactNode; onOpen?: () => void
+ * Open to the right and Open below; a mission already in view has none. With
+ * `onRename`, Rename follows (for every mission): the row edits its name in
+ * place. Arrows, Home/End move; Escape closes. A field inside the row keeps the
+ * native editing menu and its own text selection.
+ * Dragging the row onto the missions in view works as dragging "New mission":
+ * the half it would take is previewed edge by edge and release opens it there
+ * (a mission already in a pane moves). The mission in the main pane stays put. */
+export function MissionConversationMenu({ conversationId, label, children, onOpen, onRename }: {
+  conversationId: string; label?: string; children: ReactNode; onOpen?: () => void
+  /** Adds Rename to the menu; the row turns its name into a field. */
+  onRename?: () => void
 }) {
   const { t } = useTranslation('agent')
   const split = useMissionSplitViews()
@@ -44,14 +53,25 @@ export function MissionConversationMenu({ conversationId, children, onOpen }: {
     document.addEventListener('keydown', key)
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
   }, [position])
-  const openSplit = (side?: SplitSide) => {
-    if (side) split.openBeside(conversationId, side)
+  const openSplit = (side?: SplitSide, beside?: string) => {
+    if (side) split.openBeside(conversationId, side, beside)
     else split.open(conversationId)
     if (uiMode !== 'agent') toggleUiMode()
     if (location.pathname !== '/') navigate('/')
     onOpen?.()
     dismiss()
   }
+  const drag = useSplitDrag({
+    ghost: <><MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{label}</span></>,
+    exclude: [conversationId],
+    onDrop: (drop) => openSplit(drop.side, drop.paneId),
+  })
+  const press = useDragPress(drag.start, !!label && split.primaryId !== conversationId)
+  const items: { key: string; Icon: typeof PanelRight; run: () => void; separated?: boolean }[] = [
+    ...(visible ? [] : ITEMS.map(({ key, side, Icon }) => ({ key, Icon, run: () => openSplit(side) }))),
+    ...(onRename ? [{ key: 'header.rename', Icon: Pencil, separated: !visible, run: () => { setPosition(null); onRename() } }] : []),
+  ]
+  const inField = (target: EventTarget) => !!(target as HTMLElement).closest?.('input, textarea, [contenteditable="true"]')
   const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
     const index = items.indexOf(document.activeElement as HTMLElement)
@@ -61,28 +81,34 @@ export function MissionConversationMenu({ conversationId, children, onOpen }: {
     event.preventDefault()
     items[next]?.focus()
   }
-  return <div ref={root} onContextMenu={event => {
+  return <div ref={root} data-dragging={drag.dragging || undefined} {...press} onContextMenu={event => {
+    if (inField(event.target)) return
     event.preventDefault(); event.stopPropagation()
     trigger.current = root.current?.querySelector<HTMLElement>('button') ?? null
-    if (visible) { setPosition(null); return }
+    if (!items.length) { setPosition(null); return }
     setPosition({ x: event.clientX, y: event.clientY })
   }} onKeyDown={event => {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+    if (inField(event.target)) return
     event.preventDefault(); event.stopPropagation()
-    if (visible) { setPosition(null); return }
+    if (!items.length) { setPosition(null); return }
     trigger.current = event.target as HTMLElement
     const rect = event.currentTarget.getBoundingClientRect()
     setPosition({ x: rect.left, y: rect.bottom })
   }}>
     {children}
-    {position && !visible && createPortal(<div ref={menu} role="menu" aria-label={t('split.menu')} onKeyDown={onMenuKeyDown}
-      className="fixed z-[100] w-52 rounded-card border border-border bg-popover p-1 shadow-2"
-      style={{ left: Math.max(8, Math.min(position.x, window.innerWidth - 216)), top: Math.max(8, Math.min(position.y, window.innerHeight - 120)) }}>
-      {ITEMS.map(({ key, side, Icon }, index) => <button key={key} autoFocus={index === 0} type="button" role="menuitem" tabIndex={index === 0 ? 0 : -1}
-        className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none"
-        onClick={event => { event.stopPropagation(); openSplit(side) }}>
-        <Icon className="h-3.5 w-3.5" aria-hidden />{t(key)}
-      </button>)}
+    {position && items.length > 0 && createPortal(<div ref={menu} role="menu" aria-label={t('split.menu')} onKeyDown={onMenuKeyDown}
+      className="fixed z-[100] w-52 select-none rounded-card border border-border bg-popover p-1 shadow-2"
+      style={{ left: Math.max(8, Math.min(position.x, window.innerWidth - 216)), top: Math.max(8, Math.min(position.y, window.innerHeight - 12 - items.length * 30)) }}>
+      {items.map(({ key, Icon, run, separated }, index) => <div key={key}>
+        {separated && <div role="separator" className="-mx-1 my-1 h-px bg-border" />}
+        <button autoFocus={index === 0} type="button" role="menuitem" tabIndex={index === 0 ? 0 : -1}
+          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none"
+          onClick={event => { event.stopPropagation(); run() }}>
+          <Icon className="h-3.5 w-3.5" aria-hidden />{t(key)}
+        </button>
+      </div>)}
     </div>, document.body)}
+    {drag.overlay}
   </div>
 }

@@ -25,6 +25,10 @@ export function instanceEnv({ v2 = true, core, engineLog, engineMode, installedD
   return {
     SPECRAILS_MCP_V2: v2 ? 'true' : 'false',
     SPECRAILS_HEADLESS: '1',
+    // Agents get the login shell's PATH first (server/path-resolver.ts, Core's
+    // pipeline-state.ts): that finds the person's real `claude`/`codex` before the
+    // scripted engine and spends their subscription. Keep the harness PATH.
+    SPECRAILS_PROJECT_LOGIN_PATH: '0',
     ...(core ? { SPECRAILS_CORE_RUNTIME_PATH: core.runtime, SPECRAILS_CORE_BIN: core.bin } : {}),
     ...(engineLog ? { EVAL_ENGINE_LOG: engineLog } : {}),
     ...(engineMode ? { EVAL_ENGINE_MODE: engineMode } : {}),

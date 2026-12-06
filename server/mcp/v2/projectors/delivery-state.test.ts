@@ -52,6 +52,15 @@ describe('projectDeliveryState', () => {
     expect(state.offers.find((offer) => offer.id === 'decide.request_changes')).toMatchObject({ needs: ['note'], tier: 'ai-spawn' })
   })
 
+  it('says it works (no decision waits) while an operation runs', () => {
+    const snap = { ...row('on_review'), operation: 'refresh-on-base' as never }
+    const input = projectDeliveryState(REF, facts(snap))
+    expect(input.status).toBe('running')
+    expect(input.offers).toEqual([])
+    const state = buildDecisionState(input, env)
+    expect(state.hold?.reason).toContain('Working: refresh-on-base')
+  })
+
   it('recommends merge_local when the preview is clean and Accept integrates locally, create_pr when it opens a PR', () => {
     const snap = row('on_review')
     const clean = { status: 'clean' as const, conflictFileCount: 0, siblingConflictCount: 0, baseAdvancedBy: 0 }

@@ -10,7 +10,7 @@ export function PrCardCleanupWarnings({ model }: { model: PrDecisionCardModel })
   if (presentation.cleanupWarnings.length === 0) return null
   return (
     <div className="mt-2 rounded-md border border-accent-warning/35 bg-accent-warning/10 px-2 py-1.5 text-label text-accent-warning" data-testid="agent-pr-cleanup-warning">
-      <p className="font-medium">{t('prCard.cleanupIncomplete', { count: presentation.cleanupWarnings.length })}</p>
+      <p className="font-medium">{t(presentation.cleanupIncomplete ? 'prCard.cleanupIncomplete' : 'prCard.integrationNotices', { count: presentation.cleanupWarnings.length })}</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
         {presentation.cleanupWarnings.map((warning, index) => <li key={`${index}-${warning}`}>{warning}</li>)}
       </ul>

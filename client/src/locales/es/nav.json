@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "Contraer barra lateral izquierda (mantener anclada)",
-      "pinnedCollapsed": "Desanclar barra lateral izquierda",
-      "unpinned": "Anclar barra lateral izquierda abierta",
-      "showOverlay": "Mostrar la barra lateral",
-      "hideOverlay": "Ocultar la barra lateral"
+      "hide": "Ocultar barra lateral izquierda",
+      "show": "Mostrar barra lateral izquierda"
     },
     "right": {
-      "pinnedOpen": "Contraer barra lateral derecha (mantener anclada)",
-      "pinnedCollapsed": "Desanclar barra lateral derecha",
-      "unpinned": "Anclar barra lateral derecha abierta"
+      "hide": "Ocultar barra lateral derecha",
+      "show": "Mostrar barra lateral derecha"
     },
     "resize": "Redimensionar barra lateral"
   },
@@ -41,7 +37,11 @@
     "assembling": "Preparando workspace…",
     "assembleFailed": "Fallo al preparar el workspace — clic para reintentar",
     "retrySetup": "Reintentar configuración",
-    "removeConfirmHint": "Pulsa otra vez para quitar {{project}}"
+    "removeConfirmHint": "Pulsa otra vez para quitar {{project}}",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "reorderFailed": "No se pudo guardar el nuevo orden de los proyectos",
+    "moved": "{{name}} pasa a la posición {{position}} de {{total}}"
   },
   "arcSidebar": {
     "desktopTitle": "Desktop",
@@ -196,6 +196,23 @@
       "mission": "Esa misión ya no existe, así que se omitió.",
       "job": "Ese trabajo ya no existe, así que se omitió.",
       "review": "Ese paquete de revisión ya no existe, así que se omitió."
+    }
+  },
+  "missionFilter": {
+    "label": "Filtrar misiones",
+    "labelActive": "Filtrar misiones (mostrando: {{filter}})",
+    "all": "Todas",
+    "active": "Activas",
+    "archived": "Archivadas",
+    "hint": {
+      "all": "Todas las misiones no archivadas",
+      "active": "Solo las que están trabajando ahora",
+      "archived": "Solo las misiones archivadas"
+    },
+    "empty": {
+      "all": "Aún no hay misiones",
+      "active": "Ninguna misión está trabajando ahora",
+      "archived": "No hay misiones archivadas"
     }
   }
 }

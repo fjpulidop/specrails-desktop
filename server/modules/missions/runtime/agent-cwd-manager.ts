@@ -89,6 +89,24 @@ export function ensureAgentConversationCwd(conversationId: string, operatorPromp
   return ensureCwd(agentConversationCwdPath(conversationId), operatorPrompt)
 }
 
+/** Path of a project's operator cwd (its own agent instructions in the instruction files). */
+export function agentProjectCwdPath(projectId: string): string {
+  if (!AGENT_CONVERSATION_ID_RE.test(projectId)) {
+    throw new Error(`unsafe project id: ${projectId}`)
+  }
+  return path.join(agentCwdPath(), 'projects', projectId)
+}
+
+/**
+ * Materialise the operator cwd of one project. File-reading providers (Codex)
+ * that otherwise share the app cwd use it when the project has its own agent
+ * instructions, so two projects never overwrite each other's AGENTS.md. It
+ * stays inside the app cwd (the policy-denial ingest recognises it).
+ */
+export function ensureAgentProjectCwd(projectId: string, operatorPrompt: string = buildOperatorSystemPrompt()): string {
+  return ensureCwd(agentProjectCwdPath(projectId), operatorPrompt)
+}
+
 /** Removes the agent cwd (used on full teardown / reset). Best-effort. */
 export function removeAgentCwd(): void {
   try {

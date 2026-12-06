@@ -97,7 +97,7 @@ export function usePrDecisionCardModel({ envelope: envelopeProp, conversationId,
   const confirms = useCardConfirms(decision, prUrl, envelope.prDeliveryId)
   const hasRepositoryDeliveries = Boolean(envelope.repositoryDeliveries?.length)
   const presentation = derivePrDeliveryPresentation(envelope)
-  const actions = usePrDecisionActions({ envelope, setLocalEnvelope, conversationId, runOnly, hasRepositoryDeliveries, presentation })
+  const actions = usePrDecisionActions({ envelope, setLocalEnvelope, conversationId, runOnly, hasRepositoryDeliveries, presentation, confirmMergeLocal: () => confirms.setConfirmingMergeLocal(true) })
   const { busy, checkingOut } = actions
   // Read by the relaunch helper (declared before `anyBusy` exists in the
   // settled branch) without reordering the component.

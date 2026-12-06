@@ -177,5 +177,9 @@
   "summary.created_opening": "{{mission}} creata con l'invito dell'agente (data.ask): mostralo così com'è alla persona, poi invia la sua risposta con send.",
   "reply.prepare_workspace": "Prima di esplorare, prepara il progetto per questo intent: proponi il suo spazio di lavoro (il progetto e i suoi repository).",
   "next.prepare_workspace": "La missione propone il suo spazio di lavoro; approvare quella scheda la collega al progetto.",
-  "preview.verify_in_ci": "Verifica lasciata alla CI: un controllo che qui non può essere eseguito non ferma più l'esecuzione; la consegna indica che non è stata verificata in locale."
+  "preview.verify_in_ci": "Verifica lasciata alla CI: un controllo che qui non può essere eseguito non ferma più l'esecuzione; la consegna indica che non è stata verificata in locale.",
+  "preview.card_spec_draft": "Crea la spec «{{title}}» dalla bozza dell'agente in {{mission}} (il Contract Layer la rifinisce).",
+  "preview.card_launch_edits": "Con modifiche: {{edits}}.",
+  "summary.spec_created": "{{spec}} creata dalla bozza in {{mission}}. Poi: assegnala (apre la scheda di avvio) o scartala.",
+  "summary.spec_assigned": "Assegnata. Scheda di avvio {{card}}: decidi launch (modifiche in options) o dismiss."
 }

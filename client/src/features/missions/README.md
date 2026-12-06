@@ -46,6 +46,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/MobileInstallConflictHelp.tsx](components/MobileInstallConflictHelp.tsx)
 - [components/MobileLockedDeviceHelp.tsx](components/MobileLockedDeviceHelp.tsx)
 - [components/MobileSigningHelp.tsx](components/MobileSigningHelp.tsx)
+- [components/NewMissionButton.tsx](components/NewMissionButton.tsx)
 - [components/agent-run-failure.ts](components/agent-run-failure.ts)
 - [components/mission-run-strip.ts](components/mission-run-strip.ts)
 - [components/run-primary.tsx](components/run-primary.tsx)

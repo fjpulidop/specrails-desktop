@@ -94,5 +94,9 @@
   "summary.mobile_device_done": "{{summary}} auf {{device}}",
   "summary.mobile_device_supports": "Was die Geräte des Laufs können ({{count}})",
   "summary.mobile_perf": "App-CPU durchschnittlich {{cpu}} %, Speicher {{memory}} MB",
-  "summary.mobile_network": "{{total}} Anfragen, {{failed}} fehlgeschlagen"
+  "summary.mobile_network": "{{total}} Anfragen, {{failed}} fehlgeschlagen",
+  "summary.git_checkout": "{{project}}: auf {{branch}} gewechselt.",
+  "summary.git_initial_commit": "{{project}}: initialen Commit {{sha}} erstellt.",
+  "summary.mobile_again": "Erneut gestartet: {{run}}. Mit specrails_wait darauf warten.",
+  "summary.mobile_dismiss": "Mobiltest-Angebot für {{delivery}} ausgeblendet."
 }

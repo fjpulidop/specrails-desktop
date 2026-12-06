@@ -116,7 +116,8 @@
     "notGit": "Carpeta de contexto · sin Git",
     "retry": "Reintentar",
     "copyBranch": "Copiar nombre de la rama",
-    "branchCopied": "Nombre de la rama copiado"
+    "branchCopied": "Nombre de la rama copiado",
+    "copyBranchOf": "Copiar nombre de la rama de {{repository}}"
   },
   "provider": {
     "label": "Proveedor",
@@ -253,7 +254,7 @@
   "search": "Buscar",
   "home": "Misiones sin asignar",
   "favoriteMissions": "Misiones favoritas",
-  "untitled": "Sin título",
+  "untitled": "Misión sin título",
   "workspace": {
     "title": "En el workspace",
     "terminal": "Terminal",
@@ -423,11 +424,14 @@
     "noChangesExisting": "No hacían falta cambios nuevos; la PR existente no se ha modificado.",
     "noChangesNote": "No hacían falta cambios de código. Marca las specs como hechas o devuélvelas al backlog para refinarlas.",
     "deliveryNeedsAttention": "Implementación completa; la entrega requiere atención",
+    "localIntegrationBlockedNote": "Revisa qué bloqueó la integración y vuelve a intentarlo cuando se resuelva.",
     "deliveryBlockedNote": "La implementación terminó correctamente, pero la entrega está bloqueada. Revisa la etapa y los registros antes de descartar el resultado local.",
     "partialDeliveryBlockedNote": "Parte de la implementación terminó correctamente, pero todavía no hay nada que se pueda entregar de forma segura. Revisa la evidencia por unidad y los registros antes de elegir la siguiente acción.",
     "retryPushNote": "La implementación terminó correctamente y los cambios están seguros en local. Reintenta solo el push.",
     "cleanupIncomplete_one": "La limpieza está incompleta ({{count}} aviso)",
     "cleanupIncomplete_other": "La limpieza está incompleta ({{count}} avisos)",
+    "integrationNotices_one": "Integrado con {{count}} aviso",
+    "integrationNotices_other": "Integrado con {{count}} avisos",
     "implementationFailedNote": "La ejecución se detuvo antes de tener nada que entregar. Abre su log para ver por qué.",
     "degraded": {
       "pushed": "La rama se subió pero no se pudo crear la PR. Reintenta para terminar.",
@@ -458,11 +462,14 @@
         "discarded": "Descartada"
       }
     },
+    "retryLocalIntegration": "Reintentar integración local",
     "mergeLocal": "Integrar en local",
     "mergeLocalTooltip": "Fusiona las ramas entregadas en {{base}} en tu checkout local (sin necesidad de GitHub)",
     "mergeLocalBlockedDirty": "No se puede integrar: los cambios locales en {{base}} se solapan con la entrega. Haz commit o stash de esos cambios y reintenta.",
     "mergeLocalBlockedBranch": "No se puede integrar: tu checkout está en {{current}}, no en {{base}}. Cambia a {{base}} y reintenta.",
     "mergedLocally": "Integrado en {{base}} en local",
+    "mergedLocallyPushed": "Integrado en {{base}} en local y subido a origin",
+    "pushAfterMergeFailed": "Integrado en {{base}} en local, pero el push a origin ha fallado",
     "confirm": {
       "mergeLocalTitle": "¿Integrar en local?",
       "mergeLocalBody": "Las ramas entregadas se fusionarán en {{base}} localmente. Se conservan los cambios existentes; si se solapan, puede ser necesario resolverlos antes de integrar.",
@@ -552,6 +559,15 @@
     "launchOrderForce": "Forzar de todos modos"
   },
   "specDraft": {
+    "create": "Crear",
+    "creating": "Creando…",
+    "created": "Spec #{{id}} creada",
+    "intentIncomplete": "El Intent está incompleto. Responde al Intent antes de crear la spec.",
+    "createError": "No se pudo crear la spec. Vuelve a intentarlo.",
+    "followup": "¿Asignar la spec #{{id}} a un rail?",
+    "assign": "Asignar",
+    "discard": "Descartar",
+    "followupError": "No se pudo guardar tu elección. Vuelve a intentarlo.",
     "heading": "Borrador de spec",
     "drafting": "Actualizando borrador…",
     "acceptanceCriteria": "Criterios de aceptación",
@@ -969,7 +985,10 @@
     "noRoom": "No hay espacio para esta disposición",
     "stacks": "Apila",
     "resize": "Redimensionar {{first}} y {{second}}",
-    "panes": "Misiones abiertas"
+    "panes": "Misiones abiertas",
+    "openLeft": "Abrir a la izquierda",
+    "openAbove": "Abrir arriba",
+    "tabRenameHint": "Doble clic para renombrar"
   },
   "runtimeSelector": {
     "label": "Modelo y esfuerzo",
@@ -1342,6 +1361,7 @@
     },
     "panel": {
       "branch": "Rama",
+      "branchPending": "Pendiente",
       "changes": "Cambios",
       "cost": "Coste hasta ahora",
       "actions": "Más acciones del Intent"
@@ -2164,5 +2184,16 @@
     },
     "newProject": "¿Prefieres un proyecto completamente nuevo? Pídemelo: lo crearé y lo añadiré a Specrails por ti.",
     "prompt": "Escribe tu idea abajo"
+  },
+  "newMission": {
+    "options": "Opciones de nueva misión",
+    "inWindow": "Abrir en una ventana nueva",
+    "hint": "Clic para una misión nueva aquí. Mantén pulsado, usa el botón derecho o la flecha para más; arrástralo sobre una misión para abrirla al lado.",
+    "dragHint": "Consejo: arrastra el botón sobre una misión para colocar la nueva.",
+    "failed": "No se pudo empezar la misión nueva"
+  },
+  "newSinceAway": {
+    "short": "Nuevo",
+    "label": "Nuevo desde que te fuiste"
   }
 }

@@ -1,5 +1,6 @@
 import { parseTimestampMs } from '../lib/relative-time'
 import { MissionConversationMenu } from '../features/missions/components/MissionConversationMenu'
+import { NewMissionButton } from '../features/missions/components/NewMissionButton'
 import { projectMonogram } from '../lib/project-monogram'
 import { useOpenMission } from '../features/missions/hooks/useOpenMission'
 import { isMacKeyboard } from '../lib/keyboard-label'
@@ -10,11 +11,13 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { FolderOpen, Plus, BarChart3, BookOpen, Columns3, Settings, Smartphone, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, ListFilter, Archive, ArchiveRestore } from 'lucide-react'
+import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
-import { useSidebarHoverIntent } from '../hooks/useSidebarHoverIntent'
-import { ArchiveScopeFilter } from './ArchiveScopeFilter'
+import { MissionFilterMenu, type MissionFilter } from './MissionFilterMenu'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { compactRelativeTime, absoluteTime } from '../lib/relative-time'
 import { useAssembleProgress } from '../features/jobs/hooks/useAssembleProgress'
@@ -193,6 +196,38 @@ function ConversationRow({
   const modeMark = useMissionConversationMarks(markRefs).get(conversation.id) ?? null
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Rename from the row's menu or a double-click: the name becomes a field with its text selected.
+  // Enter or leaving the field saves, Escape keeps the old name; a blank name
+  // goes back to the automatic title (as the mission header does).
+  const [renaming, setRenaming] = useState(false)
+  const [draft, setDraft] = useState('')
+  const rowButtonRef = useRef<HTMLButtonElement>(null)
+  const renameInputRef = useRef<HTMLInputElement>(null)
+  const settledRef = useRef(false)
+  useEffect(() => {
+    if (renaming) {
+      renameInputRef.current?.focus()
+      renameInputRef.current?.select()
+    } else if (settledRef.current) {
+      // Back to the row the name was edited from (unless focus already moved on).
+      settledRef.current = false
+      if (!document.activeElement || document.activeElement === document.body) rowButtonRef.current?.focus()
+    }
+  }, [renaming])
+  const startRename = () => {
+    settledRef.current = false
+    setDraft(conversation.title?.trim() ?? '')
+    setRenaming(true)
+  }
+  const finishRename = (save: boolean) => {
+    if (settledRef.current) return
+    settledRef.current = true
+    setRenaming(false)
+    const name = draft.trim()
+    if (!save || name === (conversation.title?.trim() ?? '')) return
+    chat.renameConversation(conversation.id, name).catch(() => notifyError(t('header.renameFailed')))
+  }
+
   // Keep the shimmer overlay mounted briefly after the turn ends so its
   // opacity can ease to zero (the requested "slow stop") instead of snapping.
   const [fading, setFading] = useState(false)
@@ -249,7 +284,7 @@ function ConversationRow({
   }
 
   return (
-    <MissionConversationMenu conversationId={conversation.id}>
+    <MissionConversationMenu conversationId={conversation.id} label={label} onRename={expanded ? startRename : undefined}>
     <div
       className={cn(
         'group relative flex items-center gap-1 w-full h-7 rounded-md transition-colors',
@@ -260,9 +295,36 @@ function ConversationRow({
           : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
       )}
     >
+      {renaming ? (
+        <div className={cn('flex-1 min-w-0 flex items-center gap-2 h-full', expanded ? 'pl-7' : 'justify-center')}>
+          <MessageSquare aria-hidden className={cn('w-3.5 h-3.5 flex-shrink-0', active && 'text-accent-primary')} />
+          <input
+            ref={renameInputRef}
+            data-testid="conversation-rename-input"
+            data-holds-focus
+            value={draft}
+            maxLength={200}
+            aria-label={t('header.rename')}
+            placeholder={t('header.renamePlaceholder')}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => finishRename(true)}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              // The sidebar's own keys (arrows, type-ahead) stay out of the field.
+              event.stopPropagation()
+              if (event.key === 'Enter') { event.preventDefault(); finishRename(true) }
+              else if (event.key === 'Escape') { event.preventDefault(); finishRename(false) }
+            }}
+            className="min-w-0 flex-1 h-6 -my-0.5 rounded-sm border border-accent-primary/40 bg-surface/60 px-1.5 text-xs text-foreground outline-none select-text focus:border-accent-primary/70"
+          />
+        </div>
+      ) : (
       <button
+        ref={rowButtonRef}
         type="button"
         onClick={onSelect}
+        onDoubleClick={expanded ? (event) => { event.preventDefault(); startRename() } : undefined}
         onPointerEnter={() => armPrefetch(120)}
         onPointerLeave={cancelPrefetch}
         onFocus={() => armPrefetch(120)}
@@ -320,7 +382,8 @@ function ConversationRow({
           </>
         )}
       </button>
-      {expanded && (
+      )}
+      {expanded && !renaming && (
         <>
           {/* Compact "time since last interaction" (Cursor style) — swaps out
               for the row actions on hover or keyboard focus. */}
@@ -383,13 +446,44 @@ interface ArcSidebarProps {
   onAddProject: () => void
   onOpenLoops: () => void
   onOpenPlugins: () => void
-  onOpenAnalytics: () => void
-  /** The live board (every run of every project); absent where there is none. */
-  onOpenLiveBoard?: () => void
-  onOpenDocs: () => void
-  onOpenCompanion?: () => void
-  onOpenSettings: () => void
 }
+
+/** The move is announced by name once it lands (moveProject); dnd-kit's generic lines would read ids. */
+const SILENT_DRAG = { announcements: { onDragStart: () => undefined, onDragMove: () => undefined, onDragOver: () => undefined, onDragEnd: () => undefined, onDragCancel: () => undefined } }
+
+/** The lifted frame: a 4 px margin of the card's own colour, a hairline, then the drop shadow
+ *  (shadows, so the list underneath never moves). */
+const DRAG_FRAME = '0 0 0 4px var(--color-popover), 0 0 0 5px var(--color-border), 0 14px 32px -10px rgb(0 0 0 / 0.55)'
+
+/** Projects move up and down only. */
+const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 })
+
+/**
+ * A project (and its open missions) the person can drag up or down. While it
+ * moves it lifts into a framed card so it reads as one piece; a 4 px threshold
+ * keeps a plain click a click. The row itself stays the keyboard target (its
+ * menu offers Move up / Move down), so the wrapper adds no tab stop.
+ */
+function SortableProject({ id, children }: { id: string; children: React.ReactNode }) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id })
+  return (
+    <div
+      ref={setNodeRef}
+      // Grabbed by the project's own row; its missions below keep their clicks and menus.
+      onPointerDown={(event) => {
+        if ((event.target as Element).closest('[data-project-handle]')) listeners?.onPointerDown?.(event)
+      }}
+      data-testid={`sortable-project-${id}`}
+      data-dragging={isDragging || undefined}
+      style={{ transform: CSS.Translate.toString(transform), transition, ...(isDragging ? { boxShadow: DRAG_FRAME } : null) }}
+      className={cn('relative rounded-lg', isDragging && 'z-20 cursor-grabbing bg-popover')}
+    >
+      {children}
+    </div>
+  )
+}
+
+const MENU_ITEM = 'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none'
 
 function ProjectItem({
   project,
@@ -416,6 +510,8 @@ function ProjectItem({
   onOpenProjectSettings,
   assembleStatus = 'ready',
   onRetryAssemble,
+  onMoveUp,
+  onMoveDown,
 }: {
   project: DesktopProject
   isActive: boolean
@@ -446,6 +542,9 @@ function ProjectItem({
   /** Silent-add workspace assembly state (silent-project-add). */
   assembleStatus?: 'assembling' | 'failed' | 'ready'
   onRetryAssemble?: () => void
+  /** Reorder from the row menu (the keyboard's way to do what dragging does); absent at the edge. */
+  onMoveUp?: () => void
+  onMoveDown?: () => void
 }) {
   const { t } = useTranslation('nav')
   const [confirming, setConfirming] = useState(false)
@@ -551,6 +650,7 @@ function ProjectItem({
   return (
     <div>
       <div
+        data-project-handle
         onContextMenu={(e) => {
           e.preventDefault()
           // Opened from the keyboard (Menu key, Shift+F10) there is no pointer: anchor to the row.
@@ -685,9 +785,41 @@ function ProjectItem({
           style={{ position: 'fixed', left: menuAt.x, top: menuAt.y }}
           className="z-[80] min-w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-3"
           onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+            e.preventDefault()
+            const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+            const at = items.indexOf(document.activeElement as HTMLButtonElement)
+            items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+          }}
         >
+          {onMoveUp && (
+            <button
+              ref={menuItemRef}
+              type="button"
+              role="menuitem"
+              onClick={() => { setMenuAt(null); onMoveUp(); rowButtonRef.current?.focus() }}
+              className={MENU_ITEM}
+            >
+              <ArrowUp className="h-3 w-3" aria-hidden />
+              {t('projects.moveUp')}
+            </button>
+          )}
+          {onMoveDown && (
+            <button
+              ref={onMoveUp ? undefined : menuItemRef}
+              type="button"
+              role="menuitem"
+              onClick={() => { setMenuAt(null); onMoveDown(); rowButtonRef.current?.focus() }}
+              className={MENU_ITEM}
+            >
+              <ArrowDown className="h-3 w-3" aria-hidden />
+              {t('projects.moveDown')}
+            </button>
+          )}
+          {(onMoveUp || onMoveDown) && <div role="separator" className="my-1 h-px bg-border" />}
           <button
-            ref={menuItemRef}
+            ref={onMoveUp || onMoveDown ? undefined : menuItemRef}
             type="button"
             role="menuitem"
             onClick={() => { setMenuAt(null); rowButtonRef.current?.focus(); requestRemove() }}
@@ -783,22 +915,17 @@ export function ArcSidebar({
   onAddProject,
   onOpenLoops,
   onOpenPlugins,
-  onOpenAnalytics,
-  onOpenLiveBoard,
-  onOpenDocs,
-  onOpenSettings,
-  onOpenCompanion,
 }: ArcSidebarProps) {
   const { t } = useTranslation('nav')
   const { t: tAgent } = useTranslation('agent')
-  const { projects, activeProjectId, setActiveProjectId, removeProject } = useDesktop()
+  const { projects, activeProjectId, setActiveProjectId, removeProject, reorderProjects } = useDesktop()
   const assembleProgress = useAssembleProgress()
   const navigate = useNavigate()
   const location = useLocation()
   const onLoopsRoute = location.pathname.startsWith('/loops')
   const onPluginsRoute = location.pathname.startsWith('/plugins')
   const onGlobalRoute = onLoopsRoute || onPluginsRoute || location.pathname.startsWith('/docs')
-  const { effectiveLeftMode, setLeftMode, narrow, leftFlyoutOpen, setLeftFlyoutOpen } = useSidebarPin()
+  const { leftMode, setLeftMode } = useSidebarPin()
   const { uiMode, requestedMode, toggleUiMode } = useUiMode()
   const agentChat = useAgentChat()
   // A mission is live while a turn streams or its agents work in the background.
@@ -837,12 +964,18 @@ export function ArcSidebar({
   )
 
   const [activeOnly, setActiveOnly] = useState<boolean>(loadActiveOnly)
-  const toggleActiveOnly = useCallback(() => {
-    setActiveOnly((prev) => {
-      saveActiveOnly(!prev)
-      return !prev
-    })
-  }, [])
+  // One filter for the person: All (every current mission), Active (working now) or Archived.
+  // It drives the list's archive scope and the "working now" narrowing together.
+  const missionFilter: MissionFilter = archiveScope === 'archived' ? 'archived' : activeOnly ? 'active' : 'all'
+  const setArchiveScope = agentChat.setArchiveScope
+  const setMissionFilter = useCallback((filter: MissionFilter) => {
+    setArchiveScope(filter === 'archived' ? 'archived' : 'active')
+    const next = filter === 'active'
+    saveActiveOnly(next)
+    setActiveOnly(next)
+  }, [setArchiveScope])
+  // The former "archived and current together" scope is not a choice any more: it reads as All.
+  useEffect(() => { if (archiveScope === 'all') setArchiveScope('active') }, [archiveScope, setArchiveScope])
   // The open mission stays listed so the person never loses their place.
   const openConversationId = agentChat.active?.id ?? null
   // A mission an external MCP client is driving has no turn of its own while it logs the
@@ -975,10 +1108,9 @@ export function ArcSidebar({
     if (agentMode) {
       setActiveProjectId(projectId)
       if (!expanded) {
-        // Collapsed rail (including a pinned sidebar auto-collapsed in a narrow
-        // window): reveal the project's mission list instead of toggling a tree
-        // nobody can see.
-        hover.setHovered(true)
+        // Hidden sidebar: show it on the project's mission list instead of
+        // toggling a tree nobody can see.
+        setLeftMode('pinned-open')
         openTree(projectId)
         return
       }
@@ -998,71 +1130,36 @@ export function ArcSidebar({
     setActiveProjectId(projectId)
   }
 
-  // `effectiveLeftMode` is the rendered mode: a pinned-open sidebar behaves as
-  // unpinned in a narrow window. `leftMode` stays the user's (persisted) choice.
-  const unpinned = effectiveLeftMode === 'unpinned'
-  const docked = effectiveLeftMode === 'pinned-open'
+  // The sidebar is either shown (docked, it takes its width from the content)
+  // or hidden. It never floats over the content.
+  const docked = leftMode === 'pinned-open'
+  const expanded = docked
   // Drag-resizable width (persisted), applied imperatively through the panel
   // ref — 300px expanded, 0px when hidden.
-  const [dragging, setDragging] = useState(false)
-  const hover = useSidebarHoverIntent({ enabled: unpinned, dragging })
-  // Narrow window: the title bar button (or ⌘B) opens the sidebar as an overlay.
-  const flyout = narrow && leftFlyoutOpen && !docked
-  const expanded = docked || (unpinned && hover.hovered) || flyout
-  // The in-flow wrapper only reserves the expanded width when pinned open; a
-  // hover-expanded unpinned panel overlays the content instead of reflowing it.
-  // The hover-intent hook keeps the panel open during a drag.
   const resize = useResizableSidebar('left-arc', {
     side: 'left', defaultWidth: 300, min: 200, max: 460, collapsedWidth: 0, expanded, docked,
   })
-  useEffect(() => { setDragging(resize.dragging) }, [resize.dragging])
-  // Esc closes the hover/flyout overlay of a collapsed or unpinned sidebar and
-  // returns focus to the active project's row (focus first: the focus handler
-  // re-opens the overlay, the explicit close right after wins).
-  const setHovered = hover.setHovered
-  const closeFlyout = useCallback((open: boolean) => { setHovered(open); if (!open) setLeftFlyoutOpen(false) }, [setHovered, setLeftFlyoutOpen])
-  const overlayOpen = (unpinned && hover.hovered) || flyout
-  useEffect(() => {
-    if (!overlayOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      const row = activeProjectId
-        ? document.querySelector<HTMLElement>(`[data-project-row="${CSS.escape(activeProjectId)}"]`)
-        : null
-      row?.focus()
-      closeFlyout(false)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [overlayOpen, activeProjectId, closeFlyout])
-  // A button-opened overlay closes on a click outside it (the toggle handles itself).
-  useEffect(() => {
-    if (!flyout) return
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Element | null
-      if (!target || resize.wrapperRef.current?.contains(target) || target.closest('[data-sidebar-toggle="left"], [data-sidebar-flyout]')) return
-      setLeftFlyoutOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [flyout, setLeftFlyoutOpen])
-  const overlaying = expanded && !docked
 
   /** Collapsed rail: a group header opens the sidebar (pinned) on that group. */
   const expandOnGroup = (key: string) => {
     if (expanded) { toggleTree(key); return }
     setLeftMode('pinned-open')
-    // A narrow window renders pinned-open as an overlay: open it now as well.
-    hover.setHovered(true)
     openTree(key)
   }
 
-  const navItems = [
-    ...(onOpenLiveBoard ? [{ label: t('arcSidebar.liveBoard'), icon: Columns3, action: onOpenLiveBoard }] : []),
-    { label: t('arcSidebar.analytics'), icon: BarChart3, action: onOpenAnalytics },
-    { label: t('arcSidebar.docs'), icon: BookOpen, action: onOpenDocs },
-    ...(onOpenCompanion ? [{ label: t('arcSidebar.companion'), icon: Smartphone, action: onOpenCompanion }] : []),
-  ]
+  // The person's order of projects: dragged, or moved from a row's menu.
+  const dragSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  const moveProject = (from: number, to: number) => {
+    const ids = arrayMove(projects.map((project) => project.id), from, to)
+    announce(t('projects.moved', { name: projects[from].name, position: to + 1, total: projects.length }))
+    reorderProjects(ids).catch(() => notifyError(t('projects.reorderFailed')))
+  }
+  const handleProjectDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    const from = projects.findIndex((project) => project.id === active.id)
+    const to = projects.findIndex((project) => project.id === over.id)
+    if (from >= 0 && to >= 0) moveProject(from, to)
+  }
 
   async function handleRemove(project: DesktopProject) {
     try {
@@ -1095,26 +1192,23 @@ export function ArcSidebar({
   return (
     <aside
       ref={resize.wrapperRef}
-      tabIndex={unpinned && !expanded ? 0 : -1}
+      tabIndex={-1}
       aria-label={t('arcSidebar.landmark')}
       className="relative h-full flex-shrink-0 transition-[width] duration-200 ease-in-out"
-      {...hover.handlers}
     >
-    {unpinned && !expanded && <div aria-hidden="true" data-testid="sidebar-edge-left" className="absolute inset-y-0 left-0 z-30 w-2" />}
     <div
       ref={resize.panelRef}
       inert={!expanded}
       aria-hidden={!expanded}
       data-testid="arc-sidebar-panel"
       data-area="missions"
-      data-overlay={overlaying || undefined}
       className={cn(
-        'area-surface absolute inset-y-0 left-0 z-30 flex flex-col border-r border-border surface-side overflow-hidden',
+        // App chrome, not a page: a click or right-click never selects its text.
+        'area-surface absolute inset-y-0 left-0 z-30 flex flex-col border-r border-border surface-side overflow-hidden select-none',
         // Width is set imperatively by useResizableSidebar (px). The transition
         // animates collapse/expand + keyboard nudges; a drag turns it off itself.
-        'transition-[width,box-shadow] duration-200 ease-in-out',
+        'transition-[width] duration-200 ease-in-out',
         !expanded && 'invisible border-none',
-        overlaying && 'shadow-xl',
       )}
     >
       {expanded && (
@@ -1130,29 +1224,20 @@ export function ArcSidebar({
         />
       )}
 
-      {/* Agent Mode cluster — mode switch (both modes), New agent + Search (agent) */}
+      {/* Agent Mode cluster — mode switch (both modes), New agent + Search (agent).
+          One group: 6 px between its controls, the same 8 px above and below. */}
       {FEATURE_AGENT_MODE && (
-        <div className="py-2 px-1.5 space-y-0.5 border-b border-border">
+        <div className="py-2 px-1.5 space-y-1.5 border-b border-border">
           {agentMode && (
-            <button
-              type="button"
-              onClick={() => {
+            <NewMissionButton
+              expanded={expanded}
+              projectId={activeProjectId}
+              onNewHere={() => {
                 // Default the draft pin to the active project (null ⇒ Home).
                 agentChat.startNewConversation(activeProjectId)
                 if (onGlobalRoute) navigate('/')
               }}
-              className={cn(
-                'flex items-center gap-2 w-full h-8 rounded-md transition-colors',
-                'bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25',
-                expanded ? 'px-2' : 'px-0 justify-center',
-                ROW_FOCUS,
-              )}
-              aria-label={tAgent('newAgent')}
-              title={!expanded ? tAgent('newAgent') : undefined}
-            >
-              <Plus className="w-4 h-4 flex-shrink-0" />
-              {expanded && <span className="text-xs whitespace-nowrap">{tAgent('newAgent')}</span>}
-            </button>
+            />
           )}
           {expanded ? (
             <div
@@ -1162,7 +1247,7 @@ export function ArcSidebar({
               data-testid="ui-mode-switch"
             >
               {([
-                { mode: 'agent', label: tAgent('modeSwitch.mission'), Icon: Bot },
+                { mode: 'agent', label: tAgent('modeSwitch.mission'), Icon: MessagesSquare },
                 { mode: 'kanban', label: tAgent('modeSwitch.board'), Icon: LayoutGrid },
               ] as const).map(({ mode, label, Icon }) => {
                 const checked = (requestedMode ?? uiMode) === mode
@@ -1200,7 +1285,7 @@ export function ArcSidebar({
               data-testid="ui-mode-switch"
             >
               {agentMode
-                ? <Bot className="w-4 h-4 flex-shrink-0 text-accent-primary" />
+                ? <MessagesSquare className="w-4 h-4 flex-shrink-0 text-accent-primary" />
                 : <LayoutGrid className="w-4 h-4 flex-shrink-0 text-accent-primary" />}
             </button>
           )}
@@ -1292,25 +1377,7 @@ export function ArcSidebar({
           <div className={cn(SECTION_LABEL, 'flex items-center justify-between')}>
             <span aria-hidden>{t('arcSidebar.sectionProjects')}</span>
             {agentMode && (
-              <div className="flex min-w-0 items-center gap-1">
-              <ArchiveScopeFilter value={archiveScope} onChange={agentChat.setArchiveScope} />
-              <button
-                type="button"
-                onClick={toggleActiveOnly}
-                aria-pressed={activeOnly}
-                aria-label={t('arcSidebar.activeFilter.label')}
-                title={t('arcSidebar.activeFilter.tooltip')}
-                className={cn(
-                  'flex h-5 w-5 items-center justify-center rounded transition-colors',
-                  activeOnly
-                    ? 'bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
-                  ROW_FOCUS,
-                )}
-              >
-                <ListFilter aria-hidden className="h-3.5 w-3.5" />
-              </button>
-              </div>
+              <MissionFilterMenu value={missionFilter} onChange={setMissionFilter} />
             )}
           </div>
         )}
@@ -1324,7 +1391,7 @@ export function ArcSidebar({
           <button type="button" className="px-2 py-1 text-xs text-destructive" onClick={() => void agentChat.refreshConversations()}>{t('missionArchive.loadFailed')}</button>
         )}
         {expanded && agentMode && !agentChat.conversationsLoading && !agentChat.conversationsError && filterLeavesNothing && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">{t(`missionArchive.empty.${archiveScope}`)}</p>
+          <p className="px-2 py-1 text-xs text-muted-foreground">{t(`missionFilter.empty.${missionFilter}`)}</p>
         )}
         {/* Home group (agent mode) — conversations with no pinned project */}
         {agentMode && visibleHome.length > 0 && (
@@ -1359,12 +1426,16 @@ export function ArcSidebar({
             )}
           </div>
         )}
-        {projects.map((project) => {
+        <DndContext sensors={dragSensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={handleProjectDragEnd} accessibility={SILENT_DRAG}>
+        <SortableContext items={projects.map((project) => project.id)} strategy={verticalListSortingStrategy}>
+        {projects.map((project, index) => {
           const convs = visibleGrouped.get(project.id) ?? []
           return (
+            <SortableProject key={project.id} id={project.id}>
             <ProjectItem
-              key={project.id}
               project={project}
+              onMoveUp={index > 0 ? () => moveProject(index, index - 1) : undefined}
+              onMoveDown={index < projects.length - 1 ? () => moveProject(index, index + 1) : undefined}
               isActive={project.id === activeProjectId && !onGlobalRoute}
               expanded={expanded}
               onSelect={() => handleSelectProject(project.id)}
@@ -1389,8 +1460,11 @@ export function ArcSidebar({
               onRetryAssemble={() => { void assembleProgress.retry(project.id) }}
               onOpenProjectSettings={agentMode ? () => openProjectSettings(undefined, undefined, project.id) : undefined}
             />
+            </SortableProject>
           )
         })}
+        </SortableContext>
+        </DndContext>
 
         {/* Add project */}
         <button
@@ -1404,34 +1478,6 @@ export function ArcSidebar({
           {expanded && <span className="text-xs whitespace-nowrap">{t('projects.addProject')}</span>}
         </button>
       </nav>
-
-      {/* App-level tools + settings */}
-      <div className="border-t border-border py-2 px-1.5 space-y-0.5">
-        {navItems.map(({ label, icon: Icon, action }) => (
-          <button
-            key={label}
-            type="button"
-            onClick={action}
-            className={rowClass(false)}
-            aria-label={label}
-            title={!expanded ? label : undefined}
-          >
-            <Icon className="w-4 h-4 flex-shrink-0" />
-            {expanded && <span className="text-xs truncate">{label}</span>}
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className={rowClass(false)}
-          aria-label={t('arcSidebar.settings')}
-          title={!expanded ? t('arcSidebar.settings') : undefined}
-        >
-          <Settings className="w-4 h-4 flex-shrink-0" />
-          {expanded && <span className="text-xs truncate">{t('arcSidebar.settings')}</span>}
-        </button>
-      </div>
-
     </div>
     </aside>
   )

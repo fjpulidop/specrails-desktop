@@ -52,7 +52,7 @@ Targets are single-line and capped at 512 characters.
 | Core workflow definitions | `LoopRunManager` runtime-event observer | Core `agent-event` tool-start lines; host-run environment commands (`npm ci`, …) become `exec` rows |
 | Mission Core sessions | `MissionSessionProjector` | `turn.tool` (role `mission`) and sub-agent tool output (role `subagent`), recorded after the projection commit, in the mission's pinned project |
 | Mission native sessions | `AgentChatManager` | Adapter tool-use previews (truncated input; paths are recovered when visible) |
-| Mission MCP calls | `recordMissionMcpAction` in `registerTieredTool` | Only first-party (capability-bearing) calls of a pinned project; external MCP clients leave no rows |
+| Mission MCP calls | `recordMissionMcpAction` in the v2 registry (`server/mcp/v2/core/registry.ts`) and in `registerTieredTool` (v1 aliases) | Only first-party (capability-bearing) calls of a pinned project; external MCP clients leave no rows |
 | In-turn policy denials | stream taps, `MissionSessionProjector`, `AgentChatManager`, denial spool | Source `policy-hook`, target `denied by policy (<rule>): <attempted target>`, recorded next to the attempt; see [agent policy and continuity](agent-policy-and-continuity.md#reporting-a-denial) |
 | Post-run diff | `recordProvenanceForJob` | One `write` row per provenance row (role `run`), hashed patch, same transaction, guarded against a pre-migration database |
 
@@ -84,7 +84,7 @@ an attachment with an `X-Agent-Actions-Rows` header. CSV columns are
 `id,ts,run_id,job_id,role,kind,target,hash,source`. Cells starting with `=`,
 `+`, `-`, `@` are prefixed with `'` so spreadsheets do not evaluate them.
 
-MCP: `specrails_jobs` action `audit` (read tier) with `jobId` (or `from`/`to`
+MCP (v1 catalog or hidden alias): `specrails_jobs` action `audit` (read tier) with `jobId` (or `from`/`to`
 for the project window) and `format` (`jsonl` default, or `csv`).
 
 The review packet shows **What the agent did**: counts by kind across the

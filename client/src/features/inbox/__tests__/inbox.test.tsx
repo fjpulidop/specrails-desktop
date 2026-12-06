@@ -152,7 +152,7 @@ describe('Inbox panel', () => {
     const dialog = await openPanel()
     const primaries = within(dialog).getAllByTestId('inbox-primary')
     for (const primary of primaries) {
-      expect(primary.className).toContain('border-input')
+      expect(primary.className).toContain('border-border')
       expect(primary.className).not.toMatch(/(^|\s)bg-primary(\s|$)/)
       expect(primary.className).toContain('focus-visible:bg-primary')
     }

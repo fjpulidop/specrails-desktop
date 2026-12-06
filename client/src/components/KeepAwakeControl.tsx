@@ -72,8 +72,8 @@ export function KeepAwakeIndicator({ keepAwake }: { keepAwake: KeepAwake }) {
   const { t } = useTranslation('nav')
   if (!keepAwake.supported || !keepAwake.awake) return null
   return <button type="button" data-testid="keep-awake-indicator" aria-label={t('keepAwake.turnOff')} title={keepAwake.failed ? t('keepAwake.failed') : t('keepAwake.activeHint')} disabled={keepAwake.busy}
-    onClick={() => void keepAwake.toggle()} className="flex h-6 items-center rounded px-1.5 text-accent-success hover:bg-muted focus-visible:outline focus-visible:outline-ring disabled:opacity-50">
-    <Coffee className="h-3.5 w-3.5" aria-hidden />
+    onClick={() => void keepAwake.toggle()} className="flex h-6 w-7 items-center justify-center rounded text-accent-success hover:bg-muted/50 focus-visible:outline focus-visible:outline-ring disabled:opacity-50">
+    <Coffee className="h-4 w-4" aria-hidden />
     {keepAwake.failed && <span role="status" className="sr-only">{t('keepAwake.failed')}</span>}
   </button>
 }

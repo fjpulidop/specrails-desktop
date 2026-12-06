@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { WRITE_FIELDS, optionsOf } from '../core/views'
 import { asRecord } from '../core/text'
-import { result, V2ToolError } from '../core/envelope'
+import { relay, result, V2ToolError } from '../core/envelope'
 import { formatRef, parseRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
 import { shortHash } from '../core/canonical'
@@ -56,6 +56,7 @@ function repositoryView(row: ProjectRow, repository: ProjectRepository): Row {
     kind: repository.kind,
     primary: repository.isPrimary,
     integrationBranch: repository.integrationBranch,
+    ...(repository.pushAfterLocalMerge ? { pushAfterLocalMerge: true } : {}),
     ...(repository.workspacePaths?.length ? { workspacePaths: repository.workspacePaths } : repository.workspacePath ? { workspacePaths: [repository.workspacePath] } : {}),
     ...(repository.available === false ? { available: false } : {}),
   }
@@ -138,7 +139,7 @@ function repositoryBody(args: Row): Row {
   const body: Row = {}
   if (str(args.path)) body.path = str(args.path)
   if (str(args.name)) body.name = str(args.name)
-  for (const key of ['integrationBranch', 'workspacePaths'] as const) {
+  for (const key of ['integrationBranch', 'pushAfterLocalMerge', 'workspacePaths'] as const) {
     const value = options[key] !== undefined ? options[key] : args[key]
     if (value !== undefined) body[key] = value
   }
@@ -203,8 +204,8 @@ export const projectsTool = defineTool({
         const query = (str(args.project) ?? str(optionsOf(args).query) ?? '').toLowerCase()
         const matching = query ? rows.filter((row) => [row.slug, row.name, row.path, row.id].some((value) => value.toLowerCase().includes(query))) : rows
         const defaultId = ctx.sessionState.activeProjectId
-        // Default first, then most recently seen.
-        const ordered = [...matching].sort((a, b) => Number(b.id === defaultId) - Number(a.id === defaultId) || (a.last_seen_at < b.last_seen_at ? 1 : a.last_seen_at > b.last_seen_at ? -1 : a.slug.localeCompare(b.slug)))
+        // Default first, then the person's own order (the app's sidebar).
+        const ordered = [...matching].sort((a, b) => Number(b.id === defaultId) - Number(a.id === defaultId))
         const page = pageOf(ordered, { cursor: args.cursor, limit: args.limit, key: `p:${query}`, defaultLimit: 25 })
         let loaded = new Set<string>()
         try { loaded = new Set((ctx.registry.listContexts?.() ?? []).map((context) => context.project.id)) } catch { /* unknown: every row reads as loaded:false */ }
@@ -260,6 +261,31 @@ export const projectsTool = defineTool({
         const row = ctx.v2.project({ project: args.project ?? args.projectId })
         ctx.sessionState.activeProjectId = row.id
         return result({ ...projectView(ctx, row), default: true, ...(lang ? { lang } : {}) }, { summary: ctx.v2.t('projects.summary.selected', { name: row.name }), refs: { project: projectRef(row) } })
+      },
+    },
+    reorder: {
+      tier: 'write',
+      doc: "Sidebar order. options.order: projects first to last (the rest follow); or project + options.position (1 = first).",
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const current = ctx.v2.projects()
+        let ids: string[]
+        if (Array.isArray(options.order)) {
+          ids = options.order.map((entry) => ctx.v2.project({ project: entry }).id)
+        } else {
+          const row = projectOf(ctx, args)
+          const position = Number(options.position)
+          if (!Number.isInteger(position) || position < 1) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.reorder_input'))
+          ids = current.map((project) => project.id).filter((id) => id !== row.id)
+          ids.splice(Math.min(position, ids.length + 1) - 1, 0, row.id)
+        }
+        if (!ids.length) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.reorder_input'))
+        const response = record(await apiCall(ctx, 'PUT', '/projects/order', { ids }))
+        const rows = (Array.isArray(response.projects) ? response.projects : []) as ProjectRow[]
+        const items = rows.map((row, index) => ({ ref: projectRef(row), name: row.name, position: index + 1 }))
+        return result({ items }, {
+          summary: ctx.v2.t('projects.summary.reordered', { order: rows.map((row) => row.name).join(', ') }),
+        })
       },
     },
     add: {
@@ -406,6 +432,12 @@ export const projectsTool = defineTool({
         return result({ project: projectRef(row), aborted: true }, { summary: ctx.v2.t('projects.summary.aborted', { name: row.name }), refs: { project: projectRef(row) } })
       },
     },
+    checkout: {
+      // Where people look first for "switch the project to branch X"; the same action as integrations(git_checkout).
+      tier: 'write', required: ['options.branch'],
+      doc: 'Switches the project\'s checkout to a local branch (options.branch; repository for one repository of several). Same as specrails_integrations(git_checkout).',
+      handler: async (ctx, args) => relay(await ctx.v2.dispatch({ tool: 'specrails_integrations', args: { ...args, action: 'git_checkout' } })),
+    },
     repositories: {
       tier: 'read',
       handler: (ctx, args) => {
@@ -432,7 +464,7 @@ export const projectsTool = defineTool({
     repository_update: {
       tier: 'write',
       required: ['repository'],
-      doc: 'path, name; options: integrationBranch (null clears), workspacePaths[].',
+      doc: 'path, name; options: integrationBranch (null clears), pushAfterLocalMerge (true: Integrate locally then pushes the integration branch to origin; never forced), workspacePaths[].',
       handler: async (ctx, args) => {
         const row = projectOf(ctx, args)
         const repository = repositoryOf(ctx, row, args)

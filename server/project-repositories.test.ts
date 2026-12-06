@@ -38,6 +38,18 @@ describe('project repository membership', () => {
     expect(updateProjectRepository(db, project.id, member.id, { workspacePath: null }).workspacePath).toBeUndefined()
   })
 
+  it('persists the push-after-local-merge choice per repository and keeps it across other edits', () => {
+    const primary = mkdir('primary'), secondary = mkdir('secondary')
+    git(primary, 'init', '-q', '-b', 'main')
+    const project = addProject(db, { id: 'push', slug: 'push', name: 'Push', path: primary, repositories: [{ path: secondary, name: 'Backend' }] })
+    expect(project.repositories.map((repo) => repo.pushAfterLocalMerge)).toEqual([false, false])
+    expect(updateProjectRepository(db, project.id, 'primary-push', { pushAfterLocalMerge: true }).pushAfterLocalMerge).toBe(true)
+    expect(updateProjectRepository(db, project.id, 'primary-push', { integrationBranch: 'staging' })).toMatchObject({ integrationBranch: 'staging', pushAfterLocalMerge: true })
+    expect(listProjectRepositories(db, project.id).map((repo) => repo.pushAfterLocalMerge)).toEqual([true, false])
+    expect(() => updateProjectRepository(db, project.id, 'primary-push', { pushAfterLocalMerge: 'yes' as unknown as boolean })).toThrow('pushAfterLocalMerge')
+    expect(updateProjectRepository(db, project.id, 'primary-push', { pushAfterLocalMerge: false }).pushAfterLocalMerge).toBe(false)
+  })
+
   it('registers explicit code workspaces at project creation and accepts a container with independent Git children', () => {
     const parent = mkdir('skills'), studio = mkdir('skills/skills-studio'), service = mkdir('skills/skills-service')
     const project = addProject(db, { id: 'new', slug: 'new', name: 'Skills', path: parent, workspacePaths: ['skills-studio', 'skills-service'] })

@@ -34,14 +34,16 @@ text still streaming or waiting in the queue is not available yet.
 
 ## Several missions side by side {#split-view}
 
-Right-click a mission in the sidebar (or press **Shift+F10** on it) and choose **Split view**, **Open to the right** or **Open below**. Split view puts it next to the mission you are in when there is room for both, otherwise below it.
+Right-click a mission in the sidebar (or press **Shift+F10** on it) and choose **Split view**, **Open to the right** or **Open below**. Split view puts it next to the mission you are in when there is room for both, otherwise below it. To open a **new** mission beside the one you are in, use the arrow next to **New mission** (or right-click it, or hold it): **Open to the right**, **Open below** or, in the desktop app, **Open in a new window**. You can also drag the **New mission** button onto a mission: the half where it will open lights up as you move, and it opens there when you let go (Esc cancels). Missions in the sidebar drag the same way: drop one beside a mission to open it there, or onto another pane to move it (the mission in the main pane stays put). To rename a mission, choose **Rename** in that same menu or double-click its name in the sidebar: the name turns into a field with all of it selected; **Enter** saves, **Esc** keeps the old name, and an empty name goes back to the automatic title.
 
 - **Resize** by dragging the line between two missions. It snaps to the middle; double-click it to share that space evenly. With the line focused, the arrow keys move it (Shift for bigger steps) and Home centres it.
 - **Split and arrange panes** (the split-square button in each mission's header): open another mission to the right or below, move the mission left, right, up or down, swap it with another one, maximize it, equalize all missions, or close it. Options that would leave a mission too small (under about 360 × 240 px) are disabled.
 - **Shortcuts:** **⌥⌘]** / **⌥⌘[** next or previous mission, **⌘⇧↵** maximize or restore, **⌥⌘=** equalize, **⌥⌘W** close the mission you are in (on Windows/Linux, Ctrl+Alt instead of ⌥⌘ and Ctrl+Shift+Enter).
-- **Small windows:** when the missions no longer fit, they stack: a row of tabs at the top picks the one shown, and the others keep running.
+- **Small windows:** when the missions no longer fit, they stack: a row of tabs at the top picks the one shown, and the others keep running. The open tab carries that mission's controls (split, close and the ⋮ menu) next to its name, and a double-click on a tab renames the mission; when the window widens again they go back to each mission's header.
 
 The layout and its sizes are remembered in this window across restarts; missions that were archived or deleted are left out. Closing a mission's pane never stops or deletes it.
+
+When the agent writes while you are away (the app in the background, or another mission open), a **New** line marks where it started; it stays there while you read and clears once you write in that mission.
 
 ## How full the context is {#context-ring}
 
@@ -104,7 +106,7 @@ Code blocks show their language and have their own **copy** button. If you scrol
 - **New conversation.** The **+** button starts a clean thread; the history lives app-wide, above any single project.
 - **Switch and archive missions.** The mission selector beside the project picker lists conversations newest-first, marks working agents and queued messages, and offers search above eight missions. Choose **Archive** to keep a finished mission and its history indefinitely; live missions must finish first. Archived missions open read-only. Choose **Restore** to resume messaging, or **Delete** and confirm to move an archived mission to **Recently deleted** for 30 days. **Undo** (or **⌘Z**) restores it to Archived.
 
-In the expanded Mission sidebar, the selector beside **Projects** offers **Active** (not archived, the default), **Archived** and **All**. It filters Favorites, Unassigned and every project together and remembers your choice after reload. The live-only toggle combines with it independently; neither resets the other. Archived rows are muted and marked in All.
+In the expanded Mission sidebar, the filter icon beside **Projects** opens three choices: **All** (every mission not archived, the default), **Active** (only missions working right now) and **Archived**. The choice applies to Favorites, Unassigned and every project together and is remembered after reload. While **Active** or **Archived** is on, the icon stays lit with a dot, so you always know the list is filtered.
 
 - **Find a mission from anywhere.** Press **⌘K** (or the sidebar **Search** button in Agent Mode) and type any fragment you remember — a word from the title *or* from what was said inside. Missions match instantly by title from memory, and a heartbeat later the matches by content arrive with the matching passage highlighted, plus the pinned project and when it was last active. In Agent Mode missions are the first group; on the board they sit right after Projects. Enter opens the mission.
 

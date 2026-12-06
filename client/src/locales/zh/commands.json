@@ -31,12 +31,10 @@
       "replayTour": "重新播放导览"
     },
     "sidebar": {
-      "collapseLeftKeepPinned": "收起左侧边栏（保持固定）",
-      "unpinLeft": "取消固定左侧边栏",
-      "pinLeftOpen": "固定并展开左侧边栏",
-      "collapseRightKeepPinned": "收起右侧边栏（保持固定）",
-      "unpinRight": "取消固定右侧边栏",
-      "pinRightOpen": "固定并展开右侧边栏"
+      "hideLeft": "隐藏左侧边栏",
+      "showLeft": "显示左侧边栏",
+      "hideRight": "隐藏右侧边栏",
+      "showRight": "显示右侧边栏"
     },
     "footer": {
       "navigate": "导航",
@@ -307,6 +305,10 @@
         "prePrompt": {
           "label": "Rail 预提示词",
           "keywords": "预提示词, pre-prompt, 指令, 提示词, rail"
+        },
+        "agentInstructionsProject": {
+          "label": "项目代理指令",
+          "keywords": "代理, 指令, 提示词, 规则, 项目, 任务, intent, 行为, agent, instructions"
         },
         "verificationCommands": {
           "label": "验证命令",

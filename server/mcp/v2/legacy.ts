@@ -43,7 +43,8 @@ export function registerLegacyTools(server: McpServer, ctx: McpToolContext, v1Sp
       continue
     }
     registerTieredTool(server, ctx, spec, {
-      alwaysLoad: false,
+      // specrails_mission, listed in-app, loads up front with the v2 tools.
+      alwaysLoad: options.inApp && V1_UNALIASED_TOOLS.has(spec.name),
       wrapCallback: (callback) => async (args, extra) => {
         const result = await callback(args, extra)
         const target = hint(typeof args?.action === 'string' ? args.action : null)

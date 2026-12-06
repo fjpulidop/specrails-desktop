@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DEV_CLIENT_PORT, DEV_SERVER_PORT, devDesktopConfig, devDesktopMode, devDesktopPorts, installedAppRunning, stagedResources } from './dev-desktop.mjs'
+import { CORE_RUNTIME_ENTRY, DEV_CLIENT_PORT, DEV_SERVER_PORT, devDesktopConfig, devDesktopCore, devPlaywrightEnv, devDesktopMode, devDesktopPorts, installedAppRunning, stagedResources } from './dev-desktop.mjs'
 import http from 'node:http'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -77,4 +77,29 @@ test('detects a Specrails server on the installed port, and nothing when it is c
     await new Promise(resolve => server.close(resolve))
   }
   assert.equal(await installedAppRunning(port), false)
+})
+
+test('--core points the dev app at a built local specrails-core checkout', () => {
+  const abs = p => path.resolve(p)
+  const existing = new Set([abs('/w/specrails-core'), path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY), abs('/x/core'), path.join(abs('/x/core'), CORE_RUNTIME_ENTRY)])
+  const exists = p => existing.has(p)
+  assert.deepEqual(devDesktopCore(['--isolated'], { root: abs('/w/specrails-desktop'), exists }), { runtimePath: null, args: ['--isolated'] })
+  // Default: the sibling checkout, also from a linked worktree of the main checkout.
+  assert.equal(devDesktopCore(['--core'], { root: abs('/w/specrails-desktop'), exists }).runtimePath, path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY))
+  assert.deepEqual(devDesktopCore(['--core', '--isolated'], { root: abs('/w/specrails-desktop/.worktrees/feat'), mainRoot: abs('/w/specrails-desktop'), exists }),
+    { runtimePath: path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY), coreDir: abs('/w/specrails-core'), args: ['--isolated'] })
+  // Explicit folder, relative to the current directory, in both spellings.
+  assert.equal(devDesktopCore(['--core', '../core'], { root: abs('/w/specrails-desktop'), cwd: abs('/x/here'), exists }).runtimePath, path.join(abs('/x/core'), CORE_RUNTIME_ENTRY))
+  assert.equal(devDesktopCore(['--core=/x/core'], { root: abs('/w/specrails-desktop'), exists }).runtimePath, path.join(abs('/x/core'), CORE_RUNTIME_ENTRY))
+  assert.throws(() => devDesktopCore(['--core', abs('/missing')], { root: abs('/w/specrails-desktop'), exists }), /no specrails-core checkout/)
+  existing.delete(path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY))
+  assert.throws(() => devDesktopCore(['--core'], { root: abs('/w/specrails-desktop'), exists }), /not built.*npm run build/)
+})
+
+test('the dev server gets this checkout\'s Playwright for the run browser tool', () => {
+  const root = '/w/specrails-desktop'
+  const installed = p => p === path.join(root, 'node_modules', 'playwright', 'package.json')
+  assert.deepEqual(devPlaywrightEnv(root, {}, installed), { SPECRAILS_PLAYWRIGHT_DIR: path.join(root, 'node_modules', 'playwright') })
+  assert.deepEqual(devPlaywrightEnv(root, { SPECRAILS_PLAYWRIGHT_DIR: '/custom' }, installed), {})
+  assert.deepEqual(devPlaywrightEnv(root, {}, () => false), {})
 })

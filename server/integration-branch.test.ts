@@ -230,9 +230,67 @@ describe('resolveWorktreeBaseRef', () => {
     expect(r).toEqual({ baseRef: 'develop', usedRemote: false, warning: 'origin/develop not found; using local ref' })
   })
 
+  // `git rev-list --count <range>` answers per range: local commits origin lacks, and the reverse.
+  const counting = (ahead: number, behind: number): GitRunner => ({
+    run: async (args) => {
+      if (args[0] !== 'rev-list') return { code: 0, stdout: '', stderr: '' }
+      const range = args[2]
+      return { code: 0, stdout: String(range.startsWith('refs/remotes/') ? ahead : behind), stderr: '' }
+    },
+  })
+
+  it('starts from the local branch when it holds integrations not pushed yet', async () => {
+    const r = await resolveWorktreeBaseRef(counting(2, 0), { repoDir: '/repo', integration: integration('project-setting', 'staging'), fetchOk: true })
+    expect(r).toEqual({ baseRef: 'staging', usedRemote: false, notice: 'starting from local staging: 2 integrated commit(s) not pushed to origin yet' })
+  })
+
+  it('keeps the local integrations when both sides moved, and warns to pull', async () => {
+    const r = await resolveWorktreeBaseRef(counting(1, 3), { repoDir: '/repo', integration: integration('project-setting', 'staging'), fetchOk: true })
+    expect(r.baseRef).toBe('staging')
+    expect(r.warning).toMatch(/lacks 3 of its; starting from the local branch, pull staging/)
+  })
+
+  it('starts from origin when the local branch is equal or only behind', async () => {
+    expect(await resolveWorktreeBaseRef(counting(0, 0), { repoDir: '/repo', integration: integration('project-setting', 'staging'), fetchOk: true })).toEqual({ baseRef: 'origin/staging', usedRemote: true })
+    expect(await resolveWorktreeBaseRef(counting(0, 4), { repoDir: '/repo', integration: integration('repo-default', 'main'), fetchOk: true })).toEqual({ baseRef: 'origin/main', usedRemote: true })
+  })
+
   it('head-fallback behaves like repo-default/project-setting (not like explicit)', async () => {
     const git: GitRunner = { run: async () => ({ code: 0, stdout: '', stderr: '' }) }
     const r = await resolveWorktreeBaseRef(git, { repoDir: '/repo', integration: integration('head-fallback'), fetchOk: true })
     expect(r).toEqual({ baseRef: 'origin/develop', usedRemote: true })
+  })
+})
+
+describe('resolveWorktreeBaseRef on a real repository', () => {
+  it('starts from local integrations, then from origin once they are pushed', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const fs = await import('node:fs')
+    const os = await import('node:os')
+    const path = await import('node:path')
+    const { defaultGitRunner } = await import('./worktree-manager')
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-base-'))
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim()
+    try {
+      const origin = path.join(root, 'origin.git')
+      git(root, 'init', '-q', '--bare', '-b', 'main', origin)
+      const repo = path.join(root, 'repo')
+      git(root, 'clone', '-q', origin, repo)
+      git(repo, 'commit', '-q', '--allow-empty', '-m', 'base')
+      git(repo, 'push', '-q', 'origin', 'HEAD:staging')
+      git(repo, 'branch', '-q', 'staging', 'origin/staging')
+      const staging: ResolvedIntegrationBranch = { branch: 'staging', source: 'project-setting' }
+      expect(await resolveWorktreeBaseRef(defaultGitRunner, { repoDir: repo, integration: staging, fetchOk: true })).toEqual({ baseRef: 'origin/staging', usedRemote: true })
+      // "Integrate locally": a commit on the local branch only.
+      git(repo, 'checkout', '-q', 'staging')
+      git(repo, 'commit', '-q', '--allow-empty', '-m', 'integrated')
+      const local = await resolveWorktreeBaseRef(defaultGitRunner, { repoDir: repo, integration: staging, fetchOk: true })
+      expect(local).toMatchObject({ baseRef: 'staging', usedRemote: false })
+      expect(local.notice).toMatch(/1 integrated commit/)
+      git(repo, 'push', '-q', 'origin', 'staging')
+      expect(await resolveWorktreeBaseRef(defaultGitRunner, { repoDir: repo, integration: staging, fetchOk: true })).toEqual({ baseRef: 'origin/staging', usedRemote: true })
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 })

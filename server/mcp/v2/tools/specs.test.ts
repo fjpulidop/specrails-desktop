@@ -209,6 +209,21 @@ describe('specrails_specs get', () => {
 })
 
 describe('specrails_specs create and update', () => {
+  it('reads a spec by its title (a named ref): one match is the spec, several a choice, none a hint to list', async () => {
+    await specs({ action: 'create', mode: 'verbatim', title: 'Add the discount badge', body: 'Badge' })
+    await specs({ action: 'create', mode: 'verbatim', title: 'Fix the login timeout', body: 'Timeout' })
+    await specs({ action: 'create', mode: 'verbatim', title: 'Fix the login copy', body: 'Copy' })
+    const byName = await specs({ action: 'get', ref: 'spec:shop-api/Add the discount badge' })
+    expect(byName.envelope.data.title).toBe('Add the discount badge')
+    const bare = await specs({ action: 'get', ref: 'add the DISCOUNT badge' })
+    expect(bare.envelope.data.title).toBe('Add the discount badge')
+    const several = await specs({ action: 'get', ref: 'Fix the login' })
+    expect(several.envelope.error.code).toBe('ambiguous')
+    expect(JSON.stringify(several.envelope.error)).toContain('Fix the login copy')
+    const none = await specs({ action: 'get', ref: 'Nothing like this' })
+    expect(none.envelope.error.code).toBe('not_found')
+  })
+
   it('creates verbatim, idea and draft specs without AI', async () => {
     const verbatim = await specs({ action: 'create', mode: 'verbatim', title: 'Raw', body: 'Exactly this' })
     expect(verbatim.envelope.ok).toBe(true)
@@ -221,6 +236,9 @@ describe('specrails_specs create and update', () => {
     expect(draft.envelope.data).toMatchObject({ title: 'Authored', priority: 'high', labels: ['api'] })
     const missing = await specs({ action: 'create', mode: 'verbatim' })
     expect(missing.envelope.error.code).toBe('invalid_input')
+    // An Explore conversation is saved through the window's Save as draft (it needs the person's first turn).
+    const explore = await specs({ action: 'create', mode: 'idea', title: 'From Explore', options: { conversationId: 'chat-without-turns' } })
+    expect(JSON.stringify(explore.envelope)).toContain('user-submitted turn')
   })
 
   it('create(request) asks to confirm the unknown cost, then waits for the spec agent', async () => {

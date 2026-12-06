@@ -43,5 +43,13 @@
   "choice.local_restore": "退避したローカル変更を戻します。",
   "choice.local_bring_back": "復元した変更をブランチに適用します。",
   "choice.local_discard_branch": "復元ブランチを削除します（元に戻せません）。",
-  "choice.approve": "リポジトリの方式で受け入れます（元に戻せません）。"
+  "choice.approve": "リポジトリの方式で受け入れます（元に戻せません）。",
+  "offer.resolve_conflicts": "ここで競合を解決して検証",
+  "effect.resolve_conflicts": "エージェントが配信のワークツリーで現在の {{base}} との競合を解決し、その後結果を検証します。",
+  "choice.resolve_conflicts": "その場で競合を解決し再検証します(AI 作業)。",
+  "error.recovery_running": "この配信の競合回復はすでに実行中です。get(fields:[\"recovery\"]) で追跡してください。",
+  "error.recovery_unavailable": "競合回復は今は開始できません(配信またはベースが変わったか、ワークツリーがクリーンではありません)。get(fields:[\"recovery\"]) を確認してください。",
+  "summary.recovery_started": "競合回復を開始しました。",
+  "hold.operation": "処理中: {{operation}}。終わるまであなたの対応は不要です。",
+  "summary.started": "{{title}} の {{decision}} を開始しました: 実行中です。再読み込みせず specrails_wait (data.follow) で追跡してください。"
 }

@@ -116,7 +116,8 @@
     "notGit": "上下文文件夹 · 无 Git",
     "retry": "重试",
     "copyBranch": "复制分支名",
-    "branchCopied": "已复制分支名"
+    "branchCopied": "已复制分支名",
+    "copyBranchOf": "复制 {{repository}} 的分支名"
   },
   "provider": {
     "label": "提供方",
@@ -253,7 +254,7 @@
   "search": "搜索",
   "home": "未分配的任务",
   "favoriteMissions": "收藏任务",
-  "untitled": "未命名",
+  "untitled": "未命名任务",
   "workspace": {
     "title": "工作区",
     "terminal": "终端",
@@ -424,11 +425,14 @@
     "noChangesExisting": "无需新的更改；现有 PR 保持不变。",
     "noChangesNote": "无需更改代码。请将 spec 标记为完成，或退回待办列表继续细化。",
     "deliveryNeedsAttention": "实现完成；交付需要处理",
+    "localIntegrationBlockedNote": "请检查阻止集成的原因,解决后再重试。",
     "deliveryBlockedNote": "实现已成功，但交付受阻。丢弃本地结果前，请查看阶段详情和运行日志。",
     "partialDeliveryBlockedNote": "部分实现已成功，但目前还没有可安全交付的内容。在选择下一步操作前，请查看各单元的结果和运行日志。",
     "retryPushNote": "实现已成功，更改安全保存在本地。请仅重试推送。",
     "cleanupIncomplete_one": "清理未完成（{{count}} 条警告）",
     "cleanupIncomplete_other": "清理未完成（{{count}} 条警告）",
+    "integrationNotices_one": "已集成（{{count}} 条提示）",
+    "integrationNotices_other": "已集成（{{count}} 条提示）",
     "confirm": {
       "recoverAndRetryTitle": "提交并推送已保留的结果？",
       "recoverAndRetryBody": "Specrails 只会使用 {{branch}} 对应的隔离 worktree 或已记录且可快进的分支。必要时，它会提交可交付文件；仅当 PR 仍以预期的源分支和目标分支保持打开状态时，才会推送这个精确提交。不会触碰项目主目录及其中尚未提交的更改。",
@@ -479,11 +483,14 @@
         "discarded": "已丢弃"
       }
     },
+    "retryLocalIntegration": "重试本地集成",
     "mergeLocal": "本地集成",
     "mergeLocalTooltip": "将交付的分支合并到本地检出的 {{base}}（无需 GitHub）",
     "mergeLocalBlockedDirty": "无法集成：{{base}} 上的本地更改与交付内容重叠。请先提交或暂存这些更改，然后重试。",
     "mergeLocalBlockedBranch": "无法集成：当前检出在 {{current}}，而不是 {{base}}。请切换到 {{base}} 后重试。",
     "mergedLocally": "已在本地集成到 {{base}}",
+    "mergedLocallyPushed": "已在本地集成到 {{base}} 并推送到 origin",
+    "pushAfterMergeFailed": "已在本地集成到 {{base}}，但推送到 origin 失败",
     "discardStackedNote": "此里程碑的后续轨道基于此交付构建。丢弃它会暂停里程碑链；后续轨道保留其工作。",
     "resumeFromStep": "从 {{step}} 继续",
     "resumeFromStepHint": "被中断的 {{step}} 步骤将从头重新运行；磁盘上已有的工作会保留。",
@@ -552,6 +559,15 @@
     "launchOrderForce": "仍然发布"
   },
   "specDraft": {
+    "create": "创建",
+    "creating": "正在创建…",
+    "created": "已创建规格 #{{id}}",
+    "intentIncomplete": "Intent 尚未完成。请先回答 Intent，再创建规格。",
+    "createError": "无法创建规格。请重试。",
+    "followup": "将规格 #{{id}} 分配到轨道？",
+    "assign": "分配",
+    "discard": "丢弃",
+    "followupError": "无法保存你的选择。请重试。",
     "heading": "规格草稿",
     "drafting": "正在更新草稿…",
     "acceptanceCriteria": "验收标准",
@@ -969,7 +985,10 @@
     "noRoom": "空间不足，无法使用此布局",
     "stacks": "堆叠",
     "resize": "调整 {{first}} 和 {{second}} 的大小",
-    "panes": "已打开的任务"
+    "panes": "已打开的任务",
+    "openLeft": "在左侧打开",
+    "openAbove": "在上方打开",
+    "tabRenameHint": "双击以重命名"
   },
   "runtimeSelector": {
     "label": "模型和推理强度",
@@ -1342,6 +1361,7 @@
     },
     "panel": {
       "branch": "分支",
+      "branchPending": "待定",
       "changes": "更改",
       "cost": "目前成本",
       "actions": "更多 Intent 操作"
@@ -2164,5 +2184,16 @@
     },
     "newProject": "想要一个全新的项目？尽管说：我会创建它并替你添加到 Specrails。",
     "prompt": "在下方写下你的想法"
+  },
+  "newMission": {
+    "options": "新建任务选项",
+    "inWindow": "在新窗口中打开",
+    "hint": "点击在此新建任务。长按、右键或使用箭头查看更多；拖到任务上可在其旁边打开。",
+    "dragHint": "提示：把按钮拖到任务上即可放置新任务。",
+    "failed": "无法开始新任务"
+  },
+  "newSinceAway": {
+    "short": "新消息",
+    "label": "你离开后的新消息"
   }
 }

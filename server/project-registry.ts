@@ -709,6 +709,17 @@ export class ProjectRegistry {
         delete input.path
       }
     }
+    // The settings form always sends its workspace fields. Unchanged ones are not
+    // a workspace change: drop them so renaming, a branch or a push choice is not
+    // refused while the repository has runs or pending deliveries.
+    if (input.workspacePath !== undefined || input.workspacePaths !== undefined) {
+      const project = getProject(this._desktopDb, projectId)
+      if (project && sameWorkspaces(resolveProjectRepository(project, repositoryId), input)) {
+        input = { ...input }
+        delete input.workspacePath
+        delete input.workspacePaths
+      }
+    }
     if (input.workspacePath !== undefined || input.workspacePaths !== undefined) {
       const context = this._contexts.get(projectId)
       if (!context) throw new RepositoryValidationError('Load this project before changing its workspace', 'project_unavailable', 503)
@@ -1059,4 +1070,15 @@ export class ProjectRegistry {
       } catch { /* a concurrently removed project is best-effort */ }
     }
   }
+}
+
+/** Whether a repository edit's workspace fields resolve to the workspaces it already has. */
+function sameWorkspaces(current: ProjectRepository, input: Partial<ProjectRepositoryInput>): boolean {
+  const resolve = (entry: string): string => {
+    const absolute = path.resolve(current.path, entry)
+    try { return fs.realpathSync(absolute) } catch { return absolute }
+  }
+  const stored = (current.workspacePaths ?? (current.workspacePath ? [current.workspacePath] : [])).map(resolve)
+  const requested = [...(input.workspacePaths ?? []), ...(input.workspacePath ? [input.workspacePath] : [])].map(resolve)
+  return stored.length === requested.length && stored.every((entry, index) => entry === requested[index])
 }

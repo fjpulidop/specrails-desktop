@@ -4,12 +4,14 @@
 //
 //   npm run dev:desktop                 your projects: the installed app's ~/.specrails
 //   npm run dev:desktop -- --isolated   an empty environment in ~/.specrails-dev
+//   npm run dev:desktop -- --core [dir] runs a local specrails-core checkout
+//                                       (default: the sibling ../specrails-core)
 //
 // The shared mode refuses to start while the installed app is running: one
 // server per data home (server/data-home-lock.ts enforces it as well).
 // SPECRAILS_REGISTRY_HOME chooses another data home; the ports can be moved
 // with SPECRAILS_DEV_SERVER_PORT and SPECRAILS_DEV_CLIENT_PORT.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -46,6 +48,65 @@ export function devDesktopMode(argv, env = process.env, home = os.homedir()) {
   const explicit = env.SPECRAILS_REGISTRY_HOME?.trim()
   const dataHome = explicit || (isolated ? path.join(home, '.specrails-dev') : home)
   return { isolated, shared: path.resolve(dataHome) === path.resolve(home), dataHome, args }
+}
+
+/** The built Core runtime module inside a specrails-core checkout. */
+export const CORE_RUNTIME_ENTRY = path.join('dist', 'agent-runtime', 'index.js')
+
+/**
+ * `--core [dir]` / `--core=<dir>`: run a local specrails-core checkout instead
+ * of the installed or bundled Core, through SPECRAILS_CORE_RUNTIME_PATH. Without
+ * a directory it looks for a sibling `specrails-core` next to this checkout, or
+ * next to the main checkout when this is a linked worktree (`.worktrees/<name>`).
+ * Relative directories resolve from `cwd`. Returns the remaining args.
+ */
+export function devDesktopCore(argv, { root, cwd = process.cwd(), mainRoot = root, exists = fs.existsSync } = {}) {
+  const args = []
+  let requested = false
+  let dir = null
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--core') {
+      requested = true
+      const next = argv[i + 1]
+      if (next !== undefined && !next.startsWith('-')) { dir = next; i++ }
+    } else if (arg.startsWith('--core=')) {
+      requested = true
+      dir = arg.slice('--core='.length) || null
+    } else {
+      args.push(arg)
+    }
+  }
+  if (!requested) return { runtimePath: null, args }
+  const candidates = dir
+    ? [path.resolve(cwd, dir)]
+    : [...new Set([path.resolve(root, '..', 'specrails-core'), path.resolve(mainRoot, '..', 'specrails-core')])]
+  const coreDir = candidates.find(candidate => exists(candidate))
+  if (!coreDir) throw new Error(`--core: no specrails-core checkout at ${candidates.join(' or ')}; pass its folder: --core <path>`)
+  const runtimePath = path.join(coreDir, CORE_RUNTIME_ENTRY)
+  if (!exists(runtimePath)) throw new Error(`--core: ${coreDir} is not built (${CORE_RUNTIME_ENTRY} missing); run \`npm run build\` there first`)
+  return { runtimePath, coreDir, args }
+}
+
+/**
+ * The run browser tool (`$SPECRAILS_BROWSE`) needs Playwright. The installed app
+ * ships it next to its server; the development server runs from src-tauri/target,
+ * so point it at this checkout's own copy. An explicit SPECRAILS_PLAYWRIGHT_DIR wins.
+ */
+export function devPlaywrightEnv(root, env = process.env, exists = fs.existsSync) {
+  if (env.SPECRAILS_PLAYWRIGHT_DIR) return {}
+  const dir = path.join(root, 'node_modules', 'playwright')
+  return exists(path.join(dir, 'package.json')) ? { SPECRAILS_PLAYWRIGHT_DIR: dir } : {}
+}
+
+/** The main checkout of a linked worktree (itself otherwise). */
+function mainCheckout(root) {
+  try {
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    return path.basename(common) === '.git' ? path.dirname(common) : root
+  } catch {
+    return root
+  }
 }
 
 /** Whether a Specrails server answers on the installed app's port. */
@@ -107,7 +168,8 @@ function stagedFolderExists(srcTauri, base) {
 async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const ports = devDesktopPorts()
-  const mode = devDesktopMode(process.argv.slice(2))
+  const core = devDesktopCore(process.argv.slice(2), { root, mainRoot: mainCheckout(root) })
+  const mode = devDesktopMode(core.args)
   if (mode.shared && await installedAppRunning()) {
     throw new Error('The installed Specrails is running and uses the same projects and data. Quit it first (tray icon > Exit), or start an empty environment with `npm run dev:desktop -- --isolated`.')
   }
@@ -119,12 +181,13 @@ async function main() {
   const tauri = path.join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js')
   const data = mode.shared ? 'your projects (shared with the installed app)' : `isolated data in ${mode.dataHome}`
   console.log(`[dev-desktop] ${overlay.productName}: server ${ports.server}, client ${ports.client}, ${data}`)
+  if (core.runtimePath) console.log(`[dev-desktop] Core from ${core.coreDir} (rebuild it and restart to pick up changes)`)
   const child = spawn(process.execPath, [tauri, 'dev', '--config', JSON.stringify(overlay), ...mode.args], {
     cwd: root,
     stdio: 'inherit',
     // Vite (beforeDevCommand) and the sidecar read these ports; the debug host
     // profile passes SPECRAILS_REGISTRY_HOME on to the sidecar.
-    env: { ...process.env, SPECRAILS_DEV_SERVER_PORT: String(ports.server), SPECRAILS_DEV_CLIENT_PORT: String(ports.client), SPECRAILS_REGISTRY_HOME: mode.dataHome },
+    env: { ...process.env, SPECRAILS_DEV_SERVER_PORT: String(ports.server), SPECRAILS_DEV_CLIENT_PORT: String(ports.client), SPECRAILS_REGISTRY_HOME: mode.dataHome, ...(core.runtimePath ? { SPECRAILS_CORE_RUNTIME_PATH: core.runtimePath } : {}), ...devPlaywrightEnv(root) },
   })
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))
   child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)))

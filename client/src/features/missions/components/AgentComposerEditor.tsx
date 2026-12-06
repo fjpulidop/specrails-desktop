@@ -398,7 +398,9 @@ export const AgentComposerEditor = forwardRef<AgentComposerEditorHandle, AgentCo
       if (event.cancelable) restoreHistory(event.inputType === 'historyUndo' ? -1 : 1)
     }
     root.addEventListener('beforeinput', beforeInput)
-    if (props.autoFocus) root.focus()
+    // A field that is being edited (a mission's name in the sidebar) keeps the
+    // focus: the composer mounting for the mission it opened does not take it.
+    if (props.autoFocus && !root.ownerDocument.activeElement?.closest('[data-holds-focus]')) root.focus()
     return () => {
       root.ownerDocument.removeEventListener('selectionchange', reportSelection)
       root.removeEventListener('beforeinput', beforeInput)

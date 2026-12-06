@@ -8,6 +8,7 @@ import { addUsage, CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, type TurnH
 const at = '2026-10-07T10:00:00.000Z'
 const tick = async () => { for (let index = 0; index < 6; index++) await new Promise((resolve) => setImmediate(resolve)) }
 const usage = { inputTokens: 100, outputTokens: 20, cacheReadTokens: 5, cacheWriteTokens: null, totalTokens: null, costUsd: 0.012, costEstimated: false, model: 'haiku' }
+type SessionEventBody<Event = SessionEvent> = Event extends SessionEvent ? Omit<Event, 'at'> : never
 
 /** Minimal Core host: one session, scripted turn behaviour, real seq/journal semantics. */
 class FakeCore implements SessionHostClient {
@@ -16,7 +17,7 @@ class FakeCore implements SessionHostClient {
   requests: Array<{ method: string; params: Record<string, unknown> }> = []
   journal: SessionEventEnvelope[] = []
   /** What the provider does with an accepted input. */
-  onInput: (inputId: string, delivery: string) => Array<Omit<SessionEvent, 'at'>> = (inputId) => [
+  onInput: (inputId: string, delivery: string) => SessionEventBody[] = (inputId) => [
     { type: 'input.state', inputId, state: 'started' },
     { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] },
     { type: 'session.provider-ref', providerSessionRef: 'prov-1' },
@@ -58,7 +59,7 @@ class FakeCore implements SessionHostClient {
     }
   }
 
-  push(bodies: Array<Omit<SessionEvent, 'at'>>) {
+  push(bodies: SessionEventBody[]) {
     let dropped = false
     for (const body of bodies) {
       const envelope = { sessionId: 'conv-1', seq: this.journal.length + 1, event: { ...body, at } as SessionEvent }
@@ -73,6 +74,22 @@ class FakeCore implements SessionHostClient {
   onLagged(listener: (sessionId: string, deliveredSeq: number) => void) { this.lags.add(listener); return () => { this.lags.delete(listener) } }
   onClose(listener: (reason: string) => void) { if (this.closed) { listener('closed'); return () => {} } this.closes.add(listener); return () => { this.closes.delete(listener) } }
   async close() { this.closed = true; for (const listener of this.closes) listener('closed') }
+}
+
+/** Core defers updates while a background agent holds the existing prompt. */
+class BusyCore extends FakeCore {
+  override async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    if (method === 'session.open' && params.resume) {
+      const resumed = await super.request<{ snapshot: { lastSeq: number } }>(method, params)
+      return { ...resumed, snapshot: { ...resumed.snapshot, phase: 'background', systemPrompt: '' } } as T
+    }
+    if (method === 'session.update') {
+      this.requests.push({ method, params })
+      this.push([{ type: 'session.updated', changes: { systemPrompt: params.systemPrompt }, outcome: 'deferred' }])
+      return { outcome: 'deferred' } as T
+    }
+    return super.request<T>(method, params)
+  }
 }
 
 function hooks(overrides: Partial<LiveSessionHooks> = {}) {
@@ -142,6 +159,54 @@ describe('CoreSessionTurnRunner', () => {
     const h = hooks()
     await createCoreSessionRunner(context(core))(h.value)
     expect(h.events.filter((event) => event.kind === 'image')).toEqual([{ kind: 'image', imageId: 'img-1', path: '/g/earth.png', mimeType: 'image/png' }])
+  })
+
+  it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] waits for a deferred prompt update before submitting the next turn', async () => {
+    const core = new BusyCore()
+    core.exists = true
+    const pending = createCoreSessionRunner(context(core))(hooks().value)
+    await tick()
+    expect(core.requests.map(({ method }) => method)).toContain('session.update')
+    expect(core.requests.map(({ method }) => method)).not.toContain('session.send')
+    core.push([{ type: 'session.updated', changes: { systemPrompt: 'OPERATOR' }, outcome: 'applied' }])
+    expect((await pending).code).toBe(0)
+    expect(core.requests.map(({ method }) => method)).toContain('session.send')
+  })
+
+  it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] can stop waiting for a deferred prompt without sending the turn', async () => {
+    const core = new BusyCore()
+    core.exists = true
+    const handles: Array<TurnHandle | null> = []
+    const pending = createCoreSessionRunner(context(core, { onHandle: (handle) => handles.push(handle) }))(hooks().value)
+    await tick()
+    await handles[0]!.interrupt()
+    expect((await pending).code).toBeNull()
+    expect(handles.at(-1)).toBeNull()
+    expect(core.requests.map(({ method }) => method)).not.toContain('session.send')
+  })
+
+  it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] waits for a deferred clear over a pending prompt', async () => {
+    const core = new BusyCore()
+    core.exists = true
+    await core.request('session.update', { sessionId: 'conv-1', systemPrompt: 'Pending instructions' })
+    const h = hooks()
+    h.value.buildOpts = { ...h.value.buildOpts!, systemPrompt: '' }
+    const pending = createCoreSessionRunner(context(core))(h.value)
+    const sent = () => core.requests.some(({ method }) => method === 'session.send')
+    await tick()
+    expect(core.requests.filter(({ method }) => method === 'session.update').at(-1)?.params).toMatchObject({ systemPrompt: '' })
+    expect(sent()).toBe(false)
+
+    core.push([{ type: 'session.updated', changes: { systemPrompt: 'Pending instructions' }, outcome: 'applied' }])
+    await tick()
+    expect(sent()).toBe(false)
+    core.push([{ type: 'session.phase', phase: 'idle' }])
+    await tick()
+    expect(sent()).toBe(false)
+
+    core.push([{ type: 'session.updated', changes: { systemPrompt: '' }, outcome: 'applied' }])
+    expect((await pending).code).toBe(0)
+    expect(sent()).toBe(true)
   })
 
   it('resumes an existing session and realigns its configuration without a legacy reference', async () => {

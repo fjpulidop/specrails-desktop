@@ -177,5 +177,9 @@
   "summary.created_opening": "{{mission}} mit der Einladung des Agenten erstellt (data.ask): Zeige sie der Person unverändert und sende ihre Antwort mit send.",
   "reply.prepare_workspace": "Bevor wir erkunden: Richte das Projekt für diesen Intent ein und schlage seinen Arbeitsbereich vor (das Projekt und seine Repositorys).",
   "next.prepare_workspace": "Die Mission schlägt ihren Arbeitsbereich vor; die Freigabe dieser Karte bindet sie an das Projekt.",
-  "preview.verify_in_ci": "Verifikation der CI überlassen: Eine Prüfung, die hier nicht laufen kann, stoppt den Lauf nicht mehr; die Lieferung vermerkt, dass sie lokal nicht verifiziert wurde."
+  "preview.verify_in_ci": "Verifikation der CI überlassen: Eine Prüfung, die hier nicht laufen kann, stoppt den Lauf nicht mehr; die Lieferung vermerkt, dass sie lokal nicht verifiziert wurde.",
+  "preview.card_spec_draft": "Erstellt die Spec „{{title}}“ aus dem Entwurf des Agenten in {{mission}} (der Contract Layer verfeinert sie).",
+  "preview.card_launch_edits": "Mit Änderungen: {{edits}}.",
+  "summary.spec_created": "{{spec}} aus dem Entwurf in {{mission}} erstellt. Weiter: zuweisen (öffnet die Startkarte) oder verwerfen.",
+  "summary.spec_assigned": "Zugewiesen. Startkarte {{card}}: launch (Änderungen in options) oder dismiss entscheiden."
 }

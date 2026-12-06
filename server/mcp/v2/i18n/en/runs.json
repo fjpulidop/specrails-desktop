@@ -46,5 +46,6 @@
   "choice.stop": "Stops the run; finished steps stay.",
   "choice.settle": "Turns the finished run into a delivery.",
   "choice.dismiss": "Hides it from what waits; nothing else changes.",
-  "choice.continue_on": "The run continues on {{provider}} (AI work)."
+  "choice.continue_on": "The run continues on {{provider}} (AI work).",
+  "summary.audit": "{{count}} agent action(s) recorded for {{scope}}."
 }

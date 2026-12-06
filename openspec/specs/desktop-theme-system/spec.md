@@ -5,7 +5,7 @@ TBD - created by archiving change add-hub-theme-system (capability renamed to de
 ## Requirements
 ### Requirement: App-wide theme catalog
 
-The app SHALL ship with exactly six built-in themes selectable by the user: `dracula` (default at first install), `aurora-light`, `obsidian-dark`, `code-rain`, `specrails` (the current default), and `galaxy`. Each theme MUST define a complete palette covering background, foreground, surfaces, semantic accents (primary, secondary, info, success, warning, danger, highlight), borders, and muted variants. Theme identifiers MUST be kebab-case strings drawn from a closed allow-list enforced on both client and server. Legacy identifiers MAY be translated only by read-side migration paths and MUST NOT be accepted by new write requests.
+The app SHALL ship with exactly seven built-in themes selectable by the user: `graphite` (the default: a fresh install starts on it, and an unknown or missing stored value falls back to it), `dracula`, `aurora-light`, `obsidian-dark`, `code-rain`, `specrails`, and `galaxy`. Existing installs keep the theme they have stored. Each theme MUST define a complete palette covering background, foreground, surfaces, semantic accents (primary, secondary, info, success, warning, danger, highlight), borders, and muted variants. Theme identifiers MUST be kebab-case strings drawn from a closed allow-list enforced on both client and server. Legacy identifiers MAY be translated only by read-side migration paths and MUST NOT be accepted by new write requests.
 
 #### Scenario: Default theme is Dracula on a fresh install
 - **WHEN** the app is launched for the first time and no `ui_theme` row exists in `desktop_settings`

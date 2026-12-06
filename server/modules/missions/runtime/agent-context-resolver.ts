@@ -225,9 +225,9 @@ function formatTicket(
   const { project, ticket, ambiguous, unavailable } = resolveProjectForTicket(ref, ticketId, deps)
   if (!ticket) {
     lines.push(ambiguous
-      ? `resolution: spec #${ticketId} is ambiguous across projects; request or select its projectId`
+      ? `resolution: spec #${ticketId} is ambiguous across projects; pass its project explicitly`
       : unavailable
-        ? `resolution: spec #${ticketId} could not be resolved because a project store is unavailable; select an explicit projectId`
+        ? `resolution: spec #${ticketId} could not be resolved because a project store is unavailable; pass an explicit project`
         : `resolution: spec #${ticketId} not found in the requested project`)
     if (project) lines.push(`project.path: ${project.path}`)
     return lines.join('\n')
@@ -358,9 +358,9 @@ function formatRail(ref: AgentContextReference, index: number): string {
   const lines = formatBase(ref, index)
   const railIndex = Number(ref.id)
   if (Number.isInteger(railIndex) && railIndex >= 0) {
-    lines.push(`railIndex: ${railIndex} (0-based API identity; say "Rail ${railIndex + 1}" to the user)`)
+    lines.push(`rail: ${railIndex} (0-based index, the API's rail argument; say "Rail ${railIndex + 1}" to the user)`)
   }
-  lines.push('resolution: rail slot snapshot as fetched by the composer; call specrails_rails(list) for the authoritative live state before launching')
+  lines.push('resolution: rail slot snapshot as fetched by the composer; call specrails_rails(list) for the authoritative live state before launching (specrails_runs(launch, target:{rail}))')
   return lines.join('\n')
 }
 
@@ -383,8 +383,8 @@ function formatRepositoryReference(ref: AgentContextReference, index: number, de
   if (ref.kind === 'file') {
     const filePath = typeof ref.metadata?.path === 'string' ? ref.metadata.path : ref.id
     if (!resolveSafePath(repository.path, filePath) || isDeniedRelPath(filePath)) return [...lines, 'resolution: file path is unavailable or outside the allowed source scope'].join('\n')
-    lines.push(`file.path: ${safe(filePath, 600)}`, 'resolution: scoped file reference; use specrails_code(read_file) with this projectId, repositoryId and path for current content')
-  } else lines.push('resolution: scoped repository reference; use specrails_git with this projectId and repositoryId for current Git evidence')
+    lines.push(`file.path: ${safe(filePath, 600)}`, 'resolution: scoped file reference; use specrails_integrations(code_read) with this project, repository and path for current content')
+  } else lines.push('resolution: scoped repository reference; use specrails_integrations(git_status | git_log | git_diff) with this project and repository for current Git evidence')
   return lines.join('\n')
 }
 
@@ -446,7 +446,7 @@ export function buildAgentProjectContextBlock(deps: AgentContextResolverDeps): s
       scope: { projectId: deps.fallbackProjectId },
     }, 1, deps))
   } else {
-    lines.push('No project is pinned. For a uniquely named project in the request, pass its explicit projectId on each project tool; ask only if the intended target is ambiguous. Changing the default target requires pinning the project in the app.')
+    lines.push('No project is pinned. For a uniquely named project in the request, pass it explicitly as `project` on each project tool; ask only if the intended target is ambiguous. Changing the default target requires pinning the project in the app.')
     try {
       const projects = listProjects(deps.desktopDb)
       lines.push(`registered.projects.total: ${projects.length}`)

@@ -73,8 +73,11 @@ export function setProjectProvidersMirror(fn: (() => string[] | null) | null): v
 
 const PRIMARY_PREFERENCE: readonly CliProvider[] = ['claude', 'codex', 'gemini', 'kimi']
 
-function mapProjectRow(db: DbInstance, raw: ProjectRowRaw | undefined): ProjectRow | undefined {
-  if (!raw) return undefined
+function mapProjectRow(db: DbInstance, row: ProjectRowRaw | undefined): ProjectRow | undefined {
+  if (!row) return undefined
+  // The position only orders the list (listProjects); it is not part of a project.
+  const raw = { ...row } as ProjectRowRaw & { sort_order?: unknown }
+  delete raw.sort_order
   const repositories = listProjectRepositories(db, raw.id)
   const membership = { repositories, primaryRepositoryId: repositories.find((repository) => repository.isPrimary)?.id }
   const provider = (raw.provider ?? 'claude') as CliProvider
@@ -305,12 +308,13 @@ function applyDesktopMigrations(db: DbInstance): void {
         'terminal.quickScript', value,
       )
     },
-    // Migration 8: seed default ui_theme for the app-wide theme system.
+    // Migration 8: seed default ui_theme for the app-wide theme system (fresh
+    // installs start on graphite; existing installs keep what they had).
     // Allow-list enforced at the route layer (server/desktop-router-settings.ts) and the
     // client (client/src/features/settings/lib/themes.ts).
     () => {
       db.prepare('INSERT OR IGNORE INTO hub_settings (key, value) VALUES (?, ?)').run(
-        'ui_theme', 'specrails',
+        'ui_theme', 'graphite',
       )
     },
     // Migration 9: seed code-explorer app settings — summary language + monthly
@@ -885,6 +889,22 @@ function applyDesktopMigrations(db: DbInstance): void {
         CREATE INDEX IF NOT EXISTS idx_projects_path ON projects(path);
       `)
     },
+    // 44: "Integrate locally" can push the repository's integration branch to origin
+    // right after it advances (off by default; a failed push keeps the local merge).
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(project_repositories)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('push_after_local_merge')) db.exec('ALTER TABLE project_repositories ADD COLUMN push_after_local_merge INTEGER NOT NULL DEFAULT 0')
+    },
+    // 45: the person orders their projects (drag in the sidebar, or the MCP). Existing projects
+    // keep the order they had (when they were added).
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(projects)').all() as { name: string }[]).map(column => column.name)
+      if (columns.includes('sort_order')) return
+      db.exec('ALTER TABLE projects ADD COLUMN sort_order INTEGER')
+      const ids = db.prepare('SELECT id FROM projects ORDER BY added_at ASC, rowid ASC').all() as { id: string }[]
+      const update = db.prepare('UPDATE projects SET sort_order = ? WHERE id = ?')
+      ids.forEach(({ id }, index) => update.run(index, id))
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -936,8 +956,26 @@ export function initDesktopDb(dbPath: string = getDesktopDbPath()): DbInstance {
 
 export function listProjects(db: DbInstance): ProjectRow[] {
   return (db.prepare(
-    'SELECT * FROM projects ORDER BY added_at ASC'
+    'SELECT * FROM projects ORDER BY sort_order IS NULL, sort_order ASC, added_at ASC, rowid ASC'
   ).all() as ProjectRowRaw[]).map((r) => mapProjectRow(db, r)!)
+}
+
+/**
+ * Puts the projects in the order of `ids` (the person's order). Ids it does not
+ * name keep their relative order after them; unknown ids are an error, so a
+ * stale list never reorders the wrong projects.
+ */
+export function setProjectOrder(db: DbInstance, ids: readonly string[]): ProjectRow[] {
+  const current = listProjects(db).map((project) => project.id)
+  const known = new Set(current)
+  const unknown = ids.filter((id) => !known.has(id))
+  if (unknown.length) throw new Error(`Unknown project: ${unknown.join(', ')}`)
+  if (new Set(ids).size !== ids.length) throw new Error('A project appears twice in the order')
+  const named = new Set(ids)
+  const order = [...ids, ...current.filter((id) => !named.has(id))]
+  const update = db.prepare('UPDATE projects SET sort_order = ? WHERE id = ?')
+  db.transaction(() => { order.forEach((id, index) => update.run(index, id)) })()
+  return listProjects(db)
 }
 
 export function getProject(db: DbInstance, id: string): ProjectRow | undefined {
@@ -981,8 +1019,8 @@ export function addProject(
   assertDistinctRepositories(roots)
   db.transaction(() => {
     db.prepare(`
-      INSERT INTO projects (id, slug, name, path, db_path, provider, providers)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO projects (id, slug, name, path, db_path, provider, providers, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM projects))
     `).run(project.id, project.slug, project.name, project.path, dbPath, provider, JSON.stringify(providers))
     const insert = db.prepare(`INSERT INTO project_repositories (id, project_id, name, path, canonical_key, git_identity, is_primary, kind, integration_branch, workspace_path, workspace_paths) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     roots.forEach((root, index) => insert.run(index === 0 ? `primary-${project.id}` : randomUUID(), project.id, root.name ?? path.basename(root.path), index === 0 ? project.path : root.path, root.canonicalKey, root.gitIdentity, index === 0 ? 1 : 0, root.kind, root.integrationBranch ?? null, root.workspacePath ?? null, root.workspacePaths ? JSON.stringify(root.workspacePaths) : null))
@@ -993,12 +1031,14 @@ export function addProject(
 interface ProjectRepositoryRaw {
   id: string; project_id: string; name: string; path: string; is_primary: number
   kind: 'git' | 'folder'; integration_branch: string | null; added_at: string; workspace_path: string | null; workspace_paths: string | null
+  push_after_local_merge?: number | null
 }
 
 export function listProjectRepositories(db: DbInstance, projectId: string): ProjectRepository[] {
   return (db.prepare('SELECT * FROM project_repositories WHERE project_id = ? ORDER BY is_primary DESC, added_at, rowid').all(projectId) as ProjectRepositoryRaw[]).map((row) => ({
     id: row.id, projectId: row.project_id, name: row.name, path: row.path,
     isPrimary: row.is_primary === 1, kind: row.kind, integrationBranch: row.integration_branch,
+    pushAfterLocalMerge: row.push_after_local_merge === 1,
     addedAt: row.added_at, available: repositoryAvailable(row.path) && (row.workspace_paths ? (JSON.parse(row.workspace_paths) as string[]).every(repositoryAvailable) : repositoryAvailable(row.workspace_path ?? row.path)),
     ...(row.workspace_path ? { workspacePath: row.workspace_path } : {}),
     ...(row.workspace_paths ? { workspacePaths: JSON.parse(row.workspace_paths) as string[] } : {}),
@@ -1031,8 +1071,10 @@ export function updateProjectRepository(db: DbInstance, projectId: string, repos
     root.gitIdentity = (db.prepare('SELECT git_identity FROM project_repositories WHERE id = ?').get(repositoryId) as { git_identity: string | null }).git_identity
   }
   assertDistinctRepositories([...repositories.filter((repo) => repo.id !== repositoryId).map((repo) => inspectRepositoryPath(repo, false)), root])
-  db.prepare('UPDATE project_repositories SET name = ?, path = ?, canonical_key = ?, git_identity = ?, kind = ?, integration_branch = ?, workspace_path = ?, workspace_paths = ? WHERE project_id = ? AND id = ?')
-    .run(root.name ?? current.name, input.path === undefined ? current.path : root.path, root.canonicalKey, root.gitIdentity, root.kind, root.integrationBranch ?? null, root.workspacePath ?? null, root.workspacePaths ? JSON.stringify(root.workspacePaths) : null, projectId, repositoryId)
+  if (input.pushAfterLocalMerge !== undefined && typeof input.pushAfterLocalMerge !== 'boolean') throw new RepositoryValidationError('pushAfterLocalMerge must be true or false')
+  const pushAfterLocalMerge = input.pushAfterLocalMerge ?? current.pushAfterLocalMerge ?? false
+  db.prepare('UPDATE project_repositories SET name = ?, path = ?, canonical_key = ?, git_identity = ?, kind = ?, integration_branch = ?, workspace_path = ?, workspace_paths = ?, push_after_local_merge = ? WHERE project_id = ? AND id = ?')
+    .run(root.name ?? current.name, input.path === undefined ? current.path : root.path, root.canonicalKey, root.gitIdentity, root.kind, root.integrationBranch ?? null, root.workspacePath ?? null, root.workspacePaths ? JSON.stringify(root.workspacePaths) : null, pushAfterLocalMerge ? 1 : 0, projectId, repositoryId)
   return listProjectRepositories(db, projectId).find((repo) => repo.id === repositoryId)!
 }
 

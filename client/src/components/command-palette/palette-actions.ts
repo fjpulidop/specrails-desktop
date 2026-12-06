@@ -516,14 +516,14 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   },
   {
     id: 'sidebar.left', labelKey: 'palette.actions.toggleLeftSidebar', group: 'global', icon: PanelLeft, shortcut: '⌘B',
-    keywords: ['sidebar', 'panel', 'left', 'pin', 'collapse', 'unpin', 'toggle'],
+    keywords: ['sidebar', 'panel', 'left', 'show', 'hide', 'toggle'],
     resolveLabel: (ctx) => ctx.sidebarLabels.left,
     when: () => true,
     run: (ctx) => ctx.go.toggleLeftSidebar(),
   },
   {
     id: 'sidebar.right', labelKey: 'palette.actions.toggleRightSidebar', group: 'global', icon: PanelRight, shortcut: '⌥⌘B',
-    keywords: ['sidebar', 'panel', 'right', 'nav', 'pin', 'collapse', 'unpin', 'toggle'],
+    keywords: ['sidebar', 'panel', 'right', 'nav', 'show', 'hide', 'toggle'],
     resolveLabel: (ctx) => ctx.sidebarLabels.right,
     when: () => true,
     run: (ctx) => ctx.go.toggleRightSidebar(),

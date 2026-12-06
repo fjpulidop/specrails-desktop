@@ -194,3 +194,17 @@ export function carriesMenu(envelope: { state?: { offers?: unknown[] }; data?: u
 export function menuOtherOf(lang: string, t: Translate, envelope: { state?: { offers?: unknown[] }; data?: unknown }): string | undefined {
   return lang !== 'en' && carriesMenu(envelope) ? t('core.choose.other') : undefined
 }
+
+/**
+ * The menu a decision that waits on the person reaches them as, ready to show word for word: the hold as the
+ * question, the moves numbered with the recommended one first, "Something else" last. Agents that composed
+ * their own menu often asked in prose instead (a third of the decisions in the live benchmark).
+ */
+export function askOf(t: Translate, state: { hold?: { reason?: string | null } | null; offers?: Array<{ id: string; label?: string }>; recommended?: string | null } | undefined): string | undefined {
+  const reason = state?.hold?.reason
+  const offers = (state?.offers ?? []).filter((offer) => typeof offer.label === 'string' && offer.label)
+  if (!reason || !offers.length) return undefined
+  const ordered = [...offers.filter((offer) => offer.id === state?.recommended), ...offers.filter((offer) => offer.id !== state?.recommended)].slice(0, 6)
+  const lines = ordered.map((offer, index) => `${index + 1}. ${offer.label}${offer.id === state?.recommended ? ` (${t('core.choose.recommended')})` : ''}`)
+  return [reason, ...lines, `${lines.length + 1}. ${t('core.choose.other')}`].join('\n')
+}

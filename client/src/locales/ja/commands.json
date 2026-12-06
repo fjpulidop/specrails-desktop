@@ -31,12 +31,10 @@
       "replayTour": "ツアーをもう一度見る"
     },
     "sidebar": {
-      "collapseLeftKeepPinned": "左サイドバーを折りたたむ (ピン留めは維持)",
-      "unpinLeft": "左サイドバーのピン留めを解除",
-      "pinLeftOpen": "左サイドバーを開いた状態でピン留め",
-      "collapseRightKeepPinned": "右サイドバーを折りたたむ (ピン留めは維持)",
-      "unpinRight": "右サイドバーのピン留めを解除",
-      "pinRightOpen": "右サイドバーを開いた状態でピン留め"
+      "hideLeft": "左サイドバーを隠す",
+      "showLeft": "左サイドバーを表示",
+      "hideRight": "右サイドバーを隠す",
+      "showRight": "右サイドバーを表示"
     },
     "footer": {
       "navigate": "移動",
@@ -307,6 +305,10 @@
         "prePrompt": {
           "label": "レールのプリプロンプト",
           "keywords": "プリプロンプト, pre-prompt, 指示, プロンプト, レール"
+        },
+        "agentInstructionsProject": {
+          "label": "プロジェクトのエージェント指示",
+          "keywords": "エージェント, 指示, プロンプト, ルール, プロジェクト, ミッション, intent, agent, instructions"
         },
         "verificationCommands": {
           "label": "検証コマンド",

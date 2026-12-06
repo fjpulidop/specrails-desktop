@@ -9,6 +9,7 @@
     "devUrl": "http://localhost:4201"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
         "title": "Specrails",

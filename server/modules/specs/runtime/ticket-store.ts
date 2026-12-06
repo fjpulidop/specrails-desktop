@@ -22,6 +22,8 @@ export interface Attachment {
 export interface Ticket {
   /** Omitted legacy scope means the primary repository of the logical project. */
   repositoryIds?: string[]
+  /** Recovery key for a mission draft saved before its message receipt. */
+  agentDraftMessageId?: string
   id: number
   title: string
   description: string

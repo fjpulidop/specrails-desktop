@@ -190,6 +190,7 @@ export function AgentPrCiOfferCard({ row, conversationId = null }: { row: PrCiOf
           </div>
         </div>
       </div>
+      {logModal}
     </section>
   )
 }

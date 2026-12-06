@@ -22,7 +22,7 @@ import { defaultGitRunner } from '../../../worktree-manager'
 import { durableBranchHeads, durableOverlayCleanupEvidence, durableSettlementIgnoredPaths, releaseRailWorktrees } from './rail-worktree-release'
 import { checkoutProjectReviewBranch, getProjectGitInfo, inspectProjectCheckoutCleanliness } from '../../../project-git'
 import { defaultExec } from './pr-publisher'
-import { resolveProjectRepository, RepositoryValidationError } from '../../../project-repositories'
+import { getProjectRepositories, resolveProjectRepository, RepositoryValidationError } from '../../../project-repositories'
 import { checkoutRepositoryDelivery } from './multi-repo-checkout'
 import { listRepositoryDeliveries } from './multi-repo-execution'
 import { readExecutionManifest } from './multi-repo-execution-store'
@@ -243,6 +243,11 @@ export function registerRailReviewRoutes(router: Router): void {
           broadcast: c.broadcast,
           jiraSyncManager: c.jiraSyncManager,
           assertAdmission: () => admission.assertCurrent(),
+          // Read at merge time: the repository's current setting, not the launch's.
+          pushAfterLocalMerge: (id) => {
+            const repositories = getProjectRepositories(c.project)
+            return (id ? repositories.find((repository) => repository.id === id) : repositories.find((repository) => repository.isPrimary))?.pushAfterLocalMerge === true
+          },
         }, { prDeliveryId, action, expectedDecision, repositoryId, ...(force ? { force } : {}) })
       }
       // Every decision that can touch refs/worktrees shares the same project

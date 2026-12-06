@@ -6,7 +6,7 @@ Con un progetto aggiunto, ora hai davanti la tua **dashboard del progetto** — 
 
 La finestra è divisa in tre zone:
 
-- **Barra laterale sinistra** — l'elenco dei tuoi progetti. Clicca su un progetto qualsiasi per passarci all'istante; tutto il resto della finestra si aggiorna di conseguenza. Anche il pulsante **Aggiungi progetto** si trova qui.
+- **Barra laterale sinistra** — l'elenco dei tuoi progetti. Clicca su un progetto qualsiasi per passarci all'istante; tutto il resto della finestra si aggiorna di conseguenza. Anche il pulsante **Aggiungi progetto** si trova qui. Trascina un progetto su o giù per riordinare l'elenco (oppure usa **Sposta su** / **Sposta giù** nel suo menu contestuale).
 - **Area principale** — la dashboard del progetto attivo: le tue spec e la pipeline che le esegue.
 - **Barra laterale destra** — la navigazione tra le sezioni del progetto corrente.
 
@@ -59,7 +59,7 @@ Un elemento si legge allo stesso modo ovunque: la riga della posta in arrivo, la
 
 ## La bacheca live {#live-board}
 
-La **bacheca live** mostra in un unico posto ogni esecuzione di ogni progetto: rail, loop, sessioni Intent e job. Aprila da **Bacheca live** nella barra laterale sinistra, con **Cmd+Shift+B** (**Ctrl+Shift+B** su Windows e Linux) o con **Apri bacheca live** nella palette dei comandi. È anche un link (`?live=1`), quindi **Indietro** la chiude.
+La **bacheca live** mostra in un unico posto ogni esecuzione di ogni progetto: rail, loop, sessioni Intent e job. Aprila dall'icona **Bacheca live** nella barra del titolo, con **Cmd+Shift+B** (**Ctrl+Shift+B** su Windows e Linux) o con **Apri bacheca live** nella palette dei comandi. È anche un link (`?live=1`), quindi **Indietro** la chiude.
 
 Scegli come leggerla con il selettore nell'intestazione (la scelta viene ricordata):
 

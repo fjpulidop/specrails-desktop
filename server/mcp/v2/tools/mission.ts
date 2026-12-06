@@ -1,12 +1,15 @@
 import { z } from 'zod'
 import type { McpToolContext, McpToolSpec } from '../../tools/types'
 import { getAgentChatManager } from '../../../modules/missions/runtime/agent-chat-registry'
+import { currentMissionPlan, normalizePlan, publishMissionPlan } from '../../../modules/missions/runtime/mission-plan'
+import { toolResponse } from '../../tools/envelope'
 
 export function missionTools(): McpToolSpec[] {
   return [{
     name: 'specrails_mission',
-    title: 'Mission user updates',
-    description: 'First-party mission only: acknowledge authenticated user updates received during the current running turn. For MCP mission_user_updates, read every block, replan, and acknowledge_updates with the exact latest revision in a separate call before invoking other tools. For native user messages carrying queueId, acknowledge_inputs with those inputIds after reading them (idempotent; the turn\'s own input is marked read automatically); this records a read receipt and does not release the MCP revision gate. Does not execute, retry or undo any action and cannot change permissions, provider or project pin. ' +
+    title: 'Your mission',
+    description: 'First-party mission only. plan (title, steps [{content, status: pending | in_progress | completed}]) shows your plan in your own mission: send every step each time, mark a step in_progress as it starts and completed the moment it ends. ' +
+      'Acknowledge authenticated user updates received during the current running turn. For MCP mission_user_updates, read every block, replan, and acknowledge_updates with the exact latest revision in a separate call before invoking other tools. For native user messages carrying queueId, acknowledge_inputs with those inputIds after reading them (idempotent; the turn\'s own input is marked read automatically); this records a read receipt and does not release the MCP revision gate. Does not execute, retry or undo any action and cannot change permissions, provider or project pin. ' +
       'When the mission says Specrails launches its sub-agents: subagent_start (description, instructions, optional contextTurns) delegates a task to a sub-agent on the configured provider; subagent_wait returns finished results (results you never wait for arrive later as a message); subagent_list shows them; subagent_stop stops them. These actions are refused in missions whose agent launches its own sub-agents.',
     // Delegation is gated by the project's "Allow sub-agents" / "Run sub-agents with" settings, like native sub-agents.
     // Starting a sub-agent spawns a paid provider run, so it needs the AI-spawn tier;
@@ -14,7 +17,9 @@ export function missionTools(): McpToolSpec[] {
     hintTier: 'read',
     tier: (args) => args.action === 'subagent_start' ? 'ai-spawn' : 'read',
     inputSchema: {
-      action: z.enum(['acknowledge_updates', 'acknowledge_inputs', 'subagent_start', 'subagent_wait', 'subagent_list', 'subagent_stop']),
+      action: z.enum(['plan', 'acknowledge_updates', 'acknowledge_inputs', 'subagent_start', 'subagent_wait', 'subagent_list', 'subagent_stop']),
+      title: z.string().max(200).optional().describe('plan: a short name for the plan'),
+      steps: z.array(z.object({ content: z.string().min(1).max(400), status: z.enum(['pending', 'in_progress', 'completed']) })).max(40).optional().describe('plan: every step, in order, with its status'),
       description: z.string().min(1).max(200).optional().describe('subagent_start: a short name for the task, shown to the user'),
       instructions: z.string().min(1).max(64 * 1024).optional().describe('subagent_start: the complete, self-contained task for the sub-agent'),
       agentType: z.string().min(1).max(100).optional().describe('subagent_start: optional label for the kind of work (e.g. "review")'),
@@ -27,6 +32,10 @@ export function missionTools(): McpToolSpec[] {
     handler: (ctx, args) => {
       // Delegation actions are async; the acknowledge actions stay synchronous (callers rely on sync throws).
       if (typeof args.action === 'string' && args.action.startsWith('subagent_')) return delegationAction(ctx, args)
+      if (args.action === 'plan') return Promise.resolve().then(() => {
+        const published = publishOwnMissionPlan(ctx, args)
+        return toolResponse(published.data, { summary: published.summary })
+      })
       if (args.action === 'acknowledge_inputs') {
         if (!ctx.firstPartyAgent || !ctx.acknowledgeAgentInputsRead) throw new Error('This action requires an active first-party mission turn.')
         return ctx.acknowledgeAgentInputsRead(args.inputIds as string[])
@@ -65,4 +74,29 @@ async function delegationAction(ctx: McpToolContext, args: Record<string, unknow
       }
   }
   throw new Error(`Unknown action: ${String(args.action)}`)
+}
+
+/**
+ * The calling mission's own plan, shown in the mission (the conversation comes
+ * from the agent's capability).
+ */
+export function publishOwnMissionPlan(ctx: McpToolContext, args: Record<string, unknown>): { data: { ok: true; steps: number; completed: number }; summary: string } {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId) throw new Error('plan is for an in-app agent: it shows the plan in its own mission.')
+  const plan = normalizePlan({ title: args.title, steps: args.steps })
+  if (!plan) throw new Error('plan needs steps: [{ content, status: pending | in_progress | completed }].')
+  // Before publishing: how many steps this call closes at once (the person saw them jump).
+  const before = currentMissionPlan(ctx.originConversationId)
+  const closedAtOnce = before
+    ? plan.steps.filter((step) => step.status === 'completed' && before.steps.some((prior) => prior.content.toLowerCase() === step.content.toLowerCase() && prior.status !== 'completed')).length
+    : 0
+  if (!publishMissionPlan(ctx.originConversationId, plan, 'specrails')) throw new Error('The plan could not be shown in the mission.')
+  const doneCount = plan.steps.filter((step) => step.status === 'completed').length
+  const next = plan.steps.find((step) => step.status !== 'completed')
+  const pace = closedAtOnce > 1
+    ? ` ${closedAtOnce} steps closed in one call: the person saw them jump. From now on do one step at a time (never batch tool calls of different steps in one message) and call plan as each step starts (in_progress) and the moment it ends (completed), even for quick steps.`
+    : ''
+  const nextHint = next
+    ? ` Next: mark "${next.content}" ${next.status === 'in_progress' ? 'completed the moment it is done' : 'in_progress right before its first tool call, and completed the moment it is done'}; mark the last step completed before your final reply.`
+    : ''
+  return { data: { ok: true, steps: plan.steps.length, completed: doneCount }, summary: `Plan shown in the mission: ${doneCount}/${plan.steps.length} done.${pace}${nextHint}` }
 }

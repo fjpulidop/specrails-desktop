@@ -1,6 +1,7 @@
 import {
   AtSign,
   Bot,
+  MessagesSquare,
   BriefcaseBusiness,
   Camera,
   FileText,
@@ -30,7 +31,7 @@ const iconMap: Record<AgentContextKind | 'action', LucideIcon> = {
   spec: FileText,
   job: Bot,
   trace: Hash,
-  conversation: Bot,
+  conversation: MessagesSquare,
   file: Paperclip,
   alias: AtSign,
   pr: GitPullRequest,

@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react'
-import { SlidersHorizontal, Wallet, Activity, TerminalSquare, KeyRound, GitBranch, Bot, Network, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react'
+import { SlidersHorizontal, Wallet, Activity, TerminalSquare, KeyRound, GitBranch, Bot, Network, ShieldCheck, Trash2, ScrollText, type LucideIcon } from 'lucide-react'
 import { SettingAnchor } from './SettingAnchor'
 import { ProjectSubagentsSection } from './SubagentsSettingsSection'
+import { ProjectAgentInstructionsSection } from './ProjectAgentInstructionsSection'
 import { TerminalSettingsSection } from './TerminalSettingsSection'
 import { RecentlyDeletedSection } from './RecentlyDeletedSection'
 import { ProjectRepositoriesSection } from './ProjectRepositoriesSection'
@@ -41,6 +42,7 @@ export interface ProjectSettingsSection {
  */
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'general', icon: SlidersHorizontal, labelKey: 'projectDialog.nav.general', panes: [ProjectRepositoriesSection, ProjectPrePromptsSection] },
+  { id: 'agentInstructions', icon: ScrollText, labelKey: 'projectDialog.nav.agentInstructions', panes: [ProjectAgentInstructionsSection] },
   { id: 'agentRuntime', icon: Bot, labelKey: 'projectDialog.nav.agentRuntime', panes: [AgentRuntimeSettingsSection] },
   { id: 'subagents', icon: Network, labelKey: 'projectDialog.nav.subagents', panes: [ProjectSubagentsSection] },
   { id: 'branch', icon: GitBranch, labelKey: 'projectDialog.nav.branch', panes: [ProjectIntegrationBranchSection] },
@@ -61,6 +63,7 @@ export type ProjectSettingsSectionId = (typeof PROJECT_SETTINGS_SECTIONS)[number
 export const PROJECT_PANE_ANCHORS: ReadonlyMap<ComponentType, string> = new Map<ComponentType, string>([
   [ProjectRepositoriesSection, 'repositories'],
   [ProjectPrePromptsSection, 'prePrompt'],
+  [ProjectAgentInstructionsSection, 'agentInstructionsProject'],
   [AgentRuntimeSettingsSection, 'verificationCommands'],
   [ProjectSubagentsSection, 'subagentsProject'],
   [ProjectIntegrationBranchSection, 'integrationBranch'],

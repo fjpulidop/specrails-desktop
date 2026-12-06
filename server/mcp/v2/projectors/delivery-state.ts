@@ -62,6 +62,10 @@ export function deliveryExtraOffers(ref: Ref, facts: DeliveryStateFacts): OfferD
   if (snap.decision === 'on_review' && !snap.executionManifest && facts.mergePreview?.status === 'conflicts') {
     offers.push({ id: 'decide.refresh_on_base', labelKey: 'deliveries.offer.refresh_on_base', call: decideCall(ref, 'refresh_on_base') })
   }
+  // The review packet's conflict recovery for a local review (no PR yet): resolved in the delivery's own worktree.
+  if (snap.decision === 'on_review' && !snap.prUrl && facts.mergePreview?.status === 'conflicts') {
+    offers.push({ id: 'decide.resolve_conflicts', labelKey: 'deliveries.offer.resolve_conflicts', call: decideCall(ref, 'resolve_conflicts') })
+  }
   const stash = snap.localStash
   if (stash) {
     if (stash.state === 'saved' || stash.state === 'needs_attention') {
@@ -102,10 +106,12 @@ export function projectDeliveryState(ref: Ref, facts: DeliveryStateFacts): Decis
   const recommended = busy ? undefined
     : projectedRecommended ?? (offers.some((offer) => offer.id === 'decide.refresh_on_base') ? 'decide.refresh_on_base' : undefined)
   const stash = snap.localStash
+  // While an operation runs (merge, PR, base refresh, conflict recovery…) nothing waits on the person: say it works.
+  const working = busy ? { kind: 'pr_decision' as const, code: 'operation', reasonKey: 'deliveries.hold.operation', params: { operation: String(snap.operation) }, since: snap.updatedAt ?? null } : null
   return {
-    status: statusFromDelivery(snap.decision),
+    status: busy ? 'running' : statusFromDelivery(snap.decision),
     ...(busy ? { phase: `operation · ${snap.operation}` } : {}),
-    hold: projected.hold ?? null,
+    hold: working ?? projected.hold ?? null,
     offers,
     recommended: recommended ?? null,
     versionFacts: {

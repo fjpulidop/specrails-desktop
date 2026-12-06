@@ -46,5 +46,6 @@
   "choice.stop": "実行を止めます（済んだ手順は残ります）。",
   "choice.settle": "終わった実行を納品にします。",
   "choice.dismiss": "待ち一覧から外します（他は変わりません）。",
-  "choice.continue_on": "実行は {{provider}} で続きます（AI）。"
+  "choice.continue_on": "実行は {{provider}} で続きます（AI）。",
+  "summary.audit": "{{scope}} で記録されたエージェント操作: {{count}} 件。"
 }

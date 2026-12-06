@@ -4,7 +4,7 @@ Specrails tiene un terminal de verdad integrado: el panel que sube desde la part
 
 ## Abrirlo y cerrarlo
 
-La forma más rápida es el teclado: **Cmd+J** (macOS) o **Ctrl+J** (Windows/Linux) abre y cierra el panel, y enfoca el terminal en cuanto aparece para que puedas empezar a escribir de inmediato. También puedes usar el chevron de la barra de estado.
+La forma más rápida es el teclado: **Cmd+J** (macOS) o **Ctrl+J** (Windows/Linux) abre y cierra el panel, y enfoca el terminal en cuanto aparece para que puedas empezar a escribir de inmediato. También puedes usar el botón del panel en el extremo derecho de la barra de estado: se queda en el mismo sitio tanto con el panel abierto como cerrado, y su icono muestra en qué estado está.
 
 El panel tiene tres estados:
 
@@ -12,7 +12,7 @@ El panel tiene tres estados:
 - **Restaurado** — el panel normal, a media altura.
 - **Maximizado** — ocupando el área de trabajo cuando necesitas espacio para leer la salida.
 
-Minimizar el panel (el chevron) **no** detiene nada: tus shells siguen ejecutándose en segundo plano. Lo único que termina de verdad una sesión es cerrarla (el icono de la papelera, o la ✕ de cada pestaña).
+Minimizar el panel (el botón de la barra de estado) **no** detiene nada: tus shells siguen ejecutándose en segundo plano. Lo único que termina de verdad una sesión es cerrarla (el icono de la papelera, o la ✕ de cada pestaña).
 
 ## Varias sesiones
 

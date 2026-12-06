@@ -4,7 +4,14 @@
       {
         "titleBarStyle": "Overlay",
         "decorations": true,
-        "title": ""
+        "title": "",
+        "transparent": true,
+        "windowEffects": {
+          "effects": [
+            "sidebar"
+          ],
+          "state": "followsWindowActiveState"
+        }
       }
     ]
   }

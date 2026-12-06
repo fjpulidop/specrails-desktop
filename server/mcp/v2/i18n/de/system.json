@@ -36,6 +36,7 @@
   "summary.background": "{{running}} laufende Hintergrundprozesse ({{count}} aufgelistet).",
   "summary.background_logs": "{{lines}} Logzeilen von {{pid}} ({{status}}).",
   "summary.background_kill": "Stopp für {{pid}} angefordert ({{status}}).",
+  "summary.background_start": "{{pid}} gestartet: {{command}}.",
   "summary.terminals": "{{count}} Terminals.",
   "summary.terminal_read": "{{lines}} Zeilen von Terminal {{name}}.",
   "summary.terminal_run": "Befehl an Terminal {{name}} gesendet. Lies es mit op: read.",
@@ -65,5 +66,11 @@
   "error.no_update": "Keine neuere {{target}}-Version bekannt; führe zuerst op: check aus.",
   "error.update_target": "Übergib options.target: core oder desktop.",
   "error.nothing_selected": "Übergib id oder options.items, um auszuwählen, was entfernt werden soll.",
-  "error.process_not_found": "Kein Hintergrundprozess {{pid}} in diesem Projekt."
+  "error.process_not_found": "Kein Hintergrundprozess {{pid}} in diesem Projekt.",
+  "summary.browser_open": "Browser-Sitzung {{id}} auf {{url}} geöffnet.",
+  "summary.browser_close": "Browser-Sitzung {{id}} geschlossen.",
+  "summary.browser_navigate": "Browser-Sitzung {{id}} auf {{url}}.",
+  "issue.session_hosts": "Agenten-Sitzungshost ausgefallen: {{scopes}}",
+  "summary.session_host_retry": "Sitzungshost {{scope}}: {{status}}.",
+  "summary.session_hosts": "{{count}} Agenten-Sitzungshost(s), {{down}} ausgefallen."
 }

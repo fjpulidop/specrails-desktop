@@ -836,6 +836,30 @@ describe('AgentPrDecisionCard actions', () => {
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('api-main'))
   })
 
+  it('[spec:local-delivery-conflict-recovery/the-delivery-card-retries-a-failed-local-integration-not-settlement] repository rows retry the repository\'s local integration instead of settlement', async () => {
+    const repositories: RepositoryDeliverySnapshot[] = ['web', 'api'].map((repositoryId) => ({
+      repositoryId, name: repositoryId, path: `/repos/${repositoryId}`, deliveryId: `child-${repositoryId}`,
+      branch: `feature-${repositoryId}`, baseBranch: 'main', integrationBranch: `${repositoryId}-main`,
+      deliverySha: 'a'.repeat(40), decision: 'on_review', implementationOutcome: 'succeeded',
+      deliveryOutcome: repositoryId === 'api' ? 'blocked' : 'ready',
+      statusCode: repositoryId === 'api' ? 'local_integration_failed' : null,
+      statusDetail: repositoryId === 'api' ? 'CONFLICT with the base in app.ts: resolve the conflict and retry local integration' : null,
+      prUrl: null, prNumber: null, worktreeIds: [], runIds: [],
+    }))
+    global.fetch = vi.fn(async () => httpRes(200, { ok: true, decision: 'merged' })) as unknown as typeof fetch
+    render(<AgentPrDecisionCard envelope={env({ projectId: 'p2', repositoryDeliveries: repositories })} />)
+    const api = within(screen.getByRole('region', { name: 'api' }))
+    expect(api.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(api.queryByRole('button', { name: 'Integrate locally' })).toBeNull()
+    fireEvent.click(api.getByRole('button', { name: 'Retry local integration' }))
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/pr-decision'))).toHaveLength(0)
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByTestId('repository-delivery-confirm')) })
+    expect(fetch).toHaveBeenCalledWith('/api/projects/p2/rails/pr-decision', expect.objectContaining({
+      body: JSON.stringify({ prDeliveryId: 'd1', action: 'merge-local', expectedDecision: 'on_review', repositoryId: 'api' }),
+    }))
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/resume'))).toBe(false)
+  })
+
   it('Create PR posts to the CARD project (not the active one) and disables while in flight', async () => {
     let resolveFetch!: (v: unknown) => void
     global.fetch = vi.fn(() => new Promise((r) => { resolveFetch = r })) as unknown as typeof fetch
@@ -1193,6 +1217,23 @@ describe('AgentPrDecisionCard actions', () => {
     ))
     expect(screen.getByRole('button', { name: 'Retry push' })).toBeInTheDocument()
     expect(vi.mocked(toast.info)).not.toHaveBeenCalledWith('Not merged yet')
+  })
+
+  it.each([
+    { statusCode: 'local_integration_failed', statusDetail: 'CONFLICT in app.ts' },
+    { statusCode: 'delivery_failed', statusDetail: "merging 'abc': CONFLICT in app.ts" },
+  ])('[spec:local-delivery-conflict-recovery/the-delivery-card-retries-a-failed-local-integration-not-settlement] retries local integration through confirmation after $statusCode', async (failure) => {
+    global.fetch = vi.fn(async () => httpRes(200, { ok: true, decision: 'merged' })) as unknown as typeof fetch
+    render(<AgentPrDecisionCard envelope={env({ ...failure, deliveryOutcome: 'blocked', runIds: ['run-1'] })} />)
+
+    expect(screen.queryByTestId('agent-pr-retry-delivery')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry local integration' }))
+    expect(vi.mocked(global.fetch).mock.calls.some(([url]) => String(url).includes('/rails/pr-decision'))).toBe(false)
+    await act(async () => { fireEvent.click(screen.getByTestId('agent-pr-merge-local-confirm-btn')) })
+    expect(global.fetch).toHaveBeenCalledWith('/api/projects/p1/rails/pr-decision', expect.objectContaining({
+      body: JSON.stringify({ prDeliveryId: 'd1', action: 'merge-local', expectedDecision: 'on_review' }),
+    }))
+    expect(vi.mocked(global.fetch).mock.calls.some(([url]) => String(url).endsWith('/resume'))).toBe(false)
   })
 
   it('local integration requires an explicit repository-changing confirmation', async () => {

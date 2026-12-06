@@ -177,5 +177,9 @@
   "summary.created_opening": "已创建 {{mission}}，附带代理的邀请（data.ask）：原样展示给用户，然后用 send 发送其回答。",
   "reply.prepare_workspace": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。",
   "next.prepare_workspace": "任务会提议它的工作区；批准该卡片后即固定到该项目。",
-  "preview.verify_in_ci": "把验证交给 CI：此处无法运行的检查不再中止运行；交付会注明未在本地验证。"
+  "preview.verify_in_ci": "把验证交给 CI：此处无法运行的检查不再中止运行；交付会注明未在本地验证。",
+  "preview.card_spec_draft": "从 {{mission}} 中智能体的草稿创建规格“{{title}}”(由 Contract Layer 细化)。",
+  "preview.card_launch_edits": "附带修改:{{edits}}。",
+  "summary.spec_created": "已从 {{mission}} 的草稿创建 {{spec}}。下一步:分配(打开启动卡片)或放弃。",
+  "summary.spec_assigned": "已分配。启动卡片 {{card}}:决定 launch(修改放在 options 中)或 dismiss。"
 }

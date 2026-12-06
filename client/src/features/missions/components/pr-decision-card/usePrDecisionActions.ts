@@ -39,8 +39,9 @@ export function usePrDecisionActions(args: {
   runOnly: boolean
   hasRepositoryDeliveries: boolean
   presentation: PrDeliveryPresentation
+  confirmMergeLocal: () => void
 }) {
-  const { envelope, setLocalEnvelope, conversationId, runOnly, hasRepositoryDeliveries, presentation } = args
+  const { envelope, setLocalEnvelope, conversationId, runOnly, hasRepositoryDeliveries, presentation, confirmMergeLocal } = args
   const { t } = useTranslation('agent')
   const { applyPrDecisionSnapshot } = useAgentChat()
   const { decision, prUrl } = envelope
@@ -64,6 +65,11 @@ export function usePrDecisionActions(args: {
       default: return t('prCard.actionFailed')
     }
   }
+
+  const retryAction = (action: AgentPrDecisionAction, repositoryId?: string) =>
+    action === 'merge-local'
+      ? (repositoryId ? undefined : confirmMergeLocal)
+      : () => void act(action, repositoryId)
 
   const act = async (action: AgentPrDecisionAction, repositoryId?: string, force = false) => {
     if (checkingOut || busy || envelope.operation) return
@@ -115,7 +121,7 @@ export function usePrDecisionActions(args: {
           action: { label: t('prCard.launchOrderForce'), onClick: () => void act(action, repositoryId, true) },
         })
       } else if (r.kind === 'failed') {
-        notifyError(failedTitle(action), { detail: r.detail, retry: () => void act(action, repositoryId) })
+        notifyError(failedTitle(action), { detail: r.detail, retry: retryAction(action, repositoryId) })
       } else if (r.kind === 'ok' && action === 'recover-and-retry') {
         if (r.deliveryVerified) {
           const sha = (r.verifiedSha ?? r.snapshot?.deliverySha ?? '').slice(0, 8)
@@ -131,7 +137,7 @@ export function usePrDecisionActions(args: {
       } else if (r.kind === 'ok' && action === 'create-pr' && r.detail) {
         // Successful HTTP can still mean a retryable/degraded delivery. Keep the
         // stable localized card title primary and expose the raw detail second.
-        notifyError(t('prCard.deliveryNeedsAttention'), { detail: r.detail, retry: () => void act(action, repositoryId) })
+        notifyError(t('prCard.deliveryNeedsAttention'), { detail: r.detail, retry: retryAction(action, repositoryId) })
       } else if (r.kind === 'ok' && action === 'poll-merge' && r.deliveryVerified === false) {
         toast.warning(t('prCard.commitMissingRetry'))
       } else if (r.kind === 'ok' && action === 'poll-merge' && r.deliveryVerified && !r.merged) {
@@ -144,7 +150,9 @@ export function usePrDecisionActions(args: {
         if (r.localChanges?.state === 'restored') toast.success(t('prCard.mergedLocallyRestored', { tickets }))
         else if (r.localChanges?.state === 'needs_attention') toast.warning(t('prCard.mergedLocallyStashConflict', { tickets }), { description: r.localChanges.stashName })
         else if (r.localChanges?.state === 'saved') toast.warning(t('prCard.mergedLocallyStashKept', { tickets }), { description: r.localChanges.stashName })
-        else toast.success(t('prCard.mergedLocally', { base: targetBase }))
+        else toast.success(t(r.pushed === true ? 'prCard.mergedLocallyPushed' : 'prCard.mergedLocally', { base: targetBase }))
+        // The repository asked to push after integrating; the local merge stands either way.
+        if (r.pushed === false) toast.warning(t('prCard.pushAfterMergeFailed', { base: targetBase }), { description: [r.pushError, `git push origin ${targetBase}`].filter(Boolean).join('\n') })
       }
       // Repo-mutating decisions (branch created/pushed, branches deleted,
       // local merge commit) → git-state surfaces refresh immediately.
@@ -152,7 +160,7 @@ export function usePrDecisionActions(args: {
         notifyGitChanged(envelope.projectId)
       }
     } catch (e) {
-      notifyError(failedTitle(action), { detail: e instanceof Error ? e.message : undefined, retry: () => void act(action, repositoryId) })
+      notifyError(failedTitle(action), { detail: e instanceof Error ? e.message : undefined, retry: retryAction(action, repositoryId) })
     } finally {
       setBusy(null)
     }

@@ -6,7 +6,7 @@ Con un proyecto ya añadido, estás viendo el **tablero de tu proyecto**: tu bas
 
 La ventana tiene tres zonas:
 
-- **Barra lateral izquierda** — tu lista de proyectos. Haz clic en cualquier proyecto para cambiar a él al instante; todo lo demás en la ventana se actualiza para reflejarlo. El botón **Añadir proyecto** también vive aquí.
+- **Barra lateral izquierda** — tu lista de proyectos. Haz clic en cualquier proyecto para cambiar a él al instante; todo lo demás en la ventana se actualiza para reflejarlo. El botón **Añadir proyecto** también vive aquí. Arrastra un proyecto hacia arriba o hacia abajo para reordenar la lista (o usa **Subir** / **Bajar** en su menú contextual).
 - **Área principal** — el tablero del proyecto activo: tus specs y el pipeline que las ejecuta.
 - **Barra lateral derecha** — la navegación entre las secciones del proyecto actual.
 
@@ -59,7 +59,7 @@ Un elemento se lee igual en todas partes: la fila de la bandeja, su tarjeta del 
 
 ## El tablero en vivo {#live-board}
 
-El **tablero en vivo** muestra en un solo sitio todas las ejecuciones de todos tus proyectos: rails, loops, sesiones de Intent y trabajos. Ábrelo desde **Tablero en vivo** en la barra lateral izquierda, con **Cmd+Shift+B** (**Ctrl+Shift+B** en Windows y Linux) o con **Abrir tablero en vivo** en la paleta de comandos. También es un enlace (`?live=1`), así que **Atrás** lo cierra.
+El **tablero en vivo** muestra en un solo sitio todas las ejecuciones de todos tus proyectos: rails, loops, sesiones de Intent y trabajos. Ábrelo desde el icono **Tablero en vivo** de la barra de título, con **Cmd+Shift+B** (**Ctrl+Shift+B** en Windows y Linux) o con **Abrir tablero en vivo** en la paleta de comandos. También es un enlace (`?live=1`), así que **Atrás** lo cierra.
 
 Elige cómo leerlo con el selector de su cabecera (se recuerda tu elección):
 

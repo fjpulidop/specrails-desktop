@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { v2Catalog } from './v2'
+import { missionTools } from './v2/tools/mission'
 import { initDesktopDb } from '../desktop-db'
 import { MobileEventBus } from '../mobile/mobile-event-bus'
 import type { ProjectRegistry } from '../project-registry'
@@ -69,6 +71,17 @@ describe('specrails_guide topics', () => {
     expect(guideTool().inputSchema.topic.safeParse(undefined).success).toBe(true)
   })
 
+  it('[spec:agent-spec-framing/offer-spec-creation-and-assignment-in-external-mcp-chat] serves the text choices and separate launch confirmation', async () => {
+    const body = String(await guideTool().handler(ctx(), { topic: 'specs-and-drafts' })).replace(/\s+/g, ' ')
+    const external = body.slice(body.indexOf('**External MCP chat:**'))
+    expect(external).toContain('**Create spec** or **Keep editing**')
+    expect(external).toContain('Wait for an explicit choice to create this draft before calling `specrails_specs(create, mode:"draft")`')
+    expect(external).toContain("after a successful save of the conversation's draft, offer **Assign** or **Discard**")
+    expect(external).toContain('its saved repository scope')
+    expect(external).toContain('Wait for separate launch confirmation before changing the rail or launching it')
+    expect(external).toContain('Discard closes the offer and leaves the spec in Backlog')
+  })
+
   it('serves the rail-launch card protocol only while the feature is on', () => {
     expect(findGuideTopic('rail-launch-cards')?.body()).toContain('```rail-launch')
     process.env.SPECRAILS_MISSION_RAIL_CARDS = 'false'
@@ -86,13 +99,13 @@ describe('specrails_guide topics', () => {
     for (const heading of ['## The object model (MCP guide)', '## Start here, and how results look', '## Establish project context before acting', '## Creating specs — three paths, one decision rule', '## Running the pipeline (MCP guide)', '## Async results (IMPORTANT)', '## Live mission follow-ups (embedded agent only)', '## Permissions — two regimes', '## Providers & capability-gated surfaces', '## Operating discipline', '## Resources and prompts']) {
       expect(full).toContain(heading)
     }
-    for (const bullet of ['**Specs read vs write**', '**Epics / SMASH**', '**Attachments**', '**Jira**', '**Code explorer**', '**Why a job failed**', '**Run failures & recovery**', '**Scoped repair**', '**Execution evidence**', '**Analytics**', '**Plugins**', '**Profiles**', '**Setup**', '**Support**', '**Loops lifecycle**', '**Addenda**']) {
+    for (const bullet of ['**Specs read vs write**', '**Epics / SMASH**', '**Attachments**', '**Jira**', '**Code explorer**', '**Why a job failed**', '**Run failures & recovery**', '**Scoped repair**', '**Execution evidence**', '**Spend and analytics**', '**Plugins**', '**Profiles**', '**Setup**', '**Support**', '**Loops lifecycle**', '**Addenda**']) {
       expect(full).toContain(bullet)
     }
   })
 
-  it('every specrails_* tool the operator core names exists in the catalog', () => {
-    const names = new Set(buildToolSpecs().map((spec) => spec.name))
+  it('every specrails_* tool the operator core names is one an in-app agent is served (v2 + specrails_mission)', () => {
+    const names = new Set([...v2Catalog().tools.map((tool) => tool.name), ...missionTools().map((spec) => spec.name)])
     const named = [...buildOperatorSystemPrompt().replace(/mcp_specrails_/g, '').matchAll(/specrails_[a-z_]+/g)].map((match) => match[0])
     expect(named.length).toBeGreaterThan(10)
     expect(named.filter((name) => !names.has(name))).toEqual([])

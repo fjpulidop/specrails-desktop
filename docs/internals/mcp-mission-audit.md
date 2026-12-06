@@ -39,15 +39,21 @@ added for other AI clients and lightweight surfaces: `specrails_status`,
 `specrails_inbox` and `specrails_missions`, plus `specrails_jobs(diagnose_failure/logs)`.
 See [MCP response envelope](mcp-response-envelope.md).
 
+Follow-up (2026-12-05): mission and Intent agents now get the v2 catalog and an
+operator guide written for it ([MCP v2 › In-app sessions](mcp-v2.md#in-app-sessions));
+the v1 tools named above stay callable as hidden aliases. The workflow below
+names the v2 calls.
+
 ## New investigation workflow
 
 1. Identify the intended project from the conversation pin or durable catalog.
-2. Read `specrails_context` sections relevant to the question: `overview`,
+2. Read `specrails_overview(context)` sections relevant to the question: `overview`,
    `backlog`, `runs`, `git`, `blueprint`. Each result names its source and reports
    unavailable data; these independent reads are not an atomic snapshot.
-3. Locate behavior/tests with `specrails_code(search)` and read exact source
-   ranges. Use the returned hash when continuing to detect intervening edits.
-4. Discover exact tool arguments and permissions with `specrails_describe`.
+3. Locate behavior/tests with `specrails_integrations(code_search)` and read exact source
+   ranges with `code_read`. Use the returned hash when continuing to detect intervening edits.
+4. Discover exact tool arguments and permissions with
+   `specrails_system(help, options.describe)` (`options.validate` checks a call).
    Schema validation does not execute the tool or replace backend checks.
 5. Inspect execution evidence and the verified review packet before describing
    completion. Refresh affected context after operations.

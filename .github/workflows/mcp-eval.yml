@@ -1,0 +1,77 @@
+# MCP benchmark replay (eval/mcp): every scenario's reference solution runs against
+# an isolated instance with the scripted engine, so a change to the MCP surface that
+# breaks a journey, blows the catalog budget or slows reads fails here. No AI provider
+# is called (the harness fails the run if one is). The 100-project fleet is skipped
+# (--fleet 0) to keep it fast; S10 then reports pending.
+name: MCP eval
+
+on:
+  push:
+    branches: [staging, main]
+    paths:
+      - "server/mcp/**"
+      - "server/modules/**"
+      - "eval/mcp/**"
+      - ".github/workflows/mcp-eval.yml"
+  pull_request:
+    paths:
+      - "server/mcp/**"
+      - "eval/mcp/**"
+      - ".github/workflows/mcp-eval.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: fjpulidop/specrails-core
+          ref: f760f1da45c13e826136566e7cfc1d26ba04793a  # Core 6.13.0 release commit (contract 5.18), as in CI
+          path: .paired/core
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.22.3
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            .paired/core/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix .paired/core
+      - run: npm run build --prefix .paired/core
+      - name: Identify git for the seeded repositories
+        run: |
+          git config --global user.name "Specrails eval"
+          git config --global user.email "eval@specrails.invalid"
+          git config --global init.defaultBranch main
+      - name: A signed-in look for the scripted engine
+        # Core's installer checks that Claude Code is signed in (~/.claude.json with an oauthAccount) before it
+        # renders a project. The runner has no account, and the scripted engine never calls a provider (the harness
+        # fails a run that reaches a real one), so a placeholder answers that check.
+        run: echo '{"oauthAccount":{"emailAddress":"eval@specrails.invalid"}}' > "$HOME/.claude.json"
+      - name: Harness unit tests
+        run: node --test eval/mcp/harness.test.mjs
+      - name: Replay every scenario
+        run: node eval/mcp/index.mjs --client replay --scenario all --fleet 0 --core-dir "$GITHUB_WORKSPACE/.paired/core"
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mcp-eval-replay
+          path: |
+            eval/mcp/results/
+            /tmp/specrails-eval-mcp/logs/
+          if-no-files-found: warn
+          retention-days: 14

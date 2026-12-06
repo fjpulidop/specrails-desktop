@@ -43,5 +43,13 @@
   "choice.local_restore": "Holt deine gesicherten Änderungen zurück.",
   "choice.local_bring_back": "Spielt die Änderungen auf deinen Branch.",
   "choice.local_discard_branch": "Löscht den Branch; nicht umkehrbar.",
-  "choice.approve": "Nimmt sie wie das Repository es vorsieht an; endgültig."
+  "choice.approve": "Nimmt sie wie das Repository es vorsieht an; endgültig.",
+  "offer.resolve_conflicts": "Konflikte hier lösen, prüfen",
+  "effect.resolve_conflicts": "Ein Agent löst die Konflikte mit der aktuellen {{base}} im Worktree der Lieferung, danach wird das Ergebnis geprüft.",
+  "choice.resolve_conflicts": "Löst die Konflikte vor Ort und prüft erneut (KI-Arbeit).",
+  "error.recovery_running": "Für diese Lieferung läuft bereits eine Konfliktlösung; verfolgen mit get(fields:[\"recovery\"]).",
+  "error.recovery_unavailable": "Die Konfliktlösung kann jetzt nicht starten (Lieferung oder Basis haben sich bewegt oder der Worktree ist nicht sauber); siehe get(fields:[\"recovery\"]).",
+  "summary.recovery_started": "Konfliktlösung gestartet.",
+  "hold.operation": "Läuft: {{operation}}. Bis zum Ende wartet nichts auf dich.",
+  "summary.started": "{{decision}} für {{title}} gestartet: läuft jetzt. Mit specrails_wait (data.follow) verfolgen statt erneut zu lesen."
 }

@@ -36,5 +36,11 @@
   "gui_only.mcp_token": "它是此客户端登录所用的密钥；生成新密钥会关闭已打开的会话。",
   "gui_only.pairing": "配对需要在两台设备之间扫描二维码。",
   "risk.public_repos_on": "代理可以查找并克隆任何所有者的公开 GitHub 仓库。",
-  "risk.agent_instructions_change": "更改所有任务代理遵循的指令。"
+  "risk.agent_instructions_change": "更改所有任务代理遵循的指令。",
+  "risk.project_agent_instructions_change": "更改代理在此项目的任务和 Intent 中遵循的指令（在此项目中取代全局指令）。",
+  "summary.maintain": "完成:{{op}}。",
+  "summary.rule_spec": "已根据规则创建 {{spec}}。",
+  "gui_only.agent_permissions": "它决定任务智能体无需询问即可做什么,因此只能由本人在任务的权限菜单中更改。",
+  "summary.get_many": "已读取:{{sections}}。",
+  "summary.set_many": "已保存:{{sections}}。"
 }

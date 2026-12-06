@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type ReactNode } from 'react'
-import { render, cleanup, fireEvent } from '@testing-library/react'
+import { render, cleanup, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const wsHandlers = new Map<string, (msg: unknown) => void>()
@@ -37,6 +37,7 @@ const { CONVS, state } = vi.hoisted(() => {
   }))
   const state = {
     forkTitle: undefined as string | null | undefined,
+    pinnedProjectId: null as string | null,
     transcripts: new Map<string, unknown[]>(),
     /** Resolves the NEXT snapshot read of a conversation (manual control). */
     gates: new Map<string, { release: () => void }>(),
@@ -54,7 +55,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     createAgentConversation: vi.fn(async () => CONVS[0]),
     getAgentConversation: vi.fn(async (id: string) => {
       const snapshot = {
-        conversation: { ...CONVS.find((c) => c.id === id)!, ...(id === 'c1' && state.forkTitle !== undefined ? { forkSource: { conversationId: 'source', messageId: 'source-message', title: state.forkTitle } } : {}) },
+        conversation: { ...CONVS.find((c) => c.id === id)!, pinned_project_id: state.pinnedProjectId, ...(id === 'c1' && state.forkTitle !== undefined ? { forkSource: { conversationId: 'source', messageId: 'source-message', title: state.forkTitle } } : {}) },
         messages: state.transcripts.get(id) ?? [],
         pendingMessages: [],
         live: state.live.get(id),
@@ -126,6 +127,7 @@ beforeEach(() => {
   wsHandlers.clear(); state.transcripts.clear(); state.gates.clear(); state.gated.clear(); state.live.clear()
   vi.clearAllMocks()
   state.forkTitle = undefined
+  state.pinnedProjectId = null
 })
 
 async function boot(children?: ReactNode) {
@@ -134,6 +136,29 @@ async function boot(children?: ReactNode) {
   await chatApi!.refreshConversations()
   await until(() => chatApi!.conversations.length === 2)
 }
+
+it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] only offers Create on the newest settled assistant draft across user replies and live turns', async () => {
+  const draftRow = (i: number, title: string) => row('c1', i, 'assistant', '```spec-draft\n' + JSON.stringify({ title }) + '\n```')
+  state.pinnedProjectId = 'p1'
+  state.transcripts.set('c1', [
+    draftRow(1, 'Superseded spec'),
+    draftRow(2, 'Current spec'),
+    row('c1', 3, 'user', 'Thanks'),
+  ])
+  await boot(<AgentConversationView variant="inline" />)
+  await chatApi!.selectConversation('c1')
+  const transcriptRow = (id: string) => document.querySelector<HTMLElement>(`[data-mission-message="${id}"]`)!
+  await until(() => !!transcriptRow('c1-m3'))
+  expect(within(transcriptRow('c1-m1')).queryByRole('button', { name: 'Create' })).toBeNull()
+  expect(within(transcriptRow('c1-m2')).getByRole('button', { name: 'Create' })).toBeEnabled()
+
+  wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: 'Drafting...' })
+  await until(() => !within(transcriptRow('c1-m2')).queryByRole('button', { name: 'Create' }))
+  wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'c1-m4', fullText: draftRow(4, 'New spec').content })
+  await until(() => !!transcriptRow('c1-m4'))
+  expect(within(transcriptRow('c1-m2')).queryByRole('button', { name: 'Create' })).toBeNull()
+  expect(within(transcriptRow('c1-m4')).getByRole('button', { name: 'Create' })).toBeEnabled()
+})
 
 describe('selection eligibility', () => {
   it('[spec:mission-text-reuse/selection-actions-target-committed-transcript-text] rejects optimistic text before admission completes and creates no wrappers for hidden records', async () => {

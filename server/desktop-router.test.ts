@@ -208,6 +208,27 @@ describe('desktop-router', () => {
     })
   })
 
+  describe('PUT /api/projects/order', () => {
+    it("stores the person's order and broadcasts the reordered list", async () => {
+      for (const n of [1, 2, 3]) addProject(desktopDb, { id: `p${n}`, slug: `proj-${n}`, name: `Project ${n}`, path: `/path/${n}` })
+      const { app, broadcast } = createApp()
+      const res = await request(app).put('/api/projects/order').send({ ids: ['p3', 'p1'] })
+      expect(res.status).toBe(200)
+      expect(res.body.projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+      const listed = await request(app).get('/api/projects')
+      expect(listed.body.projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+      const frames = broadcast.mock.calls.map((c: any) => c[0]).filter((m: any) => m.type === 'desktop.projects')
+      expect(frames.at(-1).projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+    })
+
+    it('refuses a malformed or stale order', async () => {
+      addProject(desktopDb, { id: 'p1', slug: 'proj-1', name: 'Project 1', path: '/path/1' })
+      const { app } = createApp()
+      expect((await request(app).put('/api/projects/order').send({ ids: 'p1' })).status).toBe(400)
+      expect((await request(app).put('/api/projects/order').send({ ids: ['gone'] })).status).toBe(400)
+    })
+  })
+
   describe('multi-repository API', () => {
     it('creates all roots atomically and edits only membership through CRUD', async () => {
       const { app, broadcast } = createApp()
@@ -1956,11 +1977,11 @@ describe('desktop-router', () => {
   // ─── Theme ──────────────────────────────────────────────────────────────────
 
   describe('GET /api/theme', () => {
-    it('returns specrails by default (seeded by migration)', async () => {
+    it('returns graphite by default (seeded by migration)', async () => {
       const { app } = createApp()
       const res = await request(app).get('/api/theme')
       expect(res.status).toBe(200)
-      expect(res.body.theme).toBe('specrails')
+      expect(res.body.theme).toBe('graphite')
     })
 
     it('returns the persisted theme', async () => {
@@ -1983,12 +2004,12 @@ describe('desktop-router', () => {
       expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe(current)
     })
 
-    it('falls back to specrails when persisted value is outside the allow-list', async () => {
+    it('falls back to graphite when persisted value is outside the allow-list', async () => {
       setDesktopSetting(desktopDb, 'ui_theme', 'totally-bogus-theme')
       const { app } = createApp()
       const res = await request(app).get('/api/theme')
       expect(res.status).toBe(200)
-      expect(res.body.theme).toBe('specrails')
+      expect(res.body.theme).toBe('graphite')
     })
   })
 
@@ -2030,7 +2051,7 @@ describe('desktop-router', () => {
         .send({ theme: 'matricks' })
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('invalid_theme')
-      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('graphite')
     })
 
     it.each(['matrix', 'star-wars'])('rejects legacy theme id %s with 400', async (theme) => {
@@ -2051,7 +2072,7 @@ describe('desktop-router', () => {
         .send({ theme: 'midnight-blue' })
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('invalid_theme')
-      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('graphite')
     })
 
     it('rejects non-string theme with 400', async () => {

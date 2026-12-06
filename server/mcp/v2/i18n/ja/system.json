@@ -36,6 +36,7 @@
   "summary.background": "実行中のバックグラウンドプロセス {{running}} 個（{{count}} 個を表示）。",
   "summary.background_logs": "{{pid}} のログ {{lines}} 行（{{status}}）。",
   "summary.background_kill": "{{pid}} の停止を要求しました（{{status}}）。",
+  "summary.background_start": "{{pid}} を開始しました: {{command}}。",
   "summary.terminals": "ターミナル {{count}} 個。",
   "summary.terminal_read": "ターミナル {{name}} の {{lines}} 行。",
   "summary.terminal_run": "ターミナル {{name}} にコマンドを送りました。op: read で読み込んでください。",
@@ -65,5 +66,11 @@
   "error.no_update": "{{target}} の新しいバージョンは見つかっていません。先に op: check を実行してください。",
   "error.update_target": "options.target（core または desktop）を渡してください。",
   "error.nothing_selected": "削除するものを選ぶには id または options.items を渡してください。",
-  "error.process_not_found": "このプロジェクトにバックグラウンドプロセス {{pid}} はありません。"
+  "error.process_not_found": "このプロジェクトにバックグラウンドプロセス {{pid}} はありません。",
+  "summary.browser_open": "ブラウザセッション {{id}} を {{url}} で開きました。",
+  "summary.browser_close": "ブラウザセッション {{id}} を閉じました。",
+  "summary.browser_navigate": "ブラウザセッション {{id}}: {{url}}。",
+  "issue.session_hosts": "エージェントのセッションホストが停止中: {{scopes}}",
+  "summary.session_host_retry": "セッションホスト {{scope}}: {{status}}。",
+  "summary.session_hosts": "エージェントのセッションホスト {{count}} 件、停止 {{down}} 件。"
 }

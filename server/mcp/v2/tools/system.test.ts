@@ -12,6 +12,16 @@ vi.mock('../../../modules/terminals/runtime/terminal-manager', () => ({
   }),
 }))
 
+// The in-app path reuses the v1 background handler (start, and own-conversation list/logs/kill).
+const v1Background = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, intent: false }))
+vi.mock('../../tools/background', () => ({
+  backgroundTool: () => ({ handler: async (_ctx: unknown, args: Record<string, unknown>) => {
+    v1Background.calls.push(args)
+    return args.action === 'start' ? { ok: true, process: { pid: 77, processId: 'x7', command: args.command, status: 'running' }, hint: 'Read its logs now.' } : { processes: [], total: 0 }
+  } }),
+  flowBackgroundException: () => v1Background.intent,
+}))
+
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -81,6 +91,7 @@ function healthyRoutes() {
   route('GET /api/desktop-updates/status', { body: { currentVersion: '3.5.0', latest: null, available: false, checkedAt: null, window: { connected: true } } })
   route('GET /api/continuity/resume-offers', { body: { offers: [], runs: [], bootedAt: 'b' } })
   route('GET /api/continuity/active-work', { body: { missions: 0, runs: 1, total: 1 } })
+  route('GET /api/agent/session-hosts', { body: { hosts: [{ scope: 'p1', status: 'ready', detail: null }] } })
 }
 
 describe('health', () => {
@@ -90,6 +101,17 @@ describe('health', () => {
     expect(envelope.summary).toBe('Specrails 3.5.0 is healthy.')
     expect(envelope.data.healthy).toBe(true)
     expect(envelope.data.versions).toEqual({ app: '3.5.0', core: '6.10.0', api: 4, channel: 'latest' })
+  })
+
+  it('names a degraded agent session host and offers its retry', async () => {
+    healthyRoutes()
+    route('GET /api/agent/session-hosts', { body: { hosts: [{ scope: 'p1', status: 'degraded', detail: 'spawn failed' }] } })
+    route('POST /api/agent/session-hosts/p1/retry', { body: { host: { scope: 'p1', status: 'ready' } } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(false)
+    expect(envelope.data.next).toEqual(expect.arrayContaining([expect.objectContaining({ args: { action: 'session_hosts', op: 'retry', id: 'p1' } })]))
+    const retried = await sys({ action: 'session_hosts', op: 'retry', id: 'p1' })
+    expect(retried.envelope.data.host.status).toBe('ready')
   })
 
   it('names what needs attention and where to look', async () => {
@@ -269,6 +291,37 @@ describe('background processes', () => {
   })
 })
 
+describe('background processes of an in-app agent', () => {
+  const firstParty = (tierLevel: 0 | 1 | 2 | 3) => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentTierLevel: tierLevel })
+  beforeEach(() => { v1Background.calls.length = 0; v1Background.intent = false })
+
+  it('starts through the v1 handler with the person\'s confirmation, never through the external API', async () => {
+    firstParty(3)
+    const started = await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true, cwd: 'web' } })
+    expect(started.isError).toBe(false)
+    expect(v1Background.calls).toEqual([{ action: 'start', projectId: 'p1', command: 'npm run dev', confirmed: true, cwd: 'web' }])
+    expect(started.envelope.summary).toContain('npm run dev')
+    expect(started.envelope.summary).toContain('Read its logs now.')
+    expect(calls('POST')).toHaveLength(0)
+    // list/logs/kill read the agent's own conversation through the same handler.
+    await sys({ action: 'background' })
+    expect(v1Background.calls[1]).toMatchObject({ action: 'list', projectId: 'p1' })
+  })
+
+  it('starts inside the agent\'s own active Intent below Autonomous, and nowhere else', async () => {
+    firstParty(1)
+    expect((await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })).envelope.error.code).toBe('unauthorized')
+    v1Background.intent = true
+    expect((await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })).isError).toBe(false)
+  })
+
+  it('refuses start to an external client', async () => {
+    const refused = await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })
+    expect(refused.envelope.error.code).toBe('unauthorized')
+    expect(v1Background.calls).toHaveLength(0)
+  })
+})
+
 describe('terminals', () => {
   const session = (id: string) => ({ id, projectId: 'p1', name: 'zsh', cwd: '/tmp/v2-shop-api', currentCwd: null, exited: false, buffer: { snapshot: () => Buffer.from('\x1b[32mok\x1b[0m\r\nline 2\r\n') } })
 
@@ -309,6 +362,14 @@ describe('terminals', () => {
   })
 })
 
+describe('help describe in words', () => {
+  it('answers words that name no tool.action with what they match', async () => {
+    const { envelope } = await sys({ action: 'help', options: { describe: 'checkout branch' } })
+    expect(envelope.ok).toBe(true)
+    expect(JSON.stringify(envelope.data.matches)).toContain('checkout')
+  })
+})
+
 describe('browser and docs', () => {
   it('captures the viewport of the only session', async () => {
     route(`GET ${P}/browser/sessions`, { body: { sessions: [{ id: 'b1', url: 'http://localhost:3000', title: 'App', viewportWidth: 1024, viewportHeight: 700 }] } })
@@ -317,6 +378,19 @@ describe('browser and docs', () => {
     expect(calls(`POST ${P}/browser/sessions/b1/capture`)[0].body).toMatchObject({ rect: { x: 0, y: 0, width: 1024, height: 700 } })
     expect(envelope.data.screenshot).toMatchObject({ id: 'a1', name: 'shot.png' })
     expect(JSON.stringify(envelope)).not.toContain('base64')
+  })
+
+  it('opens, navigates and closes a browser session', async () => {
+    route(`POST ${P}/browser/sessions`, { status: 201, body: { session: { id: 'b2', url: 'http://localhost:5173' } } })
+    route(`POST ${P}/browser/sessions/b2/navigate`, { body: { session: { id: 'b2', url: 'http://localhost:5173/login', title: 'Login' } } })
+    route(`DELETE ${P}/browser/sessions/b2`, { body: { ok: true } })
+    expect((await sys({ action: 'browser', op: 'open', options: { url: 'http://localhost:5173' } })).envelope.data.session).toBe('b2')
+    expect(calls(`POST ${P}/browser/sessions`)[0].body).toEqual({ initialUrl: 'http://localhost:5173' })
+    const moved = await sys({ action: 'browser', op: 'navigate', id: 'b2', options: { url: 'http://localhost:5173/login' } })
+    expect(moved.envelope.data).toMatchObject({ url: 'http://localhost:5173/login', title: 'Login' })
+    expect((await sys({ action: 'browser', op: 'navigate', id: 'b2', options: { to: 'back' } })).envelope.ok).toBe(true)
+    expect(calls(`POST ${P}/browser/sessions/b2/navigate`)[1].body).toEqual({ action: 'back' })
+    expect((await sys({ action: 'browser', op: 'close', id: 'b2' })).envelope.data.closed).toBe(true)
   })
 
   it('searches and reads docs in the reply language, paged', async () => {

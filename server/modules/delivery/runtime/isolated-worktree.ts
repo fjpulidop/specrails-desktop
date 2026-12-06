@@ -467,6 +467,7 @@ export async function prepareIsolatedWorktree(
     const worktreeBaseRef = await resolveWorktreeBaseRef(git, { repoDir: baseRepo, integration, fetchOk: fetchResult.ok })
     // Unborn HEAD: refuse before any branch, worktree or overlay exists.
     await assertRepositoryHasCommits(git, baseRepo, worktreeBaseRef.baseRef)
+    if (worktreeBaseRef.notice) console.log(`[worktree] ${worktreeBaseRef.notice} (repo ${baseRepo})`)
     if (worktreeBaseRef.warning) onDegraded([worktreeBaseRef.warning])
     const frozen = await git.run(['rev-parse', '--verify', `${worktreeBaseRef.baseRef}^{commit}`], baseRepo)
     const frozenSha = frozen.code === 0 ? frozen.stdout.trim() : ''

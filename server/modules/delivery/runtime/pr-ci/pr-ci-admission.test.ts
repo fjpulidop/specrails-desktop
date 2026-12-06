@@ -1,5 +1,11 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { initDb, type DbInstance } from '../../../../db'
+import { defaultGitRunner } from '../../../../worktree-manager'
+import { isPrCiWorkBranch, prCiWorkBranch } from './pr-ci-admission'
 import { claimPrCiAdmission, dismissPrCiAdmission, getPrCiAdmission, getPrCiAdmissionByRun, listStartedPrCiAdmissions, releasePrCiAdmission, settlePrCiAdmission, upsertPrCiAdmission, type PrCiAdmissionTarget } from './pr-ci-admission'
 
 let db: DbInstance
@@ -54,5 +60,38 @@ describe('PR CI admission store', () => {
     expect(dismissPrCiAdmission(db, 'p1', row.id)).toBe(true)
     expect(dismissPrCiAdmission(db, 'p1', row.id)).toBe(false)
     expect(upsertPrCiAdmission(db, target()).state).toBe('offered')
+  })
+})
+
+describe('prCiWorkBranch', () => {
+  let root: string
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args], { cwd, encoding: 'utf8' }).trim()
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'pr-ci-branch-'))
+    execFileSync('git', ['init', '-q', '-b', 'main', root])
+    writeFileSync(path.join(root, 'a.txt'), 'a\n'); git(root, 'add', '.'); git(root, 'commit', '-qm', 'base')
+  })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+  const pick = (headBranch: string, headSha: string) => prCiWorkBranch(defaultGitRunner, { repoDir: root, headBranch, headSha, prNumber: 912, runId: 'run-1be576ee-8e3e' })
+
+  it('uses the PR branch name when the local branch is absent, or free at exactly the PR head', async () => {
+    const head = git(root, 'rev-parse', 'HEAD')
+    expect(await pick('fix/ci', head)).toBe('fix/ci')
+    git(root, 'branch', 'fix/ci')
+    expect(await pick('fix/ci', head)).toBe('fix/ci')
+  })
+
+  it('works on a private branch when the PR branch is checked out by the person (an integration branch behind a release PR)', async () => {
+    git(root, 'checkout', '-qb', 'staging')
+    const branch = await pick('staging', git(root, 'rev-parse', 'HEAD'))
+    expect(branch).toBe('specrails-pr-ci/912-run1be576ee8')
+    expect(isPrCiWorkBranch(branch)).toBe(true)
+    expect(isPrCiWorkBranch('staging')).toBe(false)
+  })
+
+  it('works on a private branch when the local branch holds commits the PR head does not', async () => {
+    const prHead = git(root, 'rev-parse', 'HEAD')
+    git(root, 'checkout', '-qb', 'staging'); writeFileSync(path.join(root, 'b.txt'), 'b\n'); git(root, 'add', '.'); git(root, 'commit', '-qm', 'local only'); git(root, 'checkout', '-q', 'main')
+    expect(isPrCiWorkBranch(await pick('staging', prHead))).toBe(true)
   })
 })

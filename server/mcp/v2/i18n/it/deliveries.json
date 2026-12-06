@@ -43,5 +43,13 @@
   "choice.local_restore": "Rimette le tue modifiche locali salvate.",
   "choice.local_bring_back": "Applica le modifiche ripristinate al tuo branch.",
   "choice.local_discard_branch": "Elimina il branch; irreversibile.",
-  "choice.approve": "La accetta come prevede il repository; irreversibile."
+  "choice.approve": "La accetta come prevede il repository; irreversibile.",
+  "offer.resolve_conflicts": "Risolvi i conflitti qui, verifica",
+  "effect.resolve_conflicts": "Un agente risolve i conflitti con {{base}} attuale nel worktree della consegna, poi il risultato viene verificato.",
+  "choice.resolve_conflicts": "Risolve i conflitti sul posto e riverifica (lavoro IA).",
+  "error.recovery_running": "Un recupero dei conflitti è già in corso per questa consegna; seguilo con get(fields:[\"recovery\"]).",
+  "error.recovery_unavailable": "Il recupero dei conflitti non può partire ora (la consegna o la sua base sono cambiate, o il worktree non è pulito); vedi get(fields:[\"recovery\"]).",
+  "summary.recovery_started": "Recupero dei conflitti avviato.",
+  "hold.operation": "In corso: {{operation}}. Nulla aspetta te finché non termina.",
+  "summary.started": "{{decision}} avviato per {{title}}: è in corso. Seguilo con specrails_wait (data.follow) invece di rileggerlo."
 }

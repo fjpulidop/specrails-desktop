@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '../../../lib/utils'
 import type { PaneRect, SplitDirection } from '../lib/mission-split-tree'
 
@@ -51,6 +52,28 @@ export function MissionSplitDivider({ id, direction, box, ratio, min, max, label
   const cleanup = useRef<(() => void) | null>(null)
   const vertical = direction === 'row'
   useEffect(() => () => cleanup.current?.(), [])
+  // A vertical hairline that reaches the bottom of the layout runs on through the status
+  // bar's band to the window's edge, like the sidebars' own edges.
+  const reachesBottom = vertical && box.y + box.height >= 0.999
+  const self = useRef<HTMLDivElement | null>(null)
+  const [tail, setTail] = useState<{ left: number; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const element = self.current
+    if (!reachesBottom || !element) { setTail(null); return }
+    const measure = () => {
+      const rect = element.getBoundingClientRect()
+      const next = { left: Math.round(rect.left + rect.width / 2), top: Math.round(rect.bottom) }
+      setTail((prev) => prev && prev.left === next.left && prev.top === next.top ? prev : next)
+    }
+    measure()
+    // A drag moves the divider by writing its style (no render): follow that, and every resize.
+    const mutations = new MutationObserver(measure)
+    mutations.observe(element, { attributes: true, attributeFilter: ['style'] })
+    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    if (element.parentElement) resizes?.observe(element.parentElement)
+    window.addEventListener('resize', measure)
+    return () => { mutations.disconnect(); resizes?.disconnect(); window.removeEventListener('resize', measure) }
+  }, [reachesBottom, box.x, box.width, ratio])
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -145,8 +168,9 @@ export function MissionSplitDivider({ id, direction, box, ratio, min, max, label
     onKeyboard(Math.min(max, Math.max(min, next)))
   }
 
-  return (
+  return (<>
     <div
+      ref={self}
       role="separator"
       tabIndex={0}
       data-split-divider={id}
@@ -173,5 +197,14 @@ export function MissionSplitDivider({ id, direction, box, ratio, min, max, label
         )}
       />
     </div>
-  )
+    {tail && tail.top < window.innerHeight && createPortal(
+      <span
+        aria-hidden
+        data-testid="split-divider-tail"
+        style={{ left: tail.left, top: tail.top }}
+        className={cn('pointer-events-none fixed bottom-0 z-[29] w-px -translate-x-1/2', dragging ? 'bg-accent-primary' : 'bg-border')}
+      />,
+      document.body,
+    )}
+  </>)
 }

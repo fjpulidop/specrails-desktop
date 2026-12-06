@@ -3,10 +3,12 @@ import { apiRow, maybe } from '../core/loopback'
 import { launchForecast, scaledCost } from '../core/forecast'
 import type { ProjectRow } from '../../../desktop-db'
 import { extractDisplayText } from '../../../util/stream-display'
-import { McpApiError, originConversationDefaults } from '../../tools/types'
+import { McpApiError, apiCall, originConversationDefaults } from '../../tools/types'
+import { clipDeep } from '../core/text'
+import { getPrDelivery, toPrDeliverySnapshot } from '../../../modules/delivery/runtime/rail-pr-store'
 import { findFailedStep, splitSteps, type LogStep } from '../../tools/job-logs'
 import { shortHash } from '../core/canonical'
-import { decodeCursor, encodeCursor } from '../core/cursor'
+import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { needsPerson, type DecisionState } from '../core/decision-state'
 import { V2ToolError, oneLine, relay, result } from '../core/envelope'
 import { waitMsOf } from '../core/bus'
@@ -59,6 +61,8 @@ export interface LoadedRun {
   target: Target
   project: ProjectRow
   job: Row
+  /** The run's delivery already left it (discarded, returned to its Intent, superseded or merged): it cannot continue. */
+  deliveryClosed?: boolean
   events: EventRow[]
   loopRun: Row | null
   attempts: Row | null
@@ -72,7 +76,27 @@ const FAILED = new Set(['failed', 'canceled', 'zombie_terminated'])
 const isLoop = (job: Row) => typeof job.command === 'string' && job.command.startsWith('loop:')
 
 function runTarget(ctx: V2CallContext, args: Row, kinds: Array<'run' | 'rail'> = ['run']): Target {
+  // A delivery ref names the run that produced it (its newest): diagnose or read it without a lookup first.
+  if (parseRef(args.ref)?.kind === 'delivery') {
+    const delivery = ctx.v2.target(args, 'delivery', ['delivery'])
+    const db = ctx.registry.getContext(delivery.project!.id)?.db
+    const row = db ? getPrDelivery(db, delivery.id) : null
+    const runId = row ? toPrDeliverySnapshot(row).runIds.at(-1) : undefined
+    if (!runId) throw new V2ToolError('not_found', `${delivery.ref} has no run.`)
+    return ctx.v2.target({ ...compatArgs(args), ref: formatRef('run', runId, delivery.project!.slug) }, 'run', kinds)
+  }
   return ctx.v2.target(compatArgs(args), 'run', kinds)
+}
+
+/** Whether every delivery a run produced has already left it (the fork and continue routes refuse those runs). */
+function deliveryClosed(ctx: V2CallContext, project: ProjectRow, runId: string): boolean {
+  const db = ctx.registry.getContext(project.id)?.db
+  if (!db) return false
+  try {
+    const rows = db.prepare('SELECT id FROM rail_pr_deliveries WHERE run_ids LIKE ?').all(`%${JSON.stringify(runId)}%`) as Array<{ id: string }>
+    const decisions = rows.map((row) => getPrDelivery(db, row.id)?.decision)
+    return decisions.length > 0 && decisions.every((decision) => decision !== undefined && ['discarded', 'superseded', 'merged', 'completed'].includes(decision))
+  } catch { return false }
 }
 
 export async function loadRun(ctx: V2CallContext, target: Target, need: { runtime?: boolean } = {}): Promise<LoadedRun> {
@@ -95,7 +119,7 @@ export async function loadRun(ctx: V2CallContext, target: Target, need: { runtim
     failed ? maybe(ctx, `${base}/jobs/${id}/failure-analysis?language=${encodeURIComponent(ctx.v2.lang)}`) : null,
     need.runtime || TERMINAL.has(status) ? maybe(ctx, `${base}/agent-runtime/runs/${id}`).then((value) => value ? rec(arr(value.runs)[0]) : null) : null,
   ])
-  return { target, project, job, events, loopRun, attempts, analysis, runtime: runtime && Object.keys(runtime).length ? runtime : null, steps: splitSteps(events) }
+  return { target, project, job, events, loopRun, attempts, analysis, runtime: runtime && Object.keys(runtime).length ? runtime : null, steps: splitSteps(events), deliveryClosed: failed && loop ? deliveryClosed(ctx, project, target.id) : false }
 }
 
 function readyAnalysis(run: LoadedRun): Row | null {
@@ -132,6 +156,9 @@ export function runFacts(run: LoadedRun): RunFacts {
     versionFacts: { f: job.finished_at ?? null, a: run.analysis?.createdAt ?? null, c: run.attempts?.continuable ?? null },
   }
   if (typeof run.attempts?.continuable === 'boolean') facts.continuable = run.attempts.continuable
+  // Continuing forks the run in place, refused once its delivery left it (discarded, back in its Intent, merged):
+  // a new run on the rail (retry) and the delivery's own moves still apply.
+  if (run.deliveryClosed) facts.continuable = false
   const phase = phaseOf(run)
   if (phase) facts.phase = phase
   return facts
@@ -206,7 +233,8 @@ function runSummary(run: LoadedRun): Row {
 
 const RUN_FIELDS = ['steps', 'graph', 'logs', 'narrated', 'verification', 'cost', 'attempts', 'events'] as const
 type RunField = (typeof RUN_FIELDS)[number]
-const LOG_BYTES = 10_500
+// One page of log lines: enough to see a failure, small enough to keep reads cheap (page with the cursor).
+const LOG_BYTES = 8_000
 
 function stepMatches(step: LogStep, selector: unknown): boolean {
   if (typeof selector === 'number') return step.index === selector
@@ -244,7 +272,7 @@ function logsSection(run: LoadedRun, args: Row, t: V2CallContext['v2']['t']): Ro
   const lines = selected.flatMap((step) => step.lines)
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'logs' ? cursor.offset : 0
-  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 150))
+  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 100))
   const end = Math.max(0, lines.length - skip)
   const page: string[] = []
   let bytes = 0
@@ -355,7 +383,7 @@ function eventsSection(run: LoadedRun, args: Row): Row {
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'events' ? cursor.offset : 0
   const end = Math.max(0, run.events.length - skip)
-  const start = Math.max(0, end - 25)
+  const start = Math.max(0, end - 20)
   const items = run.events.slice(start, end).map((event) => {
     let text: string | null = null
     try { const payload = rec(JSON.parse(event.payload ?? '{}')); text = extractDisplayText(payload) ?? str(payload.line) ?? str(payload.text) ?? str(payload.title) } catch { text = event.payload }
@@ -366,13 +394,18 @@ function eventsSection(run: LoadedRun, args: Row): Row {
 
 async function detailOf(ctx: V2CallContext, run: LoadedRun, args: Row, fields: RunField[]): Promise<Row> {
   const out: Row = {}
+  // The two sections that read more from the app load together.
+  const [verification, cost] = await Promise.all([
+    fields.includes('verification') ? verificationSection(ctx, run) : null,
+    fields.includes('cost') ? costSection(ctx, run) : null,
+  ])
   for (const field of fields) {
     if (field === 'steps') out.steps = run.steps.map((step) => ({ index: step.index, title: step.title, status: step.status, lines: step.lines.length })).slice(-40)
     if (field === 'graph') out.graph = graphSection(run)
     if (field === 'logs') out.logs = logsSection(run, args, ctx.v2.t)
     if (field === 'narrated') out.narrated = narratedSection(run)
-    if (field === 'verification') out.verification = await verificationSection(ctx, run)
-    if (field === 'cost') out.cost = await costSection(ctx, run)
+    if (field === 'verification') out.verification = verification
+    if (field === 'cost') out.cost = cost
     if (field === 'attempts') out.attempts = attemptsSection(run)
     if (field === 'events') out.events = eventsSection(run, args)
   }
@@ -508,6 +541,12 @@ export function launchBody(ctx: V2CallContext, args: Row): Row {
   if (str(args.effort)) body.reasoning_effort = args.effort
   const pass: Record<string, string> = { profile: 'profileName', runCapUsd: 'runCapUsd', targetPr: 'targetPrNumber', repositoryIds: 'repositoryIds', workspaceSelection: 'workspaceSelection', baseBranch: 'baseBranch', loopId: 'loopId', mode: 'mode', revisionOf: 'revisionOfDeliveryId', revisionNote: 'revisionNote', followUp: 'followUp', runtimeProviderOverride: 'runtimeProviderOverride' }
   for (const [from, to] of Object.entries(pass)) if (options[from] !== undefined) body[to] = options[from]
+  // target {loopId, specIds}: the loop runs those specs (never silently Implement).
+  const targetLoop = str(rec(args.target).loopId)
+  if (body.loopId === undefined && targetLoop) body.loopId = targetLoop
+  // revisionOf takes the delivery ref results return, or its bare id.
+  const revision = parseRef(body.revisionOfDeliveryId)
+  if (revision?.kind === 'delivery') body.revisionOfDeliveryId = revision.id
   if (body.loopId && body.loopId !== IMPLEMENT_LOOP && body.mode === undefined) body.mode = 'loop'
   if (ctx.originConversationId) {
     body.originConversationId = ctx.originConversationId
@@ -615,7 +654,8 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
   const launched: Row[] = []
   const refused: Row[] = []
   const attempt = async (group: number[] | null, call: () => Promise<Row>) => {
-    try { launched.push(launchOutcome(plan.project, await call())) } catch (err) {
+    // Each launch names the specs it carries: following them needs no lookup per spec.
+    try { launched.push({ ...(group?.length ? { specs: group.map((id) => formatRef('spec', id, plan.project.slug)) } : {}), ...launchOutcome(plan.project, await call()) }) } catch (err) {
       if (plan.kind !== 'specs' || plan.groups.length === 1) throw err
       refused.push({ specs: (group ?? []).map((id) => formatRef('spec', id, plan.project.slug)), error: err instanceof McpApiError ? err.code ?? err.message : String(err), ...(err instanceof McpApiError ? { detail: rec(err.data).detail ?? null } : {}) })
     }
@@ -626,7 +666,9 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
   } else if (plan.kind === 'rail') {
     await attempt(null, async () => ({ railIndex: plan.rail, ...await api(ctx, 'POST', `${base}/rails/${plan.rail}/launch`, body) }))
   } else if (plan.kind === 'loop') {
-    await attempt(null, () => api(ctx, 'POST', `${base}/loop-runs`, { loopId: plan.forecast?.loopId, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}), ...(body.runCapUsd !== undefined ? { runCapUsd: body.runCapUsd } : {}) }))
+    await attempt(null, () => api(ctx, 'POST', `${base}/loop-runs`, { loopId: plan.forecast?.loopId, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}), ...(body.runCapUsd !== undefined ? { runCapUsd: body.runCapUsd } : {}),
+      // A loop run with no specs spans the repositories it names (default: the primary).
+      ...(body.repositoryIds !== undefined ? { repositoryIds: body.repositoryIds } : {}), ...(body.workspaceSelection !== undefined ? { workspaceSelection: body.workspaceSelection } : {}) }))
   } else if (plan.kind === 'command') {
     await attempt(null, () => api(ctx, 'POST', `${base}/spawn`, { command: target.command, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.profileName !== undefined ? { profileName: body.profileName } : {}) }))
   } else {
@@ -757,7 +799,7 @@ async function crossProjectList(ctx: V2CallContext, args: Row, opts: { limit: nu
 export const runsTool = defineTool({
   name: 'specrails_runs',
   title: 'Runs',
-  description: 'Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, recovery, queue.',
+  description: 'Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, finalize, audit (commands and files the agent touched), recovery, queue.',
   owner: 'WP3',
   alwaysLoad: true,
   fields: {
@@ -1172,6 +1214,35 @@ export const runsTool = defineTool({
         return { effect: ctx.v2.t('runs.preview.check', { kind: String(options.kind ?? 'verification'), title: titleOf(run.job) }), refs: [run.target.ref], version: runState(ctx, run).version }
       },
       handler: (ctx, args) => recovery(ctx, args, 'check', ['kind', 'checkId', 'operationId', 'reason', 'changedPrecondition', 'acknowledgeInterrupted']),
+    },
+    finalize: {
+      tier: 'write', required: ['ref'],
+      doc: 'Ends a running interactive session as its Finish button does: the job completes (a loop step settles with what it produced and the loop goes on).',
+      handler: async (ctx, args) => {
+        const target = runTarget(ctx, args)
+        return await accepted(ctx, target, 'Finalize', await api(ctx, 'POST', `${projectBase(target.project!)}/jobs/${encodeURIComponent(target.id)}/finalize`))
+      },
+    },
+    audit: {
+      tier: 'read', maxTokens: 6000,
+      doc: 'Agent actions recorded (tool calls, commands, file writes): ref = one run; without ref the project window options.from / options.to (ISO). Newest last; paged.',
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const target = args.ref !== undefined ? runTarget(ctx, args) : null
+        const project = target ? target.project! : ctx.v2.project(args)
+        const window = [['from', str(options.from)], ['to', str(options.to)]].filter(([, value]) => value).map(([key, value]) => `&${key}=${encodeURIComponent(value!)}`).join('')
+        const raw = await apiCall(ctx, 'GET', target
+          ? `${projectBase(project)}/jobs/${encodeURIComponent(target.id)}/audit?format=jsonl`
+          : `${projectBase(project)}/agent-actions?format=jsonl${window}`)
+        const rows = (typeof raw === 'string' ? raw.split('\n') : []).filter((line) => line.trim()).map((line) => { try { return rec(JSON.parse(line)) } catch { return null } }).filter((row): row is Row => row !== null)
+        const page = pageOf(rows.map((row) => clipDeep(row, 300, 20)), { cursor: args.cursor, limit: args.limit, key: 'audit' })
+        return result({ items: page.items }, {
+          summary: ctx.v2.t('runs.summary.audit', { count: rows.length, scope: target ? target.ref : project.name }),
+          ...(target ? { refs: { run: target.ref } } : {}),
+          page: page.page,
+          untrusted: untrusted('/data/items'),
+        })
+      },
     },
     settle: {
       tier: 'write', required: ['ref'],

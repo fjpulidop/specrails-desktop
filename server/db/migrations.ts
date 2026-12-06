@@ -2355,6 +2355,33 @@ const MIGRATIONS: Migration[] = [
     if (!cols.has('companions')) db.exec('ALTER TABLE flow_sessions ADD COLUMN companions TEXT')
     if (!cols.has('launch_order')) db.exec('ALTER TABLE flow_sessions ADD COLUMN launch_order TEXT')
   },
+  // Migration 105: review-time local conflict recovery attempts and their verification evidence.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS delivery_conflict_recoveries (
+        attempt_id TEXT PRIMARY KEY,
+        delivery_id TEXT NOT NULL REFERENCES rail_pr_deliveries(id) ON DELETE CASCADE,
+        repository_id TEXT NOT NULL,
+        original_commit TEXT NOT NULL,
+        base_commit TEXT NOT NULL,
+        phase TEXT NOT NULL,
+        candidate_commit TEXT,
+        verification_run_id TEXT,
+        unresolved_paths TEXT NOT NULL DEFAULT '[]',
+        failure_reason TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_delivery_conflict_recoveries_delivery ON delivery_conflict_recoveries(delivery_id);
+    `)
+  },
+
+  // Migration 106: pr_ci_admissions.overlay_excludes — the worktree-relative paths the overlay
+  // linked into a mission-origin PR CI worktree (JSON array). Its push must leave them out, as a
+  // delivery-backed run does with its settlement snapshot's `overlayExcludes`.
+  (db) => {
+    const cols = new Set((db.prepare('PRAGMA table_info(pr_ci_admissions)').all() as Array<{ name: string }>).map((c) => c.name))
+    if (!cols.has('overlay_excludes')) db.exec('ALTER TABLE pr_ci_admissions ADD COLUMN overlay_excludes TEXT')
+  },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {

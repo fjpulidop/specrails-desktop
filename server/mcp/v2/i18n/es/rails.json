@@ -14,5 +14,6 @@
   "summary.forecast_cost_none": "coste desconocido",
   "preview.remove": "Elimina {{label}} y devuelve sus specs al tablero.",
   "error.launch_option": "{{keys}} son opciones de lanzamiento, no ajustes del rail: pásalas a specrails_runs(launch).",
-  "error.config": "config admite specIds, mode, engine, profile, name; model, effort y targetPr son opciones de lanzamiento."
+  "error.config": "config admite specIds, mode, engine, profile, name; model, effort y targetPr son opciones de lanzamiento.",
+  "summary.pr_candidates": "{{count}} pull request(s) abierta(s) en las que este rail podría entregar."
 }
