@@ -9,6 +9,7 @@ import { createMobileMissionsRouter } from './mobile-missions'
 import type { MobileUpstream } from './mobile-missions'
 import { createMobileCodeRouter } from './mobile-code'
 import { createMobileInboxRouter } from './mobile-inbox'
+import { createMobileMcpRouter, type MobileMcpCall } from './mobile-mcp'
 import { isTierEnabled, type McpTier } from '../mcp/mcp-tiers'
 
 // The gateway's authenticated REST surface: the `/v1/*` allow-list. Each route
@@ -30,6 +31,8 @@ export interface MobileRouterDeps {
   db: DbInstance
   desktopPort: number
   currentFingerprint: () => string
+  /** In-process MCP v2 calls for `/v1/mcp/:tool` (null until the MCP manager is up). */
+  mcpCall?: () => MobileMcpCall | null
 }
 
 export function createMobileRouter(deps: MobileRouterDeps): Router {
@@ -434,6 +437,7 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
   v1.use(createMobileMissionsRouter({ db: deps.db, upstream: mobileUpstream }))
   v1.use(createMobileCodeRouter(mobileUpstream))
   v1.use(createMobileInboxRouter({ db: deps.db, upstream: mobileUpstream }))
+  v1.use(createMobileMcpRouter({ db: deps.db, call: deps.mcpCall ?? (() => null) }))
   router.use('/v1', v1)
 
   // Any unmatched gateway path → 404 JSON (NEVER falls through to a SPA handler;
@@ -453,9 +457,12 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
  * Settings ▸ MCP, so turning a tier off there turns the same action off on the
  * phone. The drift test in `mobile-router.test.ts` walks every entry.
  */
-export interface MobileAllowlistEntry { method: string; path: string; tier: McpTier }
+/** `mcp`: the MCP v2 pipeline itself checks the tier of the called action. */
+export type MobileTier = McpTier | 'mcp'
+export interface MobileAllowlistEntry { method: string; path: string; tier: MobileTier }
 
 export const MOBILE_ALLOWLIST: MobileAllowlistEntry[] = [
+  { method: 'POST', path: '/v1/mcp/:tool', tier: 'mcp' },
   { method: 'GET', path: '/v1/inbox', tier: 'read' },
   { method: 'POST', path: '/v1/inbox/dismissals', tier: 'write' },
   { method: 'DELETE', path: '/v1/inbox/dismissals/:itemId', tier: 'write' },
@@ -557,7 +564,7 @@ export function createMobileTierGate(db: DbInstance) {
       res.status(404).json({ error: 'Not found' })
       return
     }
-    if (entry.tier !== 'read' && !isTierEnabled(db, entry.tier)) {
+    if (entry.tier !== 'read' && entry.tier !== 'mcp' && !isTierEnabled(db, entry.tier)) {
       res.status(403).json({ error: 'tier_disabled', tier: entry.tier, detail: `Turned off in Specrails Settings ▸ MCP (${entry.tier}).` })
       return
     }

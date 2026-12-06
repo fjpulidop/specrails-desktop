@@ -469,3 +469,19 @@ describe('McpServerManager (embedded MCP server)', () => {
     await external.close()
   })
 })
+
+describe('McpServerManager.callForDevice (the paired phone)', () => {
+  it('runs the v2 pipeline in process and keeps one session per device', async () => {
+    const db = initDesktopDb(':memory:')
+    const manager = new McpServerManager({ registry: makeRegistry(db), broadcast: () => {}, desktopPort: 4200 })
+    const listed = await manager.callForDevice('phone-a', 'specrails_deliveries', { action: 'list', lang: 'es' })
+    expect(listed.structuredContent).toMatchObject({ v: 2, ok: true, data: { items: [] } })
+    // A tier the person turned off applies to the phone exactly as to an MCP client.
+    setDesktopSetting(db, 'mcp_tier_write', 'false')
+    const refused = await manager.callForDevice('phone-a', 'specrails_inbox', { action: 'reject', ref: 'inbox:x' })
+    expect(refused.structuredContent).toMatchObject({ v: 2, ok: false })
+    expect(JSON.stringify(refused.structuredContent)).toMatch(/tier|permission|mcp_tier_write/i)
+    manager.forgetDevice('phone-a')
+    db.close()
+  })
+})

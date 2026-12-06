@@ -1,0 +1,82 @@
+import { Router, type Request, type Response } from 'express'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { DbInstance } from '../db'
+import { getAllowedProjects } from './mobile-devices'
+import type { MobileAuthedRequest } from './mobile-auth'
+import { redact } from './mobile-redact'
+
+/**
+ * The phone drives Specrails through the MCP v2 surface, in process
+ * (`POST /v1/mcp/:tool`): the same decision state, offers, version guards,
+ * permission tiers, bound confirmations and localized text an MCP client gets.
+ * A feature the phone gains here is, by construction, controllable over MCP.
+ *
+ * Only the tool actions listed in `MOBILE_MCP_ACTIONS` are reachable. An action
+ * whose MCP policy asks for confirmation answers `confirmation_required` with a
+ * preview and a confirmToken bound to this device; the phone shows the preview
+ * and resends with `confirm`. Missions-wide reach (several projects, global
+ * refs) needs a device with every project granted, as `/v1` missions do.
+ */
+
+/** Tool → actions a paired phone may call. Everything else answers 403 `action_not_allowed_for_companion`. */
+export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  // Review a delivery (packet, changes, file diff, merge preview, CI) and decide it.
+  specrails_deliveries: new Set(['list', 'get', 'decide']),
+  // Decide the cards inside a mission (spec draft, rail launch, intent draft, PR CI offer).
+  specrails_missions: new Set(['get', 'card_decide']),
+  // Inbox rows the companion's own /v1/inbox actions do not cover.
+  specrails_inbox: new Set(['open', 'approve', 'reject']),
+}
+
+export type MobileMcpCall = (deviceId: string, tool: string, args: Record<string, unknown>) => Promise<CallToolResult>
+
+export interface MobileMcpDeps {
+  db: DbInstance
+  /** Null until the MCP manager is up (it boots after the gateway). */
+  call: () => MobileMcpCall | null
+}
+
+const TOOL_RE = /^specrails_[a-z_]{1,40}$/
+const JSON_POINTER_RE = /^(\/[A-Za-z0-9_~-]*)+$/
+const LANGS = new Set(['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'])
+
+/** The v2 envelope of a tool result (structuredContent), or a failure envelope. */
+function envelopeOf(result: CallToolResult): Record<string, unknown> {
+  const value = result.structuredContent
+  if (value && typeof value === 'object') return value as Record<string, unknown>
+  const text = result.content?.find((part) => part.type === 'text')
+  return { v: 2, ok: false, summary: '', error: { code: 'internal', message: text && 'text' in text ? String(text.text).slice(0, 400) : 'The call failed.', retryable: false } }
+}
+
+export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
+  const router = Router()
+  router.post('/mcp/:tool', async (req: Request, res: Response) => {
+    const tool = typeof req.params.tool === 'string' ? req.params.tool : ''
+    const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}) as Record<string, unknown>
+    const action = typeof body.action === 'string' ? body.action : ''
+    if (!TOOL_RE.test(tool) || !MOBILE_MCP_ACTIONS[tool]?.has(action)) {
+      res.status(403).json({ error: 'action_not_allowed_for_companion', detail: `${tool}(${action}) stays on Desktop.` })
+      return
+    }
+    const device = (req as MobileAuthedRequest).mobileDevice!
+    if (getAllowedProjects(deps.db, device.id) !== null) {
+      res.status(403).json({ error: 'all_projects_required', detail: 'This device is limited to some projects; Desktop decisions from the phone need every project granted.' })
+      return
+    }
+    const call = deps.call()
+    if (!call) { res.status(503).json({ error: 'mcp_unavailable' }); return }
+    // `lang` is the phone's app language (the envelope's text is localized to it).
+    const { lang, ...rest } = body
+    const args: Record<string, unknown> = { ...rest, ...(typeof lang === 'string' && LANGS.has(lang) ? { lang } : {}) }
+    try {
+      const envelope = envelopeOf(await call(device.id, tool, args))
+      const out = redact(envelope, { keepRelativePaths: true })
+      // `untrusted` holds JSON pointers into the envelope (`/data/items/0/title`), not file paths.
+      if (Array.isArray(envelope.untrusted)) out.untrusted = envelope.untrusted.filter((p): p is string => typeof p === 'string' && JSON_POINTER_RE.test(p))
+      res.json(out)
+    } catch {
+      res.status(502).json({ error: 'mcp_call_failed' })
+    }
+  })
+  return router
+}

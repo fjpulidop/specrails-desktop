@@ -2,7 +2,7 @@ import type { Request, Response } from 'express'
 import { createHash, randomUUID } from 'crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
+import { isInitializeRequest, type CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { ProjectRegistry } from '../project-registry'
 import type { WsMessage } from '../types'
 import { getMobileEventBus, type MobileEventBus } from '../mobile/mobile-event-bus'
@@ -64,6 +64,7 @@ export class McpServerManager {
   private readonly _sessions = new Map<string, McpSession>()
   private readonly _pending = new Set<McpSession>()
   private readonly _toolCount: number
+  private readonly _deviceSurfaces = new Map<string, ReturnType<typeof registerV2Surface>>()
 
   constructor(deps: McpServerManagerDeps) {
     this._ctx = {
@@ -123,6 +124,40 @@ export class McpServerManager {
     if (session.timer) clearTimeout(session.timer)
     session.timer = setTimeout(() => { void this.closeSession(session) }, Math.max(1, Math.min(SESSION_IDLE_MS, (expiresAt ?? Infinity) - Date.now())))
     session.timer.unref?.()
+  }
+
+  /**
+   * Runs a v2 tool for a paired phone (the Companion), in process: the same
+   * pipeline an MCP client gets — permission tiers, decision state and offers,
+   * bound confirmations (`confirmation_required` + confirmToken, resent with
+   * `confirm`), localized text — never a parallel implementation. One session
+   * per device, so a confirmToken binds to the device that previewed it. The
+   * phone is first-party remote control: no MCP journal mission, no
+   * elicitation (it confirms in its own sheet). The mobile router decides
+   * which tool actions a phone may call.
+   */
+  async callForDevice(deviceId: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+    let surface = this._deviceSurfaces.get(deviceId)
+    if (!surface) {
+      const server = new McpServer({ name: 'specrails-desktop', version: this._version }, { capabilities: { tools: {} } })
+      const sessionState = {
+        activeProjectId: null,
+        sessionKey: `mobile:${deviceId}`,
+        elicitation: () => false,
+        external: false,
+        journalMissions: {} as Record<string, string>,
+        clientName: () => 'Specrails Companion',
+      }
+      surface = registerV2Surface(server, { ...this._ctx, sessionState }, buildToolSpecs(), { inApp: false })
+      this._deviceSurfaces.set(deviceId, surface)
+    }
+    return surface.call(tool, args)
+  }
+
+  /** Forget a device's session (unpaired or revoked): its pending confirmTokens die with it. */
+  forgetDevice(deviceId: string): void {
+    this._deviceSurfaces.get(deviceId)?.dispose()
+    this._deviceSurfaces.delete(deviceId)
   }
 
   /** The version this server reports at `initialize`. */

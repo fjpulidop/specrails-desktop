@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { v1EquivalentOf } from '../tools/actions'
 import type { McpToolContext, McpToolSpec } from '../tools/types'
 import { createCatalog, registerV2Tool, type V2Callback, type V2Catalog } from './core/registry'
@@ -37,6 +38,8 @@ export interface V2SurfaceOptions {
 export interface V2Surface {
   /** Tools advertised in `tools/list`. */
   toolCount: number
+  /** Calls a v2 tool in process through its registered callback (the full pipeline: tiers, confirmation, envelope, size guard). */
+  call: (tool: string, args: Record<string, unknown>) => Promise<CallToolResult>
   /** Stops the session's journal notifications (call on session close). */
   dispose: () => void
 }
@@ -67,5 +70,5 @@ export function registerV2Surface(server: McpServer, ctx: McpToolContext, v1Spec
     dispose = registerWaitNotifications(server, ctx, options.resources ? { resources: options.resources } : {})
   } catch { /* the journal is optional: wait answers from the job rows when it is unavailable */ }
   const toolCount = built.tools.length + (options.inApp ? v1Specs.filter((spec) => !hidden.has(spec.name) && !v2Names.has(spec.name)).length : 0)
-  return { toolCount, dispose }
+  return { toolCount, dispose, call: (tool, args) => dispatch({ tool, args }) }
 }

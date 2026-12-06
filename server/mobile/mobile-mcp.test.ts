@@ -1,0 +1,76 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import express from 'express'
+import request from 'supertest'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { initDesktopDb } from '../desktop-db'
+import type { DbInstance } from '../db'
+import { createDevice, hashToken, setAllowedProjects, _resetAclColumnCacheForTests } from './mobile-devices'
+import { createMobileRouter } from './mobile-router'
+import { MOBILE_MCP_ACTIONS, type MobileMcpCall } from './mobile-mcp'
+
+describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
+  let db: DbInstance
+  let calls: Array<{ deviceId: string; tool: string; args: Record<string, unknown> }>
+  let reply: CallToolResult
+  let deviceId: string
+  const build = (call: MobileMcpCall | null) => {
+    const app = express()
+    app.use(express.json())
+    app.use(createMobileRouter({ db, desktopPort: 9, currentFingerprint: () => 'fp', mcpCall: () => call }))
+    return app
+  }
+  const fake: MobileMcpCall = async (id, tool, args) => { calls.push({ deviceId: id, tool, args }); return reply }
+
+  beforeEach(() => {
+    _resetAclColumnCacheForTests()
+    db = initDesktopDb(':memory:')
+    deviceId = createDevice(db, { name: 'Phone', platform: 'ios', tokenHash: hashToken('tok'), certFingerprint: 'fp' }).id
+    calls = []
+    reply = { content: [], structuredContent: { v: 2, ok: true, summary: 'ok', data: { items: [] } } }
+  })
+
+  it('forwards a listed action with the device, the arguments and the app language', async () => {
+    const res = await request(build(fake)).post('/v1/mcp/specrails_deliveries').set('Authorization', 'Bearer tok')
+      .send({ action: 'decide', ref: 'delivery:1', decision: 'create_pr', confirm: 'tok-1', lang: 'es' })
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ v: 2, ok: true })
+    expect(calls).toEqual([{ deviceId, tool: 'specrails_deliveries', args: { action: 'decide', ref: 'delivery:1', decision: 'create_pr', confirm: 'tok-1', lang: 'es' } }])
+  })
+
+  it('refuses tools and actions off the phone list', async () => {
+    const app = build(fake)
+    for (const [tool, action] of [['specrails_settings', 'set'], ['specrails_deliveries', 'pr_ci_offer'], ['specrails_system', 'terminals'], ['../etc', 'get']]) {
+      const res = await request(app).post(`/v1/mcp/${tool}`).set('Authorization', 'Bearer tok').send({ action })
+      expect(res.status, `${tool}(${action})`).toBeGreaterThanOrEqual(400)
+      expect(res.status).toBeLessThan(500)
+    }
+    expect(calls).toEqual([])
+  })
+
+  it('keeps repository-relative file paths and drops machine paths from the envelope', async () => {
+    reply = { content: [], structuredContent: { v: 2, ok: true, summary: 'Worktree /Users/someone/x/y ready', untrusted: ['/data/files/0/title', '/Users/x y'], data: { files: [{ path: 'src/app.ts' }, { path: '/Users/someone/secret' }, { path: '../outside' }], worktreePath: '/tmp/a/b' } } }
+    const res = await request(build(fake)).post('/v1/mcp/specrails_deliveries').set('Authorization', 'Bearer tok').send({ action: 'get', ref: 'delivery:1' })
+    expect(res.body.data.files).toEqual([{ path: 'src/app.ts' }, {}, {}])
+    expect(res.body.summary).not.toContain('/Users/someone')
+    expect(res.body.untrusted).toEqual(['/data/files/0/title'])
+  })
+
+  it('needs every project granted, and answers 503 before the MCP manager is up', async () => {
+    expect((await request(build(null)).post('/v1/mcp/specrails_deliveries').set('Authorization', 'Bearer tok').send({ action: 'list' })).status).toBe(503)
+    setAllowedProjects(db, deviceId, ['p1'])
+    expect((await request(build(fake)).post('/v1/mcp/specrails_deliveries').set('Authorization', 'Bearer tok').send({ action: 'list' })).status).toBe(403)
+    expect(calls).toEqual([])
+  })
+
+  it('requires the device token', async () => {
+    expect((await request(build(fake)).post('/v1/mcp/specrails_deliveries').send({ action: 'list' })).status).toBe(401)
+  })
+
+  it('lists only review and decision actions; settings, terminals and permanent deletes stay on Desktop', () => {
+    expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_deliveries', 'specrails_inbox', 'specrails_missions'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_deliveries]).toEqual(['list', 'get', 'decide'])
+    for (const actions of Object.values(MOBILE_MCP_ACTIONS)) {
+      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'delete']) expect(actions.has(forbidden)).toBe(false)
+    }
+  })
+})

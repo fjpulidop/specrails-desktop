@@ -75,20 +75,34 @@ function scrubString(s: string): string {
   return scrubAbsolutePaths(stripHome(s))
 }
 
-/** Deep-redact a JSON-serialisable value: drop sensitive keys, scrub home dir in
- *  strings. Returns a new structure; never mutates the input. */
-export function redact<T>(value: T): T {
-  return _redact(value) as T
+export interface RedactOptions {
+  /**
+   * Keep `path` / `filePath` values that are repository-relative (a changed
+   * file in a delivery diff); absolute and `~` paths are still dropped.
+   */
+  keepRelativePaths?: boolean
 }
 
-function _redact(value: unknown): unknown {
+const RELATIVE_PATH_KEYS = new Set(['path', 'filePath'])
+
+function isRelativePath(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0 && !/^([\\/~]|[A-Za-z]:)/.test(v) && !v.split(/[\\/]/).includes('..')
+}
+
+/** Deep-redact a JSON-serialisable value: drop sensitive keys, scrub home dir in
+ *  strings. Returns a new structure; never mutates the input. */
+export function redact<T>(value: T, options: RedactOptions = {}): T {
+  return _redact(value, options) as T
+}
+
+function _redact(value: unknown, options: RedactOptions): unknown {
   if (typeof value === 'string') return scrubString(value)
-  if (Array.isArray(value)) return value.map(_redact)
+  if (Array.isArray(value)) return value.map((item) => _redact(item, options))
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (SENSITIVE_KEYS.has(k)) continue
-      out[k] = _redact(v)
+      if (SENSITIVE_KEYS.has(k) && !(options.keepRelativePaths && RELATIVE_PATH_KEYS.has(k) && isRelativePath(v))) continue
+      out[k] = _redact(v, options)
     }
     return out
   }

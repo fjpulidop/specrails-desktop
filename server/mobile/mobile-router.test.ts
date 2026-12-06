@@ -359,7 +359,8 @@ describe('mobile allow-list drift', () => {
 
   it('every write is refused with tier_disabled when its MCP tier is off', async () => {
     for (const key of Object.values(TIER_SETTING_KEY)) setDesktopSetting(db, key, 'false')
-    for (const entry of MOBILE_ALLOWLIST.filter((e) => e.method !== 'GET')) {
+    // `mcp` entries are tier-checked by the MCP v2 pipeline per action (mobile-mcp.test.ts).
+    for (const entry of MOBILE_ALLOWLIST.filter((e) => e.method !== 'GET' && e.tier !== 'mcp')) {
       const res = await request(app)[entry.method.toLowerCase() as 'post'](concrete(entry.path)).set('Authorization', 'Bearer tok').send({})
       expect(res.status, `${entry.method} ${entry.path}`).toBe(403)
       expect(res.body).toMatchObject({ error: 'tier_disabled', tier: entry.tier })

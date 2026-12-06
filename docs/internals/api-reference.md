@@ -307,6 +307,23 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 
   The drift test in `mobile-router.test.ts` checks that every entry reaches a route and that every write is refused with its tier off.
 
+### Companion through MCP v2 (`POST /v1/mcp/:tool`, paired devices only)
+
+The phone reviews and decides through the MCP v2 surface itself, in process (`McpServerManager.callForDevice`, one session per device). It gets what an MCP client gets: decision state and `offers`, version guards, permission tiers, bound confirmations and text in the phone's language. A feature that reaches the phone this way is, by construction, controllable over MCP. Implementation: `server/mobile/mobile-mcp.ts`.
+
+- **Request body.** The tool's own arguments: `{ action, ...args, lang?, confirm? }`. `lang` is one of the eight app languages.
+- **Reachable actions** (`MOBILE_MCP_ACTIONS`):
+  - `specrails_deliveries`: `list`, `get` (packet, `changes`, `file_diff`, `merge_preview`, `ci`) and `decide`.
+  - `specrails_missions`: `get`, `card_decide`.
+  - `specrails_inbox`: `open`, `approve`, `reject`.
+
+  Anything else answers `403 action_not_allowed_for_companion`.
+- **Confirmation.** An action whose policy asks for one answers the envelope error `confirmation_required`, with `preview.effect` and a `confirmToken` bound to the device. The phone shows the effect, and on the person's yes resends the same call with `confirm: <token>`.
+- **Answer.** The v2 envelope, redacted. Machine paths are dropped. Repository-relative `path` values (changed files) and the `untrusted` JSON pointers are kept.
+- **Errors:**
+  - `403 all_projects_required`: the device is limited to some projects.
+  - `503 mcp_unavailable`: the MCP manager is not up yet.
+
 ### Companion inbox decisions (`/v1/inbox*`, paired devices only)
 
 The paired companion reads the [Needs-you inbox](#needs-you-inbox-app-wide) and runs a closed set of safe decisions through the Mobile Gateway (`/v1`, device bearer token, same project grant as every other `/v1` route). Each action is forwarded to the route the desktop UI itself uses, addressed to one project, and tier-checked with the MCP permission tiers (Settings ▸ MCP): a tier that is off answers `403 { error: "tier_disabled", tier, action }` and nothing is forwarded. See [companion inbox decisions](companion-inbox-decisions.md).

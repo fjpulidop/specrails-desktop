@@ -8,6 +8,7 @@ import type { WsMessage } from '../types'
 import { getDesktopSetting, setDesktopSetting } from '../desktop-db'
 import { loadOrCreateCert, rotateCert, mobileDir, type GatewayCert } from './mobile-tls'
 import { createMobileRouter } from './mobile-router'
+import type { MobileMcpCall } from './mobile-mcp'
 import { MobileWsBridge } from './mobile-ws'
 import { listDevices, revokeAllDevices, sweepExpiredDevices, getAllowedProjects } from './mobile-devices'
 import type { MobileWebrtcGateway } from './mobile-webrtc-peer'
@@ -54,6 +55,7 @@ export interface MobileGatewayStatus {
 }
 
 export class MobileGateway {
+  private _mcpCall: MobileMcpCall | null = null
   private readonly _db: DbInstance
   private readonly _desktopPort: number
   private readonly _broadcast: (msg: WsMessage) => void
@@ -66,6 +68,12 @@ export class MobileGateway {
   private _running = false
   private _boundPort = DEFAULT_PORT
   private readonly _portOverride?: number
+
+
+  /** Lets `/v1/mcp/:tool` reach the MCP v2 surface (wired once the MCP manager boots). */
+  setMcpCall(call: MobileMcpCall | null): void {
+    this._mcpCall = call
+  }
 
   constructor(deps: MobileGatewayDeps) {
     this._db = deps.desktopDb
@@ -157,6 +165,7 @@ export class MobileGateway {
       db: this._db,
       desktopPort: this._desktopPort,
       currentFingerprint: () => this._cert!.fingerprint,
+      mcpCall: () => this._mcpCall,
     }))
 
     const server = https.createServer({ cert: this._cert.certPem, key: this._cert.keyPem }, app)
