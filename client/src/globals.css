@@ -1575,7 +1575,7 @@ select {
 html[data-vibrancy][data-theme="graphite"],
 html[data-vibrancy][data-theme="graphite"] body { background-color: transparent; }
 html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].surface-side {
-  background-color: hsl(0 0% 8% / var(--sidebar-veil, 0.35));
+  background-color: hsl(0 0% 8% / var(--sidebar-veil, 0.55));
 }
 /* Main window: the title bar floats over the top band of the shell, so the
    sidebars run to the top of the window like the big desktop AI apps. The
