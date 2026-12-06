@@ -197,5 +197,22 @@
       "job": "该作业已不存在，已跳过。",
       "review": "该评审包已不存在，已跳过。"
     }
+  },
+  "missionFilter": {
+    "label": "筛选任务",
+    "labelActive": "筛选任务（显示：{{filter}}）",
+    "all": "全部",
+    "active": "进行中",
+    "archived": "已归档",
+    "hint": {
+      "all": "所有未归档的任务",
+      "active": "仅显示正在运行的任务",
+      "archived": "仅显示已归档的任务"
+    },
+    "empty": {
+      "all": "还没有任务",
+      "active": "当前没有正在运行的任务",
+      "archived": "没有已归档的任务"
+    }
   }
 }

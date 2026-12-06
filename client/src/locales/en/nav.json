@@ -197,5 +197,22 @@
       "job": "That job no longer exists, so it was skipped.",
       "review": "That review packet no longer exists, so it was skipped."
     }
+  },
+  "missionFilter": {
+    "label": "Filter missions",
+    "labelActive": "Filter missions (showing: {{filter}})",
+    "all": "All",
+    "active": "Active",
+    "archived": "Archived",
+    "hint": {
+      "all": "Every mission not archived",
+      "active": "Only missions working right now",
+      "archived": "Only archived missions"
+    },
+    "empty": {
+      "all": "No missions yet",
+      "active": "No mission is working right now",
+      "archived": "No archived missions"
+    }
   }
 }

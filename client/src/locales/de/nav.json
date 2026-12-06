@@ -197,5 +197,22 @@
       "job": "Dieser Job existiert nicht mehr und wurde übersprungen.",
       "review": "Dieses Review-Paket existiert nicht mehr und wurde übersprungen."
     }
+  },
+  "missionFilter": {
+    "label": "Missionen filtern",
+    "labelActive": "Missionen filtern (angezeigt: {{filter}})",
+    "all": "Alle",
+    "active": "Aktiv",
+    "archived": "Archiviert",
+    "hint": {
+      "all": "Alle nicht archivierten Missionen",
+      "active": "Nur Missionen, die gerade arbeiten",
+      "archived": "Nur archivierte Missionen"
+    },
+    "empty": {
+      "all": "Noch keine Missionen",
+      "active": "Gerade arbeitet keine Mission",
+      "archived": "Keine archivierten Missionen"
+    }
   }
 }

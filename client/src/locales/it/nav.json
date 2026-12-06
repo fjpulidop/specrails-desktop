@@ -197,5 +197,22 @@
       "job": "Quel job non esiste più ed è stato saltato.",
       "review": "Quel pacchetto di revisione non esiste più ed è stato saltato."
     }
+  },
+  "missionFilter": {
+    "label": "Filtra missioni",
+    "labelActive": "Filtra missioni (mostrate: {{filter}})",
+    "all": "Tutte",
+    "active": "Attive",
+    "archived": "Archiviate",
+    "hint": {
+      "all": "Tutte le missioni non archiviate",
+      "active": "Solo quelle al lavoro adesso",
+      "archived": "Solo le missioni archiviate"
+    },
+    "empty": {
+      "all": "Ancora nessuna missione",
+      "active": "Nessuna missione al lavoro adesso",
+      "archived": "Nessuna missione archiviata"
+    }
   }
 }

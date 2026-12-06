@@ -49,27 +49,26 @@ The desktop list API SHALL accept active, archived or all archive scope, default
 - **WHEN** an unsupported archive scope is requested
 - **THEN** the desktop API returns 400 instead of broadening the result
 
-### Requirement: Sidebar archive selector
-Expanded Mission mode SHALL show an accessible, localized Active / Archived / All selector beside Projects. Its default SHALL be Active. Selected scope SHALL apply to Favorites, Home and all project groups, independently of live-only state, and survive reload. Invalid storage SHALL fall back to Active; storage failure SHALL not break rendering.
+### Requirement: Archived missions in the sidebar filter
+Archived missions SHALL be reached through the sidebar's mission filter (mission-sidebar-active-filter): its Archived choice lists only archived missions in Favorites, Home and every project group; its All and Active choices list none. The choice survives reload; an invalid or retired stored scope falls back to All (non-archived missions), and storage failure SHALL NOT break rendering.
 
 #### Scenario: Placement and keyboard access
 - **WHEN** expanded Mission mode is rendered
-- **THEN** the selector is beside Projects, keyboard operable and exposes its selected option
-- **AND** it is hidden when collapsed or outside Mission mode
+- **THEN** Archived is a keyboard-operable choice of the filter beside Projects, which exposes the checked choice
+- **AND** the filter is hidden when collapsed or outside Mission mode
 
 #### Scenario: Persist and recover
-- **WHEN** Archived or All is selected and the application reloads
-- **THEN** that selection is restored
-- **AND** a corrupt stored value falls back to Active
+- **WHEN** Archived is chosen and the application reloads
+- **THEN** that choice is restored
+- **AND** a corrupt stored value falls back to All
 
 #### Scenario: Scoped groups and favorites
 - **WHEN** a favorite project-pinned mission is archived
-- **THEN** it appears only in Archived and All and retains both its favorite flag and project pin after restore
+- **THEN** it appears only under Archived and retains both its favorite flag and project pin after restore
 
 #### Scenario: Empty view
-- **WHEN** Active or Archived has no matching missions after filters
-- **THEN** a localized No active missions or No archived missions line is shown
-- **AND** All with no matches also shows an explanatory empty state
+- **WHEN** the filter's choice has no matching missions
+- **THEN** a localized line for that choice is shown (no mission working right now, no archived missions, no missions yet)
 
 ### Requirement: Mission archive row actions
 Non-archived rows SHALL offer Archive and no Delete. Archived rows SHALL offer Restore and confirmed Delete. Archived rows SHALL be muted, with an Archived marker in All. Successful archive of the open mission SHALL select a neighboring active mission or the empty Mission state without an error.

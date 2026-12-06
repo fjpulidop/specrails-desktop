@@ -197,5 +197,22 @@
       "job": "Esse job já não existe e foi ignorado.",
       "review": "Esse pacote de revisão já não existe e foi ignorado."
     }
+  },
+  "missionFilter": {
+    "label": "Filtrar missões",
+    "labelActive": "Filtrar missões (a mostrar: {{filter}})",
+    "all": "Todas",
+    "active": "Ativas",
+    "archived": "Arquivadas",
+    "hint": {
+      "all": "Todas as missões não arquivadas",
+      "active": "Só as que estão a trabalhar agora",
+      "archived": "Só as missões arquivadas"
+    },
+    "empty": {
+      "all": "Ainda não há missões",
+      "active": "Nenhuma missão está a trabalhar agora",
+      "archived": "Não há missões arquivadas"
+    }
   }
 }

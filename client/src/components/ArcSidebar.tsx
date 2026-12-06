@@ -11,13 +11,13 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, ListFilter, Archive, ArchiveRestore } from 'lucide-react'
+import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
-import { ArchiveScopeFilter } from './ArchiveScopeFilter'
+import { MissionFilterMenu, type MissionFilter } from './MissionFilterMenu'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { compactRelativeTime, absoluteTime } from '../lib/relative-time'
 import { useAssembleProgress } from '../features/jobs/hooks/useAssembleProgress'
@@ -904,12 +904,18 @@ export function ArcSidebar({
   )
 
   const [activeOnly, setActiveOnly] = useState<boolean>(loadActiveOnly)
-  const toggleActiveOnly = useCallback(() => {
-    setActiveOnly((prev) => {
-      saveActiveOnly(!prev)
-      return !prev
-    })
-  }, [])
+  // One filter for the person: All (every current mission), Active (working now) or Archived.
+  // It drives the list's archive scope and the "working now" narrowing together.
+  const missionFilter: MissionFilter = archiveScope === 'archived' ? 'archived' : activeOnly ? 'active' : 'all'
+  const setArchiveScope = agentChat.setArchiveScope
+  const setMissionFilter = useCallback((filter: MissionFilter) => {
+    setArchiveScope(filter === 'archived' ? 'archived' : 'active')
+    const next = filter === 'active'
+    saveActiveOnly(next)
+    setActiveOnly(next)
+  }, [setArchiveScope])
+  // The former "archived and current together" scope is not a choice any more: it reads as All.
+  useEffect(() => { if (archiveScope === 'all') setArchiveScope('active') }, [archiveScope, setArchiveScope])
   // The open mission stays listed so the person never loses their place.
   const openConversationId = agentChat.active?.id ?? null
   // A mission an external MCP client is driving has no turn of its own while it logs the
@@ -1309,26 +1315,7 @@ export function ArcSidebar({
           <div className={cn(SECTION_LABEL, 'flex items-center justify-between')}>
             <span aria-hidden>{t('arcSidebar.sectionProjects')}</span>
             {agentMode && (
-              <div className="flex min-w-0 items-center gap-1">
-              <ArchiveScopeFilter value={archiveScope} onChange={agentChat.setArchiveScope} />
-              <button
-                type="button"
-                onClick={toggleActiveOnly}
-                aria-pressed={activeOnly}
-                aria-label={t('arcSidebar.activeFilter.label')}
-                title={t('arcSidebar.activeFilter.tooltip')}
-                className={cn(
-                  // Same 24 px height and radius as the scope filter beside it.
-                  'flex h-6 w-6 items-center justify-center rounded-md transition-colors',
-                  activeOnly
-                    ? 'bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
-                  ROW_FOCUS,
-                )}
-              >
-                <ListFilter aria-hidden className="h-3.5 w-3.5" />
-              </button>
-              </div>
+              <MissionFilterMenu value={missionFilter} onChange={setMissionFilter} />
             )}
           </div>
         )}
@@ -1342,7 +1329,7 @@ export function ArcSidebar({
           <button type="button" className="px-2 py-1 text-xs text-destructive" onClick={() => void agentChat.refreshConversations()}>{t('missionArchive.loadFailed')}</button>
         )}
         {expanded && agentMode && !agentChat.conversationsLoading && !agentChat.conversationsError && filterLeavesNothing && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">{t(`missionArchive.empty.${archiveScope}`)}</p>
+          <p className="px-2 py-1 text-xs text-muted-foreground">{t(`missionFilter.empty.${missionFilter}`)}</p>
         )}
         {/* Home group (agent mode) — conversations with no pinned project */}
         {agentMode && visibleHome.length > 0 && (
