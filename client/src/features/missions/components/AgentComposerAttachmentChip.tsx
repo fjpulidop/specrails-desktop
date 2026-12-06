@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Paperclip, X } from 'lucide-react'
 import { fetchAgentAttachmentBlob, type AgentAttachment } from '../lib/agent-api'
+import { formatBytes, isImageAttachment } from '../lib/attachment-display'
 import { LiveDot } from '../../../components/ui/live-dot'
-
-function isImageAttachment(attachment: AgentAttachment): boolean {
-  return attachment.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(attachment.filename)
-}
+import { MediaLightbox } from '../../chat/components/AttachmentPreviewLightbox'
 
 /**
  * Composer attachment chip. Images (uploads AND browser captures) render as a
@@ -13,7 +12,8 @@ function isImageAttachment(attachment: AgentAttachment): boolean {
  * hover remove button; other files keep the compact paperclip pill. The
  * preview blob is fetched through the authenticated API (same pattern as the
  * message lightbox — a plain <img src> would bypass auth) and its object URL
- * is revoked on unmount.
+ * is revoked on unmount. Clicking the thumbnail opens that same preview full
+ * size in the app's media viewer, as an image in a sent message does.
  */
 export function AgentComposerAttachmentChip({
   conversationId,
@@ -28,7 +28,9 @@ export function AgentComposerAttachmentChip({
   removeLabel: string
   onRemove: () => void
 }) {
+  const { t } = useTranslation('agent')
   const image = isImageAttachment(attachment) && conversationId !== null
+  const [viewing, setViewing] = useState(false)
   const [objectUrl, setObjectUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -59,7 +61,14 @@ export function AgentComposerAttachmentChip({
         data-testid="composer-attachment-thumb"
       >
         {objectUrl ? (
-          <img src={objectUrl} alt={attachment.filename} className="h-full w-full object-cover" />
+          <button
+            type="button"
+            onClick={() => setViewing(true)}
+            aria-label={t('attachment.openPreview', { name: attachment.filename })}
+            className="h-full w-full cursor-zoom-in rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary"
+          >
+            <img src={objectUrl} alt={attachment.filename} className="h-full w-full object-cover" />
+          </button>
         ) : (
           <span className="flex h-full w-full items-center justify-center">
             <LiveDot tone="muted" size="sm" aria-hidden />
@@ -74,6 +83,16 @@ export function AgentComposerAttachmentChip({
         >
           <X className="h-3 w-3" />
         </button>
+        {viewing && (
+          <MediaLightbox
+            open
+            onClose={() => setViewing(false)}
+            filename={attachment.filename}
+            subtitle={formatBytes(attachment.size) || attachment.mimeType}
+            src={objectUrl}
+            mimeType={attachment.mimeType.startsWith('image/') ? attachment.mimeType : 'image/*'}
+          />
+        )}
       </span>
     )
   }

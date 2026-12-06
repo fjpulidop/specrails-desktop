@@ -197,3 +197,23 @@ describe('AttachmentPreviewLightbox', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 })
+
+describe('MediaLightbox top bar on the macOS desktop window', () => {
+  it('starts Back past the traffic lights there, and at the edge elsewhere; the bar moves the window', () => {
+    const { unmount } = render(<MediaLightbox open onClose={vi.fn()} filename="sky.png" src="blob:sky" />)
+    expect(screen.getByTestId('media-lightbox-bar')).toHaveClass('pl-4')
+    expect(screen.getByTestId('media-lightbox-bar')).toHaveAttribute('data-tauri-drag-region')
+    unmount()
+
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    ;(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {}
+    try {
+      render(<MediaLightbox open onClose={vi.fn()} filename="sky.png" src="blob:sky" />)
+      expect(screen.getByTestId('media-lightbox-bar')).toHaveClass('pl-[88px]')
+      expect(screen.getByTestId('media-lightbox-bar')).not.toHaveClass('pl-4')
+    } finally {
+      delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__
+      platform.mockRestore()
+    }
+  })
+})

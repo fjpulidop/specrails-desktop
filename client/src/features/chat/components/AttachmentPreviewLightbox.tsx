@@ -7,6 +7,7 @@ import { fetchAttachmentBlob } from '../lib/attachments'
 import { cn } from '../../../lib/utils'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
 import { DialogLayerProvider } from '../../../components/ui/dialog'
+import { isMacTauriOverlay, MAC_TRAFFIC_LIGHT_PAD } from '../../../lib/mac-overlay'
 
 export interface MediaLightboxProps {
   /** Whether the lightbox is shown. */
@@ -79,9 +80,13 @@ export function MediaLightbox({
           onClick={onClose}
         >
           <DialogLayerProvider layer="media">
-            {/* Top bar */}
+            {/* Top bar. It covers the window's top edge: on macOS the traffic
+                lights float over its left end, so Back starts past them, and the
+                bar still moves the window. */}
             <div
-              className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-black/40"
+              data-tauri-drag-region
+              data-testid="media-lightbox-bar"
+              className={cn('flex items-center justify-between pr-4 py-3 border-b border-white/10 bg-black/40', isMacTauriOverlay() ? MAC_TRAFFIC_LIGHT_PAD : 'pl-4')}
               onClick={(e) => e.stopPropagation()}
             >
               <DialogPrimitive.Close
