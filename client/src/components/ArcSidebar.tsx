@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, Bot, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, Archive, ArchiveRestore } from 'lucide-react'
+import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -1185,7 +1185,7 @@ export function ArcSidebar({
               data-testid="ui-mode-switch"
             >
               {([
-                { mode: 'agent', label: tAgent('modeSwitch.mission'), Icon: Bot },
+                { mode: 'agent', label: tAgent('modeSwitch.mission'), Icon: MessagesSquare },
                 { mode: 'kanban', label: tAgent('modeSwitch.board'), Icon: LayoutGrid },
               ] as const).map(({ mode, label, Icon }) => {
                 const checked = (requestedMode ?? uiMode) === mode
@@ -1223,7 +1223,7 @@ export function ArcSidebar({
               data-testid="ui-mode-switch"
             >
               {agentMode
-                ? <Bot className="w-4 h-4 flex-shrink-0 text-accent-primary" />
+                ? <MessagesSquare className="w-4 h-4 flex-shrink-0 text-accent-primary" />
                 : <LayoutGrid className="w-4 h-4 flex-shrink-0 text-accent-primary" />}
             </button>
           )}

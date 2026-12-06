@@ -11,6 +11,7 @@ import {
   Repeat,
   GitBranch,
   Bot,
+  MessagesSquare,
   Gauge,
   Coins,
   DollarSign,
@@ -302,7 +303,7 @@ function buildSteps(t: TFunction): StepConfig[] {
             </p>
           </Callout>
           <div className="grid sm:grid-cols-2 gap-x-5 gap-y-4">
-            <Feature icon={<Bot className="w-4 h-4" />} label={t('onboarding.welcome.missionLabel')} accent={ACCENTS.primary}>
+            <Feature icon={<MessagesSquare className="w-4 h-4" />} label={t('onboarding.welcome.missionLabel')} accent={ACCENTS.primary}>
               <Trans t={t} i18nKey="onboarding.welcome.missionBody" components={b} />
             </Feature>
             <Feature icon={<LayoutGrid className="w-4 h-4" />} label={t('onboarding.welcome.boardLabel')} accent={ACCENTS.primary}>
@@ -325,7 +326,7 @@ function buildSteps(t: TFunction): StepConfig[] {
       ? [
           {
             navLabel: t('onboarding.mission.nav'),
-            icon: <Bot className="w-6 h-6" />,
+            icon: <MessagesSquare className="w-6 h-6" />,
             title: t('onboarding.mission.title'),
             subtitle: t('onboarding.mission.subtitle'),
             content: (

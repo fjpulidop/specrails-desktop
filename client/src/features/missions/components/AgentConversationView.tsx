@@ -15,7 +15,7 @@ import { latestSettledIntentMessageId } from './agent-intent-draft'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '../../../hooks/useReducedMotion'
-import { Bot, ShieldAlert, PackageOpen, Rocket } from 'lucide-react'
+import { MessagesSquare, ShieldAlert, PackageOpen, Rocket } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveLive, useActiveQueued, useIsStreaming } from '../hooks/useAgentLive'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
@@ -579,7 +579,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         >
           {committedMessages.length === 0 && !isStreaming && (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
-              <Bot className="mb-2 h-8 w-8 text-accent-primary" />
+              <MessagesSquare className="mb-2 h-8 w-8 text-accent-primary" />
               <p className="text-sm font-medium text-muted-foreground">{emptyTitle}</p>
               <p className="mt-1 max-w-[280px] text-xs">{t('emptyHint')}</p>
             </div>

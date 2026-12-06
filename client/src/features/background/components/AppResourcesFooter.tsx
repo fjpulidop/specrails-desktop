@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Activity, Bot, Box, ChevronRight, Cog, Cpu, GitBranch, HardDrive, Plug, Smartphone, Sparkles, Terminal, TrainTrack } from 'lucide-react'
+import { Activity, Box, MessagesSquare, ChevronRight, Cog, Cpu, GitBranch, HardDrive, Plug, Smartphone, Sparkles, Terminal, TrainTrack } from 'lucide-react'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { cn } from '../../../lib/utils'
 import { openAppSettings } from '../../../lib/app-settings-events'
@@ -16,7 +16,7 @@ import { MemoryNotice, useSwappedLabel } from './MemoryNotice'
 import { DeviceActions } from './DeviceActions'
 
 const CATEGORY_STYLE: Record<AppResourceCategoryId, { icon: ComponentType<{ className?: string }>; bar: string }> = {
-  missions: { icon: Bot, bar: 'bg-accent-primary' },
+  missions: { icon: MessagesSquare, bar: 'bg-accent-primary' },
   rails: { icon: TrainTrack, bar: 'bg-accent-secondary' },
   background: { icon: Cog, bar: 'bg-accent-info' },
   terminals: { icon: Terminal, bar: 'bg-accent-success' },

@@ -2,7 +2,7 @@ import { MissionWindowAction } from './MissionWindowAction'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'motion/react'
-import { Bot, X, Plus, Maximize2, Minimize2 } from 'lucide-react'
+import { MessagesSquare, X, Plus, Maximize2, Minimize2 } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useGuardedTierCycle } from '../hooks/useGuardedTierCycle'
@@ -75,7 +75,7 @@ export function AgentChatPanel() {
               active={builder && builderMode.session.messages.length === 0 && builderMode.session.phase === 'chat'}
               inset={-3}
             />
-            <Bot className="h-4 w-4 shrink-0 text-accent-primary" />
+            <MessagesSquare className="h-4 w-4 shrink-0 text-accent-primary" />
           </span>
           <span className="shrink-0 text-sm font-medium text-foreground">
             {builder ? tBuilder('mode.title') : t('title')}
