@@ -52,6 +52,7 @@ const mockUnarchiveConversation = vi.fn(async (id: string) => { agentChatState.a
 const mockSelectConversation = vi.fn(() => Promise.resolve())
 const mockToggleFavoriteConversation = vi.fn()
 const mockSetPinnedProject = vi.fn()
+const mockRenameConversation = vi.fn((_id: string, _title: string): Promise<void> => Promise.resolve())
 
 // Mutable so individual tests can activate a conversation / streaming state.
 const agentChatState: {
@@ -99,6 +100,7 @@ vi.mock('../../features/missions/context/AgentChatContext', async (original) => 
     archiveConversation: mockArchiveConversation,
     unarchiveConversation: mockUnarchiveConversation,
     deleteConversation: mockDeleteConversation,
+    renameConversation: mockRenameConversation,
     toggleFavoriteConversation: mockToggleFavoriteConversation,
     startNewConversation: vi.fn(),
     setPinnedProject: mockSetPinnedProject,
@@ -252,6 +254,81 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Untitled mission"' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Untitled mission"' }))
     expect(mockDeleteConversation).toHaveBeenCalledWith('c-2')
+  })
+
+  describe('rename from the row menu', () => {
+    const openRename = (title = 'Fix the build') => {
+      fireEvent.contextMenu(screen.getByText(title), { clientX: 20, clientY: 20 })
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
+      return screen.getByTestId('conversation-rename-input') as HTMLInputElement
+    }
+
+    it('turns the name into a field with all of it selected; Enter saves and returns focus to the row', async () => {
+      renderExpanded()
+      const input = openRename()
+      expect(input).toHaveValue('Fix the build')
+      expect(input).toHaveFocus()
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Fix the build'.length])
+      fireEvent.change(input, { target: { value: '  Fix the release build ' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(mockRenameConversation).toHaveBeenCalledOnce()
+      expect(mockRenameConversation).toHaveBeenCalledWith('c-1', 'Fix the release build')
+      expect(screen.queryByTestId('conversation-rename-input')).not.toBeInTheDocument()
+      expect(mockSelectConversation).not.toHaveBeenCalled()
+      await waitFor(() => expect(screen.getByText('Fix the build').closest('button')).toHaveFocus())
+    })
+
+    it('a double-click on the name edits it too', () => {
+      renderExpanded()
+      fireEvent.doubleClick(screen.getByText('Fix the build'))
+      const input = screen.getByTestId('conversation-rename-input') as HTMLInputElement
+      expect(input).toHaveFocus()
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Fix the build'.length])
+    })
+
+    it('Escape keeps the old name; leaving the field saves; an unchanged name saves nothing', () => {
+      renderExpanded()
+      let input = openRename()
+      fireEvent.change(input, { target: { value: 'Something else' } })
+      fireEvent.keyDown(input, { key: 'Escape' })
+      expect(mockRenameConversation).not.toHaveBeenCalled()
+      expect(screen.getByText('Fix the build')).toBeInTheDocument()
+
+      input = openRename()
+      fireEvent.blur(input)
+      expect(mockRenameConversation).not.toHaveBeenCalled()
+
+      input = openRename()
+      fireEvent.change(input, { target: { value: 'Ship it' } })
+      fireEvent.blur(input)
+      expect(mockRenameConversation).toHaveBeenCalledWith('c-1', 'Ship it')
+    })
+
+    it('an untitled mission starts from an empty field; a failed save says so', async () => {
+      mockRenameConversation.mockRejectedValueOnce(new Error('offline'))
+      renderExpanded()
+      fireEvent.click(screen.getByRole('button', { name: 'Unassigned missions' }))
+      const input = openRename('Untitled mission')
+      expect(input).toHaveValue('')
+      fireEvent.change(input, { target: { value: 'Named' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => expect(toastMocks.error).toHaveBeenCalled())
+    })
+
+    it('keys typed in the field stay in it; the sidebar never selects text', () => {
+      renderExpanded()
+      expect(screen.getByTestId('arc-sidebar-panel')).toHaveClass('select-none')
+      const input = openRename()
+      expect(input).toHaveClass('select-text')
+      const outside = vi.fn()
+      document.addEventListener('keydown', outside)
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      document.removeEventListener('keydown', outside)
+      expect(outside).not.toHaveBeenCalled()
+      // Right-click in the field keeps the native editing menu.
+      fireEvent.contextMenu(input)
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    })
   })
 
   it('clicking the row itself selects the conversation', () => {

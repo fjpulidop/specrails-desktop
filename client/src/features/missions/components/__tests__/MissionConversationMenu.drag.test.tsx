@@ -104,3 +104,27 @@ it('dropAt skips the excluded panes', () => {
   expect(dropAt(900, 200, ['c-side'])).toBeNull()
   expect(dropAt(900, 200)).toMatchObject({ paneId: 'c-side' })
 })
+
+it('Rename follows the split actions; a mission already in view offers only Rename', () => {
+  const onRename = vi.fn()
+  render(<MissionConversationMenu conversationId="c-other" label="Fix the login" onRename={onRename}><button>Open c-other</button></MissionConversationMenu>)
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Open c-other' }), { clientX: 20, clientY: 20 })
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Split view', 'Open to the right', 'Open below', 'Rename'])
+  expect(screen.getByRole('separator')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  expect(onRename).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+  render(<MissionConversationMenu conversationId="c-side" label="Side" onRename={onRename}><button>Open c-side</button></MissionConversationMenu>)
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Open c-side' }))
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Rename'])
+  expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+})
+
+it('a press inside a field selects its text and never drags the row', () => {
+  render(<MissionConversationMenu conversationId="c-other" label="Fix the login"><input aria-label="Name" /></MissionConversationMenu>)
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  press(field, 20, 20)
+  drag(field, 80, 20)
+  expect(screen.queryByTestId('split-drag-ghost')).not.toBeInTheDocument()
+})
