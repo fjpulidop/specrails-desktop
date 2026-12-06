@@ -318,6 +318,7 @@
       "components/MobileInstallConflictHelp.tsx",
       "components/MobileLockedDeviceHelp.tsx",
       "components/MobileSigningHelp.tsx",
+      "components/NewMissionButton.tsx",
       "components/agent-run-failure.ts",
       "components/mission-run-strip.ts",
       "components/run-primary.tsx",
