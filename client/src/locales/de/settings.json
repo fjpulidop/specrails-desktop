@@ -193,7 +193,14 @@
     "pairedDevices": "Gekoppelte Geräte",
     "noDevices": "Noch keine Geräte gekoppelt.",
     "revokeDevice": "{{name}} widerrufen",
-    "resetConfirmTitle": "Mobile Identität zurücksetzen?"
+    "resetConfirmTitle": "Mobile Identität zurücksetzen?",
+    "projectAccessAll": "Zugriff: alle Projekte",
+    "projectAccessSome_one": "Zugriff: {{count}} Projekt",
+    "projectAccessSome_other": "Zugriff: {{count}} Projekte",
+    "projectAccessLabel": "Projekte, die {{name}} erreicht",
+    "allProjects": "Alle Projekte",
+    "projectAccessHint": "Missionen und Entscheidungen vom Handy brauchen alle Projekte.",
+    "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern"
   },
   "pairWeb": {
     "title": "Web-Companion koppeln",

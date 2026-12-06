@@ -283,6 +283,8 @@ const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 
   revoke: { tier: 'destructive', confirm: 'irreversible' },
   // A new certificate revokes every paired device (each must pair again by QR).
   rotate: { tier: 'destructive', confirm: 'irreversible' },
+  // Which projects a paired device reaches (narrowing or widening it); the phone follows at once.
+  scope: { tier: 'write', confirm: 'risky' },
 }
 
 async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: unknown[] }> {
@@ -296,7 +298,8 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
   const id = str(args.id) ?? ''
   const device = asRecord(devices.map(asRecord).find((d) => String(d.id) === id))
   return {
-    effect: op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
+    effect: op === 'scope' ? `${neutralize(String(device.name ?? id)).slice(0, 80)}: ${Array.isArray(optionsOf(args).projects) && (optionsOf(args).projects as unknown[]).length ? (optionsOf(args).projects as unknown[]).map(String).join(', ') : 'every project'}.`
+      : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
       : op === 'rotate' ? ctx.v2.t('integrations.confirm.mobile_rotate', { devices: devices.length })
         : ctx.v2.t('integrations.confirm.mobile_enable'),
     version: shortHash({ enabled: status.enabled === true, devices: devices.map((d) => asRecord(d).id) }),
@@ -1257,15 +1260,19 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices. options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again). Pairing itself needs the QR in the window.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing itself needs the QR in the window.',
       preview: mobilePreview,
       handler: async (ctx, args) => {
         const op = opOf(args, 'status')
         if (op !== 'status') {
-          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke or rotate.')
+          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate or scope.')
           const id = str(args.id)
-          if (op === 'revoke' && !id) throw new V2ToolError('invalid_input', 'options.op:revoke needs id (the device).')
-          if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
+          if ((op === 'revoke' || op === 'scope') && !id) throw new V2ToolError('invalid_input', `options.op:${op} needs id (the device).`)
+          if (op === 'scope') {
+            const raw = optionsOf(args).projects
+            const projects = Array.isArray(raw) && raw.length ? raw.map((p) => ctx.v2.project({ project: p }).id) : null
+            await apiCall(ctx, 'PATCH', `/mobile/devices/${enc(id!)}`, { allowedProjects: projects })
+          } else if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
           else if (op === 'rotate') await apiCall(ctx, 'POST', '/mobile/cert/rotate')
           else await apiCall(ctx, 'POST', op === 'enable' ? '/mobile/enable' : '/mobile/disable')
         }

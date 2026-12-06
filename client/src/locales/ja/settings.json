@@ -193,7 +193,14 @@
     "pairedDevices": "ペアリング済みデバイス",
     "noDevices": "ペアリングされたデバイスはまだありません。",
     "revokeDevice": "{{name}} を無効化",
-    "resetConfirmTitle": "モバイル ID をリセットしますか？"
+    "resetConfirmTitle": "モバイル ID をリセットしますか？",
+    "projectAccessAll": "アクセス: すべてのプロジェクト",
+    "projectAccessSome_one": "アクセス: {{count}} 件のプロジェクト",
+    "projectAccessSome_other": "アクセス: {{count}} 件のプロジェクト",
+    "projectAccessLabel": "{{name}} がアクセスできるプロジェクト",
+    "allProjects": "すべてのプロジェクト",
+    "projectAccessHint": "電話からのミッションと決定にはすべてのプロジェクトが必要です。",
+    "projectAccessFailed": "デバイスのプロジェクトを変更できませんでした"
   },
   "pairWeb": {
     "title": "Web コンパニオンをペアリング",

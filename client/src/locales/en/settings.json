@@ -193,7 +193,14 @@
     "pairedDevices": "Paired devices",
     "noDevices": "No devices paired yet.",
     "revokeDevice": "Revoke {{name}}",
-    "resetConfirmTitle": "Reset mobile identity?"
+    "resetConfirmTitle": "Reset mobile identity?",
+    "projectAccessAll": "Access: every project",
+    "projectAccessSome_one": "Access: {{count}} project",
+    "projectAccessSome_other": "Access: {{count}} projects",
+    "projectAccessLabel": "Projects {{name}} can reach",
+    "allProjects": "Every project",
+    "projectAccessHint": "Missions and decisions from the phone need every project.",
+    "projectAccessFailed": "Could not change the device's projects"
   },
   "pairWeb": {
     "title": "Pair web companion",

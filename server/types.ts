@@ -1462,7 +1462,7 @@ export type WsMessage =
   | FileSummaryUpdatedMessage | FileSummaryFailedMessage | FileSummarySkippedMessage
   | FileStoryUpdatedMessage
   | MobilePairRequestedMessage | MobileDevicePairedMessage
-  | MobileDeviceRevokedMessage | MobileGatewayStateMessage
+  | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
@@ -2178,6 +2178,13 @@ export interface MobileDevicePairedMessage {
 
 export interface MobileDeviceRevokedMessage {
   type: 'mobile.device_revoked'
+  deviceId: string
+  timestamp: string
+}
+
+/** A paired device's project grant changed (Settings ▸ Mobile or the MCP). */
+export interface MobileDeviceUpdatedMessage {
+  type: 'mobile.device_updated'
   deviceId: string
   timestamp: string
 }

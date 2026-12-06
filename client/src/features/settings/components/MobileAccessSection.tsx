@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { SettingsCard } from './SettingsCard'
+import { MobileDeviceProjects } from './MobileDeviceProjects'
 import { useMountOnOpen } from '../../../hooks/useMountOnOpen'
 
 // The QR encode/scan libraries (qrcode.react, jsqr) load with the pairing dialog.
@@ -27,6 +28,7 @@ interface MobileDevice {
   createdAt: string
   lastSeenAt: string | null
   revoked: boolean
+  allowedProjects?: string[] | null
 }
 
 const isWindows = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform)
@@ -73,7 +75,7 @@ export function MobileAccessSection() {
     const id = 'mobile-access-devices'
     registerHandler(id, (msg) => {
       const t = (msg as { type?: string } | null)?.type
-      if (t === 'mobile.device_paired' || t === 'mobile.device_revoked') void loadDevices()
+      if (t === 'mobile.device_paired' || t === 'mobile.device_revoked' || t === 'mobile.device_updated') void loadDevices()
     })
     return () => unregisterHandler(id)
   }, [registerHandler, unregisterHandler, loadDevices])
@@ -163,9 +165,10 @@ export function MobileAccessSection() {
               <div className="text-xs text-muted-foreground">{t('mobile.noDevices')}</div>
             ) : (
               devices.filter((d) => !d.revoked).map((d) => (
-                <div key={d.id} className="flex items-center justify-between rounded-md bg-muted/30 px-3 py-2">
+                <div key={d.id} className="flex items-start justify-between rounded-md bg-muted/30 px-3 py-2">
                   <div className="text-sm">
                     {d.name} <span className="text-xs text-muted-foreground">· {d.platform}</span>
+                    <MobileDeviceProjects deviceId={d.id} deviceName={d.name} allowedProjects={d.allowedProjects ?? null} onChanged={loadDevices} />
                   </div>
                   <button
                     type="button"

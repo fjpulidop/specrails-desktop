@@ -291,6 +291,7 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 | `POST` | `/webrtc/offer` | Create a serverless pairing offer (offer SDP + single-use secret + desktop identity) for the first QR |
 | `POST` | `/webrtc/answer` | Apply the companion's scanned answer SDP to the open offer |
 | `GET` | `/devices` | List paired devices |
+| `PATCH` | `/devices/:id` | `{ allowedProjects: string[] \| null }`: limit the device to some projects, or `null` (or `[]`) for every project. Missions and MCP decisions from the phone need every project. Broadcasts `mobile.device_updated`. MCP: `specrails_integrations(mobile, op: scope)` |
 | `DELETE` | `/devices/:id` | Revoke a paired device |
 | `POST` | `/cert/rotate` | Rotate the gateway TLS identity (unpairs every device) |
 

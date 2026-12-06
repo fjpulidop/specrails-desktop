@@ -193,7 +193,14 @@
     "pairedDevices": "Dispositivos emparejados",
     "noDevices": "Aún no hay dispositivos emparejados.",
     "revokeDevice": "Revocar {{name}}",
-    "resetConfirmTitle": "¿Restablecer la identidad móvil?"
+    "resetConfirmTitle": "¿Restablecer la identidad móvil?",
+    "projectAccessAll": "Acceso: todos los proyectos",
+    "projectAccessSome_one": "Acceso: {{count}} proyecto",
+    "projectAccessSome_other": "Acceso: {{count}} proyectos",
+    "projectAccessLabel": "Proyectos a los que llega {{name}}",
+    "allProjects": "Todos los proyectos",
+    "projectAccessHint": "Las misiones y las decisiones desde el móvil necesitan todos los proyectos.",
+    "projectAccessFailed": "No se pudieron cambiar los proyectos del dispositivo"
   },
   "pairWeb": {
     "title": "Emparejar companion web",

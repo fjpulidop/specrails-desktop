@@ -478,7 +478,7 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 | `git_checkout` | write | — | Requires `options.branch`. Switches the checkout to a local branch (options.branch), as the branch picker does; refused when uncommitted changes block it. repository for one repository of a multi-repository project. |
 | `git_initial_commit` | write | — | Creates an empty first commit in the primary repository when it has none (repository_has_no_commits), so runs can branch from it. |
 | `webhooks` | per call | per call | Outgoing webhooks. options.op: list (default) \| create (values: url https, events, secret?, projectId?) \| update (id, values: url, events, secret, enabled) \| delete (id) \| test (id; sends a ping). |
-| `mobile` | per call | per call | Mobile gateway status and paired devices. options.op: status (default) \| enable (opens a LAN listener; confirmed) \| disable \| revoke (id = device; it must pair again) \| rotate (new certificate; every device must pair again). Pairing itself needs the QR in the window. |
+| `mobile` | per call | per call | Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) \| enable (opens a LAN listener; confirmed) \| disable \| revoke (id = device; it must pair again) \| rotate (new certificate; every device must pair again) \| scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing itself needs the QR in the window. |
 
 ### `specrails_system`
 

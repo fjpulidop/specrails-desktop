@@ -193,7 +193,14 @@
     "pairedDevices": "已配对设备",
     "noDevices": "尚无已配对设备。",
     "revokeDevice": "吊销 {{name}}",
-    "resetConfirmTitle": "重置移动端身份？"
+    "resetConfirmTitle": "重置移动端身份？",
+    "projectAccessAll": "访问：全部项目",
+    "projectAccessSome_one": "访问：{{count}} 个项目",
+    "projectAccessSome_other": "访问：{{count}} 个项目",
+    "projectAccessLabel": "{{name}} 可访问的项目",
+    "allProjects": "全部项目",
+    "projectAccessHint": "在手机上使用任务和做决定需要全部项目。",
+    "projectAccessFailed": "无法更改设备的项目"
   },
   "pairWeb": {
     "title": "配对网页伴侣",

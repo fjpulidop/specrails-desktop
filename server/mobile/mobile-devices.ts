@@ -121,6 +121,18 @@ export function toPublic(row: MobileDeviceRow): MobileDevicePublic {
     lastSeenAt: row.last_seen_at,
     lastIp: row.last_ip,
     revoked: !!row.revoked_at,
+    allowedProjects: parseAllowed((row as MobileDeviceRow & { allowed_projects?: string | null }).allowed_projects),
+  }
+}
+
+/** The stored project grant: null = every project. */
+function parseAllowed(raw: string | null | undefined): string[] | null {
+  if (raw == null || raw === '') return null
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : null
+  } catch {
+    return null
   }
 }
 
