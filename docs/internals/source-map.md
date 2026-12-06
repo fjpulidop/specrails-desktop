@@ -1826,7 +1826,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [chain-state.ts](../../server/mcp/v2/projectors/chain-state.ts) · [test](../../server/mcp/v2/projectors/chain-state.test.ts)
 - [delivery-state.ts](../../server/mcp/v2/projectors/delivery-state.ts) · [test](../../server/mcp/v2/projectors/delivery-state.test.ts)
-- [mission-state.ts](../../server/mcp/v2/projectors/mission-state.ts)
+- [mission-state.ts](../../server/mcp/v2/projectors/mission-state.ts) · [test](../../server/mcp/v2/projectors/mission-state.test.ts)
 - [run-state.ts](../../server/mcp/v2/projectors/run-state.ts) · [test](../../server/mcp/v2/projectors/run-state.test.ts)
 
 ## server/mcp/v2/tools

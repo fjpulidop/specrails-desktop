@@ -836,7 +836,8 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
   const { response, settled } = await sendAndWait(ctx, id, async () => record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/send`, {
     text, queueId, ...(deliveryMode ? { deliveryMode } : {}), ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}),
     // The person writes from their own client: the turn tells the agent, so it names MCP actions, never app buttons.
-    ...(ctx.firstPartyAgent ? {} : { surface: 'mcp' }),
+    // The Companion is the app on a phone (external: false): it shows the same cards, so no MCP surface.
+    ...(ctx.firstPartyAgent || ctx.sessionState.external !== true ? {} : { surface: 'mcp' }),
     // The session language (or the app's): the mission writes its intent card in it.
     language: ctx.v2.lang,
   })), { waitMs: waitMsOf(args), queueId, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] })

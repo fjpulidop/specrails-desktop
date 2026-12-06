@@ -217,7 +217,7 @@ beforeEach(async () => {
   app.use('/api/projects', stubProjectRoutes())
   await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()) })
   h.ctx.desktopPort = (server.address() as AddressInfo).port
-  h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a' } as never
+  h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a', external: true } as never
   registerV2Tool(h.server, h.ctx, missionsTool, { catalog: v2Catalog() })
   registerV2Tool(h.server, h.ctx, waitTool, { catalog: v2Catalog() })
   client = await h.connect()
@@ -776,6 +776,12 @@ describe('specrails_missions: continuing an open Intent from an external client'
     const replied = await missions({ action: 'send', ref: `mission:${id}`, message: 'Add a farewell too', options: { waitMs: 2000 } })
     expect(replied.envelope.data).toMatchObject({ status: 'replied', reply: { text: 'Echo: Add a farewell too' } })
     expect(sent.at(-1)).toMatchObject({ id, text: 'Add a farewell too', options: expect.objectContaining({ surface: 'mcp' }) })
+    // The Companion (a phone session, not external) shows the same cards: its turns are not MCP-surfaced.
+    const saved = h.ctx.sessionState
+    h.ctx.sessionState = { ...(saved as object), external: false } as never
+    await missions({ action: 'send', ref: `mission:${id}`, message: 'From the phone', options: { waitMs: 2000 } })
+    expect((sent.at(-1) as { options?: Row }).options?.surface).toBeUndefined()
+    h.ctx.sessionState = saved
     // A write returns the fresh state (the settled turn: no re-read needed).
     expect(replied.envelope.state.offers.map((o: Row) => o.id)).toContain('intent.hand_off')
 
