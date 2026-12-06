@@ -22,10 +22,34 @@ import { redact } from './mobile-redact'
 export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   // Review a delivery (packet, changes, file diff, merge preview, CI) and decide it.
   specrails_deliveries: new Set(['list', 'get', 'decide']),
-  // Decide the cards inside a mission (spec draft, rail launch, intent draft, PR CI offer).
-  specrails_missions: new Set(['get', 'card_decide']),
+  // Missions: find and read them, decide their cards, organize them (rename,
+  // favorite, archive, trash/restore), attach photos and files, continue after
+  // a usage limit, ask aside, watch subagents and drive their Intent. Never
+  // purge (permanent) from the phone.
+  specrails_missions: new Set([
+    'list', 'search', 'get', 'card_decide',
+    'update', 'archive', 'unarchive', 'delete', 'restore', 'trash',
+    'attach', 'attachments', 'limit_continue', 'ask', 'subagents', 'subagents_stop',
+    'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
+    'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost',
+  ]),
   // Inbox rows the companion's own /v1/inbox actions do not cover.
   specrails_inbox: new Set(['open', 'approve', 'reject']),
+}
+
+/**
+ * Arguments a phone may not send even to an allowed action: MCP clients run on
+ * the Desktop machine, a phone does not. `attach` reads a local path unless
+ * the bytes come inline, so the phone must send `options.base64` with a plain
+ * file name. Returns the refusal, or null when the call may go.
+ */
+export function mobileArgumentRefusal(tool: string, action: string, args: Record<string, unknown>): string | null {
+  if (tool === 'specrails_missions' && action === 'attach') {
+    const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
+    if (typeof options.base64 !== 'string' || !options.base64) return 'Send the file itself (options.base64); a phone cannot name a path on Desktop.'
+    if (typeof options.file !== 'string' || !/^[^/\\]{1,200}$/.test(options.file) || options.file.startsWith('~') || options.file === '..') return 'options.file is the file name only.'
+  }
+  return null
 }
 
 export type MobileMcpCall = (deviceId: string, tool: string, args: Record<string, unknown>) => Promise<CallToolResult>
@@ -56,6 +80,11 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
     const action = typeof body.action === 'string' ? body.action : ''
     if (!TOOL_RE.test(tool) || !MOBILE_MCP_ACTIONS[tool]?.has(action)) {
       res.status(403).json({ error: 'action_not_allowed_for_companion', detail: `${tool}(${action}) stays on Desktop.` })
+      return
+    }
+    const refusal = mobileArgumentRefusal(tool, action, body)
+    if (refusal) {
+      res.status(400).json({ error: 'invalid_mobile_argument', detail: refusal })
       return
     }
     const device = (req as MobileAuthedRequest).mobileDevice!

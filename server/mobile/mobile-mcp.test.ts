@@ -70,7 +70,20 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_deliveries', 'specrails_inbox', 'specrails_missions'])
     expect([...MOBILE_MCP_ACTIONS.specrails_deliveries]).toEqual(['list', 'get', 'decide'])
     for (const actions of Object.values(MOBILE_MCP_ACTIONS)) {
-      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'delete']) expect(actions.has(forbidden)).toBe(false)
+      // Permanent removal, settings and machine control stay on Desktop (missions.delete is the reversible trash).
+      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'chat_delete', 'detach', 'branch']) expect(actions.has(forbidden)).toBe(false)
     }
+  })
+})
+
+describe('phone-only argument guards', () => {
+  it('attach needs the bytes inline and a plain file name, never a Desktop path', async () => {
+    const { mobileArgumentRefusal } = await import('./mobile-mcp')
+    const attach = (options: Record<string, unknown>) => mobileArgumentRefusal('specrails_missions', 'attach', { action: 'attach', ref: 'mission:x', options })
+    expect(attach({ file: '/Users/someone/.ssh/id_rsa' })).not.toBeNull()
+    expect(attach({ file: '~/secrets.txt', base64: 'aGk=' })).not.toBeNull()
+    expect(attach({ file: '../x.png', base64: 'aGk=' })).not.toBeNull()
+    expect(attach({ file: 'photo.jpg', base64: 'aGk=' })).toBeNull()
+    expect(mobileArgumentRefusal('specrails_missions', 'update', { title: 'x' })).toBeNull()
   })
 })

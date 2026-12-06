@@ -135,7 +135,10 @@ export function createMobileMissionsRouter({ db, upstream }: { db: DbInstance; u
     const b = record(req.body)
     if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 40_000 || !ID.test(segment(b.queueId))) { res.status(400).json({ error: 'A message and stable queueId are required (maximum 40000 characters)' }); return }
     if (b.deliveryMode !== undefined && b.deliveryMode !== 'queue' && b.deliveryMode !== 'steer') { res.status(400).json({ error: 'deliveryMode must be queue or steer' }); return }
-    void send(res, 'POST', `${id.base}/send`, { text: b.text, queueId: b.queueId, deliveryMode: b.deliveryMode ?? 'queue' }, data => pick(data, ['accepted', 'queued', 'duplicate', 'removed', 'deliveryMode']))
+    // Attachments uploaded first through /v1/mcp/specrails_missions (attach): ids only.
+    const attachmentIds = Array.isArray(b.attachmentIds) ? b.attachmentIds : []
+    if (attachmentIds.length > 10 || attachmentIds.some((x) => typeof x !== 'string' || !ID.test(x))) { res.status(400).json({ error: 'attachmentIds: at most 10 attachment ids' }); return }
+    void send(res, 'POST', `${id.base}/send`, { text: b.text, queueId: b.queueId, deliveryMode: b.deliveryMode ?? 'queue', ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}) }, data => pick(data, ['accepted', 'queued', 'duplicate', 'removed', 'deliveryMode']))
   })
   router.patch('/projects/:pid/missions/:cid/messages/:mid/intent', (req, res) => {
     const id = identity(req, res); if (!id) return

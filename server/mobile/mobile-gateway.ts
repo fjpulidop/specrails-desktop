@@ -160,7 +160,9 @@ export class MobileGateway {
     const { MobileWebrtcGateway } = await import('./mobile-webrtc-peer')
 
     const app: Express = express()
-    app.use(express.json({ limit: '256kb' }))
+    // MCP calls may carry an inline attachment (≤ 5 MB as base64); every other route keeps 256 KB.
+    const mcpJson = express.json({ limit: '8mb' }), json = express.json({ limit: '256kb' })
+    app.use((req, res, next) => (req.path.startsWith('/v1/mcp/') ? mcpJson : json)(req, res, next))
     app.use(createMobileRouter({
       db: this._db,
       desktopPort: this._desktopPort,

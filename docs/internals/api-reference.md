@@ -314,11 +314,12 @@ The phone reviews and decides through the MCP v2 surface itself, in process (`Mc
 - **Request body.** The tool's own arguments: `{ action, ...args, lang?, confirm? }`. `lang` is one of the eight app languages.
 - **Reachable actions** (`MOBILE_MCP_ACTIONS`):
   - `specrails_deliveries`: `list`, `get` (packet, `changes`, `file_diff`, `merge_preview`, `ci`) and `decide`.
-  - `specrails_missions`: `get`, `card_decide`.
+  - `specrails_missions`: `list`, `search`, `get`, `card_decide`, `update` (rename, favorite, provider/model/effort, pin), `archive`, `unarchive`, `delete` (trash), `restore`, `trash`, `attach` (inline `options.base64` ≤ 5 MB with a plain `options.file` name: a phone can never name a Desktop path), `attachments`, `limit_continue`, `ask`, `subagents`, `subagents_stop` and the Intent actions (`intent_list`, `intent_get`, `intent_pause`, `intent_resume`, `intent_hand_off`, `intent_return`, `intent_relaunch`, `intent_discard`, `intent_close`, `intent_diff`, `intent_cost`). Never `purge`.
   - `specrails_inbox`: `open`, `approve`, `reject`.
 
   Anything else answers `403 action_not_allowed_for_companion`.
 - **Confirmation.** An action whose policy asks for one answers the envelope error `confirmation_required`, with `preview.effect` and a `confirmToken` bound to the device. The phone shows the effect, and on the person's yes resends the same call with `confirm: <token>`.
+- **Body size.** `/v1/mcp/*` accepts up to 8 MB of JSON (an inline attachment); every other `/v1` route keeps 256 KB. `POST /v1/projects/:pid/missions/:cid/send` takes `attachmentIds` (≤ 10) from `attach`; Desktop resolves them inside that mission only.
 - **Answer.** The v2 envelope, redacted. Machine paths are dropped. Repository-relative `path` values (changed files) and the `untrusted` JSON pointers are kept.
 - **Errors:**
   - `403 all_projects_required`: the device is limited to some projects.

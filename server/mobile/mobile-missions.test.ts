@@ -53,9 +53,11 @@ describe('mobile mission contract', () => {
     expect(upstream).not.toHaveBeenCalled()
   })
   it('preserves idempotency and queue mode while narrowing send metadata', async () => {
-    const payload = { text: 'Implement #17', queueId: 'stable-1', deliveryMode: 'steer', attachmentIds: ['secret-file'], contextRefs: [{ projectId: 'other' }], model: 'arbitrary' }
+    const payload = { text: 'Implement #17', queueId: 'stable-1', deliveryMode: 'steer', attachmentIds: ['photo-1'], contextRefs: [{ projectId: 'other' }], model: 'arbitrary' }
     await request(app).post(`${base()}/${cid}/send`).send(payload)
-    expect(upstream).toHaveBeenCalledWith('POST', `/api/agent/conversations/${cid}/send`, { text: payload.text, queueId: payload.queueId, deliveryMode: 'steer' })
+    // Attachment ids pass (Desktop resolves them inside this mission only); other metadata does not.
+    expect(upstream).toHaveBeenCalledWith('POST', `/api/agent/conversations/${cid}/send`, { text: payload.text, queueId: payload.queueId, deliveryMode: 'steer', attachments: { ids: ['photo-1'] } })
+    expect((await request(app).post(`${base()}/${cid}/send`).send({ text: 'x', queueId: 'q', attachmentIds: ['../etc'] })).status).toBe(400)
     expect((await request(app).post(`${base()}/${cid}/send`).send({ text: 'missing identity' })).status).toBe(400)
     expect((await request(app).post(`${base()}/${cid}/send`).send({ text: 'x', queueId: 'q', deliveryMode: 'execute' })).status).toBe(400)
   })
