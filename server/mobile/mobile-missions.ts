@@ -8,6 +8,24 @@ import { getProject, listProjectRepositories } from '../desktop-db'
 import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
 import { redact } from './mobile-redact'
+import { attachmentManager } from '../attachment-manager'
+import fs from 'node:fs'
+
+/** Images the phone may load inline (base64 over the DataChannel, chunked). */
+const MOBILE_IMAGE_MAX_BYTES = 6 * 1024 * 1024
+/** What a message's attachment looks like to the phone: no stored name or path. */
+export interface MobileAttachmentView { id: string; name: string; mimeType: string; size: number }
+export type MobileAttachmentLookup = (attachmentId: string) => MobileAttachmentView | null
+
+/** A conversation's attachment, as the phone may see it, or null when unknown. */
+export function mobileAttachmentView(conversationId: string, attachmentId: string): MobileAttachmentView | null {
+  if (!ID.test(attachmentId)) return null
+  try {
+    const meta = attachmentManager.getAgentMeta(conversationId, attachmentId)
+    if (!meta) return null
+    return { id: meta.id, name: String(meta.filename).split(/[\\/]/).pop() ?? '', mimeType: meta.mimeType, size: meta.size }
+  } catch { return null }
+}
 
 const ID = /^[A-Za-z0-9_-]{1,160}$/
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -21,7 +39,7 @@ export function mobileCapabilities(db: DbInstance, deviceId: string) {
   const missions = process.env.SPECRAILS_AGENT_CHAT !== 'false' && getAllowedProjects(db, deviceId) === null
   // `mcp`: the tool actions /v1/mcp/:tool runs for this device (empty when it is limited to some projects).
   const mcp = missions ? Object.fromEntries(Object.entries(MOBILE_MCP_ACTIONS).map(([tool, actions]) => [tool, [...actions]])) : {}
-  return { protocolVersion: MOBILE_PROTOCOL_VERSION, features: { missions, missionControl: missions, missionQueue: missions, missionProcesses: missions, repositories: true, codeExplorer: isCodeExplorerEnabled(), missionRailCards: missions && isMissionRailCardsEnabled(), mcp },
+  return { protocolVersion: MOBILE_PROTOCOL_VERSION, features: { missions, missionControl: missions, missionQueue: missions, missionProcesses: missions, repositories: true, codeExplorer: isCodeExplorerEnabled(), missionRailCards: missions && isMissionRailCardsEnabled(), missionImages: missions, mcp },
     ...(!missions ? { missionsUnavailableReason: process.env.SPECRAILS_AGENT_CHAT === 'false' ? 'Missions are disabled on Desktop.' : MISSION_ACCESS_REASON } : {}) }
 }
 
@@ -31,7 +49,7 @@ function conversationView(value: unknown) {
 
 /** Explicit mobile DTO: provider session IDs, attachment paths, tool inputs and
  * arbitrary context metadata never enter the mission wire contract. */
-export function missionSnapshot(value: unknown) {
+export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLookup = () => null) {
   const data = record(value)
   const messages = Array.isArray(data.messages) ? data.messages : []
   // Shared UTF-8 budget for all text, with pending inputs and the current
@@ -65,7 +83,10 @@ export function missionSnapshot(value: unknown) {
     }
     if (remaining === 0) { truncated = true; break }
     const content = record(message).role === 'system' ? '' : take(raw, 40_000)
-    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt']), content, intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status', 'railIndex', 'runIds'])), ...(card ? { card } : {}) })
+    const attachments = (Array.isArray(record(message).attachment_ids) ? record(message).attachment_ids as unknown[] : [])
+      .filter((id): id is string => typeof id === 'string').slice(0, 10)
+      .map(attachmentOf).filter((view): view is MobileAttachmentView => view !== null)
+    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt']), content, ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status', 'railIndex', 'runIds'])), ...(card ? { card } : {}) })
   }
   return { conversation: conversationView(data.conversation), messages: bounded, truncated,
     pendingMessages, pendingTruncated: pending.length > 50,
@@ -128,7 +149,24 @@ export function createMobileMissionsRouter({ db, upstream }: { db: DbInstance; u
     void send(res, 'POST', '/api/agent/conversations', body, data => ({ conversation: conversationView(record(data).conversation) }))
   })
   router.get('/projects/:pid/missions/:cid', (req, res) => {
-    const id = identity(req, res); if (id) void send(res, 'GET', id.base, undefined, missionSnapshot)
+    const id = identity(req, res); if (id) void send(res, 'GET', id.base, undefined, json => missionSnapshot(json, aid => mobileAttachmentView(id.cid, aid)))
+  })
+  // An image a mission message carries (generated or attached), inline as
+  // base64: the phone's transport is JSON RPC. Read straight from the managed
+  // store, never through redact (base64 is not text to scrub).
+  router.get('/projects/:pid/missions/:cid/attachments/:aid', (req, res) => {
+    const id = identity(req, res); if (!id) return
+    const view = mobileAttachmentView(id.cid, segment(req.params.aid))
+    if (!view) { res.status(404).json({ error: 'Attachment not found' }); return }
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(view.mimeType)) { res.status(415).json({ error: 'Only images open on the phone' }); return }
+    if (view.size > MOBILE_IMAGE_MAX_BYTES) { res.status(413).json({ error: 'Image too large to open on the phone' }); return }
+    let abs: string | null = null
+    try { abs = attachmentManager.getAgentFilePath(id.cid, view.id) } catch { abs = null }
+    if (!abs) { res.status(404).json({ error: 'Attachment not found' }); return }
+    fs.readFile(abs, (err, bytes) => {
+      if (err) { res.status(404).json({ error: 'Attachment not found' }); return }
+      res.json({ attachment: view, base64: bytes.toString('base64') })
+    })
   })
   router.post('/projects/:pid/missions/:cid/send', (req, res) => {
     const id = identity(req, res); if (!id) return

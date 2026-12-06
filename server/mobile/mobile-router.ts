@@ -481,6 +481,7 @@ export const MOBILE_ALLOWLIST: MobileAllowlistEntry[] = [
   { method: 'GET', path: '/v1/projects/:pid/missions', tier: 'read' },
   { method: 'POST', path: '/v1/projects/:pid/missions', tier: 'write' },
   { method: 'GET', path: '/v1/projects/:pid/missions/:cid', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/missions/:cid/attachments/:aid', tier: 'read' },
   { method: 'POST', path: '/v1/projects/:pid/missions/:cid/send', tier: 'ai-spawn' },
   { method: 'POST', path: '/v1/projects/:pid/missions/:cid/abort', tier: 'write' },
   { method: 'PATCH', path: '/v1/projects/:pid/missions/:cid/queue/:queueId', tier: 'write' },

@@ -308,6 +308,8 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 
   The drift test in `mobile-router.test.ts` checks that every entry reaches a route and that every write is refused with its tier off.
 
+- **Mission images.** `GET /v1/projects/:pid/missions/:cid` lists each message's attachments as `attachments: [{ id, name, mimeType, size }]` (no stored name or path). `GET /v1/projects/:pid/missions/:cid/attachments/:aid` (`read`) returns `{ attachment, base64 }` for a PNG, JPEG, GIF or WebP of at most 6 MB; other files answer `415`, larger ones `413`. Capability `features.missionImages` says the Desktop serves them.
+
 ### Companion through MCP v2 (`POST /v1/mcp/:tool`, paired devices only)
 
 The phone reviews and decides through the MCP v2 surface itself, in process (`McpServerManager.callForDevice`, one session per device). It gets what an MCP client gets: decision state and `offers`, version guards, permission tiers, bound confirmations and text in the phone's language. A feature that reaches the phone this way is, by construction, controllable over MCP. Implementation: `server/mobile/mobile-mcp.ts`.

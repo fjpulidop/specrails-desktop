@@ -6,6 +6,10 @@ import { archiveAgentConversation, createAgentConversation } from '../modules/ag
 import { createDevice, hashToken, setAllowedProjects, getAllowedProjects, _resetAclColumnCacheForTests } from './mobile-devices'
 import { createMobileMissionsRouter, missionSnapshot, type MobileUpstream } from './mobile-missions'
 import type { DbInstance } from '../db'
+import { attachmentManager } from '../attachment-manager'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 describe('mobile mission contract', () => {
   let db: DbInstance
@@ -27,6 +31,28 @@ describe('mobile mission contract', () => {
   })
   afterEach(() => { db.close(); vi.unstubAllEnvs() })
   const base = () => '/v1/projects/p1/missions'
+  it('lists a message image without its stored path and serves it inline to the phone', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-img-'))
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+    fs.writeFileSync(path.join(dir, 'img.png'), png)
+    const metas: Record<string, { mimeType: string; size: number }> = { img: { mimeType: 'image/png', size: png.length }, doc: { mimeType: 'application/pdf', size: 10 }, big: { mimeType: 'image/png', size: 7 * 1024 * 1024 } }
+    vi.spyOn(attachmentManager, 'getAgentMeta').mockImplementation((_cid, aid) => metas[aid] ? { id: aid, filename: `sub/${aid}.png`, storedName: `${aid}-stored`, addedAt: 'now', ...metas[aid] } as never : null)
+    vi.spyOn(attachmentManager, 'getAgentFilePath').mockImplementation((_cid, aid) => aid === 'img' ? path.join(dir, 'img.png') : null)
+    upstream.mockResolvedValue({ status: 200, json: { messages: [{ id: 'm1', role: 'assistant', content: 'Here', attachment_ids: ['img', 'gone', '../x'] }] } })
+    const snap = await request(app).get(`${base()}/${cid}`)
+    expect(snap.body.messages[0].attachments).toEqual([{ id: 'img', name: 'img.png', mimeType: 'image/png', size: png.length }])
+    expect(JSON.stringify(snap.body)).not.toContain('stored')
+    const image = await request(app).get(`${base()}/${cid}/attachments/img`)
+    expect(image.status).toBe(200)
+    expect(Buffer.from(image.body.base64, 'base64')).toEqual(png)
+    expect((await request(app).get(`${base()}/${cid}/attachments/doc`)).status).toBe(415)
+    expect((await request(app).get(`${base()}/${cid}/attachments/big`)).status).toBe(413)
+    expect((await request(app).get(`${base()}/${cid}/attachments/gone`)).status).toBe(404)
+    const foreign = createAgentConversation(db, { pinnedProjectId: 'p2' }).id
+    expect((await request(app).get(`${base()}/${foreign}/attachments/img`)).status).toBe(404)
+    vi.restoreAllMocks()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
   it('negotiates additive capabilities; restricted and disabled missions explain why', async () => {
     expect((await request(app).get('/v1/capabilities')).body).toMatchObject({ protocolVersion: 2, features: { missions: true, repositories: true } })
     setAllowedProjects(db, deviceId, ['p1'])
