@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2078 source/build files. Nearby tests are linked where names
+Includes 2080 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1090,6 +1090,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionAgentSection.tsx](../../client/src/features/settings/components/MissionAgentSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionAgentSection.test.tsx)
 - [MissionConnectorsSection.tsx](../../client/src/features/settings/components/MissionConnectorsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionConnectorsSection.test.tsx)
 - [MobileAccessSection.tsx](../../client/src/features/settings/components/MobileAccessSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileAccessSection.test.tsx)
+- [MobileDeviceProjects.tsx](../../client/src/features/settings/components/MobileDeviceProjects.tsx)
 - [MobileFlowsSection.tsx](../../client/src/features/settings/components/MobileFlowsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileFlowsSection.test.tsx)
 - [MobileGradlePropertiesSection.tsx](../../client/src/features/settings/components/MobileGradlePropertiesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileGradlePropertiesSection.test.tsx)
 - [PairWebCompanionModal.tsx](../../client/src/features/settings/components/PairWebCompanionModal.tsx)
@@ -1859,6 +1860,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-event-bus.ts](../../server/mobile/mobile-event-bus.ts)
 - [mobile-gateway.ts](../../server/mobile/mobile-gateway.ts) · [test](../../server/mobile/mobile-gateway.test.ts)
 - [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts) · [test](../../server/mobile/mobile-inbox.test.ts)
+- [mobile-mcp.ts](../../server/mobile/mobile-mcp.ts) · [test](../../server/mobile/mobile-mcp.test.ts)
 - [mobile-missions.ts](../../server/mobile/mobile-missions.ts) · [test](../../server/mobile/mobile-missions.test.ts)
 - [mobile-redact.ts](../../server/mobile/mobile-redact.ts) · [test](../../server/mobile/mobile-redact.test.ts)
 - [mobile-router.ts](../../server/mobile/mobile-router.ts) · [test](../../server/mobile/mobile-router.test.ts)

@@ -74,12 +74,15 @@ export function useFavoriteConversations() {
       else next.delete(id)
       return next
     })
-    apply(favorite)
-    setAgentConversationFavorite(id, favorite).catch(() => {
-      // The server did not take it: put it back as it was.
-      apply(!favorite)
-      notifyError(i18n.t('agent:header.favoriteFailed'))
-    })
+    const commit = (): void => {
+      apply(favorite)
+      setAgentConversationFavorite(id, favorite).catch(() => {
+        // The server did not take it: put it back as it was, and offer to try again.
+        apply(!favorite)
+        notifyError(i18n.t('agent:header.favoriteFailed'), { retry: commit })
+      })
+    }
+    commit()
   }, [])
 
   return { favoriteConversationIds, setFavoriteConversationIds, toggleFavoriteConversation }

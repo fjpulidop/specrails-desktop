@@ -44,7 +44,7 @@ export function MobileDeviceProjects({ deviceId, deviceName, allowedProjects, on
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`)
       onChanged()
     } catch (e) {
-      notifyError(t('mobile.projectAccessFailed'), { detail: (e as Error).message })
+      notifyError(t('mobile.projectAccessFailed'), { detail: (e as Error).message, retry: () => void save(next) })
     } finally {
       setSaving(false)
     }
