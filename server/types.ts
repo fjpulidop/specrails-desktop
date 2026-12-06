@@ -1466,7 +1466,7 @@ export type WsMessage =
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
-  | AgentTitleMessage | AgentContextUsageMessage | AgentLimitContinueMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentContextUsageMessage | AgentLimitContinueMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1633,6 +1633,14 @@ export interface AgentTitleMessage {
   type: 'agent_title'
   conversationId: string
   title: string
+  timestamp: string
+}
+
+/** A mission joined or left the Favorite missions (any window, the companion or the MCP). */
+export interface AgentFavoriteMessage {
+  type: 'agent_favorite'
+  conversationId: string
+  favorite: boolean
   timestamp: string
 }
 

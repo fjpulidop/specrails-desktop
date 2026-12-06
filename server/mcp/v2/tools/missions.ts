@@ -149,6 +149,7 @@ function missionItem(ctx: V2CallContext, conversation: Row, live: { running: Set
     ...(conversation.reasoning_effort ? { effort: conversation.reasoning_effort } : {}),
     status: live.running.has(id) ? 'running' : live.background.has(id) ? 'background' : 'idle',
     ...(conversation.archivedAt ? { archived: true } : {}),
+    ...(conversation.favorite === true ? { favorite: true } : {}),
     ...(typeof usage.percent === 'number' ? { contextPct: usage.percent } : {}),
     updated: minute(conversation.updated_at),
   }
@@ -997,6 +998,7 @@ async function listMissions(ctx: V2CallContext, args: Row): Promise<unknown> {
     else { const pin = ctx.v2.project({ project: projectSel }); conversations = conversations.filter((c) => c.pinned_project_id === pin.id) }
   }
   if (filter.pinned === true) conversations = conversations.filter((c) => !!c.pinned_project_id)
+  if (filter.favorite === true) conversations = conversations.filter((c) => c.favorite === true)
   let items = conversations.map((c) => missionItem(ctx, c, live))
   if (filter.active === true || args.action === 'active') items = items.filter((item) => item.status !== 'idle')
   items.sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || String(b.updated ?? '').localeCompare(String(a.updated ?? '')))
@@ -1138,7 +1140,7 @@ export const missionsTool = defineTool({
     filter: F.filter.describe('list: project, archived, pinned'),
   },
   actions: {
-    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned.', handler: listMissions },
+    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned, filter.favorite.', handler: listMissions },
     search: {
       tier: 'read', required: ['query'], doc: 'Full-text search over titles and messages.',
       handler: async (ctx, args) => {
@@ -1243,7 +1245,7 @@ export const missionsTool = defineTool({
       },
     },
     update: {
-      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home). The permission level stays the person\'s.',
+      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
@@ -1257,6 +1259,7 @@ export const missionsTool = defineTool({
         if (args.model !== undefined) body.model = args.model
         if (args.effort !== undefined) body.reasoningEffort = args.effort
         if ('pin' in options) body.pinnedProjectId = options.pin === null || options.pin === 'home' ? null : ctx.v2.project({ project: options.pin }).id
+        if (typeof options.favorite === 'boolean') body.favorite = options.favorite
         if (!Object.keys(body).length) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
         const conversation = record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
         const live = await liveSets(ctx)

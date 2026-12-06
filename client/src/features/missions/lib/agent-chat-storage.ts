@@ -5,6 +5,7 @@
  */
 import type { ArchiveScope, AgentTierLevel } from './agent-api'
 
+/** Where favorites lived before they moved to the server (read once, to migrate them). */
 export const FAVORITE_CONVERSATIONS_KEY = 'specrails-desktop:favorite-agent-conversations'
 
 export function loadFavoriteConversationIds(): Set<string> {
@@ -18,9 +19,6 @@ export function loadFavoriteConversationIds(): Set<string> {
   }
 }
 
-export function saveFavoriteConversationIds(ids: ReadonlySet<string>): void {
-  try { localStorage.setItem(FAVORITE_CONVERSATIONS_KEY, JSON.stringify([...ids])) } catch { /* ignore */ }
-}
 
 export const ARCHIVE_SCOPE_KEY = 'specrails-desktop:missionArchiveScope'
 

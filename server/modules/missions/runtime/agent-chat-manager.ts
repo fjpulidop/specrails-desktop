@@ -615,6 +615,10 @@ export class AgentChatManager {
   }
 
   /** A title set outside a turn (rename, MCP `update`) reaches every open window. */
+  notifyFavorite(conversationId: string, favorite: boolean): void {
+    this._broadcast({ type: 'agent_favorite', conversationId, favorite, timestamp: new Date().toISOString() })
+  }
+
   notifyTitle(conversationId: string, title: string | null): void {
     this._broadcast({ type: 'agent_title', conversationId, title: title ?? '', timestamp: new Date().toISOString() })
   }

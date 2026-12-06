@@ -39,6 +39,8 @@ export interface AgentConversation {
   /** Soft-delete stamp ("Recently deleted"); null = live. */
   deleted_at?: string | null
   archivedAt: string | null
+  /** In the person's Favorite missions (migration 46). */
+  favorite: boolean
   /** Latest "context used" snapshot of the provider session (migration 40); absent = not measured. */
   contextUsage?: ContextUsageSnapshot
   /** `mcp`: created by an external MCP client (or its session's log); absent = made in the app (migration 42). */
@@ -248,6 +250,7 @@ interface AgentConversationRaw {
   reasoning_effort: string | null
   deleted_at?: string | null
   archived_at: string | null
+  favorited_at?: string | null
   context_usage?: string | null
   origin?: string | null
   origin_client?: string | null
@@ -257,9 +260,9 @@ interface AgentConversationRaw {
 
 function mapConversation(row: AgentConversationRaw | undefined): AgentConversation | undefined {
   if (!row) return undefined
-  const { archived_at, fork_source, context_usage, origin, origin_client, ...fields } = row
+  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, ...fields } = row
   const contextUsage = parseContextUsageSnapshot(context_usage)
-  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), tier_level: normalizeLevel(row.tier_level) }
+  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), tier_level: normalizeLevel(row.tier_level) }
 }
 
 /**
@@ -341,6 +344,19 @@ export function listAgentConversations(db: DbInstance, opts: { archiveScope?: Ar
 export function archiveAgentConversation(db: DbInstance, id: string, now: Date = new Date()): AgentConversation | null {
   const result = db.prepare('UPDATE agent_conversations SET archived_at = COALESCE(archived_at, ?) WHERE id = ? AND deleted_at IS NULL').run(now.toISOString(), id)
   return result.changes > 0 ? getAgentConversation(db, id)! : null
+}
+
+/** Adds the mission to (or takes it out of) the Favorite missions. Null when it does not exist. */
+export function setAgentConversationFavorite(db: DbInstance, id: string, favorite: boolean, now: Date = new Date()): AgentConversation | null {
+  const result = favorite
+    ? db.prepare('UPDATE agent_conversations SET favorited_at = COALESCE(favorited_at, ?) WHERE id = ? AND deleted_at IS NULL').run(now.toISOString(), id)
+    : db.prepare('UPDATE agent_conversations SET favorited_at = NULL WHERE id = ?').run(id)
+  return result.changes ? getAgentConversation(db, id) ?? null : null
+}
+
+/** The Favorite missions, oldest mark first (deleted ones excluded; archived ones kept). */
+export function listFavoriteAgentConversationIds(db: DbInstance): string[] {
+  return (db.prepare('SELECT id FROM agent_conversations WHERE favorited_at IS NOT NULL AND deleted_at IS NULL ORDER BY favorited_at ASC').all() as Array<{ id: string }>).map((row) => row.id)
 }
 
 export function unarchiveAgentConversation(db: DbInstance, id: string): AgentConversation | null {

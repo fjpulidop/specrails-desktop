@@ -108,6 +108,8 @@ Les blocs de code affichent leur langage et ont leur propre bouton **copier**. S
 
 Dans la barre latérale Mission déployée, l'icône de filtre près de **Projets** ouvre trois choix : **Toutes** (toutes les missions non archivées, par défaut), **Actives** (seulement celles qui travaillent en ce moment) et **Archivées**. Le choix s'applique aux favoris, aux missions non assignées et à tous les projets à la fois, et il est conservé après rechargement. Tant que **Actives** ou **Archivées** est choisi, l'icône reste allumée avec un point, pour que vous sachiez toujours que la liste est filtrée.
 
+Les missions favorites appartiennent à la mission, pas à une fenêtre : toutes les fenêtres de Specrails, l'app Companion et le MCP voient et modifient les mêmes favorites.
+
 - **Retrouvez une mission de n'importe où.** Appuyez sur **⌘K** (ou le bouton **Rechercher** de la barre latérale en mode Agent) et tapez n'importe quel fragment dont vous vous souvenez — un mot du titre *ou* de ce qui a été dit dedans. Les missions correspondent instantanément par titre depuis la mémoire, puis un instant plus tard arrivent les correspondances par contenu avec le passage surligné, le projet épinglé et la date de dernière activité. En mode Agent, les missions forment le premier groupe ; sur le tableau, elles suivent les Projets. Entrée ouvre la mission.
 
 ## Cartes de lancement et cartes d'exécution

@@ -298,7 +298,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `list` | read | — | Missions, running first. filter.project (or "home"), filter.archived (true \| "all"), filter.active, filter.pinned. |
+| `list` | read | — | Missions, running first. filter.project (or "home"), filter.archived (true \| "all"), filter.active, filter.pinned, filter.favorite. |
 | `search` | read | — | Requires `query`. Full-text search over titles and messages. |
 | `message` | read | — | Requires `ref`. One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters. |
 | `get` | read | — | Requires `ref`. One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). |
@@ -306,7 +306,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `send` | ai-spawn | — | Requires `ref`, `message`. Sends the person's message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued (options.deliveryMode queue\|steer\|interrupt). options.attachmentIds, options.queueId (idempotent retry). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply. |
 | `ask` | ai-spawn | — | Requires `ref`, `message`. Side question about the mission (nothing is written to it). options.selection (default: the last reply), options.throughMessageId. |
 | `abort` | write | — | Requires `ref`. Stops the running turn (queued messages stay). |
-| `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home). The permission level stays the person's. |
+| `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person's Favorite missions). The permission level stays the person's. |
 | `archive` | write | — | Requires `ref`. Archives (refused while the mission is live). |
 | `unarchive` | write | — | Requires `ref`. |
 | `delete` | write | — | Requires `ref`. Moves to trash (restore undoes it). Archives first; stops live work. Permanent: purge. |

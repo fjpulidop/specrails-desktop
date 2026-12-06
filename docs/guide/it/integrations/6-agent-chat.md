@@ -108,6 +108,8 @@ I blocchi di codice mostrano il linguaggio e hanno il proprio pulsante **copia**
 
 Nella barra laterale Missione espansa, l'icona del filtro accanto a **Progetti** apre tre scelte: **Tutte** (tutte le missioni non archiviate, predefinita), **Attive** (solo quelle al lavoro adesso) e **Archiviate**. La scelta vale per Preferite, Non assegnate e tutti i progetti insieme e viene ricordata dopo il ricaricamento. Finché è attiva **Attive** o **Archiviate**, l'icona resta evidenziata con un punto, così sai sempre che l'elenco è filtrato.
 
+Le missioni preferite appartengono alla missione, non a una finestra: tutte le finestre di Specrails, l'app Companion e l'MCP vedono e modificano gli stessi preferiti.
+
 - **Trova una missione da ovunque.** Premi **⌘K** (o il pulsante **Cerca** della barra laterale in modalità Agente) e digita un frammento qualsiasi che ricordi — una parola del titolo *o* di ciò che è stato detto dentro. Le missioni corrispondono all'istante per titolo dalla memoria e, un battito dopo, arrivano le corrispondenze per contenuto con il passaggio evidenziato, più il progetto fissato e l'ultima attività. In modalità Agente le missioni sono il primo gruppo; sulla board stanno subito dopo i Progetti. Invio apre la missione.
 
 ## Card di lancio e card di esecuzione

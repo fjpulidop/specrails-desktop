@@ -647,6 +647,7 @@
     "renamePlaceholder": "Name der Mission",
     "renameHint": "Zum Umbenennen doppelklicken",
     "renameFailed": "Umbenennen fehlgeschlagen",
+    "favoriteFailed": "Die Lieblingsmissionen konnten nicht aktualisiert werden",
     "addFavorite": "Zu Favoriten hinzufügen",
     "removeFavorite": "Aus Favoriten entfernen",
     "copyName": "Missionsname kopieren",

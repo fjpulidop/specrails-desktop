@@ -17,6 +17,8 @@ import { attachmentManager } from '../../../attachment-manager'
 import {
   archiveAgentConversation,
   unarchiveAgentConversation,
+  setAgentConversationFavorite,
+  listFavoriteAgentConversationIds,
   createAgentConversation,
   missionDefaultTierLevel,
   setMissionDefaultTierLevel,
@@ -194,6 +196,11 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const efforts = reasoningEffortsForModel(getAdapter(provider), model)
     return (efforts as readonly string[]).includes(value) ? value : undefined
   }
+
+  // Favorite missions: one list for every window, the companion and the MCP.
+  router.get('/favorites', (_req: Request, res: Response) => {
+    res.json({ conversationIds: listFavoriteAgentConversationIds(desktopDb) })
+  })
 
   router.get('/conversations', (req: Request, res: Response) => {
     const archiveScope = req.query.archiveScope ?? 'active'
@@ -491,6 +498,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     const body = (req.body ?? {}) as Record<string, unknown>
+    if (body.favorite !== undefined && typeof body.favorite !== 'boolean') {
+      res.status(400).json({ error: 'favorite must be true or false' })
+      return
+    }
     const patch: Record<string, unknown> = {}
     if (body.title !== undefined) patch.title = typeof body.title === 'string' ? body.title : null
     if (body.pinnedProjectId !== undefined) {
@@ -553,7 +564,11 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     ) {
       patch.reasoning_effort = null
     }
-    const updated = updateAgentConversation(desktopDb, conversation.id, patch)
+    let updated = Object.keys(patch).length ? updateAgentConversation(desktopDb, conversation.id, patch) : conversation
+    if (typeof body.favorite === 'boolean' && body.favorite !== conversation.favorite) {
+      updated = setAgentConversationFavorite(desktopDb, conversation.id, body.favorite) ?? updated
+      manager.notifyFavorite(conversation.id, body.favorite)
+    }
     if (patch.title !== undefined && patch.title !== conversation.title) manager.notifyTitle(conversation.id, updated?.title ?? null)
     res.json({ conversation: updated && { ...updated, missionRailCardsEnabled: isMissionRailCardsEnabled() } })
   })

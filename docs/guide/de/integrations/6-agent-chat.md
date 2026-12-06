@@ -108,6 +108,8 @@ Codeblöcke zeigen ihre Sprache und haben einen eigenen **Kopieren**-Button. Scr
 
 In der ausgeklappten Missions-Seitenleiste öffnet das Filtersymbol neben **Projekte** drei Optionen: **Alle** (alle nicht archivierten Missionen, Standard), **Aktiv** (nur Missionen, die gerade arbeiten) und **Archiviert**. Die Wahl gilt für Favoriten, Nicht zugeordnet und alle Projekte zusammen und bleibt nach dem Neuladen erhalten. Solange **Aktiv** oder **Archiviert** gewählt ist, bleibt das Symbol mit einem Punkt hervorgehoben, damit du immer siehst, dass die Liste gefiltert ist.
 
+Lieblingsmissionen gehören zur Mission, nicht zu einem Fenster: Alle Specrails-Fenster, die Companion-App und das MCP sehen und ändern dieselben Favoriten.
+
 - **Eine Mission von überall finden.** Drücke **⌘K** (oder den **Suchen**-Button in der Seitenleiste im Agent-Modus) und tippe irgendein Fragment, an das du dich erinnerst — ein Wort aus dem Titel *oder* aus dem, was darin gesagt wurde. Missionen treffen sofort per Titel aus dem Speicher, einen Herzschlag später kommen die Inhaltstreffer mit hervorgehobener Passage dazu, plus angepinntes Projekt und letzte Aktivität. Im Agent-Modus sind Missionen die erste Gruppe; auf dem Board stehen sie direkt nach den Projekten. Enter öffnet die Mission.
 
 ## Launch-Karten und Run-Karten

@@ -647,6 +647,7 @@
     "renamePlaceholder": "Nom de la mission",
     "renameHint": "Double-clic pour renommer",
     "renameFailed": "Renommage impossible",
+    "favoriteFailed": "Impossible de mettre à jour les missions favorites",
     "addFavorite": "Ajouter aux favorites",
     "removeFavorite": "Retirer des favorites",
     "copyName": "Copier le nom de la mission",
