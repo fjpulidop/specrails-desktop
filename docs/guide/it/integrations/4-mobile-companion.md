@@ -1,38 +1,41 @@
-# L'app companion per il telefono {#mobile-companion}
+# La companion mobile {#mobile-companion}
 
-Specrails ha un'app companion per il telefono così puoi tenere d'occhio i tuoi rail anche quando sei lontano dalla scrivania — guarda i job in esecuzione, vedili terminare e resta aggiornato senza dover stare davanti alla dashboard.
+Specrails Companion è l'app per telefono e tablet del tuo Specrails Desktop. Non è solo una finestra sui tuoi rail: da lì rivedi una consegna e la decidi, rispondi a ciò che ti aspetta, segui una missione mentre l'agente scrive e avvii il lavoro successivo.
 
-## A cosa serve
+## Associare il telefono
 
-La companion è una superficie di **monitoraggio**. Si connette alla tua app desktop Specrails in esecuzione tramite la rete locale e rispecchia in tempo reale l'attività di progetti e job sul tuo telefono. Pensala come una finestra a colpo d'occhio sugli stessi rail che altrimenti seguiresti dalla dashboard.
+L'associazione usa due codici QR, senza digitare nulla:
 
-## Abbinare il telefono
+1. Su Desktop, apri **Impostazioni ▸ Mobile**, attiva l'accesso e scegli **Associa companion web**. Compare un codice QR.
+2. Nell'app Companion, scegli **Connetti a Desktop** e inquadralo.
+3. Il telefono mostra un secondo codice QR: mostralo alla fotocamera del Mac; Desktop conferma l'associazione.
 
-L'abbinamento ruota attorno a un **codice QR**, così non devi digitare nulla di scomodo:
+Puoi associare lo stesso telefono a più Desktop (il Mac del lavoro e quello di casa, per esempio). Nell'app, **Impostazioni ▸ Desktop abbinati** li elenca e il titolo della Home passa dall'uno all'altro.
 
-1. Assicurati che la tua app desktop Specrails sia in esecuzione e che il telefono sia sulla **stessa rete locale** (stessa Wi-Fi).
-2. Nell'app desktop, apri la schermata di abbinamento per mostrare un codice QR.
-3. Nell'app companion sul telefono, scansiona quel codice.
-4. Il telefono individua l'app desktop sulla rete e si connette.
+## Cosa puoi fare dal telefono
 
-Da quel momento in poi la companion mantiene una connessione in tempo reale e trasmette gli elenchi dei progetti e gli aggiornamenti dei job man mano che avvengono.
+- **Oggi.** In cima alla Home: ciò che ti aspetta, ciò che è in corso, ciò che è stato consegnato oggi e la spesa di oggi. Aprilo per i limiti di utilizzo di ogni provider e i tuoi limiti di budget, che puoi impostare da lì.
+- **Inbox.** Rispondi alla domanda di un agente, riprendi un'esecuzione in pausa (anche oltre il suo tetto di costo), riprova una fallita, crea una pull request in bozza, approva o rifiuta. Rimanda o segna come fatta una riga: Desktop e l'MCP vedono lo stesso. **Vedi opzioni** elenca tutto ciò che Desktop offre per una riga e che il telefono può eseguire.
+- **Consegne.** Leggi la revisione di una consegna (cosa è cambiato, come è stato verificato, cosa guardare, l'anteprima del merge, la CI e il diff di ogni file) e decidi: creare la pull request, integrare, chiedere modifiche con una nota, correggere la CI o scartare. Un passo irreversibile mostra esattamente cosa farà e aspetta il tuo **Sì**.
+- **Missioni.** Tutte le tue missioni, di tutti i progetti, con ricerca e preferiti. Segui la risposta mentre l'agente scrive, metti un messaggio in coda o ri-orienta il lavoro in corso, allega una foto, uno screenshot o un file, decidi le schede della missione (creare la spec, assegnarla, costruirla in Intent o su un rail, correggere la CI della PR), continua dopo un limite di utilizzo e metti in pausa o passa il suo Intent. Rinomina, archivia, sposta nel cestino (con Annulla) o segna come preferita — gli stessi preferiti di Desktop.
+- **Bacheca e rail.** Crea spec (rapida, esplorando o scritta), modificale (titolo, descrizione, una foto) e spostale; avvia i rail con la previsione di costo di Desktop e segui i loro log in diretta. Un'esecuzione fallita spiega perché si è fermata.
+- **Tablet.** Su uno schermo ampio, Missioni mostra l'elenco accanto alla conversazione (e due missioni affiancate), Consegne mostra i file accanto al diff aperto, e la bacheca può mostrare una colonna per stato. Con una tastiera, **⌘↵** invia, **Esc** torna indietro e **⌘1–3** cambia sezione.
 
-## Come funziona la connessione
+## Permessi
 
-L'app desktop si annuncia sulla tua rete locale così il telefono può trovarla, e il codice QR contiene i dettagli di cui il telefono ha bisogno per connettersi in modo sicuro. Tutto resta sulla tua rete locale — la companion dialoga direttamente con la tua macchina, non attraverso alcun servizio cloud.
+Il telefono segue gli stessi interruttori dell'MCP: **Impostazioni ▸ MCP** decide cosa può fare (scrivere, spendere denaro, compiere passi irreversibili). In **Impostazioni ▸ Mobile**, ogni dispositivo associato può essere limitato ad alcuni progetti; missioni e decisioni richiedono tutti i progetti.
 
-Poiché si basa sulla rete locale, i due dispositivi devono potersi raggiungere a vicenda. Se l'abbinamento non riesce:
+## Lontano dal tuo Wi-Fi
 
-- Verifica che entrambi i dispositivi siano sulla **stessa Wi-Fi** (e che la rete non isoli i client l'uno dall'altro).
-- Assicurati che l'app desktop sia **in esecuzione** quando esegui la scansione.
-- Riapri la schermata di abbinamento per aggiornare il codice QR e prova a scansionare di nuovo.
+Il telefono parla direttamente con il tuo Mac — nulla passa da un servizio cloud. Sullo stesso Wi-Fi funziona e basta. Fuori casa, metti i due dispositivi sulla stessa rete privata con una VPN come **Tailscale**: installala sul Mac e sul telefono, accedi con lo stesso account, e Companion raggiunge il tuo Mac come se fossi a casa.
 
-## Cosa vedrai
+Se l'associazione o la riconnessione non riescono:
 
-Una volta abbinata, la companion mostra i tuoi progetti e la loro attività di job in tempo reale, così ottieni gli stessi aggiornamenti dei rail in tempo reale che confluiscono nella dashboard desktop — inviati al tuo telefono nel momento in cui avvengono. È il modo più semplice per sapere nell'istante in cui un rail di lunga durata si conclude.
+- Verifica che i due dispositivi siano sullo stesso Wi-Fi (o sulla stessa rete Tailscale) e che la rete non isoli i dispositivi tra loro.
+- Verifica che Desktop sia aperto e che **Impostazioni ▸ Mobile** mostri l'accesso attivo.
+- Riapri la schermata di associazione per ottenere un nuovo codice QR.
 
 ## Buono a sapersi
 
-- **Prima il monitoraggio.** La companion è pensata per tenere d'occhio i rail, non per gestire l'intero flusso di lavoro desktop dal telefono.
-- **Solo in locale.** Nessun account, nessun relay cloud — la tua macchina e il tuo telefono, sulla tua rete.
-- **Tieni il desktop attivo.** La companion rispecchia un'app desktop in esecuzione; se la tua macchina va in sospensione o l'app si chiude, gli aggiornamenti in tempo reale si fermano finché non torna attiva.
+- **Notifiche locali.** Con l'app aperta, il telefono ti avvisa quando un rail o un loop finisce e quando qualcosa ti aspetta. Chiusa, non riceve notifiche push: nulla esce dalla tua rete.
+- **Tieni il desktop attivo.** Companion parla con un Desktop in esecuzione; se il tuo Mac va in sospensione o l'app si chiude, gli aggiornamenti in diretta si fermano finché non torna.

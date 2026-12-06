@@ -1,38 +1,74 @@
-# La app complementaria para el móvil {#mobile-companion}
+# La app complementaria móvil {#mobile-companion}
 
-Specrails tiene una app complementaria para el teléfono para que puedas vigilar tus rails mientras estás lejos del escritorio: ver los trabajos en marcha, verlos terminar y mantenerte al tanto sin estar sentado frente al panel.
+Specrails Companion es la app para móvil y tableta de tu Specrails Desktop. No es solo una ventana a tus rails. Desde ella revisas una entrega y la decides, respondes a lo que te necesita, sigues una misión mientras el agente escribe y lanzas el siguiente trabajo.
 
-## Para qué sirve
+## Emparejar el móvil
 
-La app complementaria es una superficie de **monitorización**. Se conecta a tu app de escritorio de Specrails en ejecución a través de tu red local y refleja en tu teléfono la actividad en vivo de proyectos y trabajos. Piénsala como una ventana de un vistazo a los mismos rails que verías de otro modo en el panel.
+El emparejamiento usa dos códigos QR, así que no tienes que teclear nada:
 
-## Emparejar tu teléfono
+1. En Desktop, abre **Ajustes ▸ Móvil**, activa el acceso y elige **Emparejar companion web**. Aparece un código QR.
+2. En la app Companion, elige **Conectar con Desktop** y escanéalo.
+3. El móvil muestra un segundo código QR. Ponlo delante de la cámara del Mac y Desktop confirma el emparejamiento.
 
-El emparejamiento gira en torno a un **código QR** para que no tengas que teclear nada engorroso:
+Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trabajo y el de casa. En la app, **Ajustes ▸ Desktops emparejados** los lista, y el título de Inicio cambia entre ellos.
 
-1. Asegúrate de que tu app de escritorio de Specrails está en ejecución y de que tu teléfono está en la **misma red local** (misma Wi-Fi).
-2. En la app de escritorio, abre la pantalla de emparejamiento para mostrar un código QR.
-3. En la app complementaria de tu teléfono, escanea ese código.
-4. El teléfono descubre la app de escritorio en la red y se conecta.
+## Qué puedes hacer desde el móvil
 
-A partir de ahí, la app complementaria mantiene una conexión en vivo y transmite las listas de proyectos y las actualizaciones de los trabajos a medida que ocurren.
+- **Hoy.** Arriba en Inicio ves lo que te necesita, lo que está en marcha, lo entregado hoy y el gasto de hoy. Ábrelo para ver los límites de uso de cada proveedor y tus límites de presupuesto; desde ahí puedes fijar uno.
+- **Bandeja.** Desde una fila puedes:
+  - responder a la pregunta de un agente;
+  - reanudar una ejecución en pausa, también si superó su tope de coste;
+  - reintentar una que falló;
+  - crear una pull request en borrador;
+  - aprobar o rechazar.
 
-## Cómo funciona la conexión
+  También puedes posponer una fila o marcarla como hecha; Desktop y el MCP ven lo mismo. **Ver opciones** lista todo lo que Desktop ofrece para esa fila y el móvil puede hacer.
+- **Entregas.** La revisión de una entrega muestra:
+  - qué cambió y cómo se comprobó;
+  - qué revisar;
+  - la vista previa del merge y la CI;
+  - el diff de cada archivo cambiado.
 
-La app de escritorio se anuncia en tu red local para que el teléfono pueda encontrarla, y el código QR lleva los datos que el teléfono necesita para conectarse de forma segura. Todo se queda en tu red local: la app complementaria habla directamente con tu máquina, no a través de ningún servicio en la nube.
+  Después puedes crear la pull request, integrar, pedir cambios con una nota, arreglar la CI o descartarla. Un paso que no se puede deshacer muestra exactamente lo que hará y espera tu **Sí**.
+- **Misiones.** Tus misiones de todos los proyectos, con búsqueda y favoritas. En una misión puedes:
+  - ver la respuesta mientras el agente escribe;
+  - poner un mensaje en cola o reconducir el trabajo en curso;
+  - adjuntar una foto, una captura o un archivo;
+  - decidir sus tarjetas: crear la spec, asignarla, construirla en Intent o en un rail, o arreglar la CI de la PR;
+  - continuar tras agotar el límite de uso;
+  - pausar o traspasar su Intent.
 
-Como se basa en la red local, los dos dispositivos tienen que poder alcanzarse mutuamente. Si el emparejamiento no funciona:
+  También puedes renombrar una misión, archivarla, moverla a la papelera (con Deshacer) o marcarla como favorita. Las favoritas son las mismas que muestra Desktop.
+- **Tablero y rails.**
+  - Specs: créalas (rápida, explorando o escrita), edita su título o descripción, adjunta una foto y muévelas.
+  - Rails: lánzalos con la previsión de coste de Desktop y sigue su log en directo.
+  - Una ejecución que falló explica por qué se detuvo.
+- **Tabletas.** En pantalla ancha:
+  - Misiones muestra la lista junto a la conversación, y dos misiones lado a lado.
+  - Entregas muestra los archivos junto al diff abierto.
+  - El tablero puede mostrar una columna por estado.
 
-- Confirma que ambos dispositivos están en la **misma Wi-Fi** (y que la red no aísla a los clientes entre sí).
-- Asegúrate de que la app de escritorio está **en ejecución** cuando escaneas.
-- Vuelve a abrir la pantalla de emparejamiento para refrescar el código QR e inténtalo escanear de nuevo.
+  Con teclado, **⌘↵** envía, **Esc** vuelve atrás y **⌘1–3** cambia de sección.
 
-## Qué verás
+## Permisos
 
-Una vez emparejada, la app complementaria muestra tus proyectos y su actividad de trabajos en vivo, así que recibes las mismas actualizaciones de rails en tiempo real que fluyen al panel de escritorio, enviadas a tu teléfono según se producen. Es la forma más sencilla de enterarte en el momento en que un rail de larga duración llega a su fin.
+El móvil sigue los mismos interruptores que el MCP. **Ajustes ▸ MCP** decide lo que puede hacer: escribir, gastar dinero o dar pasos que no se pueden deshacer.
+
+En **Ajustes ▸ Móvil** puedes limitar cada dispositivo emparejado a algunos proyectos. Las misiones y las decisiones necesitan todos los proyectos.
+
+## Fuera de tu Wi-Fi
+
+El móvil habla directamente con tu Mac; nada pasa por un servicio en la nube. En la misma Wi-Fi funciona sin más.
+
+Fuera de casa, pon los dos dispositivos en la misma red privada con una VPN como **Tailscale**: instálala en el Mac y en el móvil e inicia sesión con la misma cuenta. Así Companion llega a tu Mac como si estuvieras en casa.
+
+Si el emparejamiento o la reconexión no funcionan:
+
+- Comprueba que los dos dispositivos están en la misma Wi-Fi o en la misma red de Tailscale, y que la red no aísla los dispositivos entre sí.
+- Comprueba que Desktop está abierto y que **Ajustes ▸ Móvil** muestra el acceso activado.
+- Vuelve a abrir la pantalla de emparejamiento para obtener un QR nuevo.
 
 ## Bueno saberlo
 
-- **Monitorización ante todo.** La app complementaria está pensada para mantener un ojo sobre los rails, no para dirigir todo el flujo de trabajo de escritorio desde el teléfono.
-- **Solo local.** Sin cuenta, sin relay en la nube: tu máquina y tu teléfono, en tu red.
-- **Mantén el escritorio despierto.** La app complementaria refleja una app de escritorio en ejecución; si tu máquina entra en suspensión o la app se cierra, las actualizaciones en vivo se pausan hasta que vuelva.
+- **Avisos locales.** Con la app abierta, el móvil te avisa cuando un rail o un loop termina y cuando algo te necesita. Cerrada no recibe nada: nada sale de tu red.
+- **Mantén el escritorio despierto.** Companion habla con un Desktop en marcha. Si tu Mac entra en reposo o la app se cierra, las actualizaciones en directo se pausan hasta que vuelva.
