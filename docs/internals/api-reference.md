@@ -294,6 +294,19 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 | `DELETE` | `/devices/:id` | Revoke a paired device |
 | `POST` | `/cert/rotate` | Rotate the gateway TLS identity (unpairs every device) |
 
+### Companion allow-list and permission tiers (`/v1/*`)
+
+`MOBILE_ALLOWLIST` in `server/mobile/mobile-router.ts` is the gateway's whole surface. Each entry carries the MCP permission tier of the equivalent MCP v2 action, and a gate in front of every `/v1` route enforces it:
+
+- A method and path that is not listed answers `404 { error: "Not found" }`, even when a route is registered for it. The one exception is `/v1/projects/:pid/inbox/<action>`, where the inbox router answers `403 action_not_allowed_for_companion` for desktop-only decisions.
+- A listed write whose tier is off in Settings ▸ MCP answers `403 { error: "tier_disabled", tier, detail }` and nothing is forwarded. Reads (`GET`) are always `read`.
+- The tiers:
+  - `ai-spawn`: rail launch, mission send, generate-spec, Explore message, inbox resume and retry.
+  - `destructive`: kill a mission process, create a draft PR.
+  - `write`: everything else.
+
+  The drift test in `mobile-router.test.ts` checks that every entry reaches a route and that every write is refused with its tier off.
+
 ### Companion inbox decisions (`/v1/inbox*`, paired devices only)
 
 The paired companion reads the [Needs-you inbox](#needs-you-inbox-app-wide) and runs a closed set of safe decisions through the Mobile Gateway (`/v1`, device bearer token, same project grant as every other `/v1` route). Each action is forwarded to the route the desktop UI itself uses, addressed to one project, and tier-checked with the MCP permission tiers (Settings ▸ MCP): a tier that is off answers `403 { error: "tier_disabled", tier, action }` and nothing is forwarded. See [companion inbox decisions](companion-inbox-decisions.md).
@@ -303,7 +316,7 @@ The paired companion reads the [Needs-you inbox](#needs-you-inbox-app-wide) and 
 | `GET` | `/v1/inbox` | none (read) | `GET /api/inbox`, narrowed to the device's granted projects; each item gains `companion: { actions: [{ id, tier, enabled }], runId?, sourceId?, railIndex?, expectedDecision? }` |
 | `GET` | `/v1/projects/:pid/inbox/runs/:runId/question` | none (read) | `GET /agent-runtime/runs/:runId`; answers `{ pending, question?, requestedAt?, card? }` (`card`: the structured question card, see [run questions](run-questions.md)) |
 | `POST` | `/v1/projects/:pid/inbox/answer` | `write` | body `{ runId, answer, optionId? }` (1-20000 chars; `optionId` must be a choice of the run's card, `400` otherwise) -> `POST /loop-runs/:runId/resume { answer, interruptId, optionId? }` (workflow runs) or `POST /agent-runtime/runs/:runId/resume { answer }`; `409 no_pending_question` when nothing waits |
-| `POST` | `/v1/projects/:pid/inbox/resume` | `ai-spawn` | body `{ runId, runCap?: "ignore" \| "once" \| runCapUsd?: number }` -> `POST /loop-runs/:runId/resume`; the budget `409` body is passed through so the phone can offer Continue / Raise |
+| `POST` | `/v1/projects/:pid/inbox/resume` | `ai-spawn` | body `{ runId, runCap?: "ignore", runCapUsd?: number }` (`runCap: "ignore"` continues without the cap; `runCapUsd` raises it, max 10000) -> `POST /loop-runs/:runId/resume`; the budget `409` body is passed through so the phone can offer Continue / Raise |
 | `POST` | `/v1/projects/:pid/inbox/retry` | `ai-spawn` | body `{ sourceId, railIndex }` (`sourceId` is a delivery id or `run:<id>`) -> `POST /rails/:railIndex/relaunch { sourceId }` |
 | `POST` | `/v1/projects/:pid/inbox/create-pr` | `destructive` (pushes a branch) | body `{ prDeliveryId, expectedDecision: "on_review" }` -> `POST /rails/pr-decision { action: "create-pr" }`; the answer is narrowed to `{ ok, decision, prUrl, prState, detail }` |
 | any | `/v1/projects/:pid/inbox/<anything else>` | n/a | `403 action_not_allowed_for_companion` (merge, discard, publish, force-push, settings, delete stay on Desktop) |

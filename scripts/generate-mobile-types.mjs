@@ -26,20 +26,23 @@ const schema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'SpecRails Mobile Gateway contract',
   definitions: {
+    // The FIRST pairing QR (desktop → phone): the WebRTC offer. The QR text is a
+    // codec token — one tag char (D = raw DEFLATE, R = raw UTF-8, G = gzip) plus
+    // unpadded base64url of this JSON — optionally wrapped as specrails://pair?o=<token>.
+    // The companion's parser is OfferPayload in lib/core/signaling.dart.
+    // (The LAN QR with addrs/port/fp/claimId was retired with the /mws path.)
     QrPayload: {
       type: 'object',
-      // The 'hub' field name is frozen — mobile-app v1 wire compat — do not rename
-      required: ['v', 'hub', 'name', 'addrs', 'port', 'fp', 'secret', 'claimId', 'exp'],
+      // The 'hub' / 'name' field names are frozen — mobile-app v1 wire compat — do not rename
+      required: ['k', 'v', 'hub', 'name', 'sdp', 'sec'],
       properties: {
+        k: { const: 'offer' },
         v: { type: 'integer' },
-        hub: { type: 'string' }, // mobile-app v1 wire compat — do not rename
-        name: { type: 'string' },
-        addrs: { type: 'array', items: { type: 'string' } },
-        port: { type: 'integer' },
-        fp: { type: 'string', description: 'sha256 hex of the gateway cert DER (pin target)' },
-        secret: { type: 'string' },
-        claimId: { type: 'string' },
-        exp: { type: 'integer' },
+        hub: { type: 'string', description: 'desktop instance id (hubInstanceId)' }, // mobile-app v1 wire compat — do not rename
+        name: { type: 'string', description: 'desktop display name (hubName)' },
+        sdp: { type: 'string', description: 'WebRTC offer SDP (host candidates only)' },
+        sec: { type: 'string', description: 'single-use pairing secret, sent back in the channel hello' },
+        language: { type: ['string', 'null'] },
       },
     },
     Project: {

@@ -9,6 +9,7 @@ import { createMobileMissionsRouter } from './mobile-missions'
 import type { MobileUpstream } from './mobile-missions'
 import { createMobileCodeRouter } from './mobile-code'
 import { createMobileInboxRouter } from './mobile-inbox'
+import { isTierEnabled, type McpTier } from '../mcp/mcp-tiers'
 
 // The gateway's authenticated REST surface: the `/v1/*` allow-list. Each route
 // forwards, in-process, via a REAL loopback HTTP request to
@@ -42,6 +43,10 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
   // ─── Authenticated allow-list (/v1) ─────────────────────────────────────────
   const v1 = Router()
   v1.use(createMobileAuthMiddleware({ db: deps.db, currentFingerprint: deps.currentFingerprint }))
+
+  // The allow-list is the gate: an unlisted method/path never reaches a route,
+  // and a listed write needs its MCP tier on.
+  v1.use(createMobileTierGate(deps.db))
 
   // BUG-MOBILE-02: per-device project ACL. After auth resolves `req.mobileDevice`,
   // any `:pid`-scoped route is gated against the device's granted project set.
@@ -440,71 +445,122 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
   return router
 }
 
-/** The allow-list, exported for the CI drift test (asserts each entry resolves
- *  against a real internal route, and that no traversal param is accepted). */
-export const MOBILE_ALLOWLIST: Array<{ method: string; path: string }> = [
-  { method: 'GET', path: '/v1/inbox' },
-  { method: 'POST', path: '/v1/inbox/dismissals' },
-  { method: 'DELETE', path: '/v1/inbox/dismissals/:itemId' },
-  { method: 'GET', path: '/v1/projects/:pid/inbox/runs/:runId/question' },
-  { method: 'POST', path: '/v1/projects/:pid/inbox/answer' },
-  { method: 'POST', path: '/v1/projects/:pid/inbox/resume' },
-  { method: 'POST', path: '/v1/projects/:pid/inbox/retry' },
-  { method: 'POST', path: '/v1/projects/:pid/inbox/create-pr' },
-  { method: 'GET', path: '/v1/projects/:pid/repositories/:rid/code/tree' },
-  { method: 'GET', path: '/v1/projects/:pid/repositories/:rid/code/find' },
-  { method: 'GET', path: '/v1/projects/:pid/repositories/:rid/code/file' },
-  { method: 'GET', path: '/v1/capabilities' },
-  { method: 'GET', path: '/v1/mission-models' },
-  { method: 'PATCH', path: '/v1/projects/:pid/missions/:cid/messages/:mid/intent' },
-  { method: 'GET', path: '/v1/projects/:pid/repositories' },
-  { method: 'GET', path: '/v1/projects/:pid/missions' },
-  { method: 'POST', path: '/v1/projects/:pid/missions' },
-  { method: 'GET', path: '/v1/projects/:pid/missions/:cid' },
-  { method: 'POST', path: '/v1/projects/:pid/missions/:cid/send' },
-  { method: 'POST', path: '/v1/projects/:pid/missions/:cid/abort' },
-  { method: 'PATCH', path: '/v1/projects/:pid/missions/:cid/queue/:queueId' },
-  { method: 'DELETE', path: '/v1/projects/:pid/missions/:cid/queue/:queueId' },
-  { method: 'POST', path: '/v1/projects/:pid/missions/:cid/queue/:queueId/steer' },
-  { method: 'GET', path: '/v1/projects/:pid/missions/:cid/processes' },
-  { method: 'GET', path: '/v1/projects/:pid/missions/:cid/processes/:processId/logs' },
-  { method: 'DELETE', path: '/v1/projects/:pid/missions/:cid/processes/:processId' },
-  { method: 'GET', path: '/v1/projects' },
-  { method: 'GET', path: '/v1/projects/:pid/tickets' },
-  { method: 'GET', path: '/v1/projects/:pid/tickets/:tid' },
-  { method: 'GET', path: '/v1/projects/:pid/jobs' },
-  { method: 'GET', path: '/v1/projects/:pid/jobs/:jid' },
-  { method: 'GET', path: '/v1/loops' },
-  { method: 'GET', path: '/v1/loops/factory' },
-  { method: 'GET', path: '/v1/projects/:pid/loop-runs/:id' },
-  { method: 'GET', path: '/v1/projects/:pid/queue' },
-  { method: 'GET', path: '/v1/projects/:pid/rails' },
-  { method: 'POST', path: '/v1/projects/:pid/rails' },
-  { method: 'GET', path: '/v1/projects/:pid/profiles' },
-  { method: 'PUT', path: '/v1/projects/:pid/rails/:i/name' },
-  { method: 'GET', path: '/v1/projects/:pid/activity' },
-  { method: 'GET', path: '/v1/projects/:pid/stats' },
-  { method: 'GET', path: '/v1/projects/:pid/state' },
-  { method: 'GET', path: '/v1/projects/:pid/spending' },
-  { method: 'GET', path: '/v1/projects/:pid/tickets/:tid/spending-summary' },
-  { method: 'PATCH', path: '/v1/projects/:pid/tickets/:tid' },
-  { method: 'DELETE', path: '/v1/projects/:pid/tickets/:tid' },
-  { method: 'PUT', path: '/v1/projects/:pid/rails/:i/tickets' },
-  { method: 'POST', path: '/v1/projects/:pid/rails/:i/launch' },
-  { method: 'PUT', path: '/v1/projects/:pid/rails/:i/engine' },
-  { method: 'POST', path: '/v1/projects/:pid/rails/:i/stop' },
-  { method: 'DELETE', path: '/v1/projects/:pid/jobs/:jid' },
-  { method: 'POST', path: '/v1/projects/:pid/queue/pause' },
-  { method: 'POST', path: '/v1/projects/:pid/queue/resume' },
-  { method: 'POST', path: '/v1/projects/:pid/tickets/generate-spec' },
-  { method: 'POST', path: '/v1/projects/:pid/tickets/from-prompt' },
-  { method: 'GET', path: '/v1/projects/:pid/default-spec-model' },
-  { method: 'POST', path: '/v1/projects/:pid/chat/conversations' },
-  { method: 'GET', path: '/v1/projects/:pid/chat/conversations/:cid' },
-  { method: 'GET', path: '/v1/projects/:pid/chat/conversations/:cid/spec-draft' },
-  { method: 'POST', path: '/v1/projects/:pid/chat/conversations/:cid/messages' },
-  { method: 'DELETE', path: '/v1/projects/:pid/chat/conversations/:cid/messages/stream' },
-  { method: 'POST', path: '/v1/projects/:pid/chat/conversations/:cid/minimize' },
-  { method: 'POST', path: '/v1/projects/:pid/chat/conversations/:cid/restore' },
-  { method: 'POST', path: '/v1/projects/:pid/tickets/from-draft' },
+/**
+ * The allow-list: every route a paired device can reach, with the MCP permission
+ * tier of the equivalent MCP v2 action (`server/mcp/v2/tools/*`). It is
+ * authoritative: `mobileTierGate` answers 404 for anything not listed (even a
+ * route registered below), and refuses a listed write whose tier is off in
+ * Settings ▸ MCP, so turning a tier off there turns the same action off on the
+ * phone. The drift test in `mobile-router.test.ts` walks every entry.
+ */
+export interface MobileAllowlistEntry { method: string; path: string; tier: McpTier }
+
+export const MOBILE_ALLOWLIST: MobileAllowlistEntry[] = [
+  { method: 'GET', path: '/v1/inbox', tier: 'read' },
+  { method: 'POST', path: '/v1/inbox/dismissals', tier: 'write' },
+  { method: 'DELETE', path: '/v1/inbox/dismissals/:itemId', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/inbox/runs/:runId/question', tier: 'read' },
+  { method: 'POST', path: '/v1/projects/:pid/inbox/answer', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/inbox/resume', tier: 'ai-spawn' },
+  { method: 'POST', path: '/v1/projects/:pid/inbox/retry', tier: 'ai-spawn' },
+  { method: 'POST', path: '/v1/projects/:pid/inbox/create-pr', tier: 'destructive' },
+  { method: 'GET', path: '/v1/projects/:pid/repositories/:rid/code/tree', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/repositories/:rid/code/find', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/repositories/:rid/code/file', tier: 'read' },
+  { method: 'GET', path: '/v1/capabilities', tier: 'read' },
+  { method: 'GET', path: '/v1/mission-models', tier: 'read' },
+  { method: 'PATCH', path: '/v1/projects/:pid/missions/:cid/messages/:mid/intent', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/repositories', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/missions', tier: 'read' },
+  { method: 'POST', path: '/v1/projects/:pid/missions', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/missions/:cid', tier: 'read' },
+  { method: 'POST', path: '/v1/projects/:pid/missions/:cid/send', tier: 'ai-spawn' },
+  { method: 'POST', path: '/v1/projects/:pid/missions/:cid/abort', tier: 'write' },
+  { method: 'PATCH', path: '/v1/projects/:pid/missions/:cid/queue/:queueId', tier: 'write' },
+  { method: 'DELETE', path: '/v1/projects/:pid/missions/:cid/queue/:queueId', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/missions/:cid/queue/:queueId/steer', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/missions/:cid/processes', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/missions/:cid/processes/:processId/logs', tier: 'read' },
+  { method: 'DELETE', path: '/v1/projects/:pid/missions/:cid/processes/:processId', tier: 'destructive' },
+  { method: 'GET', path: '/v1/projects', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/tickets', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/tickets/:tid', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/jobs', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/jobs/:jid', tier: 'read' },
+  { method: 'GET', path: '/v1/loops', tier: 'read' },
+  { method: 'GET', path: '/v1/loops/factory', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/loop-runs/:id', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/queue', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/rails', tier: 'read' },
+  { method: 'POST', path: '/v1/projects/:pid/rails', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/profiles', tier: 'read' },
+  { method: 'PUT', path: '/v1/projects/:pid/rails/:i/name', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/activity', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/stats', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/state', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/spending', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/tickets/:tid/spending-summary', tier: 'read' },
+  { method: 'PATCH', path: '/v1/projects/:pid/tickets/:tid', tier: 'write' },
+  { method: 'DELETE', path: '/v1/projects/:pid/tickets/:tid', tier: 'write' },
+  { method: 'PUT', path: '/v1/projects/:pid/rails/:i/tickets', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/rails/:i/launch', tier: 'ai-spawn' },
+  { method: 'PUT', path: '/v1/projects/:pid/rails/:i/engine', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/rails/:i/stop', tier: 'write' },
+  { method: 'DELETE', path: '/v1/projects/:pid/jobs/:jid', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/queue/pause', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/queue/resume', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/tickets/generate-spec', tier: 'ai-spawn' },
+  { method: 'POST', path: '/v1/projects/:pid/tickets/from-prompt', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/default-spec-model', tier: 'read' },
+  { method: 'POST', path: '/v1/projects/:pid/chat/conversations', tier: 'write' },
+  { method: 'GET', path: '/v1/projects/:pid/chat/conversations/:cid', tier: 'read' },
+  { method: 'GET', path: '/v1/projects/:pid/chat/conversations/:cid/spec-draft', tier: 'read' },
+  { method: 'POST', path: '/v1/projects/:pid/chat/conversations/:cid/messages', tier: 'ai-spawn' },
+  { method: 'DELETE', path: '/v1/projects/:pid/chat/conversations/:cid/messages/stream', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/chat/conversations/:cid/minimize', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/chat/conversations/:cid/restore', tier: 'write' },
+  { method: 'POST', path: '/v1/projects/:pid/tickets/from-draft', tier: 'write' },
 ]
+
+const INBOX_REFUSAL_RE = /^\/projects\/[^/]+\/inbox\/[^/]+\/?$/
+
+interface CompiledEntry { entry: MobileAllowlistEntry; re: RegExp }
+let compiled: CompiledEntry[] | null = null
+
+/** Each `:param` matches exactly one non-empty URL segment. */
+function compileAllowlist(): CompiledEntry[] {
+  compiled ??= MOBILE_ALLOWLIST.map((entry) => ({
+    entry,
+    re: new RegExp('^' + entry.path.replace(/^\/v1/, '').split('/').map((part) => (part.startsWith(':') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/') + '/?$'),
+  }))
+  return compiled
+}
+
+/** The allow-list entry a request resolves to (path relative to `/v1`), or null. */
+export function matchMobileAllowlist(method: string, path: string): MobileAllowlistEntry | null {
+  const m = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase()
+  return compileAllowlist().find(({ entry, re }) => entry.method === m && re.test(path))?.entry ?? null
+}
+
+/**
+ * Fail-closed gate in front of every `/v1` route: 404 for anything off the
+ * allow-list, 403 `tier_disabled` (the inbox's refusal shape) for a listed
+ * action whose MCP tier the person turned off.
+ */
+export function createMobileTierGate(db: DbInstance) {
+  return (req: Request, res: Response, next: () => void): void => {
+    const entry = matchMobileAllowlist(req.method, req.path)
+    if (!entry) {
+      // The inbox router names its refusal of desktop-only decisions (merge,
+      // discard…) with `action_not_allowed_for_companion`; let it answer.
+      if (INBOX_REFUSAL_RE.test(req.path)) { next(); return }
+      res.status(404).json({ error: 'Not found' })
+      return
+    }
+    if (entry.tier !== 'read' && !isTierEnabled(db, entry.tier)) {
+      res.status(403).json({ error: 'tier_disabled', tier: entry.tier, detail: `Turned off in Specrails Settings ▸ MCP (${entry.tier}).` })
+      return
+    }
+    next()
+  }
+}

@@ -108,7 +108,7 @@ describe('companion inbox decisions', () => {
 
   describe('POST/DELETE /v1/inbox/dismissals', () => {
     it('is on the companion allow-list', () => {
-      expect(MOBILE_ALLOWLIST).toEqual(expect.arrayContaining([{ method: 'POST', path: '/v1/inbox/dismissals' }, { method: 'DELETE', path: '/v1/inbox/dismissals/:itemId' }]))
+      expect(MOBILE_ALLOWLIST).toEqual(expect.arrayContaining([{ method: 'POST', path: '/v1/inbox/dismissals', tier: 'write' }, { method: 'DELETE', path: '/v1/inbox/dismissals/:itemId', tier: 'write' }]))
     })
 
     it('snoozes or marks done at the version seen, and brings an item back', async () => {

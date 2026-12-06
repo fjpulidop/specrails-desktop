@@ -5,7 +5,9 @@ import request from 'supertest'
 import { initDesktopDb } from '../desktop-db'
 import type { DbInstance } from '../db'
 import { createDevice, hashToken, setAllowedProjects, _resetAclColumnCacheForTests } from './mobile-devices'
-import { createMobileRouter } from './mobile-router'
+import { createMobileRouter, MOBILE_ALLOWLIST, matchMobileAllowlist } from './mobile-router'
+import { setDesktopSetting } from '../desktop-db'
+import { TIER_SETTING_KEY } from '../mcp/mcp-tiers'
 
 // A stand-in "internal server" the gateway forwards to. Captures the last body so
 // we can assert narrowing, and echoes auth so we can assert the master token is
@@ -317,5 +319,57 @@ describe('mobile project list grants', () => {
       expect((await request(app).get('/v1/projects/p1/missions').set('Authorization', 'Bearer scoped-token')).status).toBe(403)
       expect((await request(app).get('/v1/capabilities').set('Authorization', 'Bearer scoped-token').set('Origin', 'https://untrusted.example')).status).toBe(403)
     } finally { db.close() }
+  })
+})
+
+// Drift guard: the allow-list is the gateway's whole surface. Every entry must
+// resolve to a registered route, every write must carry its MCP tier, and a
+// route registered without an entry must stay unreachable.
+describe('mobile allow-list drift', () => {
+  const SAMPLE: Record<string, string> = {
+    pid: 'p1', cid: 'c1', mid: 'm1', tid: '1', i: '0', jid: 'j1', queueId: 'q1', processId: '123',
+    rid: 'r1', runId: 'run1', itemId: 'item1', id: 'l1',
+  }
+  const concrete = (path: string): string => path.replace(/:(\w+)/g, (_m, name: string) => SAMPLE[name] ?? 'x')
+  let db: DbInstance
+  let app: express.Express
+  beforeEach(() => {
+    _resetAclColumnCacheForTests()
+    db = initDesktopDb(':memory:')
+    createDevice(db, { name: 'A', platform: 'ios', tokenHash: hashToken('tok'), certFingerprint: 'fp' })
+    app = buildApp(db)
+  })
+
+  it('lists each method + path once, reads as read and writes with a write tier', () => {
+    const keys = MOBILE_ALLOWLIST.map((e) => `${e.method} ${e.path}`)
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const entry of MOBILE_ALLOWLIST) {
+      if (entry.method === 'GET') expect(entry.tier, `${entry.method} ${entry.path}`).toBe('read')
+      else expect(entry.tier, `${entry.method} ${entry.path}`).not.toBe('read')
+      expect(matchMobileAllowlist(entry.method, concrete(entry.path).replace(/^\/v1/, ''))).toBe(entry)
+    }
+  })
+
+  it('every entry reaches a registered route (never the gateway 404)', async () => {
+    for (const entry of MOBILE_ALLOWLIST) {
+      const res = await request(app)[entry.method.toLowerCase() as 'get'](concrete(entry.path)).set('Authorization', 'Bearer tok').send(entry.method === 'GET' ? undefined : {})
+      expect(res.status === 404 && res.body?.error === 'Not found', `${entry.method} ${entry.path} → gateway 404`).toBe(false)
+    }
+  })
+
+  it('every write is refused with tier_disabled when its MCP tier is off', async () => {
+    for (const key of Object.values(TIER_SETTING_KEY)) setDesktopSetting(db, key, 'false')
+    for (const entry of MOBILE_ALLOWLIST.filter((e) => e.method !== 'GET')) {
+      const res = await request(app)[entry.method.toLowerCase() as 'post'](concrete(entry.path)).set('Authorization', 'Bearer tok').send({})
+      expect(res.status, `${entry.method} ${entry.path}`).toBe(403)
+      expect(res.body).toMatchObject({ error: 'tier_disabled', tier: entry.tier })
+    }
+    // Reads stay available with every write tier off.
+    expect((await request(app).get('/v1/projects/p1/tickets').set('Authorization', 'Bearer tok')).status).toBe(200)
+  })
+
+  it('an unlisted method on a listed path is refused before any route', async () => {
+    expect((await request(app).delete('/v1/projects/p1/rails/0/launch').set('Authorization', 'Bearer tok')).status).toBe(404)
+    expect((await request(app).put('/v1/projects').set('Authorization', 'Bearer tok')).status).toBe(404)
   })
 })
