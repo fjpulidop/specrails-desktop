@@ -122,7 +122,8 @@ export function useSplitDrag({ ghost, exclude = [], onDrop, onEnd }: {
 /**
  * A press that turns into a drag once the pointer travels DRAG_THRESHOLD with the
  * button down (mouse and pen; touch keeps scrolling the list). The click that
- * follows a drag is swallowed, so the row it began on is not also selected.
+ * follows a drag is swallowed, so the row it began on is not also selected. A
+ * press inside a field (a name being edited) stays a text selection.
  */
 export function useDragPress(start: (x: number, y: number) => void, enabled = true) {
   const press = useRef<{ x: number; y: number } | null>(null)
@@ -130,7 +131,9 @@ export function useDragPress(start: (x: number, y: number) => void, enabled = tr
   return {
     onPointerDown: (event: React.PointerEvent) => {
       dragged.current = false
-      press.current = enabled && event.button === 0 && event.pointerType !== 'touch' ? { x: event.clientX, y: event.clientY } : null
+      // A press in a field selects its text; it never drags the row.
+      const inField = !!(event.target as HTMLElement).closest?.('input, textarea, [contenteditable="true"]')
+      press.current = enabled && !inField && event.button === 0 && event.pointerType !== 'touch' ? { x: event.clientX, y: event.clientY } : null
     },
     onPointerMove: (event: React.PointerEvent) => {
       const at = press.current

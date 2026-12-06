@@ -196,6 +196,38 @@ function ConversationRow({
   const modeMark = useMissionConversationMarks(markRefs).get(conversation.id) ?? null
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Rename from the row's menu or a double-click: the name becomes a field with its text selected.
+  // Enter or leaving the field saves, Escape keeps the old name; a blank name
+  // goes back to the automatic title (as the mission header does).
+  const [renaming, setRenaming] = useState(false)
+  const [draft, setDraft] = useState('')
+  const rowButtonRef = useRef<HTMLButtonElement>(null)
+  const renameInputRef = useRef<HTMLInputElement>(null)
+  const settledRef = useRef(false)
+  useEffect(() => {
+    if (renaming) {
+      renameInputRef.current?.focus()
+      renameInputRef.current?.select()
+    } else if (settledRef.current) {
+      // Back to the row the name was edited from (unless focus already moved on).
+      settledRef.current = false
+      if (!document.activeElement || document.activeElement === document.body) rowButtonRef.current?.focus()
+    }
+  }, [renaming])
+  const startRename = () => {
+    settledRef.current = false
+    setDraft(conversation.title?.trim() ?? '')
+    setRenaming(true)
+  }
+  const finishRename = (save: boolean) => {
+    if (settledRef.current) return
+    settledRef.current = true
+    setRenaming(false)
+    const name = draft.trim()
+    if (!save || name === (conversation.title?.trim() ?? '')) return
+    chat.renameConversation(conversation.id, name).catch(() => notifyError(t('header.renameFailed')))
+  }
+
   // Keep the shimmer overlay mounted briefly after the turn ends so its
   // opacity can ease to zero (the requested "slow stop") instead of snapping.
   const [fading, setFading] = useState(false)
@@ -252,7 +284,7 @@ function ConversationRow({
   }
 
   return (
-    <MissionConversationMenu conversationId={conversation.id} label={label}>
+    <MissionConversationMenu conversationId={conversation.id} label={label} onRename={expanded ? startRename : undefined}>
     <div
       className={cn(
         'group relative flex items-center gap-1 w-full h-7 rounded-md transition-colors',
@@ -263,9 +295,36 @@ function ConversationRow({
           : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
       )}
     >
+      {renaming ? (
+        <div className={cn('flex-1 min-w-0 flex items-center gap-2 h-full', expanded ? 'pl-7' : 'justify-center')}>
+          <MessageSquare aria-hidden className={cn('w-3.5 h-3.5 flex-shrink-0', active && 'text-accent-primary')} />
+          <input
+            ref={renameInputRef}
+            data-testid="conversation-rename-input"
+            data-holds-focus
+            value={draft}
+            maxLength={200}
+            aria-label={t('header.rename')}
+            placeholder={t('header.renamePlaceholder')}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => finishRename(true)}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              // The sidebar's own keys (arrows, type-ahead) stay out of the field.
+              event.stopPropagation()
+              if (event.key === 'Enter') { event.preventDefault(); finishRename(true) }
+              else if (event.key === 'Escape') { event.preventDefault(); finishRename(false) }
+            }}
+            className="min-w-0 flex-1 h-6 -my-0.5 rounded-sm border border-accent-primary/40 bg-surface/60 px-1.5 text-xs text-foreground outline-none select-text focus:border-accent-primary/70"
+          />
+        </div>
+      ) : (
       <button
+        ref={rowButtonRef}
         type="button"
         onClick={onSelect}
+        onDoubleClick={expanded ? (event) => { event.preventDefault(); startRename() } : undefined}
         onPointerEnter={() => armPrefetch(120)}
         onPointerLeave={cancelPrefetch}
         onFocus={() => armPrefetch(120)}
@@ -323,7 +382,8 @@ function ConversationRow({
           </>
         )}
       </button>
-      {expanded && (
+      )}
+      {expanded && !renaming && (
         <>
           {/* Compact "time since last interaction" (Cursor style) — swaps out
               for the row actions on hover or keyboard focus. */}
@@ -1143,7 +1203,8 @@ export function ArcSidebar({
       data-testid="arc-sidebar-panel"
       data-area="missions"
       className={cn(
-        'area-surface absolute inset-y-0 left-0 z-30 flex flex-col border-r border-border surface-side overflow-hidden',
+        // App chrome, not a page: a click or right-click never selects its text.
+        'area-surface absolute inset-y-0 left-0 z-30 flex flex-col border-r border-border surface-side overflow-hidden select-none',
         // Width is set imperatively by useResizableSidebar (px). The transition
         // animates collapse/expand + keyboard nudges; a drag turns it off itself.
         'transition-[width] duration-200 ease-in-out',
