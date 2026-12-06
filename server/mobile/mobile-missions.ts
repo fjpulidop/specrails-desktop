@@ -1,3 +1,4 @@
+import { MOBILE_MCP_ACTIONS } from './mobile-mcp'
 import { isMissionRailCardsEnabled, isCodeExplorerEnabled } from '../feature-flags'
 import { StringDecoder } from 'node:string_decoder'
 import { Router, type Request, type Response } from 'express'
@@ -18,7 +19,9 @@ export type MobileUpstream = (method: string, path: string, body?: unknown) => P
 
 export function mobileCapabilities(db: DbInstance, deviceId: string) {
   const missions = process.env.SPECRAILS_AGENT_CHAT !== 'false' && getAllowedProjects(db, deviceId) === null
-  return { protocolVersion: MOBILE_PROTOCOL_VERSION, features: { missions, missionControl: missions, missionQueue: missions, missionProcesses: missions, repositories: true, codeExplorer: isCodeExplorerEnabled(), missionRailCards: missions && isMissionRailCardsEnabled() },
+  // `mcp`: the tool actions /v1/mcp/:tool runs for this device (empty when it is limited to some projects).
+  const mcp = missions ? Object.fromEntries(Object.entries(MOBILE_MCP_ACTIONS).map(([tool, actions]) => [tool, [...actions]])) : {}
+  return { protocolVersion: MOBILE_PROTOCOL_VERSION, features: { missions, missionControl: missions, missionQueue: missions, missionProcesses: missions, repositories: true, codeExplorer: isCodeExplorerEnabled(), missionRailCards: missions && isMissionRailCardsEnabled(), mcp },
     ...(!missions ? { missionsUnavailableReason: process.env.SPECRAILS_AGENT_CHAT === 'false' ? 'Missions are disabled on Desktop.' : MISSION_ACCESS_REASON } : {}) }
 }
 
