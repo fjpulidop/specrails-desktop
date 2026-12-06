@@ -985,7 +985,9 @@
     "noRoom": "Sem espaço para este layout",
     "stacks": "Empilha",
     "resize": "Redimensionar {{first}} e {{second}}",
-    "panes": "Missões abertas"
+    "panes": "Missões abertas",
+    "openLeft": "Abrir à esquerda",
+    "openAbove": "Abrir acima"
   },
   "runtimeSelector": {
     "label": "Modelo e esforço",
@@ -2181,5 +2183,12 @@
     },
     "newProject": "Prefere um projeto completamente novo? Peça-mo: crio-o e adiciono-o ao Specrails por si.",
     "prompt": "Escreva a sua ideia abaixo"
+  },
+  "newMission": {
+    "options": "Opções de nova missão",
+    "inWindow": "Abrir numa nova janela",
+    "hint": "Clique para uma nova missão aqui. Mantenha premido, clique com o botão direito ou use a seta para mais; arraste-o para uma missão para abrir ao lado.",
+    "dragHint": "Dica: arraste o botão para uma missão para posicionar a nova.",
+    "failed": "Não foi possível iniciar a nova missão"
   }
 }

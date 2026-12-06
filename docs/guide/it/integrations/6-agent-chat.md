@@ -34,7 +34,7 @@ il testo ancora in streaming o in attesa in coda non è ancora disponibile.
 
 ## Più missioni affiancate {#split-view}
 
-Fai clic destro su una missione nella barra laterale (o premi **Shift+F10**) e scegli **Vista divisa**, **Apri a destra** o **Apri sotto**. La vista divisa la mette accanto alla missione in cui ti trovi se c'è spazio per entrambe, altrimenti sotto.
+Fai clic destro su una missione nella barra laterale (o premi **Shift+F10**) e scegli **Vista divisa**, **Apri a destra** o **Apri sotto**. La vista divisa la mette accanto alla missione in cui ti trovi se c'è spazio per entrambe, altrimenti sotto. Per aprire una **nuova** missione accanto a quella attuale, usa la freccia di **New mission** (oppure clic destro o tieni premuto): **Apri a destra**, **Apri sotto** o, nell'app desktop, **Apri in una nuova finestra**. Puoi anche trascinare il pulsante **New mission** su una missione: si illumina la metà in cui si aprirà e al rilascio si apre lì (Esc annulla).
 
 - **Ridimensiona** trascinando la linea tra due missioni. Si aggancia al centro; un doppio clic divide lo spazio in parti uguali. Con la linea selezionata, le frecce la spostano (Shift per passi più ampi) e Home la centra.
 - **Menu del layout** (il pulsante a colonne nell'intestazione di ogni missione): apri un'altra missione a destra o sotto, sposta la missione a sinistra, destra, su o giù, scambiala con un'altra, massimizzala, uniforma tutte le missioni o chiudila. Le opzioni che renderebbero una missione troppo piccola (meno di circa 360 × 240 px) sono disattivate.

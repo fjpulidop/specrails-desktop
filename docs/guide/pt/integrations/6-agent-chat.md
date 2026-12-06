@@ -34,7 +34,7 @@ o texto ainda em streaming ou à espera na fila ainda não está disponível.
 
 ## Várias missões lado a lado {#split-view}
 
-Clique com o botão direito numa missão da barra lateral (ou prima **Shift+F10**) e escolha **Vista dividida**, **Abrir à direita** ou **Abrir abaixo**. A vista dividida coloca-a ao lado da missão em que está quando há espaço para as duas; caso contrário, abaixo.
+Clique com o botão direito numa missão da barra lateral (ou prima **Shift+F10**) e escolha **Vista dividida**, **Abrir à direita** ou **Abrir abaixo**. A vista dividida coloca-a ao lado da missão em que está quando há espaço para as duas; caso contrário, abaixo. Para abrir uma missão **nova** ao lado da atual, use a seta de **New mission** (ou clique com o botão direito, ou mantenha premido): **Abrir à direita**, **Abrir abaixo** ou, na app de desktop, **Abrir numa nova janela**. Também pode arrastar o botão **New mission** para uma missão: a metade onde vai abrir acende-se e abre aí ao largar (Esc cancela).
 
 - **Redimensionar:** arraste a linha entre duas missões. Ela encaixa no meio; um duplo clique divide o espaço por igual. Com a linha em foco, as setas movem-na (Shift para passos maiores) e Home centra-a.
 - **Menu de layout** (o botão de colunas no cabeçalho de cada missão): abrir outra missão à direita ou abaixo, mover a missão para a esquerda, direita, cima ou baixo, trocá-la com outra, maximizá-la, igualar todas as missões ou fechá-la. As opções que deixariam uma missão pequena demais (menos de cerca de 360 × 240 px) ficam desativadas.

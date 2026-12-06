@@ -1,5 +1,6 @@
 import { parseTimestampMs } from '../lib/relative-time'
 import { MissionConversationMenu } from '../features/missions/components/MissionConversationMenu'
+import { NewMissionButton } from '../features/missions/components/NewMissionButton'
 import { projectMonogram } from '../lib/project-monogram'
 import { useOpenMission } from '../features/missions/hooks/useOpenMission'
 import { isMacKeyboard } from '../lib/keyboard-label'
@@ -1160,25 +1161,15 @@ export function ArcSidebar({
       {FEATURE_AGENT_MODE && (
         <div className="py-2 px-1.5 space-y-0.5 border-b border-border">
           {agentMode && (
-            <button
-              type="button"
-              onClick={() => {
+            <NewMissionButton
+              expanded={expanded}
+              projectId={activeProjectId}
+              onNewHere={() => {
                 // Default the draft pin to the active project (null ⇒ Home).
                 agentChat.startNewConversation(activeProjectId)
                 if (onGlobalRoute) navigate('/')
               }}
-              className={cn(
-                'flex items-center gap-2 w-full h-8 rounded-md transition-colors',
-                'bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25',
-                expanded ? 'px-2' : 'px-0 justify-center',
-                ROW_FOCUS,
-              )}
-              aria-label={tAgent('newAgent')}
-              title={!expanded ? tAgent('newAgent') : undefined}
-            >
-              <Plus className="w-4 h-4 flex-shrink-0" />
-              {expanded && <span className="text-xs whitespace-nowrap">{tAgent('newAgent')}</span>}
-            </button>
+            />
           )}
           {expanded ? (
             <div
