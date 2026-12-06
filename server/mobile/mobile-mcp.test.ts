@@ -67,7 +67,7 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
   })
 
   it('lists only review and decision actions; settings, terminals and permanent deletes stay on Desktop', () => {
-    expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_deliveries', 'specrails_inbox', 'specrails_missions'])
+    expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_deliveries', 'specrails_inbox', 'specrails_insights', 'specrails_missions', 'specrails_overview', 'specrails_runs', 'specrails_specs'])
     expect([...MOBILE_MCP_ACTIONS.specrails_deliveries]).toEqual(['list', 'get', 'decide'])
     for (const actions of Object.values(MOBILE_MCP_ACTIONS)) {
       // Permanent removal, settings and machine control stay on Desktop (missions.delete is the reversible trash).
@@ -85,5 +85,7 @@ describe('phone-only argument guards', () => {
     expect(attach({ file: '../x.png', base64: 'aGk=' })).not.toBeNull()
     expect(attach({ file: 'photo.jpg', base64: 'aGk=' })).toBeNull()
     expect(mobileArgumentRefusal('specrails_missions', 'update', { title: 'x' })).toBeNull()
+    // Every attach, whatever the tool (a spec photo too).
+    expect(mobileArgumentRefusal('specrails_specs', 'attach', { options: { file: '/etc/hosts' } })).not.toBeNull()
   })
 })

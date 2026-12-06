@@ -35,6 +35,14 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   ]),
   // Inbox rows the companion's own /v1/inbox actions do not cover.
   specrails_inbox: new Set(['open', 'approve', 'reject']),
+  // "Today": what needs the person, what runs, what landed; app-wide glance.
+  specrails_overview: new Set(['app', 'live']),
+  // Spend, subscription meters, provider limits, cost forecasts, budget caps.
+  specrails_insights: new Set(['spend', 'usage', 'quota', 'forecast', 'preflight', 'budget_get', 'budget_set']),
+  // Runs: history (loop runs included), one run's story and why a failed one stopped.
+  specrails_runs: new Set(['list', 'get', 'diagnose']),
+  // A spec's full text, editing it, and attaching a photo to it.
+  specrails_specs: new Set(['get', 'update', 'attach']),
 }
 
 /**
@@ -44,7 +52,7 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
  * file name. Returns the refusal, or null when the call may go.
  */
 export function mobileArgumentRefusal(tool: string, action: string, args: Record<string, unknown>): string | null {
-  if (tool === 'specrails_missions' && action === 'attach') {
+  if (action === 'attach') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
     if (typeof options.base64 !== 'string' || !options.base64) return 'Send the file itself (options.base64); a phone cannot name a path on Desktop.'
     if (typeof options.file !== 'string' || !/^[^/\\]{1,200}$/.test(options.file) || options.file.startsWith('~') || options.file === '..') return 'options.file is the file name only.'

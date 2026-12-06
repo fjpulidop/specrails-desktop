@@ -317,6 +317,12 @@ The phone reviews and decides through the MCP v2 surface itself, in process (`Mc
   - `specrails_deliveries`: `list`, `get` (packet, `changes`, `file_diff`, `merge_preview`, `ci`) and `decide`.
   - `specrails_missions`: `list`, `search`, `get`, `card_decide`, `update` (rename, favorite, provider/model/effort, pin), `archive`, `unarchive`, `delete` (trash), `restore`, `trash`, `attach` (inline `options.base64` ≤ 5 MB with a plain `options.file` name: a phone can never name a Desktop path), `attachments`, `limit_continue`, `ask`, `subagents`, `subagents_stop` and the Intent actions (`intent_list`, `intent_get`, `intent_pause`, `intent_resume`, `intent_hand_off`, `intent_return`, `intent_relaunch`, `intent_discard`, `intent_close`, `intent_diff`, `intent_cost`). Never `purge`.
   - `specrails_inbox`: `open`, `approve`, `reject`.
+  - `specrails_overview`: `app`, `live` (the phone's Today).
+  - `specrails_insights`: `spend`, `usage`, `quota`, `forecast`, `preflight`, `budget_get`, `budget_set`.
+  - `specrails_runs`: `list`, `get`, `diagnose`.
+  - `specrails_specs`: `get`, `update`, `attach`.
+
+  Every `attach`, for any tool, must carry the bytes inline (`options.base64`) with a plain `options.file` name.
 
   Anything else answers `403 action_not_allowed_for_companion`.
 - **Confirmation.** An action whose policy asks for one answers the envelope error `confirmation_required`, with `preview.effect` and a `confirmToken` bound to the device. The phone shows the effect, and on the person's yes resends the same call with `confirm: <token>`.
