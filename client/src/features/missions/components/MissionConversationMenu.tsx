@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useUiMode } from '../../../context/UiModeContext'
-import { PanelBottom, PanelRight, PanelsTopLeft } from 'lucide-react'
+import { MessageSquare, PanelBottom, PanelRight, PanelsTopLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useMissionSplitViews, type SplitSide } from '../context/MissionSplitViewsContext'
+import { useDragPress, useSplitDrag } from './SplitDropDrag'
 
 const ITEMS: { key: string; side?: SplitSide; Icon: typeof PanelRight }[] = [
   { key: 'split.open', Icon: PanelsTopLeft },
@@ -15,9 +16,12 @@ const ITEMS: { key: string; side?: SplitSide; Icon: typeof PanelRight }[] = [
 
 /** Right-click or Shift+F10 offers the split actions without selecting the row:
  * Split view (right of the focused pane when it is wide enough, else below),
- * Open to the right and Open below. Arrows, Home/End move; Escape closes. */
-export function MissionConversationMenu({ conversationId, children, onOpen }: {
-  conversationId: string; children: ReactNode; onOpen?: () => void
+ * Open to the right and Open below. Arrows, Home/End move; Escape closes.
+ * Dragging the row onto the missions in view works as dragging "New mission":
+ * the half it would take is previewed edge by edge and release opens it there
+ * (a mission already in a pane moves). The mission in the main pane stays put. */
+export function MissionConversationMenu({ conversationId, label, children, onOpen }: {
+  conversationId: string; label?: string; children: ReactNode; onOpen?: () => void
 }) {
   const { t } = useTranslation('agent')
   const split = useMissionSplitViews()
@@ -44,14 +48,20 @@ export function MissionConversationMenu({ conversationId, children, onOpen }: {
     document.addEventListener('keydown', key)
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
   }, [position])
-  const openSplit = (side?: SplitSide) => {
-    if (side) split.openBeside(conversationId, side)
+  const openSplit = (side?: SplitSide, beside?: string) => {
+    if (side) split.openBeside(conversationId, side, beside)
     else split.open(conversationId)
     if (uiMode !== 'agent') toggleUiMode()
     if (location.pathname !== '/') navigate('/')
     onOpen?.()
     dismiss()
   }
+  const drag = useSplitDrag({
+    ghost: <><MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{label}</span></>,
+    exclude: [conversationId],
+    onDrop: (drop) => openSplit(drop.side, drop.paneId),
+  })
+  const press = useDragPress(drag.start, !!label && split.primaryId !== conversationId)
   const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
     const index = items.indexOf(document.activeElement as HTMLElement)
@@ -61,7 +71,7 @@ export function MissionConversationMenu({ conversationId, children, onOpen }: {
     event.preventDefault()
     items[next]?.focus()
   }
-  return <div ref={root} onContextMenu={event => {
+  return <div ref={root} data-dragging={drag.dragging || undefined} {...press} onContextMenu={event => {
     event.preventDefault(); event.stopPropagation()
     trigger.current = root.current?.querySelector<HTMLElement>('button') ?? null
     if (visible) { setPosition(null); return }
@@ -84,5 +94,6 @@ export function MissionConversationMenu({ conversationId, children, onOpen }: {
         <Icon className="h-3.5 w-3.5" aria-hidden />{t(key)}
       </button>)}
     </div>, document.body)}
+    {drag.overlay}
   </div>
 }
