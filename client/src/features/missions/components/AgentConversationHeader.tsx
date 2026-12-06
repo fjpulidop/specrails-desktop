@@ -85,7 +85,7 @@ export function safeTranscriptFilename(title: string | null | undefined, id: str
 export function AgentConversationHeader() {
   const closePane = useMissionPaneClose()
   const { t } = useTranslation('agent')
-  const { active, messages, renameConversation, deleteConversation, startNewConversation, favoriteConversationIds, toggleFavoriteConversation } = useAgentChat()
+  const { active, messages, renameConversation, deleteConversation, startNewConversation, favoriteConversationIds, toggleFavoriteConversation, draftPinnedProjectId, materializeDraftConversation } = useAgentChat()
   const streamingConversationIds = useStreamingConversationIds()
   const { projects } = useDesktop()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -100,10 +100,10 @@ export function AgentConversationHeader() {
   const tabbed = useMissionPaneTabbed()
   const paneId = useMissionPaneId() ?? PRIMARY_PANE
 
-  const project = active?.pinned_project_id
-    ? projects.find((p) => p.id === active.pinned_project_id) ?? null
-    : null
-  const title = active?.title?.trim() || t('header.untitled')
+  // A new mission (not created yet) has the same header: its chosen project, "New mission".
+  const projectId = active ? active.pinned_project_id : draftPinnedProjectId
+  const project = projectId ? projects.find((p) => p.id === projectId) ?? null : null
+  const title = active ? active.title?.trim() || t('header.untitled') : t('mission.new')
   const headerBadge = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)?.headerBadge ?? null
   const isFavorite = active ? favoriteConversationIds.has(active.id) : false
 
@@ -165,15 +165,17 @@ export function AgentConversationHeader() {
   }, [active?.title, tabbed, paneId])
 
   const commitRename = useCallback(async () => {
-    if (!active) return
     setEditing(false)
-    if ((active.title ?? '') === draft.trim()) return
+    const name = draft.trim()
+    if ((active?.title ?? '') === name) return
     try {
-      await renameConversation(active.id, draft)
+      // Naming a new mission creates it, as its first message would.
+      const target = active ?? await materializeDraftConversation()
+      await renameConversation(target.id, name)
     } catch {
       notifyError(t('header.renameFailed'))
     }
-  }, [active, draft, renameConversation, t])
+  }, [active, draft, renameConversation, materializeDraftConversation, t])
 
   const copy = useCallback(async (value: string, key: string) => {
     setMenuOpen(false)
@@ -235,16 +237,17 @@ export function AgentConversationHeader() {
   }, [active, closePane, deleteConversation, startNewConversation, t])
 
   const toggleFavorite = useCallback(() => {
-    if (!active) return
-    toggleFavoriteConversation(active.id)
     setMenuOpen(false)
-  }, [active, toggleFavoriteConversation])
-
-  if (!active) return null
+    if (active) { toggleFavoriteConversation(active.id); return }
+    // A new mission becomes one to keep: create it, then pin it to Favorites.
+    void materializeDraftConversation().then((created) => toggleFavoriteConversation(created.id)).catch(() => notifyError(t('header.favoriteFailed', { defaultValue: 'Could not add to favorites' })))
+  }, [active, toggleFavoriteConversation, materializeDraftConversation, t])
 
   const menuItems: Array<{ id: string; label: string; value: string } | 'divider'> = [
-    { id: 'name', label: t('header.copyName'), value: active.title ?? title },
-    { id: 'id', label: t('header.copyId'), value: active.id },
+    ...(active ? [
+      { id: 'name', label: t('header.copyName'), value: active.title ?? title },
+      { id: 'id', label: t('header.copyId'), value: active.id },
+    ] : []),
     ...(project
       ? [
           { id: 'project', label: t('header.copyProject'), value: project.name },
@@ -390,6 +393,8 @@ export function AgentConversationHeader() {
               />
               {isFavorite ? t('header.removeFavorite') : t('header.addFavorite')}
             </button>
+            {/* Delete and the transcript wait for a mission that exists. */}
+            {active && <>
             <button
               type="button"
               role="menuitem"
@@ -429,6 +434,7 @@ export function AgentConversationHeader() {
               <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-left">{t('header.exportTranscript', { defaultValue: 'Export transcript (.txt)' })}</span>
             </button>
+            </>}
 
             {menuItems.map((item) =>
               item === 'divider' ? null : (

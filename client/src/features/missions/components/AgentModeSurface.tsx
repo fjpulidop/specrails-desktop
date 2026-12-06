@@ -1,14 +1,10 @@
-import { useMissionPaneClose, useMissionPaneId, useMissionPaneLayoutId } from '../context/MissionSplitViewsContext'
+import { useMissionPaneLayoutId } from '../context/MissionSplitViewsContext'
 import { MissionSplitLayout } from './MissionSplitLayout'
-import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
-import { MissionTabControls, useMissionPaneTabbed } from './MissionTabControls'
 import { SIDE_PANE_FIT } from '../lib/mission-side-pane'
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { useMissionViewRevision } from '../lib/mission-view-state'
 import { Suspense, lazy, useEffect, type ReactNode } from 'react'
-import { X } from 'lucide-react'
 import { NEW_MISSION_DRAFT_KEY } from '../lib/agent-composer-drafts'
-import { useTranslation } from 'react-i18next'
 import { motion } from 'motion/react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
@@ -16,6 +12,7 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
 import { Starfield } from '../../settings/components/theme-effects/Starfield'
 import { AgentConversationView } from './AgentConversationView'
+import { AgentConversationHeader } from './AgentConversationHeader'
 import { MissionHome } from './MissionHome'
 import { BuilderConversation } from '../../builder/components/project-builder/BuilderConversation'
 
@@ -37,17 +34,6 @@ const AgentModeAnalyticsPane = lazy(() =>
  * the shared conversation view, optionally split with an inline Code pane. Never
  * calls `ensureActive` on mount, so the EMPTY state is reachable.
  */
-function EmptyPaneClose() {
-  const closePane = useMissionPaneClose()
-  const paneId = useMissionPaneId()
-  const { t } = useTranslation('agent')
-  const tabbed = useMissionPaneTabbed()
-  if (!closePane && !paneId) return null
-  return <MissionTabControls><div data-icon-motion className={tabbed ? 'flex items-center gap-1' : 'absolute right-2 top-2 z-10 flex items-center gap-1'}>
-    <MissionPaneLayoutMenu />
-    {closePane && <button type="button" aria-label={t('split.close')} title={t('split.close')} onClick={closePane} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>}
-  </div></MissionTabControls>
-}
 
 function ConversationLayout({ splitPane, children }: { splitPane: boolean; children: ReactNode }) {
   return splitPane ? <>{children}</> : <MissionSplitLayout>{children}</MissionSplitLayout>
@@ -107,8 +93,10 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
           // ── EMPTY: centered composer card. The card carries the shared
           // `layoutId`, so the first send morphs it down into the docked
           // composer of the conversation view (and New Mission morphs it back).
-          <div className="relative z-10 flex h-full w-full justify-center overflow-y-auto px-4">
-            <EmptyPaneClose />
+          <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
+            {/* The same header as any mission: project › New mission, split, close, ⋮. */}
+            <AgentConversationHeader />
+            <div className="flex min-h-0 flex-1 justify-center overflow-y-auto px-4">
             <motion.div
               layoutId={composerLayoutId}
               initial={{ opacity: 0, y: 12 }}
@@ -123,6 +111,7 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
             >
               <MissionHome draftKey={NEW_MISSION_DRAFT_KEY} />
             </motion.div>
+            </div>
           </div>
         ) : (
           // ── ACTIVE: conversation thread ──
