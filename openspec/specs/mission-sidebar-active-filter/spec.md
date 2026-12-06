@@ -1,85 +1,84 @@
 # mission-sidebar-active-filter Specification
 
 ## Purpose
-Lets a person supervising several missions narrow the Mission-mode left sidebar to the missions that are running right now, and return to the full list with one click.
+Lets a person narrow the Mission-mode left sidebar with one filter: every current mission (the default), only the missions working right now, or the archived ones; and always see at a glance that the list is filtered.
 
 ## Requirements
 
-### Requirement: Active-missions toggle in the sidebar
-In Mission mode with the sidebar expanded, the system SHALL show an icon-only toggle button at the right end of the "Projects" section label, with a localized accessible name and tooltip, operable by keyboard.
+### Requirement: One mission filter in the sidebar
+In Mission mode with the sidebar expanded, the system SHALL show one icon-only filter button at the right end of the "Projects" section label, with a localized accessible name and tooltip, operable by keyboard. Activating it SHALL open a menu of three choices, each with a short localized description: All (every mission not archived, the default), Active (only missions working right now) and Archived (only archived missions). The current choice SHALL be checked (`menuitemradio` with `aria-checked`).
 
 #### Scenario: Button visible in expanded Mission mode
 - **WHEN** Mission mode is on and the sidebar is expanded
-- **THEN** a filter toggle with an accessible name is visible beside the "Projects" label
+- **THEN** one filter button with an accessible name is visible beside the "Projects" label, and no other mission filter control
 
 #### Scenario: Button hidden otherwise
 - **WHEN** the sidebar is collapsed to the rail, or Mission mode is off
-- **THEN** the filter toggle is not rendered
+- **THEN** the filter button is not rendered
 
-### Requirement: Toggle state is exposed
-The toggle SHALL expose `aria-pressed` reflecting whether the filter is on and SHALL use a distinct lit style while on.
+#### Scenario: Choosing
+- **WHEN** the person opens the filter and picks a choice
+- **THEN** the menu closes, the list follows that choice, and reopening the menu shows it checked
 
-#### Scenario: Pressed state
-- **WHEN** the person activates the toggle
-- **THEN** it reports `aria-pressed="true"` and shows the lit style
-- **AND** activating it again reports `aria-pressed="false"`
+### Requirement: Filter state is visible
+While the choice is Active or Archived, the filter button SHALL use a distinct lit style with a dot, and its accessible name SHALL name the choice shown. With All it SHALL rest unlit.
 
-### Requirement: Filter limits missions to live ones
-While the filter is on, Favorites, Home and every project group SHALL list only missions within the selected archive scope that the sidebar already marks live (a turn streaming or agents working in the background), subject to the existing open-mission exception. Missions that are only awaiting a decision or failed are not included unless also live or open. Changing either filter SHALL NOT reset the other.
+#### Scenario: Filtered
+- **WHEN** Active or Archived is chosen
+- **THEN** the filter button is lit, shows the dot and its name says which missions are shown
+- **AND** choosing All returns it to rest
 
-#### Scenario: Filter on
-- **WHEN** some missions are live and the filter is turned on
-- **THEN** every group lists only the live missions within the selected archive scope, subject to the open-mission exception
+### Requirement: Active limits missions to live ones
+With Active chosen, Favorites, Home and every project group SHALL list only non-archived missions the sidebar already marks live (a turn streaming or agents working in the background), subject to the open-mission exception. Missions only awaiting a decision or failed are not included unless also live or open.
 
-#### Scenario: Filter off restores the list
-- **WHEN** the filter is turned off
-- **THEN** all missions within the selected archive scope are listed again in their original order
+#### Scenario: Active
+- **WHEN** some missions are live and Active is chosen
+- **THEN** every group lists only the live missions, subject to the open-mission exception
 
-#### Scenario: Independent archive scope
-- **WHEN** Archived is selected while live-only is on
-- **THEN** only archived missions satisfying live-only or its open-mission exception remain
-- **AND** changing archive scope does not turn live-only off, and changing live-only does not alter archive scope
+#### Scenario: Back to All
+- **WHEN** All is chosen again
+- **THEN** every mission not archived is listed again in its original order
 
 ### Requirement: Open mission stays visible
-While the filter is on, the currently open mission SHALL remain listed in its group even when it is not live, provided it belongs to the selected archive scope. The open-mission exception SHALL NOT bypass archive scope.
+With Active chosen, the currently open mission SHALL remain listed in its group even when it is not live, provided it is not archived.
 
 #### Scenario: Open idle mission
-- **WHEN** the filter is on and the open mission is not live but belongs to the selected archive scope
+- **WHEN** Active is chosen and the open mission is not live and not archived
 - **THEN** that mission is still listed
 
-#### Scenario: Open archived mission outside Active
-- **WHEN** Active is selected and an archived mission is open
-- **THEN** the archived mission is excluded from the sidebar even under the open-mission exception
+#### Scenario: Open archived mission
+- **WHEN** Active is chosen and an archived mission is open
+- **THEN** the archived mission is not listed
 
 ### Requirement: Empty groups and empty state
-While the filter is on, Favorites and Home groups with no remaining missions SHALL be hidden and project rows SHALL stay visible without a mission tree. If no mission remains anywhere, the sidebar SHALL show a "No active missions" line.
+While a choice leaves Favorites or Home empty, those groups SHALL be hidden and project rows SHALL stay visible without a mission tree. If no mission remains anywhere, the sidebar SHALL show a localized line for the choice: no mission is working right now (Active), no archived missions (Archived), no missions yet (All).
 
-#### Scenario: No live missions
-- **WHEN** the filter is on, no mission is live and none is open
-- **THEN** a "No active missions" message is shown and the Favorites and Home groups are not rendered
+#### Scenario: Nothing working
+- **WHEN** Active is chosen, no mission is live and none is open
+- **THEN** the "No mission is working right now" line is shown and the Favorites and Home groups are not rendered
 
 ### Requirement: Live updates without reload
-The filtered list SHALL follow liveness changes without a reload, including in the collapsed rail.
+The Active list SHALL follow liveness changes without a reload, including in the collapsed rail.
 
 #### Scenario: Mission stops being live
-- **WHEN** the filter is on and a live, non-open mission finishes
+- **WHEN** Active is chosen and a live, non-open mission finishes
 - **THEN** it disappears from the list
 
 #### Scenario: Mission starts streaming
-- **WHEN** the filter is on and an idle mission starts streaming
+- **WHEN** Active is chosen and an idle mission starts streaming
 - **THEN** it appears in the list
 
 #### Scenario: Collapsed rail
-- **WHEN** the filter is on and the sidebar is collapsed
+- **WHEN** Active is chosen and the sidebar is collapsed
 - **THEN** rail indicators reflect only the filtered missions
 
 ### Requirement: Filter state persists
-The filter state SHALL be stored locally and restored on reload; a missing or invalid stored value SHALL mean off, and storage failures SHALL NOT break the sidebar.
+The choice SHALL be stored locally and restored on reload; a missing, invalid or retired stored value (the former "archived and current together" scope) SHALL mean All, and storage failures SHALL NOT break the sidebar.
 
 #### Scenario: Restored on reload
-- **WHEN** the filter was turned on and the app is reloaded
-- **THEN** the filter is on
+- **WHEN** Active or Archived was chosen and the app is reloaded
+- **THEN** that choice is restored
 
 #### Scenario: Corrupt stored value
 - **WHEN** the stored value is not a valid state
-- **THEN** the filter is off
+- **THEN** the choice is All

@@ -6,7 +6,7 @@ Com um projeto adicionado, está a olhar para o seu **dashboard do projeto** —
 
 A janela tem três zonas:
 
-- **Barra lateral esquerda** — a sua lista de projetos. Clique em qualquer projeto para mudar para ele instantaneamente; tudo o resto na janela atualiza-se em conformidade. O botão **Adicionar projeto** também vive aqui.
+- **Barra lateral esquerda** — a sua lista de projetos. Clique em qualquer projeto para mudar para ele instantaneamente; tudo o resto na janela atualiza-se em conformidade. O botão **Adicionar projeto** também vive aqui. Arraste um projeto para cima ou para baixo para reordenar a lista (ou use **Mover para cima** / **Mover para baixo** no menu de contexto).
 - **Área principal** — o dashboard do projeto ativo: as suas specs e o pipeline que as executa.
 - **Barra lateral direita** — a navegação entre as secções do projeto atual.
 
@@ -59,7 +59,7 @@ Um item é descrito da mesma forma em todo o lado: a linha da caixa de entrada, 
 
 ## O quadro ao vivo {#live-board}
 
-O **quadro ao vivo** mostra num só lugar todas as execuções de todos os seus projetos: rails, loops, sessões de Intent e jobs. Abra-o em **Quadro ao vivo** na barra lateral esquerda, com **Cmd+Shift+B** (**Ctrl+Shift+B** no Windows e no Linux) ou com **Abrir quadro ao vivo** na paleta de comandos. Também é uma ligação (`?live=1`), por isso **Voltar** fecha-o.
+O **quadro ao vivo** mostra num só lugar todas as execuções de todos os seus projetos: rails, loops, sessões de Intent e jobs. Abra-o no ícone **Quadro ao vivo** da barra de título, com **Cmd+Shift+B** (**Ctrl+Shift+B** no Windows e no Linux) ou com **Abrir quadro ao vivo** na paleta de comandos. Também é uma ligação (`?live=1`), por isso **Voltar** fecha-o.
 
 Escolha como o quer ler com o seletor no cabeçalho (a sua escolha fica guardada):
 

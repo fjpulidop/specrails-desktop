@@ -466,7 +466,7 @@ export default function PluginsPage({ onWindowOpened, inDialog = false }: { onWi
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="border-b border-border px-4 py-4">
+      <div className="border-b border-border px-4 pb-4 pt-6">
         <PageHeader
           titleHidden={inDialog}
           title={t('plugins.page.title')}

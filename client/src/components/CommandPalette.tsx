@@ -227,16 +227,8 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     unreadConversationIds, attentionConversationIds, attentionKinds, conversationsLoading,
   } = useAgentChat()
   const streamingConversationIds = useStreamingConversationIds()
-  const leftLabel = leftMode === 'pinned-open'
-    ? t('palette.sidebar.collapseLeftKeepPinned')
-    : leftMode === 'pinned-collapsed'
-      ? t('palette.sidebar.unpinLeft')
-      : t('palette.sidebar.pinLeftOpen')
-  const rightLabel = rightMode === 'pinned-open'
-    ? t('palette.sidebar.collapseRightKeepPinned')
-    : rightMode === 'pinned-collapsed'
-      ? t('palette.sidebar.unpinRight')
-      : t('palette.sidebar.pinRightOpen')
+  const leftLabel = leftMode === 'pinned-open' ? t('palette.sidebar.hideLeft') : t('palette.sidebar.showLeft')
+  const rightLabel = rightMode === 'pinned-open' ? t('palette.sidebar.hideRight') : t('palette.sidebar.showRight')
   const navigate = useNavigate()
   const openMission = useOpenMission()
   const location = useLocation()

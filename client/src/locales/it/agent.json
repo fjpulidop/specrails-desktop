@@ -254,7 +254,7 @@
   "search": "Cerca",
   "home": "Missioni non assegnate",
   "favoriteMissions": "Missioni preferite",
-  "untitled": "Senza titolo",
+  "untitled": "Missione senza titolo",
   "workspace": {
     "title": "Nel workspace",
     "terminal": "Terminale",
@@ -985,7 +985,10 @@
     "noRoom": "Spazio insufficiente per questo layout",
     "stacks": "Impilato",
     "resize": "Ridimensiona {{first}} e {{second}}",
-    "panes": "Missioni aperte"
+    "panes": "Missioni aperte",
+    "openLeft": "Apri a sinistra",
+    "openAbove": "Apri sopra",
+    "tabRenameHint": "Doppio clic per rinominare"
   },
   "runtimeSelector": {
     "label": "Modello e impegno",
@@ -2181,5 +2184,16 @@
     },
     "newProject": "Preferisci un progetto completamente nuovo? Chiedimelo: lo creo e lo aggiungo a Specrails per te.",
     "prompt": "Scrivi la tua idea qui sotto"
+  },
+  "newMission": {
+    "options": "Opzioni nuova missione",
+    "inWindow": "Apri in una nuova finestra",
+    "hint": "Clic per una nuova missione qui. Tieni premuto, clic destro o la freccia per altro; trascinalo su una missione per aprirla accanto.",
+    "dragHint": "Suggerimento: trascina il pulsante su una missione per posizionare la nuova.",
+    "failed": "Impossibile avviare la nuova missione"
+  },
+  "newSinceAway": {
+    "short": "Nuovo",
+    "label": "Nuovo da quando eri via"
   }
 }

@@ -49,7 +49,7 @@ export function MissionOpeningCard({ waiting }: MissionOpeningCardProps) {
         {/* A soft wash of the agent's colours behind the greeting. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-24 left-1/2 h-48 w-[120%] -translate-x-1/2 rounded-[50%] opacity-60 blur-3xl"
+          className="accent-glow pointer-events-none absolute -top-24 left-1/2 h-48 w-[120%] -translate-x-1/2 rounded-[50%] opacity-60 blur-3xl"
           style={{ background: 'radial-gradient(closest-side, color-mix(in srgb, var(--color-accent-primary) 22%, transparent), color-mix(in srgb, var(--color-accent-highlight) 10%, transparent) 60%, transparent)' }}
         />
         <div className="relative space-y-4">

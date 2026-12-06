@@ -25,7 +25,7 @@ describe('themes', () => {
 
   function bootThemeScript(): string {
     const html = indexHtml()
-    const match = html.match(/var k = 'specrails-desktop:ui-theme'([\s\S]*?)document\.documentElement\.dataset\.theme = 'specrails'/)
+    const match = html.match(/var k = 'specrails-desktop:ui-theme'([\s\S]*?)document\.documentElement\.dataset\.theme = 'graphite'/)
     if (!match) throw new Error('missing anti-FOUC theme boot script')
     return match[0]
   }
@@ -38,8 +38,8 @@ describe('themes', () => {
   }
 
   describe('THEME_IDS allow-list', () => {
-    it('contains the six documented built-in themes', () => {
-      expect([...THEME_IDS]).toEqual(['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
+    it('contains the seven documented built-in themes, graphite first', () => {
+      expect([...THEME_IDS]).toEqual(['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
       expect(THEME_IDS).not.toContain('matrix')
       expect(THEME_IDS).not.toContain('star-wars')
     })
@@ -105,8 +105,8 @@ describe('themes', () => {
   })
 
   describe('DEFAULT_THEME', () => {
-    it('is specrails', () => {
-      expect(DEFAULT_THEME).toBe('specrails')
+    it('is graphite', () => {
+      expect(DEFAULT_THEME).toBe('graphite')
     })
 
     it('is in the allow-list', () => {

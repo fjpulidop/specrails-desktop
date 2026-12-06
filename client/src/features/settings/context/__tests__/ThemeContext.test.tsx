@@ -76,10 +76,10 @@ describe('ThemeContext', () => {
     expect(localStorage.getItem(THEME_LOCAL_STORAGE_KEY)).toBe('galaxy')
   })
 
-  it('falls back to specrails (DEFAULT_THEME) when both attribute and storage are absent', () => {
-    vi.spyOn(global, 'fetch').mockResolvedValue(okJson({ theme: 'specrails' }))
+  it('falls back to graphite (DEFAULT_THEME) when both attribute and storage are absent', () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue(okJson({ theme: 'graphite' }))
     render(<ThemeProvider><Probe /></ThemeProvider>)
-    expect(screen.getByTestId('current').textContent).toBe('specrails')
+    expect(screen.getByTestId('current').textContent).toBe('graphite')
   })
 
   it('reconciles to server value when it differs from boot', async () => {

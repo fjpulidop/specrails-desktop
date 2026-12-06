@@ -40,7 +40,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # The native browser toolbar exposes browser_devtools in packaged builds too;
 # keep this feature aligned with that command, not only debug_assertions.
-tauri = { version = "2", features = ["tray-icon", "image-png", "unstable", "devtools"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "unstable", "devtools", "macos-private-api"] }
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-process = "2"

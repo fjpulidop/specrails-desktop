@@ -34,14 +34,16 @@ il testo ancora in streaming o in attesa in coda non è ancora disponibile.
 
 ## Più missioni affiancate {#split-view}
 
-Fai clic destro su una missione nella barra laterale (o premi **Shift+F10**) e scegli **Vista divisa**, **Apri a destra** o **Apri sotto**. La vista divisa la mette accanto alla missione in cui ti trovi se c'è spazio per entrambe, altrimenti sotto.
+Fai clic destro su una missione nella barra laterale (o premi **Shift+F10**) e scegli **Vista divisa**, **Apri a destra** o **Apri sotto**. La vista divisa la mette accanto alla missione in cui ti trovi se c'è spazio per entrambe, altrimenti sotto. Per aprire una **nuova** missione accanto a quella attuale, usa la freccia di **New mission** (oppure clic destro o tieni premuto): **Apri a destra**, **Apri sotto** o, nell'app desktop, **Apri in una nuova finestra**. Puoi anche trascinare il pulsante **New mission** su una missione: si illumina la metà in cui si aprirà e al rilascio si apre lì (Esc annulla).
 
 - **Ridimensiona** trascinando la linea tra due missioni. Si aggancia al centro; un doppio clic divide lo spazio in parti uguali. Con la linea selezionata, le frecce la spostano (Shift per passi più ampi) e Home la centra.
 - **Menu del layout** (il pulsante a colonne nell'intestazione di ogni missione): apri un'altra missione a destra o sotto, sposta la missione a sinistra, destra, su o giù, scambiala con un'altra, massimizzala, uniforma tutte le missioni o chiudila. Le opzioni che renderebbero una missione troppo piccola (meno di circa 360 × 240 px) sono disattivate.
 - **Scorciatoie:** **⌥⌘]** / **⌥⌘[** missione successiva o precedente, **⌘⇧↵** massimizza o ripristina, **⌥⌘=** uniforma, **⌥⌘W** chiudi la missione corrente (su Windows/Linux, Ctrl+Alt al posto di ⌥⌘ e Ctrl+Shift+Invio).
-- **Finestre piccole:** quando le missioni non entrano più, si impilano: una fila di schede in alto sceglie quella visibile e le altre continuano a funzionare.
+- **Finestre piccole:** quando le missioni non entrano più, si impilano: una fila di schede in alto sceglie quella visibile e le altre continuano a funzionare. La scheda aperta porta i controlli della missione (divisione, chiusura e menu ⋮) accanto al nome, e un doppio clic su una scheda rinomina la missione; quando la finestra si allarga tornano nell'intestazione di ogni missione.
 
 Il layout e le sue dimensioni vengono ricordati in questa finestra tra un riavvio e l'altro; le missioni archiviate o eliminate vengono escluse. Chiudere il riquadro di una missione non la ferma né la elimina mai.
+
+Quando l'agente scrive mentre sei via (app in background o un'altra missione aperta), una linea **Nuovo** segna da dove ha iniziato; resta mentre leggi e sparisce quando scrivi in quella missione.
 
 ## Quanto è pieno il contesto {#context-ring}
 
@@ -104,7 +106,7 @@ I blocchi di codice mostrano il linguaggio e hanno il proprio pulsante **copia**
 - **Nuova conversazione.** Il pulsante **+** avvia un thread pulito; la cronologia vive a livello di app, sopra qualunque singolo progetto.
 - **Cambia missione e archivia.** Il selettore accanto al progetto ordina le conversazioni dalla più recente, indica agenti al lavoro e messaggi in coda e offre la ricerca oltre otto missioni. **Archivia** conserva una missione e la cronologia senza scadenza; il lavoro in corso deve terminare prima. Le archiviate si aprono in sola lettura. **Ripristina** riabilita i messaggi. Solo una missione archiviata offre **Elimina**, con conferma, verso **Eliminati di recente** per 30 giorni. **Annulla** (o **⌘Z**) la riporta tra le archiviate.
 
-Nella barra laterale Missione espansa, accanto a **Progetti**, scegli **Attive** (non archiviate, predefinito), **Archiviate** o **Tutte**. Il filtro vale per Preferite, non assegnate e ogni progetto e ricorda la scelta al ricaricamento. Si combina con il filtro delle missioni in corso senza azzerarlo. Le righe archiviate sono attenuate e contrassegnate in Tutte.
+Nella barra laterale Missione espansa, l'icona del filtro accanto a **Progetti** apre tre scelte: **Tutte** (tutte le missioni non archiviate, predefinita), **Attive** (solo quelle al lavoro adesso) e **Archiviate**. La scelta vale per Preferite, Non assegnate e tutti i progetti insieme e viene ricordata dopo il ricaricamento. Finché è attiva **Attive** o **Archiviate**, l'icona resta evidenziata con un punto, così sai sempre che l'elenco è filtrato.
 
 - **Trova una missione da ovunque.** Premi **⌘K** (o il pulsante **Cerca** della barra laterale in modalità Agente) e digita un frammento qualsiasi che ricordi — una parola del titolo *o* di ciò che è stato detto dentro. Le missioni corrispondono all'istante per titolo dalla memoria e, un battito dopo, arrivano le corrispondenze per contenuto con il passaggio evidenziato, più il progetto fissato e l'ultima attività. In modalità Agente le missioni sono il primo gruppo; sulla board stanno subito dopo i Progetti. Invio apre la missione.
 

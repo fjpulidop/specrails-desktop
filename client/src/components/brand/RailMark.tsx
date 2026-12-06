@@ -4,22 +4,23 @@ import { cn } from '../../lib/utils'
 export type RailMarkState = 'idle' | 'travel' | 'arrive'
 
 export interface RailMarkProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'children'> {
-  /** Rendered height/width box in px (the mark is ~2.1:1; width is `size`). */
+  /** Rendered width in px (the mark is 3.2:1; height follows). */
   size?: number
-  /** idle: pill rests at the end station; travel: loops along the rails; arrive: one decelerating run. */
+  /** idle: the arrow rests in the pill; travel: the arrow loops through the pill; arrive: one decelerating run into its rest. */
   state?: RailMarkState
   /** Purely decorative marks are hidden from assistive tech. */
   decorative?: boolean
   label?: string
 }
 
-const PILL_W = 128
-const TRACK_W = 352
-const DISTANCE = TRACK_W - PILL_W
+/** At or below this width the mark switches to a heavier geometry so the arrow cut stays legible. */
+const SMALL_SIZE = 28
 
 /**
- * The Specrails mark: a spec pill travelling between two rails. Ported from the
- * boot splash so the shell continues the same image. Theme-driven gradient.
+ * The Specrails mark: the spec pill with an arrow cut through it in negative
+ * space: a flat pill in the theme's foreground (white on the dark themes), the
+ * same image as the app icon and the boot splash. In motion the arrow travels
+ * through the pill and settles back at its rest.
  */
 export function RailMark({
   size = 48,
@@ -30,47 +31,53 @@ export function RailMark({
   style,
   ...rest
 }: RailMarkProps) {
-  const gradId = `railmark-${React.useId().replace(/:/g, '')}`
+  const id = React.useId().replace(/:/g, '')
+  const maskId = `railmark-cut-${id}`
+  const small = size <= SMALL_SIZE
+  const pill = small
+    ? { y: 201, height: 112, rx: 56 }
+    : { y: 217, height: 80, rx: 40 }
+  const cutWidth = small ? 44 : 28
   const motionClass =
-    state === 'travel' ? 'animate-rail-travel' : state === 'arrive' ? 'animate-rail-arrive' : ''
-  const pillStyle = {
-    '--rail-distance': `${DISTANCE}px`,
-    '--rail-progress': `${DISTANCE}px`,
-    transform: state === 'idle' ? `translateX(${DISTANCE}px)` : undefined,
-  } as React.CSSProperties
+    state === 'travel' ? 'animate-mark-travel' : state === 'arrive' ? 'animate-mark-arrive' : ''
 
   return (
     <svg
-      viewBox="64 166 384 182"
+      viewBox="64 197 384 120"
       width={size}
-      height={Math.round((size * 182) / 384)}
+      height={Math.round((size * 120) / 384)}
       role={decorative ? undefined : 'img'}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : label}
       data-testid="rail-mark"
       data-state={state}
+      data-geometry={small ? 'small' : 'regular'}
       className={cn('shrink-0', className)}
       style={style}
       {...rest}
     >
       <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="var(--color-accent-primary)" />
-          <stop offset="100%" stopColor="var(--color-accent-secondary)" />
-        </linearGradient>
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="64" y="197" width="384" height="120">
+          <rect x="80" y={pill.y} width="352" height={pill.height} rx={pill.rx} fill="#fff" />
+          <polyline
+            className={motionClass}
+            data-testid="rail-mark-arrow"
+            points="222,177 302,257 222,337"
+            fill="none"
+            stroke="#000"
+            strokeWidth={cutWidth}
+          />
+        </mask>
       </defs>
-      <rect x="80" y="182" width={TRACK_W} height="18" rx="9" fill="var(--color-border)" />
-      <rect x="80" y="314" width={TRACK_W} height="18" rx="9" fill="var(--color-border)" />
       <rect
-        className={motionClass}
         data-testid="rail-mark-pill"
         x="80"
-        y="220"
-        width={PILL_W}
-        height="72"
-        rx="36"
-        fill={`url(#${gradId})`}
-        style={pillStyle}
+        y={pill.y}
+        width="352"
+        height={pill.height}
+        rx={pill.rx}
+        fill="var(--color-rail-mark, var(--color-foreground))"
+        mask={`url(#${maskId})`}
       />
     </svg>
   )

@@ -14,6 +14,7 @@ import {
 import { missionSplitCommand } from '../lib/mission-split-keys'
 import { isMacKeyboard } from '../../../lib/keyboard-label'
 import { cn } from '../../../lib/utils'
+import { TAB_RENAME_EVENT } from '../lib/mission-tab-rename'
 
 function SplitConversation({ id, onClose }: { id: string; onClose(): void }) {
   const { t } = useTranslation('agent')
@@ -79,7 +80,7 @@ const isEditable = (target: EventTarget | null) => {
  */
 export function MissionSplitLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation('agent')
-  const { conversations, active } = useAgentChat()
+  const { conversations, active, renameConversation } = useAgentChat()
   const split = useMissionSplitViews()
   const { tree, maximizedId, reportLayout, setRatio, equalize, closePane, focusPane } = split
   const root = useRef<HTMLDivElement>(null)
@@ -117,6 +118,8 @@ export function MissionSplitLayout({ children }: { children: ReactNode }) {
   const shownAlone = maximizedId ?? (fit.stacked && multiple ? (split.focusedId ?? PRIMARY_PANE) : null)
   const rects = useMemo(() => paneRects(fit.tree), [fit.tree])
   const dividers = useMemo(() => shownAlone ? [] : splitDividers(fit.tree), [fit.tree, shownAlone])
+  const [tabEdit, setTabEdit] = useState<TabEdit>(null)
+  const conversationOf = useCallback((paneId: string) => (paneId === PRIMARY_PANE ? active?.id ?? null : paneId), [active?.id])
   const titleOf = useCallback((paneId: string) => {
     const id = paneId === PRIMARY_PANE ? active?.id : paneId
     if (!id) return t('mission.new')
@@ -240,7 +243,7 @@ export function MissionSplitLayout({ children }: { children: ReactNode }) {
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" ref={root} data-mission-split-layout
     data-split-mode={maximizedId ? 'maximized' : fit.stacked && multiple ? 'stacked' : 'split'}>
-    {fit.stacked && multiple && !maximizedId && <StackedTabs panes={panes} focused={split.focusedId ?? PRIMARY_PANE} titleOf={titleOf} onPick={focusPane} />}
+    {fit.stacked && multiple && !maximizedId && <StackedTabs panes={panes} focused={split.focusedId ?? PRIMARY_PANE} titleOf={titleOf} conversationOf={conversationOf} onPick={focusPane} onRename={(id, title) => void renameConversation(id, title)} editing={tabEdit} setEditing={setTabEdit} />}
     <div ref={box} className="relative min-h-0 flex-1" data-split-count={panes.length}>
       <div key={PRIMARY_PANE} {...primary.props}>
         <MissionPaneControls splitPaneId={PRIMARY_PANE} onClose={multiple ? split.closePrimary : null}>{children}</MissionPaneControls>
@@ -268,7 +271,18 @@ export function MissionSplitLayout({ children }: { children: ReactNode }) {
 }
 
 /** The narrow-window layout: one pane at a time, picked from a tab strip (arrows, Home/End). */
-function StackedTabs({ panes, focused, titleOf, onPick }: { panes: string[]; focused: string; titleOf(id: string): string; onPick(id: string): void }) {
+type TabEdit = { paneId: string; draft: string } | null
+
+function StackedTabs({ panes, focused, titleOf, conversationOf, onPick, onRename, editing, setEditing }: {
+  panes: string[]; focused: string; titleOf(id: string): string
+  /** Held by the layout: picking a tab may remount the strip, and the edit must survive it. */
+  editing: TabEdit
+  setEditing(edit: TabEdit): void
+  /** The mission a pane shows (`null`: a new mission, which has no name yet). */
+  conversationOf(paneId: string): string | null
+  onPick(id: string): void
+  onRename(conversationId: string, title: string): void
+}) {
   const { t } = useTranslation('agent')
   const list = useRef<HTMLDivElement>(null)
   const move = (event: React.KeyboardEvent, index: number) => {
@@ -280,16 +294,67 @@ function StackedTabs({ panes, focused, titleOf, onPick }: { panes: string[]; foc
     onPick(panes[next]!)
     requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus())
   }
+  const startRename = useCallback((paneId: string) => {
+    const id = conversationOf(paneId)
+    if (!id) return
+    // Picking a tab moves focus into its pane on the next frame: open the field after
+    // that, so it keeps the focus (and is not committed by that blur).
+    onPick(paneId)
+    requestAnimationFrame(() => setEditing({ paneId, draft: titleOf(paneId) }))
+  }, [conversationOf, onPick, titleOf, setEditing])
+  // "Rename" in a pane's menu edits the name here while the panes are tabs.
+  useEffect(() => {
+    const onRequest = (event: Event) => { const paneId = (event as CustomEvent<string>).detail; if (panes.includes(paneId)) startRename(paneId) }
+    window.addEventListener(TAB_RENAME_EVENT, onRequest)
+    return () => window.removeEventListener(TAB_RENAME_EVENT, onRequest)
+  }, [panes, startRename])
+  const commit = () => {
+    if (!editing) return
+    const id = conversationOf(editing.paneId)
+    const title = editing.draft.trim()
+    setEditing(null)
+    if (id && title !== titleOf(editing.paneId)) onRename(id, title)
+    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus())
+  }
   return <div ref={list} role="tablist" aria-label={t('split.panes')} data-split-tabs
-    className="flex h-8 shrink-0 items-stretch gap-px overflow-x-auto border-b border-border bg-background px-1">
+    className="flex h-9 shrink-0 items-stretch gap-px overflow-x-auto border-b border-border bg-background px-1">
     {panes.map((paneId, index) => {
       const selected = paneId === focused
-      return <button key={paneId} type="button" role="tab" aria-selected={selected} aria-controls={`mission-pane-${paneId}`}
-        tabIndex={selected ? 0 : -1} onClick={() => onPick(paneId)} onKeyDown={event => move(event, index)}
-        className={cn('relative max-w-48 truncate px-3 text-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary',
-          selected ? 'text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-accent-primary' : 'text-muted-foreground hover:text-foreground')}>
-        {titleOf(paneId)}
-      </button>
+      const renaming = editing?.paneId === paneId
+      return <div key={paneId} className={cn('relative flex min-w-0 shrink-0 items-center',
+        selected && 'after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-accent-primary')}>
+        {renaming ? (
+          <input
+            autoFocus
+            value={editing.draft}
+            aria-label={t('header.rename')}
+            placeholder={t('header.renamePlaceholder')}
+            maxLength={200}
+            onChange={(event) => setEditing({ paneId, draft: event.target.value })}
+            onBlur={commit}
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') { event.preventDefault(); commit() }
+              else if (event.key === 'Escape') { event.preventDefault(); setEditing(null) }
+            }}
+            className="mx-1.5 h-6 w-44 rounded-md border border-accent-primary/40 bg-surface/60 px-2 text-label text-foreground outline-none focus:border-accent-primary/70"
+          />
+        ) : (
+          <button type="button" role="tab" aria-selected={selected} aria-controls={`mission-pane-${paneId}`}
+            tabIndex={selected ? 0 : -1} onClick={() => onPick(paneId)} onKeyDown={event => {
+              if (event.key === 'F2') { event.preventDefault(); startRename(paneId); return }
+              move(event, index)
+            }}
+            onDoubleClick={() => startRename(paneId)}
+            title={conversationOf(paneId) ? t('split.tabRenameHint') : undefined}
+            className={cn('h-full max-w-48 truncate px-3 text-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary',
+              selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+            {titleOf(paneId)}
+          </button>
+        )}
+        {/* The selected pane's own controls (layout, close, ⋮) render here while the panes are tabs. */}
+        {selected && <span data-tab-controls={paneId} className="flex shrink-0 items-center pr-1 [&_button]:p-1 [&_svg]:h-3.5 [&_svg]:w-3.5 [&>div]:gap-0.5" />}
+      </div>
     })}
   </div>
 }

@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Activity, Bot, Box, ChevronRight, Cog, Cpu, GitBranch, HardDrive, Plug, Smartphone, Sparkles, Terminal, TrainTrack } from 'lucide-react'
+import { Activity, Box, MessagesSquare, ChevronRight, Cog, Cpu, GitBranch, HardDrive, Plug, Smartphone, Sparkles, Terminal, TrainTrack } from 'lucide-react'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { cn } from '../../../lib/utils'
 import { openAppSettings } from '../../../lib/app-settings-events'
@@ -16,7 +16,7 @@ import { MemoryNotice, useSwappedLabel } from './MemoryNotice'
 import { DeviceActions } from './DeviceActions'
 
 const CATEGORY_STYLE: Record<AppResourceCategoryId, { icon: ComponentType<{ className?: string }>; bar: string }> = {
-  missions: { icon: Bot, bar: 'bg-accent-primary' },
+  missions: { icon: MessagesSquare, bar: 'bg-accent-primary' },
   rails: { icon: TrainTrack, bar: 'bg-accent-secondary' },
   background: { icon: Cog, bar: 'bg-accent-info' },
   terminals: { icon: Terminal, bar: 'bg-accent-success' },
@@ -166,6 +166,11 @@ export function runningDevices(snapshot: AppResourcesSnapshot | null): AppResour
   return snapshot.categories.find(category => category.id === 'tapflow')?.items.filter(item => item.deviceId) ?? []
 }
 
+/** The status bar's icon buttons: the title bar's size and manner (28 × 24, a 16 px icon, grey until hovered). */
+const STATUS_ICON_BUTTON = 'relative flex h-6 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-ring'
+/** A count on a status-bar icon, placed like the inbox's, quiet because it is no alert. */
+const STATUS_COUNT = 'num absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-pill bg-muted px-1 text-caption leading-none text-foreground'
+
 /**
  * Status-bar chip while a simulator/emulator runs (only then): how many, and on hover each one with Open
  * and Shut down, so a device someone else launched (a loop, an MCP client) can always be shown or stopped.
@@ -175,9 +180,9 @@ function DevicesIndicator({ devices }: { devices: AppResourceItem[] }) {
   if (!devices.length) return null
   return <HoverPopover label={t('devices.title')} description={t('devices.description')} testId="devices-popover" width={320}
     trigger={<button type="button" data-testid="devices-trigger" aria-label={t('devices.openList', { count: devices.length })} title={t('devices.title')}
-      className="flex h-6 items-center gap-1.5 rounded px-2 text-label hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-ring">
-      <Smartphone className="h-3.5 w-3.5 shrink-0 text-foreground" aria-hidden />
-      <span className="num">{devices.length}</span>
+      className={STATUS_ICON_BUTTON}>
+      <Smartphone className="h-4 w-4 shrink-0" aria-hidden />
+      <span aria-hidden className={STATUS_COUNT}>{devices.length}</span>
     </button>}>
     <ul className="space-y-2" data-testid="devices-list">
       {devices.map(device => <li key={device.deviceId} className="text-caption">
@@ -203,9 +208,9 @@ export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
   return <><DevicesIndicator devices={runningDevices(snapshot)} /><HoverPopover label={t('title')} description={t('subtitle')} testId="app-resources-popover" width={384} onOpenChange={setOpen}
     trigger={<button type="button" data-testid="app-resources-trigger"
       aria-label={count === null ? t('title') : t('openWithSummary', { count })} title={t('title')}
-      className="flex h-6 items-center gap-1.5 rounded px-2 text-label hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-ring">
-      <Activity className="h-3.5 w-3.5 shrink-0 text-foreground" aria-hidden />
-      {count !== null && <span className="num">{count}</span>}
+      className={STATUS_ICON_BUTTON}>
+      <Activity className="h-4 w-4 shrink-0" aria-hidden />
+      {count !== null && <span aria-hidden data-testid="app-resources-count" className={STATUS_COUNT}>{count}</span>}
     </button>}>
     <AppResourcesPanel snapshot={snapshot} error={error} open={open} ports={ports} />
     {extra}

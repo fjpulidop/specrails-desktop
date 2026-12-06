@@ -6,11 +6,13 @@ import { MissionSplitViewsProvider, PRIMARY_PANE, useMissionPaneId, useMissionSp
 import { MissionSplitLayout } from '../MissionSplitLayout'
 import { MissionPaneLayoutMenu } from '../MissionPaneLayoutMenu'
 import { splitLeaves } from '../../lib/mission-split-tree'
+import { MissionTabControls } from '../MissionTabControls'
 
 // The pane's whole mission stack is replaced by a stateful probe: it counts
 // mounts and keeps typed text and a live "stream" in local state, so a remount
 // would lose them.
 const mounts = vi.hoisted(() => new Map<string, number>())
+const renameConversation = vi.hoisted(() => vi.fn(async () => {}))
 const Fixed = createContext<string | null>(null)
 const conversations = ['p', 'a', 'b', 'c', 'd'].map(id => ({ id, title: `Mission ${id}`, archivedAt: null, updated_at: id === 'p' ? '2026-10-01' : `2026-11-0${id.charCodeAt(0) - 96}` }))
 vi.mock('../../context/AgentChatContext', () => ({
@@ -18,7 +20,7 @@ vi.mock('../../context/AgentChatContext', () => ({
     <Fixed.Provider value={fixedConversationId}>{children}</Fixed.Provider>,
   useAgentChat: () => {
     const id = useContext(Fixed) ?? 'p'
-    return { active: { id }, conversations, selectConversation: async () => {} }
+    return { active: { id }, conversations, selectConversation: async () => {}, renameConversation }
   },
 }))
 vi.mock('../../context/AgentWorkspaceContext', () => ({ AgentWorkspaceProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
@@ -34,6 +36,7 @@ function Probe() {
     <button onClick={() => setStream(value => `${value}token `)}>stream {paneId}</button>
     <output data-testid={`stream-${paneId}`}>{stream}</output>
     <MissionPaneLayoutMenu />
+    <MissionTabControls><button type="button">controls {paneId}</button></MissionTabControls>
   </div>
 }
 
@@ -190,6 +193,41 @@ describe('MissionSplitLayout', () => {
     expect(views.visiblePaneIds).toEqual([PRIMARY_PANE])
     fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Mission p' }), { key: 'ArrowRight' })
     expect(views.focusedId).toBe('a')
+  })
+
+  it('as tabs, each pane\'s controls ride its tab and come back when the tabs go', () => {
+    size = { width: 600, height: 900 }
+    render(<Harness />)
+    act(() => views.open('a'))
+    act(() => views.openBeside('a', 'right', PRIMARY_PANE))
+    const slot = document.querySelector('[data-tab-controls]')!
+    expect(slot).toHaveAttribute('data-tab-controls', 'a')
+    expect(within(slot as HTMLElement).getByRole('button', { name: 'controls a' })).toBeInTheDocument()
+    act(() => views.focusPane(PRIMARY_PANE))
+    expect(within(document.querySelector('[data-tab-controls]') as HTMLElement).getByRole('button', { name: 'controls primary' })).toBeInTheDocument()
+    act(() => views.closePane('a'))
+    expect(document.querySelector('[data-tab-controls]')).toBeNull()
+    expect(within(screen.getByTestId('probe-primary')).getByRole('button', { name: 'controls primary' })).toBeInTheDocument()
+  })
+
+  it('as tabs, a double-click on a tab renames its mission (Enter saves, Escape keeps the name)', async () => {
+    size = { width: 600, height: 900 }
+    renameConversation.mockClear()
+    // Real frames here: the field opens on the frame after the picked pane takes focus.
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0))
+    render(<Harness />)
+    act(() => views.open('a'))
+    act(() => views.openBeside('a', 'right', PRIMARY_PANE))
+    fireEvent.doubleClick(screen.getByRole('tab', { name: 'Mission p' }))
+    const input = await screen.findByRole('textbox', { name: 'Rename' })
+    fireEvent.change(input, { target: { value: 'Renamed' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(renameConversation).toHaveBeenCalledWith('p', 'Renamed')
+    fireEvent.doubleClick(await screen.findByRole('tab', { name: 'Mission a' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Rename' }), { target: { value: 'Nope' } })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Rename' }), { key: 'Escape' })
+    expect(renameConversation).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('textbox', { name: 'Rename' })).not.toBeInTheDocument()
   })
 
   it('runs the layout shortcuts with two or more panes', () => {

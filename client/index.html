@@ -45,10 +45,24 @@
             localStorage.removeItem(oldKey)
           }
         } catch (_) { /* storage unavailable — nothing to migrate */ }
+        // macOS desktop window: the native vibrancy material sits behind the
+        // page, and the graphite theme lets it show faintly through the left
+        // sidebar (globals.css, [data-vibrancy]). Only the main window is
+        // transparent: mission, loop and surface windows are opaque, and a
+        // see-through page there would show the bare webview behind it.
+        try {
+          var tauri = window.__TAURI_INTERNALS__
+          var windowLabel = tauri && tauri.metadata && tauri.metadata.currentWindow && tauri.metadata.currentWindow.label
+          // Every secondary window loads index.html with a query; the main one without.
+          var mainWindow = windowLabel ? windowLabel === 'main' : !location.search
+          if (tauri && mainWindow && /mac/i.test(navigator.platform)) {
+            document.documentElement.dataset.vibrancy = 'on'
+          }
+        } catch (_) { /* not in the desktop shell */ }
         try {
           var k = 'specrails-desktop:ui-theme'
           var legacyThemeIds = { 'star-wars': 'galaxy', matrix: 'code-rain' }
-          var allowed = ['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy']
+          var allowed = ['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy']
           var v = localStorage.getItem(k)
           var migrated = legacyThemeIds[v]
           if (migrated) {
@@ -56,9 +70,9 @@
             localStorage.setItem(k, migrated)
           }
           document.documentElement.dataset.theme =
-            v && allowed.indexOf(v) !== -1 ? v : 'specrails'
+            v && allowed.indexOf(v) !== -1 ? v : 'graphite'
         } catch (_) {
-          document.documentElement.dataset.theme = 'specrails'
+          document.documentElement.dataset.theme = 'graphite'
         }
       })()
     </script>
@@ -70,6 +84,14 @@
       /* Theme-aware splash. Three CSS variables set at <html> level by the
          anti-FOUC boot script via [data-theme="..."]; the splash reads them
          so the loading screen always matches the user's chosen theme. */
+      html[data-theme="graphite"] {
+        --splash-bg: #1a1a1a;
+        --splash-fg: #ededed;
+        /* Graphite is flat: no tinted glow behind the mark. */
+        --splash-primary: transparent;
+        --splash-secondary: transparent;
+        --splash-muted: #a3a3a3;
+      }
       html[data-theme="dracula"] {
         --splash-bg: #282a36;
         --splash-fg: #f8f8f2;
@@ -141,90 +163,46 @@
         visibility: hidden;
       }
       .specrails-splash__mark {
-        width: 136px;
-        height: 136px;
+        width: 200px;
+        height: 63px;
         display: block;
         overflow: visible;
       }
-      .specrails-splash__mark .pill {
-        transform-box: fill-box;
-        transform-origin: center;
-        animation: splash-pill-travel 2.4s ease-in-out infinite;
+      /* The arrow cut travels through the pill (same motion as RailMark). */
+      .specrails-splash__mark .arrow {
+        animation: splash-arrow-travel 3.4s linear infinite;
       }
-      .specrails-splash__mark .pill-body {
-        filter:
-          drop-shadow(0 0 14px var(--splash-primary))
-          drop-shadow(0 0 26px color-mix(in srgb, var(--splash-secondary) 55%, transparent));
-      }
-      .specrails-splash__mark .bar-1 {
-        animation: splash-bar 2.4s ease-in-out infinite;
-      }
-      .specrails-splash__mark .bar-2 {
-        animation: splash-bar 2.4s ease-in-out infinite;
-        animation-delay: 0.4s;
-      }
-      .specrails-splash__glow {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background: radial-gradient(
-          ellipse 60% 45% at 50% 50%,
-          color-mix(in srgb, var(--splash-primary) 22%, transparent) 0%,
-          color-mix(in srgb, var(--splash-primary) 6%, transparent) 30%,
-          transparent 58%
-        );
-        animation: splash-glow 2.4s ease-in-out infinite;
-      }
-      /* The pill rides the rails: fades in from the left, rests in the
-         centre for ~0.5s, then shoots off to the right and fades out. */
-      @keyframes splash-pill-travel {
-        0%   { transform: translateX(-1000px); opacity: 0; }
-        28%  { transform: translateX(0);       opacity: 1; }
-        48%  { transform: translateX(0);       opacity: 1;
-               animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.15); }
-        60%  { transform: translateX(1100px);  opacity: 0; }
-        100% { transform: translateX(1100px);  opacity: 0; }
-      }
-      @keyframes splash-bar {
-        0%, 100% { opacity: 0.28; }
-        50% { opacity: 0.6; }
-      }
-      @keyframes splash-glow {
-        0%, 100% { opacity: 0.1; }
-        28%, 48% { opacity: 0.45; }
-        60% { opacity: 0.1; }
+      /* The arrow leaves past the right end, re-enters from the left and
+         decelerates into its rest; translations are in viewBox units. */
+      @keyframes splash-arrow-travel {
+        0%     { transform: translateX(0); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.5); }
+        30%    { transform: translateX(230px); animation-timing-function: steps(1, end); }
+        30.01% { transform: translateX(-280px); animation-timing-function: cubic-bezier(0, 0.5, 0.35, 1); }
+        62%    { transform: translateX(0); }
+        100%   { transform: translateX(0); }
       }
       @media (prefers-reduced-motion: reduce) {
-        .specrails-splash__mark .pill,
-        .specrails-splash__mark .bar-1,
-        .specrails-splash__mark .bar-2,
-        .specrails-splash__glow {
+        .specrails-splash__mark .arrow {
           animation: none;
         }
-        .specrails-splash__mark .pill { opacity: 1; }
       }
     </style>
   </head>
   <body>
     <div id="specrails-splash" aria-hidden="false" role="status" aria-label="Loading Specrails">
-      <div class="specrails-splash__glow" aria-hidden="true"></div>
       <svg
         class="specrails-splash__mark"
-        viewBox="64 166 384 182"
+        viewBox="64 197 384 120"
         role="img"
         aria-label="Specrails"
       >
         <defs>
-          <linearGradient id="splash-pillfill" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="var(--splash-primary)"></stop>
-            <stop offset="100%" stop-color="var(--splash-secondary)"></stop>
-          </linearGradient>
+          <mask id="splash-cut" maskUnits="userSpaceOnUse" x="64" y="197" width="384" height="120">
+            <rect x="80" y="217" width="352" height="80" rx="40" fill="#fff"></rect>
+            <polyline class="arrow" points="222,177 302,257 222,337" fill="none" stroke="#000" stroke-width="28"></polyline>
+          </mask>
         </defs>
-        <rect class="bar-1" x="80" y="182" width="352" height="18" rx="9" fill="var(--splash-muted)"></rect>
-        <rect class="bar-2" x="80" y="314" width="352" height="18" rx="9" fill="var(--splash-muted)"></rect>
-        <g class="pill">
-          <rect class="pill-body" x="80" y="220" width="352" height="72" rx="36" fill="url(#splash-pillfill)"></rect>
-        </g>
+        <rect x="80" y="217" width="352" height="80" rx="40" fill="var(--splash-fg)" mask="url(#splash-cut)"></rect>
       </svg>
     </div>
     <div id="root"></div>

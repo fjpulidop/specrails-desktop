@@ -28,22 +28,26 @@ export function isExemptFromContextMenuSuppression(target: EventTarget | null): 
  * Cancel the native context menu unless the target is an exempt surface. Our own
  * custom menus (TicketContextMenu, terminal, rails…) already preventDefault on
  * their element in the bubble phase before this document-level handler runs, so
- * they are unaffected.
+ * they are unaffected. With `inspectWithOption` (development builds) an
+ * ⌥-right-click still opens the WebView menu, for Inspect Element.
  */
-export function suppressNativeContextMenu(e: MouseEvent): void {
+export function suppressNativeContextMenu(e: MouseEvent, inspectWithOption = false): void {
   if (isExemptFromContextMenuSuppression(e.target)) return
+  if (inspectWithOption && e.altKey) return
   e.preventDefault()
 }
 
 /**
  * Mount once near the App root. Suppresses the native/WebView right-click menu
- * app-wide (the "embedded web page" smell) EXCEPT on exempt surfaces. No-op in
- * dev so Inspect Element stays available while developing; active in production.
+ * (Back/Forward/Reload: the "embedded web page" smell) app-wide EXCEPT on exempt
+ * surfaces. Development builds behave the same, but keep Inspect Element one
+ * ⌥-right-click away.
  */
 export function useSuppressNativeContextMenu(): void {
   useEffect(() => {
-    if (import.meta.env.DEV) return
-    document.addEventListener('contextmenu', suppressNativeContextMenu)
-    return () => document.removeEventListener('contextmenu', suppressNativeContextMenu)
+    const inspectWithOption = import.meta.env.DEV
+    const onContextMenu = (e: MouseEvent) => suppressNativeContextMenu(e, inspectWithOption)
+    document.addEventListener('contextmenu', onContextMenu)
+    return () => document.removeEventListener('contextmenu', onContextMenu)
   }, [])
 }

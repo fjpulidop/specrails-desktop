@@ -3,6 +3,7 @@ import { SubscriptionUsageFooter } from '../features/subscription-usage/componen
 import { AppResourcesFooter } from '../features/background/components/AppResourcesFooter'
 import { DesktopUpdateChip } from './DesktopUpdateChip'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { cn } from '../lib/utils'
@@ -109,7 +110,8 @@ export function StatusBar({ connectionStatus, rightSlot }: StatusBarProps) {
   const showConnection = problem || isSyncing
 
   return (
-    <footer className="h-7 shrink-0 flex items-center justify-between px-4 border-t border-border/30 bg-background text-caption num text-muted-foreground">
+    // As tall as the title bar, and like it without a rule: the band is part of each column.
+    <footer className="h-9 shrink-0 flex items-center justify-between px-4 bg-transparent text-caption num text-muted-foreground">
       <div className="flex min-w-0 items-center gap-1.5">
         {/* The live region stays mounted so the change is announced. */}
         <span role="status" aria-live="polite" className={cn('flex items-center gap-1.5', !showConnection && 'sr-only')}>
@@ -132,13 +134,19 @@ export function StatusBar({ connectionStatus, rightSlot }: StatusBarProps) {
         </span>
       </div>
 
-      <div className="flex items-center gap-1">
-        <DesktopUpdateChip />
-        <SubscriptionUsageFooter details={<TodaySpend />} />
-        <AppResourcesFooter extra={<KeepAwakeSwitch keepAwake={keepAwake} />} />
-        <KeepAwakeIndicator keepAwake={keepAwake} />
-        {rightSlot}
-      </div>
+      {/* Anchored to the window's right edge like the title bar's tools, so an open right
+          sidebar takes them into its own bottom band (globals.css, .statusbar-dock). On the
+          body, so no column's stacking puts a sidebar over them. */}
+      {createPortal(
+        <div className="statusbar-dock flex items-center gap-1 text-caption num text-muted-foreground">
+          <DesktopUpdateChip />
+          <SubscriptionUsageFooter details={<TodaySpend />} />
+          <AppResourcesFooter extra={<KeepAwakeSwitch keepAwake={keepAwake} />} />
+          <KeepAwakeIndicator keepAwake={keepAwake} />
+          {rightSlot}
+        </div>,
+        document.body,
+      )}
     </footer>
   )
 }

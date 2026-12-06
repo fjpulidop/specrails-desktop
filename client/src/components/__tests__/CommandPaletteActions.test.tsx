@@ -379,7 +379,7 @@ describe('CommandPalette actions (QW1)', () => {
       render(<CommandPalette />)
       await openPalette(user)
       const group = await screen.findByTestId('palette-group-recent-actions')
-      expect(group).toHaveTextContent('Collapse left sidebar')
+      expect(group).toHaveTextContent('Hide left sidebar')
       expect(group).toHaveTextContent('Go back')
       expect(group).not.toHaveTextContent('New spec') // not available here
       await user.click(screen.getByTestId('palette-action-r-history.back'))

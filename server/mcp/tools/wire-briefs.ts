@@ -100,11 +100,11 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
       apiKeyEnv: 'runtime_providers.test: key env var NAME, not the key',
       providers: 'runtime_providers.save: FULL connections list',
       dailyBudgetUsd: 'App-wide daily cap; null clears',
-      weeklyBudgetUsd: 'App-wide weekly cap (from Monday); null clears',
+      weeklyBudgetUsd: 'App-wide weekly cap (Monday on); null clears',
       monthlyBudgetUsd: 'App-wide monthly cap; null clears',
       runCapUsd: 'App-wide per-run soft cap; null clears',
       summaryLanguage: 'Code Explorer summary language',
-      summaryMonthlyBudgetUsd: 'Code Explorer monthly summary budget (default 5)',
+      summaryMonthlyBudgetUsd: 'Code Explorer monthly budget (default 5)',
     },
   },
   specrails_watch: {

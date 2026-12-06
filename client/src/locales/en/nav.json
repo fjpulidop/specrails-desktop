@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "Collapse left sidebar (keep pinned)",
-      "pinnedCollapsed": "Unpin left sidebar",
-      "unpinned": "Pin left sidebar open",
-      "showOverlay": "Show sidebar",
-      "hideOverlay": "Hide sidebar"
+      "hide": "Hide left sidebar",
+      "show": "Show left sidebar"
     },
     "right": {
-      "pinnedOpen": "Collapse right sidebar (keep pinned)",
-      "pinnedCollapsed": "Unpin right sidebar",
-      "unpinned": "Pin right sidebar open"
+      "hide": "Hide right sidebar",
+      "show": "Show right sidebar"
     },
     "resize": "Resize sidebar"
   },
@@ -41,7 +37,11 @@
     "assembling": "Setting up workspace…",
     "assembleFailed": "Workspace setup failed — click to retry",
     "retrySetup": "Retry setup",
-    "removeConfirmHint": "Press again to remove {{project}}"
+    "removeConfirmHint": "Press again to remove {{project}}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "reorderFailed": "Couldn't save the new project order",
+    "moved": "{{name}} moved to position {{position}} of {{total}}"
   },
   "arcSidebar": {
     "desktopTitle": "Desktop",
@@ -196,6 +196,23 @@
       "mission": "That mission no longer exists, so it was skipped.",
       "job": "That job no longer exists, so it was skipped.",
       "review": "That review packet no longer exists, so it was skipped."
+    }
+  },
+  "missionFilter": {
+    "label": "Filter missions",
+    "labelActive": "Filter missions (showing: {{filter}})",
+    "all": "All",
+    "active": "Active",
+    "archived": "Archived",
+    "hint": {
+      "all": "Every mission not archived",
+      "active": "Only missions working right now",
+      "archived": "Only archived missions"
+    },
+    "empty": {
+      "all": "No missions yet",
+      "active": "No mission is working right now",
+      "archived": "No archived missions"
     }
   }
 }

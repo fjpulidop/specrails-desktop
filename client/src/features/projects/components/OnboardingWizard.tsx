@@ -11,6 +11,7 @@ import {
   Repeat,
   GitBranch,
   Bot,
+  MessagesSquare,
   Gauge,
   Coins,
   DollarSign,
@@ -43,7 +44,7 @@ import { RailMark } from '../../../components/brand/RailMark'
 import { Button } from '../../../components/ui/button'
 import { DIALOG_PANEL_CLASS, DIALOG_SCRIM_CLASS, DialogCloseButton, DialogLayerProvider } from '../../../components/ui/dialog'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
-import { modalOverlayStyle } from '../../../lib/modal-safe-area'
+import { modalScrimStyle } from '../../../lib/modal-safe-area'
 import { LanguagePickerGrid } from '../../settings/components/pickers/LanguagePickerGrid'
 import { ThemePickerGrid } from '../../settings/components/pickers/ThemePickerGrid'
 import { COMPANION_WEB_URL } from '../../integrations/lib/companion'
@@ -74,8 +75,8 @@ const ACCENTS = {
     text: 'text-accent-primary',
     bar: 'bg-accent-primary',
     btn: 'bg-primary hover:bg-primary/90 text-primary-foreground',
-    softBorder: 'border-accent-primary/30',
-    softBg: 'bg-accent-primary/5',
+    softBorder: 'border-border',
+    softBg: 'bg-muted/40',
     chipBg: 'bg-accent-primary/10 text-accent-primary',
   },
 } satisfies Record<string, Accent>
@@ -103,7 +104,7 @@ function Feature({
 }) {
   return (
     <div className="flex gap-3 items-start">
-      <div className={cn('mt-0.5 shrink-0 grid place-items-center w-7 h-7 rounded-md border border-border/40', accent.softBg, accent.text)}>
+      <div className={cn('mt-0.5 shrink-0 grid place-items-center w-7 h-7 rounded-md border border-border', accent.softBg, accent.text)}>
         {icon}
       </div>
       <div className="min-w-0">
@@ -123,12 +124,12 @@ function Callout({ accent, label, children }: { accent: Accent; label?: string; 
   )
 }
 
-function IntentStrip({ steps }: { steps: { label: string; cls: string }[] }) {
+function IntentStrip({ steps }: { steps: { label: string }[] }) {
   return (
     <div className="flex items-center gap-2 flex-wrap text-body font-medium">
       {steps.map((s, i) => (
         <span key={s.label} className="flex items-center gap-2">
-          <span className={s.cls}>{s.label}</span>
+          <span className="text-foreground">{s.label}</span>
           {i < steps.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />}
         </span>
       ))}
@@ -209,7 +210,7 @@ function CompanionDownloadCard({
           rel="noopener noreferrer"
           data-testid={testId}
           aria-label={label}
-          className="inline-flex items-center gap-1 text-xs text-accent-info hover:underline break-all"
+          className="inline-flex items-center gap-1 text-xs text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground break-all"
         >
           {url.replace('https://', '')}
           <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -291,10 +292,10 @@ function buildSteps(t: TFunction): StepConfig[] {
           <Callout accent={ACCENTS.primary} label={t('onboarding.welcome.coreLoopLabel')}>
             <IntentStrip
               steps={[
-                { label: t('onboarding.flow.describe'), cls: 'text-accent-info' },
-                { label: t('onboarding.flow.specs'), cls: 'text-accent-success' },
-                { label: t('onboarding.flow.rails'), cls: 'text-accent-warning' },
-                { label: t('onboarding.flow.review'), cls: 'text-accent-secondary' },
+                { label: t('onboarding.flow.describe') },
+                { label: t('onboarding.flow.specs') },
+                { label: t('onboarding.flow.rails') },
+                { label: t('onboarding.flow.review') },
               ]}
             />
             <p className="mt-2 text-xs text-muted-foreground">
@@ -302,7 +303,7 @@ function buildSteps(t: TFunction): StepConfig[] {
             </p>
           </Callout>
           <div className="grid sm:grid-cols-2 gap-x-5 gap-y-4">
-            <Feature icon={<Bot className="w-4 h-4" />} label={t('onboarding.welcome.missionLabel')} accent={ACCENTS.primary}>
+            <Feature icon={<MessagesSquare className="w-4 h-4" />} label={t('onboarding.welcome.missionLabel')} accent={ACCENTS.primary}>
               <Trans t={t} i18nKey="onboarding.welcome.missionBody" components={b} />
             </Feature>
             <Feature icon={<LayoutGrid className="w-4 h-4" />} label={t('onboarding.welcome.boardLabel')} accent={ACCENTS.primary}>
@@ -325,7 +326,7 @@ function buildSteps(t: TFunction): StepConfig[] {
       ? [
           {
             navLabel: t('onboarding.mission.nav'),
-            icon: <Bot className="w-6 h-6" />,
+            icon: <MessagesSquare className="w-6 h-6" />,
             title: t('onboarding.mission.title'),
             subtitle: t('onboarding.mission.subtitle'),
             content: (
@@ -372,10 +373,10 @@ function buildSteps(t: TFunction): StepConfig[] {
                 <Callout accent={ACCENTS.primary} label={t('onboarding.builder.flowLabel')}>
                   <IntentStrip
                     steps={[
-                      { label: t('onboarding.flow.blueprint'), cls: 'text-accent-info' },
-                      { label: t('onboarding.flow.approve'), cls: 'text-accent-success' },
-                      { label: t('onboarding.flow.m1Specs'), cls: 'text-accent-warning' },
-                      { label: t('onboarding.flow.milestones'), cls: 'text-accent-secondary' },
+                      { label: t('onboarding.flow.blueprint') },
+                      { label: t('onboarding.flow.approve') },
+                      { label: t('onboarding.flow.m1Specs') },
+                      { label: t('onboarding.flow.milestones') },
                     ]}
                   />
                   <p className="mt-2 text-xs text-muted-foreground">{t('onboarding.builder.flowCaption')}</p>
@@ -449,15 +450,15 @@ function buildSteps(t: TFunction): StepConfig[] {
       content: (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground leading-relaxed">
-            <Trans t={t} i18nKey="onboarding.rails.intro" components={{ ...b, play: <span className="text-accent-warning font-medium" /> }} />
+            <Trans t={t} i18nKey="onboarding.rails.intro" components={{ ...b, play: <span className="font-medium text-foreground" /> }} />
           </p>
           <Callout accent={ACCENTS.primary} label={t('onboarding.rails.jobLabel')}>
             <IntentStrip
               steps={[
-                { label: t('onboarding.flow.architect'), cls: 'text-accent-info' },
-                { label: t('onboarding.flow.developer'), cls: 'text-accent-success' },
-                { label: t('onboarding.flow.reviewer'), cls: 'text-accent-warning' },
-                { label: t('onboarding.flow.yourReview'), cls: 'text-accent-secondary' },
+                { label: t('onboarding.flow.architect') },
+                { label: t('onboarding.flow.developer') },
+                { label: t('onboarding.flow.reviewer') },
+                { label: t('onboarding.flow.yourReview') },
               ]}
             />
             <p className="mt-2 text-xs text-muted-foreground">{t('onboarding.rails.flowCaption')}</p>
@@ -661,7 +662,7 @@ export function OnboardingWizard({ open, onClose, onFinish }: OnboardingWizardPr
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(isOpen) => { if (!isOpen) handleClose() }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay style={modalOverlayStyle()} className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.base)} />
+        <DialogPrimitive.Overlay style={modalScrimStyle()} className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.base)} />
         <DialogPrimitive.Content
           ref={contentRef}
           // Fixed height (not just max-h) so EVERY step is exactly the same size —

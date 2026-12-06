@@ -33,6 +33,8 @@ export interface MissionSplitViews {
   maximizedId: string | null
   /** Panes actually visible (not hidden by a maximized pane or by the stacked narrow layout). */
   visiblePaneIds: readonly string[]
+  /** The layout shows its panes as tabs (narrow, several panes, none maximized): each pane's controls ride its tab. */
+  tabbed: boolean
   open(id: string, options?: MissionSplitOpenOptions): void
   openBeside(id: string, side: SplitSide, beside?: string): void
   close(id: string): void
@@ -57,7 +59,7 @@ export interface MissionSplitViews {
 const noop = () => {}
 const DEFAULT_TREE = leaf(PRIMARY_PANE)
 const Context = createContext<MissionSplitViews>({ primaryId: null, conversationIds: [], primaryVisible: true, focusedId: null, composerFocusId: null,
-  tree: DEFAULT_TREE, maximizedId: null, visiblePaneIds: [PRIMARY_PANE],
+  tree: DEFAULT_TREE, maximizedId: null, visiblePaneIds: [PRIMARY_PANE], tabbed: false,
   open: noop, openBeside: noop, close: noop, closePrimary: noop, showPrimary: noop, closePane: noop, focus: noop, focusExisting: () => false,
   focusPane: noop, move: noop, swap: noop, setRatio: noop, equalize: noop, toggleMaximize: noop, reportLayout: noop, layoutSize: () => ({ width: 0, height: 0 }) })
 
@@ -267,12 +269,13 @@ export function MissionSplitViewsProvider({ primaryId, missions, persist = false
   }, [state.tree, state.maximizedId, state.focusedId, stacked])
 
   const primaryVisible = hasPane(state.tree, PRIMARY_PANE)
+  const tabbed = stacked && !state.maximizedId && splitLeaves(state.tree).length > 1
   const value = useMemo<MissionSplitViews>(() => ({
     primaryId, conversationIds: state.order, primaryVisible, focusedId: state.focusedId, composerFocusId: state.composerFocusId,
-    tree: state.tree, maximizedId: state.maximizedId, visiblePaneIds,
+    tree: state.tree, maximizedId: state.maximizedId, visiblePaneIds, tabbed,
     open, openBeside, close, closePrimary, showPrimary, closePane, focus, focusExisting, focusPane,
     move, swap, setRatio, equalize, toggleMaximize, reportLayout, layoutSize,
-  }), [primaryId, state, primaryVisible, visiblePaneIds, open, openBeside, close, closePrimary, showPrimary, closePane, focus, focusExisting, focusPane,
+  }), [primaryId, state, primaryVisible, visiblePaneIds, tabbed, open, openBeside, close, closePrimary, showPrimary, closePane, focus, focusExisting, focusPane,
     move, swap, setRatio, equalize, toggleMaximize, reportLayout, layoutSize])
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

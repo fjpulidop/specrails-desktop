@@ -44,8 +44,8 @@ export function DesktopUpdateChip() {
   return <>
     <button ref={trigger} type="button" data-testid="desktop-update-chip" aria-label={t('update.chip.label', { version: update.version })}
       aria-expanded={open} aria-controls={panelId} onClick={toggle}
-      className="flex h-6 items-center gap-1.5 rounded px-2 text-label text-accent-primary hover:bg-muted focus-visible:outline focus-visible:outline-ring">
-      <DownloadCloud className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      className="flex h-6 items-center gap-1.5 rounded px-2 text-label text-accent-primary hover:bg-muted/50 focus-visible:outline focus-visible:outline-ring">
+      <DownloadCloud className="h-4 w-4 shrink-0" aria-hidden />
       <span>{t('update.chip.text')}</span>
     </button>
     {createPortal(

@@ -110,9 +110,7 @@ const mockSetArchiveScope = vi.fn((scope: ArchiveScope) => { agentChatState.arch
 const defaultProps = {
   onAddProject: vi.fn(),
   onOpenLoops: vi.fn(),
-  onOpenAnalytics: vi.fn(),
-  onOpenDocs: vi.fn(),
-  onOpenSettings: vi.fn(),
+  onOpenPlugins: vi.fn(),
 }
 
 function renderExpanded() {
@@ -163,7 +161,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
   })
 
   it('[spec:mission-archive/mission-archive-row-actions] first click arms confirm, second click deletes the conversation', () => {
-    agentChatState.archiveScope = 'all'
+    agentChatState.archiveScope = 'archived'
     agentChatState.archivedIds.add('c-1')
     renderExpanded()
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
@@ -177,7 +175,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
   it('confirm state expires after 5 seconds without a second click', () => {
     vi.useFakeTimers()
     try {
-      agentChatState.archiveScope = 'all'
+      agentChatState.archiveScope = 'archived'
       agentChatState.archivedIds.add('c-1')
       renderExpanded()
       fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
@@ -194,7 +192,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
   })
 
   it('delete click does not select the conversation (stopPropagation)', () => {
-    agentChatState.archiveScope = 'all'
+    agentChatState.archiveScope = 'archived'
     agentChatState.archivedIds.add('c-1')
     renderExpanded()
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
@@ -246,13 +244,13 @@ describe('ArcSidebar agent-mode conversation rows', () => {
   })
 
   it('untitled Home conversation gets a delete button labelled with the fallback title', () => {
-    agentChatState.archiveScope = 'all'
+    agentChatState.archiveScope = 'archived'
     agentChatState.archivedIds.add('c-2')
     renderExpanded()
     // Home group renders null-pinned conversations behind its own toggle.
     fireEvent.click(screen.getByRole('button', { name: 'Unassigned missions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Untitled"' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Untitled"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete "Untitled mission"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Untitled mission"' }))
     expect(mockDeleteConversation).toHaveBeenCalledWith('c-2')
   })
 
@@ -285,7 +283,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     it('[spec:mission-project-follow/selection-leaves-the-project-unchanged-when-there-is-nothing-to-switch-to] does not switch for a Home mission and still opens it', () => {
       renderExpanded()
       fireEvent.click(screen.getByRole('button', { name: 'Unassigned missions' }))
-      fireEvent.click(screen.getByText('Untitled'))
+      fireEvent.click(screen.getByText('Untitled mission'))
       expect(mockSetActiveProjectId).not.toHaveBeenCalled()
       expect(mockSelectConversation).toHaveBeenCalledWith('c-2')
     })
@@ -444,7 +442,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
 
   it('reports a failed delete with a toast', async () => {
     mockDeleteConversation.mockImplementationOnce(() => Promise.reject(new Error('offline')))
-    agentChatState.archiveScope = 'all'
+    agentChatState.archiveScope = 'archived'
     agentChatState.archivedIds.add('c-1')
     renderExpanded()
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Fix the build"' }))
@@ -480,46 +478,71 @@ describe('ArcSidebar agent-mode conversation rows', () => {
   })
 })
 
-describe('ArcSidebar active-missions filter', () => {
+const FILTER_LABEL = { all: 'All', active: 'Active', archived: 'Archived' } as const
+const filterButton = () => screen.getByTestId('mission-filter')
+/** Open the sidebar's one mission filter and pick a choice. */
+function pickFilter(filter: keyof typeof FILTER_LABEL) {
+  fireEvent.click(filterButton())
+  fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(`^${FILTER_LABEL[filter]}`) }))
+}
+
+describe('ArcSidebar mission filter', () => {
   const ACTIVE_ONLY_KEY = 'specrails-desktop:agentActiveOnly'
-  const filterButton = () => screen.getByRole('button', { name: 'Show only active missions' })
 
-  it('[spec:mission-sidebar-active-filter/active-missions-toggle] offers an unpressed filter toggle in the expanded sidebar', () => {
+  it('[spec:mission-sidebar-active-filter/one-mission-filter-in-the-sidebar] offers one filter beside Projects with All, Active and Archived, All checked', () => {
     renderExpanded()
-    expect(filterButton()).toHaveAttribute('aria-pressed', 'false')
-    expect(filterButton()).toHaveAttribute('title', 'Show only active missions')
+    const button = filterButton()
+    expect(button.tagName).toBe('BUTTON')
+    expect(button).toHaveAttribute('aria-label', 'Filter missions')
+    expect(button.parentElement).toHaveTextContent('Projects')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    fireEvent.click(button)
+    const items = screen.getAllByRole('menuitemradio')
+    expect(items.map((item) => item.firstChild?.nextSibling?.firstChild?.textContent)).toEqual(['All', 'Active', 'Archived'])
+    expect(items.map((item) => item.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
   })
 
-  it('[spec:mission-sidebar-active-filter/active-missions-toggle] does not render the toggle on the collapsed rail', () => {
-    renderCollapsed()
-    expect(screen.queryByRole('button', { name: 'Show only active missions' })).not.toBeInTheDocument()
-  })
-
-  it('[spec:mission-sidebar-active-filter/toggle-state-is-exposed] reports the pressed state', () => {
+  it('[spec:mission-sidebar-active-filter/one-mission-filter-in-the-sidebar] is not rendered on the collapsed rail or in Board mode', () => {
+    const view = renderCollapsed()
+    expect(screen.queryByTestId('mission-filter')).not.toBeInTheDocument()
+    view.unmount()
+    localStorage.clear()
+    sidebarUiMode = 'kanban'
     renderExpanded()
-    fireEvent.click(filterButton())
-    expect(filterButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByTestId('mission-filter')).not.toBeInTheDocument()
   })
 
-  it('[spec:mission-sidebar-active-filter/filter-limits-missions-to-live-ones] shows only live missions across Home and project groups when on', () => {
+  it('[spec:mission-sidebar-active-filter/filter-state-is-visible] lights the icon (with a dot) and names the choice while filtered', () => {
+    renderExpanded()
+    expect(filterButton()).not.toHaveAttribute('data-filtered')
+    expect(screen.queryByTestId('mission-filter-dot')).not.toBeInTheDocument()
+    pickFilter('active')
+    expect(filterButton()).toHaveAttribute('data-filtered', 'true')
+    expect(filterButton()).toHaveAttribute('aria-label', 'Filter missions (showing: Active)')
+    expect(screen.getByTestId('mission-filter-dot')).toBeInTheDocument()
+    pickFilter('all')
+    expect(filterButton()).not.toHaveAttribute('data-filtered')
+  })
+
+  it('[spec:mission-sidebar-active-filter/active-limits-missions-to-live-ones] shows only live missions across Home and project groups', () => {
     agentChatState.streamingIds = new Set(['c-1'])
     renderExpanded()
-    fireEvent.click(filterButton())
+    pickFilter('active')
     expect(screen.getAllByText('Fix the build').length).toBeGreaterThan(0)
     expect(screen.queryByText('Unassigned missions')).not.toBeInTheDocument()
   })
 
-  it('[spec:mission-sidebar-active-filter/filter-limits-missions-to-live-ones] keeps a live favorite and drops a non-live one', () => {
+  it('[spec:mission-sidebar-active-filter/active-limits-missions-to-live-ones] keeps a live favorite and drops a non-live one', () => {
     agentChatState.favoriteIds = new Set(['c-1', 'c-2'])
     agentChatState.streamingIds = new Set(['c-1'])
     window.localStorage.setItem(ACTIVE_ONLY_KEY, 'true')
     renderExpanded()
     fireEvent.click(screen.getByRole('button', { name: 'Favorite missions' }))
     expect(screen.getAllByText('Fix the build').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Untitled')).not.toBeInTheDocument()
+    expect(screen.queryByText('Untitled mission')).not.toBeInTheDocument()
   })
 
-  it('[spec:mission-sidebar-active-filter/filter-limits-missions-to-live-ones] hides the favorites group when no favorite is live', () => {
+  it('[spec:mission-sidebar-active-filter/active-limits-missions-to-live-ones] hides the favorites group when no favorite is live', () => {
     agentChatState.favoriteIds = new Set(['c-1'])
     agentChatState.streamingIds = new Set(['c-2'])
     window.localStorage.setItem(ACTIVE_ONLY_KEY, 'true')
@@ -527,12 +550,11 @@ describe('ArcSidebar active-missions filter', () => {
     expect(screen.queryByText('Favorite missions')).not.toBeInTheDocument()
   })
 
-  it('[spec:mission-sidebar-active-filter/filter-limits-missions-to-live-ones] lists every mission again when turned off', () => {
+  it('[spec:mission-sidebar-active-filter/active-limits-missions-to-live-ones] lists every mission again with All', () => {
     agentChatState.streamingIds = new Set(['c-1'])
     renderExpanded()
-    fireEvent.click(filterButton())
-    fireEvent.click(filterButton())
-    expect(filterButton()).toHaveAttribute('aria-pressed', 'false')
+    pickFilter('active')
+    pickFilter('all')
     expect(screen.getByText('Unassigned missions')).toBeInTheDocument()
     expect(screen.getAllByText('Fix the build').length).toBeGreaterThan(0)
   })
@@ -542,13 +564,13 @@ describe('ArcSidebar active-missions filter', () => {
     window.localStorage.setItem(ACTIVE_ONLY_KEY, 'true')
     renderExpanded()
     expect(screen.getByText('Fix the build')).toBeInTheDocument()
-    expect(screen.queryByText('No active missions')).not.toBeInTheDocument()
+    expect(screen.queryByText('No mission is working right now')).not.toBeInTheDocument()
   })
 
-  it('[spec:mission-sidebar-active-filter/empty-groups-and-empty-state] shows the empty state when nothing is live', () => {
+  it('[spec:mission-sidebar-active-filter/empty-groups-and-empty-state] shows the empty state when nothing is working', () => {
     window.localStorage.setItem(ACTIVE_ONLY_KEY, 'true')
     renderExpanded()
-    expect(screen.getByText('No active missions')).toBeInTheDocument()
+    expect(screen.getByText('No mission is working right now')).toBeInTheDocument()
   })
 
   it('[spec:mission-sidebar-active-filter/live-updates-without-reload] drops a mission that stops being live without a reload', () => {
@@ -565,36 +587,26 @@ describe('ArcSidebar active-missions filter', () => {
     window.localStorage.setItem(ACTIVE_ONLY_KEY, 'true')
     const { rerender } = render(<ArcSidebar {...defaultProps} />)
     expect(screen.queryByText('Fix the build')).not.toBeInTheDocument()
-    expect(screen.getByText('No active missions')).toBeInTheDocument()
+    expect(screen.getByText('No mission is working right now')).toBeInTheDocument()
     agentChatState.streamingIds = new Set(['c-1'])
     rerender(<ArcSidebar {...defaultProps} />)
     expect(screen.getAllByText('Fix the build').length).toBeGreaterThan(0)
-    expect(screen.queryByText('No active missions')).not.toBeInTheDocument()
+    expect(screen.queryByText('No mission is working right now')).not.toBeInTheDocument()
   })
 
-  it('[spec:mission-sidebar-active-filter/toggle-state-is-exposed] is a focusable native button whose click toggles the state', () => {
-    renderExpanded()
-    const button = filterButton()
-    expect(button.tagName).toBe('BUTTON')
-    button.focus()
-    expect(document.activeElement).toBe(button)
-    fireEvent.click(button)
-    expect(button).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('[spec:mission-sidebar-active-filter/filter-state-persists] persists the state and restores it after an unmount and remount', () => {
+  it('[spec:mission-sidebar-active-filter/filter-state-persists] persists the choice and restores it after an unmount and remount', () => {
     const first = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(filterButton())
+    pickFilter('active')
     expect(window.localStorage.getItem(ACTIVE_ONLY_KEY)).toBe('true')
     first.unmount()
     render(<ArcSidebar {...defaultProps} />)
-    expect(filterButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(filterButton()).toHaveAttribute('aria-label', 'Filter missions (showing: Active)')
   })
 
-  it('[spec:mission-sidebar-active-filter/filter-state-persists] falls back to off for a corrupt stored value', () => {
+  it('[spec:mission-sidebar-active-filter/filter-state-persists] falls back to All for a corrupt stored value', () => {
     window.localStorage.setItem(ACTIVE_ONLY_KEY, '{oops')
     renderExpanded()
-    expect(filterButton()).toHaveAttribute('aria-pressed', 'false')
+    expect(filterButton()).not.toHaveAttribute('data-filtered')
   })
 
   it('[spec:mission-sidebar-active-filter/live-updates-without-reload] keeps filtering on the collapsed rail (a waiting, non-live mission no longer rolls up)', () => {
@@ -605,7 +617,7 @@ describe('ArcSidebar active-missions filter', () => {
     expect(screen.queryByTestId('project-attention-badge')).not.toBeInTheDocument()
   })
 
-  it('[spec:mission-sidebar-active-filter/live-updates-without-reload] the collapsed rail shows the waiting mission when the filter is off', () => {
+  it('[spec:mission-sidebar-active-filter/live-updates-without-reload] the collapsed rail shows the waiting mission with All', () => {
     agentChatState.attentionIds = new Set(['c-1'])
     agentChatState.attentionKinds = new Map([['c-1', 'failed']])
     renderCollapsed()
@@ -613,54 +625,41 @@ describe('ArcSidebar active-missions filter', () => {
   })
 })
 
-const SCOPE_LABEL = { active: 'Active', archived: 'Archived', all: 'All' } as const
-/** The app's own select (Radix): open it, then pick the option. */
-function pickScope(scope: keyof typeof SCOPE_LABEL) {
-  fireEvent.pointerDown(screen.getByRole('combobox', { name: 'Mission archive scope' }), { button: 0, ctrlKey: false, pointerType: 'mouse' })
-  fireEvent.click(screen.getByRole('option', { name: SCOPE_LABEL[scope] }))
-}
-const scopeTrigger = () => screen.getByRole('combobox', { name: 'Mission archive scope' })
-
-describe('sidebar archive scopes', () => {
-  it('[spec:mission-archive/sidebar-archive-selector] offers accessible Active, Archived and All beside Projects in expanded Mission mode', () => {
-    renderExpanded()
-    const selector = scopeTrigger()
-    expect(selector).toHaveTextContent('Active')
-    // The app's popover, never the OS menu of a native <select>.
-    expect(selector.tagName).toBe('BUTTON')
-    fireEvent.pointerDown(selector, { button: 0, ctrlKey: false, pointerType: 'mouse' })
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Active', 'Archived', 'All'])
-    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
-    expect(selector.parentElement?.parentElement).toHaveTextContent('Projects')
-  })
-
-  it('scopes project, Home and favorite groups before the open-row exception', () => {
+describe('sidebar archived missions', () => {
+  it('[spec:mission-archive/archived-missions-in-the-sidebar-filter] Archived lists only archived missions; All and Active list none', () => {
     agentChatState.archivedIds = new Set(['c-1', 'c-2'])
     agentChatState.active = conv('c-1', 'Fix the build', 'proj-1')
     agentChatState.favoriteIds = new Set(['c-1'])
     localStorage.setItem('specrails-desktop:agentTreeExpanded', JSON.stringify(['__favorites__', '__home__', 'proj-2']))
     const view = renderExpanded()
     expect(screen.queryByText('Fix the build')).not.toBeInTheDocument()
-    expect(screen.queryByText('Untitled')).not.toBeInTheDocument()
+    expect(screen.queryByText('Untitled mission')).not.toBeInTheDocument()
     expect(screen.getByText('Beta mission')).toBeInTheDocument()
-    pickScope('archived')
+    pickFilter('archived')
     view.rerender(<ArcSidebar {...defaultProps} />)
     expect(mockSetArchiveScope).toHaveBeenCalledWith('archived')
+    expect(filterButton()).toHaveAttribute('aria-label', 'Filter missions (showing: Archived)')
     expect(screen.getByText('Fix the build')).toBeInTheDocument()
-    expect(screen.getByText('Untitled')).toBeInTheDocument()
+    expect(screen.getByText('Untitled mission')).toBeInTheDocument()
     expect(screen.queryByText('Beta mission')).not.toBeInTheDocument()
-    pickScope('all')
+    pickFilter('all')
     view.rerender(<ArcSidebar {...defaultProps} />)
     expect(screen.getByText('Beta mission')).toBeInTheDocument()
-    // The two archived rows' badges (the closed scope menu renders no option text).
-    expect(screen.getAllByText('Archived')).toHaveLength(2)
+    expect(screen.queryByText('Untitled mission')).not.toBeInTheDocument()
   })
 
-  it.each(['active', 'archived', 'all'] as const)('shows the empty %s state', (scope) => {
-    agentChatState.archiveScope = scope
+  it('reads the retired "archived and current together" scope as All', () => {
+    agentChatState.archiveScope = 'all'
+    renderExpanded()
+    expect(mockSetArchiveScope).toHaveBeenCalledWith('active')
+  })
+
+  it.each([['all', 'No missions yet'], ['active', 'No mission is working right now'], ['archived', 'No archived missions']] as const)('shows the empty %s state', (filter, text) => {
+    agentChatState.archiveScope = filter === 'archived' ? 'archived' : 'active'
+    if (filter === 'active') localStorage.setItem('specrails-desktop:agentActiveOnly', 'true')
     agentChatState.empty = true
     renderExpanded()
-    expect(screen.getByText(scope === 'active' ? 'No active missions' : scope === 'archived' ? 'No archived missions' : 'No missions')).toBeInTheDocument()
+    expect(screen.getByText(text)).toBeInTheDocument()
   })
 
   it('shows loading instead of a false empty state', () => {
@@ -668,35 +667,21 @@ describe('sidebar archive scopes', () => {
     agentChatState.empty = true
     agentChatState.loading = true
     renderExpanded()
-    expect(screen.getByRole('status')).toHaveTextContent('Loading missions…')
+    expect(screen.getAllByRole('status').some((status) => status.textContent === 'Loading missions…')).toBe(true)
     expect(screen.queryByText('No archived missions')).not.toBeInTheDocument()
   })
 
-  it.each(['scope-first', 'live-first'])('combines archive scope and live-only independently (%s)', (order) => {
-    agentChatState.archivedIds = new Set(['c-1', 'c-2'])
+  it.each(['archived-first', 'active-first'])('Active and Archived replace each other (%s)', (order) => {
+    agentChatState.archivedIds = new Set(['c-1'])
     agentChatState.streamingIds = new Set(['c-1'])
-    localStorage.setItem('specrails-desktop:agentTreeExpanded', JSON.stringify(['__home__']))
     const view = renderExpanded()
-    const scope = () => { pickScope('archived'); view.rerender(<ArcSidebar {...defaultProps} />) }
-    const live = () => fireEvent.click(screen.getByRole('button', { name: 'Show only active missions' }))
-    if (order === 'scope-first') { scope(); live() } else { live(); scope() }
-    expect(scopeTrigger()).toHaveTextContent('Archived')
-    expect(screen.getByRole('button', { name: 'Show only active missions' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getAllByText('Fix the build')).toHaveLength(2)
-    expect(screen.queryByText('Untitled')).not.toBeInTheDocument()
-    live()
-    expect(scopeTrigger()).toHaveTextContent('Archived')
-    expect(screen.getByText('Untitled')).toBeInTheDocument()
-  })
-
-  it('hides scope selection in collapsed and Board modes', () => {
-    const view = renderCollapsed()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-    view.unmount()
-    localStorage.clear()
-    sidebarUiMode = 'kanban'
-    renderExpanded()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    const archived = () => { pickFilter('archived'); view.rerender(<ArcSidebar {...defaultProps} />) }
+    const active = () => { pickFilter('active'); view.rerender(<ArcSidebar {...defaultProps} />) }
+    if (order === 'archived-first') { archived(); active() } else { active(); archived() }
+    const last = order === 'archived-first' ? 'Active' : 'Archived'
+    expect(filterButton()).toHaveAttribute('aria-label', `Filter missions (showing: ${last})`)
+    expect(localStorage.getItem('specrails-desktop:agentActiveOnly')).toBe(order === 'archived-first' ? 'true' : 'false')
+    expect(mockSetArchiveScope).toHaveBeenLastCalledWith(order === 'archived-first' ? 'active' : 'archived')
   })
 })
 
@@ -713,16 +698,16 @@ vi.mock('../../features/missions/lib/agent-api', async (original) => ({
 }))
 import { AgentChatProvider } from '../../features/missions/context/AgentChatContext'
 
-it('restores sidebar scope across real-provider remounts', async () => {
+it('restores the Archived choice across real-provider remounts', async () => {
   useRealChat = true
   const first = render(<AgentChatProvider><ArcSidebar {...defaultProps} /></AgentChatProvider>)
-  expect(scopeTrigger()).toHaveTextContent('Active')
-  pickScope('archived')
+  expect(filterButton()).not.toHaveAttribute('data-filtered')
+  pickFilter('archived')
   await waitFor(() => expect(screen.getByText('No archived missions')).toBeInTheDocument())
   expect(localStorage.getItem('specrails-desktop:missionArchiveScope')).toBe('archived')
   first.unmount()
   render(<AgentChatProvider><ArcSidebar {...defaultProps} /></AgentChatProvider>)
-  expect(scopeTrigger()).toHaveTextContent('Archived')
+  expect(filterButton()).toHaveAttribute('aria-label', 'Filter missions (showing: Archived)')
   await waitFor(() => expect(screen.getByText('No archived missions')).toBeInTheDocument())
 })
 
@@ -737,7 +722,7 @@ describe('sidebar archive actions', () => {
     localStorage.setItem('specrails-desktop:agentTreeExpanded', JSON.stringify(['__favorites__', '__home__']))
     renderExpanded()
     const id = group === 'home' ? 'c-2' : 'c-1'
-    const label = group === 'home' ? 'Untitled' : 'Fix the build'
+    const label = group === 'home' ? 'Untitled mission' : 'Fix the build'
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: `Archive "${label}"` })) })
     expect(mockArchiveConversation).toHaveBeenCalledWith(id)
     expect(mockSelectConversation).not.toHaveBeenCalled()
@@ -754,7 +739,7 @@ describe('sidebar archive actions', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore "Fix the build"' })) })
     expect(mockUnarchiveConversation).toHaveBeenCalledWith('c-1')
     expect(screen.queryByText('Fix the build')).not.toBeInTheDocument()
-    pickScope('active')
+    pickFilter('all')
     view.rerender(<ArcSidebar {...defaultProps} />)
     expect(screen.getByText('Fix the build')).toBeInTheDocument()
     expect(agentChatState.favoriteIds.has('c-1')).toBe(true)

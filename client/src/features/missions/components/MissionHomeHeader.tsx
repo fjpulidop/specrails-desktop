@@ -15,9 +15,13 @@ import { API_ORIGIN } from '../../../lib/origin'
  * the caption's height is reserved so it never shifts the layout. A failed
  * fetch counts as no data.
  */
-export function MissionHomeHeader() {
+export function MissionHomeHeader({ projectId: missionProjectId }: {
+  /** A mission's own project (`null`: unassigned); omitted on the new-mission screen, which follows the active project. */
+  projectId?: string | null
+} = {}) {
   const { t } = useTranslation('agent')
-  const { activeProjectId, projects } = useDesktop()
+  const { activeProjectId: active, projects } = useDesktop()
+  const activeProjectId = missionProjectId === undefined ? active : missionProjectId
   const projectName = (projects ?? []).find((p) => p.id === activeProjectId)?.name ?? ''
 
   const { data: todo } = useProjectCache<number | null>({

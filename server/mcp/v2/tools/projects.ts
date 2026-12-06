@@ -204,8 +204,8 @@ export const projectsTool = defineTool({
         const query = (str(args.project) ?? str(optionsOf(args).query) ?? '').toLowerCase()
         const matching = query ? rows.filter((row) => [row.slug, row.name, row.path, row.id].some((value) => value.toLowerCase().includes(query))) : rows
         const defaultId = ctx.sessionState.activeProjectId
-        // Default first, then most recently seen.
-        const ordered = [...matching].sort((a, b) => Number(b.id === defaultId) - Number(a.id === defaultId) || (a.last_seen_at < b.last_seen_at ? 1 : a.last_seen_at > b.last_seen_at ? -1 : a.slug.localeCompare(b.slug)))
+        // Default first, then the person's own order (the app's sidebar).
+        const ordered = [...matching].sort((a, b) => Number(b.id === defaultId) - Number(a.id === defaultId))
         const page = pageOf(ordered, { cursor: args.cursor, limit: args.limit, key: `p:${query}`, defaultLimit: 25 })
         let loaded = new Set<string>()
         try { loaded = new Set((ctx.registry.listContexts?.() ?? []).map((context) => context.project.id)) } catch { /* unknown: every row reads as loaded:false */ }
@@ -261,6 +261,31 @@ export const projectsTool = defineTool({
         const row = ctx.v2.project({ project: args.project ?? args.projectId })
         ctx.sessionState.activeProjectId = row.id
         return result({ ...projectView(ctx, row), default: true, ...(lang ? { lang } : {}) }, { summary: ctx.v2.t('projects.summary.selected', { name: row.name }), refs: { project: projectRef(row) } })
+      },
+    },
+    reorder: {
+      tier: 'write',
+      doc: "Sidebar order. options.order: projects first to last (the rest follow); or project + options.position (1 = first).",
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const current = ctx.v2.projects()
+        let ids: string[]
+        if (Array.isArray(options.order)) {
+          ids = options.order.map((entry) => ctx.v2.project({ project: entry }).id)
+        } else {
+          const row = projectOf(ctx, args)
+          const position = Number(options.position)
+          if (!Number.isInteger(position) || position < 1) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.reorder_input'))
+          ids = current.map((project) => project.id).filter((id) => id !== row.id)
+          ids.splice(Math.min(position, ids.length + 1) - 1, 0, row.id)
+        }
+        if (!ids.length) throw new V2ToolError('invalid_input', ctx.v2.t('projects.error.reorder_input'))
+        const response = record(await apiCall(ctx, 'PUT', '/projects/order', { ids }))
+        const rows = (Array.isArray(response.projects) ? response.projects : []) as ProjectRow[]
+        const items = rows.map((row, index) => ({ ref: projectRef(row), name: row.name, position: index + 1 }))
+        return result({ items }, {
+          summary: ctx.v2.t('projects.summary.reordered', { order: rows.map((row) => row.name).join(', ') }),
+        })
       },
     },
     add: {

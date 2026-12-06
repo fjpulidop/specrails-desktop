@@ -52,5 +52,7 @@
   "error.github_unavailable": "La CLI GitHub n'est pas installée ou pas connectée sur cet ordinateur (gh auth login).",
   "summary.repository_created": "Nouveau dépôt créé dans {{path}}.",
   "summary.repository_created_added": "Nouveau dépôt créé dans {{path}} et ajouté comme project:{{slug}}.",
-  "error.no_new_destination": "create_repository a besoin de path, options.destination ou d'un name (il va alors dans le dossier de clonage)."
+  "error.no_new_destination": "create_repository a besoin de path, options.destination ou d'un name (il va alors dans le dossier de clonage).",
+  "summary.reordered": "Projets dans l'ordre : {{order}}.",
+  "error.reorder_input": "Indiquez options.order (projets du premier au dernier), ou project avec options.position (1 = le premier)."
 }

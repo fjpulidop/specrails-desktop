@@ -6,15 +6,17 @@ Every setting you can change, grouped by where you'll find it.
 
 Open **Settings** (gear icon at the bottom of the left sidebar) → **Appearance**.
 
-Five built-in themes:
+Built-in themes:
 
 | Theme | Vibe |
 |-------|------|
-| **Specrails** *(default)* | Brand theme — deep navy-indigo with saturated cyan accents |
+| **Graphite** *(default)* | Neutral graphite — white type and icons, colour only for state and the brand mark. On macOS the left sidebar is faintly translucent |
+| **Specrails** | Brand theme — deep navy-indigo with saturated cyan accents |
 | **Dracula** | The original — dark purple-tinted with vivid neon accents |
 | **Aurora Light** | Daylight drafting table — ink on warm paper, depth from soft shadows |
 | **Obsidian Dark** | Premium dark — near-black blue-tinted with electric accents |
-| **Matrix** | Phosphor terminal — soft mint on green-tinted near-black |
+| **Code Rain** | Phosphor terminal — soft mint on green-tinted near-black |
+| **Galaxy** | Deep space — blue-black with starlight accents |
 
 The selection is app-wide (one theme across all projects) and applies instantly:
 
@@ -27,24 +29,20 @@ There's an inline anti-FOUC script in `client/index.html` so a page refresh neve
 
 The active theme persists to `desktop_settings.ui_theme` on the server and mirrors to `localStorage` so the desktop app and browser stay in sync if you use both.
 
-> Want a sixth theme? It's a small contribution — see `client/src/features/settings/lib/themes.ts` and [internals/architecture.md](internals/architecture.md) for the contract.
+> Want another theme? It's a small contribution — see `client/src/features/settings/lib/themes.ts` and [internals/architecture.md](internals/architecture.md) for the contract.
 
 ## Sidebars
 
-Both sidebars cycle through the same three states with their pin icon:
+Each sidebar is either **shown** or **hidden** — its title-bar button toggles it. A shown sidebar takes its own room and the content sits beside it; it never floats over the content, in any window size. The **left** sidebar (projects and missions) starts shown, the **right** one hidden. Both run to the top of the window; on macOS the window buttons sit on the left sidebar.
 
-- **Pinned-open** — always wide; the content makes room for it. The **left** sidebar starts here.
-- **Pinned-collapsed** — always a narrow strip of icons. On the left strip each project shows a two-letter tile (for example **SD** for *specrails-desktop*), with a badge when one of its missions needs you.
-- **Unpinned** — a narrow strip that opens when you rest the pointer on it (or move keyboard focus into it) and closes shortly after you leave. It opens *over* the content, so nothing underneath jumps. The **right** sidebar starts here.
-
-In a window 1100px wide or narrower, a pinned-open sidebar behaves as unpinned so the content keeps its room; widen the window and it docks again. Drag a sidebar's inner edge to resize it (or focus the edge and use the arrow keys; **Home** resets).
+Drag a sidebar's inner edge to resize it (or focus the edge and use the arrow keys; **Home** resets).
 
 Keyboard shortcuts (the VS Code / Cursor convention):
 
 | Shortcut | Action |
 |----------|--------|
-| `Cmd+B` / `Ctrl+B` | Cycle the **left** sidebar (projects and missions) |
-| `⌥⌘B` / `Ctrl+Alt+B` | Cycle the **right** sidebar (project sections, or **On workspace** in Mission mode) |
+| `Cmd+B` / `Ctrl+B` | Show or hide the **left** sidebar (projects and missions) |
+| `⌥⌘B` / `Ctrl+Alt+B` | Show or hide the **right** sidebar (project sections, or **On workspace** in Mission mode) |
 | `⌘[` `⌘]` / `Ctrl+[` `Ctrl+]` or `Alt+←` `Alt+→` | **Back / Forward** through the places you have visited (also the title-bar **← →** buttons and the mouse back/forward buttons; ignored while typing) |
 
 State is per-machine (local UI preference, not synced).

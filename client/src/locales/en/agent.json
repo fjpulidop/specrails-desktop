@@ -254,7 +254,7 @@
   "search": "Search",
   "home": "Unassigned missions",
   "favoriteMissions": "Favorite missions",
-  "untitled": "Untitled",
+  "untitled": "Untitled mission",
   "workspace": {
     "title": "On workspace",
     "terminal": "Terminal",
@@ -985,7 +985,10 @@
     "noRoom": "Not enough room for this layout",
     "stacks": "Stacks",
     "resize": "Resize {{first}} and {{second}}",
-    "panes": "Open missions"
+    "panes": "Open missions",
+    "openLeft": "Open to the left",
+    "openAbove": "Open above",
+    "tabRenameHint": "Double-click to rename"
   },
   "runtimeSelector": {
     "label": "Model and effort",
@@ -2181,5 +2184,16 @@
     },
     "newProject": "Want a brand-new project? Just ask: I'll create it and add it to Specrails for you.",
     "prompt": "Write your idea below"
+  },
+  "newMission": {
+    "options": "New mission options",
+    "inWindow": "Open in a new window",
+    "hint": "Click for a new mission here. Hold, right-click or use the arrow for more; drag it onto a mission to open beside it.",
+    "dragHint": "Tip: drag the button onto a mission to place the new one.",
+    "failed": "Couldn't start the new mission"
+  },
+  "newSinceAway": {
+    "short": "New",
+    "label": "New since you were away"
   }
 }

@@ -83,6 +83,24 @@ describe('list / get / select', () => {
     expect(h.ctx.sessionState?.activeProjectId).toBeNull()
   })
 
+  it("reorder sends the person's order to PUT /projects/order, by list or by position", async () => {
+    const rows = [{ id: 'p3', slug: 'blog', name: 'Blog' }, { id: 'p1', slug: 'shop-api', name: 'Shop API' }, { id: 'p2', slug: 'shop-web', name: 'Shop Web' }]
+    desktop.on('PUT', '/projects/order', { projects: rows })
+    const byList = await projects({ action: 'reorder', options: { order: ['blog', 'project:shop-api'] } })
+    expect(byList.envelope.data.items).toEqual([
+      { ref: 'project:blog', name: 'Blog', position: 1 },
+      { ref: 'project:shop-api', name: 'Shop API', position: 2 },
+      { ref: 'project:shop-web', name: 'Shop Web', position: 3 },
+    ])
+    expect(byList.envelope.summary).toBe('Projects in order: Blog, Shop API, Shop Web.')
+    await projects({ action: 'reorder', project: 'blog', options: { position: 1 } })
+    expect(posts().filter(([, path]) => path === '/projects/order').map(([, , body]) => body)).toEqual([
+      { ids: ['p3', 'p1'] },
+      { ids: ['p3', 'p1', 'p2'] },
+    ])
+    expect((await projects({ action: 'reorder', project: 'blog' })).envelope.error.code).toBe('invalid_input')
+  })
+
   it('lists 100 projects in pages under the summary budget', async () => {
     await client.close(); await desktop.close()
     await boot(manyProjects(100))
