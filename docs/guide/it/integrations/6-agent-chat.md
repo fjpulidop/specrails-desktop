@@ -39,7 +39,7 @@ Fai clic destro su una missione nella barra laterale (o premi **Shift+F10**) e s
 - **Ridimensiona** trascinando la linea tra due missioni. Si aggancia al centro; un doppio clic divide lo spazio in parti uguali. Con la linea selezionata, le frecce la spostano (Shift per passi più ampi) e Home la centra.
 - **Menu del layout** (il pulsante a colonne nell'intestazione di ogni missione): apri un'altra missione a destra o sotto, sposta la missione a sinistra, destra, su o giù, scambiala con un'altra, massimizzala, uniforma tutte le missioni o chiudila. Le opzioni che renderebbero una missione troppo piccola (meno di circa 360 × 240 px) sono disattivate.
 - **Scorciatoie:** **⌥⌘]** / **⌥⌘[** missione successiva o precedente, **⌘⇧↵** massimizza o ripristina, **⌥⌘=** uniforma, **⌥⌘W** chiudi la missione corrente (su Windows/Linux, Ctrl+Alt al posto di ⌥⌘ e Ctrl+Shift+Invio).
-- **Finestre piccole:** quando le missioni non entrano più, si impilano: una fila di schede in alto sceglie quella visibile e le altre continuano a funzionare.
+- **Finestre piccole:** quando le missioni non entrano più, si impilano: una fila di schede in alto sceglie quella visibile e le altre continuano a funzionare. La scheda aperta porta i controlli della missione (divisione, chiusura e menu ⋮) accanto al nome, e un doppio clic su una scheda rinomina la missione; quando la finestra si allarga tornano nell'intestazione di ogni missione.
 
 Il layout e le sue dimensioni vengono ricordati in questa finestra tra un riavvio e l'altro; le missioni archiviate o eliminate vengono escluse. Chiudere il riquadro di una missione non la ferma né la elimina mai.
 

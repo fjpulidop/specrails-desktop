@@ -987,7 +987,8 @@
     "resize": "Resize {{first}} and {{second}}",
     "panes": "Open missions",
     "openLeft": "Open to the left",
-    "openAbove": "Open above"
+    "openAbove": "Open above",
+    "tabRenameHint": "Double-click to rename"
   },
   "runtimeSelector": {
     "label": "Model and effort",

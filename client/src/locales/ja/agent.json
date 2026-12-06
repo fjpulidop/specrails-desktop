@@ -987,7 +987,8 @@
     "resize": "{{first}} と {{second}} のサイズを変更",
     "panes": "開いているミッション",
     "openLeft": "左に開く",
-    "openAbove": "上に開く"
+    "openAbove": "上に開く",
+    "tabRenameHint": "ダブルクリックで名前を変更"
   },
   "runtimeSelector": {
     "label": "モデルと推論の強度",

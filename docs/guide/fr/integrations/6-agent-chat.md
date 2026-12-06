@@ -39,7 +39,7 @@ Faites un clic droit sur une mission dans la barre latérale (ou appuyez sur **S
 - **Redimensionner :** faites glisser la ligne entre deux missions. Elle s'aimante au milieu ; un double-clic partage l'espace équitablement. Ligne sélectionnée, les flèches la déplacent (Shift pour de plus grands pas) et Début la recentre.
 - **Menu de disposition** (le bouton colonnes dans l'en-tête de chaque mission) : ouvrir une autre mission à droite ou en dessous, déplacer la mission à gauche, à droite, en haut ou en bas, l'échanger avec une autre, l'agrandir, égaliser toutes les missions ou la fermer. Les options qui rendraient une mission trop petite (moins d'environ 360 × 240 px) sont désactivées.
 - **Raccourcis :** **⌥⌘]** / **⌥⌘[** mission suivante ou précédente, **⌘⇧↵** agrandir ou restaurer, **⌥⌘=** égaliser, **⌥⌘W** fermer la mission en cours (sous Windows/Linux, Ctrl+Alt au lieu de ⌥⌘ et Ctrl+Shift+Entrée).
-- **Petites fenêtres :** quand les missions ne tiennent plus, elles s'empilent : une rangée d'onglets en haut choisit celle affichée, les autres continuent de tourner.
+- **Petites fenêtres :** quand les missions ne tiennent plus, elles s'empilent : une rangée d'onglets en haut choisit celle affichée, les autres continuent de tourner. L'onglet ouvert porte les commandes de la mission (partage, fermeture et menu ⋮) à côté de son nom, et un double-clic sur un onglet renomme la mission ; quand la fenêtre s'élargit, elles retournent dans l'en-tête de chaque mission.
 
 La disposition et ses tailles sont conservées dans cette fenêtre d'un redémarrage à l'autre ; les missions archivées ou supprimées sont écartées. Fermer le panneau d'une mission ne l'arrête ni ne la supprime jamais.
 

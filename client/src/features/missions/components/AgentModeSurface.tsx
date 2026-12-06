@@ -1,6 +1,7 @@
 import { useMissionPaneClose, useMissionPaneId, useMissionPaneLayoutId } from '../context/MissionSplitViewsContext'
 import { MissionSplitLayout } from './MissionSplitLayout'
 import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
+import { MissionTabControls, useMissionPaneTabbed } from './MissionTabControls'
 import { SIDE_PANE_FIT } from '../lib/mission-side-pane'
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { useMissionViewRevision } from '../lib/mission-view-state'
@@ -40,11 +41,12 @@ function EmptyPaneClose() {
   const closePane = useMissionPaneClose()
   const paneId = useMissionPaneId()
   const { t } = useTranslation('agent')
+  const tabbed = useMissionPaneTabbed()
   if (!closePane && !paneId) return null
-  return <div data-icon-motion className="absolute right-2 top-2 z-10 flex items-center gap-1">
+  return <MissionTabControls><div data-icon-motion className={tabbed ? 'flex items-center gap-1' : 'absolute right-2 top-2 z-10 flex items-center gap-1'}>
     <MissionPaneLayoutMenu />
     {closePane && <button type="button" aria-label={t('split.close')} title={t('split.close')} onClick={closePane} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>}
-  </div>
+  </div></MissionTabControls>
 }
 
 function ConversationLayout({ splitPane, children }: { splitPane: boolean; children: ReactNode }) {

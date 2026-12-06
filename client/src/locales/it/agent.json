@@ -987,7 +987,8 @@
     "resize": "Ridimensiona {{first}} e {{second}}",
     "panes": "Missioni aperte",
     "openLeft": "Apri a sinistra",
-    "openAbove": "Apri sopra"
+    "openAbove": "Apri sopra",
+    "tabRenameHint": "Doppio clic per rinominare"
   },
   "runtimeSelector": {
     "label": "Modello e impegno",

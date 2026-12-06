@@ -1,6 +1,6 @@
 import { useMissionConversationMode } from '../context/MissionExtensionsContext'
 import { MissionModeBadge } from './MissionModeBadge'
-import { useMissionPaneClose } from '../context/MissionSplitViewsContext'
+import { PRIMARY_PANE, useMissionPaneClose, useMissionPaneId } from '../context/MissionSplitViewsContext'
 import { MissionWindowAction } from './MissionWindowAction'
 import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -15,6 +15,8 @@ import { cn } from '../../../lib/utils'
 import type { AgentConversation, AgentMessage } from '../lib/agent-api'
 
 import { notifyError } from '../../../lib/notify-error'
+import { MissionTabControls, useMissionPaneTabbed } from './MissionTabControls'
+import { requestTabRename } from '../lib/mission-tab-rename'
 type TranscriptProject = {
   name?: string | null
   path?: string | null
@@ -92,7 +94,11 @@ export function AgentConversationHeader() {
   const [copied, setCopied] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  /** The controls ride the pane's tab while the panes show as tabs (MissionTabControls). */
+  const controlsRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const tabbed = useMissionPaneTabbed()
+  const paneId = useMissionPaneId() ?? PRIMARY_PANE
 
   const project = active?.pinned_project_id
     ? projects.find((p) => p.id === active.pinned_project_id) ?? null
@@ -105,7 +111,9 @@ export function AgentConversationHeader() {
   useEffect(() => {
     if (!menuOpen) return
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setMenuOpen(false)
+      const target = e.target as Node
+      if (rootRef.current?.contains(target) || controlsRef.current?.contains(target)) return
+      setMenuOpen(false)
     }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
     document.addEventListener('mousedown', onDown)
@@ -149,10 +157,12 @@ export function AgentConversationHeader() {
   }, [editing])
 
   const startRename = useCallback(() => {
+    setMenuOpen(false)
+    // As tabs, the name lives in the tab: it edits there.
+    if (tabbed) { requestTabRename(paneId); return }
     setDraft(active?.title ?? '')
     setEditing(true)
-    setMenuOpen(false)
-  }, [active?.title])
+  }, [active?.title, tabbed, paneId])
 
   const commitRename = useCallback(async () => {
     if (!active) return
@@ -250,7 +260,7 @@ export function AgentConversationHeader() {
       data-agent-interactive
       // h-12 matches the sidebar headers so this bar's bottom border aligns with
       // the sidebars' header divider across the whole app width.
-      className="relative flex h-12 shrink-0 items-center gap-2 border-b border-border px-4"
+      className={cn('relative flex h-12 shrink-0 items-center gap-2 border-b border-border px-4', tabbed && 'hidden')}
     >
       {/* Breadcrumb — muted project path, then the conversation title (or its
           inline editor). Truncates gracefully on narrow widths. */}
@@ -292,6 +302,8 @@ export function AgentConversationHeader() {
         <span className="flex-1" aria-hidden />
       </div>
 
+      <MissionTabControls>
+      <div ref={controlsRef} data-icon-motion className="relative flex shrink-0 items-center gap-2">
       <MissionWindowAction />
       <MissionPaneLayoutMenu />
       {closePane && <button type="button" onClick={closePane} title={t('split.close')} aria-label={t('split.close')} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>}
@@ -323,7 +335,7 @@ export function AgentConversationHeader() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.14, ease: 'easeOut' }}
-            className="absolute right-3 top-11 z-50 min-w-[220px] overflow-hidden rounded-xl border border-border/50 bg-popover p-1 shadow-2xl"
+            className="absolute -right-1 top-full z-50 mt-1.5 min-w-[220px] overflow-hidden rounded-xl border border-border/50 bg-popover p-1 shadow-2xl"
           >
             {confirmingDelete ? (
               // Inline confirm — stays in the menu; confirm deletes + returns to
@@ -442,6 +454,8 @@ export function AgentConversationHeader() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
+      </MissionTabControls>
     </div>
   )
 }

@@ -987,7 +987,8 @@
     "resize": "Größe von {{first}} und {{second}} ändern",
     "panes": "Offene Missionen",
     "openLeft": "Links öffnen",
-    "openAbove": "Oben öffnen"
+    "openAbove": "Oben öffnen",
+    "tabRenameHint": "Doppelklicken zum Umbenennen"
   },
   "runtimeSelector": {
     "label": "Modell und Aufwand",

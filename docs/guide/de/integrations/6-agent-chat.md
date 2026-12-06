@@ -39,7 +39,7 @@ Klicke mit der rechten Maustaste auf eine Mission in der Seitenleiste (oder drü
 - **Größe ändern:** Ziehe die Linie zwischen zwei Missionen. Sie rastet in der Mitte ein; ein Doppelklick teilt den Platz gleichmäßig. Ist die Linie fokussiert, verschieben die Pfeiltasten sie (Shift für größere Schritte), Pos1 zentriert sie.
 - **Bereichslayout-Menü** (die Spalten-Schaltfläche im Kopf jeder Mission): eine weitere Mission rechts oder unten öffnen, die Mission nach links, rechts, oben oder unten verschieben, mit einer anderen tauschen, maximieren, alle Missionen angleichen oder schließen. Optionen, die eine Mission zu klein machen würden (unter etwa 360 × 240 px), sind deaktiviert.
 - **Tastenkürzel:** **⌥⌘]** / **⌥⌘[** nächste oder vorherige Mission, **⌘⇧↵** maximieren oder wiederherstellen, **⌥⌘=** angleichen, **⌥⌘W** die aktuelle Mission schließen (unter Windows/Linux Strg+Alt statt ⌥⌘ und Strg+Shift+Enter).
-- **Kleine Fenster:** Passen die Missionen nicht mehr hinein, werden sie gestapelt: Eine Tab-Leiste oben wählt die angezeigte, die anderen laufen weiter.
+- **Kleine Fenster:** Passen die Missionen nicht mehr hinein, werden sie gestapelt: Eine Tab-Leiste oben wählt die angezeigte, die anderen laufen weiter. Der offene Tab trägt die Steuerelemente der Mission (Teilen, Schließen und das ⋮-Menü) neben ihrem Namen, und ein Doppelklick auf einen Tab benennt die Mission um; wird das Fenster wieder breiter, kehren sie in den Kopf jeder Mission zurück.
 
 Das Layout und seine Größen bleiben in diesem Fenster über Neustarts erhalten; archivierte oder gelöschte Missionen werden ausgelassen. Das Schließen eines Bereichs stoppt oder löscht die Mission nie.
 

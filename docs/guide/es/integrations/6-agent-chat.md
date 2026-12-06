@@ -39,7 +39,7 @@ Haz clic derecho en una misión de la barra lateral (o pulsa **Shift+F10** sobre
 - **Redimensionar:** arrastra la línea entre dos misiones. Se ajusta al centro; con doble clic reparte ese espacio a partes iguales. Con la línea enfocada, las flechas la mueven (Shift para pasos mayores) e Inicio la centra.
 - **Menú de disposición** (el botón de columnas en la cabecera de cada misión): abre otra misión a la derecha o debajo, mueve la misión a la izquierda, derecha, arriba o abajo, intercámbiala con otra, maximízala, iguala todas las misiones o ciérrala. Las opciones que dejarían una misión demasiado pequeña (menos de unos 360 × 240 px) aparecen desactivadas.
 - **Atajos:** **⌥⌘]** / **⌥⌘[** misión siguiente o anterior, **⌘⇧↵** maximizar o restaurar, **⌥⌘=** igualar, **⌥⌘W** cerrar la misión en la que estás (en Windows/Linux, Ctrl+Alt en lugar de ⌥⌘ y Ctrl+Shift+Enter).
-- **Ventanas pequeñas:** cuando las misiones ya no caben, se apilan: una fila de pestañas arriba elige la que se ve y las demás siguen funcionando.
+- **Ventanas pequeñas:** cuando las misiones ya no caben, se apilan: una fila de pestañas arriba elige la que se ve y las demás siguen funcionando. La pestaña abierta lleva los controles de esa misión (split, cerrar y el menú ⋮) junto a su nombre, y un doble clic en una pestaña renombra la misión; al ensanchar la ventana vuelven a la cabecera de cada misión.
 
 La disposición y sus tamaños se recuerdan en esta ventana entre reinicios; las misiones archivadas o eliminadas se descartan. Cerrar el panel de una misión nunca la detiene ni la elimina.
 

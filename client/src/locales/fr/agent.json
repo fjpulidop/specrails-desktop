@@ -987,7 +987,8 @@
     "resize": "Redimensionner {{first}} et {{second}}",
     "panes": "Missions ouvertes",
     "openLeft": "Ouvrir à gauche",
-    "openAbove": "Ouvrir au-dessus"
+    "openAbove": "Ouvrir au-dessus",
+    "tabRenameHint": "Double-cliquez pour renommer"
   },
   "runtimeSelector": {
     "label": "Modèle et effort",
