@@ -11,6 +11,7 @@ import { cn } from '../../../lib/utils'
 import { keyboardLabel } from '../../../lib/keyboard-label'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
 import { MediaLightbox } from '../../chat/components/AttachmentPreviewLightbox'
+import { formatBytes, isImageAttachment } from '../lib/attachment-display'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
 import { extractAgentOptions } from './agent-options'
@@ -223,16 +224,6 @@ function MessageTime({ iso }: { iso?: string }) {
   )
 }
 
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function isImageAttachment(attachment: AgentAttachment): boolean {
-  return attachment.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(attachment.filename)
-}
 
 function AgentAttachmentDialog({
   conversationId,

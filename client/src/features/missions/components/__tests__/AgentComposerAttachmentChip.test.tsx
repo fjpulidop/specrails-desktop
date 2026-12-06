@@ -25,6 +25,21 @@ beforeEach(() => {
 })
 
 describe('AgentComposerAttachmentChip', () => {
+  it('opens the image full size in the media viewer; Back closes it and the attachment stays', async () => {
+    fetchAgentAttachmentBlob.mockResolvedValue(new Blob(['x'], { type: 'image/png' }))
+    const onRemove = vi.fn()
+    render(<AgentComposerAttachmentChip conversationId="c1" attachment={{ ...image, size: 2_800_000 }} removeLabel="Remove" onRemove={onRemove} />)
+    await screen.findByAltText('capture-1.png')
+    fireEvent.click(screen.getByRole('button', { name: 'Preview capture-1.png' }))
+    const viewer = await screen.findByRole('dialog', { name: 'capture-1.png' })
+    expect(viewer).toHaveTextContent('2.7 MB')
+    expect(screen.getAllByAltText('capture-1.png').at(-1)).toHaveAttribute('src', 'blob:preview-1')
+    fireEvent.click(screen.getByRole('button', { name: /back/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(onRemove).not.toHaveBeenCalled()
+    expect(fetchAgentAttachmentBlob).toHaveBeenCalledTimes(1)
+  })
+
   it('renders an image attachment as a THUMBNAIL fetched through the authenticated API', async () => {
     fetchAgentAttachmentBlob.mockResolvedValue(new Blob(['x'], { type: 'image/png' }))
     const onRemove = vi.fn()
