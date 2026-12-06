@@ -2190,5 +2190,9 @@
     "hint": "Clic para una misión nueva aquí. Mantén pulsado, usa el botón derecho o la flecha para más; arrástralo sobre una misión para abrirla al lado.",
     "dragHint": "Consejo: arrastra el botón sobre una misión para colocar la nueva.",
     "failed": "No se pudo empezar la misión nueva"
+  },
+  "newSinceAway": {
+    "short": "Nuevo",
+    "label": "Nuevo desde que te fuiste"
   }
 }

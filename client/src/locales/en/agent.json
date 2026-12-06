@@ -2190,5 +2190,9 @@
     "hint": "Click for a new mission here. Hold, right-click or use the arrow for more; drag it onto a mission to open beside it.",
     "dragHint": "Tip: drag the button onto a mission to place the new one.",
     "failed": "Couldn't start the new mission"
+  },
+  "newSinceAway": {
+    "short": "New",
+    "label": "New since you were away"
   }
 }

@@ -59,6 +59,8 @@ import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import type { AgentSubagent } from '../lib/agent-api'
 import { useMissionConversationMode, useMissionTurnMark, type MissionModeBadge } from '../context/MissionExtensionsContext'
+import { useNewSinceAway } from '../hooks/useNewSinceAway'
+import { NewSinceAwayDivider } from './NewSinceAwayDivider'
 
 // Only loads when a job-ref chip is actually clicked — keeps the conversation
 // chunk free of the log-explorer stack.
@@ -87,6 +89,9 @@ const warnedSystemRows = new Set<string>()
 // server/modules/missions/runtime/agent-spec-framing.ts SPEC_FRAMING_MARKER_KIND.
 // `mission-plan`: the agent's plan of work, shown in the composer's Plan pill (MissionPlanPill), not inline.
 const SILENT_SYSTEM_ROW_KINDS = new Set(['spec-framing.committed', 'mission-plan'])
+
+/** A row the transcript shows (system bookkeeping rows render as nothing). */
+const showsAsRow = (row: { role: string; content: string }) => row.role !== 'system' || !isSilentSystemRow(row.content)
 
 function isSilentSystemRow(content: string): boolean {
   if (!content.startsWith('{')) return false
@@ -219,6 +224,8 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   // transcript follows as an interruptible low-priority render (windowed to the
   // newest rows, then backfilled) so a long history never blocks the switch.
   const messages = useDeferredValue(committedMessages, NO_ROWS)
+  // Where the agent started writing while the person was away: the "New" line.
+  const newSinceAway = useNewSinceAway(active?.id, messages, showsAsRow)
   // See latestSettledIntentMessageId: the newest agreed intent card keeps its
   // Explore/Delegate paths across the user's own follow-ups.
   const latestAssistantId = useMemo(() => {
@@ -695,11 +702,13 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               </div>
             )
             })()
-            if (row === null) return null
+            const newHere = m.id === newSinceAway
+            if (row === null) return newHere ? <NewSinceAwayDivider key={`new:${m.id}`} /> : null
             // These IDs belong to client-only rows until the server supplies a
             // persisted message boundary (optimistic input, fallback tail or error).
             const selectionId = m.id.startsWith('local-') || m.id.startsWith('err-') ? undefined : m.id
             return <div key={m.id} data-mission-message={selectionId}>
+              {newHere && <NewSinceAwayDivider />}
               {m.source_message_id && m.role !== 'user'
                 ? <fieldset disabled className="min-w-0" aria-label={t('selection.inherited')}>{row}</fieldset>
                 : row}

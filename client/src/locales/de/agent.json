@@ -2190,5 +2190,9 @@
     "hint": "Klicken für eine neue Mission hier. Gedrückt halten, Rechtsklick oder den Pfeil für mehr; auf eine Mission ziehen, um sie daneben zu öffnen.",
     "dragHint": "Tipp: Zieh die Schaltfläche auf eine Mission, um die neue zu platzieren.",
     "failed": "Die neue Mission konnte nicht gestartet werden"
+  },
+  "newSinceAway": {
+    "short": "Neu",
+    "label": "Neu, seit du weg warst"
   }
 }

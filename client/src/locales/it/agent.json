@@ -2190,5 +2190,9 @@
     "hint": "Clic per una nuova missione qui. Tieni premuto, clic destro o la freccia per altro; trascinalo su una missione per aprirla accanto.",
     "dragHint": "Suggerimento: trascina il pulsante su una missione per posizionare la nuova.",
     "failed": "Impossibile avviare la nuova missione"
+  },
+  "newSinceAway": {
+    "short": "Nuovo",
+    "label": "Nuovo da quando eri via"
   }
 }
