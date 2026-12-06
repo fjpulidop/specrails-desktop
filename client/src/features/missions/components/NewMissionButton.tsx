@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AppWindow, ChevronDown, PanelBottom, PanelLeft, PanelRight, PanelTop, Plus } from 'lucide-react'
+import { AppWindow, ChevronDown, Plus } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { notifyError } from '../../../lib/notify-error'
 import { useUiMode } from '../../../context/UiModeContext'
@@ -10,6 +10,7 @@ import { useAgentChat } from '../context/AgentChatContext'
 import { useMissionSplitViews, type SplitSide } from '../context/MissionSplitViewsContext'
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { createAgentConversation } from '../lib/agent-api'
+import { DRAG_THRESHOLD, SIDE_ICON, SIDE_LABEL, useSplitDrag } from './SplitDropDrag'
 import { readLastTierLevel } from '../lib/agent-chat-storage'
 
 /** Where a new mission can open: here (the main pane), beside a pane, or in a window of its own. */
@@ -17,37 +18,7 @@ export type NewMissionTarget = { kind: 'here' } | { kind: 'split'; side: SplitSi
 
 /** A press held this long opens the menu (a short click starts a mission here). */
 export const HOLD_MS = 450
-/** Moving this far with the button down starts a drag instead. */
-const DRAG_THRESHOLD = 6
-
-const SIDE_LABEL: Record<SplitSide, string> = { right: 'split.openRight', down: 'split.openBelow', left: 'split.openLeft', up: 'split.openAbove' }
-const SIDE_ICON: Record<SplitSide, typeof PanelRight> = { right: PanelRight, down: PanelBottom, left: PanelLeft, up: PanelTop }
-
-interface Drop { paneId: string; side: SplitSide; rect: { left: number; top: number; width: number; height: number } }
-
-/**
- * The pane under a point and the edge it is nearest to: dropping there opens the
- * new mission on that side of the pane, previewed as the half it will take.
- */
-export function dropAt(x: number, y: number): Drop | null {
-  const pane = document.elementsFromPoint(x, y)
-    .map((element) => element.closest<HTMLElement>('[data-split-pane]'))
-    .find((element): element is HTMLElement => !!element && element.getAttribute('aria-hidden') !== 'true')
-  if (!pane) return null
-  const box = pane.getBoundingClientRect()
-  if (!box.width || !box.height) return null
-  const distances: Array<[SplitSide, number]> = [
-    ['left', (x - box.left) / box.width],
-    ['right', (box.right - x) / box.width],
-    ['up', (y - box.top) / box.height],
-    ['down', (box.bottom - y) / box.height],
-  ]
-  const side = distances.reduce((best, entry) => (entry[1] < best[1] ? entry : best))[0]
-  const half = side === 'left' || side === 'right'
-    ? { top: box.top, height: box.height, width: box.width / 2, left: side === 'left' ? box.left : box.left + box.width / 2 }
-    : { left: box.left, width: box.width, height: box.height / 2, top: side === 'up' ? box.top : box.top + box.height / 2 }
-  return { paneId: pane.dataset.splitPane!, side, rect: half }
-}
+export { dropAt } from './SplitDropDrag'
 
 /**
  * "New mission" as a split button. A click starts a mission here, as always. The
@@ -70,11 +41,16 @@ export function NewMissionButton({ expanded, projectId, onNewHere, className }: 
   const navigate = useNavigate()
   const location = useLocation()
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const [drag, setDrag] = useState<{ x: number; y: number; drop: Drop | null } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const mainButton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const press = useRef<{ x: number; y: number; pointerId: number; timer: ReturnType<typeof setTimeout> | null; dragging: boolean; consumed: boolean } | null>(null)
+
+  const drag = useSplitDrag({
+    ghost: <><Plus className="h-3.5 w-3.5" aria-hidden />{t('newAgent')}</>,
+    onDrop: (drop) => void open({ kind: 'split', side: drop.side, beside: drop.paneId }),
+    onEnd: () => { press.current = null },
+  })
 
   const open = async (target: NewMissionTarget) => {
     setMenuAt(null)
@@ -116,37 +92,6 @@ export function NewMissionButton({ expanded, projectId, onNewHere, className }: 
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key, true) }
   }, [menuAt])
 
-  // Drag: follow the pointer anywhere, drop on release, Escape cancels.
-  useEffect(() => {
-    if (!drag) return
-    const move = (event: PointerEvent) => setDrag({ x: event.clientX, y: event.clientY, drop: dropAt(event.clientX, event.clientY) })
-    const end = (event: PointerEvent) => {
-      const drop = dropAt(event.clientX, event.clientY)
-      setDrag(null)
-      press.current = null
-      document.body.style.cursor = ''
-      if (drop) void open({ kind: 'split', side: drop.side, beside: drop.paneId })
-    }
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      setDrag(null)
-      press.current = null
-      document.body.style.cursor = ''
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
-    window.addEventListener('keydown', key, true)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', end)
-      window.removeEventListener('pointercancel', end)
-      window.removeEventListener('keydown', key, true)
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- one listener set per drag
-  }, [!!drag])
-
   useEffect(() => () => { if (press.current?.timer) clearTimeout(press.current.timer) }, [])
 
   const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -167,8 +112,7 @@ export function NewMissionButton({ expanded, projectId, onNewHere, className }: 
     current.timer = null
     current.dragging = true
     current.consumed = true
-    document.body.style.cursor = 'grabbing'
-    setDrag({ x: event.clientX, y: event.clientY, drop: dropAt(event.clientX, event.clientY) })
+    drag.start(event.clientX, event.clientY)
   }
   const onPointerUp = () => {
     const current = press.current
@@ -275,27 +219,6 @@ export function NewMissionButton({ expanded, projectId, onNewHere, className }: 
       document.body,
     )}
 
-    {drag && createPortal(<>
-      {drag.drop && <div
-        aria-hidden
-        data-testid="new-mission-drop"
-        data-side={drag.drop.side}
-        className="pointer-events-none fixed z-[90] grid place-items-center rounded-lg bg-foreground/[0.06] ring-1 ring-inset ring-foreground/30 transition-[left,top,width,height] duration-150 ease-out"
-        style={drag.drop.rect as CSSProperties}
-      >
-        <span className="flex items-center gap-1.5 rounded-md bg-popover px-2 py-1 text-xs text-foreground shadow-2">
-          {(() => { const Icon = SIDE_ICON[drag.drop.side]; return <Icon className="h-3.5 w-3.5" aria-hidden /> })()}
-          {t(SIDE_LABEL[drag.drop.side])}
-        </span>
-      </div>}
-      <div
-        aria-hidden
-        data-testid="new-mission-ghost"
-        className="pointer-events-none fixed z-[95] flex items-center gap-1.5 rounded-md bg-popover px-2 py-1 text-xs text-foreground shadow-3 ring-1 ring-border"
-        style={{ left: drag.x + 12, top: drag.y + 12 }}
-      >
-        <Plus className="h-3.5 w-3.5" aria-hidden />{t('newAgent')}
-      </div>
-    </>, document.body)}
+    {drag.overlay}
   </>
 }

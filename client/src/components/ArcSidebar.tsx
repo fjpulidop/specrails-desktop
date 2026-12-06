@@ -252,7 +252,7 @@ function ConversationRow({
   }
 
   return (
-    <MissionConversationMenu conversationId={conversation.id}>
+    <MissionConversationMenu conversationId={conversation.id} label={label}>
     <div
       className={cn(
         'group relative flex items-center gap-1 w-full h-7 rounded-md transition-colors',
