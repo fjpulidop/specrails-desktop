@@ -1695,6 +1695,7 @@
       ],
       "runtime/pr-ci/pr-ci-admission.ts": [
         "../../../../db",
+        "../../../../worktree-manager",
         "node:crypto"
       ],
       "runtime/pr-ci/pr-ci-handlers.ts": [

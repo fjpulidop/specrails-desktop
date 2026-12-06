@@ -40,5 +40,7 @@
   "risk.project_agent_instructions_change": "Altera as instruções que o agente segue nas missões e Intents deste projeto (aqui substituem as globais).",
   "summary.maintain": "Feito: {{op}}.",
   "summary.rule_spec": "Criada {{spec}} a partir da regra.",
-  "gui_only.agent_permissions": "define o que os agentes da missão podem fazer sem perguntar; só a pessoa o altera, no menu de permissões da missão."
+  "gui_only.agent_permissions": "define o que os agentes da missão podem fazer sem perguntar; só a pessoa o altera, no menu de permissões da missão.",
+  "summary.get_many": "Lidas: {{sections}}.",
+  "summary.set_many": "Guardadas: {{sections}}."
 }

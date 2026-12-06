@@ -22,7 +22,7 @@ import { isolatedRepositoryTarget, materializeIsolatedWorktree, readHeadSha, res
 import { isRailPrDeliveryEnabled } from '../rail-isolation'
 import { defaultExec } from '../pr-publisher'
 import { isPrCiLoopEnabled } from '../../../../feature-flags'
-import { getPrCiAdmissionByRun, upsertPrCiAdmission, type PrCiAdmissionRow, type PrCiAdmissionTarget } from './pr-ci-admission'
+import { getPrCiAdmissionByRun, isPrCiWorkBranch, prCiWorkBranch, upsertPrCiAdmission, type PrCiAdmissionRow, type PrCiAdmissionTarget } from './pr-ci-admission'
 import { PrCiResolveError, resolveProjectPrTarget } from './pr-ci-resolver'
 import { prCiCapable } from './pr-ci-projection'
 import { dismissPrCiAdmissionOffer, startPrCiAdmission, type PrCiStartResult } from './pr-ci-admission-start'
@@ -76,16 +76,19 @@ export function createPrCiAdmissionRuntime(c: ProjectContext): PrCiAdmissionRunt
     const fetched = await defaultGitRunner.run(['fetch', '--no-tags', 'origin', `+refs/heads/${admission.head_branch}:refs/remotes/origin/${admission.head_branch}`], admission.repository_path)
     if (fetched.code !== 0) throw new Error(`Could not fetch ${admission.head_branch} from origin: ${fetched.stderr.trim() || `exit ${fetched.code}`}`)
     const provider = c.project.provider ?? 'claude'
+    // The PR's branch may be checked out elsewhere (an integration branch behind a release PR)
+    // or hold local commits: then the run works on a private branch at the PR head.
+    const branch = await prCiWorkBranch(defaultGitRunner, { repoDir: admission.repository_path, headBranch: admission.head_branch, headSha, prNumber: admission.pr_number, runId })
     const prepared = await materializeIsolatedWorktree({
       repoDir: admission.repository_path,
       worktreesRoot: path.join(target.worktreesRoot, runId),
       slug: c.project.slug, ticketId: 0,
       baseRef: `refs/remotes/origin/${admission.head_branch}`,
-      branch: admission.head_branch, branchOwnership: 'borrowed-pr', pinBranchOwnership: true,
-      // An existing local branch is only acceptable when it is exactly the PR head.
+      branch, branchOwnership: isPrCiWorkBranch(branch) ? 'created' : 'borrowed-pr', pinBranchOwnership: true,
+      // The mounted branch must be exactly the PR head.
       verifyHead: async handle => {
         const head = await readHeadSha(defaultGitRunner, handle.worktreePath)
-        if (handle.branch !== admission.head_branch || head !== headSha) throw new Error(`The local ${admission.head_branch} branch is not the pull request head ${headSha.slice(0, 12)}; it was left untouched.`)
+        if (handle.branch !== branch || head !== headSha) throw new Error(`The local ${branch} branch is not the pull request head ${headSha.slice(0, 12)}; it was left untouched.`)
         return head
       },
       overlay: resolveOverlaySources({ slug: c.project.slug, baseRepo: admission.repository_path, provider }, target.primary ? undefined : () => resolveProjectExecution(c.project)),

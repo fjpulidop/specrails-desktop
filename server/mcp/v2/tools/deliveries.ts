@@ -69,6 +69,8 @@ const PR_DECISION: Partial<Record<DeliveryDecision, string>> = {
   poll_merge: 'poll-merge', reopen: 'reopen', acknowledge_no_changes: 'acknowledge-no-changes', recover_and_retry: 'recover-and-retry',
 }
 const LOCAL_CHANGES: Partial<Record<DeliveryDecision, string>> = { local_restore: 'restore', local_bring_back: 'bring-back', local_discard_branch: 'discard-branch' }
+/** Decisions that start work and answer before it ends (an agent resolves or revises, a run verifies or fixes CI). */
+const STARTS_WORK: ReadonlySet<DeliveryDecision> = new Set(['resolve_conflicts', 'refresh_on_base', 'request_changes', 'ci_fix', 'recover_and_retry'])
 /** Git/GitHub work that can take minutes (push, PR creation, merge, resolver + verification). */
 const LONG: ReadonlySet<DeliveryDecision> = new Set(['create_pr', 'publish', 'reopen', 'merge_local', 'discard', 'refresh_on_base', 'recover_and_retry'])
 /** Decisions the person is next for (inbox-worthy). */
@@ -761,8 +763,14 @@ async function decide(ctx: V2CallContext, args: Record<string, unknown>) {
   for (const runId of [...(Array.isArray(outcome.loopRunIds) ? outcome.loopRunIds : []), outcome.loopRunId, outcome.runId]) {
     if (typeof runId === 'string') refs[`run.${runId}`] = formatRef('run', runId, fresh.project.slug)
   }
-  return result({ ref: fresh.ref, decision: dc.decision, outcome, ...(next ? { next } : {}) }, {
-    summary: ctx.v2.t('deliveries.summary.decided', { decision: ctx.v2.t(DECISION_LABEL_KEY(dc.decision)), title: titleOf(fresh.row), status: state.label }),
+  // A decision that starts work (an agent, a verification run): it began, it is not done. Say so, and what to wait on.
+  const started = STARTS_WORK.has(dc.decision)
+  // The delivery itself: it settles when the operation ends (its earlier runs already settled and would never fire).
+  const follow = started ? { tool: 'specrails_wait', args: { action: 'until', refs: [fresh.ref], for: 'settled' } } : null
+  return result({ ref: fresh.ref, decision: dc.decision, outcome, ...(next ? { next } : {}), ...(follow ? { follow } : {}) }, {
+    summary: started
+      ? ctx.v2.t('deliveries.summary.started', { decision: ctx.v2.t(DECISION_LABEL_KEY(dc.decision)), title: titleOf(fresh.row) })
+      : ctx.v2.t('deliveries.summary.decided', { decision: ctx.v2.t(DECISION_LABEL_KEY(dc.decision)), title: titleOf(fresh.row), status: state.label }),
     refs, state,
     untrusted: untrusted('/data/outcome'),
   })

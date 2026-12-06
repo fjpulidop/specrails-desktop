@@ -119,6 +119,39 @@ function changedFiles(cwd) {
   return [...new Set(names)].sort()
 }
 
+/** The files a conflict-resolver prompt lists after "these files conflict:" (pure). */
+export function conflictedFiles(prompt) {
+  const text = String(prompt ?? '')
+  const at = text.indexOf('these files conflict:')
+  if (at < 0) return []
+  const files = []
+  for (const line of text.slice(at).split('\n').slice(1)) {
+    const m = /^- (.+)$/.exec(line.trim())
+    if (!m) break
+    files.push(m[1].trim())
+  }
+  return files
+}
+
+/** Keep both sides of every conflict hunk (ours, then theirs) and drop the markers; the host commits the merge. */
+export function resolveConflicts(cwd, files) {
+  let resolved = 0
+  for (const file of files) {
+    const full = path.join(cwd ?? '.', file)
+    let text
+    try { text = fs.readFileSync(full, 'utf8') } catch { continue }
+    if (!text.includes('<<<<<<<')) continue
+    const out = []
+    for (const line of text.split('\n')) {
+      if (/^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)( |$)/.test(line)) continue
+      out.push(line)
+    }
+    fs.writeFileSync(full, out.join('\n'))
+    resolved++
+  }
+  return resolved
+}
+
 /** Active OpenSpec change folders under `root` (not the archive). */
 function activeChanges(root) {
   const dir = path.join(root, 'openspec', 'changes')
@@ -144,6 +177,9 @@ function builderStateFile(session) {
 }
 
 export async function engineOutput({ mode, role, schema, prompt, cwd, mcpConfig, openspecClient, session = null }) {
+  // The delivery conflict resolver (base refresh / conflict recovery): combine both sides of every listed file.
+  const conflicted = conflictedFiles(prompt)
+  if (conflicted.length) return { text: `Resolved ${resolveConflicts(cwd, conflicted)} conflicted file(s) by keeping both sides.` }
   // Builder turns always answer with a full blueprint; a marker in the person's message rides into its first spec.
   if (role === 'triage') return { text: triageAnswer(prompt) }
   if (role === 'builder') {

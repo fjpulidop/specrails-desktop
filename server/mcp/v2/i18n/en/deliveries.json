@@ -49,5 +49,7 @@
   "choice.resolve_conflicts": "Resolves the conflicts in place and re-verifies (AI work).",
   "error.recovery_running": "A conflict recovery is already running for this delivery; follow it with get(fields:[\"recovery\"]).",
   "error.recovery_unavailable": "Conflict recovery cannot start now (the delivery or its base moved, or the worktree is not clean); read get(fields:[\"recovery\"]).",
-  "summary.recovery_started": "Conflict recovery started."
+  "summary.recovery_started": "Conflict recovery started.",
+  "hold.operation": "Working: {{operation}}. Nothing waits on you until it ends.",
+  "summary.started": "{{decision}} started for {{title}}: it runs now. Follow it with specrails_wait (data.follow) instead of reading it again."
 }

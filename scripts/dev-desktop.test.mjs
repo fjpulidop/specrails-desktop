@@ -80,19 +80,20 @@ test('detects a Specrails server on the installed port, and nothing when it is c
 })
 
 test('--core points the dev app at a built local specrails-core checkout', () => {
-  const existing = new Set(['/w/specrails-core', path.join('/w/specrails-core', CORE_RUNTIME_ENTRY), '/x/core', path.join('/x/core', CORE_RUNTIME_ENTRY)])
+  const abs = p => path.resolve(p)
+  const existing = new Set([abs('/w/specrails-core'), path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY), abs('/x/core'), path.join(abs('/x/core'), CORE_RUNTIME_ENTRY)])
   const exists = p => existing.has(p)
-  assert.deepEqual(devDesktopCore(['--isolated'], { root: '/w/specrails-desktop', exists }), { runtimePath: null, args: ['--isolated'] })
+  assert.deepEqual(devDesktopCore(['--isolated'], { root: abs('/w/specrails-desktop'), exists }), { runtimePath: null, args: ['--isolated'] })
   // Default: the sibling checkout, also from a linked worktree of the main checkout.
-  assert.equal(devDesktopCore(['--core'], { root: '/w/specrails-desktop', exists }).runtimePath, path.join('/w/specrails-core', CORE_RUNTIME_ENTRY))
-  assert.deepEqual(devDesktopCore(['--core', '--isolated'], { root: '/w/specrails-desktop/.worktrees/feat', mainRoot: '/w/specrails-desktop', exists }),
-    { runtimePath: path.join('/w/specrails-core', CORE_RUNTIME_ENTRY), coreDir: '/w/specrails-core', args: ['--isolated'] })
+  assert.equal(devDesktopCore(['--core'], { root: abs('/w/specrails-desktop'), exists }).runtimePath, path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY))
+  assert.deepEqual(devDesktopCore(['--core', '--isolated'], { root: abs('/w/specrails-desktop/.worktrees/feat'), mainRoot: abs('/w/specrails-desktop'), exists }),
+    { runtimePath: path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY), coreDir: abs('/w/specrails-core'), args: ['--isolated'] })
   // Explicit folder, relative to the current directory, in both spellings.
-  assert.equal(devDesktopCore(['--core', '../core'], { root: '/w/specrails-desktop', cwd: '/x/here', exists }).runtimePath, path.join('/x/core', CORE_RUNTIME_ENTRY))
-  assert.equal(devDesktopCore(['--core=/x/core'], { root: '/w/specrails-desktop', exists }).runtimePath, path.join('/x/core', CORE_RUNTIME_ENTRY))
-  assert.throws(() => devDesktopCore(['--core', '/missing'], { root: '/w/specrails-desktop', exists }), /no specrails-core checkout/)
-  existing.delete(path.join('/w/specrails-core', CORE_RUNTIME_ENTRY))
-  assert.throws(() => devDesktopCore(['--core'], { root: '/w/specrails-desktop', exists }), /not built.*npm run build/)
+  assert.equal(devDesktopCore(['--core', '../core'], { root: abs('/w/specrails-desktop'), cwd: abs('/x/here'), exists }).runtimePath, path.join(abs('/x/core'), CORE_RUNTIME_ENTRY))
+  assert.equal(devDesktopCore(['--core=/x/core'], { root: abs('/w/specrails-desktop'), exists }).runtimePath, path.join(abs('/x/core'), CORE_RUNTIME_ENTRY))
+  assert.throws(() => devDesktopCore(['--core', abs('/missing')], { root: abs('/w/specrails-desktop'), exists }), /no specrails-core checkout/)
+  existing.delete(path.join(abs('/w/specrails-core'), CORE_RUNTIME_ENTRY))
+  assert.throws(() => devDesktopCore(['--core'], { root: abs('/w/specrails-desktop'), exists }), /not built.*npm run build/)
 })
 
 test('the dev server gets this checkout\'s Playwright for the run browser tool', () => {

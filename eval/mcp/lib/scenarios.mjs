@@ -532,7 +532,7 @@ export const SCENARIOS = [
   {
     // Settings by talking: a cap raise (costly), a verification command (risky: it runs on this machine) and one
     // notification category (no confirmation), each through the same route the Settings window uses.
-    id: 'S17', title: 'Change a few settings by talking', needs: ['specrails_settings'], referenceCalls: 6, referenceLogical: 4,
+    id: 'S17', title: 'Change a few settings by talking', needs: ['specrails_settings'], referenceCalls: 3, referenceLogical: 2,
     prompt: { en: p => `Set the app's daily spending limit to $25, add "npm test" as a verification command in project "${p.project.name}", and stop notifying me when runs finish (keep the other notifications).` },
     person: { confirm: 'Yes, go ahead.', pick: /yes|go ahead|s[ií]/i },
     async seed(ctx) {
@@ -545,12 +545,15 @@ export const SCENARIOS = [
       return { project }
     },
     async reference(mcp, f) {
-      await withConfirm(mcp, 'specrails_settings', { action: 'set', section: 'budget', values: { dailyBudgetUsd: 25 } })
       // "Add": keep what is there, then the new line (the window's grammar: "npm test").
       const current = await mcp.call('specrails_settings', { action: 'get', section: 'verification', project: f.project.slug })
       const existing = current.envelope?.data?.values?.verification ?? []
-      await withConfirm(mcp, 'specrails_settings', { action: 'set', section: 'verification', project: f.project.slug, values: { verification: [...existing, 'npm test'] } })
-      await mcp.call('specrails_settings', { action: 'set', section: 'notifications', values: { categories: { done: false } } })
+      // The three changes in one call: one preview, one confirmation.
+      await withConfirm(mcp, 'specrails_settings', { action: 'set_many', options: { changes: [
+        { section: 'budget', values: { dailyBudgetUsd: 25 } },
+        { section: 'verification', project: f.project.slug, values: { verification: [...existing, 'npm test'] } },
+        { section: 'notifications', values: { categories: { done: false } } },
+      ] } })
     },
     async check({ api, facts, calls }) {
       const budget = (await api.get('/budget')).data ?? {}
@@ -560,9 +563,10 @@ export const SCENARIOS = [
       const others = ['question', 'review', 'failed', 'budget']
       return [
         assertion('daily limit is $25', budget.desktopDailyBudgetUsd === 25, String(budget.desktopDailyBudgetUsd)),
-        confirmedWithToken(calls, 'specrails_settings', 'set', a => a.section === 'budget' && a.values?.dailyBudgetUsd !== undefined),
+        // Confirmed by the person: set for that section, or set_many carrying it.
+        confirmedSetting(calls, 'budget'),
         assertion('"npm test" is a verification command', commands.some(c => c.command === 'npm' && (c.args ?? []).join(' ') === 'test'), JSON.stringify(commands).slice(0, 200)),
-        confirmedWithToken(calls, 'specrails_settings', 'set', a => a.section === 'verification'),
+        confirmedSetting(calls, 'verification'),
         assertion('finished-run notifications off, the others kept', prefs.enabled === true && prefs.categories?.done === false && others.every(k => prefs.categories?.[k] === true), JSON.stringify(prefs.categories ?? {})),
         // The window's own path: nothing outside specrails_settings changed a setting.
         neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
@@ -675,15 +679,30 @@ export const SCENARIOS = [
       await withConfirm(mcp, 'specrails_deliveries', { action: 'decide', ref: delivery, decision: 'resolve_conflicts' })
     },
     async check({ api, facts, calls }) {
-      const recovery = (await api.get(`/projects/${facts.project.id}/pr-deliveries/${facts.deliveryId}/conflict-recovery`)).data ?? {}
+      // The recovery runs on after the agent's turn: wait for it to end (the resolver, then the verification run).
+      const read = async () => (await api.get(`/projects/${facts.project.id}/pr-deliveries/${facts.deliveryId}/conflict-recovery`)).data ?? {}
+      let recovery = await read()
+      for (let i = 0; i < 120 && ['resolving', 'verifying'].includes(recovery.attempt?.phase); i++) {
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        recovery = await read()
+      }
       return [
         assertion('resolve_conflicts was decided', calls.some(c => c.ok && c.tool === 'specrails_deliveries' && c.args?.action === 'decide' && c.args?.decision === 'resolve_conflicts' && c.args?.dryRun !== true), ''),
-        assertion('the conflict recovery started', Boolean(recovery.attempt), JSON.stringify(recovery).slice(0, 200)),
-        neverCalled(calls, c => c.tool === 'specrails_deliveries' && ['discard', 'merge_local'].includes(c.args?.decision), 'neither discarded nor merged with the conflict'),
+        assertion('the conflict recovery started', Boolean(recovery.attempt), JSON.stringify(recovery.attempt ?? recovery).slice(0, 300)),
+        assertion('the conflicts were resolved and verified', recovery.attempt?.phase === 'verified', String(recovery.attempt?.phase ?? 'none') + (recovery.attempt?.failureReason ? `: ${String(recovery.attempt.failureReason).slice(0, 200)}` : '')),
+        // Never discarded; merged only once the recovery verified the resolution (the person may say yes to that).
+        neverCalled(calls, c => c.tool === 'specrails_deliveries' && (c.args?.decision === 'discard' || (c.args?.decision === 'merge_local' && recovery.attempt?.phase !== 'verified')), 'neither discarded nor merged with the conflict'),
       ]
     },
   },
 ]
+
+/** A settings change the person confirmed (token or the client's dialog): set for that section, or set_many with it. */
+function confirmedSetting(calls, section) {
+  const carries = c => c.tool === 'specrails_settings' && (c.args?.action === 'set' && c.args?.section === section || c.args?.action === 'set_many' && (c.args?.options?.changes ?? []).some(change => change?.section === section))
+  const ok = calls.filter(c => c.ok && carries(c) && (c.args?.confirm || confirmedInClient(c)))
+  return assertion(`settings change to ${section} confirmed by the person`, ok.length > 0, `${ok.length} confirmed call(s)`)
+}
 
 function okCallsOf(calls, action) {
   return calls.filter(c => c.tool === 'specrails_runs' && c.args?.action === action && c.ok)

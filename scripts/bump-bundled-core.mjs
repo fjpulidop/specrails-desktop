@@ -74,7 +74,7 @@ export function bumpCi(text, version, sha) {
 
 export function bumpDocs(text, version, sha) {
   const pinned = replaceOnce(text, /pins Core \d+\.\d+\.\d+ in/, `pins Core ${version} in`, `release pin in ${FILES.docs}`)
-  return replaceOnce(pinned, /immutable Core \d+\.\d+\.\d+ release commit\n`[0-9a-f]{40}`/, `immutable Core ${version} release commit\n\`${sha}\``, `paired commit in ${FILES.docs}`)
+  return replaceOnce(pinned, /immutable Core \d+\.\d+\.\d+ release commit(\r?\n)`[0-9a-f]{40}`/, (_match, eol) => `immutable Core ${version} release commit${eol}\`${sha}\``, `paired commit in ${FILES.docs}`)
 }
 
 async function registry(version) {

@@ -49,5 +49,7 @@
   "choice.resolve_conflicts": "その場で競合を解決し再検証します(AI 作業)。",
   "error.recovery_running": "この配信の競合回復はすでに実行中です。get(fields:[\"recovery\"]) で追跡してください。",
   "error.recovery_unavailable": "競合回復は今は開始できません(配信またはベースが変わったか、ワークツリーがクリーンではありません)。get(fields:[\"recovery\"]) を確認してください。",
-  "summary.recovery_started": "競合回復を開始しました。"
+  "summary.recovery_started": "競合回復を開始しました。",
+  "hold.operation": "処理中: {{operation}}。終わるまであなたの対応は不要です。",
+  "summary.started": "{{title}} の {{decision}} を開始しました: 実行中です。再読み込みせず specrails_wait (data.follow) で追跡してください。"
 }

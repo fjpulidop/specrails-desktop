@@ -217,6 +217,14 @@ describe(`specrails_${T}(get)`, () => {
     expect(covered(got, '/data/changes/diffs/0/diff')).toBe(true)
   })
 
+  it('reads a delivery by the title of the spec it carries', async () => {
+    delivery('d1', 'on_review', { title: 'Add the discount badge' })
+    route(/\/tickets$/, () => ({ body: { tickets: [{ id: 7, title: 'Add the discount badge' }] } }))
+    const got = (await call(client, 'specrails_deliveries', { action: 'get', ref: 'delivery:shop-api/Add the discount badge' })).envelope
+    expect(got.ok, JSON.stringify(got)).toBe(true)
+    expect(got.data.ref).toBe('delivery:shop-api/d1')
+  })
+
   it('marks the OpenSpec record a delivery carries so a reviewer does not take it for stray files', async () => {
     delivery('d1', 'on_review')
     route(/\/changes(\?|$)/, () => ({ body: { changes: { available: true, base: 'main', head: 'feat/d1', headSha: SHA, totals: { files: 2 }, truncated: false, annotations: [],
@@ -428,6 +436,9 @@ describe(`specrails_${T}: conflict recovery`, () => {
     const done = (await decide({ decision: 'resolve_conflicts', confirm: first.error.confirmToken })).envelope
     expect(done.ok, JSON.stringify(done)).toBe(true)
     expect(postsTo('/conflict-recovery')[0].body).toEqual(TARGET)
+    // It started, it is not done: the answer says so and names what to wait on.
+    expect(done.summary).toContain('started')
+    expect(done.data.follow).toMatchObject({ tool: 'specrails_wait', args: { action: 'until', refs: expect.arrayContaining(['delivery:shop-api/d1']), for: 'settled' } })
   })
 
   it('refuses while an attempt runs and when the target is gone', async () => {

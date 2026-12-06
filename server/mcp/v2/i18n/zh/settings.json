@@ -40,5 +40,7 @@
   "risk.project_agent_instructions_change": "更改代理在此项目的任务和 Intent 中遵循的指令（在此项目中取代全局指令）。",
   "summary.maintain": "完成:{{op}}。",
   "summary.rule_spec": "已根据规则创建 {{spec}}。",
-  "gui_only.agent_permissions": "它决定任务智能体无需询问即可做什么,因此只能由本人在任务的权限菜单中更改。"
+  "gui_only.agent_permissions": "它决定任务智能体无需询问即可做什么,因此只能由本人在任务的权限菜单中更改。",
+  "summary.get_many": "已读取:{{sections}}。",
+  "summary.set_many": "已保存:{{sections}}。"
 }

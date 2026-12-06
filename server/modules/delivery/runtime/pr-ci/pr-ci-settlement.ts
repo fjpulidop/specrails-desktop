@@ -7,7 +7,7 @@ import { isExactOpenPr, observePrLifecycle } from '../pr-lifecycle'
 import type { Exec } from '../pr-publisher'
 import { removeWorktree } from '../../../../worktree-manager'
 import { reapWorktreeLeftovers } from '../../../terminals/runtime/worktree-process-reaper'
-import { getPrCiAdmission, listStartedPrCiAdmissions, releasePrCiAdmission, settlePrCiAdmission, type PrCiAdmissionRow } from './pr-ci-admission'
+import { getPrCiAdmission, isPrCiWorkBranch, listStartedPrCiAdmissions, releasePrCiAdmission, settlePrCiAdmission, type PrCiAdmissionRow } from './pr-ci-admission'
 import { prCiTerminalState, readHostTaskOutcomes } from './pr-ci-offer'
 
 /**
@@ -233,8 +233,13 @@ export async function settleAdmissionRun(deps: PrCiAdmissionSettlementDeps, admi
   // Test servers the run's tools started in their own process group outlive the CLI.
   if (admission.worktree_path) await reapWorktreeLeftovers({ worktreePaths: [admission.worktree_path], reason: 'pr-ci-run-settled', projectId: admission.project_id, runId: admission.run_id })
   if (settlement && admission.worktree_path) {
-    // Clean at the PR head by now; refuse (not force) so nothing unexpected is lost.
-    await removeWorktree(deps.git, { repoDir: admission.repository_path, worktreePath: admission.worktree_path, branch: admission.head_branch, deleteBranch: false, force: false })
+    // Clean at the PR head by now; refuse (not force) so nothing unexpected is lost. A private
+    // work branch (the PR's own was busy) is at the PR head too, and unverified commits are on
+    // the kept ref, so it goes with its worktree; the PR's own branch is never deleted.
+    const mounted = await deps.git.run(['rev-parse', '--abbrev-ref', 'HEAD'], admission.worktree_path).catch(() => null)
+    const workBranch = mounted?.code === 0 ? mounted.stdout.trim() : ''
+    const owned = isPrCiWorkBranch(workBranch)
+    await removeWorktree(deps.git, { repoDir: admission.repository_path, worktreePath: admission.worktree_path, branch: owned ? workBranch : admission.head_branch, deleteBranch: owned, force: false })
       .catch(error => console.warn(`[pr-ci] kept the worktree of ${admission.id}: ${error instanceof Error ? error.message : String(error)}`))
   }
   return settled
