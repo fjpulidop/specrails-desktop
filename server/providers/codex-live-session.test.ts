@@ -123,6 +123,33 @@ describe('native Codex app-server live session', () => {
     expect(test.child.kill).not.toHaveBeenCalled()
   })
 
+  it('attaches a generated image to the reply and shows its generation as a step', async () => {
+    const test = launch()
+    await test.ready
+    await request(test.child, 'turn/start')
+    test.child.notify('item/started', { item: { type: 'imageGeneration', id: 'img-1', status: 'inProgress', revisedPrompt: 'A starry sky', savedPath: null } })
+    test.child.notify('item/completed', { item: { type: 'imageGeneration', id: 'img-1', status: 'completed', revisedPrompt: 'A starry sky', savedPath: '/fixture/generated/img-1.png' } })
+    test.child.notify('item/completed', { item: { type: 'imageGeneration', id: 'img-2', status: 'failed', failure: { message: 'blocked' }, savedPath: null } })
+    test.child.complete()
+    const result = await test.done
+    expect(result.events.filter(event => event.kind === 'image')).toEqual([{ kind: 'image', imageId: 'img-1', path: '/fixture/generated/img-1.png', mimeType: 'image/png' }])
+    expect(result.events.filter(event => event.kind === 'tool-use').map(event => event.kind === 'tool-use' && event.name)).toEqual(['imageGeneration', 'imageGeneration'])
+    expect(result.events.find(event => event.kind === 'tool-result' && event.toolUseId === 'img-2')).toMatchObject({ isError: true })
+  })
+
+  it('starts each new agent message on a new paragraph instead of gluing it to the last', async () => {
+    const test = launch()
+    await test.ready
+    await request(test.child, 'turn/start')
+    test.child.notify('item/agentMessage/delta', { itemId: 'commentary', delta: 'Generating it.' })
+    test.child.notify('item/agentMessage/delta', { itemId: 'final', delta: 'Here it is' })
+    test.child.notify('item/agentMessage/delta', { itemId: 'final', delta: '.' })
+    test.child.complete()
+    const result = await test.done
+    const text = result.events.flatMap(event => event.kind === 'text-delta' ? [event.text] : []).join('')
+    expect(text).toBe('Generating it.\n\nHere it is.')
+  })
+
   it('honors the spawn binary override and preserves a read-only thread boundary', async () => {
     const test = launch(undefined, { binary: '/fixture/codex', buildOpts: { prompt: 'inspect only', model: 'gpt-6-astra', toolPolicy: 'read-only' } })
     await test.ready
@@ -287,7 +314,7 @@ describe('native Codex app-server live session', () => {
     test.child.notify('item/completed', { item: { type: 'agentMessage', id: 'reply', text: 'Hello' } })
     test.child.complete('completed', { items: [{ type: 'agentMessage', id: 'reply', text: 'Hello' }, { type: 'agentMessage', id: 'final', text: 'Finished.' }] })
     const result = await test.done
-    expect(result.events.filter(event => event.kind === 'text-delta').map(event => event.text).join('')).toBe('HelloFinished.')
+    expect(result.events.filter(event => event.kind === 'text-delta').map(event => event.text).join('')).toBe('Hello\n\nFinished.')
     expect(result.events.filter(event => event.kind === 'tool-use')).toHaveLength(1)
     expect(result.events.filter(event => event.kind === 'tool-result')).toHaveLength(1)
     expect(result.events.some(event => event.kind === 'error')).toBe(false)

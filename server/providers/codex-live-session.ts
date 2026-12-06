@@ -58,6 +58,8 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
   const messages = new Map<string, string>()
   const completedItems = new Set<string>()
   const startedTools = new Set<string>()
+  /** The agent message whose text was emitted last: a new one starts a new paragraph. */
+  let lastTextItem: string | null = null
   const submissions = new Map<string, { fingerprint: string; promise: Promise<boolean> }>()
   let sendChain: Promise<unknown> = Promise.resolve()
   let inactivityTimer: ReturnType<typeof setTimeout> | undefined
@@ -75,6 +77,11 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
       events.push(event)
       if (event.kind === 'result') lastResultEvent = event
       try { hooks.onEvent?.(event) } catch { /* renderer failure must not replay provider actions */ }
+    }
+    const emitText = (itemId: string, text: string) => {
+      if (lastTextItem && lastTextItem !== itemId) emit({ kind: 'text-delta', text: '\n\n' })
+      lastTextItem = itemId
+      emit({ kind: 'text-delta', text })
     }
     const finish = (code: number | null, timedOut = false, spawnFailed = false) => {
       if (settled) return
@@ -232,8 +239,21 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
       if (type === 'agentMessage') {
         if (completed) {
           const text = string(entry.text), previous = messages.get(id) ?? ''
-          if (text.startsWith(previous) && text.length > previous.length) emit({ kind: 'text-delta', text: text.slice(previous.length) })
+          if (text.startsWith(previous) && text.length > previous.length) emitText(id, text.slice(previous.length))
           messages.set(id, text)
+        }
+      } else if (type === 'imageGeneration') {
+        // An image the agent generated: shown as the step it is while it runs, then attached
+        // to the reply (the manager imports `image` events into the conversation's attachments).
+        if (!startedTools.has(id)) {
+          startedTools.add(id)
+          emit({ kind: 'tool-use', toolUseId: id, name: 'imageGeneration', inputPreview: preview(entry.revisedPrompt ?? '', 1000) })
+        }
+        if (completed) {
+          const savedPath = string(entry.savedPath)
+          const failed = string(entry.status) === 'failed' || !!entry.failure
+          emit({ kind: 'tool-result', toolUseId: id, outputPreview: failed ? preview(entry.failure ?? { status: entry.status }) : savedPath || 'Image generated', ...(failed ? { isError: true } : {}) })
+          if (savedPath && !failed) emit({ kind: 'image', imageId: id, path: savedPath, mimeType: 'image/png' })
         }
       } else if (['commandExecution', 'mcpToolCall', 'fileChange', 'dynamicToolCall', 'collabAgentToolCall', 'webSearch'].includes(type)) {
         if (!startedTools.has(id)) {
@@ -278,7 +298,7 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
       if (terminal) return
       if (method === 'item/agentMessage/delta') {
         const id = string(params.itemId), delta = string(params.delta)
-        if (id && delta && !completedItems.has(id)) { messages.set(id, (messages.get(id) ?? '') + delta); emit({ kind: 'text-delta', text: delta }) }
+        if (id && delta && !completedItems.has(id)) { messages.set(id, (messages.get(id) ?? '') + delta); emitText(id, delta) }
       } else if (method === 'item/started' || method === 'item/completed') item(params.item, method === 'item/completed')
       else if (method === 'turn/plan/updated') {
         // The agent's own plan, reported as the `update_plan` call it is: the mission plan mirrors it live.
