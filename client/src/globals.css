@@ -1610,8 +1610,9 @@ html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].sur
    mission's header gives its icon one small gesture that says what it does: the
    gear turns, the inbox takes a letter, a panel peeks out on its side, the bars
    grow. Played once on entering, transform only (the compositor runs it, nothing
-   repaints), and never with reduced motion. Content icons stay still. */
-@media (prefers-reduced-motion: no-preference) {
+   repaints), never with reduced motion (the Motion setting first, then the OS).
+   Content icons stay still. */
+:root:not([data-motion="reduce"]) {
   :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion])
     :is(button, a, [role="button"], [role="radio"], [role="tab"]) :is(svg) {
     transform-box: fill-box;
@@ -1635,6 +1636,15 @@ html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].sur
     & [data-icon="panel-closed"], & [data-icon="panel-open"] { animation: icon-receive 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
     & [data-testid="usage-meter"] { animation: icon-turn-full 700ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)); }
   }
+}
+/* The app's Motion setting wins: off when it says reduce, or when the OS asks and it is not "full". */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) {
+    :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion]) svg { animation: none; }
+  }
+}
+:root[data-motion="reduce"] {
+  :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion]) svg { animation: none; }
 }
 /* Symmetric turns end where they began (a gear by half a turn, a cross by a quarter). */
 @keyframes icon-turn { to { transform: rotate(180deg); } }
