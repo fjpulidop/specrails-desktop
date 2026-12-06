@@ -1604,3 +1604,48 @@ html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].sur
   background-color: var(--color-background);
   background-image: linear-gradient(color-mix(in srgb, var(--area-accent, var(--color-accent-primary)) 6%, transparent), transparent 320px);
 }
+
+/* ─── Icon hover motion (app chrome) ─────────────────────────────────────────
+   Pointing at a control in the title bar, the status bar, the sidebars or a
+   mission's header gives its icon one small gesture that says what it does: the
+   gear turns, the inbox takes a letter, a panel peeks out on its side, the bars
+   grow. Played once on entering, transform only (the compositor runs it, nothing
+   repaints), and never with reduced motion. Content icons stay still. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion])
+    :is(button, a, [role="button"], [role="radio"], [role="tab"]) :is(svg) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion])
+    :is(button, a, [role="button"], [role="radio"], [role="tab"]):hover {
+    & .lucide-settings { animation: icon-turn 640ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+    & :is(.lucide-plus, .lucide-x, .lucide-layout-grid) { animation: icon-quarter 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-inbox { animation: icon-receive 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-panel-left, .lucide-arrow-left, .lucide-chevron-left) { animation: icon-peek-left 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-panel-right, .lucide-arrow-right, .lucide-chevron-right) { animation: icon-peek-right 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-chart-column, .lucide-activity, .lucide-list-checks) { transform-origin: bottom; animation: icon-grow 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-smartphone, .lucide-bot, .lucide-puzzle, .lucide-workflow) { animation: icon-wiggle 480ms ease-in-out; }
+    & :is(.lucide-book-open, .lucide-columns-3, .lucide-square-split-horizontal, .lucide-heart, .lucide-briefcase) { animation: icon-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-search, .lucide-globe) { animation: icon-tilt 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-folder-open, .lucide-folder, .lucide-house, .lucide-message-square, .lucide-file-code-corner, .lucide-square-terminal) { animation: icon-lift 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-archive { animation: icon-receive 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-ellipsis-vertical { animation: icon-lift 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-chevron-down { animation: icon-drop 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & [data-icon="panel-closed"], & [data-icon="panel-open"] { animation: icon-receive 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & [data-testid="usage-meter"] { animation: icon-turn-full 700ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+  }
+}
+/* Symmetric turns end where they began (a gear by half a turn, a cross by a quarter). */
+@keyframes icon-turn { to { transform: rotate(180deg); } }
+@keyframes icon-turn-full { to { transform: rotate(360deg); } }
+@keyframes icon-quarter { to { transform: rotate(90deg); } }
+@keyframes icon-receive { 40% { transform: translateY(1.5px); } }
+@keyframes icon-drop { 40% { transform: translateY(1.5px); } }
+@keyframes icon-lift { 40% { transform: translateY(-1.5px); } }
+@keyframes icon-peek-left { 40% { transform: translateX(-2px); } }
+@keyframes icon-peek-right { 40% { transform: translateX(2px); } }
+@keyframes icon-grow { 35% { transform: scaleY(0.7); } 70% { transform: scaleY(1.08); } }
+@keyframes icon-wiggle { 25% { transform: rotate(-10deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-4deg); } }
+@keyframes icon-pop { 45% { transform: scale(1.14); } }
+@keyframes icon-tilt { 45% { transform: rotate(-14deg) scale(1.06); } }

@@ -41,7 +41,7 @@ function EmptyPaneClose() {
   const paneId = useMissionPaneId()
   const { t } = useTranslation('agent')
   if (!closePane && !paneId) return null
-  return <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+  return <div data-icon-motion className="absolute right-2 top-2 z-10 flex items-center gap-1">
     <MissionPaneLayoutMenu />
     {closePane && <button type="button" aria-label={t('split.close')} title={t('split.close')} onClick={closePane} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>}
   </div>

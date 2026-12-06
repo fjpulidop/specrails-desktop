@@ -246,6 +246,7 @@ export function AgentConversationHeader() {
   return (
     <div
       ref={rootRef}
+      data-icon-motion
       data-agent-interactive
       // h-12 matches the sidebar headers so this bar's bottom border aligns with
       // the sidebars' header divider across the whole app width.

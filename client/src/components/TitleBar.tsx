@@ -242,7 +242,7 @@ function ShellToolButtons() {
 /** Web users also need a visible way back when both sidebars are hidden. */
 function BrowserTitleBar() {
   const showRight = useRightSidebarMounted()
-  return <div className="flex h-9 shrink-0 items-center justify-between border-b border-border surface-chrome px-2">
+  return <div data-icon-motion className="flex h-9 shrink-0 items-center justify-between border-b border-border surface-chrome px-2">
     <SidebarWindowButton side="left" />
     <span className="text-xs text-muted-foreground">Specrails</span>
     {/* Same right cluster as the desktop title bar: the inbox, then the right sidebar. */}
@@ -298,6 +298,7 @@ function MacTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }) {
 
   return (
     <header
+      data-icon-motion
       data-tauri-drag-region
       style={{
         position: 'relative',
@@ -363,6 +364,7 @@ function DefaultTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }
 
   return (
     <header
+      data-icon-motion
       data-tauri-drag-region
       style={{
         position: 'relative',
