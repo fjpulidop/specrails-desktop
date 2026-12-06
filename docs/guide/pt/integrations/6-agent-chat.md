@@ -36,14 +36,14 @@ o texto ainda em streaming ou à espera na fila ainda não está disponível.
 
 Clique com o botão direito numa missão da barra lateral (ou prima **Shift+F10**) e escolha **Vista dividida**, **Abrir à direita** ou **Abrir abaixo**. A vista dividida coloca-a ao lado da missão em que está quando há espaço para as duas; caso contrário, abaixo. Para abrir uma missão **nova** ao lado da atual, use a seta de **New mission** (ou clique com o botão direito, ou mantenha premido): **Abrir à direita**, **Abrir abaixo** ou, na app de desktop, **Abrir numa nova janela**. Também pode arrastar o botão **New mission** para uma missão: a metade onde vai abrir acende-se e abre aí ao largar (Esc cancela).
 
-Quando o agente escreve enquanto está fora (a app em segundo plano ou outra missão aberta), uma linha **Novo** marca onde começou; fica enquanto lê e desaparece quando escreve nessa missão.
-
 - **Redimensionar:** arraste a linha entre duas missões. Ela encaixa no meio; um duplo clique divide o espaço por igual. Com a linha em foco, as setas movem-na (Shift para passos maiores) e Home centra-a.
 - **Menu de layout** (o botão de colunas no cabeçalho de cada missão): abrir outra missão à direita ou abaixo, mover a missão para a esquerda, direita, cima ou baixo, trocá-la com outra, maximizá-la, igualar todas as missões ou fechá-la. As opções que deixariam uma missão pequena demais (menos de cerca de 360 × 240 px) ficam desativadas.
 - **Atalhos:** **⌥⌘]** / **⌥⌘[** missão seguinte ou anterior, **⌘⇧↵** maximizar ou restaurar, **⌥⌘=** igualar, **⌥⌘W** fechar a missão atual (no Windows/Linux, Ctrl+Alt em vez de ⌥⌘ e Ctrl+Shift+Enter).
 - **Janelas pequenas:** quando as missões já não cabem, ficam empilhadas: uma fila de separadores no topo escolhe a que se vê e as outras continuam a correr.
 
 O layout e os seus tamanhos são lembrados nesta janela entre reinícios; missões arquivadas ou eliminadas são descartadas. Fechar o painel de uma missão nunca a para nem a elimina.
+
+Quando o agente escreve enquanto está fora (a app em segundo plano ou outra missão aberta), uma linha **Novo** marca onde começou; fica enquanto lê e desaparece quando escreve nessa missão.
 
 ## Quão cheio está o contexto {#context-ring}
 

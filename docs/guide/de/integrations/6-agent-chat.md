@@ -36,14 +36,14 @@ Text, der noch gestreamt wird oder in der Warteschlange wartet, ist noch nicht v
 
 Klicke mit der rechten Maustaste auf eine Mission in der Seitenleiste (oder drücke **Shift+F10** darauf) und wähle **Geteilte Ansicht**, **Rechts öffnen** oder **Unten öffnen**. Die geteilte Ansicht setzt sie neben die Mission, in der du bist, wenn beide Platz haben, sonst darunter. Um eine **neue** Mission neben der aktuellen zu öffnen, nutze den Pfeil neben **New mission** (oder Rechtsklick bzw. gedrückt halten): **Rechts öffnen**, **Unten öffnen** oder, in der Desktop-App, **In neuem Fenster öffnen**. Du kannst die Schaltfläche **New mission** auch auf eine Mission ziehen: Die Hälfte, in der sie sich öffnet, leuchtet auf, und beim Loslassen öffnet sie sich dort (Esc bricht ab).
 
-Schreibt der Agent, während du weg bist (App im Hintergrund oder eine andere Mission offen), markiert eine Linie **Neu**, wo er angefangen hat; sie bleibt beim Lesen und verschwindet, sobald du in dieser Mission schreibst.
-
 - **Größe ändern:** Ziehe die Linie zwischen zwei Missionen. Sie rastet in der Mitte ein; ein Doppelklick teilt den Platz gleichmäßig. Ist die Linie fokussiert, verschieben die Pfeiltasten sie (Shift für größere Schritte), Pos1 zentriert sie.
 - **Bereichslayout-Menü** (die Spalten-Schaltfläche im Kopf jeder Mission): eine weitere Mission rechts oder unten öffnen, die Mission nach links, rechts, oben oder unten verschieben, mit einer anderen tauschen, maximieren, alle Missionen angleichen oder schließen. Optionen, die eine Mission zu klein machen würden (unter etwa 360 × 240 px), sind deaktiviert.
 - **Tastenkürzel:** **⌥⌘]** / **⌥⌘[** nächste oder vorherige Mission, **⌘⇧↵** maximieren oder wiederherstellen, **⌥⌘=** angleichen, **⌥⌘W** die aktuelle Mission schließen (unter Windows/Linux Strg+Alt statt ⌥⌘ und Strg+Shift+Enter).
 - **Kleine Fenster:** Passen die Missionen nicht mehr hinein, werden sie gestapelt: Eine Tab-Leiste oben wählt die angezeigte, die anderen laufen weiter.
 
 Das Layout und seine Größen bleiben in diesem Fenster über Neustarts erhalten; archivierte oder gelöschte Missionen werden ausgelassen. Das Schließen eines Bereichs stoppt oder löscht die Mission nie.
+
+Schreibt der Agent, während du weg bist (App im Hintergrund oder eine andere Mission offen), markiert eine Linie **Neu**, wo er angefangen hat; sie bleibt beim Lesen und verschwindet, sobald du in dieser Mission schreibst.
 
 ## Wie voll der Kontext ist {#context-ring}
 
