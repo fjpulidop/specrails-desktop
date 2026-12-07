@@ -217,7 +217,7 @@ function titleOf(row: RailPrDeliveryRow): string {
   const specs = readSpecSnapshot(row.spec_snapshot) ?? []
   const first = specs.find((spec) => spec.title)?.title
   const ids = (() => { try { return (JSON.parse(row.ticket_ids) as number[]) } catch { return [] } })()
-  const base = first ?? (ids.length ? `#${ids[0]}` : row.loop_name)
+  const base = first ?? (ids.length ? `Spec #${ids[0]}` : row.loop_name)
   return neutralize(ids.length > 1 ? `${base} (+${ids.length - 1})` : base)
 }
 
@@ -304,6 +304,8 @@ async function listDeliveries(ctx: V2CallContext, args: Record<string, unknown>)
       offers: state.offers.map((offer) => offer.id),
       ...(snap.prUrl ? { prUrl: snap.prUrl } : {}),
       ...(snap.riskSummary ? { risks: { high: snap.riskSummary.highCount, medium: snap.riskSummary.mediumCount } } : {}),
+      ...(c.row.implementation_outcome ? { outcome: c.row.implementation_outcome } : {}),
+      createdAt: c.row.created_at,
       updatedAt: c.row.updated_at,
       version: state.version,
     })
