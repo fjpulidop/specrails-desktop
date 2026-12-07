@@ -152,8 +152,10 @@ export class McpServerManager {
         clientName: () => 'Specrails Companion',
         // The phone shows whole screens; ~600 KB of JSON is its ceiling.
         responseCapTokens: MOBILE_RESPONSE_TOKENS,
+        companion: true,
       }
-      surface = registerV2Surface(server, { ...this._ctx, sessionState }, buildToolSpecs(), { inApp: false })
+      // The phone reads structuredContent only: content carries the summary, not a second copy of the screen.
+      surface = registerV2Surface(server, { ...this._ctx, sessionState }, buildToolSpecs(), { inApp: false, textMode: 'structured' })
       this._deviceSurfaces.set(deviceId, surface)
     }
     return surface.call(tool, args)

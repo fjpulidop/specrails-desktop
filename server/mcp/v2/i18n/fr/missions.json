@@ -12,6 +12,7 @@
   "error.no_limit": "Cette mission n'est pas arrêtée à une limite d'utilisation ; passez options.at.",
   "error.no_messages": "Cette mission n'a pas encore de messages.",
   "error.no_pin": "{{mission}} n'est pas épinglée à un projet ; épinglez-la d'abord (update avec options.pin).",
+  "error.not_in_project": "{{mission}} n'est pas dans ce projet.",
   "error.nothing_to_update": "Rien à mettre à jour : passez title, provider, model, effort ou une option.",
   "error.rail_required": "Passez options.rail (un index de rail ou une ref de rail).",
   "error.self": "Une mission ne peut pas envoyer de message à sa propre conversation, ni l'arrêter ou l'interroger.",

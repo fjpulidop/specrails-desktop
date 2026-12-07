@@ -122,10 +122,16 @@ export interface V2Result<D = unknown> extends ResultMeta {
   [RESULT]: true
   data: D
   pageBase?: PageBase
+  /**
+   * The handler bounded the size of `data` itself (a screen the Companion
+   * renders whole, within its own budget): the size guard leaves it as is.
+   * Not part of the envelope.
+   */
+  bounded?: true
 }
 
 /** What a v2 handler returns: data plus its own summary/refs/state/page. Plain data also works. */
-export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase } = {}): V2Result<D> {
+export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true } = {}): V2Result<D> {
   return { ...meta, data, [RESULT]: true }
 }
 
@@ -189,8 +195,12 @@ export function success(value: unknown, fallbackSummary: string, extraWarnings: 
   return envelope
 }
 
-/** How `content[0]` renders: minified JSON, or summary + compact JSON for clients without structured results. */
-export type TextMode = 'json' | 'summary+json'
+/**
+ * How `content[0]` renders: minified JSON, or summary + compact JSON for clients without structured results.
+ * `structured`: the summary only, for an in-process caller that reads `structuredContent` (the Companion's
+ * `/v1/mcp`): a large screen is not serialized twice.
+ */
+export type TextMode = 'json' | 'summary+json' | 'structured'
 
 /** structuredContent arrived with protocol 2025-06-18; older clients read only `content`. */
 export function textModeFor(protocolVersion: string | undefined | null): TextMode {
@@ -199,8 +209,7 @@ export function textModeFor(protocolVersion: string | undefined | null): TextMod
 
 /** The MCP result: one minified copy in `content`, the envelope as `structuredContent`. */
 export function toCallToolResult(envelope: V2Envelope, mode: TextMode = 'json'): CallToolResult {
-  const json = JSON.stringify(envelope)
-  const text = mode === 'json' ? json : `${envelope.summary}\n${json}`
+  const text = mode === 'structured' ? envelope.summary : mode === 'json' ? JSON.stringify(envelope) : `${envelope.summary}\n${JSON.stringify(envelope)}`
   return {
     content: [{ type: 'text', text }],
     structuredContent: envelope as unknown as Record<string, unknown>,

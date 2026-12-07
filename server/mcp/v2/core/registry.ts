@@ -222,6 +222,8 @@ export interface V2SessionState extends JournalSessionState {
    * reading them into a model's context, so it is not held to a model's budget.
    */
   responseCapTokens?: number
+  /** The paired phone (the Companion app, first-party remote control): its own UI choices (a new mission's permission level) apply. */
+  companion?: boolean
 }
 
 /** What a v2 handler receives: the v1 tool context plus the v2 helpers of this call. */
@@ -606,6 +608,8 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const envelope = success(value, t('core.summary.done', { label }))
         if (confirmedInClient) envelope.confirmed = 'in_client'
         const base = isV2Result(value) ? value.pageBase : undefined
+        // A screen the handler bounded itself (the Companion's mission) is not measured again.
+        if (isV2Result(value) && value.bounded === true) return reply(envelope)
         return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
       } catch (err) {
         return fail(err)

@@ -9,7 +9,7 @@ import type { ConfirmClass } from '../core/decision-state'
 import { WRITE_FIELDS, optionsOf } from '../core/views'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
-import { formatRef } from '../core/refs'
+import { formatRef, parseRef } from '../core/refs'
 import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { apiCall } from '../../tools/types'
@@ -285,9 +285,25 @@ const findSessionTopic = (ctx: V2CallContext, id: string) => ctx.firstPartyAgent
 
 // ── Background processes ────────────────────────────────────────────────────
 
-async function processRow(ctx: V2CallContext, base: string, pid: number): Promise<Row> {
-  const list = asArray(asRecord(await apiCall(ctx, 'GET', `${base}/background-processes?includeFinished=true`)).processes).map(asRecord)
-  const found = list.find((row) => Number(row.pid) === pid)
+/** `options.mission`: the mission (conversation id) whose processes a call is about, or null. */
+function missionOfArgs(args: Row): string | null {
+  const value = optionsOf(args).mission
+  if (value === undefined || value === null) return null
+  const ref = parseRef(value)
+  if (ref?.kind !== 'mission' || !ref.id) throw new V2ToolError('invalid_input', 'options.mission is a mission ref (mission:<id>).')
+  return ref.id
+}
+
+/**
+ * The process a logs/kill call names: its pid, and `options.processId` when the
+ * pid alone is ambiguous (a finished run's pid reused). With `options.mission`
+ * it must be one of that mission's processes.
+ */
+async function processRow(ctx: V2CallContext, base: string, pid: number, args: Row = {}): Promise<Row> {
+  const mission = missionOfArgs(args)
+  const processId = typeof optionsOf(args).processId === 'string' ? optionsOf(args).processId as string : null
+  const list = asArray(asRecord(await apiCall(ctx, 'GET', `${base}/background-processes?includeFinished=true${mission ? `&chatId=${enc(mission)}` : ''}`)).processes).map(asRecord)
+  const found = list.find((row) => Number(row.pid) === pid && (processId === null || row.processId === processId) && (mission === null || row.chatId === mission))
   if (!found) throw new V2ToolError('not_found', ctx.v2.t('system.error.process_not_found', { pid }))
   return found
 }
@@ -659,7 +675,7 @@ export const systemTool = defineTool({
     },
     background: {
       ...byOp('background'),
-      doc: 'Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) | logs (id = pid; options.lines) | kill (id = pid) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation\'s processes. An Intent\'s preview app is started by its agent: ask it with specrails_missions(send) and answer its choice.',
+      doc: 'Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission\'s processes. op: list (default; options.includeFinished) | logs (id = pid, options.processId; options.lines) | kill (id = pid, options.processId) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation\'s processes. An Intent\'s preview app is started by its agent: ask it with specrails_missions(send) and answer its choice.',
       // Inside its own active Intent a mission agent may start (confirmed) and stop that Intent's processes below Autonomous.
       tierException: (ctx, args) => {
         const sub = typeof args.op === 'string' ? args.op : 'list'
@@ -671,7 +687,7 @@ export const systemTool = defineTool({
         if (opFor(ctx, 'background', args) === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission.')
         const { base } = projectBase(ctx, args)
         const pid = pidOf(args)
-        const process = await processRow(ctx, base, pid)
+        const process = await processRow(ctx, base, pid, args)
         return { effect: ctx.v2.t('system.confirm.background_kill', { pid, command: neutralize(String(process.command ?? '')).slice(0, 200) }), version: shortHash({ pid, id: process.processId ?? process.id, s: process.status }) }
       },
       handler: async (ctx, args) => {
@@ -691,19 +707,27 @@ export const systemTool = defineTool({
         const { base } = projectBase(ctx, args)
         if (sub === 'logs' || sub === 'kill') {
           const pid = pidOf(args)
-          const process = await processRow(ctx, base, pid)
+          const process = await processRow(ctx, base, pid, args)
           const query = `chatId=${enc(String(process.chatId ?? ''))}${process.processId ? `&processId=${enc(String(process.processId))}` : ''}`
           if (sub === 'kill') {
             const out = asRecord(await apiCall(ctx, 'DELETE', `${base}/background-processes/${pid}?${query}`))
             return result({ pid, status: out.status, process: out.process }, { summary: ctx.v2.t('system.summary.background_kill', { pid, status: String(out.status) }) })
           }
-          const lines = Math.min(num(optionsOf(args).lines) ?? 100, 400)
+          // The Companion shows a process's log as Desktop does (its last 1000 lines); an agent reads less.
+          const lines = Math.min(num(optionsOf(args).lines) ?? 100, ctx.sessionState.companion === true ? 1000 : 400)
           const out = asRecord(await apiCall(ctx, 'GET', `${base}/background-processes/${pid}/logs?${query}&limit=${lines}`))
           const logLines = asArray(out.lines)
-          return result({ pid, process: out.process, lines: logLines }, { summary: ctx.v2.t('system.summary.background_logs', { lines: logLines.length, pid, status: String(asRecord(out.process).status ?? process.status) }), untrusted: untrusted('/data/lines') })
+          return result({ pid, process: out.process, lines: logLines, ...(out.truncated === true ? { truncated: true } : {}) }, { summary: ctx.v2.t('system.summary.background_logs', { lines: logLines.length, pid, status: String(asRecord(out.process).status ?? process.status) }), untrusted: untrusted('/data/lines') })
         }
-        const out = asRecord(await apiCall(ctx, 'GET', `${base}/background-processes${optionsOf(args).includeFinished === true ? '?includeFinished=true' : ''}`))
-        const processes = asArray(out.processes).map(asRecord).map((p) => ({ pid: p.pid, processId: p.processId, status: p.status, command: p.command, cwd: p.cwd, startedAt: p.startedAt, appUrls: p.appUrls ?? null, mission: p.chatId ? formatRef('mission', String(p.chatId)) : null }))
+        const mission = missionOfArgs(args)
+        const query = new URLSearchParams({ ...(optionsOf(args).includeFinished === true ? { includeFinished: 'true' } : {}), ...(mission ? { chatId: mission } : {}) }).toString()
+        const out = asRecord(await apiCall(ctx, 'GET', `${base}/background-processes${query ? `?${query}` : ''}`))
+        const processes = asArray(out.processes).map(asRecord).map((p) => ({
+          pid: p.pid, processId: p.processId, status: p.status, command: p.command, cwd: p.cwd, startedAt: p.startedAt, appUrls: p.appUrls ?? null, mission: p.chatId ? formatRef('mission', String(p.chatId)) : null,
+          ...(p.repositoryName ? { repositoryName: p.repositoryName } : {}),
+          // Why it failed or could not be recorded (the app's process row shows it).
+          ...(p.persistenceError || p.error ? { error: p.persistenceError ?? p.error } : {}),
+        }))
         const page = pageOf(processes, { cursor: args.cursor, limit: args.limit, key: 'background' })
         return result({ items: page.items }, { summary: ctx.v2.t('system.summary.background', { running: processes.filter((p) => p.status === 'running').length, count: processes.length }), page: page.page, untrusted: untrusted('/data/items/*/command') })
       },

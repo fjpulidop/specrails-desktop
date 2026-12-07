@@ -12,6 +12,7 @@
   "error.no_limit": "Diese Mission ist nicht an einem Nutzungslimit angehalten; übergib options.at.",
   "error.no_messages": "Diese Mission hat noch keine Nachrichten.",
   "error.no_pin": "{{mission}} ist an kein Projekt gebunden; binde sie zuerst (update mit options.pin).",
+  "error.not_in_project": "{{mission}} gehört nicht zu diesem Projekt.",
   "error.nothing_to_update": "Nichts zu aktualisieren: übergib title, provider, model, effort oder eine Option.",
   "error.rail_required": "Übergib options.rail (einen Rail-Index oder eine Rail-Ref).",
   "error.self": "Eine Mission kann ihrer eigenen Unterhaltung keine Nachricht senden, sie nicht stoppen und ihr keine Frage stellen.",

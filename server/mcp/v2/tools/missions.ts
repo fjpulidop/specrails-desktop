@@ -21,6 +21,7 @@ import { loadOrGenerateToken } from '../../../auth'
 import { FLOW_SPEC_LOOP_ID, type IntentSession } from '../../../modules/intent'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
+import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList } from '../../../modules/missions/runtime/mobile-view'
 import {
   coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
   type MessageLike, type MissionCard,
@@ -636,6 +637,7 @@ function launchOverrides(ctx: V2CallContext, proposal: RailLaunchProposal, args:
   if (str(options.profile)) next.profileName = str(options.profile)!
   if (Array.isArray(options.repositoryIds)) next.repositoryIds = options.repositoryIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
   if (options.targetPr !== undefined) next.targetPrNumber = Number.isSafeInteger(Number(options.targetPr)) && Number(options.targetPr) > 0 ? Number(options.targetPr) : null
+  if (options.baseBranch !== undefined) next.baseBranch = str(options.baseBranch)
   return next
 }
 
@@ -783,7 +785,7 @@ function launchEdits(args: Row): Row | null {
   const options = optionsOf(args)
   const edits: Row = {}
   for (const key of ['provider', 'model', 'effort'] as const) if (str(args[key]) ?? str(options[key])) edits[key] = str(args[key]) ?? str(options[key])
-  for (const key of ['rail', 'railName', 'specIds', 'loopId', 'mode', 'profile', 'repositoryIds', 'targetPr'] as const) if (options[key] !== undefined) edits[key] = options[key]
+  for (const key of ['rail', 'railName', 'specIds', 'loopId', 'mode', 'profile', 'repositoryIds', 'targetPr', 'baseBranch'] as const) if (options[key] !== undefined) edits[key] = options[key]
   return Object.keys(edits).length ? edits : null
 }
 
@@ -904,7 +906,33 @@ async function missionFlow(ctx: V2CallContext, row: ProjectRow, id: string): Pro
   try { return (record(await apiCall(ctx, 'GET', `${flowBase(row)}/by-conversation/${enc(id)}`)).flow ?? null) as IntentSession | null } catch { return null }
 }
 
+/** `options.view: "mobile"`: the Companion's conversation screen (see mobileMission). */
+const isMobileView = (args: Row) => optionsOf(args).view === 'mobile'
+
+/**
+ * The Companion's conversation screen, read on every live hint while a turn
+ * streams: the mission's own mobile DTO (missionSnapshot, the one the legacy
+ * phone route answers), straight from the app's route. No decision state, cards
+ * projection or Intent lookup: the phone renders the transcript itself. A named
+ * `project` must be the mission's pin (the phone's screen is a project's).
+ */
+async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
+  const { id, ref } = await missionId(ctx, args)
+  const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`))
+  if (args.project !== undefined && args.project !== null && record(body.conversation).pinned_project_id !== ctx.v2.project(args).id) {
+    throw new V2ToolError('not_found', ctx.v2.t('missions.error.not_in_project', { mission: ref }))
+  }
+  return result(missionSnapshot(body, (attachmentId) => mobileAttachmentView(id, attachmentId)), {
+    // The snapshot holds its own budget (480 KB of text, 200 messages), as the phone's screen always had:
+    // the size guard would cut the newest end of the transcript. Another client gets the guard.
+    ...(ctx.sessionState.companion === true ? { bounded: true as const } : {}),
+    refs: { mission: ref },
+    untrusted: untrusted('/data/conversation/title', '/data/messages/*/content', '/data/pendingMessages/*/text', '/data/live/streamingText'),
+  })
+}
+
 async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
+  if (isMobileView(args)) return mobileMission(ctx, args)
   const { id, ref } = await missionId(ctx, args)
   const read = await readMission(ctx, id)
   const conversation = read.conversation
@@ -987,6 +1015,7 @@ function subagentView(node: Row): Row {
 }
 
 async function listMissions(ctx: V2CallContext, args: Row): Promise<unknown> {
+  if (isMobileView(args)) return mobileMissions(ctx, args)
   const filter = record(args.filter)
   // v1: projectId / includeArchived.
   const projectSel = filter.project ?? args.projectId ?? args.project
@@ -1009,6 +1038,39 @@ async function listMissions(ctx: V2CallContext, args: Row): Promise<unknown> {
     summary: items.length ? ctx.v2.t('missions.summary.list', { count: items.length, running }) : ctx.v2.t('missions.summary.list_empty'),
     page, untrusted: untrusted('/data/items/*/title'),
   })
+}
+
+/**
+ * The Companion's mission list (`options.view: "mobile"`): one project's active
+ * missions, newest first, each with the header the phone shows (engine,
+ * permission level, the context ring) and whether a turn runs. The project is
+ * queried before the limit (`limit`, default 100).
+ */
+async function mobileMissions(ctx: V2CallContext, args: Row): Promise<unknown> {
+  const filter = record(args.filter)
+  const row = ctx.v2.project({ project: filter.project ?? args.project })
+  const limit = typeof args.limit === 'number' && Number.isSafeInteger(args.limit) ? Math.min(Math.max(1, args.limit), MOBILE_MISSION_LIST_MAX) : 100
+  const live = await liveSets(ctx)
+  const { conversations, truncated } = mobileMissionList(ctx.desktopDb, row.id, limit, live.running)
+  const items = conversations.map((conversation) => ({ ref: missionRef(String(conversation.id)), ...conversation }))
+  const running = conversations.filter((conversation) => conversation.isStreaming === true).length
+  return result({ items, truncated }, {
+    summary: items.length ? ctx.v2.t('missions.summary.list', { count: items.length, running }) : ctx.v2.t('missions.summary.list_empty'),
+    untrusted: untrusted('/data/items/*/title'),
+  })
+}
+
+/**
+ * The permission level a new mission starts at, as the person picks it in the
+ * Companion's New mission sheet (`options.tierLevel` 0–3). Anywhere else the
+ * level is the app's default for new missions: an MCP client never sets it.
+ */
+function companionTierLevel(ctx: V2CallContext, args: Row): number | null {
+  const level = optionsOf(args).tierLevel
+  if (level === undefined) return null
+  if (ctx.sessionState.companion !== true || ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'A new mission starts at the permission level set in the app (Settings ▸ Missions); options.tierLevel is the Companion\'s own New mission choice.')
+  if (typeof level !== 'number' || ![0, 1, 2, 3].includes(level)) throw new V2ToolError('invalid_input', 'options.tierLevel must be 0, 1, 2 or 3.')
+  return level
 }
 
 async function lifecycle(ctx: V2CallContext, args: Row, method: 'POST' | 'DELETE', suffix: string, key: string, body?: unknown): Promise<unknown> {
@@ -1141,7 +1203,7 @@ export const missionsTool = defineTool({
     filter: F.filter.describe('list: project, archived, pinned'),
   },
   actions: {
-    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned, filter.favorite.', handler: listMissions },
+    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned, filter.favorite. options.view:"mobile" (Companion): one project\'s active missions, newest first, with tier_level, contextUsage and isStreaming.', handler: listMissions },
     search: {
       tier: 'read', required: ['query'], doc: 'Full-text search over titles and messages.',
       handler: async (ctx, args) => {
@@ -1170,7 +1232,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs).', handler: getMission },
+    get: { ...read, doc: 'One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',
@@ -1185,8 +1247,9 @@ export const missionsTool = defineTool({
       handler: async (ctx, args) => {
         const pin = args.project !== undefined && args.project !== null && args.project !== 'home' ? ctx.v2.project(args) : null
         const opening = optionsOf(args).opening === 'workspace' ? ctx.v2.t('missions.opening.workspace') : null
+        const tierLevel = companionTierLevel(ctx, args)
         const created = record(record(await apiCall(ctx, 'POST', AGENT, {
-          pinnedProjectId: pin?.id ?? null, ...(args.provider ? { provider: args.provider } : {}), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
+          pinnedProjectId: pin?.id ?? null, ...(tierLevel !== null ? { tierLevel } : {}), ...(args.provider ? { provider: args.provider } : {}), ...(args.model ? { model: args.model } : {}), ...(args.effort ? { reasoningEffort: args.effort } : {}),
           ...(str(args.title) ? { title: str(args.title) } : {}), ...(opening ? { opening: { kind: 'workspace', text: opening } } : {}), ...mcpOrigin(ctx),
         })).conversation)
         const id = String(created.id)
@@ -1415,7 +1478,7 @@ export const missionsTool = defineTool({
       maxTokens: CONVERSE_TOKENS,
       required: ['ref', 'cardId', 'decision'],
       choose: { fields: ['decision'], point: cardPoint },
-      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated|alternative|explore (start Intent from it)|delegate; spec-draft: create (persists the agent\'s draft; then spec-created: assign|dismiss, and assign opens a rail-launch card); rail-launch: launch (options edit it first: rail index/ref/"new" + railName, specIds, loopId or mode, profile, repositoryIds, targetPr; provider/model/effort)|dismiss; flow-offer: intent|implement|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
+      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated|alternative|explore (start Intent from it)|delegate; spec-draft: create (persists the agent\'s draft; then spec-created: assign|dismiss, and assign opens a rail-launch card); rail-launch: launch (options edit it first: rail index/ref/"new" + railName, specIds, loopId or mode, profile, repositoryIds, targetPr, baseBranch; provider/model/effort)|dismiss; flow-offer: intent|implement|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; pr-ci-offer: start|dismiss. Delivery cards: specrails_deliveries.',
       preview: cardPreview,
       handler: decideCard,
     },

@@ -25,12 +25,15 @@ import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
 export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   // Review a delivery (packet, changes, file diff, merge preview, CI) and decide it.
   specrails_deliveries: new Set(['list', 'get', 'decide']),
-  // Missions: find and read them, decide their cards, organize them (rename,
+  // Missions: find and read them (the conversation screen: get/list with
+  // options.view "mobile"), start one, talk to it (send, stop the reply, edit,
+  // steer or drop a queued message), decide their cards, organize them (rename,
   // favorite, archive, trash/restore), attach photos and files, continue after
   // a usage limit, ask aside, watch subagents and drive their Intent. Never
   // purge (permanent) from the phone.
   specrails_missions: new Set([
     'list', 'search', 'get', 'card_decide',
+    'create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer',
     'update', 'archive', 'unarchive', 'delete', 'restore', 'trash',
     'attach', 'attachments', 'limit_continue', 'ask', 'subagents', 'subagents_stop',
     'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
@@ -54,9 +57,9 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // The backlog, a spec's full text, adding one (AI request, as written, or an
   // Explore draft), editing it, moving it to the trash (restorable on
   // Desktop) and attaching a photo to it. Never purge.
-  specrails_specs: new Set(['list', 'get', 'create', 'update', 'delete', 'restore', 'attach']),
-  // The projects this device may see (a limited device gets its own only).
-  specrails_projects: new Set(['list', 'get']),
+  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach']),
+  // The projects this device may see (a limited device gets its own only) and a project's repositories.
+  specrails_projects: new Set(['list', 'get', 'repositories']),
   // A project's rails: read them, add one, rename it, assign specs, engine, profile.
   specrails_rails: new Set(['list', 'create', 'rename', 'configure']),
   // Models (and a project's Add Spec model) and a project's agent profiles.
@@ -66,7 +69,27 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // A project's settings (its Settings screen): read and change them, one
   // project at a time; app-wide settings stay on Desktop (see below).
   specrails_settings: new Set(['get', 'set']),
+  // A mission's apps and processes (op list, logs, kill), always named by
+  // options.mission (see mobileArgumentRefusal); terminals stay on Desktop.
+  specrails_system: new Set(['background']),
 }
+
+/**
+ * Mission conversations and a mission's processes reach past the project a
+ * mission is pinned to (its agent sees more than that project): like the
+ * phone's mission screens always were, they need a device with every project
+ * granted. Reads of mission lists, cards and Intent stay project-scoped.
+ */
+export function needsAllProjects(tool: string, action: string, args: Record<string, unknown>): boolean {
+  const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
+  if (tool === 'specrails_missions') return MISSION_CONVERSATION.has(action) || ((action === 'get' || action === 'list') && options.view === 'mobile')
+  return tool === 'specrails_system' && action === 'background'
+}
+const MISSION_CONVERSATION = new Set(['create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer'])
+export const MISSION_ACCESS_REASON = 'Mission agents can access more than their pinned project. Missions require an all-projects device grant; your permitted Specs and Rails remain available.'
+
+/** The background-process ops a phone runs (never start: a mission's agent starts its own). */
+const MOBILE_BACKGROUND_OPS = new Set(['list', 'logs', 'kill'])
 
 /**
  * App-wide reads a device limited to some projects may still make: catalogs
@@ -107,6 +130,12 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
     // The phone launches a rail or specs (a loop on them included), never a raw command or a template.
     const target = args.target && typeof args.target === 'object' ? args.target as Record<string, unknown> : {}
     if (target.command !== undefined || target.template !== undefined) return 'Launch a rail or specs from the phone; commands and templates stay on Desktop.'
+  }
+  if (tool === 'specrails_system' && action === 'background') {
+    const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
+    if (!MOBILE_BACKGROUND_OPS.has(typeof args.op === 'string' ? args.op : 'list')) return 'A phone lists a mission\'s processes, reads their logs and stops them; starting one is the mission\'s.'
+    const ref = typeof options.mission === 'string' ? parseRef(options.mission) : null
+    if (ref?.kind !== 'mission' || typeof args.project !== 'string' || !args.project.trim()) return 'Name the project and the mission (options.mission): a phone reaches a mission\'s own processes.'
   }
   if (action === 'attach') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
@@ -234,6 +263,10 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
     }
     const device = (req as MobileAuthedRequest).mobileDevice!
     const allowed = getAllowedProjects(deps.db, device.id)
+    if (allowed !== null && needsAllProjects(tool, action, body)) {
+      res.status(403).json({ error: 'missions_unavailable', detail: MISSION_ACCESS_REASON })
+      return
+    }
     // A limited device lists projects like a full one; the answer keeps its own (below).
     const projectList = tool === 'specrails_projects' && action === 'list'
     // A limited device reads the inbox of its own projects (as /v1/inbox did): the list is narrowed to them.
