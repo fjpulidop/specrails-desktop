@@ -32,6 +32,8 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
     'attach', 'attachments', 'limit_continue', 'ask', 'subagents', 'subagents_stop',
     'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
     'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost',
+    // The context ring's "Start fresh with a summary" (a spend: it confirms).
+    'renew',
   ]),
   // Inbox rows the companion's own /v1/inbox actions do not cover.
   specrails_inbox: new Set(['open', 'approve', 'reject']),

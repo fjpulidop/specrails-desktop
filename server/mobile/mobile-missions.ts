@@ -44,7 +44,11 @@ export function mobileCapabilities(db: DbInstance, deviceId: string) {
 }
 
 function conversationView(value: unknown) {
-  return pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'tier_level', 'reasoning_effort', 'created_at', 'updated_at'])
+  // How full the provider session's context window is (the phone's context
+  // ring): the provider's own numbers, nothing else of the session.
+  const usage = record(record(value).contextUsage)
+  const contextUsage = Object.keys(usage).length ? pick(usage, ['usedTokens', 'windowTokens', 'percent', 'compacted', 'measuredAt']) : null
+  return { ...pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'tier_level', 'reasoning_effort', 'created_at', 'updated_at']), ...(contextUsage ? { contextUsage } : {}) }
 }
 
 /** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a

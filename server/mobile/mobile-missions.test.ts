@@ -183,4 +183,11 @@ describe('mobile mission contract', () => {
     expect(result.messages.map(m => m.automatic)).toEqual(['opening', 'automatic', 'briefing', undefined])
     expect(JSON.stringify(result)).not.toContain('railIndex')
   })
+
+  it('the phone gets the context ring\'s numbers, nothing else of the session', () => {
+    const result = missionSnapshot({ conversation: { id: 'c1', session_id: 'private', contextUsage: { provider: 'claude', model: 'opus', usedTokens: 18612, windowTokens: 200000, percent: 9.3, source: 'session-file', measuredAt: 't', compacted: false } }, messages: [] })
+    expect(result.conversation).toMatchObject({ id: 'c1', contextUsage: { usedTokens: 18612, windowTokens: 200000, percent: 9.3, compacted: false, measuredAt: 't' } })
+    expect(JSON.stringify(result)).not.toContain('session-file')
+    expect(JSON.stringify(result)).not.toContain('private')
+  })
 })
