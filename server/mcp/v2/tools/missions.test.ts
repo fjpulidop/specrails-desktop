@@ -260,7 +260,8 @@ describe('specrails_missions: lifecycle', () => {
     expectUntrusted(list.envelope, '/data/items/0/title')
 
     const search = await missions({ action: 'search', query: 'repository layout' })
-    expect(search.envelope.data.items[0]).toMatchObject({ ref, match: 'content' })
+    // Its project too, as the listings name it: a phone opens the hit in it.
+    expect(search.envelope.data.items[0]).toMatchObject({ ref, project: 'shop-api', match: 'content' })
 
     const renamed = await missions({ action: 'update', ref, title: 'Repo map', options: { pin: null } })
     expect(renamed.envelope.data).toMatchObject({ title: 'Repo map' })

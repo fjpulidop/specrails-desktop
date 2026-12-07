@@ -1212,7 +1212,9 @@ export const missionsTool = defineTool({
         const items = hits.map((hit) => {
           const conversation = record(hit.conversation)
           const snippet = record(hit.snippet)
-          return { ref: missionRef(String(conversation.id)), title: conversation.title ?? null, match: hit.match, ...(hit.messageId ? { messageId: hit.messageId } : {}), ...(snippet.text ? { snippet: excerpt(snippet.text, 240) } : {}) }
+          // Its project, as every listing names it (a client opens the mission in it).
+          const row = projectOfPin(ctx, conversation.pinned_project_id)
+          return { ref: missionRef(String(conversation.id)), title: conversation.title ?? null, ...(row ? { project: row.slug } : {}), match: hit.match, ...(hit.messageId ? { messageId: hit.messageId } : {}), ...(snippet.text ? { snippet: excerpt(snippet.text, 240) } : {}) }
         })
         return result({ items }, { summary: ctx.v2.t('missions.summary.search', { count: items.length, query: excerpt(args.query, 60) }), untrusted: untrusted('/data/items/*/title', '/data/items/*/snippet') })
       },
