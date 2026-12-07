@@ -26,6 +26,7 @@
   "preview.warn": "起動前に確認してください: {{chips}}。",
   "preview.blocking": "今は拒否されます: {{chips}}。",
   "preview.resume": "{{title}} を続行します。",
+  "preview.start_over": "{{title}} を同じレールで、同じスペックと設定のまま最初からやり直します。",
   "preview.cancel": "{{title}} をキャンセルします。未完了の作業は完全に停止します。",
   "preview.delete": "{{what}} の履歴を削除します。",
   "preview.check": "{{title}} の {{kind}} チェックを worktree で実行します: プロジェクト自身のコマンドを実行します。",

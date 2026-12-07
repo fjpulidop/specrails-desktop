@@ -413,12 +413,18 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const rows = () => { try { return ctx.registry.listProjects?.() ?? [] } catch { return [] } }
     const scope = (a: Record<string, unknown>) => ({ project: a.project, pinnedProjectId: callCtx.requestProjectId ?? null, sessionProjectId: session.activeProjectId })
     const confirmAboveUsd = readConfirmThreshold(ctx.desktopDb)
+    // Read once per tier per call: a list marks many offers.
+    const tiers = new Map<McpTier, boolean>()
+    const tierAllowed = (tier: McpTier): boolean => {
+      if (!tiers.has(tier)) tiers.set(tier, toolTierAllowed(callCtx, tier))
+      return tiers.get(tier)!
+    }
     callCtx.v2 = {
       tool: def.name, action, lang, t, view: resolveView(args), confirmAboveUsd,
       projects: rows,
       project: (a) => requireProjectRow(rows(), scope(a), t),
       target: (a, defaultKind, kinds) => resolveTarget(rows(), { ...scope(a), ref: a.ref, defaultKind, kinds, label }, t),
-      state: (input) => buildDecisionState(input, { translate: t, policyFor: options.catalog.policyFor, confirmAboveUsd }),
+      state: (input) => buildDecisionState(input, { translate: t, policyFor: options.catalog.policyFor, confirmAboveUsd, tierAllowed }),
       catalog: options.catalog,
       dispatch: async (call) => {
         if (!options.dispatch) throw new V2ToolError('internal', `${label}: no dispatcher registered for ${call.tool}.`)

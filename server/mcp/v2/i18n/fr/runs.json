@@ -26,6 +26,7 @@
   "preview.warn": "À vérifier avant de lancer : {{chips}}.",
   "preview.blocking": "Ce serait refusé maintenant : {{chips}}.",
   "preview.resume": "Continue {{title}}.",
+  "preview.start_over": "Recommence {{title}} sur son rail, avec les mêmes specs et réglages.",
   "preview.cancel": "Annule {{title}} ; son travail inachevé s'arrête définitivement.",
   "preview.delete": "Supprime l'historique de {{what}}.",
   "preview.check": "Exécute la vérification {{kind}} de {{title}} dans son worktree : elle lance les propres commandes du projet.",

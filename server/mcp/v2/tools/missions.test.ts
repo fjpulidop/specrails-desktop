@@ -921,7 +921,9 @@ describe('specrails_missions: legacy Explore chats and v1 aliases', () => {
     expect(list.envelope.data.items[0]).toMatchObject({ ref: 'chat:ch1', kind: 'explore' })
     const got = await missions({ action: 'chat_get', ref: 'chat:ch1' })
     expect(got.envelope.data).toMatchObject({ title: 'Explore login', specDraft: { ready: true, title: 'Login' } })
-    const sentChat = await confirmed({ action: 'chat_send', ref: 'chat:ch1', message: 'more' })
+    // A chat turn is a turn (missions(send) too): it never asks first.
+    const sentChat = await missions({ action: 'chat_send', ref: 'chat:ch1', message: 'more' })
+    expect(sentChat.envelope.ok, JSON.stringify(sentChat.envelope)).toBe(true)
     expect(sentChat.envelope.data).toMatchObject({ status: 'replied', reply: { text: 'Chat reply' } })
     const deleted = await confirmed({ action: 'chat_delete', ref: 'chat:ch1' })
     expect(deleted.envelope.data.deleted).toBe(true)

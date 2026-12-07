@@ -4,6 +4,7 @@ import type { DbInstance } from '../db'
 import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
 import { redact } from './mobile-redact'
+import { relativeCodePath } from './mobile-code'
 import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
 
 /**
@@ -34,17 +35,22 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
     'attach', 'attachments', 'limit_continue', 'ask', 'subagents', 'subagents_stop',
     'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
     'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost',
+    // Explore (a project chat that drafts a spec): start it, talk, stop a reply.
+    'chat_create', 'chat_send', 'chat_abort',
   ]),
-  // Inbox rows the companion's own /v1/inbox actions do not cover.
-  specrails_inbox: new Set(['open', 'approve', 'reject']),
+  // The "Needs you" inbox: read it, answer a question, approve or reject, snooze
+  // and mark done (shared with Desktop). Never `act`: it re-dispatches an offer
+  // in process, past this list; the phone runs each offer's own call instead.
+  specrails_inbox: new Set(['list', 'open', 'answer', 'approve', 'reject', 'snooze', 'done']),
   // "Today": what needs the person, what runs, what landed; app-wide glance.
   specrails_overview: new Set(['app', 'live']),
   // Spend, subscription meters, provider limits, cost forecasts, budget caps.
   specrails_insights: new Set(['spend', 'usage', 'quota', 'forecast', 'preflight', 'budget_get', 'budget_set']),
   // Runs: history (loop runs included), one run's story and why a failed one
   // stopped; the queue (read, pause, resume); launching a rail or specs (with
-  // the cost preview) and stopping a run or a rail.
-  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop']),
+  // the cost preview) and stopping a run or a rail; what the inbox offers a
+  // held or failed run (resume, past a usage limit, continue or start over).
+  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop', 'resume', 'limit', 'remedy']),
   // The backlog, a spec's full text, adding one (AI request, as written, or an
   // Explore draft), editing it, moving it to the trash (restorable on
   // Desktop) and attaching a photo to it. Never purge.
@@ -55,8 +61,8 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   specrails_rails: new Set(['list', 'create', 'rename', 'configure']),
   // Models (and a project's Add Spec model) and a project's agent profiles.
   specrails_providers: new Set(['models', 'profiles_list']),
-  // The loop library, for the rail Loop picker.
-  specrails_integrations: new Set(['loops_list']),
+  // The loop library, for the rail Loop picker; the Code explorer (read only).
+  specrails_integrations: new Set(['loops_list', 'code_tree', 'code_find', 'code_read']),
   // A project's settings (its Settings screen): read and change them, one
   // project at a time; app-wide settings stay on Desktop (see below).
   specrails_settings: new Set(['get', 'set']),
@@ -186,6 +192,31 @@ function onlyAllowedProjects(envelope: Record<string, unknown>, allowed: Readonl
   envelope.summary = ''
 }
 
+/** Whether a call names a project itself (`project`, `projectId` or `filter.project`). */
+function namesProject(body: Record<string, unknown>): boolean {
+  const filter = body.filter && typeof body.filter === 'object' && !Array.isArray(body.filter) ? body.filter as Record<string, unknown> : {}
+  return [body.project, body.projectId, filter.project].some((value) => value !== undefined && value !== null && value !== '')
+}
+
+/** An inbox list narrowed to some of the device's own projects (`filter.project` as a list). */
+function inboxOfOwnProjects(body: Record<string, unknown>, tool: string, action: string, allowed: ReadonlySet<string>): boolean {
+  if (tool !== 'specrails_inbox' || action !== 'list' || body.project !== undefined || body.projectId !== undefined) return false
+  const filter = body.filter && typeof body.filter === 'object' && !Array.isArray(body.filter) ? body.filter as Record<string, unknown> : {}
+  return Array.isArray(filter.project) && filter.project.every((id) => typeof id === 'string' && allowed.has(id))
+}
+
+/**
+ * The source text of a `code_read` page, to hand the phone as Desktop read it.
+ * Only for the file the phone asked for, by a repository-relative path, as
+ * mobile-code.ts guards it: anything else goes through the redactor whole.
+ */
+export function sourceTextOf(envelope: Record<string, unknown>, body: Record<string, unknown>): string | null {
+  if (envelope.ok !== true || !envelope.data || typeof envelope.data !== 'object') return null
+  const data = envelope.data as Record<string, unknown>
+  if (typeof data.content !== 'string' || !relativeCodePath(data.path) || data.path !== body.path) return null
+  return data.content
+}
+
 export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
   const router = Router()
   router.post('/mcp/:tool', async (req: Request, res: Response) => {
@@ -205,7 +236,12 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
     const allowed = getAllowedProjects(deps.db, device.id)
     // A limited device lists projects like a full one; the answer keeps its own (below).
     const projectList = tool === 'specrails_projects' && action === 'list'
-    if (allowed !== null && !projectList) {
+    // A limited device reads the inbox of its own projects (as /v1/inbox did): the list is narrowed to them.
+    if (allowed !== null && tool === 'specrails_inbox' && action === 'list' && !namesProject(body)) {
+      const existing = new Set((deps.db.prepare('SELECT id FROM projects').all() as Array<{ id: string }>).map((row) => row.id))
+      body.filter = { ...(body.filter && typeof body.filter === 'object' && !Array.isArray(body.filter) ? body.filter as Record<string, unknown> : {}), project: [...allowed].filter((id) => existing.has(id)) }
+    }
+    if (allowed !== null && !projectList && !inboxOfOwnProjects(body, tool, action, allowed)) {
       // A device limited to some projects reaches only those: every call names
       // its project (or a ref inside it); app-wide reads stay with full access.
       const reached = projectsOfCall(deps.db, body)
@@ -227,7 +263,10 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
     try {
       const envelope = envelopeOf(await call(device.id, tool, args))
       if (projectList && allowed !== null) onlyAllowedProjects(envelope, allowed)
+      const source = tool === 'specrails_integrations' && action === 'code_read' ? sourceTextOf(envelope, body) : null
       const out = redact(envelope, { keepRelativePaths: true })
+      // Source text reaches the phone verbatim (the path scrubber would rewrite `/a/b` inside code); its metadata is redacted.
+      if (source !== null) (out.data as Record<string, unknown>).content = source
       // `untrusted` holds JSON pointers into the envelope (`/data/items/0/title`), not file paths.
       if (Array.isArray(envelope.untrusted)) out.untrusted = envelope.untrusted.filter((p): p is string => typeof p === 'string' && JSON_POINTER_RE.test(p))
       res.json(out)

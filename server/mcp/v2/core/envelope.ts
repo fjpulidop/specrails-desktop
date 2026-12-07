@@ -60,6 +60,28 @@ export interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
   state?: DecisionState
   /** `stale`: why the token no longer applies. */
   reason?: string
+  /** `budget_exceeded`: the spend cap that refused it (a per-run cap is `period: run`). */
+  budget?: BudgetRefusal
+}
+
+/** A reached spend cap, as the app's 409 `daily_budget_exceeded` body states it. */
+export interface BudgetRefusal {
+  scope: 'project' | 'desktop'
+  period: 'day' | 'week' | 'month' | 'run'
+  budgetUsd: number
+  spentUsd: number
+  resetsAt: string | null
+}
+
+/** The cap a backend `daily_budget_exceeded` refusal names, or null for any other error. */
+export function budgetRefusalOf(err: unknown): BudgetRefusal | null {
+  if (!(err instanceof Error) || typeof (err as { status?: unknown }).status !== 'number') return null
+  const body = (err as { data?: unknown }).data
+  if (!body || typeof body !== 'object') return null
+  const b = body as Record<string, unknown>
+  if (b.error !== 'daily_budget_exceeded' || typeof b.budgetUsd !== 'number' || typeof b.spentUsd !== 'number') return null
+  const period = b.period === 'week' || b.period === 'month' || b.period === 'run' ? b.period : 'day'
+  return { scope: b.scope === 'desktop' ? 'desktop' : 'project', period, budgetUsd: b.budgetUsd, spentUsd: b.spentUsd, resetsAt: typeof b.resetsAt === 'string' ? b.resetsAt : null }
 }
 
 export interface V2Failure {
@@ -134,6 +156,12 @@ export function failure(err: unknown, label: string, summary?: string): V2Failur
     return { v: 2, ok: false, summary: summary ?? `${label}: ${oneLine(err.message)}`, error }
   }
   const legacy = errorEnvelope(err, label, null)
+  // A spend cap refused it: say so with the cap, so the caller can offer to raise or ignore it.
+  const budget = budgetRefusalOf(err)
+  if (budget) {
+    const { backendCode: _code, ...rest } = legacy.error
+    return { v: 2, ok: false, summary: summary ?? `${label}: ${oneLine(legacy.error.message)}`, error: { ...rest, code: 'budget_exceeded', retryable: false, budget } }
+  }
   return { v: 2, ok: false, summary: summary ?? `${label}: ${oneLine(legacy.error.message)}`, error: legacy.error }
 }
 

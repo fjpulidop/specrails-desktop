@@ -311,8 +311,17 @@ export function detailItem(item: InboxItem, slug: string, state: DecisionState):
   return {
     ...lean,
     state,
+    // The project's own id and name: a surface that groups by project (the paired phone) needs no second read.
+    projectId: item.projectId,
+    projectName: item.projectName,
     ...(item.question ? { question: { kind: item.question.kind, text: item.question.text, ...(item.question.why ? { why: item.question.why } : {}), ...(item.question.detail ? { detail: item.question.detail } : {}), options: item.question.options, ...(item.question.recommended ? { recommended: item.question.recommended } : {}), mayEndRun: item.question.mayEndRun, endsRun: item.question.endsRun } } : {}),
-    ...(item.diagnosis ? { diagnosis: { kind: item.diagnosis.kind, confidence: item.diagnosis.confidence, detail: item.diagnosis.detail, remedies: item.diagnosis.remedies } } : {}),
+    ...(item.diagnosis ? { diagnosis: {
+      kind: item.diagnosis.kind, confidence: item.diagnosis.confidence, detail: item.diagnosis.detail, remedies: item.diagnosis.remedies,
+      // Where it stopped and after how many rounds (a review loop that ran out), when the recovery module knows.
+      ...(item.diagnosis.phase ? { phase: item.diagnosis.phase } : {}), ...(typeof item.diagnosis.rounds === 'number' ? { rounds: item.diagnosis.rounds } : {}),
+    } } : {}),
+    // A delivery item's decision (`on_review`, `pr_failed`…), the state its offers were computed from.
+    ...(item.decision ? { decision: item.decision } : {}),
     ...(item.cap ? { cap: item.cap } : {}),
     ...(item.conversationId ? { mission: formatRef('mission', item.conversationId) } : {}),
     ...(item.chain ? { chain: item.chain } : {}),
@@ -395,6 +404,15 @@ async function deliverAnswer(ctx: V2CallContext, item: InboxItem, answer: RunAns
   return 'retained'
 }
 
+/** The runtime's pending question of a run whose inbox item carries no question card; null when none waits. */
+async function pendingQuestionText(ctx: V2CallContext, item: InboxItem): Promise<string | null> {
+  try {
+    const status = record(await apiCall(ctx, 'GET', `/projects/${encodeURIComponent(item.projectId)}/agent-runtime/runs/${encodeURIComponent(item.subjectId)}`))
+    const pending = record(record((Array.isArray(status.runs) ? status.runs : [])[0]).pendingQuestion)
+    return typeof pending.question === 'string' && pending.answeredAt === undefined && pending.question.trim() ? pending.question : null
+  } catch { return null }
+}
+
 function answered(ctx: V2CallContext, item: InboxItem, slug: string, key: string, via: string) {
   const run = formatRef('run', item.subjectId, slug)
   return result({ item: inboxRefOf(item), run, delivered: true, via }, { summary: ctx.v2.t(key), refs: { item: inboxRefOf(item), run, project: formatRef('project', slug) } })
@@ -462,18 +480,22 @@ export const inboxTool = defineTool({
   actions: {
     list: {
       tier: 'read',
-      doc: 'filter: { project, kind: question|review|mission|chain|failed|blocked|budget|jira (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
+      doc: 'filter: { project (or a list), kind: question|review|mission|chain|failed|blocked|budget|jira (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
       handler: async (ctx, args) => {
         const filter = record(args.filter)
         const options = optionsOf(args)
         const projectArg = filter.project ?? args.project ?? args.projectId
-        const project = typeof projectArg === 'string' && projectArg.trim() ? ctx.v2.project({ project: projectArg }) : null
+        // One project, or a list of them (a device limited to some projects reads its own).
+        const projects = Array.isArray(projectArg)
+          ? projectArg.filter((value): value is string => typeof value === 'string' && !!value.trim()).map((value) => ctx.v2.project({ project: value }).id)
+          : typeof projectArg === 'string' && projectArg.trim() ? [ctx.v2.project({ project: projectArg }).id] : null
+        const project = projects ? new Set(projects) : null
         const kinds = kindsOf(filter.kind ?? args.kind)
         const snapshot = await readInbox(ctx)
-        const scoped = snapshot.items.filter((item) => (!project || item.projectId === project.id) && (!kinds.length || kinds.includes(item.kind)))
+        const scoped = snapshot.items.filter((item) => (!project || project.has(item.projectId)) && (!kinds.length || kinds.includes(item.kind)))
         const { visible, hidden } = applyInboxDismissals(ctx.desktopDb, scoped, { prune: !project && !kinds.length })
         const all = (options.includeDismissed === true ? [...visible, ...hidden] : visible).sort(compareUrgency)
-        const page = pageOf(all, { cursor: args.cursor, limit: args.limit, key: filterKey({ p: project?.id ?? null, k: kinds, d: options.includeDismissed === true }), defaultLimit: ctx.v2.view === 'detail' ? 25 : 8 })
+        const page = pageOf(all, { cursor: args.cursor, limit: args.limit, key: filterKey({ p: projects ? [...project!].sort() : null, k: kinds, d: options.includeDismissed === true }), defaultLimit: ctx.v2.view === 'detail' ? 25 : 8 })
         const scope = itemScope(ctx)
         const facts = readInboxFacts(scope, page.items)
         const detail = ctx.v2.view === 'detail'
@@ -514,9 +536,11 @@ export const inboxTool = defineTool({
           ...(delivery ? { delivery: { decision: delivery.decision, statusCode: delivery.status_code, statusDetail: delivery.status_detail, branch: delivery.branch, prUrl: delivery.pr_url, specs: (() => { try { return (JSON.parse(delivery.ticket_ids) as unknown[]).filter((id): id is number => typeof id === 'number').map((id) => formatRef('spec', id, slug)) } catch { return [] } })() } } : {}),
           ...(facts.analysis ? { analysis: { headline: facts.analysis.headline, cause: facts.analysis.cause } } : {}),
         }
+        // A question without a card (an older Core) still has its words: the runtime's pending question.
+        const pending = item.kind === 'question' && !item.question ? await pendingQuestionText(ctx, item) : null
         const subject = subjectRefOf(item, slug)
         const reason = state.hold?.reason ?? item.detail ?? ''
-        return result({ ...data, ...extra }, {
+        return result({ ...data, ...extra, ...(pending ? { question: { kind: 'question', text: pending, options: [] } } : {}) }, {
           summary: ctx.v2.t('inbox.summary.open', { kind: ctx.v2.t(`inbox.kind.${item.kind}`), project: item.projectName, title: item.title, reason }).trim(),
           state,
           refs: { item: inboxRefOf(item), project: formatRef('project', slug), ...(subject ? { subject } : {}), ...(item.conversationId ? { mission: formatRef('mission', item.conversationId) } : {}) },
@@ -577,6 +601,7 @@ export const inboxTool = defineTool({
       handler: async (ctx, args) => {
         const until = snoozeUntil(args.until)
         if (!until) throw new V2ToolError('invalid_input', ctx.v2.t('inbox.error.bad_until'))
+        // A snooze hides the item until a time whatever happens to it, so the version the person saw does not matter.
         const { item } = await resolveItem(ctx, args)
         const dismissed = dismissInboxItem(ctx.desktopDb, { itemId: item.id, version: item.version, until })
         return result({ item: inboxRefOf(item), dismissed }, { summary: ctx.v2.t('inbox.summary.snoozed', { until: dismissed.until }), refs: { item: inboxRefOf(item) } })
@@ -585,14 +610,20 @@ export const inboxTool = defineTool({
     done: {
       tier: 'write',
       required: ['ref'],
-      doc: 'Hides the item until its state changes; options.undo brings a snoozed or done item back.',
+      doc: 'Hides the item until its state changes; options.undo brings a snoozed or done item back. options.version: refuse if the item changed.',
       handler: async (ctx, args) => {
-        if (optionsOf(args).undo === true) {
+        const options = optionsOf(args)
+        if (options.undo === true) {
           const target = ctx.v2.target(args, 'inbox', ['inbox'])
           const restored = restoreInboxItem(ctx.desktopDb, target.id)
           return result({ item: target.ref, restored }, { summary: ctx.v2.t(restored ? 'inbox.summary.restored' : 'inbox.summary.not_dismissed'), refs: { item: target.ref } })
         }
-        const { item } = await resolveItem(ctx, args)
+        const { item, slug } = await resolveItem(ctx, args)
+        // Done is about the state the person saw: a newer one stays in front of them (as `act`, options.version is state.version).
+        if (typeof options.version === 'string') {
+          const state = inboxItemState(ctx, item, slug, readInboxFacts(itemScope(ctx), [item]).get(item.id))
+          if (options.version !== state.version) throw new V2ToolError('stale', ctx.v2.t('inbox.error.stale'), { state })
+        }
         const dismissed = dismissInboxItem(ctx.desktopDb, { itemId: item.id, version: item.version })
         return result({ item: inboxRefOf(item), dismissed }, { summary: ctx.v2.t('inbox.summary.done'), refs: { item: inboxRefOf(item) } })
       },

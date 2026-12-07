@@ -1091,7 +1091,8 @@ export const integrationsTool = defineTool({
         if (end < start) throw new V2ToolError('invalid_input', 'options.endLine must be ≥ startLine.')
         const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash) })}`)))
         const total = out.totalLines ?? out.lineCount ?? '?'
-        const data = pick(out, ['path', 'content', 'startLine', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'hash', 'truncated', 'language', 'repositoryId'])
+        // fileHash: what options.expectedHash takes back; startColumn: where a page that resumes a split line starts.
+        const data = pick(out, ['path', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId'])
         if (ctx.v2.view === 'detail') Object.assign(data, pick(out, ['summary', 'provenance']))
         return result(data, {
           summary: ctx.v2.t('integrations.summary.code_read', { path, start: Number(out.startLine ?? start), end: Number(out.endLine ?? end), total: String(total) }),

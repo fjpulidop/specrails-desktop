@@ -132,13 +132,13 @@ What needs the person across projects, most urgent first. act runs any offer by 
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `list` | read | — | filter: { project, kind: question\|review\|mission\|chain\|failed\|blocked\|budget\|jira (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state. |
+| `list` | read | — | filter: { project (or a list), kind: question\|review\|mission\|chain\|failed\|blocked\|budget\|jira (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state. |
 | `open` | read | — | Requires `ref`. ref: inbox:<id>, or the run/delivery/chain ref it is about. Full state, question card, diagnosis and AI analysis. |
 | `answer` | write | — | Requires `ref`. optionId: one of the question's options (its label is sent); answer: free text. Neither: the person picks. |
 | `approve` | write | — | Requires `ref`. |
 | `reject` | write | — | Requires `ref`. options.reason (or answer): why, passed to the run. |
 | `snooze` | write | — | Requires `ref`, `until`. until: ISO time, 1h/3h/1d or tomorrow (max 30 days). Shared with the paired phone. |
-| `done` | write | — | Requires `ref`. Hides the item until its state changes; options.undo brings a snoozed or done item back. |
+| `done` | write | — | Requires `ref`. Hides the item until its state changes; options.undo brings a snoozed or done item back. options.version: refuse if the item changed. |
 | `act` | read | — | Requires `ref`, `offerId`. Runs state.offers[offerId].call; add what offer.needs names (answer, optionId, options.*). No offerId: the person picks. options.version: refuse if the item changed. |
 
 ### `specrails_wait`
@@ -343,7 +343,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `chat_get` | read | — | Requires `ref`. One chat with its messages (paged) and the Explore spec draft. |
 | `chat_create` | write | — | New chat (options.kind sidebar\|explore, provider, model, options.contextScope). |
 | `chat_update` | write | — | Requires `ref`. Rename (title), model; options.minimize true\|false arms or cancels the Explore idle timer. |
-| `chat_send` | ai-spawn | costly | Requires `ref`, `message`. Sends a chat turn and waits (options.waitMs). options.lightweight, maxTurns, attachments {ticketKey, ids}. |
+| `chat_send` | ai-spawn | — | Requires `ref`, `message`. Sends a chat turn and waits (options.waitMs). options.lightweight, maxTurns, attachments {ticketKey, ids}. |
 | `chat_abort` | write | — | Requires `ref`. |
 | `chat_delete` | destructive | irreversible | Requires `ref`. Deletes a chat and its messages. Always confirmed. |
 

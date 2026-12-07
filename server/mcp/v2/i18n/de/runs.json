@@ -26,6 +26,7 @@
   "preview.warn": "Vor dem Start prüfen: {{chips}}.",
   "preview.blocking": "Es würde jetzt abgelehnt: {{chips}}.",
   "preview.resume": "Setzt {{title}} fort.",
+  "preview.start_over": "Startet {{title}} auf seiner Schiene neu, mit denselben Specs und Einstellungen.",
   "preview.cancel": "Bricht {{title}} ab; die unfertige Arbeit wird endgültig gestoppt.",
   "preview.delete": "Löscht den Verlauf von {{what}}.",
   "preview.check": "Führt den {{kind}}-Check von {{title}} in seinem Worktree aus: Dabei laufen die eigenen Befehle des Projekts.",

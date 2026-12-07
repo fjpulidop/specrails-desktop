@@ -102,6 +102,38 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect((await post('specrails_runs', { action: 'launch', project: 'shop', target: { rail: 0 }, options: { mission: 'mission:c-blog' } })).body.error).toBe('project_not_allowed')
   })
 
+  it('a limited device reads the inbox of its own projects only', async () => {
+    db.prepare("INSERT INTO projects (id, slug, name, path, db_path) VALUES ('p1', 'shop', 'Shop', '/tmp/shop', '/tmp/shop.db'), ('p2', 'blog', 'Blog', '/tmp/blog', '/tmp/blog.db')").run()
+    setAllowedProjects(db, deviceId, ['p1', 'gone'])
+    const post = (body: Record<string, unknown>) => request(build(fake)).post('/v1/mcp/specrails_inbox').set('Authorization', 'Bearer tok').send(body)
+    expect((await post({ action: 'list', view: 'detail', limit: 100 })).status).toBe(200)
+    // Narrowed to the projects it may see (a grant of a project that is gone is left out).
+    expect(calls.at(-1)!.args).toMatchObject({ action: 'list', filter: { project: ['p1'] } })
+    expect((await post({ action: 'list', filter: { kind: 'review' } })).status).toBe(200)
+    expect(calls.at(-1)!.args.filter).toEqual({ kind: 'review', project: ['p1'] })
+    expect((await post({ action: 'list', filter: { project: 'shop' } })).status).toBe(200)
+    expect((await post({ action: 'list', filter: { project: 'blog' } })).body.error).toBe('project_not_allowed')
+    expect((await post({ action: 'list', filter: { project: ['p1', 'p2'] } })).status).toBe(403)
+    expect((await post({ action: 'done', ref: 'inbox:p2:review:d1' })).body.error).toBe('project_not_allowed')
+    // A device with every project reads the whole inbox, unnarrowed.
+    setAllowedProjects(db, deviceId, [])
+    await post({ action: 'list' })
+    expect(calls.at(-1)!.args).toEqual({ action: 'list' })
+  })
+
+  it('hands a code page\'s source text over verbatim and redacts the rest', async () => {
+    const source = 'const root = "/Users/someone/work/app"\nimport x from "/opt/lib/y"\n'
+    reply = { content: [], structuredContent: { v: 2, ok: true, summary: 'src/a.ts lines 1–2 of 2', data: { path: 'src/a.ts', content: source, startLine: 1, fileHash: 'a'.repeat(64), summary: 'Reads /Users/someone/work/app' } } }
+    const post = (tool: string, body: Record<string, unknown>) => request(build(fake)).post(`/v1/mcp/${tool}`).set('Authorization', 'Bearer tok').send(body)
+    const read = await post('specrails_integrations', { action: 'code_read', project: 'p1', repository: 'r1', path: 'src/a.ts' })
+    expect(read.body.data.content).toBe(source)
+    expect(read.body.data.summary).not.toContain('/Users/someone')
+    expect(read.body.data).toMatchObject({ path: 'src/a.ts', fileHash: 'a'.repeat(64) })
+    // Only for the page asked for: another path, or another action, is redacted whole.
+    expect((await post('specrails_integrations', { action: 'code_read', project: 'p1', repository: 'r1', path: 'src/b.ts' })).body.data.content).not.toContain('/Users/someone')
+    expect((await post('specrails_deliveries', { action: 'get', ref: 'delivery:1', path: 'src/a.ts' })).body.data.content).not.toContain('/Users/someone')
+  })
+
   it('requires the device token', async () => {
     expect((await request(build(fake)).post('/v1/mcp/specrails_deliveries').send({ action: 'list' })).status).toBe(401)
   })
@@ -111,14 +143,19 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect([...MOBILE_MCP_ACTIONS.specrails_deliveries]).toEqual(['list', 'get', 'decide'])
     // The backlog, the rails and the runs as the phone drives them; no purge, no rail removal, no loop editing.
     expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['attach', 'create', 'delete', 'get', 'list', 'restore', 'update'])
-    expect([...MOBILE_MCP_ACTIONS.specrails_runs].sort()).toEqual(['diagnose', 'get', 'launch', 'list', 'queue', 'stop'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_runs].sort()).toEqual(['diagnose', 'get', 'launch', 'limit', 'list', 'queue', 'remedy', 'resume', 'stop'])
     expect([...MOBILE_MCP_ACTIONS.specrails_rails].sort()).toEqual(['configure', 'create', 'list', 'rename'])
-    expect([...MOBILE_MCP_ACTIONS.specrails_integrations]).toEqual(['loops_list'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'loops_list'])
+    // The inbox as the phone decides it; never `act`, which re-dispatches past this list.
+    expect([...MOBILE_MCP_ACTIONS.specrails_inbox].sort()).toEqual(['answer', 'approve', 'done', 'list', 'open', 'reject', 'snooze'])
+    // Explore: start a chat, talk, stop a reply; never rename or delete one.
+    for (const action of ['chat_create', 'chat_send', 'chat_abort']) expect(MOBILE_MCP_ACTIONS.specrails_missions.has(action)).toBe(true)
+    for (const action of ['chat_update', 'chat_delete', 'chat_list']) expect(MOBILE_MCP_ACTIONS.specrails_missions.has(action)).toBe(false)
     expect([...MOBILE_MCP_ACTIONS.specrails_providers].sort()).toEqual(['models', 'profiles_list'])
     for (const [tool, actions] of Object.entries(MOBILE_MCP_ACTIONS)) {
       // Permanent removal, settings and machine control stay on Desktop (missions.delete is the reversible trash).
       // A project's own settings are the one exception: specrails_settings set, guarded to project sections.
-      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'chat_delete', 'detach', 'branch', 'remove', 'cancel', 'delete_history', 'loops_delete', 'profiles_delete']) {
+      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'chat_delete', 'detach', 'branch', 'remove', 'cancel', 'delete_history', 'loops_delete', 'profiles_delete', 'act', 'code_summary']) {
         if (tool === 'specrails_settings' && forbidden === 'set') continue
         expect(actions.has(forbidden)).toBe(false)
       }

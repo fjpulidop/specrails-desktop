@@ -26,6 +26,7 @@
   "preview.warn": "启动前请检查：{{chips}}。",
   "preview.blocking": "现在启动会被拒绝：{{chips}}。",
   "preview.resume": "继续 {{title}}。",
+  "preview.start_over": "在原轨道上以相同的规格和设置重新开始 {{title}}。",
   "preview.cancel": "取消 {{title}}；其未完成的工作将永久停止。",
   "preview.delete": "删除 {{what}} 的历史记录。",
   "preview.check": "在 worktree 中运行 {{title}} 的 {{kind}} 检查：它会执行项目自己的命令。",

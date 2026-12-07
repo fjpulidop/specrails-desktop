@@ -349,12 +349,19 @@ describe('loops library', () => {
 
 describe('code explorer', () => {
   it('reads a bounded file page with the content marked untrusted', async () => {
-    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, content: 'line\n', startLine: 1, endLine: 200, totalLines: 900, nextLine: 201, hash: 'h' } }))
+    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, content: 'line\n', startLine: 1, startColumn: 1, endLine: 200, totalLines: 900, nextLine: 201, nextColumn: 1, fileHash: 'f'.repeat(64) } }))
     const { envelope } = await tool({ action: 'code_read', path: 'src/a.ts' })
     expect(envelope.summary).toContain('src/a.ts lines 1–200 of 900')
-    expect(envelope.data.nextLine).toBe(201)
+    expect(envelope.data).toMatchObject({ nextLine: 201, nextColumn: 1, startColumn: 1, fileHash: 'f'.repeat(64) })
     expect(envelope.untrusted).toContain('/data/content')
     expect(calls(`GET ${P}/code/file`)[0].query).toMatchObject({ path: 'src/a.ts', startLine: '1', endLine: '200' })
+  })
+
+  it('resumes a split line and refuses a changed file by its hash', async () => {
+    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, content: 'rest of a long line', startLine: 7, startColumn: 4001, endLine: 7, totalLines: 9, fileHash: 'a'.repeat(64) } }))
+    const { envelope } = await tool({ action: 'code_read', path: 'src/a.ts', options: { startLine: 7, startColumn: 4001, expectedHash: 'a'.repeat(64) } })
+    expect(envelope.data).toMatchObject({ startLine: 7, startColumn: 4001, fileHash: 'a'.repeat(64) })
+    expect(calls(`GET ${P}/code/file`)[0].query).toMatchObject({ startLine: '7', startColumn: '4001', expectedHash: 'a'.repeat(64) })
   })
 
   it('turns a missing file into a find hint', async () => {

@@ -1681,12 +1681,9 @@ export const missionsTool = defineTool({
         return result({ ref, updated: true }, { summary: ctx.v2.t('missions.summary.updated', { mission: ref }), refs: { chat: ref } })
       },
     },
+    // A chat turn is a turn, like missions(send) and like typing in the app's Explore: it never asks first.
     chat_send: {
-      ...spend, required: ['ref', 'message'], doc: 'Sends a chat turn and waits (options.waitMs). options.lightweight, maxTurns, attachments {ticketKey, ids}.',
-      preview: async (ctx, args) => {
-        const { ref } = chatTarget(ctx, args)
-        return { effect: ctx.v2.t('missions.preview.send', { title: ref }), refs: [ref], version: `c${shortHash({ ref })}`, cost: { forecastUsd: null, runs: 1 } }
-      },
+      ...converse, required: ['ref', 'message'], doc: 'Sends a chat turn and waits (options.waitMs). options.lightweight, maxTurns, attachments {ticketKey, ids}.',
       handler: chatSend,
     },
     chat_abort: {

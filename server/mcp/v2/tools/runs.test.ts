@@ -390,7 +390,7 @@ describe('specrails_runs offers execute the run window\'s routes', () => {
     await act(offer(state, 'remedy.switch').call)
     expect(posts().at(-1)?.body).toEqual({ remedy: 'continue', switch: { provider: 'codex', model: 'gpt-5.5' } })
     const retry = await act(offer(state, 'remedy.retry').call)
-    expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/0/relaunch`, body: { sourceId: 'r1' } })
+    expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/0/relaunch`, body: { sourceId: 'run:r1' } })
     expect(retry.envelope.data.runs).toEqual(['run:shop-api/r3'])
     const before = posts().length
     const edit = await runs({ action: 'remedy', ref: RUN, choice: 'edit_spec' })
@@ -613,6 +613,23 @@ describe('a run whose delivery left it', () => {
     const ids = (await runs({ action: 'get', ref: RUN })).envelope.state.offers.map((offer: { id: string }) => offer.id)
     expect(ids).not.toContain('remedy.continue')
     expect(ids).toContain('remedy.retry')
+  })
+})
+
+describe('start over relaunches from the same source as the app', () => {
+  it('names the failed delivery the run produced (a bare run id would be read as a delivery)', async () => {
+    const db = initDb(':memory:')
+    ;(harnessRef.ctx.registry.getContext('p1') as unknown as { db: DbInstance }).db = db
+    createPrDelivery(db, { id: 'd3', railIndex: 0, loopId: 'loop-1', railKey: '0-loop-1', ticketIds: [12], baseBranch: 'main', loopName: 'Implement', originSurface: 'dashboard', specSnapshot: [] } as never)
+    transitionDecision(db, 'd3', 'building', 'implementation_failed', { runIds: ['r0', 'r1'] } as never)
+    useJob(JOBS.failed)
+    routes.set(`POST ${P}/rails/0/relaunch`, { status: 202, body: { loopRunIds: ['r4'] } })
+    const state = (await runs({ action: 'get', ref: RUN })).envelope
+    // The preview says it starts over (a new attempt), not that it continues.
+    const dry = await runs({ ...offer(state, 'remedy.retry').call.args, dryRun: true })
+    expect(dry.envelope.data.preview.effect).toMatch(/^Starts .* over on its rail/)
+    await act(offer(state, 'remedy.retry').call)
+    expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/0/relaunch`, body: { sourceId: 'd3' } })
   })
 })
 

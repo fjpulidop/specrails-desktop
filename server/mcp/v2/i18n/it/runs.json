@@ -26,6 +26,7 @@
   "preview.warn": "Controlla prima di lanciare: {{chips}}.",
   "preview.blocking": "Ora verrebbe rifiutato: {{chips}}.",
   "preview.resume": "Continua {{title}}.",
+  "preview.start_over": "Ricomincia {{title}} sul suo binario, con le stesse spec e impostazioni.",
   "preview.cancel": "Annulla {{title}}; il suo lavoro incompiuto si ferma definitivamente.",
   "preview.delete": "Elimina la cronologia di {{what}}.",
   "preview.check": "Esegue il controllo {{kind}} di {{title}} nel suo worktree: lancia i comandi del progetto stesso.",

@@ -99,6 +99,20 @@ function deliveryClosed(ctx: V2CallContext, project: ProjectRow, runId: string):
   } catch { return false }
 }
 
+/**
+ * What a rail relaunch of this run names as its source (`rails/:i/relaunch` sourceId): the
+ * top-level delivery the run produced on that rail, else the run itself as `run:<id>`, as
+ * the app's Retry does. A bare run id would be read as a delivery id.
+ */
+export function relaunchSourceOf(ctx: V2CallContext, project: ProjectRow, runId: string, railIndex: number): string {
+  const db = ctx.registry.getContext(project.id)?.db
+  try {
+    const row = db?.prepare('SELECT id FROM rail_pr_deliveries WHERE rail_index = ? AND parent_delivery_id IS NULL AND run_ids LIKE ? ORDER BY rowid DESC LIMIT 1').get(railIndex, `%${JSON.stringify(runId)}%`) as { id: string } | undefined
+    if (row?.id) return row.id
+  } catch { /* no delivery table: the run is the source */ }
+  return `run:${runId}`
+}
+
 export async function loadRun(ctx: V2CallContext, target: Target, need: { runtime?: boolean } = {}): Promise<LoadedRun> {
   const project = target.project!
   const base = `${projectBase(project)}`
@@ -1131,7 +1145,8 @@ export const runsTool = defineTool({
     remedy: {
       tier: (args) => remedySpawns(args) ? 'ai-spawn' : 'read', confirm: (args) => remedySpawns(args) ? 'costly' : null, required: ['ref'], oneOf: ['choice', 'optionId'],
       doc: 'a failed/stopped run: choice continue (options.instruction; provider/model/effort to switch) | continue_to_review | start_over | edit_spec, or optionId of an analysis option; options.copyEnvFiles',
-      preview: (ctx, args) => costedPreview(ctx, args, 'runs.preview.resume'),
+      // Starting over is a new attempt from the same source, not a continuation: the preview says which.
+      preview: (ctx, args) => costedPreview(ctx, args, args.choice === 'start_over' ? 'runs.preview.start_over' : 'runs.preview.resume'),
       handler: async (ctx, args) => {
         const run = await loadRun(ctx, runTarget(ctx, args))
         const state = runState(ctx, run)
@@ -1148,7 +1163,7 @@ export const runsTool = defineTool({
           const rail = num(run.loopRun?.rail_index)
           if (rail === null) throw new V2ToolError('invalid_input', ctx.v2.t('runs.error.no_rail'))
           requireOffer(ctx, state, (offer) => offer.call.args.choice === 'start_over')
-          return result(launchOutcome(run.project, { railIndex: rail, ...await api(ctx, 'POST', `${base}/rails/${rail}/relaunch`, { sourceId: run.target.id, ...(ctx.originConversationId ? { originConversationId: ctx.originConversationId, originSurface: 'agent-chat' } : {}) }) }),
+          return result(launchOutcome(run.project, { railIndex: rail, ...await api(ctx, 'POST', `${base}/rails/${rail}/relaunch`, { sourceId: relaunchSourceOf(ctx, run.project, run.target.id, rail), ...(ctx.originConversationId ? { originConversationId: ctx.originConversationId, originSurface: 'agent-chat' } : {}) }) }),
             { summary: ctx.v2.t('runs.summary.launched', { count: 1 }), refs: { run: run.target.ref } })
         }
         const wanted = choice === 'continue_to_review' ? 'continue_to_review' : 'continue'
