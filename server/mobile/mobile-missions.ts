@@ -47,6 +47,18 @@ function conversationView(value: unknown) {
   return pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'tier_level', 'reasoning_effort', 'created_at', 'updated_at'])
 }
 
+/** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a
+ *  bubble): the Intent's opening turn, a Back-to-Intent turn, or a run-failure
+ *  briefing. Only that kind crosses; the reference's metadata does not. */
+function automaticTurnOf(message: unknown): 'opening' | 'automatic' | 'briefing' | undefined {
+  if (record(message).role !== 'user') return undefined
+  const refs = Array.isArray(record(message).context_refs) ? record(message).context_refs as unknown[] : []
+  const ref = refs.map(record).find(value => value.kind === 'system-briefing')
+  if (!ref) return undefined
+  if (record(ref.metadata).automatic !== true) return 'briefing'
+  return typeof ref.id === 'string' && ref.id.startsWith('flow-opening:') ? 'opening' : 'automatic'
+}
+
 /** Explicit mobile DTO: provider session IDs, attachment paths, tool inputs and
  * arbitrary context metadata never enter the mission wire contract. */
 export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLookup = () => null) {
@@ -88,7 +100,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     const attachments = (Array.isArray(record(message).attachment_ids) ? record(message).attachment_ids as unknown[] : [])
       .filter((id): id is string => typeof id === 'string').slice(0, 10)
       .map(attachmentOf).filter((view): view is MobileAttachmentView => view !== null)
-    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt']), content, ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status', 'railIndex', 'runIds'])), ...(card ? { card } : {}) })
+    const automatic = automaticTurnOf(message)
+    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status', 'railIndex', 'runIds'])), ...(card ? { card } : {}) })
   }
   return { conversation: conversationView(data.conversation), messages: bounded, truncated,
     pendingMessages, pendingTruncated: pending.length > 50,

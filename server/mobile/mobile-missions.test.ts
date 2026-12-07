@@ -171,4 +171,16 @@ describe('mobile mission contract', () => {
     expect(boundary.messages[0]).toMatchObject({ content: '', card: { kind: 'flow-boundary', event: 'paused', reason: 'paused', branch: 'feat/x', at: '2026-12-07T13:34:00Z' } })
     expect(JSON.stringify(boundary)).not.toContain('private')
   })
+
+  it('marks the turns the server wrote, without their reference metadata', () => {
+    const ref = (id: string, metadata: Record<string, unknown>) => [{ kind: 'system-briefing', id, label: 'x', token: '', metadata }]
+    const result = missionSnapshot({ messages: [
+      { id: 'a', role: 'user', content: 'Entered Intent: begin…', context_refs: ref('flow-opening:f1', { automatic: true }) },
+      { id: 'b', role: 'user', content: 'Back to Intent…', context_refs: ref('flow-return:f1', { automatic: true }) },
+      { id: 'c', role: 'user', content: 'The run failed…', context_refs: ref('run-1', { railIndex: 0, code: 'x' }) },
+      { id: 'd', role: 'user', content: 'hello', context_refs: [] },
+    ] })
+    expect(result.messages.map(m => m.automatic)).toEqual(['opening', 'automatic', 'briefing', undefined])
+    expect(JSON.stringify(result)).not.toContain('railIndex')
+  })
 })
