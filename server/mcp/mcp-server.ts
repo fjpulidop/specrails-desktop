@@ -20,6 +20,9 @@ import { isMcpV2Enabled, registerV2Surface, V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTI
 import { textModeFor } from './v2/core/envelope'
 import { confirmationKey, elicitsForms } from './v2/core/confirm'
 
+/** A paired phone's response budget (tokens ≈ bytes / 2.9): whole screens, not a model's context. */
+const MOBILE_RESPONSE_TOKENS = 200_000
+
 export interface McpServerManagerDeps {
   registry: ProjectRegistry
   broadcast: (msg: WsMessage) => void
@@ -147,6 +150,8 @@ export class McpServerManager {
         external: false,
         journalMissions: {} as Record<string, string>,
         clientName: () => 'Specrails Companion',
+        // The phone shows whole screens; ~600 KB of JSON is its ceiling.
+        responseCapTokens: MOBILE_RESPONSE_TOKENS,
       }
       surface = registerV2Surface(server, { ...this._ctx, sessionState }, buildToolSpecs(), { inApp: false })
       this._deviceSurfaces.set(deviceId, surface)

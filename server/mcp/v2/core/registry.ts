@@ -216,6 +216,12 @@ export interface V2SessionState extends JournalSessionState {
   langHinted?: boolean
   /** The client can ask the person inside a call (MCP elicitation, form mode). */
   elicitation?: () => boolean
+  /**
+   * The response budget of this session, over every action's own: a paired
+   * phone renders whole screens (a mission, a run's log, a file) rather than
+   * reading them into a model's context, so it is not held to a model's budget.
+   */
+  responseCapTokens?: number
 }
 
 /** What a v2 handler receives: the v1 tool context plus the v2 helpers of this call. */
@@ -594,7 +600,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const envelope = success(value, t('core.summary.done', { label }))
         if (confirmedInClient) envelope.confirmed = 'in_client'
         const base = isV2Result(value) ? value.pageBase : undefined
-        return reply(guardSize(envelope, { capTokens: spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
+        return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
       } catch (err) {
         return fail(err)
       }

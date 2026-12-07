@@ -231,7 +231,7 @@ function runSummary(run: LoadedRun): Row {
   return view
 }
 
-const RUN_FIELDS = ['steps', 'graph', 'logs', 'narrated', 'verification', 'cost', 'attempts', 'events'] as const
+const RUN_FIELDS = ['steps', 'graph', 'logs', 'narrated', 'verification', 'cost', 'attempts', 'events', 'transcript'] as const
 type RunField = (typeof RUN_FIELDS)[number]
 // One page of log lines: enough to see a failure, small enough to keep reads cheap (page with the cursor).
 const LOG_BYTES = 8_000
@@ -262,7 +262,8 @@ function logsSection(run: LoadedRun, args: Row, t: V2CallContext['v2']['t']): Ro
   const options = optionsOf(args)
   const failed = FAILED.has(String(run.job.status))
   let selected: LogStep[]
-  if (options.step !== undefined) {
+  if (options.step === 'all') selected = run.steps
+  else if (options.step !== undefined) {
     selected = run.steps.filter((step) => stepMatches(step, options.step))
     if (!selected.length) throw new V2ToolError('invalid_input', t('runs.error.unknown_step', { step: String(options.step), steps: run.steps.map((step) => step.title).slice(0, 20).join(', ') }))
   } else if (failed) {
@@ -392,6 +393,55 @@ function eventsSection(run: LoadedRun, args: Row): Row {
   return { total: run.events.length, items, next: start > 0 ? encodeCursor({ offset: skip + items.length, path: '/data/events/items', key: 'events' }) : null }
 }
 
+/** Event kinds that say something (the agent, its tools, the runtime, the close). */
+const SAYING = new Set(['assistant', 'user', 'log', 'result'])
+/** Event kinds that shape the log (steps, the engine, the close); their payload travels. */
+const SHAPING: Record<string, readonly string[]> = {
+  loop_step: ['index', 'title', 'kind'],
+  loop_step_end: ['index', 'status', 'durationMs'],
+  loop_graph: ['model'],
+  loop_completion: ['turns', 'steps', 'completion'],
+}
+const TRANSCRIPT_BYTES = 240_000
+const TRANSCRIPT_TEXT = 8_000
+
+/**
+ * The run's log as a client renders it whole: every event that says
+ * something (full text, line breaks kept, ≤ 8 000 characters each) and the
+ * step boundaries with their payload, oldest first; the newest ~240 KB per
+ * page, `next` reads the earlier ones.
+ */
+function transcriptSection(run: LoadedRun, args: Row): Row {
+  const cursor = decodeCursor(args.cursor)
+  const skip = cursor?.key === 'transcript' ? cursor.offset : 0
+  const end = Math.max(0, run.events.length - skip)
+  const items: Row[] = []
+  let bytes = 0
+  let index = end - 1
+  for (; index >= 0; index--) {
+    const event = run.events[index]!
+    const type = event.event_type
+    let payload: Row = {}
+    try { payload = rec(JSON.parse(event.payload ?? '{}')) } catch { payload = {} }
+    let item: Row | null = null
+    if (SHAPING[type]) {
+      const kept: Row = {}
+      for (const key of SHAPING[type]!) if (payload[key] !== undefined) kept[key] = payload[key]
+      item = { type, payload: kept }
+    } else if (SAYING.has(type)) {
+      const text = extractDisplayText(payload) ?? str(payload.line) ?? str(payload.text) ?? (typeof event.payload === 'string' && !event.payload.startsWith('{') ? event.payload : null)
+      if (text && text.trim()) item = { type, text: neutralize(text).slice(0, TRANSCRIPT_TEXT) }
+    }
+    if (!item) continue
+    const size = JSON.stringify(item).length
+    if (bytes + size > TRANSCRIPT_BYTES && items.length) break
+    bytes += size
+    items.unshift({ seq: index, ...item })
+  }
+  const start = index + 1
+  return { total: run.events.length, from: start, items, next: start > 0 ? encodeCursor({ offset: skip + (end - start), path: '/data/transcript/items', key: 'transcript' }) : null }
+}
+
 async function detailOf(ctx: V2CallContext, run: LoadedRun, args: Row, fields: RunField[]): Promise<Row> {
   const out: Row = {}
   // The two sections that read more from the app load together.
@@ -400,7 +450,7 @@ async function detailOf(ctx: V2CallContext, run: LoadedRun, args: Row, fields: R
     fields.includes('cost') ? costSection(ctx, run) : null,
   ])
   for (const field of fields) {
-    if (field === 'steps') out.steps = run.steps.map((step) => ({ index: step.index, title: step.title, status: step.status, lines: step.lines.length })).slice(-40)
+    if (field === 'steps') out.steps = run.steps.map((step) => ({ index: step.index, title: step.title, status: step.status, lines: step.lines.length, ...(step.durationMs !== undefined ? { durationMs: step.durationMs } : {}) })).slice(-40)
     if (field === 'graph') out.graph = graphSection(run)
     if (field === 'logs') out.logs = logsSection(run, args, ctx.v2.t)
     if (field === 'narrated') out.narrated = narratedSection(run)
@@ -408,12 +458,13 @@ async function detailOf(ctx: V2CallContext, run: LoadedRun, args: Row, fields: R
     if (field === 'cost') out.cost = cost
     if (field === 'attempts') out.attempts = attemptsSection(run)
     if (field === 'events') out.events = eventsSection(run, args)
+    if (field === 'transcript') out.transcript = transcriptSection(run, args)
   }
   return out
 }
 
 const RUN_UNTRUSTED = untrusted('/data/title', '/data/question/*', '/data/failure/detail', '/data/logs/lines/*', '/data/narrated/*/said/*',
-  '/data/events/items/*/text', '/data/verification/evidence/*', '/state/offers/*/label', '/state/offers/*/why')
+  '/data/events/items/*/text', '/data/transcript/items/*/text', '/data/verification/evidence/*', '/state/offers/*/label', '/state/offers/*/why')
 
 function summaryOf(ctx: V2CallContext, title: string, state: DecisionState): string {
   return state.hold ? ctx.v2.t('runs.summary.get_hold', { title, status: state.label, reason: state.hold.reason }) : ctx.v2.t('runs.summary.get', { title, status: state.label })
@@ -562,6 +613,20 @@ export function launchBody(ctx: V2CallContext, args: Row): Row {
   return body
 }
 
+/**
+ * options.mission: a client outside the mission (the phone) launching for it, so the run's card and
+ * close land in that mission. Only a mission pinned to the launch's project.
+ */
+function missionOrigin(ctx: V2CallContext, args: Row, project: ProjectRow, body: Row): void {
+  const mission = optionsOf(args).mission
+  if (ctx.originConversationId || mission === undefined) return
+  const ref = parseRef(mission)
+  const row = ref?.kind === 'mission' ? ctx.desktopDb.prepare('SELECT pinned_project_id AS pid FROM agent_conversations WHERE id = ?').get(ref.id) as { pid: string | null } | undefined : undefined
+  if (!ref || !row || row.pid !== project.id) throw new V2ToolError('invalid_input', ctx.v2.t('runs.error.mission_project'))
+  body.originConversationId = ref.id
+  body.originSurface = 'agent-chat'
+}
+
 function specIdsOf(ctx: V2CallContext, values: unknown): number[] {
   const ids = arr(values).map((value) => {
     if (typeof value === 'number') return value
@@ -650,6 +715,7 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
   const plan = launchPlan(ctx, args)
   const base = projectBase(plan.project)
   const body = launchBody(ctx, args)
+  missionOrigin(ctx, args, plan.project, body)
   const target = rec(args.target)
   const launched: Row[] = []
   const refused: Row[] = []
@@ -686,6 +752,7 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
 async function launchPreviewOf(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
   const plan = launchPlan(ctx, args)
   const body = launchBody(ctx, args)
+  missionOrigin(ctx, args, plan.project, body)
   // A rail launch needs specs on the rail: refuse at preview time, before the person is asked to agree.
   let railSpecs: number[] | null = null
   if (plan.kind === 'rail' && plan.rail !== null) {
@@ -881,13 +948,19 @@ export const runsTool = defineTool({
     },
     get: {
       tier: 'read', required: ['ref'],
-      doc: 'view detail + fields: steps, graph, logs (options.step, options.lines, cursor), narrated, verification (only when named), cost, attempts, events',
+      doc: 'view detail + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier)',
       handler: async (ctx, args) => {
         // `verification` reads Core's runtime state and evidence (two Core processes): only when named.
-        const fields = resolveFields(args, RUN_FIELDS).filter((field) => field !== 'verification' || Array.isArray(args.fields))
+        const fields = resolveFields(args, RUN_FIELDS).filter((field) => (field !== 'verification' && field !== 'transcript') || Array.isArray(args.fields))
         const run = await loadRun(ctx, runTarget(ctx, args), { runtime: fields.includes('verification') })
         const state = runState(ctx, run)
-        const data = { ...runSummary(run), ...await detailOf(ctx, run, args, fields) }
+        // The command it ran and its turns (a loop's live on its close, not the row).
+        const data: Row = {
+          ...runSummary(run),
+          ...(str(run.job.command) ? { command: oneLine(neutralize(String(run.job.command)), 300) } : {}),
+          ...(num(run.job.num_turns) !== null ? { numTurns: run.job.num_turns } : {}),
+          ...await detailOf(ctx, run, args, fields),
+        }
         const refs: Record<string, Ref> = { run: run.target.ref }
         // One spec: `spec`; several: `spec.<id>` (docs/internals/mcp-v2.md, refs).
         const specs = data.specs as Ref[]
@@ -899,7 +972,7 @@ export const runsTool = defineTool({
     },
     launch: {
       tier: 'ai-spawn', confirm: 'costly', required: ['target'],
-      doc: 'target {specIds[], rail?} | {rail} | {loopId, specIds?} | {command} | {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp',
+      doc: 'target {specIds[], rail?} | {rail} | {loopId, specIds?} | {command} | {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp, mission (the mission ref the run reports to)',
       preview: launchPreviewOf,
       handler: launch,
     },

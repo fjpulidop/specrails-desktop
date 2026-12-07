@@ -242,8 +242,11 @@ async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
 
   if (project) {
     const base = projectPath(project)
+    // options.provider: one provider's spend (the project's Analytics engine filter).
+    const provider = str(optionsOf(args).provider)
+    if (provider) data.provider = provider
     const [spending, caps] = await Promise.all([
-      attempt(ctx, sources, 'spending', () => apiCall(ctx, 'GET', `${base}/spending${query({ ...window.params, tzOffsetMinutes: tz })}`)),
+      attempt(ctx, sources, 'spending', () => apiCall(ctx, 'GET', `${base}/spending${query({ ...window.params, tzOffsetMinutes: tz, ...(provider ? { provider } : {}) })}`)),
       attempt(ctx, sources, 'caps', () => apiCall(ctx, 'GET', `${base}/budget/caps`)),
     ])
     capsData = caps
@@ -269,6 +272,9 @@ async function spend(ctx: V2CallContext, args: Record<string, unknown>) {
       data.byModel = rows(spending?.byModel).map((entry) => money(num(entry.costUsd) ?? 0, num(entry.estimatedCostUsd) ?? 0, { provider: String(entry.provider ?? 'claude'), model: String(entry.model ?? '?'), runs: num(entry.count) }))
       data.bySurface = rows(spending?.bySurface).filter((entry) => (num(entry.count) ?? 0) > 0).map((entry) => ({ surface: entry.surface, usd: cents(num(entry.costUsd) ?? 0), runs: num(entry.count) }))
       data.previous = { usd: money4(num(summary.prevTotalCostUsd)), deltaPct: num(summary.deltaPct) }
+      data.tokens = num(summary.totalTokens)
+      data.failureRate = num(summary.failureRate)
+      data.avgCostPerRunUsd = money4(num(summary.avgCostPerRun))
       data.timeline = rows(spending?.dailyTimeline).map((day) => ({ date: day.date, usd: cents(num(day.totalCostUsd) ?? 0) }))
     }
   } else {
@@ -1102,7 +1108,7 @@ export const insightsTool = defineTool({
     dryRun: F.dryRun,
   },
   actions: {
-    spend: { tier: 'read', doc: 'Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection.', handler: spend },
+    spend: { tier: 'read', doc: 'Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens, failureRate, avgCostPerRunUsd.', handler: spend },
     analytics: { tier: 'read', doc: 'report: dashboard (default), invocations (paged; options provider/model/surface/status/minCostUsd/sortBy/spec), ticket_summary (options.spec), decision_times, loop_economics, profiles.', handler: analytics },
     export: { tier: 'read', maxTokens: 10_000, doc: 'Analytics export inline; options.format csv|json, options.mode summary|raw.', handler: exportReport },
     usage: { tier: (args) => (args.options as Record<string, unknown> | undefined)?.refresh === true ? 'write' : 'read', doc: 'Subscription meters per provider (5-hour/weekly windows, resets); options.refresh asks the providers again; options.provider filters.', handler: usage },

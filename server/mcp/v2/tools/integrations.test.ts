@@ -316,6 +316,12 @@ describe('loops library', () => {
     expect(second.envelope.data.items[0].id).toBe('l25')
   })
 
+  it('lists the built-in (factory) loops the app serves', async () => {
+    route('GET /api/loops/factory', { body: { factoryLoops: [{ id: 'factory:implement', name: 'Implement', description: 'Spec to PR', mode: 'implement', status: 'published', graph: { nodes: [] } }] } })
+    const { envelope } = await tool({ action: 'loops_templates', options: { kind: 'factory' } })
+    expect(envelope.data).toEqual({ kind: 'factory', items: [{ id: 'factory:implement', name: 'Implement', description: 'Spec to PR', status: 'published' }] })
+  })
+
   it('creates, updates and forks through one save action', async () => {
     route('POST /api/loops', { status: 201, body: { loop: { id: 'n1', name: 'New', status: 'draft' } } })
     route('PUT /api/loops/n1', { body: { loop: { id: 'n1', name: 'Renamed', status: 'draft' } } })

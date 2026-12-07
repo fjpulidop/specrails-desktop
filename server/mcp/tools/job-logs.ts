@@ -16,6 +16,8 @@ export interface LogStep {
   title: string
   status: string | null
   lines: string[]
+  /** How long the step took, once it ended (its `loop_step_end`). */
+  durationMs?: number
 }
 
 export interface FocusedLog {
@@ -55,6 +57,7 @@ export function splitSteps(events: readonly EventLike[]): LogStep[] {
     if (event.event_type === 'loop_step_end') {
       const payload = parse(event.payload)
       if (typeof payload.status === 'string') current.status = payload.status
+      if (typeof payload.durationMs === 'number') current.durationMs = payload.durationMs
     }
   }
   if (current.lines.length || current.index !== null) steps.push(current)

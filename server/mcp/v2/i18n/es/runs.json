@@ -41,6 +41,7 @@
   "error.rail_empty": "El carril {{rail}} no tiene specs que lanzar. Pon specs en él con specrails_rails(configure) o lánzalas directamente con target.specIds.",
   "error.fork_step": "fork necesita options.fromStep (un id de paso de view detail, fields graph).",
   "error.rail_idle": "El rail {{rail}} no tiene ninguna ejecución activa.",
+  "error.mission_project": "options.mission debe ser una misión fijada a este proyecto.",
   "error.cannot_continue": "Esta ejecución ya no puede continuar desde el paso fallido: su estado guardado ya no existe. Lanza la spec de nuevo (una ejecución nueva).",
   "why.launch_again": "Lanza la spec de nuevo como una ejecución nueva.",
   "choice.stop": "Detiene la ejecución; los pasos hechos quedan.",

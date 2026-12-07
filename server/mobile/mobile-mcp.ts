@@ -41,13 +41,35 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   specrails_overview: new Set(['app', 'live']),
   // Spend, subscription meters, provider limits, cost forecasts, budget caps.
   specrails_insights: new Set(['spend', 'usage', 'quota', 'forecast', 'preflight', 'budget_get', 'budget_set']),
-  // Runs: history (loop runs included), one run's story and why a failed one stopped.
-  specrails_runs: new Set(['list', 'get', 'diagnose']),
-  // A spec's full text, editing it, and attaching a photo to it.
-  specrails_specs: new Set(['get', 'update', 'attach']),
+  // Runs: history (loop runs included), one run's story and why a failed one
+  // stopped; the queue (read, pause, resume); launching a rail or specs (with
+  // the cost preview) and stopping a run or a rail.
+  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop']),
+  // The backlog, a spec's full text, adding one (AI request, as written, or an
+  // Explore draft), editing it, moving it to the trash (restorable on
+  // Desktop) and attaching a photo to it. Never purge.
+  specrails_specs: new Set(['list', 'get', 'create', 'update', 'delete', 'restore', 'attach']),
+  // The projects this device may see (a limited device gets its own only).
+  specrails_projects: new Set(['list', 'get']),
+  // A project's rails: read them, add one, rename it, assign specs, engine, profile.
+  specrails_rails: new Set(['list', 'create', 'rename', 'configure']),
+  // Models (and a project's Add Spec model) and a project's agent profiles.
+  specrails_providers: new Set(['models', 'profiles_list']),
+  // The loop library, for the rail Loop picker.
+  specrails_integrations: new Set(['loops_list']),
   // A project's settings (its Settings screen): read and change them, one
   // project at a time; app-wide settings stay on Desktop (see below).
   specrails_settings: new Set(['get', 'set']),
+}
+
+/**
+ * App-wide reads a device limited to some projects may still make: catalogs
+ * that hold no project's data (the loop library, a provider's models). With a
+ * project named they are checked like any other call.
+ */
+export const MOBILE_CATALOG_READS: Readonly<Record<string, ReadonlySet<string>>> = {
+  specrails_integrations: new Set(['loops_list']),
+  specrails_providers: new Set(['models']),
 }
 
 /**
@@ -74,6 +96,11 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
     if (!sections.length || sections.some((section) => typeof section !== 'string' || !MOBILE_PROJECT_SETTINGS.has(section))) {
       return `Project settings only (${[...MOBILE_PROJECT_SETTINGS].join(', ')}); the rest stays on Desktop.`
     }
+  }
+  if (tool === 'specrails_runs' && action === 'launch') {
+    // The phone launches a rail or specs (a loop on them included), never a raw command or a template.
+    const target = args.target && typeof args.target === 'object' ? args.target as Record<string, unknown> : {}
+    if (target.command !== undefined || target.template !== undefined) return 'Launch a rail or specs from the phone; commands and templates stay on Desktop.'
   }
   if (action === 'attach') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
@@ -146,6 +173,19 @@ function envelopeOf(result: CallToolResult): Record<string, unknown> {
   return { v: 2, ok: false, summary: '', error: { code: 'internal', message: text && 'text' in text ? String(text.text).slice(0, 400) : 'The call failed.', retryable: false } }
 }
 
+/** A project list for a limited device: its own projects only (no default or clone from elsewhere). */
+function onlyAllowedProjects(envelope: Record<string, unknown>, allowed: ReadonlySet<string>): void {
+  const data = envelope.data && typeof envelope.data === 'object' ? envelope.data as Record<string, unknown> : null
+  if (!data) return
+  const items = Array.isArray(data.items) ? data.items.filter((item) => item && typeof item === 'object' && allowed.has(String((item as Record<string, unknown>).id))) : []
+  data.items = items
+  data.total = items.length
+  delete data.cloning
+  if (envelope.page && typeof envelope.page === 'object') envelope.page = { ...(envelope.page as Record<string, unknown>), total: items.length }
+  delete envelope.refs
+  envelope.summary = ''
+}
+
 export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
   const router = Router()
   router.post('/mcp/:tool', async (req: Request, res: Response) => {
@@ -163,15 +203,18 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
     }
     const device = (req as MobileAuthedRequest).mobileDevice!
     const allowed = getAllowedProjects(deps.db, device.id)
-    if (allowed !== null) {
+    // A limited device lists projects like a full one; the answer keeps its own (below).
+    const projectList = tool === 'specrails_projects' && action === 'list'
+    if (allowed !== null && !projectList) {
       // A device limited to some projects reaches only those: every call names
       // its project (or a ref inside it); app-wide reads stay with full access.
       const reached = projectsOfCall(deps.db, body)
-      if (reached === null) {
+      // A catalog read naming no project holds nothing of a project to guard.
+      if (reached === null && !MOBILE_CATALOG_READS[tool]?.has(action)) {
         res.status(403).json({ error: 'project_required', detail: 'This device is limited to some projects: name the project.' })
         return
       }
-      if (reached === false || [...reached].some((id) => !allowed.has(id))) {
+      if (reached === false || (reached !== null && [...reached].some((id) => !allowed.has(id)))) {
         res.status(403).json({ error: 'project_not_allowed', detail: 'This device may not reach that project.' })
         return
       }
@@ -183,6 +226,7 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
     const args: Record<string, unknown> = { ...rest, ...(typeof lang === 'string' && LANGS.has(lang) ? { lang } : {}) }
     try {
       const envelope = envelopeOf(await call(device.id, tool, args))
+      if (projectList && allowed !== null) onlyAllowedProjects(envelope, allowed)
       const out = redact(envelope, { keepRelativePaths: true })
       // `untrusted` holds JSON pointers into the envelope (`/data/items/0/title`), not file paths.
       if (Array.isArray(envelope.untrusted)) out.untrusted = envelope.untrusted.filter((p): p is string => typeof p === 'string' && JSON_POINTER_RE.test(p))

@@ -41,6 +41,7 @@
   "error.rail_empty": "Rail {{rail}} has no specs to launch. Put specs on it with specrails_rails(configure), or launch them directly with target.specIds.",
   "error.fork_step": "fork needs options.fromStep (a step id from view detail, fields graph).",
   "error.rail_idle": "Rail {{rail}} has no active run.",
+  "error.mission_project": "options.mission must be a mission pinned to this project.",
   "error.cannot_continue": "This run can no longer continue from its failed step: its saved state is gone. Launch the spec again (a new run).",
   "why.launch_again": "Launch the spec again as a new run.",
   "choice.stop": "Stops the run; finished steps stay.",

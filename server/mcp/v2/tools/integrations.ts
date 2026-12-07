@@ -986,7 +986,7 @@ export const integrationsTool = defineTool({
       doc: 'options.kind: templates (default; use with loops_save from:template), factory (built-in loops), commands (AI step magic commands).',
       handler: async (ctx, args) => {
         const kind = str(optionsOf(args).kind) ?? 'templates'
-        const path: Record<string, [string, string]> = { templates: ['/loop-templates', 'templates'], factory: ['/loops/factory', 'loops'], commands: ['/loops/commands', 'commands'] }
+        const path: Record<string, [string, string]> = { templates: ['/loop-templates', 'templates'], factory: ['/loops/factory', 'factoryLoops'], commands: ['/loops/commands', 'commands'] }
         if (!path[kind]) throw new V2ToolError('invalid_input', 'options.kind: templates, factory or commands.')
         const out = asRecord(await apiCall(ctx, 'GET', path[kind][0]))
         const items = asArray(out[path[kind][1]] ?? out.items ?? out).map(asRecord).map((item) => kind === 'commands' ? item : { id: item.id, name: item.name, description: item.description ?? null, ...(item.status ? { status: item.status } : {}) })

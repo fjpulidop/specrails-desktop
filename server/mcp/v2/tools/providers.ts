@@ -158,10 +158,15 @@ export const providersTool = defineTool({
     models: {
       tier: 'read',
       required: ['provider'],
-      doc: 'Models with their efforts, the built-in default and the app default (switch it with specrails_settings set agent_defaults).',
+      doc: 'Models with their efforts, the built-in default and the app default (switch it with specrails_settings set agent_defaults). project: also the model that project writes specs with (specModel) and the spec models it allows (specModels).',
       handler: async (ctx, args) => {
         const id = String(args.provider)
-        const { catalog, settings } = await catalogAndDefaults(ctx)
+        // A named project only (never the session default): its Add Spec model for this provider.
+        const project = args.project !== undefined ? ctx.v2.project(args) : null
+        const [{ catalog, settings }, spec] = await Promise.all([
+          catalogAndDefaults(ctx),
+          project ? get(ctx, `/projects/${encodeURIComponent(project.id)}/default-spec-model?provider=${encodeURIComponent(id)}`) : null,
+        ])
         const entry = catalog.find((c) => c.id === id)
         if (!entry) throw new V2ToolError('not_found', ctx.v2.t('providers.error.unknown_provider', { provider: id, providers: catalog.map((c) => c.id).join(', ') }))
         const efforts = rec(entry.effortsByModel)
@@ -171,6 +176,11 @@ export const providersTool = defineTool({
           provider: id, name: entry.displayName ?? id, defaultModel: entry.defaultModel ?? null, supportsEffort: entry.supportsEffort === true,
           perAgentModels: entry.perAgentModels === true, models, defaults: defaultsFor(id, catalog, settings),
           ...(detail ? { baselineAgents: entry.baselineAgents ?? [], agentModels: rec(rec(settings[id]).agentModels), customModelAliases: entry.customModelAliases === true } : {}),
+          // The route falls back to the project's primary provider when this one is not installed there.
+          ...(project && spec ? {
+            project: formatRef('project', project.slug), specProvider: spec.provider ?? null, specModel: spec.model ?? null,
+            specModels: (Array.isArray(spec.allowed) ? spec.allowed as Values[] : []).map((m) => ({ value: m.value, label: m.label ?? m.value })),
+          } : {}),
         }, { summary: ctx.v2.t('providers.summary.models', { provider: id, count: models.length, model: String(defaultsFor(id, catalog, settings).model ?? '-') }) })
       },
     },

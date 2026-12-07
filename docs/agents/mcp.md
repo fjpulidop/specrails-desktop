@@ -254,8 +254,8 @@ Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | filter: status[] (v2 words), kind[] loop\|job (intent: the Intent sessions, as missions(intent_list)), spec, since (ISO), needsYou, q (search the logs); no project = every project: live runs with their hold first, then history, paged |
-| `get` | read | — | Requires `ref`. view detail + fields: steps, graph, logs (options.step, options.lines, cursor), narrated, verification (only when named), cost, attempts, events |
-| `launch` | ai-spawn | costly | Requires `target`. target {specIds[], rail?} \| {rail} \| {loopId, specIds?} \| {command} \| {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp |
+| `get` | read | — | Requires `ref`. view detail + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) |
+| `launch` | ai-spawn | costly | Requires `target`. target {specIds[], rail?} \| {rail} \| {loopId, specIds?} \| {command} \| {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp, mission (the mission ref the run reports to) |
 | `launch_all` | ai-spawn | costly | every rail with specs and no active run, each with its own settings |
 | `pause` | write | — | Requires `ref`. a run or a rail ref (the rail's active run); Core finishes the step, then holds. Answers once it holds (options.waitMs, default 25 s, max 45 s; 0 = at once) |
 | `resume` | ai-spawn | costly | Requires `ref`. a held run (or rail): options.mode recover (the interrupted steps), options.runCap once\|ignore or options.runCapUsd (budget hold) |
@@ -353,7 +353,7 @@ Spend and analytics, subscription usage and provider quotas, capacity, preflight
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `spend` | read | — | Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. |
+| `spend` | read | — | Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens, failureRate, avgCostPerRunUsd. |
 | `analytics` | read | — | report: dashboard (default), invocations (paged; options provider/model/surface/status/minCostUsd/sortBy/spec), ticket_summary (options.spec), decision_times, loop_economics, profiles. |
 | `export` | read | — | Analytics export inline; options.format csv\|json, options.mode summary\|raw. |
 | `usage` | per call | — | Subscription meters per provider (5-hour/weekly windows, resets); options.refresh asks the providers again; options.provider filters. |
@@ -387,7 +387,7 @@ AI providers (sign-in, CLI versions), models, runtime providers, agent profiles 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | Installed, signed-in, version, usage limit and default model/effort per provider. options.refresh: true re-detects. |
-| `models` | read | — | Requires `provider`. Models with their efforts, the built-in default and the app default (switch it with specrails_settings set agent_defaults). |
+| `models` | read | — | Requires `provider`. Models with their efforts, the built-in default and the app default (switch it with specrails_settings set agent_defaults). project: also the model that project writes specs with (specModel) and the spec models it allows (specModels). |
 | `test` | write | — | Requires `provider`. Re-detects a CLI provider (install, version, sign-in) or probes a local connection. |
 | `runtime_list` | read | — |  |
 | `runtime_save` | write | per call | Requires `values`. values.providers replaces the list; values.upsert {id,…} or values.remove (id) edits one. A remote baseUrl confirms. |

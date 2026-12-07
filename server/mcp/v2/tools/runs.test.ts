@@ -191,6 +191,21 @@ describe('specrails_runs reads', () => {
     expect(envelope.data.verification.completion).toMatchObject({ verified: false })
   })
 
+  it('gives the whole log as a transcript only when named: full multi-line text and step payloads, oldest first', async () => {
+    const long = 'line one\n' + 'x'.repeat(1200)
+    useJob(JOBS.failed, { events: [ev('loop_graph', { model: 'opus', nodes: [1, 2] }), ev('loop_step', { index: 1, title: 'plan', kind: 'ai-step' }), ev('log', { line: long }),
+      ev('loop_step_end', { index: 1, status: 'ok', durationMs: 4000, secret: 'x' }), ev('loop_completion', { turns: 12, steps: 1, completion: { reasons: ['done'] } })] })
+    const detail = await runs({ action: 'get', ref: RUN, view: 'detail' })
+    expect(detail.envelope.data.transcript).toBeUndefined()
+    const { envelope } = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['transcript'] })
+    const items = envelope.data.transcript.items
+    expect(items.map((item: { type: string }) => item.type)).toEqual(['loop_graph', 'loop_step', 'log', 'loop_step_end', 'loop_completion'])
+    expect(items[0].payload).toEqual({ model: 'opus' })
+    expect(items[2].text).toBe(long)
+    expect(items[3].payload).toEqual({ index: 1, status: 'ok', durationMs: 4000 })
+    expect(envelope.data.transcript).toMatchObject({ total: 5, from: 0, next: null })
+  })
+
   it('pages the log newest first with the failed step first, filters a step and refuses an unknown one', async () => {
     useJob(JOBS.failed)
     const first = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['logs'], options: { lines: 10 } })
@@ -205,6 +220,20 @@ describe('specrails_runs reads', () => {
     expect(plan.envelope.data.logs.lines).toContain('planning the change')
     const unknown = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['logs'], options: { step: 'deploy' } })
     expect(unknown.envelope.error).toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('reads every step\'s lines with options.step all, with each step\'s length and duration, the command and the turns', async () => {
+    useJob({ ...JOBS.failed, num_turns: 41 }, { events: [ev('loop_step', { index: 1, title: 'plan' }), ev('log', { line: 'planning the change' }), ev('loop_step_end', { status: 'ok', durationMs: 4000 }),
+      ev('loop_step', { index: 2, title: 'developer' }), ev('log', { line: 'dev line' }), ev('loop_step_end', { status: 'failed', durationMs: 9000 })] })
+    const { envelope } = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['steps', 'logs'], options: { step: 'all' } })
+    expect(envelope.data).toMatchObject({ command: 'loop: Implement', numTurns: 41, jobStatus: 'failed' })
+    expect(envelope.data.steps).toEqual([{ index: 1, title: 'plan', status: 'ok', lines: 3, durationMs: 4000 }, { index: 2, title: 'developer', status: 'failed', lines: 3, durationMs: 9000 }])
+    // A failed run reads from its failed step by default; `all` reads the plan too.
+    expect(envelope.data.logs.steps.map((step: { title: string }) => step.title)).toEqual(['plan', 'developer'])
+    expect(envelope.data.logs.lines).toEqual(expect.arrayContaining(['planning the change', 'dev line']))
+    // Each step's lines open with its [loop_step] marker and close with its [loop_step_end].
+    expect(envelope.data.logs).toMatchObject({ total: 6, from: 0, to: 6 })
+    expect(envelope.data.logs.lines[0]).toBe('[loop_step] title=plan')
   })
 
   it('keeps a huge log page inside the 4k logs budget', async () => {
@@ -506,6 +535,17 @@ describe('specrails_runs launch', () => {
     routes.set(`POST ${P}/loop-runs`, { status: 202, body: { loopRunId: 'r7' } })
     await runs({ action: 'launch', target: { loopId: 'custom:audit' }, options: { repositoryIds: ['primary-p1', 'r-web'] } })
     expect(posts().at(-1)).toMatchObject({ path: `${P}/loop-runs`, body: { loopId: 'custom:audit', repositoryIds: ['primary-p1', 'r-web'] } })
+  })
+
+  it('launches for a mission of the project (options.mission), and refuses a mission elsewhere', async () => {
+    harnessRef.db.prepare("INSERT INTO agent_conversations (id, title, provider, pinned_project_id) VALUES ('m-shop', 't', 'claude', 'p1'), ('m-home', 't', 'claude', NULL)").run()
+    routes.set(`GET ${P}/rails`, { body: { rails: [{ railIndex: 0, ticketIds: [12] }], activeJobs: {}, activeLoopRuns: {} } })
+    routes.set(`POST ${P}/rails/0/launch`, { status: 202, body: { loopRunIds: ['r8'] } })
+    const { envelope } = await act({ tool: 'specrails_runs', args: { action: 'launch', target: { rail: 'rail:shop-api/0' }, options: { mode: 'implement', mission: 'mission:m-shop' } } })
+    expect(envelope.ok).toBe(true)
+    expect(posts().at(-1)).toMatchObject({ path: `${P}/rails/0/launch`, body: { mode: 'implement', originConversationId: 'm-shop', originSurface: 'agent-chat' } })
+    const refused = await runs({ action: 'launch', target: { rail: 0 }, options: { mission: 'mission:m-home' } })
+    expect(refused.envelope.error).toMatchObject({ code: 'invalid_input' })
   })
 
   it('confirms a parallel launch (several runs) with forecast, preflight and capacity in the preview', async () => {
