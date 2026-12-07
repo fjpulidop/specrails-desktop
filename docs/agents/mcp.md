@@ -309,8 +309,8 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person's Favorite missions). The permission level stays the person's. |
 | `archive` | write | — | Requires `ref`. Archives (refused while the mission is live). |
 | `unarchive` | write | — | Requires `ref`. |
-| `delete` | write | — | Requires `ref`. Moves to trash (restore undoes it). Archives first; stops live work. Permanent: purge. |
-| `restore` | write | — | Requires `ref`. Restores a trashed mission. |
+| `delete` | write | — | Requires `ref`. Moves to trash. Archives first; stops live work. Undo: restore, then unarchive if it was not archived before. Permanent: purge. |
+| `restore` | write | — | Requires `ref`. Restores a trashed mission; it stays archived (unarchive brings it back to the list). |
 | `trash` | read | — | Recently deleted missions (purged after the retention). filter.project. |
 | `purge` | destructive | irreversible | Requires `ref`. Deletes a mission permanently (history, attachments, process history). Always confirmed. |
 | `branch` | write | — | Requires `ref`. New mission from this one: options.mode fork (history up to options.throughMessageId, default the last message) or empty. |

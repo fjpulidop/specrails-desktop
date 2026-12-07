@@ -1271,7 +1271,7 @@ export const missionsTool = defineTool({
     archive: { ...write, doc: 'Archives (refused while the mission is live).', handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/archive', 'missions.summary.archived') },
     unarchive: { ...write, handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/unarchive', 'missions.summary.unarchived') },
     delete: {
-      tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it). Archives first; stops live work. Permanent: purge.',
+      tier: 'write', required: ['ref'], doc: 'Moves to trash. Archives first; stops live work. Undo: restore, then unarchive if it was not archived before. Permanent: purge.',
       handler: async (ctx, args) => {
         const { id } = await missionId(ctx, args)
         const conversation = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)).conversation)
@@ -1279,7 +1279,7 @@ export const missionsTool = defineTool({
         return lifecycle(ctx, args, 'DELETE', '', 'missions.summary.deleted')
       },
     },
-    restore: { ...write, doc: 'Restores a trashed mission.', handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/restore', 'missions.summary.restored') },
+    restore: { ...write, doc: 'Restores a trashed mission; it stays archived (unarchive brings it back to the list).', handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/restore', 'missions.summary.restored') },
     trash: {
       tier: 'read', doc: 'Recently deleted missions (purged after the retention). filter.project.',
       handler: async (ctx, args) => {
