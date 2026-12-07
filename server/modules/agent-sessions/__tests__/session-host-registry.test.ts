@@ -5,6 +5,8 @@ import type { ProjectionOp } from '../domain/projection'
 import type { SessionEventEnvelope } from '../domain/protocol'
 import type { Clock, HostProcessLauncher, ProjectionSink, SessionHostClient, TimerHandle } from '../ports'
 import { SessionHostRegistry } from '../runtime/session-host-registry'
+import { StdioSessionHostClient } from '../adapters/rpc-client'
+import { PassThrough } from 'node:stream'
 
 const tick = async () => { for (let index = 0; index < 5; index++) await new Promise((resolve) => setImmediate(resolve)) }
 
@@ -184,6 +186,113 @@ describe('fatal host failures', () => {
     expect(registry.status('proj')).toBe('ready')
     expect(registry.degradedCode('proj')).toBeNull()
     expect(registry.hosts()[0]).toMatchObject({ status: 'ready', code: null, detail: null })
+  })
+
+  it('restarts and resumes tracked sessions after a lost lease when no other host owns the journal', async () => {
+    const { launcher, clock, registry, statuses } = setup()
+    const sink = new Sink()
+    await registry.track('proj', 's1', sink, () => {})
+    launcher.hosts[0]!.emit(event(1))
+    await tick()
+    // The heartbeat could not run while the computer slept: the host reports a lost lease and exits.
+    launcher.hosts[0]!.crash('The session host lost its journal lease', 'lease_lost')
+    expect(registry.status('proj')).toBe('restarting')
+    expect(registry.available('proj')).toBe(true)
+    expect(statuses.some(([, status]) => status === 'degraded')).toBe(false)
+    launcher.journal.push(event(2))
+    clock.advance(1_000)
+    await tick()
+    expect(registry.status('proj')).toBe('ready')
+    expect(launcher.hosts).toHaveLength(2)
+    expect(launcher.hosts[1]!.requests).toEqual(expect.arrayContaining(['session.open', 'session.events']))
+    expect(sink.cursor('s1')).toBe(2)
+  })
+
+  it('a host.leaseLost notification on the wire restarts the host instead of degrading the scope', async () => {
+    const clock = new ManualClock()
+    const wires: PassThrough[] = []
+    const launcher: HostProcessLauncher = {
+      async launch() {
+        const stdout = new PassThrough()
+        wires.push(stdout)
+        return new StdioSessionHostClient({ stdin: new PassThrough(), stdout })
+      },
+    }
+    const registry = new SessionHostRegistry({ launcher, clock })
+    await registry.acquire('proj')
+    wires[0]!.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'host.leaseLost', params: {} })}\n`)
+    await tick()
+    expect(registry.status('proj')).toBe('restarting')
+    expect(registry.degradedCode('proj')).toBeNull()
+    await registry.acquire('proj')
+    expect(registry.status('proj')).toBe('ready')
+    expect(wires).toHaveLength(2)
+  })
+
+  it('a caller does not wait for the backoff after a lost lease', async () => {
+    const { launcher, registry } = setup()
+    await registry.acquire('proj')
+    launcher.hosts[0]!.crash('The session host lost its journal lease', 'lease_lost')
+    const client = await registry.acquire('proj')
+    expect(client).toBe(launcher.hosts[1])
+    expect(registry.status('proj')).toBe('ready')
+  })
+
+  it('keeps journal_locked when the restart after a lost lease finds another live host', async () => {
+    const { launcher, clock, registry } = setup()
+    await registry.acquire('proj')
+    launcher.hosts[0]!.crash('The session host lost its journal lease', 'lease_lost')
+    launcher.failWith = new SessionRequestError('Another session host (other) owns this scope', { code: 'journal_locked', retryable: false })
+    clock.advance(1_000)
+    await tick()
+    expect(registry.status('proj')).toBe('degraded')
+    expect(registry.degradedCode('proj')).toBe('journal_locked')
+  })
+
+  it('re-probes a journal_locked scope on demand once the other host is gone, at most once per cooldown', async () => {
+    const { launcher, clock, registry } = setup()
+    launcher.failWith = new SessionRequestError('Another session host owns this scope', { code: 'journal_locked', retryable: false })
+    await expect(registry.acquire('proj')).rejects.toMatchObject({ code: 'journal_locked' })
+    // The first probe still finds the other host: same code, no restart loop.
+    launcher.failWith = new SessionRequestError('Another session host owns this scope', { code: 'journal_locked', retryable: false })
+    expect(await registry.ensureAvailable('proj')).toBe(false)
+    expect(registry.degradedCode('proj')).toBe('journal_locked')
+    // Within the cooldown nothing is spawned.
+    expect(await registry.ensureAvailable('proj')).toBe(false)
+    await expect(registry.acquire('proj')).rejects.toMatchObject({ code: 'host_degraded' })
+    expect(launcher.hosts).toHaveLength(0)
+    // The other host exited: the next probe takes the scope over.
+    clock.advance(15_000)
+    expect(await registry.ensureAvailable('proj')).toBe(true)
+    expect(registry.status('proj')).toBe('ready')
+    expect(registry.degradedCode('proj')).toBeNull()
+    expect(launcher.hosts).toHaveLength(1)
+  })
+
+  it('never probes a scope degraded by a cause only a Core update fixes', async () => {
+    const { launcher, clock, registry } = setup()
+    launcher.failWith = new SessionRequestError('Core does not speak this protocol', { code: 'protocol_mismatch', retryable: false })
+    await expect(registry.acquire('proj')).rejects.toMatchObject({ code: 'protocol_mismatch' })
+    clock.advance(60_000)
+    expect(await registry.ensureAvailable('proj')).toBe(false)
+    expect(launcher.hosts).toHaveLength(0)
+    expect(registry.degradedCode('proj')).toBe('protocol_mismatch')
+  })
+
+  it('a probe of a scope degraded by recent failures that fails again degrades at once', async () => {
+    const { launcher, clock, registry } = setup()
+    launcher.failNext = 5
+    await expect(registry.acquire('proj')).rejects.toThrow('spawn failed')
+    for (let index = 0; index < 4 && registry.status('proj') !== 'degraded'; index++) { clock.advance(30_000); await tick() }
+    expect(registry.status('proj')).toBe('degraded')
+    clock.advance(15_000)
+    launcher.failNext = 1
+    expect(await registry.ensureAvailable('proj')).toBe(false)
+    expect(registry.status('proj')).toBe('degraded')
+    // Later, with the cause gone, the next probe recovers.
+    clock.advance(15_000)
+    expect(await registry.ensureAvailable('proj')).toBe(true)
+    expect(registry.status('proj')).toBe('ready')
   })
 
   it('keeps restarting with backoff for ordinary crashes', async () => {

@@ -122,8 +122,20 @@ class FakeCoreHost implements SessionHostClient {
   }
   onEvent(listener: (envelope: SessionEventEnvelope) => void) { this.events.add(listener); return () => { this.events.delete(listener) } }
   onLagged() { return () => {} }
-  onClose() { return () => {} }
+  private closes = new Set<(reason: string, code?: string) => void>()
+  onClose(listener: (reason: string, code?: string) => void) { this.closes.add(listener); return () => { this.closes.delete(listener) } }
   async close() {}
+  /** Core's `host.leaseLost`: the lease expired while the machine slept; the host exits. */
+  loseLease() { for (const listener of [...this.closes]) listener('The session host lost its journal lease', 'lease_lost') }
+  /** A new host process over the same durable journal. */
+  restartedOver(): FakeCoreHost {
+    const next = new FakeCoreHost()
+    next.journals = this.journals
+    next.configs = this.configs
+    next.closed = this.closed
+    next.turn = this.turn
+    return next
+  }
 }
 
 async function waitFor(condition: () => boolean, timeout = 2000) {
@@ -367,6 +379,61 @@ describe('Intent turns in missions', () => {
     expect(broadcasts.find((message) => message.type === 'agent_error')?.error).toMatch(/flowSessions/)
     expect(opens()).toEqual([])
     expect(vi.mocked(mockSpawn)).not.toHaveBeenCalled()
+  })
+
+  describe('after the session host loses its journal lease', () => {
+    const clock = { now: () => Date.now(), after: (ms: number, callback: () => void) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } }
+    function withLauncher(launch: () => Promise<SessionHostClient>) {
+      const registry = new SessionHostRegistry({ launcher: { launch }, clock, recoveryProbeMs: 0 })
+      manager.setCoreSessions(new MissionCoreSessions({
+        db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+        availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
+        subagentPolicy: () => 'disabled',
+      }))
+      return registry
+    }
+
+    it('the next Intent turn succeeds on a new host without restarting Desktop', async () => {
+      const hosts = [host]
+      const registry = withLauncher(async () => hosts.at(-1)!)
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      flow = flowTurn()
+      await manager.sendMessage(conversation.id, 'build the board')
+      await waitFor(() => doneCount() === 1)
+
+      // The computer slept past the lease: Core reports it lost and exits. No other host owns the journal.
+      hosts.push(host.restartedOver())
+      host.loseLease()
+      expect(registry.status('global')).toBe('restarting')
+
+      await expect(manager.assertFlowSupport(conversation.id)).resolves.toBeUndefined()
+      await manager.sendMessage(conversation.id, 'now add colours')
+      await waitFor(() => doneCount() === 2)
+      expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+      const next = hosts[1]!
+      expect(next.requests.find((request) => request.method === 'session.open' && request.params.resume)?.params).toMatchObject({ resume: { sessionId: 'flow:f1' } })
+      expect(next.requests.some((request) => request.method === 'session.send')).toBe(true)
+      expect(registry.status('global')).toBe('ready')
+    })
+
+    it('says what to do while another Desktop owns the journal, and takes over once it is gone', async () => {
+      let owner: 'other' | 'gone' = 'other'
+      const registry = withLauncher(async () => {
+        if (owner === 'other') throw new SessionRequestError('Another session host (other) owns this scope', { code: 'journal_locked', retryable: false })
+        return host
+      })
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      flow = flowTurn()
+      await expect(manager.assertFlowSupport(conversation.id)).rejects.toMatchObject({ code: 'flow_sessions_unavailable', message: expect.stringMatching(/^Another Specrails Desktop is using the agent sessions of global .*Close the other Specrails Desktop and send the message again/) })
+      expect(registry.degradedCode('global')).toBe('journal_locked')
+      // Still owned: the probe keeps journal_locked and the same plain message.
+      await expect(manager.assertFlowSupport(conversation.id)).rejects.toThrow(/Close the other Specrails Desktop/)
+      owner = 'gone'
+      await expect(manager.assertFlowSupport(conversation.id)).resolves.toBeUndefined()
+      await manager.sendMessage(conversation.id, 'build the board')
+      await waitFor(() => doneCount() === 1)
+      expect(registry.status('global')).toBe('ready')
+    })
   })
 
   it('checks Intent support per provider and closes the Intent session', async () => {

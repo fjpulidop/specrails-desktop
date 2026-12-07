@@ -7,6 +7,17 @@ import type { SessionHostClient } from '../ports'
 /** Longest accepted response line from the host. */
 export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
+/**
+ * `host.leaseLost`: the host could not renew its journal lease and stopped.
+ * Usually the lease expired while the machine slept (the heartbeat could not
+ * run), not a takeover; the registry restarts the host, and a host that really
+ * owns the journal makes that restart fail with `journal_locked`.
+ */
+export const LEASE_LOST_CODE = 'lease_lost'
+
+/** Close codes a new host process can clear: requests failed by them are retryable. */
+const RETRYABLE_CLOSE_CODES: ReadonlySet<string> = new Set([LEASE_LOST_CODE])
+
 export interface StdioTransport {
   stdin: NodeJS.WritableStream
   stdout: NodeJS.ReadableStream
@@ -57,7 +68,7 @@ export class StdioSessionHostClient implements SessionHostClient {
   }
 
   request<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-    if (this.closedReason) return Promise.reject(new SessionRequestError(this.closedReason, this.closedCode ? { code: this.closedCode, retryable: false } : { code: 'host_unavailable', retryable: true }))
+    if (this.closedReason) return Promise.reject(new SessionRequestError(this.closedReason, closeErrorData(this.closedCode)))
     const id = this.nextId++
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -99,7 +110,7 @@ export class StdioSessionHostClient implements SessionHostClient {
     this.closedCode = code ?? null
     for (const [id, request] of this.pending) {
       clearTimeout(request.timer)
-      request.reject(new SessionRequestError(reason, code ? { code, retryable: false } : { code: 'host_unavailable', retryable: true }))
+      request.reject(new SessionRequestError(reason, closeErrorData(code ?? null)))
       this.pending.delete(id)
     }
     for (const listener of this.closeListeners) listener(reason, code)
@@ -117,7 +128,7 @@ export class StdioSessionHostClient implements SessionHostClient {
       } else if (message.method === 'session.lagged') {
         for (const listener of this.lagListeners) listener(String(params.sessionId), Number(params.deliveredSeq))
       } else if (message.method === 'host.leaseLost') {
-        this.markClosed('Another session host took over this scope', 'journal_locked')
+        this.markClosed('The session host lost its journal lease', LEASE_LOST_CODE)
       }
       return
     }
@@ -140,4 +151,9 @@ export class StdioSessionHostClient implements SessionHostClient {
       request.resolve(message.result ?? {})
     }
   }
+}
+
+function closeErrorData(code: string | null): SessionErrorData {
+  if (!code) return { code: 'host_unavailable', retryable: true }
+  return { code, retryable: RETRYABLE_CLOSE_CODES.has(code) }
 }
