@@ -863,6 +863,9 @@ export const runsTool = defineTool({
             ref: formatRef('run', String(job.id), project!.slug), title: titleOf(job), status,
             ...(hold ? { hold: hold.kind } : {}), provider: job.provider ?? null, model: job.model ?? null,
             costUsd: job.total_cost_usd ?? null, startedAt: job.started_at ?? null, finishedAt: job.finished_at ?? null,
+            jobStatus: job.status ?? null,
+            ...(str(job.command) ? { command: job.command } : {}),
+            ...(typeof job.duration_ms === 'number' ? { durationMs: job.duration_ms } : {}),
             ...(typeof job.ticketId === 'number' ? { spec: formatRef('spec', job.ticketId, project!.slug) } : {}),
             ...(job.attempt ? { attempt: rec(job.attempt).number } : {}),
           }]

@@ -4,6 +4,7 @@ import type { DbInstance } from '../db'
 import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
 import { redact } from './mobile-redact'
+import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
 
 /**
  * The phone drives Specrails through the MCP v2 surface, in process
@@ -15,7 +16,8 @@ import { redact } from './mobile-redact'
  * whose MCP policy asks for confirmation answers `confirmation_required` with a
  * preview and a confirmToken bound to this device; the phone shows the preview
  * and resends with `confirm`. Missions-wide reach (several projects, global
- * refs) needs a device with every project granted, as `/v1` missions do.
+ * refs) needs a device with every project granted; a limited device reaches
+ * only calls that name one of its projects (see `projectsOfCall`).
  */
 
 /** Tool → actions a paired phone may call. Everything else answers 403 `action_not_allowed_for_companion`. */
@@ -81,6 +83,49 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
   return null
 }
 
+/**
+ * The projects a call reaches, for a device limited to some projects: its
+ * `project` (or `filter.project`), the project of every project-scoped ref it
+ * names, the project a mission is pinned to and the project an inbox item
+ * belongs to. Null when the call names no project at all (an app-wide read).
+ * A selector that matches no project, or a Home mission, is `false`.
+ */
+export function projectsOfCall(db: DbInstance, args: Record<string, unknown>): Set<string> | null | false {
+  const projects = db.prepare('SELECT id, slug FROM projects').all() as Array<{ id: string; slug: string }>
+  const byKey = new Map<string, string>()
+  for (const p of projects) { byKey.set(p.id, p.id); byKey.set(p.slug, p.id); byKey.set(`project:${p.slug}`, p.id) }
+  const out = new Set<string>()
+  let unknown = false
+  const project = (selector: string) => {
+    const id = byKey.get(selector.trim())
+    if (id) out.add(id)
+    else unknown = true
+  }
+  const missionProject = db.prepare('SELECT pinned_project_id AS pid FROM agent_conversations WHERE id = ?')
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 4 || value == null) return
+    if (Array.isArray(value)) { for (const v of value.slice(0, 200)) visit(v, depth + 1); return }
+    if (typeof value === 'object') { for (const v of Object.values(value as Record<string, unknown>)) visit(v, depth + 1); return }
+    if (typeof value !== 'string') return
+    const ref = parseRef(value)
+    if (!ref) return
+    if (REF_KINDS[ref.kind] === 'project' && ref.project) project(ref.project)
+    else if (ref.kind === 'project') project(ref.id)
+    else if (ref.kind === 'mission') {
+      const row = missionProject.get(ref.id) as { pid: string | null } | undefined
+      if (row?.pid) out.add(row.pid)
+      else unknown = true
+    } else if (ref.kind === 'inbox') project(ref.id.split(':')[0] ?? '')
+  }
+  if (typeof args.project === 'string' && args.project.trim()) project(args.project)
+  const filter = args.filter && typeof args.filter === 'object' ? args.filter as Record<string, unknown> : null
+  if (typeof filter?.project === 'string' && filter.project.trim() && filter.project !== 'home') project(filter.project)
+  const { project: _p, filter: _f, ...rest } = args
+  visit(rest, 0)
+  if (unknown) return false
+  return out.size ? out : null
+}
+
 export type MobileMcpCall = (deviceId: string, tool: string, args: Record<string, unknown>) => Promise<CallToolResult>
 
 export interface MobileMcpDeps {
@@ -117,9 +162,19 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
       return
     }
     const device = (req as MobileAuthedRequest).mobileDevice!
-    if (getAllowedProjects(deps.db, device.id) !== null) {
-      res.status(403).json({ error: 'all_projects_required', detail: 'This device is limited to some projects; Desktop decisions from the phone need every project granted.' })
-      return
+    const allowed = getAllowedProjects(deps.db, device.id)
+    if (allowed !== null) {
+      // A device limited to some projects reaches only those: every call names
+      // its project (or a ref inside it); app-wide reads stay with full access.
+      const reached = projectsOfCall(deps.db, body)
+      if (reached === null) {
+        res.status(403).json({ error: 'project_required', detail: 'This device is limited to some projects: name the project.' })
+        return
+      }
+      if (reached === false || [...reached].some((id) => !allowed.has(id))) {
+        res.status(403).json({ error: 'project_not_allowed', detail: 'This device may not reach that project.' })
+        return
+      }
     }
     const call = deps.call()
     if (!call) { res.status(503).json({ error: 'mcp_unavailable' }); return }

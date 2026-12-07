@@ -55,11 +55,29 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect(res.body.untrusted).toEqual(['/data/files/0/title'])
   })
 
-  it('needs every project granted, and answers 503 before the MCP manager is up', async () => {
+  it('answers 503 before the MCP manager is up', async () => {
     expect((await request(build(null)).post('/v1/mcp/specrails_deliveries').set('Authorization', 'Bearer tok').send({ action: 'list' })).status).toBe(503)
+  })
+
+  it('a device limited to some projects reaches only calls inside them', async () => {
+    db.prepare("INSERT INTO projects (id, slug, name, path, db_path) VALUES ('p1', 'shop', 'Shop', '/tmp/shop', '/tmp/shop.db'), ('p2', 'blog', 'Blog', '/tmp/blog', '/tmp/blog.db')").run()
+    db.prepare("INSERT INTO agent_conversations (id, title, provider, pinned_project_id) VALUES ('c-shop', 't', 'claude', 'p1'), ('c-home', 't', 'claude', NULL), ('c-blog', 't', 'claude', 'p2')").run()
     setAllowedProjects(db, deviceId, ['p1'])
-    expect((await request(build(fake)).post('/v1/mcp/specrails_deliveries').set('Authorization', 'Bearer tok').send({ action: 'list' })).status).toBe(403)
-    expect(calls).toEqual([])
+    const post = (tool: string, body: Record<string, unknown>) => request(build(fake)).post(`/v1/mcp/${tool}`).set('Authorization', 'Bearer tok').send(body)
+    // Named project, project refs, a mission pinned there and an inbox item of it pass.
+    expect((await post('specrails_deliveries', { action: 'list', project: 'shop' })).status).toBe(200)
+    expect((await post('specrails_deliveries', { action: 'get', ref: 'delivery:shop/d1' })).status).toBe(200)
+    expect((await post('specrails_missions', { action: 'get', ref: 'mission:c-shop' })).status).toBe(200)
+    expect((await post('specrails_missions', { action: 'list', filter: { project: 'p1' } })).status).toBe(200)
+    expect((await post('specrails_inbox', { action: 'open', ref: 'inbox:p1:review:d1' })).status).toBe(200)
+    // App-wide reads, other projects, Home missions and unknown projects do not.
+    expect((await post('specrails_deliveries', { action: 'list' })).body.error).toBe('project_required')
+    expect((await post('specrails_deliveries', { action: 'get', ref: 'delivery:blog/d1' })).body.error).toBe('project_not_allowed')
+    expect((await post('specrails_deliveries', { action: 'get', project: 'shop', ref: 'delivery:blog/d1' })).body.error).toBe('project_not_allowed')
+    expect((await post('specrails_missions', { action: 'get', ref: 'mission:c-home' })).body.error).toBe('project_not_allowed')
+    expect((await post('specrails_missions', { action: 'get', ref: 'mission:c-blog' })).body.error).toBe('project_not_allowed')
+    expect((await post('specrails_specs', { action: 'get', project: 'nope', ref: 'spec:nope/1' })).body.error).toBe('project_not_allowed')
+    expect(calls).toHaveLength(5)
   })
 
   it('requires the device token', async () => {

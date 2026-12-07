@@ -54,7 +54,7 @@ describe('specrails_rails', () => {
     const { envelope, text } = await rails({ action: 'list' })
     expect(envelope.summary).toBe('3 rails: 1 free, 1 busy, 1 waiting for a decision.')
     expect(envelope.data.items).toEqual([
-      { ref: 'rail:shop-api/0', index: 0, label: 'Rail 1 Auth', availability: 'busy', specs: ['spec:shop-api/12'], mode: 'implement', engine: 'codex', profile: null, run: 'run:shop-api/r1', hold: 'question', provider: 'codex' },
+      { ref: 'rail:shop-api/0', index: 0, label: 'Rail 1 Auth', availability: 'busy', specs: ['spec:shop-api/12'], name: 'Auth', mode: 'implement', engine: 'codex', profile: null, run: 'run:shop-api/r1', runKind: 'loop', hold: 'question', provider: 'codex' },
       { ref: 'rail:shop-api/1', index: 1, label: 'Rail 2', availability: 'free', specs: [], mode: 'implement', engine: null, profile: null },
       { ref: 'rail:shop-api/2', index: 2, label: 'Rail 3', availability: 'pending_decision', specs: ['spec:shop-api/7'], mode: 'implement', engine: null, profile: null, delivery: 'delivery:shop-api/d7', decision: 'on_review' },
     ])

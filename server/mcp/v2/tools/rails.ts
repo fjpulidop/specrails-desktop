@@ -45,8 +45,14 @@ function railItem(project: ProjectRow, snapshot: Row, rail: Row): Row {
     ref: formatRef('rail', index, project.slug), index, label: str(rail.name) ? `${label(index)} ${rail.name}` : label(index),
     availability: rail.availability ?? null,
     specs: arr(rail.ticketIds).map((id) => formatRef('spec', Number(id), project.slug)),
+    ...(str(rail.name) ? { name: rail.name } : {}),
     mode: rail.mode ?? null, engine: rail.aiEngine ?? null, profile: rail.profileName ?? null,
-    ...(runId ? { run: formatRef('run', runId, project.slug), ...(loop.hold ? { hold: rec(loop.hold).kind } : {}), ...(str(loop.provider) ? { provider: loop.provider } : {}) } : {}),
+    ...(runId ? {
+      run: formatRef('run', runId, project.slug), runKind: str(loop.loopRunId) ? 'loop' : 'job',
+      ...(loop.hold ? { hold: rec(loop.hold).kind } : {}), ...(str(loop.provider) ? { provider: loop.provider } : {}),
+      ...(str(loop.model) ? { model: loop.model } : {}), ...(str(loop.loopId) ? { loop: loop.loopId } : {}),
+      ...(str(loop.loopName) ? { loopName: loop.loopName } : {}), ...(typeof loop.iteration === 'number' ? { iteration: loop.iteration } : {}),
+    } : {}),
     ...(str(delivery.id) ? { delivery: formatRef('delivery', String(delivery.id), project.slug), decision: delivery.decision ?? null } : {}),
   }
 }
