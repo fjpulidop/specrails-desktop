@@ -166,5 +166,9 @@ describe('mobile mission contract', () => {
     const cards = missionSnapshot({ messages: [{ id: 'card', role: 'system', content: JSON.stringify({ kind: 'pr_decision', decision: 'on_review', ticketIds: [17], runIds: ['run-1'], runtime: {status: 'running', currentStep: 'Developer', secret: 'private'}, executionManifest: { secret: 'private' } }) }] })
     expect(cards.messages[0]).toMatchObject({ content: '', card: { decision: 'on_review', ticketIds: [17], runIds: ['run-1'], runtime: {status: 'running', currentStep: 'Developer'} } })
     expect(JSON.stringify(cards)).not.toContain('private')
+    // Intent boundaries reach the phone as system lines, with nothing but their facts.
+    const boundary = missionSnapshot({ messages: [{ id: 'b', role: 'system', content: JSON.stringify({ kind: 'flow-boundary', flowId: 'private', event: 'paused', reason: 'paused', branch: 'feat/x', at: '2026-12-07T13:34:00Z' }) }] })
+    expect(boundary.messages[0]).toMatchObject({ content: '', card: { kind: 'flow-boundary', event: 'paused', reason: 'paused', branch: 'feat/x', at: '2026-12-07T13:34:00Z' } })
+    expect(JSON.stringify(boundary)).not.toContain('private')
   })
 })

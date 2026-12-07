@@ -1538,8 +1538,12 @@
       "returned": "di ritorno da un rail",
       "handed_off": "affidato a un rail",
       "discarded": "scartato",
-      "closed": "chiuso, branch conservato"
-    }
+      "closed": "chiuso, branch conservato",
+      "paused": "sessione dell’agente chiusa, non si perde nulla",
+      "resumed": "sessione dell’agente riaperta"
+    },
+    "paused": "Intent in pausa",
+    "resumed": "Intent ripreso"
   },
   "unread": "Non letto",
   "unreadCount": "{{count}} non letti",

@@ -78,7 +78,9 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     if (record(message).role === 'system') {
       try {
         const parsed = record(JSON.parse(raw))
-        if (parsed.kind === 'pr_decision') card = { ...pick(parsed, ['kind', 'prDeliveryId', 'railIndex', 'ticketIds', 'decision', 'implementationOutcome', 'deliveryOutcome', 'prNumber', 'railName', 'phase', 'statusDetail', 'baseBranch']), runIds: (Array.isArray(parsed.runIds) ? parsed.runIds : []).filter(id => typeof id === 'string' && ID.test(id)).slice(0, 30), runtime: pick(parsed.runtime, ['status', 'currentStep', 'pendingApproval']), repositoryDeliveries: (Array.isArray(parsed.repositoryDeliveries) ? parsed.repositoryDeliveries : []).slice(0, 30).map(value => pick(value, ['repositoryId', 'repositoryName', 'decision'])) }
+        // Intent boundaries (entered, paused, resumed, left): the phone shows them as system lines.
+        if (parsed.kind === 'flow-boundary') card = pick(parsed, ['kind', 'event', 'reason', 'branch', 'at'])
+        else if (parsed.kind === 'pr_decision') card = { ...pick(parsed, ['kind', 'prDeliveryId', 'railIndex', 'ticketIds', 'decision', 'implementationOutcome', 'deliveryOutcome', 'prNumber', 'railName', 'phase', 'statusDetail', 'baseBranch']), runIds: (Array.isArray(parsed.runIds) ? parsed.runIds : []).filter(id => typeof id === 'string' && ID.test(id)).slice(0, 30), runtime: pick(parsed.runtime, ['status', 'currentStep', 'pendingApproval']), repositoryDeliveries: (Array.isArray(parsed.repositoryDeliveries) ? parsed.repositoryDeliveries : []).slice(0, 30).map(value => pick(value, ['repositoryId', 'repositoryName', 'decision'])) }
       } catch { /* Non-card system rows do not expose internal provider payloads. */ }
     }
     if (remaining === 0) { truncated = true; break }

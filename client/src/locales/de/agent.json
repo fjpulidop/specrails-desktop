@@ -1538,8 +1538,12 @@
       "returned": "von einem Rail zurück",
       "handed_off": "an einen Rail übergeben",
       "discarded": "verworfen",
-      "closed": "geschlossen, Branch behalten"
-    }
+      "closed": "geschlossen, Branch behalten",
+      "paused": "Agentensitzung geschlossen, nichts geht verloren",
+      "resumed": "Agentensitzung wieder geöffnet"
+    },
+    "paused": "Intent pausiert",
+    "resumed": "Intent fortgesetzt"
   },
   "unread": "Ungelesen",
   "unreadCount": "{{count}} ungelesen",

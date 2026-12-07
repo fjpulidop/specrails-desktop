@@ -1104,6 +1104,20 @@ describe('Intent mode boundaries (history lines)', () => {
     expect(conversation.postBoundary).toHaveBeenCalledTimes(4)
   })
 
+  it('pausing and resuming tell the history once each; a repeat posts nothing', async () => {
+    const conversation = conversationPort()
+    const ctx = setup({ conversation })
+    const flow = await ctx.service.startFlow(startInput)
+    await ctx.service.pauseFlow(flow.id)
+    expect(conversation.postBoundary).toHaveBeenLastCalledWith({ conversationId: 'conv-1', flowId: flow.id, event: 'paused', reason: 'paused', branch: 'feat/7-idea' })
+    await ctx.service.pauseFlow(flow.id)
+    expect(conversation.postBoundary).toHaveBeenCalledTimes(2)
+    await ctx.service.resumeFlow(flow.id)
+    expect(conversation.postBoundary).toHaveBeenLastCalledWith(expect.objectContaining({ event: 'resumed', reason: 'resumed' }))
+    await ctx.service.resumeFlow(flow.id)
+    expect(conversation.postBoundary).toHaveBeenCalledTimes(3)
+  })
+
   it('a failed start or hand-off posts no boundary, and a throwing port never fails the transition', async () => {
     const conversation = conversationPort()
     const ctx = setup({ conversation })

@@ -1538,8 +1538,12 @@
       "returned": "从 Rail 返回",
       "handed_off": "已交给 Rail",
       "discarded": "已丢弃",
-      "closed": "已关闭，分支已保留"
-    }
+      "closed": "已关闭，分支已保留",
+      "paused": "代理会话已关闭，不会丢失任何内容",
+      "resumed": "代理会话已重新打开"
+    },
+    "paused": "Intent 已暂停",
+    "resumed": "Intent 已恢复"
   },
   "unread": "未读",
   "unreadCount": "{{count}} 条未读",

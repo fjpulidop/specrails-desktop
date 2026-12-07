@@ -1538,8 +1538,12 @@
       "returned": "de vuelta de un rail",
       "handed_off": "pasado a un rail",
       "discarded": "descartado",
-      "closed": "cerrado, rama conservada"
-    }
+      "closed": "cerrado, rama conservada",
+      "paused": "sesión del agente cerrada, no se pierde nada",
+      "resumed": "sesión del agente reabierta"
+    },
+    "paused": "Intent en pausa",
+    "resumed": "Intent reanudado"
   },
   "unread": "Sin leer",
   "unreadCount": "{{count}} sin leer",

@@ -321,6 +321,7 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
       if (result.session === session) return session
       const paused = commit(result.session)
       await settle(session, result.effects)
+      boundary(paused, 'paused', 'paused')
       return paused
     })
   }
@@ -344,7 +345,13 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
   }
 
   function resumeFlow(flowId: string): Promise<IntentSession> {
-    return serialized(`flow:${flowId}`, () => resumeSession(flowId))
+    return serialized(`flow:${flowId}`, async () => {
+      const before = load(flowId)
+      const resumed = await resumeSession(flowId)
+      // The history tells the person it was resumed (Back to Intent has its own line).
+      if (before.state === 'paused' && resumed !== before) boundary(resumed, 'resumed', 'resumed')
+      return resumed
+    })
   }
 
   function discardFlow(flowId: string): Promise<IntentSession> {

@@ -1538,8 +1538,12 @@
       "returned": "back from a rail",
       "handed_off": "handed off to a rail",
       "discarded": "discarded",
-      "closed": "closed, branch kept"
-    }
+      "closed": "closed, branch kept",
+      "paused": "agent session closed, nothing lost",
+      "resumed": "agent session reopened"
+    },
+    "paused": "Paused Intent",
+    "resumed": "Resumed Intent"
   },
   "unread": "Unread",
   "unreadCount": "{{count}} unread",

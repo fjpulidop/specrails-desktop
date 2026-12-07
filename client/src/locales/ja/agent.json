@@ -1538,8 +1538,12 @@
       "returned": "レールから戻った",
       "handed_off": "レールに引き渡し",
       "discarded": "破棄",
-      "closed": "閉じました（ブランチは保持）"
-    }
+      "closed": "閉じました（ブランチは保持）",
+      "paused": "エージェントのセッションを閉じました（失われるものはありません）",
+      "resumed": "エージェントのセッションを再開しました"
+    },
+    "paused": "Intent を一時停止",
+    "resumed": "Intent を再開"
   },
   "unread": "未読",
   "unreadCount": "未読 {{count}} 件",
