@@ -5,7 +5,11 @@ import os from 'os'
 //   2. Replace the user's home directory inside any remaining string with `~`
 //      so a `command` like `/specrails:implement #34` keeps its useful shape but
 //      an embedded absolute path (or a stray cwd) leaks no local layout.
-//   3. Scrub ANY remaining absolute-path token (POSIX `/…`, Windows `X:\…`) to a
+//   3. Read a path inside a Specrails project tree (its workspace or a ticket
+//      worktree) from the project root: an agent's `open "…/ticket-3/propuestas/
+//      calido.html"` reaches the phone as `propuestas/calido.html`, useful and
+//      without the machine's layout.
+//   4. Scrub ANY remaining absolute-path token (POSIX `/…`, Windows `X:\…`) to a
 //      placeholder, so a path NOT under $HOME (`/Volumes/Work`, `/tmp/x`, a second
 //      drive letter) or one carried by an un-keyed field (job command, error
 //      message, ticket text) can't leak the local filesystem layout either. The
@@ -37,6 +41,18 @@ const ABS_PATH_RE =
 // separator; leave trailing prose intact rather than guessing its endpoint.
 const QUOTED_WINDOWS_PATH_RE = /(["'`])((?:[A-Za-z]:[\\/]|\\\\)[^\r\n]*?)\1/g
 const WINDOWS_COMPONENT_PATH_RE = /(^|[\s"'`(=:,])((?:[A-Za-z]:[\\/]|\\\\)(?:[^\\/\r\n"'`()<>|:;,!?]*[\\/])*[^\s\\/"'`()<>|:;,!?]*)/g
+
+// `<anything>/.specrails/projects/<slug>/workspace/` or
+// `<anything>/.specrails/projects/<slug>/worktrees/<id>/<ticket>/`, starting at a
+// path boundary (POSIX or `~`-rooted after stripHome; Windows separators too).
+const PROJECT_TREE_RE =
+  /(^|[\s"'`(=:,])(?:~|[A-Za-z]:|\/)?[^\s"'`)]*?[\\/]\.specrails[\\/]projects[\\/][^\s"'`)\\/]+[\\/](?:workspace|worktrees[\\/][^\s"'`)\\/]+[\\/][^\s"'`)\\/]+)(?:[\\/]|(?=[\s"'`)]|$))/g
+
+/** A path inside a project's workspace or ticket worktree, read from that root
+ *  (`propuestas/calido.html`); the root itself reads `.`. */
+export function relativizeProjectPaths(s: string): string {
+  return s.replace(PROJECT_TREE_RE, (match, lead: string) => (/[\\/]$/.test(match) ? lead : `${lead}.`))
+}
 
 function homeDir(): string {
   try {
@@ -72,7 +88,7 @@ export function scrubAbsolutePaths(s: string): string {
 }
 
 function scrubString(s: string): string {
-  return scrubAbsolutePaths(stripHome(s))
+  return scrubAbsolutePaths(relativizeProjectPaths(stripHome(s)))
 }
 
 export interface RedactOptions {

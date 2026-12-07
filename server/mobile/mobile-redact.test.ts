@@ -113,4 +113,23 @@ describe('mobile-redact', () => {
       expect(out.command).toBe('cd ~/repos/x && run')
     })
   })
+
+  describe('project-tree paths', () => {
+    const worktree = '/private/tmp/x/srhome/.specrails/projects/demo-parity/worktrees/12a27fc6/ticket-3'
+    it('reads a ticket worktree path from its root', () => {
+      expect(redact(`open "${worktree}/index.html" "${worktree}/propuestas/calido.html"`))
+        .toBe('open "index.html" "propuestas/calido.html"')
+    })
+    it('reads a workspace path from its root, and the root itself as .', () => {
+      expect(redact('see /Volumes/W/.specrails/projects/p/workspace/src/a.ts and cd /Volumes/W/.specrails/projects/p/workspace'))
+        .toBe('see src/a.ts and cd .')
+    })
+    it('collapses a home-rooted project tree too', () => {
+      const home = os.homedir()
+      expect(redact(`${home}/.specrails/projects/p/worktrees/id/t/README.md`)).toBe('README.md')
+    })
+    it('leaves other absolute paths scrubbed', () => {
+      expect(redact('cat /Volumes/Work/notes.txt')).toBe('cat [path]')
+    })
+  })
 })
