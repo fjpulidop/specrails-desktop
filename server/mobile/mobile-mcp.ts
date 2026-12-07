@@ -43,7 +43,20 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   specrails_runs: new Set(['list', 'get', 'diagnose']),
   // A spec's full text, editing it, and attaching a photo to it.
   specrails_specs: new Set(['get', 'update', 'attach']),
+  // A project's settings (its Settings screen): read and change them, one
+  // project at a time; app-wide settings stay on Desktop (see below).
+  specrails_settings: new Set(['get', 'set']),
 }
+
+/**
+ * The project settings sections a phone may read and change: the project's
+ * own Settings, as Desktop shows them. App-wide sections (webhooks, MCP,
+ * pairing, appearance…) and the terminal stay on Desktop.
+ */
+export const MOBILE_PROJECT_SETTINGS = new Set([
+  'general', 'agent_instructions', 'runtime', 'guardrails', 'verification', 'subagents',
+  'branch', 'env', 'budget', 'telemetry', 'retention', 'rules',
+])
 
 /**
  * Arguments a phone may not send even to an allowed action: MCP clients run on
@@ -52,6 +65,14 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
  * file name. Returns the refusal, or null when the call may go.
  */
 export function mobileArgumentRefusal(tool: string, action: string, args: Record<string, unknown>): string | null {
+  if (tool === 'specrails_settings') {
+    if (typeof args.project !== 'string' || !args.project.trim()) return 'Name the project: a phone changes a project\'s settings, not the app\'s.'
+    const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
+    const sections = Array.isArray(options.sections) ? options.sections : [args.section]
+    if (!sections.length || sections.some((section) => typeof section !== 'string' || !MOBILE_PROJECT_SETTINGS.has(section))) {
+      return `Project settings only (${[...MOBILE_PROJECT_SETTINGS].join(', ')}); the rest stays on Desktop.`
+    }
+  }
   if (action === 'attach') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
     if (typeof options.base64 !== 'string' || !options.base64) return 'Send the file itself (options.base64); a phone cannot name a path on Desktop.'

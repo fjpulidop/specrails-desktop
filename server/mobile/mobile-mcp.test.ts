@@ -66,12 +66,16 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect((await request(build(fake)).post('/v1/mcp/specrails_deliveries').send({ action: 'list' })).status).toBe(401)
   })
 
-  it('lists only review and decision actions; settings, terminals and permanent deletes stay on Desktop', () => {
-    expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_deliveries', 'specrails_inbox', 'specrails_insights', 'specrails_missions', 'specrails_overview', 'specrails_runs', 'specrails_specs'])
+  it('lists only review and decision actions; app settings, terminals and permanent deletes stay on Desktop', () => {
+    expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_deliveries', 'specrails_inbox', 'specrails_insights', 'specrails_missions', 'specrails_overview', 'specrails_runs', 'specrails_settings', 'specrails_specs'])
     expect([...MOBILE_MCP_ACTIONS.specrails_deliveries]).toEqual(['list', 'get', 'decide'])
-    for (const actions of Object.values(MOBILE_MCP_ACTIONS)) {
+    for (const [tool, actions] of Object.entries(MOBILE_MCP_ACTIONS)) {
       // Permanent removal, settings and machine control stay on Desktop (missions.delete is the reversible trash).
-      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'chat_delete', 'detach', 'branch']) expect(actions.has(forbidden)).toBe(false)
+      // A project's own settings are the one exception: specrails_settings set, guarded to project sections.
+      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'chat_delete', 'detach', 'branch']) {
+        if (tool === 'specrails_settings' && forbidden === 'set') continue
+        expect(actions.has(forbidden)).toBe(false)
+      }
     }
   })
 })
@@ -87,5 +91,16 @@ describe('phone-only argument guards', () => {
     expect(mobileArgumentRefusal('specrails_missions', 'update', { title: 'x' })).toBeNull()
     // Every attach, whatever the tool (a spec photo too).
     expect(mobileArgumentRefusal('specrails_specs', 'attach', { options: { file: '/etc/hosts' } })).not.toBeNull()
+  })
+
+  it('the phone reaches a project\'s settings, never the app\'s', async () => {
+    const { mobileArgumentRefusal } = await import('./mobile-mcp')
+    expect([...MOBILE_MCP_ACTIONS.specrails_settings]).toEqual(['get', 'set'])
+    expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['general', 'budget', 'branch'] } })).toBeNull()
+    expect(mobileArgumentRefusal('specrails_settings', 'set', { project: 'p1', section: 'subagents', values: { allowSubagents: true } })).toBeNull()
+    expect(mobileArgumentRefusal('specrails_settings', 'get', { section: 'budget' })).toMatch(/project/)
+    expect(mobileArgumentRefusal('specrails_settings', 'set', { project: 'p1', section: 'webhooks', values: {} })).toMatch(/Project settings only/)
+    expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['general', 'mobile'] } })).toMatch(/Project settings only/)
+    expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1' })).toMatch(/Project settings only/)
   })
 })
