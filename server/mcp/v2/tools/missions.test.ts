@@ -442,6 +442,19 @@ describe('specrails_missions: send and wait', () => {
     expect((await missions({ action: 'message', ref: `mission:${id}` })).envelope.data.id).toBe(long.id)
   })
 
+  it('"default" puts the provider\'s default model and effort back', async () => {
+    const id = mission()
+    const ref = `mission:${id}`
+    const set = await missions({ action: 'update', ref, effort: 'high' })
+    expect(set.envelope.ok, JSON.stringify(set.envelope)).toBe(true)
+    expect((await missions({ action: 'get', ref })).envelope.data.effort).toBe('high')
+    const cleared = await missions({ action: 'update', ref, model: 'default', effort: 'default' })
+    expect(cleared.envelope.ok, JSON.stringify(cleared.envelope)).toBe(true)
+    const got = (await missions({ action: 'get', ref })).envelope.data
+    expect(got.effort ?? null).toBeNull()
+    expect(got.model ?? null).toBeNull()
+  })
+
   it('a stale preview (provider changed) refuses the old token', async () => {
     const id = mission()
     // A costly step of its own (renew) still confirms; its token binds to the mission's engine.

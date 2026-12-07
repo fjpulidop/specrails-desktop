@@ -1134,8 +1134,8 @@ export const missionsTool = defineTool({
     query: z.string(),
     title: z.string(),
     provider: z.string(),
-    model: z.string(),
-    effort: z.string(),
+    model: z.string().describe('update: "default" = the provider\'s default'),
+    effort: z.string().describe('update: "default" = the provider\'s default'),
     cardId: z.string().describe('card_decide'),
     decision: z.string().describe('card_decide: the card option'),
     filter: F.filter.describe('list: project, archived, pinned'),
@@ -1257,8 +1257,9 @@ export const missionsTool = defineTool({
         const body: Row = {}
         if (args.title !== undefined) body.title = args.title
         if (args.provider !== undefined) body.provider = args.provider
-        if (args.model !== undefined) body.model = args.model
-        if (args.effort !== undefined) body.reasoningEffort = args.effort
+        // "default" puts the provider's default back (the stored value clears).
+        if (args.model !== undefined) body.model = args.model === 'default' ? null : args.model
+        if (args.effort !== undefined) body.reasoningEffort = args.effort === 'default' ? null : args.effort
         if ('pin' in options) body.pinnedProjectId = options.pin === null || options.pin === 'home' ? null : ctx.v2.project({ project: options.pin }).id
         if (typeof options.favorite === 'boolean') body.favorite = options.favorite
         if (!Object.keys(body).length) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
