@@ -6,7 +6,7 @@ import { initDesktopDb } from '../desktop-db'
 import type { DbInstance } from '../db'
 import { createDevice, hashToken, setAllowedProjects, _resetAclColumnCacheForTests } from './mobile-devices'
 import { createMobileRouter } from './mobile-router'
-import { MOBILE_MCP_ACTIONS, type MobileMcpCall } from './mobile-mcp'
+import { MOBILE_MCP_ACTIONS, relativeCodePath, type MobileMcpCall } from './mobile-mcp'
 
 describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
   let db: DbInstance
@@ -16,7 +16,7 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
   const build = (call: MobileMcpCall | null) => {
     const app = express()
     app.use(express.json())
-    app.use(createMobileRouter({ db, desktopPort: 9, currentFingerprint: () => 'fp', mcpCall: () => call }))
+    app.use(createMobileRouter({ db, currentFingerprint: () => 'fp', mcpCall: () => call }))
     return app
   }
   const fake: MobileMcpCall = async (id, tool, args) => { calls.push({ deviceId: id, tool, args }); return reply }
@@ -178,7 +178,7 @@ describe('mission conversations need every project granted', () => {
     const calls: string[] = []
     const app = express()
     app.use(express.json())
-    app.use(createMobileRouter({ db, desktopPort: 9, currentFingerprint: () => 'fp', mcpCall: () => async (_id, tool, args) => { calls.push(`${tool}.${String(args.action)}`); return { content: [], structuredContent: { v: 2, ok: true, summary: '', data: {} } } } }))
+    app.use(createMobileRouter({ db, currentFingerprint: () => 'fp', mcpCall: () => async (_id, tool, args) => { calls.push(`${tool}.${String(args.action)}`); return { content: [], structuredContent: { v: 2, ok: true, summary: '', data: {} } } } }))
     const post = (tool: string, body: Record<string, unknown>) => request(app).post(`/v1/mcp/${tool}`).set('Authorization', 'Bearer tok').send(body)
     const mission = { ref: 'mission:c-shop', project: 'p1' }
     // Full access: every one goes through.
@@ -245,5 +245,12 @@ describe('phone-only argument guards', () => {
     expect(mobileArgumentRefusal('specrails_settings', 'set', { project: 'p1', section: 'webhooks', values: {} })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['general', 'mobile'] } })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1' })).toMatch(/Project settings only/)
+  })
+})
+
+describe('relativeCodePath', () => {
+  it('accepts repository-relative paths only', () => {
+    for (const ok of ['main.ts', 'src/app/main.ts', '.env', 'a/.github/x.yml']) expect(relativeCodePath(ok), ok).toBe(true)
+    for (const bad of ['', '../secret', '/etc/passwd', 'C:\\private', 'src/../secret', 'src//secret', 'src/./secret', 'a\u0000b', 'x'.repeat(4097), 42]) expect(relativeCodePath(bad), String(bad)).toBe(false)
   })
 })

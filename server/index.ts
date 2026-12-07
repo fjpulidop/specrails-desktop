@@ -803,7 +803,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Second HTTPS+WSS listener in THIS process; the main server stays loopback.
   // The control plane is desktop-only: loopback + (via /api below) requireAuth.
   // Mounted before the /api desktop router so its sub-path is unambiguous.
-  const mobileGateway = new MobileGateway({ desktopDb: registry.desktopDb, desktopPort: port, broadcast })
+  const mobileGateway = new MobileGateway({ desktopDb: registry.desktopDb, broadcast })
   _mobileGateway = mobileGateway
   app.use('/api/mobile', requireLoopback, createMobileAdminRouter({
     gateway: mobileGateway,

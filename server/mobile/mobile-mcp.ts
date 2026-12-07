@@ -4,7 +4,6 @@ import type { DbInstance } from '../db'
 import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
 import { redact } from './mobile-redact'
-import { relativeCodePath } from './mobile-code'
 import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
 
 /**
@@ -20,6 +19,13 @@ import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
  * refs) needs a device with every project granted; a limited device reaches
  * only calls that name one of its projects (see `projectsOfCall`).
  */
+
+/** A repository-relative path (no root, drive, `..`, `.`, empty segment or control characters). */
+export function relativeCodePath(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 4096
+    && !/^[\\/]|^[A-Za-z]:|[\x00-\x1f\\]/.test(value)
+    && !value.split('/').some(part => part === '..' || part === '.' || part === '')
+}
 
 /** Tool → actions a paired phone may call. Everything else answers 403 `action_not_allowed_for_companion`. */
 export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
@@ -237,7 +243,7 @@ function inboxOfOwnProjects(body: Record<string, unknown>, tool: string, action:
 /**
  * The source text of a `code_read` page, to hand the phone as Desktop read it.
  * Only for the file the phone asked for, by a repository-relative path, as
- * mobile-code.ts guards it: anything else goes through the redactor whole.
+ * `relativeCodePath` guards it: anything else goes through the redactor whole.
  */
 export function sourceTextOf(envelope: Record<string, unknown>, body: Record<string, unknown>): string | null {
   if (envelope.ok !== true || !envelope.data || typeof envelope.data !== 'object') return null

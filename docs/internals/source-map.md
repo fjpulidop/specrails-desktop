@@ -1854,7 +1854,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mobile/index.ts)
 - [mobile-admin-router.ts](../../server/mobile/mobile-admin-router.ts) · [test](../../server/mobile/mobile-admin-router.test.ts)
 - [mobile-auth.ts](../../server/mobile/mobile-auth.ts) · [test](../../server/mobile/mobile-auth.test.ts)
-- [mobile-code.ts](../../server/mobile/mobile-code.ts) · [test](../../server/mobile/mobile-code.test.ts)
 - [mobile-datachannel.ts](../../server/mobile/mobile-datachannel.ts) · [test](../../server/mobile/mobile-datachannel.test.ts)
 - [mobile-devices.ts](../../server/mobile/mobile-devices.ts) · [test](../../server/mobile/mobile-devices.test.ts)
 - [mobile-event-bus.ts](../../server/mobile/mobile-event-bus.ts)
@@ -2492,6 +2491,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-session-summary.ts](../../server/modules/missions/runtime/mission-session-summary.ts) · [test](../../server/modules/missions/runtime/mission-session-summary.test.ts)
 - [mission-side-question.ts](../../server/modules/missions/runtime/mission-side-question.ts) · [test](../../server/modules/missions/runtime/mission-side-question.test.ts)
 - [mission-tool-policy.ts](../../server/modules/missions/runtime/mission-tool-policy.ts) · [test](../../server/modules/missions/runtime/mission-tool-policy.test.ts)
+- [mobile-view.ts](../../server/modules/missions/runtime/mobile-view.ts) · [test](../../server/modules/missions/runtime/mobile-view.test.ts)
 
 ## server/modules/onboarding
 

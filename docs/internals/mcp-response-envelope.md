@@ -198,7 +198,7 @@ The inbox reuses the desktop read-model (`GET /api/inbox`) and the companion's
 action rules (`companionTargetsFor` in
 [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts)): `answer` (write),
 `resume` and `retry` (AI-spawn) are forwarded to the same desktop routes the
-phone uses. PR decisions, merge and discard stay in the app. `open` reads the
+desktop UI uses. PR decisions, merge and discard stay in the app. `open` reads the
 item's subject (review packet, pending question, loop run or budget).
 
 Missions forward to `/api/agent/…`. `send` posts only `text` and `deliveryMode`

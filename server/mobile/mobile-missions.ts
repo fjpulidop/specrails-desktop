@@ -3,28 +3,22 @@ import { isMissionRailCardsEnabled, isCodeExplorerEnabled } from '../feature-fla
 import { Router, type Request, type Response } from 'express'
 import type { DbInstance } from '../db'
 import { getAgentConversation } from '../modules/agents/runtime/agent-store'
-import { getProject, listProjectRepositories } from '../desktop-db'
+import { getProject } from '../desktop-db'
 import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
-import { redact } from './mobile-redact'
 import { attachmentManager } from '../attachment-manager'
-import { conversationView, missionSnapshot, mobileAttachmentView, mobileMissionList } from '../modules/missions/runtime/mobile-view'
+import { mobileAttachmentView } from '../modules/missions/runtime/mobile-view'
 import fs from 'node:fs'
+
+// The phone drives missions through MCP v2 (`POST /v1/mcp/specrails_missions`,
+// `get|list` with `options.view: "mobile"`). What stays here is what MCP does
+// not carry: the capability handshake and an image's bytes.
 
 /** Images the phone may load inline (base64 over the DataChannel, chunked). */
 const MOBILE_IMAGE_MAX_BYTES = 6 * 1024 * 1024
-// The phone's mission DTOs live with the missions module: this route and MCP
-// `specrails_missions(get|list, options.view:"mobile")` share them.
-export { missionSnapshot, mobileAttachmentView } from '../modules/missions/runtime/mobile-view'
-export type { MobileAttachmentView, MobileAttachmentLookup } from '../modules/missions/runtime/mobile-view'
 
 const ID = /^[A-Za-z0-9_-]{1,160}$/
-const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-const pick = (value: unknown, keys: string[]) => Object.fromEntries(Object.entries(record(value)).filter(([key]) => keys.includes(key)))
 export const MOBILE_PROTOCOL_VERSION = 2
-export { MISSION_ACCESS_REASON }
-export interface MobileUpstreamResponse { status: number; json: unknown }
-export type MobileUpstream = (method: string, path: string, body?: unknown) => Promise<MobileUpstreamResponse>
 
 export function mobileCapabilities(db: DbInstance, deviceId: string) {
   const missions = process.env.SPECRAILS_AGENT_CHAT !== 'false' && getAllowedProjects(db, deviceId) === null
@@ -34,26 +28,11 @@ export function mobileCapabilities(db: DbInstance, deviceId: string) {
     ...(!missions ? { missionsUnavailableReason: process.env.SPECRAILS_AGENT_CHAT === 'false' ? 'Missions are disabled on Desktop.' : MISSION_ACCESS_REASON } : {}) }
 }
 
-export function createMobileMissionsRouter({ db, upstream }: { db: DbInstance; upstream: MobileUpstream }): Router {
+/** `GET /capabilities` and `GET /projects/:pid/missions/:cid/attachments/:aid` (mounted under `/v1`, after auth and the project ACL). */
+export function createMobileMissionsRouter({ db }: { db: DbInstance }): Router {
   const router = Router()
   const segment = (value: unknown) => typeof value === 'string' ? value : ''
-  const send = async (res: Response, method: string, path: string, body?: unknown, shape?: (json: unknown) => unknown) => {
-    try { const result = await upstream(method, path, body); res.status(result.status).json(redact(result.status >= 200 && result.status < 300 && shape ? shape(result.json) : result.json)) }
-    catch { res.status(502).json({ error: 'Desktop is unreachable. Retry when connected.' }) }
-  }
   router.get('/capabilities', (req, res) => res.json(mobileCapabilities(db, (req as MobileAuthedRequest).mobileDevice!.id)))
-  router.get('/mission-models', (req, res) => {
-    const provider = segment(req.query.provider)
-    if (!/^[a-z0-9_-]{1,40}$/.test(provider)) { res.status(400).json({ error: 'A valid provider is required' }); return }
-    const model = segment(req.query.model)
-    if (model.length > 200) { res.status(400).json({ error: 'Invalid model' }); return }
-    void send(res, 'GET', `/api/agent/models?provider=${encodeURIComponent(provider)}${model ? `&model=${encodeURIComponent(model)}` : ''}`)
-  })
-  router.get('/projects/:pid/repositories', (req, res) => {
-    const pid = segment(req.params.pid)
-    if (!getProject(db, pid)) { res.status(404).json({ error: 'Unknown project' }); return }
-    res.json({ repositories: listProjectRepositories(db, pid).map(repository => pick(repository, ['id', 'name', 'isPrimary', 'kind', 'integrationBranch'])) })
-  })
   router.use('/projects/:pid/missions', (req, res, next) => {
     const device = (req as MobileAuthedRequest).mobileDevice!
     // A conversation pin is an execution default, not an agent sandbox. Deny
@@ -67,27 +46,8 @@ export function createMobileMissionsRouter({ db, upstream }: { db: DbInstance; u
     if (!ID.test(pid) || !ID.test(cid)) { res.status(400).json({ error: 'Invalid mission identity' }); return null }
     const conversation = getAgentConversation(db, cid)
     if (!conversation || conversation.deleted_at || conversation.pinned_project_id !== pid) { res.status(404).json({ error: 'Mission not found in this project' }); return null }
-    return { pid, cid, base: `/api/agent/conversations/${encodeURIComponent(cid)}` }
+    return { pid, cid }
   }
-  router.get('/projects/:pid/missions', async (req, res) => {
-    const pid = segment(req.params.pid)
-    const rawLimit = req.query.limit === undefined ? 100 : Number(req.query.limit)
-    if (!Number.isSafeInteger(rawLimit) || rawLimit < 1 || rawLimit > 200) { res.status(400).json({ error: 'limit must be 1–200' }); return }
-    try {
-      const active = await upstream('GET', '/api/agent/active-turns')
-      if (active.status !== 200) { res.status(active.status).json(redact(active.json)); return }
-      const activeIds = new Set((Array.isArray(record(active.json).turns) ? record(active.json).turns as unknown[] : []).map(value => String(record(value).conversationId)))
-      res.json(redact(mobileMissionList(db, pid, rawLimit, activeIds)))
-    } catch { res.status(502).json({ error: 'Desktop is unreachable' }) }
-  })
-  router.post('/projects/:pid/missions', (req, res) => {
-    const b = record(req.body)
-    const body = { ...pick(b, ['provider', 'model', 'reasoningEffort']), pinnedProjectId: segment(req.params.pid), tierLevel: Number.isInteger(b.tierLevel) && Number(b.tierLevel) >= 0 && Number(b.tierLevel) <= 3 ? b.tierLevel : 0 }
-    void send(res, 'POST', '/api/agent/conversations', body, data => ({ conversation: conversationView(record(data).conversation) }))
-  })
-  router.get('/projects/:pid/missions/:cid', (req, res) => {
-    const id = identity(req, res); if (id) void send(res, 'GET', id.base, undefined, json => missionSnapshot(json, aid => mobileAttachmentView(id.cid, aid)))
-  })
   // An image a mission message carries (generated or attached), inline as
   // base64: the phone's transport is JSON RPC. Read straight from the managed
   // store, never through redact (base64 is not text to scrub).
@@ -104,45 +64,6 @@ export function createMobileMissionsRouter({ db, upstream }: { db: DbInstance; u
       if (err) { res.status(404).json({ error: 'Attachment not found' }); return }
       res.json({ attachment: view, base64: bytes.toString('base64') })
     })
-  })
-  router.post('/projects/:pid/missions/:cid/send', (req, res) => {
-    const id = identity(req, res); if (!id) return
-    const b = record(req.body)
-    if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 40_000 || !ID.test(segment(b.queueId))) { res.status(400).json({ error: 'A message and stable queueId are required (maximum 40000 characters)' }); return }
-    if (b.deliveryMode !== undefined && b.deliveryMode !== 'queue' && b.deliveryMode !== 'steer') { res.status(400).json({ error: 'deliveryMode must be queue or steer' }); return }
-    // Attachments uploaded first through /v1/mcp/specrails_missions (attach): ids only.
-    const attachmentIds = Array.isArray(b.attachmentIds) ? b.attachmentIds : []
-    if (attachmentIds.length > 10 || attachmentIds.some((x) => typeof x !== 'string' || !ID.test(x))) { res.status(400).json({ error: 'attachmentIds: at most 10 attachment ids' }); return }
-    void send(res, 'POST', `${id.base}/send`, { text: b.text, queueId: b.queueId, deliveryMode: b.deliveryMode ?? 'queue', ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}) }, data => pick(data, ['accepted', 'queued', 'duplicate', 'removed', 'deliveryMode']))
-  })
-  router.patch('/projects/:pid/missions/:cid/messages/:mid/intent', (req, res) => {
-    const id = identity(req, res); if (!id) return
-    const mid = segment(req.params.mid), b = record(req.body)
-    if (!ID.test(mid) || b.kind !== 'rail-launch' || !Number.isSafeInteger(b.proposalIndex) || Number(b.proposalIndex) < 0 || Number(b.proposalIndex) > 100) { res.status(400).json({ error: 'Invalid proposal' }); return }
-    const message = db.prepare('SELECT conversation_id FROM agent_messages WHERE id = ?').get(mid) as { conversation_id: string } | undefined
-    if (!message || message.conversation_id !== segment(req.params.cid)) { res.status(404).json({ error: 'Message not found in this mission' }); return }
-    void send(res, 'PATCH', `${id.base}/messages/${encodeURIComponent(mid)}/intent`, pick(b, ['kind', 'proposalIndex', 'status', 'railIndex', 'runIds', 'prDeliveryId']), data => ({ message: pick(record(data).message, ['id', 'intents']) }))
-  })
-  router.post('/projects/:pid/missions/:cid/abort', (req, res) => { const id = identity(req, res); if (id) void send(res, 'POST', `${id.base}/abort`, {}) })
-  for (const action of ['edit', 'steer', 'remove'] as const) {
-    const route = `/projects/:pid/missions/:cid/queue/:queueId${action === 'steer' ? '/steer' : ''}`
-    const method = action === 'edit' ? 'patch' : action === 'steer' ? 'post' : 'delete'
-    router[method](route, (req, res) => {
-      const id = identity(req, res); if (!id) return
-      const queueId = segment(req.params.queueId), text = record(req.body).text
-      if (!ID.test(queueId) || (action === 'edit' && (typeof text !== 'string' || !text.trim() || text.length > 40_000))) { res.status(400).json({ error: 'Invalid queued message' }); return }
-      void send(res, method.toUpperCase(), `${id.base}/queue/${encodeURIComponent(queueId)}${action === 'steer' ? '/steer' : ''}`, action === 'edit' ? { text } : undefined)
-    })
-  }
-  router.get('/projects/:pid/missions/:cid/processes', (req, res) => {
-    const id = identity(req, res); if (id) void send(res, 'GET', `/api/projects/${encodeURIComponent(id.pid)}/background-processes?chatId=${encodeURIComponent(id.cid)}&includeFinished=true`)
-  })
-  for (const method of ['get', 'delete'] as const) router[method](`/projects/:pid/missions/:cid/processes/:processId${method === 'get' ? '/logs' : ''}`, (req, res) => {
-    const id = identity(req, res); if (!id) return
-    const processId = segment(req.params.processId), osPid = Number(req.query.pid)
-    if (!ID.test(processId) || !Number.isSafeInteger(osPid) || osPid < 1) { res.status(400).json({ error: 'Execution identity and numeric pid are required' }); return }
-    const query = new URLSearchParams({ chatId: id.cid, processId, ...(method === 'get' ? { limit: '1000' } : {}) })
-    void send(res, method.toUpperCase(), `/api/projects/${encodeURIComponent(id.pid)}/background-processes/${osPid}${method === 'get' ? '/logs' : ''}?${query}`)
   })
   return router
 }

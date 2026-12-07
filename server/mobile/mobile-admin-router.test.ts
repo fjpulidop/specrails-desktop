@@ -17,7 +17,7 @@ describe('mobile-admin-router', () => {
   beforeEach(() => {
     db = initDesktopDb(':memory:')
     events = []
-    gw = new MobileGateway({ desktopDb: db, desktopPort: 4200, broadcast: (m) => events.push(m), bindHost: '127.0.0.1', port: 0 })
+    gw = new MobileGateway({ desktopDb: db, broadcast: (m) => events.push(m), bindHost: '127.0.0.1', port: 0 })
     app = express()
     app.use(express.json())
     app.use('/api/mobile', createMobileAdminRouter({ gateway: gw, desktopDb: db, broadcast: (m) => events.push(m) }))

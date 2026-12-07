@@ -38,7 +38,6 @@ const LEGACY_SETTING = {
 
 export interface MobileGatewayDeps {
   desktopDb: DbInstance
-  desktopPort: number
   broadcast: (msg: WsMessage) => void
   /** Test seams. */
   bindHost?: string
@@ -57,7 +56,6 @@ export interface MobileGatewayStatus {
 export class MobileGateway {
   private _mcpCall: MobileMcpCall | null = null
   private readonly _db: DbInstance
-  private readonly _desktopPort: number
   private readonly _broadcast: (msg: WsMessage) => void
   private readonly _bindHost: string
   private _cert: GatewayCert | null = null
@@ -77,7 +75,6 @@ export class MobileGateway {
 
   constructor(deps: MobileGatewayDeps) {
     this._db = deps.desktopDb
-    this._desktopPort = deps.desktopPort
     this._broadcast = deps.broadcast
     this._bindHost = deps.bindHost ?? '0.0.0.0'
     this._portOverride = deps.port
@@ -165,7 +162,6 @@ export class MobileGateway {
     app.use((req, res, next) => (req.path.startsWith('/v1/mcp/') ? mcpJson : json)(req, res, next))
     app.use(createMobileRouter({
       db: this._db,
-      desktopPort: this._desktopPort,
       currentFingerprint: () => this._cert!.fingerprint,
       mcpCall: () => this._mcpCall,
     }))
