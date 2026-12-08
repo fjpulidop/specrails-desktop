@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2078 source/build files. Nearby tests are linked where names
+Includes 2081 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1090,6 +1090,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionAgentSection.tsx](../../client/src/features/settings/components/MissionAgentSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionAgentSection.test.tsx)
 - [MissionConnectorsSection.tsx](../../client/src/features/settings/components/MissionConnectorsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionConnectorsSection.test.tsx)
 - [MobileAccessSection.tsx](../../client/src/features/settings/components/MobileAccessSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileAccessSection.test.tsx)
+- [MobileDeviceProjects.tsx](../../client/src/features/settings/components/MobileDeviceProjects.tsx)
 - [MobileFlowsSection.tsx](../../client/src/features/settings/components/MobileFlowsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileFlowsSection.test.tsx)
 - [MobileGradlePropertiesSection.tsx](../../client/src/features/settings/components/MobileGradlePropertiesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileGradlePropertiesSection.test.tsx)
 - [PairWebCompanionModal.tsx](../../client/src/features/settings/components/PairWebCompanionModal.tsx)
@@ -1454,6 +1455,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [check-core-compat.ts](../../scripts/check-core-compat.ts)
 - [check-core-sync.mjs](../../scripts/check-core-sync.mjs) · [test](../../scripts/check-core-sync.test.mjs)
 - [check-package.mjs](../../scripts/check-package.mjs) · [test](../../scripts/check-package.test.mjs)
+- [ci-capacity-retry.mjs](../../scripts/ci-capacity-retry.mjs) · [test](../../scripts/ci-capacity-retry.test.mjs)
 - [client-feature-readme.mjs](../../scripts/client-feature-readme.mjs)
 - [copy-server-assets.mjs](../../scripts/copy-server-assets.mjs)
 - [coverage-shards.mjs](../../scripts/coverage-shards.mjs) · [test](../../scripts/coverage-shards.test.mjs)
@@ -1825,7 +1827,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [chain-state.ts](../../server/mcp/v2/projectors/chain-state.ts) · [test](../../server/mcp/v2/projectors/chain-state.test.ts)
 - [delivery-state.ts](../../server/mcp/v2/projectors/delivery-state.ts) · [test](../../server/mcp/v2/projectors/delivery-state.test.ts)
-- [mission-state.ts](../../server/mcp/v2/projectors/mission-state.ts)
+- [mission-state.ts](../../server/mcp/v2/projectors/mission-state.ts) · [test](../../server/mcp/v2/projectors/mission-state.test.ts)
 - [run-state.ts](../../server/mcp/v2/projectors/run-state.ts) · [test](../../server/mcp/v2/projectors/run-state.test.ts)
 
 ## server/mcp/v2/tools
@@ -1853,12 +1855,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mobile/index.ts)
 - [mobile-admin-router.ts](../../server/mobile/mobile-admin-router.ts) · [test](../../server/mobile/mobile-admin-router.test.ts)
 - [mobile-auth.ts](../../server/mobile/mobile-auth.ts) · [test](../../server/mobile/mobile-auth.test.ts)
-- [mobile-code.ts](../../server/mobile/mobile-code.ts) · [test](../../server/mobile/mobile-code.test.ts)
 - [mobile-datachannel.ts](../../server/mobile/mobile-datachannel.ts) · [test](../../server/mobile/mobile-datachannel.test.ts)
 - [mobile-devices.ts](../../server/mobile/mobile-devices.ts) · [test](../../server/mobile/mobile-devices.test.ts)
 - [mobile-event-bus.ts](../../server/mobile/mobile-event-bus.ts)
 - [mobile-gateway.ts](../../server/mobile/mobile-gateway.ts) · [test](../../server/mobile/mobile-gateway.test.ts)
 - [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts) · [test](../../server/mobile/mobile-inbox.test.ts)
+- [mobile-mcp.ts](../../server/mobile/mobile-mcp.ts) · [test](../../server/mobile/mobile-mcp.test.ts)
 - [mobile-missions.ts](../../server/mobile/mobile-missions.ts) · [test](../../server/mobile/mobile-missions.test.ts)
 - [mobile-redact.ts](../../server/mobile/mobile-redact.ts) · [test](../../server/mobile/mobile-redact.test.ts)
 - [mobile-router.ts](../../server/mobile/mobile-router.ts) · [test](../../server/mobile/mobile-router.test.ts)
@@ -2490,6 +2492,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-session-summary.ts](../../server/modules/missions/runtime/mission-session-summary.ts) · [test](../../server/modules/missions/runtime/mission-session-summary.test.ts)
 - [mission-side-question.ts](../../server/modules/missions/runtime/mission-side-question.ts) · [test](../../server/modules/missions/runtime/mission-side-question.test.ts)
 - [mission-tool-policy.ts](../../server/modules/missions/runtime/mission-tool-policy.ts) · [test](../../server/modules/missions/runtime/mission-tool-policy.test.ts)
+- [mobile-view.ts](../../server/modules/missions/runtime/mobile-view.ts) · [test](../../server/modules/missions/runtime/mobile-view.test.ts)
 
 ## server/modules/onboarding
 

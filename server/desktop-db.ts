@@ -905,6 +905,12 @@ function applyDesktopMigrations(db: DbInstance): void {
       const update = db.prepare('UPDATE projects SET sort_order = ? WHERE id = ?')
       ids.forEach(({ id }, index) => update.run(index, id))
     },
+    // 46: favorite missions live with the mission, not in one window's storage: every window,
+    // the companion and the MCP read and change the same mark. NULL = not a favorite.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('favorited_at')) db.exec('ALTER TABLE agent_conversations ADD COLUMN favorited_at TEXT')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

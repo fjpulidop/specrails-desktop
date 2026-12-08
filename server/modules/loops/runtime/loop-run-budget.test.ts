@@ -386,7 +386,7 @@ describe('a Core run stopped by a signal Specrails did not send', () => {
     expect(row.final_outcome).toBe('failed')
     const diagnosis = JSON.parse(row.failure_diagnosis!)
     expect(diagnosis).toMatchObject({ kind: 'crash', confidence: 'high', phase: 'reviewer', resumablePhase: 'reviewer' })
-    expect(diagnosis.detail).toBe("The run's Core process received SIGTERM, a stop Specrails did not request: something outside the app (a script, a terminal or the system) ended it during the reviewer step. The work so far is kept; Continue resumes from that step.")
+    expect(diagnosis.detail).toBe("The run's Core process received SIGTERM, a stop Specrails did not request: something outside the app (a script, a terminal or the system) ended it during the reviewer step. The work so far is kept.")
     const { autoContinueVerdict, parseStoredDiagnosis } = await import('../../recovery')
     expect(autoContinueVerdict({ enabled: true, outcome: 'failed', diagnosis: parseStoredDiagnosis(row.failure_diagnosis), chainAlreadyContinued: false })).toEqual({ continue: false, reason: 'not_auto_fixable' })
   })

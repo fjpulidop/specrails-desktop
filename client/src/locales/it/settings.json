@@ -193,7 +193,14 @@
     "pairedDevices": "Dispositivi associati",
     "noDevices": "Nessun dispositivo ancora associato.",
     "revokeDevice": "Revoca {{name}}",
-    "resetConfirmTitle": "Reimpostare l’identità mobile?"
+    "resetConfirmTitle": "Reimpostare l’identità mobile?",
+    "projectAccessAll": "Accesso: tutti i progetti",
+    "projectAccessSome_one": "Accesso: {{count}} progetto",
+    "projectAccessSome_other": "Accesso: {{count}} progetti",
+    "projectAccessLabel": "Progetti raggiungibili da {{name}}",
+    "allProjects": "Tutti i progetti",
+    "projectAccessHint": "Le missioni e le decisioni dal telefono richiedono tutti i progetti.",
+    "projectAccessFailed": "Impossibile modificare i progetti del dispositivo"
   },
   "pairWeb": {
     "title": "Associa companion web",

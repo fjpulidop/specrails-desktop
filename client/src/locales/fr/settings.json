@@ -193,7 +193,14 @@
     "pairedDevices": "Appareils appairés",
     "noDevices": "Aucun appareil appairé pour l'instant.",
     "revokeDevice": "Révoquer {{name}}",
-    "resetConfirmTitle": "Réinitialiser l’identité mobile ?"
+    "resetConfirmTitle": "Réinitialiser l’identité mobile ?",
+    "projectAccessAll": "Accès : tous les projets",
+    "projectAccessSome_one": "Accès : {{count}} projet",
+    "projectAccessSome_other": "Accès : {{count}} projets",
+    "projectAccessLabel": "Projets accessibles à {{name}}",
+    "allProjects": "Tous les projets",
+    "projectAccessHint": "Les missions et les décisions depuis le téléphone exigent tous les projets.",
+    "projectAccessFailed": "Impossible de modifier les projets de l'appareil"
   },
   "pairWeb": {
     "title": "Appairer le compagnon web",

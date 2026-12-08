@@ -615,6 +615,10 @@ export class AgentChatManager {
   }
 
   /** A title set outside a turn (rename, MCP `update`) reaches every open window. */
+  notifyFavorite(conversationId: string, favorite: boolean): void {
+    this._broadcast({ type: 'agent_favorite', conversationId, favorite, timestamp: new Date().toISOString() })
+  }
+
   notifyTitle(conversationId: string, title: string | null): void {
     this._broadcast({ type: 'agent_title', conversationId, title: title ?? '', timestamp: new Date().toISOString() })
   }
@@ -1548,8 +1552,11 @@ export class AgentChatManager {
         if (fresh && fresh.provider === conversation.provider) {
           updateAgentConversation(this._db, conversationId, { session_id: sessionId })
           // The context snapshot follows the provider session: a reset starts a new, empty context.
-          if (!sessionId) this._clearContextUsage(conversationId)
-          else if (measured) this._measureContextUsage(conversationId, adapter, model, { events: measured.events, sessionId, cwd })
+          // A settled turn of a mission's Core session measures even without a provider session id:
+          // Core keeps the session (it names it once, when it opens it) and reports the turn's context
+          // itself, so a missing id there is no reset.
+          if (measured && (sessionId || missionCoreTurn)) this._measureContextUsage(conversationId, adapter, model, { events: measured.events, sessionId, cwd })
+          else if (!sessionId) this._clearContextUsage(conversationId)
         }
       }
       const settleAborted = (r: { text: string; sessionId: string | null; coreTurnId?: string; events?: readonly AdapterEvent[] }): void => {

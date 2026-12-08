@@ -803,7 +803,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Second HTTPS+WSS listener in THIS process; the main server stays loopback.
   // The control plane is desktop-only: loopback + (via /api below) requireAuth.
   // Mounted before the /api desktop router so its sub-path is unambiguous.
-  const mobileGateway = new MobileGateway({ desktopDb: registry.desktopDb, desktopPort: port, broadcast })
+  const mobileGateway = new MobileGateway({ desktopDb: registry.desktopDb, broadcast })
   _mobileGateway = mobileGateway
   app.use('/api/mobile', requireLoopback, createMobileAdminRouter({
     gateway: mobileGateway,
@@ -817,6 +817,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // ─── Embedded MCP server (the /api/mcp transport mounted above) ─────────────
   const mcpManager = new McpServerManager({ registry, broadcast, desktopPort: port, version: PKG_VERSION })
   _mcpManager = mcpManager
+  // The paired phone decides through the same MCP v2 surface (server/mobile/mobile-mcp.ts).
+  mobileGateway.setMcpCall((deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args))
   // Loopback + master-token control plane for the Settings ▸ MCP panel.
   app.use('/api/mcp-admin', requireLoopback, createMcpAdminRouter({
     manager: mcpManager,
@@ -946,6 +948,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         return (context.db.prepare("SELECT id FROM loop_runs WHERE status = 'running'").all() as Array<{ id: string }>).map((row) => ({ projectId: context.project.id, runId: row.id }))
       } catch { return [] }
     }),
+    runStatus: (run) => {
+      try {
+        const row = registry.getContext(run.projectId)?.db.prepare('SELECT status FROM loop_runs WHERE id = ?').get(run.runId) as { status?: string } | undefined
+        return row?.status ?? null
+      } catch { return null }
+    },
   })
   const interruptedTurns = _continuity.recoverAtStartup()
   if (interruptedTurns > 0) console.log(`[continuity] ${interruptedTurns} mission turn(s) were interrupted by the last stop; offering to resume them`)

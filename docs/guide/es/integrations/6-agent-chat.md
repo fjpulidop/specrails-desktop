@@ -108,6 +108,8 @@ Los bloques de código muestran su lenguaje y tienen su propio botón de **copia
 
 En la sidebar expandida del modo Misión, el icono de filtro junto a **Proyectos** abre tres opciones: **Todas** (todas las misiones no archivadas, por defecto), **Activas** (solo las que están trabajando ahora) y **Archivadas**. La elección se aplica a Favoritas, Sin asignar y a todos los proyectos a la vez, y se recuerda al recargar. Mientras **Activas** o **Archivadas** está elegida, el icono queda iluminado con un punto, para que siempre sepas que la lista está filtrada.
 
+Las misiones favoritas pertenecen a la misión, no a una ventana: todas las ventanas de Specrails, la app Companion y el MCP ven y cambian las mismas favoritas.
+
 - **Encuentra una misión desde cualquier sitio.** Pulsa **⌘K** (o el botón **Buscar** del sidebar en modo Agente) y escribe cualquier fragmento que recuerdes: una palabra del título *o* de lo que se dijo dentro. Las misiones coinciden al instante por título desde memoria y, un latido después, llegan las coincidencias por contenido con el pasaje resaltado, más el proyecto anclado y cuándo tuvo actividad por última vez. En modo Agente las misiones son el primer grupo; en el tablero van justo después de Proyectos. Enter abre la misión.
 
 ## Cards de lanzamiento y cards de ejecución

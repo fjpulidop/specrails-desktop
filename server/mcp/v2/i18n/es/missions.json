@@ -12,6 +12,7 @@
   "error.no_limit": "Esta misión no está detenida por un límite de uso; pasa options.at.",
   "error.no_messages": "Esta misión aún no tiene mensajes.",
   "error.no_pin": "{{mission}} no está fijada a un proyecto; fíjala primero (update con options.pin).",
+  "error.not_in_project": "{{mission}} no está en este proyecto.",
   "error.nothing_to_update": "Nada que actualizar: pasa title, provider, model, effort o una opción.",
   "error.rail_required": "Pasa options.rail (un índice de rail o una ref de rail).",
   "error.self": "Una misión no puede enviar mensajes, detener ni preguntar a su propia conversación.",

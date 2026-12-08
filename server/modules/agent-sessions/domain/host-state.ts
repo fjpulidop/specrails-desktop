@@ -91,6 +91,16 @@ export function onRetry(state: HostState): { state: HostState; decision: HostDec
   return { state: transition(state, 'starting', []), decision: { action: 'start' } }
 }
 
+/**
+ * A caller needs a degraded scope whose cause may have gone away (the other
+ * journal owner exited, transient failures): start once. Unlike a manual retry,
+ * recent failures stay counted, so a probe that fails again degrades at once.
+ */
+export function onProbe(state: HostState): { state: HostState; decision: HostDecision } {
+  if (state.status !== 'degraded') return { state, decision: { action: 'none' } }
+  return { state: transition(state, 'starting'), decision: { action: 'start' } }
+}
+
 export function onStop(state: HostState): HostState {
   return state.status === 'stopped' ? state : transition(state, 'stopped')
 }

@@ -325,8 +325,9 @@ export interface IntentConversation {
 export interface IntentBoundary {
   conversationId: string
   flowId: string
-  event: 'entered' | 'left'
-  reason: 'started' | 'returned' | 'handed_off' | 'discarded' | 'closed'
+  /** entered/left Intent mode, or paused/resumed within it (the session closed or reopened). */
+  event: 'entered' | 'left' | 'paused' | 'resumed'
+  reason: 'started' | 'returned' | 'handed_off' | 'discarded' | 'closed' | 'paused' | 'resumed'
   branch: string | null
 }
 

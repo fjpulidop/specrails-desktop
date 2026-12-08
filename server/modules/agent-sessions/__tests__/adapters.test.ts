@@ -72,9 +72,10 @@ describe('StdioSessionHostClient', () => {
     await tick()
     expect(events).toEqual([{ sessionId: 's', seq: 3, event: { type: 'session.phase', phase: 'turn', at: 'x' } }])
     expect(lags).toEqual([['s', 3]])
-    expect(closes).toEqual(['Another session host took over this scope'])
-    expect(await pending).toMatchObject({ code: 'journal_locked', retryable: false })
-    await expect(client.request('host.ping')).rejects.toMatchObject({ code: 'journal_locked' })
+    // A lost lease is not a takeover: the code says so and a new host can clear it.
+    expect(closes).toEqual(['The session host lost its journal lease'])
+    expect(await pending).toMatchObject({ code: 'lease_lost', retryable: true })
+    await expect(client.request('host.ping')).rejects.toMatchObject({ code: 'lease_lost', retryable: true })
     const late: string[] = []
     client.onClose((reason) => late.push(reason))
     expect(late).toHaveLength(1)

@@ -217,7 +217,7 @@ beforeEach(async () => {
   app.use('/api/projects', stubProjectRoutes())
   await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()) })
   h.ctx.desktopPort = (server.address() as AddressInfo).port
-  h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a' } as never
+  h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a', external: true } as never
   registerV2Tool(h.server, h.ctx, missionsTool, { catalog: v2Catalog() })
   registerV2Tool(h.server, h.ctx, waitTool, { catalog: v2Catalog() })
   client = await h.connect()
@@ -260,7 +260,8 @@ describe('specrails_missions: lifecycle', () => {
     expectUntrusted(list.envelope, '/data/items/0/title')
 
     const search = await missions({ action: 'search', query: 'repository layout' })
-    expect(search.envelope.data.items[0]).toMatchObject({ ref, match: 'content' })
+    // Its project too, as the listings name it: a phone opens the hit in it.
+    expect(search.envelope.data.items[0]).toMatchObject({ ref, project: 'shop-api', match: 'content' })
 
     const renamed = await missions({ action: 'update', ref, title: 'Repo map', options: { pin: null } })
     expect(renamed.envelope.data).toMatchObject({ title: 'Repo map' })
@@ -440,6 +441,19 @@ describe('specrails_missions: send and wait', () => {
     const whole = await missions({ action: 'message', ref: `mission:${id}`, options: { message: long.id } })
     expect(whole.envelope.data.text).toBe(report)
     expect((await missions({ action: 'message', ref: `mission:${id}` })).envelope.data.id).toBe(long.id)
+  })
+
+  it('"default" puts the provider\'s default model and effort back', async () => {
+    const id = mission()
+    const ref = `mission:${id}`
+    const set = await missions({ action: 'update', ref, effort: 'high' })
+    expect(set.envelope.ok, JSON.stringify(set.envelope)).toBe(true)
+    expect((await missions({ action: 'get', ref })).envelope.data.effort).toBe('high')
+    const cleared = await missions({ action: 'update', ref, model: 'default', effort: 'default' })
+    expect(cleared.envelope.ok, JSON.stringify(cleared.envelope)).toBe(true)
+    const got = (await missions({ action: 'get', ref })).envelope.data
+    expect(got.effort ?? null).toBeNull()
+    expect(got.model ?? null).toBeNull()
   })
 
   it('a stale preview (provider changed) refuses the old token', async () => {
@@ -776,6 +790,12 @@ describe('specrails_missions: continuing an open Intent from an external client'
     const replied = await missions({ action: 'send', ref: `mission:${id}`, message: 'Add a farewell too', options: { waitMs: 2000 } })
     expect(replied.envelope.data).toMatchObject({ status: 'replied', reply: { text: 'Echo: Add a farewell too' } })
     expect(sent.at(-1)).toMatchObject({ id, text: 'Add a farewell too', options: expect.objectContaining({ surface: 'mcp' }) })
+    // The Companion (a phone session, not external) shows the same cards: its turns are not MCP-surfaced.
+    const saved = h.ctx.sessionState
+    h.ctx.sessionState = { ...(saved as object), external: false } as never
+    await missions({ action: 'send', ref: `mission:${id}`, message: 'From the phone', options: { waitMs: 2000 } })
+    expect((sent.at(-1) as { options?: Row }).options?.surface).toBeUndefined()
+    h.ctx.sessionState = saved
     // A write returns the fresh state (the settled turn: no re-read needed).
     expect(replied.envelope.state.offers.map((o: Row) => o.id)).toContain('intent.hand_off')
 
@@ -902,7 +922,9 @@ describe('specrails_missions: legacy Explore chats and v1 aliases', () => {
     expect(list.envelope.data.items[0]).toMatchObject({ ref: 'chat:ch1', kind: 'explore' })
     const got = await missions({ action: 'chat_get', ref: 'chat:ch1' })
     expect(got.envelope.data).toMatchObject({ title: 'Explore login', specDraft: { ready: true, title: 'Login' } })
-    const sentChat = await confirmed({ action: 'chat_send', ref: 'chat:ch1', message: 'more' })
+    // A chat turn is a turn (missions(send) too): it never asks first.
+    const sentChat = await missions({ action: 'chat_send', ref: 'chat:ch1', message: 'more' })
+    expect(sentChat.envelope.ok, JSON.stringify(sentChat.envelope)).toBe(true)
     expect(sentChat.envelope.data).toMatchObject({ status: 'replied', reply: { text: 'Chat reply' } })
     const deleted = await confirmed({ action: 'chat_delete', ref: 'chat:ch1' })
     expect(deleted.envelope.data.deleted).toBe(true)
@@ -1060,5 +1082,83 @@ describe('specrails_missions: spec drafts and launch edits', () => {
     expect(dismissed.envelope.ok).toBe(true)
     const pending = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards ?? []
     expect(pending.filter((c: Row) => c.kind === 'spec-created' || c.kind === 'rail-launch')).toEqual([])
+  })
+})
+
+describe('specrails_missions: the Companion\'s conversation screen (options.view "mobile")', () => {
+  const mobile = { view: 'mobile' }
+  it('get answers exactly the phone\'s mission DTO of the app\'s own route, nothing of the agent view', async () => {
+    const id = mission({ title: 'Checkout' })
+    say(id, 'user', 'Build the checkout')
+    say(id, 'assistant', 'Here is a plan.\n```rail-launch\n{"ticketIds":[4],"railIndex":1,"mode":"implement"}\n```\n')
+    say(id, 'system', JSON.stringify({ kind: 'pr_decision', prDeliveryId: 'd1', decision: 'on_review', runIds: ['r1', '../x'], secret: 'no' }))
+    busy.add(id); streaming = 'Working on it'
+    queue.set(id, [{ queueId: 'q1', text: 'Also the API', deliveryMode: 'queue', timestamp: 'now' }])
+    const raw = await (await fetch(`http://127.0.0.1:${h.ctx.desktopPort}/api/agent/conversations/${id}`)).json()
+    const got = await missions({ action: 'get', ref: `mission:${id}`, project: 'shop-api', options: mobile })
+    expect(got.envelope.ok, JSON.stringify(got.envelope)).toBe(true)
+    // The same function the legacy REST route answers with, on the same body: the two cannot drift.
+    const { missionSnapshot } = await import('../../../modules/missions/runtime/mobile-view')
+    expect(got.envelope.data).toEqual(JSON.parse(JSON.stringify(missionSnapshot(raw))))
+    expect(got.envelope.data).toMatchObject({
+      conversation: { id, title: 'Checkout', tier_level: expect.any(Number) },
+      live: { isStreaming: true, streamingText: 'Working on it' },
+      pendingMessages: [{ queueId: 'q1', text: 'Also the API', deliveryMode: 'queue', textTruncated: false }],
+    })
+    expect(got.envelope.data.messages.at(-1).card).toMatchObject({ kind: 'pr_decision', runIds: ['r1'] })
+    expect(JSON.stringify(got.envelope.data)).not.toContain('secret')
+    // No decision state, cards projection or Intent lookup on this hot path.
+    expect(got.envelope.state).toBeUndefined()
+    expect(got.envelope.data.pendingCards).toBeUndefined()
+    expectUntrusted(got.envelope, `/data/messages/0/content`)
+  })
+
+  it('get refuses a mission that is not the named project\'s', async () => {
+    const id = mission({ pinnedProjectId: null })
+    const got = await missions({ action: 'get', ref: `mission:${id}`, project: 'shop-api', options: mobile })
+    expect(got.envelope.error?.code).toBe('not_found')
+  })
+
+  it('list: the project\'s active missions newest first, with the header the phone shows', async () => {
+    const older = mission({ title: 'Older' })
+    const newer = mission({ title: 'Newer' })
+    h.db.prepare("UPDATE agent_conversations SET updated_at = '2026-01-01 00:00:00' WHERE id = ?").run(older)
+    h.db.prepare("UPDATE agent_conversations SET updated_at = '2026-02-01 00:00:00', context_usage = ? WHERE id = ?").run(JSON.stringify({ provider: 'claude', source: 'response', usedTokens: 1000, windowTokens: 200000, measuredAt: 'now' }), newer)
+    const archived = mission({ title: 'Archived' })
+    h.db.prepare("UPDATE agent_conversations SET archived_at = 'now' WHERE id = ?").run(archived)
+    mission({ title: 'Home', pinnedProjectId: null })
+    busy.add(older)
+    const list = await missions({ action: 'list', filter: { project: 'shop-api' }, limit: 100, options: mobile })
+    expect(list.envelope.ok, JSON.stringify(list.envelope)).toBe(true)
+    expect(list.envelope.data.items.map((item: Row) => item.title)).toEqual(['Newer', 'Older'])
+    expect(list.envelope.data.items[0]).toMatchObject({ ref: `mission:${newer}`, id: newer, provider: 'claude', tier_level: expect.any(Number), isStreaming: false, contextUsage: { usedTokens: 1000, windowTokens: 200000, percent: expect.any(Number) } })
+    expect(list.envelope.data.items[1]).toMatchObject({ id: older, isStreaming: true })
+    expect(list.envelope.data.truncated).toBe(false)
+  })
+
+  it('create starts at the permission level the Companion picked; any other client keeps the app default', async () => {
+    setMissionDefaultTierLevel(h.db, 3)
+    const refused = await missions({ action: 'create', project: 'shop-api', provider: 'claude', options: { tierLevel: 1 } })
+    expect(refused.envelope.error?.code).toBe('unauthorized')
+    const session = h.ctx.sessionState as Row
+    session.companion = true
+    try {
+      const created = await missions({ action: 'create', project: 'shop-api', provider: 'claude', options: { tierLevel: 1 } })
+      expect(created.envelope.ok, JSON.stringify(created.envelope)).toBe(true)
+      expect(getAgentConversation(h.db, String(created.envelope.data.ref).slice('mission:'.length))?.tier_level).toBe(1)
+      expect((await missions({ action: 'create', project: 'shop-api', options: { tierLevel: 7 } })).envelope.error?.code).toBe('invalid_input')
+    } finally { delete session.companion }
+    const plain = await missions({ action: 'create', project: 'shop-api', provider: 'claude' })
+    expect(getAgentConversation(h.db, String(plain.envelope.data.ref).slice('mission:'.length))?.tier_level).toBe(3)
+  })
+
+  it('a launch card\'s edits carry the base branch into the launch', async () => {
+    const id = mission()
+    say(id, 'assistant', 'Plan.\n```rail-launch\n{"ticketIds":[4],"railIndex":1,"mode":"implement"}\n```\n')
+    const cardId = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'rail-launch').id
+    const launched = await confirmed({ action: 'card_decide', ref: `mission:${id}`, cardId, decision: 'launch', options: { rail: 1, baseBranch: 'release/2.0', waitMs: 0 } })
+    expect(launched.envelope.ok, JSON.stringify(launched.envelope)).toBe(true)
+    expect(routeLog.at(-1)).toMatchObject({ path: '/p1/rails/launch-specs', body: { railIndex: 1, baseBranch: 'release/2.0', specIds: [4] } })
+    expect(getAgentMessage(h.db, (await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })).envelope.data.cards[0].id.split(':')[0])?.intents).toEqual([expect.objectContaining({ kind: 'rail-launch', proposalIndex: 0, status: 'launched', railIndex: 1 })])
   })
 })

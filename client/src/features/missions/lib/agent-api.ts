@@ -31,6 +31,8 @@ export interface AgentConversation {
   pinned_project_id: string | null
   tier_level: AgentTierLevel
   archivedAt: string | null
+  /** In the person's Favorite missions (server-side since migration 46). */
+  favorite?: boolean
   /** How full the mission's provider session context is (absent/null = not measured). */
   contextUsage?: AgentContextUsage | null
   /** Reasoning effort for spawns; null = no provider-specific override. */
@@ -434,6 +436,19 @@ export async function unarchiveAgentConversation(id: string): Promise<AgentConve
 }
 
 /** Undo a delete: the mission comes back with its whole history. */
+/** The Favorite missions, shared by every window, the companion and the MCP. */
+export async function listFavoriteAgentConversations(): Promise<string[]> {
+  return (await requestJson<{ conversationIds: string[] }>(`${base}/favorites`)).conversationIds
+}
+
+export async function setAgentConversationFavorite(id: string, favorite: boolean): Promise<AgentConversation> {
+  return (await requestJson<{ conversation: AgentConversation }>(`${base}/conversations/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ favorite }),
+  })).conversation
+}
+
 export async function restoreAgentConversation(id: string): Promise<AgentConversation> {
   return (await requestJson<{ conversation: AgentConversation }>(`${base}/conversations/${encodeURIComponent(id)}/restore`, { method: 'POST' })).conversation
 }

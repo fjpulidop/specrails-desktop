@@ -12,6 +12,7 @@
   "error.no_limit": "This mission is not stopped at a usage limit; pass options.at.",
   "error.no_messages": "This mission has no messages yet.",
   "error.no_pin": "{{mission}} is not pinned to a project; pin it first (update with options.pin).",
+  "error.not_in_project": "{{mission}} is not in this project.",
   "error.nothing_to_update": "Nothing to update: pass title, provider, model, effort or an option.",
   "error.rail_required": "Pass options.rail (a rail index or rail ref).",
   "error.self": "A mission cannot message, stop or question its own conversation.",

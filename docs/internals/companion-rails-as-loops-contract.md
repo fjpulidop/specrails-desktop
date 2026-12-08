@@ -4,6 +4,13 @@
 
 # Current status (verified against code 2026-10-21) — read first
 
+> **Superseded transport (2026-12).** The companion no longer uses the `/v1` REST
+> forwards this document describes (rails, jobs, queue, loops, tickets): it drives
+> rails and runs through MCP v2 (`POST /v1/mcp/:tool`), and those forwards were
+> removed from `server/mobile/mobile-router.ts`. The gateway allow-list is now
+> `POST /v1/mcp/:tool`, `GET /v1/capabilities` and the mission image bytes (see the
+> [API reference](api-reference.md#companion-allow-list-v1)). The body is kept as history.
+
 The body below is the original gap analysis from 2026-06-25. Its `rails-router.ts:<line>` references predate the split of that router into `rails-*-http.ts` and `rail-launch-*.ts`; search the named function instead. **Every desktop-side
 change it requested (Phase 0, sections 4.1–4.5) has shipped.** Where the body says
 "today", "dropped" or "stripped", it describes the pre-fix state. Current behaviour:

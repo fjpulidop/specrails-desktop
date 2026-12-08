@@ -63,6 +63,8 @@ export interface Offer {
   costHint?: [number, number]
   /** Present (true) when executing it returns `confirmation_required` first (external MCP clients). */
   needsConfirm?: boolean
+  /** Present (true) when its permission tier is off for this caller (Settings ▸ MCP): running it answers `unauthorized`. */
+  off?: boolean
   /** Arguments only the person can supply, to add to `call.args` (`answer|optionId`, `options.runCapUsd`). */
   needs?: string[]
   /** Localized; why the server recommends or offers it. */
@@ -140,6 +142,8 @@ export interface DecisionEnv {
   policyFor: PolicyLookup
   /** "Ask before spending" threshold (USD); costly offers above it need confirmation. */
   confirmAboveUsd: number
+  /** Whether the caller may run a tier now; an offer whose tier it may not is marked `off`. Omitted: every tier. */
+  tierAllowed?: (tier: McpTier) => boolean
 }
 
 /** Whether a call of this class needs a confirmToken, given what its cost forecast says. */
@@ -208,6 +212,7 @@ export function buildDecisionState(input: DecisionStateInput, env: DecisionEnv):
     if (policy.confirm === 'irreversible') offer.irreversible = true
     if (policy.confirm === 'external') offer.external = true
     if (confirmNeeded(policy.confirm, { highUsd: draft.costHint?.[1] }, env.confirmAboveUsd)) offer.needsConfirm = true
+    if (env.tierAllowed && !env.tierAllowed(policy.tier)) offer.off = true
     const effect = offerEffect(draft, env.translate)
     if (effect) offer.effect = effect
     if (draft.costHint) offer.costHint = draft.costHint

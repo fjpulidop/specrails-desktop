@@ -12,6 +12,7 @@
   "error.no_limit": "此任务并未因用量限额而停止；请传入 options.at。",
   "error.no_messages": "此任务还没有消息。",
   "error.no_pin": "{{mission}} 未固定到项目；请先固定（使用 update 和 options.pin）。",
+  "error.not_in_project": "{{mission}} 不在此项目中。",
   "error.nothing_to_update": "没有可更新的内容：请传入 title、provider、model、effort 或某个选项。",
   "error.rail_required": "请传入 options.rail（rail 索引或 rail ref）。",
   "error.self": "任务不能向自己的对话发送消息、停止或提问。",

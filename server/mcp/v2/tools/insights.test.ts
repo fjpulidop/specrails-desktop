@@ -142,6 +142,19 @@ describe('spend', () => {
     expect(envelope.summary).toMatch(/Spent \$5\.00 in Shop API in the last 7 days across 4 runs\. The project daily cap of \$20\.00 is used up: launches are refused until .* or it is raised\. 1 run reported no cost/)
   })
 
+  it('narrows a project\'s spend to one provider and, in detail, adds tokens, failure rate and the average run cost', async () => {
+    route(/^\/projects\/p1\/spending\?/, {
+      summary: { totalCostUsd: 5, totalEstimatedCostUsd: 0, totalRuns: 4, unpricedRuns: 0, failureRate: 0.25, prevTotalCostUsd: 2, deltaPct: 150, avgCostPerRun: 1.25, totalTokens: 9000 },
+      byCategory: [], byProvider: [], byModel: [{ provider: 'codex', model: 'gpt-5.5', count: 4, costUsd: 5, estimatedCostUsd: 0 }], bySurface: [{ surface: 'job', count: 4, costUsd: 5 }],
+      dailyTimeline: [{ date: '2026-12-01', totalCostUsd: 5 }], topTickets: [], agentMissions: { topConversations: [] },
+    })
+    route(/^\/projects\/p1\/budget\/caps$/, overview([]))
+    const { envelope } = await call(client, T, { action: 'spend', project: 'shop-api', since: '30d', view: 'detail', options: { provider: 'codex' } })
+    expect(requests.find((r) => r.path.startsWith('/projects/p1/spending'))!.path).toMatch(/period=30d&tzOffsetMinutes=-?\d+&provider=codex/)
+    expect(envelope.data).toMatchObject({ provider: 'codex', usd: 5, runs: 4, tokens: 9000, failureRate: 0.25, avgCostPerRunUsd: 1.25, previous: { usd: 2, deltaPct: 150 },
+      byModel: [{ provider: 'codex', model: 'gpt-5.5', usd: 5, runs: 4 }], bySurface: [{ surface: 'job', usd: 5, runs: 4 }], timeline: [{ date: '2026-12-01', usd: 5 }] })
+  })
+
   it('stays useful when one read model fails (partial, with a warning)', async () => {
     route(/^\/analytics\?/, analyticsBody())
     route(/^\/budget\/caps$/, () => ({ status: 500, body: { error: 'budget_caps_unavailable' } }))

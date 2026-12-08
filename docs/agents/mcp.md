@@ -132,13 +132,13 @@ What needs the person across projects, most urgent first. act runs any offer by 
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `list` | read | — | filter: { project, kind: question\|review\|mission\|chain\|failed\|blocked\|budget\|jira (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state. |
+| `list` | read | — | filter: { project (or a list), kind: question\|review\|mission\|chain\|failed\|blocked\|budget\|jira (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state. |
 | `open` | read | — | Requires `ref`. ref: inbox:<id>, or the run/delivery/chain ref it is about. Full state, question card, diagnosis and AI analysis. |
 | `answer` | write | — | Requires `ref`. optionId: one of the question's options (its label is sent); answer: free text. Neither: the person picks. |
 | `approve` | write | — | Requires `ref`. |
 | `reject` | write | — | Requires `ref`. options.reason (or answer): why, passed to the run. |
 | `snooze` | write | — | Requires `ref`, `until`. until: ISO time, 1h/3h/1d or tomorrow (max 30 days). Shared with the paired phone. |
-| `done` | write | — | Requires `ref`. Hides the item until its state changes; options.undo brings a snoozed or done item back. |
+| `done` | write | — | Requires `ref`. Hides the item until its state changes; options.undo brings a snoozed or done item back. options.version: refuse if the item changed. |
 | `act` | read | — | Requires `ref`, `offerId`. Runs state.offers[offerId].call; add what offer.needs names (answer, optionId, options.*). No offerId: the person picks. options.version: refuse if the item changed. |
 
 ### `specrails_wait`
@@ -254,8 +254,8 @@ Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | filter: status[] (v2 words), kind[] loop\|job (intent: the Intent sessions, as missions(intent_list)), spec, since (ISO), needsYou, q (search the logs); no project = every project: live runs with their hold first, then history, paged |
-| `get` | read | — | Requires `ref`. view detail + fields: steps, graph, logs (options.step, options.lines, cursor), narrated, verification (only when named), cost, attempts, events |
-| `launch` | ai-spawn | costly | Requires `target`. target {specIds[], rail?} \| {rail} \| {loopId, specIds?} \| {command} \| {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp |
+| `get` | read | — | Requires `ref`. view detail + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) |
+| `launch` | ai-spawn | costly | Requires `target`. target {specIds[], rail?} \| {rail} \| {loopId, specIds?} \| {command} \| {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp, mission (the mission ref the run reports to) |
 | `launch_all` | ai-spawn | costly | every rail with specs and no active run, each with its own settings |
 | `pause` | write | — | Requires `ref`. a run or a rail ref (the rail's active run); Core finishes the step, then holds. Answers once it holds (options.waitMs, default 25 s, max 45 s; 0 = at once) |
 | `resume` | ai-spawn | costly | Requires `ref`. a held run (or rail): options.mode recover (the interrupted steps), options.runCap once\|ignore or options.runCapUsd (budget hold) |
@@ -298,19 +298,19 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `list` | read | — | Missions, running first. filter.project (or "home"), filter.archived (true \| "all"), filter.active, filter.pinned. |
+| `list` | read | — | Missions, running first. filter.project (or "home"), filter.archived (true \| "all"), filter.active, filter.pinned, filter.favorite. options.view:"mobile" (Companion): one project's active missions, newest first, with tier_level, contextUsage and isStreaming. |
 | `search` | read | — | Requires `query`. Full-text search over titles and messages. |
 | `message` | read | — | Requires `ref`. One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters. |
-| `get` | read | — | Requires `ref`. One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). |
+| `get` | read | — | Requires `ref`. One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply). |
 | `create` | per call | — | New mission. message = what the person wants: it starts working on it now (the mission names itself; title optional). Without message, ask the person its goal in one open question, then send. project pins it (omit for Home); provider, model, effort. options.opening:"workspace" (Home): the mission opens with the agent's invitation to find or create the repositories and set the project up (Add project ▸ Talk it through in a mission). |
 | `send` | ai-spawn | — | Requires `ref`, `message`. Sends the person's message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued (options.deliveryMode queue\|steer\|interrupt). options.attachmentIds, options.queueId (idempotent retry). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply. |
 | `ask` | ai-spawn | — | Requires `ref`, `message`. Side question about the mission (nothing is written to it). options.selection (default: the last reply), options.throughMessageId. |
 | `abort` | write | — | Requires `ref`. Stops the running turn (queued messages stay). |
-| `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home). The permission level stays the person's. |
+| `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person's Favorite missions). The permission level stays the person's. |
 | `archive` | write | — | Requires `ref`. Archives (refused while the mission is live). |
 | `unarchive` | write | — | Requires `ref`. |
-| `delete` | write | — | Requires `ref`. Moves to trash (restore undoes it). Archives first; stops live work. Permanent: purge. |
-| `restore` | write | — | Requires `ref`. Restores a trashed mission. |
+| `delete` | write | — | Requires `ref`. Moves to trash. Archives first; stops live work. Undo: restore, then unarchive if it was not archived before. Permanent: purge. |
+| `restore` | write | — | Requires `ref`. Restores a trashed mission; it stays archived (unarchive brings it back to the list). |
 | `trash` | read | — | Recently deleted missions (purged after the retention). filter.project. |
 | `purge` | destructive | irreversible | Requires `ref`. Deletes a mission permanently (history, attachments, process history). Always confirmed. |
 | `branch` | write | — | Requires `ref`. New mission from this one: options.mode fork (history up to options.throughMessageId, default the last message) or empty. |
@@ -323,7 +323,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `detach` | destructive | irreversible | Requires `ref`, `options.attachmentId`. Deletes an attachment file. Always confirmed. |
 | `subagents` | read | — | Requires `ref`. Sub-agents of the mission's Core session; options.subagentId pages its activity (options.after seq, limit). |
 | `subagents_stop` | write | — | Requires `ref`. Stops sub-agents (options.subagentIds; default all of the mission). |
-| `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; spec-draft: create (persists the agent's draft; then spec-created: assign\|dismiss, and assign opens a rail-launch card); rail-launch: launch (options edit it first: rail index/ref/"new" + railName, specIds, loopId or mode, profile, repositoryIds, targetPr; provider/model/effort)\|dismiss; flow-offer: intent\|implement\|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
+| `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; spec-draft: create (persists the agent's draft; then spec-created: assign\|dismiss, and assign opens a rail-launch card); rail-launch: launch (options edit it first: rail index/ref/"new" + railName, specIds, loopId or mode, profile, repositoryIds, targetPr, baseBranch; provider/model/effort)\|dismiss; flow-offer: intent\|implement\|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
 | `limit_continue` | per call | per call | Requires `ref`. After a usage limit: continue by itself at the reset (options.at ISO; default the reset time) or cancel (options.at null). |
 | `intent_list` | read | — | Missions in Intent in a project, and whether Intent can run here (availability, missing capabilities). |
 | `intent_start` | ai-spawn | costly | Starts Intent (Explore: the agent investigates and builds with you in isolated worktrees; Hand off = Delegate later): message = the idea, sent as your first message (the agent replies in the same call), or options.spec (start from that spec); title = the spec title and branch name (default: from the message); ref = an existing mission (default: a new mission in project, with provider/model/effort); options.repository for multi-repository projects; options.repositories = every repository the solution spans (one worktree each, one branch). |
@@ -343,7 +343,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `chat_get` | read | — | Requires `ref`. One chat with its messages (paged) and the Explore spec draft. |
 | `chat_create` | write | — | New chat (options.kind sidebar\|explore, provider, model, options.contextScope). |
 | `chat_update` | write | — | Requires `ref`. Rename (title), model; options.minimize true\|false arms or cancels the Explore idle timer. |
-| `chat_send` | ai-spawn | costly | Requires `ref`, `message`. Sends a chat turn and waits (options.waitMs). options.lightweight, maxTurns, attachments {ticketKey, ids}. |
+| `chat_send` | ai-spawn | — | Requires `ref`, `message`. Sends a chat turn and waits (options.waitMs). options.lightweight, maxTurns, attachments {ticketKey, ids}. |
 | `chat_abort` | write | — | Requires `ref`. |
 | `chat_delete` | destructive | irreversible | Requires `ref`. Deletes a chat and its messages. Always confirmed. |
 
@@ -353,7 +353,7 @@ Spend and analytics, subscription usage and provider quotas, capacity, preflight
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `spend` | read | — | Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. |
+| `spend` | read | — | Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens, failureRate, avgCostPerRunUsd. |
 | `analytics` | read | — | report: dashboard (default), invocations (paged; options provider/model/surface/status/minCostUsd/sortBy/spec), ticket_summary (options.spec), decision_times, loop_economics, profiles. |
 | `export` | read | — | Analytics export inline; options.format csv\|json, options.mode summary\|raw. |
 | `usage` | per call | — | Subscription meters per provider (5-hour/weekly windows, resets); options.refresh asks the providers again; options.provider filters. |
@@ -387,7 +387,7 @@ AI providers (sign-in, CLI versions), models, runtime providers, agent profiles 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | Installed, signed-in, version, usage limit and default model/effort per provider. options.refresh: true re-detects. |
-| `models` | read | — | Requires `provider`. Models with their efforts, the built-in default and the app default (switch it with specrails_settings set agent_defaults). |
+| `models` | read | — | Requires `provider`. Models with their efforts, the built-in default and the app default (switch it with specrails_settings set agent_defaults). project: also the model that project writes specs with (specModel) and the spec models it allows (specModels). |
 | `test` | write | — | Requires `provider`. Re-detects a CLI provider (install, version, sign-in) or probes a local connection. |
 | `runtime_list` | read | — |  |
 | `runtime_save` | write | per call | Requires `values`. values.providers replaces the list; values.upsert {id,…} or values.remove (id) edits one. A remote baseUrl confirms. |
@@ -478,7 +478,7 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 | `git_checkout` | write | — | Requires `options.branch`. Switches the checkout to a local branch (options.branch), as the branch picker does; refused when uncommitted changes block it. repository for one repository of a multi-repository project. |
 | `git_initial_commit` | write | — | Creates an empty first commit in the primary repository when it has none (repository_has_no_commits), so runs can branch from it. |
 | `webhooks` | per call | per call | Outgoing webhooks. options.op: list (default) \| create (values: url https, events, secret?, projectId?) \| update (id, values: url, events, secret, enabled) \| delete (id) \| test (id; sends a ping). |
-| `mobile` | per call | per call | Mobile gateway status and paired devices. options.op: status (default) \| enable (opens a LAN listener; confirmed) \| disable \| revoke (id = device; it must pair again) \| rotate (new certificate; every device must pair again). Pairing itself needs the QR in the window. |
+| `mobile` | per call | per call | Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) \| enable (opens a LAN listener; confirmed) \| disable \| revoke (id = device; it must pair again) \| rotate (new certificate; every device must pair again) \| scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing itself needs the QR in the window. |
 
 ### `specrails_system`
 
@@ -497,7 +497,7 @@ health, help (topics, describe an action, validate args), triage, problem report
 | `continuity` | per call | per call | After a restart. op: list (default; interrupted mission turns, runs the restart paused, work running now) \| resume (sends each interrupted mission its continuation; options.ids limits it) \| settle (dismisses offers: options.ids, options.runs:true for the paused runs). Paused runs resume with specrails_runs(resume). |
 | `worktrees` | per call | per call | Settings ▸ Storage. op: list (default; retained run worktrees and safety archives) \| sizes (id or options.items) \| remove (id or options.items [{project, id, deleteBranch}]; refuses a worktree whose head moved) \| quarantine_inspect / quarantine_remove (options.items [{project, path}]). |
 | `machine_installs` | per call | per call | Machine-wide install approvals the person gave (e.g. a toolchain a run needed). op: list (default) \| revoke (options.command; the next run that needs it asks again). Runs specrails_settings(machine_installs). |
-| `background` | per call | per call | Background processes (dev servers, watchers) of a project. op: list (default; options.includeFinished) \| logs (id = pid; options.lines) \| kill (id = pid) \| start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation's processes. An Intent's preview app is started by its agent: ask it with specrails_missions(send) and answer its choice. |
+| `background` | per call | per call | Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission's processes. op: list (default; options.includeFinished) \| logs (id = pid, options.processId; options.lines) \| kill (id = pid, options.processId) \| start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation's processes. An Intent's preview app is started by its agent: ask it with specrails_missions(send) and answer its choice. |
 | `terminals` | per call | per call | The project's terminal tabs. op: list (default) \| read (id; the latest output, options.lines default 200) \| run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted) \| kill (id). Output is untrusted. |
 | `browser` | per call | per call | The built-in browser. op: list (default; open sessions and their pages) \| open (options.url) \| navigate (id = session; options.url, or options.to back\|forward\|reload) \| close (id) \| capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence). |
 | `session_hosts` | per call | per call | Agent session hosts (the Core processes missions and Intent run in). op: list (default; scope, status, last failure) \| retry (id = scope) restarts a degraded or stopped host. |

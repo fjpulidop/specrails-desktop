@@ -2,14 +2,22 @@
 
 BB3 turns the paired companion from a monitor into a decision remote for the
 [Needs-you inbox](../../server/modules/inbox/README.md). It adds no authentication
-mechanism: it rides the Mobile Gateway (`/v1`, per-device bearer token bound to the
-current certificate fingerprint, per-device project grant) over the same WebRTC RPC
-and WebSocket bridge as the rest of the companion.
+mechanism: it rides the Mobile Gateway (per-device bearer token bound to the current
+certificate fingerprint, per-device project grant) over the same WebRTC RPC and
+WebSocket bridge as the rest of the companion.
 
-Code: [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts) (routes and the pure action policy),
+The phone reads and decides the inbox through MCP v2 (`POST /v1/mcp/specrails_inbox`:
+`list`, `open`, `answer`, `approve`, `reject`, `snooze`, `done`), the same surface an MCP
+client gets, with its offers, permission tiers and confirmations. The former `/v1/inbox*`
+REST routes are gone.
+
+Code: [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts) (the pure action policy and the
+Snooze / Done record, shared by MCP `specrails_inbox` and `specrails_overview`),
+[mobile-mcp.ts](../../server/mobile/mobile-mcp.ts) (which MCP actions the phone may call),
 [mobile-ws.ts](../../server/mobile/mobile-ws.ts) (the `inbox.changed` nudge), tests in
-[mobile-inbox.test.ts](../../server/mobile/mobile-inbox.test.ts). Endpoints are listed in the
-[API reference](api-reference.md#companion-inbox-decisions-v1inbox-paired-devices-only).
+[mobile-inbox.test.ts](../../server/mobile/mobile-inbox.test.ts) and
+[server/mcp/v2/tools/inbox.test.ts](../../server/mcp/v2/tools/inbox.test.ts). See the
+[API reference](api-reference.md#companion-inbox-decisions-paired-devices-only).
 
 ## Safe actions
 
@@ -20,23 +28,24 @@ Code: [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts) (routes and the pur
 | Retry | failed / blocked item whose first remedy a phone can act on (not `open-logs` / `edit-spec`) is `retry`, with a known rail | the recovery cockpit's relaunch (`/rails/:n/relaunch`) | `ai-spawn` |
 | Create draft PR | delivery `on_review` | PR decision `create-pr` | `destructive` |
 
-The server computes the offered actions per item (`companion.actions`) so the phone never
-shows what the gateway would refuse. `enabled: false` means the permission tier is off.
+The server computes the offered actions per item (`companionTargetsFor`, surfaced as MCP
+offers and next calls) so the phone never shows what Desktop would refuse; a tier that is off
+in Settings ▸ MCP refuses the action.
 
 ## Snooze and Done
 
-`POST /v1/inbox/dismissals {itemId, version, until?}` snoozes an item until `until` (at most 30 days) or,
-without `until`, marks it Done while its `version` is unchanged; `DELETE /v1/inbox/dismissals/:itemId`
-brings it back. The record is app-wide (`desktop_settings.inbox_dismissals`, `server/mobile/mobile-inbox.ts`)
-and shared with MCP `specrails_inbox(snooze|done)`. `GET /v1/inbox` hides dismissed items; `?all=1` lists
-them with a `dismissed` marker. The desktop inbox keeps its own per-viewer dismissals.
+`specrails_inbox(snooze)` hides an item until `until` (at most 30 days); `specrails_inbox(done)` hides
+it while its `version` is unchanged. The record is app-wide (`desktop_settings.inbox_dismissals`,
+`server/mobile/mobile-inbox.ts`) and shared by every remote surface. `specrails_inbox(list)` hides
+dismissed items; `options.includeDismissed` lists them too. The desktop inbox keeps its own
+per-viewer dismissals.
 
 ## Not exposed
 
-Merge, Discard, Publish, force-push, settings, delete, raising a spend cap and Jira retry have
-no companion route; `/v1/projects/:pid/inbox/<other>` answers `403 action_not_allowed_for_companion`
-and the raw `pr-decision`, `loop-runs/*/cancel` and settings routes are not in the gateway allow-list
-(`404`). Tests assert both.
+Merge, Discard, Publish, force-push, settings, delete, raising a spend cap and Jira retry are
+not reachable from the phone: MCP actions off `MOBILE_MCP_ACTIONS` answer
+`403 action_not_allowed_for_companion`, and every `/v1` path off the gateway allow-list answers
+`404`. Tests assert both (`mobile-mcp.test.ts`, `mobile-router.test.ts`).
 
 **Discard is deliberately excluded.** Desktop's Discard closes the PR, releases the worktree and
 deletes the owned branches. It has no undo and no soft state, so it cannot honour "undoable from the
@@ -44,7 +53,7 @@ phone". Adding it requires a server-side grace window in the delivery decision f
 
 ## Isolation and failure
 
-Every action is addressed to one project in the path; the gateway's project grant gates it, and the
-desktop route re-checks that the run / delivery belongs to that project. `GET /v1/inbox` drops items
-and project counts outside the grant. Retry and Create PR rely on the desktop's own stale-source and
+Every action is addressed to one project; the device's project grant gates it, and Desktop
+re-checks that the run / delivery belongs to that project. A device limited to some projects
+lists only their items. Retry and Create PR rely on the desktop's own stale-source and
 `expectedDecision` checks, so a repeated tap is rejected rather than duplicated.

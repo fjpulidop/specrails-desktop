@@ -216,6 +216,14 @@ export interface V2SessionState extends JournalSessionState {
   langHinted?: boolean
   /** The client can ask the person inside a call (MCP elicitation, form mode). */
   elicitation?: () => boolean
+  /**
+   * The response budget of this session, over every action's own: a paired
+   * phone renders whole screens (a mission, a run's log, a file) rather than
+   * reading them into a model's context, so it is not held to a model's budget.
+   */
+  responseCapTokens?: number
+  /** The paired phone (the Companion app, first-party remote control): its own UI choices (a new mission's permission level) apply. */
+  companion?: boolean
 }
 
 /** What a v2 handler receives: the v1 tool context plus the v2 helpers of this call. */
@@ -407,12 +415,18 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const rows = () => { try { return ctx.registry.listProjects?.() ?? [] } catch { return [] } }
     const scope = (a: Record<string, unknown>) => ({ project: a.project, pinnedProjectId: callCtx.requestProjectId ?? null, sessionProjectId: session.activeProjectId })
     const confirmAboveUsd = readConfirmThreshold(ctx.desktopDb)
+    // Read once per tier per call: a list marks many offers.
+    const tiers = new Map<McpTier, boolean>()
+    const tierAllowed = (tier: McpTier): boolean => {
+      if (!tiers.has(tier)) tiers.set(tier, toolTierAllowed(callCtx, tier))
+      return tiers.get(tier)!
+    }
     callCtx.v2 = {
       tool: def.name, action, lang, t, view: resolveView(args), confirmAboveUsd,
       projects: rows,
       project: (a) => requireProjectRow(rows(), scope(a), t),
       target: (a, defaultKind, kinds) => resolveTarget(rows(), { ...scope(a), ref: a.ref, defaultKind, kinds, label }, t),
-      state: (input) => buildDecisionState(input, { translate: t, policyFor: options.catalog.policyFor, confirmAboveUsd }),
+      state: (input) => buildDecisionState(input, { translate: t, policyFor: options.catalog.policyFor, confirmAboveUsd, tierAllowed }),
       catalog: options.catalog,
       dispatch: async (call) => {
         if (!options.dispatch) throw new V2ToolError('internal', `${label}: no dispatcher registered for ${call.tool}.`)
@@ -594,7 +608,9 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const envelope = success(value, t('core.summary.done', { label }))
         if (confirmedInClient) envelope.confirmed = 'in_client'
         const base = isV2Result(value) ? value.pageBase : undefined
-        return reply(guardSize(envelope, { capTokens: spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
+        // A screen the handler bounded itself (the Companion's mission) is not measured again.
+        if (isV2Result(value) && value.bounded === true) return reply(envelope)
+        return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
       } catch (err) {
         return fail(err)
       }

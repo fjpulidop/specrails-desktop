@@ -291,6 +291,33 @@ describe('background processes', () => {
   })
 })
 
+describe('a mission\'s processes (options.mission, the Companion\'s Apps & processes)', () => {
+  it('narrows list, logs and kill to the mission, keeps what the phone shows, and tells reused pids apart', async () => {
+    const rows = [
+      { pid: 42, processId: 'old', chatId: 'm1', status: 'exited', command: 'npm run dev', repositoryName: 'web', persistenceError: 'log store full', appUrls: { local: ['http://localhost:5173'], network: ['http://192.168.1.2:5173'] } },
+      { pid: 42, processId: 'e2', chatId: 'm1', status: 'running', command: 'npm run dev', repositoryName: 'web', appUrls: { local: [], network: ['http://192.168.1.2:5174'] } },
+    ]
+    route(`GET ${P}/background-processes`, { body: { processes: rows } })
+    route(`GET ${P}/background-processes/42/logs`, { body: { lines: [{ sequence: 1, source: 'stdout', text: 'ready' }], truncated: true, process: { status: 'running' } } })
+    route(`DELETE ${P}/background-processes/42`, { status: 202, body: { status: 'stopping', process: {} } })
+    const listed = await sys({ action: 'background', project: 'p1', options: { mission: 'mission:m1', includeFinished: true }, limit: 100 })
+    expect(calls(`GET ${P}/background-processes`).at(-1)!.query).toMatchObject({ chatId: 'm1', includeFinished: 'true' })
+    expect(listed.envelope.data.items[0]).toMatchObject({ pid: 42, processId: 'old', status: 'exited', repositoryName: 'web', error: 'log store full', appUrls: { network: ['http://192.168.1.2:5173'] } })
+    const logs = await sys({ action: 'background', op: 'logs', id: '42', project: 'p1', options: { mission: 'mission:m1', processId: 'e2', lines: 1000 } })
+    expect(logs.envelope.data).toMatchObject({ truncated: true, lines: [{ text: 'ready' }] })
+    // An agent reads at most 400 lines; the Companion session reads the app's 1000.
+    expect(calls(`GET ${P}/background-processes/42/logs`).at(-1)!.query).toMatchObject({ chatId: 'm1', processId: 'e2', limit: '400' })
+    const first = await sys({ action: 'background', op: 'kill', id: '42', project: 'p1', options: { mission: 'mission:m1', processId: 'e2' } })
+    expect(first.envelope.error.code).toBe('confirmation_required')
+    await sys({ action: 'background', op: 'kill', id: '42', project: 'p1', options: { mission: 'mission:m1', processId: 'e2' }, confirm: first.envelope.error.confirmToken })
+    expect(calls(`DELETE ${P}/background-processes/42`).at(-1)!.query).toMatchObject({ chatId: 'm1', processId: 'e2' })
+    // Another mission's process is not this mission's.
+    route(`GET ${P}/background-processes`, { body: { processes: [{ ...rows[1], chatId: 'm2' }] } })
+    expect((await sys({ action: 'background', op: 'logs', id: '42', project: 'p1', options: { mission: 'mission:m1' } })).envelope.error.code).toBe('not_found')
+    expect((await sys({ action: 'background', project: 'p1', options: { mission: 'run:p1/x' } })).envelope.error.code).toBe('invalid_input')
+  })
+})
+
 describe('background processes of an in-app agent', () => {
   const firstParty = (tierLevel: 0 | 1 | 2 | 3) => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentTierLevel: tierLevel })
   beforeEach(() => { v1Background.calls.length = 0; v1Background.intent = false })

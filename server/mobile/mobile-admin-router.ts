@@ -3,7 +3,7 @@ import type { Request, Response } from 'express'
 import type { DbInstance } from '../db'
 import type { WsMessage } from '../types'
 import type { MobileGateway } from './mobile-gateway'
-import { listDevices, revokeDevice } from './mobile-devices'
+import { listDevices, revokeDevice, setAllowedProjects } from './mobile-devices'
 
 // Loopback-only control plane for the desktop UI, mounted on the MAIN server
 // at /api/mobile (behind requireAuth + requireLoopback). The phone never
@@ -44,6 +44,34 @@ export function createMobileAdminRouter(deps: MobileAdminDeps): Router {
   // —— Devices ——
   router.get('/devices', (_req: Request, res: Response) => {
     res.json({ devices: listDevices(desktopDb) })
+  })
+
+  // Limit a device to some projects (`allowedProjects`: project ids), or give it every project (null / []).
+  router.patch('/devices/:id', (req: Request, res: Response) => {
+    const id = typeof req.params.id === 'string' ? req.params.id : ''
+    if (!DEVICE_ID_RE.test(id)) {
+      res.status(400).json({ error: 'Invalid device id' })
+      return
+    }
+    const raw = (req.body ?? {}).allowedProjects as unknown
+    if (raw !== null && (!Array.isArray(raw) || raw.length > 500 || raw.some((x) => typeof x !== 'string'))) {
+      res.status(400).json({ error: 'allowedProjects must be a list of project ids, or null for every project' })
+      return
+    }
+    const device = listDevices(desktopDb).find((d) => d.id === id && !d.revoked)
+    if (!device) {
+      res.status(404).json({ error: 'Unknown device' })
+      return
+    }
+    const known = new Set((desktopDb.prepare('SELECT id FROM projects').all() as Array<{ id: string }>).map((p) => p.id))
+    const unknown = (raw ?? []).filter((p: string) => !known.has(p))
+    if (unknown.length) {
+      res.status(400).json({ error: 'Unknown project', projects: unknown })
+      return
+    }
+    setAllowedProjects(desktopDb, id, raw ?? [])
+    deps.broadcast({ type: 'mobile.device_updated', deviceId: id, timestamp: new Date().toISOString() })
+    res.json({ device: listDevices(desktopDb).find((d) => d.id === id) })
   })
 
   router.delete('/devices/:id', (req: Request, res: Response) => {

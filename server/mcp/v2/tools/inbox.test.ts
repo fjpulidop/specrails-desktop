@@ -13,7 +13,7 @@ import { createPrDelivery, transitionDecision } from '../../../modules/delivery/
 import { saveLimitPause } from '../../../modules/loops/runtime/loop-limit-pauses'
 import { readInboxDismissals } from '../../../mobile/mobile-inbox'
 import type { InboxItem } from '../../../modules/inbox'
-import { compareUrgency, holdOfItem, inboxStateInput, snoozeUntil } from './inbox'
+import { compareUrgency, detailItem, holdOfItem, inboxStateInput, snoozeUntil } from './inbox'
 import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 import type { DbInstance } from '../../../db'
 
@@ -113,6 +113,37 @@ describe('specrails_inbox(list)', () => {
     expect(item.question).toMatchObject({ kind: 'question', text: 'Implement touch controls or drop task 2.1?', recommended: 'drop' })
   })
 
+  it('detail names the project by id and name, the delivery decision and marks offers whose tier is off', async () => {
+    seedMixed()
+    h.db.prepare(`INSERT OR REPLACE INTO desktop_settings (key, value) VALUES ('mcp_tier_destructive', 'false')`).run()
+    const { envelope } = await inbox({ action: 'list', view: 'detail' })
+    const review = envelope.data.items.find((item: { kind: string }) => item.kind === 'review')
+    expect(review).toMatchObject({ projectId: 'p1', projectName: 'Shop API', decision: 'on_review' })
+    // Turning a tier off in Settings ▸ MCP marks what it gates; the rest stays runnable.
+    expect(review.state.offers.find((offer: { id: string }) => offer.id === 'decide.create_pr')).toMatchObject({ tier: 'destructive', off: true })
+    expect(review.state.offers.find((offer: { id: string }) => offer.id === 'open').off).toBeUndefined()
+    const budget = envelope.data.items.find((item: { kind: string }) => item.kind === 'budget')
+    expect(budget).toMatchObject({ projectId: 'p2', projectName: 'Blog' })
+    expect(budget.state.offers.every((offer: { off?: boolean }) => offer.off === undefined)).toBe(true)
+  })
+
+  it('detail carries where a failed run stopped and after how many rounds', () => {
+    const item = { id: 'p1:failed:r9', projectId: 'p1', projectName: 'Shop API', kind: 'failed', title: 'Implement · #7', detail: null, at: ago(HOUR), version: 'v', action: 'open-run', subjectId: 'r9', conversationId: null,
+      diagnosis: { kind: 'review_rounds', confidence: 'high', phase: 'review', rounds: 3, resetAt: null, detail: 'Review kept failing.', resumablePhase: null, source: 'x', remedies: ['retry'] } } as InboxItem
+    const t = translator('en')
+    const state = buildDecisionState(inboxStateInput(item, 'shop-api', {}, t), { translate: t, policyFor: v2Catalog().policyFor, confirmAboveUsd: 1 })
+    expect(detailItem(item, 'shop-api', state).diagnosis).toEqual({ kind: 'review_rounds', confidence: 'high', detail: 'Review kept failing.', remedies: ['retry'], phase: 'review', rounds: 3 })
+  })
+
+  it('reads several projects at once (a device limited to some of them)', async () => {
+    seedMixed()
+    const both = await inbox({ action: 'list', filter: { project: ['p1', 'blog'] } })
+    expect(both.envelope.data.total).toBe(4)
+    const one = await inbox({ action: 'list', filter: { project: ['p2'] } })
+    expect(one.envelope.data.items.map((item: { project: string }) => item.project)).toEqual(['blog', 'blog'])
+    expect((await inbox({ action: 'list', filter: { project: [] } })).envelope.data.total).toBe(0)
+  })
+
   it('filters by project and kind (v1 projectId / kind keep working)', async () => {
     seedMixed()
     expect((await inbox({ action: 'list', filter: { project: 'blog' } })).envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['budget', 'failed'])
@@ -153,6 +184,16 @@ describe('specrails_inbox(open)', () => {
     const review = await inbox({ action: 'open', ref: 'inbox:p1:review:d-review' })
     expect(review.envelope.data.delivery).toMatchObject({ decision: 'on_review', specs: ['spec:shop-api/1'] })
     expect(review.envelope.state.hold.kind).toBe('pr_decision')
+  })
+
+  it('a question without a card (a legacy loop) opens with the runtime\'s pending question', async () => {
+    run(alpha, 'p1', 'r-legacy', null)
+    pauseLoopRun(alpha, 'r-legacy')
+    desktop.on('GET', '/projects/p1/agent-runtime/runs/r-legacy', { runs: [{ id: 'r-legacy', pendingQuestion: { question: 'Ship it with the old schema?', requestedAt: ago(HOUR) } }] })
+    const { envelope } = await inbox({ action: 'open', ref: 'inbox:p1:question:r-legacy' })
+    expect(envelope.data.question).toEqual({ kind: 'question', text: 'Ship it with the old schema?', options: [] })
+    desktop.on('GET', '/projects/p1/agent-runtime/runs/r-legacy', { runs: [{ id: 'r-legacy' }] })
+    expect((await inbox({ action: 'open', ref: 'inbox:p1:question:r-legacy' })).envelope.data.question).toBeUndefined()
   })
 
   it('answers not_found with the current items as choices', async () => {
@@ -284,6 +325,18 @@ describe('specrails_inbox(snooze / done)', () => {
     await inbox({ action: 'done', ref: 'inbox:p1:review:d-review' })
     expect((await inbox({ action: 'done', ref: 'inbox:p1:review:d-review', options: { undo: true } })).envelope.data.restored).toBe(true)
     expect((await inbox({ action: 'list' })).envelope.data.total).toBe(4)
+  })
+
+  it('done refuses a state the person did not see (options.version), a snooze does not care', async () => {
+    seedMixed()
+    const seen = (await inbox({ action: 'open', ref: 'inbox:p1:review:d-review' })).envelope.state.version
+    alpha.prepare(`UPDATE rail_pr_deliveries SET pr_state = 'open' WHERE id = 'd-review'`).run()
+    const stale = await inbox({ action: 'done', ref: 'inbox:p1:review:d-review', options: { version: seen } })
+    expect(stale.envelope.error.code).toBe('stale')
+    expect(readInboxDismissals(h.db)).toEqual({})
+    const current = (await inbox({ action: 'open', ref: 'inbox:p1:review:d-review' })).envelope.state.version
+    expect((await inbox({ action: 'done', ref: 'inbox:p1:review:d-review', options: { version: current } })).envelope.ok).toBe(true)
+    expect((await inbox({ action: 'snooze', ref: 'inbox:p1:question:r-ask', until: '1h', options: { version: 'older' } })).envelope.ok).toBe(true)
   })
 
   it('snoozes until a time (relative forms too) and refuses a past one', async () => {

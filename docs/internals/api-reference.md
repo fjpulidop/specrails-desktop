@@ -291,30 +291,64 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 | `POST` | `/webrtc/offer` | Create a serverless pairing offer (offer SDP + single-use secret + desktop identity) for the first QR |
 | `POST` | `/webrtc/answer` | Apply the companion's scanned answer SDP to the open offer |
 | `GET` | `/devices` | List paired devices |
+| `PATCH` | `/devices/:id` | `{ allowedProjects: string[] \| null }`: limit the device to some projects, or `null` (or `[]`) for every project. Missions and MCP decisions from the phone need every project. Broadcasts `mobile.device_updated`. MCP: `specrails_integrations(mobile, op: scope)` |
 | `DELETE` | `/devices/:id` | Revoke a paired device |
 | `POST` | `/cert/rotate` | Rotate the gateway TLS identity (unpairs every device) |
 
-### Companion inbox decisions (`/v1/inbox*`, paired devices only)
+### Companion allow-list (`/v1/*`)
 
-The paired companion reads the [Needs-you inbox](#needs-you-inbox-app-wide) and runs a closed set of safe decisions through the Mobile Gateway (`/v1`, device bearer token, same project grant as every other `/v1` route). Each action is forwarded to the route the desktop UI itself uses, addressed to one project, and tier-checked with the MCP permission tiers (Settings ▸ MCP): a tier that is off answers `403 { error: "tier_disabled", tier, action }` and nothing is forwarded. See [companion inbox decisions](companion-inbox-decisions.md).
+`MOBILE_ALLOWLIST` in `server/mobile/mobile-router.ts` is the gateway's whole `/v1` surface. The phone drives Specrails through MCP v2; besides it, two plain reads remain:
 
-| Method | Path | Tier | Forwards to |
-|--------|------|------|-------------|
-| `GET` | `/v1/inbox` | none (read) | `GET /api/inbox`, narrowed to the device's granted projects; each item gains `companion: { actions: [{ id, tier, enabled }], runId?, sourceId?, railIndex?, expectedDecision? }` |
-| `GET` | `/v1/projects/:pid/inbox/runs/:runId/question` | none (read) | `GET /agent-runtime/runs/:runId`; answers `{ pending, question?, requestedAt?, card? }` (`card`: the structured question card, see [run questions](run-questions.md)) |
-| `POST` | `/v1/projects/:pid/inbox/answer` | `write` | body `{ runId, answer, optionId? }` (1-20000 chars; `optionId` must be a choice of the run's card, `400` otherwise) -> `POST /loop-runs/:runId/resume { answer, interruptId, optionId? }` (workflow runs) or `POST /agent-runtime/runs/:runId/resume { answer }`; `409 no_pending_question` when nothing waits |
-| `POST` | `/v1/projects/:pid/inbox/resume` | `ai-spawn` | body `{ runId, runCap?: "ignore" \| "once" \| runCapUsd?: number }` -> `POST /loop-runs/:runId/resume`; the budget `409` body is passed through so the phone can offer Continue / Raise |
-| `POST` | `/v1/projects/:pid/inbox/retry` | `ai-spawn` | body `{ sourceId, railIndex }` (`sourceId` is a delivery id or `run:<id>`) -> `POST /rails/:railIndex/relaunch { sourceId }` |
-| `POST` | `/v1/projects/:pid/inbox/create-pr` | `destructive` (pushes a branch) | body `{ prDeliveryId, expectedDecision: "on_review" }` -> `POST /rails/pr-decision { action: "create-pr" }`; the answer is narrowed to `{ ok, decision, prUrl, prState, detail }` |
-| any | `/v1/projects/:pid/inbox/<anything else>` | n/a | `403 action_not_allowed_for_companion` (merge, discard, publish, force-push, settings, delete stay on Desktop) |
+| Method | Path | Tier | What |
+|--------|------|------|------|
+| `POST` | `/v1/mcp/:tool` | `mcp` (the MCP v2 pipeline checks the tier of each action) | [Companion through MCP v2](#companion-through-mcp-v2-post-v1mcptool-paired-devices-only) |
+| `GET` | `/v1/capabilities` | `read` | `{ protocolVersion, features: { missions, missionControl, missionQueue, missionProcesses, missionImages, missionRailCards, repositories, codeExplorer, mcp: { <tool>: [actions] } }, missionsUnavailableReason? }`. `features.mcp` lists the MCP actions this device may run (empty when it is limited to some projects). |
+| `GET` | `/v1/projects/:pid/missions/:cid/attachments/:aid` | `read` | A mission image as `{ attachment, base64 }`: a PNG, JPEG, GIF or WebP of at most 6 MB; other files answer `415`, larger ones `413`. Missions need a device with every project granted (`403` otherwise). `specrails_missions(get, options.view: "mobile")` lists each message's attachments as `attachments: [{ id, name, mimeType, size }]` (no stored name or path). |
 
-WebSocket: a device subscribed to the `inbox` topic receives a bare `{ type: "inbox.changed", projectId, reason }` when `rail.pr_state`, `rail.job_completed`, `rail.job_stopped`, `job.stuck`, `jira.outbox_changed` or `loop.run_paused|resumed|stopped|completed` fires for a project it may see; the phone re-reads `GET /v1/inbox`.
+A gate in front of every `/v1` route enforces the list:
+
+- A method and path that is not listed answers `404 { error: "Not found" }`, even when a route is registered for it.
+- A listed write with an MCP tier that is off in Settings ▸ MCP would answer `403 { error: "tier_disabled", tier, detail }`; today every write goes through `/v1/mcp/:tool`, where the MCP v2 pipeline applies the tiers per action.
+- `:pid`-scoped routes also pass the device's project grant (`403` for a project it was not granted).
+
+The drift test in `mobile-router.test.ts` checks that every entry reaches a route. Pairing, admin, WebRTC signalling and the event bridge are outside `/v1`.
+
+### Companion through MCP v2 (`POST /v1/mcp/:tool`, paired devices only)
+
+The phone reviews and decides through the MCP v2 surface itself, in process (`McpServerManager.callForDevice`, one session per device). It gets what an MCP client gets: decision state and `offers`, version guards, permission tiers, bound confirmations and text in the phone's language. A feature that reaches the phone this way is, by construction, controllable over MCP. Implementation: `server/mobile/mobile-mcp.ts`.
+
+- **Request body.** The tool's own arguments: `{ action, ...args, lang?, confirm? }`. `lang` is one of the eight app languages.
+- **Reachable actions** (`MOBILE_MCP_ACTIONS`):
+  - `specrails_deliveries`: `list`, `get` (packet, `changes`, `file_diff`, `merge_preview`, `ci`) and `decide`.
+  - `specrails_missions`: `list`, `search`, `get`, `card_decide`, `update` (rename, favorite, provider/model/effort, pin), `archive`, `unarchive`, `delete` (trash), `restore`, `trash`, `branch` (a new mission with the history up to a message, or empty), `attach` (inline `options.base64` ≤ 5 MB with a plain `options.file` name: a phone can never name a Desktop path), `attachments`, `limit_continue`, `ask`, `subagents`, `subagents_stop` and the Intent actions (`intent_list`, `intent_get`, `intent_pause`, `intent_resume`, `intent_hand_off`, `intent_return`, `intent_relaunch`, `intent_discard`, `intent_close`, `intent_diff`, `intent_cost`). Never `purge`.
+  - `specrails_inbox`: `list`, `open`, `answer`, `approve`, `reject`, `snooze`, `done` (never `act`, which re-dispatches an offer past this list).
+  - `specrails_overview`: `app`, `live` (the phone's Today).
+  - `specrails_insights`: `spend`, `usage`, `quota`, `forecast`, `preflight`, `budget_get`, `budget_set`.
+  - `specrails_blueprint`: a milestone chain the inbox brings up: `chain_get`, `chain_resume`, `chain_auto_advance`, `chain_cancel` (never `chain_launch`).
+  - `specrails_runs`: `list`, `get`, `diagnose`, `queue`, `launch`, `launch_all` (every rail with specs and nothing running, cost preview first), `stop`, `resume`, `limit`, `remedy`, `pause`, `steer` (a word for the running agent), `settle`, `dismiss`.
+  - `specrails_specs`: `list`, `get`, `search`, `create`, `update`, `delete` (trash), `restore`, `attach`, and a spec's notes for its next launch: `addendum_add`, `addendum_update`, `addendum_dismiss`, `addendum_reopen` (never `addendum_delete` or `purge`).
+  - `specrails_system`: `background` (a mission's processes: `list`, `logs`, `kill`, always naming `options.mission`) and `continuity` after a Desktop restart (`list`, `resume`, `settle`); both need an all-projects device.
+
+  Every `attach`, for any tool, must carry the bytes inline (`options.base64`) with a plain `options.file` name.
+
+  Anything else answers `403 action_not_allowed_for_companion`.
+- **Confirmation.** An action whose policy asks for one answers the envelope error `confirmation_required`, with `preview.effect` and a `confirmToken` bound to the device. The phone shows the effect, and on the person's yes resends the same call with `confirm: <token>`.
+- **Body size.** `/v1/mcp/*` accepts up to 8 MB of JSON (an inline attachment); every other `/v1` route keeps 256 KB.
+- **Answer.** The v2 envelope, redacted. Machine paths are dropped. Repository-relative `path` values (changed files) and the `untrusted` JSON pointers are kept.
+- **Errors:**
+  - `403 all_projects_required`: the device is limited to some projects.
+  - `503 mcp_unavailable`: the MCP manager is not up yet.
+
+### Companion inbox decisions (paired devices only)
+
+The paired companion reads the [Needs-you inbox](#needs-you-inbox-app-wide) and decides it through MCP v2 (`POST /v1/mcp/specrails_inbox`, see above); there are no `/v1/inbox*` REST routes. See [companion inbox decisions](companion-inbox-decisions.md).
+
+WebSocket: a device subscribed to the `inbox` topic receives a bare `{ type: "inbox.changed", projectId, reason }` when `rail.pr_state`, `rail.job_completed`, `rail.job_stopped`, `job.stuck`, `jira.outbox_changed` or `loop.run_paused|resumed|stopped|completed` fires for a project it may see; the phone reads the inbox again.
 
 ### Mission app addresses
 
 A running mission background process (`GET /api/projects/:id/background-processes`,
-its `/:pid/logs` snapshot, the Companion's `/v1/projects/:pid/missions/:cid/processes`
-proxy and every `background_process.*` WS event) carries
+its `/:pid/logs` snapshot and every `background_process.*` WS event) carries
 `appUrls: { local: string[], network: string[] }` once its output announces an
 address. `local` opens on the Desktop computer; `network` holds private LAN/VPN
 addresses (RFC 1918, `100.64/10`, `*.local`, or this machine's addresses for a

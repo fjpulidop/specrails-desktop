@@ -108,6 +108,8 @@ Code blocks show their language and have their own **copy** button. If you scrol
 
 In the expanded Mission sidebar, the filter icon beside **Projects** opens three choices: **All** (every mission not archived, the default), **Active** (only missions working right now) and **Archived**. The choice applies to Favorites, Unassigned and every project together and is remembered after reload. While **Active** or **Archived** is on, the icon stays lit with a dot, so you always know the list is filtered.
 
+Favorite missions belong to the mission, not to one window: every Specrails window, the Companion app and the MCP see and change the same favorites.
+
 - **Find a mission from anywhere.** Press **⌘K** (or the sidebar **Search** button in Agent Mode) and type any fragment you remember — a word from the title *or* from what was said inside. Missions match instantly by title from memory, and a heartbeat later the matches by content arrive with the matching passage highlighted, plus the pinned project and when it was last active. In Agent Mode missions are the first group; on the board they sit right after Projects. Enter opens the mission.
 
 ## Rail launch cards and run cards

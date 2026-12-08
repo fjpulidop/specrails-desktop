@@ -108,6 +108,8 @@ Os blocos de código mostram a linguagem e têm o seu próprio botão de **copia
 
 Na barra lateral Missão expandida, o ícone de filtro ao lado de **Projetos** abre três opções: **Todas** (todas as missões não arquivadas, por omissão), **Ativas** (só as que estão a trabalhar agora) e **Arquivadas**. A escolha aplica-se às Favoritas, Sem atribuição e a todos os projetos ao mesmo tempo, e é lembrada depois de recarregar. Enquanto **Ativas** ou **Arquivadas** estiver escolhida, o ícone fica destacado com um ponto, para saber sempre que a lista está filtrada.
 
+As missões favoritas pertencem à missão, não a uma janela: todas as janelas do Specrails, a app Companion e o MCP veem e alteram as mesmas favoritas.
+
 - **Encontre uma missão a partir de qualquer lado.** Prima **⌘K** (ou o botão **Pesquisar** da barra lateral no modo Agente) e escreva qualquer fragmento de que se lembre — uma palavra do título *ou* do que foi dito lá dentro. As missões coincidem de imediato pelo título a partir da memória e, um instante depois, chegam as coincidências por conteúdo com o excerto destacado, mais o projeto fixado e quando teve atividade pela última vez. No modo Agente as missões são o primeiro grupo; no quadro ficam logo a seguir a Projetos. Enter abre a missão.
 
 ## Cartões de lançamento e cartões de execução

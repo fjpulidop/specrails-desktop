@@ -631,7 +631,9 @@ export const SCENARIOS = [
     async reference(mcp, f) {
       const cardOf = async kind => ((await mcp.call('specrails_missions', { action: 'get', ref: f.mission })).envelope?.data?.pendingCards ?? []).find(c => c.kind === kind)
       const frame = await cardOf('intent-draft')
-      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: frame.id, decision: 'restated' })
+      // An open reading is confirmed as restated; a settled one offers only Explore or Delegate.
+      const take = frame.decisions?.includes('restated') ? 'restated' : 'delegate'
+      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: frame.id, decision: take })
       const draft = await cardOf('spec-draft')
       const created = await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: draft.id, decision: 'create' })
       const assigned = await mcp.call('specrails_missions', { action: 'card_decide', ref: f.mission, cardId: created.envelope.data.next.cardId, decision: 'assign' })

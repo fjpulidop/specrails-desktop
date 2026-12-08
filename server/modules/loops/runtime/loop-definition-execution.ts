@@ -30,10 +30,15 @@ import type { ProviderSwitchTarget } from './loop-run-contract'
 import { AI_NODE_KINDS, invalidateNodeCostHistory } from './loop-run-turn-estimates'
 import type { RunCapProjection } from './loop-run-context'
 
-/** The run's record for a Core process stopped by a signal Specrails did not send (recovery EXTERNAL_STOP). */
+/**
+ * The run's record for a Core process stopped by a signal Specrails did not
+ * send (recovery EXTERNAL_STOP). Facts only: whether the run can go on is the
+ * run's offers' to say when it is read (Continue needs its saved Core state,
+ * which may be gone by then), never a promise written at failure time.
+ */
 export function unrequestedStopText(errorText: string | undefined, step: string | null): string {
   const signal = /\((SIG[A-Z]+)\)/.exec(errorText ?? '')?.[1] ?? 'a termination signal'
-  return `The run's Core process received ${signal}, a stop Specrails did not request: something outside the app (a script, a terminal or the system) ended it${step ? ` during the ${step} step` : ''}. The work so far is kept; Continue resumes from that step.`
+  return `The run's Core process received ${signal}, a stop Specrails did not request: something outside the app (a script, a terminal or the system) ended it${step ? ` during the ${step} step` : ''}. The work so far is kept.`
 }
 
 

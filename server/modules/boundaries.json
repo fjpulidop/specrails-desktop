@@ -3562,7 +3562,8 @@
       "runtime/mission-connectors.ts",
       "runtime/mission-core-sessions.ts",
       "runtime/mission-plan.ts",
-      "runtime/mission-run-notify.ts"
+      "runtime/mission-run-notify.ts",
+      "runtime/mobile-view.ts"
     ],
     "dependencies": {
       "runtime/agent-chat-manager.ts": [
@@ -3817,6 +3818,12 @@
         "../../../providers/runtime",
         "../../../providers/types",
         "../../agent-sessions"
+      ],
+      "runtime/mobile-view.ts": [
+        "../../../attachment-manager",
+        "../../../db",
+        "../../agents/runtime/agent-store",
+        "node:string_decoder"
       ]
     }
   },

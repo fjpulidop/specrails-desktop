@@ -11,10 +11,12 @@
 //   npx quicktype -s schema lib/data/contract/gateway.schema.json \
 //     -o lib/data/gateway_dtos.g.dart --lang dart
 //
-// v1's companion uses hand-written tolerant parsers (lib/data/models.dart); this
-// schema is the source of truth they mirror and the input for the generator when
-// the contract grows. Keep this file in sync with server/mobile/mobile-router.ts
-// (the allow-list) and mobile-types.ts (the QR payload).
+// The companion uses hand-written tolerant parsers (lib/data/mcp_client.dart,
+// mission_models.dart); this schema is the source of truth they mirror. Since
+// protocol 3 the surface is the pairing QR, the capability handshake and the
+// MCP v2 envelope of POST /v1/mcp/:tool (each tool's data is its own; see
+// docs/agents/mcp.md). Keep it in sync with server/mobile/mobile-missions.ts
+// (capabilities), mobile-mcp.ts and mobile-types.ts (the QR payload).
 
 import fs from 'fs'
 import path from 'path'
@@ -26,65 +28,82 @@ const schema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'SpecRails Mobile Gateway contract',
   definitions: {
+    // The FIRST pairing QR (desktop → phone): the WebRTC offer. The QR text is a
+    // codec token — one tag char (D = raw DEFLATE, R = raw UTF-8, G = gzip) plus
+    // unpadded base64url of this JSON — optionally wrapped as specrails://pair?o=<token>.
+    // The companion's parser is OfferPayload in lib/core/signaling.dart.
+    // (The LAN QR with addrs/port/fp/claimId was retired with the /mws path.)
     QrPayload: {
       type: 'object',
-      // The 'hub' field name is frozen — mobile-app v1 wire compat — do not rename
-      required: ['v', 'hub', 'name', 'addrs', 'port', 'fp', 'secret', 'claimId', 'exp'],
+      // The 'hub' / 'name' field names are frozen — mobile-app v1 wire compat — do not rename
+      required: ['k', 'v', 'hub', 'name', 'sdp', 'sec'],
       properties: {
+        k: { const: 'offer' },
         v: { type: 'integer' },
-        hub: { type: 'string' }, // mobile-app v1 wire compat — do not rename
-        name: { type: 'string' },
-        addrs: { type: 'array', items: { type: 'string' } },
-        port: { type: 'integer' },
-        fp: { type: 'string', description: 'sha256 hex of the gateway cert DER (pin target)' },
-        secret: { type: 'string' },
-        claimId: { type: 'string' },
-        exp: { type: 'integer' },
+        hub: { type: 'string', description: 'desktop instance id (hubInstanceId)' }, // mobile-app v1 wire compat — do not rename
+        name: { type: 'string', description: 'desktop display name (hubName)' },
+        sdp: { type: 'string', description: 'WebRTC offer SDP (host candidates only)' },
+        sec: { type: 'string', description: 'single-use pairing secret, sent back in the channel hello' },
+        language: { type: ['string', 'null'] },
       },
     },
-    Project: {
+    // GET /v1/capabilities: what this Desktop serves the phone. Protocol 3:
+    // everything goes through POST /v1/mcp/:tool (the REST routes of 2 are gone).
+    Capabilities: {
       type: 'object',
-      required: ['id', 'name', 'providers'],
+      required: ['protocolVersion', 'features'],
+      properties: {
+        protocolVersion: { type: 'integer', minimum: 3 },
+        features: {
+          type: 'object',
+          properties: {
+            missions: { type: 'boolean' },
+            repositories: { type: 'boolean' },
+            codeExplorer: { type: 'boolean' },
+            missionRailCards: { type: 'boolean' },
+            missionImages: { type: 'boolean' },
+            mcp: { type: 'object', description: 'tool -> actions this device may call', additionalProperties: { type: 'array', items: { type: 'string' } } },
+          },
+        },
+        missionsUnavailableReason: { type: 'string' },
+      },
+    },
+    // POST /v1/mcp/:tool answers the MCP v2 envelope (docs/internals/mcp-response-envelope.md).
+    McpEnvelope: {
+      type: 'object',
+      required: ['v', 'ok'],
+      properties: {
+        v: { const: 2 },
+        ok: { type: 'boolean' },
+        summary: { type: 'string' },
+        data: { type: 'object' },
+        refs: { type: 'object' },
+        state: {
+          type: 'object',
+          properties: {
+            status: { type: 'string' },
+            label: { type: 'string' },
+            recommended: { type: 'string' },
+            offers: { type: 'array', items: { $ref: '#/definitions/McpOffer' } },
+          },
+        },
+        error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' }, confirmToken: { type: 'string' } } },
+        page: { type: 'object', properties: { cursor: { type: ['string', 'null'] }, total: { type: 'integer' } } },
+      },
+    },
+    McpOffer: {
+      type: 'object',
+      required: ['id', 'label', 'call'],
       properties: {
         id: { type: 'string' },
-        name: { type: 'string' },
-        providers: { type: 'array', items: { type: 'string' } },
-      },
-    },
-    Ticket: {
-      type: 'object',
-      required: ['id', 'title', 'status'],
-      properties: {
-        id: { type: 'integer' },
-        title: { type: 'string' },
-        description: { type: 'string' },
-        status: { type: 'string', enum: ['todo', 'in_progress', 'done', 'cancelled', 'draft'] },
-        priority: { type: ['string', 'null'] },
-        labels: { type: 'array', items: { type: 'string' } },
-      },
-    },
-    Job: {
-      type: 'object',
-      required: ['id', 'command', 'status'],
-      properties: {
-        id: { type: 'string' },
-        command: { type: 'string' },
-        status: { type: 'string' },
-        startedAt: { type: ['string', 'null'] },
-        finishedAt: { type: ['string', 'null'] },
-        total_cost_usd: { type: ['number', 'null'] },
-        model: { type: ['string', 'null'] },
-        duration_ms: { type: ['integer', 'null'] },
-        num_turns: { type: ['integer', 'null'] },
-      },
-    },
-    QueueSnapshot: {
-      type: 'object',
-      required: ['jobs', 'paused'],
-      properties: {
-        jobs: { type: 'array', items: { $ref: '#/definitions/Job' } },
-        activeJobId: { type: ['string', 'null'] },
-        paused: { type: 'boolean' },
+        label: { type: 'string' },
+        effect: { type: 'string' },
+        why: { type: 'string' },
+        tier: { type: 'string' },
+        needsConfirm: { type: 'boolean' },
+        needs: { type: 'array', items: { type: 'string' } },
+        off: { type: 'boolean' },
+        call: { type: 'object', required: ['tool', 'args'], properties: { tool: { type: 'string' }, args: { type: 'object' } } },
       },
     },
   },

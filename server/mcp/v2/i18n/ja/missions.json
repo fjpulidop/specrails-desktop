@@ -12,6 +12,7 @@
   "error.no_limit": "このミッションは使用量の上限で停止していません。options.at を渡してください。",
   "error.no_messages": "このミッションにはまだメッセージがありません。",
   "error.no_pin": "{{mission}} はプロジェクトに固定されていません。先に固定してください（update と options.pin）。",
+  "error.not_in_project": "{{mission}} はこのプロジェクトにありません。",
   "error.nothing_to_update": "更新するものがありません: title、provider、model、effort、またはオプションを渡してください。",
   "error.rail_required": "options.rail（レールのインデックスまたはレールの ref）を渡してください。",
   "error.self": "ミッションは自分自身の会話にメッセージを送ったり、停止したり、質問したりできません。",

@@ -35,6 +35,17 @@ and supervises it in the [`SessionHostRegistry`](../../server/modules/agent-sess
   transport and the mission shows a notice with Retry;
 - causes a restart cannot fix degrade at once: another host owns the journal
   (`journal_locked`), the protocol does not match, or Core lacks the host;
+- `host.leaseLost` (code `lease_lost`) restarts the host like a crash. Core's
+  journal lease lasts 60 s and its heartbeat runs every 15 s, so a sleep longer
+  than the lease expires it with the same owner; that is not a takeover. If
+  another live host really owns the journal, the restart fails with
+  `journal_locked` and the scope degrades with that code;
+- a new turn re-probes a scope degraded by `journal_locked` or by repeated
+  failures (`ensureAvailable`, at most once per 15 s), so the scope recovers
+  once the other host is gone, without restarting Desktop. A probe that fails
+  again keeps the cause. `protocol_mismatch` and `driver_unavailable` are never
+  probed; they need a Core update. Intent errors (`flow_sessions_unavailable`)
+  say in plain words what the person can do;
 - removing a project stops its host; app shutdown sends `host.shutdown`, then
   tree-kills.
 

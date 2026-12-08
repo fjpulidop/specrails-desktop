@@ -647,6 +647,7 @@
     "renamePlaceholder": "Mission name",
     "renameHint": "Double-click to rename",
     "renameFailed": "Could not rename",
+    "favoriteFailed": "Could not update the Favorite missions",
     "addFavorite": "Add to favorites",
     "removeFavorite": "Remove from favorites",
     "copyName": "Copy mission name",
@@ -1537,8 +1538,12 @@
       "returned": "back from a rail",
       "handed_off": "handed off to a rail",
       "discarded": "discarded",
-      "closed": "closed, branch kept"
-    }
+      "closed": "closed, branch kept",
+      "paused": "agent session closed, nothing lost",
+      "resumed": "agent session reopened"
+    },
+    "paused": "Paused Intent",
+    "resumed": "Resumed Intent"
   },
   "unread": "Unread",
   "unreadCount": "{{count}} unread",

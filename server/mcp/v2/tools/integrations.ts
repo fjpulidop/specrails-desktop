@@ -283,6 +283,8 @@ const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 
   revoke: { tier: 'destructive', confirm: 'irreversible' },
   // A new certificate revokes every paired device (each must pair again by QR).
   rotate: { tier: 'destructive', confirm: 'irreversible' },
+  // Which projects a paired device reaches (narrowing or widening it); the phone follows at once.
+  scope: { tier: 'write', confirm: 'risky' },
 }
 
 async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: unknown[] }> {
@@ -296,7 +298,8 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
   const id = str(args.id) ?? ''
   const device = asRecord(devices.map(asRecord).find((d) => String(d.id) === id))
   return {
-    effect: op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
+    effect: op === 'scope' ? `${neutralize(String(device.name ?? id)).slice(0, 80)}: ${Array.isArray(optionsOf(args).projects) && (optionsOf(args).projects as unknown[]).length ? (optionsOf(args).projects as unknown[]).map(String).join(', ') : 'every project'}.`
+      : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
       : op === 'rotate' ? ctx.v2.t('integrations.confirm.mobile_rotate', { devices: devices.length })
         : ctx.v2.t('integrations.confirm.mobile_enable'),
     version: shortHash({ enabled: status.enabled === true, devices: devices.map((d) => asRecord(d).id) }),
@@ -983,7 +986,7 @@ export const integrationsTool = defineTool({
       doc: 'options.kind: templates (default; use with loops_save from:template), factory (built-in loops), commands (AI step magic commands).',
       handler: async (ctx, args) => {
         const kind = str(optionsOf(args).kind) ?? 'templates'
-        const path: Record<string, [string, string]> = { templates: ['/loop-templates', 'templates'], factory: ['/loops/factory', 'loops'], commands: ['/loops/commands', 'commands'] }
+        const path: Record<string, [string, string]> = { templates: ['/loop-templates', 'templates'], factory: ['/loops/factory', 'factoryLoops'], commands: ['/loops/commands', 'commands'] }
         if (!path[kind]) throw new V2ToolError('invalid_input', 'options.kind: templates, factory or commands.')
         const out = asRecord(await apiCall(ctx, 'GET', path[kind][0]))
         const items = asArray(out[path[kind][1]] ?? out.items ?? out).map(asRecord).map((item) => kind === 'commands' ? item : { id: item.id, name: item.name, description: item.description ?? null, ...(item.status ? { status: item.status } : {}) })
@@ -1088,7 +1091,8 @@ export const integrationsTool = defineTool({
         if (end < start) throw new V2ToolError('invalid_input', 'options.endLine must be ≥ startLine.')
         const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash) })}`)))
         const total = out.totalLines ?? out.lineCount ?? '?'
-        const data = pick(out, ['path', 'content', 'startLine', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'hash', 'truncated', 'language', 'repositoryId'])
+        // fileHash: what options.expectedHash takes back; startColumn: where a page that resumes a split line starts.
+        const data = pick(out, ['path', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId'])
         if (ctx.v2.view === 'detail') Object.assign(data, pick(out, ['summary', 'provenance']))
         return result(data, {
           summary: ctx.v2.t('integrations.summary.code_read', { path, start: Number(out.startLine ?? start), end: Number(out.endLine ?? end), total: String(total) }),
@@ -1257,15 +1261,19 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices. options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again). Pairing itself needs the QR in the window.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing itself needs the QR in the window.',
       preview: mobilePreview,
       handler: async (ctx, args) => {
         const op = opOf(args, 'status')
         if (op !== 'status') {
-          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke or rotate.')
+          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate or scope.')
           const id = str(args.id)
-          if (op === 'revoke' && !id) throw new V2ToolError('invalid_input', 'options.op:revoke needs id (the device).')
-          if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
+          if ((op === 'revoke' || op === 'scope') && !id) throw new V2ToolError('invalid_input', `options.op:${op} needs id (the device).`)
+          if (op === 'scope') {
+            const raw = optionsOf(args).projects
+            const projects = Array.isArray(raw) && raw.length ? raw.map((p) => ctx.v2.project({ project: p }).id) : null
+            await apiCall(ctx, 'PATCH', `/mobile/devices/${enc(id!)}`, { allowedProjects: projects })
+          } else if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
           else if (op === 'rotate') await apiCall(ctx, 'POST', '/mobile/cert/rotate')
           else await apiCall(ctx, 'POST', op === 'enable' ? '/mobile/enable' : '/mobile/disable')
         }

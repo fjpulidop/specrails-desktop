@@ -273,6 +273,8 @@ const DELEGATED: Record<DelegatedSection, { get: (args: Values) => Values; set: 
     get: () => ({ action: 'mobile' }),
     set: (values) => typeof values.revokeDevice === 'string'
       ? { action: 'mobile', id: values.revokeDevice, options: { op: 'revoke' } }
+      : typeof values.scopeDevice === 'string'
+        ? { action: 'mobile', id: values.scopeDevice, options: { op: 'scope', projects: values.projects ?? null } }
       : values.rotateCert === true ? { action: 'mobile', options: { op: 'rotate' } }
         : { action: 'mobile', options: { op: values.enabled === true ? 'enable' : values.enabled === false ? 'disable' : 'status' } },
   },

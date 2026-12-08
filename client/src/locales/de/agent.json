@@ -647,6 +647,7 @@
     "renamePlaceholder": "Name der Mission",
     "renameHint": "Zum Umbenennen doppelklicken",
     "renameFailed": "Umbenennen fehlgeschlagen",
+    "favoriteFailed": "Die Lieblingsmissionen konnten nicht aktualisiert werden",
     "addFavorite": "Zu Favoriten hinzufügen",
     "removeFavorite": "Aus Favoriten entfernen",
     "copyName": "Missionsname kopieren",
@@ -1537,8 +1538,12 @@
       "returned": "von einem Rail zurück",
       "handed_off": "an einen Rail übergeben",
       "discarded": "verworfen",
-      "closed": "geschlossen, Branch behalten"
-    }
+      "closed": "geschlossen, Branch behalten",
+      "paused": "Agentensitzung geschlossen, nichts geht verloren",
+      "resumed": "Agentensitzung wieder geöffnet"
+    },
+    "paused": "Intent pausiert",
+    "resumed": "Intent fortgesetzt"
   },
   "unread": "Ungelesen",
   "unreadCount": "{{count}} ungelesen",

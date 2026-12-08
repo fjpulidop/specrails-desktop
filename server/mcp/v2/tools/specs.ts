@@ -151,9 +151,13 @@ export function listItem(row: ProjectRow, ticket: Row, detail = false): Row {
   const open = openAddenda(ticket).length
   return {
     ref: specRef(row, ticket.id as number),
+    id: ticket.id,
     title: ticket.title,
     status: ticket.status,
     ...(ticket.priority ? { priority: ticket.priority } : {}),
+    ...(asArray(ticket.repositoryIds).length ? { repositories: ticket.repositoryIds } : {}),
+    ...(typeof ticket.source === 'string' && ticket.source !== 'local' ? { source: ticket.source } : {}),
+    ...(typeof asRecord(asRecord(ticket.metadata).flow).state === 'string' ? { flow: asRecord(asRecord(ticket.metadata).flow).state } : {}),
     ...(labels.length ? { labels } : {}),
     ...(ticket.is_epic ? { epic: true } : {}),
     ...(typeof ticket.parent_epic_id === 'number' ? { parent: specRef(row, ticket.parent_epic_id) } : {}),

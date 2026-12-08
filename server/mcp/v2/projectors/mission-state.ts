@@ -211,8 +211,9 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
     if (draft) {
       cards.push({
         id: cardId(message.id, 'intent-draft', 0), kind: 'intent-draft', messageId: message.id, pending: newest,
-        // A settled intent offers Explore (an Intent session from it) next to Delegate, as the card does.
-        ...(newest ? { decisions: draft.ready ? ['restated', 'alternative', 'explore', 'delegate'] : ['restated', 'alternative'] } : {}),
+        // A settled intent offers Explore (an Intent session from it) or Delegate, as the card does:
+        // its reading is confirmed, so the two readings are no longer a choice.
+        ...(newest ? { decisions: draft.ready ? ['explore', 'delegate'] : ['restated', 'alternative'] } : {}),
         data: { title: draft.title ?? null, problem: draft.intent.problem, outcome: draft.intent.outcome, readings: draft.readings, ready: draft.ready, openQuestions: draft.intent.openQuestions.filter((item) => !item.answer).map((item) => item.question) },
         at: message.created_at,
       })
