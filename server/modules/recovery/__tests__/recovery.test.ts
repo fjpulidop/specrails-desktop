@@ -98,6 +98,11 @@ describe('stored diagnosis', () => {
     expect(parseStoredDiagnosis(serializeDiagnosis(diagnosis))).toEqual(diagnosis)
     for (const raw of [null, '', 'not json', '[]', '{"kind":7}']) expect(parseStoredDiagnosis(raw)).toBeNull()
   })
+
+  it('an older external-stop record no longer promises Continue (the run\'s offers say what applies)', () => {
+    const raw = JSON.stringify({ kind: 'crash', confidence: 'high', source: 'desktop', detail: "The run's Core process received SIGTERM, a stop Specrails did not request: something outside the app (a script, a terminal or the system) ended it. The work so far is kept; Continue resumes from that step." })
+    expect(parseStoredDiagnosis(raw)?.detail).toBe("The run's Core process received SIGTERM, a stop Specrails did not request: something outside the app (a script, a terminal or the system) ended it. The work so far is kept.")
+  })
   it('knows which outcomes deserve a diagnosis', () => {
     expect(['failed', 'blocked', 'stalled'].every(isDiagnosableOutcome)).toBe(true)
     expect(['success', 'stopped', null].some((o) => isDiagnosableOutcome(o))).toBe(false)

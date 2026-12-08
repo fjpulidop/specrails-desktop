@@ -948,6 +948,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         return (context.db.prepare("SELECT id FROM loop_runs WHERE status = 'running'").all() as Array<{ id: string }>).map((row) => ({ projectId: context.project.id, runId: row.id }))
       } catch { return [] }
     }),
+    runStatus: (run) => {
+      try {
+        const row = registry.getContext(run.projectId)?.db.prepare('SELECT status FROM loop_runs WHERE id = ?').get(run.runId) as { status?: string } | undefined
+        return row?.status ?? null
+      } catch { return null }
+    },
   })
   const interruptedTurns = _continuity.recoverAtStartup()
   if (interruptedTurns > 0) console.log(`[continuity] ${interruptedTurns} mission turn(s) were interrupted by the last stop; offering to resume them`)

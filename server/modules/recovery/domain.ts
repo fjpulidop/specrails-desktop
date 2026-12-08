@@ -214,6 +214,7 @@ const INCOMPLETE_TASKS = /approved tasks (?:are )?still incomplete/i
 const INTERRUPTED_WRITE = /interrupted write requires explicit recovery/i
 // Desktop's own sentence (loops `unrequestedStopText`) for a Core stopped by a signal it did not send.
 export const EXTERNAL_STOP = /a stop Specrails did not request/
+const LEGACY_CONTINUE_PROMISE = /; Continue resumes from that step\.$/
 const SPEC_INVALID = /Not implemented: the person declined this ticket|still fails OpenSpec validation|OpenSpec could not archive change/i
 const RECIPE_HOST_BLOCKER = /\b(?:Developer|Fixer|Unblock) reported a host blocker\b|^Host blocker \(/im
 const RECIPE_STALLED = /Implementation attempt limit reached|Automatic correction made no candidate changes|Automatic correction limit reached/i
@@ -374,7 +375,10 @@ export function parseStoredDiagnosis(raw: string | null | undefined): FailureDia
     const value = JSON.parse(raw) as Record<string, unknown>
     const parsed = parseCoreFailure(value)
     if (!parsed) return null
-    return { ...parsed, source: value.source === 'core' ? 'core' : 'desktop' }
+    // Older rows promised Continue in an external stop's record; whether it
+    // applies is the run's offers' to say when read (unrequestedStopText).
+    const detail = typeof parsed.detail === 'string' ? parsed.detail.replace(LEGACY_CONTINUE_PROMISE, '.') : parsed.detail
+    return { ...parsed, detail, source: value.source === 'core' ? 'core' : 'desktop' }
   } catch { return null }
 }
 
