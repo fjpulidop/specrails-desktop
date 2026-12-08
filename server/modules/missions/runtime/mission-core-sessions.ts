@@ -99,7 +99,7 @@ export class MissionCoreSessions {
     const availability = await this.deps.availability()
     if (!availability.enabled) return null
     const scope = this.scopeOf(conversation)
-    if (!this.deps.registry.available(scope)) {
+    if (!(await this.deps.registry.ensureAvailable(scope))) {
       this.noticeFallback(conversation.id, scope)
       return null
     }
@@ -180,12 +180,14 @@ export class MissionCoreSessions {
     const availability = await this.deps.availability()
     if (!availability.enabled) throw new IntentSessionUnavailableError(`Intent needs Core agent sessions: ${availability.reason}`)
     const scope = this.scopeOf(conversation)
-    if (!this.deps.registry.available(scope)) throw new IntentSessionUnavailableError(`Core sessions are unavailable for ${scope} (${this.deps.registry.status(scope)})`)
+    // A degraded scope whose cause may be gone (a sleep-expired lease, an exited
+    // second host) is probed here, so the next turn recovers without a restart.
+    if (!(await this.deps.registry.ensureAvailable(scope))) throw new IntentSessionUnavailableError(this.unavailableMessage(scope))
     let client
     try {
       client = await this.deps.registry.acquire(scope)
     } catch (error) {
-      throw new IntentSessionUnavailableError(`Core sessions are unavailable for ${scope}: ${(error as Error).message}`)
+      throw new IntentSessionUnavailableError(this.unavailableMessage(scope, (error as Error).message))
     }
     if (!hostSupportsFlowSessions(client.initialize)) throw new IntentSessionUnavailableError('The Core session host does not support Intent sessions (flowSessions); update Core')
     if (!(client.initialize?.drivers ?? []).some((driver) => driver.id === providerId)) {
@@ -363,6 +365,22 @@ export class MissionCoreSessions {
     const specrails = mcpServers.find((server) => server.name === 'specrails')
     if (marker && specrails) specrails.env = { ...(specrails.env ?? {}), SPECRAILS_MISSION_CONNECTORS_OFF: marker }
     return plan.inheritUserScope
+  }
+
+  /** Why Intent cannot run in this scope, in plain words, with what the person can do about it. */
+  private unavailableMessage(scope: string, cause?: string): string {
+    const host = this.deps.registry.hosts().find((item) => item.scope === scope)
+    const detail = cause ?? host?.detail ?? null
+    const why = detail ? ` (${detail})` : ''
+    switch (host?.code ?? null) {
+      case 'journal_locked':
+        return `Another Specrails Desktop is using the agent sessions of ${scope}${why}. Close the other Specrails Desktop and send the message again; this one takes over on its own. If no other copy is open, restart Specrails Desktop.`
+      case 'protocol_mismatch':
+      case 'driver_unavailable':
+        return `The selected Specrails Core cannot run agent sessions for ${scope}${why}. Update Specrails Core, then send the message again.`
+      default:
+        return `Specrails could not start the agent sessions of ${scope}${why}. Send the message again in a few seconds; Specrails retries on its own. If it keeps failing, restart Specrails Desktop.`
+    }
   }
 
   /** The turn runs on the legacy transport because its scope is degraded: say why, once per turn. */
