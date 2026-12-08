@@ -51,6 +51,10 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // and mark done (shared with Desktop). Never `act`: it re-dispatches an offer
   // in process, past this list; the phone runs each offer's own call instead.
   specrails_inbox: new Set(['list', 'open', 'answer', 'approve', 'reject', 'snooze', 'done']),
+  // A milestone chain the inbox brings up: read it, resume it, turn its
+  // auto-advance on or off, cancel it. Launching a milestone and the rest of
+  // the blueprint stay on Desktop.
+  specrails_blueprint: new Set(['chain_get', 'chain_resume', 'chain_auto_advance', 'chain_cancel']),
   // "Today": what needs the person, what runs, what landed; app-wide glance.
   specrails_overview: new Set(['app', 'live']),
   // Spend, subscription meters, provider limits, cost forecasts, budget caps.
@@ -61,12 +65,12 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // held or failed run (resume, past a usage limit, continue or start over);
   // pausing a run, a word for its agent mid-run (steer), and settling or
   // dismissing a finished runtime continuation.
-  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop', 'resume', 'limit', 'remedy', 'pause', 'steer', 'settle', 'dismiss']),
+  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop', 'resume', 'limit', 'remedy', 'pause', 'steer', 'settle', 'dismiss', 'launch_all']),
   // The backlog, a spec's full text, adding one (AI request, as written, or an
   // Explore draft), editing it, moving it to the trash (restorable on
   // Desktop) and attaching a photo to it; notes for its next launch
   // (addenda: add, rewrite, dismiss, reopen). Never purge or delete a note.
-  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'addendum_add', 'addendum_update', 'addendum_dismiss', 'addendum_reopen']),
+  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'addendum_add', 'addendum_update', 'addendum_dismiss', 'addendum_reopen']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
   specrails_projects: new Set(['list', 'get', 'repositories']),
   // A project's rails: read them, add one, rename it, assign specs, engine, profile.
@@ -80,7 +84,9 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   specrails_settings: new Set(['get', 'set']),
   // A mission's apps and processes (op list, logs, kill), always named by
   // options.mission (see mobileArgumentRefusal); terminals stay on Desktop.
-  specrails_system: new Set(['background']),
+  // After a Desktop restart: the interrupted missions and paused runs
+  // (continuity list), resuming or dismissing them (resume, settle).
+  specrails_system: new Set(['background', 'continuity']),
 }
 
 /**
@@ -92,7 +98,8 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
 export function needsAllProjects(tool: string, action: string, args: Record<string, unknown>): boolean {
   const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
   if (tool === 'specrails_missions') return MISSION_CONVERSATION.has(action) || ((action === 'get' || action === 'list') && options.view === 'mobile')
-  return tool === 'specrails_system' && action === 'background'
+  // Continuity resumes mission conversations across every project.
+  return tool === 'specrails_system' && (action === 'background' || action === 'continuity')
 }
 const MISSION_CONVERSATION = new Set(['create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer'])
 export const MISSION_ACCESS_REASON = 'Mission agents can access more than their pinned project. Missions require an all-projects device grant; your permitted Specs and Rails remain available.'

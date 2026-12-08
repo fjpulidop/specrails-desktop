@@ -321,11 +321,13 @@ The phone reviews and decides through the MCP v2 surface itself, in process (`Mc
 - **Reachable actions** (`MOBILE_MCP_ACTIONS`):
   - `specrails_deliveries`: `list`, `get` (packet, `changes`, `file_diff`, `merge_preview`, `ci`) and `decide`.
   - `specrails_missions`: `list`, `search`, `get`, `card_decide`, `update` (rename, favorite, provider/model/effort, pin), `archive`, `unarchive`, `delete` (trash), `restore`, `trash`, `attach` (inline `options.base64` ≤ 5 MB with a plain `options.file` name: a phone can never name a Desktop path), `attachments`, `limit_continue`, `ask`, `subagents`, `subagents_stop` and the Intent actions (`intent_list`, `intent_get`, `intent_pause`, `intent_resume`, `intent_hand_off`, `intent_return`, `intent_relaunch`, `intent_discard`, `intent_close`, `intent_diff`, `intent_cost`). Never `purge`.
-  - `specrails_inbox`: `open`, `approve`, `reject`.
+  - `specrails_inbox`: `list`, `open`, `answer`, `approve`, `reject`, `snooze`, `done` (never `act`, which re-dispatches an offer past this list).
   - `specrails_overview`: `app`, `live` (the phone's Today).
   - `specrails_insights`: `spend`, `usage`, `quota`, `forecast`, `preflight`, `budget_get`, `budget_set`.
-  - `specrails_runs`: `list`, `get`, `diagnose`, `queue`, `launch`, `stop`, `resume`, `limit`, `remedy`, `pause`, `steer` (a word for the running agent), `settle`, `dismiss`.
+  - `specrails_blueprint`: a milestone chain the inbox brings up: `chain_get`, `chain_resume`, `chain_auto_advance`, `chain_cancel` (never `chain_launch`).
+  - `specrails_runs`: `list`, `get`, `diagnose`, `queue`, `launch`, `launch_all` (every rail with specs and nothing running, cost preview first), `stop`, `resume`, `limit`, `remedy`, `pause`, `steer` (a word for the running agent), `settle`, `dismiss`.
   - `specrails_specs`: `list`, `get`, `search`, `create`, `update`, `delete` (trash), `restore`, `attach`, and a spec's notes for its next launch: `addendum_add`, `addendum_update`, `addendum_dismiss`, `addendum_reopen` (never `addendum_delete` or `purge`).
+  - `specrails_system`: `background` (a mission's processes: `list`, `logs`, `kill`, always naming `options.mission`) and `continuity` after a Desktop restart (`list`, `resume`, `settle`); both need an all-projects device.
 
   Every `attach`, for any tool, must carry the bytes inline (`options.base64`) with a plain `options.file` name.
 
