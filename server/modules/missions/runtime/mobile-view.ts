@@ -98,7 +98,16 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     const automatic = automaticTurnOf(message)
     bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status', 'railIndex', 'runIds'])), ...(card ? { card } : {}) })
   }
-  return { conversation: conversationView(data.conversation), messages: bounded, truncated,
+  // A branch: where it came from, and the copied turn the new conversation
+  // starts after (its own id here: copies keep their source's id apart).
+  const fork = record(record(data.conversation).forkSource)
+  const forkedAfter = typeof fork.messageId === 'string'
+    ? messages.map(record).find(message => message.source_message_id === fork.messageId)?.id
+    : undefined
+  const forkedFrom = typeof fork.conversationId === 'string'
+    ? { mission: fork.conversationId, title: typeof fork.title === 'string' ? fork.title : null, after: typeof forkedAfter === 'string' ? forkedAfter : null }
+    : null
+  return { conversation: conversationView(data.conversation), ...(forkedFrom ? { forkedFrom } : {}), messages: bounded, truncated,
     pendingMessages, pendingTruncated: pending.length > 50,
     live: { ...pick(live, ['isStreaming', 'startedAt']), streamingText, textTruncated: streamingText.length < liveRaw.length } }
 }

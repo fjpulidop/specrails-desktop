@@ -4,6 +4,18 @@ import { missionSnapshot } from './mobile-view'
 // The phone's mission DTOs (MCP `specrails_missions(get|list, options.view: "mobile")`).
 describe('mobile mission view', () => {
   const cid = 'c1'
+  it('a branch names where it came from and the copied turn it starts after', () => {
+    const result = missionSnapshot({
+      conversation: { id: 'b1', title: 'Branch', forkSource: { conversationId: 'c0', messageId: 'orig-2', title: 'Christmas markets' } },
+      messages: [
+        { id: 'n1', role: 'user', content: 'Hi', source_message_id: 'orig-1' },
+        { id: 'n2', role: 'assistant', content: 'Hello', source_message_id: 'orig-2' },
+        { id: 'n3', role: 'user', content: 'And now?' },
+      ],
+    })
+    expect(result.forkedFrom).toEqual({ mission: 'c0', title: 'Christmas markets', after: 'n2' })
+    expect(missionSnapshot({ conversation: { id: 'x' }, messages: [] }).forkedFrom).toBeUndefined()
+  })
   it('budgets UTF-8 pending, stream and history together and flags shortened queue previews', () => {
     const result = missionSnapshot({ pendingMessages: Array.from({ length: 50 }, (_, i) => ({ queueId: `q${i}`, text: '😺'.repeat(40000) })), live: { streamingText: '😺'.repeat(40000) }, messages: Array.from({ length: 200 }, (_, i) => ({ id: `m${i}`, role: 'assistant', content: '😺'.repeat(40000) })) })
     const text = result.live.streamingText + result.pendingMessages.map(row => row.text).join('') + result.messages.map(row => row.content).join('')
