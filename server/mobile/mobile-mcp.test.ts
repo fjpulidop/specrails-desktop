@@ -142,8 +142,8 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_deliveries', 'specrails_inbox', 'specrails_insights', 'specrails_integrations', 'specrails_missions', 'specrails_overview', 'specrails_projects', 'specrails_providers', 'specrails_rails', 'specrails_runs', 'specrails_settings', 'specrails_specs', 'specrails_system'])
     expect([...MOBILE_MCP_ACTIONS.specrails_deliveries]).toEqual(['list', 'get', 'decide'])
     // The backlog, the rails and the runs as the phone drives them; no purge, no rail removal, no loop editing.
-    expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['attach', 'create', 'delete', 'get', 'list', 'restore', 'search', 'update'])
-    expect([...MOBILE_MCP_ACTIONS.specrails_runs].sort()).toEqual(['diagnose', 'get', 'launch', 'limit', 'list', 'queue', 'remedy', 'resume', 'stop'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['addendum_add', 'addendum_dismiss', 'addendum_reopen', 'addendum_update', 'attach', 'create', 'delete', 'get', 'list', 'restore', 'search', 'update'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_runs].sort()).toEqual(['diagnose', 'dismiss', 'get', 'launch', 'limit', 'list', 'pause', 'queue', 'remedy', 'resume', 'settle', 'steer', 'stop'])
     expect([...MOBILE_MCP_ACTIONS.specrails_rails].sort()).toEqual(['configure', 'create', 'list', 'rename'])
     expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'loops_list'])
     // The inbox as the phone decides it; never `act`, which re-dispatches past this list.

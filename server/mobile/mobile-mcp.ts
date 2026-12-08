@@ -58,12 +58,15 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // Runs: history (loop runs included), one run's story and why a failed one
   // stopped; the queue (read, pause, resume); launching a rail or specs (with
   // the cost preview) and stopping a run or a rail; what the inbox offers a
-  // held or failed run (resume, past a usage limit, continue or start over).
-  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop', 'resume', 'limit', 'remedy']),
+  // held or failed run (resume, past a usage limit, continue or start over);
+  // pausing a run, a word for its agent mid-run (steer), and settling or
+  // dismissing a finished runtime continuation.
+  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop', 'resume', 'limit', 'remedy', 'pause', 'steer', 'settle', 'dismiss']),
   // The backlog, a spec's full text, adding one (AI request, as written, or an
   // Explore draft), editing it, moving it to the trash (restorable on
-  // Desktop) and attaching a photo to it. Never purge.
-  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach']),
+  // Desktop) and attaching a photo to it; notes for its next launch
+  // (addenda: add, rewrite, dismiss, reopen). Never purge or delete a note.
+  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'addendum_add', 'addendum_update', 'addendum_dismiss', 'addendum_reopen']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
   specrails_projects: new Set(['list', 'get', 'repositories']),
   // A project's rails: read them, add one, rename it, assign specs, engine, profile.

@@ -324,8 +324,8 @@ The phone reviews and decides through the MCP v2 surface itself, in process (`Mc
   - `specrails_inbox`: `open`, `approve`, `reject`.
   - `specrails_overview`: `app`, `live` (the phone's Today).
   - `specrails_insights`: `spend`, `usage`, `quota`, `forecast`, `preflight`, `budget_get`, `budget_set`.
-  - `specrails_runs`: `list`, `get`, `diagnose`.
-  - `specrails_specs`: `get`, `update`, `attach`.
+  - `specrails_runs`: `list`, `get`, `diagnose`, `queue`, `launch`, `stop`, `resume`, `limit`, `remedy`, `pause`, `steer` (a word for the running agent), `settle`, `dismiss`.
+  - `specrails_specs`: `list`, `get`, `search`, `create`, `update`, `delete` (trash), `restore`, `attach`, and a spec's notes for its next launch: `addendum_add`, `addendum_update`, `addendum_dismiss`, `addendum_reopen` (never `addendum_delete` or `purge`).
 
   Every `attach`, for any tool, must carry the bytes inline (`options.base64`) with a plain `options.file` name.
 
