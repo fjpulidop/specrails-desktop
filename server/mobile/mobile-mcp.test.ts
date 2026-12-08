@@ -156,13 +156,15 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect([...MOBILE_MCP_ACTIONS.specrails_providers].sort()).toEqual(['models', 'profiles_list'])
     // The conversation screen: start a mission, talk to it, stop it, manage its queue; a project's repositories.
     for (const action of ['create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer']) expect(MOBILE_MCP_ACTIONS.specrails_missions.has(action)).toBe(true)
+    // Branch a mission (a new one with the history so far, or empty) from the phone.
+    expect(MOBILE_MCP_ACTIONS.specrails_missions.has('branch')).toBe(true)
     expect([...MOBILE_MCP_ACTIONS.specrails_projects].sort()).toEqual(['get', 'list', 'repositories'])
     // A mission's processes only: no terminals, browser, updates or worktrees from the phone.
     expect([...MOBILE_MCP_ACTIONS.specrails_system]).toEqual(['background', 'continuity'])
     for (const [tool, actions] of Object.entries(MOBILE_MCP_ACTIONS)) {
       // Permanent removal, settings and machine control stay on Desktop (missions.delete is the reversible trash).
       // A project's own settings are the one exception: specrails_settings set, guarded to project sections.
-      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'chat_delete', 'detach', 'branch', 'remove', 'cancel', 'delete_history', 'loops_delete', 'profiles_delete', 'act', 'code_summary']) {
+      for (const forbidden of ['purge', 'set', 'set_many', 'terminals', 'chat_delete', 'detach', 'remove', 'cancel', 'delete_history', 'loops_delete', 'profiles_delete', 'act', 'code_summary']) {
         if (tool === 'specrails_settings' && forbidden === 'set') continue
         expect(actions.has(forbidden)).toBe(false)
       }

@@ -40,7 +40,7 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   specrails_missions: new Set([
     'list', 'search', 'get', 'card_decide',
     'create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer',
-    'update', 'archive', 'unarchive', 'delete', 'restore', 'trash',
+    'update', 'archive', 'unarchive', 'delete', 'restore', 'trash', 'branch',
     'attach', 'attachments', 'limit_continue', 'ask', 'subagents', 'subagents_stop',
     'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
     'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost',
@@ -101,7 +101,7 @@ export function needsAllProjects(tool: string, action: string, args: Record<stri
   // Continuity resumes mission conversations across every project.
   return tool === 'specrails_system' && (action === 'background' || action === 'continuity')
 }
-const MISSION_CONVERSATION = new Set(['create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer'])
+const MISSION_CONVERSATION = new Set(['create', 'branch', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer'])
 export const MISSION_ACCESS_REASON = 'Mission agents can access more than their pinned project. Missions require an all-projects device grant; your permitted Specs and Rails remain available.'
 
 /** The background-process ops a phone runs (never start: a mission's agent starts its own). */
