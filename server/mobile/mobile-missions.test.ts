@@ -63,9 +63,14 @@ describe('mobile mission routes', () => {
     expect((await request(app).get(`${base()}/${encodeURIComponent('bad id')}/attachments/img`)).status).toBe(400)
   })
   it('negotiates additive capabilities; restricted and disabled missions explain why', async () => {
-    expect((await request(app).get('/v1/capabilities')).body).toMatchObject({ protocolVersion: 2, features: { missions: true, missionControl: true, missionProcesses: true, repositories: true, mcp: expect.objectContaining({ specrails_missions: expect.arrayContaining(['get', 'list']) }) } })
+    expect((await request(app).get('/v1/capabilities')).body).toMatchObject({ protocolVersion: 3, features: { missions: true, missionControl: true, missionProcesses: true, repositories: true, mcp: expect.objectContaining({ specrails_missions: expect.arrayContaining(['get', 'list']) }) } })
     setAllowedProjects(db, deviceId, ['p1'])
-    expect((await request(app).get('/v1/capabilities')).body).toMatchObject({ features: { missions: false, mcp: {} }, missionsUnavailableReason: expect.stringContaining('all-projects') })
+    const limited = (await request(app).get('/v1/capabilities')).body
+    expect(limited).toMatchObject({ features: { missions: false }, missionsUnavailableReason: expect.stringContaining('all-projects') })
+    // Specs, rails, runs, the inbox… on its own projects; nothing that reaches past them.
+    expect(limited.features.mcp).toMatchObject({ specrails_specs: expect.arrayContaining(['list', 'get']), specrails_runs: expect.arrayContaining(['list']), specrails_inbox: expect.arrayContaining(['list']) })
+    expect(limited.features.mcp.specrails_missions).toBeUndefined()
+    expect(limited.features.mcp.specrails_system).toBeUndefined()
     expect((await request(app).get(`${base()}/${cid}/attachments/img`)).status).toBe(403)
     setAllowedProjects(db, deviceId, [])
     vi.stubEnv('SPECRAILS_AGENT_CHAT', 'false')

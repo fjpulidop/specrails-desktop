@@ -106,7 +106,8 @@ describe('mobile-router', () => {
     expect((await request(app).get('/v1/capabilities').set('Authorization', 'Bearer tok')).body.features.missions).toBe(true)
     const limited = await request(app).get('/v1/capabilities').set('Authorization', 'Bearer scoped-token')
     expect(limited.status).toBe(200)
-    expect(limited.body).toMatchObject({ features: { missions: false, mcp: {} } })
+    expect(limited.body).toMatchObject({ protocolVersion: 3, features: { missions: false, mcp: expect.objectContaining({ specrails_specs: expect.any(Array) }) } })
+    expect(limited.body.features.mcp.specrails_missions).toBeUndefined()
   })
 })
 
