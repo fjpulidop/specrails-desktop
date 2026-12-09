@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { configurableImplementGraph, DEVELOPER_SELF_REVIEW, ENVIRONMENT_REPAIR_EXPR, PLAN_REPAIR_LIMIT, UNBLOCK_LIMIT } from './loop-implement-recipe'
+import { configurableImplementGraph, DEVELOPER_SELF_REVIEW, ENVIRONMENT_REPAIR_EXPR, PLAN_REPAIR_LIMIT, UNBLOCK_LIMIT, VERIFICATION_PROPOSAL_RULE } from './loop-implement-recipe'
+import { BROWSER_PLAN_AVAILABLE, BROWSER_PLAN_UNAVAILABLE, BROWSER_REVIEW_UNAVAILABLE, HOST_BROWSER_PLAN_TOKEN, HOST_BROWSER_REVIEW_TOKEN } from './loop-host-facts'
 import { factoryLoopsForCapabilities } from './loop-factory'
 import { compileLoopToDefinition } from './loop-definition'
 
@@ -254,7 +255,7 @@ describe('host blockers', () => {
     const withSummary = compile(configurableImplementGraph({ ...paired, verificationSummary: 1 })).nodes
     expect(withSummary['initialize-corrections'].ends).toMatchObject({ next: 'baseline' })
     expect(withSummary.baseline).toMatchObject({ kind: 'verify', params: { commands: 'configured', setup: 'configured', hostBlockers: true } })
-    // Failures only inform the roles; a broken setup or host precondition ends before any AI spend.
+    // Failures only inform the roles; a broken setup or host precondition ends before a write role runs.
     expect(withSummary.baseline.ends).toEqual({ pass: 'record-baseline', fail: 'record-baseline', failed: 'baseline-unavailable', blocked: 'host-blocked-baseline' })
     expect(withSummary['host-blocked-baseline'].params).toMatchObject({ outcome: 'failure', blockerFrom: 'baseline' })
     expect(withSummary['record-baseline']).toMatchObject({ kind: 'assign', params: { set: { baselineSummary: '{{outputs.baseline.summary}}' } }, ends: { next: 'developer' } })
@@ -324,4 +325,81 @@ it('has the developer check its own tests against every planned scenario and err
   expect(prompt('developer').indexOf(DEVELOPER_SELF_REVIEW)).toBeLessThan(prompt('developer').indexOf('Report summary and incomplete task descriptions.'))
   expect(DEVELOPER_SELF_REVIEW).toContain('every scenario in the delta specs')
   expect(DEVELOPER_SELF_REVIEW).toContain('run the configured checks again')
+})
+
+describe('browser tool as a per-run fact', () => {
+  // Capability sets of the Core generations a Desktop may be paired with, oldest first.
+  const generations: Record<string, Record<string, number> | undefined> = {
+    unknown: undefined,
+    'agent steps only': { engineV2: 1, workflowDefinitions: 1, workflowAgentSteps: 1 },
+    'host blockers': { engineV2: 1, workflowDefinitions: 1, workflowAgentSteps: 1, hostBlockers: 1, setupCommands: 1 },
+    current: { engineV2: 1, workflowDefinitions: 1, workflowAgentSteps: 1, hostBlockers: 1, setupCommands: 1, verificationSummary: 1, humanTasks: 1, questionOptions: 1, reviewTriage: 2, machineInstalls: 1, roleDecisions: 1, unlimitedTurns: 1 },
+  }
+  const compile = (capabilities: Record<string, number> | undefined, browserToolAvailable?: boolean) => {
+    const graph = configurableImplementGraph(capabilities)
+    return compileLoopToDefinition(graph, { id: 'implement', title: 'Implement', provider: 'claude', constants: {}, roles: graph.config.agents!.roles, repositoryCount: 1, changeId: 'example',
+      ...(browserToolAvailable === undefined ? {} : { hostFacts: { browserToolAvailable } }) })
+  }
+  const prompt = (definition: ReturnType<typeof compile>, id: string) => String(definition.nodes[id].params.prompt)
+
+  it('keeps the recipe itself free of the fact: the graph names it with host tokens', () => {
+    const graph = configurableImplementGraph(generations.current)
+    const raw = (id: string) => String(graph.nodes.find(node => node.id === id)!.data!.params!.prompt)
+    expect(raw('architect')).toContain(HOST_BROWSER_PLAN_TOKEN)
+    expect(raw('architect')).not.toContain('the headless browser tool the developer has')
+    expect(raw('reviewer')).toContain(HOST_BROWSER_REVIEW_TOKEN)
+  })
+
+  for (const [name, capabilities] of Object.entries(generations)) {
+    it(`tells the architect the developer has the tool when the run has it (Core: ${name})`, () => {
+      for (const definition of [compile(capabilities, true), compile(capabilities)]) {
+        expect(prompt(definition, 'architect')).toContain(BROWSER_PLAN_AVAILABLE)
+        expect(prompt(definition, 'architect')).not.toContain('NO headless browser tool')
+        expect(prompt(definition, 'reviewer')).not.toContain('had no headless browser tool')
+        expect(prompt(definition, 'reviewer')).toContain('a browser-tool screenshot). brief.humanChecks is empty when none.')
+      }
+    })
+    it(`plans visual checks for the person when the run has no tool (Core: ${name})`, () => {
+      const definition = compile(capabilities, false)
+      const architect = prompt(definition, 'architect')
+      expect(architect).toContain(BROWSER_PLAN_UNAVAILABLE)
+      // Nothing may still promise the tool or tell the architect to plan work that needs it.
+      expect(architect).not.toContain('the headless browser tool the developer has')
+      expect(architect).not.toContain('browser-tool screenshot')
+      expect(architect).not.toContain('--eval')
+      // The human-check rule the text points at follows it, in the form this Core's contract accepts:
+      // a [human] task is never required by the tasks gate; an older Core gets no task at all.
+      const rule = capabilities?.humanTasks === 1 ? 'write it as `- [ ] N.M [human] <the check>`; it is never required to be ticked' : 'is never a task: list it in design.md under `## Human checks`'
+      expect(architect).toContain(rule)
+      expect(architect.indexOf(rule)).toBeGreaterThan(architect.indexOf(BROWSER_PLAN_UNAVAILABLE))
+      if (capabilities?.humanTasks !== 1) expect(architect).not.toContain('[human]')
+      // The reviewer must not send such a human check back as work the run could have done.
+      expect(prompt(definition, 'reviewer')).toContain(BROWSER_REVIEW_UNAVAILABLE.trim())
+      // The write roles were already conditional on the variable.
+      for (const id of ['developer', 'unblock', 'fixer']) expect(prompt(definition, id)).toContain('use the headless browser tool when $SPECRAILS_BROWSE is set')
+    })
+    it(`compiles the same valid definition shape with and without the tool (Core: ${name})`, () => {
+      const [withTool, withoutTool, unknown] = [compile(capabilities, true), compile(capabilities, false), compile(capabilities)]
+      expect(unknown).toEqual(withTool)
+      expect(Object.keys(withoutTool.nodes)).toEqual(Object.keys(withTool.nodes))
+      for (const [id, node] of Object.entries(withTool.nodes)) {
+        expect(withoutTool.nodes[id].kind).toBe(node.kind)
+        expect(withoutTool.nodes[id].ends).toEqual(node.ends)
+        // Only the two prompts that state the fact differ.
+        if (id !== 'architect' && id !== 'reviewer') expect(withoutTool.nodes[id].params).toEqual(node.params)
+      }
+      // No host token survives compilation: Core never sees one.
+      for (const definition of [withTool, withoutTool]) expect(JSON.stringify(definition)).not.toContain('{{host:')
+    })
+  }
+})
+
+it('tells the architect not to propose a verification command the host plan already runs', () => {
+  const graph = configurableImplementGraph()
+  const prompt = String(graph.nodes.find(node => node.id === 'architect')!.data!.params!.prompt)
+  expect(prompt).toContain(VERIFICATION_PROPOSAL_RULE)
+  expect(VERIFICATION_PROPOSAL_RULE).toContain('Never propose a command the host verification already runs')
+  // It qualifies the proposal guidance, so it sits between it and the reply contract.
+  expect(prompt.indexOf(VERIFICATION_PROPOSAL_RULE)).toBeGreaterThan(prompt.indexOf('host verification needs a command to run'))
+  expect(prompt.indexOf(VERIFICATION_PROPOSAL_RULE)).toBeLessThan(prompt.indexOf('Return confidence'))
 })

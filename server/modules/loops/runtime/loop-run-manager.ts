@@ -80,6 +80,7 @@ export type {
   InteractiveAiStepPlan,
   LoopExecutors,
   LoopRunRequest,
+  LoopDeciderEngine,
   LoopStallReason,
   LoopRunResult,
   LoopStepEventPayload,
@@ -195,7 +196,7 @@ export class LoopRunManager {
    * its automatic resume on/off. Returns false when the run is not limit-paused
    * or the choice does not apply to it.
    */
-  resolveLimitPause(runId: string, choice: { action: 'resume' } | { action: 'switch'; provider: string; model: string; effort?: string; remember?: boolean } | { action: 'auto'; enabled: boolean }): boolean {
+  resolveLimitPause(runId: string, choice: { action: 'resume' } | { action: 'switch'; provider: string; model: string; effort?: string; effortMode?: 'preference'; remember?: boolean } | { action: 'auto'; enabled: boolean }): boolean {
     const paused = this._pausedHumanDecisions.get(runId)
     const limit = paused?.limit
     if (!paused || !limit) return false
@@ -209,7 +210,7 @@ export class LoopRunManager {
     // A Core run continues only on a provider its card offered (installed, not sharing the quota).
     if (choice.action === 'switch' && limit.switchTargets && !limit.switchTargets.some(target => target.provider === choice.provider)) return false
     this._pausedHumanDecisions.delete(runId)
-    paused.resolve(choice.action === 'switch' ? { action: 'switch', provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort } : {}), ...(choice.remember ? { remember: true } : {}) } : { action: 'resume', text: '' })
+    paused.resolve(choice.action === 'switch' ? { action: 'switch', provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort, ...(choice.effortMode === 'preference' ? { effortMode: 'preference' as const } : {}) } : {}), ...(choice.remember ? { remember: true } : {}) } : { action: 'resume', text: '' })
     return true
   }
 

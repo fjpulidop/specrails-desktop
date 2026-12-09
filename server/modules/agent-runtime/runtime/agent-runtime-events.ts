@@ -8,7 +8,8 @@ export function runtimeEfficiencyEventLine(line: string, runId: string): string 
   if (event?.type !== 'runtime-efficiency-event' || event.schemaVersion !== 1 || event.runId !== runId || typeof event.eventId !== 'string' || !event.eventId.startsWith(runId + ':') || event.eventId.length > 256 || typeof event.attemptId !== 'string' || event.attemptId.length > 256 || !['role-context', 'role-route', 'check-started', 'check-finished', 'check-reused', 'check-invalidated'].includes(String(event.kind))) return null
   if (!event.payload || typeof event.payload !== 'object' || Array.isArray(event.payload)) return null
   const raw = event.payload as Record<string, unknown>, payload: Record<string, unknown> = {}
-  for (const key of ['invocationId', 'provider', 'model', 'requestedEffort', 'kind', 'tier', 'routeReason', 'contextMode', 'status', 'executionId', 'repositoryId', 'checkId', 'label', 'reason']) {
+  // `appliedEffort` (null = the provider default), `effortMode`, `effortOutcome`, `effortReason` and `role`: Core `effortPreference`, what the call was really asked to run at.
+  for (const key of ['invocationId', 'provider', 'model', 'requestedEffort', 'appliedEffort', 'effortMode', 'effortOutcome', 'effortReason', 'role', 'kind', 'tier', 'routeReason', 'contextMode', 'status', 'executionId', 'repositoryId', 'checkId', 'label', 'reason']) {
     const value = raw[key]
     if (value === undefined) continue
     if (value !== null && (typeof value !== 'string' || value.length > 256)) return null

@@ -15,10 +15,13 @@
 //       { "kind": "approval", "approve": true } | { "kind": "approval", "reject": "reason" },
 //       { "text": "free-text answer" }
 //     ],
+//     "holdPorts": [47613],                 // ports the harness occupies while the scenario runs
 //     "actions": [{ "when": "phase:build" | "question" | "seconds:60", "do": "restart" | "kill" | "cancel" }],
 //     "expect": { "status": "delivered" | "failed" | "stopped" | "declined" | "any", "question": true }
 //   }]
 // }
+
+import { RESERVED_PORTS } from './isolation.mjs'
 
 export class ScenarioError extends Error {
   constructor(message) { super(message); this.name = 'ScenarioError' }
@@ -79,10 +82,20 @@ export function normalizeScenarios(raw) {
       provider, model: s.model ?? (provider === defaults.provider ? defaults.model : undefined),
       approvalBeforeArchive: s.approvalBeforeArchive === true, answers, actions, expect, timeoutMinutes,
       runCapUsd: s.runCapUsd ?? defaults.runCapUsd, notes: s.notes ?? '', rail: railOf(s, at), startAtMin: startAtOf(s, at),
-      providers: providersOf(s, provider), onLimit: onLimitOf(s, at), spec: s.spec ?? null,
+      providers: providersOf(s, provider), onLimit: onLimitOf(s, at), spec: s.spec ?? null, holdPorts: holdPortsOf(s, at),
     }
   })
   return { defaults, scenarios }
+}
+
+/**
+ * Ports the harness keeps occupied on 127.0.0.1 while the scenario runs (a fault
+ * fixture: a check that needs a fixed port finds it taken). Never a reserved port.
+ */
+function holdPortsOf(s, at) {
+  if (s.holdPorts === undefined) return []
+  if (!Array.isArray(s.holdPorts) || s.holdPorts.some(p => !Number.isInteger(p) || p < 1024 || p > 65535 || RESERVED_PORTS.includes(p))) throw new ScenarioError(`${at}.holdPorts must be a list of ports from 1024 to 65535, never ${RESERVED_PORTS.join(' or ')}`)
+  return [...new Set(s.holdPorts)]
 }
 
 /** Providers the scenario's project is registered with (the launch provider first; a switch target must be one). */
@@ -159,7 +172,10 @@ function normalizeRepo(r, at, scenarioName, index) {
     if (typeof c !== 'string' || p.startsWith('/') || p.split(/[\\/]/).includes('..')) throw new ScenarioError(`${at}.hidden["${p}"] must be a relative path with text content`)
   }
   // `hidden`: acceptance files never written into the repository; the harness runs them on the delivered branch.
-  return { template: r.template, name, files, hidden, branch: r.branch ?? 'main' }
+  // `suiteSeconds`: how long the repository's own suite takes, so the acceptance check waits long enough.
+  const suiteSeconds = r.suiteSeconds === undefined ? null : Number(r.suiteSeconds)
+  if (suiteSeconds !== null && !(Number.isFinite(suiteSeconds) && suiteSeconds > 0 && suiteSeconds <= 3600)) throw new ScenarioError(`${at}.suiteSeconds must be between 1 and 3600`)
+  return { template: r.template, name, files, hidden, branch: r.branch ?? 'main', ...(suiteSeconds ? { suiteSeconds } : {}) }
 }
 
 function normalizeAnswer(a, at) {

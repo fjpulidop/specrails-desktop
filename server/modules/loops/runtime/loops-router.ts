@@ -2,7 +2,7 @@ import { PR_CI_LOOP_ID, prCiGraphContractErrors } from './loop-pr-ci-recipe'
 import { MOBILE_TEST_LOOP_ID, mobileTestGraphContractErrors } from './loop-mobile-test-recipe'
 import { logRejection } from '../../../util/log-rejection'
 import { defaultLoopAgents } from './loop-agents'
-import { validateLoopRuntimeSettings, loadRuntimeRolePrompts } from '../../agent-runtime/runtime/agent-runtime-settings'
+import { validateLoopRuntimeSettings, effectiveRuntimeRolePrompts } from '../../agent-runtime/runtime/agent-runtime-settings'
 /**
  * Loops REST surface — registered onto the GLOBAL desktop router (`/api`), so
  * the routes live at `/api/loops*` (cross-project; loops are a global library).
@@ -104,7 +104,7 @@ export function registerLoopsRoutes(router: Router, deps: LoopsRoutesDeps): void
     if (!guard(res)) return
     const runtime = await loadCoreAgentRuntime().catch(() => null)
     // `inherit` definitions resolve at launch; the editor previews what they resolve to today.
-    const rolePromptDefaults = runtime ? { ...runtime.rolePromptDefaults(), ...loadRuntimeRolePrompts() } : null
+    const rolePromptDefaults = runtime ? effectiveRuntimeRolePrompts(runtime.rolePromptDefaults()) : null
     res.json({ agents: defaultLoopAgents(), rolePromptDefaults, defaultMaxTurns: coreDefaultMaxTurns(runtime?.api?.capabilities), guardrails: { supported: runtime?.api?.capabilities?.configurableGuardrails === 1, catalog: runtime?.api?.guardrails ?? [] } })
   })
 

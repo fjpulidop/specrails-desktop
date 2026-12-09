@@ -252,3 +252,26 @@ it('requires applied evidence for every frozen addendum before Implement can arc
   expect(graph).toEqual(original)
   expect(compileLoopToDefinition(graph, { ...launch, id: 'factory:implement' }).nodes.reviewer.params.structuredOutput).not.toHaveProperty('properties.addenda')
 })
+
+describe('launch effort mode on compiled prompt engines (Core effortPreference)', () => {
+  const engineOf = (params: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+    const graph = fixture()
+    graph.nodes[1].data!.params = { text: 'Review', access: 'read', ...params }
+    return compileLoopToDefinition(graph, { ...launch, ...extra }).nodes.work.params.engine
+  }
+  it('marks a prompt engine that takes the launch effort when that effort is only a Settings default', () => {
+    expect(engineOf({}, { effort: 'high', effortMode: 'preference' })).toEqual({ provider: 'claude', model: 'chosen-model', effort: 'high', effortMode: 'preference' })
+    expect(engineOf({ engine: { provider: 'inherit' } }, { effort: 'high', effortMode: 'preference' })).toEqual({ provider: 'claude', model: 'chosen-model', effort: 'high', effortMode: 'preference' })
+  })
+  it('leaves an explicit launch effort unmarked, as before', () => {
+    expect(engineOf({}, { effort: 'high' })).toEqual({ provider: 'claude', model: 'chosen-model', effort: 'high' })
+    expect(engineOf({ engine: { provider: 'inherit' } }, { effort: 'high' })).toEqual({ provider: 'claude', model: 'chosen-model', effort: 'high' })
+  })
+  it("never marks an engine's own effort, nor an engine on another provider", () => {
+    expect(engineOf({ engine: { provider: 'claude', effort: 'low' } }, { effort: 'high', effortMode: 'preference' })).toEqual({ provider: 'claude', model: 'chosen-model', effort: 'low' })
+    expect(engineOf({ engine: { provider: 'inherit', effort: 'low' } }, { effort: 'high', effortMode: 'preference' })).toEqual({ provider: 'claude', model: 'chosen-model', effort: 'low' })
+    expect(engineOf({ engine: { provider: 'local' } }, { effort: 'high', effortMode: 'preference' })).toEqual({ provider: 'local' })
+    // No effort, no mark: a default that was not forwarded leaves the engine as it always was.
+    expect(engineOf({})).toEqual({ provider: 'claude', model: 'chosen-model' })
+  })
+})

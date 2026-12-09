@@ -26,6 +26,7 @@
   "error.tier_raise": "Activer {{keys}} demande l’accord de la personne dans la boîte de confirmation de ce client (un jeton de confirmation ne suffit pas et les agents de l’app ne peuvent pas le faire). Si ce client n’affiche pas de dialogue, la personne l’active dans Réglages de Specrails ▸ MCP.",
   "risk.commands_run": "Ces commandes s'exécutent sur cette machine à chaque vérification.",
   "risk.connector_on": "Les agents des missions pourront de nouveau utiliser ce connecteur.",
+  "risk.role_definition_replaced": "Un remplacement complet supprime la définition intégrée de ce rôle : les exécutions n'utilisent que votre texte. Pour ajouter des instructions en gardant la définition intégrée, utilisez le mode \"append\".",
   "risk.user_mcp_on": "Les tours d'exploration démarreront avec vos propres serveurs MCP et leurs accès.",
   "risk.jira_post": "Les clarifications seront publiées dans les tickets Jira du projet.",
   "risk.browser_url": "Le raccourci navigateur du terminal ouvrira cette adresse.",

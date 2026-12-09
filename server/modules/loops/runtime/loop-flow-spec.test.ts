@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { compileLoopToDefinition } from './loop-definition'
 import { canonicalFactoryLoopId, factoryLoopMode, factoryLoopsForCapabilities, FLOW_SPEC_LOOP_ID, getFactoryLoop, supportsFlowSpec } from './loop-factory'
-import { FLOW_CHANGES_REQUESTED_END, FLOW_CHANGE_ID_MAX, FLOW_CORRECTION_ROUNDS, FLOW_SCOPE_DECISION_END, FLOW_SCOPE_DECISION_REASON, FLOW_SUMMARY_FILE, FLOW_UNREQUESTED_PREFIX, FLOW_SUMMARY_LIMIT_BYTES, FLOW_UNVERIFIED_END, flowChangeId, flowChangeIdStem, flowSpecGraph } from './loop-flow-spec-recipe'
+import { FLOW_CHANGES_REQUESTED_END, FLOW_CHANGE_ID_MAX, FLOW_CORRECTION_ROUNDS, FLOW_SCOPE_DECISION_END, FLOW_SCOPE_DECISION_REASON, FLOW_SUMMARY_FILE, FLOW_UNREQUESTED_PREFIX, FLOW_SUMMARY_LIMIT_BYTES, FLOW_UNVERIFIED_END, flowChangeId, flowChangeIdStem, flowSpecGraph, supportsTestEvidenceArtifacts } from './loop-flow-spec-recipe'
 import { CORE_NODE_KINDS, validateLoopGraph } from './loop-graph'
 import { builtinLoopDefaults, EDITABLE_BUILTIN_LOOP_IDS } from './builtin-loops'
 import { flowChangeHolder, flowDerivationChangeId, writeFlowSummary } from './loop-executors'
@@ -84,12 +84,45 @@ describe('flow-spec definition', () => {
   it('tags the tests with the derived requirement ids, demonstrates untested requirements and records them as evidence, between derive and check', () => {
     expect(definition.nodes.derive!.ends).toMatchObject({ pass: 'tag' })
     expect(definition.nodes.tag!).toMatchObject({ kind: 'role-turn', ends: { next: 'tag-report', invalid: 'check', failed: 'failed' } })
-    const tag = definition.nodes.tag!.params as { roleId: string; stance: string; artifacts: string; prompt: string; sessionContinuity: string }
+    // The evidence edits need a Core whose role-turn accepts `artifacts` (advertised together with `hostTaskInline`).
+    const evidence = compileLoopToDefinition(flowSpecGraph({ hostTaskInline: 1 }), { id: FLOW_SPEC_LOOP_ID, title: 'Intent → Spec', constants: {}, provider: 'claude', roles: { reviewer: { access: 'read' } } })
+    const tag = evidence.nodes.tag!.params as { roleId: string; stance: string; artifacts: string; prompt: string; sessionContinuity: string }
     expect(tag).toMatchObject({ roleId: 'developer', stance: 'fixer', artifacts: 'test-evidence', sessionContinuity: 'none' })
     expect(tag.prompt).toContain('[spec:<capability>/<requirement-slug>]')
     expect(tag.prompt).toContain('add one focused test that asserts its observable behaviour')
     expect(tag.prompt).toContain('tasks.md and design.md up to date with the tests')
     expect(tag.prompt).toContain('Never change production code, existing assertions, the delta specs or the proposal')
+    // Only that one param and its instruction depend on the capability: routing and every other node are the same.
+    expect(Object.keys(evidence.nodes)).toEqual(Object.keys(definition.nodes))
+    for (const [id, node] of Object.entries(definition.nodes)) if (id !== 'tag') expect(evidence.nodes[id], id).toEqual(node)
+    expect(evidence.nodes.tag!.ends).toEqual(definition.nodes.tag!.ends)
+  })
+
+  it('keeps the tag step valid for a Core whose role-turn has no artifacts param (it rejects the whole definition otherwise)', () => {
+    expect(supportsTestEvidenceArtifacts({ deriveChange: 1, hostBlockers: 1 })).toBe(false)
+    expect(supportsTestEvidenceArtifacts({ hostTaskInline: 1 })).toBe(true)
+    expect(supportsTestEvidenceArtifacts(undefined)).toBe(false)
+    const tag = definition.nodes.tag!.params as Record<string, unknown> & { prompt: string }
+    // Core's role-turn params are closed: the key must be absent, not undefined or empty.
+    expect(Object.keys(tag).sort()).toEqual(['prompt', 'roleId', 'sessionContinuity', 'stance', 'structuredOutput', 'timeoutMs'])
+    expect(tag).toMatchObject({ roleId: 'developer', stance: 'fixer', sessionContinuity: 'none' })
+    // Still tags and demonstrates; it is not asked for edits its checkbox-only OpenSpec access would refuse.
+    expect(tag.prompt).toContain('[spec:<capability>/<requirement-slug>]')
+    expect(tag.prompt).toContain('add one focused test that asserts its observable behaviour')
+    expect(tag.prompt).not.toContain('tasks.md and design.md up to date')
+    expect(tag.prompt).toContain('Do not edit anything under openspec/changes/{{run.changeId}}/')
+    expect(tag.prompt).toContain('Never change production code, existing assertions, the delta specs or the proposal')
+    expect(tag.prompt).toContain('every test that fails, with the command you ran and its error')
+  })
+
+  // What this pins is the definition Core receives. Whether a retried archive succeeds is Core's
+  // behaviour: today only without `requiresVerified` (Core checks the verified candidate first).
+  it('sends allowArchived on both archive nodes, and keeps the verification requirement on the verified one', () => {
+    expect(definition.nodes.archive!.params).toEqual({ change: '{{run.changeId}}', allowArchived: true, requiresVerified: true })
+    const blocking = compileLoopToDefinition(flowSpecGraph({ hostBlockers: 1 }), { id: FLOW_SPEC_LOOP_ID, title: 'Intent → Spec', constants: {}, provider: 'claude', roles: { reviewer: { access: 'read' } } })
+    expect(blocking.nodes.archive!.params).toEqual({ change: '{{run.changeId}}', allowArchived: true, requiresVerified: true })
+    // Left to CI: no verification requirement, so an archive that already happened is its own success there.
+    expect(blocking.nodes['archive-unverified']!.params).toEqual({ change: '{{run.changeId}}', allowArchived: true })
   })
 
   it('hands the failing tests the tag step saw to the reviewer as a failing check', () => {
@@ -130,7 +163,8 @@ describe('flow-spec definition', () => {
       'check-findings', 'review-findings', 'scope-gate', 'correction-budget', 'begin-correction', 'fix-progress', 'changes-requested', 'scope-decision', 'done', 'failed']) {
       // Desktop adds the AI-step time budget (0 = no total limit) on top of the reference params.
       const { timeoutMs: _budget, ...params } = definition.nodes[id]!.params as Record<string, unknown>
-      expect(params, id).toEqual(fixture.nodes[id]!.params)
+      // Desktop's archive also tolerates a change this run already archived (a retried or resumed step).
+      expect(params, id).toEqual(id === 'archive' ? { ...fixture.nodes[id]!.params, allowArchived: true } : fixture.nodes[id]!.params)
     }
     expect(definition.nodes.derive!.params).toEqual({ change: '{{run.changeId}}', summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}', timeoutMs: 0 })
     expect(definition.nodes.review!.params).toMatchObject({ timeoutMs: 0 })

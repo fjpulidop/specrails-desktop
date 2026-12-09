@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2080 source/build files. Nearby tests are linked where names
+Includes 2098 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1483,6 +1483,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [smoke-runtime-evidence.mjs](../../scripts/smoke-runtime-evidence.mjs)
 - [smoke-startup-recovery.mjs](../../scripts/smoke-startup-recovery.mjs)
 - [smoke-windows-installers.ps1](../../scripts/smoke-windows-installers.ps1)
+- [snapshot-core-generation.mjs](../../scripts/snapshot-core-generation.mjs) · [test](../../scripts/snapshot-core-generation.test.mjs)
 - [stage-windows-pty.mjs](../../scripts/stage-windows-pty.mjs) · [test](../../scripts/stage-windows-pty.test.mjs)
 - [staging-promotion.mjs](../../scripts/staging-promotion.mjs) · [test](../../scripts/staging-promotion.test.mjs)
 - [test-scripts.mjs](../../scripts/test-scripts.mjs)
@@ -1493,6 +1494,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [index.mjs](../../scripts/benchmark/index.mjs)
 - [mobile.mjs](../../scripts/benchmark/mobile.mjs)
+- [quality-score.mjs](../../scripts/benchmark/quality-score.mjs)
+- [review-corpus.mjs](../../scripts/benchmark/review-corpus.mjs)
 - [speed-compare.mjs](../../scripts/benchmark/speed-compare.mjs)
 
 ## scripts/benchmark/lib
@@ -1502,14 +1505,21 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [args.mjs](../../scripts/benchmark/lib/args.mjs)
 - [big-repos.mjs](../../scripts/benchmark/lib/big-repos.mjs)
 - [driver.mjs](../../scripts/benchmark/lib/driver.mjs)
+- [fault-fixtures.mjs](../../scripts/benchmark/lib/fault-fixtures.mjs)
+- [git-fixture.mjs](../../scripts/benchmark/lib/git-fixture.mjs)
 - [isolation.mjs](../../scripts/benchmark/lib/isolation.mjs)
 - [merge.mjs](../../scripts/benchmark/lib/merge.mjs)
 - [metrics.mjs](../../scripts/benchmark/lib/metrics.mjs)
 - [parallel-report.mjs](../../scripts/benchmark/lib/parallel-report.mjs)
+- [ports.mjs](../../scripts/benchmark/lib/ports.mjs)
+- [quality-score.mjs](../../scripts/benchmark/lib/quality-score.mjs)
 - [quota.mjs](../../scripts/benchmark/lib/quota.mjs)
+- [real-suite.mjs](../../scripts/benchmark/lib/real-suite.mjs)
 - [report.mjs](../../scripts/benchmark/lib/report.mjs)
 - [repos.mjs](../../scripts/benchmark/lib/repos.mjs)
+- [review-run.mjs](../../scripts/benchmark/lib/review-run.mjs)
 - [scenarios.mjs](../../scripts/benchmark/lib/scenarios.mjs)
+- [seeded-defects.mjs](../../scripts/benchmark/lib/seeded-defects.mjs)
 - [server.mjs](../../scripts/benchmark/lib/server.mjs)
 - [soak-main.mjs](../../scripts/benchmark/lib/soak-main.mjs)
 - [soak-report.mjs](../../scripts/benchmark/lib/soak-report.mjs)
@@ -1520,6 +1530,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## scripts/benchmark/scenarios
 
+- [make-quality.mjs](../../scripts/benchmark/scenarios/make-quality.mjs)
 - [make-soak.mjs](../../scripts/benchmark/scenarios/make-soak.mjs)
 - [make-soak2.mjs](../../scripts/benchmark/scenarios/make-soak2.mjs)
 - [make-speed.mjs](../../scripts/benchmark/scenarios/make-speed.mjs)
@@ -2390,6 +2401,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [builtin-loops.ts](../../server/modules/loops/runtime/builtin-loops.ts) · [test](../../server/modules/loops/runtime/builtin-loops.test.ts)
 - [definition-cancellation.ts](../../server/modules/loops/runtime/definition-cancellation.ts) · [test](../../server/modules/loops/runtime/definition-cancellation.test.ts)
+- [launch-effort.ts](../../server/modules/loops/runtime/launch-effort.ts) · [test](../../server/modules/loops/runtime/launch-effort.test.ts)
 - [legacy-launch-telemetry.ts](../../server/modules/loops/runtime/legacy-launch-telemetry.ts) · [test](../../server/modules/loops/runtime/legacy-launch-telemetry.test.ts)
 - [loop-agents.ts](../../server/modules/loops/runtime/loop-agents.ts) · [test](../../server/modules/loops/runtime/loop-agents.test.ts)
 - [loop-ai-step-signals.ts](../../server/modules/loops/runtime/loop-ai-step-signals.ts)
@@ -2412,6 +2424,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-factory.ts](../../server/modules/loops/runtime/loop-factory.ts) · [test](../../server/modules/loops/runtime/loop-factory.test.ts)
 - [loop-flow-spec-recipe.ts](../../server/modules/loops/runtime/loop-flow-spec-recipe.ts)
 - [loop-graph.ts](../../server/modules/loops/runtime/loop-graph.ts) · [test](../../server/modules/loops/runtime/loop-graph.test.ts)
+- [loop-host-facts.ts](../../server/modules/loops/runtime/loop-host-facts.ts) · [test](../../server/modules/loops/runtime/loop-host-facts.test.ts)
 - [loop-implement-recipe.ts](../../server/modules/loops/runtime/loop-implement-recipe.ts) · [test](../../server/modules/loops/runtime/loop-implement-recipe.test.ts)
 - [loop-interactive-ai-step.ts](../../server/modules/loops/runtime/loop-interactive-ai-step.ts)
 - [loop-legacy-traversal.ts](../../server/modules/loops/runtime/loop-legacy-traversal.ts)
@@ -2426,6 +2439,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-preview.ts](../../server/modules/loops/runtime/loop-preview.ts) · [test](../../server/modules/loops/runtime/loop-preview.test.ts)
 - [loop-provider-switch-settled.ts](../../server/modules/loops/runtime/loop-provider-switch-settled.ts) · [test](../../server/modules/loops/runtime/loop-provider-switch-settled.test.ts)
 - [loop-provider-switch.ts](../../server/modules/loops/runtime/loop-provider-switch.ts) · [test](../../server/modules/loops/runtime/loop-provider-switch.test.ts)
+- [loop-recipe-core-compat.ts](../../server/modules/loops/runtime/loop-recipe-core-compat.ts) · [test](../../server/modules/loops/runtime/loop-recipe-core-compat.test.ts)
 - [loop-role-engines.ts](../../server/modules/loops/runtime/loop-role-engines.ts) · [test](../../server/modules/loops/runtime/loop-role-engines.test.ts)
 - [loop-run-context.ts](../../server/modules/loops/runtime/loop-run-context.ts)
 - [loop-run-contract.ts](../../server/modules/loops/runtime/loop-run-contract.ts)
@@ -2572,6 +2586,16 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [github-cli.ts](../../server/modules/repository-access/adapters/github-cli.ts)
 - [runtime.ts](../../server/modules/repository-access/adapters/runtime.ts)
+
+## server/modules/scorecard
+
+- [domain.ts](../../server/modules/scorecard/domain.ts) · [test](../../server/modules/scorecard/domain.test.ts)
+- [index.ts](../../server/modules/scorecard/index.ts)
+
+## server/modules/scorecard/adapters
+
+- [http.ts](../../server/modules/scorecard/adapters/http.ts)
+- [sqlite.ts](../../server/modules/scorecard/adapters/sqlite.ts) · [test](../../server/modules/scorecard/adapters/sqlite.test.ts)
 
 ## server/modules/specs/adapters
 

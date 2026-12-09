@@ -187,9 +187,10 @@ export function IntentStripControls({ projectId, flow, inline }: { projectId: st
   const paused = flow.state === 'paused'
   const totals = useFlowDiffTotals(flow.id)
   // Why an action waits, in the person's words (never a silent disabled button).
-  // A hand-off with no file changed stays OPEN: Intent → Spec derives the spec
-  // from the conversation too (a spec agreed in chat is a legitimate hand-off);
-  // it is just not the filled primary until the branch has changes.
+  // A hand-off with no file changed is not disabled here: it is just not the
+  // filled primary until the branch has changes. The server refuses it
+  // (`flow_nothing_to_hand_off`: Intent → Spec derives the spec from the built
+  // diff, so a spec agreed only in chat is not enough).
   const waitReason = settling ? t('flow.bar.disabled.settling') : busy ? t('flow.bar.disabled.busy') : null
   const handOffReason = waitReason ?? (flow.ticketId === null ? t('flow.bar.disabled.noSpec') : null)
   const controls: IntentBarControl[] = [

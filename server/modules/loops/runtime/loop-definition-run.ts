@@ -1,6 +1,9 @@
 import type { ChildProcess } from 'node:child_process'
 import type { AiStepResult, LoopRunRequest } from './loop-run-manager'
 import type { DefinitionRouteOverride } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
+import type { RoleDefinitionFacts } from '../../agent-runtime/runtime/agent-runtime-settings'
+import type { LaunchEffortFacts } from './launch-effort'
+import type { HostRunFacts } from './loop-host-facts'
 
 /** Core `HostBlocker`: structured precondition the host must act on (environment repair refused, setup failed, fixer-declared). */
 export interface DefinitionHostBlocker {
@@ -67,6 +70,12 @@ export interface DefinitionPrepared {
   definition: Record<string, unknown>
   context: Record<string, unknown>
   runtimeIdentity?: Record<string, unknown>
+  /** Which definition every role of the run received (source and hash); frozen with the run. */
+  roleDefinitions?: RoleDefinitionFacts
+  /** The effort the launch asked for and the one Core's roles were really given. */
+  launchEffort?: LaunchEffortFacts
+  /** What the host provisioned for this run (the facts its prompts were compiled with). */
+  hostFacts?: HostRunFacts
 }
 /** `optionId` answers a structured question by choice; `reject` + `reason` rejects one approval (both need Core `questionOptions`). */
 /** `routeOverrides` (Core `routeOverrides`) moves roles to another provider for the rest of the run, on a plain resume. */

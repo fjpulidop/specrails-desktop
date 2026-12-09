@@ -41,6 +41,22 @@ describe('continuation guidance', () => {
     expect(text).toContain('$SPECRAILS_BROWSE')
     expect(text).toMatch(/install it/i)
   })
+  it('never tells a run that has no browser tool to use it', () => {
+    const tasks = diagnosis({ kind: 'incomplete_tasks', incompleteTasks: ['5.2 Visual review at 390px'] })
+    const text = continuationGuidance(tasks, { browserToolAvailable: false })!
+    expect(text).toContain('5.2 Visual review at 390px')
+    expect(text).toContain('This run has NO headless browser tool')
+    expect(text).not.toContain('--viewport')
+    expect(text).not.toContain('A headless browser tool is available')
+    expect(text).toContain('report exactly what a person has to open and look at')
+    expect(text).toMatch(/install it/i)
+    // Unknown (an earlier run that froze no host facts) reads as available, as before.
+    expect(continuationGuidance(tasks, { browserToolAvailable: null })).toBe(continuationGuidance(tasks))
+    const full = 'Automatic correction made no candidate changes. Host verification is valid: true. Latest review findings: none'
+    const stalled = diagnosis({ kind: 'blocked', detail: full })
+    expect(continuationGuidance(stalled, { completionReasons: [full] })).toContain('$SPECRAILS_BROWSE')
+    expect(continuationGuidance(stalled, { completionReasons: [full], browserToolAvailable: false })).not.toContain('$SPECRAILS_BROWSE')
+  })
   it('says what is missing and how to install it for a host blocker', () => {
     const text = continuationGuidance(diagnosis({ kind: 'environment', blocker: blocker('toolchain') }))!
     expect(text).toContain('pnpm is not installed')

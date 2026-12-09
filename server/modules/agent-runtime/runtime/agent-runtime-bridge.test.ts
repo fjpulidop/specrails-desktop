@@ -9,9 +9,9 @@ const fixture = vi.hoisted(() => ({ preparing: false, cli: null as string | null
 vi.mock('./agent-runtime-loader', () => ({ validateRequestedRoleEfforts: vi.fn(), findCoreAgentRuntimeCli: () => fixture.cli, loadCoreAgentRuntime: async () => ({ api: { capabilities: { ...(fixture.v2 ? { engineV2: 1, workflowDefinitions: 1 } : {}), ...fixture.capabilities } }, validateWorkflowDefinition: (value: unknown, options: unknown) => { fixture.validation.push(options); return fixture.invalid ? {ok:false,errors:[{path:'/entry',message:'missing node'}]} : {ok:true,version:'hash-v1',definition:{...value as object,version:'hash-v1'},graph:{nodes:[]}} }, validateRuntimeConfig: (value: unknown) => value, rolePromptDefaults: () => ({ architect: 'Factory architect', developer: 'Factory developer', reviewer: 'Factory reviewer' }) }) }))
 vi.mock('./agent-runtime-package', () => ({ retainAgentRuntime: () => fixture.cli, prepareRetainedAgentRuntime: async (_cli: string, observer?: { onPreparing?: () => void }) => { if (!fixture.preparing) return false; observer?.onPreparing?.(); return true }, resolveRetainedAgentRuntime: async () => fixture.retained ?? fixture.cli }))
 vi.mock('../../../path-resolver', () => ({ resolveBundledNodeExe: () => fixture.node }))
-import { loadRuntimeConfigFile, saveRuntimeRolePrompts } from './agent-runtime-settings'
+import { loadRuntimeConfigFile, roleDefinitionHash, saveRuntimeRolePrompts } from './agent-runtime-settings'
 import { configureCoreChildRegistry } from '../../../util/core-child-process'
-import { CORE_PREPARING_LINE, coreProviderEnv, runAgentRuntimeInvocation, runtimeChangeName, scopedHostChecks } from './agent-runtime-bridge'
+import { CORE_PREPARING_LINE, ROLE_DEFINITIONS_LINE_PREFIX, coreProviderEnv, runAgentRuntimeInvocation, runtimeChangeName, scopedHostChecks } from './agent-runtime-bridge'
 
 // A host that already runs headless (Specrails itself) loads Core's guard into this process, which hands it to
 // every child it spawns. Strip only that inherited option so the assertions see what the bridge itself added.
@@ -382,7 +382,8 @@ console.log(JSON.stringify(${JSON.stringify(final())}))`)
     expect((await runAgentRuntimeInvocation(options())).failed).toBe(false)
     const file = join(root, 'state', 'desktop-runtime-config.json')
     const frozen = readFileSync(file, 'utf8')
-    expect(JSON.parse(frozen).rolePrompts).toEqual({ architect: 'Factory architect', developer: 'Use my project conventions', reviewer: 'Factory reviewer' })
+    // A global override is added to the factory definition, never swapped in for it.
+    expect(JSON.parse(frozen).rolePrompts).toEqual({ architect: 'Factory architect', developer: 'Factory developer\n\n## Additional instructions\n\nUse my project conventions', reviewer: 'Factory reviewer' })
     saveRuntimeRolePrompts({ developer: 'A later definition' })
     expect((await runAgentRuntimeInvocation({ ...options(), resume: true })).failed).toBe(false)
     expect(readFileSync(file, 'utf8')).toBe(frozen)
@@ -403,6 +404,32 @@ console.log(JSON.stringify(${JSON.stringify(final())}))`)
     expect(onLine.mock.calls.map(call => call[0]).join('')).toContain('developer: codex/gpt-5.6-sol')
     await runAgentRuntimeInvocation({ ...options(), resume: true, defaultProvider: 'claude' })
     expect(JSON.parse(readFileSync(join(root, 'state', 'desktop-runtime-config.json'), 'utf8')).agents).toEqual(frozen.agents)
+  })
+
+  it('freezes a preferred effort with its mark for a Core that advertises effortPreference, and sends none of it to a Core that does not', async () => {
+    const config = JSON.parse(readFileSync(options().configPath, 'utf8'))
+    config.providers.push({ id: 'codex', kind: 'cli', cli: 'codex' })
+    writeFileSync(options().configPath, JSON.stringify(config))
+    script(`console.log(JSON.stringify(${JSON.stringify(final())}));`)
+    const preferred = { provider: 'codex', model: 'gpt-5.6-sol', effort: 'high', effortMode: 'preference' as const }
+    const frozenRoles = () => { const frozen = JSON.parse(readFileSync(join(root, 'state', 'desktop-runtime-config.json'), 'utf8')); rmSync(join(root, 'state', 'desktop-runtime-config.json')); rmSync(join(root, 'state', 'desktop-runtime-selection.json')); return frozen.agents as Record<string, Record<string, unknown>> }
+    // The running Core knows what a preference is: every role the override moves carries the level and its mark.
+    fixture.capabilities = { effortPreference: 1 }
+    const onLine = vi.fn()
+    expect((await runAgentRuntimeInvocation({ ...options(), defaultProvider: 'codex', providerOverride: preferred, onLine })).failed).toBe(false)
+    for (const role of Object.values(frozenRoles())) expect(role).toEqual(preferred)
+    expect(onLine.mock.calls.map(call => call[0]).join('')).not.toContain('is not sent')
+    // An explicit choice is frozen unmarked on both Cores: Core treats it as required.
+    await runAgentRuntimeInvocation({ ...options(), defaultProvider: 'codex', providerOverride: { provider: 'codex', model: 'gpt-5.6-sol', effort: 'high' } })
+    for (const role of Object.values(frozenRoles())) expect(role).toEqual({ provider: 'codex', model: 'gpt-5.6-sol', effort: 'high' })
+    // A Core without the capability rejects the key and would refuse the level: neither reaches it, and the log says so.
+    fixture.capabilities = {}
+    const olderLine = vi.fn()
+    expect((await runAgentRuntimeInvocation({ ...options(), defaultProvider: 'codex', providerOverride: preferred, onLine: olderLine })).failed).toBe(false)
+    for (const role of Object.values(frozenRoles())) expect(role).toEqual({ provider: 'codex', model: 'gpt-5.6-sol' })
+    expect(olderLine.mock.calls.map(call => call[0]).join('')).toContain('[runtime] Reasoning effort: the preferred effort of architect, developer, reviewer is not sent (the installed Core does not advertise effortPreference); those roles run at the provider default.')
+    await runAgentRuntimeInvocation({ ...options(), defaultProvider: 'codex', providerOverride: { provider: 'codex', model: 'gpt-5.6-sol', effort: 'high' } })
+    for (const role of Object.values(frozenRoles())) expect(role).toEqual({ provider: 'codex', model: 'gpt-5.6-sol', effort: 'high' })
   })
   it('removes terminal escape sequences from readable verification output but preserves raw evidence', async () => {
     const event = { type: 'verification-output', text: '\u001b[32m67 passed\u001b[39m\n' }
@@ -666,10 +693,62 @@ describe('Core definition process bridge', () => {
     recipe.roles = { ...recipe.roles, plan: { provider: 'inherit', access: 'read', artifacts: 'all', prompt: 'inherit:reviewer' } }
     await runAgentRuntimeInvocation({ ...options(), engineVersion: 2, prepareDefinition: definition, loopConfig: recipe, providerOverride: { provider: 'kimi' } })
     const config = JSON.parse(readFileSync(join(root, 'state', 'desktop-runtime-config.json'), 'utf8'))
-    expect(config.rolePrompts.architect).toBe('Global architect override')
+    expect(config.rolePrompts.architect).toBe('Factory architect\n\n## Additional instructions\n\nGlobal architect override')
     expect(config.rolePrompts.reviewer).toBe('Factory reviewer')
     expect(config.roles.plan.prompt).toBe('Factory reviewer')
     expect(JSON.stringify(config)).not.toContain('"inherit:')
+  })
+  it('records which definition every role of the run received and says it in the run log', async () => {
+    fixture.v2 = true
+    script(`console.log(JSON.stringify(${JSON.stringify(v2())}));`)
+    const replacement = `## Your task: review\n\n${'Judge the change against every acceptance criterion. '.repeat(6)}`
+    saveRuntimeRolePrompts({ architect: 'pollution-test string, 29ch', reviewer: { mode: 'replace', text: replacement } })
+    const recipe = defaultLoopAgents()
+    recipe.rolePrompts!.developer = 'Just do it'
+    recipe.roles = { ...recipe.roles, plan: { provider: 'inherit', access: 'read', artifacts: 'all', prompt: 'inherit:architect' }, assess: { provider: 'inherit', access: 'read', artifacts: 'none', prompt: 'inherit:reviewer' } }
+    const onPrepared = vi.fn(), onLine = vi.fn()
+    const authored = () => ({ ...definition(), roles: ['plan', 'developer', 'assess'] })
+    await runAgentRuntimeInvocation({ ...options(), engineVersion: 2, prepareDefinition: authored, loopConfig: recipe, providerOverride: { provider: 'kimi' }, onPrepared, onLine })
+    const config = JSON.parse(readFileSync(join(root, 'state', 'desktop-runtime-config.json'), 'utf8'))
+    expect(config.roles.plan.prompt).toBe('Factory architect\n\n## Additional instructions\n\npollution-test string, 29ch')
+    expect(config.roles.assess.prompt).toBe(replacement)
+    const facts = onPrepared.mock.calls[0]![0].roleDefinitions
+    // Only the roles the definition runs; the fixer stance rides on `developer` (no fixer default on this Core: it follows the developer text).
+    expect(Object.keys(facts).sort()).toEqual(['assess', 'developer', 'fixer', 'plan'])
+    expect(facts.plan).toEqual({ source: 'global', mode: 'append', follows: 'architect', hash: roleDefinitionHash(config.roles.plan.prompt), chars: config.roles.plan.prompt.length })
+    expect(facts.assess).toEqual({ source: 'global', mode: 'replace', follows: 'reviewer', hash: roleDefinitionHash(replacement), chars: replacement.length })
+    expect(facts.developer).toEqual({ source: 'loop', hash: roleDefinitionHash('Just do it'), chars: 10, flag: 'short-definition' })
+    expect(facts.fixer).toEqual({ source: 'built-in', hash: roleDefinitionHash('Factory developer'), chars: 17 })
+    const log = onLine.mock.calls.map(call => call[0]).join('')
+    expect(log).toContain(`${ROLE_DEFINITIONS_LINE_PREFIX}`)
+    expect(log).toContain(`plan: overridden (global, addition) as architect ${facts.plan.hash}`)
+    expect(log).toContain(`assess: overridden (global, full replacement) as reviewer ${facts.assess.hash}`)
+    // The recorded facts are plain JSON that the run store freezes with the run.
+    expect(JSON.parse(JSON.stringify(facts))).toEqual(facts)
+  })
+  it('says the role definitions in the run log of a run without a workflow definition', async () => {
+    script(`console.log(JSON.stringify(${JSON.stringify(final())}));`)
+    saveRuntimeRolePrompts({})
+    const onLine = vi.fn()
+    expect((await runAgentRuntimeInvocation({ ...options(), onLine })).failed).toBe(false)
+    const line = onLine.mock.calls.map(call => call[0] as string).find(text => text.startsWith(ROLE_DEFINITIONS_LINE_PREFIX))!
+    expect(line).toMatch(/^\[runtime\] role definitions: architect: built-in [a-f0-9]{12}; developer: built-in [a-f0-9]{12}; reviewer: built-in [a-f0-9]{12}\n$/)
+  })
+  it('adds a project role text too short to be a definition instead of letting it replace the built-in one', async () => {
+    script(`console.log(JSON.stringify(${JSON.stringify(final())}));`)
+    saveRuntimeRolePrompts({})
+    const project = JSON.parse(readFileSync(join(root, 'config.json'), 'utf8'))
+    const complete = `## Your task: plan\n\n${'Read the code before you plan anything. '.repeat(8)}`
+    writeFileSync(join(root, 'config.json'), JSON.stringify({ ...project, rolePrompts: { reviewer: 'Be strict', architect: complete } }))
+    const onLine = vi.fn()
+    expect((await runAgentRuntimeInvocation({ ...options(), onLine })).failed).toBe(false)
+    const frozen = JSON.parse(readFileSync(join(root, 'state', 'desktop-runtime-config.json'), 'utf8')).rolePrompts
+    expect(frozen.reviewer).toBe('Factory reviewer\n\n## Additional instructions\n\nBe strict')
+    // A complete project definition still is the role's definition.
+    expect(frozen.architect).toBe(complete)
+    const line = onLine.mock.calls.map(call => call[0] as string).find(text => text.startsWith(ROLE_DEFINITIONS_LINE_PREFIX))!
+    expect(line).toContain(`reviewer: overridden (project, short text added to the built-in definition) ${roleDefinitionHash(frozen.reviewer)}`)
+    expect(line).toContain(`architect: own definition (project) ${roleDefinitionHash(complete)}`)
   })
   it('freezes loop agents independently of project/global prompts and resumes the original snapshot', async () => {
     fixture.v2 = true
@@ -793,4 +872,56 @@ describe('Core definition process bridge', () => {
 it('excludes host checks configured for unselected registered workspaces', () => {
   const repositories = [{ id: 'skills', scope: ['studio'], registeredScope: ['studio', 'service'] }]
   expect(scopedHostChecks([{ repositoryId: 'skills', cwd: 'studio', key: 'studio-tests' }, { repositoryId: 'skills', cwd: 'service', key: 'service-tests' }], repositories)).toEqual([{ repositoryId: 'skills', cwd: 'studio', key: 'studio-tests' }])
+})
+
+describe('route overrides carry an effort preference only to a retained Core that knows it', () => {
+  // The run's own Core: `api` announces its capabilities, `resume` records the override file it was handed.
+  const retainedCore = (capabilities: Record<string, number>, seen: string) => script(`
+    const fs = require('fs'); const args = process.argv.slice(2)
+    if (args[0] === 'api') { console.log(JSON.stringify({ type: 'runtime-api', capabilities: ${JSON.stringify(capabilities)} })); process.exit(0) }
+    const at = args.indexOf('--route-overrides')
+    fs.writeFileSync(${JSON.stringify(seen)}, at < 0 ? 'none' : fs.readFileSync(args[at + 1], 'utf8'))
+    console.log(JSON.stringify(${JSON.stringify(final('succeeded', { engineVersion: 2, completion: { ok: true, verified: false, reasons: [] }, usage: { durationMs: 1 } }))}))`)
+  const preferred = { provider: 'codex', model: 'gpt', effort: 'high', effortMode: 'preference' as const }
+  const done = final('succeeded', { engineVersion: 2, completion: { ok: true, verified: false, reasons: [] }, usage: { durationMs: 1 } })
+  /** A run that already started: its definition and configuration are frozen beside the context. */
+  const launched = async () => {
+    fixture.v2 = true; fixture.cli = join(root, 'cli.cjs')
+    script(`console.log(JSON.stringify(${JSON.stringify(done)}));`)
+    await runAgentRuntimeInvocation({ ...options(), engineVersion: 2, prepareDefinition: () => ({ schemaVersion: 1, id: 'authored', entry: 'finish', nodes: { finish: { kind: 'end', params: { outcome: 'success' }, ends: {} } } }) })
+  }
+  const request = (routes: Record<string, { provider: string; model?: string; effort?: string; effortMode?: 'preference' | 'required' }>) => ({ schemaVersion: 1 as const, requestId: 'desktop-switch:run-1:1', reason: 'provider-limit', fromProvider: 'claude', routes })
+
+  it('sends the mark as is when the retained Core advertises effortPreference', async () => {
+    const seen = join(root, 'seen.json'), lines: string[] = []
+    await launched(); retainedCore({ routeOverrides: 1, effortPreference: 1 }, seen)
+    expect((await runAgentRuntimeInvocation({ ...options(), engineVersion: 2, resume: true, routeOverrides: request({ developer: preferred }), onLine: line => lines.push(line) })).failed).toBe(false)
+    expect(JSON.parse(readFileSync(seen, 'utf8')).routes).toEqual({ developer: preferred })
+    expect(lines.join('')).not.toContain('is not sent')
+  })
+
+  it('drops the mark and the preferred effort for a retained Core without it, keeps an explicit level, and says so', async () => {
+    const seen = join(root, 'seen.json'), lines: string[] = []
+    await launched(); retainedCore({ routeOverrides: 1 }, seen)
+    expect((await runAgentRuntimeInvocation({ ...options(), engineVersion: 2, resume: true, onLine: line => lines.push(line),
+      routeOverrides: request({ developer: preferred, reviewer: { provider: 'codex', model: 'gpt', effort: 'low' } }) })).failed).toBe(false)
+    // An older Core rejects the unknown key, and would refuse an unconfirmed level after the run had spent.
+    expect(JSON.parse(readFileSync(seen, 'utf8'))).toMatchObject({ requestId: 'desktop-switch:run-1:1', routes: { developer: { provider: 'codex', model: 'gpt' }, reviewer: { provider: 'codex', model: 'gpt', effort: 'low' } } })
+    expect(JSON.parse(readFileSync(seen, 'utf8')).routes.developer).toEqual({ provider: 'codex', model: 'gpt' })
+    expect(lines.join('')).toContain("[runtime] Reasoning effort: the preferred effort of developer is not sent (this run's Core does not advertise effortPreference); those roles run at the provider default.")
+  })
+
+  it('does not ask the retained Core anything for an override without a mark', async () => {
+    const seen = join(root, 'seen.json'), asked = join(root, 'asked')
+    await launched()
+    script(`
+      const fs = require('fs'); const args = process.argv.slice(2)
+      if (args[0] === 'api') { fs.writeFileSync(${JSON.stringify(asked)}, '1'); console.log(JSON.stringify({ type: 'runtime-api', capabilities: {} })); process.exit(0) }
+      fs.writeFileSync(${JSON.stringify(seen)}, fs.readFileSync(args[args.indexOf('--route-overrides') + 1], 'utf8'))
+      console.log(JSON.stringify(${JSON.stringify(final('succeeded', { engineVersion: 2, completion: { ok: true, verified: false, reasons: [] }, usage: { durationMs: 1 } }))}))`)
+    const plain = request({ developer: { provider: 'codex', model: 'gpt', effort: 'low' } })
+    expect((await runAgentRuntimeInvocation({ ...options(), engineVersion: 2, resume: true, routeOverrides: plain })).failed).toBe(false)
+    expect(JSON.parse(readFileSync(seen, 'utf8'))).toEqual(plain)
+    expect(existsSync(asked)).toBe(false)
+  })
 })

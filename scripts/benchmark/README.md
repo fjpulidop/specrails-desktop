@@ -85,7 +85,7 @@ npm run benchmark -- \
 }
 ```
 
-- **`repo` / `repos`.** A template name from `lib/repos.mjs` (`node-lib`, `react-vite`, `fastapi`,
+- **`repo` / `repos`.** A template name from `lib/repos.mjs` (`real-suite`, `node-lib`, `react-vite`, `fastapi`,
   `rust-cli`, `go-api`, `canvas-game`, `godot-game`, `mr-api`, `mr-web`, `docs-site`, `gha-lint`, `cfg-lint`)
   or `{ template, name, files }` to add or override files. Two or more repos make a multi-repo run.
 - **`answers`.** The first matching rule answers a pending question card (`job.question`). Rules
@@ -94,6 +94,10 @@ npm run benchmark -- \
   does not offer never matches. Unanswered questions end the scenario as `question-unanswered`.
 - **`actions`.** `when` is `question`, `phase:<live-board phase>` or `seconds:<n>`. `do` is
   `restart` (graceful SIGTERM, then Resume), `kill` (SIGKILL, then Resume) or `cancel`.
+- **`holdPorts`.** Ports (1024–65535, never 4200/4201) the harness keeps occupied on 127.0.0.1 from
+  before the launch until the run ends: a check that needs a fixed port finds it taken.
+- **`repo.suiteSeconds`.** How long the repository's own suite takes; the acceptance check then waits
+  three times that long (at least five minutes).
 - **`approvalBeforeArchive`.** The harness forks the built-in Implement loop once, turns "Approve
   archive" on, publishes the fork, and launches with it.
 - **`expect.status`.** One of `delivered`, `failed`, `stopped`, `declined` or `any`. The report
@@ -174,3 +178,28 @@ node scripts/benchmark/speed-compare.mjs --a base=/tmp/a1/report.json --b candid
   with a spec-stratified bootstrap 95 % CI and a Mann-Whitney p-value. Quality is a floor: delivered, accepted
   (hidden tests), full suite, lint, first-pass review and stray files are compared and any worse count is flagged.
 - In normal mode `--pause-at-window` also applies: launches wait while the 5-hour window is at or above it.
+
+## Quality-floor corpus
+
+Seeded-defect review cases, cases whose suite takes minutes, fault fixtures and the scoring that turns
+their results into a pass/fail verdict. See
+[docs/internals/quality-floor-corpus.md](../../docs/internals/quality-floor-corpus.md).
+
+```sh
+node scripts/benchmark/scenarios/make-quality.mjs seeded --out /tmp/quality/seeded            # 12 defects + 4 clean controls
+node scripts/benchmark/scenarios/make-quality.mjs real-suite --tag q1 --reps 3 > /tmp/q1.json  # suite of about 120 s (--suite-seconds)
+node scripts/benchmark/scenarios/make-quality.mjs handoff --out /tmp/quality/handoff          # Intent hand-off with the slow suite
+node scripts/benchmark/scenarios/make-quality.mjs faults --tag f1 > /tmp/f1.json               # flaky, hang, red base, taken port
+node scripts/benchmark/scenarios/make-quality.mjs fault-list                                   # every fault and what can drive it
+node scripts/benchmark/quality-score.mjs --a base --a-reviews … --a-runs … --b candidate --b-reviews … --b-runs …
+```
+
+`quality-score.mjs` exits 1 when the seeded-defect catch rate or the delivery correctness dropped, or when
+a baseline case was not measured again with at least as many scored trials (an unscored or invalid
+row is listed and counts as a trial without a measurement).
+
+| File | Role | Pure |
+|---|---|---|
+| `lib/seeded-defects.mjs`, `lib/real-suite.mjs`, `lib/fault-fixtures.mjs` | the corpus definitions | data yes |
+| `lib/quality-score.mjs` | finding matching, scorecards, pass^k, comparison | yes |
+| `lib/git-fixture.mjs`, `lib/ports.mjs`, `lib/review-run.mjs` | deterministic repositories, held ports, reviewer command | no |

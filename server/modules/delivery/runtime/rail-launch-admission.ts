@@ -305,6 +305,11 @@ export function resolveRailLaunchEngine(door: RailLaunchDoor, scope: RailLaunchS
   if (rolesMode && launch.runtimeProviderOverride) {
     res.status(400).json({ error: 'runtime_provider_mismatch', detail: 'A roles launch carries no provider override' }); return null
   }
+  // The override carries EXPLICIT launch choices only (engine, model, effort). The global
+  // Settings default effort is resolved by the plan stage (`effortSource: 'settings-default'`)
+  // and completed into the override handed to Core when the run starts
+  // (loops/runtime/launch-effort.ts): it must yield to the project's role settings and to
+  // what the installed provider confirms, and it must not be replayed as a choice on Relaunch.
   if (!ownsLoopEngine && !launch.runtimeProviderOverride && requestedEngine && !rolesMode) {
     try {
       launch.runtimeProviderOverride = validateRuntimeProviderOverride({ provider: engineCheck.provider, ...(model ? { model } : {}), ...(reasoning_effort && !localEngine ? { effort: reasoning_effort } : {}) })

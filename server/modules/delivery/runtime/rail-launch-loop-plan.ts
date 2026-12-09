@@ -16,6 +16,8 @@ import { isValidModelForProvider, getModelsForProvider, type SpecProvider } from
 import { isFactoryLoopId, FLOW_SPEC_LOOP_ID } from '../../loops/runtime/loop-factory'
 import { dominantTicketScope, referencesUnsupportedProviderCommand } from '../../loops/runtime/loop-command-catalog'
 import { loopNeedsTicket, validateLoopGraph, type LoopGraph } from '../../loops/runtime/loop-graph'
+import { LAUNCH_EFFORT_RESOLUTION_KEY, launchEffortResolution, type LaunchEffortSource } from '../../loops/runtime/launch-effort'
+import type { LoopDeciderEngine } from '../../loops/runtime/loop-run-manager'
 import { isRailPrDeliveryEnabled } from './rail-isolation'
 import { getActivePrDeliveryByRail, toPrDeliverySnapshot, transitionDecision, type PrDecision, type PrDeliverySnapshot, isPreparationFailureRow } from './rail-pr-store'
 import { emitPrDeliveryUpdate } from './rails-http-shared'
@@ -35,7 +37,10 @@ export interface RailLoopRunPlan {
   loopProvider: string
   loopModel: string
   effort: ReasoningEffort | undefined
-  deciderEngine: ReturnType<typeof resolveLoopRoleEngine> | undefined
+  /** Who chose `effort`: an explicit choice (`launch`, the loop's own agents, a role engine) or the
+   *  global Settings default. Undefined when the launch carries no effort. */
+  effortSource: LaunchEffortSource | undefined
+  deciderEngine: LoopDeciderEngine | undefined
   ticketScope: ReturnType<typeof dominantTicketScope> | 'all' | 'per-ticket'
   /** Admitted launch choices recorded for Relaunch (never run ids or claims). */
   launchConfig: Record<string, unknown>
@@ -92,7 +97,16 @@ export function resolveRailLoopGraph(door: RailLaunchDoor, loopId: string, selec
 
 /** Plan stage: provider capability checks, model/effort resolution (body >
  *  recipe > profile > global Specrails Agents defaults > adapter default),
- *  the Decider engine, the ticket scope and the frozen launch config. */
+ *  the Decider engine, the ticket scope and the frozen launch config.
+ *
+ *  Effort: `effort` is the level the launch asks for and `effortSource` who
+ *  chose it. An explicit choice already rides `runtimeProviderOverride`
+ *  (engine stage). The global default is NOT written into that override here:
+ *  the override is the person's choice and is what Relaunch replays, while a
+ *  default must yield to the project's role settings and to what the installed
+ *  provider confirms. Both are known when the run starts, so the Core executor
+ *  completes the override there (`resolveCoreLaunchEffort`) from the frozen
+ *  `effortResolution` record. */
 export function planRailLoopRun(
   door: RailLaunchDoor, scope: RailLaunchScope, engine: RailLaunchEngine, loopGraph: LoopGraph,
 ): RailLoopRunPlan | null {
@@ -141,6 +155,7 @@ export function planRailLoopRun(
       ? model
       : (verifierEngine?.model ?? profileModel ?? globalAgentDefaults?.pipelineModel ?? loopAdapter.defaultModel()))
   let effort: ReasoningEffort | undefined
+  let effortSource: LaunchEffortSource | undefined
   // Local (OpenAI-compatible) engines have no per-invocation effort knob
   // unless the connection opts in; a requested effort is DROPPED, not a
   // 400 — the engine selectors send the last-used effort blindly.
@@ -157,17 +172,29 @@ export function planRailLoopRun(
       }); return null
     }
     effort = effortRequested as ReasoningEffort
+    effortSource = loopAgents?.agents.developer.effort !== undefined ? 'loop'
+      : !ownsLoopEngine && (runtimeProviderOverride?.effort ?? reasoning_effort) != null ? 'launch' : 'role-engine'
   } else if (
     effortRequested !== null && !ownsLoopEngine && globalAgentDefaults?.pipelineEffort
     && isReasoningEffortValidForModel(loopAdapter, loopModel, globalAgentDefaults.pipelineEffort)
   ) {
     effort = globalAgentDefaults.pipelineEffort as ReasoningEffort
+    effortSource = 'settings-default'
   }
   // Loop Decider engine under roles mode (else the rail's engine, as before).
   // Its provider must enforce a read-only tool policy like the rail's.
-  const deciderEngine = rolesMode && loopGraph.nodes.some((node) => node.type === 'decider')
-    ? resolveLoopRoleEngine(c.project, 'decider', { provider: loopProvider, model: loopModel, ...(effort ? { effort } : {}) }, loopRoleEngines)
+  // A project that stores no Decider engine falls back to the launch engine. That fallback
+  // carries an EXPLICIT launch effort as its own; a Settings default is never written into it
+  // as a bare level (it would be a must-confirm effort on the Decider's binding): the fallback
+  // is marked instead and follows the launch's effort decision when the run starts.
+  const deciderFallback: LoopDeciderEngine = effortSource === 'settings-default'
+    ? { provider: loopProvider, model: loopModel, takesLaunchEffort: true }
+    : { provider: loopProvider, model: loopModel, ...(effort ? { effort } : {}) }
+  // `resolveLoopRoleEngine` returns the fallback itself when the project stores no usable engine.
+  const storedDecider = rolesMode && loopGraph.nodes.some((node) => node.type === 'decider')
+    ? resolveLoopRoleEngine(c.project, 'decider', deciderFallback, loopRoleEngines)
     : undefined
+  const deciderEngine: LoopDeciderEngine | undefined = storedDecider === deciderFallback ? deciderFallback : storedDecider
   if (deciderEngine && !supportsToolPolicy(getAdapter(deciderEngine.provider), 'read-only')) {
     res.status(409).json({ code: 'provider_tool_policy_unsupported', provider: deciderEngine.provider, requiredPolicy: 'read-only', error: `Provider '${deciderEngine.provider}' cannot run Loop Deciders because its headless CLI does not enforce a read-only tool policy.` })
     return null
@@ -183,10 +210,16 @@ export function planRailLoopRun(
   const ticketScope = loopGraph.config.ticketScope ?? (loopGraph.config.journal === 'implementation' ? 'all' : dominantTicketScope(promptsText))
   // Freeze only admitted launch choices. Execution paths, run ids,
   // addendum claims and revision generation ids must never be replayed.
+  // `reasoning_effort` is the person's choice only: a Settings default is not
+  // frozen as one (a Relaunch would replay it as an explicit, must-confirm
+  // choice); it is read again at the next launch. `effortResolution` records
+  // what this launch asked for and who chose it.
+  const effortRecord = launchEffortResolution(effort, effortSource)
   const launchConfig: Record<string, unknown> = {
     mode, loopId, repositoryIds, workspaceSelection,
     aiEngine: rolesMode ? ROLES_ENGINE : loopProvider, model: loopModel,
-    reasoning_effort: effort, profileName: resolvedProfile,
+    reasoning_effort: effortSource === 'settings-default' ? undefined : effort, profileName: resolvedProfile,
+    ...(effortRecord ? { [LAUNCH_EFFORT_RESOLUTION_KEY]: effortRecord } : {}),
     ...(runtimeProviderOverride ? { runtimeProviderOverride } : {}),
     ...(baseBranch ? { baseBranch } : {}),
     ...(baseDeliveryIds ? { baseDeliveryIds } : {}),
@@ -194,7 +227,7 @@ export function planRailLoopRun(
     ...(followUp ? { followUp } : {}),
     ...(verifyInCi ? { verifyInCi: true } : {}),
   }
-  return { loopProvider, loopModel, effort, deciderEngine, ticketScope, launchConfig }
+  return { loopProvider, loopModel, effort, effortSource, deciderEngine, ticketScope, launchConfig }
 }
 
 /**

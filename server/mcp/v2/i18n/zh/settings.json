@@ -26,6 +26,7 @@
   "error.tier_raise": "开启 {{keys}} 需要本人在此客户端自己的确认对话框中同意（仅有确认令牌不够，应用内智能体也无法执行）。如果此客户端不显示对话框，请本人在 Specrails 设置 ▸ MCP 中开启。",
   "risk.commands_run": "每次验证时，这些命令都会在本机上运行。",
   "risk.connector_on": "任务代理将可以再次使用此连接器。",
+  "risk.role_definition_replaced": "完整替换会移除该角色的内置定义：运行只使用你的文本。若要保留内置定义并追加说明，请使用 \"append\" 模式。",
   "risk.user_mcp_on": "探索轮次将带着你自己的 MCP 服务器及其访问权限启动。",
   "risk.jira_post": "澄清内容将发布到项目的 Jira 问题中。",
   "risk.browser_url": "终端的浏览器快捷方式将打开此地址。",

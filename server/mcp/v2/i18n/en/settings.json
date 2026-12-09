@@ -26,6 +26,7 @@
   "error.tier_raise": "Turning on {{keys}} needs the person’s yes in this client’s own confirmation dialog (a confirm token is not enough, and in-app agents cannot do it). If this client shows no dialog, the person turns it on in Specrails Settings ▸ MCP.",
   "risk.commands_run": "These commands run on this machine at every verification.",
   "risk.connector_on": "Mission agents can use this connector again.",
+  "risk.role_definition_replaced": "A full replacement removes the built-in definition of that role: runs use only your text. To add instructions and keep the built-in definition, use mode \"append\".",
   "risk.user_mcp_on": "Explore turns will start with your own MCP servers and their access.",
   "risk.jira_post": "Clarifications will be posted to the project's Jira issues.",
   "risk.browser_url": "The terminal's browser shortcut will open this address.",

@@ -109,7 +109,8 @@ export function createPrCiAdmissionRuntime(c: ProjectContext): PrCiAdmissionRunt
       repositoryId: admission.repository_id,
       cwd: worktreePath, repoDir: worktreePath, isolation: { branch: admission.head_branch, worktreePath },
       railIndex: null, ticketId: null, spec: undefined,
-      constants: loadConstantMap(c.desktopDb), provider, model, ...(effort ? { effort } : {}),
+      // The effort is only the Settings default: a preference, never a reason to refuse the fix (launch-effort.ts).
+      constants: loadConstantMap(c.desktopDb), provider, model, ...(effort ? { effort, effortSource: 'settings-default' as const } : {}),
     })
       .then(result => c.onLoopRunFinished(result.runId, result.outcome, result.stallReason ? { stallReason: result.stallReason } : undefined))
       .catch(error => {

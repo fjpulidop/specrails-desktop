@@ -30,7 +30,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/loop-role-engines.ts](runtime/loop-role-engines.ts)
 - [runtime/loop-run-hold.ts](runtime/loop-run-hold.ts): why a run whose job row stays `running` is not working (restart, interrupted write, usage limit, budget, question). `GET /jobs` and `GET /jobs/:id` return it as `hold`; every client surface reads the job through it (`jobStatusLook(job)`), so a stopped run never shows as running. Runs startup recovery has not reconciled yet (`ProjectContext.restartPendingRunIds`) read as paused by the restart from the first request
 - [runtime/loop-run-manager.ts](runtime/loop-run-manager.ts)
-- [runtime/loop-runs-store.ts](runtime/loop-runs-store.ts)
+- [runtime/loop-runs-store.ts](runtime/loop-runs-store.ts): besides the run row itself, the per-attempt facts the [loop scorecard](../../../docs/internals/loop-scorecard.md) reads: lineage (`lineage_id`, `attempt_number`: a fork continues its source's lineage, a relaunch of the same loop and ticket set joins it until a success), active time (`active_ms` plus one `loop_activity` start/end event pair per Core invocation, written around `runDefinition` by `runDefinitionEngine`; never inherited by a fork, never the time between invocations), terminal facts (`end_node_id`, Core's typed `failure_code`) and the reserved `evidence_flags`. `total_duration_ms` stays Core's cumulative role time and is not a per-attempt figure. A resumed Core replays its events: `createReplayedLineFilter` ([runtime/loop-definition-execution.ts](runtime/loop-definition-execution.ts)) drops the log line of an event already stored, and only of those
 - [runtime/run-attempts.ts](runtime/run-attempts.ts): attempt chains along `fork_of`, the one superseded-attempt rule every list shares, and the `run_continuations` record
 - [runtime/loop-turn-limits.ts](runtime/loop-turn-limits.ts) — effective per-step Maximum turns (`GET /loops/:id` `turnLimits`; `null` = no limit on a Core advertising `unlimitedTurns`, where Implement/PR-CI write roles also drop their 300 ceiling) and the turn-limit failure hint the runtime bridge appends
 - [runtime/loops-router.ts](runtime/loops-router.ts)
@@ -49,6 +49,171 @@ profile, repository/workspace and target choices. The launch transaction writes
 it to `loop_runs.launch_config_json` before any executor starts, for both legacy
 graphs and Core definitions. Fresh mission relaunches read these options through
 delivery admission; recovery still uses the original frozen runtime request.
+
+### Reasoning effort of a launch
+
+`runtime/launch-effort.ts` owns the rule. Precedence, most specific first:
+explicit launch choice, then the project's (or the loop's own) role setting,
+then the global Settings default (Specrails Agents `pipelineEffort`), then
+none (the provider CLI's default).
+
+- The plan stage (`delivery/runtime/rail-launch-loop-plan.ts`) resolves the
+  level and who chose it, and freezes
+  `launchConfig.effortResolution = { requested, source, onUnconfirmed }`
+  (`source`: `launch`, `loop`, `role-engine` or `settings-default`).
+  `loop_runs.reasoning_effort` is the requested level; the applied one is
+  frozen with the run (below).
+  `launchConfig.reasoning_effort` and `runtimeProviderOverride.effort` hold an
+  explicit choice only, so a Relaunch (and the Intent hand-off's relaunch
+  options) never replays a Settings default as a must-confirm choice: the
+  default is read again at the next launch.
+- A launch door that freezes no launch configuration (a standalone loop from
+  the Loops tab or `POST /loop-runs`, Fix PR CI, Test in Mobile Device) says
+  who chose the effort on the request itself: `LoopRunRequest.effortSource`
+  (`settings-default` when the level came from Specrails Agents, `launch`
+  when the caller passed one). The executor builds the same record from it;
+  a frozen `launchConfig.effortResolution` wins. A request with an effort
+  and no source is an explicit level. Every door that fills the effort from
+  the Settings default must declare it, or the default would reach Core as a
+  must-confirm level.
+- An explicit choice reaches Core in `runtimeProviderOverride` as admitted,
+  without an `effortMode`: for Core that is a `required` effort. Core's bridge
+  refuses the launch when the installed provider does not confirm the level
+  (`RoleEffortUnconfirmedError`, before anything is frozen or spawned;
+  `onUnconfirmed: 'refuse'`, unchanged), and Core refuses it again when it
+  admits the run, before any spend.
+- A Settings default is a preference. When the Core definition run starts
+  (`resolveCoreLaunchEffort`, called by `runDefinition`) it is completed into
+  the override as `{ effort, effortMode: 'preference' }`, only where no closer
+  setting owns the effort (a project role that keeps its own effort, per-role
+  providers and a local engine chosen at launch are left alone; a loop with
+  its own agents hands it to its `inherit` roles, on a local connection only
+  when it declares `supportsReasoningEffort`). Core (capability
+  `effortPreference`, contract 5.20) then decides per role invocation: it asks
+  the installed provider once in the process that makes the call and either
+  sends the level or runs that role at the provider default. Nothing about a
+  default can fail a run: not the launch, not Core's admission, not a role
+  turn hours later (`onUnconfirmed: 'provider-default'`).
+- Desktop does not probe the provider for a default. The decision has one
+  owner (Core's executor registry, on capabilities memoised per process), so
+  there is no second answer that can disagree with the first. Launch
+  validation (`validateRequestedRoleEfforts`) asks Core only about explicit
+  efforts; a launch whose only efforts are preferences spawns no probe.
+- The default is sent only to a Core that advertises `effortPreference`
+  (`coreSupportsEffortPreference`). A Core without it (an older bundled
+  release) would treat the level as required and could refuse it after the
+  run had spent, so it is sent nothing: the roles keep their own effort or
+  the provider default, and the run records `default-not-forwarded` with
+  reason `core-unsupported`. The bridge applies the same gate to any
+  configuration (`applyEffortModeGate`): without the capability it removes
+  `effortMode`, and an effort that was only a preference with it, and says so
+  in the run log.
+- This is a behaviour change for a Desktop paired with a Core that predates
+  `effortPreference`. Until now a Settings default travelled as a plain,
+  must-confirm effort on three paths: the prompt steps a loop compiles, the
+  legacy Decider binding, and the `inherit` roles of a loop that defines its
+  own agents. On such a Core those three now run at the provider default
+  (the run log and `launchEffort` say so) until Core is updated. It is the
+  price of the rule that a default never refuses a run: release the Core
+  that advertises `effortPreference` before, or together with, this Desktop.
+- The prompt steps the loop compiles and the legacy Decider binding carry a
+  Settings default only with its `preference` mark
+  (`params.engine.effortMode`), never as a bare level; an explicit choice
+  reaches them unmarked, as before.
+- The Loop Decider of a roles launch (`LoopRunRequest.deciderEngine`): a
+  Decider engine the project stores keeps its own effort, unmarked. When the
+  project stores none the engine is the launch's fallback, marked
+  `takesLaunchEffort`: it carries an explicit launch effort as its own, and
+  for a Settings default it follows the launch's decision (the level with its
+  `preference` mark, or nothing when the default is not forwarded).
+- One `effortMode` qualifies a role's base and escalation effort. An
+  `inherit` role of a loop that sets its own `escalation.effort` therefore
+  owns its effort: the preferred default is not laid under it
+  (`loadLoopRuntimeConfig`), so its escalation level stays a must-confirm
+  choice.
+- What a role really got is Core's record of each provider call: its
+  `runtime-efficiency-event` (`kind: 'role-context'`) carries `role`,
+  `requestedEffort`, `appliedEffort` (`null` is the provider default),
+  `effortMode`, `effortOutcome` (`confirmed`, `unverified`,
+  `provider-default`) and `effortReason`. An outcome other than `confirmed`
+  is also a run-log line from Core, for example
+  `Reasoning effort: requested 'high' (preference), applied provider default (support not confirmed: codex-cli did not report its effort levels).`
+  `unverified` is an explicit level that Core confirmed at launch and could
+  not re-confirm mid-run: it is still sent, because failing the run then
+  would cost the spend already made.
+- The launch says once what it handed over:
+  `[runtime] Reasoning effort: 'high' (Settings default for codex) is requested as a preference; each role applies it when its provider confirms the level and otherwise runs at the provider default, and says so.`
+  or `[runtime] Reasoning effort: the Settings default 'high' for codex is not applied to this run (<why>); those roles keep their own effort or the provider default.`
+- The same decision is frozen with the run, as
+  `loop_runs.runtime_metadata_json.launchEffort = { requested, applied,
+  outcome, source?, reason? }`. `outcome` is `none`, `explicit`,
+  `default-preferred` (sent as a preference; `applied` is null because Core
+  decides per invocation) or `default-not-forwarded` (`applied: null` is the
+  provider default; `reason` is `role-settings`, `mixed-providers`,
+  `local-engine`, `config-unavailable` or `core-unsupported`). No database
+  column was added: the per-call facts live in the run's stored events.
+- MCP v2 `specrails_runs(get)` reads both: `effort` is the level the roles
+  really got; when that is not simply the requested level it adds
+  `effortRequested`, `effortOutcome` (`default-preferred` before any call,
+  `default-not-forwarded`, `provider-default`, `unverified`, `mixed`) and
+  `effortByRole` (`requested`, `applied`, `outcome`, `mode`, `reason` per
+  role). A role makes many calls (base and escalation tiers; every prompt
+  step shares the role `prompt`), so a role reports its worst call
+  (`provider-default`, then `unverified`, then `confirmed`), with `calls` and
+  `callsNotConfirmed` when only some were not confirmed: a degraded call is
+  never hidden by a later confirmed one. A default the launch did not send
+  stays visible (`default-not-forwarded`) when the roles confirmed their own
+  level. After a provider switch the fields describe the calls made since it,
+  and the level the switch asked for is `effortRequested` until a call says
+  what a role really got. The loop scorecard reports `effort` for a preferred
+  default only when every call was given the same level.
+
+### Effort of a provider switch
+
+Continuing a run on another provider (the limit pause card, the failure
+card, `specrails_runs(limit | remedy)`) moves roles for the rest of the run
+(`loop-provider-switch.ts`). The offer names a starting effort per target
+(the project's for those roles on that provider, else the model default).
+
+- An answer that names an effort is the person's choice: it travels
+  unmarked and Core must confirm it, as before.
+- An answer that names none (`effort` absent: the card's selector was not
+  touched, an agent passed no effort) starts the moved roles at the offered
+  level as a preference (`ProviderSwitchChoice.effortMode: 'preference'`,
+  `routes.<role>.effortMode`). Nobody picked it, so it cannot refuse a run
+  that already spent: Core applies it when the new provider confirms the
+  level and runs the role at the provider default otherwise. `effort: null`
+  asks for no effort at all.
+- A run resumes on the Core it started with. The bridge asks that Core
+  (`runtime api`) only when a route carries a mark, and for one without
+  `effortPreference` removes the mark and the preferred effort with it
+  (`gateRouteOverrideEffortMode`), with a run-log line.
+- "Remember for this project" stores the route as it ran: a preferred effort
+  keeps its mark in the project's role settings.
+- The `provider_switched` event carries `effortMode` for a preferred effort.
+
+Not changed: the run log says "Switched to ..." and "remember" is applied
+when the answer is accepted, before Core admits the override. An explicit
+level the new provider cannot confirm is still refused by Core at that
+point, which is the contract of an explicit choice.
+
+Consequence: a provider whose Settings default is a high effort really runs
+Core's roles at it when the provider confirms the level (slower and costlier
+than the CLI default those runs used before), on a Core that advertises
+`effortPreference`. The run's `effortByRole` and the run log are how that is
+seen per run.
+
+### Host facts of a run
+
+`runDefinition` reads what the host provisioned from the env the run's
+processes receive and compiles the recipe's `{{host:*}}` tokens with it
+(`runtime/loop-host-facts.ts`). Today the one fact is the headless browser
+tool: without `SPECRAILS_BROWSE` the architect plans no browser task and
+visual checks go to the person. That is never silent: the run log gets
+`[runtime] browser tool unavailable: …`, the fact is frozen as
+`runtime_metadata_json.hostFacts`, MCP v2 `specrails_runs(get)` adds
+`browserTool: "unavailable"`, and a Continue of the run is not told to use
+the tool (`recovery/continuation.ts`).
 
 Implement is the default for delivery changes and addenda; an explicit loop
 selection takes precedence. Each addendum launch seeds a distinct delta target,
@@ -357,6 +522,51 @@ every saved loop against the installed Core (catalog 5 or later, else 409):
 The assessment is read-only. It never converts, publishes, unpublishes or writes
 backups; conversion keeps its atomic original-graph backup and returns the loop
 to Draft for review.
+
+## Recipe version skew
+
+Core validates a definition against closed schemas: one param, node kind or
+top-level field the installed Core does not know rejects the whole definition
+(`definition_invalid: /nodes/<id>/params: must NOT have additional properties`)
+and every launch of that loop fails before its first step. A recipe therefore
+adds anything newer than its baseline only behind the Core capability that
+proves the installed Core accepts it, and compiles to a smaller but valid
+definition otherwise.
+
+| Recipe | Offered with | Baseline (needs no gate) | Gated additions |
+| --- | --- | --- | --- |
+| Implement (`configurableImplementGraph`) | `workflowAgentSteps` | what Core 6.2.0 accepts | `hostBlockers`, `verificationSummary`, `unlimitedTurns`, `humanTasks`, `roleDecisions`, `machineInstalls`, `questionOptions`, `reviewTriage` |
+| Intent → Spec (`flowSpecGraph`) | `deriveChange` | what Core 6.7.0 accepts: the fixer stance, `setup`, `additionalCommandsFrom`, `allowArchived` | `hostBlockers` (blocked checks, leaving verification to CI); `hostTaskInline` (the tag step's `artifacts: 'test-evidence'`) |
+
+`role-turn`'s `artifacts` param has no capability of its own: Core added it in
+the same change as `hostTaskInline` (first release 6.12.3), so
+`supportsTestEvidenceArtifacts` reads that one. Without it the tag step still
+tags and adds tests, and is not asked to edit `tasks.md` or `design.md`.
+
+[`loop-recipe-core-compat.ts`](runtime/loop-recipe-core-compat.ts) compiles
+every built-in loop as the factory selects it, and the two recipes on their own,
+for three kinds of capability set: everything a Core advertises, only the
+definition engine (`minimal`), and everything but one capability at a time. The
+result is checked two ways:
+
+- **Against recorded Core generations**, in every test run
+  (`loop-recipe-core-compat.test.ts`). Each file in
+  `runtime/__fixtures__/core-generations/` is what one released Core accepts
+  (its capabilities, its definition schema and every piece's params schema),
+  written by `node scripts/snapshot-core-generation.mjs <built Core directory>`
+  from that Core's own CLI and never by hand. Kept: 6.2.0 (first with role
+  steps), 6.7.0 (first with `derive-change`) and 6.12.2 (last without
+  `test-evidence`). This is the only check that sees an older Core, so it is
+  the one that catches a new param added without a gate. It covers the schema
+  half of Core's validation, not routing or expressions.
+- **Against the real Core**, through `runtime workflows validate`
+  (`validateRecipesWithCore`): in `npm run check-core-compat` for whichever
+  Core that script resolves, and in `loop-recipe-core-compat-paired.test.ts`
+  for the pinned release the paired CI job checks out (or an assembled
+  `src-tauri/core`), never a sibling development checkout.
+
+When a recipe starts to depend on something a released Core lacks: gate it,
+record the last release without it, and add the gate to the table above.
 
 ## Engine availability
 

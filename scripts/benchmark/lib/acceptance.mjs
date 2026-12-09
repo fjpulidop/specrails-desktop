@@ -45,6 +45,11 @@ function run(command, args, cwd, timeoutMs = 300_000) {
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}` }
 }
 
+/** How long the full suite of a repository may take in the acceptance check. Pure. */
+export function suiteTimeoutMs(spec) {
+  return Math.max(300_000, Math.round((spec?.suiteSeconds ?? 0) * 3000))
+}
+
 /** Check one repository of a finished scenario (`spec` = normalized repo spec with `hidden`). */
 export function checkRepository(repoPath, spec) {
   const base = spec.branch ?? 'main'
@@ -57,7 +62,8 @@ export function checkRepository(repoPath, spec) {
   try {
     const tar = execFileSync('git', ['archive', '--format=tar', out.branch], { cwd: repoPath, maxBuffer: 256 * 1024 * 1024 })
     execFileSync('tar', ['-x', '-C', dir], { input: tar })
-    const suite = run('npm', ['test', '--silent'], dir)
+    // A repository that declares a slow suite gets three times its duration (at least the default five minutes).
+    const suite = run('npm', ['test', '--silent'], dir, suiteTimeoutMs(spec))
     out.suite = suite.ok ? 'pass' : 'fail'
     if (!suite.ok) out.failures.push(`npm test: ${suite.out.slice(-400)}`)
     const pkg = fs.existsSync(path.join(dir, 'package.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) : {}

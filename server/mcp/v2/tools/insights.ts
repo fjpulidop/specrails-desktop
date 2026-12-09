@@ -8,7 +8,7 @@ import { V2ToolError, relay, result } from '../core/envelope'
 import { hasMessage, type Lang } from '../core/lang'
 import { formatRef, parseRef, type Ref } from '../core/refs'
 import { defineTool, type V2CallContext } from '../core/registry'
-import { neutralize, untrusted } from '../core/untrusted'
+import { clipUntrusted, neutralize, untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
 /**
@@ -339,6 +339,7 @@ async function analytics(ctx: V2CallContext, args: Record<string, unknown>) {
     case 'ticket_summary': return ticketSummary(ctx, args, project)
     case 'decision_times': return decisionTimes(ctx, args, project)
     case 'loop_economics': return loopEconomics(ctx, args, project)
+    case 'scorecard': return scorecard(ctx, args, project)
     case 'profiles': return profiles(ctx, args, project)
     default: throw new V2ToolError('invalid_input', `Unknown report "${report}".`)
   }
@@ -536,6 +537,102 @@ async function loopEconomics(ctx: V2CallContext, args: Record<string, unknown>, 
   return result(out, {
     summary: ctx.v2.t((group.delivered ?? 0) > 0 ? 'insights.summary.loop_economics' : 'insights.summary.loop_economics_empty', params),
     refs: { project: projectRef(project) },
+  })
+}
+
+// ── scorecard (docs/internals/loop-scorecard.md) ───────────────────────────
+// Each loop run is one attempt; every figure comes from the attempt's own record, so a
+// continued run never counts what its source already did.
+
+const SCORECARD_GROUPS = ['loop', 'provider', 'day', 'week'] as const
+const stats = (value: unknown) => { const item = rec(value); return { count: num(item.count) ?? 0, sum: num(item.sum) ?? 0, mean: num(item.mean), median: num(item.median), p90: num(item.p90), max: num(item.max) } }
+const pctMap = (value: unknown): Record<string, number | null> => Object.fromEntries(Object.entries(rec(value)).map(([key, ratio]) => [key, pct100(num(ratio))]))
+
+function scorecardGroup(group: Row, detail: boolean) {
+  const key = rec(group.key), attempts = rec(group.attempts), lineages = rec(group.lineages), evidence = rec(group.evidence)
+  const ends = rows(group.ends).slice(0, detail ? 20 : 5).map((end) => ({ endNodeId: clipUntrusted(end.endNodeId, 120), failureCode: clipUntrusted(end.failureCode, 120), result: String(end.result ?? ''), count: num(end.count) ?? 0 }))
+  return {
+    ...(str(key.loopId) ? { loop: formatRef('loop', String(key.loopId)), loopName: clipUntrusted(key.loopName, 120) } : {}),
+    ...('provider' in key ? { provider: str(key.provider) } : {}), ...(str(key.day) ? { day: key.day } : {}), ...(str(key.week) ? { week: key.week } : {}),
+    attempts: { total: num(attempts.total) ?? 0, concluded: num(attempts.concluded) ?? 0, inProgress: num(attempts.inProgress) ?? 0, succeeded: num(rec(attempts.byResult).success) ?? 0, successRatePct: pct100(num(attempts.successRate)), measured: num(attempts.measured) ?? 0, ...(detail ? { byResult: attempts.byResult ?? null } : {}) },
+    activeMs: stats(group.activeMs), failedAttemptActiveMs: num(group.failedAttemptActiveMs) ?? 0, failedAttemptSharePct: pct100(num(group.failedAttemptShare)),
+    bucketsMs: rec(group.bucketsMs), bucketSharePct: pctMap(group.bucketShare), overheadMs: num(group.overheadMs) ?? 0,
+    suiteRuns: num(group.suiteRuns) ?? 0, verifyRepeatRuns: num(group.verifyRepeatRuns) ?? 0, reviewRounds: num(group.reviewRounds) ?? 0, correctionRounds: num(group.correctionRounds) ?? 0, correctionRoundsPerAttempt: num(group.correctionRoundsPerAttempt),
+    lineages: {
+      total: num(lineages.total) ?? 0, delivered: num(lineages.delivered) ?? 0, inProgress: num(lineages.inProgress) ?? 0, deliveryRatePct: pct100(num(lineages.deliveryRate)), firstAttemptSuccessRatePct: pct100(num(lineages.firstAttemptSuccessRate)),
+      attemptsToSuccess: stats(lineages.attemptsToSuccess), failedAttemptTaxMs: stats(lineages.failedAttemptTaxMs), failedAttemptTaxBeforeSuccessMs: num(lineages.failedAttemptTaxBeforeSuccessMs) ?? 0, activeToSuccessMs: stats(lineages.activeToSuccessMs),
+    },
+    costUsd: money4(num(group.costUsd)), costEstimated: group.costEstimated === true, costUnrecorded: num(group.costUnrecorded) ?? 0,
+    evidence: { clean: num(evidence.clean) ?? 0, flagged: num(evidence.flagged) ?? 0, byFlag: rec(evidence.byFlag) },
+    ends, ...(detail ? { tokens: rec(group.tokens) } : {}),
+  }
+}
+
+function scorecardAttempt(attempt: Row, project: ProjectRow, detail: boolean) {
+  const evidence = rec(attempt.evidence)
+  return {
+    ref: formatRef('run', String(attempt.runId), project.slug), loop: formatRef('loop', String(attempt.loopId)), provider: str(attempt.provider), model: str(attempt.model), effort: str(attempt.effort),
+    lineage: str(attempt.lineageId), attempt: num(attempt.attemptNumber), ...(str(attempt.forkOf) ? { continues: formatRef('run', String(attempt.forkOf), project.slug) } : {}),
+    result: String(attempt.result ?? ''), startedAt: attempt.startedAt ?? null, finishedAt: attempt.finishedAt ?? null,
+    activeMs: num(attempt.activeMs) ?? 0, activeSource: attempt.activeSource ?? null, heldMs: num(attempt.heldMs) ?? 0, bucketsMs: rec(attempt.bucketsMs), bucketSource: attempt.bucketSource ?? null, overheadMs: num(attempt.overheadMs),
+    suiteRuns: num(attempt.suiteRuns) ?? 0, verifyRepeatRuns: num(attempt.verifyRepeatRuns) ?? 0, reviewRounds: num(attempt.reviewRounds) ?? 0, correctionRounds: num(attempt.correctionRounds) ?? 0,
+    costUsd: money4(num(attempt.costUsd)), costEstimated: attempt.costEstimated === true, costUnrecorded: num(attempt.costUnrecorded) ?? 0,
+    endNodeId: clipUntrusted(attempt.endNodeId, 120), failureCode: clipUntrusted(attempt.failureCode, 120), failureClass: clipUntrusted(attempt.failureClass, 120), failureActor: clipUntrusted(attempt.failureActor, 120),
+    evidence: { flags: Array.isArray(evidence.flags) ? evidence.flags.filter((flag): flag is string => typeof flag === 'string') : [], clean: evidence.clean === true },
+    ...(detail ? { tokens: rec(attempt.tokens) } : {}),
+  }
+}
+
+async function scorecard(ctx: V2CallContext, args: Record<string, unknown>, project: ProjectRow) {
+  const options = optionsOf(args)
+  const detail = ctx.v2.view === 'detail'
+  const projectRefs = { project: projectRef(project) }
+  // options.run: one attempt and the lineage it belongs to.
+  if (present(options.run)) {
+    const parsed = parseRef(String(options.run))
+    const runId = parsed?.kind === 'run' ? parsed.id : String(options.run)
+    const data = rec(await apiCall(ctx, 'GET', `${projectPath(project)}/analytics/scorecard/runs/${encodeURIComponent(runId)}`))
+    const attempt = scorecardAttempt(rec(data.attempt), project, true), lineage = rec(data.lineage)
+    const out = {
+      report: 'scorecard', project: projectRef(project), attempt,
+      lineage: {
+        id: str(lineage.lineageId), attempts: num(lineage.attempts) ?? 0, delivered: lineage.delivered === true, inProgress: lineage.inProgress === true, attemptsToSuccess: num(lineage.attemptsToSuccess),
+        firstAttemptSucceeded: typeof lineage.firstAttemptSucceeded === 'boolean' ? lineage.firstAttemptSucceeded : null, failedAttemptTaxMs: num(lineage.failedAttemptTaxMs) ?? 0, activeToSuccessMs: num(lineage.activeToSuccessMs),
+        runs: rows(lineage.runs).map((run) => ({ ref: formatRef('run', String(run.runId), project.slug), attempt: num(run.attemptNumber), result: String(run.result ?? ''), activeMs: num(run.activeMs) ?? 0, startedAt: run.startedAt ?? null })),
+      },
+    }
+    const params = { attempt: attempt.attempt ?? '?', active: durationText(attempt.activeMs), tax: durationText(out.lineage.failedAttemptTaxMs), end: attempt.endNodeId ?? '?' }
+    return result(out, {
+      summary: ctx.v2.t(attempt.result === 'success' ? 'insights.summary.scorecard_run_success' : attempt.result === 'in_progress' ? 'insights.summary.scorecard_run_progress' : 'insights.summary.scorecard_run_other', params),
+      refs: { ...projectRefs, run: attempt.ref }, untrusted: untrusted('/data/attempt/endNodeId', '/data/attempt/failureCode', '/data/attempt/failureClass', '/data/attempt/failureActor'),
+    })
+  }
+  const window = windowOf(ctx, args, '30d')
+  const requested = (Array.isArray(options.groupBy) ? options.groupBy.map(String) : typeof options.groupBy === 'string' ? options.groupBy.split(',') : ['loop', 'provider']).map((item) => item.trim()).filter(Boolean)
+  const unknown = requested.filter((item) => item !== 'none' && !(SCORECARD_GROUPS as readonly string[]).includes(item))
+  if (unknown.length) throw new V2ToolError('invalid_input', `options.groupBy: ${SCORECARD_GROUPS.join(' | ')} | none.`)
+  const loopArg = str(options.loop)
+  const loopId = loopArg ? (parseRef(loopArg)?.kind === 'loop' ? parseRef(loopArg)!.id : loopArg) : null
+  const limit = Math.min(100, Math.max(1, num(args.limit) ?? 20))
+  const data = rec(await apiCall(ctx, 'GET', `${projectPath(project)}/analytics/scorecard${query({ ...window.params, groupBy: requested.length ? requested.join(',') : 'none', loopId, provider: str(options.provider), runs: detail ? '1' : null })}`))
+  const total = scorecardGroup(rec(data.total), detail)
+  const groups = rows(data.groups).slice(0, detail ? 50 : 10).map((group) => scorecardGroup(group, detail))
+  const runs = detail ? rows(data.runs).slice(0, limit).map((attempt) => scorecardAttempt(attempt, project, false)) : undefined
+  const out = {
+    report: 'scorecard', project: projectRef(project), period: { name: window.name, from: window.from, to: window.to }, version: num(data.version), groupBy: Array.isArray(data.groupBy) ? data.groupBy : requested,
+    total, groups, ...(runs ? { runs } : {}), sources: data.sources ?? null,
+  }
+  const refs: Record<string, Ref> = { ...projectRefs }
+  for (const run of runs ?? []) refs[run.ref] = run.ref
+  const share = total.bucketSharePct
+  const verifyShare = share.verifyFirst === null || share.verifyFirst === undefined ? null : (share.verifyFirst ?? 0) + (share.verifyRepeat ?? 0)
+  const params = {
+    attempts: total.attempts.total, success: pctText(total.attempts.successRatePct), first: pctText(total.lineages.firstAttemptSuccessRatePct), active: durationText(total.activeMs.sum), tax: pctText(total.failedAttemptSharePct),
+    verify: pctText(verifyShare), repeat: pctText(share.verifyRepeat ?? null), where: whereText(ctx, project), period: periodWord(ctx, window),
+  }
+  return result(out, {
+    summary: ctx.v2.t(total.attempts.total > 0 ? 'insights.summary.scorecard' : 'insights.summary.scorecard_empty', params),
+    refs, untrusted: untrusted('/data/total/ends', '/data/groups/*/ends', '/data/groups/*/loopName', '/data/runs/*/endNodeId', '/data/runs/*/failureCode', '/data/runs/*/failureClass', '/data/runs/*/failureActor'),
   })
 }
 
@@ -1096,7 +1193,7 @@ export const insightsTool = defineTool({
   fields: {
     project: F.project,
     scope: z.enum(['app', 'project']),
-    report: z.enum(['dashboard', 'invocations', 'ticket_summary', 'decision_times', 'loop_economics', 'profiles']).describe('analytics'),
+    report: z.enum(['dashboard', 'invocations', 'ticket_summary', 'decision_times', 'loop_economics', 'scorecard', 'profiles']).describe('analytics'),
     since: z.string().describe('today|week|month|7d|30d|90d|all or ISO'),
     until: z.string(),
     view: F.view,
@@ -1109,7 +1206,7 @@ export const insightsTool = defineTool({
   },
   actions: {
     spend: { tier: 'read', doc: 'Spend by period (default today), app-wide or per project: billed vs estimated, by category/provider, costliest projects/specs/missions, caps, projection. Per project: options.provider narrows to one provider; view detail adds byModel, bySurface, previous, timeline, tokens, failureRate, avgCostPerRunUsd.', handler: spend },
-    analytics: { tier: 'read', doc: 'report: dashboard (default), invocations (paged; options provider/model/surface/status/minCostUsd/sortBy/spec), ticket_summary (options.spec), decision_times, loop_economics, profiles.', handler: analytics },
+    analytics: { tier: 'read', doc: 'report: dashboard (default), invocations (paged; options provider/model/surface/status/minCostUsd/sortBy/spec), ticket_summary (options.spec), decision_times, loop_economics, scorecard (per-attempt time by bucket, failed-attempt tax, attempts to success; options groupBy loop|provider|day|week, loop, provider, run), profiles.', handler: analytics },
     export: { tier: 'read', maxTokens: 10_000, doc: 'Analytics export inline; options.format csv|json, options.mode summary|raw.', handler: exportReport },
     usage: { tier: (args) => (args.options as Record<string, unknown> | undefined)?.refresh === true ? 'write' : 'read', doc: 'Subscription meters per provider (5-hour/weekly windows, resets); options.refresh asks the providers again; options.provider filters.', handler: usage },
     quota: { tier: 'read', doc: 'Provider usage-limit state and the runs waiting for a limit reset.', handler: quota },

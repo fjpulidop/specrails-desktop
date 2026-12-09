@@ -46,6 +46,7 @@ import { loadConstantMap } from './modules/loops/runtime/loop-constants'
 import { getAdapter, hasAdapter, reasoningEffortsForModel, supportsToolPolicy } from './providers'
 import { isReasoningEffortValidForModel } from './providers/runtime'
 import { resolveAgentDefaults } from './modules/agents/runtime/agent-defaults'
+import type { LaunchEffortSource } from './modules/loops/runtime/launch-effort'
 import { validateRequestedProvider } from './provider-selection'
 import { isValidModelForProvider, getModelsForProvider, type SpecProvider } from './modules/specs/runtime/spec-models'
 import { resolveProjectExecution } from './workspace-resolution'
@@ -150,7 +151,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
       const { choice } = checked
       if (live) {
         if (!c.loopRunManager.resolveLimitPause(runId, { action: 'switch', ...choice })) { res.status(409).json({ error: 'switch_unavailable' }); return }
-        res.status(202).json({ loopRunId: runId, provider: choice.provider, model: choice.model, effort: choice.effort ?? null }); return
+        res.status(202).json({ loopRunId: runId, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}) }); return
       }
       // Retained over a restart: resume it through the regular retained-run path with the override.
       const contextPath = readDefinitionRun(c.db, runId)?.metadata.contextPath
@@ -161,7 +162,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         catch (error) { res.status(409).json({ error: 'remember_failed', detail: error instanceof Error ? error.message : String(error) }); return }
       }
       const outcome = await resumeRetainedDefinitionRun(c, runId, { routeOverrides }, limitResumeOptions(run))
-      res.status(outcome.status).json(outcome.status < 300 ? { ...outcome.body, provider: choice.provider, model: choice.model, effort: choice.effort ?? null } : outcome.body); return
+      res.status(outcome.status).json(outcome.status < 300 ? { ...outcome.body, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}) } : outcome.body); return
     }
     if (body.action === 'switch' && typeof body.provider === 'string') {
       const limit = live ?? retained!
@@ -492,6 +493,9 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
       model = globalAgentDefaults?.pipelineModel ?? adapter.defaultModel()
     }
     let effort: ReasoningEffort | undefined
+    // Who chose the effort: the body's is an explicit choice (Core must confirm it); the Settings
+    // default is a preference and can never fail the launch (launch-effort.ts).
+    let effortSource: LaunchEffortSource | undefined
     if (reasoning_effort !== undefined && reasoning_effort !== null) {
       const allowed = reasoningEffortsForModel(adapter, model)
       if (
@@ -504,11 +508,13 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         }); return
       }
       effort = reasoning_effort as ReasoningEffort
+      effortSource = 'launch'
     } else if (
       globalAgentDefaults?.pipelineEffort
       && isReasoningEffortValidForModel(adapter, model, globalAgentDefaults.pipelineEffort)
     ) {
       effort = globalAgentDefaults.pipelineEffort as ReasoningEffort
+      effortSource = 'settings-default'
     }
     let repositoryIds: string[]
     let workspaceSelection: Record<string, string[]> | undefined
@@ -545,7 +551,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         let prDeliveryId: string | undefined
         const ids = await launchMultiRepositoryRail({
           ctx: c, railIndex: rail.railIndex, ticketIds: [], repositoryIds, workspaceSelection, scope: 'all',
-          loopId, loopName: loop.name, loopGraph: loop.graph, provider, model, effort,
+          loopId, loopName: loop.name, loopGraph: loop.graph, provider, model, effort, ...(effortSource ? { effortSource } : {}),
           onPrDeliveryCreated: (id) => { prDeliveryId = id },
         })
         res.status(202).json({ loopRunId: ids[0], railIndex: rail.railIndex, prDeliveryId, isolated: true })
@@ -583,6 +589,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         provider,
         model,
         effort,
+        ...(effortSource ? { effortSource } : {}),
         ...(runCapUsd !== undefined ? { runCapUsd } : {}),
       })
       .then((r) => c.onLoopRunFinished(r.runId, r.outcome, r.stallReason ? { stallReason: r.stallReason } : undefined))
@@ -778,13 +785,16 @@ export async function continueDefinitionRun(c: ProjectContext, runId: string, re
     const target = plan.mode === 'fork' ? (await forkDefinitionRun(c, runId, plan.request)).loopRunId : runId
     if (options.providerSwitch?.choice.remember) {
       const { choice, offer } = options.providerSwitch
-      try { createLoopProviderSwitch(c.project).remember(Object.fromEntries(offer.roles.map(role => [role, { provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort } : {}) }]))) }
+      try { createLoopProviderSwitch(c.project).remember(Object.fromEntries(offer.roles.map(role => [role, { provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}) } : {}) }]))) }
       catch (error) { console.warn(`[continue] could not remember the routes of ${runId}: ${error instanceof Error ? error.message : String(error)}`) }
     }
     // Checks handed to a person need no guidance; Continue carries the cause's (and the flaky tests' rule).
     let flakyTests: string[] = []
     try { flakyTests = remedy === 'continue' ? readVerificationTests(c.db, runId).flakyTests : [] } catch { flakyTests = [] }
-    const cause = remedy === 'continue' ? continuationGuidance(diagnosis, { completionReasons: completionReasonsOf(probe.completion), envFilesCopied: options.envFilesCopied ?? null, flakyTests }) : null
+    // The host fact the run froze at launch: a run without the browser tool is never told to use it.
+    let browserToolAvailable: boolean | null = null
+    try { browserToolAvailable = readDefinitionRun(c.db, runId)?.metadata.hostFacts?.browserToolAvailable ?? null } catch { browserToolAvailable = null }
+    const cause = remedy === 'continue' ? continuationGuidance(diagnosis, { completionReasons: completionReasonsOf(probe.completion), envFilesCopied: options.envFilesCopied ?? null, flakyTests, browserToolAvailable }) : null
     // A picked resolution is what the person chose Continue to do; otherwise the person read the AI
     // analysis' steps as what Continue does (older analyses, with no options): hand them to the agent too.
     const chosen = resolutionGuidance(options.resolution)

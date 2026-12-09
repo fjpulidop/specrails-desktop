@@ -17,6 +17,7 @@ import express from 'express'
 import request from 'supertest'
 import { registerAgentInstructionsHttp } from '../../../modules/agent-instructions/adapters/http'
 import { TERMINAL_DEFAULTS } from '../../../modules/terminals/runtime/terminal-settings'
+import { describeRoleDefinitions, effectiveRuntimeRolePrompts, roleDefinitionHash, validateRuntimeRoleOverrides } from '../../../modules/agent-runtime/runtime/agent-runtime-settings'
 
 // specrails_settings through the real v2 registry against a fake of the
 // Settings routes (loopback `fetch` stubbed): sections, sources, GUI-like
@@ -34,6 +35,14 @@ let tierDb: Harness['db']
 const instructionsView = () => ({
   instructions: state.instructions, updatedAt: state.instructions ? '2026-12-04T00:00:00.000Z' : null, file: '/home/me/.specrails/projects/p1/agent-instructions.md', max: 8000,
   global: state.app.missionAgentInstructions ?? '', effective: state.instructions ? 'project' : state.app.missionAgentInstructions ? 'app' : 'none',
+})
+
+const ROLE_DEFAULTS = { architect: 'Built-in architect definition', developer: 'Built-in developer definition', reviewer: 'Built-in reviewer definition' }
+const ROLE_REPLACEMENT = `## Your task: review\n\n${'Judge the change against every acceptance criterion. '.repeat(6)}`
+const rolePromptsView = () => ({
+  defaults: ROLE_DEFAULTS, overrides: state.roleOverrides,
+  effective: describeRoleDefinitions({ definitions: effectiveRuntimeRolePrompts(ROLE_DEFAULTS, state.roleOverrides), defaults: ROLE_DEFAULTS, overrides: state.roleOverrides, ownSource: () => 'project' }),
+  limits: { maxChars: 20000, replacementMinChars: 200 },
 })
 
 type Handler = (body: any, path: string, method: string) => { status?: number; body: unknown }
@@ -92,6 +101,12 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/projects\/p1\/agent-runtime\/loop-roles$/, () => ({ body: { roles: state.loopRoles } })],
   ['GET', /^\/projects\/p1\/agent-runtime\/retention$/, () => ({ body: { policy: state.retention } })],
   ['GET', /^\/projects\/p1\/agent-runtime\/verification-suggestions$/, () => ({ body: { suggestions: [{ name: 'test', command: 'npm test', reason: 'package.json' }] } })],
+  // The real validation and facts of GET/PUT /runtime-role-prompts over an in-memory store.
+  ['GET', /^\/runtime-role-prompts$/, () => ({ body: rolePromptsView() })],
+  ['PUT', /^\/runtime-role-prompts$/, (b) => {
+    try { state.roleOverrides = validateRuntimeRoleOverrides(b.overrides, ROLE_DEFAULTS) } catch (error) { return { status: 400, body: { message: (error as Error).message } } }
+    return { body: rolePromptsView() }
+  }],
   ['GET', /^\/mobile\/status$/, () => ({ body: { enabled: true, running: true } })],
   ['GET', /^\/mobile\/devices$/, () => ({ body: { devices: state.devices } })],
   ['POST', /^\/mobile\/cert\/rotate$/, () => { state.devices = []; return { body: { enabled: true } } }],
@@ -124,6 +139,7 @@ beforeEach(() => {
     terminal: { ...TERMINAL_DEFAULTS },
     connectors: [{ name: 'linear', kind: 'mcp-server', enabled: true }, { name: 'slack', kind: 'account-connector', enabled: false }],
     instructions: '',
+    roleOverrides: {},
     scope: { specrails: true, openspec: false, full: false, mcp: false, contractRefine: true, userMcp: false },
     loopRoles: { triage: { provider: 'codex', model: 'gpt-5.5' } },
     retention: { days: 14 },
@@ -567,6 +583,48 @@ describe('specrails_settings coverage of the Settings window', () => {
     expect(url.envelope.error.code).toBe('confirmation_required')
     expect(url.envelope.error.preview).toMatchObject({ class: 'external', external: true })
     expect(url.envelope.error.preview.effect).toContain('browser shortcut')
+  })
+
+  it('role_prompts: an override is an addition unless marked; a full replacement is confirmed and must be plausible', async () => {
+    const empty = await call(client, T, { action: 'get', section: 'role_prompts' })
+    expect(empty.envelope.data).toMatchObject({ values: {}, source: { architect: 'default', developer: 'default', reviewer: 'default' }, effective: { architect: { source: 'built-in' } }, limits: { replacementMinChars: 200 } })
+    // A bare string keeps working and is added to the built-in definition: no confirmation.
+    const added = await call(client, T, { action: 'set', section: 'role_prompts', values: { architect: 'pollution-test string, 29ch' } })
+    expect(added.envelope.ok).toBe(true)
+    expect(state.roleOverrides).toEqual({ architect: { mode: 'append', text: 'pollution-test string, 29ch' } })
+    const joined = 'Built-in architect definition\n\n## Additional instructions\n\npollution-test string, 29ch'
+    const got = await call(client, T, { action: 'get', section: 'role_prompts' })
+    expect(got.envelope.data.values).toEqual({ architect: { mode: 'append', text: 'pollution-test string, 29ch' } })
+    expect(got.envelope.data.source).toMatchObject({ architect: 'app', developer: 'default' })
+    // "architect: overridden (global)" before any launch: the source and hash a run would record.
+    expect(got.envelope.data.effective).toEqual({
+      architect: { source: 'global', mode: 'append', hash: roleDefinitionHash(joined), chars: joined.length },
+      developer: { source: 'built-in', hash: roleDefinitionHash(ROLE_DEFAULTS.developer), chars: ROLE_DEFAULTS.developer.length },
+      reviewer: { source: 'built-in', hash: roleDefinitionHash(ROLE_DEFAULTS.reviewer), chars: ROLE_DEFAULTS.reviewer.length },
+    })
+    expect(got.envelope.untrusted.some((pattern: string) => matchesPointer(pattern, '/data/values/architect/text'))).toBe(true)
+    // A full replacement lowers a safeguard: always confirmed, and only then written.
+    const replace = { action: 'set', section: 'role_prompts', values: { reviewer: { mode: 'replace', text: ROLE_REPLACEMENT } } }
+    const asked = await call(client, T, replace)
+    expect(asked.envelope.error.code).toBe('confirmation_required')
+    expect(asked.envelope.error.preview.class).toBe('risky')
+    expect(asked.envelope.error.preview.effect).toContain('removes the built-in definition')
+    expect(state.roleOverrides.reviewer).toBeUndefined()
+    const done = await call(client, T, { ...replace, confirm: asked.envelope.error.confirmToken })
+    expect(done.envelope.ok).toBe(true)
+    expect(done.envelope.data.values.reviewer).toEqual({ mode: 'replace', text: ROLE_REPLACEMENT })
+    expect(state.roleOverrides).toEqual({ architect: { mode: 'append', text: 'pollution-test string, 29ch' }, reviewer: { mode: 'replace', text: ROLE_REPLACEMENT } })
+    // A replacement that cannot be a definition is refused by the route even when confirmed.
+    const tiny = { action: 'set', section: 'role_prompts', values: { developer: { mode: 'replace', text: 'pollution-test string, 29ch' } } }
+    const tinyAsked = await call(client, T, tiny)
+    const refused = await call(client, T, { ...tiny, confirm: tinyAsked.envelope.error.confirmToken })
+    expect(refused.envelope.ok).toBe(false)
+    expect(JSON.stringify(refused.envelope.error)).toContain('needs at least 200 characters')
+    expect(state.roleOverrides.developer).toBeUndefined()
+    // null resets one role to its built-in definition.
+    const reset = await call(client, T, { action: 'set', section: 'role_prompts', values: { architect: null } })
+    expect(reset.envelope.ok).toBe(true)
+    expect(state.roleOverrides).toEqual({ reviewer: { mode: 'replace', text: ROLE_REPLACEMENT } })
   })
 
   it('connectors: off by the person reads as app; turning one back on is risky', async () => {

@@ -1019,6 +1019,69 @@ describe('rails-router loop mode', () => {
     expect(run).toHaveBeenCalledTimes(2)
   })
 
+  it('records a Settings default effort as a preference, never as the launch choice', async () => {
+    const loopId = publishedLoop()
+    const run = vi.fn().mockResolvedValue({ runId: 'r', outcome: 'success', iterations: 1, totalCostUsd: 0 })
+    const app = appWith(db, { desktopDb, providers: ['claude', 'codex'], loopRunManager: { run, cancel: vi.fn() }, getTicketSpec: () => ({ title: 'T', description: 'D' }) })
+    applyAgentDefaultsPatch(desktopDb, { providers: { codex: { custom: true, pipelineModel: 'gpt-6.1-sol', pipelineEffort: 'high' } } })
+    const res = await request(app).post('/rails/0/launch').send({ mode: 'loop', loopId, aiEngine: 'codex', model: 'gpt-6.1-sol' })
+    expect(res.status, JSON.stringify(res.body)).toBe(202)
+    const launched = run.mock.lastCall![0]
+    // The run asks for the default; the override stays the person's own choice (engine and model).
+    expect(launched.effort).toBe('high')
+    expect(launched.runtimeProviderOverride).toEqual({ provider: 'codex', model: 'gpt-6.1-sol' })
+    expect(launched.launchConfig.effortResolution).toEqual({ requested: 'high', source: 'settings-default', onUnconfirmed: 'provider-default' })
+    // A Relaunch replays launchConfig as its request: the default must not come back as an explicit, must-confirm choice.
+    expect(launched.launchConfig).not.toHaveProperty('reasoning_effort', 'high')
+    expect(JSON.parse(JSON.stringify(launched.launchConfig))).not.toHaveProperty('reasoning_effort')
+    expect(launched.launchConfig.runtimeProviderOverride).toEqual({ provider: 'codex', model: 'gpt-6.1-sol' })
+  })
+
+  it('records an explicit launch effort as a choice the provider must confirm', async () => {
+    const loopId = publishedLoop()
+    const run = vi.fn().mockResolvedValue({ runId: 'r', outcome: 'success', iterations: 1, totalCostUsd: 0 })
+    const app = appWith(db, { desktopDb, providers: ['claude', 'codex'], loopRunManager: { run, cancel: vi.fn() }, getTicketSpec: () => ({ title: 'T', description: 'D' }) })
+    applyAgentDefaultsPatch(desktopDb, { providers: { codex: { custom: true, pipelineModel: 'gpt-6.1-sol', pipelineEffort: 'high' } } })
+    const res = await request(app).post('/rails/0/launch').send({ mode: 'loop', loopId, aiEngine: 'codex', model: 'gpt-6.1-sol', reasoning_effort: 'low' })
+    expect(res.status, JSON.stringify(res.body)).toBe(202)
+    const launched = run.mock.lastCall![0]
+    expect(launched.effort).toBe('low')
+    expect(launched.runtimeProviderOverride).toEqual({ provider: 'codex', model: 'gpt-6.1-sol', effort: 'low' })
+    expect(launched.launchConfig).toMatchObject({ reasoning_effort: 'low', effortResolution: { requested: 'low', source: 'launch', onUnconfirmed: 'refuse' } })
+  })
+
+  it('never writes a Settings default into the fallback Decider engine of a roles launch as a bare level', async () => {
+    const graph = publishableGraph()
+    graph.nodes.push({ id: 'd', type: 'decider', position: { x: 0, y: 3 }, data: { goal: 'tests pass' } })
+    graph.edges = [{ id: 'e1', source: 's', target: 'ai' }, { id: 'e2', source: 'ai', target: 'd' }, { id: 'e3', source: 'd', target: 'ai' }, { id: 'e4', source: 'd', target: 'e' }]
+    const loopId = createLoop(desktopDb, { id: 'loop-decider', name: 'Until green', graph }).id
+    publishLoop(desktopDb, loopId)
+    const run = vi.fn().mockResolvedValue({ runId: 'r', outcome: 'success', iterations: 1, totalCostUsd: 0 })
+    const app = appWith(db, { desktopDb, providers: ['claude', 'codex'], loopRunManager: { run, cancel: vi.fn() }, getTicketSpec: () => ({ title: 'T', description: 'D' }) })
+    applyAgentDefaultsPatch(desktopDb, { providers: { claude: { custom: true, pipelineModel: 'sonnet', pipelineEffort: 'high' } } })
+    const res = await request(app).post('/rails/0/launch').send({ mode: 'loop', loopId, aiEngine: 'roles' })
+    expect(res.status, JSON.stringify(res.body)).toBe(202)
+    const launched = run.mock.lastCall![0]
+    expect(launched.launchConfig.effortResolution).toMatchObject({ requested: 'high', source: 'settings-default' })
+    // The project stores no Decider engine: the fallback is the launch engine, marked to follow the launch's
+    // effort decision. An unmarked 'high' here would be a must-confirm effort on the Decider's binding.
+    expect(launched.deciderEngine).toEqual({ provider: launched.provider, model: launched.model, takesLaunchEffort: true })
+    // An explicit launch effort is the fallback engine's own level, as before.
+    const explicit = await request(app).post('/rails/0/launch').send({ mode: 'loop', loopId, aiEngine: 'roles', reasoning_effort: 'low' })
+    expect(explicit.status, JSON.stringify(explicit.body)).toBe(202)
+    expect(run.mock.lastCall![0].deciderEngine).toEqual({ provider: launched.provider, model: launched.model, effort: 'low' })
+  })
+
+  it('records no effort resolution when neither the launch nor Settings names one', async () => {
+    const loopId = publishedLoop()
+    const run = vi.fn().mockResolvedValue({ runId: 'r', outcome: 'success', iterations: 1, totalCostUsd: 0 })
+    const app = appWith(db, { desktopDb, providers: ['claude', 'codex'], loopRunManager: { run, cancel: vi.fn() }, getTicketSpec: () => ({ title: 'T', description: 'D' }) })
+    const res = await request(app).post('/rails/0/launch').send({ mode: 'loop', loopId, aiEngine: 'codex', model: 'gpt-6.1-sol' })
+    expect(res.status, JSON.stringify(res.body)).toBe(202)
+    expect(run.mock.lastCall![0].effort).toBeUndefined()
+    expect(run.mock.lastCall![0].launchConfig).not.toHaveProperty('effortResolution')
+  })
+
   it('falls back to the QueueManager mode when Loops are disabled', async () => {
     process.env.SPECRAILS_LOOPS_SECTION = 'false'
     setRailTickets(db, 0, [1, 2], 'loop')
