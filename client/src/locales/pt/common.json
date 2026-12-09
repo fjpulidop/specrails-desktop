@@ -387,5 +387,14 @@
     "notHere": "Não fazer aqui",
     "notHereMeaning": "Esta spec não pertence a este repositório; a execução termina sem alterações.",
     "sentEnds": "Resposta enviada: a execução termina."
+  },
+  "age": {
+    "now": "agora",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "days": "{{count}} d",
+    "weeks": "{{count}} sem",
+    "months": "{{count}} mês",
+    "years": "{{count}} a"
   }
 }

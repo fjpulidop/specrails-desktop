@@ -3,7 +3,7 @@ import { RunQuestionCard } from '../../../components/run-question/RunQuestionCar
 import { Button } from '../../../components/ui/button'
 import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { runStateLook } from '../../../components/ui/run-state/run-state'
-import { compactRelativeTime, parseTimestampMs } from '../../../lib/relative-time'
+import { compactRelativeTime, localizedRelativeTime, parseTimestampMs } from '../../../lib/relative-time'
 import { formatUsd } from '../../../lib/format-usd'
 import { cn } from '../../../lib/utils'
 import { primaryLabelKey } from '../../inbox/lib/inbox-model'
@@ -31,7 +31,7 @@ function useAgeLabel(): (iso: string | null, now: number) => string | null {
     if (!iso) return null
     const age = compactRelativeTime(iso, now)
     if (!age) return null
-    return age === 'now' ? t('card.now') : age
+    return age === 'now' ? t('card.now') : localizedRelativeTime(iso, now)
   }
 }
 

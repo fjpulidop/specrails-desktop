@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
 import { MessagesSquare, ChevronDown, Check, Search, Plus, Archive, ArchiveRestore, Trash2, X } from 'lucide-react'
-import { compactRelativeTime, absoluteTime } from '../../../lib/relative-time'
+import { localizedRelativeTime, absoluteTime } from '../../../lib/relative-time'
 import { useMissionSessions } from '../context/MissionSessionsContext'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useQueuedCounts, useStreamingConversationIds } from '../hooks/useAgentLive'
@@ -386,7 +386,7 @@ function MissionRow({
         className="shrink-0 tabular-nums text-xs text-muted-foreground"
         title={absoluteTime(conversation.updated_at)}
       >
-        {compactRelativeTime(conversation.updated_at)}
+        {localizedRelativeTime(conversation.updated_at)}
       </span>
       {streaming && (
         <RunStateDot

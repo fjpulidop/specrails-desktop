@@ -387,5 +387,14 @@
     "notHere": "Nicht hier umsetzen",
     "notHereMeaning": "Diese Spec gehört nicht in dieses Repository; der Lauf endet ohne Änderungen.",
     "sentEnds": "Antwort gesendet – der Lauf endet."
+  },
+  "age": {
+    "now": "jetzt",
+    "minutes": "{{count}} Min.",
+    "hours": "{{count}} Std.",
+    "days": "{{count}} T.",
+    "weeks": "{{count}} Wo.",
+    "months": "{{count}} Mon.",
+    "years": "{{count}} J."
   }
 }

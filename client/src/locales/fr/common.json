@@ -387,5 +387,14 @@
     "notHere": "Ne pas le faire ici",
     "notHereMeaning": "Cette spec n’appartient pas à ce dépôt ; l’exécution s’arrête sans modification.",
     "sentEnds": "Réponse envoyée — l’exécution s’arrête."
+  },
+  "age": {
+    "now": "maint.",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "days": "{{count}} j",
+    "weeks": "{{count}} sem.",
+    "months": "{{count}} mois",
+    "years": "{{count}} an"
   }
 }

@@ -19,7 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { MissionFilterMenu, type MissionFilter } from './MissionFilterMenu'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
-import { compactRelativeTime, absoluteTime } from '../lib/relative-time'
+import { localizedRelativeTime, absoluteTime } from '../lib/relative-time'
 import { useAssembleProgress } from '../features/jobs/hooks/useAssembleProgress'
 import { useDesktop } from '../hooks/useDesktop'
 import type { DesktopProject } from '../hooks/useDesktop'
@@ -394,7 +394,7 @@ function ConversationRow({
             )}
             title={absoluteTime(conversation.updated_at)}
           >
-            {compactRelativeTime(conversation.updated_at)}
+            {localizedRelativeTime(conversation.updated_at)}
           </span>
           <button
             type="button"

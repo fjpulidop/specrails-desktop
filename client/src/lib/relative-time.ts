@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { getDateFnsLocale } from './i18n'
+import i18n, { getDateFnsLocale } from './i18n'
 
 /**
  * Parse a timestamp that may be ISO-8601 (with `Z`/offset) OR a SQLite NAIVE
@@ -45,6 +45,21 @@ export function compactRelativeTime(iso: string, now: number = Date.now()): stri
   const months = Math.floor(days / 30)
   if (months < 12) return `${months}mo`
   return `${Math.floor(days / 365)}y`
+}
+
+const COMPACT_UNITS: Record<string, string> = { m: 'minutes', h: 'hours', d: 'days', w: 'weeks', mo: 'months', y: 'years' }
+
+/**
+ * {@link compactRelativeTime} in the interface language (`ahora`, `5 min`,
+ * `2 sem`…): what the mission lists and badges show. The unlocalized form
+ * stays for code that compares or parses it.
+ */
+export function localizedRelativeTime(iso: string, now: number = Date.now()): string {
+  const age = compactRelativeTime(iso, now)
+  if (age === 'now') return i18n.t('common:age.now')
+  const match = /^(\d+)(mo|m|h|d|w|y)$/.exec(age)
+  if (!match) return age
+  return i18n.t(`common:age.${COMPACT_UNITS[match[2]]}`, { count: Number(match[1]) })
 }
 
 /** Absolute, locale-formatted date+time for a hover tooltip (consultable). */
