@@ -825,6 +825,41 @@ describe('automatic return of a failed Intent → Spec run (real SQLite)', () =>
     expect(host.startAutomaticTurn).toHaveBeenCalledTimes(1)
   })
 
+  it('holds the automatic return while the run\'s own automatic continuation may still take the work on (the rails port reads the run behind the delivery)', async () => {
+    const ctx = context()
+    const { createPrDelivery } = await import('../../delivery/runtime/rail-pr-store')
+    const { createLoopRun } = await import('../../loops/runtime/loop-runs-store')
+    const { createJob } = await import('../../../db')
+    const { serializeDiagnosis } = await import('../../recovery')
+    const { AUTO_CONTINUE_RUNS_KEY, setDesktopSetting } = await import('../../../desktop-db')
+    const failedRun = (id: string, diagnosis: Record<string, unknown>) => {
+      createLoopRun(ctx.db, { id, projectId: 'proj-1', loopId: 'factory:flow-spec', loopName: 'Intent → Spec', railIndex: 0, ticketIds: [9], iterationLimit: 1, startedAt: new Date(Date.now() - 60_000).toISOString() })
+      createJob(ctx.db, { id, command: 'loop:factory:flow-spec #9', owner: 'loop', started_at: new Date(Date.now() - 60_000).toISOString() })
+      ctx.db.prepare("UPDATE loop_runs SET engine_version = 2, status = 'completed', final_outcome = 'failed', finished_at = ?, failure_diagnosis = ? WHERE id = ?")
+        .run(new Date(Date.now() - 2_000).toISOString(), serializeDiagnosis({ confidence: 'high', rounds: null, resetAt: null, blocker: null, source: 'core', ...diagnosis } as never), id)
+    }
+    const delivery = (id: string, runId: string, railIndex: number) => {
+      createPrDelivery(ctx.db, { id, railIndex, loopId: 'factory:flow-spec', railKey: `${railIndex}-factory:flow-spec`, ticketIds: [9], baseBranch: 'main', loopName: 'Intent → Spec', originSurface: 'agent-chat', originConversationId: 'c', launchConfig: { mode: 'loop', loopId: 'factory:flow-spec' } } as never)
+      ctx.db.prepare('UPDATE rail_pr_deliveries SET run_ids = ? WHERE id = ?').run(JSON.stringify([runId]), id)
+    }
+    // A silent reviewer turn: Specrails can go on from it by itself. A scope decision: only the person can.
+    failedRun('run-transient', { kind: 'tool_inactivity', phase: 'review', resumablePhase: 'review', detail: 'Agent produced no output for 900000 ms (idle timeout)', code: 'idle_timeout', actor: 'host', retryable: true })
+    failedRun('run-person', { kind: 'blocked', phase: 'scope-decision', resumablePhase: null, detail: 'The run needs your decision', code: 'scope_decision', actor: 'person', retryable: false })
+    delivery('delivery-transient', 'run-transient', 0)
+    delivery('delivery-person', 'run-person', 1)
+    const bound = createFlowPorts({
+      ctx, repository: createSqliteFlowRepository(ctx.db), effects: createSqliteFlowEffectsStore(ctx.db), internalApi: { call: vi.fn() } as never,
+      agentHost: () => null, availability: async () => ({ available: true, reason: 'ok', missing: [] }), clock: { now: () => new Date().toISOString() },
+    })
+    expect(bound.rails.continuationHold).toBeTypeOf('function')
+    expect(bound.rails.continuationHold!('delivery-transient')).toMatchObject({ hold: true, reason: 'pending', recheckMs: expect.any(Number) })
+    expect(bound.rails.continuationHold!('delivery-person')).toEqual({ hold: false, reason: 'person_or_agent' })
+    expect(bound.rails.continuationHold!('no-such-delivery')).toBeNull()
+    // The person turned automatic continuation off: nothing waits for it.
+    setDesktopSetting(ctx.desktopDb, AUTO_CONTINUE_RUNS_KEY, 'false')
+    expect(bound.rails.continuationHold!('delivery-transient')).toEqual({ hold: false, reason: 'disabled' })
+  })
+
   it('the Back to Intent turn keeps what the person asked for and offers the choice for anything nobody asked for', () => {
     expect(FLOW_RETURN_TURN_TEXT).toContain('Keep everything I asked for or we decided in this Intent, even when a finding asks to revert it')
     expect(FLOW_RETURN_TURN_TEXT).toContain('a change you cannot trace to my requests or our decisions, or you are unsure, offer the choice as an `options` block before editing')
@@ -1033,7 +1068,7 @@ describe('Intent opening turn', () => {
   it('[spec:mission-plan/sources] asks the agent to show its plan before the first change', async () => {
     const { FLOW_OPENING_TURN_TEXT } = await import('../adapters/bindings')
     expect(FLOW_OPENING_TURN_TEXT).toMatch(/show your plan before the first change/)
-    expect(FLOW_OPENING_TURN_TEXT).toContain('`specrails_missions` action `plan`')
+    expect(FLOW_OPENING_TURN_TEXT).toContain('`specrails_mission` action `plan`')
   })
 })
 

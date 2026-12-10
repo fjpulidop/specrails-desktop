@@ -45,6 +45,11 @@
   "summary.decision_times_empty": "No delivery{{where}} {{period}} has a measured decision time yet; {{pending}} wait for a decision.",
   "summary.loop_economics": "{{delivered}} deliveries across {{loops}} loops {{period}}; {{avg}} per delivery, {{rounds}} review rounds each.",
   "summary.loop_economics_empty": "No delivery{{where}} {{period}} yet.",
+  "summary.scorecard": "{{attempts}} loop attempts{{where}} {{period}}: {{success}} succeeded and {{first}} of the work succeeded on its first attempt. Active time {{active}}; {{tax}} of it went to attempts that did not succeed. Checks took {{verify}} of step time ({{repeat}} repeating a suite on an unchanged candidate).",
+  "summary.scorecard_empty": "No loop attempt{{where}} {{period}} yet.",
+  "summary.scorecard_run_success": "Attempt {{attempt}} succeeded after {{active}} of active time; the attempts before it cost {{tax}}.",
+  "summary.scorecard_run_other": "Attempt {{attempt}} did not succeed: {{active}} of active time, ended at {{end}}.",
+  "summary.scorecard_run_progress": "Attempt {{attempt}} is in progress: {{active}} of active time so far.",
   "summary.profiles": "{{count}} agent profiles ran {{jobs}} jobs in {{days}} days; most used: {{top}} ({{rate}} succeeded).",
   "summary.profiles_empty": "No agent profile ran in the last {{days}} days.",
   "summary.export": "Export ({{mode}}, {{format}}){{where}} {{period}} returned inline.",
@@ -126,5 +131,15 @@
   "error.spec": "ticket_summary needs options.spec: a spec ref or number.",
   "error.scenario": "options.scenario is {from, to, days?} with provider:model refs (claude:opus), or \"list\".",
   "error.mission_project": "This mission is not pinned to a project; pass project.",
-  "choice.raise_cap": "Changes the spend limit; you choose the amount."
+  "choice.raise_cap": "Changes the spend limit; you choose the amount.",
+  "summary.scorecard_evidence": "{{clean}} of {{delivered}} deliveries were clean; the rest rest on a relaxation ({{flags}}).",
+  "summary.receipt_carry_off": "Receipt carry is off in {{where}}: the suite runs again after every archive and nothing is measured.",
+  "summary.receipt_carry_trusted": "Receipt carry is trusted in {{where}}: {{trusted}} loop(s) skip the second suite run when only OpenSpec artifacts change, and are compared again every {{sample}} deliveries.",
+  "summary.receipt_carry_compare": "Receipt carry is in compare mode in {{where}}: the suite still runs after every archive and the carry decision is only checked.",
+  "summary.receipt_carry_auto": "A loop is trusted after {{after}} deliveries in a row that agree.",
+  "summary.receipt_carry_manual": "Promotion is manual.",
+  "summary.receipt_carry_progress": "{{loop}}: {{agreed}} of {{after}} so far.",
+  "summary.receipt_carry_audit": "An audit is due: the next run of a trusted loop compares again.",
+  "summary.receipt_carry_saved": "Saved.",
+  "preview.receipt_carry_set": "Receipt carry in {{where}} changes to {{changes}} (now: mode {{mode}}, promoteAfter {{after}}, sampleEvery {{sample}}). A trusted loop does not run the suite again after the archive."
 }

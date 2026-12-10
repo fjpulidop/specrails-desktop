@@ -12,6 +12,7 @@
   "error.no_limit": "Esta missão não está parada por um limite de utilização; passe options.at.",
   "error.no_messages": "Esta missão ainda não tem mensagens.",
   "error.no_pin": "{{mission}} não está fixada a um projeto; fixe-a primeiro (update com options.pin).",
+  "error.not_in_project": "{{mission}} não está neste projeto.",
   "error.nothing_to_update": "Nada para atualizar: passe title, provider, model, effort ou uma opção.",
   "error.rail_required": "Passe options.rail (um índice de rail ou uma ref de rail).",
   "error.self": "Uma missão não pode enviar mensagens, parar ou questionar a própria conversa.",
@@ -177,5 +178,9 @@
   "summary.created_opening": "{{mission}} criada com o convite do agente (data.ask): mostre-o à pessoa tal como está e envie a resposta com send.",
   "reply.prepare_workspace": "Antes de explorar, prepara o projeto para este intent: propõe o seu espaço de trabalho (o projeto e os seus repositórios).",
   "next.prepare_workspace": "A missão propõe o seu espaço de trabalho; aprovar esse cartão fixa-a ao projeto.",
-  "preview.verify_in_ci": "Verificação deixada à CI: uma verificação que não pode ser executada aqui já não para a execução; a entrega indica que não foi verificada localmente."
+  "preview.verify_in_ci": "Verificação deixada à CI: uma verificação que não pode ser executada aqui já não para a execução; a entrega indica que não foi verificada localmente.",
+  "preview.card_spec_draft": "Cria a spec «{{title}}» a partir do rascunho do agente em {{mission}} (a Contract Layer refina-a).",
+  "preview.card_launch_edits": "Com alterações: {{edits}}.",
+  "summary.spec_created": "{{spec}} criada a partir do rascunho em {{mission}}. A seguir: atribua-a (abre o cartão de lançamento) ou descarte-a.",
+  "summary.spec_assigned": "Atribuída. Cartão de lançamento {{card}}: decida launch (alterações em options) ou dismiss."
 }

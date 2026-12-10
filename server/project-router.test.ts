@@ -2416,6 +2416,23 @@ describe('project-router', () => {
 
   // ─── Analytics export ────────────────────────────────────────────────────
 
+  describe('GET /:projectId/analytics/scorecard', () => {
+    it('serves the loop scorecard of the project through the project router', async () => {
+      db.prepare(`INSERT INTO loop_runs (id, project_id, loop_id, loop_name, provider, model, status, final_outcome, iteration_limit, started_at, finished_at, lineage_id, attempt_number, active_ms)
+        VALUES ('run-1', 'proj-1', 'implement', 'Implement', 'claude', 'sonnet', 'completed', 'success', 12, ?, ?, 'run-1', 1, 60000)`).run(new Date(Date.now() - 3_600_000).toISOString(), new Date(Date.now() - 3_000_000).toISOString())
+      const { app } = createApp(new Map([['proj-1', makeContext(db)]]))
+      const res = await request(app).get('/api/projects/proj-1/analytics/scorecard?groupBy=loop&runs=1')
+      expect(res.status).toBe(200)
+      expect(res.body.sources).toMatchObject({ attempts: 1, measuredAttempts: 1 })
+      expect(res.body.runs[0]).toMatchObject({ runId: 'run-1', result: 'success', activeMs: 60000 })
+      const one = await request(app).get('/api/projects/proj-1/analytics/scorecard/runs/run-1')
+      expect(one.status).toBe(200)
+      expect(one.body.attempt.runId).toBe('run-1')
+      expect((await request(app).get('/api/projects/proj-1/analytics/scorecard/runs/missing')).status).toBe(404)
+      expect((await request(app).get('/api/projects/proj-1/analytics/scorecard?period=nope')).status).toBe(400)
+    })
+  })
+
   describe('GET /:projectId/analytics/export', () => {
     it('returns 400 for invalid format', async () => {
       const ctx = makeContext(db)

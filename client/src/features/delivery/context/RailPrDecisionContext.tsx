@@ -43,7 +43,7 @@ export interface RailPrActResult {
   /** "Integrate locally" saved the person's uncommitted work as a stash. */
   localChanges?: { state?: string; stashName?: string } | null
   current?: string
-  /** merge_local_blocked precondition (`wrong_branch` | `dirty`). */
+  /** merge_local_blocked precondition (`wrong_branch` | `dirty` | `base_moved`). */
   reason?: string
   base?: string
   /** Authoritative post-action state; applied immediately even if WS is lost. */
@@ -76,6 +76,7 @@ interface RailPrDecisionContextValue {
     expectedDecision: RailPrDecision,
     expectedPrDeliveryId: string,
     repositoryId?: string,
+    options?: { mergeUnverified?: boolean },
   ) => Promise<RailPrActResult>
   /** Checkout the rail's delivered PR branch into the user's main repo. */
   checkout: (railIndex: number, expectedPrDeliveryId: string, repositoryId?: string) => Promise<RailPrCheckoutResult>
@@ -413,6 +414,7 @@ export function RailPrDecisionProvider({ activeProjectId, children }: { activePr
     expectedDecision: RailPrDecision,
     expectedPrDeliveryId: string,
     repositoryId?: string,
+    options?: { mergeUnverified?: boolean },
   ): Promise<RailPrActResult> => {
     const snap = decisionsRef.current.get(railIndex)
     const projectId = projRef.current
@@ -430,7 +432,7 @@ export function RailPrDecisionProvider({ activeProjectId, children }: { activePr
       const res = await fetch(`/api/projects/${projectId}/rails/pr-decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prDeliveryId: snap.prDeliveryId, action, expectedDecision, ...(repositoryId ? { repositoryId } : {}) }),
+        body: JSON.stringify({ prDeliveryId: snap.prDeliveryId, action, expectedDecision, ...(repositoryId ? { repositoryId } : {}), ...(options?.mergeUnverified ? { mergeUnverified: true } : {}) }),
       })
       const body = (await res.json().catch(() => ({}))) as Omit<RailPrActResult, 'status' | 'snapshot'> & { snapshot?: unknown }
       const authoritative = coerceRailPrStateSnapshot(body.snapshot)

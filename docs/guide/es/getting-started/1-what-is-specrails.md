@@ -1,48 +1,27 @@
-# Qué es specrails
+# Qué es Specrails
 
-Te damos la bienvenida a **specrails**, una app de escritorio que convierte a un asistente de programación con IA en un auténtico equipo de desarrollo que trabaja en *tus* proyectos, en *tu* máquina.
+Specrails es una app para convertir una idea de software en una spec precisa, una implementación y una entrega que puedes revisar. Empiezas en Misión, donde trabajas hablando con un agente. El Tablero muestra el mismo proyecto como specs y rails. Consulta [Misión y Tablero](5-the-dashboard-tour.md).
 
-En lugar de copiar y pegar prompts de un lado a otro, describes lo que quieres como una **spec** y specrails la lleva a través de un pipeline de desarrollo completo —diseñando, construyendo, revisando y publicando el cambio— mientras lo ves suceder en directo.
+## Tu primer camino
 
-## Desarrollo con IA guiado por specs
+1. Instala la app e inicia sesión en un proveedor de IA.
+2. Prueba el [proyecto de ejemplo](3-try-the-sample-project.md), [añade tu propio proyecto](4-adding-your-first-project.md) o [crea un producto nuevo](8-create-a-new-product.md) a partir de una idea.
+3. Abre una misión y describe el problema. El agente acuerda contigo un [intent](../missions/6-intent-mode.md) antes de escribir una spec.
+4. Explora el cambio con el agente, o delega la spec a un rail y sigue sus evidencias.
+5. Revisa cada repositorio afectado antes de aceptar su entrega.
 
-El corazón de specrails es una idea sencilla: **la mejor forma de conseguir buen código de una IA es partir de una spec clara.**
+Una misión puede explorar, inspeccionar archivos, manejar el navegador y supervisar procesos, además de implementar. Una spec recoge qué debe cambiar; un loop define cómo avanza el trabajo. Son decisiones distintas.
 
-Una *spec* es una descripción breve y estructurada de un trabajo concreto: una funcionalidad, una corrección, un refactor. Puedes escribir una en segundos, o darle forma a través de un chat guiado que te hace las preguntas adecuadas y la redacta por ti. Cada spec se convierte en un **spec** en el tablero de tu proyecto, igual que una tarea en cualquier gestor de incidencias.
+## Qué se ejecuta dónde
 
-A partir de ahí, le pasas la spec al pipeline y dejas que la IA haga el trabajo pesado.
+Specrails es una sola app. Desktop incluye su motor, **Specrails Core**: cuando añades un proyecto, Desktop usa Core para preparar los archivos de flujo que necesita tu proveedor, y el loop Implement integrado usa Core para planificar, desarrollar, verificar y revisar el cambio antes de devolver el resultado a Desktop. Desktop se encarga de todo lo demás: misiones, el Tablero, worktrees, commits, pull requests e historial.
 
-## El pipeline: Architect → Developer → Reviewer → Ship
+Desktop y Core funcionan con un CLI de programación que instalas y en el que inicias sesión (como Claude Code o Codex CLI), o con un motor local compatible con OpenAI que conectas. Que el historial del proyecto sea local no significa que las llamadas al modelo se queden en tu equipo: las llamadas al proveedor y las integraciones configuradas pueden enviar contexto y generar costes.
 
-Cuando lanzas una spec, specrails la lleva a través de cuatro etapas, cada una interpretada por un agente de IA especializado:
+## Core viene integrado en Desktop
 
-1. **Architect** — lee tu spec y el código que la rodea, y luego planifica el cambio: qué archivos tocar y qué forma debería tener la solución.
-2. **Developer** — escribe el código de verdad, siguiendo el plan.
-3. **Reviewer** — comprueba que el trabajo sea correcto y de calidad, detectando problemas antes que tú.
-4. **Ship** — finaliza el cambio para que quede listo para hacer commit.
+Core no es un producto aparte. No lo instalas, no lo ejecutas desde una terminal ni lo añades a tus repositorios. Desktop incluye una versión probada; **Ajustes ▸ Actualizaciones ▸ Specrails Core** muestra la versión en uso y aplica las actualizaciones de Core a todos tus proyectos. Consulta [actualizaciones](../settings/5-updates.md).
 
-Ves cada etapa a medida que se ejecuta, con logs en directo que llegan directamente de la IA. No se oculta nada: si algo se tuerce, verás exactamente dónde.
+Esta guía describe el flujo actual del producto. Comprueba tu versión instalada y las [notas de la versión](https://github.com/fjpulidop/specrails-desktop/releases) si falta algún control.
 
-## Proyectos
-
-Todo en specrails se organiza en torno a **proyectos**. Un proyecto no es más que una carpeta de tu ordenador que contiene una base de código. Puedes añadir tantos proyectos como quieras y cambiar entre ellos al instante; cada uno conserva sus propias specs, su historial de trabajos, sus analíticas y sus ajustes.
-
-specrails nunca toca código que no le hayas pedido tocar. Trabaja dentro de tu repositorio existente, y tú mantienes el control de lo que acaba en un commit.
-
-## Elige tu provider de IA
-
-specrails funciona con los principales CLI de programación con IA:
-
-- **Claude** (Claude Code)
-- **Codex** (Codex CLI)
-
-Elige el que ya uses, o instala más de uno y escoge según la tarea. Un proyecto puede funcionar con un único provider o con varios a la vez, así que nunca te quedas atado a uno.
-
-## Por qué te va a gustar
-
-- **Velocidad sin caos** — las specs mantienen a la IA centrada, así que obtienes cambios útiles en lugar de divagaciones interminables.
-- **Visibilidad total** — logs en directo, una vista clara del pipeline y analíticas por proyecto te muestran exactamente qué pasó y cuánto costó.
-- **Tu máquina, tu código** — todo se ejecuta en local contra tu repositorio real.
-- **Todo en un solo sitio** — specs, trabajos, chat, una terminal integrada y seguimiento de costes, todo en una única ventana.
-
-¿Listo para empezar? Lo siguiente: [Instalación y primer arranque](installing-and-first-run).
+Continúa con la [instalación](2-installing-and-first-run.md) o con [tu primera misión](../missions/1-first-mission.md).

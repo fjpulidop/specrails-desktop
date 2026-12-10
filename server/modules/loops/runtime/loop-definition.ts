@@ -1,5 +1,6 @@
 import { expandCommands } from './loop-command-catalog'
 import { resolveConstants } from './loop-constants'
+import { HOST_FACT_TOKEN_SOURCE, resolveHostFact, type HostRunFacts } from './loop-host-facts'
 import {
   assertDefinitionGraph,
   interpolateSpec,
@@ -14,7 +15,7 @@ export interface CoreDefinitionNode {
   kind: CoreNodeKind
   params: Record<string, unknown>
   ends: Record<string, string | null>
-  retry?: { maxAttempts?: number; backoffMs?: number; retryOn?: string[] }
+  retry?: { maxAttempts?: number; backoffMs?: number; retryOn?: string[]; writes?: 'continue' }
   label?: string
 }
 export interface CoreComponentDefinition {
@@ -47,6 +48,8 @@ export interface DefinitionLaunch {
   provider: string
   model?: string
   effort?: string
+  /** Set with `effort` when it is only a Settings default (Core `effortPreference`): prompt engines that take the launch effort carry the mark. */
+  effortMode?: 'preference' | 'required'
   roles?: Record<string, { access?: 'read' | 'write' }>
   /** Admission resolves global connection defaults before freezing prompt engines. */
   loopAgents?: LoopGraph['config']['agents']
@@ -54,7 +57,12 @@ export interface DefinitionLaunch {
   changeId?: string
   briefing?: string
   addendaIds?: readonly string[]
+  /** Per-run host facts behind `{{host:*}}` prompt tokens (see `loop-host-facts.ts`). */
+  hostFacts?: HostRunFacts
 }
+
+/** Launch-time tokens: `{{{{` (Core's literal escape), spec fields, constants, host facts, commands. */
+const LAUNCH_TOKEN = new RegExp(String.raw`\{\{\{\{|\{\{\s*(?:spec\.\w+|const:[A-Za-z0-9_.-]+|${HOST_FACT_TOKEN_SOURCE}|cmd:[\w:-]+)\s*\}\}`, 'g')
 
 const AI_KINDS = new Set<CoreNodeKind>(['prompt', 'role-turn', 'decider', 'implementation', 'implementation-step', 'derive-change'])
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -114,13 +122,13 @@ export function compileLoopToDefinition(graph: LoopGraph, launch: DefinitionLaun
       const promptRole = node.id === 'fix' ? 'fixer' : node.id === 'prepare' ? 'architect' : rawParams.access === 'read' ? 'reviewer' : 'developer'
       const agents = graph.config.agents ? launch.loopAgents ?? graph.config.agents : undefined
       const loopEngine = agents ? (promptRole === 'fixer' ? agents.fixer ?? agents.agents.developer : agents.agents[promptRole]) : undefined
-      const engineInput = { ...(loopEngine ? { provider: loopEngine.provider, ...(loopEngine.model ? { model: loopEngine.model } : {}), ...(loopEngine.effort ? { effort: loopEngine.effort } : {}), ...(loopEngine.thinking ? { thinking: loopEngine.thinking } : {}), ...(loopEngine.maxTurns ? { maxTurns: loopEngine.maxTurns } : {}) } : {}), ...(object(rawParams.engine) ? rawParams.engine : {}) }
+      const engineInput = { ...(loopEngine ? { provider: loopEngine.provider, ...(loopEngine.model ? { model: loopEngine.model } : {}), ...(loopEngine.effort ? { effort: loopEngine.effort, ...(loopEngine.effortMode ? { effortMode: loopEngine.effortMode } : {}) } : {}), ...(loopEngine.thinking ? { thinking: loopEngine.thinking } : {}), ...(loopEngine.maxTurns ? { maxTurns: loopEngine.maxTurns } : {}) } : {}), ...(object(rawParams.engine) ? rawParams.engine : {}) }
       const inherited = engineInput.provider === 'inherit'
       const provider = inherited ? launch.provider : typeof engineInput.provider === 'string' ? engineInput.provider : launch.provider
       if (inherited) {
         engineInput.provider = provider
         if (!engineInput.model && launch.model) engineInput.model = launch.model
-        if (!engineInput.effort && launch.effort) engineInput.effort = launch.effort
+        if (!engineInput.effort && launch.effort) { engineInput.effort = launch.effort; if (launch.effortMode) engineInput.effortMode = launch.effortMode }
       }
       const params = resolveValue(rawParams, launch, provider) as Record<string, unknown>
       // Engine v2 honours the loop's AI-step time budget too: without an explicit step or loop
@@ -137,6 +145,9 @@ export function compileLoopToDefinition(graph: LoopGraph, launch: DefinitionLaun
           ...(!loopEngine && provider === launch.provider && launch.effort ? { effort: launch.effort } : {}),
           ...engineInput,
         }
+        // The launch effort keeps its mark (a Settings default is a preference); an engine's own effort carries none.
+        const promptEngine = params.engine as { effort?: string; effortMode?: string }
+        if (launch.effortMode && !loopEngine && provider === launch.provider && promptEngine.effort === launch.effort && engineInput.effort === undefined) promptEngine.effortMode = launch.effortMode
         if (
           typeof rawParams.text === 'string' &&
           /^\s*\{\{\s*cmd:[\w:-]+\s*\}\}/.test(rawParams.text) &&
@@ -287,11 +298,12 @@ function pieceWrites(node: LoopNode, roles: DefinitionLaunch['roles']): boolean 
 function resolveValue(value: unknown, launch: DefinitionLaunch, provider: string): unknown {
   if (typeof value === 'string') {
     return value.replace(
-      /\{\{\{\{|\{\{\s*(?:spec\.\w+|const:[A-Za-z0-9_.-]+|cmd:[\w:-]+)\s*\}\}/g,
+      LAUNCH_TOKEN,
       (token) => {
         if (token === '{{{{') return token // Core resolves the literal escape at execution.
         if (/^\{\{\s*spec\./.test(token)) return interpolateSpec(token, launch.spec).replaceAll('{{', '{{{{')
         if (/^\{\{\s*const:/.test(token)) return resolveConstants(token.replace(/\s+/g, ''), launch.constants).replaceAll('{{', '{{{{')
+        if (/^\{\{\s*host:/.test(token)) return resolveHostFact(token, launch.hostFacts).replaceAll('{{', '{{{{')
         // Registry templates contain launch tokens themselves. Resolve only
         // those trusted tokens, never commands introduced by task data.
         return expandCommands(token, { provider, ticketIds: launch.spec?.ticketIds, specId: launch.spec?.id }).replace(

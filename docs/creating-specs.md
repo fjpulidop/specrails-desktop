@@ -164,7 +164,7 @@ Blocked / Not reported* per addendum. If the run fails or you discard the
 delivery, the addenda return to **Open** automatically.
 
 The board shows an accent chip with the open-addenda count on the spec card, and
-the mission agent can add addenda for you (`specrails_specs_write(add_addendum)`)
+the mission agent can add addenda for you (`specrails_specs(addendum_add)`)
 when you ask it to change something about an existing spec.
 
 ## Status visuals
@@ -223,7 +223,7 @@ The SpecsBoard has **two** view modes, switched from a toolbar toggle and rememb
 
 You don't need this to use the feature, but it's nice to know:
 
-- Specs live in `<project>/.specrails/local-tickets.json` (a JSON store).
+- Specs live in a JSON store in the project's workspace, `~/.specrails/projects/<project>/workspace/.specrails/local-tickets.json` (older projects keep it in `<project>/.specrails/`).
 - A file watcher catches external edits (e.g. when an agent flips a spec to `in_progress`) and broadcasts a WebSocket event, so the board updates instantly.
 - Every AI CLI invocation that actually creates or refines a spec is recorded in your analytics under one of these surfaces:
   - `quick-spec` — Quick mode generation (and the Quick-mode Contract Refine pass).

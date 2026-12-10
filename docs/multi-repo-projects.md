@@ -34,9 +34,11 @@ Revisions preserve the repository scope and build on the previous delivery commi
 
 ## Intent across several repositories
 
-An Intent can work in several repositories of the project. Each repository gets its own worktree on the same branch, and its own OpenSpec change. The agent can add another repository when it needs it and records the order in which the pull requests must go in (A → B, or A & B → C). Hand off launches one delivery with one pull request per repository; merging a repository before the ones it depends on is refused unless you force it after confirming. See [Intent across several repositories](guide/en/integrations/8-intent-mode.md#intent-multi-repo).
+An Intent can work in several repositories of the project. Each repository gets its own worktree on the same branch, and its own OpenSpec change. The agent can add another repository when it needs it and records the order in which the pull requests must go in (A → B, or A & B → C). Hand off launches one delivery with one pull request per repository; merging a repository before the ones it depends on is refused unless you force it after confirming. See [Intent across several repositories](guide/en/missions/6-intent-mode.md#intent-multi-repo).
 
 ## Change or detach a repository
+
+New work in a repository starts from its integration branch as fetched from `origin`, or from the local branch when it holds integrated commits `origin` lacks. **Push after integrating locally** makes **Integrate locally** push that repository's integration branch to `origin` as well (never forced; a rejected push leaves the local integration in place and a warning on the delivery). See [Work on an integration branch](guide/en/pipeline/1-rails-and-jobs.md#integration-branch).
 
 Names and integration branches can be edited without moving a checkout. Changing a secondary folder path or detaching it is blocked while specs or active execution records still refer to that membership. Update those specs and resolve the pending work first. Detaching a member never deletes its local files.
 
@@ -44,12 +46,12 @@ An unavailable folder remains visible with an error. Specrails does not redirect
 
 ## MCP and API
 
-`specrails_projects` and `specrails_context` expose repository inventories. Individual code and Git operations accept `repositoryId`; on a multi-repository project the agent must identify the member. Code find/search can discover across members and reports truncation when its shared budget is exhausted.
+`specrails_projects(repositories)` and `specrails_overview(context)` expose repository inventories. Individual code and Git operations (`specrails_integrations` `code_*`, `git_*`) accept a repository; on a multi-repository project the agent must identify the member. Code find/search can discover across members and reports truncation when its shared budget is exhausted.
 
 Specs and launches accept `repositoryIds`. IDs belong to the selected logical project. Unknown, removed or foreign IDs produce an error before implementation starts.
 
-Use `specrails_rails` to implement a shared spec and `specrails_loops` for coordinated standalone work. Direct `specrails_jobs(spawn)` is a primary-repository operation; in a multi-repository project it requires that primary member's explicit ID and rejects secondary targets before enqueueing.
+Use `specrails_runs(launch)` with `target.specIds` to implement a shared spec, and `target.loopId` (with `options.repositoryIds` or `options.workspaceSelection`) for coordinated standalone loop work. A direct command launch (`target.command`) is a primary-repository operation; in a multi-repository project it requires that primary member's explicit ID and rejects secondary targets before enqueueing.
 
-To start a development server through the mission agent, use `specrails_jobs` with `action: "background_start"`, the intended `repositoryId`, and a command such as `npm run dev`. An optional `cwd` stays inside that repository. This keeps the existing Autonomous permission level and explicit command confirmation; selecting or reading a repository does not start a process.
+To start a development server through the mission agent, use `specrails_system(background, op:"start", options:{command, confirmed:true, repositoryId})` with the intended repository and a command such as `npm run dev`. An optional `options.cwd` stays inside that repository. This keeps the existing Autonomous permission level and explicit command confirmation; selecting or reading a repository does not start a process.
 
 REST membership lives at `/api/projects/:projectId/repositories`. Repository code and Git routes live under `/api/projects/:projectId/repositories/:repositoryId`; existing unscoped routes retain primary-repository behavior. Grouped delivery decisions retain the parent delivery ID and optionally specify `repositoryId`. Review packets accept a `repositoryId` query parameter.

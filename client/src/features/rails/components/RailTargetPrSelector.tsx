@@ -96,7 +96,7 @@ export function RailTargetPrSelector({ railIndex, value, onChange }: Props) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`inline-flex h-6 items-center gap-1 rounded border px-1.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40 ${
+        className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-caption transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40 ${
           value
             ? 'border-accent-info/50 text-accent-info hover:text-accent-info'
             : 'border-border/50 bg-transparent text-muted-foreground hover:text-foreground'
@@ -120,7 +120,7 @@ export function RailTargetPrSelector({ railIndex, value, onChange }: Props) {
         <div
           role="listbox"
           aria-label={t('targetPr.chipTitle')}
-          className="absolute left-0 top-7 z-50 w-72 rounded-lg border border-border bg-popover p-1.5 shadow-xl"
+          className="absolute left-0 top-8 z-50 w-72 rounded-lg border border-border bg-popover p-1.5 shadow-xl"
         >
           <button
             type="button"

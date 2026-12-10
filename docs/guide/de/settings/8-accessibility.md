@@ -14,9 +14,9 @@ Specrails passt sich an deine Arbeitsweise an. Alles steht unter **Einstellungen
 
 Fokussiere eine Spec-Karte im Board (Tab oder Pfeiltasten) und drücke **M**. Eine kleine Auswahl listet die Status und die Rails; wähle mit den Pfeiltasten und **Enter**. Das entspricht dem Ziehen der Karte dorthin, auch bei Jira-gebundenen Specs, die über deinen Jira-Workflow verschoben werden. Gehört die Karte zu einer Mehrfachauswahl (**X** wählt die fokussierte Karte aus), gilt die Verschiebung für alle ausgewählten Specs. Die Befehlspalette bietet dasselbe als **Fokussierte Spec verschieben…**. **M** tut nichts, solange du in ein Feld tippst.
 
-## Run-Meldungen für Screenreader {#live-status}
+## Lauf-Meldungen für Screenreader {#live-status}
 
-Specrails meldet Änderungen an Runs über einen höflichen Live-Bereich für das Projekt, das du gerade ansiehst: ein Run gestartet, pausiert, braucht dich, fehlgeschlagen, abgeschlossen oder mit bereitem Review. Schübe werden zusammengefasst und Wiederholungen verworfen, damit eine geschäftige Rail den Screenreader nie überflutet. Rückgängig-Hinweise melden sich bereits selbst.
+Specrails meldet Änderungen an Läufen über einen höflichen Live-Bereich für das Projekt, das du gerade ansiehst: ein Lauf gestartet, pausiert, braucht dich, fehlgeschlagen, abgeschlossen oder mit bereitem Review. Schübe werden zusammengefasst und Wiederholungen verworfen, damit eine geschäftige Rail den Screenreader nie überflutet. Rückgängig-Hinweise melden sich bereits selbst.
 
 ## Tastaturfokus {#focus}
 

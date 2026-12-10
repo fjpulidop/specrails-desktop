@@ -73,37 +73,38 @@ describe('hasValidProblemFrame — mirrors the client parser', () => {
 })
 
 describe('evaluateFramingState — derived from the message list alone', () => {
-  it('refuses an empty conversation with no_frame', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses an empty conversation with no_frame', () => {
     expect(evaluateFramingState([])).toEqual({ satisfied: false, waived: false, reason: 'no_frame', intent: null })
   })
 
-  it('refuses when the agent talked but never framed', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses when the agent talked but never framed', () => {
     const s = evaluateFramingState([U('add a spec for dark mode'), A('Sure, drafting it now.')])
     expect(s.reason).toBe('no_frame')
   })
 
-  it('refuses a frame the user has not answered yet', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses a frame the user has not answered yet', () => {
     const s = evaluateFramingState([U('settings are confusing'), A(fenced(frame))])
     expect(s).toEqual({ satisfied: false, waived: false, reason: 'frame_unanswered', intent: null })
   })
 
-  it('is satisfied once a user message follows the frame', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] is satisfied once a user message follows the frame', () => {
     const s = evaluateFramingState([U('settings are confusing'), A(fenced(frame)), U('yes, the first one')])
     expect(s.satisfied).toBe(true)
     expect(s.waived).toBe(false)
   })
 
-  it('treats a DISAGREEING answer as an answer (the gate never judges agreement)', () => {
+  // spec: agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] treats a DISAGREEING answer as an answer (the gate never judges agreement)', () => {
     const s = evaluateFramingState([A(fenced(frame)), U('no, neither — I meant the sidebar')])
     expect(s.satisfied).toBe(true)
   })
 
-  it('an invalid frame block does not count as a frame', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] an invalid frame block does not count as a frame', () => {
     const s = evaluateFramingState([A(fenced({ restated: {} })), U('ok')])
     expect(s.reason).toBe('no_frame')
   })
 
-  it('spends the frame on a commit: the next spec needs its own', () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] spends the frame on a commit: the next spec needs its own', () => {
     const base = [A(fenced(frame)), U('yes')]
     expect(evaluateFramingState(base).satisfied).toBe(true)
     const afterCommit = [...base, MARKER]
@@ -112,12 +113,12 @@ describe('evaluateFramingState — derived from the message list alone', () => {
     })
   })
 
-  it('a fresh frame after a commit re-arms the gate', () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] a fresh frame after a commit re-arms the gate', () => {
     const s = evaluateFramingState([A(fenced(frame)), U('yes'), MARKER, A(fenced(frame)), U('yes again')])
     expect(s.satisfied).toBe(true)
   })
 
-  it('an unrelated system row does not spend the frame', () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] an unrelated system row does not spend the frame', () => {
     const s = evaluateFramingState([
       A(fenced(frame)), U('yes'), { role: 'system', content: JSON.stringify({ kind: 'pr-decision' }) },
     ])
@@ -126,7 +127,7 @@ describe('evaluateFramingState — derived from the message list alone', () => {
 })
 
 describe('the waiver is a user command word, not a sentiment', () => {
-  it('a user waiver satisfies the gate with no frame at all', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a user waiver satisfies the gate with no frame at all', () => {
     const s = evaluateFramingState([U(`just do it, ${FRAMING_WAIVER_TOKEN}`)])
     expect(s).toEqual({ satisfied: true, waived: true, reason: null, intent: null })
   })
@@ -165,7 +166,7 @@ describe('the waiver is a user command word, not a sentiment', () => {
 })
 
 describe('refusal messages name the artifact and the action', () => {
-  it('every reason states what is missing and how to fix it', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] every reason states what is missing and how to fix it', () => {
     for (const reason of ['no_frame', 'frame_unanswered', 'frame_consumed'] as const) {
       const msg = framingRefusalMessage(reason)
       expect(msg).toContain('intent-draft')
@@ -187,12 +188,12 @@ describe('checkSpecFraming + recordSpecCommitted over a real conversation', () =
   })
   afterEach(() => db.close())
 
-  it('refuses a conversation with no frame', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] refuses a conversation with no frame', () => {
     const refusal = checkSpecFraming(db, conversationId)
     expect(refusal).toContain('No intent has been shown')
   })
 
-  it('allows the commit once the frame is answered, then spends it', () => {
+  it('[spec:agent-spec-framing/one-frame-authorises-one-spec] allows the commit once the frame is answered, then spends it', () => {
     addAgentMessage(db, { conversationId, role: 'assistant', content: fenced(frame) })
     addAgentMessage(db, { conversationId, role: 'user', content: 'yes, the first reading' })
     expect(checkSpecFraming(db, conversationId)).toBeNull()
@@ -330,7 +331,7 @@ describe('intent-draft framing', () => {
     expect(lastIntentDraft('```json\n' + JSON.stringify(intentDraft) + '\n```', { tolerantFences: true })?.readings.discriminator).toBe(intentDraft.readings.discriminator)
   })
 
-  it('an answered intent satisfies the gate and is the one attached; spending clears it', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] an answered intent satisfies the gate and is the one attached; spending clears it', () => {
     const state = evaluateFramingState([A(intentFenced(intentDraft)), U('the palette one')])
     expect(state).toMatchObject({ satisfied: true, reason: null })
     expect(state.intent).toMatchObject({ problem: intentDraft.problem, openQuestions: [{ question: 'Should project settings be included?' }] })
@@ -338,13 +339,13 @@ describe('intent-draft framing', () => {
     expect(evaluateFramingState([A(intentFenced(intentDraft)), U('ok'), MARKER])).toMatchObject({ satisfied: false, reason: 'frame_consumed', intent: null })
   })
 
-  it('a corrected intent supersedes the earlier one; a legacy frame attaches nothing', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] a corrected intent supersedes the earlier one; a legacy frame attaches nothing', () => {
     const corrected = { ...intentDraft, outcome: 'Settings are grouped by task.' }
     expect(evaluateFramingState([A(intentFenced(intentDraft)), U('no, regroup'), A(intentFenced(corrected)), U('yes')]).intent?.outcome).toBe('Settings are grouped by task.')
     expect(evaluateFramingState([A(fenced(frame)), U('yes')])).toMatchObject({ satisfied: true, intent: null })
   })
 
-  it('answeredSpecIntent reads it from a real conversation', () => {
+  it('[spec:agent-spec-framing/persisting-an-agent-authored-spec-requires-an-answered-frame] answeredSpecIntent reads it from a real conversation', () => {
     const db = initDesktopDb(':memory:')
     const conversationId = createAgentConversation(db, {}).id
     expect(answeredSpecIntent(db, conversationId)).toBeNull()

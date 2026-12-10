@@ -116,7 +116,8 @@
     "notGit": "Dossier de contexte · sans Git",
     "retry": "Réessayer",
     "copyBranch": "Copier le nom de la branche",
-    "branchCopied": "Nom de la branche copié"
+    "branchCopied": "Nom de la branche copié",
+    "copyBranchOf": "Copier le nom de la branche de {{repository}}"
   },
   "provider": {
     "label": "Fournisseur",
@@ -253,7 +254,7 @@
   "search": "Rechercher",
   "home": "Missions non attribuées",
   "favoriteMissions": "Missions favorites",
-  "untitled": "Sans titre",
+  "untitled": "Mission sans titre",
   "workspace": {
     "title": "Espace de travail",
     "terminal": "Terminal",
@@ -424,11 +425,14 @@
     "noChangesExisting": "Aucune nouvelle modification n’était nécessaire ; la PR existante reste inchangée.",
     "noChangesNote": "Aucune modification de code n’était nécessaire. Marquez les specs comme terminées ou renvoyez-les dans le backlog pour les affiner.",
     "deliveryNeedsAttention": "Implémentation terminée ; la livraison requiert votre attention",
+    "localIntegrationBlockedNote": "Examinez ce qui a bloqué l'intégration et réessayez une fois le problème résolu.",
     "deliveryBlockedNote": "L’implémentation a réussi, mais la livraison est bloquée. Consultez le détail de l’étape et les journaux avant de supprimer le résultat local.",
     "partialDeliveryBlockedNote": "Une partie de l’implémentation a réussi, mais rien ne peut encore être livré en toute sécurité. Consultez les éléments par unité et les journaux avant de choisir l’action suivante.",
     "retryPushNote": "L’implémentation a réussi et les modifications sont en sécurité localement. Réessayez uniquement le push.",
     "cleanupIncomplete_one": "Nettoyage incomplet ({{count}} avertissement)",
     "cleanupIncomplete_other": "Nettoyage incomplet ({{count}} avertissements)",
+    "integrationNotices_one": "Intégré avec {{count}} avertissement",
+    "integrationNotices_other": "Intégré avec {{count}} avertissements",
     "confirm": {
       "recoverAndRetryTitle": "Créer le commit et envoyer le résultat préservé ?",
       "recoverAndRetryBody": "Specrails utilisera uniquement le worktree isolé ou la branche enregistrée compatible avec une avance rapide pour {{branch}}. Si nécessaire, il créera un commit avec les fichiers livrables, puis enverra ce commit exact uniquement si la PR est toujours ouverte sur les branches source et cible attendues. Le dossier principal de votre projet et ses modifications non validées resteront intacts.",
@@ -479,11 +483,14 @@
         "discarded": "Abandonnée"
       }
     },
+    "retryLocalIntegration": "Réessayer l'intégration locale",
     "mergeLocal": "Intégrer en local",
     "mergeLocalTooltip": "Fusionne les branches livrées dans {{base}} dans votre checkout local (sans GitHub)",
     "mergeLocalBlockedDirty": "Intégration impossible : les modifications locales sur {{base}} chevauchent la livraison. Commitez ou remisez ces modifications, puis réessayez.",
     "mergeLocalBlockedBranch": "Impossible d'intégrer : votre checkout est sur {{current}}, pas sur {{base}}. Passez sur {{base}}, puis réessayez.",
     "mergedLocally": "Intégré dans {{base}} en local",
+    "mergedLocallyPushed": "Intégré dans {{base}} en local et poussé vers origin",
+    "pushAfterMergeFailed": "Intégré dans {{base}} en local, mais le push vers origin a échoué",
     "discardStackedNote": "Les rails suivants de ce jalon ont été construits sur cette livraison. L'abandonner met la chaîne du jalon en pause ; les rails suivants conservent leur travail.",
     "resumeFromStep": "Reprendre depuis {{step}}",
     "resumeFromStepHint": "L'étape {{step}} interrompue est relancée depuis son début ; le travail déjà sur le disque est conservé.",
@@ -552,6 +559,15 @@
     "launchOrderForce": "Livrer quand même"
   },
   "specDraft": {
+    "create": "Créer",
+    "creating": "Création…",
+    "created": "Spec nº {{id}} créée",
+    "intentIncomplete": "L’Intent est incomplet. Répondez à l’Intent avant de créer la spec.",
+    "createError": "Impossible de créer la spec. Réessayez.",
+    "followup": "Affecter la spec nº {{id}} à un rail ?",
+    "assign": "Affecter",
+    "discard": "Ignorer",
+    "followupError": "Impossible d’enregistrer votre choix. Réessayez.",
     "heading": "Brouillon de spec",
     "drafting": "Mise à jour du brouillon…",
     "acceptanceCriteria": "Critères d'acceptation",
@@ -631,6 +647,7 @@
     "renamePlaceholder": "Nom de la mission",
     "renameHint": "Double-clic pour renommer",
     "renameFailed": "Renommage impossible",
+    "favoriteFailed": "Impossible de mettre à jour les missions favorites",
     "addFavorite": "Ajouter aux favorites",
     "removeFavorite": "Retirer des favorites",
     "copyName": "Copier le nom de la mission",
@@ -969,7 +986,10 @@
     "noRoom": "Pas assez de place pour cette disposition",
     "stacks": "Empilé",
     "resize": "Redimensionner {{first}} et {{second}}",
-    "panes": "Missions ouvertes"
+    "panes": "Missions ouvertes",
+    "openLeft": "Ouvrir à gauche",
+    "openAbove": "Ouvrir au-dessus",
+    "tabRenameHint": "Double-cliquez pour renommer"
   },
   "runtimeSelector": {
     "label": "Modèle et effort",
@@ -1342,6 +1362,7 @@
     },
     "panel": {
       "branch": "Branche",
+      "branchPending": "En attente",
       "changes": "Modifications",
       "cost": "Coût jusqu’ici",
       "actions": "Autres actions de l’Intent"
@@ -1517,8 +1538,12 @@
       "returned": "de retour d’un rail",
       "handed_off": "remis à un rail",
       "discarded": "abandonné",
-      "closed": "fermé, branche conservée"
-    }
+      "closed": "fermé, branche conservée",
+      "paused": "session de l’agent fermée, rien n’est perdu",
+      "resumed": "session de l’agent rouverte"
+    },
+    "paused": "Intent en pause",
+    "resumed": "Intent repris"
   },
   "unread": "Non lu",
   "unreadCount": "{{count}} non lus",
@@ -2164,5 +2189,16 @@
     },
     "newProject": "Vous préférez un projet entièrement nouveau ? Demandez-le-moi : je le crée et l'ajoute à Specrails pour vous.",
     "prompt": "Écrivez votre idée ci-dessous"
+  },
+  "newMission": {
+    "options": "Options de nouvelle mission",
+    "inWindow": "Ouvrir dans une nouvelle fenêtre",
+    "hint": "Cliquez pour une nouvelle mission ici. Maintenez, faites un clic droit ou utilisez la flèche pour plus ; glissez-le sur une mission pour l'ouvrir à côté.",
+    "dragHint": "Astuce : glissez le bouton sur une mission pour placer la nouvelle.",
+    "failed": "Impossible de démarrer la nouvelle mission"
+  },
+  "newSinceAway": {
+    "short": "Nouveau",
+    "label": "Nouveau depuis votre absence"
   }
 }

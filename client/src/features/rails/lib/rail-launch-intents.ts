@@ -6,7 +6,9 @@
 // proposal hook merges over the persisted `intent`. Cold loads read the row.
 
 import { useSyncExternalStore } from 'react'
-import type { AgentMessageIntent } from '../../missions/lib/agent-api'
+import type { AgentMessageIntent, AgentMessageIntentKind } from '../../missions/lib/agent-api'
+
+export type { AgentMessageIntentKind }
 
 type Listener = () => void
 let intents: ReadonlyMap<string, readonly AgentMessageIntent[]> = new Map()
@@ -42,7 +44,7 @@ export function intentFor(
   messageId: string,
   persisted: readonly AgentMessageIntent[] | null | undefined,
   proposalIndex: number,
-  kind: AgentMessageIntent['kind'] = 'rail-launch',
+  kind: AgentMessageIntentKind = 'rail-launch',
 ): AgentMessageIntent | null {
   // Rows written before other card kinds existed carry no kind: rail-launch.
   const matches = (i: AgentMessageIntent) => (i.kind ?? 'rail-launch') === kind && i.proposalIndex === proposalIndex

@@ -976,6 +976,23 @@ describe('incremental integration before the next spec', () => {
     settle(g, other, 3, 'implementation_failed', null); await flush()
     expect(listActiveChains(db)[0]).toMatchObject({ status: 'paused', pause_reason: 'chunk_failed' })
   })
+  it('brings in a base that moved and verifies again, instead of merging an unverified tree or pausing', async () => {
+    const f = fake(), mgr = new MilestoneChainManager(db, 'p', f.io)
+    f.io.integrateDelivery = vi.fn(async () => ({ ok: false as const, status: 409, error: 'merge_local_blocked', reason: 'base_moved', detail: 'main moved' }))
+    f.io.refreshDelivery = vi.fn(async (delivery) => { f.deliveries.set(delivery.id, { ...delivery, decision: 'building' }); return { ok: true as const, runId: 'fork-1' } })
+    await mgr.start(1)
+    settle(f, mgr, 3, 'on_review', 'spec-one'); await flush()
+    expect(f.io.refreshDelivery).toHaveBeenCalledOnce()
+    expect(listActiveChains(db)[0]).toMatchObject({ status: 'running', pause_reason: 'integration_reverifying' })
+  })
+  it('pauses saying the base moved when it cannot be brought in', async () => {
+    const f = fake(), mgr = new MilestoneChainManager(db, 'p', f.io)
+    f.io.integrateDelivery = vi.fn(async () => ({ ok: false as const, status: 409, error: 'merge_local_blocked', reason: 'base_moved' }))
+    f.io.refreshDelivery = vi.fn(async () => ({ ok: false as const, status: 409, error: 'refresh_not_applicable' }))
+    await mgr.start(1)
+    settle(f, mgr, 3, 'on_review', 'spec-one'); await flush()
+    expect(listActiveChains(db)[0]).toMatchObject({ status: 'paused', pause_reason: 'integration_failed:base_moved', current_delivery_id: 'd-3' })
+  })
   it('never refreshes for an integration refused for another reason', async () => {
     const f = fake(), mgr = new MilestoneChainManager(db, 'p', f.io)
     f.io.integrateDelivery = vi.fn(async () => ({ ok: false as const, status: 409, error: 'merge_local_blocked', detail: 'dirty' }))

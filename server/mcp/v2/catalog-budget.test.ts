@@ -3,7 +3,8 @@ import { Tiktoken } from 'js-tiktoken/lite'
 import o200k from 'js-tiktoken/ranks/o200k_base'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { createHarness } from './__fixtures__/harness'
-import { registerV2Surface, V2_INSTRUCTIONS, v2Catalog } from './index'
+import { registerV2Surface, V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS, v2Catalog } from './index'
+import { registerTieredTool } from '../tools/types'
 import { buildToolSpecs } from '../tools/catalog'
 import { approxTokens } from './core/size-guard'
 
@@ -80,6 +81,32 @@ describe('v2 catalog token budget (o200k)', () => {
     const text = JSON.stringify(listed.map((tool) => tool.inputSchema))
     expect(text).not.toContain('9007199254740991')
     expect(text).not.toContain('$schema')
+  })
+})
+
+// What an in-app agent (mission, Intent) reads every turn: the 15 v2 tools plus
+// the first-party specrails_mission, loaded up front, and the in-app
+// instructions. Compared with the v1 catalog those turns used to get.
+describe('in-app catalog token budget (o200k, Claude shape)', () => {
+  const IN_APP_BUDGET = 7500
+  const listFrom = async (fill: (harness: ReturnType<typeof createHarness>) => void) => {
+    const harness = createHarness()
+    fill(harness)
+    const connected = await harness.connect()
+    const tools = (await connected.listTools()).tools as Listed[]
+    await connected.close()
+    return tools
+  }
+  const total = (tools: Listed[]) => tools.reduce((sum, tool) => sum + tokens(claudeShape(tool)), 0)
+
+  it(`fits the in-app catalog and instructions in ${IN_APP_BUDGET} tokens, well under the v1 catalog it replaced`, async () => {
+    const inApp = await listFrom((harness) => { registerV2Surface(harness.server, harness.ctx, buildToolSpecs(), { inApp: true }) })
+    expect(inApp.map((tool) => tool.name).sort()).toEqual([...v2Catalog().tools.map((tool) => tool.name), 'specrails_mission'].sort())
+    const v1 = await listFrom((harness) => { for (const spec of buildToolSpecs()) registerTieredTool(harness.server, harness.ctx, spec, { alwaysLoad: true }) })
+    const v2Total = total(inApp) + tokens(V2_IN_APP_INSTRUCTIONS)
+    console.info(`[mcp in-app budget] v2=${v2Total} (${inApp.length} tools + instructions) v1=${total(v1)} (${v1.length} tools)`)
+    expect(v2Total).toBeLessThanOrEqual(IN_APP_BUDGET)
+    expect(v2Total).toBeLessThan(total(v1) * 0.6)
   })
 })
 

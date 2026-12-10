@@ -95,6 +95,7 @@
     "settlement_interrupted": "Se interrumpió la preparación de la entrega",
     "recovery_unavailable": "No se ha podido demostrar un único resultado recuperable en este equipo",
     "operation_interrupted": "Acción de entrega anterior interrumpida",
+    "local_integration_failed": "Falló la integración local",
     "delivery_failed": "La entrega falló",
     "pr_draft_ready": "PR en borrador lista",
     "pr_ready": "PR lista",
@@ -148,6 +149,9 @@
     "browse": "Seleccionar carpeta",
     "integrationBranch": "Rama de integración",
     "branchDefault": "Usar la predeterminada del repositorio",
+    "pushAfterLocalMerge": "Hacer push tras integrar en local",
+    "pushAfterLocalMergeHint": "«Integrar en local» también sube la rama de integración a origin, para que las nuevas misiones y otras personas partan de ella. Nunca se fuerza: si el push se rechaza, la entrega muestra un aviso.",
+    "pushesToOrigin": "Hace push a origin",
     "specScope": "Workspaces de esta spec",
     "scopeHint": "Selecciona los workspaces de código que esta spec puede modificar y verificar. Las carpetas no seleccionadas siguen disponibles como contexto.",
     "invalidSelection": "Un repositorio seleccionado ya no está registrado. Actualiza la selección antes de guardar.",
@@ -383,5 +387,21 @@
     "notHere": "No hacerlo aquí",
     "notHereMeaning": "Esta spec no va en este repositorio; la ejecución termina sin cambios.",
     "sentEnds": "Respuesta enviada: la ejecución termina."
+  },
+  "age": {
+    "now": "ahora",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "days": "{{count}} d",
+    "weeks": "{{count}} sem",
+    "months": "{{count}} mes",
+    "years": "{{count}} a"
+  },
+  "baseMoved": {
+    "title": "{{base}} avanzó desde que se verificó este cambio",
+    "update": "Actualizar y verificar",
+    "asIs": "Integrar igualmente",
+    "updateFailed": "No se pudo actualizar la entrega desde su base",
+    "description": "Lo nuevo también cambia archivos de este cambio. El resultado conjunto no se ha verificado."
   }
 }

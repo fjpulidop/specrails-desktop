@@ -22,16 +22,17 @@
  * start. Everything here is git in a Specrails-owned run worktree; the
  * person's checkout and the integration branch are never touched.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { formatConventionalSubject } from './pr-naming'
+import { fingerprintOverlayCleanupPath } from '../../../worktree-overlay'
 import type { GitRunner } from '../../../worktree-manager'
 
 /** Base refreshes one delivery lineage may take; afterwards the chain pauses with its options. */
 export const BASE_REFRESH_LIMIT = 2
 /** Fork request ids of base refreshes start with this (counted against the limit). */
 export const BASE_REFRESH_REQUEST_PREFIX = 'base-refresh-'
-/** The node a refreshed run re-verifies from: the final verification of the Implement recipe. */
+/** The final verification of the Implement recipe. Where a given run is forked: delivery-verification-cut.ts. */
 export const BASE_REFRESH_FORK_NODE = 'verify-archive'
 
 /** Resolver turns per refresh: the second sees only the files the first left conflicted. */
@@ -62,17 +63,22 @@ export interface BaseRefreshInput {
   protectedBranches: readonly string[]
   specs: readonly BaseRefreshSpec[]
   ticketRef: string
+  /** Optional exclusions for unchanged, settlement-owned overlay entries. */
+  worktreePathspec?: readonly string[]
+  revalidateWorktree?: () => boolean
 }
 
 export interface BaseRefreshDeps {
   git: GitRunner
   /** The agent step that resolves the conflicted files in the worktree (never commits). */
   resolve: (input: ResolverInput) => Promise<void>
+  /** Optional check of the committed, detached candidate before moving the feature branch. */
+  verifyCandidate?: (commit: string) => Promise<void>
 }
 
 export type BaseRefreshFailure =
   | 'protected_branch' | 'worktree_unavailable' | 'worktree_changed' | 'up_to_date'
-  | 'conflict_unresolved' | 'resolver_failed' | 'git_failed'
+  | 'conflict_unresolved' | 'resolver_failed' | 'git_failed' | 'verification_failed'
 
 export type BaseRefreshResult =
   | { ok: true; mergeSha: string; conflicts: string[] }
@@ -107,6 +113,8 @@ export function buildBaseRefreshResolverPrompt(input: ResolverInput, mergeSafe: 
 export async function mergeBaseIntoDelivery(deps: BaseRefreshDeps, input: BaseRefreshInput): Promise<BaseRefreshResult> {
   const { git } = deps
   const cwd = input.worktreePath
+  const pathspec = input.worktreePathspec ?? []
+  const statusArgs = ['status', '--porcelain', '--untracked-files=all', ...pathspec]
   if (input.protectedBranches.includes(input.branch) || input.branch === input.baseBranch) {
     return { ok: false, reason: 'protected_branch', detail: `\`${input.branch}\` is a protected branch; Specrails never moves it.` }
   }
@@ -115,37 +123,52 @@ export async function mergeBaseIntoDelivery(deps: BaseRefreshDeps, input: BaseRe
   const [ref, head, status] = await Promise.all([
     git.run(['symbolic-ref', '--quiet', 'HEAD'], cwd),
     git.run(['rev-parse', '--verify', 'HEAD'], cwd),
-    git.run(['status', '--porcelain', '--untracked-files=normal'], cwd),
+    git.run(statusArgs, cwd),
   ])
   if (ref.code !== 0 || ref.stdout.trim() !== `refs/heads/${input.branch}`) return { ok: false, reason: 'worktree_changed', detail: `the worktree is not on \`${input.branch}\`` }
   if (head.code !== 0 || head.stdout.trim().toLowerCase() !== input.deliverySha.toLowerCase()) return { ok: false, reason: 'worktree_changed', detail: `\`${input.branch}\` moved since the delivery was verified` }
-  if (status.code !== 0 || status.stdout.trim()) return { ok: false, reason: 'worktree_changed', detail: 'the delivery worktree has uncommitted changes' }
+  if (status.code !== 0 || status.stdout.trim() || input.revalidateWorktree?.() === false) return { ok: false, reason: 'worktree_changed', detail: 'the delivery worktree has uncommitted changes' }
   const contained = await git.run(['merge-base', '--is-ancestor', input.baseSha, input.deliverySha], cwd)
   if (contained.code === 0) return { ok: false, reason: 'up_to_date', detail: `the delivery already contains \`${input.baseBranch}\`` }
 
   // Assemble on a detached HEAD: the feature branch only moves once the merge is committed.
   const detached = await git.run(['checkout', '--quiet', '--detach'], cwd)
   if (detached.code !== 0) return { ok: false, reason: 'git_failed', detail: `detaching the worktree: ${first(detached)}` }
-  const restore = async (): Promise<void> => {
-    if ((await git.run(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], cwd)).code === 0) await git.run(['merge', '--abort'], cwd)
-    // The worktree is Specrails' own: dropping a failed resolution only discards the attempt.
-    await git.run(['checkout', '--quiet', '--force', input.branch], cwd)
-    // The refresh started on a clean worktree, so an untracked (not ignored) file is the attempt's own.
-    await git.run(['clean', '-fdq'], cwd)
+  const refuse = async (reason: BaseRefreshFailure, detail: string, conflicts?: string[]): Promise<BaseRefreshResult> => {
+    const cleanup: string[] = []
+    const clean = async (args: string[]) => {
+      try {
+        const result = await git.run(args, cwd)
+        if (result.code !== 0) cleanup.push(first(result))
+      } catch (error) {
+        cleanup.push(error instanceof Error ? error.message : String(error))
+      }
+    }
+    await clean(['checkout', '--quiet', '--force', input.branch])
+    // The refresh started clean apart from the retained overlay.
+    await clean(['clean', '-fdq', ...pathspec])
+    return { ok: false, reason, detail: cleanup.length ? `${detail}. Worktree cleanup: ${cleanup.join('; ')}` : detail, conflicts }
   }
   const subject = formatConventionalSubject({ type: 'chore', change: `merge ${input.baseBranch} into the delivery`, ref: input.ticketRef })
   const merged = await git.run(['merge', '--no-ff', '--no-edit', '-m', subject, input.baseSha], cwd)
   let conflicts: string[] = []
   if (merged.code !== 0) {
-    const unmerged = await git.run(['diff', '--name-only', '--diff-filter=U'], cwd)
-    conflicts = unmerged.code === 0 ? unmerged.stdout.split('\n').map((line) => line.trim()).filter(Boolean) : []
+    const unmerged = await git.run(['diff', '--name-only', '--diff-filter=U', '-z'], cwd)
+    conflicts = unmerged.code === 0 ? unmerged.stdout.split('\0').filter(Boolean) : []
     if (!conflicts.length) {
-      await restore()
-      return { ok: false, reason: 'git_failed', detail: `merging \`${input.baseBranch}\`: ${first(merged)}` }
+      return refuse('git_failed', `merging \`${input.baseBranch}\`: ${first(merged)}`)
     }
+    const fingerprint = (file: string) => fingerprintOverlayCleanupPath(path.join(cwd, file))?.digest ?? null
+    const originalConflicts = new Map(conflicts.map((file) => [file, fingerprint(file)]))
     const remaining = (files: readonly string[]): string[] => files.filter((file) => {
+      // Binary and modify/delete conflicts may have no text markers at all.
+      if (fingerprint(file) === originalConflicts.get(file)) return true
       const absolute = path.join(cwd, file)
-      try { return existsSync(absolute) && CONFLICT_MARKER.test(readFileSync(absolute, 'utf8')) } catch { return true }
+      try {
+        return lstatSync(absolute).isFile() && CONFLICT_MARKER.test(readFileSync(absolute, 'utf8'))
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== 'ENOENT'
+      }
     })
     // A second round gets only the files whose markers the first one left (a cheap model sometimes stops early).
     let left = conflicts
@@ -153,32 +176,27 @@ export async function mergeBaseIntoDelivery(deps: BaseRefreshDeps, input: BaseRe
       try {
         await deps.resolve({ worktreePath: cwd, branch: input.branch, baseBranch: input.baseBranch, conflictPaths: left, specs: input.specs })
       } catch (error) {
-        await restore()
-        return { ok: false, reason: 'resolver_failed', detail: error instanceof Error ? error.message : String(error), conflicts }
+        return refuse('resolver_failed', error instanceof Error ? error.message : String(error), left)
       }
       left = remaining(left)
     }
     if (left.length) {
-      await restore()
-      return { ok: false, reason: 'conflict_unresolved', detail: `conflict markers remain in ${left.join(', ')}`, conflicts }
+      return refuse('conflict_unresolved', `unresolved conflicts in ${left.join(', ')}`, left)
     }
-    const added = await git.run(['add', '-A', '--', ...conflicts], cwd)
+    const added = await git.run(['--literal-pathspecs', 'add', '-A', '--', ...conflicts], cwd)
     const still = await git.run(['diff', '--name-only', '--diff-filter=U'], cwd)
     if (added.code !== 0 || still.code !== 0 || still.stdout.trim()) {
-      await restore()
-      return { ok: false, reason: 'conflict_unresolved', detail: still.stdout.trim() ? `still unmerged: ${still.stdout.trim().split('\n').join(', ')}` : `staging the resolution: ${first(added)}`, conflicts }
+      return refuse('conflict_unresolved', still.stdout.trim() ? `still unmerged: ${still.stdout.trim().split('\n').join(', ')}` : `staging the resolution: ${first(added)}`, conflicts)
     }
     // The resolver may only touch the conflicted files: anything else it changed is not the merge.
-    const stray = await git.run(['status', '--porcelain', '--untracked-files=normal'], cwd)
+    const stray = await git.run(statusArgs, cwd)
     const unexpected = stray.stdout.split('\n').filter((line) => line.trim() && /^.[^ ]|^\?\?/.test(line)).map((line) => line.slice(3).trim())
-    if (stray.code !== 0 || unexpected.length) {
-      await restore()
-      return { ok: false, reason: 'conflict_unresolved', detail: `the resolution also changed ${unexpected.slice(0, 5).join(', ') || 'files the host could not read'}`, conflicts }
+    if (stray.code !== 0 || unexpected.length || input.revalidateWorktree?.() === false) {
+      return refuse('conflict_unresolved', `the resolution also changed ${unexpected.slice(0, 5).join(', ') || 'files the host could not read'}`, conflicts)
     }
     const committed = await git.run(['commit', '--quiet', '--no-edit'], cwd)
     if (committed.code !== 0) {
-      await restore()
-      return { ok: false, reason: 'git_failed', detail: `committing the merge: ${first(committed)}`, conflicts }
+      return refuse('git_failed', `committing the merge: ${first(committed)}`, conflicts)
     }
   }
   const mergeHead = await git.run(['rev-parse', '--verify', 'HEAD'], cwd)
@@ -186,14 +204,26 @@ export async function mergeBaseIntoDelivery(deps: BaseRefreshDeps, input: BaseRe
   const descends = SHA.test(mergeSha) ? await git.run(['merge-base', '--is-ancestor', input.deliverySha, mergeSha], cwd) : null
   const containsBase = SHA.test(mergeSha) ? await git.run(['merge-base', '--is-ancestor', input.baseSha, mergeSha], cwd) : null
   if (!descends || descends.code !== 0 || !containsBase || containsBase.code !== 0) {
-    await restore()
-    return { ok: false, reason: 'git_failed', detail: 'the merge commit could not be verified', conflicts }
+    return refuse('git_failed', 'the merge commit could not be verified', conflicts)
+  }
+  if (deps.verifyCandidate) {
+    try {
+      await deps.verifyCandidate(mergeSha)
+      const [verifiedHead, status] = await Promise.all([
+        git.run(['rev-parse', '--verify', 'HEAD'], cwd),
+        git.run(statusArgs, cwd),
+      ])
+      if (verifiedHead.code !== 0 || verifiedHead.stdout.trim() !== mergeSha || status.code !== 0 || status.stdout.trim() || input.revalidateWorktree?.() === false) {
+        throw new Error('Verification changed the candidate worktree.')
+      }
+    } catch (error) {
+      return refuse('verification_failed', error instanceof Error ? error.message : String(error))
+    }
   }
   // Fast-forward the feature branch to the merge, only if it still points at the delivery commit.
   const moved = await git.run(['update-ref', `refs/heads/${input.branch}`, mergeSha, input.deliverySha], cwd)
   if (moved.code !== 0) {
-    await restore()
-    return { ok: false, reason: 'worktree_changed', detail: `\`${input.branch}\` moved during the refresh: ${first(moved)}` }
+    return refuse('worktree_changed', `\`${input.branch}\` moved during the refresh: ${first(moved)}`)
   }
   const attached = await git.run(['checkout', '--quiet', input.branch], cwd)
   if (attached.code !== 0) return { ok: false, reason: 'git_failed', detail: `returning to \`${input.branch}\`: ${first(attached)}`, conflicts }

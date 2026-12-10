@@ -65,5 +65,7 @@
   "choice.chain_resume": "La chaîne du jalon continue.",
   "choice.chain_continue": "Démarre la spec suivante de la chaîne.",
   "choice.chain_open": "Affiche l'état de la chaîne ; rien ne change.",
-  "choice.mission_open": "Affiche la conversation ; rien ne change."
+  "choice.mission_open": "Affiche la conversation ; rien ne change.",
+  "confirm.deliver_with_findings": "Le changement est livré avec les constats de la revue encore ouverts, par décision de la personne. La livraison est marquée comme acceptée avec des constats ouverts et ne compte pas comme propre.",
+  "confirm.deliver_question": "La question à laquelle on répond : {{question}}"
 }

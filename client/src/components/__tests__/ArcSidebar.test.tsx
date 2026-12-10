@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLocation } from 'react-router-dom'
-import { render as baseRender, screen, fireEvent, act, within } from '../../test-utils'
+import { render as baseRender, screen, fireEvent, act } from '../../test-utils'
 import { useSidebarPin } from '../../context/SidebarPinContext'
 import { ArcSidebar } from '../ArcSidebar'
 import type { DesktopProject } from '../../hooks/useDesktop'
@@ -19,6 +19,7 @@ const mockProjects: DesktopProject[] = [
 
 const mockSetActiveProjectId = vi.fn()
 const mockRemoveProject = vi.fn()
+const mockReorderProjects = vi.fn(() => Promise.resolve())
 
 vi.mock('../../hooks/useDesktop', () => ({
   useDesktop: () => ({
@@ -26,6 +27,7 @@ vi.mock('../../hooks/useDesktop', () => ({
     activeProjectId: 'proj-1',
     setActiveProjectId: mockSetActiveProjectId,
     removeProject: mockRemoveProject,
+    reorderProjects: mockReorderProjects,
     isLoading: false,
     setupProjectIds: new Set(),
     startSetupWizard: vi.fn(),
@@ -38,9 +40,6 @@ const defaultProps = {
   onAddProject: vi.fn(),
   onOpenLoops: vi.fn(),
   onOpenPlugins: vi.fn(),
-  onOpenAnalytics: vi.fn(),
-  onOpenDocs: vi.fn(),
-  onOpenSettings: vi.fn(),
 }
 
 function LocationProbe() {
@@ -74,22 +73,11 @@ describe('ArcSidebar', () => {
     expect(screen.queryByRole('button', { name: 'Show only active missions' })).not.toBeInTheDocument()
   })
 
-  it('opens Companion setup straight from the footer', () => {
-    const onOpenCompanion = vi.fn()
-    render(<ArcSidebar {...defaultProps} onOpenCompanion={onOpenCompanion} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Companion' }))
-    expect(onOpenCompanion).toHaveBeenCalledOnce()
-    expect(defaultProps.onOpenSettings).not.toHaveBeenCalled()
-  })
-
-  it('lists app tools as plain rows above Settings (no disclosure)', () => {
-    render(<ArcSidebar {...defaultProps} onOpenCompanion={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Expand', expanded: false })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Settings' })).not.toBeInTheDocument()
-    const footer = screen.getByRole('button', { name: 'Settings' }).parentElement as HTMLElement
-    expect(within(footer).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'All-projects analytics', 'Docs', 'Companion', 'Settings',
-    ])
+  it('leaves the app-level tools to the title bar (no footer rows)', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    for (const name of ['Live board', 'All-projects analytics', 'Docs', 'Companion', 'Settings']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
   })
 
   it('renders pinned open by default for a new user', () => {
@@ -97,102 +85,29 @@ describe('ArcSidebar', () => {
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
   })
 
-  it('renders collapsed when the stored mode is unpinned', () => {
+  it('reads the floating mode of earlier versions as hidden', () => {
     startUnpinned()
     render(<ArcSidebar {...defaultProps} />)
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('inert')
-    expect(screen.queryByRole('button', { name: /Pin left sidebar open/i })).not.toBeInTheDocument()
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('cycle from unpinned → pinned-open expands and updates label', () => {
-    startUnpinned()
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Cycle sidebar from header' }))
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-  })
-
-  it('cycle from pinned-open → pinned-collapsed collapses and keeps lit label', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Cycle sidebar from header' })) // → pinned-collapsed
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  it('cycle wraps pinned-collapsed → unpinned → pinned-open', () => {
-    render(<ArcSidebar {...defaultProps} />)
+  it('the toggle only shows and hides the sidebar', () => {
+    const { container } = render(<ArcSidebar {...defaultProps} />)
     const btn = () => screen.getByRole('button', { name: 'Cycle sidebar from header' })
-    fireEvent.click(btn()) // pinned-collapsed
-    fireEvent.click(btn()) // unpinned
-    expect(screen.getByTestId('sidebar-edge-left')).toBeInTheDocument()
-    fireEvent.click(btn()) // pinned-open
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-  })
-
-  it('expands on hover intent (after a short dwell) when unpinned, as an overlay', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
+    fireEvent.click(btn())
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    // The in-flow wrapper keeps the rail width; only the panel overlays.
     expect((sidebarRoot(container) as HTMLElement).style.width).toBe('0px')
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('data-overlay', 'true')
-  })
-
-  it('a pointer passing over the rail does not expand it', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(100) })
-    fireEvent.mouseLeave(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(500) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  it('collapses after a grace period on mouse leave when unpinned', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(150) })
-    fireEvent.mouseLeave(sidebarRoot(container))
+    fireEvent.click(btn())
     expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    act(() => { vi.advanceTimersByTime(250) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
+    expect((sidebarRoot(container) as HTMLElement).style.width).toBe('300px')
   })
 
-  it('Esc closes the hover overlay', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    const { container } = render(<ArcSidebar {...defaultProps} />)
-    fireEvent.mouseEnter(sidebarRoot(container))
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  it('retains focus access after opening and collapses when focus leaves', () => {
-    vi.useFakeTimers()
-    startUnpinned()
-    render(
-      <>
-        <ArcSidebar {...defaultProps} />
-        <button type="button">outside</button>
-      </>,
-    )
-    fireEvent.mouseEnter(screen.getByTestId('sidebar-edge-left'))
-    act(() => { vi.advanceTimersByTime(150) })
-    fireEvent.mouseLeave(screen.getByRole('complementary', { name: 'Projects and missions' }))
-    const addProject = screen.getByRole('button', { name: /Add project/i })
-    act(() => { addProject.focus() })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    act(() => { screen.getByRole('button', { name: 'outside' }).focus() })
-    expect(screen.getByTestId('arc-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
+  it('never floats over the content: no hover edge and no overlay', () => {
+    window.localStorage.setItem(LEFT_MODE_KEY, 'pinned-collapsed')
+    render(<ArcSidebar {...defaultProps} />)
+    expect(screen.queryByTestId('sidebar-edge-left')).not.toBeInTheDocument()
+    expect(screen.getByTestId('arc-sidebar-panel')).not.toHaveAttribute('data-overlay')
   })
 
   it('does not expand on mouse enter when pinned-collapsed', () => {
@@ -261,25 +176,6 @@ describe('ArcSidebar', () => {
     expect(mockSetActiveProjectId).not.toHaveBeenCalled()
   })
 
-  it('renders desktop nav items when expanded', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    expect(screen.getByRole('button', { name: /Docs/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'All-projects analytics' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
-  })
-
-  it('calls onOpenAnalytics when All-projects analytics is clicked', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'All-projects analytics' }))
-    expect(defaultProps.onOpenAnalytics).toHaveBeenCalledOnce()
-  })
-
-  it('calls onOpenSettings when Settings is clicked', () => {
-    render(<ArcSidebar {...defaultProps} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    expect(defaultProps.onOpenSettings).toHaveBeenCalledOnce()
-  })
-
   it('shows confirm prompt then removes project on second click', async () => {
     render(<ArcSidebar {...defaultProps} />)
 
@@ -338,6 +234,41 @@ describe('removing a project without the hover X', () => {
   })
 })
 
+describe('ArcSidebar project order', () => {
+  beforeEach(() => { mockReorderProjects.mockClear() })
+
+  it('moves a project from its row menu (the keyboard way to drag), offering only the moves that exist', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    fireEvent.contextMenu(document.querySelector('[data-project-row="proj-1"]')!)
+    expect(screen.queryByRole('menuitem', { name: 'Move up' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
+    expect(mockReorderProjects).toHaveBeenCalledWith(['proj-2', 'proj-1'])
+
+    fireEvent.contextMenu(document.querySelector('[data-project-row="proj-2"]')!)
+    expect(screen.queryByRole('menuitem', { name: 'Move down' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    expect(mockReorderProjects).toHaveBeenLastCalledWith(['proj-2', 'proj-1'])
+  })
+
+  it('arrow keys walk the row menu', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    fireEvent.contextMenu(document.querySelector('[data-project-row="proj-1"]')!)
+    const menu = screen.getByRole('menu')
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Move down' }))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: /Remove Project Alpha/ }))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Move down' }))
+  })
+
+  it('makes every project a drag target without adding a tab stop', () => {
+    render(<ArcSidebar {...defaultProps} />)
+    const sortable = screen.getByTestId('sortable-project-proj-1')
+    expect(sortable).not.toHaveAttribute('tabindex')
+    expect(sortable.querySelector('[data-project-handle]')).not.toBeNull()
+  })
+})
+
 describe('projectMonogram', () => {
   it('uses the initials of the first two words, else the first two characters', async () => {
     const { projectMonogram } = await import('../ArcSidebar')
@@ -359,21 +290,13 @@ describe('ArcSidebar in a narrow window', () => {
   })
   afterEach(() => { window.matchMedia = originalMatchMedia })
 
-  it('the sidebar toggle opens it as an overlay, so Mission/Board and the live board stay one click away', () => {
+  it('stays docked and keeps the same show/hide toggle', () => {
     const { container } = render(<ArcSidebar {...defaultProps} onOpenLiveBoard={vi.fn()} />)
     const panel = screen.getByTestId('arc-sidebar-panel')
-    expect(panel).toHaveAttribute('aria-hidden', 'true')
+    expect(panel).toHaveAttribute('aria-hidden', 'false')
+    expect((sidebarRoot(container) as HTMLElement).style.width).toBe('300px')
+    expect(panel).not.toHaveAttribute('data-overlay')
     fireEvent.click(screen.getByText('Cycle sidebar from header'))
-    expect(panel).not.toHaveAttribute('aria-hidden', 'true')
-    expect(panel).toHaveAttribute('data-overlay', 'true')
-    expect(within(panel as HTMLElement).getAllByTestId('ui-mode-switch').length).toBeGreaterThan(0)
-    expect(within(panel as HTMLElement).getByRole('button', { name: 'Live board' })).toBeInTheDocument()
-    // A click outside closes it; Escape too.
-    fireEvent.pointerDown(document.body)
     expect(panel).toHaveAttribute('aria-hidden', 'true')
-    fireEvent.click(screen.getByText('Cycle sidebar from header'))
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(panel).toHaveAttribute('aria-hidden', 'true')
-    expect(sidebarRoot(container)).toBeInTheDocument()
   })
 })

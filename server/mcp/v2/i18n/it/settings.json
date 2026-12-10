@@ -26,6 +26,7 @@
   "error.tier_raise": "Attivare {{keys}} richiede il sì della persona nella finestra di conferma di questo client (un token di conferma non basta e gli agenti dell’app non possono farlo). Se questo client non mostra finestre, la persona lo attiva in Impostazioni di Specrails ▸ MCP.",
   "risk.commands_run": "Questi comandi vengono eseguiti su questa macchina a ogni verifica.",
   "risk.connector_on": "Gli agenti delle missioni potranno di nuovo usare questo connettore.",
+  "risk.role_definition_replaced": "Una sostituzione completa rimuove la definizione integrata di quel ruolo: le esecuzioni usano solo il tuo testo. Per aggiungere istruzioni e mantenere la definizione integrata, usa la modalità \"append\".",
   "risk.user_mcp_on": "I turni di Esplora partiranno con i tuoi server MCP e il loro accesso.",
   "risk.jira_post": "I chiarimenti verranno pubblicati nelle issue Jira del progetto.",
   "risk.browser_url": "La scorciatoia browser del terminale aprirà questo indirizzo.",
@@ -36,5 +37,11 @@
   "gui_only.mcp_token": "è il segreto con cui questo client si identifica; uno nuovo chiude le sessioni aperte.",
   "gui_only.pairing": "l'abbinamento richiede di scansionare un codice QR tra i due dispositivi.",
   "risk.public_repos_on": "Gli agenti possono trovare e clonare repository GitHub pubblici di qualsiasi proprietario.",
-  "risk.agent_instructions_change": "Modifica le istruzioni che seguono tutti gli agenti di missione."
+  "risk.agent_instructions_change": "Modifica le istruzioni che seguono tutti gli agenti di missione.",
+  "risk.project_agent_instructions_change": "Modifica le istruzioni che l'agente segue nelle missioni e negli Intent di questo progetto (qui sostituiscono quelle globali).",
+  "summary.maintain": "Fatto: {{op}}.",
+  "summary.rule_spec": "Creata {{spec}} dalla regola.",
+  "gui_only.agent_permissions": "stabilisce cosa possono fare gli agenti di missione senza chiedere: lo cambia solo la persona, nel menu dei permessi della missione.",
+  "summary.get_many": "Lette: {{sections}}.",
+  "summary.set_many": "Salvate: {{sections}}."
 }

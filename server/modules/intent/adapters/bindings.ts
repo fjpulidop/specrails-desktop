@@ -10,7 +10,8 @@ import { newId } from '../../../ids'
 import { normalizeSpecIntent, renderIntentForAgents } from '../../specs/domain/intent'
 import type { ProjectContext } from '../../../project-registry'
 import { internalApiError, type InternalApi } from '../../../internal-api'
-import { sumFlowInvocations } from '../../../desktop-db'
+import { getAutoContinueRuns, sumFlowInvocations } from '../../../desktop-db'
+import { continuationHold } from '../../loops/runtime/continuation-intents'
 import { withRepoLock } from '../../../repo-lock'
 import {
   PR_NEVER_STAGE_PATHSPEC_ROOTS, commitWorktreeAndVerify, defaultGitRunner, listWorktrees, removeWorktree, worktreePath as ticketWorktreePath,
@@ -74,7 +75,7 @@ export interface IntentAgentHost {
 /** The automatic turn after Back to Intent (the briefing itself rides the Intent turn). */
 /** The automatic first turn of a seeded Intent: the agent starts from the intent
  * or spec it received instead of waiting for the person. */
-export const FLOW_OPENING_TURN_TEXT = 'Entered Intent: begin from the intent above. In at most 3 short lines say which outcome you aim for first and the smallest step towards it. When the work takes more than one step, show your plan before the first change (your todo list, or `specrails_missions` action `plan`; see Your plan) and keep it current as you go. Then start working in this worktree. If an open question blocks that step, ask it as an `options` block and wait; otherwise do not ask for permission.'
+export const FLOW_OPENING_TURN_TEXT = 'Entered Intent: begin from the intent above. In at most 3 short lines say which outcome you aim for first and the smallest step towards it. When the work takes more than one step, show your plan before the first change (your todo list, or `specrails_mission` action `plan`; see Your plan) and keep it current as you go. Then start working in this worktree. If an open question blocks that step, ask it as an `options` block and wait; otherwise do not ask for permission.'
 export const FLOW_RETURN_TURN_TEXT = 'Back to Intent: the Intent → Spec run came back with the findings above. In at most 2 short lines say what you will fix, then start fixing it in this worktree. Keep everything I asked for or we decided in this Intent, even when a finding asks to revert it or the original intent said otherwise; fix its quality and tests instead. If a finding names a change you cannot trace to my requests or our decisions, or you are unsure, offer the choice as an `options` block before editing (keep it and record it as a requirement, or revert it) and wait for my answer.'
 
 /** The automatic turn after an Intent session → Spec run failed outright and came back on its own. */
@@ -719,6 +720,15 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           derivation: derivation ? { change: derivation.change, files: derivation.files, explained: derivation.explained, unexplainedFiles: derivation.unexplainedFiles.slice(0, FLOW_UNEXPLAINED_FILES_CAP), unexplainedOmitted: derivation.unexplainedOmitted + Math.max(0, derivation.unexplainedFiles.length - FLOW_UNEXPLAINED_FILES_CAP) } : null,
           failure: deliveryFailureOf(snap),
         }
+      },
+      // The Intent's automatic return waits while the run's own automatic continuation may still
+      // take the work on (a transient stop); the hold follows the chain to the newest attempt.
+      continuationHold(deliveryId) {
+        const row = getPrDelivery(ctx.db, deliveryId)
+        const runId = row ? toPrDeliverySnapshot(row).runIds[0] : undefined
+        if (!runId) return null
+        const { hold, reason, recheckMs } = continuationHold(ctx.db, runId, { enabled: getAutoContinueRuns(ctx.desktopDb), now: Date.now() })
+        return { hold, reason, ...(recheckMs === undefined ? {} : { recheckMs }) }
       },
       async runFailure(deliveryId) {
         try {

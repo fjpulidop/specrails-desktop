@@ -50,6 +50,13 @@ and keeps `efficiencySummary.baseline` spend. Loop executors receive the
 project switches through `projectRuntime`. See
 [existing-project anchoring](../../../docs/internals/existing-project-anchoring.md).
 
+`applyResilienceSwitches` (bridge) sends Core's opt-in `resilience` switches with the config of
+every new run, each one only to a Core that announces the capability of the same name:
+`launchRetry` (a provider process that died before any work is launched again), `structuredReemit`
+(one fresh read-only turn re-emits a reply that stayed invalid; the settlement records it as the
+relaxation `structured_reemit`) and `toolIdleWindow` (a longer silence limit while a tool call
+runs). A Core released before them receives no `resilience` key.
+
 Readable verification logs fold long quoted assertion-input blocks, including
 blocks spanning runtime events, while preserving the assertion, expected value,
 application stack and original raw events. Failed results without an explicit
@@ -64,6 +71,103 @@ resolved diagnostic for later history reads.
 `runtime/host-task-dispatcher.ts` resolves Core `host-task` machine interrupts (capability `hostTasks`, contract 5.11): a registry `task → handler` bound at composition (project-context-loops, wired by project-registry), dispatches persisted in `host_task_dispatches` (migration 88) before acting and their results before Core resumes with `--host-result`, replay of a recorded result after a restart, and cancellation per run. Handlers live in their capability module (PR CI: `delivery/runtime/pr-ci`).
 
 Short tasks run **inline** (Core `hostTaskInline`, contract 5.18): the dispatcher's `inline` list (the mobile build and Tapflow delivery) marks them, and when the run's Core announces the capability the bridge starts it with `--host-tasks inline`, answers each `runtime-host-task` line on Core's stdin after the same dispatch (persisted, idempotent) and pauses the run timeout meanwhile. Core resumes in the same process: no respawn and run reopen per task (1.2–1.7 s each, measured). Any other task, a Stop or a failure replies `{release: true}` and takes the paused path above; a Desktop restart closes Core's stdin, which leaves the run paused for startup recovery.
+
+## Effort mode
+
+A role assignment, the launch's `runtimeProviderOverride`, a route override and
+a compiled prompt engine may carry `effortMode: 'preference' | 'required'`
+beside their `effort` (Core capability `effortPreference`, contract 5.20).
+Unset is `required`: an explicit choice, which Core refuses at launch when the
+provider does not confirm it. `preference` marks an effort that came from a
+default: Core never fails anything for it and runs the role at the provider
+default when it cannot confirm the level. Who sets it is the loops module
+(`loops/runtime/launch-effort.ts`, see its README).
+
+- `resolveEffectiveRuntimeConfig` and `loadLoopRuntimeConfig` carry the mode
+  with the effort it qualifies: the override's with the override's effort, a
+  role's own with its own.
+- `applyEffortModeGate` (bridge, before compiling and before validating) and
+  `forCoreRuntime` (settings check) send the key only to a Core that
+  advertises the capability (`coreSupportsEffortPreference`). For any other
+  Core the key is removed and an effort that was only a preference is removed
+  with it, so an older Core can neither reject the configuration nor refuse
+  the level; the bridge says so in the run log.
+- `validateRequestedRoleEfforts` asks Core only about `required` efforts and
+  spawns nothing when there are none. A preference is settled by Core per
+  role invocation; Desktop does not probe the provider for it.
+- `runtimeEfficiencyEventLine` keeps `role`, `appliedEffort`, `effortMode`,
+  `effortOutcome` and `effortReason` of a provider call, which is where the
+  applied effort of a run is read from (MCP v2 `specrails_runs(get)`).
+- The vendored `server/schemas/agent-runtime.schema.json` is Core's, byte for
+  byte, and knows the field.
+
+## Role definitions and global overrides
+
+Core owns the built-in definition of every role (`rolePromptDefaults()`). The
+global overrides in `~/.specrails/runtime-role-prompts.json` sit on top of them
+(`runtime/agent-runtime-settings.ts`), with explicit semantics:
+
+- **Addition (default).** A value that is plain text, or `{ "mode": "append",
+  "text": … }`, is joined after the built-in definition under an
+  `## Additional instructions` heading. The built-in text is never lost.
+- **Full replacement.** Only `{ "mode": "replace", "text": … }` swaps the whole
+  definition, and only when the text is a plausible definition (at least
+  `ROLE_PROMPT_REPLACEMENT_MIN_CHARS`, 200 characters). A write that fails this is
+  refused with 400. A file edited by hand to hold a shorter replacement is not
+  honoured as one: it is applied as an addition and flagged
+  `implausible-replacement`.
+- **Files from earlier builds** hold bare strings. They load unchanged and are
+  read as additions: earlier builds spread the string over the built-in
+  definition, so a short test string could silently become a role's whole
+  definition. Someone who relied on that to replace a definition now gets the
+  built-in text plus theirs, and can re-save it with `mode: "replace"`.
+  Additions are still written as bare strings, so a file with only additions
+  stays readable by an earlier build (which would apply it the old way); a file
+  holding a marked replacement is rejected by an earlier build.
+- The joined text must fit Core's 20 000-character ceiling. A write that would
+  exceed it is refused. A stored value never fails a launch or the settings
+  read (`composeRoleDefinition` throws only with `strict`, the write path): a
+  text at least as long as the built-in definition is applied as the whole
+  definition and flagged `oversized-addition` (this is how a full replacement
+  saved by an earlier build, up to 20 000 characters, keeps working); a
+  shorter one is left out and flagged `addition-dropped`, so the built-in
+  definition is never lost. `GET /runtime-role-prompts` therefore always
+  answers, and the value can be re-saved with `mode: "replace"` or removed.
+
+Project runtime settings (`rolePrompts`) and a loop's own agent settings still
+carry complete definitions and win over the global layer, as before, with one
+exception: a project text under 200 characters for a built-in role cannot be
+a definition, so it is added to the role's effective definition instead of
+replacing it (`mergeProjectRolePrompts`; fact `source: project`,
+`mode: append`, flag `short-definition`). A loop's own short agent text is
+still that role's whole definition (loops define their agents) and is only
+flagged. Loop recipes that say `inherit` / `inherit:<role>` resolve to the
+built-in definition with the global override applied.
+
+`loadRuntimeRolePrompts()` returns full replacements only (safe to spread over
+the defaults). Use `effectiveRuntimeRolePrompts(defaults)` for the texts a run
+uses; the Agent catalog and the loop editor's `inherit` preview do.
+
+**Recorded per run.** At launch the bridge classifies the definition every role
+of the run received (`runRoleDefinitionFacts`): `source` (`built-in`, `global`,
+`project`, `loop`, `workflow`), `mode` for a global override, `follows` for a
+declared role that inherits a built-in one, a 12-hex SHA-256 prefix of the exact
+text and its length; `short-definition` flags a project or loop text under 200
+characters for a built-in role (added to the definition for a project, the
+whole definition for a loop). The facts are
+
+- written once to the run log: `[runtime] role definitions: plan: overridden
+  (global, addition) as architect 078d4860c865; …` (every engine);
+- frozen with definition runs as `roleDefinitions` in
+  `loop_runs.runtime_metadata_json` (through `onPrepared`; forks inherit the
+  source run's metadata), which `GET /projects/:id/loop-runs/:runId` returns;
+- shown by MCP: `specrails_runs(get)` adds `roleOverrides` (roles not on the
+  built-in definition) to every read and `roleDefinitions` (all roles) in the
+  detail view.
+
+Before a launch, `GET /runtime-role-prompts` and `specrails_settings(get,
+role_prompts)` return `effective`: the same facts for the global layer. Through
+MCP a full replacement is a risky change and always asks for confirmation.
 
 ## Loop admission
 

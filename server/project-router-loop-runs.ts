@@ -16,6 +16,7 @@ import { isLoopsEnabled } from './feature-flags'
 import { getLoop } from './modules/loops/runtime/loops-store'
 import { definitionRunNeverReachedCore, getLoopRun, readDefinitionLineage, readDefinitionExecutionClaim, readDefinitionRun, readDefinitionSuccessor } from './modules/loops/runtime/loop-runs-store'
 import { forkDefinitionRun, validateDefinitionForkRequest } from './modules/delivery/runtime/definition-fork'
+import { readDeliveryRecovery, startDeliveryRecovery } from './project-delivery-recovery'
 import { refreshDeliveryOnBase } from './project-delivery-base-refresh'
 import { IncompleteTasksRemedyError } from './modules/delivery/runtime/incomplete-tasks-remedy'
 import { frozenRuntimeStateAvailable, normalizeContinueRemedy, planContinuation, withProviderSwitch, type ContinueRemedy } from './modules/delivery/runtime/run-continuation'
@@ -45,6 +46,7 @@ import { loadConstantMap } from './modules/loops/runtime/loop-constants'
 import { getAdapter, hasAdapter, reasoningEffortsForModel, supportsToolPolicy } from './providers'
 import { isReasoningEffortValidForModel } from './providers/runtime'
 import { resolveAgentDefaults } from './modules/agents/runtime/agent-defaults'
+import type { LaunchEffortSource } from './modules/loops/runtime/launch-effort'
 import { validateRequestedProvider } from './provider-selection'
 import { isValidModelForProvider, getModelsForProvider, type SpecProvider } from './modules/specs/runtime/spec-models'
 import { resolveProjectExecution } from './workspace-resolution'
@@ -57,7 +59,7 @@ import { launchMultiRepositoryRail } from './modules/delivery/runtime/multi-repo
 import { getRails, getRail, createRail, deleteRail, MAX_RAILS } from './modules/delivery/runtime/rails-store'
 import { getActivePrDeliveryByRail } from './modules/delivery/runtime/rail-pr-store'
 import { isolationApplies } from './modules/delivery/runtime/rail-isolation'
-import { assertProcessAdmission, awaitProcessAdmission, ProcessAdmissionClosedError } from './process-admission'
+import { assertProcessAdmission, awaitProcessAdmission, captureProcessAdmission, ProcessAdmissionClosedError } from './process-admission'
 
 const pendingCancellations = new WeakMap<object, Map<string, Promise<void>>>()
 
@@ -149,7 +151,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
       const { choice } = checked
       if (live) {
         if (!c.loopRunManager.resolveLimitPause(runId, { action: 'switch', ...choice })) { res.status(409).json({ error: 'switch_unavailable' }); return }
-        res.status(202).json({ loopRunId: runId, provider: choice.provider, model: choice.model, effort: choice.effort ?? null }); return
+        res.status(202).json({ loopRunId: runId, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}) }); return
       }
       // Retained over a restart: resume it through the regular retained-run path with the override.
       const contextPath = readDefinitionRun(c.db, runId)?.metadata.contextPath
@@ -160,7 +162,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         catch (error) { res.status(409).json({ error: 'remember_failed', detail: error instanceof Error ? error.message : String(error) }); return }
       }
       const outcome = await resumeRetainedDefinitionRun(c, runId, { routeOverrides }, limitResumeOptions(run))
-      res.status(outcome.status).json(outcome.status < 300 ? { ...outcome.body, provider: choice.provider, model: choice.model, effort: choice.effort ?? null } : outcome.body); return
+      res.status(outcome.status).json(outcome.status < 300 ? { ...outcome.body, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}) } : outcome.body); return
     }
     if (body.action === 'switch' && typeof body.provider === 'string') {
       const limit = live ?? retained!
@@ -236,6 +238,36 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
       res.status(outcome.status).json(outcome.body)
     } catch (error) {
       res.status(409).json({ ok: false, error: 'refresh_rejected', detail: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
+  router.get('/:projectId/pr-deliveries/:id/conflict-recovery', async (req: Request, res: Response) => {
+    if (!isLoopsEnabled()) { res.status(404).json({ error: 'Not Found' }); return }
+    try {
+      res.json(await readDeliveryRecovery(ctx(req), String(req.params.id)))
+    } catch (error) {
+      res.status(409).json({ detail: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
+  router.post('/:projectId/pr-deliveries/:id/conflict-recovery', async (req: Request, res: Response) => {
+    if (!isLoopsEnabled()) { res.status(404).json({ error: 'Not Found' }); return }
+    const { repositoryId, expectedDeliveryCommit, expectedBaseCommit } = req.body ?? {}
+    const commit = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/
+    if (typeof repositoryId !== 'string' || !repositoryId ||
+        typeof expectedDeliveryCommit !== 'string' || !commit.test(expectedDeliveryCommit) ||
+        typeof expectedBaseCommit !== 'string' || !commit.test(expectedBaseCommit)) {
+      res.status(400).json({ detail: 'The repository, exact delivery commit and exact base commit are required.' })
+      return
+    }
+    const c = ctx(req)
+    try {
+      const admission = captureProcessAdmission(c.project.id)
+      res.status(202).json(await startDeliveryRecovery(c, String(req.params.id), {
+        repositoryId, expectedDeliveryCommit, expectedBaseCommit,
+      }, () => admission.assertCurrent()))
+    } catch (error) {
+      res.status(409).json({ detail: error instanceof Error ? error.message : String(error) })
     }
   })
 
@@ -461,6 +493,9 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
       model = globalAgentDefaults?.pipelineModel ?? adapter.defaultModel()
     }
     let effort: ReasoningEffort | undefined
+    // Who chose the effort: the body's is an explicit choice (Core must confirm it); the Settings
+    // default is a preference and can never fail the launch (launch-effort.ts).
+    let effortSource: LaunchEffortSource | undefined
     if (reasoning_effort !== undefined && reasoning_effort !== null) {
       const allowed = reasoningEffortsForModel(adapter, model)
       if (
@@ -473,11 +508,13 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         }); return
       }
       effort = reasoning_effort as ReasoningEffort
+      effortSource = 'launch'
     } else if (
       globalAgentDefaults?.pipelineEffort
       && isReasoningEffortValidForModel(adapter, model, globalAgentDefaults.pipelineEffort)
     ) {
       effort = globalAgentDefaults.pipelineEffort as ReasoningEffort
+      effortSource = 'settings-default'
     }
     let repositoryIds: string[]
     let workspaceSelection: Record<string, string[]> | undefined
@@ -514,7 +551,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         let prDeliveryId: string | undefined
         const ids = await launchMultiRepositoryRail({
           ctx: c, railIndex: rail.railIndex, ticketIds: [], repositoryIds, workspaceSelection, scope: 'all',
-          loopId, loopName: loop.name, loopGraph: loop.graph, provider, model, effort,
+          loopId, loopName: loop.name, loopGraph: loop.graph, provider, model, effort, ...(effortSource ? { effortSource } : {}),
           onPrDeliveryCreated: (id) => { prDeliveryId = id },
         })
         res.status(202).json({ loopRunId: ids[0], railIndex: rail.railIndex, prDeliveryId, isolated: true })
@@ -552,6 +589,7 @@ export function registerLoopRunRoutes(deps: ProjectRoutesDeps): void {
         provider,
         model,
         effort,
+        ...(effortSource ? { effortSource } : {}),
         ...(runCapUsd !== undefined ? { runCapUsd } : {}),
       })
       .then((r) => c.onLoopRunFinished(r.runId, r.outcome, r.stallReason ? { stallReason: r.stallReason } : undefined))
@@ -736,7 +774,8 @@ export async function continueDefinitionRun(c: ProjectContext, runId: string, re
     if (probe.status === 'unavailable') return { status: 503, body: { error: 'runtime_status_unavailable', detail: probe.error?.message } }
     const stored = c.db.prepare('SELECT failure_diagnosis FROM loop_runs WHERE id = ?').get(runId) as { failure_diagnosis: string | null } | undefined
     const diagnosis = parseStoredDiagnosis(stored?.failure_diagnosis ?? null)
-    let plan = planContinuation(c.db, runId, remedy, probe, diagnosis)
+    // Specrails continuing by itself never extends a spent budget and never undoes a person's stop.
+    let plan = planContinuation(c.db, runId, remedy, probe, diagnosis, { automatic: !!options.automatic })
     // Continue on another provider: the next attempt starts with the moved routes (withProviderSwitch).
     let routeOverrides: DefinitionRouteOverride | undefined
     if (options.providerSwitch) {
@@ -747,13 +786,16 @@ export async function continueDefinitionRun(c: ProjectContext, runId: string, re
     const target = plan.mode === 'fork' ? (await forkDefinitionRun(c, runId, plan.request)).loopRunId : runId
     if (options.providerSwitch?.choice.remember) {
       const { choice, offer } = options.providerSwitch
-      try { createLoopProviderSwitch(c.project).remember(Object.fromEntries(offer.roles.map(role => [role, { provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort } : {}) }]))) }
+      try { createLoopProviderSwitch(c.project).remember(Object.fromEntries(offer.roles.map(role => [role, { provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}) } : {}) }]))) }
       catch (error) { console.warn(`[continue] could not remember the routes of ${runId}: ${error instanceof Error ? error.message : String(error)}`) }
     }
     // Checks handed to a person need no guidance; Continue carries the cause's (and the flaky tests' rule).
     let flakyTests: string[] = []
     try { flakyTests = remedy === 'continue' ? readVerificationTests(c.db, runId).flakyTests : [] } catch { flakyTests = [] }
-    const cause = remedy === 'continue' ? continuationGuidance(diagnosis, { completionReasons: completionReasonsOf(probe.completion), envFilesCopied: options.envFilesCopied ?? null, flakyTests }) : null
+    // The host fact the run froze at launch: a run without the browser tool is never told to use it.
+    let browserToolAvailable: boolean | null = null
+    try { browserToolAvailable = readDefinitionRun(c.db, runId)?.metadata.hostFacts?.browserToolAvailable ?? null } catch { browserToolAvailable = null }
+    const cause = remedy === 'continue' ? continuationGuidance(diagnosis, { completionReasons: completionReasonsOf(probe.completion), envFilesCopied: options.envFilesCopied ?? null, flakyTests, browserToolAvailable }) : null
     // A picked resolution is what the person chose Continue to do; otherwise the person read the AI
     // analysis' steps as what Continue does (older analyses, with no options): hand them to the agent too.
     const chosen = resolutionGuidance(options.resolution)
@@ -775,6 +817,8 @@ export async function continueDefinitionRun(c: ProjectContext, runId: string, re
     } catch (error) { console.warn(`[continue] could not record the continuation of ${runId}:`, error instanceof Error ? error.message : error) }
     const resumed = await resumeDefinitionRunFromStop(c, plan.mode === 'fork' ? target : runId, routeOverrides ? { routeOverrides } : {})
     return { status: plan.mode === 'fork' ? 201 : 202, body: { loopRunId: target, remedy, mode: plan.mode, fromStep: plan.fromStep, resumed: resumed.ok, ...(guided === undefined ? {} : { guided }),
+      // The one round of a spent budget this Continue granted (the counter, and the limit it had).
+      ...(plan.mode === 'fork' && plan.grant ? { grant: plan.grant } : {}),
       ...(resumed.ok ? {} : { resumeError: resumed.error, ...(resumed.detail ? { resumeDetail: resumed.detail } : {}) }) } }
   } catch (error) {
     if (error instanceof IncompleteTasksRemedyError) return { status: 409, body: { error: error.code, detail: error.message } }
@@ -801,7 +845,7 @@ export async function resumeDefinitionRunFromStop(c: ProjectContext, runId: stri
   return { ok: false, error: typeof body.error === 'string' ? body.error : `http_${outcome.status}`, ...(typeof body.detail === 'string' ? { detail: body.detail } : {}) }
 }
 
-export async function resumeRetainedDefinitionRun(c: ProjectContext, runId: string, rawControls: unknown, options: { restartResume?: boolean; waitForStaleLease?: boolean } = {}): Promise<{ status: number; body: object }> {
+export async function resumeRetainedDefinitionRun(c: ProjectContext, runId: string, rawControls: unknown, options: { restartResume?: boolean; waitForStaleLease?: boolean; /** Startup's own resume of a run the restart cut off: refused when the run turns out to need a person. */ automatic?: boolean } = {}): Promise<{ status: number; body: object }> {
   const run = getLoopRun(c.db, runId)
   if (!run || run.project_id !== c.project.id || run.engine_version !== 2) return { status: 404, body: { error: 'Definition run not found' } }
   try {
@@ -824,13 +868,19 @@ export async function resumeRetainedDefinitionRun(c: ProjectContext, runId: stri
     // Restart resume: the Core child the restart killed still holds its lease (up to a
     // minute) and the restart dialog offers Resume at boot, so wait it out (bounded)
     // instead of answering runtime_run_active. Nothing in this process runs it.
-    const staleWait = options.restartResume || options.waitForStaleLease ? staleLeaseWaitMs(probe.lease, Date.now(), residentHere) : 0
-    if (staleWait > 0) {
-      await new Promise((resolve) => setTimeout(resolve, staleWait))
-      probe = await probeDefinitionRun({ db: c.db, cwd: c.project.path, env: process.env }, runId)
+    if (options.restartResume || options.waitForStaleLease) {
+      probe = await awaitStaleLease(probe, {
+        probe: () => probeDefinitionRun({ db: c.db, cwd: c.project.path, env: process.env }, runId),
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: Date.now, runningHere: residentHere,
+      })
     }
     if (probe.status === 'unavailable') { return { status: 503, body: { error: 'runtime_status_unavailable', detail: probe.error?.message } } }
     if (probe.lease?.active) { return { status: 409, body: { error: 'runtime_run_active' } } }
+    // Startup never answers a question or re-runs an interrupted write on the person's behalf.
+    if (options.automatic && !residentHere) {
+      const needsPerson = automaticResumeRefusal(probe)
+      if (needsPerson) return { status: 409, body: { error: 'restart_resume_needs_person', detail: needsPerson } }
+    }
     // The person's Resume of a run the restart cut off authorizes re-running the
     // interrupted steps, instead of failing on "An interrupted write requires explicit recovery".
     const requested = options.restartResume && !residentHere ? restartRecoveryControls(rawControls, probe.recoverableSteps ?? []) : rawControls
@@ -921,6 +971,37 @@ export function staleLeaseWaitMs(lease: { active: boolean; expiresAt?: number | 
   if (runningHere || !lease?.active || typeof lease.expiresAt !== 'number') return 0
   const remaining = lease.expiresAt - nowMs + 250
   return remaining > 0 && remaining <= STALE_LEASE_MAX_WAIT_MS ? remaining : 0
+}
+
+/** How often a restart resume asks Core again whether the dead owner's lease is gone. */
+export const STALE_LEASE_POLL_MS = 3_000
+
+/**
+ * Wait for the lease of a Core child that died with the previous Desktop process, and
+ * no longer than needed. Core reports a lease as inactive as soon as its owner process
+ * is gone (boot already killed every orphan), so this normally returns at once. When
+ * Core cannot tell (an owner it cannot verify), the lease is asked again every few
+ * seconds instead of sleeping until its expiry, bounded by `STALE_LEASE_MAX_WAIT_MS`.
+ * Returns the last probe; the caller still refuses a lease that is active.
+ */
+export async function awaitStaleLease<P extends { lease: { active: boolean; expiresAt?: number | null } | null }>(first: P, deps: {
+  probe: () => Promise<P>; sleep: (ms: number) => Promise<unknown>; now: () => number; runningHere: boolean
+}): Promise<P> {
+  let probe = first
+  const deadline = deps.now() + STALE_LEASE_MAX_WAIT_MS + 250
+  for (;;) {
+    const remaining = staleLeaseWaitMs(probe.lease, deps.now(), deps.runningHere)
+    if (remaining <= 0 || deps.now() >= deadline) return probe
+    await deps.sleep(Math.min(remaining, STALE_LEASE_POLL_MS))
+    probe = await deps.probe()
+  }
+}
+
+/** Why startup's own resume must leave this run to the person, or null when it may continue. */
+export function automaticResumeRefusal(probe: { recoverableSteps?: ReadonlyArray<unknown>; pendingInterrupts?: ReadonlyArray<{ kind?: unknown }> }): string | null {
+  if ((probe.recoverableSteps?.length ?? 0) > 0) return 'A step that was changing files was interrupted; running it again needs the person'
+  if ((probe.pendingInterrupts ?? []).some((item) => item?.kind !== 'host-task')) return 'The run waits for an answer'
+  return null
 }
 
 /** The stored AI analysis' next steps for this run, as plain lines (empty when there is none, or when

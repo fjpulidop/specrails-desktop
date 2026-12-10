@@ -272,7 +272,7 @@ export function BottomPanel({ projectId, provider = 'claude', providers, state, 
         onConfigureScript={handleConfigureScript}
         onKillActive={handleKillActive}
         onToggleMaximize={handleToggleMaximize}
-        onCollapse={handleCollapse}
+        onCollapse={footerless ? handleCollapse : undefined}
       />
       {shortcutMenu && (
         <ShortcutContextMenu

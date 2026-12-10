@@ -10,6 +10,11 @@ The client feature is [recovery](../../../client/src/features/recovery/README.md
 | Diagnosis vocabulary, Core record validation, derivation from Desktop's own signals, remedy ranking | [domain.ts](domain.ts) (pure) |
 | Continuing a run: the cause's guidance, person-only checks, a picked resolution's guidance, the same-cause-twice rule, the automatic-continuation guards | [continuation.ts](continuation.ts) (pure) |
 | Failing and flaky tests from the recorded verification output of an attempt chain | [verification-tests.ts](verification-tests.ts) (pure) |
+| Core's typed stop record: the code table (kind, remedies, what Specrails may do by itself), parsing and merging it into the failure record | [domain.ts](domain.ts) `STOP_CODE_TABLE`, `parseCoreStop`, `mergeCoreStop`, `stopAutomation` (pure) |
+| The budgets a definition declares and what a lineage has spent | [lineage-budget.ts](../loops/runtime/lineage-budget.ts) |
+| The durable record of an automatic continuation, and whether a failed run's work must be left with it | [continuation-intents.ts](../loops/runtime/continuation-intents.ts) |
+| How a Continue goes on (resume, fork from which step, with which state) | [run-continuation.ts](../delivery/runtime/run-continuation.ts) |
+| When Specrails continues by itself, the restart replay | [project-context-auto-continue.ts](../../project-context-auto-continue.ts) |
 | Reading a run's / job's diagnosis from one project's database | [adapters/sqlite.ts](adapters/sqlite.ts) |
 | Public imports | [index.ts](index.ts) |
 
@@ -107,3 +112,80 @@ analysis per job (`job_failure_analyses`). The HTTP route and the provider call 
 - It runs on the provider and model that ran the job, so the account can run it.
 
 Run `npx vitest run server/modules/recovery server/modules/inbox server/project-router-failure-analysis.test.ts server/project-router-loop-runs-resolution.test.ts`.
+
+## Typed stop codes
+
+Core 5.21 (`stopRecord: 1`, `failureClassification: 5`) names why a run stopped with a closed
+code, the node, the attempt, `retryable` and `actor` (`engine`, `host`, `person`, `provider`).
+`STOP_CODE_TABLE` in [domain.ts](domain.ts) is the only place that turns a code into Desktop
+behaviour. [stop-codes.test.ts](__tests__/stop-codes.test.ts) fails when Core's contract lists a
+code the table lacks (it reads every `integration-contract.json` in reach: the installed package, a
+sibling Core checkout, `SPECRAILS_CORE_CONTRACT`).
+
+- The stop reaches the diagnosis on Core's `failure` record. `loop-definition-execution.ts` merges
+  the run's `stop` into it (`mergeCoreStop`): the one on the runtime result when the bridge passes
+  it, else the one on Core's durable `workflow_failed` / `workflow_cancelled` event. An interrupted
+  or cancelled run has no `failure`, so its stop becomes the record.
+- Core's own high-confidence `kind` still wins. The table names the kind only when Core's
+  classification has none (a silent engine 2 turn, an invalid reply, a scope decision, an invalid
+  definition). The stored record always carries `code`, `actor`, `retryable`, `attempt` and
+  `classifiedBy: 'code'`; `loop_runs.failure_code` / `failure_actor` are filled from the same record.
+- Reading the run's own words is the last resort for a Core without codes and for custom loops, and
+  is marked `classifiedBy: 'text'`.
+- Automation column: `in-place` (the same step re-runs in the same run, once), `continue`, `wait`
+  (the provider must recover first), `by-kind` (a recipe's own end: the kind rules below decide, as
+  before), `never`. Core's `retryable` is a ceiling: a stop Core calls not retryable is never
+  continued by its code. A code this Desktop does not know is treated as not understood.
+- A stop nobody could classify (`unknown`, an engine fault, no cause at all) is a defect of the loop
+  design, not a cause to act on: settlement counts it (`unclassifiedStopCount`), logs
+  `[loop] defect unclassified_stop` and writes a `loop_defect` event on the run.
+- A stop Specrails itself asked for is recorded as `cancelled_by_person` even though Core, whose
+  process Desktop ends, reports a signal.
+
+## One budget per lineage
+
+Budgets belong to the piece of work (`loop_runs.lineage_id`), never to one attempt. A fork starts
+from its source's state, so a continuation that does not reset the counters carries what was spent.
+
+- No continuation resets a correction, implementation or unblock counter
+  (`carryLineageBudgets`). The unfinished-tasks fork keeps only its non-budget state.
+- A run that took the end of a spent budget goes on only when a PERSON continues it, and that
+  grants exactly one round: from the budget's own check with one round of room when that check ends
+  the run (corrections: the fixer gets the latest findings), otherwise by running the round's step
+  once more with the counters untouched (implementation). The automatic continuation refuses it
+  (`budget_spent`).
+- A correction stall re-runs the verification on the same candidate with the rounds the ledger
+  shows as spent, carried explicitly because the verification's checkpoint predates the stalled round.
+- A run that stopped at a step that judges a verified candidate (an agent turn reached from a
+  verify node's `pass`) goes on from that step only when that verification passed and the fork
+  carries no state patch (Core then keeps the receipt, and its delivery gate still checks it against
+  the candidate). Otherwise it goes on from the verification.
+- `readLineageBudget` counts the rounds every attempt really ran (from each attempt's own step
+  events), the rounds a person granted and the continuations Specrails made by itself. Settlement
+  stores it on the diagnosis (`lineage`) and writes one line in the run log.
+- `AUTO_CONTINUATIONS_PER_LINEAGE` (4) caps automatic continuations of one lineage, on top of one
+  per fork chain. A step re-run in place counts.
+
+## Continuation intents and the in-place re-run
+
+- An automatic continuation is a `loop_continuation` event on the failed run: `pending` when the
+  run fails, then `continued`, `declined` or `failed` with the reason. A restart replays the runs
+  still pending (`pendingContinuationRuns`), 5 s after the project loads. The outage wait counts
+  from the failure, so a restart does not start it again.
+- The decision starts with the run's `loop.run_completed`, with no fixed first wait. While the
+  run's settlement is still finishing, it tries again on the project's next `rail.pr_state` /
+  `job.finalized` event or after the retry step.
+- In-place: a failed run whose stop is `in-place` in the table, retryable and the host's, re-runs
+  its stopped step once before it settles (`resume` with the interrupted attempts authorised). No
+  fork, no new attempt, no budget touched. The host switch is the `LoopRunManager` option
+  `inPlaceContinuation: () => ({ enabled })`, which the project composition
+  (`project-context-loops.ts`) binds to the person's "continue runs automatically" setting; a
+  host that does not pass it lets the run settle and the fork-based continuation handles the
+  same cause. Only a typed stop triggers it, so a Core without `stopRecord` never does.
+- The Intent's automatic return asks `continuationHold` first (`rails.continuationHold`, bound in
+  the Intent bindings to the run behind the delivery and the same setting): it returns the
+  worktree at once for a cause a person or the Intent agent must act on, and waits, bounded,
+  while a transient cause's continuation is pending.
+- `POST /loop-runs/:id/remedy` tells the plan who continues (`{ automatic }`): Specrails by itself
+  never extends a spent budget and never continues a run the person stopped on a failing check.
+  Its response carries the `grant` of a person's Continue.

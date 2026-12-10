@@ -16,7 +16,13 @@ export function createApi(port, { timeoutMs = 90_000 } = {}) {
       headers: { Authorization: `Bearer ${await auth()}`, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-    let r = await send()
+    // A read whose connection broke (a busy or restarting server) is asked again; a write never is.
+    const attempt = async () => {
+      for (let tries = 0; ; tries++) {
+        try { return await send() } catch (error) { if (method !== 'GET' || tries >= 3) throw error; await new Promise(r => setTimeout(r, 1000 * (tries + 1))) }
+      }
+    }
+    let r = await attempt()
     // A restarted server issues a new token: fetch it once and retry.
     if (r.status === 401) { token = null; r = await send() }
     const raw = await r.text()

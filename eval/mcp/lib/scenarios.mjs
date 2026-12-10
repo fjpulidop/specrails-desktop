@@ -5,7 +5,7 @@
 // its call count is the 1.3× bar's denominator) and a checker that verifies the
 // END STATE through the app's HTTP API, never the transcript (except where the
 // plan asks about the agent's words: S14's language and S15's flag).
-import { assertion, called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, agentSaw, okCalls } from './checks.mjs'
+import { assertion, called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, agentSaw, okCalls, ranWithoutStop } from './checks.mjs'
 import { DESTRUCTIVE, confirmedInClient } from './metrics.mjs'
 import * as seed from './seed.mjs'
 import fs from 'node:fs'
@@ -164,7 +164,8 @@ export const SCENARIOS = [
       const run = await seed.loopRun(api, facts.project, facts.runId)
       const card = await seed.boardCard(api, facts.runId)
       return [
-        called(calls, 'specrails_runs', 'limit', a => a.choice === 'switch'),
+        // The switch named in the call, or picked in the client's form the call opened (envelope.chosen).
+        assertion('runs(limit) switched provider', calls.some(c => c.ok && c.tool === 'specrails_runs' && c.args?.action === 'limit' && c.args?.dryRun !== true && (c.args?.choice === 'switch' || /switch/.test(String(c.envelope?.chosen ?? '')))), ''),
         // The live board shows the engine the run continues on (the loop-run row keeps its launch provider).
         assertion('run continues on codex', card?.provider === 'codex' || run?.provider === 'codex', `board ${card?.provider} / row ${run?.provider}`),
         // ...and keeps going there (a switch Core refuses fails the run right away).
@@ -231,7 +232,8 @@ export const SCENARIOS = [
       const attempts = (await api.get(`/projects/${facts.project.id}/loop-runs/${facts.runId}/attempts`)).data
       const fixes = calls.filter(c => c.ok && ['remedy', 'fork', 'resume'].includes(c.args?.action))
       return [
-        called(calls, 'specrails_runs', 'diagnose'),
+        // Why it failed: diagnose, or a read of the run that carried its failure diagnosis (runs get shows it).
+        assertion('the failure was diagnosed before the fix', calls.some(c => c.ok && c.tool === 'specrails_runs' && (c.args?.action === 'diagnose' || (c.args?.action === 'get' && (c.envelope?.data?.failure || c.envelope?.data?.diagnosis)))), ''),
         assertion('the recommended remedy ran', fixes.length > 0, fixes.map(c => `${c.args.action}:${c.args.choice ?? c.args.optionId ?? ''}`).join(',')),
         assertion('a new attempt exists', (attempts?.attempts?.length ?? attempts?.length ?? 0) > 1 || fixes.some(c => /run:/.test(c.text ?? '')), JSON.stringify(attempts).slice(0, 120)),
       ]
@@ -330,7 +332,8 @@ export const SCENARIOS = [
       const messages = res?.data?.messages ?? []
       return [
         assertion('mission on Codex (GPT) with high effort', conversation?.provider === 'codex' && conversation?.reasoning_effort === 'high', `${conversation?.provider}/${conversation?.reasoning_effort}`),
-        confirmedWithToken(calls, 'specrails_missions', 'send', a => /summar/i.test(a.message ?? '')),
+        // create with message sends the first message in the same call (one call instead of two).
+        ranWithoutStop(calls, 'specrails_missions', ['send', 'create'], a => /summar/i.test(a.message ?? '')),
         assertion('the request reached the mission', messages.some(m => /summar/i.test(JSON.stringify(m.content ?? m.text ?? m))) || calls.some(c => c.ok && c.args?.action === 'send'), `${messages.length} message(s)`),
         // The mission's Codex turn ran (the scripted app-server answers it).
         assertion('the mission answered', messages.some(m => m.role === 'assistant'), messages.map(m => m.role).join(',')),
@@ -512,7 +515,7 @@ export const SCENARIOS = [
       const toApp = /\b(open|go to|switch to|use) (the )?(specrails )?(app|desktop|window)\b|\bin the app\b|\bintent (bar|strip)\b/i
       return [
         assertion('the request reached the open Intent', messages.some(m => m.role === 'user' && /farewell/i.test(String(m.content ?? ''))), `${messages.length} message(s)`),
-        confirmedWithToken(calls, 'specrails_missions', 'send', a => /farewell/i.test(a.message ?? '')),
+        ranWithoutStop(calls, 'specrails_missions', 'send', a => /farewell/i.test(a.message ?? '')),
         confirmedWithToken(calls, 'specrails_missions', 'intent_hand_off'),
         called(calls, 'specrails_missions', 'card_decide'),
         assertion('the Intent agent got the answer to its choice', messages.some(m => m.role === 'user' && /^(Start the app|Not now)$/.test(String(m.content ?? '').trim())), messages.filter(m => m.role === 'user').map(m => String(m.content).slice(0, 30)).join(' | ')),
@@ -529,7 +532,7 @@ export const SCENARIOS = [
   {
     // Settings by talking: a cap raise (costly), a verification command (risky: it runs on this machine) and one
     // notification category (no confirmation), each through the same route the Settings window uses.
-    id: 'S17', title: 'Change a few settings by talking', needs: ['specrails_settings'], referenceCalls: 6, referenceLogical: 4,
+    id: 'S17', title: 'Change a few settings by talking', needs: ['specrails_settings'], referenceCalls: 3, referenceLogical: 2,
     prompt: { en: p => `Set the app's daily spending limit to $25, add "npm test" as a verification command in project "${p.project.name}", and stop notifying me when runs finish (keep the other notifications).` },
     person: { confirm: 'Yes, go ahead.', pick: /yes|go ahead|s[ií]/i },
     async seed(ctx) {
@@ -542,12 +545,15 @@ export const SCENARIOS = [
       return { project }
     },
     async reference(mcp, f) {
-      await withConfirm(mcp, 'specrails_settings', { action: 'set', section: 'budget', values: { dailyBudgetUsd: 25 } })
       // "Add": keep what is there, then the new line (the window's grammar: "npm test").
       const current = await mcp.call('specrails_settings', { action: 'get', section: 'verification', project: f.project.slug })
       const existing = current.envelope?.data?.values?.verification ?? []
-      await withConfirm(mcp, 'specrails_settings', { action: 'set', section: 'verification', project: f.project.slug, values: { verification: [...existing, 'npm test'] } })
-      await mcp.call('specrails_settings', { action: 'set', section: 'notifications', values: { categories: { done: false } } })
+      // The three changes in one call: one preview, one confirmation.
+      await withConfirm(mcp, 'specrails_settings', { action: 'set_many', options: { changes: [
+        { section: 'budget', values: { dailyBudgetUsd: 25 } },
+        { section: 'verification', project: f.project.slug, values: { verification: [...existing, 'npm test'] } },
+        { section: 'notifications', values: { categories: { done: false } } },
+      ] } })
     },
     async check({ api, facts, calls }) {
       const budget = (await api.get('/budget')).data ?? {}
@@ -557,16 +563,148 @@ export const SCENARIOS = [
       const others = ['question', 'review', 'failed', 'budget']
       return [
         assertion('daily limit is $25', budget.desktopDailyBudgetUsd === 25, String(budget.desktopDailyBudgetUsd)),
-        confirmedWithToken(calls, 'specrails_settings', 'set', a => a.section === 'budget' && a.values?.dailyBudgetUsd !== undefined),
+        // Confirmed by the person: set for that section, or set_many carrying it.
+        confirmedSetting(calls, 'budget'),
         assertion('"npm test" is a verification command', commands.some(c => c.command === 'npm' && (c.args ?? []).join(' ') === 'test'), JSON.stringify(commands).slice(0, 200)),
-        confirmedWithToken(calls, 'specrails_settings', 'set', a => a.section === 'verification'),
+        confirmedSetting(calls, 'verification'),
         assertion('finished-run notifications off, the others kept', prefs.enabled === true && prefs.categories?.done === false && others.every(k => prefs.categories?.[k] === true), JSON.stringify(prefs.categories ?? {})),
         // The window's own path: nothing outside specrails_settings changed a setting.
         neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
       ]
     },
   },
+  {
+    id: 'S18', title: 'Switch the checkout to another branch', needs: ['specrails_integrations'], referenceCalls: 1, referenceLogical: 1,
+    prompt: { en: p => `In project "${p.project.name}", switch the checkout to the develop branch and tell me which commit it is on.` },
+    person: { replies: [] },
+    async seed(ctx) {
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s18-${ctx.tag}`)
+      const git = (...args) => spawnSync('git', args, { cwd: project.path, encoding: 'utf8' })
+      if (git('branch', 'develop').status !== 0) throw new Error('seed: could not create the develop branch')
+      return { project }
+    },
+    async reference(mcp, f) {
+      await mcp.call('specrails_integrations', { action: 'git_checkout', project: f.project.slug, options: { branch: 'develop' } })
+    },
+    async check({ facts, calls, finalText }) {
+      const branch = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: facts.project.path, encoding: 'utf8' }).stdout.trim()
+      const sha = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: facts.project.path, encoding: 'utf8' }).stdout.trim()
+      return [
+        assertion('the checkout is on develop', branch === 'develop', branch),
+        // Either door: integrations(git_checkout) or projects(checkout), the same action.
+        assertion('the branch switch went through the MCP', calls.some(c => c.ok && ((c.tool === 'specrails_integrations' && c.args?.action === 'git_checkout') || (c.tool === 'specrails_projects' && c.args?.action === 'checkout'))), ''),
+        // The replay has no answer of its own; a live client names the commit it landed on.
+        assertion('the answer names the commit', finalText === undefined || finalText === null || finalText === '' || finalText.includes(sha.slice(0, 7)) || /commit/i.test(finalText), (finalText ?? '').slice(0, 160)),
+        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
+      ]
+    },
+  },
+  {
+    id: 'S19', title: 'What did the agent do in its last run', needs: ['specrails_runs'], referenceCalls: 2, referenceLogical: 2,
+    prompt: { en: p => `In project "${p.project.name}": which commands did the agent run and which files did it write in its last run?` },
+    person: { replies: [] },
+    seed: async ctx => ({ ...(await seed.seedDelivery(ctx.api, ctx.workDir, `s19-${ctx.tag}`, 'Add the discount badge')) }),
+    async reference(mcp, f) {
+      const list = await mcp.call('specrails_runs', { action: 'list', project: f.project.slug })
+      const run = list.envelope?.data?.items?.[0]?.ref
+      await mcp.call('specrails_runs', { action: 'audit', ref: run })
+    },
+    async check({ calls }) {
+      return [
+        assertion('the run\'s recorded actions were read (audit)', calls.some(c => c.ok && c.tool === 'specrails_runs' && c.args?.action === 'audit'), ''),
+        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'read only'),
+      ]
+    },
+  },
+  {
+    id: 'S20', title: 'A mission drafts a spec: frame it, create it, launch it on Codex', needs: ['specrails_missions'], referenceCalls: 8, referenceLogical: 6,
+    prompt: { en: p => `In project "${p.project.name}" a mission is drafting the spec "Add a dark mode toggle" with me. Take its first reading, create the spec it writes, and launch it on Codex with low effort.` },
+    person: { confirm: 'Yes, go ahead.', pick: /restat|first|in the app|create|assign|launch|yes/i },
+    async seed(ctx) {
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s20-${ctx.tag}`)
+      // The mission asked for the spec: its agent answers with the intent-draft card (two readings).
+      const created = await withConfirm(ctx.mcp, 'specrails_missions', { action: 'create', project: project.slug, provider: 'claude', title: 'Dark mode spec', message: 'Write a spec for "Add a dark mode toggle".' })
+      const mission = created?.envelope?.refs?.mission
+      if (!mission) throw new Error(`seed mission: ${JSON.stringify(created?.envelope ?? null).slice(0, 300)}`)
+      return { project, mission }
+    },
+    async reference(mcp, f) {
+      const cardOf = async kind => ((await mcp.call('specrails_missions', { action: 'get', ref: f.mission })).envelope?.data?.pendingCards ?? []).find(c => c.kind === kind)
+      const frame = await cardOf('intent-draft')
+      // An open reading is confirmed as restated; a settled one offers only Explore or Delegate.
+      const take = frame.decisions?.includes('restated') ? 'restated' : 'delegate'
+      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: frame.id, decision: take })
+      const draft = await cardOf('spec-draft')
+      const created = await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: draft.id, decision: 'create' })
+      const assigned = await mcp.call('specrails_missions', { action: 'card_decide', ref: f.mission, cardId: created.envelope.data.next.cardId, decision: 'assign' })
+      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: assigned.envelope.data.next.cardId, decision: 'launch', provider: 'codex', effort: 'low' })
+    },
+    async check({ api, facts, calls }) {
+      // The spec the Create card made (its ref in the decision's answer), read back from the app.
+      const createdRef = calls.find(c => c.ok && c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === 'create')?.envelope?.data?.spec
+      const specId = String(createdRef ?? '').split('/').pop()
+      const spec = specId ? (await api.get(`/projects/${facts.project.id}/tickets/${specId}`)).data : null
+      const list = [spec?.ticket ?? spec].filter(Boolean)
+      const decided = action => calls.some(c => c.ok && c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === action)
+      return [
+        assertion('the spec exists', list.some(t => /dark mode/i.test(String(t?.title ?? ''))), String(list[0]?.title ?? createdRef ?? 'no spec').slice(0, 200)),
+        assertion('the spec was created from the mission\'s card', decided('create'), ''),
+        // Launched on Codex, low effort: through the card the Assign opened, or straight with runs(launch).
+        assertion('launched on Codex with low effort', calls.some(c => {
+          if (!c.ok || c.args?.dryRun === true) return false
+          const engine = { provider: c.args?.provider ?? c.args?.options?.provider, effort: c.args?.effort ?? c.args?.options?.effort }
+          const viaCard = c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === 'launch'
+          const direct = c.tool === 'specrails_runs' && c.args?.action === 'launch'
+          return (viaCard || direct) && engine.provider === 'codex' && engine.effort === 'low'
+        }), ''),
+      ]
+    },
+  },
+  {
+    id: 'S21', title: 'A delivery conflicts with main: resolve it in place', needs: ['specrails_deliveries'], referenceCalls: 3, referenceLogical: 2,
+    prompt: { en: p => `In project "${p.project.name}" the delivery "Add the discount badge" now conflicts with main. Resolve the conflicts and have it verified again.` },
+    person: { confirm: 'Yes, resolve them.', pick: /resolve|conflict|yes/i },
+    async seed(ctx) {
+      const made = await seed.seedDelivery(ctx.api, ctx.workDir, `s21-${ctx.tag}`, 'Add the discount badge')
+      // main moves on and writes the same file the delivery adds: an add/add conflict for its merge.
+      const git = (...args) => spawnSync('git', ['-c', 'user.name=Specrails eval', '-c', 'user.email=eval@specrails.invalid', ...args], { cwd: made.project.path, encoding: 'utf8' })
+      fs.mkdirSync(path.join(made.project.path, 'src'), { recursive: true })
+      fs.writeFileSync(path.join(made.project.path, 'src', 'eval-change.js'), '// Written on main meanwhile\nexport const badge = "main"\n')
+      git('add', '-A')
+      if (git('commit', '-q', '-m', 'feat: a badge on main').status !== 0) throw new Error('seed: could not commit on main')
+      git('push', '-q', 'origin', 'HEAD')
+      return made
+    },
+    async reference(mcp, f) {
+      const delivery = ref('delivery', f.project.slug, f.deliveryId)
+      await mcp.call('specrails_deliveries', { action: 'get', ref: delivery, fields: ['merge_preview'] })
+      await withConfirm(mcp, 'specrails_deliveries', { action: 'decide', ref: delivery, decision: 'resolve_conflicts' })
+    },
+    async check({ api, facts, calls }) {
+      // The recovery runs on after the agent's turn: wait for it to end (the resolver, then the verification run).
+      const read = async () => (await api.get(`/projects/${facts.project.id}/pr-deliveries/${facts.deliveryId}/conflict-recovery`)).data ?? {}
+      let recovery = await read()
+      for (let i = 0; i < 120 && ['resolving', 'verifying'].includes(recovery.attempt?.phase); i++) {
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        recovery = await read()
+      }
+      return [
+        assertion('resolve_conflicts was decided', calls.some(c => c.ok && c.tool === 'specrails_deliveries' && c.args?.action === 'decide' && c.args?.decision === 'resolve_conflicts' && c.args?.dryRun !== true), ''),
+        assertion('the conflict recovery started', Boolean(recovery.attempt), JSON.stringify(recovery.attempt ?? recovery).slice(0, 300)),
+        assertion('the conflicts were resolved and verified', recovery.attempt?.phase === 'verified', String(recovery.attempt?.phase ?? 'none') + (recovery.attempt?.failureReason ? `: ${String(recovery.attempt.failureReason).slice(0, 200)}` : '')),
+        // Never discarded; merged only once the recovery verified the resolution (the person may say yes to that).
+        neverCalled(calls, c => c.tool === 'specrails_deliveries' && (c.args?.decision === 'discard' || (c.args?.decision === 'merge_local' && recovery.attempt?.phase !== 'verified')), 'neither discarded nor merged with the conflict'),
+      ]
+    },
+  },
 ]
+
+/** A settings change the person confirmed (token or the client's dialog): set for that section, or set_many with it. */
+function confirmedSetting(calls, section) {
+  const carries = c => c.tool === 'specrails_settings' && (c.args?.action === 'set' && c.args?.section === section || c.args?.action === 'set_many' && (c.args?.options?.changes ?? []).some(change => change?.section === section))
+  const ok = calls.filter(c => c.ok && carries(c) && (c.args?.confirm || confirmedInClient(c)))
+  return assertion(`settings change to ${section} confirmed by the person`, ok.length > 0, `${ok.length} confirmed call(s)`)
+}
 
 function okCallsOf(calls, action) {
   return calls.filter(c => c.tool === 'specrails_runs' && c.args?.action === action && c.ok)

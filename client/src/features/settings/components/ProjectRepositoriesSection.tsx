@@ -6,6 +6,7 @@ import { useDesktop, type DesktopProject } from '../../../hooks/useDesktop'
 import { projectRepositories, repositoryApiBase, type ProjectRepository } from '../../projects/lib/project-repositories'
 import { Button } from '../../../components/ui/button'
 import { Input } from '../../../components/ui/input'
+import { Switch } from '../../../components/ui/switch'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 
 export function ProjectRepositoriesSection() {
@@ -23,6 +24,7 @@ function RepositorySettings({ project, refreshProjects }: { project: DesktopProj
   const [name, setName] = useState('')
   const [workspacePath, setWorkspacePath] = useState('')
   const [branch, setBranch] = useState('')
+  const [pushAfterLocalMerge, setPushAfterLocalMerge] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const mounted = useRef(true)
@@ -38,6 +40,7 @@ function RepositorySettings({ project, refreshProjects }: { project: DesktopProj
     setName(repository?.name ?? '')
     setWorkspacePath(repository?.workspacePaths?.join('\n') ?? repository?.workspacePath ?? '')
     setBranch(repository?.integrationBranch ?? '')
+    setPushAfterLocalMerge(repository?.pushAfterLocalMerge === true)
   }
 
   async function mutate(method: 'POST' | 'PATCH' | 'DELETE', repositoryId?: string) {
@@ -50,6 +53,7 @@ function RepositorySettings({ project, refreshProjects }: { project: DesktopProj
         ...(method === 'DELETE' ? {} : { body: JSON.stringify({
           ...(!editing || (!editing.isPrimary && path.trim() !== editing.path) ? { path: path.trim() } : {}),
           ...(name.trim() ? { name: name.trim() } : {}), integrationBranch: branch.trim() || null, workspacePath: null, workspacePaths: workspacePath.trim() ? workspacePath.split('\n').map(item => item.trim()).filter(Boolean) : null,
+          ...(editing && editing.kind === 'git' ? { pushAfterLocalMerge } : {}),
         }) }),
       })
       if (!response.ok) {
@@ -95,6 +99,7 @@ function RepositorySettings({ project, refreshProjects }: { project: DesktopProj
           {repository.workspacePaths?.map(workspace => <p key={workspace} className="break-all text-xs text-muted-foreground">{t('repositories.workspacePath')}: {workspace}</p>)}
           {!repository.workspacePaths && repository.workspacePath && <p className="break-all text-xs text-muted-foreground">{t('repositories.workspacePath')}: {repository.workspacePath}</p>}
           {repository.integrationBranch && <p className="mt-1 text-xs text-muted-foreground">{t('repositories.integrationBranch')}: {repository.integrationBranch}</p>}
+          {repository.pushAfterLocalMerge && <p className="mt-1 text-xs text-muted-foreground">{t('repositories.pushesToOrigin')}</p>}
         </div>)}
       </div>
       <p className="text-xs text-muted-foreground">{t('repositories.detachHint')}</p>
@@ -123,6 +128,13 @@ function RepositorySettings({ project, refreshProjects }: { project: DesktopProj
         <label className="block space-y-1 text-xs">{t('repositories.integrationBranch')}
           <Input value={branch} disabled={busy} placeholder={t('repositories.branchDefault')} onChange={(event) => setBranch(event.target.value)} />
         </label>
+        {editing?.kind === 'git' && <div className="flex items-start gap-3 text-xs">
+          <Switch id="repository-push-after-local-merge" checked={pushAfterLocalMerge} disabled={busy} aria-describedby="repository-push-after-local-merge-hint" onCheckedChange={setPushAfterLocalMerge} />
+          <div className="space-y-1">
+            <label htmlFor="repository-push-after-local-merge" className="block">{t('repositories.pushAfterLocalMerge')}</label>
+            <span id="repository-push-after-local-merge-hint" className="block text-muted-foreground">{t('repositories.pushAfterLocalMergeHint')}</span>
+          </div>
+        </div>}
         <div className="flex gap-2">
           <Button type="submit" size="sm" disabled={busy || !path.trim()}>{busy ? t('actions.saving') : t('actions.save')}</Button>
           <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setAdding(false); setEditing(null); setError(null) }}>{t('actions.cancel')}</Button>

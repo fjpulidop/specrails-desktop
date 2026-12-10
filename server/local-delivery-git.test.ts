@@ -9,6 +9,12 @@ import { createPrDelivery, getPrDelivery, transitionDecision } from './modules/d
 import { createRailWorktree, getRailWorktree } from './modules/delivery/runtime/rail-worktrees-store'
 import { releaseRailWorktrees } from './modules/delivery/runtime/rail-worktree-release'
 import { checkoutProjectReviewBranch } from './project-git'
+import { createLoopRun, finishLoopRun, parseLoopRunEvidenceFlags } from './modules/loops/runtime/loop-runs-store'
+import { emptyRunEvidence, readEvidenceStrength, recordRunEvidence } from './modules/loops/runtime/loop-run-evidence'
+import { createJob } from './db'
+import { composeReviewPacket } from './modules/delivery/runtime/review-packet'
+import { readDeliveryBaseDrift } from './modules/delivery/runtime/delivery-base-drift'
+import type { RunExecutionManifest } from './modules/delivery/runtime/multi-repo-execution-store'
 import type { GitRunner } from './worktree-manager'
 import { applyWorktreeOverlay } from './worktree-overlay'
 
@@ -60,15 +66,16 @@ function delivery(branch: string, sha: string, worktreeIds: string[] = []) {
   })
   return row
 }
-function deps(gitRunner = realGit): PrDecisionDeps {
+function deps(gitRunner = realGit, extra: Partial<PrDecisionDeps> = {}): PrDecisionDeps {
   return {
+    ...extra,
     db, project: { id: 'local-project', slug: 'local-project', path: repo }, git: gitRunner,
     exec: { run: vi.fn().mockRejectedValue(new Error('Local integration must never call GitHub')) },
     broadcast: vi.fn(), ticketFile: path.join(root, 'tickets.json'), assemblyRoot: path.join(root, 'assembly'),
   }
 }
-function integrate(id: string, gitRunner = realGit) {
-  return executePrDecision(deps(gitRunner), { prDeliveryId: id, action: 'merge-local', expectedDecision: 'on_review' })
+function integrate(id: string, gitRunner = realGit, extra: Partial<PrDecisionDeps> = {}) {
+  return executePrDecision(deps(gitRunner, extra), { prDeliveryId: id, action: 'merge-local', expectedDecision: 'on_review' })
 }
 
 beforeEach(() => {
@@ -325,6 +332,281 @@ describe('real Git local delivery acceptance', () => {
     expect((await integrate(row.id)).status).toBe(200)
     expect(git(['branch', '--show-current'])).toBe('external-branch')
     expect(git(['show', 'main:implemented.txt'])).toBe('implemented')
+  })
+})
+
+describe('real Git local delivery push to origin', () => {
+  function withOrigin(): string {
+    const origin = path.join(root, 'origin.git')
+    execFileSync('git', ['init', '--bare', '-q', '-b', 'main', origin], { env })
+    git(['remote', 'add', 'origin', origin])
+    git(['push', '-q', 'origin', 'main'])
+    return origin
+  }
+
+  it('pushes the integration branch to origin when the repository asks for it', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const row = delivery('feat/delivery', sha)
+    const pushAfterLocalMerge = vi.fn(() => true)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: true } })
+    expect(pushAfterLocalMerge).toHaveBeenCalledWith(null)
+    expect(git(['rev-parse', 'main'], origin)).toBe(git(['rev-parse', 'main']))
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'], origin)).toBe('')
+    expect(getPrDelivery(db, row.id)?.status_code).not.toBe('cleanup_incomplete')
+  })
+
+  it('leaves origin untouched when the repository does not ask for a push', async () => {
+    const origin = withOrigin()
+    const before = git(['rev-parse', 'main'], origin)
+    const sha = feature()
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => false })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged' } })
+    expect((result.body as { pushed?: boolean }).pushed).toBeFalsy()
+    expect(git(['rev-parse', 'main'], origin)).toBe(before)
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+  })
+
+  it('keeps the local integration and warns with the command when the push is rejected', async () => {
+    const origin = withOrigin()
+    // Someone else pushed to origin/main: a fast-forward push is rejected, never forced.
+    const other = path.join(root, 'other')
+    execFileSync('git', ['clone', '-q', origin, other], { env })
+    write('remote-only.txt', 'remote\n', other)
+    git(['add', 'remote-only.txt'], other)
+    git(['commit', '-q', '-m', 'remote work'], other)
+    git(['push', '-q', 'origin', 'main'], other)
+    const remoteHead = git(['rev-parse', 'main'], origin)
+    // Local main has its own unpushed commit too: diverged, so it cannot catch up.
+    write('local-only.txt', 'local\n')
+    git(['add', 'local-only.txt'])
+    git(['commit', '-q', '-m', 'local work'])
+    const sha = feature()
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: false } })
+    expect((result.body as { pushError?: string }).pushError).toMatch(/rejected|fetch first|non-fast-forward/)
+    // The warning reaches the delivery card with the command that finishes the job.
+    expect(getPrDelivery(db, row.id)?.cleanup_warnings).toContain('git push origin main')
+    expect(git(['rev-parse', 'main'], origin)).toBe(remoteHead)
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+    expect(getPrDelivery(db, row.id)?.decision).toBe('merged')
+  })
+  function moveOrigin(origin: string, file = 'released.txt'): string {
+    // A release brought main back into origin's integration branch.
+    const other = path.join(root, `other-${file}`)
+    execFileSync('git', ['clone', '-q', origin, other], { env })
+    write(file, 'release\n', other)
+    git(['add', file], other)
+    git(['commit', '-q', '-m', 'chore: bring main back'], other)
+    git(['push', '-q', 'origin', 'main'], other)
+    return git(['rev-parse', 'main'], origin)
+  }
+
+  it('catches the checked-out integration branch up with origin first, so the push lands', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const remoteHead = moveOrigin(origin)
+    write('tracked.txt', 'unrelated local edit\n')
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: true } })
+    expect(git(['merge-base', '--is-ancestor', remoteHead, 'main'])).toBe('')
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+    expect(git(['rev-parse', 'main'], origin)).toBe(git(['rev-parse', 'main']))
+    expect(read('released.txt')).toBe('release\n')
+    expect(read('tracked.txt')).toBe('unrelated local edit\n')
+  })
+
+  it('catches up a branch that is not checked out, by reference only', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const remoteHead = moveOrigin(origin)
+    git(['switch', '-q', '-c', 'elsewhere'])
+    const row = delivery('feat/delivery', sha)
+    const result = await integrate(row.id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: true } })
+    expect(git(['branch', '--show-current'])).toBe('elsewhere')
+    expect(git(['merge-base', '--is-ancestor', remoteHead, 'main'])).toBe('')
+    expect(git(['rev-parse', 'main'], origin)).toBe(git(['rev-parse', 'main']))
+  })
+
+  it('never moves the branch when push is off', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    moveOrigin(origin)
+    const result = await integrate(delivery('feat/delivery', sha).id, realGit, { pushAfterLocalMerge: () => false })
+    expect(result.status).toBe(200)
+    expect(git(['ls-tree', '--name-only', 'main'])).not.toContain('released.txt')
+  })
+
+  it('leaves the branch when catching up would overwrite uncommitted work, and reports the rejected push', async () => {
+    const origin = withOrigin()
+    const sha = feature()
+    const remoteHead = moveOrigin(origin)
+    write('released.txt', 'my untracked draft\n')
+    const result = await integrate(delivery('feat/delivery', sha).id, realGit, { pushAfterLocalMerge: () => true })
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', pushed: false } })
+    expect(read('released.txt')).toBe('my untracked draft\n')
+    expect(git(['rev-parse', 'main'], origin)).toBe(remoteHead)
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+  })
+})
+
+describe('integrating on a base that moved since the verification', () => {
+  function run(id: string, verified = true): void {
+    createJob(db, { id, command: 'loop', owner: 'loop', started_at: 'now' })
+    createLoopRun(db, { id, projectId: 'local-project', loopId: 'factory:implement', iterationLimit: 1, startedAt: 'now' })
+    finishLoopRun(db, id, { outcome: 'success', finishedAt: 'later' })
+    recordRunEvidence(db, id, { ...emptyRunEvidence(), success: true, verified })
+  }
+  const flags = (id: string) => parseLoopRunEvidenceFlags((db.prepare('SELECT evidence_flags FROM loop_runs WHERE id=?').get(id) as { evidence_flags: string }).evidence_flags)
+  function verified(sha: string, runId = 'run', isVerified = true) {
+    const row = delivery('feat/delivery', sha)
+    run(runId, isVerified)
+    transitionDecision(db, row.id, 'on_review', 'on_review', { runIds: [runId] })
+    return row
+  }
+  function commitOnBase(file = 'other.txt', content = 'new work\n'): string {
+    write(file, content)
+    git(['add', file])
+    git(['commit', '-qm', `base ${file}`])
+    return git(['rev-parse', 'HEAD'])
+  }
+  const asIs = (id: string) => executePrDecision(deps(), { prDeliveryId: id, action: 'merge-local', expectedDecision: 'on_review', mergeUnverified: true })
+
+  it('integrates a verified delivery as always when the base did not move', async () => {
+    const row = verified(feature())
+    const result = await integrate(row.id)
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged' } })
+    expect(result.body).not.toHaveProperty('unverifiedMerge')
+    expect(flags('run')).toEqual([])
+  })
+
+  it('merges as always onto a base that moved only in other files, keeping a note and a clean delivery', async () => {
+    const sha = feature()
+    const row = verified(sha)
+    commitOnBase()
+    const result = await integrate(row.id)
+    expect(result).toMatchObject({ status: 200, body: { decision: 'merged', baseMovedMerge: true } })
+    expect(result.body).not.toHaveProperty('unverifiedMerge')
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+    expect(flags('run')).toEqual([])
+    expect(readEvidenceStrength(db, ['run'])).toMatchObject({ level: 'full', relaxations: [], baseMovedMerge: true, notes: [expect.stringContaining('only in files this change does not touch')] })
+    expect(composeReviewPacket({ db, row: getPrDelivery(db, row.id)! }).watchOut.map((item) => item.code)).toContain('watch.baseMovedMerge')
+  })
+
+  /** Both sides change tracked.txt, far apart: a clean merge. */
+  function overlapping() {
+    write('tracked.txt', ['base', ...Array.from({ length: 20 }, (_, i) => `line ${i}`)].join('\n') + '\n')
+    git(['commit', '-qam', 'longer file'])
+    const lines = read('tracked.txt')
+    const sha = feature('feat/delivery', 'tracked.txt', lines.replace('line 19', 'mine'))
+    return { sha, move: () => commitOnBase('tracked.txt', lines.replace('base\n', 'theirs\n')) }
+  }
+
+  it('refuses a clean merge when both sides changed a file, leaving everything as it was', async () => {
+    const { sha, move } = overlapping()
+    const row = verified(sha), base = move()
+    expect(await integrate(row.id)).toMatchObject({ status: 409, body: {
+      error: 'merge_local_blocked', reason: 'base_moved', base: 'main', detail: expect.stringContaining("also changes 1 of this change's files"),
+      drift: { baseCommit: base, deliveryCommit: sha, commits: 1, overlap: true, overlapCount: 1, overlappingFiles: ['tracked.txt'] },
+      options: [{ action: 'refresh-on-base', recommended: true }, { action: 'merge-local', mergeUnverified: true }],
+    } })
+    expect(git(['rev-parse', 'main'])).toBe(base)
+    expect(getPrDelivery(db, row.id)).toMatchObject({ decision: 'on_review', operation: null })
+    expect(git(['worktree', 'list', '--porcelain']).split('worktree ').length - 1).toBe(1)
+  })
+
+  it('refuses too when the files of either side cannot be read', async () => {
+    const row = verified(feature())
+    commitOnBase()
+    const blind: GitRunner = { run: (args, cwd) => args[0] === 'diff' && args.includes('--no-renames') ? Promise.resolve({ code: 128, stdout: '', stderr: 'fatal' }) : realGit.run(args, cwd) }
+    expect(await integrate(row.id, blind)).toMatchObject({ status: 409, body: { reason: 'base_moved', drift: { overlap: true } } })
+  })
+
+  it('integrates it as it is when the person says so, and never counts it as a clean delivery', async () => {
+    const { sha, move } = overlapping()
+    const row = verified(sha)
+    move()
+    expect(await asIs(row.id)).toMatchObject({ status: 200, body: { decision: 'merged', unverifiedMerge: true } })
+    expect(git(['merge-base', '--is-ancestor', sha, 'main'])).toBe('')
+    expect(flags('run')).toEqual(['unverified_merge'])
+    expect(readEvidenceStrength(db, ['run'])).toMatchObject({ level: 'qualified', relaxations: ['unverified_merge'] })
+  })
+
+  it('marks nothing when the person allowed it but the base had not moved', async () => {
+    const row = verified(feature())
+    expect((await asIs(row.id)).status).toBe(200)
+    expect(flags('run')).toEqual([])
+  })
+
+  it('merges a delivery whose run verified nothing as before: there is no verification to lose', async () => {
+    const row = verified(feature(), 'run', false)
+    commitOnBase()
+    expect((await integrate(row.id)).status).toBe(200)
+    expect(flags('run')).toEqual([])
+  })
+
+  it('is not drift when the base only gained the delivery this one is stacked on', async () => {
+    const first = feature('feat/first', 'first.txt')
+    git(['switch', '-qc', 'feat/delivery', first])
+    write('second.txt', 'second\n')
+    git(['add', 'second.txt']); git(['commit', '-qm', 'second'])
+    const sha = git(['rev-parse', 'HEAD'])
+    git(['switch', '-q', 'main'])
+    git(['merge', '-q', '--no-ff', '--no-edit', 'feat/first'])
+    expect((await integrate(verified(sha).id)).status).toBe(200)
+  })
+
+  it('is not drift when the base gained the same content another way (a squash merge)', async () => {
+    const first = feature('feat/first', 'first.txt')
+    git(['switch', '-qc', 'feat/delivery', first])
+    write('second.txt', 'second\n')
+    git(['add', 'second.txt']); git(['commit', '-qm', 'second'])
+    const sha = git(['rev-parse', 'HEAD'])
+    git(['switch', '-q', 'main'])
+    git(['merge', '-q', '--squash', 'feat/first']); git(['commit', '-qm', 'squashed'])
+    expect((await integrate(verified(sha).id)).status).toBe(200)
+  })
+
+  it('still reports a conflict as a conflict', async () => {
+    const row = verified(feature('feat/delivery', 'tracked.txt', 'mine\n'))
+    commitOnBase('tracked.txt', 'theirs\n')
+    expect(await integrate(row.id)).toMatchObject({ status: 502, body: { error: 'merge_failed', detail: expect.stringContaining('CONFLICT') } })
+  })
+
+  it.each([true, false])('checks every repository of a group before merging any of them (overlapping: %s)', async (overlap) => {
+    const { sha, move } = overlapping()
+    const parent = createPrDelivery(db, { railIndex: 0, railKey: 'g', loopId: 'factory:implement', ticketIds: [1], baseBranch: 'main', loopName: 'Implement', originSurface: 'agent-chat' })
+    run('run')
+    // A second repository, whose base did not move.
+    const still = path.join(root, 'still')
+    execFileSync('git', ['clone', '-q', repo, still], { env })
+    git(['switch', '-qc', 'feat/delivery', sha], still); git(['switch', '-q', 'main'], still)
+    const moved = overlap ? move() : commitOnBase()
+    const repositories = [{ id: 'still', path: still }, { id: 'moved', path: repo }]
+    const manifest = { version: 1, groupId: parent.id, projectId: 'local-project', primaryRepositoryId: 'still', artifactRepositoryId: 'still', selectedRepositoryIds: ['still', 'moved'],
+      repositories: repositories.map(({ id, path: sourcePath }) => ({ repositoryId: id, name: id, sourcePath, gitCommonDir: path.join(sourcePath, '.git'), baseBranch: 'main', integrationBranch: 'main', baseSha: sha, worktreePath: path.join(root, `wt-${id}`), branch: 'feat/delivery', worktreeId: `wt-${id}` })) } as RunExecutionManifest
+    const children = repositories.map(({ id, path: repositoryPath }) => {
+      const child = createPrDelivery(db, { parentDeliveryId: parent.id, repositoryId: id, repositoryPath, railIndex: 0, railKey: id, loopId: 'factory:implement', ticketIds: [1], baseBranch: 'main', loopName: 'Implement', originSurface: 'agent-chat' })
+      transitionDecision(db, child.id, 'building', 'on_review', { runIds: ['run'], branch: 'feat/delivery', deliverySha: sha, implementationOutcome: 'succeeded', deliveryOutcome: 'ready', branches: [{ ticketId: 1, branch: 'feat/delivery', finalSha: sha, succeeded: true, branchOwnership: 'created' }], executionManifest: manifest })
+      return child
+    })
+    transitionDecision(db, parent.id, 'building', 'on_review', { runIds: ['run'], executionManifest: manifest })
+    expect(await readDeliveryBaseDrift({ db, git: realGit, projectPath: repo, row: getPrDelivery(db, parent.id)! })).toMatchObject([{ repositoryId: 'moved', drift: { baseCommit: moved } }])
+    if (!overlap) {
+      expect(await integrate(parent.id)).toMatchObject({ status: 200, body: { ok: true, decision: 'merged', baseMovedMerge: true } })
+      expect(flags('run')).toEqual([])
+      return
+    }
+    expect(await integrate(parent.id)).toMatchObject({ status: 409, body: { error: 'merge_local_blocked', reason: 'base_moved', repositories: [{ repositoryId: 'moved', drift: { overlap: true } }] } })
+    expect(children.map((child) => getPrDelivery(db, child.id)?.decision)).toEqual(['on_review', 'on_review'])
+    expect(getPrDelivery(db, parent.id)).toMatchObject({ decision: 'on_review', operation: null })
+    expect(await asIs(parent.id)).toMatchObject({ status: 200, body: { ok: true, decision: 'merged' } })
+    expect(flags('run')).toEqual(['unverified_merge'])
   })
 })
 

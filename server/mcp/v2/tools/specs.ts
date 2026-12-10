@@ -151,9 +151,13 @@ export function listItem(row: ProjectRow, ticket: Row, detail = false): Row {
   const open = openAddenda(ticket).length
   return {
     ref: specRef(row, ticket.id as number),
+    id: ticket.id,
     title: ticket.title,
     status: ticket.status,
     ...(ticket.priority ? { priority: ticket.priority } : {}),
+    ...(asArray(ticket.repositoryIds).length ? { repositories: ticket.repositoryIds } : {}),
+    ...(typeof ticket.source === 'string' && ticket.source !== 'local' ? { source: ticket.source } : {}),
+    ...(typeof asRecord(asRecord(ticket.metadata).flow).state === 'string' ? { flow: asRecord(asRecord(ticket.metadata).flow).state } : {}),
     ...(labels.length ? { labels } : {}),
     ...(ticket.is_epic ? { epic: true } : {}),
     ...(typeof ticket.parent_epic_id === 'number' ? { parent: specRef(row, ticket.parent_epic_id) } : {}),
@@ -875,6 +879,16 @@ async function createSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
       return createdResult(ctx, row, asRecord(response.ticket), mode)
     }
     case 'idea': {
+      // An Explore conversation saved as its draft (the window's Save as draft): linked to the conversation, so
+      // Explore picks it up again; options.editTicketId puts an existing spec back to draft for more editing.
+      const conversationId = typeof options.conversationId === 'string' && options.conversationId.trim() ? options.conversationId.trim() : null
+      if (conversationId) {
+        const response = asRecord(await apiCall(ctx, 'POST', `${base(row)}/tickets/save-as-draft`, {
+          conversationId, ...(typeof args.title === 'string' ? { title: args.title } : {}), ...(typeof args.body === 'string' ? { description: args.body } : {}),
+          ...scope, ...pass(options, ['labels', 'editTicketId']),
+        }))
+        return createdResult(ctx, row, asRecord(response.ticket), mode)
+      }
       // A captured idea: a draft spec to shape later (promote, refine or Explore).
       const title = typeof args.title === 'string' && args.title.trim() ? args.title : clip(textOf(args.body).split('\n')[0], 120)
       const response = asRecord(await apiCall(ctx, 'POST', `${base(row)}/tickets`, {
@@ -1035,7 +1049,7 @@ export const specsTool = defineTool({
       tier: (args) => AI_CREATE_MODES.has(String(args.mode)) || (args.mode === 'draft' && optionsOf(args).contractRefine === true) ? 'ai-spawn' : 'write',
       confirm: (args) => AI_CREATE_MODES.has(String(args.mode)) || (args.mode === 'draft' && optionsOf(args).contractRefine === true) ? 'costly' : null,
       required: ['mode'], oneOf: ['title', 'body'],
-      doc: 'mode request: the spec agent writes the spec from the person\'s request or problem (AI; waits up to options.waitMs, default 45 s); draft: a complete spec you wrote (title, body, options.criteria/labels/priority/intent/summary); verbatim: the body as written (no AI); idea: a draft-status spec to shape later. options.repositoryIds, labels, priority, model, aiEngine, contractRefine.',
+      doc: 'mode request: the spec agent writes the spec from the person\'s request or problem (AI; waits up to options.waitMs, default 45 s); draft: a complete spec you wrote (title, body, options.criteria/labels/priority/intent/summary); verbatim: the body as written (no AI); idea: a draft-status spec to shape later (options.conversationId: an Explore chat saved as its draft; options.editTicketId puts that spec back to draft). options.repositoryIds, labels, priority, model, aiEngine, contractRefine.',
       preview: (ctx, args) => costlyPreview(ctx, args, SURFACES.create, 'specs.confirm.create', ctx.v2.project(args), null, { idea: ideaOf(args) }),
       handler: createSpec,
     },

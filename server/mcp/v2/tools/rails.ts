@@ -7,6 +7,7 @@ import { V2ToolError, result } from '../core/envelope'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { formatRef, parseRef, type Ref, type Target } from '../core/refs'
 import { F, WRITE_FIELDS } from '../core/views'
+import { untrusted } from '../core/untrusted'
 import { IMPLEMENT_LOOP, compatArgs, projectBase, railRunId, railsSnapshot } from './runs'
 
 /**
@@ -44,8 +45,14 @@ function railItem(project: ProjectRow, snapshot: Row, rail: Row): Row {
     ref: formatRef('rail', index, project.slug), index, label: str(rail.name) ? `${label(index)} ${rail.name}` : label(index),
     availability: rail.availability ?? null,
     specs: arr(rail.ticketIds).map((id) => formatRef('spec', Number(id), project.slug)),
+    ...(str(rail.name) ? { name: rail.name } : {}),
     mode: rail.mode ?? null, engine: rail.aiEngine ?? null, profile: rail.profileName ?? null,
-    ...(runId ? { run: formatRef('run', runId, project.slug), ...(loop.hold ? { hold: rec(loop.hold).kind } : {}), ...(str(loop.provider) ? { provider: loop.provider } : {}) } : {}),
+    ...(runId ? {
+      run: formatRef('run', runId, project.slug), runKind: str(loop.loopRunId) ? 'loop' : 'job',
+      ...(loop.hold ? { hold: rec(loop.hold).kind } : {}), ...(str(loop.provider) ? { provider: loop.provider } : {}),
+      ...(str(loop.model) ? { model: loop.model } : {}), ...(str(loop.loopId) ? { loop: loop.loopId } : {}),
+      ...(str(loop.loopName) ? { loopName: loop.loopName } : {}), ...(typeof loop.iteration === 'number' ? { iteration: loop.iteration } : {}),
+    } : {}),
     ...(str(delivery.id) ? { delivery: formatRef('delivery', String(delivery.id), project.slug), decision: delivery.decision ?? null } : {}),
   }
 }
@@ -185,6 +192,15 @@ export const railsTool = defineTool({
         })))
         const total = items.reduce((sum, item) => sum + item.overlaps.length, 0)
         return result({ items }, { summary: ctx.v2.t('rails.summary.overlaps', { count: total }) })
+      },
+    },
+    pr_candidates: {
+      tier: 'read', required: ['rail'], doc: 'open pull requests this rail\'s specs could be delivered into (launch with options.targetPr: number)',
+      handler: async (ctx, args) => {
+        const target = railTarget(ctx, args)
+        const project = target.project!
+        const items = arr((await api(ctx, 'GET', `${projectBase(project)}/rails/${indexOf(target)}/pr-candidates`)).candidates).slice(0, 10)
+        return result({ rail: target.ref, items }, { summary: ctx.v2.t('rails.summary.pr_candidates', { count: items.length }), refs: { rail: target.ref }, untrusted: untrusted('/data/items') })
       },
     },
     forecast: {

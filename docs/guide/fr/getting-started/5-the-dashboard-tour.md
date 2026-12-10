@@ -1,85 +1,96 @@
-# La visite du tableau de bord
+# Repérez-vous
 
-Un projet ajouté, vous voilà devant votre **tableau de bord de projet** — votre camp de base pour transformer les specs en code livré. Voici comment vous y retrouver.
+Specrails a deux modes pour un même projet. Mission, où vous commencez, est une conversation avec un agent. Le Tableau montre vos specs et les exécutions qui les construisent.
 
-## La vue d'ensemble
+## Mission ou Tableau
 
-La fenêtre comporte trois zones :
+Passez de l'un à l'autre avec **Mission** et **Tableau** en haut de la barre latérale gauche. Rien n'est perdu : une spec créée dans une mission figure sur le Tableau, et une exécution lancée depuis le Tableau apparaît dans le panneau latéral de la mission.
 
-- **Barre latérale gauche** — la liste de vos projets. Cliquez sur n'importe quel projet pour y basculer instantanément ; tout le reste de la fenêtre se met à jour pour correspondre. Le bouton **Ajouter un projet** se trouve ici aussi.
-- **Zone principale** — le tableau de bord du projet actif : vos specs et le pipeline qui les exécute.
-- **Barre latérale droite** — la navigation entre les sections du projet courant.
+| | Mission | Tableau |
+| --- | --- | --- |
+| **Ce que vous voyez** | Une conversation | Des listes de specs, et des rails qui les exécutent |
+| **Comment vous travaillez** | Vous dites ce que vous voulez ; l'agent le fait ou le propose | Vous choisissez des specs, les placez sur des rails et les lancez |
+| **Idéal pour** | Explorer, décider, petits changements, ne pas savoir par où commencer | Planifier beaucoup de specs, en exécuter plusieurs à la fois |
+| **Qui lance les exécutions** | L'agent, dans le niveau que vous autorisez, ou vous | Vous |
 
-## Le tableau de bord principal
+Une bonne règle : commencez dans Mission. Passez au Tableau quand vous savez quoi construire et voulez organiser ou exécuter plusieurs specs. Vous pouvez quand même solliciter l'agent depuis le Tableau : **Cmd+Shift+A** (**Ctrl+Shift+A**) y ouvre le chat de l'agent.
 
-C'est là que le travail se fait. Le tableau de bord affiche :
+## Mission
 
-- **Vos specs** — les specs que vous avez créées, organisés par statut (Backlog/À faire jusqu'à Terminé). Vous pouvez les visualiser sous forme de liste, de grille ou de cartes type post-it, selon votre préférence.
-- **Un moyen d'ajouter une spec** — démarrez un nouveau morceau de travail. Vous pouvez rédiger une spec rapide directement, ou ouvrir un chat **Explore** guidé qui vous aide à la façonner par la conversation et rédige la spec pour vous.
-- **Les rails** — ce sont les couloirs où les specs se construisent. Déposez une spec sur un rail et lancez-la pour la faire passer dans le pipeline Architect → Developer → Reviewer → Ship. Plusieurs rails peuvent tourner en même temps, vous pouvez donc travailler sur plusieurs choses en parallèle.
+Choisissez **Nouvelle mission** et écrivez ce que vous voulez dans la zone de saisie. Avant d'envoyer, vérifiez trois choses :
 
-Quand une spec s'exécute, vous voyez la progression de son pipeline et ses logs en direct — la sortie en temps réel de l'IA pendant qu'elle conçoit, code et relit votre modification.
+- **Le projet** sur lequel l'agent travaillera, ainsi que le modèle d'IA et l'effort.
+- **Le niveau** : ce que l'agent a le droit de faire. Cliquez dessus ou appuyez sur **Shift+Tab** pour le changer. Une nouvelle installation démarre en **Autonome**.
 
-## La barre latérale droite : les sections du projet
+| Niveau | L'agent peut |
+| --- | --- |
+| **Observer** | Seulement lire |
+| **Modifier** | Créer et changer des choses que vous pouvez annuler |
+| **Opérer** | Aussi lancer des exécutions d'IA, qui coûtent de l'argent |
+| **Autonome** | Aussi supprimer et arrêter des choses |
 
-La barre latérale droite est votre tableau d'aiguillage pour le projet courant. Survolez-la pour la déplier, ou épinglez-la ouverte. Les sections que vous y trouverez :
+- **Partir d'un problème**, si vous ne savez pas quoi demander : l'agent convient d'abord avec vous de l'[intent](../missions/6-intent-mode.md).
 
-- **Tableau de bord** — le tableau des specs et les rails (là d'où vous venez).
-- **Jobs** — chaque exécution de pipeline pour ce projet, passée et présente, avec son statut, sa durée et la possibilité de plonger dans le détail et les logs de n'importe quelle exécution.
-- **Intégrations** — des extensions facultatives, comme connecter vos specs à un tableau **Jira** ou activer des outils supplémentaires pour l'IA.
-- **Paramètres** — les options par projet (télémétrie, budgets, configuration des fournisseurs, et plus encore).
+Le **panneau latéral** à droite ouvre le travail sans quitter la conversation : **Jobs**, **Specs**, **Analytics**, **Navigateur**, **Terminal** et **Fichiers**. Il démarre masqué ; affichez-le avec le bouton à l'extrémité droite de la barre de titre.
 
-## La barre de statut
+Ensuite : [votre première mission](../missions/1-first-mission.md).
 
-Un fin bandeau court tout en bas de la fenêtre. Il est identique en mode Mission et en mode Tableau, et il reste discret : quand il n'y a rien à signaler, un emplacement reste simplement vide.
+## Tableau
 
-- **Connexion** (à gauche) — vide tant que tout va bien. Il affiche *Reconnexion…* (ambre) ou *Hors ligne* (rouge) seulement quand l'application perd son serveur local, et *Synchronisation…* un court instant après la reconnexion.
-- **Mise à jour** (à droite) — apparaît quand une nouvelle version est prête et que l'application est inactive depuis environ une demi-minute. Cliquez dessus pour ouvrir la carte de mise à jour (voir [Mises à jour](../settings/6-updates.md)).
-- **Utilisation du forfait** (à droite) — un seul indicateur, pour le fournisseur le plus proche de sa limite. Il reste neutre jusqu'à 80 %, passe à l'ambre avec le nom du fournisseur à partir de 80 % et au rouge à partir de 90 %, et affiche *limite · réinit. 15:00* quand le fournisseur refuse les requêtes. Survolez-le ou cliquez dessus pour voir les fenêtres de chaque fournisseur et la dépense du jour dans ce projet.
-- **Ressources de l'app** (à droite) — une icône et le nombre de processus, seulement pendant que du travail tourne. Cliquez dessus pour voir le CPU et la mémoire, l'évolution de la mémoire et la répartition par source : missions et chats, rails, boucles et tâches, processus en arrière-plan, terminaux, CLI d'agents, MCP et runners, Git et le serveur Specrails lui-même. Dépliez une source pour voir ses processus. Sous les sources, **Ports des worktrees d'exécution** liste les ports servis par le serveur de développement ou de test de chaque rail (rail, spec, projet et processus) et avertit quand un autre processus occupe les ports attribués à un rail. Dans l'app de bureau, **Garder l’ordinateur éveillé** se trouve aussi ici ; tant que l'option est active, une icône de tasse dans la barre de statut le signale (cliquez dessus pour autoriser de nouveau la mise en veille).
-- **Bascule du terminal** (tout à droite) — ouvre le panneau de terminal intégré. Appuyez sur **Cmd+J** (macOS) ou **Ctrl+J** (Windows/Linux) pour l'afficher ou le masquer à tout moment. C'est un vrai shell, ouvert directement dans le dossier de votre projet.
+Le Tableau montre les [specs](../specs/1-specs-and-the-backlog.md) du projet et ses [rails](../pipeline/1-rails-and-jobs.md). Ajoutez une spec, glissez-la sur un rail et appuyez sur lecture. Le rail la construit dans une copie séparée de votre code : plusieurs rails peuvent donc tourner en même temps. Quand une exécution se termine, le rail demande votre revue.
 
-## Des fenêtres à part entière
+Sur le Tableau, la barre latérale droite contient les pages du projet : **Tableau de bord**, **Jobs**, **Analytics**, **Code** et **Paramètres du projet**.
 
-Dans l'application de bureau, certains écrans s'ouvrent dans de vraies fenêtres plutôt que dans des panneaux de la fenêtre principale : les **Paramètres**, le détail d'un job ouvert depuis une mission, ainsi que **Loops** et **Plugins** en mode Mission. Vous pouvez les déplacer sur un autre écran et continuer à travailler dans la fenêtre principale. Chacune utilise les contrôles de fenêtre du système ; les Paramètres et la fenêtre du job se ferment aussi avec **Échap**. Les changements que vous y faites, comme le thème ou la langue, s'appliquent immédiatement à la fenêtre principale. Dans la version navigateur, ces écrans s'ouvrent en panneaux.
+## Ce que les deux modes partagent
 
-## Les notifications de ce qui vous attend {#attention}
+- **Barre latérale gauche** : le sélecteur de mode, **Loops**, **Plugins**, et vos projets avec leurs missions. Chaque barre latérale est affichée ou masquée. Utilisez les boutons aux extrémités de la barre de titre ; faites glisser le bord d'une barre latérale pour la redimensionner.
+- **Barre de titre** : **Tableau en direct**, **Analytics de tous les projets**, **Companion**, **Docs**, **Paramètres** et **À traiter**. Avec un thème Graphite, un soleil ou une lune bascule entre clair et sombre. Voir [recherche, À traiter et Tableau en direct](7-search-inbox-and-live-board.md).
+- Les boutons **Précédent** et **Avancer** de la barre de titre ramènent aux endroits déjà visités. Faites un clic droit sur l'un d'eux pour voir la liste.
 
-Specrails vous prévient quand quelque chose vous attend : une question ou la réponse d'une mission, une revue prête à décider, une exécution qui a échoué, s'est bloquée ou n'avance plus, une limite de dépense et un job terminé. La manière dépend de l'endroit où vous êtes :
+Dans l'application native, les Paramètres s'ouvrent dans leur propre fenêtre, tout comme une [mission](../missions/5-mission-windows.md). Dans Mission, c'est aussi le cas des Loops, des Plugins et des détails d'un job.
 
-- **Hors de l'app** — une notification système qui nomme le projet et la cause. Dans l'app de bureau, on ne peut pas cliquer dessus : à votre retour, un toast résume (**3 éléments en attente**) et ouvre l'élément, ou la boîte **À traiter** s'il y en a plusieurs. Les toasts qui arrivent pendant que **Reprendre là où vous vous étiez arrêté** ou la visite de la plateforme est ouvert attendent que vous le fermiez, puis arrivent en un seul.
-- **Ailleurs dans l'app** — un petit toast avec **Ouvrir**.
-- **Vous le regardez déjà** — rien. Une mission que vous suivez ne signale pas ses propres réponses ; une exécution bloquée fait exception et alerte toujours.
+## La barre d'état
 
-Chaque nouvel état d'un élément de la boîte est annoncé une seule fois ; après un redémarrage, rien d'ancien n'est annoncé de nouveau. Dans la boîte, les éléments que vous n'avez pas encore vus portent un point ; **Marquer comme non lu** et **Marquer comme lu** le changent. Dans l'app de bureau, l'icône du Dock (le lanceur sous Linux) indique combien d'éléments vous n'avez pas vus.
+La barre du bas reste vide tant qu'il n'y a rien à signaler :
 
-Choisissez ce qui vous est signalé dans **Réglages ▸ Notifications** : tout couper, choisir les catégories (questions et réponses, revues, échecs, limites de dépense, jobs terminés), ajouter un son, masquer le badge du Dock ou désactiver un projet. La cloche à côté du nom d'un projet dans la boîte (**Couper les notifications de …**) le coupe aussi, tout comme **Couper les notifications de …** dans le menu **Autres actions** d'une ligne ; ses éléments restent dans la boîte.
+- **Connexion** n'affiche **Reconnexion…** ou **Hors ligne** que lorsque l'application perd son serveur local.
+- **Mise à jour** apparaît quand une nouvelle version est prête. Voir les [mises à jour](../settings/5-updates.md).
+- **Utilisation du forfait** affiche le fournisseur le plus proche de sa limite d'abonnement : orange à partir de 80 %, rouge à partir de 90 %. Cliquez dessus pour les détails.
+- **Ressources de l'app** apparaît pendant que du travail s'exécute : CPU, mémoire et processus. Dans l'application native, **Garder l'ordinateur éveillé** se trouve aussi ici.
+- Le **bouton du terminal** ouvre le [terminal du projet](../insights/2-the-integrated-terminal.md).
 
-Un élément se lit de la même façon partout : la ligne de la boîte, sa carte sur le tableau en direct et sa notification utilisent le même titre et les mêmes mots pour dire pourquoi il attend (par exemple **Budget quotidien du projet atteint** · **Travail en pause** · **5,12 $US dépensés sur 5,00 $US**).
+## Raccourcis clavier {#shortcuts}
 
-## Le tableau en direct {#live-board}
+Appuyez sur **?** pour la liste complète ; son champ de recherche cherche aussi dans ce guide. Sous Windows et Linux, utilisez **Ctrl** à la place de **Cmd** et **Alt** à la place de **Option**, sauf indication contraire du tableau.
 
-Le **tableau en direct** réunit toutes les exécutions de tous vos projets : rails, boucles, sessions Intent et jobs. Ouvrez-le depuis **Tableau en direct** dans la barre latérale gauche, avec **Cmd+Shift+B** (**Ctrl+Shift+B** sous Windows et Linux) ou avec **Ouvrir le tableau en direct** dans la palette de commandes. C'est aussi un lien (`?live=1`) : **Retour** le ferme.
+| Touches | Effet |
+| --- | --- |
+| **Cmd+K** | Rechercher et lancer des actions |
+| **Cmd+B**, **Option+Cmd+B** | Afficher ou masquer la barre latérale gauche ou droite |
+| **Cmd+J** | Afficher ou masquer le terminal |
+| **Cmd+Shift+I** (**Ctrl+Alt+I**) | À traiter |
+| **Cmd+Shift+B** | Tableau en direct |
+| **Option+Cmd+1** à **9** | Changer de projet |
+| **Cmd+[**, **Cmd+]** (aussi **Alt+←**, **Alt+→**) | Précédent, suivant |
+| **Cmd+Z** | Annuler le dernier changement |
 
-Choisissez comment le lire avec le sélecteur de son en-tête (votre choix est mémorisé) :
+Dans une mission :
 
-- **Par état** : trois colonnes. **Attention requise** reprend exactement la boîte de réception (revues prêtes à décider, questions, échecs, exécutions bloquées, limites de dépense, mises à jour Jira), le plus ancien en haut, et son nombre est celui de la boîte ; chaque carte garde le voyant de son état, si bien qu'une revue et une question se distinguent facilement. **Ouvrir À traiter**, en haut de la colonne, ouvre la liste complète. **En cours** contient ce qui s'exécute, puis ce qui attend dans la file, puis ce qui est en pause (avec le voyant de pause). **Terminé aujourd'hui** contient ce qui s'est terminé, a été fusionné ou arrêté aujourd'hui, et se vide à minuit. Une exécution n'est jamais dans deux colonnes.
-- **Par mission** : une ligne par mission avec toutes les exécutions qu'elle a lancées, son projet, son moteur, le nombre d'exécutions et ce qu'elle a dépensé aujourd'hui. Les missions qui vous attendent passent en premier ; les exécutions qu'aucune mission n'a lancées ferment la liste sous **Hors mission**.
+| Touches | Effet |
+| --- | --- |
+| **Shift+Tab** | Changer le niveau de l'agent |
+| **↑** | Rappeler votre dernier prompt, depuis une zone de saisie vide |
+| **Option+R** | Aller à la barre d'exécution de la mission |
+| **P**, **H** | Mettre en pause ou remettre l'Intent, la barre d'exécution étant ciblée |
+| **Option+Cmd+[**, **Option+Cmd+]** | Passer d'un panneau divisé à l'autre |
+| **Cmd+Shift+Enter** | Agrandir ou restaurer un panneau |
 
-Chaque carte indique l'état de l'exécution, le rail ou le type (et le projet quand le tableau en couvre plusieurs), le titre, ce qu'elle fait en ce moment, ses étapes quand elle en a, le moteur, depuis combien de temps elle tourne ou attend, et son coût quand il est connu. Une question affiche son texte une seule fois. Une livraison qui entrerait en conflit affiche une courte pastille (**2 conflits**) ; survolez-la ou donnez-lui le focus pour lire la phrase complète. Le bouton de la carte est la même action que partout ailleurs : **Répondre**, **Ouvrir la revue**, **Reprendre**, **Réessayer**, **Relever le plafond** ou **Ouvrir**, qui ouvre la mission qui a lancé l'exécution, ou l'exécution elle-même. Filtrez par projet, par type (Rails, Boucles, Intent, Jobs) ou par moteur ; l'en-tête résume combien vous attendent et combien sont en cours (les nombres des colonnes que vous voyez) et ce que vous avez dépensé aujourd'hui.
+Sur le Tableau :
 
-Dans l'application de bureau, le tableau s'ouvre toujours dans sa propre fenêtre, pour un second écran : chaque façon de l'ouvrir ramène cette fenêtre au premier plan, et **Cmd+Shift+B** l'affiche ou la masque. Ses boutons, **Ouvrir À traiter** compris, agissent dans la fenêtre principale, qui passe au premier plan.
-
-## Quelques raccourcis bien pratiques {#shortcuts}
-
-- **Cmd/Ctrl+B** — épingler ou replier la barre latérale gauche ; **Option+Cmd+B** (**Ctrl+Alt+B**) fait de même pour la droite.
-- **Cmd/Ctrl+J** — afficher ou masquer le panneau de terminal.
-- **Cmd/Ctrl+K** — la palette de commandes : recherchez missions, projets et jobs, et **lancez des actions**. Tapez un verbe (« nouvelle », « lancer », « déplacer », « changer ») ou commencez par **>** pour lister les actions : Nouvelle spec (aussi en Explorer), Lancer ou Déplacer une spec, Ouvrir sa revue, Transmettre ou mettre en pause un Intent, Nouvelle mission, Changer de thème, Passer du mode Mission au mode Tableau, Ouvrir les réglages de l'app ou du projet sur une section, Exécuter un loop, afficher/masquer les barres latérales, Revenir ou avancer, Annuler le dernier changement et Supprimés récemment. Les actions qui demandent un choix (un rail, un statut, un thème, une section) ouvrent une seconde page ; **Retour arrière** sur une recherche vide revient en arrière. Chaque action affiche son raccourci clavier : la palette vous apprend les touches. Elle ne propose que ce qui fonctionne là où vous êtes et respecte les mêmes règles que les boutons (une spec qui ne peut pas être lancée n'est pas proposée). Avec une recherche vide, elle liste vos **Actions récentes** et **Lieux récents**.
-- **Cmd+[ / Cmd+]** (**Alt+← / Alt+→** sous Windows/Linux), les boutons **←  →** de la barre de titre ou les boutons précédent/suivant de la souris — reculent ou avancent parmi les lieux visités : specs, missions, tâches, projets et panneaux plein écran. Un clic droit (ou un appui long) sur un bouton affiche les derniers lieux.
-- **Cmd+Maj+I** (**Ctrl+Alt+I** sous Windows et Linux) ou le bouton **À traiter** de la barre de titre — la liste **À traiter** : tout ce qui vous attend dans tous vos projets, dans une seule liste groupée par projet. Elle réunit les revues prêtes à décider, les questions qu'un agent attend, les exécutions en échec ou bloquées, les exécutions en pause à cause du budget quotidien et les mises à jour Jira qui n'ont pas pu se synchroniser. Chaque ligne a un bouton pour son action principale (**Ouvrir la revue**, **Répondre**, **Reprendre**, **Réessayer**, **Relever le plafond**) ; le reste se trouve dans son menu **Autres actions** (**⋯**) : **Reporter d'1 heure**, **Reporter à demain**, **Terminé**, **Marquer comme lu** ou **Marquer comme non lu**, et **Couper les notifications de** son projet. Les flèches parcourent les boutons principaux des lignes ; **Tab** atteint **⋯**, les flèches se déplacent dans le menu et **Échap** ferme seulement le menu. Un élément reporté ou terminé revient tout seul si son état change. Le bouton indique combien d'éléments attendent ; c'est le même nombre que montrent le tableau en direct et la palette de commandes. Une notification de limite du fournisseur ouvre la liste. La liste est aussi un lien (`?inbox=1`) et une action de la palette de commandes. Elle liste aussi les jalons en pause ou en attente à un point de contrôle (**Reprendre** / **Continuer**) et les cartes de mission qui attendent votre décision : une proposition de lancement, une offre Intent ou une offre de correction de la CI (**Ouvrir la mission**).
-- **M** — avec une carte de spec ciblée dans le tableau, ouvre un sélecteur pour la déplacer vers un statut ou un rail, l'équivalent clavier du glisser-déposer. Cela fonctionne aussi sur une sélection multiple, et la palette le propose sous **Déplacer la spec ciblée…**.
-- **?** — l’aide-mémoire des raccourcis. Saisissez dans son champ de recherche pour filtrer les raccourcis et trouver les pages et sections de ce guide, qui s’ouvrent dans le guide sans quitter votre écran. Les petites icônes **ⓘ** et les liens **En savoir plus** à côté des réglages, des rails, d’Intent, du curseur de contexte et des budgets ouvrent le guide à la section correspondante de la même façon.
-
-## Et maintenant ?
-
-Voilà pour le tour du propriétaire. À partir d'ici, le réflexe naturel est d'**ajouter une spec** et de la lancer sur un rail — regardez le pipeline se dérouler de bout en bout, puis consultez **Analytics** pour voir ce que ça a coûté. Bienvenue à bord.
+| Touches | Effet |
+| --- | --- |
+| **Cmd+1** à **5** | Tableau de bord, Jobs, Analytics, Agents, Code |
+| **Cmd+Shift+A** | Chat de l'agent |
+| **X** | Sélectionner la spec ciblée |
+| **M** | Déplacer la spec ciblée vers un statut ou un rail |
+| **Cmd+A** | Sélectionner toutes les specs de la colonne |

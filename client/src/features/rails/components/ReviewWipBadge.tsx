@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Inbox } from 'lucide-react'
 import type { PendingReview } from '../../../lib/review-wip'
-import { compactRelativeTime } from '../../../lib/relative-time'
+import { localizedRelativeTime } from '../../../lib/relative-time'
 
 interface Props {
   limit: number
@@ -74,7 +74,7 @@ export function ReviewWipBadge({ limit, pending, railLabel, ticketTitle }: Props
           ) : (
             <ul className="mt-2 space-y-1.5" data-testid="review-wip-list">
               {pending.map((item) => {
-                const since = item.since ? compactRelativeTime(item.since) : ''
+                const since = item.since ? localizedRelativeTime(item.since) : ''
                 return (
                   <li key={item.deliveryId} className="rounded-md border border-border/40 bg-muted/20 px-2 py-1.5">
                     <div className="flex items-center justify-between gap-2">

@@ -15,7 +15,7 @@ import { latestSettledIntentMessageId } from './agent-intent-draft'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '../../../hooks/useReducedMotion'
-import { Bot, ShieldAlert, PackageOpen, Rocket } from 'lucide-react'
+import { MessagesSquare, ShieldAlert, PackageOpen, Rocket } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveLive, useActiveQueued, useIsStreaming } from '../hooks/useAgentLive'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
@@ -59,6 +59,10 @@ import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import type { AgentSubagent } from '../lib/agent-api'
 import { useMissionConversationMode, useMissionTurnMark, type MissionModeBadge } from '../context/MissionExtensionsContext'
+import { useNewSinceAway } from '../hooks/useNewSinceAway'
+import { NewSinceAwayDivider } from './NewSinceAwayDivider'
+import { isUnstartedMission } from '../lib/mission-unstarted'
+import { MissionHome } from './MissionHome'
 
 // Only loads when a job-ref chip is actually clicked — keeps the conversation
 // chunk free of the log-explorer stack.
@@ -87,6 +91,9 @@ const warnedSystemRows = new Set<string>()
 // server/modules/missions/runtime/agent-spec-framing.ts SPEC_FRAMING_MARKER_KIND.
 // `mission-plan`: the agent's plan of work, shown in the composer's Plan pill (MissionPlanPill), not inline.
 const SILENT_SYSTEM_ROW_KINDS = new Set(['spec-framing.committed', 'mission-plan'])
+
+/** A row the transcript shows (system bookkeeping rows render as nothing). */
+const showsAsRow = (row: { role: string; content: string }) => row.role !== 'system' || !isSilentSystemRow(row.content)
 
 function isSilentSystemRow(content: string): boolean {
   if (!content.startsWith('{')) return false
@@ -219,8 +226,17 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   // transcript follows as an interruptible low-priority render (windowed to the
   // newest rows, then backfilled) so a long history never blocks the switch.
   const messages = useDeferredValue(committedMessages, NO_ROWS)
+  const home = variant === 'inline' && !!active && isUnstartedMission(active, committedMessages.length, isStreaming)
+  // Where the agent started writing while the person was away: the "New" line.
+  const newSinceAway = useNewSinceAway(active?.id, messages, showsAsRow)
   // See latestSettledIntentMessageId: the newest agreed intent card keeps its
   // Explore/Delegate paths across the user's own follow-ups.
+  const latestAssistantId = useMemo(() => {
+    for (let i = committedMessages.length - 1; i >= 0; i--) {
+      if (committedMessages[i].role === 'assistant') return committedMessages[i].id
+    }
+    return null
+  }, [committedMessages])
   const latestSettledIntentId = useMemo(() => latestSettledIntentMessageId(messages), [messages])
   // provider-quota: only the newest usage-limit card, with nothing the person sent after it, offers actions.
   const latestUsageLimitId = useMemo(() => {
@@ -528,6 +544,21 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
       {inline && active && <AgentConversationHeader />}
 
       <div className={threadClass}>
+        {home ? (
+          // A mission nobody has written in yet reads as the new-mission screen (one
+          // piece, MissionHome): greeting for its project, the composer with its
+          // project selector, the starters. The card morphs into the dock on send.
+          <div className="relative flex min-h-0 flex-1 justify-center overflow-y-auto px-4" data-testid="mission-home-unstarted">
+            <motion.div
+              layoutId={composerLayoutId}
+              transition={{ layout: { type: 'spring', stiffness: 350, damping: 34 } }}
+              className="my-auto w-full max-w-[960px] py-4"
+              data-agent-empty-composer
+            >
+              <MissionHome draftKey={active!.id} projectId={active!.pinned_project_id} />
+            </motion.div>
+          </div>
+        ) : <>
         {/* Inline: the thread eases in once while the composer card morphs into
             place below — conversation switches keep it mounted (no re-fade). */}
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -548,7 +579,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         >
           {committedMessages.length === 0 && !isStreaming && (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
-              <Bot className="mb-2 h-8 w-8 text-accent-primary" />
+              <MessagesSquare className="mb-2 h-8 w-8 text-accent-primary" />
               <p className="text-sm font-medium text-muted-foreground">{emptyTitle}</p>
               <p className="mt-1 max-w-[280px] text-xs">{t('emptyHint')}</p>
             </div>
@@ -655,10 +686,12 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
                 // turn streams, so the card doesn't silently go static mid-turn.
                 isLatest={i === messages.length - 1}
                 isLatestSettledIntent={m.id === latestSettledIntentId}
+                isLatestSpecDraft={m.id === latestAssistantId && !m.source_message_id && !active?.archivedAt}
+                missionRailCardsEnabled={active?.missionRailCardsEnabled}
                 // Only the newest rows act on "a turn is in flight" (frame readings, extension
                 // cards): older rows keep a constant prop so a turn starting or ending does not
                 // re-render (re-parse) the whole transcript.
-                isStreaming={isStreaming && i >= messages.length - RECENT_STREAMING_AWARE_ROWS}
+                isStreaming={isStreaming && (i >= messages.length - RECENT_STREAMING_AWARE_ROWS || m.id === latestAssistantId)}
                 onPickOption={onPickOption}
                 refsProjectId={refsProjectId}
                 onOpenRef={onOpenRef}
@@ -687,11 +720,13 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               </div>
             )
             })()
-            if (row === null) return null
+            const newHere = m.id === newSinceAway
+            if (row === null) return newHere ? <NewSinceAwayDivider key={`new:${m.id}`} /> : null
             // These IDs belong to client-only rows until the server supplies a
             // persisted message boundary (optimistic input, fallback tail or error).
             const selectionId = m.id.startsWith('local-') || m.id.startsWith('err-') ? undefined : m.id
             return <div key={m.id} data-mission-message={selectionId}>
+              {newHere && <NewSinceAwayDivider />}
               {m.source_message_id && m.role !== 'user'
                 ? <fieldset disabled className="min-w-0" aria-label={t('selection.inherited')}>{row}</fieldset>
                 : row}
@@ -792,6 +827,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
             <AgentComposer autoFocus={split.composerFocusId === active?.id} hideProjectSelector queueEditRequest={queueEditRequest} />
           </div>
         )}
+        </>}
       </div>
 
       {/* Job/loop-run ref chip clicked: the mission-mode job detail modal,

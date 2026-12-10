@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
-import { parseTimestampMs, toDate, compactRelativeTime } from '../relative-time'
+import { afterEach, describe, it, expect } from 'vitest'
+import { parseTimestampMs, toDate, compactRelativeTime, localizedRelativeTime } from '../relative-time'
+import i18n, { loadLanguage } from '../i18n'
 
 describe('parseTimestampMs — naive SQLite datetime is UTC, not local', () => {
   const EPOCH_UTC = Date.UTC(2026, 6, 5, 10, 30, 0) // 2026-07-05 10:30:00 UTC
@@ -33,5 +34,23 @@ describe('parseTimestampMs — naive SQLite datetime is UTC, not local', () => {
     // this is what regressed the mission counter after a refresh.
     expect(compactRelativeTime('2026-07-05 10:30:00', now)).toBe('now')
     expect(compactRelativeTime('2026-07-05 10:25:30', now)).toBe('5m')
+  })
+})
+
+describe('localizedRelativeTime', () => {
+  const now = Date.parse('2026-07-05T10:30:00Z')
+  const ago = (ms: number) => new Date(now - ms).toISOString()
+  afterEach(async () => { await i18n.changeLanguage('en') })
+
+  it('says the compact age in the interface language, never a raw English unit', async () => {
+    expect(localizedRelativeTime(ago(5_000), now)).toBe('now')
+    expect(localizedRelativeTime(ago(5 * 60_000), now)).toBe('5m')
+    await loadLanguage('es')
+    await i18n.changeLanguage('es')
+    expect(localizedRelativeTime(ago(5_000), now)).toBe('ahora')
+    expect(localizedRelativeTime(ago(5 * 60_000), now)).toBe('5 min')
+    expect(localizedRelativeTime(ago(14 * 86_400_000), now)).toBe('2 sem')
+    expect(localizedRelativeTime(ago(60 * 86_400_000), now)).toBe('2 mes')
+    expect(localizedRelativeTime('not-a-date', now)).toBe('')
   })
 })

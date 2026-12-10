@@ -521,11 +521,28 @@ async function chainTarget(ctx: V2CallContext, args: Record<string, unknown>): P
     const n = Number.parseInt(target.id.replace(/^m/i, ''), 10)
     const chain = chains.listForProgress().find((c) => c.milestoneN === n)
     if (!chain) throw new V2ToolError('not_found', ctx.v2.t('blueprint.error.no_chain', { n }))
-    return { project, chain }
+    return { project, chain: await withRecovery(ctx, project, chain) }
   }
   const chain = chains.get(target.id)
   if (!chain) throw new V2ToolError('not_found', `Chain ${target.ref} not found.`)
-  return { project, chain }
+  return { project, chain: await withRecovery(ctx, project, chain) }
+}
+
+/**
+ * The reconcile plan offers "continue from the failed step" from what it can see (a completed v2 run that did
+ * not succeed); the run's recovery probe has the last word (a run that failed before any step it can resume
+ * from cannot continue). Drop the offer the server would refuse, so the plan recommends what can run.
+ */
+async function withRecovery(ctx: V2CallContext, project: ProjectRow, chain: MilestoneChainSnapshot): Promise<MilestoneChainSnapshot> {
+  const action = chain.plan?.action
+  if (!chain.plan || action?.kind !== 'resume_failed') return chain
+  let resumable = true
+  try {
+    const probe = await api(ctx, 'GET', `${projectBase(project)}/loop-runs/${encodeURIComponent(action.runId)}/recovery`)
+    resumable = probe.resumable === true
+  } catch { /* unknown: keep the plan as is */ }
+  if (resumable) return chain
+  return { ...chain, plan: { ...chain.plan, offers: chain.plan.offers.filter((offer) => offer.kind !== 'resume_failed_step') } }
 }
 
 async function railsOfChain(ctx: V2CallContext, project: ProjectRow, chain: MilestoneChainSnapshot): Promise<MilestoneRail[]> {
@@ -951,7 +968,7 @@ export const blueprintTool = defineTool({
         const { project, chain } = await chainTarget(ctx, args)
         const from = (args.from as ChainResumeFrom | undefined) ?? 'recommended'
         const body = await api(ctx, 'POST', `${projectBase(project)}/blueprint/chains/${encodeURIComponent(chain.id)}/resume`, { from })
-        const fresh = chainsOf(ctx, project)?.get(chain.id) ?? (body.chain as MilestoneChainSnapshot)
+        const fresh = await withRecovery(ctx, project, chainsOf(ctx, project)?.get(chain.id) ?? (body.chain as MilestoneChainSnapshot))
         return chainView(ctx, args, project, fresh, await railsOfChain(ctx, project, fresh), 'blueprint.summary.chain_updated', true)
       },
     },
@@ -974,7 +991,7 @@ export const blueprintTool = defineTool({
       handler: async (ctx, args) => {
         const { project, chain } = await chainTarget(ctx, args)
         const body = await api(ctx, 'PATCH', `${projectBase(project)}/blueprint/chains/${encodeURIComponent(chain.id)}`, { autoAdvance: args.enabled === true })
-        const fresh = chainsOf(ctx, project)?.get(chain.id) ?? (body.chain as MilestoneChainSnapshot)
+        const fresh = await withRecovery(ctx, project, chainsOf(ctx, project)?.get(chain.id) ?? (body.chain as MilestoneChainSnapshot))
         return chainView(ctx, args, project, fresh, await railsOfChain(ctx, project, fresh), 'blueprint.summary.chain_updated', true)
       },
     },
@@ -989,7 +1006,7 @@ export const blueprintTool = defineTool({
       handler: async (ctx, args) => {
         const { project, chain } = await chainTarget(ctx, args)
         const body = await api(ctx, 'POST', `${projectBase(project)}/blueprint/chains/${encodeURIComponent(chain.id)}/cancel`)
-        const fresh = chainsOf(ctx, project)?.get(chain.id) ?? (body.chain as MilestoneChainSnapshot)
+        const fresh = await withRecovery(ctx, project, chainsOf(ctx, project)?.get(chain.id) ?? (body.chain as MilestoneChainSnapshot))
         return chainView(ctx, args, project, fresh, await railsOfChain(ctx, project, fresh), 'blueprint.summary.chain_updated', true)
       },
     },

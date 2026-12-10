@@ -243,4 +243,26 @@ describe('AgentPrDecisionCard — integrate toasts with local changes', () => {
     await integrate(undefined)
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Integrated into main locally'))
   })
+
+  const integrateWith = async (body: Record<string, unknown>) => {
+    global.fetch = vi.fn(async () => httpRes(200, { ok: true, decision: 'merged', merged: true, local: true, ...body })) as unknown as typeof fetch
+    render(<AgentPrDecisionCard envelope={env({ decision: 'on_review', statusCode: 'ready_for_review' })} />)
+    fireEvent.click(getAction('Integrate locally'))
+    await act(async () => { fireEvent.click(screen.getByTestId('agent-pr-merge-local-confirm-btn')) })
+  }
+
+  it('push on → says the integration also reached origin', async () => {
+    await integrateWith({ pushed: true })
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Integrated into main locally and pushed to origin'))
+    expect(vi.mocked(toast.warning)).not.toHaveBeenCalled()
+  })
+
+  it('push rejected → integrated, plus a warning with the reason and the command to finish', async () => {
+    await integrateWith({ pushed: false, pushError: '[rejected] (fetch first)' })
+    await waitFor(() => expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
+      'Integrated into main locally, but the push to origin failed',
+      { description: '[rejected] (fetch first)\ngit push origin main' },
+    ))
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Integrated into main locally')
+  })
 })

@@ -39,6 +39,7 @@ export function AgentTierChip({ level, onCycle, compact = false }: Props) {
     <button
       type="button"
       onClick={onCycle}
+      data-tour="agent-level"
       title={t(`tier.${tier.key}.desc`)}
       aria-label={`${t(`tier.${tier.key}.name`)} — ${t('tier.cycleHint')}`}
       className={`group flex shrink-0 items-center gap-1.5 rounded-full ${compact ? 'h-8 px-1.5 py-1' : 'border border-border/60 bg-surface/70 px-2.5 py-1'} ${compact ? 'text-sm' : 'text-xs'} font-medium ${tier.tone} transition-colors hover:bg-surface`}

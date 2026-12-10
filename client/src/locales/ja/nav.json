@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "左サイドバーを折りたたむ (ピン留めは維持)",
-      "pinnedCollapsed": "左サイドバーのピン留めを解除",
-      "unpinned": "左サイドバーを開いた状態でピン留め",
-      "showOverlay": "サイドバーを表示",
-      "hideOverlay": "サイドバーを隠す"
+      "hide": "左サイドバーを隠す",
+      "show": "左サイドバーを表示"
     },
     "right": {
-      "pinnedOpen": "右サイドバーを折りたたむ (ピン留めは維持)",
-      "pinnedCollapsed": "右サイドバーのピン留めを解除",
-      "unpinned": "右サイドバーを開いた状態でピン留め"
+      "hide": "右サイドバーを隠す",
+      "show": "右サイドバーを表示"
     },
     "resize": "サイドバーのサイズを変更"
   },
@@ -41,9 +37,16 @@
     "assembling": "ワークスペースを準備中…",
     "assembleFailed": "ワークスペースの準備に失敗 — クリックして再試行",
     "retrySetup": "セットアップを再試行",
-    "removeConfirmHint": "もう一度押すと {{project}} を削除します"
+    "removeConfirmHint": "もう一度押すと {{project}} を削除します",
+    "moveUp": "上へ移動",
+    "moveDown": "下へ移動",
+    "reorderFailed": "プロジェクトの新しい順序を保存できませんでした",
+    "moved": "{{name}} を {{total}} 件中 {{position}} 番目に移動しました"
   },
   "arcSidebar": {
+    "lightMode": "ライトモードに切り替え",
+    "darkMode": "ダークモードに切り替え",
+    "themeFailed": "テーマを変更できませんでした",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "ドキュメント",
@@ -196,6 +199,23 @@
       "mission": "そのミッションは存在しないため、スキップしました。",
       "job": "そのジョブは存在しないため、スキップしました。",
       "review": "そのレビューパッケージは存在しないため、スキップしました。"
+    }
+  },
+  "missionFilter": {
+    "label": "ミッションを絞り込む",
+    "labelActive": "ミッションを絞り込む（表示中: {{filter}}）",
+    "all": "すべて",
+    "active": "実行中",
+    "archived": "アーカイブ済み",
+    "hint": {
+      "all": "アーカイブされていないすべてのミッション",
+      "active": "今動いているミッションのみ",
+      "archived": "アーカイブ済みのミッションのみ"
+    },
+    "empty": {
+      "all": "まだミッションはありません",
+      "active": "今動いているミッションはありません",
+      "archived": "アーカイブ済みのミッションはありません"
     }
   }
 }

@@ -66,7 +66,8 @@ export async function executeDeciderNode(ctx: LoopRunContext, frame: LoopNodeFra
     userPrompt: [executionManifestPrompt(req.executionManifest), buildDeciderUserPrompt({ goal, history: ctx.history, spec: req.spec })].filter(Boolean).join('\n\n'),
     provider: req.deciderEngine?.provider ?? frame.provider,
     model: req.deciderEngine?.model ?? frame.model,
-    effort: req.deciderEngine ? req.deciderEngine.effort : frame.effort,
+    // A fallback Decider engine (no stored one) runs at the launch's effort, as the rail does.
+    effort: req.deciderEngine && !req.deciderEngine.takesLaunchEffort ? req.deciderEngine.effort : frame.effort,
     cwd: req.cwd,
     repoDir: req.repoDir, executionManifest: req.executionManifest,
     onLine: logLine,

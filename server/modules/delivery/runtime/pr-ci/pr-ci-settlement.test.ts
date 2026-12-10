@@ -128,6 +128,18 @@ describe('mission-origin admission settlement', () => {
     expect(announced.at(-1)?.state).toBe('green')
   })
 
+  it('removes a private work branch with its worktree and never deletes the PR branch the person has checked out', async () => {
+    const wt = path.join(root, 'wt')
+    git('worktree', 'add', '-q', '-b', 'specrails-pr-ci/7-run1', wt, 'feature')
+    const admission = startedAdmission()
+    setPrCiAdmissionWorktree(db, admission.id, wt)
+    const settled = await settleAdmissionRun(settlement({ ok: true, reasons: [] }), getPrCiAdmission(db, 'p1', admission.id)!)
+    expect(settled.state).not.toBe('started')
+    expect(git('worktree', 'list')).not.toContain(wt)
+    expect(git('branch', '--list', 'specrails-pr-ci/*')).toBe('')
+    expect(git('rev-parse', '--abbrev-ref', 'HEAD')).toBe('feature')
+  })
+
   it('[spec:mission-pr-ci-repair/ci-repair-never-merges-or-accepts-work] settling green never merges the PR and leaves the delivery table untouched', async () => {
     const admission = startedAdmission()
     const calls: string[][] = []

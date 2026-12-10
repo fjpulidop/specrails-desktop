@@ -18,7 +18,7 @@ import { UndoProvider } from './hooks/useUndo'
 import { Puzzle, Workflow, Eye } from 'lucide-react'
 import { _registerRouteForcer } from './lib/route-memory'
 import { OPEN_DOCS_EVENT, type DocsTarget, type OpenDocsDetail } from './lib/docs-events'
-import { REPLAY_TOUR_EVENT } from './lib/onboarding-events'
+import { replayTour } from './lib/onboarding-events'
 import { BUDGET_PANEL_PARAM, OPEN_APP_SETTINGS_EVENT, OPEN_BUDGET_PANEL_EVENT, OPEN_PROJECT_SETTINGS_EVENT, PROJECT_SETTINGS_SECTION_PARAM, PROJECT_SETTINGS_SETTING_PARAM, type AppSettingsSection, type OpenAppSettingsDetail, type OpenProjectSettingsDetail } from './lib/app-settings-events'
 import { dispatchTerminalSettingsUpdated } from './features/settings/lib/terminal-settings-events'
 import { Surface, useNativeWindowHandoff } from './components/ui/surface'
@@ -43,10 +43,10 @@ import { ThemeEffectLayer } from './features/settings/components/theme-effects/T
 const loadDashboardPage = () => import('./features/dashboard/pages/DashboardPage')
 if (readStoredUiMode() === 'kanban') void loadDashboardPage().catch(() => {})
 const DashboardPage = lazy(loadDashboardPage)
-// Settings (project route and app modal) and the platform tour load on first use.
+// Settings (project route and app modal) load on first use.
 const ProjectSettingsDialog = lazy(() => import('./features/settings/pages/SettingsPage').then(module => ({ default: module.ProjectSettingsDialog })))
 const SettingsDialog = lazy(() => import('./features/settings/pages/GlobalSettingsPage'))
-const OnboardingWizard = lazy(() => import('./features/projects/components/OnboardingWizard').then(module => ({ default: module.OnboardingWizard })))
+
 
 // Lazy-loaded pages — never visible at initial render
 const JobDetailPage = lazy(() => import('./features/jobs/pages/JobDetailPage'))
@@ -69,8 +69,8 @@ const ReportProblemDialog = lazy(() => import('./features/diagnostics/components
 import { ProjectLayout } from './components/ProjectLayout'
 import { ProjectErrorBoundary } from './features/projects/components/ProjectErrorBoundary'
 import { WelcomeScreen } from './components/WelcomeScreen'
-import { hasSeenOnboarding } from './features/projects/lib/onboarding-state'
 import { useMountOnOpen } from './hooks/useMountOnOpen'
+import { GuidedTour } from './features/onboarding/components/GuidedTour'
 import { SampleGuide } from './features/onboarding/components/SampleGuide'
 import { ArcSidebar } from './components/ArcSidebar'
 import { ServerRecoveryBanner } from './features/diagnostics/components/ServerRecoveryBanner'
@@ -87,8 +87,6 @@ import { ContractRefineTrackerProvider } from './features/specs/hooks/useContrac
 import { SmashTrackerProvider } from './features/specs/context/SmashTrackerContext'
 import { useOsNotifications } from './hooks/useOsNotifications'
 import { useAttentionReturn } from './hooks/useAttentionReturn'
-import { useStartupQueue } from './hooks/useStartupQueue'
-import { decideTour, startupQueue } from './lib/startup-queue'
 import { useMissionReplyNotifications } from './features/missions/hooks/useMissionReplyNotifications'
 import { useDesktopUpdateNotifier } from './hooks/useDesktopUpdateNotifier'
 import { useDesktopUpdateRemote } from './hooks/useDesktopUpdateRemote'
@@ -100,7 +98,7 @@ import { TerminalsProvider, useTerminals, useProjectTerminals } from './features
 import { usePipeline } from './features/jobs/hooks/usePipeline'
 import { BottomPanel } from './features/terminals/components/terminal/BottomPanel'
 import { StatusBar } from './components/StatusBar'
-import { PanelChevronButton } from './features/terminals/components/terminal/PanelChevronButton'
+import { TerminalPanelStatusToggle } from './components/TerminalPanelStatusToggle'
 import { useUiMode } from './context/UiModeContext'
 import { AgentWorkspaceProvider, useAgentWorkspace } from './features/missions/context/AgentWorkspaceContext'
 import { AgentWorkspaceSidebar } from './features/missions/components/AgentWorkspaceSidebar'
@@ -134,9 +132,10 @@ import { usePlaceParam } from './hooks/usePlaceParam'
 import { useMissionPlaceSync } from './features/missions/hooks/useMissionPlaceSync'
 import { JOB_PARAM, MISSION_PARAM, OVERLAY_PARAM, PLACE_PUSH_STATE, PROJECT_PARAM, REVIEW_PARAM, jobIdFromPath, type OverlayKind } from './lib/places'
 import { SPECRAILS_TOAST_CLASS_NAMES } from './lib/toast-class-names'
+import { onOpenShellTool, type ShellTool } from './lib/shell-tool-events'
 import { ProviderQuotaBridge } from './features/provider-quota/components/ProviderQuotaBridge'
 
-const STATUSBAR_HEIGHT_PX = 28
+const STATUSBAR_HEIGHT_PX = 36
 
 /**
  * Standard dialog header for the full-screen global surfaces (Loops, Plugins,
@@ -296,7 +295,7 @@ function DesktopApp() {
   const inbox = useInbox()
   const liveBoard = useLiveBoard()
   const liveBoardMounted = useMountOnOpen(!!liveBoard?.isOpen)
-  const { uiMode } = useUiMode()
+  const { uiMode, setUiMode } = useUiMode()
 
   // Two-way sync between split-view comparison state and ?compare=… URL params.
   useCompareUrlSync()
@@ -469,31 +468,6 @@ function DesktopApp() {
 
   // Selected mission ⇄ ?mission=<id>.
   useMissionPlaceSync()
-  // The product tour opens on a first install only when the startup queue says the
-  // launch is clean (no crash to explain, nothing to resume); otherwise it waits
-  // for the next clean launch. Replay (Help, ⌘K, Settings) opens it at once.
-  const [onboardingOpen, setOnboardingOpen] = useState(false)
-  const onboardingMounted = useMountOnOpen(onboardingOpen)
-  const startup = useStartupQueue()
-  const tourDecided = useRef(false)
-  useEffect(() => {
-    if (tourDecided.current || hasSeenOnboarding()) return
-    const decision = decideTour(startup)
-    if (decision === 'pending') return
-    tourDecided.current = true
-    if (decision === 'show') setOnboardingOpen(true)
-  }, [startup])
-  useEffect(() => {
-    if (!onboardingOpen) return
-    return startupQueue.hold('tour')
-  }, [onboardingOpen])
-  // Help ▸ Replay tour (Docs dialog, ⌘K) reopens the platform tour without importing the shell.
-  useEffect(() => {
-    const onReplay = () => setOnboardingOpen(true)
-    window.addEventListener(REPLAY_TOUR_EVENT, onReplay)
-    return () => window.removeEventListener(REPLAY_TOUR_EVENT, onReplay)
-  }, [])
-
   // Remember which page each project was on
   useProjectRouteMemory(activeProjectId)
   // Bookmarks and old place-history entries still open their settings target.
@@ -660,7 +634,8 @@ function DesktopApp() {
     // On first mount the isLoading skeleton renders WITHOUT the mainColRef div —
     // re-run when loading flips so the observer attaches to the real column.
     if (!el) return
-    const update = () => setViewportHeight(el.clientHeight)
+    // The column reserves the floating title bar's band as top padding.
+    const update = () => setViewportHeight(el.clientHeight - (parseFloat(getComputedStyle(el).paddingTop) || 0))
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
@@ -670,13 +645,16 @@ function DesktopApp() {
     if (!FEATURE_TERMINAL_PANEL || !activeProjectId) return
     terminals.ensureProject(activeProjectId)
   }, [activeProjectId, terminals])
-  const chevronSlot =
-    FEATURE_TERMINAL_PANEL && panelState.visibility === 'hidden' ? (
-      <PanelChevronButton
-        isOpen={false}
-        onClick={() => activeProjectId && terminals.setVisibility(activeProjectId, 'restored')}
-      />
-    ) : null
+  // The title bar's app-level tools (it sits outside this shell): open them here.
+  const openShellTool = useRef<(tool: ShellTool) => void>(() => {})
+  openShellTool.current = (tool) => {
+    if (tool === 'live-board') liveBoard?.openBoard()
+    else if (tool === 'analytics') setAnalyticsOpen(true)
+    else if (tool === 'docs') openOverlay('docs')
+    else if (tool === 'companion') { setSettingsSection('mobile'); setSettingsOpen(true) }
+    else { setSettingsSection('appearance'); setSettingsOpen(true) }
+  }
+  useEffect(() => onOpenShellTool(tool => openShellTool.current(tool)), [])
 
   if (isLoading) {
     return (
@@ -701,18 +679,13 @@ function DesktopApp() {
 
       {/* Arc-style collapsible sidebar */}
       <ArcSidebar
-        onOpenCompanion={() => { setSettingsSection('mobile'); setSettingsOpen(true) }}
         onAddProject={() => setAddDialogOpen(true)}
         onOpenLoops={() => { if (uiMode === 'agent') openOverlay('loops'); else navigate('/loops') }}
         onOpenPlugins={() => { if (uiMode === 'agent') openOverlay('plugins'); else navigate('/plugins') }}
-        onOpenAnalytics={() => setAnalyticsOpen(true)}
-        onOpenLiveBoard={liveBoard ? liveBoard.openBoard : undefined}
-        onOpenDocs={() => openOverlay('docs')}
-        onOpenSettings={() => { setSettingsSection('appearance'); setSettingsOpen(true) }}
       />
 
       {/* Main area — navbar + content */}
-      <div ref={mainColRef} className="flex flex-col flex-1 overflow-hidden">
+      <div ref={mainColRef} className="shell-main-col surface-center flex flex-col flex-1 overflow-hidden">
         {/* Project switching progress bar */}
         {isSwitchingProject && (
           <div
@@ -788,7 +761,10 @@ function DesktopApp() {
           />
         )}
         <ProviderQuotaBridge />
-        <StatusBar connectionStatus={connectionStatus} rightSlot={chevronSlot} />
+        <StatusBar
+          connectionStatus={connectionStatus}
+          rightSlot={<TerminalPanelStatusToggle enabled={FEATURE_TERMINAL_PANEL} projectId={activeProjectId} />}
+        />
       </div>
 
       {/* The current mode's right sidebar stays mounted through Project Settings. */}
@@ -797,6 +773,16 @@ function DesktopApp() {
       {/* New-project path (reskin): the chooser's New card puts the AGENT into
           builder mode (floating panel in board mode; mission surface + sidebar
           transform in Agent Mode) — no standalone overlay. */}
+      <GuidedTour
+        surface={uiMode === 'agent' ? (onGlobalRoute ? null : 'mission') : location.pathname === '/' && activeProject ? 'board' : null}
+        hasProjects={projects.length > 0}
+        onAddProject={() => setAddDialogOpen(true)}
+        onOpenBoard={() => setUiMode('kanban')}
+        onReplay={() => {
+          if (location.pathname !== '/') navigate('/')
+          if (uiMode === 'kanban' && !activeProject) setUiMode('agent')
+        }}
+      />
       <SampleGuide onAddProject={() => setAddDialogOpen(true)} />
       <AddProjectDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} onOpenBuilder={() => agentChat.builderMode.enter()} onTalkInMission={() => { void startWorkspaceMission().catch((err) => notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message, retry: () => void startWorkspaceMission() })) }} />
       {/* App settings: a native window in the desktop app, this modal in the browser. */}
@@ -807,12 +793,12 @@ function DesktopApp() {
         onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }}
         onResult={(result) => {
           // Shell requests ("Open budget") arrive through useSurfaceShellRequests.
-          if (isAppSettingsSurfaceResult(result)) setOnboardingOpen(true)
+          if (isAppSettingsSurfaceResult(result)) replayTour()
         }}
       >
         {settingsMounted && (
           <Suspense fallback={null}>
-            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }} onOpenOnboarding={() => { setSettingsOpen(false); setOnboardingOpen(true) }} />
+            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }} onOpenOnboarding={() => { setSettingsOpen(false); replayTour() }} />
           </Suspense>
         )}
       </Surface>
@@ -913,15 +899,6 @@ function DesktopApp() {
         onOpenDocs={() => openOverlay('docs')}
       />
       <KeyboardShortcutsCheatsheet open={cheatsheetOpen} onOpenChange={setCheatsheetOpen} />
-      {onboardingMounted && (
-        <Suspense fallback={null}>
-          <OnboardingWizard
-            open={onboardingOpen}
-            onClose={() => setOnboardingOpen(false)}
-            onFinish={() => { if (projects.length === 0) setAddDialogOpen(true) }}
-          />
-        </Suspense>
-      )}
     </div>
   )
 }
@@ -1147,7 +1124,7 @@ function AppRoutes() {
                 <SmashTrackerProvider>
                 <SidebarPinProvider>
                   <InboxOwner enabled={!secondary}>
-                  <TitleBar showSidebarToggles={!secondary} />
+                  <TitleBar showSidebarToggles={!secondary} overlay={!secondary} />
                   <TerminalsProviderWithDesktop>
                     <RailMetricsProviderWithDesktop>
                     <RailPrDecisionProviderWithDesktop>

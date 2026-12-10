@@ -1,41 +1,26 @@
-# Profils et le défaut équilibré
+# Utiliser les profils
 
-Un **profil** est une recette enregistrée pour une exécution de pipeline. Il répond à trois questions au même endroit :
+Un profil enregistre le modèle utilisé par chaque rôle d'agent : vous pouvez ainsi choisir un jeu de modèles par rail. Les profils sont facultatifs : sans profil, chaque rôle utilise son modèle habituel.
 
-1. **Quels agents** participent (le trio de base, plus d'éventuels spécialistes ou agents personnalisés).
-2. **Quel modèle** chaque agent utilise.
-3. **Comment les tâches sont routées** vers ces agents.
+## Créer votre premier profil
 
-Vous trouverez les profils dans la section **Agents** de n'importe quel projet (barre latérale droite → **Agents** → onglet **Profils**).
+Ouvrez la [page Agents](1-meet-the-agents.md) puis son onglet **Profils**. Tant qu'il n'y a pas de profil, choisissez l'une des options :
 
-## Le défaut équilibré
+- **Migrer depuis les agents actuels** crée un profil nommé `default` avec les trois rôles et le modèle par défaut de votre fournisseur. Commencez par là.
+- **Profil vierge** part de zéro.
 
-Par défaut, un projet se rabat sur un profil **default** sensé. Il inclut le trio de base — `sr-architect`, `sr-developer`, `sr-reviewer` — et route chaque tâche vers le développeur via une unique règle fourre-tout. Les modèles sont équilibrés pour le travail quotidien : un modèle compétent là où ça compte, sans dégainer l'option la plus chère à chaque étape.
+Les profils fonctionnent avec Claude. Codex et les moteurs locaux ne les utilisent pas.
 
-Le bouton **Migrer depuis les agents actuels** construit un profil `default` à partir du trio de base et des agents personnalisés que le projet possède déjà — il reproduit exactement le comportement actuel et n'a besoin d'aucun fichier de rôle. Si une installation plus ancienne contient encore des fichiers d'agents avec des modèles dans leur frontmatter, ces modèles sont conservés ; rien ne change tant que vous ne décidez pas de l'ajuster.
+## L'utiliser sur un rail
 
-L'essentiel à retenir : **vous n'avez pas besoin de créer un profil pour utiliser Specrails.** Le défaut fait simplement le travail. Les profils, c'est la manière d'aller plus loin.
+Dès qu'un projet a un profil, un sélecteur de profil apparaît sur ses rails lorsqu'ils exécutent Implement avec Claude. Choisissez un profil, ou **Aucun profil** ; le rail s'en souvient.
 
-## Comment un profil est choisi pour une exécution
+Le choix est figé au lancement. Modifier ou supprimer un profil plus tard ne change pas une exécution déjà démarrée.
 
-Quand vous lancez un rail, Specrails choisit un profil dans cet ordre :
+Si vous n'en choisissez aucun, Specrails utilise le profil nommé `default`, s'il existe.
 
-1. **Votre choix explicite** dans l'en-tête du rail (voir ci-dessous).
-2. Votre **préférence par développeur** — un profil que vous avez marqué comme votre défaut personnel pour ce projet (il est local à vous et n'est pas commité).
-3. Le profil **`default`** du projet.
+## Les comparer
 
-Le profil est *figé en snapshot au lancement*, si bien que chaque rail d'un lot peut faire tourner un profil différent, et modifier un profil plus tard ne réécrit jamais les jobs déjà démarrés.
+Lancez des specs similaires avec des profils différents, puis ouvrez l'onglet **Utilisation**. Il montre pour chaque profil ses jobs, le nombre de réussites, leur durée et les tokens consommés. Un modèle moins cher qui demande plus de relances ne fait peut-être pas économiser quoi que ce soit.
 
-## Sélectionner un profil par rail
-
-La sélection du profil se fait là où vous lancez — dans l'**en-tête du rail**, via le sélecteur de profil.
-
-- Choisissez un profil dans le menu déroulant pour l'utiliser **pour ce lancement uniquement**.
-- Utilisez l'option de persistance pour faire d'un profil le choix permanent du rail à l'avenir.
-
-Voilà tout le flux : choisir un profil, lancer, terminé. Des rails simultanés dans un même lot peuvent chacun porter leur propre profil, si bien qu'un correctif rapide et une grosse fonctionnalité peuvent tourner côte à côte avec des configurations différentes.
-
-## Pour aller plus loin
-
-- [Personnaliser les modèles par agent](customizing-models-per-agent) — construisez des profils `fast` et `max`.
-- [Agents personnalisés et le catalogue](custom-agents-catalog) — visualisez et étendez l'équipe.
+Ensuite : [choisir un modèle par rôle](3-customizing-models-per-agent.md).

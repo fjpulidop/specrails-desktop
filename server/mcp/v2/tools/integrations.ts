@@ -123,6 +123,13 @@ async function pluginRow(ctx: V2CallContext, args: Row): Promise<Row> {
 }
 
 async function pluginOp(ctx: V2CallContext, args: Row, op: 'install' | 'uninstall' | 'activate' | 'deactivate' | 'update'): Promise<unknown> {
+  const prerequisite = op === 'install' ? str(optionsOf(args).prerequisite) : null
+  if (prerequisite) {
+    // A plugin's missing prerequisite (its verify names it), installed like the plugin card's "Install uv".
+    const { base } = projectBase(ctx, args)
+    const out = await apiCall(ctx, 'POST', `${base}/plugins/_prerequisites/${enc(prerequisite)}/install`, {})
+    return result(out, writeMeta(ctx.v2.t('integrations.summary.plugins_done', { id: prerequisite, op }), {}))
+  }
   const id = pluginName(args)
   let out: unknown
   if (isHeadroom(id)) {
@@ -276,6 +283,8 @@ const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 
   revoke: { tier: 'destructive', confirm: 'irreversible' },
   // A new certificate revokes every paired device (each must pair again by QR).
   rotate: { tier: 'destructive', confirm: 'irreversible' },
+  // Which projects a paired device reaches (narrowing or widening it); the phone follows at once.
+  scope: { tier: 'write', confirm: 'risky' },
 }
 
 async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: unknown[] }> {
@@ -289,7 +298,8 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
   const id = str(args.id) ?? ''
   const device = asRecord(devices.map(asRecord).find((d) => String(d.id) === id))
   return {
-    effect: op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
+    effect: op === 'scope' ? `${neutralize(String(device.name ?? id)).slice(0, 80)}: ${Array.isArray(optionsOf(args).projects) && (optionsOf(args).projects as unknown[]).length ? (optionsOf(args).projects as unknown[]).map(String).join(', ') : 'every project'}.`
+      : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
       : op === 'rotate' ? ctx.v2.t('integrations.confirm.mobile_rotate', { devices: devices.length })
         : ctx.v2.t('integrations.confirm.mobile_enable'),
     version: shortHash({ enabled: status.enabled === true, devices: devices.map((d) => asRecord(d).id) }),
@@ -333,10 +343,28 @@ function mobileRun(ctx: V2CallContext, args: Record<string, unknown>): { row: { 
   return { row, base, runId }
 }
 
+
+/**
+ * Inside its own active Intent session a mission agent already has write and
+ * execution in that worktree: testing the app it builds there (tests, reload,
+ * device controls, its flows) is allowed at any permission level, like its dev
+ * servers. Never from arguments: the conversation comes from the capability.
+ */
+function inOwnActiveIntent(ctx: V2CallContext): boolean {
+  if (!ctx.firstPartyAgent || !ctx.originConversationId || !ctx.requestProjectId) return false
+  try {
+    const project = ctx.registry.getContext(ctx.requestProjectId) as { flow?: { getByConversation(id: string): { state: string; step: unknown; worktreePath?: string | null } | null } } | undefined
+    const flow = project?.flow?.getByConversation(ctx.originConversationId)
+    return Boolean(flow && flow.state === 'active' && flow.step === null && flow.worktreePath)
+  } catch {
+    return false
+  }
+}
+
 export const integrationsTool = defineTool({
   name: 'specrails_integrations',
   title: 'Integrations',
-  description: 'jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* read-only info, webhooks, mobile.',
+  description: 'jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, git_* (info, status, switch branch: git_checkout, initial commit), webhooks, mobile tests.',
   owner: 'WP10',
   fields: {
     ...WRITE_FIELDS,
@@ -576,7 +604,7 @@ export const integrationsTool = defineTool({
         return result(out, { summary: ctx.v2.t('integrations.summary.plugins_preview', { id }), refs: { plugin: formatRef('plugin', id) } })
       },
     },
-    plugins_install: { tier: 'write', required: ['id'], doc: 'Runs the installer + verify (long; plugin.install_progress events). Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only).', handler: (ctx, args) => pluginOp(ctx, args, 'install') },
+    plugins_install: { tier: 'write', doc: 'Runs the installer + verify (long; plugin.install_progress events); options.prerequisite (e.g. uv) installs a prerequisite a plugin\'s verify reported missing instead. Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only).', handler: (ctx, args) => pluginOp(ctx, args, 'install') },
     plugins_uninstall: {
       tier: 'destructive', confirm: 'irreversible', required: ['id'],
       doc: 'Reverts contributors and removes owned MCP servers, installed files and state.',
@@ -592,12 +620,7 @@ export const integrationsTool = defineTool({
       tier: 'write',
       // Inside its own active Intent session a mission agent already has write in that worktree: running
       // the app it is building there is allowed at any permission level, like its dev servers.
-      tierException: (ctx, args) => {
-        if (str(optionsOf(args).target) !== 'mission' || !ctx.originConversationId || !ctx.requestProjectId) return false
-        const project = ctx.registry.getContext(ctx.requestProjectId) as { flow?: { getByConversation(id: string): { state: string; step: unknown; worktreePath?: string | null } | null } } | undefined
-        const flow = project?.flow?.getByConversation(ctx.originConversationId)
-        return Boolean(flow && flow.state === 'active' && flow.step === null && flow.worktreePath)
-      },
+      tierException: (ctx, args) => str(optionsOf(args).target) === 'mission' && inOwnActiveIntent(ctx),
       doc: 'Builds the iOS/Android app for the simulator and runs it on a Tapflow device inside Specrails (factory:mobile-test); the person watches it in a native device window. What to test: options.target "mission" (a mission agent: the code of your own active Intent session), options.delivery (a delivery ref or id, on review or merged locally), options.target "checkout" (the project checkout as it is) or "branch" with options.branch (built in a temporary worktree; the checkout is untouched). options.platforms: ["ios"], ["android"] or both. options.devices: { ios?, android? } Tapflow device ids to use (else Tapflow picks). A mission\'s run shows in its Processes (build and Tapflow log) and Resources. Returns the run ref: wait on it with specrails_wait.',
       handler: async (ctx, args) => {
         const options = optionsOf(args)
@@ -649,6 +672,29 @@ export const integrationsTool = defineTool({
         return result(out, { summary: ctx.v2.t('integrations.summary.mobile_status', { state: String(out.state), detail: String(out.summary ?? out.detail ?? '') }), refs: { run: formatRef('run', runId, row.slug) }, untrusted: untrusted('/data/detail', '/data/command') })
       },
     },
+    mobile_again: {
+      tier: 'write', required: ['ref'],
+      tierException: (ctx) => inOwnActiveIntent(ctx),
+      doc: 'Run again (a failed or finished Test in Mobile Device run, ref): the same target and platforms. options.temporarySigning: true signs an Android release build with a temporary key when its signing file is missing (the failure says so).',
+      handler: async (ctx, args) => {
+        const { row, base, runId } = mobileRun(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/runs/${enc(runId)}/again`, optionsOf(args).temporarySigning === true ? { temporarySigning: true } : {}))
+        const next = formatRef('run', String(out.runId), row.slug)
+        return result({ run: next }, { summary: ctx.v2.t('integrations.summary.mobile_again', { run: next }), refs: { run: next } })
+      },
+    },
+    mobile_dismiss: {
+      tier: 'write', required: ['options.delivery'],
+      doc: 'Hides the "Test in Mobile Device" offer on a delivery (options.delivery: ref or id) without running it.',
+      handler: async (ctx, args) => {
+        const parsed = parseRef(optionsOf(args).delivery)
+        const deliveryId = parsed?.kind === 'delivery' ? parsed.id : str(optionsOf(args).delivery)
+        if (!deliveryId) throw new V2ToolError('invalid_input', 'mobile_dismiss needs options.delivery.')
+        const { row, base } = projectBase(ctx, parsed?.project && args.project === undefined ? { ...args, project: parsed.project } : args)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/mobile-test/dismiss`, { deliveryId }))
+        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_dismiss', { delivery: formatRef('delivery', deliveryId, row.slug) }) })
+      },
+    },
     mobile_logs: {
       tier: 'read',
       required: ['ref'],
@@ -675,6 +721,7 @@ export const integrationsTool = defineTool({
     },
     mobile_reload: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['ref'],
       doc: 'Applies the working copy\'s current code to the app a launched run put on a device, without a new run (ref: the run ref). React Native/Expo: a Metro reload (saved files already apply by Fast Refresh); Flutter: hot reload (saved Dart files apply by themselves; options.full true = hot restart); native: incremental build, reinstall, relaunch. options.platform picks one of a both-platform run. Returns ok, kind, ms, summary and compile errors (file:line).',
       handler: async (ctx, args) => {
@@ -689,6 +736,7 @@ export const integrationsTool = defineTool({
     },
     mobile_device: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['ref'],
       doc: 'Acts on the simulator/emulator a launched run uses (ref: the run ref). options.control: location {latitude, longitude} | location_route {points: [{latitude, longitude}…], speed m/s} | location_clear (iOS) | open_url {url} (deep or universal link into the app) | push {title, body, data} (iOS; Android push comes from FCM) | permission {service location|location-always|camera|microphone|photos|contacts|calendar|reminders|motion|notifications, change grant|revoke|reset} | appearance {mode dark|light} | biometric {result match|no_match|enroll|unenroll} | network {offline} (Android; iOS offline is in the device window) | capture_console (iOS: relaunches the app with its print() output and stderr in mobile_logs). options.platform picks one of a both-platform run. Without control: what each device supports.',
       handler: async (ctx, args) => {
@@ -737,6 +785,7 @@ export const integrationsTool = defineTool({
     },
     mobile_tests: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       doc: 'Runs the app\'s own tests: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. In the mission\'s Intent worktree (options.conversation: the mission id; an in-app agent: its own), else the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope "unit" (tests that need no device) | "lint" (the linters the project set up: SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint) | "all" (default: tests and linters). The dependencies a build would install come first. Returns runId: read it with mobile_tests_status.',
       handler: async (ctx, args) => {
         const { row, base } = projectBase(ctx, args)
@@ -806,6 +855,7 @@ export const integrationsTool = defineTool({
     },
     mobile_flow_save: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['options.name', 'options.yaml'],
       doc: 'Creates or overwrites an app flow (options.name, options.yaml, options.description: what it checks). Validated with Tapflow\'s own parser before it is written to .tapflow/flows/<name>.yaml; refused with the reason otherwise.',
       handler: async (ctx, args) => {
@@ -818,6 +868,7 @@ export const integrationsTool = defineTool({
     },
     mobile_flow_delete: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       required: ['options.file'],
       doc: 'Deletes an app flow file (options.file). It stays in the repository\'s history if it was committed.',
       handler: async (ctx, args) => {
@@ -829,6 +880,7 @@ export const integrationsTool = defineTool({
     },
     mobile_flows_run: {
       tier: 'write',
+      tierException: (ctx) => inOwnActiveIntent(ctx),
       doc: 'Runs app flows (options.files, all when absent) with Tapflow\'s deterministic runner on the build and device of the latest Test in Mobile Device (no AI). Results land in mobile_flows (lastResult); a mission\'s run shows in its Processes.',
       handler: async (ctx, args) => {
         const { base, conversationId } = await flowsScope(ctx, args)
@@ -934,7 +986,7 @@ export const integrationsTool = defineTool({
       doc: 'options.kind: templates (default; use with loops_save from:template), factory (built-in loops), commands (AI step magic commands).',
       handler: async (ctx, args) => {
         const kind = str(optionsOf(args).kind) ?? 'templates'
-        const path: Record<string, [string, string]> = { templates: ['/loop-templates', 'templates'], factory: ['/loops/factory', 'loops'], commands: ['/loops/commands', 'commands'] }
+        const path: Record<string, [string, string]> = { templates: ['/loop-templates', 'templates'], factory: ['/loops/factory', 'factoryLoops'], commands: ['/loops/commands', 'commands'] }
         if (!path[kind]) throw new V2ToolError('invalid_input', 'options.kind: templates, factory or commands.')
         const out = asRecord(await apiCall(ctx, 'GET', path[kind][0]))
         const items = asArray(out[path[kind][1]] ?? out.items ?? out).map(asRecord).map((item) => kind === 'commands' ? item : { id: item.id, name: item.name, description: item.description ?? null, ...(item.status ? { status: item.status } : {}) })
@@ -1039,7 +1091,8 @@ export const integrationsTool = defineTool({
         if (end < start) throw new V2ToolError('invalid_input', 'options.endLine must be ≥ startLine.')
         const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash) })}`)))
         const total = out.totalLines ?? out.lineCount ?? '?'
-        const data = pick(out, ['path', 'content', 'startLine', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'hash', 'truncated', 'language', 'repositoryId'])
+        // fileHash: what options.expectedHash takes back; startColumn: where a page that resumes a split line starts.
+        const data = pick(out, ['path', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId'])
         if (ctx.v2.view === 'detail') Object.assign(data, pick(out, ['summary', 'provenance']))
         return result(data, {
           summary: ctx.v2.t('integrations.summary.code_read', { path, start: Number(out.startLine ?? start), end: Number(out.endLine ?? end), total: String(total) }),
@@ -1158,6 +1211,28 @@ export const integrationsTool = defineTool({
         })
       },
     },
+    // ── Git writes the window offers (branch picker, "Create initial commit") ──
+    git_checkout: {
+      tier: 'write', required: ['options.branch'],
+      doc: 'Switches the checkout to a local branch (options.branch), as the branch picker does; refused when uncommitted changes block it. repository for one repository of a multi-repository project.',
+      handler: async (ctx, args) => {
+        const scope = codeScope(ctx, args)
+        requireRepository(ctx, scope)
+        const branch = str(optionsOf(args).branch)
+        if (!branch) throw new V2ToolError('invalid_input', 'git_checkout needs options.branch.')
+        const out = asRecord(await apiCall(ctx, 'POST', `${scope.base}/git/checkout`, { branch }))
+        return result(out, { summary: ctx.v2.t('integrations.summary.git_checkout', { project: scope.row.name, branch: String(out.branch ?? out.currentBranch ?? branch) }) })
+      },
+    },
+    git_initial_commit: {
+      tier: 'write',
+      doc: 'Creates an empty first commit in the primary repository when it has none (repository_has_no_commits), so runs can branch from it.',
+      handler: async (ctx, args) => {
+        const row = ctx.v2.project(args)
+        const out = asRecord(await apiCall(ctx, 'POST', `/projects/${enc(row.id)}/git/initial-commit`, {}))
+        return result(out, { summary: ctx.v2.t('integrations.summary.git_initial_commit', { project: row.name, sha: String(out.sha ?? '').slice(0, 8) }) })
+      },
+    },
     // ── Webhooks (app-global) ──
     webhooks: {
       tier: (args) => WEBHOOK_MUTATING[opOf(args, 'list')]?.tier ?? 'read',
@@ -1186,15 +1261,19 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices. options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again). Pairing itself needs the QR in the window.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing itself needs the QR in the window.',
       preview: mobilePreview,
       handler: async (ctx, args) => {
         const op = opOf(args, 'status')
         if (op !== 'status') {
-          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke or rotate.')
+          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate or scope.')
           const id = str(args.id)
-          if (op === 'revoke' && !id) throw new V2ToolError('invalid_input', 'options.op:revoke needs id (the device).')
-          if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
+          if ((op === 'revoke' || op === 'scope') && !id) throw new V2ToolError('invalid_input', `options.op:${op} needs id (the device).`)
+          if (op === 'scope') {
+            const raw = optionsOf(args).projects
+            const projects = Array.isArray(raw) && raw.length ? raw.map((p) => ctx.v2.project({ project: p }).id) : null
+            await apiCall(ctx, 'PATCH', `/mobile/devices/${enc(id!)}`, { allowedProjects: projects })
+          } else if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
           else if (op === 'rotate') await apiCall(ctx, 'POST', '/mobile/cert/rotate')
           else await apiCall(ctx, 'POST', op === 'enable' ? '/mobile/enable' : '/mobile/disable')
         }

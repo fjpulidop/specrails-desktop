@@ -1,3 +1,5 @@
+import type { SpecDraft } from '../../specs/lib/spec-draft'
+import { getApiBase } from '../../../lib/api'
 import { API_ORIGIN } from '../../../lib/origin'
 import { ApiResponseError, parseApiJson, readApiJson as json, requestJson } from '../../../lib/api-response'
 import i18n, { getActiveLanguage } from '../../../lib/i18n'
@@ -19,6 +21,7 @@ export type AgentTierName = (typeof AGENT_TIER_NAMES)[number]
 export type ArchiveScope = 'active' | 'archived' | 'all'
 
 export interface AgentConversation {
+  missionRailCardsEnabled?: boolean
   forkSource?: { conversationId: string; messageId: string; title: string | null }
   id: string
   title: string | null
@@ -28,6 +31,8 @@ export interface AgentConversation {
   pinned_project_id: string | null
   tier_level: AgentTierLevel
   archivedAt: string | null
+  /** In the person's Favorite missions (server-side since migration 46). */
+  favorite?: boolean
   /** How full the mission's provider session context is (absent/null = not measured). */
   contextUsage?: AgentContextUsage | null
   /** Reasoning effort for spawns; null = no provider-specific override. */
@@ -82,12 +87,17 @@ export interface AgentMessage {
   created_at: string
 }
 
+export type AgentMessageIntentKind = 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan' | 'spec-draft-created' | 'spec-created-followup'
+
 /** A persisted card decision. Unique per (kind, proposalIndex) on a message. */
 export interface AgentMessageIntent {
-  kind: 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan'
+  kind: AgentMessageIntentKind
   proposalIndex: number
   /** `accepted` for flow-offer and workspace-plan; launches are `launched`. */
-  status: 'launched' | 'dismissed' | 'accepted'
+  status: 'launched' | 'dismissed' | 'accepted' | 'created' | 'assigned'
+  ticketId?: number
+  projectId?: string
+  decision?: 'assigned' | 'dismissed'
   at: string
   railIndex?: number
   runIds?: string[]
@@ -426,6 +436,19 @@ export async function unarchiveAgentConversation(id: string): Promise<AgentConve
 }
 
 /** Undo a delete: the mission comes back with its whole history. */
+/** The Favorite missions, shared by every window, the companion and the MCP. */
+export async function listFavoriteAgentConversations(): Promise<string[]> {
+  return (await requestJson<{ conversationIds: string[] }>(`${base}/favorites`)).conversationIds
+}
+
+export async function setAgentConversationFavorite(id: string, favorite: boolean): Promise<AgentConversation> {
+  return (await requestJson<{ conversation: AgentConversation }>(`${base}/conversations/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ favorite }),
+  })).conversation
+}
+
 export async function restoreAgentConversation(id: string): Promise<AgentConversation> {
   return (await requestJson<{ conversation: AgentConversation }>(`${base}/conversations/${encodeURIComponent(id)}/restore`, { method: 'POST' })).conversation
 }
@@ -835,6 +858,8 @@ export type AgentPrDecisionOutcome =
       verifiedSha: string | null
       remoteHeadSha: string | null
       pushed: boolean | null
+      /** "Integrate locally" with push on: why pushing the integration branch failed. */
+      pushError: string | null
       recoveryUnavailable: boolean
       /** "Integrate locally" saved the person's uncommitted work (absent otherwise). */
       localChanges: LocalChangesOutcome | null
@@ -851,6 +876,8 @@ export type AgentPrDecisionOutcome =
   | { kind: 'failed'; detail: string; snapshot: RailPrStateSnapshot | null }
   /** A multi-repository delivery's launch order blocks this merge/publish (resend with force to override). */
   | { kind: 'out_of_order'; detail: string; snapshot: RailPrStateSnapshot | null }
+  /** merge-local: the base moved since the change was verified (resend with mergeUnverified to integrate it as it is). */
+  | { kind: 'base_moved'; base: string; snapshot: RailPrStateSnapshot | null }
 
 /**
  * POST the user's decision to the CARD's project. The agent chat is app-global,
@@ -861,7 +888,7 @@ export type AgentPrDecisionOutcome =
  */
 export async function postRailPrDecision(
   projectId: string,
-  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string; force?: boolean },
+  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string; force?: boolean; mergeUnverified?: boolean },
 ): Promise<AgentPrDecisionOutcome> {
   const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/rails/pr-decision`, {
     method: 'POST',
@@ -890,6 +917,7 @@ export async function postRailPrDecision(
       verifiedSha: typeof data?.verifiedSha === 'string' ? data.verifiedSha : null,
       remoteHeadSha: typeof data?.remoteHeadSha === 'string' ? data.remoteHeadSha : null,
       pushed: typeof data?.pushed === 'boolean' ? data.pushed : null,
+      pushError: typeof data?.pushError === 'string' && data.pushError ? data.pushError : null,
       recoveryUnavailable: data?.recoveryUnavailable === true,
       localChanges: coerceLocalChanges(data?.localChanges),
       snapshot,
@@ -913,6 +941,9 @@ export async function postRailPrDecision(
           : null,
         snapshot,
       }
+    }
+    if (data?.error === 'merge_local_blocked' && data.reason === 'base_moved') {
+      return { kind: 'base_moved', base: String(data.base ?? ''), snapshot: coerceRailPrStateSnapshot(data.snapshot) }
     }
     if (data?.error === 'merge_local_blocked' && (data.reason === 'dirty' || data.reason === 'wrong_branch')) {
       return {
@@ -1021,6 +1052,30 @@ export async function enableMcp(): Promise<void> {
   await requestJson(`${API_ORIGIN}/api/mcp-admin/enable`, { method: 'POST' })
 }
 
+export type SpecDraftPayload = SpecDraft & { missionId: string; messageId: string }
+
+export type CreateFromDraftResult =
+  | { ok: true; ticketId: number }
+  | { ok: false; code: 'intent_incomplete' | 'network' | 'server'; message: string }
+
+export async function createTicketFromAgentDraft(projectId: string, draft: SpecDraftPayload): Promise<CreateFromDraftResult> {
+  const { missionId, messageId, ...snapshot } = draft
+  let response: Response
+  try {
+    response = await fetch(`${getApiBase(projectId)}/tickets/from-draft`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...snapshot, agentDraft: { missionId, messageId } }),
+    })
+  } catch (error) {
+    return { ok: false, code: 'network', message: error instanceof Error ? error.message : String(error) }
+  }
+  const data = await response.json().catch(() => null) as { ticket?: { id: number }; code?: string; error?: string } | null
+  if (response.ok && typeof data?.ticket?.id === 'number') return { ok: true, ticketId: data.ticket.id }
+  const code = data?.code === 'intent_incomplete' ? 'intent_incomplete' : 'server'
+  return { ok: false, code, message: data?.error ?? `HTTP ${response.status}` }
+}
+
 /**
  * Persist a decision taken on an agent-emitted card (mission-rail-cards):
  * a ```rail-launch proposal launched or dismissed. 409 ⇒ already decided.
@@ -1029,7 +1084,7 @@ export async function patchAgentMessageIntent(
   conversationId: string,
   messageId: string,
   intent: Omit<AgentMessageIntent, 'at'>,
-): Promise<{ ok: true; intent: AgentMessageIntent } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; intent: AgentMessageIntent } | { ok: false; status: number; error: string; intent?: AgentMessageIntent }> {
   const res = await fetch(`${API_ORIGIN}/api/agent/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/intent`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
@@ -1037,8 +1092,8 @@ export async function patchAgentMessageIntent(
   })
   let data: Record<string, unknown> | null = null
   try { data = await res.json() as Record<string, unknown> } catch { data = null }
-  if (!res.ok) return { ok: false, status: res.status, error: typeof data?.error === 'string' ? data.error : `HTTP ${res.status}` }
   const message = data?.message as { intents?: AgentMessageIntent[] } | undefined
-  const stored = message?.intents?.find((i) => i.proposalIndex === intent.proposalIndex)
+  const stored = message?.intents?.find((i) => i.kind === intent.kind && i.proposalIndex === intent.proposalIndex)
+  if (!res.ok) return { ok: false, status: res.status, error: typeof data?.error === 'string' ? data.error : `HTTP ${res.status}`, ...(stored ? { intent: stored } : {}) }
   return { ok: true, intent: stored ?? { ...intent, at: new Date().toISOString() } }
 }

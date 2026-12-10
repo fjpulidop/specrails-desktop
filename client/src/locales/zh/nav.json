@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}}（{{shortcut}}）",
     "left": {
-      "pinnedOpen": "收起左侧边栏（保持固定）",
-      "pinnedCollapsed": "取消固定左侧边栏",
-      "unpinned": "固定并展开左侧边栏",
-      "showOverlay": "显示侧边栏",
-      "hideOverlay": "隐藏侧边栏"
+      "hide": "隐藏左侧边栏",
+      "show": "显示左侧边栏"
     },
     "right": {
-      "pinnedOpen": "收起右侧边栏（保持固定）",
-      "pinnedCollapsed": "取消固定右侧边栏",
-      "unpinned": "固定并展开右侧边栏"
+      "hide": "隐藏右侧边栏",
+      "show": "显示右侧边栏"
     },
     "resize": "调整侧边栏大小"
   },
@@ -41,9 +37,16 @@
     "assembling": "正在准备工作区…",
     "assembleFailed": "工作区准备失败 — 点击重试",
     "retrySetup": "重试设置",
-    "removeConfirmHint": "再按一次以移除 {{project}}"
+    "removeConfirmHint": "再按一次以移除 {{project}}",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "reorderFailed": "无法保存新的项目顺序",
+    "moved": "{{name}} 已移到第 {{position}} 位（共 {{total}} 个）"
   },
   "arcSidebar": {
+    "lightMode": "切换到浅色模式",
+    "darkMode": "切换到深色模式",
+    "themeFailed": "无法更改主题",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "文档",
@@ -196,6 +199,23 @@
       "mission": "该任务已不存在，已跳过。",
       "job": "该作业已不存在，已跳过。",
       "review": "该评审包已不存在，已跳过。"
+    }
+  },
+  "missionFilter": {
+    "label": "筛选任务",
+    "labelActive": "筛选任务（显示：{{filter}}）",
+    "all": "全部",
+    "active": "进行中",
+    "archived": "已归档",
+    "hint": {
+      "all": "所有未归档的任务",
+      "active": "仅显示正在运行的任务",
+      "archived": "仅显示已归档的任务"
+    },
+    "empty": {
+      "all": "还没有任务",
+      "active": "当前没有正在运行的任务",
+      "archived": "没有已归档的任务"
     }
   }
 }

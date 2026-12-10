@@ -10,7 +10,7 @@ Enviar y Detener permanecen disponibles por separado. Una vez solicitada la entr
 
 Con **Claude y Codex**, las indicaciones entran por el canal nativo del proveedor durante la ejecución. No hace falta esperar a una llamada al MCP de Specrails. Claude las incorpora al contexto después de su lote de herramientas en curso; Codex acepta la actualización del turno activo mediante `turn/steer`. No se mata una herramienta para introducir el mensaje. La conversación mantiene el orden: respuesta anterior, nueva indicación y continuación del agente.
 
-Si el agente está esperando novedades de un rail o job mediante `specrails_watch`, tu mensaje termina inmediatamente esa espera para darle paso. El rail o job observado sigue ejecutándose; no se cancela como efecto de enviar el mensaje.
+Si el agente está esperando novedades de un rail o job mediante `specrails_wait` (o el antiguo `specrails_watch`), tu mensaje termina inmediatamente esa espera para darle paso. El rail o job observado sigue ejecutándose; no se cancela como efecto de enviar el mensaje.
 
 ## Estados y recuperación
 
@@ -56,7 +56,7 @@ For engine v2, POST `/api/projects/:projectId/agent-runtime/runs/:runId/steer` w
 
 Acceptance does not mean the agent has read the instruction. The next eligible AI attempt consumes it. Runtime status exposes bounded steering receipts with pending/consumed status, consuming attempt and timestamp. The counts cover the whole inbox; at most 512 receipts and 240-character previews are returned. Older retained runtimes may lack this reporting and cannot confirm consumption. Terminal runs reject new controls.
 
-The MCP `specrails_jobs` action `runtime_steer` takes `jobId`, `steeringText` and `requestId`; it is a write operation. Inspect `runtime_runs` for consumption. Steering does not replace frozen requirements or grant broader repository permissions.
+The MCP `specrails_runs` action `steer` takes `ref` (the run), `message` and `options.requestId`; it is a write operation (v1: `specrails_jobs(runtime_steer)` with `jobId`, `steeringText` and `requestId`, which still works as a hidden alias). Inspect the run's state for consumption. Steering does not replace frozen requirements or grant broader repository permissions.
 
 Job details and Settings → Saved executions expose the same instruction inbox.
 The composer preserves its request identity after a failed or lost response;

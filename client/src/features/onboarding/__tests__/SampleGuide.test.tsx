@@ -1,11 +1,14 @@
+import { act } from 'react'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '../../../test-utils'
 import userEvent from '@testing-library/user-event'
 import { SampleGuide } from '../components/SampleGuide'
 import { SAMPLE_GUIDE_KEY } from '../lib/sample-guide-state'
+import { tourRunning } from '../lib/tour-model'
 import { NOT_READY, WITH_LOCAL, WITH_SAMPLE } from './fixtures'
 import type { SampleStatus } from '../lib/sample-model'
 
+let uiMode: 'kanban' | 'agent' = 'kanban'
 let status: SampleStatus | null = WITH_SAMPLE
 let activeProjectId: string | null = 'sample-p'
 const fetchSampleStatus = vi.fn()
@@ -22,11 +25,16 @@ vi.mock('../lib/sample-api', async (importActual) => ({
 vi.mock('../../../hooks/useDesktop', () => ({
   useDesktop: () => ({ activeProjectId, refreshProjects, projects: [], setActiveProjectId: vi.fn() }),
 }))
+vi.mock('../../../context/UiModeContext', async (importActual) => ({
+  ...(await importActual<typeof import('../../../context/UiModeContext')>()),
+  useUiMode: () => ({ uiMode }),
+}))
 vi.mock('../../../hooks/useLaunchForecast', () => ({ useProviderBilling: () => ({ ready: true, plan: false, metered: true }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 beforeEach(() => {
   localStorage.clear()
+  uiMode = 'kanban'
   status = WITH_SAMPLE
   activeProjectId = 'sample-p'
   fetchSampleStatus.mockReset().mockImplementation(async () => status)
@@ -70,6 +78,23 @@ describe('SampleGuide: exactly three steps', () => {
     await waitFor(() => expect(fetchSampleStatus).toHaveBeenCalled())
     expect(screen.queryByTestId('sample-guide')).not.toBeInTheDocument()
     expect(screen.queryByTestId('sample-pill')).not.toBeInTheDocument()
+  })
+
+  it('stays out of Mission, where it has nothing to point at', async () => {
+    uiMode = 'agent'
+    await setup()
+    await waitFor(() => expect(fetchSampleStatus).toHaveBeenCalled())
+    expect(screen.queryByTestId('sample-guide')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sample-pill')).not.toBeInTheDocument()
+  })
+
+  it('waits for the guided tour to end', async () => {
+    tourRunning.set(true)
+    await setup()
+    await waitFor(() => expect(fetchSampleStatus).toHaveBeenCalled())
+    expect(screen.queryByTestId('sample-guide')).not.toBeInTheDocument()
+    act(() => { tourRunning.set(false) })
+    expect(await screen.findByTestId('sample-guide')).toBeInTheDocument()
   })
 
   it('is dismissible (button and Escape), collapses to a pill and remembers it per viewer', async () => {

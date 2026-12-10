@@ -1,31 +1,25 @@
-# Agents personnalisés et le catalogue
+# Ajouter des agents personnalisés
 
-Les profils décident *quels agents s'exécutent et avec quels modèles*. Mais d'où viennent les agents eux-mêmes ? C'est tout l'objet du **catalogue d'agents**.
+Un agent personnalisé est un rôle que vous écrivez vous-même, par exemple un rôle qui relit les changements de sécurité ou de base de données. Ajoutez-en un quand vous demandez sans cesse le même travail spécialisé.
 
-Ouvrez **Agents → Catalogue** dans n'importe quel projet. C'est un visualiseur en lecture seule de tous les agents disponibles pour ce projet, répartis en deux groupes :
+## En créer un
 
-- **Agents upstream** — les rôles que le moteur Core définit à l'exécution : le trio de base (`sr-architect`, `sr-developer`, `sr-reviewer`). Ce ne sont pas des fichiers de votre dépôt ; le catalogue affiche la définition en vigueur de chaque rôle en lecture seule, et vous la modifiez dans **Paramètres → Moteur d’agents**.
-- **Agents personnalisés** — les agents que vous avez ajoutés vous-même, nommés `custom-*`.
+Ouvrez la [page Agents](1-meet-the-agents.md), puis **Catalogue**. Choisissez comment commencer :
 
-Chaque entrée du catalogue indique à quoi sert l'agent ; les agents personnalisés affichent aussi leur modèle par défaut, tandis que les rôles de base tournent avec le fournisseur et le modèle définis dans **Paramètres → Moteur d’agents**. Dans tous les cas, vous voyez l'effectif complet avant de câbler des agents dans la chaîne d'un profil.
+- **Modèle** : une bibliothèque d'agents prêts à l'emploi pour l'ingénierie, les tests, la sécurité, le produit et plus encore. Choisissez **Ouvrir dans le Studio →** pour en adapter un.
+- **Générer** : décrivez l'agent et Claude en rédige un brouillon.
+- **Vierge** : écrivez-le de zéro.
 
-## Ajouter un agent personnalisé
+Son nom doit commencer par `custom-`. Relisez le texte et enregistrez. Plus tard, **AI Edit** vous aide à l'améliorer.
 
-Parce qu'ils vivent dans votre dépôt, les agents personnalisés sont des **ressources d'équipe commitables** : commitez le fichier et toute votre équipe récupère l'agent. Cela reflète l'idée centrale qui traverse toute la section Agents —
+Les trois rôles intégrés figurent aussi dans le catalogue, en lecture seule. **Dupliquer** l'un d'eux pour partir de lui.
 
-> **Les définitions des agents personnalisés sont partagées (elles vivent dans le dépôt et voyagent avec `git`) ; les rôles de base sont définis par le runtime de Core. La configuration des modèles est propre au projet (elle vit dans les profils).**
+## En écrire un bon
 
-## Mettre un agent personnalisé au travail
+Donnez-lui une seule mission, bien délimitée. Dites ce qu'il doit examiner, ce qu'il doit faire et ce qu'il doit répondre. Par exemple : « Compare un changement d'API avec le code qui l'appelle et liste toutes les incompatibilités. »
 
-Le flux typique :
+## L'utiliser
 
-## Suivre les performances des profils
+Ajoutez l'agent à un [profil](2-profiles-and-the-balanced-default.md), avec une règle de routage qui indique les tâches qu'il reçoit. Le travail sans règle correspondante va au développeur. Si aucune règle ne désigne votre agent, Specrails vous prévient à l'enregistrement.
 
-La section Agents dispose aussi d'un onglet **Utilisation** — une répartition par profil du nombre de jobs lancés sous chaque profil sur une période sélectionnée. C'est un moyen rapide de confirmer que votre répartition `fast`/`max` est réellement utilisée comme vous l'aviez prévu, et de repérer le profil vers lequel votre équipe gravite.
-
-## Récapitulatif de toute la section
-
-- Les **agents** sont les membres spécialisés de l'équipe — le trio partagé, plus les spécialistes et vos agents personnalisés. ([Faites connaissance avec les agents](meet-the-agents))
-- Les **profils** empaquettent quels agents s'exécutent, avec quels modèles, et comment les tâches sont routées — sélectionnés par rail au lancement. Le profil par défaut est le choix équilibré du quotidien. ([Profils et le défaut équilibré](profiles-and-the-balanced-default))
-- Les **modèles** sont ajustés par agent, par projet, à l'intérieur des profils — construisez `fast` et `max` pour coller au travail. ([Personnaliser les modèles par agent](customizing-models-per-agent))
-- **Le catalogue** montre chaque agent, et l'espace de noms `custom-*` vous permet d'agrandir l'équipe — définitions partagées, configuration propre au projet.
+Les agents personnalisés appartiennent au projet et sont conservés avec les données propres de Specrails, pas dans votre dépôt. Incluez-les dans votre [sauvegarde](../settings/4-where-your-data-lives.md).

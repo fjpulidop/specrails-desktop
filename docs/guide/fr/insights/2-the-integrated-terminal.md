@@ -1,46 +1,19 @@
-# Le terminal intégré {#integrated-terminal}
+# Utiliser le terminal du projet {#integrated-terminal}
 
-Specrails embarque un véritable terminal — le panneau qui remonte depuis le bas de la fenêtre. Il fait tourner votre shell réel, dans le répertoire réel de votre projet, pour que vous puissiez lancer `git`, `npm`, vos tests, ou tout autre commande sans quitter l'application.
+Le terminal intégré vous donne votre propre shell à côté de vos missions et de votre tableau.
 
-## L'ouvrir et le fermer
+## L'ouvrir
 
-Le plus rapide passe par le clavier : **Cmd+J** (macOS) ou **Ctrl+J** (Windows/Linux) ouvre et ferme le panneau, et place le focus sur le terminal dès qu'il apparaît pour que vous puissiez taper immédiatement. Vous pouvez aussi utiliser le chevron dans la barre d'état.
+Appuyez sur **Cmd+J** (**Ctrl+J** sous Windows et Linux) ou utilisez le bouton à l'extrémité droite de la barre d'état. Vous pouvez garder jusqu'à dix sessions par projet, chacune dans son onglet que vous pouvez renommer. Elles démarrent dans le dossier du projet avec votre profil de shell, et continuent de tourner quand vous masquez le panneau, changez d'onglet ou de projet ; seule la fermeture d'une session y met fin. L'état du panneau est mémorisé par projet, et **Cmd+F** cherche dans l'historique.
 
-Le panneau a trois états :
+## Confirmer le répertoire
 
-- **Masqué** — rangé hors de vue.
-- **Restauré** — le panneau normal à mi-hauteur.
-- **Agrandi** — qui prend toute la zone de travail quand vous avez besoin de place pour lire une sortie.
+Vérifiez le projet, le dépôt et le répertoire courant avant de lancer une commande. Dans un projet à plusieurs dépôts, des chemins relatifs semblables peuvent désigner du code différent. Un onglet de terminal ne suit pas automatiquement un worktree de livraison ni un autre dépôt sélectionné ailleurs.
 
-Replier le panneau (le chevron) **n'arrête** rien — vos shells continuent de tourner en arrière-plan. La seule chose qui met réellement fin à une session, c'est de la fermer (l'icône corbeille, ou le ✕ propre à chaque onglet).
+Utilisez les commandes de développement et de vérification documentées du projet. Gardez les services de longue durée visibles, et arrêtez le processus que vous avez lancé quand vous n'en avez plus besoin.
 
-## Plusieurs sessions
+## Observer les services de l'agent
 
-Vous pouvez faire tourner plusieurs terminaux à la fois dans le même projet — jusqu'à dix. Chacun a son propre onglet ; vous pouvez les renommer pour ne pas confondre « dev server » et « tests ». Ils démarrent tous dans le dossier de votre projet et chargent votre profil de shell (`.zshrc`, `.bashrc`, etc.), pour que vos alias et votre PATH soient exactement ceux que vous attendez.
+Pour un serveur lancé par les outils d'arrière-plan de la mission, ouvrez [Processus](4-background-processes.md). Cette vue conserve des logs bornés et l'identité du processus, même après la disparition de la pastille en direct.
 
-Voici le point important : vos terminaux **survivent aux changements de projet et d'onglet**. Specrails maintient chaque session vivante et intacte en coulisses — historique de défilement, processus en cours, tout — de sorte que basculer vers Analytics puis revenir ne réinitialise pas votre shell ni n'interrompt une commande de longue durée. Les sessions ne se terminent que lorsque vous les fermez explicitement (ou lorsque vous supprimez le projet entier).
-
-## Par projet, et mémorisé
-
-Que le panneau soit ouvert, la hauteur à laquelle vous l'avez étiré, les onglets qui existent — tout cela est mémorisé **par projet**. Revenez sur un projet et il est configuré comme vous l'aviez laissé.
-
-## Les fonctionnalités premium
-
-Ce n'est pas une console minimaliste. Le terminal embarque tout le confort qu'on attend d'un terminal de premier ordre :
-
-- **Un rendu rapide et net** grâce à WebGL (avec un repli automatique pour qu'il ne casse jamais), une gestion complète de la largeur Unicode et les ligatures de police.
-- **La recherche dans l'historique de défilement** avec **Cmd+F** — idéal pour retrouver cette erreur enfouie 500 lignes plus haut.
-- **Le zoom de police** avec **Cmd+=**, **Cmd+-** et **Cmd+0** pour réinitialiser.
-- **Les raccourcis presse-papiers** — Cmd+C / Cmd+V pour copier et coller, Cmd+K pour effacer — ainsi qu'un menu contextuel au clic droit.
-- **Le glisser-déposer de chemins de fichiers** (dans l'application desktop) : déposez un fichier sur le terminal et son chemin est inséré, correctement échappé pour votre shell.
-- **Le redimensionnement fluide** — étirer la hauteur du panneau ou replier la barre latérale ne fait pas trembloter la sortie.
-- **Les images en ligne** — les terminaux qui émettent des images au format Sixel ou iTerm2 les affichent directement sur place.
-- **L'intégration au shell** — Specrails sait où commence et où finit chaque commande, ce qui lui permet de suivre votre historique de commandes et de vous prévenir quand une commande de longue durée se termine (une notification desktop, avec un repli navigateur). Si votre shell ne peut pas être instrumenté pour une raison quelconque, l'intégration se dégrade discrètement et vous le signale une seule fois.
-
-## Paramètres
-
-Les préférences du terminal vivent sur deux couches : une valeur par défaut à l'échelle de l'application et une surcharge optionnelle par projet. Le réglage par projet l'emporte lorsqu'il est présent, ce qui vous permet de conserver une apparence globale tout en ajustant un projet qui a besoin de quelque chose de différent.
-
-## Le désactiver
-
-Le terminal est activé par défaut. Si vous préférez vous en passer, vous pouvez le désactiver via les flags `VITE_FEATURE_TERMINAL_PANEL` (client) ou `SPECRAILS_TERMINAL_PANEL` (serveur) — mettez l'un ou l'autre à `false`. La plupart des gens le laisseront simplement activé.
+La sortie du terminal et les logs des processus peuvent contenir des données d'application ou des secrets. Relisez-les avant de les copier ou de les joindre à un autre service.

@@ -141,6 +141,15 @@ export interface WorktreeBaseRefResolution {
   baseRef: string
   usedRemote: boolean
   warning?: string
+  /** Informational: why the base is not origin/<branch> (local integrations not pushed yet). */
+  notice?: string
+}
+
+/** `git rev-list --count <range>`; 0 when the range cannot be read. */
+async function countCommits(git: GitRunner, repoDir: string, range: string): Promise<number> {
+  const result = await git.run(['rev-list', '--count', range], repoDir)
+  const count = Number(result.stdout.trim())
+  return result.code === 0 && Number.isInteger(count) && count > 0 ? count : 0
 }
 
 /**
@@ -155,7 +164,10 @@ export interface WorktreeBaseRefResolution {
  * guards a `project-setting` branch that was never pushed, which would
  * otherwise turn a working local-only setup into a broken `git worktree add`.
  * Any failure of either check falls back to today's bare local branch name,
- * with a human-readable `warning` the caller can log/broadcast.
+ * with a human-readable `warning` the caller can log/broadcast. A local branch
+ * that has commits origin/<branch> lacks (integrated locally, not pushed yet)
+ * is used instead of origin/<branch>, with a `notice`, or with a `warning` when
+ * origin/<branch> also has commits the local branch lacks.
  */
 export async function resolveWorktreeBaseRef(
   git: GitRunner,
@@ -173,6 +185,21 @@ export async function resolveWorktreeBaseRef(
     repoDir,
   )
   if (exists.code === 0) {
+    // What the person integrated locally ("Integrate locally" commits to the
+    // local branch) but has not pushed yet is the newest work: a new worktree
+    // must start from it, never silently without it. Only a local branch with
+    // commits the remote lacks wins; an equal or older one starts from origin.
+    const ahead = await countCommits(git, repoDir, `refs/remotes/origin/${integration.branch}..refs/heads/${integration.branch}`)
+    if (ahead > 0) {
+      const behind = await countCommits(git, repoDir, `refs/heads/${integration.branch}..refs/remotes/origin/${integration.branch}`)
+      return {
+        baseRef: integration.branch,
+        usedRemote: false,
+        ...(behind > 0
+          ? { warning: `local ${integration.branch} has ${ahead} commit(s) origin/${integration.branch} lacks and lacks ${behind} of its; starting from the local branch, pull ${integration.branch} to include them` }
+          : { notice: `starting from local ${integration.branch}: ${ahead} integrated commit(s) not pushed to origin yet` }),
+      }
+    }
     return { baseRef: `origin/${integration.branch}`, usedRemote: true }
   }
   return {

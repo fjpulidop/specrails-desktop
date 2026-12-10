@@ -76,10 +76,10 @@ describe('ThemeContext', () => {
     expect(localStorage.getItem(THEME_LOCAL_STORAGE_KEY)).toBe('galaxy')
   })
 
-  it('falls back to specrails (DEFAULT_THEME) when both attribute and storage are absent', () => {
-    vi.spyOn(global, 'fetch').mockResolvedValue(okJson({ theme: 'specrails' }))
+  it('falls back to graphite (DEFAULT_THEME) when both attribute and storage are absent', () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue(okJson({ theme: 'graphite' }))
     render(<ThemeProvider><Probe /></ThemeProvider>)
-    expect(screen.getByTestId('current').textContent).toBe('specrails')
+    expect(screen.getByTestId('current').textContent).toBe('graphite')
   })
 
   it('reconciles to server value when it differs from boot', async () => {
@@ -153,6 +153,50 @@ describe('ThemeContext', () => {
     })
     expect(document.documentElement.dataset.theme).toBe('dracula')
     expect(localStorage.getItem(THEME_LOCAL_STORAGE_KEY)).toBe('dracula')
+  })
+
+  describe('system preference (Graphite following the OS)', () => {
+    let systemLight = false
+    let onChange: (() => void) | undefined
+    beforeEach(() => {
+      systemLight = false
+      vi.stubGlobal('matchMedia', () => ({
+        get matches() { return systemLight },
+        addEventListener: (_: string, cb: () => void) => { onChange = cb },
+        removeEventListener: () => {},
+      }))
+    })
+    afterEach(() => { vi.unstubAllGlobals() })
+    const flip = (light: boolean) => act(() => { systemLight = light; onChange?.() })
+
+    it('opens light on a light system and follows it live', async () => {
+      systemLight = true
+      vi.spyOn(global, 'fetch').mockResolvedValue(okJson({ theme: 'system' }))
+      render(<ThemeProvider><Probe /></ThemeProvider>)
+      await waitFor(() => expect(localStorage.getItem(THEME_LOCAL_STORAGE_KEY)).toBe('system'))
+      expect(screen.getByTestId('current').textContent).toBe('graphite-light')
+      flip(false)
+      expect(screen.getByTestId('current').textContent).toBe('graphite')
+      expect(document.documentElement.dataset.theme).toBe('graphite')
+    })
+
+    it('reads the theme the boot script painted on a fresh install as following the system', async () => {
+      document.documentElement.dataset.theme = 'graphite'
+      vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network'))
+      render(<ThemeProvider><Probe /></ThemeProvider>)
+      flip(true)
+      expect(screen.getByTestId('current').textContent).toBe('graphite-light')
+    })
+
+    it('a chosen theme stays when the system changes', async () => {
+      localStorage.setItem(THEME_LOCAL_STORAGE_KEY, 'graphite')
+      document.documentElement.dataset.theme = 'graphite'
+      vi.spyOn(global, 'fetch').mockResolvedValue(okJson({ theme: 'graphite' }))
+      render(<ThemeProvider><Probe /></ThemeProvider>)
+      flip(true)
+      expect(screen.getByTestId('current').textContent).toBe('graphite')
+      expect(document.documentElement.dataset.theme).toBe('graphite')
+    })
   })
 
   it('useTheme outside provider throws', () => {

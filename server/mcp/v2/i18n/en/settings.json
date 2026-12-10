@@ -26,6 +26,7 @@
   "error.tier_raise": "Turning on {{keys}} needs the person’s yes in this client’s own confirmation dialog (a confirm token is not enough, and in-app agents cannot do it). If this client shows no dialog, the person turns it on in Specrails Settings ▸ MCP.",
   "risk.commands_run": "These commands run on this machine at every verification.",
   "risk.connector_on": "Mission agents can use this connector again.",
+  "risk.role_definition_replaced": "A full replacement removes the built-in definition of that role: runs use only your text. To add instructions and keep the built-in definition, use mode \"append\".",
   "risk.user_mcp_on": "Explore turns will start with your own MCP servers and their access.",
   "risk.jira_post": "Clarifications will be posted to the project's Jira issues.",
   "risk.browser_url": "The terminal's browser shortcut will open this address.",
@@ -36,5 +37,11 @@
   "gui_only.mcp_token": "it is the secret this client signs in with; a new one closes the open sessions.",
   "gui_only.pairing": "pairing needs a QR code scanned between the two devices.",
   "risk.public_repos_on": "Agents may find and clone public GitHub repositories of any owner.",
-  "risk.agent_instructions_change": "Changes the instructions every mission agent follows."
+  "risk.agent_instructions_change": "Changes the instructions every mission agent follows.",
+  "risk.project_agent_instructions_change": "Changes the instructions the agent follows in this project's missions and Intents (they replace the app-wide ones here).",
+  "summary.maintain": "Done: {{op}}.",
+  "summary.rule_spec": "Created {{spec}} from the rule.",
+  "gui_only.agent_permissions": "it sets what mission agents may do without asking, so only the person changes it, in the mission's permission menu.",
+  "summary.get_many": "Read {{sections}}.",
+  "summary.set_many": "Saved {{sections}}."
 }

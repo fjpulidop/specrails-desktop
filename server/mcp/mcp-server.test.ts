@@ -7,6 +7,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { addProject, getProject, listProjects, initDesktopDb, setDesktopSetting, type DbInstance } from '../desktop-db'
 import type { ProjectRegistry } from '../project-registry'
 import { McpServerManager } from './mcp-server'
+import { V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS, v2Catalog } from './v2'
 import { AGENT_CAPABILITY_HEADER, AGENT_TIER_HEADER } from '../modules/missions/runtime/agent-tier'
 import { _resetAgentCapabilitiesForTest, mintAgentCapability, revokeAgentCapability } from './agent-capability'
 import { RecoveringHttpTransport, authenticatedFetch } from '../../mcp-bridge/src/http-transport'
@@ -123,35 +124,35 @@ describe('McpServerManager (embedded MCP server)', () => {
     expect(manager.status().activeSessions).toBe(0)
   })
 
-  it('loads the Specrails tools up front for in-app agents only, keeping the integration tools deferred', async () => {
+  it('serves the v2 catalog to in-app agents, loaded up front, whatever the external setting', async () => {
+    for (const flag of ['', 'false']) {
+      vi.stubEnv('SPECRAILS_MCP_V2', flag)
+      const capability = mintAgentCapability({ conversationId: `conv-meta-${flag || 'on'}`, tierLevel: 3 })
+      const inApp = new Client({ name: 'in-app', version: '1' })
+      await inApp.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } } }))
+      const tools = (await inApp.listTools()).tools as Array<{ name: string; _meta?: Record<string, unknown> }>
+      const names = tools.map((tool) => tool.name).sort()
+      expect(names).toEqual([...v2Catalog().tools.map((tool) => tool.name), 'specrails_mission'].sort())
+      // Every tool loads up front except the one left to tool search (it keeps tool search on).
+      const deferred = tools.filter((tool) => tool._meta?.['anthropic/alwaysLoad'] !== true).map((tool) => tool.name)
+      expect(deferred).toEqual(['specrails_providers'])
+      expect(inApp.getInstructions()).toBe(V2_IN_APP_INSTRUCTIONS)
+      await inApp.close()
+    }
+    // External clients: v2 by default, exactly v1 (nothing loaded up front) with the setting off.
     vi.stubEnv('SPECRAILS_MCP_V2', '')
-    const capability = mintAgentCapability({ conversationId: 'conv-meta', tierLevel: 3 })
-    const inApp = new Client({ name: 'in-app', version: '1' })
-    await inApp.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } } }))
     const external = await connectClient(url)
-    const alwaysLoad = (tools: Array<{ name: string; _meta?: Record<string, unknown> }>) =>
-      tools.filter((tool) => tool._meta?.['anthropic/alwaysLoad'] === true).map((tool) => tool.name)
-    const inAppTools = (await inApp.listTools()).tools
-    const loaded = alwaysLoad(inAppTools)
-    expect(loaded).toContain('specrails_status')
-    expect(loaded).toContain('specrails_guide')
-    expect(loaded).not.toContain('specrails_jira')
-    expect(loaded).not.toContain('specrails_plugins')
-    expect(loaded.length).toBe(inAppTools.length - 2)
+    const externalNames = (await external.listTools()).tools.map((tool) => tool.name)
+    expect(externalNames).toContain('specrails_overview')
+    expect(externalNames).not.toContain('specrails_mission')
+    expect(external.getInstructions()).toBe(V2_INSTRUCTIONS)
+    await external.close()
     vi.stubEnv('SPECRAILS_MCP_V2', 'false')
     const externalV1 = await connectClient(url)
-    expect(alwaysLoad((await externalV1.listTools()).tools)).toEqual([])
+    const v1Tools = (await externalV1.listTools()).tools as Array<{ name: string; _meta?: Record<string, unknown> }>
+    expect(v1Tools.map((tool) => tool.name)).toContain('specrails_guide')
+    expect(v1Tools.filter((tool) => tool._meta?.['anthropic/alwaysLoad'] === true)).toEqual([])
     await externalV1.close()
-    // v2 is on by default: the external client gets the v2 catalog; the in-app turn keeps the v1 tools its prompts name.
-    const externalTools = (await external.listTools()).tools
-    expect(externalTools.map((tool) => tool.name)).toContain('specrails_overview')
-    expect(externalTools.map((tool) => tool.name)).not.toContain('specrails_guide')
-    for (const name of ['specrails_mission', 'specrails_background', 'specrails_git', 'specrails_code', 'specrails_runs', 'specrails_rails', 'specrails_specs_write']) {
-      expect(inAppTools.map((tool) => tool.name)).toContain(name)
-    }
-    expect(inApp.getInstructions()).toBeUndefined()
-    await inApp.close()
-    await external.close()
   })
 
   it('binds sessions to their owning turn and closes them when that capability is revoked', async () => {
@@ -466,5 +467,21 @@ describe('McpServerManager (embedded MCP server)', () => {
     expect((await mission.listTools()).tools.length).toBeGreaterThan(1)
     await mission.close()
     await external.close()
+  })
+})
+
+describe('McpServerManager.callForDevice (the paired phone)', () => {
+  it('runs the v2 pipeline in process and keeps one session per device', async () => {
+    const db = initDesktopDb(':memory:')
+    const manager = new McpServerManager({ registry: makeRegistry(db), broadcast: () => {}, desktopPort: 4200 })
+    const listed = await manager.callForDevice('phone-a', 'specrails_deliveries', { action: 'list', lang: 'es' })
+    expect(listed.structuredContent).toMatchObject({ v: 2, ok: true, data: { items: [] } })
+    // A tier the person turned off applies to the phone exactly as to an MCP client.
+    setDesktopSetting(db, 'mcp_tier_write', 'false')
+    const refused = await manager.callForDevice('phone-a', 'specrails_inbox', { action: 'reject', ref: 'inbox:x' })
+    expect(refused.structuredContent).toMatchObject({ v: 2, ok: false })
+    expect(JSON.stringify(refused.structuredContent)).toMatch(/tier|permission|mcp_tier_write/i)
+    manager.forgetDevice('phone-a')
+    db.close()
   })
 })

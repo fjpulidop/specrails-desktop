@@ -40,24 +40,26 @@
 /* ─────────────────────────────────────────────────────────────────────────────
  * Theme system
  *
- * Six first-class themes selectable via `<html data-theme="...">`:
+ * Eight first-class themes selectable via `<html data-theme="...">`:
+ *   - graphite       (neutral graphite, white type; the runtime default, see DEFAULT_THEME)
+ *   - graphite-light (graphite by daylight: white planes, near-black type)
  *   - dracula        (legacy palette; the base `@theme` block below carries these values)
  *   - aurora-light   (daylight drafting table: paper and ink, elevation by shadow)
  *   - obsidian-dark  (graphite pro: neutral near-black, one muted violet accent)
  *   - code-rain      (phosphor terminal — green-tinted near-black)
- *   - specrails      (brand near-black; the runtime default, see DEFAULT_THEME)
+ *   - specrails      (brand near-black)
  *   - galaxy         (deep-space near-black)
  *
  * Components use SEMANTIC tokens only (e.g. `text-accent-primary`,
  * `bg-surface`, `border-border`). Brand-named tokens (`dracula-*`) MUST NOT
- * appear in component code — see `client/src/lib/themes.ts` for the registry
+ * appear in component code — see `client/src/features/settings/lib/themes.ts` for the registry
  * and `openspec/specs/desktop-theme-system/spec.md` for the contract.
  *
  * To add a new theme:
  *   1. Append a `[data-theme="<id>"] { ... }` block below redefining every
  *      `--color-*` listed in `@theme inline`.
  *   2. Add a matching descriptor (xterm + chart + syntax + metadata) to
- *      `client/src/lib/themes.ts`.
+ *      `client/src/features/settings/lib/themes.ts`.
  *   3. Extend the `ThemeId` allow-list in both client and server validators.
  * No component code changes required.
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -189,6 +191,11 @@
 /* Dracula is the base block above: declare its native color-scheme on the root. */
 :root { color-scheme: dark; }
 
+/* Switching theme is one cut (ThemeContext sets this for a moment). */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after { transition: none !important; }
+
 /* ─── Aurora Light (premium light theme) ─── */
 [data-theme="aurora-light"] {
   --color-background:             hsl(220 25% 99%);  /* warm-neutral off-white, not pure white */
@@ -313,6 +320,108 @@
   &[data-theme="code-rain"] [role="radio"]:focus-visible {
     filter: var(--code-rain-glow);
   }
+}
+
+/* ─── Graphite (default — neutral, hue-free graphite) ─────────────────────────
+ * The register of the major desktop AI apps: a mid-dark grey that is not black,
+ * white text and icons, white primary actions, and colour reserved for state and
+ * the brand mark. Sidebars sit one step darker than the work area. */
+[data-theme="graphite"] {
+  --color-background:             hsl(0 0% 10%);    /* #1a1a1a work area */
+  --color-foreground:             hsl(0 0% 93%);
+  --color-card:                   hsl(0 0% 13%);
+  --color-card-foreground:        hsl(0 0% 93%);
+  --color-popover:                hsl(0 0% 13%);
+  --color-popover-foreground:     hsl(0 0% 93%);
+  --color-primary:                hsl(0 0% 93%);    /* white actions */
+  --color-primary-foreground:     hsl(0 0% 10%);
+  --color-secondary:              hsl(0 0% 16%);
+  --color-secondary-foreground:   hsl(0 0% 93%);
+  --color-muted:                  hsl(0 0% 17%);
+  --color-muted-foreground:       hsl(0 0% 64%);
+  --color-accent:                 hsl(0 0% 16%);
+  --color-accent-foreground:      hsl(0 0% 93%);
+  --color-destructive:            hsl(0 72% 68%);
+  --color-destructive-foreground: hsl(0 0% 10%);
+  --color-border:                 hsl(0 0% 100% / 0.09);
+  --color-input:                  hsl(0 0% 15%);
+  --color-ring:                   hsl(0 0% 70%);
+
+  --color-accent-primary:    hsl(0 0% 93%);     /* active/selected = white, as in the big desktop AI apps */
+  --color-rail-start:        hsl(187 72% 52%);  /* the brand mark keeps its cyan → violet */
+  --color-rail-end:          hsl(268 52% 72%);
+  --color-accent-info:       hsl(205 80% 66%);
+  --color-accent-intent:     hsl(168 50% 56%);
+  --color-accent-success:    hsl(145 52% 56%);
+  --color-accent-secondary:  hsl(268 52% 72%);  /* brand violet */
+  --color-accent-warning:    hsl(36 85% 62%);
+  --color-accent-review:     hsl(295 50% 74%);
+  --color-accent-highlight:  hsl(48 85% 64%);
+  --color-surface:            hsl(0 0% 13%);
+  --color-background-deep:    hsl(0 0% 8%);     /* #141414 sidebars */
+
+  --color-scrollbar-thumb:       hsl(0 0% 100% / 0.16);
+  --color-scrollbar-thumb-hover: hsl(0 0% 100% / 0.28);
+  --color-prose-table-stripe:    hsl(0 0% 100% / 0.03);
+  --color-prose-table-header:    hsl(0 0% 100% / 0.06);
+  --color-toast-shadow:          hsl(0 0% 0% / 0.5);
+  --glass-card-opacity:          30%;
+
+  color-scheme: dark;
+  --shadow-color:        hsl(0 0% 0% / 0.45);
+  --shadow-color-strong: hsl(0 0% 0% / 0.6);
+}
+
+/* ─── Graphite Light (graphite by daylight) ───────────────────────────────────
+ * The same hue-free ladder turned over: a white work area, side panels one grey
+ * darker, near-black type and actions, and colour reserved for state, deep
+ * enough to read as text. */
+[data-theme="graphite-light"] {
+  --color-background:             hsl(0 0% 99%);    /* #fcfcfc work area */
+  --color-foreground:             hsl(0 0% 11%);
+  --color-card:                   hsl(0 0% 100%);
+  --color-card-foreground:        hsl(0 0% 11%);
+  --color-popover:                hsl(0 0% 100%);
+  --color-popover-foreground:     hsl(0 0% 11%);
+  --color-primary:                hsl(0 0% 11%);    /* black actions */
+  --color-primary-foreground:     hsl(0 0% 99%);
+  --color-secondary:              hsl(0 0% 95%);
+  --color-secondary-foreground:   hsl(0 0% 11%);
+  --color-muted:                  hsl(0 0% 94%);
+  --color-muted-foreground:       hsl(0 0% 38%);
+  --color-accent:                 hsl(0 0% 95%);
+  --color-accent-foreground:      hsl(0 0% 11%);
+  --color-destructive:            hsl(0 68% 45%);
+  --color-destructive-foreground: hsl(0 0% 99%);
+  --color-border:                 hsl(0 0% 0% / 0.12);
+  --color-input:                  hsl(0 0% 96%);
+  --color-ring:                   hsl(0 0% 45%);
+
+  --color-accent-primary:    hsl(0 0% 11%);     /* active/selected = black, graphite's white turned over */
+  --color-rail-start:        hsl(190 78% 34%);
+  --color-rail-end:          hsl(268 45% 50%);
+  --color-accent-info:       hsl(208 72% 38%);
+  --color-accent-intent:     hsl(170 70% 26%);
+  --color-accent-success:    hsl(148 70% 28%);
+  --color-accent-secondary:  hsl(268 45% 50%);
+  --color-accent-warning:    hsl(32 92% 32%);
+  --color-accent-review:     hsl(295 42% 42%);
+  --color-accent-highlight:  hsl(43 92% 28%);
+  --color-surface:            hsl(0 0% 100%);   /* raised, as graphite: same plane as the card */
+  --color-background-deep:   hsl(0 0% 96%);     /* #f5f5f5 sidebars */
+
+  --color-scrollbar-thumb:       hsl(0 0% 0% / 0.18);
+  --color-scrollbar-thumb-hover: hsl(0 0% 0% / 0.32);
+  --color-prose-table-stripe:    hsl(0 0% 0% / 0.025);
+  --color-prose-table-header:    hsl(0 0% 0% / 0.05);
+  --color-toast-shadow:          hsl(0 0% 0% / 0.16);
+  --color-scrim:                 rgb(0 0 0 / 0.35);  /* lighter scrim on the light themes */
+  --glass-card-opacity:          92%;
+
+  color-scheme: light;
+  --shadow-color:        hsl(0 0% 0% / 0.1);
+  --shadow-color-strong: hsl(0 0% 0% / 0.18);
+  --edge-highlight:      inset 0 0 0 0 transparent;  /* no top-edge light on white */
 }
 
 /* ─── Obsidian Dark (premium dark theme — distinct from Dracula) ─── */
@@ -653,6 +762,8 @@ select {
 }
 :root[data-motion="reduce"] .animate-rail-travel { animation: none; opacity: 1; transform: translateX(var(--rail-progress, 0%)); }
 :root[data-motion="reduce"] .animate-rail-arrive { animation: none; transform: translateX(var(--rail-distance, 100%)); }
+:root[data-motion="reduce"] .animate-mark-travel,
+:root[data-motion="reduce"] .animate-mark-arrive { animation: none; transform: none; }
 :root[data-motion="reduce"] .title-shimmer { animation: none; }
 /* Spinners convey "working": they keep turning at a calm pace (same exception as the OS rule below). */
 :root[data-motion="reduce"] .animate-spin {
@@ -751,11 +862,39 @@ select {
 @utility animate-rail-arrive {
   animation: rail-arrive var(--duration-peak) var(--ease-rail) forwards;
 }
+
+/* Mark motion: the arrow cut travels through the Specrails pill (RailMark).
+   Translations are in the mark's viewBox units: it leaves past the right end,
+   re-enters from the left and decelerates into its rest, so the loop has no seam. */
+@keyframes mark-travel {
+  0%      { transform: translateX(0); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.5); }
+  30%     { transform: translateX(230px); animation-timing-function: steps(1, end); }
+  30.01%  { transform: translateX(-280px); animation-timing-function: cubic-bezier(0, 0.5, 0.35, 1); }
+  62%     { transform: translateX(0); }
+  100%    { transform: translateX(0); }
+}
+/* Arrival: one run from outside the pill that decelerates into the rest. */
+@keyframes mark-arrive {
+  0%   { transform: translateX(-280px); }
+  100% { transform: translateX(0); }
+}
+/* The selected segment of a segmented control. In most themes the page
+   background reads as the raised chip; graphite's background is its darkest
+   plane, so there the chip is a lighter grey. */
+@utility bg-segment { background-color: var(--segment-bg, var(--color-background)); }
+@utility animate-mark-travel {
+  animation: mark-travel 3.4s linear infinite;
+}
+@utility animate-mark-arrive {
+  animation: mark-arrive var(--duration-peak) var(--ease-rail) forwards;
+}
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="full"]) {
     /* Static pill at its progress position; arrive becomes instant. */
     .animate-rail-travel { animation: none; opacity: 1; transform: translateX(var(--rail-progress, 0%)); }
     .animate-rail-arrive { animation: none; transform: translateX(var(--rail-distance, 100%)); }
+    /* The mark's arrow rests in place. */
+    .animate-mark-travel, .animate-mark-arrive { animation: none; transform: none; }
   }
 }
 
@@ -1226,7 +1365,7 @@ select {
 
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * Aurora Light — premium readability polish (scoped; dark themes untouched)
+ * Light themes — premium readability polish (scoped; dark themes untouched)
  *
  * Every `prose prose-invert …` surface (spec description in TicketDetailModal,
  * chat bubbles, setup/log markdown, …) assumes a DARK background: prose-invert
@@ -1234,9 +1373,9 @@ select {
  * code as neon `text-cyan-300`. On Aurora Light's near-white surface that text
  * washes out and the code glows ("azul fosforito"). Re-point the *inverted*
  * prose variables to dark ink + readable accents so every prose surface reads
- * crisply — and only under aurora-light.
+ * crisply — and only under the light themes.
  * ═══════════════════════════════════════════════════════════════════════════ */
-[data-theme="aurora-light"] .prose-invert {
+:is([data-theme="aurora-light"], [data-theme="graphite-light"]) .prose-invert {
   --tw-prose-invert-body:          var(--color-foreground);
   --tw-prose-invert-headings:      var(--color-foreground);
   --tw-prose-invert-lead:          var(--color-muted-foreground);
@@ -1257,7 +1396,7 @@ select {
 /* Inline code (`prose-code:text-cyan-300` utility) — tame the neon to a deep,
  * readable magenta-ink. Direct-child `code` only, so fenced ``` blocks keep the
  * pre-code colour above. Higher specificity than the utility, so it wins. */
-[data-theme="aurora-light"] .prose-invert :not(pre) > code {
+:is([data-theme="aurora-light"], [data-theme="graphite-light"]) .prose-invert :not(pre) > code {
   color: var(--color-accent-secondary);
 }
 
@@ -1440,6 +1579,13 @@ select {
 [data-theme="galaxy"] [data-area="specs"], [data-theme="galaxy"] [data-area="browser"], [data-theme="galaxy"] [data-area="docs"] { --area-accent: var(--color-accent-intent); }
 [data-theme="galaxy"] [data-area="loops"], [data-theme="galaxy"] [data-area="rails"], [data-theme="galaxy"] [data-area="review"] { --area-accent: var(--color-accent-review); }
 [data-theme="specrails"] [data-area="files"], [data-theme="specrails"] [data-area="builder"] { --area-accent: var(--color-accent-review); }
+/* Graphite is flat: no decorative accent glows (in it the accent is white, so
+   they read as a spotlight). */
+[data-theme="graphite"] .accent-glow, [data-theme="graphite-light"] .accent-glow { display: none; }
+[data-theme="graphite"] { --segment-bg: hsl(0 0% 22%); }
+[data-theme="graphite-light"] { --segment-bg: hsl(0 0% 91%); }
+/* Graphite keeps chrome monochrome: white type and icons, no per-area hue. */
+[data-theme="graphite"] [data-area], [data-theme="graphite-light"] [data-area] { --area-accent: var(--color-foreground); }
 .area-surface[data-area] h1 { color: var(--area-accent, var(--color-foreground)); }
 /* No top border per panel: the title bar's 1px hairline is the one continuous
    seam across left sidebar, centre and right sidebar. An accent rule here drew a
@@ -1471,9 +1617,109 @@ select {
   --surface-chrome-depth: 14%;
   --surface-center-depth: 6%;
 }
+/* Graphite: flat neutral planes like the major desktop AI apps — the work area
+   and title bar share one grey; sidebars sit a step darker, with no accent wash. */
+[data-theme="graphite"],
+[data-theme="graphite-light"] {
+  --surface-chrome-depth: 0%;
+  --surface-center-depth: 0%;
+}
+[data-theme="graphite"] .surface-side,
+[data-theme="graphite-light"] .surface-side {
+  background-color: var(--color-background-deep);
+  background-image: none;
+}
+/* macOS desktop window (data-vibrancy, set by the boot script): the window is
+   transparent over the native sidebar material. Graphite lets it through the
+   left sidebar only, under a graphite veil (--sidebar-veil), as in the big desktop AI
+   apps. Every other plane stays opaque, and other themes keep opaque sidebars. */
+html[data-vibrancy][data-theme="graphite"],
+html[data-vibrancy][data-theme="graphite"] body { background-color: transparent; }
+html[data-vibrancy][data-theme="graphite"] [data-testid="arc-sidebar-panel"].surface-side {
+  background-color: hsl(0 0% 8% / var(--sidebar-veil, 0.55));
+}
+/* Main window: the title bar floats over the top band of the shell, so the
+   sidebars run to the top of the window like the big desktop AI apps. The
+   sidebar panels and the work-area column each reserve the band themselves. */
+:root:has(.titlebar-overlay) { --titlebar-h: 36px; }
+.titlebar-overlay { position: fixed; inset: 0 0 auto 0; z-index: 40; pointer-events: none; }
+.titlebar-overlay > * {
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+}
+.titlebar-overlay > * > * { pointer-events: auto; }
+.titlebar-overlay > header, .titlebar-overlay > div { pointer-events: auto; }
+.shell-main-col { padding-top: var(--titlebar-h, 0px); }
+[data-testid="arc-sidebar-panel"],
+[data-testid="project-right-sidebar-panel"],
+[data-testid="workspace-sidebar-panel"] { padding-top: var(--titlebar-h, 0px); }
+/* The status bar's tools stay at the window's right edge (as the title bar's do), so an
+   open right sidebar holds them in a bottom band of its own, as tall as the status bar. */
+:root:has(.statusbar-dock) { --statusbar-h: 36px; }
+.statusbar-dock { position: fixed; right: 0.5rem; bottom: 0; height: 36px; z-index: 30; }
+[data-testid="project-right-sidebar-panel"],
+[data-testid="workspace-sidebar-panel"] { padding-bottom: var(--statusbar-h, 0px); }
 .surface-chrome { background-color: color-mix(in srgb, var(--surface-ink) var(--surface-chrome-depth), var(--color-background)); }
 .surface-center { background-color: color-mix(in srgb, var(--surface-ink) var(--surface-center-depth), var(--color-background)); }
 .surface-side {
   background-color: var(--color-background);
   background-image: linear-gradient(color-mix(in srgb, var(--area-accent, var(--color-accent-primary)) 6%, transparent), transparent 320px);
 }
+
+/* ─── Icon hover motion (app chrome) ─────────────────────────────────────────
+   Pointing at a control in the title bar, the status bar, the sidebars or a
+   mission's header gives its icon one small gesture that says what it does: the
+   gear turns, the inbox takes a letter, a panel peeks out on its side, the bars
+   grow. Played once on entering, transform only (the compositor runs it, nothing
+   repaints), never with reduced motion (the Motion setting first, then the OS).
+   Content icons stay still. */
+:root:not([data-motion="reduce"]) {
+  :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion])
+    :is(button, a, [role="button"], [role="radio"], [role="tab"]) :is(svg) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion])
+    :is(button, a, [role="button"], [role="radio"], [role="tab"]):hover {
+    & .lucide-settings { animation: icon-turn 640ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+    & :is(.lucide-plus, .lucide-x, .lucide-layout-grid) { animation: icon-quarter 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-inbox { animation: icon-receive 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-panel-left, .lucide-arrow-left, .lucide-chevron-left) { animation: icon-peek-left 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-panel-right, .lucide-arrow-right, .lucide-chevron-right) { animation: icon-peek-right 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-chart-column, .lucide-activity, .lucide-list-checks) { transform-origin: bottom; animation: icon-grow 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-smartphone, .lucide-bot, .lucide-puzzle, .lucide-workflow) { animation: icon-wiggle 480ms ease-in-out; }
+    & :is(.lucide-book-open, .lucide-columns-3, .lucide-square-split-horizontal, .lucide-heart, .lucide-briefcase) { animation: icon-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-search, .lucide-globe) { animation: icon-tilt 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & :is(.lucide-folder-open, .lucide-folder, .lucide-house, .lucide-message-square, .lucide-file-code-corner, .lucide-square-terminal) { animation: icon-lift 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-archive { animation: icon-receive 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-messages-square { transform-origin: 30% 90%; animation: icon-chat 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-ellipsis-vertical { animation: icon-lift 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & .lucide-chevron-down { animation: icon-drop 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & [data-icon="panel-closed"], & [data-icon="panel-open"] { animation: icon-receive 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    & [data-testid="usage-meter"] { animation: icon-turn-full 700ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+  }
+}
+/* The app's Motion setting wins: off when it says reduce, or when the OS asks and it is not "full". */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) {
+    :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion]) svg { animation: none; }
+  }
+}
+:root[data-motion="reduce"] {
+  :where(.titlebar-overlay, .statusbar-dock, [data-testid="arc-sidebar-panel"], [data-testid="project-right-sidebar-panel"], [data-testid="workspace-sidebar-panel"], [data-icon-motion]) svg { animation: none; }
+}
+/* Symmetric turns end where they began (a gear by half a turn, a cross by a quarter). */
+@keyframes icon-turn { to { transform: rotate(180deg); } }
+@keyframes icon-turn-full { to { transform: rotate(360deg); } }
+@keyframes icon-quarter { to { transform: rotate(90deg); } }
+@keyframes icon-receive { 40% { transform: translateY(1.5px); } }
+@keyframes icon-drop { 40% { transform: translateY(1.5px); } }
+@keyframes icon-lift { 40% { transform: translateY(-1.5px); } }
+@keyframes icon-peek-left { 40% { transform: translateX(-2px); } }
+@keyframes icon-peek-right { 40% { transform: translateX(2px); } }
+@keyframes icon-grow { 35% { transform: scaleY(0.7); } 70% { transform: scaleY(1.08); } }
+@keyframes icon-wiggle { 25% { transform: rotate(-10deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-4deg); } }
+@keyframes icon-pop { 45% { transform: scale(1.14); } }
+@keyframes icon-tilt { 45% { transform: rotate(-14deg) scale(1.06); } }
+/* Conversations: a quick word, the bubbles bob up and tip as if speaking. */
+@keyframes icon-chat { 30% { transform: translateY(-1.5px) rotate(-8deg); } 60% { transform: translateY(0) rotate(4deg); } }

@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "Comprimi barra laterale sinistra (mantieni fissata)",
-      "pinnedCollapsed": "Sblocca barra laterale sinistra",
-      "unpinned": "Fissa aperta la barra laterale sinistra",
-      "showOverlay": "Mostra la barra laterale",
-      "hideOverlay": "Nascondi la barra laterale"
+      "hide": "Nascondi la barra laterale sinistra",
+      "show": "Mostra la barra laterale sinistra"
     },
     "right": {
-      "pinnedOpen": "Comprimi barra laterale destra (mantieni fissata)",
-      "pinnedCollapsed": "Sblocca barra laterale destra",
-      "unpinned": "Fissa aperta la barra laterale destra"
+      "hide": "Nascondi la barra laterale destra",
+      "show": "Mostra la barra laterale destra"
     },
     "resize": "Ridimensiona barra laterale"
   },
@@ -41,9 +37,16 @@
     "assembling": "Preparazione del workspace…",
     "assembleFailed": "Preparazione del workspace non riuscita — clicca per riprovare",
     "retrySetup": "Riprova configurazione",
-    "removeConfirmHint": "Premi di nuovo per rimuovere {{project}}"
+    "removeConfirmHint": "Premi di nuovo per rimuovere {{project}}",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "reorderFailed": "Impossibile salvare il nuovo ordine dei progetti",
+    "moved": "{{name}} spostato in posizione {{position}} di {{total}}"
   },
   "arcSidebar": {
+    "lightMode": "Passa alla modalità chiara",
+    "darkMode": "Passa alla modalità scura",
+    "themeFailed": "Impossibile cambiare il tema",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "Docs",
@@ -196,6 +199,23 @@
       "mission": "Quella missione non esiste più ed è stata saltata.",
       "job": "Quel job non esiste più ed è stato saltato.",
       "review": "Quel pacchetto di revisione non esiste più ed è stato saltato."
+    }
+  },
+  "missionFilter": {
+    "label": "Filtra missioni",
+    "labelActive": "Filtra missioni (mostrate: {{filter}})",
+    "all": "Tutte",
+    "active": "Attive",
+    "archived": "Archiviate",
+    "hint": {
+      "all": "Tutte le missioni non archiviate",
+      "active": "Solo quelle al lavoro adesso",
+      "archived": "Solo le missioni archiviate"
+    },
+    "empty": {
+      "all": "Ancora nessuna missione",
+      "active": "Nessuna missione al lavoro adesso",
+      "archived": "Nessuna missione archiviata"
     }
   }
 }

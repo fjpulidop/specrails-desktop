@@ -60,6 +60,28 @@ export interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
   state?: DecisionState
   /** `stale`: why the token no longer applies. */
   reason?: string
+  /** `budget_exceeded`: the spend cap that refused it (a per-run cap is `period: run`). */
+  budget?: BudgetRefusal
+}
+
+/** A reached spend cap, as the app's 409 `daily_budget_exceeded` body states it. */
+export interface BudgetRefusal {
+  scope: 'project' | 'desktop'
+  period: 'day' | 'week' | 'month' | 'run'
+  budgetUsd: number
+  spentUsd: number
+  resetsAt: string | null
+}
+
+/** The cap a backend `daily_budget_exceeded` refusal names, or null for any other error. */
+export function budgetRefusalOf(err: unknown): BudgetRefusal | null {
+  if (!(err instanceof Error) || typeof (err as { status?: unknown }).status !== 'number') return null
+  const body = (err as { data?: unknown }).data
+  if (!body || typeof body !== 'object') return null
+  const b = body as Record<string, unknown>
+  if (b.error !== 'daily_budget_exceeded' || typeof b.budgetUsd !== 'number' || typeof b.spentUsd !== 'number') return null
+  const period = b.period === 'week' || b.period === 'month' || b.period === 'run' ? b.period : 'day'
+  return { scope: b.scope === 'desktop' ? 'desktop' : 'project', period, budgetUsd: b.budgetUsd, spentUsd: b.spentUsd, resetsAt: typeof b.resetsAt === 'string' ? b.resetsAt : null }
 }
 
 export interface V2Failure {
@@ -100,10 +122,16 @@ export interface V2Result<D = unknown> extends ResultMeta {
   [RESULT]: true
   data: D
   pageBase?: PageBase
+  /**
+   * The handler bounded the size of `data` itself (a screen the Companion
+   * renders whole, within its own budget): the size guard leaves it as is.
+   * Not part of the envelope.
+   */
+  bounded?: true
 }
 
 /** What a v2 handler returns: data plus its own summary/refs/state/page. Plain data also works. */
-export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase } = {}): V2Result<D> {
+export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true } = {}): V2Result<D> {
   return { ...meta, data, [RESULT]: true }
 }
 
@@ -134,6 +162,12 @@ export function failure(err: unknown, label: string, summary?: string): V2Failur
     return { v: 2, ok: false, summary: summary ?? `${label}: ${oneLine(err.message)}`, error }
   }
   const legacy = errorEnvelope(err, label, null)
+  // A spend cap refused it: say so with the cap, so the caller can offer to raise or ignore it.
+  const budget = budgetRefusalOf(err)
+  if (budget) {
+    const { backendCode: _code, ...rest } = legacy.error
+    return { v: 2, ok: false, summary: summary ?? `${label}: ${oneLine(legacy.error.message)}`, error: { ...rest, code: 'budget_exceeded', retryable: false, budget } }
+  }
   return { v: 2, ok: false, summary: summary ?? `${label}: ${oneLine(legacy.error.message)}`, error: legacy.error }
 }
 
@@ -161,8 +195,12 @@ export function success(value: unknown, fallbackSummary: string, extraWarnings: 
   return envelope
 }
 
-/** How `content[0]` renders: minified JSON, or summary + compact JSON for clients without structured results. */
-export type TextMode = 'json' | 'summary+json'
+/**
+ * How `content[0]` renders: minified JSON, or summary + compact JSON for clients without structured results.
+ * `structured`: the summary only, for an in-process caller that reads `structuredContent` (the Companion's
+ * `/v1/mcp`): a large screen is not serialized twice.
+ */
+export type TextMode = 'json' | 'summary+json' | 'structured'
 
 /** structuredContent arrived with protocol 2025-06-18; older clients read only `content`. */
 export function textModeFor(protocolVersion: string | undefined | null): TextMode {
@@ -171,8 +209,7 @@ export function textModeFor(protocolVersion: string | undefined | null): TextMod
 
 /** The MCP result: one minified copy in `content`, the envelope as `structuredContent`. */
 export function toCallToolResult(envelope: V2Envelope, mode: TextMode = 'json'): CallToolResult {
-  const json = JSON.stringify(envelope)
-  const text = mode === 'json' ? json : `${envelope.summary}\n${json}`
+  const text = mode === 'structured' ? envelope.summary : mode === 'json' ? JSON.stringify(envelope) : `${envelope.summary}\n${JSON.stringify(envelope)}`
   return {
     content: [{ type: 'text', text }],
     structuredContent: envelope as unknown as Record<string, unknown>,

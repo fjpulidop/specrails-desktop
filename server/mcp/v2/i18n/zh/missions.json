@@ -12,6 +12,7 @@
   "error.no_limit": "此任务并未因用量限额而停止；请传入 options.at。",
   "error.no_messages": "此任务还没有消息。",
   "error.no_pin": "{{mission}} 未固定到项目；请先固定（使用 update 和 options.pin）。",
+  "error.not_in_project": "{{mission}} 不在此项目中。",
   "error.nothing_to_update": "没有可更新的内容：请传入 title、provider、model、effort 或某个选项。",
   "error.rail_required": "请传入 options.rail（rail 索引或 rail ref）。",
   "error.self": "任务不能向自己的对话发送消息、停止或提问。",
@@ -177,5 +178,9 @@
   "summary.created_opening": "已创建 {{mission}}，附带代理的邀请（data.ask）：原样展示给用户，然后用 send 发送其回答。",
   "reply.prepare_workspace": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。",
   "next.prepare_workspace": "任务会提议它的工作区；批准该卡片后即固定到该项目。",
-  "preview.verify_in_ci": "把验证交给 CI：此处无法运行的检查不再中止运行；交付会注明未在本地验证。"
+  "preview.verify_in_ci": "把验证交给 CI：此处无法运行的检查不再中止运行；交付会注明未在本地验证。",
+  "preview.card_spec_draft": "从 {{mission}} 中智能体的草稿创建规格“{{title}}”(由 Contract Layer 细化)。",
+  "preview.card_launch_edits": "附带修改:{{edits}}。",
+  "summary.spec_created": "已从 {{mission}} 的草稿创建 {{spec}}。下一步:分配(打开启动卡片)或放弃。",
+  "summary.spec_assigned": "已分配。启动卡片 {{card}}:决定 launch(修改放在 options 中)或 dismiss。"
 }

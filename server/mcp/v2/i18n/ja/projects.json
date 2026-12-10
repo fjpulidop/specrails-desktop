@@ -52,5 +52,7 @@
   "error.github_unavailable": "このコンピューターに GitHub CLI がインストールされていないか、サインインしていません (gh auth login)。",
   "summary.repository_created": "{{path}} に新しいリポジトリを作成しました。",
   "summary.repository_created_added": "{{path}} に新しいリポジトリを作成し、project:{{slug}} として追加しました。",
-  "error.no_new_destination": "create_repository には path、options.destination、または name が必要です (name の場合はクローン先フォルダーに作成)。"
+  "error.no_new_destination": "create_repository には path、options.destination、または name が必要です (name の場合はクローン先フォルダーに作成)。",
+  "summary.reordered": "プロジェクトの順序: {{order}}。",
+  "error.reorder_input": "options.order（先頭から末尾へのプロジェクト）か、project と options.position（1 = 先頭）を指定してください。"
 }

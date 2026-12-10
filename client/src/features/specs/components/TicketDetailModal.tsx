@@ -1,4 +1,4 @@
-import { modalOverlayStyle } from '../../../lib/modal-safe-area'
+import { modalOverlayStyle, modalScrimStyle } from '../../../lib/modal-safe-area'
 import { useState, useEffect, useCallback, useRef, useMemo, useId } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import ReactMarkdown from 'react-markdown'
@@ -1112,7 +1112,7 @@ export function TicketDetailModal({
     <DialogPrimitive.Root open onOpenChange={(next) => { if (!next) onClose() }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
-          style={modalOverlayStyle()}
+          style={modalScrimStyle()}
           className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS.entity)}
           data-testid="ticket-modal-overlay"
         />
@@ -1237,7 +1237,9 @@ function ContinueEditingButton({ ticket, title, description, priority, labels, r
   }
   return (
     <Button
-      variant="default"
+      // One primary per header: the next step (Move to rail / the status
+      // action) is filled; refining the spec is the quieter outline.
+      variant="outline"
       size="sm"
       onClick={handleClick}
       className="shrink-0 mr-2"

@@ -208,6 +208,27 @@ describe('desktop-router', () => {
     })
   })
 
+  describe('PUT /api/projects/order', () => {
+    it("stores the person's order and broadcasts the reordered list", async () => {
+      for (const n of [1, 2, 3]) addProject(desktopDb, { id: `p${n}`, slug: `proj-${n}`, name: `Project ${n}`, path: `/path/${n}` })
+      const { app, broadcast } = createApp()
+      const res = await request(app).put('/api/projects/order').send({ ids: ['p3', 'p1'] })
+      expect(res.status).toBe(200)
+      expect(res.body.projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+      const listed = await request(app).get('/api/projects')
+      expect(listed.body.projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+      const frames = broadcast.mock.calls.map((c: any) => c[0]).filter((m: any) => m.type === 'desktop.projects')
+      expect(frames.at(-1).projects.map((p: { id: string }) => p.id)).toEqual(['p3', 'p1', 'p2'])
+    })
+
+    it('refuses a malformed or stale order', async () => {
+      addProject(desktopDb, { id: 'p1', slug: 'proj-1', name: 'Project 1', path: '/path/1' })
+      const { app } = createApp()
+      expect((await request(app).put('/api/projects/order').send({ ids: 'p1' })).status).toBe(400)
+      expect((await request(app).put('/api/projects/order').send({ ids: ['gone'] })).status).toBe(400)
+    })
+  })
+
   describe('multi-repository API', () => {
     it('creates all roots atomically and edits only membership through CRUD', async () => {
       const { app, broadcast } = createApp()
@@ -1422,6 +1443,27 @@ describe('desktop-router', () => {
       expect((await request(app).get('/api/settings')).body.autoContinueRuns).toBe(false)
     })
 
+    it('keeps the keep-awake mode and the restart resume setting, both on by default, and applies the mode at once', async () => {
+      const { setPowerController } = await import('./modules/power')
+      const refresh = vi.fn()
+      setPowerController({ refresh } as never)
+      try {
+        const { app } = createApp()
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'runs', resumeRunsAfterRestart: true })
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'off', resumeRunsAfterRestart: false })).status).toBe(200)
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off', resumeRunsAfterRestart: false })
+        expect(refresh).toHaveBeenCalledTimes(1)
+        // A value it does not know writes nothing, not even the valid half of the request.
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'sometimes', resumeRunsAfterRestart: true })).status).toBe(400)
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'always', resumeRunsAfterRestart: 'yes' })).status).toBe(400)
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off', resumeRunsAfterRestart: false })
+        expect(refresh).toHaveBeenCalledTimes(1)
+        // Another setting alone leaves the assertion untouched.
+        expect((await request(app).put('/api/settings').send({ autoContinueRuns: true })).status).toBe(200)
+        expect(refresh).toHaveBeenCalledTimes(1)
+      } finally { setPowerController(null) }
+    })
+
     it('rejects a non-boolean allowSubagents without writing anything', async () => {
       const { app } = createApp()
       const res = await request(app).put('/api/settings').send({ allowSubagents: 'yes', port: 4300 })
@@ -1956,11 +1998,11 @@ describe('desktop-router', () => {
   // ─── Theme ──────────────────────────────────────────────────────────────────
 
   describe('GET /api/theme', () => {
-    it('returns specrails by default (seeded by migration)', async () => {
+    it('returns system (Graphite following the OS) by default (seeded by migration)', async () => {
       const { app } = createApp()
       const res = await request(app).get('/api/theme')
       expect(res.status).toBe(200)
-      expect(res.body.theme).toBe('specrails')
+      expect(res.body.theme).toBe('system')
     })
 
     it('returns the persisted theme', async () => {
@@ -1983,12 +2025,12 @@ describe('desktop-router', () => {
       expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe(current)
     })
 
-    it('falls back to specrails when persisted value is outside the allow-list', async () => {
+    it('falls back to system when persisted value is outside the allow-list', async () => {
       setDesktopSetting(desktopDb, 'ui_theme', 'totally-bogus-theme')
       const { app } = createApp()
       const res = await request(app).get('/api/theme')
       expect(res.status).toBe(200)
-      expect(res.body.theme).toBe('specrails')
+      expect(res.body.theme).toBe('system')
     })
   })
 
@@ -2030,7 +2072,7 @@ describe('desktop-router', () => {
         .send({ theme: 'matricks' })
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('invalid_theme')
-      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('system')
     })
 
     it.each(['matrix', 'star-wars'])('rejects legacy theme id %s with 400', async (theme) => {
@@ -2051,7 +2093,7 @@ describe('desktop-router', () => {
         .send({ theme: 'midnight-blue' })
       expect(res.status).toBe(400)
       expect(res.body.error).toBe('invalid_theme')
-      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('specrails')
+      expect(getDesktopSetting(desktopDb, 'ui_theme')).toBe('system')
     })
 
     it('rejects non-string theme with 400', async () => {
@@ -2077,7 +2119,7 @@ describe('desktop-router', () => {
       expect(res.body.theme).toBe('aurora-light')
     })
 
-    it.each(['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'galaxy'])('accepts %s', async (theme) => {
+    it.each(['system', 'graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'galaxy'])('accepts %s', async (theme) => {
       const { app } = createApp()
       const res = await request(app).patch('/api/theme').send({ theme })
       expect(res.status).toBe(200)

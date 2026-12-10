@@ -95,6 +95,7 @@
     "settlement_interrupted": "Preparação da entrega interrompida",
     "recovery_unavailable": "Não foi possível comprovar um único resultado recuperável neste computador",
     "operation_interrupted": "Ação de entrega anterior interrompida",
+    "local_integration_failed": "Falha na integração local",
     "delivery_failed": "Falha na entrega",
     "pr_draft_ready": "Rascunho da PR pronto",
     "pr_ready": "PR pronta",
@@ -148,6 +149,9 @@
     "browse": "Escolher pasta",
     "integrationBranch": "Branch de integração",
     "branchDefault": "Usar o branch predefinido do repositório",
+    "pushAfterLocalMerge": "Fazer push depois de integrar localmente",
+    "pushAfterLocalMergeHint": "«Integrar localmente» também envia o ramo de integração para a origin, para que as novas missões e outras pessoas partam dele. Nunca é forçado: se o push for rejeitado, a entrega mostra um aviso.",
+    "pushesToOrigin": "Faz push para a origin",
     "specScope": "Repositórios desta spec",
     "scopeHint": "Selecione os repositórios que esta spec pode modificar. As outras pastas continuam disponíveis como contexto.",
     "invalidSelection": "Um repositório selecionado já não está registado. Atualize a seleção antes de guardar.",
@@ -383,5 +387,21 @@
     "notHere": "Não fazer aqui",
     "notHereMeaning": "Esta spec não pertence a este repositório; a execução termina sem alterações.",
     "sentEnds": "Resposta enviada: a execução termina."
+  },
+  "age": {
+    "now": "agora",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "days": "{{count}} d",
+    "weeks": "{{count}} sem",
+    "months": "{{count}} mês",
+    "years": "{{count}} a"
+  },
+  "baseMoved": {
+    "title": "{{base}} avançou desde a verificação desta alteração",
+    "update": "Atualizar e verificar",
+    "asIs": "Integrar mesmo assim",
+    "updateFailed": "Não foi possível atualizar a entrega a partir da sua base",
+    "description": "O novo trabalho também altera ficheiros desta alteração. O resultado combinado não foi verificado."
   }
 }

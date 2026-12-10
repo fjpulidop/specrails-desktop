@@ -37,6 +37,26 @@ describe('restart continuity', () => {
     expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }])
   })
 
+  it('an interrupted run is offered while it waits paused; once resumed, finished or failed it is dropped', () => {
+    const file = path.join(dir, 'state.json')
+    const first = boot(file, {}, [{ projectId: 'p1', runId: 'r1' }, { projectId: 'p1', runId: 'r2' }])
+    first.recoverAtStartup()
+    first.recordShutdown()
+    const status: Record<string, string | null> = { r1: 'paused', r2: 'paused' }
+    const second = createTurnContinuity({ store: createFileContinuityStore(file), mission: () => null, runStatus: (run) => status[run.runId] ?? null, log: () => {} })
+    second.recoverAtStartup()
+    expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }, { projectId: 'p1', runId: 'r2' }])
+    // r2 ended (the crash a restart left settled as completed): no longer one to resume.
+    status.r2 = 'completed'
+    expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }])
+    // Dropped for good: a later read does not bring it back.
+    status.r2 = 'paused'
+    expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }])
+    // An unknown run (its project gone) is not offered either.
+    status.r1 = null
+    expect(second.interruptedRuns()).toEqual([])
+  })
+
   it('an update restart is recorded as update; no shutdown at all is a crash', () => {
     const file = path.join(dir, 'state.json')
     const a = boot(file)

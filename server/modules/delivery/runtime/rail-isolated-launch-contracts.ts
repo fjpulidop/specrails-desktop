@@ -21,6 +21,8 @@ import type { ActivePrContinuationTarget } from './active-pr-continuation'
 import type { LoopGraph } from '../../loops/runtime/loop-graph'
 import type { ProjectContext } from '../../../project-registry'
 import type { ReasoningEffort } from '../../../providers/types'
+import type { LaunchEffortSource } from '../../loops/runtime/launch-effort'
+import type { LoopDeciderEngine } from '../../loops/runtime/loop-run-manager'
 
 export interface IsolatedLaunchInput {
   launchConfig?: Record<string, unknown>
@@ -62,8 +64,10 @@ export interface IsolatedLaunchInput {
   provider: string
   model: string
   effort?: ReasoningEffort
+  /** Who chose `effort`, for a launch that freezes no `launchConfig` (a standalone loop on several repositories); see `LoopRunRequest.effortSource`. */
+  effortSource?: LaunchEffortSource
   /** Loop Decider engine when the rail launched by roles (hybrid-role-engines). */
-  deciderEngine?: { provider: string; model: string; effort?: ReasoningEffort }
+  deciderEngine?: LoopDeciderEngine
   /** How the rail fans out: `per-ticket` = one worktree+run per ticket; `all` =
    *  ONE worktree+run covering every ticket (e.g. `{{cmd:implement}}` which runs
    *  the whole batch in a single pipeline invocation). Default `per-ticket`. */

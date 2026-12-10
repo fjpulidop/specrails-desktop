@@ -2,8 +2,13 @@
 
 Durable markers for mission turns in flight, resume offers after a restart
 (quit, update, crash), the runs a graceful restart interrupted, and the
-"is anything running?" check behind "Install when nothing is running". Nothing
-is ever replayed without the person. Feature guide:
+"is anything running?" check behind "Install when nothing is running". A mission
+turn is never replayed without the person. A workflow run that was executing
+continues by itself once when nothing about it needs a person
+([loop-restart-resume.ts](../loops/runtime/loop-restart-resume.ts), setting
+`resumeRunsAfterRestart`): once per restart, not again within five minutes of
+the last automatic resume, and at most three times per run in all. Every other
+run keeps its Resume offer. Feature guide:
 [agent policy and continuity](../../../docs/internals/agent-policy-and-continuity.md).
 
 ## Where to change behavior

@@ -1,4 +1,4 @@
-import { modalDialogStyle, modalOverlayStyle } from '../../lib/modal-safe-area'
+import { modalDialogStyle, modalScrimStyle } from '../../lib/modal-safe-area'
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -184,7 +184,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     data-dialog-scrim=""
-    style={modalOverlayStyle()}
+    style={modalScrimStyle()}
     className={cn(DIALOG_SCRIM_CLASS, DIALOG_LAYER_CLASS[layer], className)}
     {...props}
   />
@@ -376,7 +376,9 @@ const DialogHeader = ({ className, icon, actions, children, ...props }: DialogHe
     >
       {icon ? <span className="mt-0.5 shrink-0 text-accent-primary [&>svg]:h-4 [&>svg]:w-4" aria-hidden>{icon}</span> : null}
       <div data-tauri-drag-region={frame['data-tauri-drag-region']} className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {/* Actions and close share one centre line with the icon and the title's first line
+          (28 px controls lifted by the same 4 px). */}
+      {actions ? <div className="-mt-1 flex shrink-0 items-center gap-2">{actions}</div> : null}
       {chrome?.showCloseButton ? <DialogCloseButton className="-mr-1.5 -mt-1" /> : null}
     </div>
   )

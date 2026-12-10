@@ -6,6 +6,7 @@
 import { AlertTriangle, CheckCircle2, GitPullRequest, Play, RotateCcw, Square, Wrench, XCircle } from 'lucide-react'
 import { motion } from 'motion/react'
 import { FEATURE_MISSION_RAIL_CARDS } from '../../../../lib/feature-flags'
+import { isLocalIntegrationFailure } from '../../../delivery/lib/pr-delivery'
 import { PR_CI_LOOP_ID } from '../../../delivery/lib/pr-ci'
 import { RunPrimaryButton } from '../run-primary'
 import type { PrDecisionCardModel } from './usePrDecisionCardModel'
@@ -17,6 +18,8 @@ export function SettledActionRows({ model, el }: { model: PrDecisionCardModel; e
   const { canResumeRun, resumeButton, relaunchButton, resumeAction, flowSpecRun, flowRunActions } = model.buttons
   const { runStopped, stoppedContinue, diagnosisCard, diagnosisOwnsPrimary } = model.section
   const { canFixCi, ciError } = model.ci
+  const { setConfirmingMergeLocal } = model.confirms
+  const localIntegrationFailed = !model.hasRepositoryDeliveries && !prUrl && isLocalIntegrationFailure(envelope)
   const {
     primaryBtn, anyBusy, spinner, primaryAction, reviewPacketAction, inspectLocalResultAction,
     recoveryIsRecheck, recoverAndRetryAction, implementationFailedLead, moreActions,
@@ -46,7 +49,7 @@ export function SettledActionRows({ model, el }: { model: PrDecisionCardModel; e
         )}
         {/* pr-ci-loop: a CI loop generation is never "retried" as a delivery (that
             resumes a finished loop run); running the loop again re-attaches it to its PR. */}
-        {!terminal && presentation.deliveryBlocked && envelope.loopId === PR_CI_LOOP_ID && (
+        {!terminal && presentation.deliveryBlocked && !localIntegrationFailed && envelope.loopId === PR_CI_LOOP_ID && (
           <div className="flex flex-wrap items-center gap-1.5">
             <RunPrimaryButton primary={{ id: 'pr-ci-again', label: t('prCi.retry'), kind: 'outward', rank: 1 }}
               data-agent-interactive data-testid="agent-pr-ci-again" onClick={() => void relaunch()}
@@ -57,9 +60,20 @@ export function SettledActionRows({ model, el }: { model: PrDecisionCardModel; e
             {moreActions()}
           </div>
         )}
-        {!terminal && presentation.deliveryBlocked && envelope.loopId !== PR_CI_LOOP_ID && (
+        {!terminal && presentation.deliveryBlocked && (localIntegrationFailed || envelope.loopId !== PR_CI_LOOP_ID) && (
           <div className="flex flex-wrap items-center gap-1.5">
-            {settlementRunId && !presentation.manualRecovery && !recoveryIsRecheck && (
+            {localIntegrationFailed && (
+              <>
+                <RunPrimaryButton primary={{ id: 'merge-local', label: t('prCard.retryLocalIntegration'), kind: 'outward', rank: 1 }}
+                  data-agent-interactive data-testid="agent-pr-retry-local-integration" disabled={anyBusy}
+                  onClick={() => setConfirmingMergeLocal(true)} className={primaryBtn}>
+                  {model.actions.busy === 'merge-local' ? spinner : <RotateCcw className="h-3 w-3" aria-hidden />}
+                  {t('prCard.retryLocalIntegration')}
+                </RunPrimaryButton>
+                {reviewPacketAction}
+              </>
+            )}
+            {!localIntegrationFailed && settlementRunId && !presentation.manualRecovery && !recoveryIsRecheck && (
               // Retrying delivers the work: outward, the strip only points at it.
               <RunPrimaryButton
                 primary={{ id: 'retry-delivery', label: t('prCard.retryDelivery'), kind: 'outward', rank: 1 }}

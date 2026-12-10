@@ -45,6 +45,11 @@
   "summary.decision_times_empty": "Nenhuma entrega{{where}} {{period}} tem ainda um tempo de decisão medido; {{pending}} aguardam uma decisão.",
   "summary.loop_economics": "{{delivered}} entregas em {{loops}} loops {{period}}; {{avg}} por entrega, {{rounds}} rondas de revisão cada.",
   "summary.loop_economics_empty": "Ainda nenhuma entrega{{where}} {{period}}.",
+  "summary.scorecard": "{{attempts}} tentativas de loop{{where}} {{period}}: {{success}} tiveram êxito e {{first}} do trabalho resultou à primeira tentativa. Tempo ativo {{active}}; {{tax}} foram para tentativas sem êxito. As verificações ocuparam {{verify}} do tempo dos passos ({{repeat}} a repetir uma suite sobre um candidato sem alterações).",
+  "summary.scorecard_empty": "Ainda nenhuma tentativa de loop{{where}} {{period}}.",
+  "summary.scorecard_run_success": "A tentativa {{attempt}} teve êxito após {{active}} de tempo ativo; as tentativas anteriores custaram {{tax}}.",
+  "summary.scorecard_run_other": "A tentativa {{attempt}} não teve êxito: {{active}} de tempo ativo, terminou em {{end}}.",
+  "summary.scorecard_run_progress": "A tentativa {{attempt}} está em curso: {{active}} de tempo ativo até agora.",
   "summary.profiles": "{{count}} perfis de agente executaram {{jobs}} tarefas em {{days}} dias; o mais usado: {{top}} ({{rate}} com sucesso).",
   "summary.profiles_empty": "Nenhum perfil de agente foi executado nos últimos {{days}} dias.",
   "summary.export": "Exportação ({{mode}}, {{format}}){{where}} {{period}} devolvida inline.",
@@ -126,5 +131,15 @@
   "error.spec": "ticket_summary precisa de options.spec: uma ref ou número de spec.",
   "error.scenario": "options.scenario é {from, to, days?} com refs provider:model (claude:opus), ou \"list\".",
   "error.mission_project": "Esta missão não está fixada a um projeto; passe project.",
-  "choice.raise_cap": "Muda o limite de gasto; o valor é escolhido por si."
+  "choice.raise_cap": "Muda o limite de gasto; o valor é escolhido por si.",
+  "summary.scorecard_evidence": "{{clean}} de {{delivered}} entregas foram limpas; as restantes assentam numa flexibilização ({{flags}}).",
+  "summary.receipt_carry_off": "O transporte do recibo está desligado em {{where}}: a suite volta a correr após cada arquivo e nada é medido.",
+  "summary.receipt_carry_trusted": "O transporte do recibo é de confiança em {{where}}: {{trusted}} loop(s) saltam a segunda execução da suite quando só mudam artefactos OpenSpec, e voltam a ser comparados a cada {{sample}} entregas.",
+  "summary.receipt_carry_compare": "O transporte do recibo está em modo de comparação em {{where}}: a suite continua a correr após cada arquivo e a decisão de transporte é apenas verificada.",
+  "summary.receipt_carry_auto": "Um loop passa a ser de confiança após {{after}} entregas seguidas que coincidam.",
+  "summary.receipt_carry_manual": "A promoção é manual.",
+  "summary.receipt_carry_progress": "{{loop}}: {{agreed}} de {{after}} até agora.",
+  "summary.receipt_carry_audit": "Está prevista uma auditoria: a próxima execução de um loop de confiança volta a comparar.",
+  "summary.receipt_carry_saved": "Guardado.",
+  "preview.receipt_carry_set": "O transporte do recibo em {{where}} muda para {{changes}} (agora: mode {{mode}}, promoteAfter {{after}}, sampleEvery {{sample}}). Um loop de confiança não volta a correr a suite após o arquivo."
 }

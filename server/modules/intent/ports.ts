@@ -155,7 +155,7 @@ export interface IntentAgentSession {
 }
 
 /** Background processes (dev servers) the Intent agent started in its worktree
- * through Specrails (`specrails_background(start)`). */
+ * through Specrails (`specrails_system(background, op:"start")`). */
 export interface IntentProcesses {
   /** Stop every live process tagged with this Intent and wait, bounded, for
    * them to exit. Best effort: never throws for a process that is already gone. */
@@ -189,6 +189,12 @@ export interface IntentRailLauncher {
    * change) runs inside it, so ownership moves atomically. Throws (409) when
    * the delivery cannot give the worktree back. */
   returnWorktree(input: { deliveryId: string; worktreePath: string; companionWorktreePaths?: string[]; detail: string; commit: () => void }): void
+  /**
+   * Whether the automatic return of a failed delivery must wait: its run's own automatic
+   * continuation is pending or already took the work over. Absent ⇒ the return never waits.
+   * Never throws for a caller that tolerates it; null when the delivery or its run is unknown.
+   */
+  continuationHold?(deliveryId: string): { hold: boolean; reason?: string; recheckMs?: number } | null
 }
 
 /** What the closing success card is built from (see `IntentConversation.postDeliveredSummary`). */
@@ -325,8 +331,9 @@ export interface IntentConversation {
 export interface IntentBoundary {
   conversationId: string
   flowId: string
-  event: 'entered' | 'left'
-  reason: 'started' | 'returned' | 'handed_off' | 'discarded' | 'closed'
+  /** entered/left Intent mode, or paused/resumed within it (the session closed or reopened). */
+  event: 'entered' | 'left' | 'paused' | 'resumed'
+  reason: 'started' | 'returned' | 'handed_off' | 'discarded' | 'closed' | 'paused' | 'resumed'
   branch: string | null
 }
 

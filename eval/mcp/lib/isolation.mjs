@@ -1,6 +1,7 @@
-// Isolation rules for the MCP eval harness (pure). The harness boots its own
+// Isolation rules for the MCP eval harness (pure, except realProviderTraces, which reads file names and mtimes). The harness boots its own
 // Specrails server and agent clients; none of them may reach the person's app,
 // data home or client configuration.
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { assertIsolatedTarget, IsolationError } from '../../../scripts/benchmark/lib/isolation.mjs'
@@ -56,4 +57,44 @@ export function clientEnv(base, { home, pass = [] }) {
   }
   env.HOME = home
   return env
+}
+
+/** Claude Code's transcript folder name for a cwd (every non-alphanumeric character becomes `-`). */
+export const claudeProjectSlug = cwd => path.resolve(cwd).replace(/[^A-Za-z0-9]/g, '-')
+
+/**
+ * Real `claude`/`codex` runs of Specrails work (Core runs, mission and Intent
+ * turns) inside the eval's data home or repositories since `sinceMs`: they
+ * mean the scripted engine was bypassed and the person's subscription paid.
+ * The evaluated client's own transcripts live under `clientsDir` and are not
+ * counted. Reads only names, mtimes and the first line of Codex rollouts.
+ */
+export function realProviderTraces({ sinceMs, roots, clientsDir }, env = { userHome: os.homedir() }, fsx = null) {
+  const fsm = fsx ?? fs
+  const slugs = roots.map(claudeProjectSlug)
+  const skip = clientsDir ? claudeProjectSlug(clientsDir) : null
+  const found = []
+  const claudeProjects = path.join(env.userHome, '.claude', 'projects')
+  for (const name of safeList(fsm, claudeProjects)) {
+    if (!slugs.some(slug => name.startsWith(slug)) || (skip && name.startsWith(skip))) continue
+    if (newestMtime(fsm, path.join(claudeProjects, name)) >= sinceMs) found.push(`claude: ${name}`)
+  }
+  const day = new Date(sinceMs)
+  const sessions = path.join(env.userHome, '.codex', 'sessions', String(day.getFullYear()), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0'))
+  for (const name of safeList(fsm, sessions)) {
+    const file = path.join(sessions, name)
+    try {
+      if (fsm.statSync(file).mtimeMs < sinceMs) continue
+      const head = fsm.readFileSync(file, 'utf8').slice(0, 4000)
+      if (roots.some(root => head.includes(path.resolve(root))) && !(clientsDir && head.includes(path.resolve(clientsDir)))) found.push(`codex: ${name}`)
+    } catch { /* a rollout being written */ }
+  }
+  return found
+}
+
+function safeList(fsm, dir) { try { return fsm.readdirSync(dir) } catch { return [] } }
+function newestMtime(fsm, dir) {
+  let newest = 0
+  for (const name of safeList(fsm, dir)) { try { newest = Math.max(newest, fsm.statSync(path.join(dir, name)).mtimeMs) } catch { /* gone */ } }
+  return newest
 }

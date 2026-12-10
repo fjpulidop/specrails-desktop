@@ -1,39 +1,17 @@
-# Idioma
+# Escolher o idioma da interface
 
-O Specrails fala a sua língua. A interface está totalmente traduzida em oito idiomas e, por predefinição, segue o idioma em que o seu computador está configurado — por isso, para a maioria das pessoas, aparece logo no idioma certo logo na primeira abertura.
+A interface do Specrails está disponível em inglês, espanhol, francês, alemão, português, italiano, chinês e japonês.
 
-## Idiomas suportados
+## Escolher o idioma
 
-- English
-- Español (Spanish)
-- Français (French)
-- Deutsch (German)
-- Português (Portuguese)
-- Italiano (Italian)
-- 中文 (Chinese)
-- 日本語 (Japanese)
+No primeiro arranque, o Specrails segue o idioma do seu sistema operativo. Para escolher outro, abra **Definições ▸ Aparência ▸ Idioma**; a interface muda de imediato, sem reiniciar, e mantém a sua escolha a partir daí. As datas seguem o idioma escolhido. Uma etiqueta nova pode aparecer brevemente em inglês até a sua tradução ser publicada.
 
-## Começa no idioma do seu sistema operativo
+## Separar o idioma do conteúdo do projeto
 
-A primeira vez que abre o Specrails, ele consulta as preferências de idioma do seu sistema operativo e faz a correspondência com o idioma suportado mais próximo. Se o seu Mac ou PC estiver configurado em espanhol, verá espanhol. Se estiver definido para uma variante regional (como `es-ES` ou `zh-Hans-CN`), o Specrails mapeia-a automaticamente para o idioma base correto.
+Mudar a interface não traduz automaticamente o código-fonte, as specs existentes nem as respostas do fornecedor. Indique o idioma de resposta que quer quando isso for importante para a missão e mantenha os identificadores técnicos inalterados.
 
-Não tem de fazer nada — e, se nunca mexer na definição de idioma, o Specrails continua a seguir o seu sistema operativo. Mude mais tarde o idioma do computador e o Specrails acompanha.
+As explicações de ficheiros geradas registam o seu idioma e os metadados da geração. Gere de novo uma explicação quando precisar dela noutro idioma, em vez de assumir que uma resposta antiga em cache mudou com a interface.
 
-## Escolher um idioma manualmente
+## Ler a documentação atual
 
-Quer algo diferente do idioma predefinido do seu sistema operativo? Escolha-o explicitamente:
-
-1. Abra as **Definições**.
-2. Vá à secção **Idioma**.
-3. Escolha o seu idioma.
-
-A mudança é **instantânea** — toda a interface volta a renderizar no novo idioma sem reiniciar. Assim que faz uma escolha explícita, o Specrails memoriza-a e deixa de seguir o sistema operativo, por isso a sua preferência é respeitada sempre que abre a aplicação.
-
-## O que é traduzido
-
-Tudo o que lê na interface — botões, etiquetas, mensagens de estado, títulos de páginas, caixas de diálogo. As datas também se adaptam ao idioma escolhido, ficando formatadas da maneira que esse idioma espera.
-
-## É bom saber
-
-- **O inglês é o idioma de origem.** Se uma funcionalidade novíssima chegar antes de a sua tradução estar concluída, poderá ver pontualmente uma etiqueta em inglês aqui ou ali — será traduzida numa atualização seguinte.
-- A sua escolha de idioma é **válida para toda a aplicação**, igual em todos os seus projetos.
+O guia completo está disponível nos oito idiomas. Se alguma vez uma tradução ficar atrás do produto atual, o guia abre em vez dela o artigo atual em inglês e indica-o, mantendo a navegação no idioma que escolheu. Isto evita apresentar uma tradução antiga como instruções para o produto de hoje.

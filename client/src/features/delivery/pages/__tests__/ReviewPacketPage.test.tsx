@@ -130,6 +130,75 @@ beforeEach(() => {
 })
 afterEach(() => { globalThis.fetch = realFetch })
 
+describe('ReviewPacketPage — conflict recovery', () => {
+  const target = { repositoryId: 'repo', expectedDeliveryCommit: 'a'.repeat(40), expectedBaseCommit: 'b'.repeat(40) }
+
+  it('[spec:local-delivery-conflict-recovery/review-starts-recovery-after-confirmation-and-shows-progress] starts recovery after confirmation and displays durable progress', async () => {
+    respond({})
+    const fetch = vi.mocked(globalThis.fetch)
+    const packetResponse = fetch.getMockImplementation()!
+    let started = false
+    fetch.mockImplementation(async (url, init) => {
+      if (!String(url).endsWith('/conflict-recovery')) return packetResponse(url, init)
+      if (init?.method === 'POST') {
+        started = true
+        return new Response(JSON.stringify({ attemptId: 'attempt' }), { status: 202 })
+      }
+      return new Response(JSON.stringify(started
+        ? { target: null, attempt: { attemptId: 'attempt', phase: 'verifying', verificationRunId: 'verification', unresolvedPaths: [] } }
+        : { target, conflictFiles: ['src/cart.ts'], baseCommit: target.expectedBaseCommit, attempt: null }))
+    })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve and verify' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(started).toBe(false)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve and verify' }))
+    expect(await screen.findByText('Verifying the updated delivery…')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open verification log' })).toHaveAttribute('href', '/jobs/verification')
+    expect(fetch).toHaveBeenCalledWith('/api/projects/proj-1/pr-deliveries/del-1/conflict-recovery', expect.objectContaining({
+      method: 'POST', body: JSON.stringify(target),
+    }))
+    expect(screen.getByTestId('packet-accept')).toBeDisabled()
+    expect(mockAct).not.toHaveBeenCalled()
+  })
+
+  it('[spec:local-delivery-conflict-recovery/review-starts-recovery-after-confirmation-and-shows-progress] [spec:local-delivery-conflict-recovery/recovery-attempts-persist-per-project] reopens the manual outcome with the unresolved paths', async () => {
+    respond({})
+    const fetch = vi.mocked(globalThis.fetch)
+    const packetResponse = fetch.getMockImplementation()!
+    fetch.mockImplementation(async (url, init) => String(url).endsWith('/conflict-recovery')
+      ? new Response(JSON.stringify({ target: null, attempt: {
+        attemptId: 'attempt', phase: 'manual_intervention_required', unresolvedPaths: ['src/cart.ts'], failureReason: null,
+      } }))
+      : packetResponse(url, init))
+    renderPage()
+
+    expect(await screen.findByText('Some files still need manual attention. The original delivery is available.')).toBeInTheDocument()
+    expect(screen.getByText('src/cart.ts')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Resolve and verify' })).not.toBeInTheDocument()
+  })
+  it('[spec:local-delivery-conflict-recovery/integration-stays-a-separate-confirmed-decision-after-recovery] offers the confirmed local integration after a verified recovery, never integrating by itself', async () => {
+    const candidate = 'c'.repeat(40)
+    respond({ snapshot: { prDeliveryId: 'del-1', railIndex: 0, decision: 'on_review', deliverySha: candidate } })
+    const fetch = vi.mocked(globalThis.fetch)
+    const packetResponse = fetch.getMockImplementation()!
+    fetch.mockImplementation(async (url, init) => String(url).endsWith('/conflict-recovery')
+      ? new Response(JSON.stringify({ target: null, attempt: {
+        attemptId: 'attempt', phase: 'verified', candidateCommit: candidate, verificationRunId: 'verification', unresolvedPaths: [], failureReason: null,
+      } }))
+      : packetResponse(url, init))
+    renderPage()
+
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/conflict-recovery'))).toBe(true))
+    fireEvent.click(await screen.findByTestId('packet-accept'))
+    expect(mockAct).not.toHaveBeenCalled()
+    expect(screen.getByText(/writes the changes directly into your project/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('packet-accept-confirm'))
+    await waitFor(() => expect(mockAct).toHaveBeenCalledWith(0, 'merge-local', 'on_review', 'del-1'))
+  })
+})
+
 describe('ReviewPacketPage — Overview / Changes tabs', () => {
   it('keeps Overview as the default and loads the changes only when the tab is opened', async () => {
     respond({})
@@ -317,6 +386,30 @@ describe('ReviewPacketPage — above the fold', () => {
     expect(screen.getByText('1 test file was changed')).toBeInTheDocument()
     expect(screen.getByText('Work was recorded on 1 branch')).toBeInTheDocument()
     expect(screen.getByText('Work was recorded on 3 branches')).toBeInTheDocument()
+  })
+
+  it('says what a qualified delivery rests on, in plain words, and keeps the specifics of the run', async () => {
+    respond({ packet: packet({ watchOut: [
+      { tier: 'app-verified', code: 'watch.evidenceQualified', values: { count: 1, flag: 'flaky_pass' }, rawExcerpt: '1 check passed on a re-run after a failure (flaky).\n- npm test' },
+    ] }) })
+    const { unmount } = renderPage()
+    expect(await screen.findByText(/Not a clean delivery, because of what its checks rest on:/)).toBeInTheDocument()
+    expect(screen.getByTestId('packet-evidence-statement')).toHaveTextContent('1 check passed on a re-run after a failure (flaky).')
+    // The statement is said once; the command it is about stays.
+    expect(screen.getByText('- npm test')).toBeInTheDocument()
+    expect(screen.getAllByText(/passed on a re-run after a failure/)).toHaveLength(1)
+    unmount()
+    // A dropped proposed check has no specifics: the sentence alone.
+    respond({ packet: packet({ watchOut: [{ tier: 'app-verified', code: 'watch.evidenceQualified', values: { flag: 'dropped_check' }, rawExcerpt: 'A check the run\'s own plan proposed could not launch and was dropped by the person\'s decision; only the configured checks passed on the delivered tree.' }] }) })
+    const dropped = renderPage()
+    expect(await screen.findByTestId('packet-evidence-statement')).toHaveTextContent('could not launch and was dropped by the person\'s decision')
+    expect(document.querySelector('pre')).toBeNull()
+    dropped.unmount()
+    // Several relaxations at once are one prominent line, with each of them listed.
+    respond({ packet: packet({ watchOut: [{ tier: 'app-verified', code: 'watch.evidenceStacked', values: { count: 2 }, rawExcerpt: '- 1 check passed on a re-run after a failure (flaky)\n- not verified here on the delivered tree' }] }) })
+    renderPage()
+    expect(await screen.findByText('This delivery rests on 2 relaxations at once. Read it as weaker evidence than any one of them alone:')).toBeInTheDocument()
+    expect(screen.getByText(/- not verified here on the delivered tree/)).toBeInTheDocument()
   })
 
   it('says the reviewer score is unavailable rather than implying a good one', async () => {

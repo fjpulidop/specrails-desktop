@@ -17,12 +17,15 @@ import type { ProviderAdapter, ReasoningEffort } from '../../../providers/types'
 import type { ProviderLimit } from '../../../provider-limit'
 import type { LoopGraph, LoopSpec } from './loop-graph'
 import type { DeciderDecision } from './loop-decider'
+import type { LaunchEffortSource } from './launch-effort'
 import type { LoopRunOutcome } from './loop-runs-store'
 import type { DefinitionCompletion, DefinitionInterrupt, DefinitionLoopInvocation, DefinitionRuntimeResult } from './loop-definition-run'
 
 export interface AiStepResult {
   /** Core's structured `failure` record (contract 5.8+), raw; validated by the recovery module. */
   failure?: unknown
+  /** Core's typed stop record of the run (capability `stopRecord`), raw; the same record the durable `workflow_failed` event carries. */
+  stop?: unknown
   runtimeStatus?: DefinitionRuntimeResult['runtimeStatus']
   completion?: DefinitionCompletion
   pendingInterrupts?: DefinitionInterrupt[]
@@ -225,6 +228,14 @@ export interface LoopExecutors {
   repoStateHash?(dir: string): string | null | Promise<string | null>
 }
 
+/**
+ * The Loop Decider's engine of a roles launch. `effort` is the role engine's own (explicit).
+ * `takesLaunchEffort` marks an engine that is only the launch's fallback (the project stores no
+ * Decider engine): it follows the launch's effort decision, so a Settings default reaches it
+ * as a preference or not at all, never as a bare level.
+ */
+export interface LoopDeciderEngine { provider: string; model: string; effort?: ReasoningEffort; takesLaunchEffort?: true }
+
 export interface LoopRunRequest {
   /** Admitted rail options for a fresh retry; excludes execution paths/ids. */
   launchConfig?: Record<string, unknown>
@@ -232,7 +243,7 @@ export interface LoopRunRequest {
   launchNotices?: string[]
   runtimeProviderOverride?: RuntimeProviderOverride
   /** Loop Decider engine (roles launch, hybrid-role-engines); absent ⇒ the rail's provider/model/effort. */
-  deciderEngine?: { provider: string; model: string; effort?: ReasoningEffort }
+  deciderEngine?: LoopDeciderEngine
   /** Explicit rail profile; null opts out of profile injection, undefined uses defaults. */
   profileName?: string | null
   /** Pre-allocated run id (so the caller can track/cancel before completion).
@@ -269,6 +280,11 @@ export interface LoopRunRequest {
   provider: string
   model: string
   effort?: ReasoningEffort
+  /** Who chose `effort` (launch-effort.ts), for a launch door that freezes no `launchConfig`
+   *  (a standalone loop, Fix PR CI, the mobile test): `settings-default` makes it a preference
+   *  that cannot fail the run. A frozen `launchConfig.effortResolution` wins; absent with an
+   *  `effort` means the caller passed an explicit choice. */
+  effortSource?: LaunchEffortSource
   /** Set when this run executes in an isolated git worktree (parallel rail) — only
    *  drives a header line in the run log so the worktree/branch is visible. */
   isolation?: { branch: string; worktreePath: string }
@@ -390,7 +406,7 @@ export type PausedHumanDecision =
   | { action: 'resume'; text: string; interruptId?: string; approve?: boolean; optionId?: string; reject?: boolean }
   | { action: 'stop' }
   /** `limit_paused` only: continue now on another provider (prior context goes along as historical data). */
-  | { action: 'switch'; provider: string; model: string; effort?: string; remember?: boolean }
+  | { action: 'switch'; provider: string; model: string; effort?: string; effortMode?: 'preference'; remember?: boolean }
 
 /** The daily budget a run is paused on — structurally the admission gate's
  *  409 body (`daily_budget_exceeded`), bound by the composition root. */
@@ -461,15 +477,21 @@ export interface LoopLimitPause {
 /** A provider a limit-paused run may continue on, with the model/effort it starts with. */
 export interface ProviderSwitchTarget { provider: string; model: string; effort: string | null }
 
-/** What the person chose: the provider, model and effort, and whether the project keeps it. */
-export interface ProviderSwitchChoice { provider: string; model: string; effort?: string; remember?: boolean }
+/**
+ * What the person chose: the provider, model and effort, and whether the project keeps it.
+ * `effortMode: 'preference'` marks an effort nobody picked (the offer's starting level, applied
+ * when the answer names none): the moved roles run at it when the new provider confirms the
+ * level and at the provider default otherwise, so it can never refuse a run that already spent.
+ * Unset is the person's explicit level, which Core must confirm.
+ */
+export interface ProviderSwitchChoice { provider: string; model: string; effort?: string; effortMode?: 'preference'; remember?: boolean }
 
 /** Project bindings for continuing a limit-paused Core run on another provider (bound at composition). */
 export interface LoopProviderSwitch {
   /** The project's usable providers other than `fromProvider` and those sharing its quota, with their default model/effort for `roles`. */
   targets(input: { fromProvider: string; roles: readonly string[] }): ProviderSwitchTarget[]
   /** Store the moved routes as the project's agent runtime role routes ("Remember for this project"). */
-  remember(routes: Record<string, { provider: string; model: string; effort?: string }>): void
+  remember(routes: Record<string, { provider: string; model: string; effort?: string; effortMode?: 'preference' }>): void
 }
 
 /** The person's answer to a per-run cap: waive it for this run, raise it, or run only the next step past it. */
@@ -527,6 +549,18 @@ export interface LoopRunManagerOptions {
    *  the composition reads Core's run records (architect clarifications).
    *  Advisory: a throw never affects the run. */
   onDefinitionInvocationEnd?: (runId: string, ticketIds: readonly number[], runtimeStatus: string) => void
+  /**
+   * In-place continuation of a step that was cut off or went silent (Core's typed stop: retryable,
+   * actor host): the step runs once more in the SAME run before it settles as failed. Bound at
+   * composition to the person's "continue runs automatically" setting. Absent ⇒ never.
+   */
+  inPlaceContinuation?: () => { enabled(): boolean } | null | undefined
+  /**
+   * True when the runs of this project are sent `resilience.structuredReemit` (the active Core
+   * announces it): a settlement then reads the node outputs back even when the graph asks for
+   * nothing else, because a re-emitted reply is a relaxation only the role turn's output reports.
+   */
+  evidenceOutputs?: () => boolean | Promise<boolean>
   /** Resolver of Core MACHINE interrupts (`host-task`, Core `hostTasks`), bound at
    *  composition. Absent ⇒ a host task fails its node instead of waiting. */
   hostTasks?: () => HostTaskDispatcher | undefined

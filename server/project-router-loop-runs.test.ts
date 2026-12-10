@@ -137,6 +137,22 @@ describe('project-router standalone loop runs', () => {
     expect((run.mock.calls[0][0] as { model: string }).model).toBe('sonnet')
   })
 
+  it('declares who chose the effort: the Settings default is a preference, the body\'s an explicit level', async () => {
+    const { applyAgentDefaultsPatch } = await import('./modules/agents/runtime/agent-defaults')
+    const id = publish('ci-watch')
+    const app = buildApp({ provider: 'claude', providers: ['claude'] })
+    // Neither names an effort: nothing to declare.
+    expect((await request(app).post('/api/projects/p1/loop-runs').send({ loopId: id })).status).toBe(202)
+    expect(run.mock.lastCall![0]).not.toHaveProperty('effortSource')
+    expect(run.mock.lastCall![0].effort).toBeUndefined()
+    applyAgentDefaultsPatch(desktopDb, { providers: { claude: { custom: true, pipelineModel: 'sonnet', pipelineEffort: 'high' } } })
+    // The default fills the effort: without the declaration Core would treat it as a must-confirm level.
+    expect((await request(app).post('/api/projects/p1/loop-runs').send({ loopId: id })).status).toBe(202)
+    expect(run.mock.lastCall![0]).toMatchObject({ model: 'sonnet', effort: 'high', effortSource: 'settings-default' })
+    expect((await request(app).post('/api/projects/p1/loop-runs').send({ loopId: id, reasoning_effort: 'low' })).status).toBe(202)
+    expect(run.mock.lastCall![0]).toMatchObject({ effort: 'low', effortSource: 'launch' })
+  })
+
   it('passes a valid explicit model through to the run', async () => {
     const id = publish('ci-watch')
     const res = await request(buildApp({ provider: 'claude', providers: ['claude'] }))
@@ -531,8 +547,15 @@ describe('continuing a limit-paused Core run on another provider (Core routeOver
     expect(switched.status).toBe(202)
     expect(switched.body).toMatchObject({ provider: 'claude', model: 'haiku', effort: 'low' })
     expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'haiku', effort: 'low', remember: true })
-    // The model defaults to the offered one.
-    await post(app, { provider: 'claude' })
+    // The model defaults to the offered one. An answer that picks no effort starts at the offered level as a
+    // preference: nobody chose it, so it must not be able to refuse a run that already spent.
+    const unpicked = await post(app, { provider: 'claude' })
+    expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' })
+    expect(unpicked.body).toMatchObject({ provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' })
+    // The same level picked by the person is an explicit one, and `null` asks for none.
+    await post(app, { provider: 'claude', effort: 'medium' })
+    expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'sonnet', effort: 'medium' })
+    await post(app, { provider: 'claude', effort: null })
     expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'sonnet' })
   })
 
@@ -682,5 +705,65 @@ describe('loop runs — the person\'s Pause', () => {
     expect(res.body).toEqual({ loopRunId: 'r1', resumed: true })
     expect(resumeUserPause).toHaveBeenCalledWith('r1')
     expect(beginDefinitionResume).not.toHaveBeenCalled()
+  })
+})
+
+describe('the dead Core child lease at a restart resume', () => {
+  const lease = (active: boolean, expiresAt: number) => ({ lease: { active, expiresAt } })
+
+  it('does not wait at all when Core already reports the owner gone', async () => {
+    const { awaitStaleLease } = await import('./project-router-loop-runs')
+    const sleep = vi.fn(async () => {}), probe = vi.fn(async () => lease(false, 60_000))
+    const first = lease(false, 60_000)
+    expect(await awaitStaleLease(first, { probe, sleep, now: () => 1_000, runningHere: false })).toBe(first)
+    expect(await awaitStaleLease({ lease: null }, { probe: vi.fn(), sleep, now: () => 1_000, runningHere: false })).toEqual({ lease: null })
+    expect(sleep).not.toHaveBeenCalled()
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  it('asks again every few seconds and returns as soon as the lease is released, not at its expiry', async () => {
+    const { awaitStaleLease, STALE_LEASE_POLL_MS } = await import('./project-router-loop-runs')
+    let now = 0
+    const waits: number[] = []
+    const sleep = async (ms: number) => { waits.push(ms); now += ms }
+    const answers = [lease(true, 60_000), lease(false, 60_000)]
+    const probe = vi.fn(async () => answers.shift()!)
+    const last = await awaitStaleLease(lease(true, 60_000), { probe, sleep, now: () => now, runningHere: false })
+    expect(last.lease.active).toBe(false)
+    expect(waits).toEqual([STALE_LEASE_POLL_MS, STALE_LEASE_POLL_MS])
+    expect(now).toBeLessThan(60_000)
+  })
+
+  it('is bounded: an owner that stays live is waited for until its expiry, then the last probe decides', async () => {
+    const { awaitStaleLease, STALE_LEASE_MAX_WAIT_MS, STALE_LEASE_POLL_MS } = await import('./project-router-loop-runs')
+    let now = 0
+    const sleep = async (ms: number) => { now += ms }
+    // The owner keeps renewing: the lease never ends by itself.
+    const probe = vi.fn(async () => lease(true, now + 60_000))
+    const last = await awaitStaleLease(lease(true, 60_000), { probe, sleep, now: () => now, runningHere: false })
+    expect(last.lease.active).toBe(true)
+    expect(now).toBeLessThanOrEqual(STALE_LEASE_MAX_WAIT_MS + 250 + STALE_LEASE_POLL_MS)
+    expect(probe.mock.calls.length).toBeLessThanOrEqual(Math.ceil((STALE_LEASE_MAX_WAIT_MS + 250) / STALE_LEASE_POLL_MS))
+  })
+
+  it('never waits for a run alive in this process, and sleeps only the remainder when it is short', async () => {
+    const { awaitStaleLease } = await import('./project-router-loop-runs')
+    const sleep = vi.fn(async () => {})
+    await awaitStaleLease(lease(true, 60_000), { probe: vi.fn(), sleep, now: () => 0, runningHere: true })
+    expect(sleep).not.toHaveBeenCalled()
+    let now = 59_000
+    const waits: number[] = []
+    await awaitStaleLease(lease(true, 60_000), { probe: async () => lease(true, 60_000), sleep: async (ms) => { waits.push(ms); now += ms }, now: () => now, runningHere: false })
+    expect(waits).toEqual([1_250])
+  })
+
+  it('startup\'s own resume refuses a run that needs a person', async () => {
+    const { automaticResumeRefusal } = await import('./project-router-loop-runs')
+    expect(automaticResumeRefusal({ recoverableSteps: [], pendingInterrupts: [] })).toBeNull()
+    expect(automaticResumeRefusal({})).toBeNull()
+    expect(automaticResumeRefusal({ pendingInterrupts: [{ kind: 'host-task' }] })).toBeNull()
+    expect(automaticResumeRefusal({ recoverableSteps: [{ attemptId: 'a1' }] })).toContain('needs the person')
+    expect(automaticResumeRefusal({ pendingInterrupts: [{ kind: 'question' }] })).toContain('waits for an answer')
+    expect(automaticResumeRefusal({ pendingInterrupts: [{ kind: 'host-task' }, { kind: 'approval' }] })).toContain('waits for an answer')
   })
 })

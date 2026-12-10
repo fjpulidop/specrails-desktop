@@ -84,7 +84,7 @@ export function CodeSearch({ projectId, repositoryName, multipleRepositories, ac
   return <section className="flex min-h-0 flex-1 flex-col" aria-label={t('explore.search')}>
     <div className="space-y-2 border-b border-border p-3">
       <div className="flex gap-1 rounded-lg bg-muted/40 p-1">
-        {(['find', 'search'] as const).map(value => <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className={`flex-1 rounded-md px-2 py-1.5 text-xs ${kind === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t(`search.${value}`)}</button>)}
+        {(['find', 'search'] as const).map(value => <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className={`flex-1 rounded-md px-2 py-1.5 text-xs ${kind === value ? 'bg-segment text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t(`search.${value}`)}</button>)}
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />

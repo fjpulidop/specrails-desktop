@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createJob, initDb, type DbInstance } from './db'
 import { AUTO_CONTINUE_RUNS_KEY, initDesktopDb, setDesktopSetting } from './desktop-db'
+import { CONTINUATION_EVENT, inPlaceContinuationPayload, readContinuationIntent, recordContinuationIntent } from './modules/loops/runtime/continuation-intents'
 import { createLoopRun } from './modules/loops/runtime/loop-runs-store'
 import { recordRunContinuation } from './modules/loops/runtime/run-attempts'
 import { serializeDiagnosis, type FailureDiagnosis } from './modules/recovery'
@@ -115,5 +116,122 @@ describe('automatic continuation', () => {
     run('run-14', 'failed', tasks)
     const { auto } = coordinator(vi.fn(async () => ({ status: 409, body: { error: 'remedy_not_applicable' } })))
     expect(await auto.settle('run-14')).toBe('failed')
+  })
+
+  it('never extends a spent budget by itself: the person grants the next round', async () => {
+    run('run-3', 'failed', { ...tasks, kind: 'blocked', phase: 'correction-exhausted', incompleteTasks: null, detail: 'Automatic corrections ran out. The reviewer still asks for: x' })
+    const { auto, continueRun } = coordinator()
+    expect(await auto.settle('run-3')).toBe('declined')
+    expect(continueRun).not.toHaveBeenCalled()
+    expect(readContinuationIntent(db, 'run-3')).toMatchObject({ state: 'declined', reason: 'budget_spent' })
+  })
+
+  it('counts a step the run already re-ran in place as the chain\'s automatic continuation', async () => {
+    const idle: FailureDiagnosis = { ...tasks, kind: 'tool_inactivity', phase: 'review', incompleteTasks: null, detail: 'Agent produced no output for 900000 ms (idle timeout)', code: 'idle_timeout', actor: 'host', retryable: true }
+    run('run-5', 'failed', idle)
+    db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES ('run-5', 1, ?, 'stdout', ?)").run(CONTINUATION_EVENT, JSON.stringify(inPlaceContinuationPayload({ code: 'idle_timeout', nodeId: 'review' })))
+    const { auto, continueRun } = coordinator()
+    expect(await auto.settle('run-5')).toBe('declined')
+    expect(continueRun).not.toHaveBeenCalled()
+    expect(readContinuationIntent(db, 'run-5')).toMatchObject({ state: 'declined', reason: 'already_continued' })
+    // The same typed cause with nothing spent goes on from its step.
+    run('run-6', 'failed', idle)
+    db.prepare("UPDATE loop_runs SET ticket_ids_json = '[15]', lineage_id = 'run-6', attempt_number = 1 WHERE id = 'run-6'").run()
+    expect(await auto.settle('run-6')).toBe('continued')
+    expect(continueRun).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the continuation intent survives the process', () => {
+  const context = () => ({ db, loopRunManager: { isDisposed: () => false } } as unknown as ProjectContext)
+  const failedNow = (id: string, agoMs = 1_000) => db.prepare('UPDATE loop_runs SET finished_at = ? WHERE id = ?').run(new Date(Date.now() - agoMs).toISOString(), id)
+
+  it('records the intent the moment the run fails, before anything waits, and closes it with the outcome', async () => {
+    run('run-14', 'failed', tasks)
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const continueRun = vi.fn(async () => { await gate; return { status: 201, body: { loopRunId: 'fork-1' } } })
+    const auto = createAutoContinuation({ context, desktopDb, continueRun, wait: async () => {}, delays: { firstMs: 0, retryMs: 0, attempts: 3 }, replayAfterMs: null })
+    auto.observe({ type: 'loop.run_completed', projectId: 'p1', loopRunId: 'run-14', railIndex: 0, status: 'failed', ticketIds: [] } as never)
+    // Synchronously on record: anything asked right now (the Intent's automatic return) sees it pending.
+    expect(readContinuationIntent(db, 'run-14')).toMatchObject({ state: 'pending' })
+    release()
+    await vi.waitFor(() => expect(readContinuationIntent(db, 'run-14')).toMatchObject({ state: 'continued', reason: 'unfinished_tasks', targetRunId: 'fork-1' }))
+  })
+
+  it('a restart replays the intent an earlier process left pending, and only that', async () => {
+    // The app stopped during the outage wait: the run is failed, its intent pending, nothing in memory.
+    const outage: FailureDiagnosis = { ...tasks, kind: 'provider_unavailable', phase: 'derive', incompleteTasks: null, resumablePhase: 'derive', detail: "The provider's service was unavailable for a moment (codex: stream disconnected before completion)" }
+    run('interrupted', 'failed', outage); failedNow('interrupted', 90_000)
+    recordContinuationIntent(db, 'interrupted', { state: 'pending' })
+    run('decided', 'failed', tasks); failedNow('decided')
+    db.prepare("UPDATE loop_runs SET ticket_ids_json = '[15]', lineage_id = 'decided', attempt_number = 1 WHERE id = 'decided'").run()
+    recordContinuationIntent(db, 'decided', { state: 'declined', reason: 'person_must_resolve' })
+    const waits: number[] = []
+    const continueRun = vi.fn(async () => ({ status: 201, body: { loopRunId: 'fork-9' } }))
+    const auto = createAutoContinuation({ context, desktopDb, continueRun, wait: async (ms) => { waits.push(ms) }, delays: { firstMs: 0, retryMs: 0, attempts: 3 }, replayAfterMs: null })
+    expect(await auto.replay()).toBe(1)
+    await vi.waitFor(() => expect(continueRun).toHaveBeenCalledTimes(1))
+    expect(continueRun).toHaveBeenCalledWith(expect.anything(), 'interrupted', 'continue', { automatic: true })
+    // The outage wait counts from the failure: 90 s of the 2 min had already passed before the restart.
+    expect(waits.filter((ms) => ms > 1_000)).toHaveLength(1)
+    expect(waits.find((ms) => ms > 1_000)!).toBeLessThanOrEqual(31_000)
+    await vi.waitFor(() => expect(readContinuationIntent(db, 'interrupted')).toMatchObject({ state: 'continued' }))
+    // Nothing is replayed twice.
+    expect(await auto.replay()).toBe(0)
+  })
+
+  it('replays by itself shortly after the project loads', async () => {
+    run('owed', 'failed', tasks); failedNow('owed')
+    recordContinuationIntent(db, 'owed', { state: 'pending' })
+    const continueRun = vi.fn(async () => ({ status: 201, body: { loopRunId: 'fork-2' } }))
+    createAutoContinuation({ context, desktopDb, continueRun, wait: async () => {}, delays: { firstMs: 0, retryMs: 0, attempts: 3 }, replayAfterMs: 5 })
+    await vi.waitFor(() => expect(continueRun).toHaveBeenCalledWith(expect.anything(), 'owed', 'continue', { automatic: true }))
+  })
+
+  it('leaves the intent pending when the project goes away mid-decision, so the next process decides', async () => {
+    run('run-14', 'failed', tasks); failedNow('run-14')
+    let disposed = false
+    const live = { db, loopRunManager: { isDisposed: () => disposed } } as unknown as ProjectContext
+    const continueRun = vi.fn(async () => { disposed = true; return { status: 409, body: { error: 'runtime_settlement_pending' } } })
+    const auto = createAutoContinuation({ context: () => live, desktopDb, continueRun, wait: async () => {}, delays: { firstMs: 0, retryMs: 0, attempts: 3 }, replayAfterMs: null })
+    expect(await auto.settle('run-14')).toBe('declined')
+    expect(readContinuationIntent(db, 'run-14')).toMatchObject({ state: 'pending' })
+    // The next process finds it.
+    disposed = false
+    const next = createAutoContinuation({ context: () => live, desktopDb, continueRun: vi.fn(async () => ({ status: 201, body: { loopRunId: 'fork-3' } })), wait: async () => {}, delays: { firstMs: 0, retryMs: 0, attempts: 3 }, replayAfterMs: null })
+    expect(await next.replay()).toBe(1)
+    await vi.waitFor(() => expect(readContinuationIntent(db, 'run-14')).toMatchObject({ state: 'continued', targetRunId: 'fork-3' }))
+  })
+})
+
+describe('event-driven scheduling', () => {
+  it('starts deciding at once and retries on the next settlement event instead of a fixed wait', async () => {
+    run('run-14', 'failed', tasks)
+    const context = { db, loopRunManager: { isDisposed: () => false } } as unknown as ProjectContext
+    const continueRun = vi.fn()
+      .mockResolvedValueOnce({ status: 409, body: { error: 'runtime_fork_rejected', detail: 'runtime_settlement_pending: Finish original settlement before forking' } })
+      .mockResolvedValueOnce({ status: 201, body: { loopRunId: 'fork-1' } })
+    // The retry step never elapses in this test: only an event can wake the retry.
+    const waited: number[] = []
+    const auto = createAutoContinuation({ context: () => context, desktopDb, continueRun, wait: (ms) => { waited.push(ms); return new Promise<void>(() => {}) }, replayAfterMs: null })
+    auto.observe({ type: 'loop.run_completed', projectId: 'p1', loopRunId: 'run-14', railIndex: 0, status: 'failed', ticketIds: [] } as never)
+    // No first wait: the first attempt is made right away.
+    await vi.waitFor(() => expect(continueRun).toHaveBeenCalledTimes(1))
+    expect(waited).toEqual([5_000])
+    // The delivery's settlement finishes and says so: the continuation tries again immediately.
+    auto.observe({ type: 'rail.pr_state', projectId: 'p1' } as never)
+    await vi.waitFor(() => expect(continueRun).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(readContinuationIntent(db, 'run-14')).toMatchObject({ state: 'continued' }))
+  })
+
+  it('records why it gave up when the settlement never finishes, within its bounded retries', async () => {
+    run('run-14', 'failed', tasks)
+    const context = { db, loopRunManager: { isDisposed: () => false } } as unknown as ProjectContext
+    const continueRun = vi.fn(async () => ({ status: 409, body: { error: 'runtime_settlement_pending' } }))
+    const auto = createAutoContinuation({ context: () => context, desktopDb, continueRun, wait: async () => {}, delays: { firstMs: 0, retryMs: 0, attempts: 3 }, replayAfterMs: null })
+    expect(await auto.settle('run-14')).toBe('failed')
+    expect(continueRun).toHaveBeenCalledTimes(3)
+    expect(readContinuationIntent(db, 'run-14')).toMatchObject({ state: 'failed', reason: 'settlement_never_finished' })
   })
 })

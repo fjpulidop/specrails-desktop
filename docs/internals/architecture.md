@@ -189,7 +189,7 @@ client/src/
 │   ├── code/pages/CodePage.tsx               # Code explorer
 │   ├── jobs/pages/JobDetailPage.tsx          # Full log viewer for a single job (+ JobsPage)
 │   ├── settings/pages/                       # SettingsPage (project route), GlobalSettingsPage
-│   └── projects/components/                  # AddProjectDialog, OnboardingWizard (product tour)
+│   └── projects/components/                  # AddProjectDialog
 ├── hooks/
 │   ├── useDesktop.tsx          # DesktopProvider context: project list, active project
 │   ├── useProjectCache.ts      # Stale-while-revalidate per-project cache
@@ -334,7 +334,7 @@ There is no setup wizard in the app UI. `POST /api/projects` (`server/desktop-ro
 2. **Relocation** — the framework lands in `~/.specrails/projects/<slug>/workspace` (`workspacePathFor`), never in the user's repository.
 3. **Progress** — the app-level `project.assemble_progress` WS event (`{projectId, provider, status}`) drives the sidebar indicator; a failure never rolls back registration, and `POST /api/projects/:id/assemble-retry` re-runs only the failed providers.
 
-After a Core update swap, `reseedStaleWorkspaces` (`server/framework-reseed.ts`) re-assembles stale workspaces. The legacy per-project `/setup/*` and `/enrich/*` routes (`server/project-router-setup.ts`) stay mounted for the MCP `specrails_setup` tool and API callers; their AI turns record under the `setup` spending surface.
+After a Core update swap, `reseedStaleWorkspaces` (`server/framework-reseed.ts`) re-assembles stale workspaces. The legacy per-project `/setup/*` and `/enrich/*` routes (`server/project-router-setup.ts`) stay mounted for MCP `specrails_projects(provision)` (v1 `specrails_setup`) and API callers; their AI turns record under the `setup` spending surface.
 
 ---
 

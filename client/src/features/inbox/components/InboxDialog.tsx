@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
 import { RailTrack } from '../../../components/brand/RailTrack'
-import { compactRelativeTime } from '../../../lib/relative-time'
+import { compactRelativeTime, localizedRelativeTime } from '../../../lib/relative-time'
 import { cn } from '../../../lib/utils'
 import { useInbox, type InboxValue } from '../context/InboxContext'
 import { primaryLabelKey, type InboxItem } from '../lib/inbox-model'
@@ -70,7 +70,7 @@ function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
           <p className="truncate text-caption text-muted-foreground">
             <span className={runStateLook(state).text}>{kindLabel}</span>
             {detailText && !item.question && <span title={rawDetail ?? undefined}>{` · ${detailText}`}</span>}
-            {age ? ` · ${age === 'now' ? t('age.now') : t('age.ago', { age })}` : ''}
+            {age ? ` · ${age === 'now' ? t('age.now') : t('age.ago', { age: localizedRelativeTime(item.at) })}` : ''}
           </p>
         </div>
         {item.kind === 'question' && item.question ? (

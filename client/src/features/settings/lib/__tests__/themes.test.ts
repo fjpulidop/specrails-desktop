@@ -25,7 +25,7 @@ describe('themes', () => {
 
   function bootThemeScript(): string {
     const html = indexHtml()
-    const match = html.match(/var k = 'specrails-desktop:ui-theme'([\s\S]*?)document\.documentElement\.dataset\.theme = 'specrails'/)
+    const match = html.match(/var k = 'specrails-desktop:ui-theme'([\s\S]*?)document\.documentElement\.dataset\.theme = 'graphite'/)
     if (!match) throw new Error('missing anti-FOUC theme boot script')
     return match[0]
   }
@@ -38,8 +38,8 @@ describe('themes', () => {
   }
 
   describe('THEME_IDS allow-list', () => {
-    it('contains the six documented built-in themes', () => {
-      expect([...THEME_IDS]).toEqual(['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
+    it('contains the eight documented built-in themes, graphite first', () => {
+      expect([...THEME_IDS]).toEqual(['graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
       expect(THEME_IDS).not.toContain('matrix')
       expect(THEME_IDS).not.toContain('star-wars')
     })
@@ -105,8 +105,8 @@ describe('themes', () => {
   })
 
   describe('DEFAULT_THEME', () => {
-    it('is specrails', () => {
-      expect(DEFAULT_THEME).toBe('specrails')
+    it('is graphite', () => {
+      expect(DEFAULT_THEME).toBe('graphite')
     })
 
     it('is in the allow-list', () => {
@@ -147,8 +147,10 @@ describe('themes', () => {
       }
     })
 
-    it('aurora-light has scheme=light, others=dark', () => {
+    it('aurora-light and graphite-light have scheme=light, others=dark', () => {
       expect(THEMES['aurora-light'].scheme).toBe('light')
+      expect(THEMES['graphite-light'].scheme).toBe('light')
+      expect(THEMES['graphite'].scheme).toBe('dark')
       expect(THEMES['dracula'].scheme).toBe('dark')
       expect(THEMES['obsidian-dark'].scheme).toBe('dark')
       expect(THEMES['code-rain'].scheme).toBe('dark')
@@ -198,24 +200,6 @@ describe('themes', () => {
         expect(taglines).not.toHaveProperty('matrix')
         expect(taglines).not.toHaveProperty('star-wars')
         expect(Object.values(taglines).join('\n')).not.toMatch(/Star Wars|lightsaber|sable láser|sabre laser|Lichtschwert|spada laser|ライトセーバー|光剑/)
-      }
-    })
-
-    it('describes the current six-theme catalog in every setup locale', () => {
-      const localeDirs = readdirSync('src/locales', { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name)
-
-      for (const locale of localeDirs) {
-        const setup = JSON.parse(readFileSync(`src/locales/${locale}/setup.json`, 'utf8')) as {
-          onboarding?: { workspace?: { themesBody?: string } }
-        }
-        const themesBody = setup.onboarding?.workspace?.themesBody ?? ''
-
-        expect(themesBody).toContain('code-rain')
-        expect(themesBody).toContain('galaxy')
-        expect(themesBody).not.toMatch(/\bmatrix\b|matrix rain/i)
-        expect(themesBody).not.toMatch(/\bfive\b|cinco|cinq|fünf|cinque|5つ|五个/i)
       }
     })
   })

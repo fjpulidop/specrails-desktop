@@ -2355,6 +2355,81 @@ const MIGRATIONS: Migration[] = [
     if (!cols.has('companions')) db.exec('ALTER TABLE flow_sessions ADD COLUMN companions TEXT')
     if (!cols.has('launch_order')) db.exec('ALTER TABLE flow_sessions ADD COLUMN launch_order TEXT')
   },
+  // Migration 105: review-time local conflict recovery attempts and their verification evidence.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS delivery_conflict_recoveries (
+        attempt_id TEXT PRIMARY KEY,
+        delivery_id TEXT NOT NULL REFERENCES rail_pr_deliveries(id) ON DELETE CASCADE,
+        repository_id TEXT NOT NULL,
+        original_commit TEXT NOT NULL,
+        base_commit TEXT NOT NULL,
+        phase TEXT NOT NULL,
+        candidate_commit TEXT,
+        verification_run_id TEXT,
+        unresolved_paths TEXT NOT NULL DEFAULT '[]',
+        failure_reason TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_delivery_conflict_recoveries_delivery ON delivery_conflict_recoveries(delivery_id);
+    `)
+  },
+
+  // Migration 106: pr_ci_admissions.overlay_excludes — the worktree-relative paths the overlay
+  // linked into a mission-origin PR CI worktree (JSON array). Its push must leave them out, as a
+  // delivery-backed run does with its settlement snapshot's `overlayExcludes`.
+  (db) => {
+    const cols = new Set((db.prepare('PRAGMA table_info(pr_ci_admissions)').all() as Array<{ name: string }>).map((c) => c.name))
+    if (!cols.has('overlay_excludes')) db.exec('ALTER TABLE pr_ci_admissions ADD COLUMN overlay_excludes TEXT')
+  },
+
+  // Migration 107: per-attempt run facts for the loop scorecard (docs/internals/loop-scorecard.md).
+  // Every loop_runs row is one attempt:
+  //  - `lineage_id` / `attempt_number`: the attempts of one piece of work (a Continue fork, or a
+  //    relaunch of the same loop for the same tickets before a success) share a lineage.
+  //  - `active_ms`: time a Core process of THIS attempt was alive (NULL = not measured: older rows
+  //    and the legacy engine); `active_since_ms` marks an invocation still open.
+  //  - `end_node_id`: the last node the attempt reached; `failure_code` / `failure_class` /
+  //    `failure_actor`: the typed terminal cause when Core supplied one (never guessed from text).
+  //  - `evidence_flags`: JSON array qualifying a success (accepted with open findings, flaky pass,
+  //    unverified, carried receipt). Empty = a clean delivery. Reserved here; later phases fill it.
+  // Existing rows are backfilled conservatively: a lineage is a fork_of chain, nothing else.
+  // `loop_run_attempts` is the read model for dashboards and benchmarks: one row per attempt,
+  // never an inherited duration.
+  (db) => {
+    const cols = new Set((db.prepare('PRAGMA table_info(loop_runs)').all() as Array<{ name: string }>).map((c) => c.name))
+    if (cols.size === 0) return
+    for (const [name, type] of Object.entries({
+      lineage_id: 'TEXT', attempt_number: 'INTEGER', active_ms: 'INTEGER', active_since_ms: 'INTEGER',
+      end_node_id: 'TEXT', failure_code: 'TEXT', failure_class: 'TEXT', failure_actor: 'TEXT',
+      evidence_flags: "TEXT NOT NULL DEFAULT '[]'",
+    })) if (!cols.has(name)) db.exec(`ALTER TABLE loop_runs ADD COLUMN ${name} ${type}`)
+    db.exec(`
+      WITH RECURSIVE chain(id, root) AS (
+        SELECT id, id FROM loop_runs WHERE fork_of IS NULL OR fork_of NOT IN (SELECT id FROM loop_runs)
+        UNION
+        SELECT child.id, chain.root FROM loop_runs AS child JOIN chain ON child.fork_of = chain.id
+      )
+      UPDATE loop_runs SET lineage_id = (SELECT root FROM chain WHERE chain.id = loop_runs.id) WHERE lineage_id IS NULL;
+      UPDATE loop_runs SET lineage_id = id WHERE lineage_id IS NULL;
+      UPDATE loop_runs SET attempt_number = (
+        SELECT COUNT(*) FROM loop_runs AS other
+         WHERE other.lineage_id = loop_runs.lineage_id
+           AND (other.started_at < loop_runs.started_at OR (other.started_at = loop_runs.started_at AND other.id <= loop_runs.id))
+      ) WHERE attempt_number IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_loop_runs_lineage ON loop_runs(lineage_id, attempt_number);
+      DROP VIEW IF EXISTS loop_run_attempts;
+      CREATE VIEW loop_run_attempts AS
+        SELECT id AS run_id, project_id, loop_id, loop_name, provider, model, reasoning_effort,
+               lineage_id, attempt_number, fork_of, status, final_outcome, started_at, finished_at,
+               COALESCE(held_ms, 0) AS held_ms,
+               COALESCE(active_ms, MAX(0, CAST(ROUND((julianday(COALESCE(finished_at, started_at)) - julianday(started_at)) * 86400000) AS INTEGER) - COALESCE(held_ms, 0))) AS active_ms,
+               active_ms IS NOT NULL AS active_measured,
+               end_node_id, failure_code, failure_class, failure_actor, evidence_flags,
+               total_cost_usd, total_tokens
+          FROM loop_runs;
+    `)
+  },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {

@@ -105,6 +105,22 @@ function inspectFetch(archive: string, fileCount = 1) {
   return () => { global.fetch = original }
 }
 
+describe('RailPrDecisionStrip across a delivery', () => {
+  it.each(['merged', 'discarded', 'completed', 'superseded'] as const)('survives a run finishing on screen, then ending as %s', (end) => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const strip = (decision: RailPrStateSnapshot['decision']) =>
+      <RailPrDecisionStrip decision={snapshot({ decision })} density="normal" act={vi.fn()} />
+    const view = render(strip('building'))
+    expect(view.container).toBeEmptyDOMElement()
+    view.rerender(strip('on_review'))
+    expect(view.container).not.toBeEmptyDOMElement()
+    view.rerender(strip(end))
+    expect(view.container).toBeEmptyDOMElement()
+    expect(errors.mock.calls.map(String).filter((line) => /order of Hooks|hooks than/i.test(line))).toEqual([])
+    errors.mockRestore()
+  })
+})
+
 describe('grouped RailPrDecisionStrip actions', () => {
   const repositories: RepositoryDeliverySnapshot[] = ['web', 'api'].map((repositoryId) => ({
     repositoryId, name: repositoryId, path: `/repos/${repositoryId}`, deliveryId: `child-${repositoryId}`,
@@ -1182,6 +1198,23 @@ describe('merge-local action', () => {
     fireEvent.click(screen.getByTestId('rail-pr-merge-local-confirm-btn'))
     await waitFor(() => expect(mockToast.warning).toHaveBeenCalled())
     expect(mockToast.info).not.toHaveBeenCalled()
+  })
+
+  it('a base that moved since the verification offers to update the delivery or integrate it as it is', async () => {
+    const act = vi.fn().mockResolvedValue({ ok: false, status: 409, error: 'merge_local_blocked', reason: 'base_moved', base: 'main' })
+    render(<RailPrDecisionStrip decision={snapshot({ decision: 'on_review' })} density="normal" act={act} />)
+    fireEvent.click(menuItem('rail-pr-merge-local'))
+    fireEvent.click(screen.getByTestId('rail-pr-merge-local-confirm-btn'))
+    await waitFor(() => expect(mockToast.warning).toHaveBeenCalled())
+    const [title, options] = mockToast.warning.mock.calls.at(-1)!
+    expect(title).toBe('main moved since this change was verified')
+    expect(options).toMatchObject({ description: expect.stringContaining('also changes files of this change'), action: { label: 'Update and verify' }, cancel: { label: 'Integrate anyway' } })
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 202 }))
+    options.action.onClick()
+    await waitFor(() => expect(fetched).toHaveBeenCalledWith(expect.stringMatching(/\/pr-deliveries\/del-1\/refresh-on-base$/), { method: 'POST' }))
+    fetched.mockRestore()
+    options.cancel.onClick()
+    await waitFor(() => expect(act).toHaveBeenLastCalledWith('merge-local', 'on_review', 'del-1', undefined, { mergeUnverified: true }))
   })
 
   it('a merge conflict surfaces the merge_failed detail', async () => {

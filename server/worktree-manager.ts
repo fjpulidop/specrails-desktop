@@ -285,9 +285,11 @@ export const GENERATED_ARTIFACT_EXCLUDES = [
 // and agents). Commits already leave the overlay out; untracked it still showed in `git status`,
 // so agents asked whether it would reach the pull request. Ignored only while untracked: a
 // repository that installed Specrails in-repo and tracks these keeps them.
+// No trailing slash: the overlay mounts these as SYMLINKS, and a `dir/` pattern matches only real
+// directories, so a linked `.claude/skills/sr-implement` stayed visible and `git add -A` staged it.
 export const FRAMEWORK_SURFACE_EXCLUDES = [
-  '/.claude/commands/specrails/', '/.claude/skills/sr-*/', '/.claude/agents/sr-*',
-  '/.codex/skills/sr-*/', '/.agents/skills/sr-*/', '/.gemini/commands/specrails/', '/.kimi-code/skills/sr-*/',
+  '/.claude/commands/specrails', '/.claude/skills/sr-*', '/.claude/agents/sr-*',
+  '/.codex/skills/sr-*', '/.agents/skills/sr-*', '/.gemini/commands/specrails', '/.kimi-code/skills/sr-*',
 ] as const
 const PR_NEVER_STAGE_EXCLUDE_BLOCK = [
   PR_NEVER_STAGE_EXCLUDE_MARKER_BEGIN,

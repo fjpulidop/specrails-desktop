@@ -1,36 +1,34 @@
-# Plugins (Integrations) {#plugins}
+# Add plugins {#plugins}
 
-The **Integrations** section is a per-project marketplace of optional add-ons that extend what the AI can do. Each project decides independently which plugins it wants — installing a plugin in one project never touches another.
+Plugins connect Specrails with other tools. Open **Plugins** in the left sidebar to see the ones you have and the ones you can add. They all come with the app.
 
-Plugins work by quietly registering an **MCP server** (Model Context Protocol) into your project, giving the AI new tools to call during rails and chat. You don't have to understand MCP to use them — install, and they're available the next time a rail runs.
+## The catalog
 
-## What's available today
+| Plugin | Scope | What it does |
+| --- | --- | --- |
+| **Headroom AI** | All of Specrails | Sends Claude and Codex requests through a local proxy that saves tokens |
+| **Tapflow** | All of Specrails | Runs iPhone simulators and Android emulators, so you and the agents can [test mobile apps](7-mobile-app-testing.md) |
+| **Jira** | One project | Keeps a project's specs in sync with a [Jira board](3-jira-integration.md) |
+| **Serena** | One project | Helps the agent find its way in the code by symbols and references, not just by text |
 
-This version ships **bundled-only**: the plugins you can install are the ones built into the app. There's no remote registry, no user-uploaded plugins, and no third-party code loading — so everything in the catalog is vetted and shipped with Specrails.
+A **Global** plugin applies everywhere. A **Project** plugin only affects the projects where you set it up.
 
-The headline plugin is:
+Each card has one button: **Install**, **Manage** once it is there, or **Review** when something needs your attention.
 
-- **Serena** — semantic code navigation. It gives the AI language-server-backed understanding of your codebase (jump-to-definition, find references, symbol-aware search) instead of plain text matching. Great for larger or unfamiliar repos where you want the agent to reason about real symbols.
+## Headroom AI
 
-  Serena requires the `uv` tool on your `PATH` (it runs via `uvx`). The app auto-detects whether `uv` is present and tells you if it's missing.
+Press **Install** on the card. Then open **Manage** and switch it on for Codex, Claude or both; nothing goes through it until you do. The panel shows the tokens saved on input and output. **Disable all routes** switches it off, and **Uninstall Headroom** removes it. If you already had Headroom installed yourself, **Detach Headroom** stops using it and leaves your copy alone.
 
-## Installing a plugin
+## Serena
 
-1. Open **Integrations** from the right sidebar.
-2. Find the plugin in the catalog. Each card shows a status: **Not installed**, **Installed**, **Degraded**, or **Orphan**.
-3. Click into the plugin to **preview the install** — this shows you exactly what files will change before anything happens.
-4. Click **Install**. You'll see live progress as it sets up.
+1. Press **Install** on the card and choose the project. It needs Claude or Codex in that project.
+2. Choose the **AI provider**, then check **Files** (what will change in the project) and **Prerequisites**. Serena needs `uv`.
+3. Press **Install**.
 
-Under the hood the install is *surgical and additive*: it only adds its own entries to the selected provider's native MCP config (and, for some Claude installs, a fragment in the protected `.claude/agents/` namespace). It never rewrites your config wholesale, and adding a second plugin can never disturb the first. If the install can't verify itself as healthy, it rolls back cleanly.
+Agents can use it in the next run or mission turn. If it is installed but not working, a run skips it and continues.
 
-## Managing installed plugins
+The line **Status** says how Serena is in that project: *installed*, *deactivated* (installed, but switched off), *degraded* (installed, but not working), *orphan* (leftovers of an interrupted install) or *not installed*. To switch it off or uninstall it, ask the agent in a mission of that project.
 
-- **Health.** Each plugin has an on-demand health check. A plugin that installs fine but later can't start up is marked **Degraded** — it won't block your rails, you'll just see the badge and a reason.
-- **Uninstall.** Removing a plugin surgically deletes only the entries it owns, leaving the rest of your config untouched.
-- **Orphans.** If a plugin's files are left behind without proper state (for example after an interrupted change), it shows as an **Orphan** and you can clean it up with one click.
+## Jira
 
-## How plugins show up in your work
-
-- **Rails.** Before a rail runs, Specrails checks which plugins are installed and healthy, and makes those tools available to the agent for that job. A degraded plugin is simply skipped for that run — the rail still launches normally. Each job records a snapshot of which plugins were active, which you can see in the job's diagnostic export.
-- **Chat.** Chat automatically picks up your project's MCP config, so installed plugins are available there too.
-- **Setup.** Plugins are ignored while a project is still being set up — they come into play once the project is ready.
+Press **Install** on the card, choose the project and follow the steps. Each project connects to its own board. See [Jira](3-jira-integration.md).

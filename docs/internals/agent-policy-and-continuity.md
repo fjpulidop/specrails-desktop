@@ -11,7 +11,7 @@ provide:
   waits until nothing is running.
 
 User guide: [Agent safety policy](../guide/en/pipeline/6-agent-safety-policy.md),
-[Updates](../guide/en/settings/6-updates.md). Modules:
+[Updates](../guide/en/settings/5-updates.md). Modules:
 [agent-policy](../../server/modules/agent-policy/README.md),
 [continuity](../../server/modules/continuity/README.md),
 [client continuity](../../client/src/features/continuity/README.md).

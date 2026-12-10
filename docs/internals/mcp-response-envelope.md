@@ -20,6 +20,11 @@ fields), [board.ts](../../server/mcp/tools/board.ts),
 summaries), [resources.ts](../../server/mcp/resources.ts) (MCP resources and
 subscriptions), [prompts.ts](../../server/mcp/prompts.ts).
 
+This is the v1 envelope: the catalog external clients get with Settings ▸ MCP ▸
+**Simplified MCP tools** off, and the v1 tools kept as hidden aliases. The v2
+tools, served to external clients by default and to every in-app mission and
+Intent turn, answer with envelope v2 ([MCP v2](mcp-v2.md)).
+
 ## Success
 
 ```ts
@@ -193,7 +198,7 @@ The inbox reuses the desktop read-model (`GET /api/inbox`) and the companion's
 action rules (`companionTargetsFor` in
 [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts)): `answer` (write),
 `resume` and `retry` (AI-spawn) are forwarded to the same desktop routes the
-phone uses. PR decisions, merge and discard stay in the app. `open` reads the
+desktop UI uses. PR decisions, merge and discard stay in the app. `open` reads the
 item's subject (review packet, pending question, loop run or budget).
 
 Missions forward to `/api/agent/…`. `send` posts only `text` and `deliveryMode`

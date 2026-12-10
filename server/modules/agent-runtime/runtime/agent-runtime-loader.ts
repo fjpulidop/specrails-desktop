@@ -304,11 +304,24 @@ export function validateRoleCapabilities(value: unknown, input: unknown) {
   return { type: 'runtime-capabilities', schemaVersion: 1, roles }
 }
 
+/** A role asks for an effort the person chose and the installed provider does not confirm. Thrown before anything of the run is frozen or spawned. */
+export class RoleEffortUnconfirmedError extends Error {
+  constructor(message: string, readonly role: string, readonly effort: string, readonly transport: string) { super(message); this.name = 'RoleEffortUnconfirmedError' }
+}
+
+/**
+ * Launch validation of the efforts a person chose (`required`, the default): refused here, before
+ * anything is frozen or spent. A `preference` (`effortMode`, Core `effortPreference`) is not probed
+ * or judged: Core settles it per role invocation and runs at the provider default when it cannot
+ * confirm it. With only preferences there is nothing to ask and no Core process is spawned.
+ */
 export function validateRequestedRoleEfforts(runtime: CoreAgentRuntimeModule, config: Pick<RuntimeConfig, 'agents' | 'roles'>): void {
-  if (![...Object.values(config.agents), ...Object.values(config.roles ?? {})].some(role => role.effort !== undefined || role.escalation?.effort !== undefined)) return
+  const selections = { ...config.agents, ...(config.roles ?? {}) } as Record<string, { effort?: string; effortMode?: string; escalation?: { effort?: string } }>
+  const required = Object.entries(selections).filter(([, role]) => role.effortMode !== 'preference' && (role.effort !== undefined || role.escalation?.effort !== undefined)).map(([role]) => role)
+  if (!required.length) return
   if (!runtime.capabilities) throw new Error('Installed Core cannot validate requested role effort')
   const result = validateRoleCapabilities(runtime.capabilities(config), config)
-  for (const row of result.roles) if (row.requestedEffort !== null && (row.effortSupport !== 'supported' || !row.supportedEfforts?.includes(String(row.requestedEffort)))) throw new Error(`${row.role} (${row.tier}): effort '${row.requestedEffort}' is not confirmed for ${row.transport}. Select provider default or a supported effort.`)
+  for (const row of result.roles) if (required.includes(row.role) && row.requestedEffort !== null && (row.effortSupport !== 'supported' || !row.supportedEfforts?.includes(String(row.requestedEffort)))) throw new RoleEffortUnconfirmedError(`${row.role} (${row.tier}): effort '${row.requestedEffort}' is not confirmed for ${row.transport}. Select provider default or a supported effort.`, row.role, String(row.requestedEffort), row.transport)
 }
 
 export function findCoreAgentRuntimeCli(): string | null {

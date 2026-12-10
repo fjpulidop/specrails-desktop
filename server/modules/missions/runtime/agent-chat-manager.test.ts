@@ -23,13 +23,15 @@ vi.mock('tree-kill', () => ({ default: vi.fn() }))
 const agentCwdMocks = vi.hoisted(() => ({
   ensureGlobal: vi.fn(() => '/tmp/agent-cwd-test'),
   ensureConversation: vi.fn((conversationId: string) => `/tmp/agent-cwd-test/conversations/${conversationId}`),
+  ensureProject: vi.fn((projectId: string, _prompt?: string) => `/tmp/agent-cwd-test/projects/${projectId}`),
 }))
 vi.mock('./agent-cwd-manager', () => ({
   ensureAgentCwd: agentCwdMocks.ensureGlobal,
   ensureAgentConversationCwd: agentCwdMocks.ensureConversation,
+  ensureAgentProjectCwd: agentCwdMocks.ensureProject,
 }))
 const agentMcpMocks = vi.hoisted(() => ({
-  prepare: vi.fn((_opts: unknown) => ({ extraArgs: [], env: {} })),
+  prepare: vi.fn((_opts: unknown) => ({ extraArgs: [] as string[], env: {} })),
   removeCapabilityFile: vi.fn(),
 }))
 vi.mock('../../../agent-mcp-config', () => ({
@@ -49,7 +51,10 @@ import { MissionCoreSessions } from './mission-core-sessions'
 import { bindQuotaStore } from '../../provider-quota/runtime/quota-reports'
 import { createQuotaStore, realTimers } from '../../provider-quota/runtime/quota-store'
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { initDesktopDb } from '../../../desktop-db'
+import { addProject, initDesktopDb, setMissionAgentInstructions } from '../../../desktop-db'
+import fs from 'node:fs'
+import os from 'node:os'
+import nodePath from 'node:path'
 import { getAdapter } from '../../../providers'
 import {
   archiveAgentConversation,
@@ -63,6 +68,7 @@ import {
   setMissionDefaultTierLevel,
 } from '../../agents/runtime/agent-store'
 import type { DbInstance } from '../../../db'
+import type { WsMessage } from '../../../types'
 import { _resetAgentCapabilitiesForTest, verifyAgentCapability } from '../../../mcp/agent-capability'
 import { getAgentInput } from './agent-input-store'
 import { ensureSessionCursor, getSessionCursor, setResidentState } from './agent-session-store'
@@ -108,15 +114,15 @@ function resultLine(fields: Record<string, unknown>): string {
   return JSON.stringify({ type: 'result', ...fields })
 }
 
-function broadcastsOfType(broadcast: ReturnType<typeof vi.fn>, type: string) {
+function broadcastsOfType(broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>, type: string) {
   return broadcast.mock.calls
-    .map((args) => args[0] as Record<string, unknown>)
+    .map((args) => args[0] as unknown as Record<string, unknown>)
     .filter((m) => m.type === type)
 }
 
 describe('AgentChatManager cost accounting (HIGH-3)', () => {
   let db: DbInstance
-  let broadcast: ReturnType<typeof vi.fn>
+  let broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>
   let mgr: AgentChatManager
 
   beforeEach(() => {
@@ -349,7 +355,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
         projectId: 'proj-cap',
         tierLevel: 0,
       })
-      return { extraArgs: [], env: {} }
+      return { extraArgs: [] as string[], env: {} }
     })
     primeTurn([assistantLine('done')])
 
@@ -595,6 +601,78 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
     }
   })
 
+  describe('per-project agent instructions', () => {
+    let home: string
+    const previousHome = process.env.SPECRAILS_REGISTRY_HOME
+    beforeEach(() => {
+      home = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'agent-instr-chat-'))
+      process.env.SPECRAILS_REGISTRY_HOME = home
+      addProject(db, { id: 'p-instr', slug: 'instr', name: 'Instr', path: home })
+      setMissionAgentInstructions(db, 'GLOBAL-RULE')
+    })
+    afterEach(() => {
+      if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+      else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+      fs.rmSync(home, { recursive: true, force: true })
+    })
+    const writeProjectFile = (text: string) => {
+      const dir = nodePath.join(home, '.specrails', 'projects', 'instr')
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(nodePath.join(dir, 'agent-instructions.md'), text)
+    }
+    async function pinnedArgs(provider: string, lines: string[]): Promise<string[]> {
+      const conv = createAgentConversation(db, { provider, pinnedProjectId: 'p-instr' })
+      updateAgentConversation(db, conv.id, { title: 'Existing title' })
+      primeTurn(lines)
+      await mgr.sendMessage(conv.id, 'inspect the project')
+      return vi.mocked(mockSpawn).mock.calls[0][1] as string[]
+    }
+
+    it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] inherits the app-wide instructions when the project has none', async () => {
+      const prompt = flagValue(await pinnedArgs('claude', [assistantLine('ok'), resultLine({ session_id: 's' })]), '--system-prompt')
+      expect(prompt).toBe(buildOperatorSystemPrompt('GLOBAL-RULE'))
+    })
+
+    it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] replaces the app-wide instructions with the project\'s own', async () => {
+      writeProjectFile('PROJECT-RULE\n')
+      const prompt = flagValue(await pinnedArgs('claude', [assistantLine('ok'), resultLine({ session_id: 's' })]), '--system-prompt')
+      expect(prompt).toBe(buildOperatorSystemPrompt('PROJECT-RULE', 'project'))
+      expect(prompt).not.toContain('GLOBAL-RULE')
+      expect(agentCwdMocks.ensureProject).not.toHaveBeenCalled()
+    })
+
+    it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] reads an edited file on the next turn of the same mission', async () => {
+      const conv = createAgentConversation(db, { provider: 'claude', pinnedProjectId: 'p-instr' })
+      updateAgentConversation(db, conv.id, { title: 'Existing title' })
+      const reply = [assistantLine('ok'), resultLine({ session_id: 'same-mission' })]
+      writeProjectFile('FIRST-RULE')
+      primeTurn(reply)
+      await mgr.sendMessage(conv.id, 'first question')
+      expect(flagValue(vi.mocked(mockSpawn).mock.calls[0][1] as string[], '--system-prompt'))
+        .toBe(buildOperatorSystemPrompt('FIRST-RULE', 'project'))
+
+      writeProjectFile('EDITED-RULE')
+      primeTurn(reply)
+      await mgr.sendMessage(conv.id, 'follow-up question')
+      const resumedArgs = vi.mocked(mockSpawn).mock.calls[1][1] as string[]
+      expect(flagValue(resumedArgs, '--resume')).toBe('same-mission')
+      expect(flagValue(resumedArgs, '--system-prompt')).toBe(buildOperatorSystemPrompt('EDITED-RULE', 'project'))
+    })
+
+    it('[spec:project-agent-instructions/codex-isolation-per-project] gives Codex the project\'s own cwd so projects never share its AGENTS.md', async () => {
+      writeProjectFile('PROJECT-RULE')
+      await pinnedArgs('codex', [JSON.stringify({ type: 'thread.started', thread_id: 't' })])
+      expect(agentCwdMocks.ensureProject).toHaveBeenCalledWith('p-instr', buildOperatorSystemPrompt('PROJECT-RULE', 'project'))
+      expect(agentCwdMocks.ensureGlobal).not.toHaveBeenCalled()
+    })
+
+    it('[spec:project-agent-instructions/codex-isolation-per-project] keeps Codex in the shared cwd when the project inherits', async () => {
+      await pinnedArgs('codex', [JSON.stringify({ type: 'thread.started', thread_id: 't' })])
+      expect(agentCwdMocks.ensureGlobal).toHaveBeenCalledWith(buildOperatorSystemPrompt('GLOBAL-RULE'))
+      expect(agentCwdMocks.ensureProject).not.toHaveBeenCalled()
+    })
+  })
+
   it('keeps Kimi on its default tools because prompt mode has no native read-only boundary', async () => {
     const { args, prepared } = await turnArgs('kimi', [JSON.stringify({ role: 'assistant', content: 'ok' })])
     expect(args).toContain('-p')
@@ -612,7 +690,7 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
 
 describe('AgentChatManager AI title', () => {
   let db: DbInstance
-  let broadcast: ReturnType<typeof vi.fn>
+  let broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>
   let mgr: AgentChatManager
 
   beforeEach(() => {
@@ -757,7 +835,7 @@ describe('AgentChatManager AI title', () => {
 
 describe('AgentChatManager lifecycle shutdown', () => {
   let db: DbInstance
-  let broadcast: ReturnType<typeof vi.fn>
+  let broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>
   let mgr: AgentChatManager
 
   beforeEach(() => {

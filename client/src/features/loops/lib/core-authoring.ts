@@ -100,7 +100,7 @@ export function effectiveOutcomes(
 export const pieceGroup = (kind: CoreNodeKind): 'ai' | 'verification' | 'openspec' | 'control' =>
   ['prompt', 'role-turn', 'decider', 'implementation', 'implementation-step'].includes(kind)
     ? 'ai'
-    : ['verify', 'shell'].includes(kind)
+    : ['verify', 'shell', 'requirement-trace'].includes(kind)
       ? 'verification'
       : kind === 'artifact-contract' || kind.startsWith('openspec-')
         ? 'openspec'

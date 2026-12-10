@@ -11,21 +11,24 @@ import { cn } from '../../../lib/utils'
 import { keyboardLabel } from '../../../lib/keyboard-label'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
 import { MediaLightbox } from '../../chat/components/AttachmentPreviewLightbox'
+import { formatBytes, isImageAttachment } from '../lib/attachment-display'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
 import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { extractAgentSpecDraft } from './agent-spec-draft'
-import { AgentSpecDraftCard, AgentSpecDraftPending } from './AgentSpecDraftCard'
-import { extractRailLaunchProposals } from '../../rails/lib/rail-launch-draft'
+import { AgentSpecDraftCard, AgentSpecDraftPending, type SpecDraftCreateStatus } from './AgentSpecDraftCard'
+import { AgentSpecCreatedCard, type SpecFollowupDecision } from './AgentSpecCreatedCard'
+import type { SpecDraft } from '../../specs/lib/spec-draft'
+import { buildRailLaunchProposalForTicket, extractRailLaunchProposals } from '../../rails/lib/rail-launch-draft'
 import { AgentRailLaunchCard, AgentRailLaunchPending, AgentRailLaunchUnreadable } from './AgentRailLaunchCard'
 import { FEATURE_MISSION_RAIL_CARDS, FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useMissionCommandTarget } from '../context/MissionCommandContext'
 import { commandTerminalName, runnableCommand } from '../lib/run-command'
-import { intentFor, useLocalIntents } from '../../rails/lib/rail-launch-intents'
-import type { AgentMessageIntent } from '../lib/agent-api'
+import { intentFor, recordLocalIntent, useLocalIntents } from '../../rails/lib/rail-launch-intents'
+import { createTicketFromAgentDraft, patchAgentMessageIntent, type AgentMessageIntent } from '../lib/agent-api'
 import { extractAgentProblemFrame } from './agent-problem-frame'
 import { extractAgentIntentDraft } from './agent-intent-draft'
 import { AgentIntentDraftCard, AgentIntentDraftPending } from './AgentIntentDraftCard'
@@ -221,16 +224,6 @@ function MessageTime({ iso }: { iso?: string }) {
   )
 }
 
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function isImageAttachment(attachment: AgentAttachment): boolean {
-  return attachment.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(attachment.filename)
-}
 
 function AgentAttachmentDialog({
   conversationId,
@@ -548,6 +541,7 @@ interface Props {
   /** True for the newest agreed intent card with no agent reply after it:
    *  its Explore/Delegate paths survive the user's own follow-up messages. */
   isLatestSettledIntent?: boolean
+  isLatestSpecDraft?: boolean
   /** A turn is in flight anywhere in the conversation — disables the frame
    *  card's readings so a click can't queue a duplicate concurrent reply. */
   isStreaming?: boolean
@@ -576,6 +570,7 @@ interface Props {
   /** True when this message's undecided rail-launch proposals are rendered in
    *  the pinned dock instead — the history slot shows a slim marker. */
   railProposalsPinned?: boolean
+  missionRailCardsEnabled?: boolean
 }
 
 type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
@@ -631,7 +626,97 @@ function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenc
   return <Card {...props} isStreaming={busy} />
 }
 
-export function AgentMessage({ role, content, createdAt, modeMark = null, streaming, isLast, isLatest, isLatestSettledIntent, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, railProposalsPinned = false, viaMcp = false }: Props) {
+interface MissionSpecDraftProps {
+  draft: SpecDraft
+  superseded: boolean
+  canCreate: boolean
+  conversationId: string
+  messageId: string
+  projectId: string
+  railProposalIndex: number
+  createdTicketId: number | null
+  createdProjectId: string | undefined
+  followup: SpecFollowupDecision | undefined
+  railIntent: AgentMessageIntent | null
+  missionRailCardsEnabled: boolean
+}
+
+function MissionSpecDraft({
+  draft, superseded, canCreate, conversationId, messageId, projectId,
+  railProposalIndex, createdTicketId, createdProjectId, followup, railIntent, missionRailCardsEnabled,
+}: MissionSpecDraftProps) {
+  const [createState, setCreateState] = useState<SpecDraftCreateStatus>('idle')
+  const [followupState, setFollowupState] = useState<'idle' | 'saving' | 'error'>('idle')
+  const creating = useRef(false)
+  const deciding = useRef(false)
+  const canFollowUp = missionRailCardsEnabled && (!createdProjectId || createdProjectId === projectId)
+
+  async function create() {
+    if (!canCreate || creating.current || createdTicketId != null) return
+    creating.current = true
+    setCreateState('creating')
+    try {
+      const result = await createTicketFromAgentDraft(projectId, { ...draft, missionId: conversationId, messageId })
+      if (result.ok) {
+        recordLocalIntent(messageId, {
+          kind: 'spec-draft-created', proposalIndex: 0, status: 'created',
+          ticketId: result.ticketId, projectId, at: new Date().toISOString(),
+        })
+        setCreateState('created')
+      } else {
+        setCreateState(result.code === 'intent_incomplete' ? 'intent-incomplete' : 'error')
+      }
+    } finally {
+      creating.current = false
+    }
+  }
+
+  async function decide(decision: SpecFollowupDecision) {
+    if (!canFollowUp || deciding.current || followup) return
+    deciding.current = true
+    setFollowupState('saving')
+    try {
+      const result = await patchAgentMessageIntent(conversationId, messageId, {
+        kind: 'spec-created-followup', proposalIndex: 0, status: decision, decision,
+      })
+      // A retry or another window may already have decided this card.
+      if (result.intent) recordLocalIntent(messageId, result.intent)
+      setFollowupState(result.intent ? 'idle' : 'error')
+    } catch {
+      setFollowupState('error')
+    } finally {
+      deciding.current = false
+    }
+  }
+
+  return (
+    <>
+      <AgentSpecDraftCard
+        draft={draft}
+        superseded={superseded && createdTicketId == null}
+        onCreate={canCreate ? create : undefined}
+        createdTicketId={createdTicketId}
+        createState={createdTicketId != null ? 'created' : createState}
+      />
+      {createdTicketId != null && canFollowUp && !followup && (
+        <AgentSpecCreatedCard ticketId={createdTicketId} busy={followupState === 'saving'} error={followupState === 'error'}
+          onAssign={() => void decide('assigned')} onDiscard={() => void decide('dismissed')} />
+      )}
+      {createdTicketId != null && canFollowUp && followup === 'assigned' && (
+        <AgentRailLaunchCard
+          proposal={buildRailLaunchProposalForTicket(createdTicketId, draft.repositoryIds ?? [])}
+          proposalIndex={railProposalIndex}
+          messageId={messageId}
+          conversationId={conversationId}
+          projectId={projectId}
+          intent={railIntent}
+        />
+      )}
+    </>
+  )
+}
+
+export function AgentMessage({ role, content, createdAt, modeMark = null, streaming, isLast, isLatest, isLatestSettledIntent, isLatestSpecDraft = isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, railProposalsPinned = false, missionRailCardsEnabled = true, viaMcp = false }: Props) {
   const { t } = useTranslation('agent')
   const localIntents = useLocalIntents()
   const extensions = useMissionExtensions()
@@ -763,6 +848,8 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
     }
   }, [content, streaming, tolerantFences, extensionTags])
   const railUnreadable = !streaming && rail.rejected.length > 0 ? rail.rejected.map((r) => r.excerpt) : []
+  const createdSpec = messageId ? intentFor(localIntents, messageId, intents, 0, 'spec-draft-created') : null
+  const specFollowup = messageId ? intentFor(localIntents, messageId, intents, 0, 'spec-created-followup') : null
   const showChips = !!options && !!isLast && !streaming && !!onPickOption
   return (
     <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group flex flex-col gap-1">
@@ -798,7 +885,16 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
         />
       )}
       {framePending && <AgentProblemFramePending />}
-      {draft && <AgentSpecDraftCard draft={draft} />}
+      {draft && (messageId && conversationId && refsProjectId ? (
+        <MissionSpecDraft key={messageId} draft={draft} superseded={!isLatestSpecDraft}
+          canCreate={!!isLatestSpecDraft && !streaming && !isStreaming && !pending && !!draft.title.trim()}
+          conversationId={conversationId} messageId={messageId} projectId={refsProjectId}
+          createdTicketId={createdSpec?.ticketId ?? null} createdProjectId={createdSpec?.projectId} followup={specFollowup?.decision}
+          missionRailCardsEnabled={FEATURE_MISSION_RAIL_CARDS && missionRailCardsEnabled}
+          railProposalIndex={rail.proposals.length}
+          railIntent={intentFor(localIntents, messageId, intents, rail.proposals.length)}
+        />
+      ) : <AgentSpecDraftCard draft={draft} createdTicketId={createdSpec?.ticketId ?? null} />)}
       {pending && <AgentSpecDraftPending />}
       {!streaming && messageId && conversationId && rail.proposals.map((proposal, index) => {
         const decided = intentFor(localIntents, messageId, intents, index)

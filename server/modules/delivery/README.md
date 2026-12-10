@@ -58,6 +58,34 @@ and startup recovery:
 Real-Git tests: [`runtime/local-stash.test.ts`](runtime/local-stash.test.ts). See the
 [safe PR guide](../../../docs/internals/safe-pr-review-flow.md).
 
+### Pushing the integration branch after `merge-local`
+
+A repository with `pushAfterLocalMerge` (`project_repositories.push_after_local_merge`,
+desktop migration 44; settings UI and MCP `specrails_projects repository_update`)
+pushes its integration branch after a successful `merge-local`:
+`git push --porcelain origin refs/heads/<b>:refs/heads/<b>` with
+`credential.interactive=never`, never forced. The local merge stands either way.
+A rejected push adds a cleanup warning naming the reason and
+`git push origin <b>`. It keeps status `merged`, because the delivery landed.
+The response carries `pushed` / `pushError`, and the card titles those warnings
+as notices, not as incomplete cleanup.
+`pushIntegrationBranch` lives in
+[`adapters/decisions/merge-local.ts`](adapters/decisions/merge-local.ts). The
+resolver is wired in [`runtime/rails-review-http.ts`](runtime/rails-review-http.ts).
+
+Before integrating, the same repositories catch the local `<b>` up with origin
+(`catchUpIntegrationBranch`): fetch, then fast-forward only when the local
+branch lags behind (after a release brought `main` back into it): `merge
+--ff-only` in the project checkout, `update-ref` with the old value when the
+branch is not checked out. A branch with its own commits, one open in another
+worktree, or uncommitted work the fast-forward would overwrite is left alone;
+the push then reports it.
+
+New worktrees start from `origin/<b>` unless the local `<b>` has commits origin
+lacks (integrated, not pushed): then from the local branch, with a notice, or a
+warning when it also lacks origin commits (`resolveWorktreeBaseRef`,
+[`server/integration-branch.ts`](../../integration-branch.ts)).
+
 ## Review WIP limit
 
 [`domain/review-wip.ts`](domain/review-wip.ts) is the pure rule. `countPendingReview` counts
@@ -563,3 +591,18 @@ OpenSpec artifacts never count. The launch still starts; each run logs one
 `GET /rails/:railIndex/launch-overlaps` answers before a launch. Merge such
 deliveries one after the other; the merge preview shows the sibling collision.
 
+
+## Local delivery conflict recovery
+
+A failed isolated local merge records `local_integration_failed`. The same
+delivery can retry `merge-local` through the usual confirmation. If the
+verified commit is already on the integration branch, the usual decision path
+settles the delivery and applies the repository's push setting.
+
+In review, a delivery for one repository with a confirmed conflict can run
+**Resolve and verify**. Recovery claims the delivery, compares the exact
+delivery and integration commits, and resolves in its retained isolated
+worktree. It repeats the frozen workflow's final verification on the resolved
+commit. The review only uses the new commit after verification passes and the
+delivery and integration base still match. The attempt records progress,
+unresolved paths, and its verification log. Integration is a separate decision.

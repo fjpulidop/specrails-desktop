@@ -1,31 +1,25 @@
-# Agenti custom e il catalogo
+# Aggiungere agenti personalizzati
 
-I profili decidono *quali agenti girano e con quali modelli*. Ma da dove arrivano gli agenti stessi? Dal **catalogo degli agenti**.
+Un agente personalizzato è un ruolo che scrivi tu, per esempio uno che controlla la sicurezza o le modifiche al database. Aggiungilo quando ti ritrovi a chiedere sempre lo stesso lavoro specializzato.
 
-Apri **Agenti → Catalogo** in qualsiasi progetto. È un visualizzatore in sola lettura di ogni agente disponibile per quel progetto, suddiviso in due gruppi:
+## Crearne uno
 
-- **Agenti upstream** — i ruoli che l'engine Core definisce a runtime: il trio di base (`sr-architect`, `sr-developer`, `sr-reviewer`). Non sono file nel tuo repo; il catalogo mostra in sola lettura la definizione attiva di ogni ruolo, e la modifichi in **Impostazioni → Motore degli agenti**.
-- **Agenti custom** — gli agenti che hai aggiunto tu, con nome `custom-*`.
+Apri la [pagina Agenti](1-meet-the-agents.md), poi **Catalogo**. Scegli come iniziare:
 
-Ogni voce del catalogo mostra a cosa serve l'agente; gli agenti personalizzati mostrano anche il loro modello predefinito, mentre i ruoli di base girano con il provider e il modello impostati in **Impostazioni → Motore degli agenti**. In ogni caso puoi vedere la rosa completa prima di collegare gli agenti a una catena di profilo.
+- **Modello**: una libreria di agenti già pronti per sviluppo, test, sicurezza, prodotto e altro. Scegli **Apri nello Studio →** per adattarne uno.
+- **Genera**: descrivi l’agente e Claude ne prepara una bozza.
+- **Vuoto**: scrivilo da zero.
 
-## Aggiungere un agente custom
+Il nome deve iniziare con `custom-`. Controlla il testo e salvalo. Più avanti, **Modifica AI** ti aiuta a migliorarlo.
 
-Poiché vivono nel tuo repo, gli agenti custom sono **asset di squadra committabili**: committi il file e tutta la tua squadra ottiene l'agente. Questo riflette l'idea centrale che attraversa l'intera sezione Agenti —
+Anche i tre ruoli integrati sono nel catalogo, in sola lettura. Usa **Duplica** su uno di essi per partire da lì.
 
-> **Le definizioni degli agenti personalizzati sono condivise (vivono nel repo e viaggiano con `git`); i ruoli di base li definisce il runtime di Core. La configurazione dei modelli è per progetto (vive nei profili).**
+## Scriverne uno buono
 
-## Mettere al lavoro un agente custom
+Dagli un compito preciso. Di’ cosa deve guardare, cosa deve fare e a cosa deve rispondere. Per esempio: “Confronta una modifica dell’API con il codice che la chiama ed elenca ogni incompatibilità.”
 
-Il flusso tipico:
+## Usarlo
 
-## Tenere d'occhio le prestazioni dei profili
+Aggiungi l’agente a un [profilo](2-profiles-and-the-balanced-default.md) e una regola di instradamento che dica quali attività gli spettano. Il lavoro senza una regola corrispondente va allo sviluppatore. Se nessuna regola punta al tuo agente, Specrails ti avvisa quando salvi.
 
-La sezione Agenti ha anche una scheda **Utilizzo** — una ripartizione per profilo di quanti job sono stati eseguiti con ciascun profilo in una finestra temporale selezionata. È un modo rapido per confermare che la tua suddivisione `fast`/`max` venga davvero usata come intendevi, e per individuare verso quale profilo gravita la tua squadra.
-
-## Riepilogo dell'intera sezione
-
-- Gli **agenti** sono i membri specializzati della squadra — il trio condiviso più gli specialisti e i tuoi agenti custom. ([Conosci gli agenti](meet-the-agents))
-- I **profili** impacchettano quali agenti girano, con quali modelli e come vengono instradati i task — selezionati per ogni rail all'avvio. Il profilo default è la scelta bilanciata di tutti i giorni. ([Profili e il default bilanciato](profiles-and-the-balanced-default))
-- I **modelli** vengono regolati per agente, per progetto, all'interno dei profili — costruisci `fast` e `max` per adattarti al lavoro. ([Personalizzare i modelli per agente](customizing-models-per-agent))
-- **Il catalogo** mostra ogni agente, e il namespace `custom-*` ti permette di far crescere la squadra — definizioni condivise, configurazione per progetto.
+Gli agenti personalizzati appartengono al progetto e sono conservati con i dati di Specrails, non nel tuo repository. Includili nel tuo [backup](../settings/4-where-your-data-lives.md).

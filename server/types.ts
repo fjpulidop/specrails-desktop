@@ -1424,6 +1424,8 @@ export interface BackgroundProcessUpdatedMessage {
 
 export type WsMessage =
   | { type: 'runtime.continuation'; projectId: string; jobId: string; railIndex: number | null; active: boolean }
+  /** Per-project agent instructions changed (settings screen or MCP); open screens re-read them. */
+  | { type: 'project.agent_instructions_changed'; projectId: string; timestamp: string }
   | LogMessage | PhaseMessage | InitMessage | QueueMessage | EventMessage
   | ChatStreamMessage | ChatDoneMessage | ChatErrorMessage
   | ChatCommandProposalMessage | ChatTitleUpdateMessage
@@ -1460,11 +1462,11 @@ export type WsMessage =
   | FileSummaryUpdatedMessage | FileSummaryFailedMessage | FileSummarySkippedMessage
   | FileStoryUpdatedMessage
   | MobilePairRequestedMessage | MobileDevicePairedMessage
-  | MobileDeviceRevokedMessage | MobileGatewayStateMessage
+  | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
-  | AgentTitleMessage | AgentContextUsageMessage | AgentLimitContinueMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentContextUsageMessage | AgentLimitContinueMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1631,6 +1633,14 @@ export interface AgentTitleMessage {
   type: 'agent_title'
   conversationId: string
   title: string
+  timestamp: string
+}
+
+/** A mission joined or left the Favorite missions (any window, the companion or the MCP). */
+export interface AgentFavoriteMessage {
+  type: 'agent_favorite'
+  conversationId: string
+  favorite: boolean
   timestamp: string
 }
 
@@ -2168,6 +2178,13 @@ export interface MobileDevicePairedMessage {
 
 export interface MobileDeviceRevokedMessage {
   type: 'mobile.device_revoked'
+  deviceId: string
+  timestamp: string
+}
+
+/** A paired device's project grant changed (Settings ▸ Mobile or the MCP). */
+export interface MobileDeviceUpdatedMessage {
+  type: 'mobile.device_updated'
   deviceId: string
   timestamp: string
 }

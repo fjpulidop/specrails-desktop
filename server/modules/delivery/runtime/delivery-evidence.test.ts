@@ -842,3 +842,24 @@ describe('groupSettleEvidence', () => {
   })
 })
 
+
+describe('the verification excerpt of a run without a verify step', () => {
+  let seq = 0
+  const event = (event_type: string, payload: unknown) => ({ id: ++seq, job_id: 'r', seq, event_type, source: 'stdout', payload: JSON.stringify(payload), timestamp: '' }) as unknown as EventRow
+  const step = (index: number, nodeId: string, ...lines: string[]) => [event('loop_step', { index, nodeId }), ...lines.map((line) => event('log', { line })), event('loop_step_end', { index, status: 'ok' })]
+
+  it('is the check before the archive when Intent → Spec archived on a carried receipt, never an agent\'s own words', () => {
+    const events = [...step(1, 'check', 'suite output'), ...step(2, 'review', 'VERIFICATION: PASS says the agent'), ...step(3, 'archive'), ...step(4, 'archive-carried'), ...step(5, 'done')]
+    expect(extractVerifyStepText(events)).toMatchObject({ text: 'suite output', scoped: true, status: 'ok' })
+    const [unit] = harvestDeliveryEvidence({ readEvents: () => events }, [{ ticketId: 1, runId: 'r', worktreePath: null }]).units
+    expect(unit).toMatchObject({ sentinel: 'absent', verifyTail: 'suite output' })
+  })
+
+  it('is the verification after the archive in a run forked there by a base refresh', () => {
+    expect(extractVerifyStepText([...step(1, 'archive-carried'), ...step(2, 'verify-archive', 'fresh suite'), ...step(3, 'done', 'later')])).toMatchObject({ text: 'fresh suite', scoped: true })
+  })
+
+  it('stays the verify step whenever there is one', () => {
+    expect(extractVerifyStepText([...step(1, 'verify', 'before'), ...step(2, 'archive-carried'), ...step(3, 'verify-archive', 'after')]).text).toBe('before')
+  })
+})

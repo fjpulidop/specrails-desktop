@@ -45,6 +45,11 @@
   "summary.decision_times_empty": "{{period}}{{where}}还没有交付有已测量的决定时间；{{pending}} 个等待决定。",
   "summary.loop_economics": "{{period}}在 {{loops}} 个循环中完成 {{delivered}} 个交付；每个交付平均 {{avg}}，各 {{rounds}} 轮审阅。",
   "summary.loop_economics_empty": "{{period}}{{where}}还没有交付。",
+  "summary.scorecard": "{{period}}{{where}}共 {{attempts}} 次循环尝试：{{success}} 成功，{{first}} 的工作首次尝试即成功。活跃时间 {{active}}；其中 {{tax}} 花在未成功的尝试上。检查占步骤时间的 {{verify}}（{{repeat}} 用于在未变更的候选上重复运行套件）。",
+  "summary.scorecard_empty": "{{period}}{{where}}还没有循环尝试。",
+  "summary.scorecard_run_success": "第 {{attempt}} 次尝试在 {{active}} 的活跃时间后成功；之前的尝试耗费 {{tax}}。",
+  "summary.scorecard_run_other": "第 {{attempt}} 次尝试未成功：活跃时间 {{active}}，结束于 {{end}}。",
+  "summary.scorecard_run_progress": "第 {{attempt}} 次尝试进行中：目前活跃时间 {{active}}。",
   "summary.profiles": "{{count}} 个代理配置在 {{days}} 天内运行了 {{jobs}} 个任务；最常用：{{top}}（成功率 {{rate}}）。",
   "summary.profiles_empty": "过去 {{days}} 天内没有代理配置运行过。",
   "summary.export": "{{period}}{{where}}的导出（{{mode}}，{{format}}）已内联返回。",
@@ -126,5 +131,15 @@
   "error.spec": "ticket_summary 需要 options.spec：规格 ref 或编号。",
   "error.scenario": "options.scenario 为 {from, to, days?}，使用 provider:model 引用（claude:opus），或 \"list\"。",
   "error.mission_project": "此任务未固定到项目；请传入 project。",
-  "choice.raise_cap": "修改支出限额，由你决定。"
+  "choice.raise_cap": "修改支出限额，由你决定。",
+  "summary.scorecard_evidence": "{{delivered}} 次交付中有 {{clean}} 次是干净的；其余依赖某项放宽（{{flags}}）。",
+  "summary.receipt_carry_off": "{{where}} 中的回执沿用已关闭：每次归档后都会重新运行测试套件，不做任何度量。",
+  "summary.receipt_carry_trusted": "{{where}} 中的回执沿用已受信任：当只有 OpenSpec 产物变化时，{{trusted}} 个 loop 会跳过第二次套件运行，并且每 {{sample}} 次交付重新比对一次。",
+  "summary.receipt_carry_compare": "{{where}} 中的回执沿用处于比对模式：每次归档后仍会运行测试套件，沿用决定只做核对。",
+  "summary.receipt_carry_auto": "连续 {{after}} 次交付结果一致后，该 loop 即受信任。",
+  "summary.receipt_carry_manual": "升级需手动进行。",
+  "summary.receipt_carry_progress": "{{loop}}：目前 {{after}} 次中已有 {{agreed}} 次。",
+  "summary.receipt_carry_audit": "需要进行一次审计：受信任 loop 的下一次运行会重新比对。",
+  "summary.receipt_carry_saved": "已保存。",
+  "preview.receipt_carry_set": "{{where}} 中的回执沿用将改为 {{changes}}（当前：mode {{mode}}，promoteAfter {{after}}，sampleEvery {{sample}}）。受信任的 loop 在归档后不会再次运行测试套件。"
 }

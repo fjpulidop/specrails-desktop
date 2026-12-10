@@ -7,6 +7,7 @@ import {
   onDemand,
   onFailure,
   onFatal,
+  onProbe,
   onReady,
   onRestartDue,
   onRetry,
@@ -35,10 +36,23 @@ interface ScopeEntry {
   degradedReason: string | null
   /** Why the scope degraded when the cause is known (`journal_locked`, `protocol_mismatch`, …). */
   degradedCode: string | null
+  /** When a caller last re-probed this degraded scope (epoch ms). */
+  lastProbeAt: number | null
 }
 
 /** Failures a restart cannot fix: the scope degrades at once instead of looping. */
 const FATAL_CODES: ReadonlySet<string> = new Set(['journal_locked', 'protocol_mismatch', 'driver_unavailable'])
+
+/**
+ * Degraded causes that can go away without a Desktop or Core change: the other
+ * host that owned the journal exited, or the failures were transient (a long
+ * sleep). A caller that needs the scope re-probes them, at most once per
+ * cooldown. `protocol_mismatch` and `driver_unavailable` need a Core update.
+ */
+const PROBE_CODES: ReadonlySet<string | null> = new Set([null, 'journal_locked'])
+
+/** Least time between two on-demand probes of a degraded scope. */
+export const DEFAULT_RECOVERY_PROBE_MS = 15_000
 
 export interface HostStatusView {
   scope: string
@@ -51,6 +65,8 @@ export interface SessionHostRegistryOptions {
   launcher: HostProcessLauncher
   clock: Clock
   policy?: HostSupervisionPolicy
+  /** Least time between two on-demand probes of a degraded scope (default 15 s). */
+  recoveryProbeMs?: number
   /** Observability hook (logs, UI notices). */
   onStatus?: (scope: string, status: HostStatus, detail?: string, code?: string) => void
   /** The provider account's usage-limit state reported by a tracked session (machine-wide quota). */
@@ -86,6 +102,30 @@ export class SessionHostRegistry {
   /** Whether new turns in this scope should use Core sessions now. */
   available(scope: string): boolean {
     return !this.stopped && acceptsSessions(this.scopes.get(scope)?.state ?? INITIAL_HOST_STATE)
+  }
+
+  /**
+   * `available`, but a degraded scope whose cause may be gone (see PROBE_CODES)
+   * is probed first by starting a host: it recovers when no other live host
+   * owns the journal, and stays degraded with the same code when one does.
+   */
+  async ensureAvailable(scope: string): Promise<boolean> {
+    if (this.available(scope)) return true
+    const entry = this.scopes.get(scope)
+    if (!this.canProbe(entry)) return false
+    // Recent failures stay counted: a probe that fails again degrades at once instead of looping.
+    entry.lastProbeAt = this.options.clock.now()
+    entry.state = onProbe(entry.state).state
+    entry.degradedReason = null
+    entry.degradedCode = null
+    try { await this.start(scope, entry) } catch { /* the scope reports why */ }
+    return this.available(scope)
+  }
+
+  /** Whether a degraded scope's host can be probed again now. */
+  private canProbe(entry: ScopeEntry | undefined): entry is ScopeEntry {
+    if (this.stopped || !entry || entry.state.status !== 'degraded' || !PROBE_CODES.has(entry.degradedCode)) return false
+    return entry.lastProbeAt === null || this.options.clock.now() - entry.lastProbeAt >= (this.options.recoveryProbeMs ?? DEFAULT_RECOVERY_PROBE_MS)
   }
 
   /** A ready client for the scope, starting the host when needed. */
@@ -186,7 +226,7 @@ export class SessionHostRegistry {
   private entry(scope: string): ScopeEntry {
     let entry = this.scopes.get(scope)
     if (!entry) {
-      entry = { state: INITIAL_HOST_STATE, client: null, starting: null, restartTimer: null, tracked: new Map(), unsubscribe: [], degradedReason: null, degradedCode: null }
+      entry = { state: INITIAL_HOST_STATE, client: null, starting: null, restartTimer: null, tracked: new Map(), unsubscribe: [], degradedReason: null, degradedCode: null, lastProbeAt: null }
       this.scopes.set(scope, entry)
     }
     return entry

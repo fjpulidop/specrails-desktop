@@ -179,6 +179,17 @@ describe('LoopRunManager fail-fast (provider down / out of quota)', () => {
     expect(ex.runAiStep).toHaveBeenCalledWith(expect.objectContaining({ provider: baseReq().provider, model: baseReq().model }))
   })
 
+  it('runs a fallback decider engine at the launch effort, and a stored one at its own', async () => {
+    // The project stores no Decider engine: the fallback is the launch engine and runs at the launch's effort.
+    const ex = makeExecutors()
+    await manager(ex).run({ ...baseReq(), effort: 'high', deciderEngine: { provider: 'claude', model: 'sonnet', takesLaunchEffort: true } })
+    expect(ex.runDecider).toHaveBeenCalledWith(expect.objectContaining({ provider: 'claude', model: 'sonnet', effort: 'high' }))
+    // A stored engine without an effort keeps none.
+    const stored = makeExecutors()
+    await manager(stored).run({ ...baseReq(), effort: 'high', deciderEngine: { provider: 'codex', model: 'gpt-5.4-mini' } })
+    expect(stored.runDecider).toHaveBeenCalledWith(expect.objectContaining({ provider: 'codex', model: 'gpt-5.4-mini', effort: undefined }))
+  })
+
   it('never starts an extra implementation after consuming maxIterations', async () => {
     const ex = makeExecutors({ runDecider: vi.fn(async () => ({ continue: true, blocked: false, parsed: true, reasoning: 'more work' })) })
     const result = await manager(ex).run({ ...baseReq(), graph: loopGraph(2) })

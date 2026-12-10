@@ -177,6 +177,7 @@ async function resolveLaunchBase(stage: AllocationStageInput): Promise<{
   })
   // Unborn HEAD: refuse before the decision row, branches or worktrees exist.
   await assertRepositoryHasCommits(git, baseRepo, worktreeBaseRef.baseRef)
+  if (worktreeBaseRef.notice) console.log(`[rail-isolated] ${worktreeBaseRef.notice} (repo ${baseRepo})`)
   if (worktreeBaseRef.warning) {
     console.warn(`[rail-isolated] ${worktreeBaseRef.warning} (repo ${baseRepo})`)
     try {

@@ -1,39 +1,40 @@
-# Ajouter votre premier projet
+# Ajouter un projet et ses dépôts
 
-Un projet, c'est simplement un dossier sur votre ordinateur qui contient une base de code. Connectons-en un.
+Un projet est un produit avec un backlog partagé. Il peut contenir un dépôt, plusieurs dépôts, ou des dossiers supplémentaires utilisés seulement comme contexte.
 
-## Ouvrir la boîte de dialogue Ajouter un projet
+## Choisir comment commencer
 
-Cliquez sur **Ajoutez votre premier projet** sur l'écran d'accueil (ou sur le bouton **Ajouter un projet** de la barre latérale gauche plus tard). Une petite boîte de dialogue apparaît.
+Choisissez **Ajouter un projet** dans la barre latérale. Specrails vous demande comment vous voulez commencer :
 
-## Renseignez les détails
+| Choix | À utiliser quand |
+| --- | --- |
+| **Projet existant** | Le code est déjà sur votre ordinateur ou sur GitHub |
+| **Nouveau projet** | Vous n'avez qu'une idée. Voir [créer un nouveau produit](8-create-a-new-product.md) |
+| **En parler dans une mission** | Vous ne savez pas de quels dépôts vous avez besoin. Dites votre objectif à l'agent : il trouve les dépôts adaptés, ou en crée un, et configure le projet avec vous |
 
-**Dossier du projet** *(obligatoire)*
+## Ajouter un projet existant
 
-Indiquez à specrails le dossier qui contient votre code. Dans l'app de bureau, vous pouvez cliquer sur l'icône de dossier pour parcourir et le choisir visuellement, ou coller le chemin complet. Il doit s'agir de la racine de votre dépôt — le dossier contenant votre code et (généralement) un répertoire `.git`.
+1. Dans **Chemin du projet**, choisissez le dossier contenant votre code. Pour le récupérer depuis GitHub, choisissez **Cloner depuis GitHub**, puis indiquez le dépôt et un nouveau dossier pour lui. Le clonage utilise les identifiants Git de votre ordinateur.
+2. Donnez-lui un **Nom d'affichage** si vous le souhaitez. Sinon, Specrails utilise le nom du dossier.
+3. Si le produit a plusieurs dossiers, ouvrez **Configuration multi-dépôts** et ajoutez les autres.
+4. Choisissez **Ajouter le projet**.
 
-Le dossier peut être un dépôt qu’un autre projet utilise déjà. Ce sont des projets indépendants, chacun avec ses propres specs, exécutions, réglages et espace de travail Specrails ; seule la copie du code est partagée. Supprimer l’un laisse les autres intacts.
+Specrails vérifie d'abord les outils requis. S'il manque quelque chose d'essentiel, le bouton reste désactivé et **Plus d'infos** indique comment l'installer.
 
-**Nom du projet** *(facultatif)*
+Le projet apparaît aussitôt dans la barre latérale, et les missions, Intent et les specs fonctionnent tout de suite. En arrière-plan, Specrails prépare ses propres fichiers pour le projet. Si cela échoue, la ligne du projet affiche **Échec de préparation du workspace — cliquer pour réessayer**.
 
-Une étiquette conviviale affichée dans la barre latérale. Si vous le laissez vide, specrails utilise le nom du dossier.
+Ajouter un projet ne modifie pas votre dépôt. Specrails garde ses fichiers dans son propre dossier ; voir [où vivent vos données](../settings/4-where-your-data-lives.md).
 
-> Une vérification rapide s'exécute en arrière-plan pour confirmer la présence des outils requis. S'il manque quelque chose d'essentiel, le bouton **Ajouter** reste désactivé et un lien **Plus d'infos** vous donne les commandes d'installation exactes.
+## Le modifier plus tard
 
-C'est tout le formulaire — cliquez sur **Ajouter** et c'est terminé.
+Ouvrez **Paramètres du projet ▸ Général ▸ Dépôts et dossiers** pour ajouter, modifier ou détacher des dossiers et choisir la branche d'intégration de chaque dépôt. Un dossier sans Git est en **Contexte uniquement** : les agents peuvent le lire, mais une exécution ne peut pas y livrer de changements.
 
-## La configuration se fait en silence
+## Sélectionner ce qu'une spec peut modifier
 
-Il n'y a pas d'assistant de configuration. Dès que vous cliquez sur **Ajouter**, le projet est enregistré et apparaît dans votre barre latérale — vous pouvez l'ouvrir immédiatement. En arrière-plan, specrails assemble le workspace du projet (quelques secondes, entièrement hors ligne) : un petit point clignotant sur la ligne du projet indique que le travail est en cours, et il disparaît quand tout est prêt. Si quelque chose échoue pour un fournisseur, le projet fonctionne toujours avec les autres — un point ambre apparaît, et un clic relance l'opération.
+Une spec sans sélection modifie le dépôt principal. Sélectionnez chaque dépôt dont un changement a besoin avant de la lancer. Voir [plusieurs dépôts](6-multiple-repositories.md).
 
-Aucune autre étape de configuration n’est nécessaire pour commencer : les missions, Intent et les specs fonctionnent tout de suite. La configuration approfondie décrite plus bas est facultative ; elle ajoute des agents adaptés à votre code.
+## Plusieurs projets sur un même dépôt
 
-## Ce qui est installé — et où
+Vous pouvez ajouter un dépôt qu'un autre projet utilise déjà. Les projets sont indépendants : chacun a ses propres specs, exécutions et paramètres. Seul le code est partagé. Supprimer un projet laisse les autres intacts.
 
-La configuration est délibérément **non invasive** : votre dépôt reste intact. Tous les artefacts specrails (définitions d'agents, commandes, profils, réglages locaux) vivent dans un workspace par projet sous votre répertoire personnel, lié à une installation unique et partagée du framework livrée avec l'app. Votre dépôt n'est jamais modifié — et lorsque l'app se met à jour, chaque projet reçoit automatiquement le nouveau framework, en une seule fois.
-
-> **Vous préférez la configuration approfondie ?** L'app livre volontairement l'installation rapide par modèles. Si vous préférez le flux enrichi par IA (analyse de la base de code et personas d'agents personnalisées), vous pouvez exécuter `npx specrails-core@latest init` depuis le dossier de votre projet dans un terminal.
-
-## Vous y êtes
-
-Le tableau de bord du projet est disponible dès que vous cliquez sur **Ajouter**. Place à la visite — voir [La visite du tableau de bord](the-dashboard-tour).
+Ensuite : [repérez-vous](5-the-dashboard-tour.md) et [votre première mission](../missions/1-first-mission.md).

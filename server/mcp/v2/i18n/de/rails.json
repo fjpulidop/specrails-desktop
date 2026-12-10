@@ -14,5 +14,6 @@
   "summary.forecast_cost_none": "Kosten unbekannt",
   "preview.remove": "Entfernt {{label}} und gibt seine Specs an das Board zurück.",
   "error.launch_option": "{{keys}} sind Startoptionen, keine Rail-Einstellungen: übergib sie an specrails_runs(launch).",
-  "error.config": "config akzeptiert specIds, mode, engine, profile, name; model, effort und targetPr sind Startoptionen."
+  "error.config": "config akzeptiert specIds, mode, engine, profile, name; model, effort und targetPr sind Startoptionen.",
+  "summary.pr_candidates": "{{count}} offene Pull Request(s), in die diese Schiene liefern könnte."
 }

@@ -19,7 +19,7 @@ import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import type { RailPrDecision, RailPrDecisionAction, RailPrStateSnapshot } from '../../../types'
 import type { RailPrActResult, RailPrCheckoutResult } from '../context/RailPrDecisionContext'
-import { derivePrDeliveryPresentation, isInterruptedPrDeliveryOperation, isKnownPrDeliveryStatusCode, prDeliveryCheckoutBranch } from '../lib/pr-delivery'
+import { derivePrDeliveryPresentation, isInterruptedPrDeliveryOperation, isKnownPrDeliveryStatusCode, prDeliveryCheckoutBranch, isLocalIntegrationFailure } from '../lib/pr-delivery'
 import { isTauri, revealItemInDir } from '../../../lib/tauri-shell'
 import { DeliveryArrival } from '../../../components/brand/DeliveryArrival'
 import { RepositoryDeliveries } from './RepositoryDeliveries'
@@ -36,6 +36,7 @@ import { SafetyArchiveNotice } from './SafetyArchiveNotice'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useStackedHeadDeliveryIds } from '../../builder/hooks/useMilestoneProgress'
 
+import { offerBaseMoved } from '../lib/base-moved'
 import { notifyError } from '../../../lib/notify-error'
 interface RailPrDecisionStripProps {
   decision: RailPrStateSnapshot
@@ -46,6 +47,7 @@ interface RailPrDecisionStripProps {
     expectedDecision: RailPrDecision,
     expectedPrDeliveryId: string,
     repositoryId?: string,
+    options?: { mergeUnverified?: boolean },
   ) => Promise<RailPrActResult>
   /** Checks out this delivery's PR branch in the user's main repo. */
   checkout?: (expectedPrDeliveryId: string, repositoryId?: string) => Promise<RailPrCheckoutResult>
@@ -119,6 +121,10 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
   // An Intent session → Spec run relaunches from its Intent (mission card): the rail relaunch refuses that loop.
   const flowSpecRun = decision.loopId === FLOW_SPEC_LOOP_ID
   const loopLabel = useLoopLabel(decision.loopId, decision.loopName)
+  // Every hook stays above the early return below: the same strip outlives its delivery's states.
+  const ciAvailable = usePrCiAvailability(FEATURE_PR_CI_CARD ? stripProjectId : null)
+  const [ciStarting, setCiStarting] = useState(false)
+  const ciInFlight = useRef(false)
   const interruptedOperationDetail = isInterruptedPrDeliveryOperation(decision.statusCode, decision.statusDetail)
   const statusDetail = localizeStatusDetail(decision.statusDetail, t('railPr.failed.generic'))
   const recoveredInterruptedOperation = decision.operation == null && interruptedOperationDetail
@@ -185,6 +191,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
     expected: RailPrDecision,
     expectedDeliveryId = decision.prDeliveryId,
     repositoryId?: string,
+    mergeUnverified = false,
   ) {
     if (hasRepositoryDeliveries && !repositoryId && ['create-pr', 'merge-local', 'publish', 'poll-merge', 'reopen', 'acknowledge-no-changes'].includes(action)) return
     if (
@@ -199,7 +206,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
     pendingKindRef.current = null
     setInFlight(action)
     try {
-      const res = await (repositoryId ? act(action, expected, expectedDeliveryId, repositoryId) : act(action, expected, expectedDeliveryId))
+      const res = await (mergeUnverified ? act(action, expected, expectedDeliveryId, repositoryId, { mergeUnverified }) : repositoryId ? act(action, expected, expectedDeliveryId, repositoryId) : act(action, expected, expectedDeliveryId))
       if (!mountedRef.current || currentDeliveryIdRef.current !== expectedDeliveryId) return
       if (res.status === 409) {
         if (res.error === 'project_recovery_in_progress') {
@@ -216,6 +223,12 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
           toast.warning(res.reason === 'dirty'
             ? t('railPr.mergeLocalBlockedDirty', { base: res.base ?? targetBase })
             : t('railPr.mergeLocalBlockedBranch', { base: res.base ?? targetBase, current: res.current ?? '?' }))
+          return
+        }
+        // The base moved since the change was verified: update and verify it, or integrate it as it is.
+        if (res.error === 'merge_local_blocked' && res.reason === 'base_moved' && stripProjectId) {
+          offerBaseMoved({ projectId: stripProjectId, prDeliveryId: expectedDeliveryId, base: res.base ?? targetBase,
+            mergeAsIs: () => void run(action, expected, expectedDeliveryId, repositoryId, true) })
           return
         }
         // A concurrent answer (other surface / other client) won — the
@@ -487,14 +500,11 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
       }`}
     >
       {inFlight === 'merge-local' ? spinner : <GitMerge className={iconCls} aria-hidden />}
-      {t('railPr.mergeLocal')}
+      {t(isLocalIntegrationFailure(decision) ? 'railPr.retryLocalIntegration' : 'railPr.mergeLocal')}
     </button>
   )
 
   // pr-ci-loop: "Fix CI" — watch and fix the attached PR's CI (Core-run loop).
-  const ciAvailable = usePrCiAvailability(FEATURE_PR_CI_CARD ? stripProjectId : null)
-  const [ciStarting, setCiStarting] = useState(false)
-  const ciInFlight = useRef(false)
   const canFixCi = ciAvailable && prCiFixable({ decision: decision.decision, prUrl: decision.prUrl, repositoryDeliveries: decision.repositoryDeliveries })
   async function fixCi(): Promise<void> {
     if (!stripProjectId || ciInFlight.current || busy) return
@@ -846,6 +856,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
     pill = statePill('blocked', t('railPr.deliveryBlocked'), { title: decision.statusDetail ?? undefined })
     actions = <>
       {linkChip}
+      {!decision.prUrl && isLocalIntegrationFailure(decision) && mergeLocalBtn}
       {inspectLocalResultBtn}
       {recoverAndRetryBtn}
       {presentation.continuation
@@ -1079,7 +1090,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
           )}
           {presentation.cleanupWarnings.length > 0 && (
             <div className={recoveredInterruptedOperation || (!interruptedOperationDetail && decision.statusDetail) ? 'mt-1' : undefined}>
-              <p className="font-medium">{t('railPr.cleanupIncomplete', { count: presentation.cleanupWarnings.length })}</p>
+              <p className="font-medium">{t(presentation.cleanupIncomplete ? 'railPr.cleanupIncomplete' : 'railPr.integrationNotices', { count: presentation.cleanupWarnings.length })}</p>
               <ul className="mt-0.5 list-disc pl-4 text-muted-foreground">
                 {presentation.cleanupWarnings.map((warning, index) => <li key={`${index}-${warning}`}>{warning}</li>)}
               </ul>

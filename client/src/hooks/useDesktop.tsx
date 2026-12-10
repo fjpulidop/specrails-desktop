@@ -53,6 +53,8 @@ interface DesktopContextValue {
   addProject: (path: string, name?: string, providers?: ProviderId[], repositories?: RepositoryInput[], workspacePaths?: string[]) => Promise<AddProjectResult | null>
   refreshProjects: () => Promise<void>
   removeProject: (id: string) => Promise<void>
+  /** The person's order of their projects (first to last). Applied at once; restored if the server refuses. */
+  reorderProjects: (ids: string[]) => Promise<void>
   isLoading: boolean
   /** True briefly after switching active project — triggers the loading bar */
   isSwitchingProject: boolean
@@ -90,6 +92,8 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
   // A mission window has its own project context and must not rewrite main's selection.
   const persistSelection = useCallback((id: string | null) => { if (!isolated) writeSavedProjectId(id) }, [isolated])
   const [projects, setProjects] = useState<DesktopProject[]>([])
+  const projectsRef = useRef(projects)
+  projectsRef.current = projects
   const [activeProjectId, setActiveProjectIdRaw] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSwitchingProject, setIsSwitchingProject] = useState(false)
@@ -346,16 +350,37 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
     }
   }, [persistSelection])
 
+  const reorderProjects = useCallback(async (ids: string[]): Promise<void> => {
+    const previous = projectsRef.current
+    const byId = new Map(previous.map((p) => [p.id, p]))
+    const named = new Set(ids)
+    setProjects([...ids.flatMap((id) => byId.get(id) ?? []), ...previous.filter((p) => !named.has(p.id))])
+    projectsRevisionRef.current++
+    try {
+      const res = await fetch(`${API_ORIGIN}/api/projects/order`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    } catch (err) {
+      console.error('[useDesktop] reorderProjects error:', err)
+      setProjects(previous)
+      throw err
+    }
+  }, [])
+
   const contextValue = useMemo(() => ({
     projects,
     activeProjectId,
     setActiveProjectId,
     addProject,
     removeProject,
+    reorderProjects,
     refreshProjects,
     isLoading,
     isSwitchingProject,
-  }), [projects, activeProjectId, setActiveProjectId, addProject, removeProject, refreshProjects, isLoading, isSwitchingProject])
+  }), [projects, activeProjectId, setActiveProjectId, addProject, removeProject, reorderProjects, refreshProjects, isLoading, isSwitchingProject])
 
   return (
     <DesktopContext.Provider value={contextValue}>
@@ -370,6 +395,7 @@ const LEGACY_FALLBACK: DesktopContextValue = {
   setActiveProjectId: () => {},
   addProject: async () => null,
   removeProject: async () => {},
+  reorderProjects: async () => {},
   refreshProjects: async () => {},
   isLoading: false,
   isSwitchingProject: false,

@@ -17,6 +17,8 @@ import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { matchesPointer } from '../core/untrusted'
 import { V2_TOOLS } from './index'
 import { budgetPatch, clockText, durationText, insightsTool, scenarioOf, targetProviders } from './insights'
+import { aggregateScorecards, attemptScorecard, lineageSummary, type AttemptFacts, type LineageAttempt, type NodeFacts } from '../../../modules/scorecard'
+import type { ProjectScorecard, RunScorecard } from '../../../modules/scorecard/adapters/sqlite'
 
 // specrails_insights through the real v2 registry. Loopback routes are stubbed at
 // `fetch`; their bodies come from the real domain functions (run admission,
@@ -142,6 +144,19 @@ describe('spend', () => {
     expect(envelope.summary).toMatch(/Spent \$5\.00 in Shop API in the last 7 days across 4 runs\. The project daily cap of \$20\.00 is used up: launches are refused until .* or it is raised\. 1 run reported no cost/)
   })
 
+  it('narrows a project\'s spend to one provider and, in detail, adds tokens, failure rate and the average run cost', async () => {
+    route(/^\/projects\/p1\/spending\?/, {
+      summary: { totalCostUsd: 5, totalEstimatedCostUsd: 0, totalRuns: 4, unpricedRuns: 0, failureRate: 0.25, prevTotalCostUsd: 2, deltaPct: 150, avgCostPerRun: 1.25, totalTokens: 9000 },
+      byCategory: [], byProvider: [], byModel: [{ provider: 'codex', model: 'gpt-5.5', count: 4, costUsd: 5, estimatedCostUsd: 0 }], bySurface: [{ surface: 'job', count: 4, costUsd: 5 }],
+      dailyTimeline: [{ date: '2026-12-01', totalCostUsd: 5 }], topTickets: [], agentMissions: { topConversations: [] },
+    })
+    route(/^\/projects\/p1\/budget\/caps$/, overview([]))
+    const { envelope } = await call(client, T, { action: 'spend', project: 'shop-api', since: '30d', view: 'detail', options: { provider: 'codex' } })
+    expect(requests.find((r) => r.path.startsWith('/projects/p1/spending'))!.path).toMatch(/period=30d&tzOffsetMinutes=-?\d+&provider=codex/)
+    expect(envelope.data).toMatchObject({ provider: 'codex', usd: 5, runs: 4, tokens: 9000, failureRate: 0.25, avgCostPerRunUsd: 1.25, previous: { usd: 2, deltaPct: 150 },
+      byModel: [{ provider: 'codex', model: 'gpt-5.5', usd: 5, runs: 4 }], bySurface: [{ surface: 'job', usd: 5, runs: 4 }], timeline: [{ date: '2026-12-01', usd: 5 }] })
+  })
+
   it('stays useful when one read model fails (partial, with a warning)', async () => {
     route(/^\/analytics\?/, analyticsBody())
     route(/^\/budget\/caps$/, () => ({ status: 500, body: { error: 'budget_caps_unavailable' } }))
@@ -224,6 +239,137 @@ describe('analytics', () => {
     const roles = await call(client, T, { action: 'analytics', report: 'profiles', project: 'p1', since: '7d' })
     expect(requests.at(-1)!.path).toMatch(/windowDays=7/)
     expect(roles.envelope.summary).toBe('1 agent profiles ran 9 jobs in 30 days; most used: default (88.9% succeeded).'.replace('88.9%', '89%'))
+  })
+
+  it('reports the loop scorecard per attempt and per lineage, and one attempt with its lineage', async () => {
+    // The route's real response shape, built by the real rules: a failed attempt and the fork that succeeded.
+    const nodes = new Map<string, NodeFacts>([['developer', { kind: 'role-turn', roleId: 'build', access: 'write' }], ['verify', { kind: 'verify', roleId: null, access: null }], ['verify-archive', { kind: 'verify', roleId: null, access: null }]])
+    const facts = (over: Partial<AttemptFacts>): AttemptFacts => ({
+      runId: 'r1', projectId: 'p1', loopId: 'factory:implement', loopName: 'Implement', provider: 'claude', model: 'sonnet', effort: 'high', lineageId: 'r1', attemptNumber: 1, forkOf: null, status: 'completed', outcome: 'failed',
+      startedAt: '2026-12-01T10:00:00.000Z', finishedAt: '2026-12-01T10:20:00.000Z', heldMs: 0, activeMs: 900_000, activeSinceMs: null, endNodeId: 'correction-exhausted\u202e', failureCode: null, failureClass: null, failureActor: null, evidenceFlags: [], ...over,
+    })
+    const span = (index: number, nodeId: string, start: number, end: number) => ({ index, nodeId, startedAtMs: start * 1000, endedAtMs: end * 1000 })
+    const first = attemptScorecard({ attempt: facts({}), nodes, steps: [span(1, 'developer', 0, 600), span(2, 'verify', 600, 900)], windows: [{ startMs: 0, endMs: 900_000 }], invocations: [], nowMs: 0 })
+    const second = attemptScorecard({ attempt: facts({ runId: 'r2', attemptNumber: 2, forkOf: 'r1', outcome: 'success', activeMs: 300_000, endNodeId: 'done' }), nodes, steps: [span(1, 'verify', 0, 100), span(2, 'verify-archive', 100, 300)], windows: [{ startMs: 0, endMs: 300_000 }], invocations: [], nowMs: 0 })
+    const lineageAttempts: LineageAttempt[] = [first, second].map((card) => ({ runId: card.runId, lineageId: card.lineageId, attemptNumber: card.attemptNumber, result: card.result, activeMs: card.activeMs, startedAt: card.startedAt, projectId: 'p1', loopId: card.loopId, loopName: card.loopName, provider: card.provider }))
+    const body: ProjectScorecard = {
+      version: 1, window: { since: null, until: null }, filters: { loopId: null, provider: null }, groupBy: ['loop', 'provider'], ...aggregateScorecards({ attempts: [first, second], lineageAttempts, groupBy: ['loop', 'provider'] }),
+      runs: [second, first], sources: { attempts: 2, measuredAttempts: 2, derivedAttempts: 0, truncated: false },
+    }
+    const { finalAttempt, ...lineage } = lineageSummary(lineageAttempts)
+    const runBody: RunScorecard = { version: 1, attempt: second, lineage: { ...lineage, finalRunId: finalAttempt.runId, runs: lineageAttempts } }
+    route(/^\/projects\/p1\/analytics\/scorecard\?/, body)
+    route(/^\/projects\/p1\/analytics\/scorecard\/runs\/r2$/, runBody)
+
+    const { envelope } = await call(client, T, { action: 'analytics', report: 'scorecard', project: 'p1' })
+    expect(requests.at(-1)!.path).toBe('/projects/p1/analytics/scorecard?period=30d&groupBy=loop%2Cprovider')
+    expect(envelope.summary).toBe('2 loop attempts in Shop API in the last 30 days: 50% succeeded and 0% of the work succeeded on its first attempt. Active time 20 min; 75% of it went to attempts that did not succeed. Checks took 50% of step time (17% repeating a suite on an unchanged candidate).')
+    expect(envelope.data.total).toMatchObject({
+      attempts: { total: 2, concluded: 2, succeeded: 1, successRatePct: 50 }, activeMs: { sum: 1_200_000 }, failedAttemptActiveMs: 900_000, failedAttemptSharePct: 75,
+      bucketsMs: { build: 600_000, verifyFirst: 400_000, verifyRepeat: 200_000 }, suiteRuns: 3, verifyRepeatRuns: 1,
+      lineages: { total: 1, delivered: 1, firstAttemptSuccessRatePct: 0, attemptsToSuccess: { median: 2 }, failedAttemptTaxBeforeSuccessMs: 900_000, activeToSuccessMs: { median: 1_200_000 } },
+      evidence: { clean: 1, flagged: 0 }, ends: [{ endNodeId: 'correction-exhausted', result: 'failed', count: 1 }],
+    })
+    expect(envelope.data.groups).toHaveLength(1)
+    expect(envelope.data.groups[0]).toMatchObject({ loop: 'loop:factory:implement', loopName: 'Implement', provider: 'claude' })
+    expect(envelope.data.runs).toBeUndefined()
+    expect(envelope.untrusted.some((pattern: string) => matchesPointer(pattern, '/data/total/ends/0/endNodeId'))).toBe(true)
+    expect(tokens(envelope)).toBeLessThan(RESPONSE_BUDGET.summaryCap)
+
+    const detail = await call(client, T, { action: 'analytics', report: 'scorecard', project: 'p1', view: 'detail', since: '7d', options: { groupBy: 'week', loop: 'loop:factory:implement', provider: 'claude' } })
+    expect(requests.at(-1)!.path).toBe('/projects/p1/analytics/scorecard?period=7d&groupBy=week&loopId=factory%3Aimplement&provider=claude&runs=1')
+    expect(detail.envelope.data.runs.map((run: { ref: string; attempt: number; result: string; continues?: string }) => [run.ref, run.attempt, run.result, run.continues])).toEqual([['run:shop-api/r2', 2, 'success', 'run:shop-api/r1'], ['run:shop-api/r1', 1, 'failed', undefined]])
+    expect(detail.envelope.data.total.tokens).toBeDefined()
+    expect(detail.envelope.refs['run:shop-api/r2']).toBe('run:shop-api/r2')
+
+    const one = await call(client, T, { action: 'analytics', report: 'scorecard', project: 'p1', options: { run: 'run:shop-api/r2' } })
+    expect(one.envelope.summary).toBe('Attempt 2 succeeded after 5 min of active time; the attempts before it cost 15 min.')
+    expect(one.envelope.data).toMatchObject({ attempt: { ref: 'run:shop-api/r2', attempt: 2, result: 'success', activeMs: 300_000, bucketsMs: { verifyFirst: 100_000, verifyRepeat: 200_000 }, evidence: { flags: [], clean: true } },
+      lineage: { attempts: 2, delivered: true, attemptsToSuccess: 2, failedAttemptTaxMs: 900_000, runs: [{ ref: 'run:shop-api/r1', attempt: 1, result: 'failed' }, { ref: 'run:shop-api/r2', attempt: 2, result: 'success' }] } })
+
+    route(/^\/projects\/p1\/analytics\/scorecard\?/, { ...body, ...aggregateScorecards({ attempts: [], lineageAttempts: [], groupBy: [] }), runs: [], sources: { attempts: 0, measuredAttempts: 0, derivedAttempts: 0, truncated: false } })
+    const empty = await call(client, T, { action: 'analytics', report: 'scorecard', project: 'p1', options: { groupBy: 'none' } })
+    expect(requests.at(-1)!.path).toMatch(/groupBy=none/)
+    expect(empty.envelope.summary).toBe('No loop attempt in Shop API in the last 30 days yet.')
+    const invalid = await call(client, T, { action: 'analytics', report: 'scorecard', project: 'p1', options: { groupBy: 'color' } })
+    expect(invalid.envelope.error?.code ?? invalid.envelope.code).toBe('invalid_input')
+  })
+
+  it('separates clean deliveries from flagged ones in the scorecard, and says so', async () => {
+    const nodes = new Map<string, NodeFacts>()
+    const facts = (runId: string, evidenceFlags: string[], outcome = 'success'): AttemptFacts => ({
+      runId, projectId: 'p1', loopId: 'factory:implement', loopName: 'Implement', provider: 'claude', model: 'sonnet', effort: null, effortRequested: null, lineageId: runId, attemptNumber: 1, forkOf: null, status: 'completed', outcome,
+      startedAt: '2026-12-01T10:00:00.000Z', finishedAt: '2026-12-01T10:20:00.000Z', heldMs: 0, activeMs: 600_000, activeSinceMs: null, endNodeId: 'done', failureCode: null, failureClass: null, failureActor: null, evidenceFlags,
+    })
+    const cards = [facts('clean', []), facts('flaky', ['flaky_pass']), facts('both', ['flaky_pass', 'carried_receipt']), facts('lost', [], 'failed')].map((attempt) => attemptScorecard({ attempt, nodes, steps: [], windows: [], invocations: [], nowMs: 0 }))
+    const lineageAttempts: LineageAttempt[] = cards.map((card) => ({ runId: card.runId, lineageId: card.lineageId, attemptNumber: 1, result: card.result, activeMs: card.activeMs, startedAt: card.startedAt, projectId: 'p1', loopId: card.loopId, loopName: card.loopName, provider: card.provider, evidenceFlags: card.evidence.flags }))
+    const body: ProjectScorecard = {
+      version: 2, window: { since: null, until: null }, filters: { loopId: null, provider: null }, groupBy: [], ...aggregateScorecards({ attempts: cards, lineageAttempts, groupBy: [] }),
+      runs: cards, sources: { attempts: 4, measuredAttempts: 4, derivedAttempts: 0, truncated: false },
+    }
+    route(/^\/projects\/p1\/analytics\/scorecard\?/, body)
+    const { envelope } = await call(client, T, { action: 'analytics', report: 'scorecard', project: 'p1', view: 'detail', options: { groupBy: 'none' } })
+    expect(envelope.data.total.evidence).toEqual({ clean: 1, flagged: 2, stacked: 1, byFlag: { flaky_pass: 2, carried_receipt: 1 }, cleanRatePct: 33.3, flagRatePct: { flaky_pass: 66.7, carried_receipt: 33.3 } })
+    // Three of four pieces of work were delivered; one of them cleanly.
+    expect(envelope.data.total.lineages).toMatchObject({ delivered: 3, deliveryRatePct: 75, deliveredClean: 1, cleanDeliveryRatePct: 25, deliveredStacked: 1, deliveredByFlag: { flaky_pass: 2, carried_receipt: 1 }, deliveryFlagRatePct: { flaky_pass: 66.7, carried_receipt: 33.3 } })
+    expect(envelope.data.runs.find((run: { ref: string }) => run.ref === 'run:shop-api/both').evidence).toEqual({ flags: ['flaky_pass', 'carried_receipt'], clean: false, stacked: true })
+    expect(envelope.summary).toContain('1 of 3 deliveries were clean; the rest rest on a relaxation (flaky pass 2, carried receipt 1).')
+  })
+
+  it('shows the receipt-carry policy of a project and where each loop stands', async () => {
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, { receiptCarry: { mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20,
+      loops: [{ loopId: 'factory:implement', nextMode: 'compare', earned: false, agreed: 3, remaining: 2, auditDue: false, carriedSinceAudit: 0, lastResult: 'agreed', lastRunId: 'r9', lastAt: '2026-12-08T10:00:00.000Z', planHash: 'abc' }],
+      history: [{ at: '2026-12-01T00:00:00.000Z', event: 'demoted', reason: 'disagreed', mode: 'compare', loopId: 'factory:implement', runId: 'r2' }] } })
+    const { envelope } = await call(client, T, { action: 'receipt_carry_get', project: 'p1' })
+    expect(requests.at(-1)).toMatchObject({ method: 'GET', path: '/projects/p1/analytics/receipt-carry' })
+    expect(envelope.data).toMatchObject({ project: 'project:shop-api', mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20,
+      loops: [{ loop: 'loop:factory:implement', nextMode: 'compare', earned: false, agreed: 3, remaining: 2, lastResult: 'agreed', lastRun: 'run:shop-api/r9' }],
+      history: [{ event: 'demoted', reason: 'disagreed', mode: 'compare', loop: 'loop:factory:implement', run: 'run:shop-api/r2' }] })
+    expect(envelope.summary).toBe('Receipt carry is in compare mode in Shop API: the suite still runs after every archive and the carry decision is only checked. A loop is trusted after 5 deliveries in a row that agree. factory:implement: 3 of 5 so far.')
+    expect(envelope.refs['run:shop-api/r9']).toBe('run:shop-api/r9')
+    // A value this version does not know is read as the safe mode, never as trust.
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, { receiptCarry: { mode: 'always', loops: [{ loopId: 'factory:implement', nextMode: 'forced' }] } })
+    expect((await call(client, T, { action: 'receipt_carry_get', project: 'p1' })).envelope.data).toMatchObject({ mode: 'compare', loops: [{ nextMode: 'compare' }] })
+    // The same sentences in the person's language, from the catalog (the language sticks: set back for the tests below).
+    const spanish = (await call(client, T, { action: 'receipt_carry_get', project: 'p1', lang: 'es' })).envelope.summary
+    expect(spanish).toContain('El traslado del recibo está en modo comparación en Shop API: la suite se sigue ejecutando tras cada archivado y la decisión de traslado solo se comprueba. La promoción es manual.')
+    expect(spanish).not.toContain('Receipt carry')
+    expect((await call(client, T, { action: 'receipt_carry_get', project: 'p1', lang: 'en' })).envelope.summary).toContain('Receipt carry is in compare mode in Shop API')
+  })
+
+  it('changes the receipt-carry policy: turning it off is direct, allowing trust asks first', async () => {
+    let stored = { mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20, loops: [], history: [] as unknown[] }
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, (body) => {
+      if (body) stored = { ...stored, ...body }
+      return { body: { receiptCarry: stored } }
+    })
+    const off = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'off' } })
+    expect(requests.at(-1)).toMatchObject({ method: 'PUT', path: '/projects/p1/analytics/receipt-carry', body: { mode: 'off' } })
+    expect(off.envelope.summary).toBe('Saved. Receipt carry is off in Shop API: the suite runs again after every archive and nothing is measured.')
+
+    // Lowering the safeguard is a confirmation, with the change spelled out.
+    const before = requests.length
+    const asked = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'trusted', promoteAfter: 3 } })
+    expect(asked.envelope.error?.code ?? asked.envelope.code).toBe('confirmation_required')
+    expect(requests.slice(before).every((request) => request.method === 'GET')).toBe(true)
+    expect(JSON.stringify(asked.envelope)).toContain('mode trusted, promoteAfter 3')
+    const token = asked.envelope.error?.confirmToken ?? asked.envelope.error?.details?.confirmToken ?? asked.envelope.confirmToken
+    const done = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'trusted', promoteAfter: 3 }, confirm: token })
+    expect(requests.at(-1)).toMatchObject({ method: 'PUT', body: { mode: 'trusted', promoteAfter: 3 } })
+    expect(done.envelope.data).toMatchObject({ mode: 'trusted', promoteAfter: 3 })
+  })
+
+  it('refuses an unknown key before calling the app and relays the app\'s own validation', async () => {
+    const before = requests.length
+    const unknown = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'off', trust: true } })
+    expect(unknown.envelope.error?.code ?? unknown.envelope.code).toBe('invalid_input')
+    const empty = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: {} })
+    expect(empty.envelope.error?.code ?? empty.envelope.code).toBe('invalid_input')
+    expect(requests.length).toBe(before)
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, () => ({ status: 400, body: { error: 'mode must be one of: off, compare, trusted' } }))
+    const refused = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'sometimes' } })
+    expect(refused.envelope.error?.code ?? refused.envelope.code).toBe('invalid_input')
+    expect(JSON.stringify(refused.envelope)).toContain('mode must be one of: off, compare, trusted')
   })
 
   it('exports inline under the export cap', async () => {

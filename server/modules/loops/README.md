@@ -30,7 +30,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/loop-role-engines.ts](runtime/loop-role-engines.ts)
 - [runtime/loop-run-hold.ts](runtime/loop-run-hold.ts): why a run whose job row stays `running` is not working (restart, interrupted write, usage limit, budget, question). `GET /jobs` and `GET /jobs/:id` return it as `hold`; every client surface reads the job through it (`jobStatusLook(job)`), so a stopped run never shows as running. Runs startup recovery has not reconciled yet (`ProjectContext.restartPendingRunIds`) read as paused by the restart from the first request
 - [runtime/loop-run-manager.ts](runtime/loop-run-manager.ts)
-- [runtime/loop-runs-store.ts](runtime/loop-runs-store.ts)
+- [runtime/loop-runs-store.ts](runtime/loop-runs-store.ts): besides the run row itself, the per-attempt facts the [loop scorecard](../../../docs/internals/loop-scorecard.md) reads: lineage (`lineage_id`, `attempt_number`: a fork continues its source's lineage, a relaunch of the same loop and ticket set joins it until a success), active time (`active_ms` plus one `loop_activity` start/end event pair per Core invocation, written around `runDefinition` by `runDefinitionEngine`; never inherited by a fork, never the time between invocations), terminal facts (`end_node_id`, Core's typed `failure_code`) and the reserved `evidence_flags`. `total_duration_ms` stays Core's cumulative role time and is not a per-attempt figure. A resumed Core replays its events: `createReplayedLineFilter` ([runtime/loop-definition-execution.ts](runtime/loop-definition-execution.ts)) drops the log line of an event already stored, and only of those
 - [runtime/run-attempts.ts](runtime/run-attempts.ts): attempt chains along `fork_of`, the one superseded-attempt rule every list shares, and the `run_continuations` record
 - [runtime/loop-turn-limits.ts](runtime/loop-turn-limits.ts) — effective per-step Maximum turns (`GET /loops/:id` `turnLimits`; `null` = no limit on a Core advertising `unlimitedTurns`, where Implement/PR-CI write roles also drop their 300 ceiling) and the turn-limit failure hint the runtime bridge appends
 - [runtime/loops-router.ts](runtime/loops-router.ts)
@@ -49,6 +49,171 @@ profile, repository/workspace and target choices. The launch transaction writes
 it to `loop_runs.launch_config_json` before any executor starts, for both legacy
 graphs and Core definitions. Fresh mission relaunches read these options through
 delivery admission; recovery still uses the original frozen runtime request.
+
+### Reasoning effort of a launch
+
+`runtime/launch-effort.ts` owns the rule. Precedence, most specific first:
+explicit launch choice, then the project's (or the loop's own) role setting,
+then the global Settings default (Specrails Agents `pipelineEffort`), then
+none (the provider CLI's default).
+
+- The plan stage (`delivery/runtime/rail-launch-loop-plan.ts`) resolves the
+  level and who chose it, and freezes
+  `launchConfig.effortResolution = { requested, source, onUnconfirmed }`
+  (`source`: `launch`, `loop`, `role-engine` or `settings-default`).
+  `loop_runs.reasoning_effort` is the requested level; the applied one is
+  frozen with the run (below).
+  `launchConfig.reasoning_effort` and `runtimeProviderOverride.effort` hold an
+  explicit choice only, so a Relaunch (and the Intent hand-off's relaunch
+  options) never replays a Settings default as a must-confirm choice: the
+  default is read again at the next launch.
+- A launch door that freezes no launch configuration (a standalone loop from
+  the Loops tab or `POST /loop-runs`, Fix PR CI, Test in Mobile Device) says
+  who chose the effort on the request itself: `LoopRunRequest.effortSource`
+  (`settings-default` when the level came from Specrails Agents, `launch`
+  when the caller passed one). The executor builds the same record from it;
+  a frozen `launchConfig.effortResolution` wins. A request with an effort
+  and no source is an explicit level. Every door that fills the effort from
+  the Settings default must declare it, or the default would reach Core as a
+  must-confirm level.
+- An explicit choice reaches Core in `runtimeProviderOverride` as admitted,
+  without an `effortMode`: for Core that is a `required` effort. Core's bridge
+  refuses the launch when the installed provider does not confirm the level
+  (`RoleEffortUnconfirmedError`, before anything is frozen or spawned;
+  `onUnconfirmed: 'refuse'`, unchanged), and Core refuses it again when it
+  admits the run, before any spend.
+- A Settings default is a preference. When the Core definition run starts
+  (`resolveCoreLaunchEffort`, called by `runDefinition`) it is completed into
+  the override as `{ effort, effortMode: 'preference' }`, only where no closer
+  setting owns the effort (a project role that keeps its own effort, per-role
+  providers and a local engine chosen at launch are left alone; a loop with
+  its own agents hands it to its `inherit` roles, on a local connection only
+  when it declares `supportsReasoningEffort`). Core (capability
+  `effortPreference`, contract 5.20) then decides per role invocation: it asks
+  the installed provider once in the process that makes the call and either
+  sends the level or runs that role at the provider default. Nothing about a
+  default can fail a run: not the launch, not Core's admission, not a role
+  turn hours later (`onUnconfirmed: 'provider-default'`).
+- Desktop does not probe the provider for a default. The decision has one
+  owner (Core's executor registry, on capabilities memoised per process), so
+  there is no second answer that can disagree with the first. Launch
+  validation (`validateRequestedRoleEfforts`) asks Core only about explicit
+  efforts; a launch whose only efforts are preferences spawns no probe.
+- The default is sent only to a Core that advertises `effortPreference`
+  (`coreSupportsEffortPreference`). A Core without it (an older bundled
+  release) would treat the level as required and could refuse it after the
+  run had spent, so it is sent nothing: the roles keep their own effort or
+  the provider default, and the run records `default-not-forwarded` with
+  reason `core-unsupported`. The bridge applies the same gate to any
+  configuration (`applyEffortModeGate`): without the capability it removes
+  `effortMode`, and an effort that was only a preference with it, and says so
+  in the run log.
+- This is a behaviour change for a Desktop paired with a Core that predates
+  `effortPreference`. Until now a Settings default travelled as a plain,
+  must-confirm effort on three paths: the prompt steps a loop compiles, the
+  legacy Decider binding, and the `inherit` roles of a loop that defines its
+  own agents. On such a Core those three now run at the provider default
+  (the run log and `launchEffort` say so) until Core is updated. It is the
+  price of the rule that a default never refuses a run: release the Core
+  that advertises `effortPreference` before, or together with, this Desktop.
+- The prompt steps the loop compiles and the legacy Decider binding carry a
+  Settings default only with its `preference` mark
+  (`params.engine.effortMode`), never as a bare level; an explicit choice
+  reaches them unmarked, as before.
+- The Loop Decider of a roles launch (`LoopRunRequest.deciderEngine`): a
+  Decider engine the project stores keeps its own effort, unmarked. When the
+  project stores none the engine is the launch's fallback, marked
+  `takesLaunchEffort`: it carries an explicit launch effort as its own, and
+  for a Settings default it follows the launch's decision (the level with its
+  `preference` mark, or nothing when the default is not forwarded).
+- One `effortMode` qualifies a role's base and escalation effort. An
+  `inherit` role of a loop that sets its own `escalation.effort` therefore
+  owns its effort: the preferred default is not laid under it
+  (`loadLoopRuntimeConfig`), so its escalation level stays a must-confirm
+  choice.
+- What a role really got is Core's record of each provider call: its
+  `runtime-efficiency-event` (`kind: 'role-context'`) carries `role`,
+  `requestedEffort`, `appliedEffort` (`null` is the provider default),
+  `effortMode`, `effortOutcome` (`confirmed`, `unverified`,
+  `provider-default`) and `effortReason`. An outcome other than `confirmed`
+  is also a run-log line from Core, for example
+  `Reasoning effort: requested 'high' (preference), applied provider default (support not confirmed: codex-cli did not report its effort levels).`
+  `unverified` is an explicit level that Core confirmed at launch and could
+  not re-confirm mid-run: it is still sent, because failing the run then
+  would cost the spend already made.
+- The launch says once what it handed over:
+  `[runtime] Reasoning effort: 'high' (Settings default for codex) is requested as a preference; each role applies it when its provider confirms the level and otherwise runs at the provider default, and says so.`
+  or `[runtime] Reasoning effort: the Settings default 'high' for codex is not applied to this run (<why>); those roles keep their own effort or the provider default.`
+- The same decision is frozen with the run, as
+  `loop_runs.runtime_metadata_json.launchEffort = { requested, applied,
+  outcome, source?, reason? }`. `outcome` is `none`, `explicit`,
+  `default-preferred` (sent as a preference; `applied` is null because Core
+  decides per invocation) or `default-not-forwarded` (`applied: null` is the
+  provider default; `reason` is `role-settings`, `mixed-providers`,
+  `local-engine`, `config-unavailable` or `core-unsupported`). No database
+  column was added: the per-call facts live in the run's stored events.
+- MCP v2 `specrails_runs(get)` reads both: `effort` is the level the roles
+  really got; when that is not simply the requested level it adds
+  `effortRequested`, `effortOutcome` (`default-preferred` before any call,
+  `default-not-forwarded`, `provider-default`, `unverified`, `mixed`) and
+  `effortByRole` (`requested`, `applied`, `outcome`, `mode`, `reason` per
+  role). A role makes many calls (base and escalation tiers; every prompt
+  step shares the role `prompt`), so a role reports its worst call
+  (`provider-default`, then `unverified`, then `confirmed`), with `calls` and
+  `callsNotConfirmed` when only some were not confirmed: a degraded call is
+  never hidden by a later confirmed one. A default the launch did not send
+  stays visible (`default-not-forwarded`) when the roles confirmed their own
+  level. After a provider switch the fields describe the calls made since it,
+  and the level the switch asked for is `effortRequested` until a call says
+  what a role really got. The loop scorecard reports `effort` for a preferred
+  default only when every call was given the same level.
+
+### Effort of a provider switch
+
+Continuing a run on another provider (the limit pause card, the failure
+card, `specrails_runs(limit | remedy)`) moves roles for the rest of the run
+(`loop-provider-switch.ts`). The offer names a starting effort per target
+(the project's for those roles on that provider, else the model default).
+
+- An answer that names an effort is the person's choice: it travels
+  unmarked and Core must confirm it, as before.
+- An answer that names none (`effort` absent: the card's selector was not
+  touched, an agent passed no effort) starts the moved roles at the offered
+  level as a preference (`ProviderSwitchChoice.effortMode: 'preference'`,
+  `routes.<role>.effortMode`). Nobody picked it, so it cannot refuse a run
+  that already spent: Core applies it when the new provider confirms the
+  level and runs the role at the provider default otherwise. `effort: null`
+  asks for no effort at all.
+- A run resumes on the Core it started with. The bridge asks that Core
+  (`runtime api`) only when a route carries a mark, and for one without
+  `effortPreference` removes the mark and the preferred effort with it
+  (`gateRouteOverrideEffortMode`), with a run-log line.
+- "Remember for this project" stores the route as it ran: a preferred effort
+  keeps its mark in the project's role settings.
+- The `provider_switched` event carries `effortMode` for a preferred effort.
+
+Not changed: the run log says "Switched to ..." and "remember" is applied
+when the answer is accepted, before Core admits the override. An explicit
+level the new provider cannot confirm is still refused by Core at that
+point, which is the contract of an explicit choice.
+
+Consequence: a provider whose Settings default is a high effort really runs
+Core's roles at it when the provider confirms the level (slower and costlier
+than the CLI default those runs used before), on a Core that advertises
+`effortPreference`. The run's `effortByRole` and the run log are how that is
+seen per run.
+
+### Host facts of a run
+
+`runDefinition` reads what the host provisioned from the env the run's
+processes receive and compiles the recipe's `{{host:*}}` tokens with it
+(`runtime/loop-host-facts.ts`). Today the one fact is the headless browser
+tool: without `SPECRAILS_BROWSE` the architect plans no browser task and
+visual checks go to the person. That is never silent: the run log gets
+`[runtime] browser tool unavailable: …`, the fact is frozen as
+`runtime_metadata_json.hostFacts`, MCP v2 `specrails_runs(get)` adds
+`browserTool: "unavailable"`, and a Continue of the run is not told to use
+the tool (`recovery/continuation.ts`).
 
 Implement is the default for delivery changes and addenda; an explicit loop
 selection takes precedence. Each addendum launch seeds a distinct delta target,
@@ -105,6 +270,167 @@ With Core's `questionOptions: 1` the architect also returns `questionOptions` (e
 (`optionsFrom: 'architect'`, `endsRun: ['not-here']`) and a rejected approval ends at `rejected`
 with the person's reason; every pause a person answers is rendered as one card
 ([run questions](../../../docs/internals/run-questions.md)).
+#### Implement on a Core with the loops phase-1 capabilities
+
+Each item below is opted into only when Core advertises its capability; without it the recipe
+compiles exactly the graph described above (the pinned Core gets today's graph, byte for byte:
+`loop-implement-recipe.test.ts` and the recorded generation 6.13.0 pin that). Nothing here waives
+a check: every shortcut is recorded and shown.
+
+- **Baseline first** (`verificationBaseline`, with `hostBlockers` and `verificationSummary`).
+  `initialize-plan` → `baseline` → `architect`: the configured checks run on the unchanged code
+  before any role turn, with `baseline: true` and without `additionalCommandsFrom` (an architect
+  proposal is expected to fail on the unchanged code, so it never runs there). A host blocker ends
+  at `host-blocked-baseline` before any model spend; a project with no configured check skips
+  cleanly. What only the plan can show is still found before the developer: when the architect
+  proposed commands, or the baseline skipped because the project configures no check
+  (`PREFLIGHT_NEEDED_EXPR`), `preflight` runs the whole plan once on the unchanged code and a
+  host blocker (a proposal whose toolchain is missing, a repository no command covers, no check
+  at all) ends at `host-blocked-preflight` with no write-role turn spent; a red result there is
+  expected (the proposed test does not exist yet) and never fails the run. When the plan adds
+  nothing to the configured checks the preflight is skipped, so the common case stays at one
+  suite run before the developer. `{{run.baselineSummary}}` is Core's `baselineNote` (red twice = pre-existing, red then
+  green = an unreliable check) and reaches the developer, unblock, fixer and reviewer as context
+  that waives nothing. `verify` and `verify-archive` carry `baselineFrom: 'baseline'`, so each
+  failed command is placed against the baseline in their output. Without the capability the
+  baseline stays after the plan, as before.
+- **Flaky confirmation** (`verificationFlakyConfirm`). `verify` and `verify-archive` send
+  `flakyConfirm: 'auto'`: Core runs the plan once more for a red result with a port, launch or
+  timing signature, never for a test the change added, modified or tagged. A pass on re-run goes
+  through `record-flaky-pass` / `record-flaky-pass-archive` (`IMPLEMENT_FLAKY_PASS_NODES`), which
+  put Core's `flakyNote` in the reviewer prompt as a note for the person, never a defect.
+- **Unreproduced failure** (same capability). An unchanged fixer candidate after a red
+  verification is verified once more (`correction-unreproduced` → `mark-unreproduced-reverify`,
+  `UNREPRODUCED_REVERIFY_EXPR`: once per candidate, never on top of an environment
+  re-verification) instead of ending at `correction-stalled`. Core decides what a pass then
+  means: a flaky pass on record, or `intermittent` for a test the change owns (still a failure).
+  An intermittent test of the change goes to the fixer FIRST, once per candidate and inside the
+  correction budget, with both executions (`verify-intermittent`, `INTERMITTENT_FIRST_EXPR`);
+  the person is asked only when the fixer could not make it deterministic. The same failure
+  again goes to the person (`verify-unsettled`, `UNSETTLED_RED_EXPR` → `checks-decision`). The
+  two cases are two questions (`CHECKS_DECISION_NODES`). On a Core without
+  `verificationReverify`, "run the checks again" is offered only for the same failure, and says
+  that a third identical red ends the run (Core stops it itself, `verification_no_progress`);
+  for an intermittent test it is not offered at all, because a third verification of the same
+  code fails whatever it prints. A red `verify-archive` is
+  verified once more (`archive-reverify`) unless Core already settled it inside the visit
+  (`archiveReverifyExpr`: its own confirmation run reproduced the failure, or the failing test
+  is the change's), and then ends at `archive-verification-failed`; the recipe has no
+  correction after the archive, so nothing changed after the review can be delivered.
+- **Requested re-verification** (`verificationReverify`, `supportsRequestedReverify`). `verify`
+  names two run variables (`REVERIFY_REQUEST_VARS`): the recipe sets one to the receipt id of the
+  red result it sends back on purpose, when the person answered "run the checks again"
+  (`request-person-reverify`) and when the environment was repaired outside the candidate
+  (`mark-environment-reverify`). Core is told who asked: the person's variable goes in
+  `personReverifyVars` (`PERSON_REVERIFY_VARS`) and the environment one in `reverifyVars`
+  (`RECIPE_REVERIFY_VARS`). Both keep an identical failure out of Core's no-progress count. Only
+  the person's request lifts the rule that a test this change owns which failed and then passes
+  is `intermittent`: the environment request may rest on nothing but the fixer's word that it
+  repaired something, so after it such a test is still a failure for the fixer and then for the
+  person. Every red result records its receipt first
+  (`verify-red` → `record-red-receipt`, `redReceipt`); an intermittent visit keeps the red one,
+  as Core does, because its own receipt is green. On such a visit Core does not count an
+  identical failure toward its no-progress stop (at most three requests of one failure), so the
+  failure comes back to the question instead of ending the run, bounded by the decision cap:
+  `request-person-reverify` records the candidate (`personReverifyCandidate`) and `verify-unsettled`
+  also holds when Core reports the failure as the one that request sent back
+  (`PERSON_REVERIFY_RED_EXPR`), on every route (after an environment failure too), so the
+  person's request never becomes a correction round nobody asked for. A pass the person asked
+  for is a pass on a re-run that was asked for (`flaky_pass`, through `record-flaky-pass`, so the
+  delivery says it), also after a failure of the environment. With the capability both questions
+  offer "run the checks again".
+  The automatic re-verification of a failure the fixer did not reproduce is not a request: a
+  pass there on a test the change owns stays `intermittent`. `verify-archive` never takes the
+  param. Intent → Spec sends the request of "I repaired it: run the checks again"
+  (`FLOW_REVERIFY_REQUEST_VAR` on `check`, set in `count-environment-retry`) as the recipe's
+  (`reverifyVars`): its question promises no mark, a pass after a failure of the environment is a
+  repaired environment, and a test of the change that failed for another reason stays intermittent.
+- **Ceiling of node visits.** Core counts every visit of a node (`maxTransitions`) and a fork or
+  a Continue inherits the count of the run it starts from. The graph a Core released before
+  phase 1 compiles keeps 200 (`IMPLEMENT_MAX_TRANSITIONS`). The phase-1 graph has more bounded
+  budgets and routes each through more nodes: every budget spent in one run is some 260 visits,
+  so its ceiling is `IMPLEMENT_EXTENDED_MAX_TRANSITIONS` (800), which also leaves room for a
+  dozen rounds a person grants with Continue. The recipe test walks that run and fails if the
+  ceiling stops leaving that room.
+- **Requirement trace gate** (`requirementTrace`, and the piece listed in `CORE_NODE_KINDS`,
+  which lists it: `supportsRequirementTrace`). `tasks` → `trace` → `verify`: gaps (a requirement without a
+  tagged test, a hollow test, an unknown tag) go back to the developer with the exact list
+  (`{{run.traceGaps}}`) before any verification or review is spent, only when the candidate
+  moved since the last return (`traceReturnExpr`) and within a budget of its own:
+  `trace-budget` / `trace-receipt-budget` are plain `traceRepairs < traceRepairLimit`
+  conditions (`TRACE_BUDGET_EXPR`, `TRACE_REPAIR_LIMIT` = 2 per lineage), so the lineage reader
+  names it as a budget and a continuation never resets it. A trace return never spends an
+  implementation attempt: that budget counts unfinished tasks only, and its ends
+  (`implementation-exhausted`, `implementation-stalled`) keep saying exactly that. No end closes
+  the trace budget: when it is spent the run goes on to verification and review, where the
+  correction rounds can still close a gap. After a passing verification `trace-receipt`
+  (`mode: 'receipt'`) runs against the receipt; a tagged test no passing command reached
+  (`not-executed`) is returned to the developer once per candidate inside the same budget, and
+  is otherwise the reviewer's to judge. Its summary is the reviewer's `{{run.traceSummary}}`
+  with the rule that a tag proves presence, never demonstration. With
+  `requirementTraceUntestable` (`supportsDeclaredUntestable`) both trace nodes send
+  `untestableFrom: 'developer'` and the developer's schema gains the optional `untestable`
+  list (`[{requirement, reason}]`): a requirement no automated test can demonstrate is then
+  `attention` (the author's claim, listed for the reviewer), neither a gap nor clean.
+  `attention`, `incomplete`, a trace that could not run and a candidate whose verification
+  failed are never read as clean and never sent back to the author; the run never fails on a
+  trace.
+- **Receipt carry** (`receiptCarry`). `archive` sends `carryReceipt` (`ImplementRecipeOptions`,
+  default `compare`; `withReceiptCarryMode(graph, mode)` sets it on an already built graph).
+  `compare` certifies nothing: `archive-carried` is false, `verify-archive` runs as before and
+  the completion reports `carry_compare_*`. Only `trusted` with an eligible carry
+  (`$outputs.archive.carried == true`) skips `verify-archive`; the completion then carries
+  `carried_receipt`. The mode of a launch is the project's policy, not the recipe's:
+  `LoopRunManager` sets it on every fresh launch (`launchGraphWithReceiptCarry`,
+  `receipt-carry-policy.ts`): a loop reaches `trusted` by earning it, unless the person said no (see [loop scorecard](../../../docs/internals/loop-scorecard.md#receipt-carry-policy)).
+- **Decisions instead of failure ends** (`questionOptions`, `verificationSummary` and
+  `endStopCode`). With the correction budget spent, or a correction that changed nothing, and
+  every host check green on the candidate the reviewer judged (`REVIEWED_GREEN_EXPR`), the run
+  asks the person (`review-decision`): one more round (`grant-correction` raises the limit by
+  one) or stop (`stopped-by-person`, stop code `policy_end`). With red checks the budget end
+  stays `correction-exhausted`. `checks-decision` offers correct once more, run the checks
+  again, or stop (`stopped-on-checks`, `verification_failed`); it never offers a delivery. A
+  question waits for the person: no option is chosen for them, a free-text answer means one
+  more round with their words in the history, and an unanswered question is still pending
+  after a resume. `PERSON_DECISION_LIMIT` = 3 questions per ticket lineage (the counter is a
+  run variable, kept by forks and continues; the cap is a literal in the condition, because
+  `counter < $vars.limit` is how a recipe declares a budget of rounds a Continue may extend,
+  and a question is not one); after that `correction-exhausted`, `correction-stalled` or
+  `checks-unresolved` end the run. Answers arrive through the ordinary question path
+  (`specrails_inbox` / `specrails_runs` `answer` with `optionId`).
+- **Delivery with open findings** is off unless the launch passes `openFindingsDelivery: true`.
+  Then `review-decision-deliverable` adds the option `deliver-open-findings`, offered only
+  under `OPEN_FINDINGS_ELIGIBLE_EXPR` on top of the green check: the reviewer's typed
+  `requirementIssues` list is present and empty, security met its threshold, and the
+  receipt-mode trace of that same candidate is `clean`. Only the explicit choice delivers
+  (approval, archive and the verification after it still run), and the run ends at
+  `done-open-findings` (`IMPLEMENT_OPEN_FINDINGS_END`), whose reason starts with
+  `accepted_with_open_findings`: never a clean delivery. The acceptance belongs to the candidate
+  the person saw (`openFindingsCandidate`). When the archive sends the run back through
+  verification and review (`archive-retry`), the same verified candidate goes on to the archive
+  without another round on findings already accepted (`open-findings-standing` →
+  `open-findings-same-candidate`); a candidate that changed since is judged from scratch
+  (`clear-open-findings`), and any correction round withdraws the acceptance (`begin-correction`),
+  so a change that is corrected and approved afterwards is delivered as a clean one. Over MCP the
+  confirmation of that choice is bound to the pending question (its interrupt id and words):
+  a token issued for an earlier question of the run answers `stale`
+  (`server/mcp/v2/core/question-binding.ts`).
+- **Read-turn retry** (`nodeRetryCodes`). The architect and reviewer (and the Intent → Spec
+  review: one shared list) carry `READ_ROLE_RETRY`: two attempts (Core's own default) for a
+  provider execution error, a cut-off reply, an idle timeout or a request error: a fresh full
+  turn. A provider outage is not in the list: Core's CLI executor already waits it out (15 s,
+  45 s) and is the only layer that owns that retry. Write turns are never retried by a node; a start that
+  failed before any work is the executor's retry (runtime config `resilience.launchRetry`).
+- **Typed ends** (`endStopCode`). The ends added above name their stop code as Core `end`
+  pieces. Existing ends are unchanged; Core derives their code from the node id.
+
+Not consumed: a verification digest in prompts (Core's `summary` has no test counts or
+executed test files for passing commands, so the reviewer and fixer still read the whole
+`{{outputs.verify}}`), `failureSet: 'complete'`, and `archiveFrom` on `done` (the base refresh
+re-verifies a merged candidate from `verify-archive`, which that binding would refuse).
+Tests: `loop-implement-recipe.test.ts` (every branch, every capability alone and without each
+one), `loop-implement-phase1-paired.test.ts` (real Core, `SPECRAILS_CORE_SOURCE_DIR`).
+
 `configurableImplementGraph(capabilities)` omits `hostBlockers`, `setup`, `blockerFrom`
 and the `blocked` edges on an older Core; `effectivePieceOutcomes` in `loop-graph.ts`
 (and the client `effectiveOutcomes`) advertise `blocked` for `verify` only with the flag.
@@ -158,6 +484,7 @@ mutable run state and the `NodeStep` routing result).
 | `loop-user-pauses.ts` | The person's Pause of a Core definition run: durable record (`queue_state` `user_pause:<runId>`) written when Pause is asked, stamped when Core parks at the next step boundary (`runtime pause`, reason `requested`, unique request ids), cleared by any resume or the settlement. While it exists the run holds as `paused` by you (`hold.byYou`), gives its capacity slot back, survives a restart as paused and never resumes by itself (startup recovery skips it); Resume continues the same attempt in place. `LoopRunManager.requestUserPause` / `resumeUserPause` / `userPauseControl` |
 | `loop-budget-pauses.ts` | Durable record (`queue_state` `budget_pause:<runId>`) that a restart retained a run parked at its budget, so the run stays held by the budget instead of a generic restart Resume; cleared when a resume moves the run on; `budget_hold:<runId>` records which cap holds it and when it resets |
 | `loop-budget-reset-resume.ts` | A run held on the DAILY budget resumes by itself at the budget's own reset (`resetsAt`, local/UTC midnight per scope), setting `resume_runs_on_daily_reset` (default on, `resumeOnDailyReset` option). Resident: `awaitBudget` schedules it on the wake-aware clock and re-checks every cap when it fires. Retained over a restart: `budget_hold:<runId>` (which cap, when it resets) is scheduled at startup (`scheduleRetainedDailyBudgetResumes`) and resumes through the person's Resume path (budget gate, capacity admission). Never a run paused by you, held by its per-run cap or a weekly/monthly cap. Log line + `run-budget-reset-resume` run event |
+| `loop-restart-resume.ts` | Why a run was NOT continued is kept with the run as a structured code (`queue_state` `restart_resume_wait:<runId>`, `RESTART_WAIT_CODES`: `disabled`, `interrupted_write`, `repeated_interruption`, `resume_cap`, `status_unavailable`, `resume_failed`) and travels on its hold (`RunHold.code`, `RunHold.restartResume { attempts, limit, last }`), so the app and MCP read the reason as a field, not from the log. A Core run that was executing when the app stopped continues by itself once after the restart (setting `resume_runs_after_restart`, default on), through the person's Resume path. `planRestartResume` (pure) never resumes a run the person paused, one with an open question/approval/gate, one a budget or usage limit holds, one that was already waiting, or one whose write step was cut mid-flight (that stays the person's Resume, with a log line saying so). One automatic resume per run per server process (`queue_state` `restart_auto_resume:<runId>`); interrupted again within 5 minutes, it waits for the person; and never more than `RESTART_AUTO_RESUME_LIMIT` = 3 automatic resumes of one run in all (the native shell relaunches a server that dies, so a restart is not always a person's act). Log line + `run-restart-auto-resume` run event. Composed by `resumeRunsInterruptedByRestart` in `project-context-recovery.ts` |
 | `loop-budget-resume.ts` | Per-run cap gate for resuming such a retained run (`{ runCap: 'ignore' }` / `{ runCap: 'once' }` / `{ runCapUsd: n }`, 409 while the cap stands), same answers as a resident budget pause |
 | `loop-run-turn-estimates.ts` | What a Core run's next AI step is expected to cost, for the per-run cap. A turn already started cannot be stopped, so the cap is enforced BEFORE a step, against that step's estimate: its largest earlier turn in this run, else the median of its turns in the project's recent runs on the same provider/model (`runtime-efficiency-event` role-context rows joined to `ai_invocations`), else a rate-card estimate of a typical turn of its kind. The next step comes from Core's `runtime-graph` (nodes + edges; the loop definition before Core starts): AI nodes reachable through non-AI nodes, preferring steps the run has not run (a way back is a retry), the most expensive one when it branches. Checked before Core starts the first AI step, armed as a cooperative pause while each AI step runs (this step's + the next step's estimate), and decided at the pause with what the step really cost. A Core graph without edges, and legacy traversal, keep the largest-turn projection. **Run this step once** (`{ once: true }`) waives the cap until the next AI step starts |
 | `loop-legacy-traversal.ts` | Engine-1 traversal: between-step guards and node dispatch |
@@ -358,6 +685,62 @@ The assessment is read-only. It never converts, publishes, unpublishes or writes
 backups; conversion keeps its atomic original-graph backup and returns the loop
 to Draft for review.
 
+## Recipe version skew
+
+Core validates a definition against closed schemas: one param, node kind or
+top-level field the installed Core does not know rejects the whole definition
+(`definition_invalid: /nodes/<id>/params: must NOT have additional properties`)
+and every launch of that loop fails before its first step. A recipe therefore
+adds anything newer than its baseline only behind the Core capability that
+proves the installed Core accepts it, and compiles to a smaller but valid
+definition otherwise.
+
+| Recipe | Offered with | Baseline (needs no gate) | Gated additions |
+| --- | --- | --- | --- |
+| Implement (`configurableImplementGraph`) | `workflowAgentSteps` | what Core 6.2.0 accepts | `hostBlockers`, `verificationSummary`, `unlimitedTurns`, `humanTasks`, `roleDecisions`, `machineInstalls`, `questionOptions`, `reviewTriage`; loops phase 1: `verificationBaseline`, `verificationFlakyConfirm`, `requirementTrace`, `receiptCarry`, `endStopCode`, `nodeRetryCodes` |
+| Intent → Spec (`flowSpecGraph`) | `deriveChange` | what Core 6.7.0 accepts: the fixer stance, `setup`, `additionalCommandsFrom`, `allowArchived` | `hostBlockers` (blocked checks, leaving verification to CI); `hostTaskInline` (the tag step's `artifacts: 'test-evidence'`); loops phase 1, each on its own flag (`flowSpecFeatures`): `endStopCode` (typed ends, separate budgets, the no-progress stop), with `questionOptions` and `verificationSummary` the questions to the person, with `environmentRepairSignal` the environment branch, `verificationFlakyConfirm`, `verificationReverify` (the person's retry after an environment repair is a requested re-verification), `requirementTrace`, `receiptCarry`, `nodeRetryCodes`; with `endStopCode` an archive refused as `unverified` / `candidate_changed` is checked and reviewed again (`archive-retry`) |
+
+Intent → Spec and loops phase 1: a Core that does not advertise `endStopCode`
+(6.13.0 and every earlier one) receives the definition it received before,
+node for node, even though it already has questions and the environment
+signal. `__fixtures__/flow-spec-legacy-definitions.json` is that definition as
+recorded before phase 1, and `loop-flow-spec-recipe.test.ts` compares it for
+every capability set of every recorded generation. What each flag adds, and
+the routes, are in [Intent mode](../../../docs/internals/intent-mode.md#loops-phase-1-routing).
+
+`role-turn`'s `artifacts` param has no capability of its own: Core added it in
+the same change as `hostTaskInline` (first release 6.12.3), so
+`supportsTestEvidenceArtifacts` reads that one. Without it the tag step still
+tags and adds tests, and is not asked to edit `tasks.md` or `design.md`.
+
+[`loop-recipe-core-compat.ts`](runtime/loop-recipe-core-compat.ts) compiles
+every built-in loop as the factory selects it, and the two recipes on their own
+(Implement also with its launch options, `recipe:implement+options`: trusted
+carry and the open-findings offer), for three kinds of capability set: everything a Core advertises, only the
+definition engine (`minimal`), and everything but one capability at a time. The
+result is checked two ways:
+
+- **Against recorded Core generations**, in every test run
+  (`loop-recipe-core-compat.test.ts`). Each file in
+  `runtime/__fixtures__/core-generations/` is what one released Core accepts
+  (its capabilities, its definition schema and every piece's params schema),
+  written by `node scripts/snapshot-core-generation.mjs <built Core directory>`
+  from that Core's own CLI and never by hand. Kept: 6.2.0 (first with role
+  steps), 6.7.0 (first with `derive-change`), 6.12.2 (last without
+  `test-evidence`), 6.13.0 (the pinned release, last before loops phase 1) and
+  6.13.1 (first with the phase-1 capabilities and the `requirement-trace` piece;
+  recorded from the development build, to be recorded again from the release). This is the only check that sees an older Core, so it is
+  the one that catches a new param added without a gate. It covers the schema
+  half of Core's validation, not routing or expressions.
+- **Against the real Core**, through `runtime workflows validate`
+  (`validateRecipesWithCore`): in `npm run check-core-compat` for whichever
+  Core that script resolves, and in `loop-recipe-core-compat-paired.test.ts`
+  for the pinned release the paired CI job checks out (or an assembled
+  `src-tauri/core`), never a sibling development checkout.
+
+When a recipe starts to depend on something a released Core lacks: gate it,
+record the last release without it, and add the gate to the table above.
+
 ## Engine availability
 
 Core advertises the engines it can launch in `runtime api` (`engines`; Cores that
@@ -415,7 +798,10 @@ error case tasks.md names has a test, then the configured checks run again. Most
 reviews that rejected a candidate named such a gap, and each one cost a fixer, verify and
 review round.
 The configurable Implement recipe stops after any correction that leaves the
-candidate unchanged, including a rejected review whose host checks passed.
+candidate unchanged, including a rejected review whose host checks passed (on a
+Core with the phase-1 capabilities it verifies an unreproduced failure once more
+and asks the person instead: see "Implement on a Core with the loops phase-1
+capabilities").
 Changed corrections must pass host verification and review again. A scoped counter
 limits each frozen plan to three automatic fixer turns and survives pause/resume;
 a forked recipe can edit its declared correction limit. Stalled or exhausted runs

@@ -5,11 +5,21 @@ TBD - created by archiving change add-hub-theme-system (capability renamed to de
 ## Requirements
 ### Requirement: App-wide theme catalog
 
-The app SHALL ship with exactly six built-in themes selectable by the user: `dracula` (default at first install), `aurora-light`, `obsidian-dark`, `code-rain`, `specrails` (the current default), and `galaxy`. Each theme MUST define a complete palette covering background, foreground, surfaces, semantic accents (primary, secondary, info, success, warning, danger, highlight), borders, and muted variants. Theme identifiers MUST be kebab-case strings drawn from a closed allow-list enforced on both client and server. Legacy identifiers MAY be translated only by read-side migration paths and MUST NOT be accepted by new write requests.
+The app SHALL ship with exactly eight built-in themes selectable by the user: `graphite` (the default look), `graphite-light`, `dracula`, `aurora-light`, `obsidian-dark`, `code-rain`, `specrails`, and `galaxy`. Existing installs keep the theme they have stored. Each theme MUST define a complete palette covering background, foreground, surfaces, semantic accents (primary, secondary, info, success, warning, danger, highlight), borders, and muted variants. Theme identifiers MUST be kebab-case strings drawn from a closed allow-list enforced on both client and server. Legacy identifiers MAY be translated only by read-side migration paths and MUST NOT be accepted by new write requests.
 
-#### Scenario: Default theme is Dracula on a fresh install
+The stored preference SHALL be one of those ids or `system`. `system` is the default (a fresh install, and the fallback for an unknown or missing stored value): it shows `graphite` on a dark operating system and `graphite-light` on a light one, following changes live.
+
+#### Scenario: A fresh install follows the operating system
 - **WHEN** the app is launched for the first time and no `ui_theme` row exists in `desktop_settings`
-- **THEN** the active theme is `dracula` and the database is seeded with `ui_theme = 'dracula'`
+- **THEN** the database is seeded with `ui_theme = 'system'` and the app shows `graphite-light` if the system is light, `graphite` otherwise, from the first paint
+
+#### Scenario: The title bar switches Graphite between light and dark
+- **WHEN** the active theme is `graphite` or `graphite-light` and the user clicks the light / dark button in the title bar
+- **THEN** the app switches to the other one and persists it as the chosen theme
+
+#### Scenario: Other themes have no light / dark button
+- **WHEN** the active theme is any other theme
+- **THEN** the title bar does not show the light / dark button
 
 #### Scenario: Unknown theme identifier is rejected
 - **WHEN** the client or an external caller attempts to PATCH the theme to a value outside the current allow-list
@@ -18,6 +28,10 @@ The app SHALL ship with exactly six built-in themes selectable by the user: `dra
 #### Scenario: Aurora Light preserves brand identity
 - **WHEN** the active theme is `aurora-light`
 - **THEN** the primary accent remains a purple/indigo hue (preserving brand recognition) while the background is a warm or neutral off-white (not pure `#ffffff`) and all text/background pairs meet WCAG AA contrast for body copy
+
+#### Scenario: Graphite Light is graphite by daylight
+- **WHEN** the active theme is `graphite-light`
+- **THEN** planes, type and primary actions are hue-free (near-white work area, sidebars one grey darker, near-black type and actions), colour appears only for state, and native controls follow a light color scheme
 
 #### Scenario: Obsidian Dark is visually distinct from Dracula
 - **WHEN** the active theme is `obsidian-dark`

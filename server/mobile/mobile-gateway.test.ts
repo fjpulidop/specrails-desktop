@@ -16,7 +16,6 @@ describe('MobileGateway', () => {
     events = []
     gw = new MobileGateway({
       desktopDb: db,
-      desktopPort: 4200,
       broadcast: (m) => { events.push(m) },
       bindHost: '127.0.0.1',
       port: 0, // ephemeral
@@ -96,7 +95,7 @@ describe('MobileGateway', () => {
     const blocker = net.createServer()
     await new Promise<void>((r) => blocker.listen(0, '127.0.0.1', r))
     const port = (blocker.address() as { port: number }).port
-    const gw2 = new MobileGateway({ desktopDb: db, desktopPort: 4200, broadcast: () => {}, bindHost: '127.0.0.1', port })
+    const gw2 = new MobileGateway({ desktopDb: db, broadcast: () => {}, bindHost: '127.0.0.1', port })
     await expect(gw2.start()).rejects.toThrow(/in use/i)
     await new Promise<void>((r) => blocker.close(() => r()))
   })

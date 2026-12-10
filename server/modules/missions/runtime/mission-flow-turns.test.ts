@@ -3,12 +3,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'events'
 import { Readable } from 'stream'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 vi.mock('child_process', () => ({ spawn: vi.fn(), execSync: vi.fn(), execFileSync: vi.fn(), execFile: vi.fn() }))
 vi.mock('tree-kill', () => ({ default: vi.fn() }))
 vi.mock('./agent-cwd-manager', () => ({
   ensureAgentCwd: () => '/tmp/agent-cwd-test',
   ensureAgentConversationCwd: (id: string) => `/tmp/agent-cwd-test/conversations/${id}`,
+  ensureAgentProjectCwd: (id: string) => `/tmp/agent-cwd-test/projects/${id}`,
 }))
 vi.mock('../../../agent-mcp-config', () => ({
   prepareAgentMcp: vi.fn(() => ({ extraArgs: [], env: {} })),
@@ -21,7 +26,7 @@ vi.mock('../../../attachment-manager', () => ({
 }))
 
 import { spawn as mockSpawn } from 'child_process'
-import { initDesktopDb, sumFlowInvocations } from '../../../desktop-db'
+import { addProject, initDesktopDb, setMissionAgentInstructions, sumFlowInvocations } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
@@ -45,6 +50,7 @@ class FakeCoreHost implements SessionHostClient {
   }
   requests: Array<{ method: string; params: Record<string, unknown> }> = []
   journals = new Map<string, SessionEventEnvelope[]>()
+  configs = new Map<string, Record<string, unknown>>()
   /** Sessions Core closed (pause, hand-off): open/send refuse them, like Core. */
   closed = new Set<string>()
   turn = 0
@@ -65,10 +71,16 @@ class FakeCoreHost implements SessionHostClient {
       case 'session.open':
         if (params.resume) {
           if (!this.journals.has(sessionId)) throw new SessionRequestError('Unknown session', { code: 'session_not_found', retryable: false })
-          return { sessionId, snapshot: { lastSeq: this.journals.get(sessionId)!.length } } as T
+          return { sessionId, snapshot: { lastSeq: this.journals.get(sessionId)!.length, systemPrompt: this.configs.get(sessionId)?.systemPrompt } } as T
         }
         this.journals.set(sessionId, [])
+        this.configs.set(sessionId, params)
         return { sessionId, snapshot: { lastSeq: 0 } } as T
+      case 'session.list':
+        return { sessions: [...this.configs].filter(([id]) => !this.closed.has(id)).map(([id, config]) => ({ sessionId: id, metadata: config.metadata })) } as T
+      case 'session.update':
+        this.configs.set(sessionId, { ...this.configs.get(sessionId), ...params })
+        return { outcome: 'applied' } as T
       case 'session.events':
         return { events: (this.journals.get(sessionId) ?? []).filter((envelope) => envelope.seq > Number(params.afterSeq)), hasMore: false } as T
       case 'session.send': {
@@ -110,8 +122,20 @@ class FakeCoreHost implements SessionHostClient {
   }
   onEvent(listener: (envelope: SessionEventEnvelope) => void) { this.events.add(listener); return () => { this.events.delete(listener) } }
   onLagged() { return () => {} }
-  onClose() { return () => {} }
+  private closes = new Set<(reason: string, code?: string) => void>()
+  onClose(listener: (reason: string, code?: string) => void) { this.closes.add(listener); return () => { this.closes.delete(listener) } }
   async close() {}
+  /** Core's `host.leaseLost`: the lease expired while the machine slept; the host exits. */
+  loseLease() { for (const listener of [...this.closes]) listener('The session host lost its journal lease', 'lease_lost') }
+  /** A new host process over the same durable journal. */
+  restartedOver(): FakeCoreHost {
+    const next = new FakeCoreHost()
+    next.journals = this.journals
+    next.configs = this.configs
+    next.closed = this.closed
+    next.turn = this.turn
+    return next
+  }
 }
 
 async function waitFor(condition: () => boolean, timeout = 2000) {
@@ -182,7 +206,7 @@ describe('Intent turns in missions', () => {
     expect(manager.isFlowActive(conversation.id)).toBe(false)
   })
 
-  it('an Intent session turn runs in its own Core session in the worktree with the rail write-role permissions and the Intent persona', async () => {
+  it('[spec:project-agent-instructions/intent-applies-the-effective-instructions] [spec:project-agent-instructions/contradictions-are-raised-to-the-person] an Intent session turn runs in its own Core session in the worktree with the rail write-role permissions and the Intent persona', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     updateAgentConversation(db, conversation.id, { session_id: 'mission-provider-session' })
     addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'earlier mission question' })
@@ -192,10 +216,17 @@ describe('Intent turns in missions', () => {
     await waitFor(() => doneCount() === 1)
     const open = opens()[0]!.params
     expect(open).toMatchObject({
-      sessionId: 'flow:f1', cwd: '/wt/f1/ticket-7', driver: 'claude', systemPrompt: FLOW_SYSTEM_PROMPT,
+      sessionId: 'flow:f1', cwd: '/wt/f1/ticket-7', driver: 'claude',
       metadata: { conversationId: conversation.id, surface: 'flow', flowId: 'f1' },
       policy: { subagents: 'disabled', permissions: 'bypass', tools: { mode: 'default' }, mcp: { inheritUserScope: true, servers: [expect.objectContaining({ name: 'specrails' })] } },
     })
+    const prompt = String(open.systemPrompt)
+    const conflictRule = "- When two instructions you were given contradict each other (the repository's files, the person's instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it."
+    expect(prompt).toContain(conflictRule)
+    // The persona after its hand-off rule was aligned with the refusal of an empty diff (it used to call a
+    // hand-off with no file changed valid), with the single accepted conflict rule removed.
+    const historicalPersona = prompt.replace(`${conflictRule}\n`, '')
+    expect(createHash('sha256').update(historicalPersona).digest('hex')).toBe('775980984feb96c41ba092aadcf481b75b515484abf8315110c8c9969ae72446')
     expect(open.providerSessionRef).toBeUndefined()
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
@@ -213,6 +244,94 @@ describe('Intent turns in missions', () => {
     const sends = host.requests.filter((request) => request.method === 'session.send')
     expect(String((sends.at(-1)!.params.input as { text: string }).text)).not.toContain('earlier mission question')
     expect(host.requests.filter((request) => request.method === 'session.open' && request.params.resume).at(-1)!.params).toMatchObject({ resume: { sessionId: 'flow:f1' } })
+  })
+
+  describe('resident project instructions', () => {
+    let home: string
+    let instructionsFile: string
+    beforeEach(() => {
+      home = fs.mkdtempSync(path.join(os.tmpdir(), 'resident-instructions-'))
+      vi.stubEnv('SPECRAILS_REGISTRY_HOME', home)
+      addProject(db, { id: 'p1', slug: 'project', name: 'Project', path: path.join(home, 'repository') })
+      const data = path.join(home, '.specrails', 'projects', 'project')
+      fs.mkdirSync(data, { recursive: true })
+      instructionsFile = path.join(data, 'agent-instructions.md')
+      setMissionAgentInstructions(db, 'INHERITED-RULE')
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      fs.rmSync(home, { recursive: true, force: true })
+    })
+
+    const turn = async (id: string, text: string) => {
+      const expected = doneCount() + 1
+      await manager.sendMessage(id, text)
+      await waitFor(() => doneCount() === expected)
+    }
+    const updates = () => host.requests.filter(({ method }) => method === 'session.update').map(({ params }) => params)
+    const useDriver = (id: string) => { host.initialize.drivers = [{ ...host.initialize.drivers[0]!, id }] }
+
+    it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] [spec:project-agent-instructions/codex-isolation-per-project] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] applies set, edit and clear to a resident Codex mission', async () => {
+      useDriver('codex')
+      const mission = createAgentConversation(db, { provider: 'codex', pinnedProjectId: 'p1' })
+      await turn(mission.id, 'first question')
+      expect(opens()[0]!.params).toMatchObject({ cwd: '/tmp/agent-cwd-test', systemPrompt: expect.stringContaining('INHERITED-RULE') })
+
+      fs.writeFileSync(instructionsFile, 'PROJECT-FIRST')
+      await turn(mission.id, 'add override')
+      const projectSession = opens()[1]!.params
+      expect(projectSession).toMatchObject({ sessionId: `${mission.id}:g1`, cwd: '/tmp/agent-cwd-test/projects/p1', systemPrompt: expect.stringMatching(/You are the Specrails operator[\s\S]*PROJECT-FIRST/) })
+      expect(projectSession.systemPrompt).not.toContain('INHERITED-RULE')
+      expect(projectSession).not.toHaveProperty('providerSessionRef')
+
+      fs.writeFileSync(instructionsFile, 'PROJECT-EDITED')
+      await turn(mission.id, 'edit override')
+      expect(opens()).toHaveLength(2)
+      const edited = updates().at(-1)!
+      expect(edited).toMatchObject({ sessionId: projectSession.sessionId, systemPrompt: expect.stringContaining('PROJECT-EDITED') })
+      expect(edited.systemPrompt).not.toContain('PROJECT-FIRST')
+
+      fs.unlinkSync(instructionsFile)
+      await turn(mission.id, 'clear override')
+      expect(opens()).toHaveLength(3)
+      expect(opens()[2]!.params).toMatchObject({ sessionId: `${mission.id}:g2`, cwd: '/tmp/agent-cwd-test', systemPrompt: expect.stringContaining('INHERITED-RULE') })
+      expect(opens()[2]!.params.systemPrompt).not.toContain('PROJECT-EDITED')
+      const sends = host.requests.filter(({ method }) => method === 'session.send').map(({ params }) => params)
+      expect(sends.map(({ sessionId }) => sessionId)).toEqual([mission.id, projectSession.sessionId, projectSession.sessionId, `${mission.id}:g2`])
+      expect(sends[1]!.input).toMatchObject({ text: expect.stringContaining('first question') })
+      expect(sends.every(({ input }) => !/PROJECT-FIRST|PROJECT-EDITED|INHERITED-RULE/.test((input as { text: string }).text))).toBe(true)
+
+      setMissionAgentInstructions(db, '')
+      await turn(mission.id, 'clear inherited text')
+      expect(opens()).toHaveLength(3)
+      expect(updates().at(-1)).toMatchObject({ sessionId: `${mission.id}:g2`, systemPrompt: '' })
+    })
+
+    it.each(['claude', 'codex', 'gemini', 'kimi'])('[spec:project-agent-instructions/intent-applies-the-effective-instructions] [spec:project-agent-instructions/project-instructions-replace-app-wide-ones] sends Intent preferences through the Core system prompt for %s', async (provider) => {
+      useDriver(provider)
+      const mission = createAgentConversation(db, { provider, pinnedProjectId: 'p1' })
+      flow = flowTurn()
+      await turn(mission.id, 'build the project')
+      const initial = opens()[0]!.params
+      expect(initial).toMatchObject({ driver: provider, cwd: flow.cwd, systemPrompt: expect.stringMatching(/^# Specrails Intent[\s\S]*INHERITED-RULE/) })
+
+      fs.writeFileSync(instructionsFile, 'PROJECT-RULE')
+      await turn(mission.id, 'continue the work')
+      expect(opens()).toHaveLength(1)
+      const updated = updates().at(-1)!
+      expect(updated).toMatchObject({ sessionId: 'flow:f1', systemPrompt: expect.stringMatching(/^# Specrails Intent[\s\S]*PROJECT-RULE/) })
+      expect(updated.systemPrompt).not.toContain('INHERITED-RULE')
+
+      fs.unlinkSync(instructionsFile)
+      setMissionAgentInstructions(db, '')
+      await turn(mission.id, 'finish the work')
+      const cleared = String(updates().at(-1)?.systemPrompt)
+      expect(cleared).toMatch(/^# Specrails Intent/)
+      expect(cleared).not.toMatch(/PROJECT-RULE|INHERITED-RULE|This project's instructions|The person's instructions/)
+      for (const { params } of host.requests.filter(({ method }) => method === 'session.send')) {
+        expect((params.input as { text: string }).text).not.toMatch(/# Specrails Intent|PROJECT-RULE|INHERITED-RULE/)
+      }
+    })
   })
 
   it.each([
@@ -261,6 +380,61 @@ describe('Intent turns in missions', () => {
     expect(broadcasts.find((message) => message.type === 'agent_error')?.error).toMatch(/flowSessions/)
     expect(opens()).toEqual([])
     expect(vi.mocked(mockSpawn)).not.toHaveBeenCalled()
+  })
+
+  describe('after the session host loses its journal lease', () => {
+    const clock = { now: () => Date.now(), after: (ms: number, callback: () => void) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } }
+    function withLauncher(launch: () => Promise<SessionHostClient>) {
+      const registry = new SessionHostRegistry({ launcher: { launch }, clock, recoveryProbeMs: 0 })
+      manager.setCoreSessions(new MissionCoreSessions({
+        db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+        availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
+        subagentPolicy: () => 'disabled',
+      }))
+      return registry
+    }
+
+    it('the next Intent turn succeeds on a new host without restarting Desktop', async () => {
+      const hosts = [host]
+      const registry = withLauncher(async () => hosts.at(-1)!)
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      flow = flowTurn()
+      await manager.sendMessage(conversation.id, 'build the board')
+      await waitFor(() => doneCount() === 1)
+
+      // The computer slept past the lease: Core reports it lost and exits. No other host owns the journal.
+      hosts.push(host.restartedOver())
+      host.loseLease()
+      expect(registry.status('global')).toBe('restarting')
+
+      await expect(manager.assertFlowSupport(conversation.id)).resolves.toBeUndefined()
+      await manager.sendMessage(conversation.id, 'now add colours')
+      await waitFor(() => doneCount() === 2)
+      expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+      const next = hosts[1]!
+      expect(next.requests.find((request) => request.method === 'session.open' && request.params.resume)?.params).toMatchObject({ resume: { sessionId: 'flow:f1' } })
+      expect(next.requests.some((request) => request.method === 'session.send')).toBe(true)
+      expect(registry.status('global')).toBe('ready')
+    })
+
+    it('says what to do while another Desktop owns the journal, and takes over once it is gone', async () => {
+      let owner: 'other' | 'gone' = 'other'
+      const registry = withLauncher(async () => {
+        if (owner === 'other') throw new SessionRequestError('Another session host (other) owns this scope', { code: 'journal_locked', retryable: false })
+        return host
+      })
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      flow = flowTurn()
+      await expect(manager.assertFlowSupport(conversation.id)).rejects.toMatchObject({ code: 'flow_sessions_unavailable', message: expect.stringMatching(/^Another Specrails Desktop is using the agent sessions of global .*Close the other Specrails Desktop and send the message again/) })
+      expect(registry.degradedCode('global')).toBe('journal_locked')
+      // Still owned: the probe keeps journal_locked and the same plain message.
+      await expect(manager.assertFlowSupport(conversation.id)).rejects.toThrow(/Close the other Specrails Desktop/)
+      owner = 'gone'
+      await expect(manager.assertFlowSupport(conversation.id)).resolves.toBeUndefined()
+      await manager.sendMessage(conversation.id, 'build the board')
+      await waitFor(() => doneCount() === 1)
+      expect(registry.status('global')).toBe('ready')
+    })
   })
 
   it('checks Intent support per provider and closes the Intent session', async () => {

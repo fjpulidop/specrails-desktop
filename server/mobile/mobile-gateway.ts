@@ -8,6 +8,7 @@ import type { WsMessage } from '../types'
 import { getDesktopSetting, setDesktopSetting } from '../desktop-db'
 import { loadOrCreateCert, rotateCert, mobileDir, type GatewayCert } from './mobile-tls'
 import { createMobileRouter } from './mobile-router'
+import type { MobileMcpCall } from './mobile-mcp'
 import { MobileWsBridge } from './mobile-ws'
 import { listDevices, revokeAllDevices, sweepExpiredDevices, getAllowedProjects } from './mobile-devices'
 import type { MobileWebrtcGateway } from './mobile-webrtc-peer'
@@ -37,7 +38,6 @@ const LEGACY_SETTING = {
 
 export interface MobileGatewayDeps {
   desktopDb: DbInstance
-  desktopPort: number
   broadcast: (msg: WsMessage) => void
   /** Test seams. */
   bindHost?: string
@@ -54,8 +54,8 @@ export interface MobileGatewayStatus {
 }
 
 export class MobileGateway {
+  private _mcpCall: MobileMcpCall | null = null
   private readonly _db: DbInstance
-  private readonly _desktopPort: number
   private readonly _broadcast: (msg: WsMessage) => void
   private readonly _bindHost: string
   private _cert: GatewayCert | null = null
@@ -67,9 +67,14 @@ export class MobileGateway {
   private _boundPort = DEFAULT_PORT
   private readonly _portOverride?: number
 
+
+  /** Lets `/v1/mcp/:tool` reach the MCP v2 surface (wired once the MCP manager boots). */
+  setMcpCall(call: MobileMcpCall | null): void {
+    this._mcpCall = call
+  }
+
   constructor(deps: MobileGatewayDeps) {
     this._db = deps.desktopDb
-    this._desktopPort = deps.desktopPort
     this._broadcast = deps.broadcast
     this._bindHost = deps.bindHost ?? '0.0.0.0'
     this._portOverride = deps.port
@@ -152,11 +157,13 @@ export class MobileGateway {
     const { MobileWebrtcGateway } = await import('./mobile-webrtc-peer')
 
     const app: Express = express()
-    app.use(express.json({ limit: '256kb' }))
+    // MCP calls may carry an inline attachment (≤ 5 MB as base64); every other route keeps 256 KB.
+    const mcpJson = express.json({ limit: '8mb' }), json = express.json({ limit: '256kb' })
+    app.use((req, res, next) => (req.path.startsWith('/v1/mcp/') ? mcpJson : json)(req, res, next))
     app.use(createMobileRouter({
       db: this._db,
-      desktopPort: this._desktopPort,
       currentFingerprint: () => this._cert!.fingerprint,
+      mcpCall: () => this._mcpCall,
     }))
 
     const server = https.createServer({ cert: this._cert.certPem, key: this._cert.keyPem }, app)

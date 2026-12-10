@@ -7,6 +7,9 @@
  * fake executors in `loop-run-manager.test.ts`.
  */
 import { compileLoopToDefinition } from './loop-definition'
+import { launchEffortFacts, launchEffortResolution, readLaunchEffortResolution, resolveCoreLaunchEffort } from './launch-effort'
+import { BROWSER_TOOL_UNAVAILABLE_LINE } from './loop-host-facts'
+import { coreSupportsEffortPreference, loadRuntimeConfigFile, loadRuntimeProviders } from '../../agent-runtime/runtime/agent-runtime-settings'
 import { gitInvocationEnv } from '../../../util/git-invocation'
 import { loadCoreAgentRuntime } from '../../agent-runtime/runtime/agent-runtime-loader'
 import { supportedEngines } from '../../agent-runtime/runtime/agent-runtime-engines'
@@ -31,6 +34,7 @@ import { finaliseInvocationResult } from '../../accounting/runtime/result-event'
 import { terminalResultError } from '../../../providers/terminal-result'
 import { readClaudeBackgroundTasks } from '../../../providers/claude-background-tasks'
 import { FOREGROUND_RULE } from './loop-constants'
+import { loopExperimentsLine } from './loop-experiments'
 import { FLOW_SUMMARY_FILE, FLOW_SUMMARY_LIMIT_BYTES, flowChangeId, type IntentChangeIdHolder } from './loop-flow-spec-recipe'
 import type { RunExecutionManifest } from '../../delivery/runtime/multi-repo-execution-store'
 import { parseDeciderDecision } from './loop-decider'
@@ -356,6 +360,34 @@ export function createLoopExecutors(
         // Intent -> Spec: Core measures the change from the Intent's reservation commit.
         ...(request.flowDerivation?.baseSha ? { repositoryBaseSha: request.flowDerivation.baseSha } : {}) })
       if (request.flowDerivation) writeFlowSummary(dirname(core.contextPath), request.flowDerivation.summary)
+      // Reasoning effort (launch-effort.ts): an explicit choice goes to Core as admitted (required);
+      // the global Settings default goes only where no closer setting owns the effort, marked as a
+      // preference, and only to a Core that knows what that is. Core then decides per role
+      // invocation and nothing about the default can fail the run. No provider is probed here.
+      // A rail launch froze who chose the effort; a door without a launch config says it on the request.
+      const effortResolution = readLaunchEffortResolution(request.launchConfig) ?? launchEffortResolution(request.effort, request.effortSource) ?? null
+      const launchEffort = resolveCoreLaunchEffort({
+        providerOverride: request.runtimeProviderOverride, resolution: effortResolution,
+        provider: request.provider, model: request.model, effort: request.effort, loopAgents: request.graph.config.agents,
+        loadProjectConfig: () => loadRuntimeConfigFile(runtimeConfigPath(request.cwd), request.provider),
+        loadProviders: loadRuntimeProviders,
+        // Read only when a default is in play; a Core that cannot be loaded here fails the launch itself, below.
+        corePreference: effortResolution?.source === 'settings-default' && coreSupportsEffortPreference((await loadCoreAgentRuntime().catch(() => null))?.api?.capabilities),
+      })
+      const say = (line: string | null): void => { if (line) { try { input.onLine?.(line) } catch { /* Advisory log observer. */ } } }
+      // The env this run's processes receive decides it: no launcher, no `$SPECRAILS_BROWSE`.
+      const hostFacts = { browserToolAvailable: Boolean(core.env.SPECRAILS_BROWSE) }
+      if (!hostFacts.browserToolAvailable) say(BROWSER_TOOL_UNAVAILABLE_LINE)
+      say(launchEffort.line)
+      if (!input.resume) say(loopExperimentsLine(request.graph))
+      // What the compiled prompt steps and the legacy Decider carry: a Settings default only with its preference mark.
+      const { effort, effortMode } = launchEffort.stepEffort
+      const launchStepEffort = { ...(effort ? { effort, ...(effortMode ? { effortMode } : {}) } : {}) }
+      // The Decider's own engine keeps its explicit effort; a fallback engine follows the launch's decision.
+      const decider = request.deciderEngine
+      const deciderBinding = decider
+        ? { provider: decider.provider, model: decider.model, ...(decider.takesLaunchEffort ? launchStepEffort : decider.effort ? { effort: decider.effort } : {}) }
+        : { provider: request.provider, model: request.model, ...launchStepEffort }
       const result = await runAgentRuntimeInvocation({
         contextPath: core.contextPath, cwd: request.cwd, env: core.env,
         configPath: runtimeConfigPath(request.cwd), engineVersion: 2,
@@ -363,21 +395,24 @@ export function createLoopExecutors(
         loopConfig: request.graph.config.agents,
         change: seeded?.id ?? runtimeChangeName(runId),
         resume: input.resume, answer: input.answer, optionId: input.optionId, approve: input.approve, reject: input.reject, reason: input.reason, interruptId: input.interruptId,
-        defaultProvider: request.provider, providerOverride: request.runtimeProviderOverride ?? (request.graph.config.agents ? { provider: request.provider, model: request.model, effort: request.effort } : undefined),
+        defaultProvider: request.provider, providerOverride: launchEffort.providerOverride,
         ...(!request.graph.config.agents && request.graph.config.legacyDeciderRole ? { workflowRoleBindings: {
           [request.graph.config.legacyDeciderRole]: {
-            ...(request.deciderEngine ?? { provider: request.provider, model: request.model, effort: request.effort }),
+            ...deciderBinding,
             access: 'read' as const, artifacts: 'none' as const,
           },
         } } : {}),
         ...(!input.resume ? { prepareDefinition: (config) => compileLoopToDefinition(request.graph, {
           id: request.loopId, title: request.loopName, spec: request.spec,
           ...(request.graph.config.agents ? { loopAgents: config } : {}),
-          constants: request.constants ?? {}, provider: request.provider, model: request.model, effort: request.effort,
+          constants: request.constants ?? {}, provider: request.provider, model: request.model, effort, ...(effort && effortMode ? { effortMode } : {}),
           roles: { architect: { access: 'read' }, developer: { access: 'write' }, reviewer: { access: 'read' }, ...config.roles }, repositoryCount: request.executionManifest?.repositories.length ?? 1,
           changeId: seeded?.id, briefing: [briefing, core.workspaceBriefing].filter(Boolean).join('\n\n'), addendaIds: request.addenda?.ids,
+          hostFacts,
         }) } : {}),
-        onPrepared: input.onPrepared, onLine: input.onLine, onRuntimeEvent: input.onRuntimeEvent, onSpawn: input.onSpawn, timeoutMs: input.timeoutMs,
+        // The run freezes what its launch handed to Core (the effort decision) and the host facts its prompts were compiled with.
+        onPrepared: metadata => { input.onPrepared?.({ ...metadata, launchEffort: launchEffortFacts(launchEffort.outcome, effortResolution), hostFacts }) },
+        onLine: input.onLine, onRuntimeEvent: input.onRuntimeEvent, onSpawn: input.onSpawn, timeoutMs: input.timeoutMs,
         ...(input.onHostTask ? { onHostTask: input.onHostTask } : {}),
       })
       return { ...result, runtimeStatus: result.runtimeStatus ?? 'failed' }

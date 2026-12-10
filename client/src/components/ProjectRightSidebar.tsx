@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LayoutDashboard, Briefcase, BarChart3, Code2, Settings } from 'lucide-react'
@@ -6,28 +5,25 @@ import { openProjectSettings } from '../lib/app-settings-events'
 import { cn } from '../lib/utils'
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
-import { useSidebarHoverIntent } from '../hooks/useSidebarHoverIntent'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { FEATURE_CODE_EXPLORER } from '../lib/feature-flags'
 import { BuilderSidebarEntry } from '../features/builder/components/project-builder/BuilderSidebarEntry'
+import { rightSidebarMinWidth, useTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
 const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2'
 
 export function ProjectRightSidebar() {
   const { t } = useTranslation('nav')
-  const { effectiveRightMode } = useSidebarPin()
-  const unpinned = effectiveRightMode === 'unpinned'
-  const docked = effectiveRightMode === 'pinned-open'
-  const [dragging, setDragging] = useState(false)
-  const hover = useSidebarHoverIntent({ enabled: unpinned, dragging })
-  const expanded = docked || (unpinned && hover.hovered)
+  const { rightMode } = useSidebarPin()
+  const docked = rightMode === 'pinned-open'
+  const expanded = docked
   // Same chrome as the Agent-Mode workspace rail: drag-resizable (208px default),
-  // fully hidden when collapsed; a hover-expanded unpinned rail overlays the content.
+  // fully hidden when collapsed.
+  // At least as wide as it takes for its row icons to line up under the title bar's first tool.
+  const minWidth = rightSidebarMinWidth(180, useTitleBarToolsInset())
   const resize = useResizableSidebar('right-project', {
-    side: 'right', defaultWidth: 208, min: 180, max: 460, collapsedWidth: 0, expanded, docked,
+    side: 'right', defaultWidth: Math.max(208, minWidth), min: minWidth, max: 460, collapsedWidth: 0, expanded, docked,
   })
-  useEffect(() => { setDragging(resize.dragging) }, [resize.dragging])
-  const overlaying = expanded && !docked
 
   // Agents is intentionally HIDDEN in board mode (user decision 2026-07-22) —
   // profiles/catalog remain reachable via the /agents route and Agent Mode
@@ -45,23 +41,19 @@ export function ProjectRightSidebar() {
   return (
     <aside
       ref={resize.wrapperRef}
-      tabIndex={unpinned && !expanded ? 0 : -1}
+      tabIndex={-1}
       aria-label={t('rightSidebar.landmark')}
       className="relative h-full flex-shrink-0 transition-[width] duration-200 ease-in-out"
-      {...hover.handlers}
     >
-    {unpinned && !expanded && <div aria-hidden="true" data-testid="sidebar-edge-right" className="absolute inset-y-0 right-0 z-30 w-2" />}
     <div
       ref={resize.panelRef}
       inert={!expanded}
       aria-hidden={!expanded}
       data-testid="project-right-sidebar-panel"
-      data-overlay={overlaying || undefined}
       className={cn(
         'absolute inset-y-0 right-0 z-30 flex flex-col border-l border-border surface-side overflow-hidden',
-        'transition-[width,box-shadow] duration-200 ease-in-out',
+        'transition-[width] duration-200 ease-in-out',
         !expanded && 'invisible border-none',
-        overlaying && 'shadow-xl',
       )}
     >
       {expanded && (
@@ -86,9 +78,6 @@ export function ProjectRightSidebar() {
             data-area={to === '/' ? 'specs' : to === '/code' ? 'files' : to.slice(1)}
             to={to}
             end={end}
-            // A floating (unpinned) rail gets out of the way of the page it
-            // just opened; a docked rail stays.
-            onClick={() => { if (overlaying) hover.dismiss() }}
             className={({ isActive }) => cn(
               'area-nav flex items-center gap-2 w-full h-8 rounded-md transition-colors',
               expanded ? 'px-2' : 'px-0 justify-center',
@@ -112,7 +101,7 @@ export function ProjectRightSidebar() {
           type="button"
           data-area="settings"
           aria-label={t('rightSidebar.settings')}
-          onClick={() => { if (overlaying) hover.dismiss(); openProjectSettings() }}
+          onClick={() => openProjectSettings()}
           className={cn('area-nav flex h-8 w-full items-center gap-2 rounded-md text-muted-foreground hover:bg-muted/50 hover:text-foreground',
             expanded ? 'px-2' : 'justify-center', FOCUS_RING)}
         >

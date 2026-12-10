@@ -94,5 +94,9 @@
   "summary.mobile_device_done": "在 {{device}} 上：{{summary}}",
   "summary.mobile_device_supports": "运行设备可执行的操作（{{count}}）",
   "summary.mobile_perf": "应用 CPU 平均 {{cpu}}%，内存 {{memory}} MB",
-  "summary.mobile_network": "{{total}} 个请求，{{failed}} 个失败"
+  "summary.mobile_network": "{{total}} 个请求，{{failed}} 个失败",
+  "summary.git_checkout": "{{project}}:已切换到 {{branch}}。",
+  "summary.git_initial_commit": "{{project}}:已创建初始提交 {{sha}}。",
+  "summary.mobile_again": "已重新开始:{{run}}。用 specrails_wait 等待。",
+  "summary.mobile_dismiss": "已隐藏 {{delivery}} 的移动端测试提议。"
 }

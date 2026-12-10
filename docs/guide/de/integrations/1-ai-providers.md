@@ -1,19 +1,42 @@
-<!-- guide-revision: mission-first-v1 -->
-
 # Einen KI-Anbieter verbinden {#ai-providers}
 
-Specrails koordiniert dein angemeldetes Claude- oder Codex-CLI. Die Installation des Anbieters, der Kontozugang und die Abrechnung der Modelle bleiben von der Anwendung getrennt.
+Specrails arbeitet mit der KI, die du schon hast: eine Coding-CLI, bei der du auf deinem Computer angemeldet bist, etwa Claude Code oder Codex, oder ein Modell, das du selbst betreibst. Dein Anbieterkonto und seine Abrechnung bleiben deine.
 
-## Verbinden und prüfen
+## Eine CLI verbinden
 
-Installiere das gewünschte CLI nach seiner offiziellen Anleitung und melde dich mit dem Konto an, das du nutzen möchtest. Prüfe die Verfügbarkeit in Specrails und wähle dann ein unterstütztes Modell und die Einstellungen für die Mission oder das Rail.
+1. Installiere die CLI nach ihrer offiziellen Anleitung und melde dich mit dem Konto an, das du nutzen willst.
+2. Öffne **Einstellungen ▸ KI-Anbieter**. Specrails findet die CLIs auf diesem Computer und zeigt, ob jede angemeldet ist.
+3. Wähle Anbieter und Modell in einer Mission oder auf einer Rail.
 
-Eine erfolgreiche Erkennung garantiert weder Kontingent noch Netzwerkverfügbarkeit für den nächsten Aufruf. Behebe Anmelde- und Kompatibilitätsfehler, bevor du eine Umsetzung erneut versuchst.
+Angemeldet zu sein garantiert kein Kontingent für den nächsten Aufruf. Schlägt ein Aufruf wegen der Anmeldung oder einer alten Version fehl, behebe das, bevor du wieder Arbeit startest.
 
-## Die Grenze verstehen
+## Sehen, wie viel von deinem Tarif übrig ist
 
-Die App speichert Projektdaten lokal, während Modellanfragen und eingerichtete Integrationen Kontext außerhalb deines Rechners senden können. Wähle die Referenzen und Anhänge, die du mitgibst, mit diesem Wissen aus.
+Die Statusleiste zeigt pro Anbieter einen kleinen Ring, der sich füllt, je mehr du von deinem Abo nutzt. Klicke darauf für jedes Nutzungsfenster und wann es zurückgesetzt wird. **Einstellungen ▸ Abonnementnutzung** zeigt dasselbe genauer. Die Zahlen enthalten auch, was du außerhalb von Specrails nutzt.
 
-Die Fähigkeiten unterscheiden sich: Reasoning-Einstellungen, strukturierte Antworten, Subagenten und das Steuern einer laufenden Runde sind zwischen Anbietern nicht austauschbar. Siehe [Ausführungseinstellungen des Anbieters](../pipeline/picking-an-engine-per-rail) und [Steuern](../pipeline/the-job-detail-view).
+## Eine lokale Engine hinzufügen
 
-Die Auswahl Sonnet führt Claude Sonnet 5.5 (`claude-sonnet-5-5`) aus. [Anthropic](https://platform.claude.com/docs/en/models/sonnet-5-5/overview).
+Eine lokale Engine ist jeder Server mit einem OpenAI-kompatiblen Endpunkt, zum Beispiel Ollama, llama.cpp, LM Studio oder vLLM.
+
+1. Wähle unter **Einstellungen ▸ KI-Anbieter** zuerst **Anbieterverbindungen anzeigen** und dann **Lokale Engine hinzufügen**.
+2. Gib eine ID und die **API-Basis-URL** ein, zum Beispiel `http://127.0.0.1:11434/v1`.
+3. Braucht der Server einen Schlüssel, gib den **Namen** der Umgebungsvariablen ein, die ihn enthält. Specrails speichert den Schlüssel nie.
+4. Drücke **Verbindung testen**. Die Liste zeigt die Modelle, die der Server anbietet.
+5. Wähle ein **Standardmodell** und speichere.
+
+Die Engine steht dann in Rails, Add Spec und Missionen zur Verfügung.
+
+- Das **Kontextfenster (Tokens)** muss der echten Größe deines Servers entsprechen. Missionen brauchen ein großes: 64k Tokens oder mehr.
+- Die **Agenten-Schleife** ist **Kompakt** für kleine Modelle (unter etwa 30B) oder **Frei** für starke. **Empfohlen für kleine Modelle** setzt die Optionen, die mit 7–14B-Modellen am besten funktionieren.
+- Die **Kosten** bleiben unbekannt, solange du keine Preise einträgst; dann sind sie als geschätzt markiert.
+- Agentenprofile, eigene Rollen und Anhänge funktionieren mit lokalen Engines nicht.
+
+Die Qualität hängt vom Modell ab. Probiere es in einer Explore-Sitzung aus, bevor du ihm eine ganze Umsetzung gibst.
+
+Meldet die App, dass die Variable nicht gesetzt ist, liegt das daran, dass eine App, die aus dem Dock, dem Finder oder dem Startmenü geöffnet wurde, die Variablen deiner Shell nicht sieht. Setze sie systemweit oder starte Specrails aus einem Terminal, das sie hat.
+
+## Was deinen Computer verlässt
+
+Specrails speichert seine Aufzeichnungen auf deinem Computer. Der Anbieter, den du wählst, erhält die Nachrichten, Dateien und Verweise, die eine Anfrage braucht. Eine lokale Engine erhält sie auf deinem eigenen Server.
+
+Anbieter unterscheiden sich darin, was sie unterstützen, etwa Denkaufwand oder das Lenken einer Antwort während sie läuft. Siehe [eine Engine pro Rail wählen](../pipeline/4-picking-an-engine-per-rail.md) und [Konnektoren und Sub-Agenten in Missionen](6-agent-chat.md).

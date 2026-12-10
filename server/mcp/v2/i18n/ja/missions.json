@@ -12,6 +12,7 @@
   "error.no_limit": "このミッションは使用量の上限で停止していません。options.at を渡してください。",
   "error.no_messages": "このミッションにはまだメッセージがありません。",
   "error.no_pin": "{{mission}} はプロジェクトに固定されていません。先に固定してください（update と options.pin）。",
+  "error.not_in_project": "{{mission}} はこのプロジェクトにありません。",
   "error.nothing_to_update": "更新するものがありません: title、provider、model、effort、またはオプションを渡してください。",
   "error.rail_required": "options.rail（レールのインデックスまたはレールの ref）を渡してください。",
   "error.self": "ミッションは自分自身の会話にメッセージを送ったり、停止したり、質問したりできません。",
@@ -177,5 +178,9 @@
   "summary.created_opening": "{{mission}} をエージェントの案内付きで作成しました (data.ask): そのままユーザーに見せ、回答を send で送ってください。",
   "reply.prepare_workspace": "探索の前に、この intent のプロジェクトを準備してください。ワークスペース (プロジェクトとリポジトリ) を提案してください。",
   "next.prepare_workspace": "ミッションがワークスペースを提案します。そのカードを承認するとプロジェクトに固定されます。",
-  "preview.verify_in_ci": "検証を CI に任せます。ここで実行できないチェックがあっても実行は止まらず、デリバリーにはローカルで未検証であることが記されます。"
+  "preview.verify_in_ci": "検証を CI に任せます。ここで実行できないチェックがあっても実行は止まらず、デリバリーにはローカルで未検証であることが記されます。",
+  "preview.card_spec_draft": "{{mission}} のエージェント下書きからスペック「{{title}}」を作成します(Contract Layer が精緻化します)。",
+  "preview.card_launch_edits": "変更あり: {{edits}}。",
+  "summary.spec_created": "{{mission}} の下書きから {{spec}} を作成しました。次: 割り当て(起動カードを開く)または破棄。",
+  "summary.spec_assigned": "割り当て済み。起動カード {{card}}: launch(変更は options)か dismiss を決定してください。"
 }

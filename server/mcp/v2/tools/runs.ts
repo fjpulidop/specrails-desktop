@@ -3,10 +3,16 @@ import { apiRow, maybe } from '../core/loopback'
 import { launchForecast, scaledCost } from '../core/forecast'
 import type { ProjectRow } from '../../../desktop-db'
 import { extractDisplayText } from '../../../util/stream-display'
-import { McpApiError, originConversationDefaults } from '../../tools/types'
+import { McpApiError, apiCall, originConversationDefaults } from '../../tools/types'
+import { clipDeep } from '../core/text'
+import { getPrDelivery, toPrDeliverySnapshot } from '../../../modules/delivery/runtime/rail-pr-store'
+import { DELIVER_WITH_FINDINGS_OPTIONS, RUN_EVIDENCE_EVENT, RUN_EVIDENCE_FLAGS, emptyRunEvidence, evidenceStrength, parseRunEvidence, type EvidenceStrength, type RunEvidence } from '../../../modules/loops/runtime/loop-run-evidence'
+import { STOP_ACTORS, parseLineageBudget } from '../../../modules/recovery/domain'
+import { RESTART_AUTO_RESUME_EVENT, RESTART_AUTO_RESUME_LIMIT } from '../../../modules/loops/runtime/loop-restart-resume'
 import { findFailedStep, splitSteps, type LogStep } from '../../tools/job-logs'
 import { shortHash } from '../core/canonical'
-import { decodeCursor, encodeCursor } from '../core/cursor'
+import { deliverWithFindingsEffect, questionConfirmVersion } from '../core/question-binding'
+import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { needsPerson, type DecisionState } from '../core/decision-state'
 import { V2ToolError, oneLine, relay, result } from '../core/envelope'
 import { waitMsOf } from '../core/bus'
@@ -59,6 +65,8 @@ export interface LoadedRun {
   target: Target
   project: ProjectRow
   job: Row
+  /** The run's delivery already left it (discarded, returned to its Intent, superseded or merged): it cannot continue. */
+  deliveryClosed?: boolean
   events: EventRow[]
   loopRun: Row | null
   attempts: Row | null
@@ -72,7 +80,41 @@ const FAILED = new Set(['failed', 'canceled', 'zombie_terminated'])
 const isLoop = (job: Row) => typeof job.command === 'string' && job.command.startsWith('loop:')
 
 function runTarget(ctx: V2CallContext, args: Row, kinds: Array<'run' | 'rail'> = ['run']): Target {
+  // A delivery ref names the run that produced it (its newest): diagnose or read it without a lookup first.
+  if (parseRef(args.ref)?.kind === 'delivery') {
+    const delivery = ctx.v2.target(args, 'delivery', ['delivery'])
+    const db = ctx.registry.getContext(delivery.project!.id)?.db
+    const row = db ? getPrDelivery(db, delivery.id) : null
+    const runId = row ? toPrDeliverySnapshot(row).runIds.at(-1) : undefined
+    if (!runId) throw new V2ToolError('not_found', `${delivery.ref} has no run.`)
+    return ctx.v2.target({ ...compatArgs(args), ref: formatRef('run', runId, delivery.project!.slug) }, 'run', kinds)
+  }
   return ctx.v2.target(compatArgs(args), 'run', kinds)
+}
+
+/** Whether every delivery a run produced has already left it (the fork and continue routes refuse those runs). */
+function deliveryClosed(ctx: V2CallContext, project: ProjectRow, runId: string): boolean {
+  const db = ctx.registry.getContext(project.id)?.db
+  if (!db) return false
+  try {
+    const rows = db.prepare('SELECT id FROM rail_pr_deliveries WHERE run_ids LIKE ?').all(`%${JSON.stringify(runId)}%`) as Array<{ id: string }>
+    const decisions = rows.map((row) => getPrDelivery(db, row.id)?.decision)
+    return decisions.length > 0 && decisions.every((decision) => decision !== undefined && ['discarded', 'superseded', 'merged', 'completed'].includes(decision))
+  } catch { return false }
+}
+
+/**
+ * What a rail relaunch of this run names as its source (`rails/:i/relaunch` sourceId): the
+ * top-level delivery the run produced on that rail, else the run itself as `run:<id>`, as
+ * the app's Retry does. A bare run id would be read as a delivery id.
+ */
+export function relaunchSourceOf(ctx: V2CallContext, project: ProjectRow, runId: string, railIndex: number): string {
+  const db = ctx.registry.getContext(project.id)?.db
+  try {
+    const row = db?.prepare('SELECT id FROM rail_pr_deliveries WHERE rail_index = ? AND parent_delivery_id IS NULL AND run_ids LIKE ? ORDER BY rowid DESC LIMIT 1').get(railIndex, `%${JSON.stringify(runId)}%`) as { id: string } | undefined
+    if (row?.id) return row.id
+  } catch { /* no delivery table: the run is the source */ }
+  return `run:${runId}`
 }
 
 export async function loadRun(ctx: V2CallContext, target: Target, need: { runtime?: boolean } = {}): Promise<LoadedRun> {
@@ -95,7 +137,7 @@ export async function loadRun(ctx: V2CallContext, target: Target, need: { runtim
     failed ? maybe(ctx, `${base}/jobs/${id}/failure-analysis?language=${encodeURIComponent(ctx.v2.lang)}`) : null,
     need.runtime || TERMINAL.has(status) ? maybe(ctx, `${base}/agent-runtime/runs/${id}`).then((value) => value ? rec(arr(value.runs)[0]) : null) : null,
   ])
-  return { target, project, job, events, loopRun, attempts, analysis, runtime: runtime && Object.keys(runtime).length ? runtime : null, steps: splitSteps(events) }
+  return { target, project, job, events, loopRun, attempts, analysis, runtime: runtime && Object.keys(runtime).length ? runtime : null, steps: splitSteps(events), deliveryClosed: failed && loop ? deliveryClosed(ctx, project, target.id) : false }
 }
 
 function readyAnalysis(run: LoadedRun): Row | null {
@@ -132,6 +174,9 @@ export function runFacts(run: LoadedRun): RunFacts {
     versionFacts: { f: job.finished_at ?? null, a: run.analysis?.createdAt ?? null, c: run.attempts?.continuable ?? null },
   }
   if (typeof run.attempts?.continuable === 'boolean') facts.continuable = run.attempts.continuable
+  // Continuing forks the run in place, refused once its delivery left it (discarded, back in its Intent, merged):
+  // a new run on the rail (retry) and the delivery's own moves still apply.
+  if (run.deliveryClosed) facts.continuable = false
   const phase = phaseOf(run)
   if (phase) facts.phase = phase
   return facts
@@ -163,11 +208,186 @@ function questionView(job: Row): Row | null {
     kind: question.kind, text: oneLine(neutralize(String(question.text ?? '')), 600),
     ...(str(question.why) ? { why: oneLine(neutralize(String(question.why)), 300) } : {}),
     ...(str(question.detail) ? { detail: oneLine(neutralize(String(question.detail)), 400) } : {}),
-    options: arr(question.options).map(rec).map((option) => ({ id: option.id, label: oneLine(neutralize(String(option.label ?? '')), 160) })),
+    options: arr(question.options).map(rec).map((option) => ({ id: option.id, label: oneLine(neutralize(String(option.label ?? '')), 160), ...(str(option.meaning) ? { meaning: oneLine(neutralize(String(option.meaning)), 300) } : {}) })),
     ...(str(question.recommended) ? { recommended: question.recommended } : {}),
     ...(question.canReject === true ? { canReject: true } : {}),
     ...(arr(question.endsRun).length ? { endsRun: question.endsRun } : {}),
   }
+}
+
+const ROLE_SOURCES = new Set(['built-in', 'global', 'project', 'loop', 'workflow'])
+const ROLE_FLAGS = new Set(['implausible-replacement', 'oversized-addition', 'addition-dropped', 'short-definition'])
+/**
+ * The definition every role of the run received, frozen at launch in the run's metadata
+ * (`loop_runs.runtime_metadata_json.roleDefinitions`): where it came from (`built-in`, a `global`
+ * override added to or replacing it, the `project`, the `loop`) and a short hash of the exact text.
+ * Null for runs launched before the fact was recorded. Only known enum values and hex hashes pass.
+ */
+export function roleDefinitionsOf(run: Pick<LoadedRun, 'loopRun'>): Record<string, Row> | null {
+  const stored = run.loopRun?.runtime_metadata_json
+  let metadata: Row = {}
+  try { metadata = rec(typeof stored === 'string' ? JSON.parse(stored) : stored) } catch { return null }
+  const out: Record<string, Row> = {}
+  for (const [role, raw] of Object.entries(rec(metadata.roleDefinitions)).slice(0, 40)) {
+    const fact = rec(raw)
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(role) || typeof fact.source !== 'string' || !ROLE_SOURCES.has(fact.source) || typeof fact.hash !== 'string' || !/^[a-f0-9]{8,64}$/.test(fact.hash)) continue
+    out[role] = {
+      source: fact.source,
+      ...(fact.mode === 'append' || fact.mode === 'replace' ? { mode: fact.mode } : {}),
+      ...(typeof fact.follows === 'string' && /^[a-z]{1,16}$/.test(fact.follows) ? { follows: fact.follows } : {}),
+      hash: fact.hash,
+      ...(num(fact.chars) !== null ? { chars: fact.chars } : {}),
+      ...(typeof fact.flag === 'string' && ROLE_FLAGS.has(fact.flag) ? { flag: fact.flag } : {}),
+    }
+  }
+  return Object.keys(out).length ? out : null
+}
+
+function runMetadataOf(loopRun: Row): Row {
+  const stored = loopRun.runtime_metadata_json
+  try { return rec(typeof stored === 'string' ? JSON.parse(stored) : stored) } catch { return {} }
+}
+
+const EFFORT_LEVEL = /^[a-z][a-z0-9_-]{0,31}$/
+// `default-applied` and `default-unconfirmed` were written while Desktop probed the provider itself; they are still read.
+const EFFORT_OUTCOMES = new Set(['none', 'explicit', 'default-preferred', 'default-not-forwarded', 'default-applied', 'default-unconfirmed'])
+const EFFORT_REASONS = new Set(['role-settings', 'mixed-providers', 'local-engine', 'config-unavailable', 'core-unsupported'])
+/**
+ * The effort the run asked for and what its launch handed to Core, frozen at launch
+ * (`runtime_metadata_json.launchEffort`). `applied: null` is the provider default, except for
+ * `default-preferred`: there Core decides per role invocation (`roleEffortsOf`). Null for a
+ * run that recorded none (an earlier build, the legacy engine). Only known values pass.
+ */
+export function launchEffortOf(loopRun: Row): { requested: string | null; applied: string | null; outcome: string; reason?: string } | null {
+  const facts = rec(runMetadataOf(loopRun).launchEffort)
+  if (typeof facts.outcome !== 'string' || !EFFORT_OUTCOMES.has(facts.outcome)) return null
+  const level = (value: unknown): string | null => typeof value === 'string' && EFFORT_LEVEL.test(value) ? value : null
+  return { requested: level(facts.requested), applied: level(facts.applied), outcome: facts.outcome, ...(typeof facts.reason === 'string' && EFFORT_REASONS.has(facts.reason) ? { reason: facts.reason } : {}) }
+}
+
+const ROLE_EFFORT_OUTCOMES = new Set(['confirmed', 'unverified', 'provider-default'])
+const ROLE_EFFORT_REASONS = new Set(['unsupported', 'unknown', 'not-listed'])
+/** How far a call's effort is from the one asked for: the provider default ran, it was sent unverified, it was confirmed. */
+const ROLE_EFFORT_SEVERITY: Record<string, number> = { confirmed: 0, unverified: 1, 'provider-default': 2 }
+/**
+ * What each role was really asked to run at, from Core's own record of its calls: every
+ * invocation that requested an effort settles with `requestedEffort`, `appliedEffort` (null =
+ * the provider default), `effortMode` and `effortOutcome` in its efficiency event (Core
+ * `effortPreference`). A role makes many calls (base and escalation tiers, every prompt step
+ * shares the role `prompt`), so a role reports its WORST call, never just its latest: one
+ * that ran at the provider default is not hidden by a later confirmed one. `calls` and
+ * `callsNotConfirmed` are added when only some of a role's calls were not confirmed.
+ * Null when no call recorded any (no effort was requested, an older Core, or the run has
+ * not called a provider yet).
+ */
+export function roleEffortsOf(events: readonly EventRow[]): Record<string, Row> | null {
+  const roles: Record<string, Row> = {}
+  const counts: Record<string, { calls: number; notConfirmed: number }> = {}
+  for (const event of events) {
+    if (event.event_type !== 'runtime-efficiency-event' || !event.payload || !event.payload.includes('effortOutcome')) continue
+    let payload: Row
+    try { payload = rec(rec(JSON.parse(event.payload)).payload) } catch { continue }
+    const role = payload.role, outcome = payload.effortOutcome, requested = payload.requestedEffort, applied = payload.appliedEffort
+    if (typeof role !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(role) || typeof outcome !== 'string' || !ROLE_EFFORT_OUTCOMES.has(outcome)) continue
+    if (typeof requested !== 'string' || !EFFORT_LEVEL.test(requested) || (applied !== null && (typeof applied !== 'string' || !EFFORT_LEVEL.test(applied)))) continue
+    const count = counts[role] ??= { calls: 0, notConfirmed: 0 }
+    count.calls += 1
+    if (outcome !== 'confirmed') count.notConfirmed += 1
+    // Worst first; among equally bad calls the latest is the one reported.
+    if (roles[role] && ROLE_EFFORT_SEVERITY[outcome]! < ROLE_EFFORT_SEVERITY[roles[role]!.outcome as string]!) continue
+    roles[role] = { requested, applied, outcome, ...(payload.effortMode === 'preference' || payload.effortMode === 'required' ? { mode: payload.effortMode } : {}),
+      ...(typeof payload.effortReason === 'string' && ROLE_EFFORT_REASONS.has(payload.effortReason) ? { reason: payload.effortReason } : {}) }
+  }
+  for (const [role, count] of Object.entries(counts)) {
+    if (count.notConfirmed > 0 && count.notConfirmed < count.calls) roles[role] = { ...roles[role], calls: count.calls, callsNotConfirmed: count.notConfirmed }
+  }
+  return Object.keys(roles).length ? roles : null
+}
+
+/**
+ * What the run's result rests on: its settlement's evidence record (the latest `loop_evidence`
+ * event) with every flag on its row (`loop_runs.evidence_flags`), and the one-line strength of
+ * that evidence. Null for a run that recorded neither (still running, a job, an earlier build).
+ * A relaxation (a check that passed on a re-run, a carried receipt, findings accepted as open,
+ * no local verification) is never left for the detail view only.
+ */
+export function runEvidenceOf(run: Pick<LoadedRun, 'loopRun' | 'events'>): { evidence: RunEvidence; strength: EvidenceStrength | null } | null {
+  if (!run.loopRun) return null
+  let recorded: RunEvidence | null = null
+  for (let index = run.events.length - 1; index >= 0; index -= 1) {
+    if (run.events[index]!.event_type === RUN_EVIDENCE_EVENT) { recorded = parseRunEvidence(run.events[index]!.payload); break }
+  }
+  const stored = run.loopRun.evidence_flags
+  let column: unknown = stored
+  if (typeof stored === 'string') { try { column = JSON.parse(stored) } catch { column = [] } }
+  const flags = new Set<string>([...(recorded?.flags ?? []), ...(Array.isArray(column) ? column.filter((flag): flag is string => typeof flag === 'string') : [])])
+  const base = recorded ?? emptyRunEvidence()
+  const evidence: RunEvidence = { ...base, success: base.success || run.loopRun.final_outcome === 'success', flags: RUN_EVIDENCE_FLAGS.filter((flag) => flags.has(flag)) }
+  if (!recorded && !evidence.flags.length) return null
+  return { evidence, strength: evidenceStrength([evidence]) }
+}
+
+/** The evidence as the detail view gives it: bounded, with third-party text neutralized. */
+function evidenceBasis(found: NonNullable<ReturnType<typeof runEvidenceOf>>): Row {
+  const { evidence, strength } = found
+  const clean = (value: string, max: number) => oneLine(neutralize(value), max)
+  return {
+    verified: evidence.verified, flags: evidence.flags, outputs: evidence.outputs,
+    ...(strength ? { strength: { level: strength.level, statement: clean(strength.statement, 700), stacked: strength.stacked, ...(strength.notes.length ? { notes: strength.notes.map((note) => clean(note, 200)) } : {}) } } : {}),
+    ...(evidence.flaky.length ? { flaky: evidence.flaky.slice(0, 10).map((entry) => ({ step: clean(entry.nodePath, 120), command: clean(entry.command, 200), ...(entry.repositoryId ? { repository: clean(entry.repositoryId, 80) } : {}), ...(entry.scope ? { scope: entry.scope } : {}), ...(entry.reason ? { reason: clean(entry.reason, 200) } : {}) })) } : {}),
+    ...(evidence.carry ? { carry: { mode: evidence.carry.mode, carried: evidence.carry.carried, comparison: evidence.carry.comparison, ...(evidence.carry.eligible !== undefined ? { eligible: evidence.carry.eligible } : {}), ...(evidence.carry.reason ? { reason: clean(evidence.carry.reason, 80) } : {}),
+      ...(evidence.carry.changeCount !== undefined ? { changedFiles: evidence.carry.changeCount } : {}), ...(evidence.carry.executedCommands !== undefined ? { executedCommands: evidence.carry.executedCommands, reusedCommands: evidence.carry.reusedCommands ?? 0 } : {}) } } : {}),
+    ...(evidence.flags.includes('accepted_with_open_findings') ? { openFindings: evidence.openFindings.slice(0, 10).map((finding) => clean(finding, 300)), openFindingsOmitted: evidence.openFindingsOmitted + Math.max(0, evidence.openFindings.length - 10) } : {}),
+    ...(evidence.reemitted.length ? { reemitted: evidence.reemitted.slice(0, 10).map((node) => clean(node, 120)) } : {}),
+  }
+}
+
+/** The roles that did not run on the engine's built-in definition (absent when every role did). */
+function roleOverridesOf(run: LoadedRun): Record<string, Row> | null {
+  const changed = Object.entries(roleDefinitionsOf(run) ?? {}).filter(([, fact]) => fact.source !== 'built-in')
+  return changed.length ? Object.fromEntries(changed) : null
+}
+
+/**
+ * Core's typed stop, as the diagnosis recorded it: the closed `code` of why the run stopped, who must
+ * act (`actor`), whether the same step can simply run again (`retryable`), the attempt of the step,
+ * and how the cause was named (`classifiedBy`: Core's code, or the run's own words on an older Core).
+ * Only what the diagnosis really carries; nothing is derived here.
+ */
+export function stopFactsOf(diagnosis: Row): Row {
+  const code = str(diagnosis.code), actor = str(diagnosis.actor), by = str(diagnosis.classifiedBy), attempt = num(diagnosis.attempt)
+  return {
+    ...(code && /^[a-z][a-z0-9_]{0,63}$/.test(code) ? { code } : {}),
+    ...(actor && (STOP_ACTORS as readonly string[]).includes(actor) ? { actor } : {}),
+    ...(typeof diagnosis.retryable === 'boolean' ? { retryable: diagnosis.retryable } : {}),
+    ...(attempt !== null && attempt >= 1 ? { attempt } : {}),
+    ...(by === 'code' || by === 'text' ? { classifiedBy: by } : {}),
+  }
+}
+
+/** The budgets every attempt of this piece of work has spent, as of the stop (bounded copy); null when the diagnosis has none. */
+export function lineageOf(diagnosis: Row): Row | null {
+  const lineage = parseLineageBudget(diagnosis.lineage)
+  if (!lineage) return null
+  return { attempts: lineage.attempts, automaticContinuations: lineage.automaticContinuations,
+    budgets: lineage.budgets.map((line) => ({ counter: line.counter, spent: line.spent, limit: line.limit, granted: line.granted })) }
+}
+
+/** What the host must do before the run can go on, when Core named it (third-party text neutralized). */
+function blockerOf(diagnosis: Row): Row | null {
+  const blocker = rec(diagnosis.blocker)
+  if (!str(blocker.kind)) return null
+  const clean = (value: unknown, max: number) => oneLine(neutralize(String(value ?? '')), max)
+  return { kind: clean(blocker.kind, 40), reason: clean(blocker.reason, 400), requiredAction: clean(blocker.requiredAction, 400),
+    ...(str(blocker.command) ? { command: clean([blocker.command, ...arr(blocker.args)].join(' '), 300) } : {}), ...(str(blocker.cwd) ? { cwd: clean(blocker.cwd, 200) } : {}),
+    ...(str(blocker.install) ? { install: clean(blocker.install, 200) } : {}) }
+}
+
+/** The one round of a spent budget a person's Continue granted (`POST /loop-runs/:id/remedy` → `grant`); null when it granted none. */
+export function grantOf(response: Row): Row | null {
+  const grant = rec(response.grant), counter = str(grant.counter)
+  if (!counter) return null
+  return { counter: oneLine(counter, 80), rounds: num(grant.rounds) ?? 1, limit: num(grant.limit), by: grant.by === 'person' ? 'person' : String(grant.by ?? 'person').slice(0, 20) }
 }
 
 /** The lean run shape (summary view). */
@@ -191,6 +411,12 @@ function runSummary(run: LoadedRun): Row {
   }
   const question = questionView(job)
   if (question) view.question = question
+  // A run an app restart left paused: how often Specrails already continued it by itself, the cap, and (as
+  // `reason`, also `state.hold.code`) why it did not this time. An agent reads this before it resumes.
+  const restart = rec(rec(job.hold).restartResume)
+  if (rec(job.hold).kind === 'restart' && num(restart.attempts) !== null) {
+    view.restartResume = { attempts: restart.attempts, limit: restart.limit ?? null, last: str(restart.last) ?? null, ...(str(rec(job.hold).code) ? { reason: rec(job.hold).code } : {}) }
+  }
   if (job.loopPauseBudget) view.budget = job.loopPauseBudget
   if (Object.keys(limit).length) {
     view.limit = { provider: limit.providerId, resumeAt: limit.resumeAt ?? null, autoResume: limit.autoResume === true,
@@ -198,15 +424,29 @@ function runSummary(run: LoadedRun): Row {
   }
   if (Object.keys(diagnosis).length) {
     view.failure = { kind: diagnosis.kind, ...(str(diagnosis.detail) ? { detail: oneLine(neutralize(String(diagnosis.detail)), 400) } : {}),
-      ...(str(diagnosis.phase) ? { step: diagnosis.phase } : {}), ...(arr(diagnosis.failingTests).length ? { failingTests: arr(diagnosis.failingTests).slice(0, 5) } : {}) }
+      ...(str(diagnosis.phase) ? { step: diagnosis.phase } : {}), ...(arr(diagnosis.failingTests).length ? { failingTests: arr(diagnosis.failingTests).slice(0, 5) } : {}),
+      // Core's typed stop: why (code), who acts next, and whether the same step can run again.
+      ...stopFactsOf(diagnosis) }
+    // What every attempt of this work has spent: a continuation resets none of it.
+    const lineage = lineageOf(diagnosis)
+    if (lineage) view.lineage = lineage
   }
   if (typeof attempt.attempt === 'number') view.attempt = { n: attempt.attempt, of: arr(attempt.attempts).length }
+  // "architect: overridden (global)": said on every read of the run, not only in its detail.
+  const roleOverrides = roleOverridesOf(run)
+  if (roleOverrides) view.roleOverrides = roleOverrides
+  // A result that rests on a relaxation says so on every read, not only in the verification detail.
+  const rests = runEvidenceOf(run)
+  if (rests?.strength && rests.evidence.flags.length) view.evidence = { flags: rests.evidence.flags, level: rests.strength.level, statement: oneLine(neutralize(rests.strength.statement), 500), ...(rests.strength.stacked ? { stacked: true } : {}) }
+  // A run whose processes had no browser tool sent its visual checks to the person: said on every read.
+  if (rec(runMetadataOf(loopRun).hostFacts).browserToolAvailable === false) view.browserTool = 'unavailable'
   return view
 }
 
-const RUN_FIELDS = ['steps', 'graph', 'logs', 'narrated', 'verification', 'cost', 'attempts', 'events'] as const
+const RUN_FIELDS = ['steps', 'graph', 'logs', 'narrated', 'verification', 'cost', 'attempts', 'events', 'transcript'] as const
 type RunField = (typeof RUN_FIELDS)[number]
-const LOG_BYTES = 10_500
+// One page of log lines: enough to see a failure, small enough to keep reads cheap (page with the cursor).
+const LOG_BYTES = 8_000
 
 function stepMatches(step: LogStep, selector: unknown): boolean {
   if (typeof selector === 'number') return step.index === selector
@@ -219,13 +459,59 @@ function stepMatches(step: LogStep, selector: unknown): boolean {
  * (`provider_switched`, roles moved for the rest of the run) wins, as on the live board.
  */
 function engineOf(run: LoadedRun, job: Row, loopRun: Row): Row {
-  const launched: Row = { provider: job.provider ?? loopRun.provider ?? null, model: job.model ?? loopRun.model ?? null, ...(str(loopRun.reasoning_effort) ? { effort: loopRun.reasoning_effort } : {}) }
-  const event = [...run.events].reverse().find((entry) => entry.event_type === 'provider_switched')
+  // `effort` is what the roles were really given, never just the level the launch asked for (the row).
+  // Core's record of each role's calls is the authority once it exists: a level every role applied
+  // and confirmed is `effort`; anything else is spelled out per role (`effortByRole`: requested,
+  // applied, null = the provider default, and why). Before any call, the launch's own record says
+  // what was handed to Core: the explicit level, a Settings default sent as a preference
+  // (`default-preferred`: applied per role when the provider confirms it) or not sent at all.
+  const recorded = launchEffortOf(loopRun)
+  const fromLaunch = (): Row => !recorded ? (str(loopRun.reasoning_effort) ? { effort: loopRun.reasoning_effort } : {}) : {
+    ...(recorded.applied ? { effort: recorded.applied } : {}),
+    ...(recorded.requested && recorded.requested !== recorded.applied ? { effortRequested: recorded.requested, effortOutcome: recorded.outcome, ...(recorded.reason ? { effortReason: recorded.reason } : {}) } : {}),
+  }
+  // `asked` is the level the launch (or the provider switch) asked for; `notForwarded` is a Settings
+  // default the launch did not send, which stays visible even when every role confirmed its own level.
+  const fromRoles = (observed: Record<string, Row>, asked: string | null, notForwarded: { requested: string; reason?: string } | null): Row => {
+    const rows = Object.values(observed)
+    const applied = new Set(rows.map((row) => row.applied as string | null)), requested = new Set(rows.map((row) => row.requested as string))
+    const level = applied.size === 1 ? [...applied][0]! : null
+    // A role whose worst call was confirmed had every call confirmed (roleEffortsOf).
+    if (level && rows.every((row) => row.outcome === 'confirmed')) {
+      return notForwarded && notForwarded.requested !== level
+        ? { effort: level, effortRequested: notForwarded.requested, effortOutcome: 'default-not-forwarded', ...(notForwarded.reason ? { effortReason: notForwarded.reason } : {}), effortByRole: observed }
+        : { effort: level }
+    }
+    const outcomes = new Set(rows.map((row) => row.outcome as string)), reasons = new Set(rows.map((row) => row.reason as string | undefined))
+    const wanted = asked ?? (requested.size === 1 ? [...requested][0]! : null)
+    return {
+      ...(level ? { effort: level } : {}),
+      ...(wanted ? { effortRequested: wanted } : {}),
+      effortOutcome: outcomes.size === 1 ? [...outcomes][0]! : 'mixed',
+      ...(reasons.size === 1 && [...reasons][0] ? { effortReason: [...reasons][0] } : {}),
+      effortByRole: observed,
+    }
+  }
+  const launchNotForwarded = recorded?.outcome === 'default-not-forwarded' && recorded.requested ? { requested: recorded.requested, ...(recorded.reason ? { reason: recorded.reason } : {}) } : null
+  const roles = roleEffortsOf(run.events)
+  const effort: Row = roles ? fromRoles(roles, recorded?.requested ?? null, launchNotForwarded) : fromLaunch()
+  const launched: Row = { provider: job.provider ?? loopRun.provider ?? null, model: job.model ?? loopRun.model ?? null, ...effort }
+  let switchedAt = -1
+  for (let index = run.events.length - 1; index >= 0; index -= 1) if (run.events[index]!.event_type === 'provider_switched') { switchedAt = index; break }
+  const event = switchedAt >= 0 ? run.events[switchedAt] : undefined
   if (!event?.payload) return launched
   try {
     const moved = rec(JSON.parse(event.payload))
     if (!str(moved.provider) || (Array.isArray(moved.roles) && moved.roles.length === 0)) return launched
-    return { provider: moved.provider, model: str(moved.model), ...(str(moved.effort) ? { effort: moved.effort } : {}), switchedFrom: str(moved.fromProvider) ?? launched.provider }
+    // After a switch the roles' own calls stay the authority: the level the switch asked for is
+    // `effortRequested` until Core's record of a call says what a role really got on the new route.
+    const asked = str(moved.effort) && EFFORT_LEVEL.test(String(moved.effort)) ? String(moved.effort) : null
+    const since = roleEffortsOf(run.events.slice(switchedAt + 1))
+    const now: Row = since ? fromRoles(since, asked, null)
+      : !asked ? {}
+      : moved.effortMode === 'preference' ? { effortRequested: asked, effortOutcome: 'default-preferred' }
+      : { effort: asked }
+    return { provider: moved.provider, model: str(moved.model), ...now, switchedFrom: str(moved.fromProvider) ?? launched.provider }
   } catch { return launched }
 }
 
@@ -234,7 +520,8 @@ function logsSection(run: LoadedRun, args: Row, t: V2CallContext['v2']['t']): Ro
   const options = optionsOf(args)
   const failed = FAILED.has(String(run.job.status))
   let selected: LogStep[]
-  if (options.step !== undefined) {
+  if (options.step === 'all') selected = run.steps
+  else if (options.step !== undefined) {
     selected = run.steps.filter((step) => stepMatches(step, options.step))
     if (!selected.length) throw new V2ToolError('invalid_input', t('runs.error.unknown_step', { step: String(options.step), steps: run.steps.map((step) => step.title).slice(0, 20).join(', ') }))
   } else if (failed) {
@@ -244,7 +531,7 @@ function logsSection(run: LoadedRun, args: Row, t: V2CallContext['v2']['t']): Ro
   const lines = selected.flatMap((step) => step.lines)
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'logs' ? cursor.offset : 0
-  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 150))
+  const max = Math.min(400, Math.max(1, typeof options.lines === 'number' ? Math.floor(options.lines) : 100))
   const end = Math.max(0, lines.length - skip)
   const page: string[] = []
   let bytes = 0
@@ -300,8 +587,11 @@ function graphSection(run: LoadedRun): Row {
 async function verificationSection(ctx: V2CallContext, run: LoadedRun): Promise<Row> {
   const diagnosis = rec(run.job.failureDiagnosis)
   const evidence = run.runtime ? await maybe(ctx, `${projectBase(run.project)}/agent-runtime/runs/${encodeURIComponent(run.target.id)}/evidence?limit=10`) : null
+  const rests = runEvidenceOf(run)
   return {
     completion: run.runtime?.completion ?? null,
+    // What the result rests on: Core's verified flag, every relaxation and its specifics.
+    ...(rests ? { basis: evidenceBasis(rests) } : {}),
     ...(arr(diagnosis.failingTests).length ? { failingTests: arr(diagnosis.failingTests).slice(0, 10) } : {}),
     ...(arr(diagnosis.flakyTests).length ? { flakyTests: arr(diagnosis.flakyTests).slice(0, 10) } : {}),
     evidence: evidence ? { items: arr(evidence.items ?? evidence.evidence).slice(0, 10), next: evidence.nextCursor ?? evidence.cursor ?? null } : null,
@@ -351,36 +641,100 @@ function attemptsSection(run: LoadedRun): Row {
   }
 }
 
+/** The structured facts of an event that has no display text: an automatic restart resume says which attempt it was and what keeps the machine awake. */
+function eventFactsOf(event: { event_type: string; payload?: string | null }): Row {
+  if (event.event_type !== RESTART_AUTO_RESUME_EVENT) return {}
+  try {
+    const payload = rec(JSON.parse(event.payload ?? '{}'))
+    return { ...(num(payload.attempt) !== null ? { attempt: payload.attempt, limit: RESTART_AUTO_RESUME_LIMIT } : {}), ...(str(payload.note) ? { note: oneLine(neutralize(String(payload.note)), 240) } : {}) }
+  } catch { return {} }
+}
+
 function eventsSection(run: LoadedRun, args: Row): Row {
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'events' ? cursor.offset : 0
   const end = Math.max(0, run.events.length - skip)
-  const start = Math.max(0, end - 25)
+  const start = Math.max(0, end - 20)
   const items = run.events.slice(start, end).map((event) => {
     let text: string | null = null
     try { const payload = rec(JSON.parse(event.payload ?? '{}')); text = extractDisplayText(payload) ?? str(payload.line) ?? str(payload.text) ?? str(payload.title) } catch { text = event.payload }
-    return { type: event.event_type, at: event.timestamp ?? null, ...(text ? { text: oneLine(neutralize(text), 240) } : {}) }
+    return { type: event.event_type, at: event.timestamp ?? null, ...(text ? { text: oneLine(neutralize(text), 240) } : {}), ...eventFactsOf(event) }
   })
   return { total: run.events.length, items, next: start > 0 ? encodeCursor({ offset: skip + items.length, path: '/data/events/items', key: 'events' }) : null }
 }
 
+/** Event kinds that say something (the agent, its tools, the runtime, the close). */
+const SAYING = new Set(['assistant', 'user', 'log', 'result'])
+/** Event kinds that shape the log (steps, the engine, the close); their payload travels. */
+const SHAPING: Record<string, readonly string[]> = {
+  loop_step: ['index', 'title', 'kind'],
+  loop_step_end: ['index', 'status', 'durationMs'],
+  loop_graph: ['model'],
+  loop_completion: ['turns', 'steps', 'completion'],
+}
+const TRANSCRIPT_BYTES = 240_000
+const TRANSCRIPT_TEXT = 8_000
+
+/**
+ * The run's log as a client renders it whole: every event that says
+ * something (full text, line breaks kept, ≤ 8 000 characters each) and the
+ * step boundaries with their payload, oldest first; the newest ~240 KB per
+ * page, `next` reads the earlier ones.
+ */
+function transcriptSection(run: LoadedRun, args: Row): Row {
+  const cursor = decodeCursor(args.cursor)
+  const skip = cursor?.key === 'transcript' ? cursor.offset : 0
+  const end = Math.max(0, run.events.length - skip)
+  const items: Row[] = []
+  let bytes = 0
+  let index = end - 1
+  for (; index >= 0; index--) {
+    const event = run.events[index]!
+    const type = event.event_type
+    let payload: Row = {}
+    try { payload = rec(JSON.parse(event.payload ?? '{}')) } catch { payload = {} }
+    let item: Row | null = null
+    if (SHAPING[type]) {
+      const kept: Row = {}
+      for (const key of SHAPING[type]!) if (payload[key] !== undefined) kept[key] = payload[key]
+      item = { type, payload: kept }
+    } else if (SAYING.has(type)) {
+      const text = extractDisplayText(payload) ?? str(payload.line) ?? str(payload.text) ?? (typeof event.payload === 'string' && !event.payload.startsWith('{') ? event.payload : null)
+      if (text && text.trim()) item = { type, text: neutralize(text).slice(0, TRANSCRIPT_TEXT) }
+    }
+    if (!item) continue
+    const size = JSON.stringify(item).length
+    if (bytes + size > TRANSCRIPT_BYTES && items.length) break
+    bytes += size
+    items.unshift({ seq: index, ...item })
+  }
+  const start = index + 1
+  return { total: run.events.length, from: start, items, next: start > 0 ? encodeCursor({ offset: skip + (end - start), path: '/data/transcript/items', key: 'transcript' }) : null }
+}
+
 async function detailOf(ctx: V2CallContext, run: LoadedRun, args: Row, fields: RunField[]): Promise<Row> {
   const out: Row = {}
+  // The two sections that read more from the app load together.
+  const [verification, cost] = await Promise.all([
+    fields.includes('verification') ? verificationSection(ctx, run) : null,
+    fields.includes('cost') ? costSection(ctx, run) : null,
+  ])
   for (const field of fields) {
-    if (field === 'steps') out.steps = run.steps.map((step) => ({ index: step.index, title: step.title, status: step.status, lines: step.lines.length })).slice(-40)
+    if (field === 'steps') out.steps = run.steps.map((step) => ({ index: step.index, title: step.title, status: step.status, lines: step.lines.length, ...(step.durationMs !== undefined ? { durationMs: step.durationMs } : {}) })).slice(-40)
     if (field === 'graph') out.graph = graphSection(run)
     if (field === 'logs') out.logs = logsSection(run, args, ctx.v2.t)
     if (field === 'narrated') out.narrated = narratedSection(run)
-    if (field === 'verification') out.verification = await verificationSection(ctx, run)
-    if (field === 'cost') out.cost = await costSection(ctx, run)
+    if (field === 'verification') out.verification = verification
+    if (field === 'cost') out.cost = cost
     if (field === 'attempts') out.attempts = attemptsSection(run)
     if (field === 'events') out.events = eventsSection(run, args)
+    if (field === 'transcript') out.transcript = transcriptSection(run, args)
   }
   return out
 }
 
 const RUN_UNTRUSTED = untrusted('/data/title', '/data/question/*', '/data/failure/detail', '/data/logs/lines/*', '/data/narrated/*/said/*',
-  '/data/events/items/*/text', '/data/verification/evidence/*', '/state/offers/*/label', '/state/offers/*/why')
+  '/data/events/items/*/text', '/data/transcript/items/*/text', '/data/verification/evidence/*', '/data/verification/basis/flaky', '/data/verification/basis/openFindings', '/data/verification/basis/reemitted', '/state/offers/*/label', '/state/offers/*/why')
 
 function summaryOf(ctx: V2CallContext, title: string, state: DecisionState): string {
   return state.hold ? ctx.v2.t('runs.summary.get_hold', { title, status: state.label, reason: state.hold.reason }) : ctx.v2.t('runs.summary.get', { title, status: state.label })
@@ -435,7 +789,8 @@ async function answerPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint |
   if (state.offers.some((offer) => offer.id === 'answer')) {
     const effect = ctx.v2.t('core.choice.run.answer')
     const choices: Choice[] = arr(question.options).map(rec).filter((option) => option.id !== undefined && option.id !== null).map((option) => ({
-      id: String(option.id), label: oneLine(neutralize(String(option.label ?? option.id)), 80), effect,
+      // What the choice means is the question's own text for it, when it gives one.
+      id: String(option.id), label: oneLine(neutralize(String(option.label ?? option.id)), 80), effect: str(option.meaning) ? oneLine(neutralize(String(option.meaning)), 300) : effect,
       ...(question.recommended === option.id ? { recommended: true } : {}),
       call: { tool: 'specrails_runs', args: { action: 'answer', ref, optionId: option.id } },
     }))
@@ -508,6 +863,12 @@ export function launchBody(ctx: V2CallContext, args: Row): Row {
   if (str(args.effort)) body.reasoning_effort = args.effort
   const pass: Record<string, string> = { profile: 'profileName', runCapUsd: 'runCapUsd', targetPr: 'targetPrNumber', repositoryIds: 'repositoryIds', workspaceSelection: 'workspaceSelection', baseBranch: 'baseBranch', loopId: 'loopId', mode: 'mode', revisionOf: 'revisionOfDeliveryId', revisionNote: 'revisionNote', followUp: 'followUp', runtimeProviderOverride: 'runtimeProviderOverride' }
   for (const [from, to] of Object.entries(pass)) if (options[from] !== undefined) body[to] = options[from]
+  // target {loopId, specIds}: the loop runs those specs (never silently Implement).
+  const targetLoop = str(rec(args.target).loopId)
+  if (body.loopId === undefined && targetLoop) body.loopId = targetLoop
+  // revisionOf takes the delivery ref results return, or its bare id.
+  const revision = parseRef(body.revisionOfDeliveryId)
+  if (revision?.kind === 'delivery') body.revisionOfDeliveryId = revision.id
   if (body.loopId && body.loopId !== IMPLEMENT_LOOP && body.mode === undefined) body.mode = 'loop'
   if (ctx.originConversationId) {
     body.originConversationId = ctx.originConversationId
@@ -521,6 +882,20 @@ export function launchBody(ctx: V2CallContext, args: Row): Row {
     if (body.reasoning_effort === undefined && defaults.reasoningEffort && body.aiEngine === defaults.provider && (!defaults.model || body.model === defaults.model)) body.reasoning_effort = defaults.reasoningEffort
   }
   return body
+}
+
+/**
+ * options.mission: a client outside the mission (the phone) launching for it, so the run's card and
+ * close land in that mission. Only a mission pinned to the launch's project.
+ */
+function missionOrigin(ctx: V2CallContext, args: Row, project: ProjectRow, body: Row): void {
+  const mission = optionsOf(args).mission
+  if (ctx.originConversationId || mission === undefined) return
+  const ref = parseRef(mission)
+  const row = ref?.kind === 'mission' ? ctx.desktopDb.prepare('SELECT pinned_project_id AS pid FROM agent_conversations WHERE id = ?').get(ref.id) as { pid: string | null } | undefined : undefined
+  if (!ref || !row || row.pid !== project.id) throw new V2ToolError('invalid_input', ctx.v2.t('runs.error.mission_project'))
+  body.originConversationId = ref.id
+  body.originSurface = 'agent-chat'
 }
 
 function specIdsOf(ctx: V2CallContext, values: unknown): number[] {
@@ -611,11 +986,13 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
   const plan = launchPlan(ctx, args)
   const base = projectBase(plan.project)
   const body = launchBody(ctx, args)
+  missionOrigin(ctx, args, plan.project, body)
   const target = rec(args.target)
   const launched: Row[] = []
   const refused: Row[] = []
   const attempt = async (group: number[] | null, call: () => Promise<Row>) => {
-    try { launched.push(launchOutcome(plan.project, await call())) } catch (err) {
+    // Each launch names the specs it carries: following them needs no lookup per spec.
+    try { launched.push({ ...(group?.length ? { specs: group.map((id) => formatRef('spec', id, plan.project.slug)) } : {}), ...launchOutcome(plan.project, await call()) }) } catch (err) {
       if (plan.kind !== 'specs' || plan.groups.length === 1) throw err
       refused.push({ specs: (group ?? []).map((id) => formatRef('spec', id, plan.project.slug)), error: err instanceof McpApiError ? err.code ?? err.message : String(err), ...(err instanceof McpApiError ? { detail: rec(err.data).detail ?? null } : {}) })
     }
@@ -626,7 +1003,9 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
   } else if (plan.kind === 'rail') {
     await attempt(null, async () => ({ railIndex: plan.rail, ...await api(ctx, 'POST', `${base}/rails/${plan.rail}/launch`, body) }))
   } else if (plan.kind === 'loop') {
-    await attempt(null, () => api(ctx, 'POST', `${base}/loop-runs`, { loopId: plan.forecast?.loopId, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}), ...(body.runCapUsd !== undefined ? { runCapUsd: body.runCapUsd } : {}) }))
+    await attempt(null, () => api(ctx, 'POST', `${base}/loop-runs`, { loopId: plan.forecast?.loopId, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}), ...(body.runCapUsd !== undefined ? { runCapUsd: body.runCapUsd } : {}),
+      // A loop run with no specs spans the repositories it names (default: the primary).
+      ...(body.repositoryIds !== undefined ? { repositoryIds: body.repositoryIds } : {}), ...(body.workspaceSelection !== undefined ? { workspaceSelection: body.workspaceSelection } : {}) }))
   } else if (plan.kind === 'command') {
     await attempt(null, () => api(ctx, 'POST', `${base}/spawn`, { command: target.command, ...(body.aiEngine ? { aiEngine: body.aiEngine } : {}), ...(body.model ? { model: body.model } : {}), ...(body.profileName !== undefined ? { profileName: body.profileName } : {}) }))
   } else {
@@ -644,6 +1023,7 @@ async function launch(ctx: V2CallContext, args: Row): Promise<unknown> {
 async function launchPreviewOf(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
   const plan = launchPlan(ctx, args)
   const body = launchBody(ctx, args)
+  missionOrigin(ctx, args, plan.project, body)
   // A rail launch needs specs on the rail: refuse at preview time, before the person is asked to agree.
   let railSpecs: number[] | null = null
   if (plan.kind === 'rail' && plan.rail !== null) {
@@ -757,7 +1137,7 @@ async function crossProjectList(ctx: V2CallContext, args: Row, opts: { limit: nu
 export const runsTool = defineTool({
   name: 'specrails_runs',
   title: 'Runs',
-  description: 'Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, recovery, queue.',
+  description: 'Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one call), pause/resume/stop, answer, limit, remedy, finalize, audit (commands and files the agent touched), recovery, queue.',
   owner: 'WP3',
   alwaysLoad: true,
   fields: {
@@ -821,6 +1201,9 @@ export const runsTool = defineTool({
             ref: formatRef('run', String(job.id), project!.slug), title: titleOf(job), status,
             ...(hold ? { hold: hold.kind } : {}), provider: job.provider ?? null, model: job.model ?? null,
             costUsd: job.total_cost_usd ?? null, startedAt: job.started_at ?? null, finishedAt: job.finished_at ?? null,
+            jobStatus: job.status ?? null,
+            ...(str(job.command) ? { command: job.command } : {}),
+            ...(typeof job.duration_ms === 'number' ? { durationMs: job.duration_ms } : {}),
             ...(typeof job.ticketId === 'number' ? { spec: formatRef('spec', job.ticketId, project!.slug) } : {}),
             ...(job.attempt ? { attempt: rec(job.attempt).number } : {}),
           }]
@@ -836,13 +1219,21 @@ export const runsTool = defineTool({
     },
     get: {
       tier: 'read', required: ['ref'],
-      doc: 'view detail + fields: steps, graph, logs (options.step, options.lines, cursor), narrated, verification (only when named), cost, attempts, events',
+      doc: 'effort: the level the roles really got (absent = provider default), from Core\'s record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global|project|loop, mode append|replace, hash). failure: kind, step + Core\'s typed stop when it gave one: code, actor (engine|host|person|provider), retryable, attempt, classifiedBy. lineage: budgets spent over every attempt of the work (counter, spent, limit, granted). evidence: flags, level (qualified|stacked|unverified), statement when the result rests on a relaxation. view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) A run an app restart left paused (state.hold.kind restart): state.hold.code says why Specrails did not continue it by itself (disabled | interrupted_write: a step was changing files | repeated_interruption | resume_cap | status_unavailable | resume_failed) and restartResume {attempts, limit, last, reason?} how often it already did; fields:[events] gives each automatic resume its attempt, limit and note.',
       handler: async (ctx, args) => {
         // `verification` reads Core's runtime state and evidence (two Core processes): only when named.
-        const fields = resolveFields(args, RUN_FIELDS).filter((field) => field !== 'verification' || Array.isArray(args.fields))
+        const fields = resolveFields(args, RUN_FIELDS).filter((field) => (field !== 'verification' && field !== 'transcript') || Array.isArray(args.fields))
         const run = await loadRun(ctx, runTarget(ctx, args), { runtime: fields.includes('verification') })
         const state = runState(ctx, run)
-        const data = { ...runSummary(run), ...await detailOf(ctx, run, args, fields) }
+        // The command it ran and its turns (a loop's live on its close, not the row).
+        const data: Row = {
+          ...runSummary(run),
+          ...(str(run.job.command) ? { command: oneLine(neutralize(String(run.job.command)), 300) } : {}),
+          ...(num(run.job.num_turns) !== null ? { numTurns: run.job.num_turns } : {}),
+          // Every role's definition source and hash in the detail view; the summary names only the overridden ones.
+          ...(ctx.v2.view === 'detail' && roleDefinitionsOf(run) ? { roleDefinitions: roleDefinitionsOf(run) } : {}),
+          ...await detailOf(ctx, run, args, fields),
+        }
         const refs: Record<string, Ref> = { run: run.target.ref }
         // One spec: `spec`; several: `spec.<id>` (docs/internals/mcp-v2.md, refs).
         const specs = data.specs as Ref[]
@@ -854,7 +1245,7 @@ export const runsTool = defineTool({
     },
     launch: {
       tier: 'ai-spawn', confirm: 'costly', required: ['target'],
-      doc: 'target {specIds[], rail?} | {rail} | {loopId, specIds?} | {command} | {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp',
+      doc: 'target {specIds[], rail?} | {rail} | {loopId, specIds?} | {command} | {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp, mission (the mission ref the run reports to)',
       preview: launchPreviewOf,
       handler: launch,
     },
@@ -945,7 +1336,17 @@ export const runsTool = defineTool({
     },
     answer: {
       tier: 'write', required: ['ref'], oneOf: ['answer', 'optionId'],
-      doc: 'the pending question: optionId (data.question.options) or a free answer; neither: the person picks',
+      doc: 'the pending question: optionId (data.question.options) or a free answer; neither: the person picks. Delivering with open findings confirms: the preview shows the question and its findings, and the token holds for that question only (a later question of the run answers stale).',
+      // Delivering a change with its review findings still open is the person's own act: asked first, spelled out.
+      confirm: (args) => typeof args.optionId === 'string' && DELIVER_WITH_FINDINGS_OPTIONS.includes(args.optionId) ? 'risky' : null,
+      // The yes holds for the question the person saw: the version names the pending question (Core's interrupt id
+      // and the words shown), so a token issued for an earlier question of this run is stale for the next one.
+      preview: async (ctx, args) => {
+        // The job row carries the pending question: no read of Core's runtime state is needed to name it.
+        const run = await loadRun(ctx, runTarget(ctx, args))
+        const question = rec(run.job.question)
+        return { effect: deliverWithFindingsEffect(ctx.v2.t, question), refs: [run.target.ref], version: questionConfirmVersion(run.target.ref, args.optionId, question) }
+      },
       choose: { fields: ['answer', 'optionId'], point: answerPoint },
       handler: async (ctx, args) => {
         const run = await loadRun(ctx, runTarget(ctx, args), { runtime: true })
@@ -986,7 +1387,7 @@ export const runsTool = defineTool({
     },
     limit: {
       tier: (args) => args.choice === 'switch' ? 'ai-spawn' : 'write', confirm: LIMIT_SWITCH, required: ['ref', 'choice'],
-      doc: 'choice resume_now | auto (options.enabled) | switch (provider, model?, effort?, options.remember); no choice: the person picks',
+      doc: 'choice resume_now | auto (options.enabled) | switch (provider, model?, effort?, options.remember; effort omitted: the offered level as a preference, which cannot refuse the run; given: it must be confirmed); no choice: the person picks',
       choose: { fields: ['choice'], point: limitPoint },
       preview: (ctx, args) => costedPreview(ctx, args, 'runs.preview.resume'),
       handler: async (ctx, args) => {
@@ -1004,16 +1405,19 @@ export const runsTool = defineTool({
           const targets = arr(limit.switchTargets).map(rec)
           const provider = str(args.provider) ?? str(targets[0]?.provider)
           const match = targets.find((candidate) => candidate.provider === provider)
+          // An effort is sent only when the caller names one (an explicit level, which Core must confirm). Without
+          // it the server starts the moved roles at the offer's level as a preference, which cannot refuse the run.
           body = { action: 'switch', provider, ...(str(args.model) ?? str(match?.model) ? { model: str(args.model) ?? match!.model } : {}),
-            ...(str(args.effort) ?? str(match?.effort) ? { effort: str(args.effort) ?? match!.effort } : {}), ...(options.remember === true ? { remember: true } : {}) }
+            ...(str(args.effort) ? { effort: args.effort } : {}), ...(options.remember === true ? { remember: true } : {}) }
         } else throw new V2ToolError('invalid_input', `limit takes choice resume_now, auto or switch, not ${choice}.`)
         return await accepted(ctx, target, 'Limit', await api(ctx, 'POST', `${projectBase(run.project)}/loop-runs/${encodeURIComponent(target.id)}/limit`, body))
       },
     },
     remedy: {
       tier: (args) => remedySpawns(args) ? 'ai-spawn' : 'read', confirm: (args) => remedySpawns(args) ? 'costly' : null, required: ['ref'], oneOf: ['choice', 'optionId'],
-      doc: 'a failed/stopped run: choice continue (options.instruction; provider/model/effort to switch) | continue_to_review | start_over | edit_spec, or optionId of an analysis option; options.copyEnvFiles',
-      preview: (ctx, args) => costedPreview(ctx, args, 'runs.preview.resume'),
+      doc: 'a failed/stopped run: choice continue (options.instruction; provider/model/effort to switch) | continue_to_review | start_over | edit_spec, or optionId of an analysis option; options.copyEnvFiles. grant: the one round of a spent budget this Continue granted (counter, rounds, limit, by)',
+      // Starting over is a new attempt from the same source, not a continuation: the preview says which.
+      preview: (ctx, args) => costedPreview(ctx, args, args.choice === 'start_over' ? 'runs.preview.start_over' : 'runs.preview.resume'),
       handler: async (ctx, args) => {
         const run = await loadRun(ctx, runTarget(ctx, args))
         const state = runState(ctx, run)
@@ -1030,7 +1434,7 @@ export const runsTool = defineTool({
           const rail = num(run.loopRun?.rail_index)
           if (rail === null) throw new V2ToolError('invalid_input', ctx.v2.t('runs.error.no_rail'))
           requireOffer(ctx, state, (offer) => offer.call.args.choice === 'start_over')
-          return result(launchOutcome(run.project, { railIndex: rail, ...await api(ctx, 'POST', `${base}/rails/${rail}/relaunch`, { sourceId: run.target.id, ...(ctx.originConversationId ? { originConversationId: ctx.originConversationId, originSurface: 'agent-chat' } : {}) }) }),
+          return result(launchOutcome(run.project, { railIndex: rail, ...await api(ctx, 'POST', `${base}/rails/${rail}/relaunch`, { sourceId: relaunchSourceOf(ctx, run.project, run.target.id, rail), ...(ctx.originConversationId ? { originConversationId: ctx.originConversationId, originSurface: 'agent-chat' } : {}) }) }),
             { summary: ctx.v2.t('runs.summary.launched', { count: 1 }), refs: { run: run.target.ref } })
         }
         const wanted = choice === 'continue_to_review' ? 'continue_to_review' : 'continue'
@@ -1066,11 +1470,15 @@ export const runsTool = defineTool({
         // A settled run goes on as a NEW attempt (a fork): answer with that attempt, so the agent
         // follows it (waiting on the old ref only sees the old attempt's failure again).
         const child = str(response.loopRunId)
+        // The round of a spent budget this Continue granted, as a bounded field (absent when it granted none).
+        const { grant: _rawGrant, ...rest } = response
+        const granted = grantOf(response)
+        const data: Row = { ...rest, ...(granted ? { grant: granted } : {}) }
         if (response.mode === 'fork' && child && child !== run.target.id) {
           const next: Target = { ...run.target, id: child, ref: formatRef('run', child, run.project.slug) }
-          return await accepted(ctx, next, 'Continue', { ...response, run: next.ref, source: run.target.ref })
+          return await accepted(ctx, next, 'Continue', { ...data, run: next.ref, source: run.target.ref })
         }
-        return await accepted(ctx, run.target, 'Continue', response)
+        return await accepted(ctx, run.target, 'Continue', data)
       },
     },
     fork: {
@@ -1107,7 +1515,7 @@ export const runsTool = defineTool({
     },
     diagnose: {
       tier: (args) => generates(args) ? 'ai-spawn' : 'read', confirm: (args) => generates(args) ? 'costly' : null, required: ['ref'],
-      doc: 'why a failed run stopped: diagnosis + AI analysis; options.generate asks for a fresh analysis, options.runtime adds the runtime recovery assessment',
+      doc: 'why a failed run stopped: diagnosis (kind, step, remedies + code, actor, retryable, attempt, classifiedBy, resumableStep, blocker, lineage when known) + AI analysis; options.generate asks for a fresh analysis, options.runtime adds the runtime recovery assessment',
       preview: async (ctx, args) => {
         const run = await loadRun(ctx, runTarget(ctx, args))
         return { refs: [run.target.ref], version: runState(ctx, run).version, cost: { forecastUsd: null, runs: 1 } }
@@ -1130,14 +1538,17 @@ export const runsTool = defineTool({
         const reason = str(analysis?.headline) ?? str(diagnosis.detail) ?? String(diagnosis.kind ?? 'unknown')
         return result({
           ref: run.target.ref, jobStatus: status,
-          diagnosis: Object.keys(diagnosis).length ? { kind: diagnosis.kind, detail: diagnosis.detail ?? null, step: diagnosis.phase ?? null, remedies: diagnosis.remedies ?? [], failingTests: arr(diagnosis.failingTests).slice(0, 10), ...(diagnosis.strongerModel ? { strongerModel: diagnosis.strongerModel } : {}) } : null,
+          diagnosis: Object.keys(diagnosis).length ? { kind: diagnosis.kind, detail: diagnosis.detail ?? null, step: diagnosis.phase ?? null, remedies: diagnosis.remedies ?? [], failingTests: arr(diagnosis.failingTests).slice(0, 10), ...(diagnosis.strongerModel ? { strongerModel: diagnosis.strongerModel } : {}),
+            // Core's typed stop and the lineage's budgets, as fields (the run log says the same in words).
+            ...stopFactsOf(diagnosis), ...(str(diagnosis.resumablePhase) ? { resumableStep: diagnosis.resumablePhase } : {}),
+            ...(blockerOf(diagnosis) ? { blocker: blockerOf(diagnosis) } : {}), ...(lineageOf(diagnosis) ? { lineage: lineageOf(diagnosis) } : {}) } : null,
           analysis: analysis ? { headline: analysis.headline, cause: analysis.cause, category: analysis.category, failedStep: analysis.failedStep ?? null, evidence: arr(analysis.evidence).slice(0, 6), nextSteps: arr(analysis.nextSteps).slice(0, 6),
             options: arr(analysis.options).map(rec).map((option) => ({ id: option.id, kind: option.kind, label: option.label, does: option.does, consequence: option.consequence, risk: option.risk ?? null, recommended: option.recommended === true })),
             stale: run.analysis?.stale === true, provider: run.analysis?.provider ?? null, createdAt: run.analysis?.createdAt ?? null } : null,
           ...(runtime ? { runtime } : {}),
         }, {
           summary: ctx.v2.t('runs.summary.diagnose', { title, reason: oneLine(neutralize(reason), 200) }), state, refs: { run: run.target.ref },
-          untrusted: untrusted('/data/diagnosis/detail', '/data/analysis/*', '/data/runtime/*', '/state/offers/*/label', '/state/offers/*/why'),
+          untrusted: untrusted('/data/diagnosis/detail', '/data/diagnosis/blocker', '/data/analysis/*', '/data/runtime/*', '/state/offers/*/label', '/state/offers/*/why'),
         })
       },
     },
@@ -1172,6 +1583,35 @@ export const runsTool = defineTool({
         return { effect: ctx.v2.t('runs.preview.check', { kind: String(options.kind ?? 'verification'), title: titleOf(run.job) }), refs: [run.target.ref], version: runState(ctx, run).version }
       },
       handler: (ctx, args) => recovery(ctx, args, 'check', ['kind', 'checkId', 'operationId', 'reason', 'changedPrecondition', 'acknowledgeInterrupted']),
+    },
+    finalize: {
+      tier: 'write', required: ['ref'],
+      doc: 'Ends a running interactive session as its Finish button does: the job completes (a loop step settles with what it produced and the loop goes on).',
+      handler: async (ctx, args) => {
+        const target = runTarget(ctx, args)
+        return await accepted(ctx, target, 'Finalize', await api(ctx, 'POST', `${projectBase(target.project!)}/jobs/${encodeURIComponent(target.id)}/finalize`))
+      },
+    },
+    audit: {
+      tier: 'read', maxTokens: 6000,
+      doc: 'Agent actions recorded (tool calls, commands, file writes): ref = one run; without ref the project window options.from / options.to (ISO). Newest last; paged.',
+      handler: async (ctx, args) => {
+        const options = optionsOf(args)
+        const target = args.ref !== undefined ? runTarget(ctx, args) : null
+        const project = target ? target.project! : ctx.v2.project(args)
+        const window = [['from', str(options.from)], ['to', str(options.to)]].filter(([, value]) => value).map(([key, value]) => `&${key}=${encodeURIComponent(value!)}`).join('')
+        const raw = await apiCall(ctx, 'GET', target
+          ? `${projectBase(project)}/jobs/${encodeURIComponent(target.id)}/audit?format=jsonl`
+          : `${projectBase(project)}/agent-actions?format=jsonl${window}`)
+        const rows = (typeof raw === 'string' ? raw.split('\n') : []).filter((line) => line.trim()).map((line) => { try { return rec(JSON.parse(line)) } catch { return null } }).filter((row): row is Row => row !== null)
+        const page = pageOf(rows.map((row) => clipDeep(row, 300, 20)), { cursor: args.cursor, limit: args.limit, key: 'audit' })
+        return result({ items: page.items }, {
+          summary: ctx.v2.t('runs.summary.audit', { count: rows.length, scope: target ? target.ref : project.name }),
+          ...(target ? { refs: { run: target.ref } } : {}),
+          page: page.page,
+          untrusted: untrusted('/data/items'),
+        })
+      },
     },
     settle: {
       tier: 'write', required: ['ref'],

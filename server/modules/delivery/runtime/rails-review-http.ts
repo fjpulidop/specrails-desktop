@@ -22,7 +22,7 @@ import { defaultGitRunner } from '../../../worktree-manager'
 import { durableBranchHeads, durableOverlayCleanupEvidence, durableSettlementIgnoredPaths, releaseRailWorktrees } from './rail-worktree-release'
 import { checkoutProjectReviewBranch, getProjectGitInfo, inspectProjectCheckoutCleanliness } from '../../../project-git'
 import { defaultExec } from './pr-publisher'
-import { resolveProjectRepository, RepositoryValidationError } from '../../../project-repositories'
+import { getProjectRepositories, resolveProjectRepository, RepositoryValidationError } from '../../../project-repositories'
 import { checkoutRepositoryDelivery } from './multi-repo-checkout'
 import { listRepositoryDeliveries } from './multi-repo-execution'
 import { readExecutionManifest } from './multi-repo-execution-store'
@@ -205,6 +205,8 @@ export function registerRailReviewRoutes(router: Router): void {
     const { prDeliveryId, action, expectedDecision, repositoryId } = req.body ?? {}
     // Out of the launch order on purpose (the person confirmed it).
     const force = req.body?.force === true
+    // merge-local on a base that moved since the verification, without verifying the result (the person confirmed it).
+    const mergeUnverified = req.body?.mergeUnverified === true
     if (repositoryId !== undefined && (typeof repositoryId !== 'string' || !repositoryId)) { res.status(400).json({ error: 'repositoryId must be a nonempty string' }); return }
     if (typeof prDeliveryId !== 'string' || !prDeliveryId) {
       res.status(400).json({ error: 'prDeliveryId is required' }); return
@@ -243,7 +245,12 @@ export function registerRailReviewRoutes(router: Router): void {
           broadcast: c.broadcast,
           jiraSyncManager: c.jiraSyncManager,
           assertAdmission: () => admission.assertCurrent(),
-        }, { prDeliveryId, action, expectedDecision, repositoryId, ...(force ? { force } : {}) })
+          // Read at merge time: the repository's current setting, not the launch's.
+          pushAfterLocalMerge: (id) => {
+            const repositories = getProjectRepositories(c.project)
+            return (id ? repositories.find((repository) => repository.id === id) : repositories.find((repository) => repository.isPrimary))?.pushAfterLocalMerge === true
+          },
+        }, { prDeliveryId, action, expectedDecision, repositoryId, ...(force ? { force } : {}), ...(mergeUnverified ? { mergeUnverified } : {}) })
       }
       // Every decision that can touch refs/worktrees shares the same project
       // mutex as startup reconciliation, launch allocation and checkout. Local

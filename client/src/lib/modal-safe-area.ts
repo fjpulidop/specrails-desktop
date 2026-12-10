@@ -1,10 +1,17 @@
 import type { CSSProperties } from 'react'
 
-/** Matches the desktop title bar; browser dialogs have no native chrome. */
-export function modalTitleBarInset(): number { return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window ? 28 : 0 }
+/** Matches the desktop title bar (36 px, `--titlebar-h`); browser dialogs have no native chrome. */
+export function modalTitleBarInset(): number { return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window ? 36 : 0 }
 
-/** Keep full-window modal backdrops and their flex layouts below window controls. */
+/** Keep a modal's flex layout (where its panel sits) below the window controls. */
 export function modalOverlayStyle(): CSSProperties { return { top: modalTitleBarInset() } }
+
+/**
+ * A modal backdrop covers the whole window, title-bar band included: the
+ * sidebars run to the top edge, so a backdrop that stopped short left an
+ * undimmed strip — a visible cut — above every modal.
+ */
+export function modalScrimStyle(): CSSProperties { return { top: 0 } }
 
 /**
  * Center a dialog in the usable area, with proportional, bounded margins.

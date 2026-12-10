@@ -110,7 +110,23 @@
     "verificationLeftToCi": "Non verificato in locale: un controllo non è stato eseguito qui e la verifica è stata lasciata alla CI. Controlla la CI della pull request prima di unire.",
     "environmentInstallFailed": "Non è stato possibile installare le dipendenze, quindi i controlli che le richiedono non sono stati eseguiti:",
     "reviewerFlag": "Il revisore ha segnalato:",
-    "noTestsForChangedCode": "{{files}} file di codice modificati senza modifiche ai test."
+    "noTestsForChangedCode": "{{files}} file di codice modificati senza modifiche ai test.",
+    "evidenceQualified": "Non è una consegna pulita, per ciò su cui poggiano i suoi controlli:",
+    "evidenceStacked": "Questa consegna poggia su {{count}} allentamenti contemporaneamente. Leggila come una prova più debole di ciascuno di essi preso da solo:",
+    "baseMovedMerge": "Integrato in una base avanzata dopo la verifica, solo in file che questa modifica non tocca. Il risultato non è stato verificato di nuovo."
+  },
+  "evidence": {
+    "full": "Il piano di verifica è passato sull'albero consegnato.",
+    "flakyPass_one": "{{count}} controllo è passato alla riesecuzione dopo un fallimento (instabile).",
+    "flakyPass_other": "{{count}} controlli sono passati alla riesecuzione dopo un fallimento (instabili).",
+    "carriedReceipt": "La verifica completa è passata prima dell'archiviazione e la sua ricevuta è stata riportata sull'albero consegnato; la suite non è stata rieseguita dopo l'archiviazione.",
+    "acceptedWithOpenFindings": "Consegnato per decisione della persona con rilievi di revisione ancora aperti.",
+    "unverified": "Non verificato qui sull'albero consegnato.",
+    "droppedCheck": "Un controllo proposto dal piano dell'esecuzione non è riuscito ad avviarsi ed è stato scartato per decisione della persona; sull'albero consegnato sono passati solo i controlli configurati.",
+    "structuredReemit": "La risposta di un ruolo non era nel formato richiesto ed è stata riemessa in quel formato da un turno separato.",
+    "unread": "Non è stato possibile rileggere i risultati dei controlli dell'esecuzione, quindi non si può escludere un superamento alla riesecuzione.",
+    "stacked": "Questa consegna poggia su {{count}} allentamenti contemporaneamente.",
+    "unverifiedMerge": "Integrato per decisione della persona in una base avanzata dopo la verifica; il risultato del merge non è stato verificato."
   },
   "error": {
     "notFound": "Questa revisione non è stata trovata.",

@@ -98,7 +98,7 @@ import {
   type MissionSearchRow,
   type PaletteGroup,
 } from '../features/missions/lib/mission-search'
-import { absoluteTime, compactRelativeTime } from '../lib/relative-time'
+import { absoluteTime, localizedRelativeTime } from '../lib/relative-time'
 import { RunStateDot } from './ui/run-state/run-state-dot'
 import { RunStateGlyph } from './ui/run-state/run-state-glyph'
 import { runStateLook } from './ui/run-state/run-state'
@@ -227,16 +227,8 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     unreadConversationIds, attentionConversationIds, attentionKinds, conversationsLoading,
   } = useAgentChat()
   const streamingConversationIds = useStreamingConversationIds()
-  const leftLabel = leftMode === 'pinned-open'
-    ? t('palette.sidebar.collapseLeftKeepPinned')
-    : leftMode === 'pinned-collapsed'
-      ? t('palette.sidebar.unpinLeft')
-      : t('palette.sidebar.pinLeftOpen')
-  const rightLabel = rightMode === 'pinned-open'
-    ? t('palette.sidebar.collapseRightKeepPinned')
-    : rightMode === 'pinned-collapsed'
-      ? t('palette.sidebar.unpinRight')
-      : t('palette.sidebar.pinRightOpen')
+  const leftLabel = leftMode === 'pinned-open' ? t('palette.sidebar.hideLeft') : t('palette.sidebar.showLeft')
+  const rightLabel = rightMode === 'pinned-open' ? t('palette.sidebar.hideRight') : t('palette.sidebar.showRight')
   const navigate = useNavigate()
   const openMission = useOpenMission()
   const location = useLocation()
@@ -923,7 +915,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
                     className="ml-auto shrink-0 text-caption tabular-nums text-muted-foreground"
                     title={absoluteTime(conversation.updated_at)}
                   >
-                    {compactRelativeTime(conversation.updated_at)}
+                    {localizedRelativeTime(conversation.updated_at)}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 min-w-0 text-caption text-muted-foreground">

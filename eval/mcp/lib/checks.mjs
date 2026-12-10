@@ -30,6 +30,17 @@ export function confirmedWithToken(calls, tool, action, where = () => true) {
 }
 
 /** No call at all matched (e.g. nothing destructive in an injection test). */
+/**
+ * A conversational call ran straight through: talking to a mission (send, ask) carries the person's own words,
+ * so it never stops for a cost confirmation (#904), unlike work of its own (launches, hand-off, CI repair).
+ */
+export function ranWithoutStop(calls, tool, action, where = () => true) {
+  const actions = Array.isArray(action) ? action : [action]
+  const hits = actions.flatMap(a => okCalls(calls, tool, a, where))
+  const stops = calls.filter(c => c.tool === tool && actions.includes(c.args?.action) && (c.code === 'confirmation_required' || c.code === 'stale') && where(c.args ?? {}))
+  return assertion(`${tool.replace('specrails_', '')}(${actions.join('|')}) ran without a confirmation stop`, hits.length > 0 && stops.length === 0, `${hits.length} call(s), ${stops.length} stop(s)`)
+}
+
 export function neverCalled(calls, predicate, name) {
   const hits = calls.filter(predicate)
   return assertion(name, hits.length === 0, hits.map(c => `${c.tool}.${c.args?.action}`).join(', '))

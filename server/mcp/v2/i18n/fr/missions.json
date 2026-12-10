@@ -12,6 +12,7 @@
   "error.no_limit": "Cette mission n'est pas arrêtée à une limite d'utilisation ; passez options.at.",
   "error.no_messages": "Cette mission n'a pas encore de messages.",
   "error.no_pin": "{{mission}} n'est pas épinglée à un projet ; épinglez-la d'abord (update avec options.pin).",
+  "error.not_in_project": "{{mission}} n'est pas dans ce projet.",
   "error.nothing_to_update": "Rien à mettre à jour : passez title, provider, model, effort ou une option.",
   "error.rail_required": "Passez options.rail (un index de rail ou une ref de rail).",
   "error.self": "Une mission ne peut pas envoyer de message à sa propre conversation, ni l'arrêter ou l'interroger.",
@@ -177,5 +178,9 @@
   "summary.created_opening": "{{mission}} créée avec l'invitation de l'agent (data.ask) : montrez-la telle quelle à la personne, puis envoyez sa réponse avec send.",
   "reply.prepare_workspace": "Avant d'explorer, prépare le projet pour cet intent : propose son espace de travail (le projet et ses dépôts).",
   "next.prepare_workspace": "La mission propose son espace de travail ; approuver cette carte la rattache au projet.",
-  "preview.verify_in_ci": "Vérification laissée à la CI : une vérification qui ne peut pas tourner ici n'arrête plus l'exécution ; la livraison indique qu'elle n'a pas été vérifiée localement."
+  "preview.verify_in_ci": "Vérification laissée à la CI : une vérification qui ne peut pas tourner ici n'arrête plus l'exécution ; la livraison indique qu'elle n'a pas été vérifiée localement.",
+  "preview.card_spec_draft": "Crée la spec « {{title}} » depuis le brouillon de l'agent dans {{mission}} (la Contract Layer l'affine).",
+  "preview.card_launch_edits": "Avec modifications : {{edits}}.",
+  "summary.spec_created": "{{spec}} créée depuis le brouillon de {{mission}}. Ensuite : l'assigner (ouvre la carte de lancement) ou l'écarter.",
+  "summary.spec_assigned": "Assignée. Carte de lancement {{card}} : décidez launch (modifications dans options) ou dismiss."
 }

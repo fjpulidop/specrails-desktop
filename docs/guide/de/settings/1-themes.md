@@ -1,37 +1,31 @@
-# Themes {#themes}
+# Ein Theme wählen {#themes}
 
-Gestalte Specrails so, wie es dir gefällt. Die App bringt fünf sorgfältig abgestimmte Themes mit, zwischen denen du jederzeit blitzschnell wechseln kannst – ohne Neustart, ohne Neukompilieren, ganz ohne Konfiguration.
+Öffne **Einstellungen ▸ Darstellung**, um zu wählen, wie Specrails aussieht. Ein Theme gilt sofort für jedes Projekt und wird auf diesem Computer gemerkt.
 
-## Die fünf eingebauten Themes
+## Ein Theme auswählen
 
-| Theme | Charakter |
+| Theme | Aussehen |
 | --- | --- |
-| **Specrails** | Der Standard. Ausgewogen, ruhig, im Markenlook. |
-| **Dracula** | Klassisches dunkles Violett. Schont die Augen bei Nacht. |
-| **Aurora Light** | Ein helles, luftiges Light-Theme für die Arbeit am Tag. |
-| **Obsidian Dark** | Tiefer, kontrastreicher Dark Mode. |
-| **Matrix** | Grün auf Schwarz – für das Gefühl, mitten im Mainframe zu sitzen. |
+| **Graphite** | Neutrales Dunkel, Farbe nur dort, wo sie etwas bedeutet |
+| **Graphite Light** | Dasselbe auf Weiß |
+| **Dracula** | Dunkles Violett mit lebhaften Akzenten |
+| **Aurora Light** | Tinte auf warmem Papier |
+| **Obsidian Dark** | Fast Schwarz mit einem violetten Akzent |
+| **Code Rain** | Mint auf grünlich getöntem Schwarz |
+| **Specrails** | Tiefes Marineblau mit Cyan-Akzenten |
+| **Galaxy** | Tiefes Weltraumblau |
 
-## So wechselst du
+Das Theme färbt auch das Terminal, die Diagramme und den Code. Seiten, die du im eingebauten Browser öffnest, behalten ihre eigenen Farben.
 
-1. Öffne die **Einstellungen** (das app-weite Einstellungsfenster).
-2. Wechsle zum Bereich **Erscheinungsbild**.
-3. Wähle ein Theme. Es wird sofort in der gesamten App angewendet.
+## Hell oder dunkel mit deinem Computer
 
-Das war's schon. Die Änderung greift in dem Moment, in dem du klickst – die Oberfläche bekommt live ihr neues Aussehen.
+Eine neue Installation nutzt Graphite und wird mit deinem Betriebssystem hell oder dunkel. Bei jedem der beiden Graphite-Themes:
 
-## Wo es überall greift
+- **Dem System folgen** unter **Einstellungen ▸ Darstellung** richtet sich nach deinem Computer.
+- Die Schaltfläche mit Sonne oder Mond in der Titelleiste wechselt zwischen hell und dunkel und merkt sich deine Wahl.
 
-Deine Theme-Wahl gilt **app-weit**, nicht pro Projekt. Jedes Projekt, jede Seite, jedes Panel folgt demselben Theme. Es erreicht auch Stellen, an die du vielleicht gar nicht denkst:
+Bei jedem anderen Theme ist diese Schaltfläche ausgeblendet. Um zurückzugehen, wähle wieder ein Graphite-Theme.
 
-- **Das Terminal-Panel** färbt sich live um und behält dabei deine Ausgabe-Historie und jede laufende Shell-Sitzung unverändert bei.
-- **Diagramme** auf der Analytics-Seite passen ihre Farben an.
-- **Code-Syntaxhervorhebung** im Code-Viewer folgt ebenfalls dem Theme.
+## Dichte und Bewegung
 
-## Es merkt sich deine Wahl
-
-Deine Auswahl wird mit der App gespeichert und bleibt so über Neustarts hinweg erhalten. Damit beim ersten Öffnen nicht kurz die falschen Farben aufblitzen, wendet Specrails dein gespeichertes Theme bereits an, bevor die Oberfläche überhaupt fertig geladen ist – so stimmt das Bild schon ab dem allerersten Frame.
-
-## Eine Anmerkung für Neugierige
-
-Themes basieren auf einer kleinen Menge semantischer Farbrollen (einer „Akzent“-Farbe, einer „Surface“-Farbe und so weiter) statt auf fest verdrahteten Farbtönen. Deshalb lässt sich das nächste Theme so leicht ergänzen, und deshalb bleibt jedes Theme in sich stimmig – jedes belegt diese Rollen einfach neu. Du musst dir darüber keine Gedanken machen, um es zu nutzen; es ist schlicht der Grund, warum sich das Theming so nahtlos anfühlt.
+Am selben Ort kannst du mehr auf den Bildschirm bringen oder Animationen ausschalten. Siehe [Barrierefreiheit](8-accessibility.md).

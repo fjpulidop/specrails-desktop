@@ -1,41 +1,26 @@
-# Profiles & the balanced default
+# Use profiles
 
-A **profile** is a saved recipe for a pipeline run. It answers three questions in one place:
+A profile saves which model each agent role uses, so you can choose a set of models per rail. Profiles are optional: without one, every role uses its usual model.
 
-1. **Which agents** participate (the baseline trio, plus any specialists or custom agents).
-2. **Which model** each agent runs with.
-3. **How tasks are routed** to those agents.
+## Create your first profile
 
-You'll find profiles in the **Agents** section of any project (right sidebar → **Agents** → the **Profiles** tab).
+Open the [Agents page](1-meet-the-agents.md) and its **Profiles** tab. With no profiles yet, choose one:
 
-## The balanced default
+- **Migrate from current agents** creates a profile called `default` with the three roles and your provider's default model. Start here.
+- **Blank profile** starts empty.
 
-Out of the box, a project resolves to a sensible **default** profile. It includes the baseline trio — `sr-architect`, `sr-developer`, `sr-reviewer` — and routes every task to the developer through a single catch-all rule. The models are balanced for everyday work: a capable model where it matters, without reaching for the most expensive option on every step.
+Profiles work with Claude. Codex and local engines don't use them.
 
-The **Migrate from current agents** button builds a `default` profile from the baseline trio and whatever custom agents the project already has — it mirrors today's behaviour exactly and needs no role file to exist. If an older install still carries agent files with models in their frontmatter, those models are kept; nothing changes until you decide to tune it.
+## Use it on a rail
 
-The headline: **you don't have to create a profile to use Specrails.** The default just works. Profiles are how you go further.
+Once a project has a profile, a profile selector appears on its rails when they run Implement with Claude. Choose a profile, or **No profile**; the rail remembers it.
 
-## How a profile is chosen for a run
+The choice is fixed when you launch. Editing or deleting a profile later does not change a run that already started.
 
-When you launch a rail, Specrails picks a profile in this order:
+If you choose none, Specrails uses the profile called `default` when there is one.
 
-1. **Your explicit choice** in the rail header (see below).
-2. Your **per-developer preference** — a profile you've marked as your personal default for this project (it's local to you and not committed).
-3. The project's **`default`** profile.
+## Compare them
 
-The profile is *snapshotted at launch*, so each rail in a batch can run a different profile, and changing a profile later never rewrites jobs that already started.
+Run similar specs with different profiles, then open the **Usage** tab. It shows each profile's jobs, how many succeeded, how long they took and the tokens they used. A cheaper model that needs more retries may not save anything.
 
-## Selecting a profile per rail
-
-Profile selection happens right where you launch — in the **rail header**, via the profile selector.
-
-- Pick a profile from the dropdown to use it for **this launch only**.
-- Use the persist option to make a profile the rail's standing choice going forward.
-
-That's the whole flow: choose a profile, launch, done. Concurrent rails in the same batch can each carry their own profile, so a quick fix and a heavy feature can run side by side with different setups.
-
-## Where to go next
-
-- [Customizing models per agent](customizing-models-per-agent) — build `fast` and `max` profiles.
-- [Custom agents & the catalog](custom-agents-catalog) — see and extend the team.
+Next: [choose a model per role](3-customizing-models-per-agent.md).

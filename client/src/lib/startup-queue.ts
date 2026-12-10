@@ -4,8 +4,8 @@
  *
  *   1. Crash banner — not modal; shows at once and never blocks.
  *   2. "Pick up where you left off" — the ONLY modal allowed at launch.
- *   3. Product tour — first install only, and only on a clean launch: after a
- *      crash or with resume offers it is deferred to the next clean launch.
+ *   3. Guided tour — first install only, not modal, and only on a clean launch:
+ *      after a crash or with resume offers it waits for the next clean launch.
  *   4. Update card — discreet (status bar), after the app sat idle ~30 s with
  *      no modal open.
  *   5. Attention toasts — held while a startup modal is open, then shown as

@@ -319,6 +319,23 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
       item.data = { ...item.data, ...digest }
       said = { ref: item.ref, text: String((digest.reply as { text?: string }).text ?? '') }
     }
+    // A run that finished on its own carries its outcome: the delivery it produced and that delivery's decision
+    // as the next move, or no next at all (nothing waits). Agents re-read the run after every wake otherwise.
+    for (const item of items) {
+      const parsed = parseRef(item.ref)
+      if (parsed?.kind !== 'run' || item.needs || !['succeeded', 'cancelled', 'ready_for_review', 'delivered', 'integrated'].includes(item.status)) continue
+      const outcome = runOutcome(ctx, parsed.project ?? null, parsed.id, slugs)
+      if (outcome) { item.data = { ...item.data, delivery: outcome.ref, deliveryStatus: outcome.decision }; item.next = { tool: 'specrails_deliveries', args: { action: 'get', ref: outcome.ref } } }
+      else delete item.next
+    }
+    // A delivery that woke after a conflict recovery carries how it ended (verified, or the files it could not
+    // resolve): without it an agent saw "ready for review" and started the same recovery again.
+    for (const item of items) {
+      const parsed = parseRef(item.ref)
+      if (parsed?.kind !== 'delivery') continue
+      const recovery = lastRecovery(ctx, parsed.project ?? null, parsed.id, slugs)
+      if (recovery) item.data = { ...item.data, recovery }
+    }
     const summary = said ? t('missions.summary.replied', { mission: said.ref, reply: neutralize(oneLine(said.text, 200)) })
       : items.length ? summaryOf(items, t)
         : extra.reason === 'interrupted' ? t('wait.summary.interrupted')
@@ -341,6 +358,9 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
     for (const ref of refs) {
       const event = latest.get(refKey(ref.kind, ref.id)) ?? currentJobState(ctx, ref)
       if (!event) continue
+      // A delivery with an operation running (merge, base refresh, conflict recovery…) has not settled, whatever its
+      // last recorded state says: wait for the operation to end.
+      if (mode === 'settled' && ref.kind === 'delivery' && deliveryBusy(ctx, ref)) continue
       if (mode === 'settled' ? isSettledLike(event) : event.attention !== null) now.push(event)
     }
     if (now.length) {
@@ -360,6 +380,39 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
   const { items, lastSeq, cut } = collapse(outcome.events, slugs, t, WAKE_ITEMS_BUDGET)
   const cursorSeq = cut && lastSeq !== null ? lastSeq : outcome.cursorSeq
   return reply(items, cursorSeq, { timedOut: outcome.reason === 'timeout' && !items.length, more: cut || outcome.more, reason: outcome.reason, waitedMs: outcome.waitedMs })
+}
+
+/** The newest delivery a run produced (its ref and decision), read from the run's project store; null when none. */
+function runOutcome(ctx: V2CallContext, projectSlug: string | null, runId: string, slugs: Map<string, string>): { ref: string; decision: string } | null {
+  const projectId = [...slugs.entries()].find(([, slug]) => slug === projectSlug)?.[0]
+  const db = projectId ? ctx.registry.getContext(projectId)?.db : undefined
+  if (!db || !projectSlug) return null
+  try {
+    const row = db.prepare('SELECT id, decision FROM rail_pr_deliveries WHERE run_ids LIKE ? ORDER BY created_at DESC LIMIT 1').get(`%${JSON.stringify(runId)}%`) as { id: string; decision: string } | undefined
+    return row ? { ref: formatRef('delivery', row.id, projectSlug), decision: row.decision } : null
+  } catch { return null }
+}
+
+/** Whether a delivery has an operation running now (read from its project store). */
+function deliveryBusy(ctx: V2CallContext, ref: WatchedRef): boolean {
+  const db = ref.project ? ctx.registry.getContext(ref.project.id)?.db : undefined
+  if (!db) return false
+  try { return Boolean((db.prepare('SELECT operation FROM rail_pr_deliveries WHERE id = ?').get(ref.id) as { operation?: string | null } | undefined)?.operation) } catch { return false }
+}
+
+/** The newest conflict recovery of a delivery, once it ended: its phase and what it left unresolved. */
+function lastRecovery(ctx: V2CallContext, projectSlug: string | null, deliveryId: string, slugs: Map<string, string>): Record<string, unknown> | null {
+  const projectId = [...slugs.entries()].find(([, slug]) => slug === projectSlug)?.[0]
+  const db = projectId ? ctx.registry.getContext(projectId)?.db : undefined
+  if (!db) return null
+  try {
+    const row = db.prepare(`SELECT phase, unresolved_paths AS unresolved, failure_reason AS reason FROM delivery_conflict_recoveries
+      WHERE delivery_id = ? ORDER BY rowid DESC LIMIT 1`).get(deliveryId) as { phase: string; unresolved: string | null; reason: string | null } | undefined
+    if (!row || row.phase === 'resolving' || row.phase === 'verifying') return null
+    let paths: unknown = []
+    try { paths = JSON.parse(row.unresolved ?? '[]') } catch { paths = [] }
+    return { phase: row.phase, ...(Array.isArray(paths) && paths.length ? { unresolvedPaths: paths.slice(0, 20) } : {}), ...(row.reason ? { reason: oneLine(neutralize(row.reason), 300) } : {}) }
+  } catch { return null }
 }
 
 function eventsHandler(ctx: V2CallContext, args: Record<string, unknown>) {

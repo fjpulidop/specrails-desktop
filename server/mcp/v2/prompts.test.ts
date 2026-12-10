@@ -90,6 +90,20 @@ describe('v2 prompts', () => {
 })
 
 describe('v2 guide topics', () => {
+  it('[spec:agent-spec-framing/offer-spec-creation-and-assignment-in-external-mcp-chat] serves the chat flow through the v2 guide resource', async () => {
+    const harness = createHarness()
+    registerV2GuideResources(harness.server)
+    const client = await harness.connect()
+    const read = await client.readResource({ uri: 'specrails://guide/specs-and-drafts' })
+    const body = (read.contents[0] as { text: string }).text
+    expect(body).toContain('**Create spec** or **Keep editing**')
+    expect(body).toContain('Wait for the person to approve this draft before calling `specrails_specs(create, mode:"draft")`')
+    expect(body).toContain('After a successful save, give the new spec ref and offer **Assign** or **Discard**')
+    expect(body).toContain('the new spec ref and saved repository scope')
+    expect(body).toContain('wait for separate launch confirmation before changing the rail or calling `specrails_runs(launch)`')
+    expect(body).toContain('Discard closes the offer and leaves the spec in Backlog')
+  })
+
   it('are unique, short and found by normalized id', () => {
     expect(new Set(GUIDE_TOPIC_IDS).size).toBe(GUIDE_TOPIC_IDS.length)
     for (const topic of GUIDE_TOPICS) expect(approxTokens(topic.body()), topic.id).toBeLessThanOrEqual(2000)

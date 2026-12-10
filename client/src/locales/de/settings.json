@@ -88,7 +88,7 @@
     "projectRemoveFailed": "Projekt konnte nicht entfernt werden",
     "onboardingHeading": "Onboarding",
     "platformTour": "Plattform-Tour",
-    "platformTourDescription": "Den Willkommensassistenten erneut abspielen, um die wichtigsten Funktionen zu sehen.",
+    "platformTourDescription": "Spiele die Tour durch Mission und die durch das Board erneut ab.",
     "replayTour": "Tour erneut abspielen",
     "infoHeading": "Über",
     "infoPort": "Port",
@@ -161,7 +161,11 @@
     "budgetHelper": "Obergrenze für `surface=file-summary`-Ausgaben pro Kalendermonat. Von Nutzern angestoßene Neugenerierungen können sie überschreiten."
   },
   "appearance": {
+    "followSystem": "Dem System folgen",
+    "followSystemHint": "Graphite wird mit deinem Computer hell oder dunkel.",
     "taglines": {
+      "graphite": "Neutrales Graphit — weiße Schrift, Farbe nur dort, wo sie etwas bedeutet",
+      "graphite-light": "Graphit bei Tageslicht — schwarze Schrift auf Weiß, Farbe nur dort, wo sie etwas bedeutet",
       "dracula": "Das Original — dunkel mit Violettstich und lebhaften Neon-Akzenten",
       "aurora-light": "Zeichentisch bei Tageslicht — Tinte auf warmem Papier, Tiefe durch weiche Schatten",
       "obsidian-dark": "Graphit Pro — neutrales Fast-Schwarz mit einem gedämpften Violett-Akzent",
@@ -193,7 +197,14 @@
     "pairedDevices": "Gekoppelte Geräte",
     "noDevices": "Noch keine Geräte gekoppelt.",
     "revokeDevice": "{{name}} widerrufen",
-    "resetConfirmTitle": "Mobile Identität zurücksetzen?"
+    "resetConfirmTitle": "Mobile Identität zurücksetzen?",
+    "projectAccessAll": "Zugriff: alle Projekte",
+    "projectAccessSome_one": "Zugriff: {{count}} Projekt",
+    "projectAccessSome_other": "Zugriff: {{count}} Projekte",
+    "projectAccessLabel": "Projekte, die {{name}} erreicht",
+    "allProjects": "Alle Projekte",
+    "projectAccessHint": "Missionen und Entscheidungen vom Handy brauchen alle Projekte.",
+    "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern"
   },
   "pairWeb": {
     "title": "Web-Companion koppeln",
@@ -275,6 +286,7 @@
     "description": "Projektkonfiguration: Prompts, Branch, Umgebung, Budget, Telemetrie, Regeln und Terminal.",
     "nav": {
       "general": "Allgemein",
+      "agentInstructions": "Agent-Anweisungen",
       "branch": "Branch",
       "environment": "Umgebung",
       "budget": "Budget",
@@ -411,12 +423,12 @@
     "disabled": "Sub-Agenten deaktiviert",
     "saveFailed": "Die Sub-Agenten-Einstellung konnte nicht gespeichert werden",
     "project": {
-      "description": "Erlaubt Missionen, Explore- und Verfeinerungs-Agenten dieses Projekts, Sub-Agenten zu nutzen. Standardmäßig aus.",
+      "description": "Erlaubt Missionen, Explore- und Verfeinerungs-Agenten dieses Projekts, Sub-Agenten zu nutzen. Standardmäßig an.",
       "toggleLabel": "Sub-Agenten in diesem Projekt erlauben",
       "explainScope": "Implement-Pipelines sind nicht betroffen. Missionen mit laufenden Sub-Agenten übernehmen die Änderung, sobald diese fertig sind."
     },
     "global": {
-      "description": "Erlaubt Missionen ohne Projekt, Sub-Agenten zu nutzen. Standardmäßig aus.",
+      "description": "Erlaubt Missionen ohne Projekt, Sub-Agenten zu nutzen. Standardmäßig an.",
       "toggleLabel": "Sub-Agenten in Missionen ohne Projekt erlauben",
       "explainScope": "Jedes Projekt hat eine eigene Einstellung in den Projekteinstellungen. Missionen mit laufenden Sub-Agenten übernehmen die Änderung, sobald diese fertig sind."
     },
@@ -688,7 +700,7 @@
     "description": "Wie der Missions-Agent für Sie arbeitet: Ihre eigenen Anweisungen, welche GitHub-Repositorys er verwenden darf und wohin er sie klont.",
     "instructions": {
       "label": "Ihre Anweisungen",
-      "hint": "Werden in jedem Missionszug nach den eingebauten Regeln angefügt. Sie heben Bestätigungen und Berechtigungen nie auf.",
+      "hint": "Werden in jedem Missionszug nach den eingebauten Regeln angefügt. Sie heben Bestätigungen und Berechtigungen nie auf. Ein Projekt mit eigenen Anweisungen (Projekteinstellungen ▸ Agent-Anweisungen) verwendet stattdessen diese.",
       "placeholder": "Zum Beispiel: Suche vor dem Vorschlagen von Repositorys im MCP unserer Wissensdatenbank (kb) nach den beteiligten Diensten.",
       "count": "{{count}} / {{max}} Zeichen"
     },
@@ -708,5 +720,49 @@
     "discard": "Verwerfen",
     "saved": "Einstellungen des Missions-Agenten gespeichert",
     "saveFailed": "Einstellungen des Missions-Agenten konnten nicht gespeichert werden"
+  },
+  "projectAgentInstructions": {
+    "title": "Agent-Anweisungen",
+    "description": "Wie der Specrails-Agent in diesem Projekt denkt und arbeitet: in Missionen und beim Programmieren im Intent.",
+    "effective": {
+      "label": "Der Agent folgt",
+      "project": "Den Anweisungen dieses Projekts",
+      "app": "Den globalen Anweisungen",
+      "none": "Keinen Anweisungen"
+    },
+    "mode": {
+      "label": "Herkunft der Anweisungen",
+      "inherit": "Globale verwenden",
+      "own": "Eigene des Projekts"
+    },
+    "inherit": {
+      "hint": "Dieses Projekt verwendet die Anweisungen aus Einstellungen ▸ {{section}} ▸ {{card}}:",
+      "none": "Es gibt keine globalen Anweisungen: Der Agent nutzt nur sein Grundverhalten.",
+      "editGlobal": "Globale bearbeiten",
+      "writeGlobal": "Globale schreiben"
+    },
+    "own": {
+      "label": "Anweisungen dieses Projekts",
+      "hint": "Sie ersetzen in diesem Projekt die globalen Anweisungen und ergänzen die Grundregeln von Specrails.",
+      "placeholder": "Zum Beispiel: Denke zuerst von der Domäne her, schlage die kleinste Änderung vor und schreibe die Tests vor dem Code.",
+      "startFromGlobal": "Von den globalen ausgehen",
+      "empty": "Schreibe die Anweisungen oder wähle Globale verwenden.",
+      "count": "{{count}} / {{max}} Zeichen"
+    },
+    "scope": "Gelten ab dem nächsten Missions- oder Intent-Zug. Sie lockern nie Berechtigungen, Bestätigungen oder das Spec-Gate.",
+    "storage": "Außerhalb der Repositories gespeichert, in",
+    "updated": "aktualisiert {{when}}",
+    "save": "Speichern",
+    "saving": "Speichern…",
+    "discard": "Verwerfen",
+    "savedOwn": "Dieses Projekt verwendet jetzt eigene Agent-Anweisungen",
+    "savedInherit": "Dieses Projekt verwendet jetzt die globalen Agent-Anweisungen",
+    "saveFailed": "Die Agent-Anweisungen konnten nicht gespeichert werden",
+    "confirmInherit": {
+      "title": "Anweisungen dieses Projekts nicht mehr verwenden?",
+      "descriptionGlobal": "Seine Anweisungen werden gelöscht und der Agent verwendet in diesem Projekt wieder die globalen.",
+      "descriptionNone": "Seine Anweisungen werden gelöscht. Ohne globale Anweisungen nutzt der Agent nur sein Grundverhalten.",
+      "confirm": "Löschen und globale verwenden"
+    }
   }
 }

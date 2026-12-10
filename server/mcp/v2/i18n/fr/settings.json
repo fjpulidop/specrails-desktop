@@ -26,6 +26,7 @@
   "error.tier_raise": "Activer {{keys}} demande l’accord de la personne dans la boîte de confirmation de ce client (un jeton de confirmation ne suffit pas et les agents de l’app ne peuvent pas le faire). Si ce client n’affiche pas de dialogue, la personne l’active dans Réglages de Specrails ▸ MCP.",
   "risk.commands_run": "Ces commandes s'exécutent sur cette machine à chaque vérification.",
   "risk.connector_on": "Les agents des missions pourront de nouveau utiliser ce connecteur.",
+  "risk.role_definition_replaced": "Un remplacement complet supprime la définition intégrée de ce rôle : les exécutions n'utilisent que votre texte. Pour ajouter des instructions en gardant la définition intégrée, utilisez le mode \"append\".",
   "risk.user_mcp_on": "Les tours d'exploration démarreront avec vos propres serveurs MCP et leurs accès.",
   "risk.jira_post": "Les clarifications seront publiées dans les tickets Jira du projet.",
   "risk.browser_url": "Le raccourci navigateur du terminal ouvrira cette adresse.",
@@ -36,5 +37,11 @@
   "gui_only.mcp_token": "c'est le secret avec lequel ce client s'identifie ; un nouveau ferme les sessions ouvertes.",
   "gui_only.pairing": "l'appairage exige de scanner un code QR entre les deux appareils.",
   "risk.public_repos_on": "Les agents peuvent trouver et cloner des dépôts GitHub publics de n'importe quel propriétaire.",
-  "risk.agent_instructions_change": "Modifie les instructions que suivent tous les agents de mission."
+  "risk.agent_instructions_change": "Modifie les instructions que suivent tous les agents de mission.",
+  "risk.project_agent_instructions_change": "Modifie les instructions que suit l'agent dans les missions et Intents de ce projet (elles remplacent ici celles de l'app).",
+  "summary.maintain": "Fait : {{op}}.",
+  "summary.rule_spec": "{{spec}} créée à partir de la règle.",
+  "gui_only.agent_permissions": "il fixe ce que les agents de mission peuvent faire sans demander : seule la personne le change, dans le menu des permissions de la mission.",
+  "summary.get_many": "Lues : {{sections}}.",
+  "summary.set_many": "Enregistrées : {{sections}}."
 }

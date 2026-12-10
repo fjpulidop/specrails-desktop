@@ -25,16 +25,7 @@ import {
 } from '../../lib/browser-capture'
 
 import { notifyError } from '../../../../lib/notify-error'
-/**
- * Detect Tauri-on-Mac. The overlay is portaled to <body> as `fixed inset-0`, so it
- * covers the custom titlebar and the native traffic-light controls (close/min/max)
- * float over its top-left. Reserve a left gutter there so the nav buttons clear them.
- */
-function isMacTauriOverlay(): boolean {
-  if (typeof window === 'undefined') return false
-  if (!('__TAURI_INTERNALS__' in window)) return false
-  return /mac/i.test(navigator.platform)
-}
+import { isMacTauriOverlay } from '../../../../lib/mac-overlay'
 
 interface BrowserCaptureModalProps {
   open: boolean

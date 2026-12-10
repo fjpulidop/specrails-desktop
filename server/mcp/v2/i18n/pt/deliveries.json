@@ -43,5 +43,17 @@
   "choice.local_restore": "Devolve as suas alterações locais guardadas.",
   "choice.local_bring_back": "Aplica as alterações restauradas no seu branch.",
   "choice.local_discard_branch": "Elimina o branch; não pode ser desfeito.",
-  "choice.approve": "Aceita à maneira do repositório; não pode ser desfeito."
+  "choice.approve": "Aceita à maneira do repositório; não pode ser desfeito.",
+  "offer.resolve_conflicts": "Resolver conflitos aqui e verificar",
+  "effect.resolve_conflicts": "Um agente resolve os conflitos com {{base}} atual no worktree da entrega e depois o resultado é verificado.",
+  "choice.resolve_conflicts": "Resolve os conflitos no local e volta a verificar (trabalho de IA).",
+  "error.recovery_running": "Já há uma recuperação de conflitos em curso nesta entrega; acompanhe com get(fields:[\"recovery\"]).",
+  "error.recovery_unavailable": "A recuperação de conflitos não pode começar agora (a entrega ou a base mudaram, ou o worktree não está limpo); veja get(fields:[\"recovery\"]).",
+  "summary.recovery_started": "Recuperação de conflitos iniciada.",
+  "hold.operation": "A trabalhar: {{operation}}. Nada espera por ti até terminar.",
+  "summary.started": "{{decision}} iniciado para {{title}}: está a correr. Acompanha com specrails_wait (data.follow) em vez de o voltar a ler.",
+  "offer.merge_unverified": "Integrar sem verificar",
+  "choice.merge_unverified": "Integra na nova base sem verificar; irreversível.",
+  "effect.merge_unverified": "A base avançou desde a verificação desta alteração: o resultado é integrado sem o verificar e fica registado como merge não verificado.",
+  "error.base_moved": "{{base}} avançou desde a verificação desta alteração, também em ficheiros que ela altera. Verifique primeiro o resultado combinado com refresh_on_base ou integre-o tal como está com options.mergeUnverified."
 }

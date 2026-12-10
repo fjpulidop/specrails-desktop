@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
 import { Globe, TerminalSquare, FileCode2, Briefcase, BarChart3, ListChecks } from 'lucide-react'
@@ -7,7 +6,6 @@ import { BlueprintReadiness } from '../../builder/components/project-builder/Blu
 import { cn } from '../../../lib/utils'
 import { useResizableSidebar } from '../../../hooks/useResizableSidebar'
 import { SidebarResizeGrip } from '../../../components/SidebarResizeGrip'
-import { useSidebarHoverIntent } from '../../../hooks/useSidebarHoverIntent'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip'
 import { useSidebarPin } from '../../../context/SidebarPinContext'
 import { useDesktop } from '../../../hooks/useDesktop'
@@ -17,6 +15,7 @@ import { useAgentChat } from '../context/AgentChatContext'
 import { FEATURE_CODE_EXPLORER, FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { isBrowserCaptureEnabled } from '../../browser/lib/browser-capture'
 import { BuilderSidebarEntry } from '../../builder/components/project-builder/BuilderSidebarEntry'
+import { rightSidebarMinWidth, useTitleBarToolsInset } from '../../../lib/titlebar-tools-inset'
 
 /**
  * Agent-Mode right "On workspace" toolbar. Mirrors ProjectRightSidebar chrome
@@ -28,24 +27,20 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
   const { t } = useTranslation('agent')
   const { t: tNav } = useTranslation('nav')
   const { t: tBuilder } = useTranslation('builder')
-  const { effectiveRightMode } = useSidebarPin()
+  const { rightMode } = useSidebarPin()
   const { activeProjectId } = useDesktop()
   const terminals = useTerminals()
   const workspace = useAgentWorkspace()
   const { builderMode } = useAgentChat()
-  const unpinned = effectiveRightMode === 'unpinned'
   // Builder content follows the same user-controlled visibility as other tools.
-  const docked = effectiveRightMode === 'pinned-open'
-  const [dragging, setDragging] = useState(false)
-  const hover = useSidebarHoverIntent({ enabled: unpinned, dragging })
-  const expanded = docked || (unpinned && hover.hovered)
-  // Imperative drag-resize (208px expanded, no collapsed rail). A hover-
-  // expanded unpinned rail overlays the content; the wrapper keeps no width.
+  const docked = rightMode === 'pinned-open'
+  const expanded = docked
+  // Imperative drag-resize (208px expanded, no collapsed rail). 
+  // At least as wide as it takes for its row icons to line up under the title bar's first tool.
+  const minWidth = rightSidebarMinWidth(180, useTitleBarToolsInset())
   const resize = useResizableSidebar('right-workspace', {
-    side: 'right', defaultWidth: 208, min: 180, max: 460, collapsedWidth: 0, expanded, docked,
+    side: 'right', defaultWidth: Math.max(208, minWidth), min: minWidth, max: 460, collapsedWidth: 0, expanded, docked,
   })
-  useEffect(() => { setDragging(resize.dragging) }, [resize.dragging])
-  const overlaying = expanded && !docked
   const noProject = !activeProjectId
   const terminalOpen = !!activeProjectId && terminals.getState(activeProjectId).visibility !== 'hidden'
   const tools: Array<{ key: string; icon: typeof Globe; label: string; onClick: () => void; disabled: boolean; disabledTitle: string; active: boolean }> = [
@@ -102,23 +97,19 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
   return (
     <aside
       ref={resize.wrapperRef}
-      tabIndex={unpinned && !expanded ? 0 : -1}
+      tabIndex={-1}
       aria-label={t('workspace.title')}
       className="relative h-full flex-shrink-0 transition-[width] duration-200 ease-in-out"
-      {...hover.handlers}
     >
-    {unpinned && !expanded && <div aria-hidden="true" data-testid="sidebar-edge-right" className="absolute inset-y-0 right-0 z-30 w-2" />}
     <div
       ref={resize.panelRef}
       inert={!expanded}
       aria-hidden={!expanded}
       data-testid="workspace-sidebar-panel"
-      data-overlay={overlaying || undefined}
       className={cn(
         'absolute inset-y-0 right-0 z-30 flex flex-col border-l border-border surface-side overflow-hidden',
-        'transition-[width,box-shadow] duration-200 ease-in-out',
+        'transition-[width] duration-200 ease-in-out',
         !expanded && 'invisible border-none',
-        overlaying && 'shadow-xl',
       )}
     >
       {expanded && (
@@ -171,9 +162,7 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
             <button
               key={key}
               type="button"
-              // A floating (unpinned) rail gets out of the way of the section
-              // it just opened; a docked rail stays.
-              onClick={disabled ? undefined : () => { onClick(); if (overlaying) hover.dismiss() }}
+              onClick={disabled ? undefined : onClick}
               aria-disabled={disabled || undefined}
               aria-pressed={disabled ? undefined : active}
               aria-label={!expanded ? label : undefined}

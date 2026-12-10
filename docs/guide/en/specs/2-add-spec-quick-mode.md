@@ -1,45 +1,24 @@
-# Add Spec — Quick mode
+# Create a spec with Quick or Raw
 
-Quick mode is for when you already know what you want. You type your idea, the AI writes the full spec, and it lands on your board as a **Todo**. No back-and-forth — just describe it and go.
+Quick turns a clear request into a spec you can review. Raw saves exactly what you write, without using AI. If you know the problem but not the solution, use [Intent](../missions/6-intent-mode.md), the mode **New spec** opens in.
 
-> **Add Spec opens in Intent mode.** Intent works like Quick, but you describe the *problem* (who has it, the outcome you want, how you will know) instead of the solution. The AI writes the intent first and derives the spec from it. See [Intent](../integrations/intent-mode#intent-mode). Choose **Quick** when you want the spec straight from your idea.
+## Quick: let the AI write it
 
-## Create a spec in Quick mode
+1. Click **New spec** and choose **Quick**.
+2. Say who needs the change, what should happen and how you will check it. Attach mockups or documents, or use **From a website** to capture part of a web page.
+3. In a project with several repositories, choose which ones it changes.
+4. Press **Generate spec**. A message shows the time; **View** opens the spec when it is ready.
 
-To create a spec quickly:
+The **Context:** line shows how much of your project the AI reads before writing. Open it to move the [context slider](3-add-spec-explore-mode.md#context-scope): more context takes longer and costs more, but the spec fits your code better.
 
-1. On the Dashboard, click **New spec** (the Plus button on the SpecsBoard toolbar).
-2. Choose **Quick** mode (Add Spec opens in **Intent** mode).
-3. Type your idea in the text field — a sentence or a paragraph, whatever captures it.
-4. Click to generate.
+Inside it, **Fine-tune** has **Enrich with Contract Layer**, which adds the exact names, data and files the change should use. See [the Contract Layer](4-drafts-and-contract-layer.md).
 
-While the spec is being written, a small toast in the corner shows the project name, a snippet of your idea, and the **elapsed time** ("Generating… 0:12"). When it finishes, the toast switches to "Generated in <time>" with a **View** action that jumps straight to your new spec.
+Read the result before you launch it. Correct anything the AI assumed.
 
-That's the whole flow. Everything below is optional fine-tuning.
+## Raw: write it yourself
 
-## What you can tune
+Choose **Raw**, write or paste the spec, set the title, priority and labels, and press **Create**. No AI runs. You can add an intent later from the spec.
 
-**Model** — by default the AI picks a sensible model. You can override it per spec from the model picker if you want a faster or more capable one.
+## Saving does not launch anything
 
-**Context** — Quick mode usually runs as a single turn, because it doesn't need to read your codebase to write a spec from your description. But a context slider lets you give it more to work with:
-
-- At the lowest setting it just reads your description.
-- At higher settings it can read your existing specs, your project's OpenSpec specs, and even your full codebase before writing.
-
-The more context you give it, the longer generation takes (it switches to multi-turn so it can read first), but the spec comes back grounded in your actual project. Reach for higher context when the spec needs to reference real code, file names, or existing behaviour.
-
-**Attachments** — drop mockups, briefs, or data files into the idea field. The AI reads them as part of writing the spec. (Attachments also switch generation to multi-turn.)
-
-**Enrich with Contract Layer** — a toggle that appends a structured block to the generated spec so the downstream pipeline doesn't have to guess names or data shapes. It's optional and off by default; your last choice is remembered per project. See [Drafts & the Contract Layer](drafts-and-contract-layer.md) for what it adds and when it's worth it.
-
-## When to use Quick mode vs Explore
-
-Use **Quick** when the idea is already clear in your head — you could write the spec yourself, you'd just rather the AI do it. Use [**Explore**](add-spec-explore-mode.md) when you're still thinking it through and want a partner to help you shape it.
-
-A spec created in Quick mode is a fully normal spec: you can later open it and **Continue editing** in an Explore session if it needs refining.
-
-## Where to go next
-
-- [Add Spec — Explore mode](add-spec-explore-mode.md) — for specs that need shaping.
-- [Drafts & the Contract Layer](drafts-and-contract-layer.md) — the Contract Layer enrichment explained.
-- [Running pipelines](../pipeline/rails-and-jobs) — drag your new spec onto a rail and implement it.
+The spec goes to the backlog. To build it, put it on [a rail](../pipeline/1-rails-and-jobs.md). If there are decisions left to make, continue in [Explore](3-add-spec-explore-mode.md).

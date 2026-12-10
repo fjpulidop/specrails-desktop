@@ -1,55 +1,31 @@
-# Telemetria do pipeline e diagnóstico {#telemetry}
+# Diagnosticar um problema com evidências {#telemetry}
 
-A telemetria regista os diagnósticos do pipeline localmente. Está **ativada por omissão** nos projetos sem uma preferência guardada. Pode desativá-la por projeto; as escolhas guardadas explicitamente são respeitadas.
+Um bom relatório de problema identifica a versão da aplicação, a operação afetada e a falha observável, sem expor dados do projeto que nada têm a ver com o caso.
 
-## O que é
+## Registar o estado relevante
 
-A telemetria capta sinais de diagnóstico estruturados (traces, métricas e logs) emitidos pela CLI de IA enquanto executa um job do pipeline. Pense nela como a caixa-preta das suas execuções de pipeline: tempos, uso de tokens e atividade passo a passo, capturados localmente para poder inspecionar um job depois do facto.
+Anote o seu sistema operativo, a versão do Specrails, o fornecedor de IA, a execução ou a missão, o passo que falhou e o erro exato. Se a app parecer vazia, veja primeiro a barra de estado: pode ter apenas perdido o servidor local, e os seus dados continuam lá.
 
-Assenta no **OpenTelemetry**, um formato aberto e padronizado — por isso os dados não ficam presos numa caixa proprietária.
+Em problemas de entrega, identifique o repositório, o branch e a ação. Preserve as alterações locais e os worktrees até a falha ser compreendida. Em problemas com o browser, diga se usou a app nativa ou a versão para browser.
 
-## Como ativar
+## Guardar um relatório de problema
 
-A telemetria é configurada **por projeto**:
+**Reportar um problema** guarda um ZIP no seu computador; nada é enviado. Abra-o em **Definições ▸ Sobre**, a partir do aviso depois de uma paragem do servidor, ou escrevendo *reportar um problema* na paleta de comandos. Antes de guardar, a janela lista todos os ficheiros e mostra o seu conteúdo: versões e sistema operativo, definições da app sem segredos, logs do servidor, paragens inesperadas e momentos em que a app deixou de responder. Tokens, chaves, palavras-passe e credenciais em URLs são ocultados e a sua pasta pessoal aparece como `~`, mas leia os ficheiros antes de os partilhar: o nome de um projeto ou de um ficheiro ainda pode aparecer.
 
-1. Abra a página de **Definições** do projeto (a rota de definições por projeto).
-2. Encontre o interruptor **Telemetria do pipeline**.
-3. Ligue-o.
+## Se o servidor local parar
 
-A partir desse momento, os jobs do pipeline desse projeto passam a registar telemetria. Os outros projetos não são afetados — cada projeto decide por si.
+O Specrails reinicia-o sozinho e diz-lhe porque parou. Veja [se o servidor local parar](9-server-recovery-and-problem-reports.md).
 
-### O que é abrangido
+## Partilhar um relatório delimitado
 
-A telemetria aplica-se aos jobs que passam pela **fila de jobs** do projeto: as execuções do pipeline da CLI (os rails quando os Loops estão desativados e os comandos `implement` enviados a partir da CLI `specrails-desktop`). As execuções de loop — a forma predefinida como os rails correm — e as sessões interativas como o chat, o Explore e as missões não são instrumentadas.
+Retire credenciais, tokens de sessão e código-fonte alheio ao caso dos logs ou das capturas de ecrã. Envie os passos que reproduzem o problema e o que esperava, através do [gestor de issues](https://github.com/fjpulidop/specrails-desktop/issues) do projeto.
 
-## Onde ficam os dados
+## Telemetria do pipeline
 
-Tudo fica na sua máquina, dentro da sua pasta pessoal (`~/.specrails/`) — nunca no seu repositório. As gravações em bruto são guardadas comprimidas junto do respetivo job, e as gravações mais antigas são automaticamente condensadas em resumos compactos ao fim de uma semana para manter tudo arrumado. Nunca precisa de gerir nada disto à mão.
+A telemetria do pipeline regista localmente traces, métricas e logs dos jobs do pipeline em fila, no formato padrão OpenTelemetry. Vem ativa nos projetos sem escolha guardada; desative-a em **Definições do projeto ▸ Telemetria ▸ Telemetria do pipeline**. Quando um job tem telemetria, o botão **Exportar diagnóstico**, na página do job, descarrega um ZIP com os metadados do job, os sinais, o log e um resumo legível. As execuções de loops e as missões não são registadas. Nada é enviado para lado nenhum.
 
-## Exportar um pacote de diagnóstico
-
-A coisa mais útil que a telemetria desbloqueia é a **exportação de diagnóstico** — um único ZIP que empacota tudo sobre um job para resolução de problemas ou partilha.
-
-Quando um job tem telemetria registada, surge um **botão de exportação** no respetivo cartão de job. Clique nele para transferir um ZIP que contém:
-
-- **`job-metadata.json`** — a identidade e os parâmetros do job
-- **`telemetry.ndjson`** — os sinais registados em bruto
-- **`logs.txt`** — a saída de logs capturada
-- **`summary.md`** — um resumo legível da execução
-
-Se o projeto usar plugins, o pacote inclui também um instantâneo de quais plugins estavam ativos nesse job.
-
-Este é o pacote a obter quando quer perceber uma execução complicada, guardar um registo ou entregar os detalhes a alguém que o esteja a ajudar a depurar.
-
-## Como desativar
-
-Desligue o interruptor a qualquer momento. Os novos jobs deixam de registar de imediato. Tudo o que já foi capturado fica no disco até ser compactado ou até remover o projeto — nada é enviado para parte nenhuma nem se perde sem que saiba.
-
+A mesma secção tem o **Registo de ações dos agentes**: um registo do que os agentes leram, escreveram e executaram neste projeto. Escolha quantos dias o guardar; pode exportá-lo a partir de um job ou da revisão. O conteúdo dos ficheiros e os valores do ambiente nunca são guardados.
 
 ## Evidências de conclusão
 
-O histórico de loops guarda um resultado terminal independentemente da telemetria opcional do fornecedor.
-Separa a execução do processo da aceitação e da entrega pelo Core, e distingue
-passos, avaliações do decisor e turnos do agente. As durações e as tentativas de cada fase vêm do
-diário do Core; nenhum custo por fase é inferido a partir do total. Os runtimes mais antigos mantêm
-as evidências de aceitação indisponíveis.
+Cada execução de um loop guarda o seu próprio resultado, com ou sem telemetria. Mostra em separado se a execução terminou, se o trabalho foi aceite e o que foi entregue. Veja como [ler o resultado da implementação](../pipeline/2-the-job-detail-view.md).

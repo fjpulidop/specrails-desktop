@@ -1,27 +1,27 @@
 // ─── Intent mode boundaries in the history ──────────────────────────────────────
 // A server-authored `flow-boundary` row marks where the conversation entered
 // Intent (started) or left it (handed off to a rail, discarded, closed keeping
-// its branch). Each renders as
+// its branch), or paused/resumed it on the way. Each renders as
 // ONE event line in its chronological slot; the agent turns between an
 // "entered" and the next "left" carry a discreet Intent mark. The way back from
 // a rail ("returned") is told by the Back to Intent line, so its boundary only
 // marks the turns.
 
 import { useTranslation } from 'react-i18next'
-import { LogIn, LogOut } from 'lucide-react'
+import { LogIn, LogOut, Pause, Play } from 'lucide-react'
 import type { AgentMessage } from '../lib/agent-api'
 import { AgentRunEventLine } from './AgentRunEventLine'
 
 export interface IntentBoundaryRow {
   kind: 'flow-boundary'
   flowId: string
-  event: 'entered' | 'left'
-  reason: 'started' | 'returned' | 'handed_off' | 'discarded' | 'closed'
+  event: 'entered' | 'left' | 'paused' | 'resumed'
+  reason: 'started' | 'returned' | 'handed_off' | 'discarded' | 'closed' | 'paused' | 'resumed'
   branch: string | null
 }
 
-const EVENTS = new Set(['entered', 'left'])
-const REASONS = new Set(['started', 'returned', 'handed_off', 'discarded', 'closed'])
+const EVENTS = new Set(['entered', 'left', 'paused', 'resumed'])
+const REASONS = new Set(['started', 'returned', 'handed_off', 'discarded', 'closed', 'paused', 'resumed'])
 
 /** Parse a system row; null when it is not an Intent session boundary. */
 export function parseFlowBoundaryRow(content: string): IntentBoundaryRow | null {
@@ -46,7 +46,8 @@ export function flowTurnMessageIds(messages: readonly AgentMessage[]): ReadonlyS
   for (const message of messages) {
     if (message.role === 'system') {
       const boundary = parseFlowBoundaryRow(message.content)
-      if (boundary) inFlow = boundary.event === 'entered'
+      // Pausing or resuming stays in Intent: only entering and leaving move the mark.
+      if (boundary && (boundary.event === 'entered' || boundary.event === 'left')) inFlow = boundary.event === 'entered'
       continue
     }
     if (inFlow && message.role === 'assistant') ids.add(message.id)
@@ -57,6 +58,19 @@ export function flowTurnMessageIds(messages: readonly AgentMessage[]): ReadonlyS
 export function AgentFlowBoundaryLine({ row }: { row: IntentBoundaryRow }) {
   const { t } = useTranslation('agent')
   if (row.reason === 'returned') return null
+  if (row.event === 'paused' || row.event === 'resumed') {
+    return (
+      <AgentRunEventLine
+        icon={row.event === 'paused' ? Pause : Play}
+        tone="flow"
+        testId="agent-flow-boundary"
+        attributes={{ 'data-event': row.event, 'data-reason': row.reason }}
+        detail={t(`flowBoundary.reason.${row.reason}`)}
+      >
+        {t(`flowBoundary.${row.event}`)}
+      </AgentRunEventLine>
+    )
+  }
   const entered = row.event === 'entered'
   return (
     <AgentRunEventLine

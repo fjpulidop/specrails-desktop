@@ -11,6 +11,8 @@ import type { Router } from 'express'
 import { readDesktopVersion } from './core-compat'
 import { parseSubagentRuntimeSetting } from './modules/project-settings'
 import type { ProjectRegistry } from './project-registry'
+import { getPowerController } from './modules/power'
+import { getKeepAwakeMode, getResumeRunsAfterRestart, isKeepAwakeMode, setKeepAwakeMode, setResumeRunsAfterRestart } from './modules/power/settings'
 import { AGENT_PUBLIC_GITHUB_REPOS_KEY, AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, defaultAgentCloneRoot, getAgentCloneRoot, getAgentPublicGithubRepos, getMissionAgentInstructions, normalizeAgentCloneRoot, normalizeMissionAgentInstructions, setAgentCloneRoot, setMissionAgentInstructions, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getMobileFlowsOutsideIntent, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
 import { DESKTOP_CAP_KEYS, readDesktopCaps } from './modules/execution/adapters/budget-storage'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
@@ -42,7 +44,7 @@ import type { WsMessage } from './types'
 
 // Theme allow-list. Mirror of THEME_IDS in `client/src/features/settings/lib/themes.ts` —
 // kept duplicated to avoid pulling client code into the server bundle.
-const THEME_ID_ALLOWLIST = new Set<string>(['dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
+const THEME_ID_ALLOWLIST = new Set<string>(['system', 'graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
 const LEGACY_THEME_ID_MAP: Record<string, string> = {
   'star-wars': 'galaxy',
   matrix: 'code-rain',
@@ -153,6 +155,8 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       port: parseInt(port, 10), specrailsTechUrl, costAlertThresholdUsd, allowSubagents,
       autoContinueRuns: getAutoContinueRuns(registry.desktopDb),
       resumeOnDailyReset: getResumeOnDailyReset(registry.desktopDb),
+      keepAwake: getKeepAwakeMode(registry.desktopDb),
+      resumeRunsAfterRestart: getResumeRunsAfterRestart(registry.desktopDb),
       mobileFlowsOutsideIntent: getMobileFlowsOutsideIntent(registry.desktopDb),
       missionAgentInstructions: getMissionAgentInstructions(registry.desktopDb),
       agentPublicGithubRepos: getAgentPublicGithubRepos(registry.desktopDb),
@@ -191,6 +195,15 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       if (agentCloneRoot !== undefined) normalizeAgentCloneRoot(agentCloneRoot)
     } catch (error) {
       res.status(400).json({ error: (error as Error).message })
+      return
+    }
+    const { keepAwake, resumeRunsAfterRestart } = (req.body ?? {}) as { keepAwake?: unknown; resumeRunsAfterRestart?: unknown }
+    if (keepAwake !== undefined && !isKeepAwakeMode(keepAwake)) {
+      res.status(400).json({ error: 'keepAwake must be one of: runs, always, off' })
+      return
+    }
+    if (resumeRunsAfterRestart !== undefined && typeof resumeRunsAfterRestart !== 'boolean') {
+      res.status(400).json({ error: 'resumeRunsAfterRestart must be a boolean' })
       return
     }
     if (resumeOnDailyReset !== undefined && typeof resumeOnDailyReset !== 'boolean') {
@@ -248,6 +261,9 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     if (updateChannel !== undefined) setUpdateChannel(registry.desktopDb, updateChannel)
     if (autoContinueRuns !== undefined) setDesktopSetting(registry.desktopDb, AUTO_CONTINUE_RUNS_KEY, autoContinueRuns ? 'true' : 'false')
     if (resumeOnDailyReset !== undefined) setDesktopSetting(registry.desktopDb, RESUME_ON_DAILY_RESET_KEY, resumeOnDailyReset ? 'true' : 'false')
+    // Applied at once: the assertion is taken or released without waiting for the next activity read.
+    if (keepAwake !== undefined) { setKeepAwakeMode(registry.desktopDb, keepAwake); getPowerController()?.refresh() }
+    if (resumeRunsAfterRestart !== undefined) setResumeRunsAfterRestart(registry.desktopDb, resumeRunsAfterRestart)
     if (mobileFlowsOutsideIntent !== undefined) setDesktopSetting(registry.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, mobileFlowsOutsideIntent ? 'true' : 'false')
     // Read by the next mission turn (prompt, turn note, clone checks): no session restart needed.
     if (missionAgentInstructions !== undefined) setMissionAgentInstructions(registry.desktopDb, missionAgentInstructions)
@@ -364,12 +380,13 @@ function registerUiPreferenceRoutes(router: Router, registry: ProjectRegistry): 
   })
 
   // ─── Theme (app-wide UI theme) ────────────────────────────────────────────
-  // Allow-list synchronized with `client/src/features/settings/lib/themes.ts THEME_IDS`.
+  // Allow-list synchronized with `client/src/features/settings/lib/themes.ts THEME_IDS`, plus
+  // `system` (the default): Graphite following the operating system's light or dark appearance.
   // Persisted under desktop_settings key `ui_theme`. Default seeded by migration 8.
   router.get('/theme', (_req, res) => {
     const stored = getDesktopSetting(registry.desktopDb, 'ui_theme')
     const migrated = stored ? LEGACY_THEME_ID_MAP[stored] : undefined
-    const theme = migrated ?? (stored && THEME_ID_ALLOWLIST.has(stored) ? stored : 'specrails')
+    const theme = migrated ?? (stored && THEME_ID_ALLOWLIST.has(stored) ? stored : 'system')
     if (migrated) setDesktopSetting(registry.desktopDb, 'ui_theme', migrated)
     res.json({ theme })
   })

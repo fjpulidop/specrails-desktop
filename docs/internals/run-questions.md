@@ -32,7 +32,7 @@ Where it travels: `GET /jobs/:id` (`job.question`, also for a run retained over 
 `job.interactive` and `loop.run_paused` (`question`; `question: null` once answered),
 inbox items of kind `question` (`question`, and `detail` is the short question the
 notification shows), live-board cards (`question`), `GET /agent-runtime/runs/:id`
-(`question`) and the companion's `GET /v1/projects/:pid/inbox/runs/:runId/question` (`card`).
+(`question`) and MCP `specrails_inbox(open)` on a question item, which the companion reads.
 
 ## Core capability
 

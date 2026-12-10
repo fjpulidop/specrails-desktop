@@ -95,6 +95,7 @@
     "settlement_interrupted": "Vorbereitung der Lieferung unterbrochen",
     "recovery_unavailable": "Auf diesem Computer konnte kein eindeutiges wiederherstellbares Ergebnis nachgewiesen werden",
     "operation_interrupted": "Vorherige Lieferaktion unterbrochen",
+    "local_integration_failed": "Lokale Integration fehlgeschlagen",
     "delivery_failed": "Lieferung fehlgeschlagen",
     "pr_draft_ready": "PR-Entwurf bereit",
     "pr_ready": "PR bereit",
@@ -148,6 +149,9 @@
     "browse": "Ordner auswählen",
     "integrationBranch": "Integrationsbranch",
     "branchDefault": "Standardbranch des Repositorys verwenden",
+    "pushAfterLocalMerge": "Nach lokaler Integration pushen",
+    "pushAfterLocalMergeHint": "„Lokal integrieren“ pusht den Integrationsbranch auch nach origin, damit neue Missionen und andere Mitwirkende davon ausgehen. Nie erzwungen: Ein abgelehnter Push hinterlässt eine Warnung an der Lieferung.",
+    "pushesToOrigin": "Pusht nach origin",
     "specScope": "Repositorys für diese Spec",
     "scopeHint": "Wähle die Repositorys aus, die diese Spec ändern darf. Nicht ausgewählte Ordner bleiben als Kontext verfügbar.",
     "invalidSelection": "Ein ausgewähltes Repository ist nicht mehr registriert. Aktualisiere die Auswahl vor dem Speichern.",
@@ -383,5 +387,21 @@
     "notHere": "Nicht hier umsetzen",
     "notHereMeaning": "Diese Spec gehört nicht in dieses Repository; der Lauf endet ohne Änderungen.",
     "sentEnds": "Antwort gesendet – der Lauf endet."
+  },
+  "age": {
+    "now": "jetzt",
+    "minutes": "{{count}} Min.",
+    "hours": "{{count}} Std.",
+    "days": "{{count}} T.",
+    "weeks": "{{count}} Wo.",
+    "months": "{{count}} Mon.",
+    "years": "{{count}} J."
+  },
+  "baseMoved": {
+    "title": "{{base}} hat sich seit der Prüfung dieser Änderung bewegt",
+    "update": "Aktualisieren und prüfen",
+    "asIs": "Trotzdem integrieren",
+    "updateFailed": "Die Lieferung konnte nicht von ihrer Basis aktualisiert werden",
+    "description": "Das Neue ändert auch Dateien dieser Änderung. Das gemeinsame Ergebnis wurde nie geprüft."
   }
 }

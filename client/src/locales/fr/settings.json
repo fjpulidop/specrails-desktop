@@ -88,7 +88,7 @@
     "projectRemoveFailed": "Échec de la suppression du projet",
     "onboardingHeading": "Onboarding",
     "platformTour": "Visite de la plateforme",
-    "platformTourDescription": "Rejouez l'assistant de bienvenue pour revoir les fonctionnalités clés.",
+    "platformTourDescription": "Revoyez la visite guidée de Mission et celle du Tableau.",
     "replayTour": "Rejouer la visite",
     "infoHeading": "À propos",
     "infoPort": "Port",
@@ -161,7 +161,11 @@
     "budgetHelper": "Plafond de dépense `surface=file-summary` par mois calendaire. Les régénérations lancées par l'utilisateur peuvent le dépasser."
   },
   "appearance": {
+    "followSystem": "Suivre le système",
+    "followSystemHint": "Graphite passe en clair ou en sombre avec votre ordinateur.",
     "taglines": {
+      "graphite": "Graphite neutre — texte blanc, la couleur seulement quand elle a un sens",
+      "graphite-light": "Graphite en plein jour — texte noir sur blanc, la couleur seulement quand elle a un sens",
       "dracula": "L'original — sombre teinté de violet aux accents néon éclatants",
       "aurora-light": "Table à dessin en plein jour — encre sur papier chaud, profondeur par des ombres douces",
       "obsidian-dark": "Graphite pro — presque noir neutre avec un seul accent violet atténué",
@@ -193,7 +197,14 @@
     "pairedDevices": "Appareils appairés",
     "noDevices": "Aucun appareil appairé pour l'instant.",
     "revokeDevice": "Révoquer {{name}}",
-    "resetConfirmTitle": "Réinitialiser l’identité mobile ?"
+    "resetConfirmTitle": "Réinitialiser l’identité mobile ?",
+    "projectAccessAll": "Accès : tous les projets",
+    "projectAccessSome_one": "Accès : {{count}} projet",
+    "projectAccessSome_other": "Accès : {{count}} projets",
+    "projectAccessLabel": "Projets accessibles à {{name}}",
+    "allProjects": "Tous les projets",
+    "projectAccessHint": "Les missions et les décisions depuis le téléphone exigent tous les projets.",
+    "projectAccessFailed": "Impossible de modifier les projets de l'appareil"
   },
   "pairWeb": {
     "title": "Appairer le compagnon web",
@@ -275,6 +286,7 @@
     "description": "Configuration du projet : prompts, branche, environnement, budget, télémétrie, règles et terminal.",
     "nav": {
       "general": "Général",
+      "agentInstructions": "Instructions de l'agent",
       "branch": "Branche",
       "environment": "Environnement",
       "budget": "Budget",
@@ -411,12 +423,12 @@
     "disabled": "Sous-agents désactivés",
     "saveFailed": "Impossible d'enregistrer le réglage des sous-agents",
     "project": {
-      "description": "Autorise les missions, l'exploration et les affinages de ce projet à utiliser des sous-agents. Désactivé par défaut.",
+      "description": "Autorise les missions, l'exploration et les affinages de ce projet à utiliser des sous-agents. Activé par défaut.",
       "toggleLabel": "Autoriser les sous-agents dans ce projet",
       "explainScope": "Les pipelines Implement ne sont pas concernés. Les missions dont des sous-agents tournent appliquent le changement quand ils ont fini."
     },
     "global": {
-      "description": "Autorise les missions sans projet à utiliser des sous-agents. Désactivé par défaut.",
+      "description": "Autorise les missions sans projet à utiliser des sous-agents. Activé par défaut.",
       "toggleLabel": "Autoriser les sous-agents dans les missions sans projet",
       "explainScope": "Chaque projet a son propre réglage dans ses paramètres. Les missions dont des sous-agents tournent appliquent le changement quand ils ont fini."
     },
@@ -688,7 +700,7 @@
     "description": "Comment l'agent de mission travaille pour vous : vos propres instructions, les dépôts GitHub qu'il peut utiliser et où il les clone.",
     "instructions": {
       "label": "Vos instructions",
-      "hint": "Ajoutées après les règles intégrées à chaque tour de mission. Elles ne remplacent jamais les confirmations ni les autorisations.",
+      "hint": "Ajoutées après les règles intégrées à chaque tour de mission. Elles ne remplacent jamais les confirmations ni les autorisations. Un projet qui a ses propres instructions (réglages du projet ▸ Instructions de l'agent) utilise celles-ci à la place.",
       "placeholder": "Par exemple : avant de proposer des dépôts, cherche dans le MCP de notre base de connaissances (kb) les services concernés.",
       "count": "{{count}} / {{max}} caractères"
     },
@@ -708,5 +720,49 @@
     "discard": "Annuler",
     "saved": "Réglages de l'agent de mission enregistrés",
     "saveFailed": "Impossible d'enregistrer les réglages de l'agent de mission"
+  },
+  "projectAgentInstructions": {
+    "title": "Instructions de l'agent",
+    "description": "Comment l'agent Specrails réfléchit et travaille dans ce projet : dans les missions et en codant dans Intent.",
+    "effective": {
+      "label": "L'agent suit",
+      "project": "Celles de ce projet",
+      "app": "Les instructions globales",
+      "none": "Aucune instruction"
+    },
+    "mode": {
+      "label": "Source des instructions",
+      "inherit": "Utiliser les globales",
+      "own": "Propres au projet"
+    },
+    "inherit": {
+      "hint": "Ce projet utilise les instructions de Réglages ▸ {{section}} ▸ {{card}} :",
+      "none": "Il n'y a pas d'instructions globales : l'agent n'utilise que son comportement de base.",
+      "editGlobal": "Modifier les globales",
+      "writeGlobal": "Écrire les globales"
+    },
+    "own": {
+      "label": "Instructions de ce projet",
+      "hint": "Elles remplacent les instructions globales dans ce projet et s'ajoutent aux règles de base de Specrails.",
+      "placeholder": "Par exemple : raisonne d'abord à partir du domaine, propose le plus petit changement et écris les tests avant le code.",
+      "startFromGlobal": "Partir des globales",
+      "empty": "Écris les instructions ou choisis Utiliser les globales.",
+      "count": "{{count}} / {{max}} caractères"
+    },
+    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de spec.",
+    "storage": "Enregistrées hors des dépôts, dans",
+    "updated": "mises à jour {{when}}",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "discard": "Annuler",
+    "savedOwn": "Ce projet utilise maintenant ses propres instructions",
+    "savedInherit": "Ce projet utilise maintenant les instructions globales",
+    "saveFailed": "Impossible d'enregistrer les instructions de l'agent",
+    "confirmInherit": {
+      "title": "Ne plus utiliser les instructions de ce projet ?",
+      "descriptionGlobal": "Ses instructions sont supprimées et l'agent revient aux instructions globales dans ce projet.",
+      "descriptionNone": "Ses instructions sont supprimées. Sans instructions globales, l'agent n'utilise que son comportement de base.",
+      "confirm": "Supprimer et utiliser les globales"
+    }
   }
 }

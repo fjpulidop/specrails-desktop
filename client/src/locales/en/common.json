@@ -95,6 +95,7 @@
     "settlement_interrupted": "Delivery settlement interrupted",
     "recovery_unavailable": "No single recoverable result could be proven on this computer",
     "operation_interrupted": "Previous delivery action interrupted",
+    "local_integration_failed": "Local integration failed",
     "delivery_failed": "Delivery failed",
     "pr_draft_ready": "Draft PR ready",
     "pr_ready": "PR ready",
@@ -148,6 +149,9 @@
     "browse": "Choose folder",
     "integrationBranch": "Integration branch",
     "branchDefault": "Use repository default",
+    "pushAfterLocalMerge": "Push after integrating locally",
+    "pushAfterLocalMergeHint": "“Integrate locally” also pushes the integration branch to origin, so new missions and collaborators start from it. Never forced: a rejected push leaves a warning on the delivery.",
+    "pushesToOrigin": "Pushes to origin",
     "specScope": "Workspaces for this spec",
     "scopeHint": "Select the code workspaces this spec can change and verify. Unselected folders remain available for context.",
     "invalidSelection": "A selected repository is no longer registered. Update the selection before saving.",
@@ -383,5 +387,21 @@
     "notHere": "Don't do it here",
     "notHereMeaning": "This spec does not belong in this repository; the run ends without changes.",
     "sentEnds": "Answer sent — the run ends."
+  },
+  "age": {
+    "now": "now",
+    "minutes": "{{count}}m",
+    "hours": "{{count}}h",
+    "days": "{{count}}d",
+    "weeks": "{{count}}w",
+    "months": "{{count}}mo",
+    "years": "{{count}}y"
+  },
+  "baseMoved": {
+    "title": "{{base}} moved since this change was verified",
+    "update": "Update and verify",
+    "asIs": "Integrate anyway",
+    "updateFailed": "The delivery could not be updated from its base",
+    "description": "The new work also changes files of this change. The combined result was never verified."
   }
 }

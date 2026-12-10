@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { assertEvalTarget } from './isolation.mjs'
+import { assertEvalTarget, realProviderTraces } from './isolation.mjs'
 import { bootInstance, EVAL_DIR } from './instance.mjs'
 import { connectMcp, proxyCommand } from './mcp-client.mjs'
 import { prepareClientHome, runTurn, mergeUsage, authProblem, dialogAnswer, DEFAULT_MODELS } from './clients.mjs'
@@ -132,6 +132,12 @@ export async function runEval(o, { log = console.log } = {}) {
           row.metrics = scenarioMetrics(records, tokens, { v1: o.v1 })
           row.metrics.decisions = decisionMetrics(calls, conversation.person ?? {}, isKeyboardReply, { formsShown: o.client !== 'codex' })
           row.assertions = o.v1 ? [] : await scenario.check({ api: instance.api, facts, calls, metrics: row.metrics, finalText: o.client === 'replay' ? null : conversation.finalText })
+          // The scripted engine must do every Specrails run: a real provider here spends the person's subscription.
+          const traces = realProviderTraces({ sinceMs: t0, roots: [target.home, path.join(o.workDir, 'repos'), path.join(o.workDir, 'builder-projects')], clientsDir: path.join(runDir, 'clients') })
+          if (traces.length) {
+            row.assertions = [...(row.assertions ?? []), { name: 'Specrails runs used the scripted engine (no real provider)', pass: false, detail: traces.slice(0, 3).join('; ') }]
+            log(`${scenario.id}: WARNING real provider runs: ${traces.slice(0, 3).join('; ')}`)
+          }
           row.status = o.v1 ? 'baseline' : passed(row.assertions) ? 'pass' : 'fail'
           row.finalText = conversation.finalText?.slice(0, 1500) ?? null
           log(`${scenario.id}: ${row.status} (${row.metrics.calls} calls, ${row.metrics.errors} errors${row.client?.costUsd ? `, $${row.client.costUsd.toFixed(4)}` : ''})`)

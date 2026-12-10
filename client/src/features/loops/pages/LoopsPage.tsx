@@ -299,7 +299,7 @@ export default function LoopsPage({ onOpenBuilder, onWindowOpened, inDialog = fa
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-4 py-6">
+      <div className="max-w-6xl px-4 py-6">
         {/* Header */}
         <PageHeader
           className="mb-6"
@@ -500,7 +500,7 @@ export default function LoopsPage({ onOpenBuilder, onWindowOpened, inDialog = fa
                           <Sparkles className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
                           <span className="text-sm font-medium text-foreground truncate">{locName(tmpl.id, tmpl.name)}</span>
                           {tmpl.category && (
-                            <span data-chip="" className="ml-auto inline-flex h-5 items-center px-1.5 rounded text-caption bg-accent-info/15 text-accent-info flex-shrink-0">
+                            <span data-chip="" className="ml-auto inline-flex h-5 items-center px-1.5 rounded text-caption bg-muted text-muted-foreground flex-shrink-0">
                               {t(`categories.${tmpl.category}`, { defaultValue: tmpl.category })}
                             </span>
                           )}

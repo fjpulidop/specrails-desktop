@@ -751,3 +751,29 @@ describe('runtime check activity', () => {
     expect(result.stepCount).toBe(0)
   })
 })
+
+describe('narration step names (structural guard)', () => {
+  // The steps and ends the phase-1 recipes add (server: loop-implement-recipe.ts, loop-flow-spec-recipe.ts).
+  // A step without copy shows its raw node id in the narrated log.
+  const PHASE1_STEPS = [
+    'preflight-gate', 'preflight', 'host-blocked-preflight',
+    'trace', 'trace-gate', 'trace-gaps', 'trace-budget', 'begin-trace-repair', 'trace-receipt', 'record-trace', 'trace-unavailable', 'trace-receipt-gaps', 'trace-receipt-budget', 'begin-receipt-trace-repair',
+    'verify-red', 'record-red-receipt', 'verify-intermittent', 'mark-intermittent-correction', 'checks-decision', 'checks-decision-intermittent', 'request-person-reverify',
+    'scope-question', 'scope-question-final', 'use-configured', 'environment-question', 'environment-question-final', 'proposal-question', 'proposal-question-final', 'check-stuck-question', 'archive-retry', 'count-archive-retry',
+    'environment-blocked', 'check-stalled', 'archive-verification-failed', 'stopped-by-person', 'stopped-on-checks', 'checks-unresolved',
+  ]
+  const locales = import.meta.glob<{ default: { steps: Record<string, string> } }>('../../../../../locales/*/narration.json', { eager: true })
+
+  it('every locale names every phase-1 step and end, and none of them is left in English', () => {
+    const byLang = Object.fromEntries(Object.entries(locales).map(([file, module]) => [file.split('/').at(-2)!, module.default.steps]))
+    expect(Object.keys(byLang).sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'zh'])
+    for (const [lang, steps] of Object.entries(byLang)) {
+      // The same set of steps in every language.
+      expect(Object.keys(steps).sort(), lang).toEqual(Object.keys(byLang.en!).sort())
+      for (const id of PHASE1_STEPS) {
+        expect(steps[id], `narration.steps.${id} (${lang})`).toBeTruthy()
+        if (lang !== 'en') expect(steps[id], `narration.steps.${id} (${lang}) is still English`).not.toBe(byLang.en![id])
+      }
+    }
+  })
+})

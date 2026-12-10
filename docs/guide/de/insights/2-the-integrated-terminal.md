@@ -1,46 +1,19 @@
-# Das integrierte Terminal {#integrated-terminal}
+# Das Projekt-Terminal verwenden {#integrated-terminal}
 
-Specrails hat ein echtes Terminal direkt eingebaut – das Panel, das vom unteren Rand des Fensters nach oben fährt. Es führt deine tatsächliche Shell in deinem tatsächlichen Projektverzeichnis aus, sodass du `git`, `npm`, Tests oder alles andere ausführen kannst, ohne die App zu verlassen.
+Das integrierte Terminal gibt dir eine eigene Shell neben deinen Missionen und deinem Board.
 
-## Öffnen und schließen
+## Öffnen
 
-Am schnellsten geht es über die Tastatur: **Cmd+J** (macOS) bzw. **Ctrl+J** (Windows/Linux) öffnet und schließt das Panel und fokussiert das Terminal in dem Moment, in dem es erscheint, sodass du sofort lostippen kannst. Du kannst auch das Chevron in der Statusleiste verwenden.
+Drücke **Cmd+J** (**Ctrl+J** unter Windows und Linux) oder nutze den Schalter am rechten Ende der Statusleiste. Du kannst bis zu zehn Sitzungen pro Projekt behalten, jede in einem eigenen Tab, den du umbenennen kannst. Sie starten im Projektordner mit deinem Shell-Profil und laufen weiter, wenn du das Panel ausblendest, Tabs oder das Projekt wechselst; nur das Schließen einer Sitzung beendet sie. Der Zustand des Panels wird pro Projekt gemerkt, und **Cmd+F** durchsucht den Scrollback.
 
-Das Panel hat drei Zustände:
+## Das Verzeichnis bestätigen
 
-- **Ausgeblendet** – weggeräumt.
-- **Wiederhergestellt** – das normale Panel in geteilter Höhe.
-- **Maximiert** – übernimmt den Arbeitsbereich, wenn du Platz brauchst, um Ausgaben zu lesen.
+Prüfe das gewählte Projekt, das Repository und das aktuelle Verzeichnis, bevor du einen Befehl ausführst. In einem Projekt mit mehreren Repositorys können ähnliche relative Pfade auf verschiedenen Code zeigen. Ein Terminal-Tab folgt nicht automatisch einem Lieferungs-Worktree oder einem anderen Repository, das du anderswo ausgewählt hast.
 
-Das Minimieren des Panels (über das Chevron) beendet **nichts** – deine Shells laufen im Hintergrund weiter. Das Einzige, was eine Sitzung wirklich beendet, ist das Schließen (das Papierkorb-Symbol oder das ✕ pro Tab).
+Nutze die dokumentierten Entwicklungs- und Verifikationsbefehle des Projekts. Lass lang laufende Dienste sichtbar und beende den Prozess, den du gestartet hast, wenn du ihn nicht mehr brauchst.
 
-## Mehrere Sitzungen
+## Dienste beobachten, die ein Agent gestartet hat
 
-Du kannst im selben Projekt mehrere Terminals gleichzeitig laufen lassen – bis zu zehn. Jedes bekommt seinen eigenen Tab; du kannst sie umbenennen, damit „Dev-Server“ und „Tests“ nicht durcheinandergeraten. Sie starten alle in deinem Projektordner und laden dein Shell-Profil (`.zshrc`, `.bashrc` und so weiter), sodass deine Aliase und dein PATH genau das sind, was du erwartest.
+Für einen Server, der über die Hintergrundwerkzeuge der Mission gestartet wurde, öffne [Prozesse](4-background-processes.md). Diese Ansicht behält begrenzte Logs und die Prozessidentität, auch wenn der Live-Chip verschwunden ist.
 
-Und jetzt der wichtige Teil: Deine Terminals **überstehen den Wechsel von Projekten und Tabs**. Specrails hält jede Sitzung im Hintergrund am Leben und intakt – Scrollback, laufende Prozesse, einfach alles –, sodass ein Abstecher zu Analytics und zurück deine Shell nicht zurücksetzt oder einen lang laufenden Befehl unterbricht. Sitzungen enden nur, wenn du sie ausdrücklich schließt (oder wenn du das gesamte Projekt entfernst).
-
-## Pro Projekt, gemerkt
-
-Ob das Panel geöffnet ist, wie hoch du es gezogen hast, welche Tabs existieren – all das wird **pro Projekt** gemerkt. Kehrst du zu einem Projekt zurück, ist es so eingerichtet, wie du es verlassen hast.
-
-## Die Premium-Funktionen
-
-Das ist keine Konsole von der Stange. Das Terminal bringt die Annehmlichkeiten mit, die du von einem erstklassigen Terminal erwartest:
-
-- **Schnelles, gestochen scharfes Rendering** dank WebGL (mit automatischem Fallback, damit es nie kaputtgeht), vollständiger Unicode-Breitenbehandlung und Schrift-Ligaturen.
-- **Durchsuche deinen Scrollback** mit **Cmd+F** – ideal, um den Fehler zu finden, der 500 Zeilen weiter oben vergraben liegt.
-- **Schrift-Zoom** mit **Cmd+=**, **Cmd+-** und **Cmd+0** zum Zurücksetzen.
-- **Zwischenablage-Kürzel** – Cmd+C / Cmd+V zum Kopieren und Einfügen, Cmd+K zum Leeren – plus ein Kontextmenü per Rechtsklick.
-- **Dateipfade per Drag-and-drop** (in der Desktop-App): Ziehe eine Datei auf das Terminal, und ihr Pfad wird eingefügt – korrekt für deine Shell maskiert.
-- **Sanftes Anpassen der Größe** – das Ziehen der Panel-Höhe oder das Einklappen der Seitenleiste lässt die Ausgabe nicht ruckeln.
-- **Inline-Bilder** – Terminals, die Bilder im Sixel- oder iTerm2-Stil ausgeben, stellen sie direkt an Ort und Stelle dar.
-- **Shell-Integration** – Specrails weiß, wo jeder Befehl beginnt und endet, kann also deinen Befehlsverlauf nachverfolgen und dich benachrichtigen, wenn ein lang laufender Befehl fertig ist (eine Desktop-Benachrichtigung, mit Browser-Fallback). Falls deine Shell aus irgendeinem Grund nicht instrumentiert werden kann, läuft alles leise weiter und du wirst einmal darauf hingewiesen.
-
-## Einstellungen
-
-Terminal-Einstellungen liegen auf zwei Ebenen: einer app-weiten Voreinstellung und einer optionalen projektspezifischen Überschreibung. Die projektspezifische Einstellung gewinnt, wenn sie vorhanden ist, sodass du ein globales Erscheinungsbild beibehalten und gleichzeitig ein einzelnes Projekt anpassen kannst, das etwas anderes braucht.
-
-## Ausschalten
-
-Das Terminal ist standardmäßig aktiviert. Wenn du es lieber nicht haben möchtest, kannst du es über die Flags `VITE_FEATURE_TERMINAL_PANEL` (Client) oder `SPECRAILS_TERMINAL_PANEL` (Server) deaktivieren – setze eines der beiden auf `false`. Die meisten lassen es einfach an.
+Terminalausgaben und Prozess-Logs können Anwendungsdaten oder Geheimnisse enthalten. Prüfe sie, bevor du sie kopierst oder an einen anderen Dienst anhängst.

@@ -784,7 +784,7 @@ export function AgentRailLaunchCard({ proposal, proposalIndex, messageId, conver
             data-testid="rail-card-dismiss"
             disabled={!!busy}
             onClick={() => void dismiss()}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-50"
+            className="inline-flex h-7 items-center rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-50"
           >
             {handOff.dismissLabel}
           </button>
@@ -1156,7 +1156,7 @@ export function AgentRailLaunchCard({ proposal, proposalIndex, messageId, conver
             data-testid="rail-card-dismiss"
             disabled={!!busy}
             onClick={() => void dismiss()}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-50"
+            className="inline-flex h-7 items-center rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-50"
           >
             {t('railCard.dismiss')}
           </button>

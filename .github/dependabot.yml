@@ -2,6 +2,11 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
+    # Minor and patch updates arrive together, as one PR; a major stays its own.
+    groups:
+      server-compatible:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -17,6 +22,11 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/client"
+    # Minor and patch updates arrive together, as one PR; a major stays its own.
+    groups:
+      client-compatible:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -27,6 +37,11 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    # Minor and patch updates arrive together, as one PR; a major stays its own.
+    groups:
+      actions-compatible:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -37,6 +52,11 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/mcp-bridge"
+    # Minor and patch updates arrive together, as one PR; a major stays its own.
+    groups:
+      mcp-bridge-compatible:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -46,6 +66,11 @@ updates:
 
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
+    # Minor and patch updates arrive together, as one PR; a major stays its own.
+    groups:
+      tauri-compatible:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"

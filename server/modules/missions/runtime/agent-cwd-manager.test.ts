@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ensureAgentConversationCwd, ensureAgentCwd } from './agent-cwd-manager'
+import { agentCwdPath, ensureAgentConversationCwd, ensureAgentCwd, ensureAgentProjectCwd } from './agent-cwd-manager'
 import { OPERATOR_CWD_INSTRUCTIONS, buildOperatorSystemPrompt, providerLoadsOperatorCore } from './agent-operator-prompt'
 
 describe('agent cwd instruction files', () => {
@@ -26,6 +26,16 @@ describe('agent cwd instruction files', () => {
       expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf-8')).toBe(prompt)
       expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf-8')).toBe(OPERATOR_CWD_INSTRUCTIONS)
     }
+  })
+
+  it('[spec:project-agent-instructions/codex-isolation-per-project] gives a project with its own instructions its own cwd inside the app cwd', () => {
+    const a = ensureAgentProjectCwd('proj-a', buildOperatorSystemPrompt('A rules', 'project'))
+    const b = ensureAgentProjectCwd('proj-b', buildOperatorSystemPrompt('B rules', 'project'))
+    expect(a.startsWith(agentCwdPath() + path.sep)).toBe(true)
+    expect(fs.readFileSync(path.join(a, 'AGENTS.md'), 'utf-8')).toContain('A rules')
+    expect(fs.readFileSync(path.join(b, 'AGENTS.md'), 'utf-8')).toContain('B rules')
+    expect(fs.readFileSync(path.join(a, 'AGENTS.md'), 'utf-8')).not.toContain('B rules')
+    expect(() => ensureAgentProjectCwd('../x')).toThrow(/unsafe/)
   })
 
   it('names exactly the providers that read their cwd instructions file', () => {

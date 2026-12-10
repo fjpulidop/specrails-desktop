@@ -95,6 +95,7 @@
     "settlement_interrupted": "配信準備が中断されました",
     "recovery_unavailable": "このコンピューターでは復旧可能な結果を 1 つに特定できませんでした",
     "operation_interrupted": "以前の配信操作が中断されました",
+    "local_integration_failed": "ローカル統合に失敗",
     "delivery_failed": "配信に失敗",
     "pr_draft_ready": "PR 下書きの準備完了",
     "pr_ready": "PR の準備完了",
@@ -148,6 +149,9 @@
     "browse": "フォルダーを選択",
     "integrationBranch": "統合ブランチ",
     "branchDefault": "リポジトリのデフォルトを使用",
+    "pushAfterLocalMerge": "ローカル統合後にプッシュ",
+    "pushAfterLocalMergeHint": "「ローカルに統合」で統合ブランチも origin にプッシュし、新しいミッションや共同作業者がそこから始められるようにします。強制プッシュはしません。拒否された場合は納品に警告が表示されます。",
+    "pushesToOrigin": "origin にプッシュ",
     "specScope": "このspecのリポジトリ",
     "scopeHint": "このspecが変更できるリポジトリを選択してください。選択されていないフォルダーは引き続きコンテキストとして利用できます。",
     "invalidSelection": "選択されたリポジトリは登録が解除されています。保存する前に選択を更新してください。",
@@ -383,5 +387,21 @@
     "notHere": "ここでは行わない",
     "notHereMeaning": "この spec はこのリポジトリのものではありません。変更なしで実行を終了します。",
     "sentEnds": "回答を送信しました。実行は終了します。"
+  },
+  "age": {
+    "now": "今",
+    "minutes": "{{count}}分",
+    "hours": "{{count}}時間",
+    "days": "{{count}}日",
+    "weeks": "{{count}}週",
+    "months": "{{count}}か月",
+    "years": "{{count}}年"
+  },
+  "baseMoved": {
+    "title": "この変更の検証後に {{base}} が進みました",
+    "update": "更新して検証",
+    "asIs": "このまま統合",
+    "updateFailed": "ベースからデリバリーを更新できませんでした",
+    "description": "新しい作業はこの変更のファイルも変更しています。統合後の結果は検証されていません。"
   }
 }

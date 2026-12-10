@@ -164,6 +164,12 @@ export function coerceRailLaunchProposal(value: unknown): { ok: true; proposal: 
   }
 }
 
+export function buildRailLaunchProposalForTicket(ticketId: number, repositoryIds: string[]): RailLaunchProposal {
+  const result = coerceRailLaunchProposal({ ticketIds: [ticketId] })
+  if (!result.ok) throw new Error(`Invalid spec for rail launch: ${result.reason}`)
+  return { ...result.proposal, ...(repositoryIds.length ? { repositoryIds } : {}) }
+}
+
 function coerceFollowUp(value: unknown): FollowUpProposal | null {
   if (value === undefined || value === null) return null
   try { return parseFollowUpInput(value) } catch { return null }

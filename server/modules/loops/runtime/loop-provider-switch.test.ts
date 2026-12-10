@@ -7,8 +7,8 @@ import { LoopRunManager, type LoopExecutors, type LoopRunRequest } from './loop-
 import { readLimitPause } from './loop-limit-pauses'
 import type { DefinitionLoopInvocation, DefinitionPrepared, DefinitionRuntimeResult } from './loop-definition-run'
 import type { LoopProviderSwitch, LoopRunAdmission } from './loop-run-contract'
-import { rememberRoutes, rolesOnProvider, routeOverrideRequest, switchedLine, switchTargetsFor, validateSwitchChoice } from './loop-provider-switch'
-import { acceptedRouteOverrides, currentRoleRoutes, frozenRoleRoutes, recordAcceptedRouteOverride } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
+import { ENGINE_ROLE_CARRIERS, rememberRoutes, rolesOnProvider, routeOverrideRequest, switchableRoleRoutes, switchedLine, switchTargetsFor, validateSwitchChoice } from './loop-provider-switch'
+import { acceptedRouteOverrides, currentRoleRoutes, frozenRoleRoutes, gateRouteOverrideEffortMode, recordAcceptedRouteOverride } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
 import type { RuntimeConfig } from '../../agent-runtime/runtime/agent-runtime-settings'
 
 let db: DbInstance, root: string
@@ -47,6 +47,41 @@ describe('provider switch pieces', () => {
     expect(readFileSync(prepared.configPath, 'utf8')).toBe(frozen)
   })
 
+  it('moves the architect when the definition runs the engine role that inherits its route (Intent → Spec\'s deriver)', () => {
+    // Intent → Spec: the definition names deriver, developer and reviewer; the deriver has no route of
+    // its own and runs on the architect's, which the definition never names.
+    const prepared = preparedRun()
+    writeFileSync(prepared.definitionPath, JSON.stringify({ roles: ['deriver', 'developer', 'reviewer'] }))
+    writeFileSync(prepared.configPath, JSON.stringify({ schemaVersion: 1, providers: [], verification: [],
+      agents: { architect: { provider: 'codex', model: 'gpt-6-sol', effort: 'high', maxTurns: 60 }, developer: { provider: 'claude', model: 'sonnet' }, reviewer: { provider: 'claude' } },
+      fixer: { provider: 'claude', model: 'sonnet' } }))
+    // What the switch used to see: nothing on codex, so no offer, and the run waited for the reset.
+    expect(rolesOnProvider(currentRoleRoutes(prepared.contextPath), 'codex')).toEqual([])
+    const routes = switchableRoleRoutes(prepared.contextPath)
+    expect(routes.architect).toEqual({ provider: 'codex', model: 'gpt-6-sol', effort: 'high', maxTurns: 60 })
+    expect(rolesOnProvider(routes, 'codex')).toEqual(['architect'])
+    // The request names the carrier, never the engine role: Core refuses an override for `deriver`.
+    const request = routeOverrideRequest({ runId: 'r1', sequence: 1, fromProvider: 'codex', roles: rolesOnProvider(routes, 'codex'), choice: { provider: 'claude', model: 'sonnet' } })
+    expect(Object.keys(request.routes)).toEqual(['architect'])
+    expect(Object.keys(request.routes)).not.toContain('deriver')
+    for (const carrier of Object.values(ENGINE_ROLE_CARRIERS)) expect(['architect', 'developer', 'reviewer']).toContain(carrier)
+    // Once Core accepted the move, the carrier is on its new route: a later limit on codex moves nothing twice.
+    recordAcceptedRouteOverride(prepared.contextPath, request)
+    expect(switchableRoleRoutes(prepared.contextPath).architect).toEqual({ provider: 'claude', model: 'sonnet', maxTurns: 60 })
+    expect(rolesOnProvider(switchableRoleRoutes(prepared.contextPath), 'codex')).toEqual([])
+    expect(rolesOnProvider(switchableRoleRoutes(prepared.contextPath), 'claude')).toEqual(['developer', 'fixer', 'architect', 'reviewer'])
+  })
+
+  it('adds nothing for a definition without an engine role, or one that already names the carrier', () => {
+    const prepared = preparedRun()
+    expect(switchableRoleRoutes(prepared.contextPath)).toEqual(currentRoleRoutes(prepared.contextPath))
+    writeFileSync(prepared.definitionPath, JSON.stringify({ roles: ['developer', 'reviewer'] }))
+    expect(Object.keys(switchableRoleRoutes(prepared.contextPath)).sort()).toEqual(['developer', 'fixer', 'reviewer'])
+    // A definition file that cannot be read changes nothing either.
+    writeFileSync(prepared.definitionPath, '{not json')
+    expect(switchableRoleRoutes(prepared.contextPath)).toEqual(currentRoleRoutes(prepared.contextPath))
+  })
+
   it('offers the other installed providers that do not share the quota, starting at the project route for those roles', () => {
     const targets = switchTargetsFor({ installed: ['claude', 'codex', 'gemini'], fromProvider: 'codex', roles: ['developer', 'fixer'], config: project, refusing: id => id === 'gemini' })
     // Never the exhausted provider; gemini is refusing on its own limit.
@@ -64,6 +99,42 @@ describe('provider switch pieces', () => {
     expect(validateSwitchChoice(limit, { provider: 'claude', model: 'haiku', effort: 'minimal' })).toMatchObject({ ok: false, error: 'invalid_effort' })
     expect(validateSwitchChoice({ ...limit, switchable: false }, { provider: 'claude' })).toMatchObject({ ok: false, error: 'switch_unavailable' })
     expect(validateSwitchChoice(limit, { provider: 'claude', model: 'haiku', effort: 'low', remember: true })).toEqual({ ok: true, choice: { provider: 'claude', model: 'haiku', effort: 'low', remember: true } })
+  })
+
+  it('an effort nobody picked is the offer\'s starting level as a preference; a picked one stays a must-confirm level', () => {
+    const limit = { providerId: 'codex', resumeAt: null, autoResume: false, message: '', pausedAt: 't', switchable: true, switchRoles: ['developer'], switchTargets: [{ provider: 'claude', model: 'sonnet', effort: 'medium' }] }
+    // The answer names no effort (the card's selector was not touched, an agent passed none).
+    expect(validateSwitchChoice(limit, { provider: 'claude' })).toEqual({ ok: true, choice: { provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' } })
+    expect(validateSwitchChoice(limit, { provider: 'claude', model: 'haiku', remember: true })).toMatchObject({ ok: true, choice: { provider: 'claude', model: 'haiku', effortMode: 'preference', remember: true } })
+    // The person picked a level: explicit, no mark.
+    const picked = validateSwitchChoice(limit, { provider: 'claude', effort: 'medium' })
+    expect(picked).toEqual({ ok: true, choice: { provider: 'claude', model: 'sonnet', effort: 'medium' } })
+    // `null` asks for no effort at all.
+    expect(validateSwitchChoice(limit, { provider: 'claude', effort: null })).toEqual({ ok: true, choice: { provider: 'claude', model: 'sonnet' } })
+    // The mark travels to Core on every moved route, to the log line and to the remembered routes.
+    const preferred = { provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' as const }
+    expect(routeOverrideRequest({ runId: 'r1', sequence: 1, fromProvider: 'codex', roles: ['developer', 'fixer'], choice: preferred }).routes).toEqual({
+      developer: { provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' }, fixer: { provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' } })
+    expect(switchedLine('codex', preferred)).toBe("Switched to Claude/sonnet (medium preferred) after Codex's usage limit")
+    expect(rememberRoutes(project, { reviewer: preferred }).agents.reviewer).toEqual({ provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' })
+  })
+
+  it('sends an effort mode only to a retained Core that knows what a preference is', () => {
+    const request = routeOverrideRequest({ runId: 'r1', sequence: 1, fromProvider: 'codex', roles: ['developer', 'fixer'], choice: { provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' } })
+    expect(gateRouteOverrideEffortMode(request, { routeOverrides: 1, effortPreference: 1 })).toEqual({ override: request, dropped: [] })
+    // An older Core rejects the unknown key and would refuse the level after the spend: neither is sent.
+    for (const capabilities of [{ routeOverrides: 1 }, undefined]) {
+      const gated = gateRouteOverrideEffortMode(request, capabilities)
+      expect(gated.dropped).toEqual(['developer', 'fixer'])
+      expect(gated.override.routes).toEqual({ developer: { provider: 'claude', model: 'sonnet' }, fixer: { provider: 'claude', model: 'sonnet' } })
+      expect(gated.override).toMatchObject({ requestId: request.requestId, fromProvider: 'codex', providers: request.providers })
+    }
+    // An explicit level is untouched; a `required` mark is only removed.
+    const explicit = routeOverrideRequest({ runId: 'r1', sequence: 1, fromProvider: 'codex', roles: ['developer'], choice: { provider: 'claude', model: 'haiku', effort: 'low' } })
+    expect(gateRouteOverrideEffortMode(explicit, undefined)).toEqual({ override: explicit, dropped: [] })
+    const required = { ...explicit, routes: { developer: { provider: 'claude', model: 'haiku', effort: 'low', effortMode: 'required' as const } } }
+    expect(gateRouteOverrideEffortMode(required, {})).toEqual({ override: explicit, dropped: [] })
+    expect(request.routes.developer).toHaveProperty('effortMode', 'preference')
   })
 
   it('builds the Core request, the log line and the remembered project routes', () => {
@@ -128,6 +199,20 @@ describe('a Core run paused at a usage limit continues on another provider', () 
     const log = events.filter(event => event.event_type === 'log').map(event => String(event.payload)).join('\n')
     expect(log).toContain("Switched to Claude/haiku (low) after Codex's usage limit")
     expect(events.find(event => event.event_type === 'provider_switched')?.payload).toContain('"roles":["developer","fixer"]')
+  })
+
+  it('continues with the starting effort as a preference when the answer picked none', async () => {
+    const h = harness(true)
+    const running = h.manager.run(request())
+    await paused(h.manager)
+    expect(h.manager.resolveLimitPause('r1', { action: 'switch', provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference', remember: true })).toBe(true)
+    expect((await running).outcome).toBe('success')
+    const preferred = { provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' }
+    expect(h.run.mock.calls[1]![0].routeOverrides?.routes).toEqual({ developer: preferred, fixer: preferred })
+    expect(h.remember).toHaveBeenCalledWith({ developer: preferred, fixer: preferred })
+    const events = getJobEvents(db, 'r1')
+    expect(JSON.parse(String(events.find(event => event.event_type === 'provider_switched')?.payload))).toMatchObject({ provider: 'claude', effort: 'medium', effortMode: 'preference' })
+    expect(events.filter(event => event.event_type === 'log').map(event => String(event.payload)).join('\n')).toContain("Switched to Claude/sonnet (medium preferred) after Codex's usage limit")
   })
 
   it('an older Core without routeOverrides keeps the plain card: no switch is offered or accepted', async () => {

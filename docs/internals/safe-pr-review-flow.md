@@ -775,8 +775,10 @@ integration branch moved since the delivery was built), the chain first calls
 `POST /api/projects/:id/pr-deliveries/:deliveryId/refresh-on-base`
 (`server/project-delivery-base-refresh.ts`, git in `modules/delivery/runtime/delivery-base-refresh.ts`):
 
-1. Only an `on_review` single-repository delivery with one settled run, still on its feature branch at
-   the verified delivery commit in its retained worktree. A pull request keeps its own CI loop; the
+1. Only an `on_review` delivery with one settled run, still on its feature branch at the verified
+   delivery commit in its retained worktree. In a multi-repository delivery every repository must
+   still be on review: the ones whose base moved are updated together and the one run verifies them
+   all; if one cannot be updated, the others are put back. A pull request keeps its own CI loop; the
    integration branch, the delivery's base and `main`/`master` are never moved. At most
    `BASE_REFRESH_LIMIT` (2) refreshes per delivery lineage (fork requests `base-refresh-*`).
 2. The base is merged into the delivery on a detached HEAD with a merge commit (never a rebase, never
@@ -785,7 +787,8 @@ integration branch moved since the delivery was built), the chain first calls
    refuses the resolution when a conflict marker remains, a path is still unmerged or another file
    changed, and puts the worktree back exactly. The feature branch then fast-forwards to the merge
    (`update-ref` guarded by its old value).
-3. The run forks from its final verification (`verify-archive`) in the same worktree: the host
+3. The run forks from its final verification (`verify-archive`; `verify` in Intent → Spec; for a run
+   that archived on a carried receipt, `archive-carried` with the carry withdrawn) in the same worktree: the host
    verifies the merged candidate and settles the same delivery again. If the fork cannot start, the
    branch is put back on the delivery commit.
 
@@ -803,6 +806,27 @@ reports `merging`, `resolving` (with the conflicted files), `verifying` (with th
 `pause_reason`: `integration_pending` (the guarded merge), `integration_refreshing`,
 `integration_resolving` (status `waiting`) and `integration_reverifying` (status `running`, following
 the fork); the chain card draws each with the running lamp and its own sentence.
+
+## Integrating on a base that moved
+
+When the integration branch holds work the delivery's verification never saw
+(`modules/delivery/runtime/base-drift.ts`), what happens depends on the files:
+
+- **The base changed only files this delivery does not touch**: the merge proceeds, with no extra
+  step on any surface (a chain included). The response says `baseMovedMerge: true` and the run keeps
+  that note, shown in the packet and MCP; the delivery still counts as clean.
+- **It changed files of the delivery too, or that cannot be read**: **409 `merge_local_blocked` /
+  `base_moved`**, with `drift` (commits, overlapping files), `repositories` for a multi-repository
+  delivery (one overlapping repository blocks the group before any merge) and `options`:
+  `refresh-on-base` (recommended) or `merge-local` again with `mergeUnverified: true`, which
+  integrates and records the run as `unverified_merge`, never a clean delivery.
+
+Nothing is recorded when the merge lands exactly the delivery's own tree (a stacked delivery) or
+when the run recorded no passing verification.
+
+On that refusal a milestone chain refreshes by itself, like on a conflict, and pauses `integration_failed:base_moved`
+when it cannot. `GET /rails/base-drift?deliveryId=` reads the same fact; MCP
+`specrails_deliveries` offers `refresh_on_base` first and takes `options.mergeUnverified`.
 
 ## Ticket lifecycle — `on_review`
 

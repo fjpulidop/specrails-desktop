@@ -48,6 +48,7 @@ import { seedChangeId } from './loop-run-vars'
 import { runInteractiveAiStep } from './loop-interactive-ai-step'
 import { createLoopRunEvents } from './loop-run-events'
 import { bindRunCap, initialEventSeq, normalizeLoopRunRequest, persistLoopRunLaunch, resolveRunLimits, writeRunHeader } from './loop-run-launch'
+import { launchGraphWithReceiptCarry } from './receipt-carry-policy'
 import { runDefinitionEngine } from './loop-definition-execution'
 import { runLegacyTraversal } from './loop-legacy-traversal'
 import { saveLimitPause } from './loop-limit-pauses'
@@ -80,6 +81,7 @@ export type {
   InteractiveAiStepPlan,
   LoopExecutors,
   LoopRunRequest,
+  LoopDeciderEngine,
   LoopStallReason,
   LoopRunResult,
   LoopStepEventPayload,
@@ -195,7 +197,7 @@ export class LoopRunManager {
    * its automatic resume on/off. Returns false when the run is not limit-paused
    * or the choice does not apply to it.
    */
-  resolveLimitPause(runId: string, choice: { action: 'resume' } | { action: 'switch'; provider: string; model: string; effort?: string; remember?: boolean } | { action: 'auto'; enabled: boolean }): boolean {
+  resolveLimitPause(runId: string, choice: { action: 'resume' } | { action: 'switch'; provider: string; model: string; effort?: string; effortMode?: 'preference'; remember?: boolean } | { action: 'auto'; enabled: boolean }): boolean {
     const paused = this._pausedHumanDecisions.get(runId)
     const limit = paused?.limit
     if (!paused || !limit) return false
@@ -209,7 +211,7 @@ export class LoopRunManager {
     // A Core run continues only on a provider its card offered (installed, not sharing the quota).
     if (choice.action === 'switch' && limit.switchTargets && !limit.switchTargets.some(target => target.provider === choice.provider)) return false
     this._pausedHumanDecisions.delete(runId)
-    paused.resolve(choice.action === 'switch' ? { action: 'switch', provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort } : {}), ...(choice.remember ? { remember: true } : {}) } : { action: 'resume', text: '' })
+    paused.resolve(choice.action === 'switch' ? { action: 'switch', provider: choice.provider, model: choice.model, ...(choice.effort ? { effort: choice.effort, ...(choice.effortMode === 'preference' ? { effortMode: 'preference' as const } : {}) } : {}), ...(choice.remember ? { remember: true } : {}) } : { action: 'resume', text: '' })
     return true
   }
 
@@ -700,8 +702,11 @@ export class LoopRunManager {
    *  legacy traversal), settle. A manager disposed mid-run never settles —
    *  startup recovery owns those rows. */
   private async _run(input: LoopRunRequest, continuation?: DefinitionResumeControls & {resume:true}): Promise<LoopRunResult> {
-    const req = normalizeLoopRunRequest(input)
-    const definitionEngine = isDefinitionGraph(req.graph)
+    const normalized = normalizeLoopRunRequest(input)
+    const definitionEngine = isDefinitionGraph(normalized.graph)
+    // A fresh launch reads the project's receipt-carry policy once: the archive step carries `off`,
+    // `compare` or, for a loop that earned it, `trusted`. A resumed run keeps the graph it froze.
+    const req = definitionEngine && !continuation ? { ...normalized, graph: launchGraphWithReceiptCarry(this.db, normalized.loopId, normalized.graph) } : normalized
     if (definitionEngine && !this.executors.runDefinition) throw new Error('engine_unsupported: Core workflow execution is unavailable')
     // Saved runs resume with their retained package whatever the active Core lists.
     if (!continuation) await this.assertEngineSupport(req.graph)
@@ -811,6 +816,8 @@ export class LoopRunManager {
       } catch (err) {
         if (this._disposed) return neverAfterDispose()
         state.outcome = 'failed'
+        // The cause travels to the diagnosis (the definition engine records its own, with the step).
+        if (!state.failureText) state.failureText = `The run stopped on an error of the app's own run handling, not of the work: ${String((err as Error)?.message ?? err).replace(/\s+/g, ' ').trim().slice(0, 600)}`
         console.error(`[loop] run=${runId} traversal threw:`, err)
         ctx.events.logLine(`error: ${(err as Error)?.message ?? String(err)}`, 'stderr')
       }

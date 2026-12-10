@@ -35,6 +35,10 @@ import { clearBudgetHold, listDailyBudgetHolds, readBudgetHold, readRetainedBudg
 import { planRetainedDailyReset, RETAINED_RESET_RESUME_LINE, writeRetainedResetHistory } from './modules/loops/runtime/loop-budget-reset-resume'
 import { retainedRunCapRejection } from './modules/loops/runtime/loop-budget-resume'
 import { getResumeOnDailyReset } from './desktop-db'
+import { definitionRunNeverReachedCore } from './modules/loops/runtime/loop-runs-store'
+import { RESTART_AUTO_RESUME_LINE, planRestartResume, readRestartAutoResume, recordRestartResumeDecision, restartWaitLine, saveRestartAutoResume, saveRestartResumeWait, sweepRestartAutoResumes, writeRestartResumeHistory, type RestartResumePlan } from './modules/loops/runtime/loop-restart-resume'
+import { getPowerController, holdAwake } from './modules/power'
+import { getResumeRunsAfterRestart } from './modules/power/settings'
 import type { WsMessage } from './types'
 import { logRejection } from './util/log-rejection'
 import { resolveProjectExecution } from './workspace-resolution'
@@ -160,6 +164,8 @@ export function startProjectRecovery(deps: {
                 if (outcome.status >= 400) console.warn(`[host-task] ${project.slug}: run ${runId} was not re-dispatched (${outcome.status})`, outcome.body)
               }).catch(error => console.error(`[host-task] ${project.slug}: re-dispatch of ${runId} failed:`, error))
             }
+            // Runs that were working when the app stopped continue by themselves, once.
+            resumeRunsInterruptedByRestart(ctx, db, isCurrent, project.slug, orphanLoopRuns, definitionStates)
             // provider-quota: runs that were paused on a usage limit keep their
             // persisted resumeAt; resume them at the reset (wake-aware clock).
             scheduleRetainedLimitResumes(ctx, db, isCurrent, project.slug)
@@ -277,4 +283,92 @@ function scheduleDailyReset(ctx: ProjectContext, db: DbInstance, isCurrent: () =
       else { try { clearBudgetHold(db, runId) } catch { /* advisory once the run moved on */ } }
     }).catch(error => console.error(`[budget] ${slug}: resume of ${runId} after the daily reset failed:`, error))
   })
+}
+
+/** This server process, as the automatic restart resume records it (one resume per run per process). */
+export const SERVER_BOOT_ID = `${new Date().toISOString()}#${process.pid}`
+
+/**
+ * After a restart, a Core workflow run that was executing is retained paused (reason
+ * `restart`). When nothing about it needs a person it resumes here, once, through the
+ * person's Resume path (budget gate, capacity admission, lease check). The rules are
+ * `planRestartResume`; every automatic resume is a durable record and a run event.
+ * The machine is kept awake from the decision until the run is executing again.
+ * Returns the plan per run (for tests and the startup log).
+ */
+export function resumeRunsInterruptedByRestart(
+  ctx: ProjectContext, db: DbInstance, isCurrent: () => boolean, slug: string,
+  orphanLoopRuns: readonly LoopRunRow[], definitionStates: ReadonlyMap<string, DefinitionCheckpoint> | undefined,
+  options: { boot?: string; now?: () => number; resume?: typeof resumeRetainedDefinitionRun } = {},
+): Map<string, RestartResumePlan> {
+  const plans = new Map<string, RestartResumePlan>()
+  const boot = options.boot ?? SERVER_BOOT_ID
+  const now = options.now ?? Date.now
+  const resume = options.resume ?? resumeRetainedDefinitionRun
+  try { sweepRestartAutoResumes(db) } catch { /* stale records are only read for active runs */ }
+  let enabled = true
+  try { enabled = getResumeRunsAfterRestart(ctx.desktopDb) } catch { enabled = true }
+  for (const orphan of orphanLoopRuns) {
+    if (orphan.engine_version !== 2) continue
+    const runId = orphan.id
+    let plan: RestartResumePlan
+    try {
+      const run = getLoopRun(db, runId)
+      const state = definitionStates?.get(runId)
+      const neverReachedCore = definitionRunNeverReachedCore(db, runId)
+      plan = planRestartResume({
+        enabled, boot, nowMs: now(),
+        run: run ? { status: run.status, restartReason: run.restart_reason ?? null, engineVersion: run.engine_version ?? null } : null,
+        statusBeforeRestart: orphan.status,
+        neverReachedCore,
+        userPaused: !!readUserPause(db, runId),
+        limitPaused: !!readLimitPause(db, runId),
+        budgetHeld: readRetainedBudgetPause(db, runId) || !!readBudgetHold(db, runId),
+        core: state ? {
+          status: typeof state.coreStatus === 'string' ? state.coreStatus : null,
+          pendingInterruptKinds: (state.pendingInterrupts ?? []).map(item => String((item as { kind?: unknown } | null)?.kind ?? 'unknown')),
+          recoverableSteps: state.recoverableSteps?.length ?? 0,
+        } : null,
+        previous: readRestartAutoResume(db, runId),
+      })
+    } catch (error) {
+      // A run whose facts cannot be read keeps waiting for the person, as before.
+      console.warn(`[restart-resume] ${slug}: run ${runId} was not inspected:`, error instanceof Error ? error.message : error)
+      continue
+    }
+    plans.set(runId, plan)
+    // Why it waits travels with the run's hold as a structured code, for every surface (the app, MCP).
+    recordRestartResumeDecision(db, runId, plan, boot, new Date(now()).toISOString())
+    if (plan.action === 'wait') {
+      const line = restartWaitLine(plan.reason)
+      if (line) writeRestartResumeHistory(db, ctx.broadcast, runId, line)
+      if (line) console.log(`[restart-resume] ${slug}: run ${runId} waits for the person (${plan.reason})`)
+      continue
+    }
+    // Recorded before the resume: a crash during it still counts as this restart's one attempt.
+    try { saveRestartAutoResume(db, runId, { boot, at: new Date(now()).toISOString(), attempts: plan.attempt }) }
+    catch (error) {
+      console.warn(`[restart-resume] ${slug}: run ${runId} stays paused, its resume could not be recorded:`, error instanceof Error ? error.message : error)
+      plans.set(runId, { action: 'wait', reason: 'status_unavailable' })
+      recordRestartResumeDecision(db, runId, { action: 'wait', reason: 'status_unavailable' }, boot, new Date(now()).toISOString())
+      continue
+    }
+    const release = holdAwake(`resume:${slug}/${runId}`)
+    const note = getPowerController()?.status().note ?? null
+    writeRestartResumeHistory(db, ctx.broadcast, runId, note ? `${RESTART_AUTO_RESUME_LINE}\n  ${note}` : RESTART_AUTO_RESUME_LINE, { boot, attempt: plan.attempt, ...(note ? { note } : {}) })
+    console.log(`[restart-resume] ${slug}: run ${runId} continues by itself after the restart`)
+    void Promise.resolve().then(() => {
+      if (!isCurrent()) return null
+      return resume(ctx, runId, {}, { waitForStaleLease: true, automatic: true })
+    }).then(outcome => {
+      if (outcome && outcome.status >= 400) {
+        console.warn(`[restart-resume] ${slug}: run ${runId} did not continue by itself (${outcome.status}); it waits for the person`, outcome.body)
+        writeRestartResumeHistory(db, ctx.broadcast, runId, '\n■ The run could not continue by itself after the restart. It waits for you: Resume continues it.')
+        try { saveRestartResumeWait(db, runId, { code: 'resume_failed', boot, at: new Date(now()).toISOString() }) } catch { /* the hold reads as a plain restart pause */ }
+      }
+    }).catch(error => console.error(`[restart-resume] ${slug}: resume of ${runId} failed:`, error))
+      // Once it executes, the run itself is what keeps the machine awake.
+      .finally(release)
+  }
+  return plans
 }

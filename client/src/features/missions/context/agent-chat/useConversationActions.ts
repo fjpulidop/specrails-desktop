@@ -21,7 +21,7 @@ import {
   type ArchiveScope,
   type AgentConversation,
 } from '../../lib/agent-api'
-import { readLastTierLevel, saveFavoriteConversationIds } from '../../lib/agent-chat-storage'
+import { readLastTierLevel } from '../../lib/agent-chat-storage'
 import { patchCachedTitle } from '../../lib/agent-chat-transcript'
 import type { AgentVisibility } from './types'
 import type { AgentChatCore } from './useAgentChatCore'
@@ -194,11 +194,11 @@ export function useConversationActions(core: AgentChatCore, opts: {
     })
     await windowsRef.current.discard(id)
     setConversations((c) => c.filter((x) => x.id !== id))
+    // The server keeps the mark (a restore brings the favorite back); hide it here.
     setFavoriteConversationIds((prev) => {
       if (!prev.has(id)) return prev
       const next = new Set(prev)
       next.delete(id)
-      saveFavoriteConversationIds(next)
       return next
     })
     patchLive(id, () => null)

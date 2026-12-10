@@ -12,6 +12,7 @@
  *  · A state the three verbs cannot describe honestly renders the existing
  *    fine-grained controls instead (see packet-verbs' fineControlOnly).
  */
+import { useDeliveryRecovery } from '../hooks/useDeliveryRecovery'
 import { PacketMergePreview } from '../components/review-packet/PacketMergePreview'
 import { RailTrack } from '../../../components/brand/RailTrack'
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
@@ -38,7 +39,8 @@ import { RequirementsDemonstrated } from '../components/review-packet/Requiremen
 import { PacketBaseline } from '../components/review-packet/PacketBaseline'
 import { NeedsHumanEyes } from '../components/review-packet/NeedsHumanEyes'
 import { ChangesTab } from '../components/review-packet/ChangesTab'
-import { coerceRailPrStateSnapshot, derivePrDeliveryPresentation } from '../lib/pr-delivery'
+import { coerceRailPrStateSnapshot, derivePrDeliveryPresentation, isLocalIntegrationFailure } from '../lib/pr-delivery'
+import { offerBaseMoved } from '../lib/base-moved'
 import { packetVerbAction, resolvePacketVerbs, type PacketVerb } from '../lib/packet-verbs'
 import { notifyGitChanged } from '../../code/lib/git-refresh'
 import type {
@@ -61,19 +63,30 @@ const TIER_ACCENT: Record<ProofTier, string> = {
   'reviewer-score': 'text-accent-info border-accent-info/30 bg-accent-info/5',
 }
 
+/** The relaxation a delivery rests on (`values.flag` of `watch.evidenceQualified`) → its statement in the person's language. */
+const EVIDENCE_STATEMENT: Record<string, string> = {
+  flaky_pass: 'evidence.flakyPass', carried_receipt: 'evidence.carriedReceipt', accepted_with_open_findings: 'evidence.acceptedWithOpenFindings', unverified_merge: 'evidence.unverifiedMerge',
+  unverified: 'evidence.unverified', dropped_check: 'evidence.droppedCheck', structured_reemit: 'evidence.structuredReemit', evidence_unread: 'evidence.unread',
+}
+
 function ProofRow({ item }: { item: PacketProofItem }) {
   const { t } = useTranslation('packet')
   const values = item.values ?? {}
   // A measured count (files, branches) picks the singular or plural sentence ("1 branch", not "1 branch(es)").
   const count = values.count ?? values.files ?? values.branches
+  // What a qualified delivery rests on is said in the person's language. The server's excerpt starts
+  // with the same statement in English: with a localized one, only its specifics (the lines after it) stay.
+  const statement = item.code === 'watch.evidenceQualified' && typeof values.flag === 'string' ? EVIDENCE_STATEMENT[values.flag] : undefined
+  const excerpt = statement ? item.rawExcerpt?.split('\n').slice(1).join('\n') : item.rawExcerpt
   return (
     <li className="flex flex-col gap-1 py-1.5">
       <span className="text-sm text-foreground">
         {t(item.code, { ...values, ...(typeof count === 'number' ? { count } : {}), defaultValue: item.code })}
+        {statement ? <>{' '}<span data-testid="packet-evidence-statement">{t(statement, { ...values, ...(typeof count === 'number' ? { count } : {}) })}</span></> : null}
       </span>
-      {item.rawExcerpt ? (
+      {excerpt ? (
         <pre className="max-h-32 overflow-auto rounded border border-border/60 bg-background-deep/60 p-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap">
-          {item.rawExcerpt}
+          {excerpt}
         </pre>
       ) : null}
       {item.earlier?.length ? (
@@ -229,7 +242,20 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
   const delivery = useMemo(() => coerceRailPrStateSnapshot(data?.snapshot), [data?.snapshot])
 
   const packet: ReviewPacket | null = data?.packet ?? null
-  const operationBusy = loading || pending !== null || revising || !!delivery?.operation
+  const repositories = delivery?.repositoryDeliveries
+  const soleRepository = repositories?.length === 1 ? repositories[0] : null
+  const integrationTarget = soleRepository ?? delivery
+  const localReview = packet?.decision === 'on_review' && !packet.prUrl &&
+    (!repositories?.length || !!soleRepository && soleRepository.decision === 'on_review' && !soleRepository.prUrl)
+  const reloadAfterRecovery = useCallback(() => {
+    if (activeProjectId) notifyGitChanged(activeProjectId)
+    void load()
+  }, [activeProjectId, load])
+  const recovery = useDeliveryRecovery(activeProjectId, localReview ? prDeliveryId ?? null : null, reloadAfterRecovery)
+  const operationBusy = loading || pending !== null || revising || !!delivery?.operation || recovery.busy
+  const retryLocalIntegration = !!(localReview && integrationTarget && isLocalIntegrationFailure(integrationTarget))
+  const recoveredLocalIntegration = !!(localReview && recovery.status?.attempt?.phase === 'verified'
+    && recovery.status.attempt.candidateCommit === integrationTarget?.deliverySha)
   const capability: AcceptCapability | null = data?.acceptCapability ?? null
 
   const verbs = useMemo(() => {
@@ -247,19 +273,26 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
       presentation,
       prUrl: packet.prUrl,
       canCreatePr: capability?.target === 'create-pr',
+      preferLocalIntegration: retryLocalIntegration || recoveredLocalIntegration,
     })
-  }, [packet, capability])
+  }, [packet, capability, retryLocalIntegration, recoveredLocalIntegration])
 
-  const runVerb = useCallback(async (verb: PacketVerb) => {
+  const runVerb = useCallback(async (verb: PacketVerb, mergeUnverified = false) => {
     if (!packet || !verbs || operationBusy || !isCurrentScope()) return
     const action = packetVerbAction(verb, verbs)
     if (!action) return
     setActionError(null)
     setPending(verb)
     try {
-      const result = await (repositoryId && delivery ? act(delivery.railIndex, action, delivery.decision, delivery.prDeliveryId, repositoryId) : act(packet.railIndex, action, packet.decision, packet.prDeliveryId))
+      const targetRepository = repositoryId ?? (action === 'merge-local' ? soleRepository?.repositoryId : undefined)
+      const result = await (targetRepository && delivery
+        ? act(delivery.railIndex, action, delivery.decision, delivery.prDeliveryId, targetRepository, ...(mergeUnverified ? [{ mergeUnverified }] as const : []))
+        : mergeUnverified ? act(packet.railIndex, action, packet.decision, packet.prDeliveryId, undefined, { mergeUnverified }) : act(packet.railIndex, action, packet.decision, packet.prDeliveryId))
       if (!isCurrentScope()) return
-      if (!result.ok) {
+      if (!result.ok && result.error === 'merge_local_blocked' && result.reason === 'base_moved' && activeProjectId) {
+        // The base moved since the change was verified: update and verify it, or integrate it as it is.
+        offerBaseMoved({ projectId: activeProjectId, prDeliveryId: packet.prDeliveryId, base: result.base ?? '', mergeAsIs: () => { void runVerbRef.current(verb, true) } })
+      } else if (!result.ok) {
         setActionError(result.status === 409 && result.error === 'stale_decision' ? 'alreadyResolved' : 'actionFailed')
       } else {
         if (activeProjectId) notifyGitChanged(activeProjectId)
@@ -268,7 +301,9 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
     } finally {
       if (isCurrentScope()) { setPending(null); setConfirmIrreversible(false) }
     }
-  }, [act, activeProjectId, load, packet, verbs, delivery, repositoryId, operationBusy, isCurrentScope])
+  }, [act, activeProjectId, load, packet, verbs, delivery, repositoryId, soleRepository, operationBusy, isCurrentScope])
+  const runVerbRef = useRef(runVerb)
+  useEffect(() => { runVerbRef.current = runVerb }, [runVerb])
 
   /**
    * "Ask for changes" launches a revision (Implement, the server default) against THIS
@@ -469,6 +504,8 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
           </p>
         )}
 
+        {retryLocalIntegration && integrationTarget?.statusDetail && <p role="status" className="mt-2 text-sm text-accent-warning">{integrationTarget.statusDetail}</p>}
+
         {verbs.fineControlOnly ? (
           <p className="mt-4 rounded-md border border-accent-warning/30 bg-accent-warning/5 px-3 py-2 text-xs text-accent-warning">
             {t('fineControlOnly')}
@@ -482,7 +519,7 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
           <p className="mt-4 text-sm text-muted-foreground">{t('alreadyResolved')}</p>
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {verbs.verbs.includes('accept') && (!delivery?.repositoryDeliveries?.length || repositoryId) ? (
+            {verbs.verbs.includes('accept') && (!delivery?.repositoryDeliveries?.length || repositoryId || (soleRepository && verbs.acceptMeaning === 'merge-local')) ? (
               confirmIrreversible ? (
                 <div className="flex w-full flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
                   <p className="text-xs text-foreground">{t('accept.irreversibleWarning')}</p>
@@ -518,7 +555,7 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
                   data-testid="packet-accept"
                 >
                   {pending === 'accept' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
-                  {t(`accept.${verbs.acceptMeaning ?? 'generic'}`)}
+                  {t(retryLocalIntegration ? 'dashboard:railPr.retryLocalIntegration' : `accept.${verbs.acceptMeaning ?? 'generic'}`)}
                 </Button>
               )
             ) : null}
@@ -648,6 +685,7 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
 
       <div id="packet-panel-changes" role="tabpanel" aria-labelledby="packet-tab-changes" hidden={tab !== 'changes'}>
         <ChangesTab
+          key={delivery?.units?.map((unit) => unit.finalSha).join(':')}
           prDeliveryId={delivery?.prDeliveryId ?? packet.prDeliveryId}
           repositoryId={repositoryId}
           active={tab === 'changes'}
@@ -664,7 +702,7 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
 
       {/* ── Merge preview: conflicts with the base as it stands now and with
           sibling deliveries, and how far the base moved (no checkout). */}
-      <PacketMergePreview deliveryId={delivery?.prDeliveryId ?? packet.prDeliveryId} />
+      <PacketMergePreview key={scopeKey} deliveryId={delivery?.prDeliveryId ?? packet.prDeliveryId} recovery={recovery} busy={operationBusy} />
 
       {/* ── Needs human eyes: the project's human-only rules (rules inventory) */}
       {packet.needsHumanEyes?.length ? <NeedsHumanEyes rules={packet.needsHumanEyes} /> : null}

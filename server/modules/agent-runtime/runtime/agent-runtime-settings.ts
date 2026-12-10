@@ -117,6 +117,13 @@ export interface RuntimeCheckPolicy {
 }
 /** One host-run command entry, shared by `verification` and `setup`. */
 export interface RuntimeHostCommand { key?: string; label?: string; policy?: RuntimeCheckPolicy; repositoryId: string; command: string; args: string[]; cwd?: string; env?: Record<string, string>; timeoutMs?: number }
+/**
+ * How Core treats an effort its transport cannot confirm (Core capability `effortPreference`):
+ * `required` (the default, an explicit choice) refuses the launch; `preference` (a Settings
+ * default) runs the role at the provider default and records it. Sent only to a Core that
+ * advertises the capability (`applyEffortModeGate`).
+ */
+export type RuntimeEffortMode = 'preference' | 'required'
 export interface RuntimeConfig {
   efficiency?: RuntimeEfficiencyPolicy
   schemaVersion: 1
@@ -124,9 +131,9 @@ export interface RuntimeConfig {
   roles?: Record<string, RuntimeRoleDescriptor>
   enabled: boolean
   providers: RuntimeProvider[]
-  agents: Record<RuntimeRole, { provider: string; model?: string; maxTurns?: number; effort?: string; thinking?: 'on' | 'off'; escalation?: { model: string; effort?: string } }>
+  agents: Record<RuntimeRole, { provider: string; model?: string; maxTurns?: number; effort?: string; effortMode?: RuntimeEffortMode; thinking?: 'on' | 'off'; escalation?: { model: string; effort?: string } }>
   /** Optional engine for correction rounds (failed verification / rejected review); unset ⇒ the developer corrects. */
-  fixer?: { provider: string; model?: string; maxTurns?: number; effort?: string; thinking?: 'on' | 'off'; escalation?: { model: string; effort?: string } }
+  fixer?: { provider: string; model?: string; maxTurns?: number; effort?: string; effortMode?: RuntimeEffortMode; thinking?: 'on' | 'off'; escalation?: { model: string; effort?: string } }
   limits?: { maxAttempts?: number; maxTokens?: number; maxCostUsd?: number; timeoutMs?: number }
   verification: RuntimeHostCommand[]
   /** Idempotent commands Core runs inside the repository checkout before every verification plan (same entry shape as `verification`). Forwarded to Core only when it advertises `setupCommands`. */
@@ -136,6 +143,8 @@ export interface RuntimeConfig {
   architect?: { onLowConfidence?: 'ask' | 'proceed'; clarifications?: 'ask-on-high' | 'always-proceed' }
   /** Baseline on touch (Core `baselineOnTouch: 1`): characterize uncovered modules before changing them. Default false. */
   baselineOnTouch?: boolean
+  /** Core's resilience switches; the bridge sets each one the active Core announces (`applyResilienceSwitches`). */
+  resilience?: { launchRetry?: boolean; structuredReemit?: boolean; toolIdleWindow?: boolean }
   /** Compact-runtime guardrails the project switched OFF (`{ id: false }`); unset = all on. Forwarded to Core only when it advertises `configurableGuardrails`. */
   guardrails?: Record<string, boolean>
 }
@@ -172,8 +181,17 @@ export function loadLoopRuntimeConfig(file: string, input: LoopRuntimeSettings, 
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
   const providers = loadRuntimeProviders()
   const settings = validateLoopRuntimeSettings(input, providers)
-  const inherit = <T extends RuntimeConfig['agents']['architect']>(agent: T): T => agent.provider !== 'inherit' ? agent : {
-    ...agent, provider: selection.provider, model: agent.model ?? selection.model, effort: agent.effort ?? selection.effort,
+  const inherit = <T extends RuntimeConfig['agents']['architect']>(agent: T): T => {
+    if (agent.provider !== 'inherit') return agent
+    // One `effortMode` qualifies a role's base AND escalation effort. A role that sets its own
+    // escalation effort made an explicit choice there: a preferred (Settings default) effort is
+    // not laid under it, or its mark would turn that choice into a preference too.
+    const taken = agent.effort === undefined && !(selection.effortMode === 'preference' && agent.escalation?.effort !== undefined) ? selection.effort : undefined
+    return {
+      ...agent, provider: selection.provider, model: agent.model ?? selection.model, effort: agent.effort ?? taken,
+      // The mode belongs to the effort it qualifies: a role's own effort keeps its own.
+      ...(taken !== undefined && selection.effortMode ? { effortMode: selection.effortMode } : {}),
+    }
   }
   for (const role of ROLES) settings.agents[role] = inherit(settings.agents[role])
   if (settings.fixer) settings.fixer = inherit(settings.fixer)
@@ -236,6 +254,7 @@ export function validateAgentRuntimeConfig(input: unknown): RuntimeConfig {
     if (agent.escalation && (!agent.model || (agent.escalation.model === agent.model && agent.escalation.effort === agent.effort))) throw new AgentRuntimeConfigError(`Role ${role} escalation requires an explicit base and a different model or effort`)
     if (agent.maxTurns !== undefined && !Number.isSafeInteger(agent.maxTurns)) throw new AgentRuntimeConfigError(`Role ${role} maxTurns must be a safe integer`)
     if (agent.thinking !== undefined && agent.thinking !== 'on' && agent.thinking !== 'off') throw new AgentRuntimeConfigError(`Role ${role} thinking must be "on" or "off"`)
+    if (agent.effortMode !== undefined && agent.effort === undefined && agent.escalation?.effort === undefined) throw new AgentRuntimeConfigError(`Role ${role} effortMode requires an effort`)
   }
   const builtinPolicies = {
     architect: { access: 'read', artifacts: 'all', openspecSkill: 'openspec-ff-change' },
@@ -423,31 +442,326 @@ export function validateRuntimeRolePrompts(input: unknown, extraRoles: readonly 
   }
   return prompts
 }
-export function loadRuntimeRolePrompts(): Partial<Record<RuntimePromptRole, string>> {
-  try { return validateRuntimeRolePrompts(JSON.parse(fs.readFileSync(path.join(resolveSpecrailsHome(), '.specrails', 'runtime-role-prompts.json'), 'utf8'))) }
+/**
+ * How a GLOBAL role override combines with the engine's built-in definition.
+ * `append` keeps the built-in definition and adds the text after it; `replace` swaps the whole
+ * definition and is only honoured when it is marked explicitly and is a plausible definition.
+ */
+export type RolePromptOverrideMode = 'append' | 'replace'
+export interface RuntimeRolePromptOverride { mode: RolePromptOverrideMode; text: string }
+export type RuntimeRolePromptOverrides = Partial<Record<RuntimePromptRole, RuntimeRolePromptOverride>>
+/** Core's ceiling for one role definition (`rolePrompts.<role>`). */
+export const ROLE_PROMPT_MAX_CHARS = 20000
+/** A full replacement shorter than this cannot be a role definition (the built-in ones are thousands of characters). */
+export const ROLE_PROMPT_REPLACEMENT_MIN_CHARS = 200
+/** Heading that separates the built-in definition from the user's addition. */
+export const ROLE_PROMPT_ADDITION_HEADING = '## Additional instructions'
+const OVERRIDE_SHAPE_ERROR = 'Role prompt overrides must use architect, developer, reviewer or fixer; each value is text (an addition to the built-in definition) or { "mode": "append" | "replace", "text": … } with 1–20000 nonblank characters and no null bytes'
+
+export function isPlausibleRoleReplacement(text: string): boolean {
+  return text.trim().length >= ROLE_PROMPT_REPLACEMENT_MIN_CHARS
+}
+
+/**
+ * Read the stored or submitted shape. A bare string is the original file shape and means an
+ * ADDITION: the built-in definition is never lost to a value nobody marked as a replacement.
+ * Structure is checked here; whether a replacement is plausible is the caller's decision
+ * (`validateRuntimeRoleOverrides` refuses it, `composeRoleDefinition` demotes and flags it).
+ */
+export function parseRuntimeRoleOverrides(input: unknown): RuntimeRolePromptOverrides {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AgentRuntimeConfigError('Role prompts must be an object')
+  const overrides: RuntimeRolePromptOverrides = {}
+  for (const [role, value] of Object.entries(input)) {
+    const entry = typeof value === 'string' ? { mode: 'append', text: value } : value as { mode?: unknown; text?: unknown } | null
+    if (!(PROMPT_ROLES as string[]).includes(role) || !entry || typeof entry !== 'object' || Array.isArray(entry)
+      || Object.keys(entry).some(key => key !== 'mode' && key !== 'text') || (entry.mode !== 'append' && entry.mode !== 'replace')
+      || typeof entry.text !== 'string' || !entry.text.trim() || entry.text.length > ROLE_PROMPT_MAX_CHARS || entry.text.includes('\0')) throw new AgentRuntimeConfigError(OVERRIDE_SHAPE_ERROR)
+    overrides[role as RuntimePromptRole] = { mode: entry.mode, text: entry.text }
+  }
+  return overrides
+}
+
+export interface ComposedRoleDefinition {
+  text: string
+  /** Absent when no override applies (the built-in definition is used as is). */
+  mode?: RolePromptOverrideMode
+  /**
+   * `implausible-replacement`: a stored replacement too short to be a definition was applied as an addition instead.
+   * `oversized-addition`: a stored text that does not fit after the built-in definition, and is at least as long as it,
+   *   was applied as the whole definition (what a bare string meant before additions existed).
+   * `addition-dropped`: a stored addition that does not fit and cannot stand as a definition was left out; the built-in text runs alone.
+   */
+  flag?: 'implausible-replacement' | 'oversized-addition' | 'addition-dropped'
+}
+
+/**
+ * The effective definition of one role: the built-in text, plus or replaced by the global override.
+ *
+ * `strict` is for a WRITE: a joined text over Core's ceiling is refused. Without it (a launch, the
+ * settings read) a stored value never throws: a launch must not fail, and the settings must stay
+ * readable and fixable, because of a value saved by an earlier build or a built-in definition that
+ * grew. The outcome is flagged instead, and every run records it.
+ */
+export function composeRoleDefinition(role: string, builtin: string | undefined, override: RuntimeRolePromptOverride | undefined, opts: { strict?: boolean } = {}): ComposedRoleDefinition | undefined {
+  if (!override) return builtin === undefined ? undefined : { text: builtin }
+  const plausible = isPlausibleRoleReplacement(override.text)
+  if (override.mode === 'replace' && plausible) return { text: override.text, mode: 'replace' }
+  const flag = override.mode === 'replace' ? { flag: 'implausible-replacement' as const } : {}
+  // No built-in text to keep (a role this Core does not define): the addition is all there is.
+  if (builtin === undefined) return { text: override.text, mode: 'append', ...flag }
+  const text = `${builtin.trimEnd()}\n\n${ROLE_PROMPT_ADDITION_HEADING}\n\n${override.text.trim()}`
+  if (text.length > ROLE_PROMPT_MAX_CHARS) {
+    if (opts.strict) throw new AgentRuntimeConfigError(`The ${role} definition with its global addition has ${text.length} characters; the limit is ${ROLE_PROMPT_MAX_CHARS}. Shorten the addition in the global role prompts.`)
+    // A text at least as long as the definition it would follow is the bulk of the role: it stands as
+    // the definition (earlier builds stored whole replacements as bare strings). Anything shorter is
+    // left out, so the built-in definition is never lost to a text nobody marked as a replacement.
+    if (override.mode === 'append' && override.text.trim().length >= builtin.trim().length) return { text: override.text, mode: 'replace', flag: 'oversized-addition' }
+    return { text: builtin, mode: 'append', flag: 'addition-dropped' }
+  }
+  return { text, mode: 'append', ...flag }
+}
+
+/** Built-in definitions by role. A Core predating the fixer stance has no fixer default: the fixer then follows the developer definition. */
+function builtinRoleDefinition(defaults: Partial<Record<RuntimePromptRole, string>>, role: RuntimePromptRole): string | undefined {
+  return defaults[role] ?? (role === 'fixer' ? defaults.developer : undefined)
+}
+
+/** Every role's effective definition (built-in ⊕ global override) with how it was composed. */
+export function composeRoleDefinitions(defaults: Partial<Record<RuntimePromptRole, string>>, overrides: RuntimeRolePromptOverrides): Partial<Record<RuntimePromptRole, ComposedRoleDefinition>> {
+  const composed: Partial<Record<RuntimePromptRole, ComposedRoleDefinition>> = {}
+  for (const role of PROMPT_ROLES) {
+    // An untouched fixer stays absent on a Core without a fixer default, so callers keep their developer fallback.
+    if (defaults[role] === undefined && !overrides[role]) continue
+    const entry = composeRoleDefinition(role, builtinRoleDefinition(defaults, role), overrides[role])
+    if (entry) composed[role] = entry
+  }
+  return composed
+}
+
+/** The texts a run uses for the built-in roles: Core's defaults with the user's global overrides applied. */
+export function effectiveRuntimeRolePrompts(defaults: Partial<Record<RuntimePromptRole, string>>, overrides: RuntimeRolePromptOverrides = loadRuntimeRoleOverrides()): Partial<Record<RuntimePromptRole, string>> {
+  return Object.fromEntries(Object.entries(composeRoleDefinitions(defaults, overrides)).map(([role, entry]) => [role, entry.text]))
+}
+
+/**
+ * Strict check for a write. A replacement must be marked (`mode: "replace"`) AND be a plausible
+ * definition; with `defaults` known, an addition must also fit Core's ceiling once joined.
+ */
+export function validateRuntimeRoleOverrides(input: unknown, defaults?: Partial<Record<RuntimePromptRole, string>>): RuntimeRolePromptOverrides {
+  const overrides = parseRuntimeRoleOverrides(input)
+  for (const [role, entry] of Object.entries(overrides) as Array<[RuntimePromptRole, RuntimeRolePromptOverride]>) {
+    if (entry.mode === 'replace' && !isPlausibleRoleReplacement(entry.text)) throw new AgentRuntimeConfigError(`A full replacement of the ${role} definition needs at least ${ROLE_PROMPT_REPLACEMENT_MIN_CHARS} characters (it has ${entry.text.trim().length}). To add instructions to the built-in definition use mode "append".`)
+    if (defaults) composeRoleDefinition(role, builtinRoleDefinition(defaults, role), entry, { strict: true })
+  }
+  return overrides
+}
+
+/** Why a project text for a built-in role was not taken as the role's whole definition. */
+export type ProjectRoleAdditionFlag = 'short-definition' | 'addition-dropped'
+
+/**
+ * The project's role texts over the effective (built-in ⊕ global) definitions, as the Implement
+ * rail merges them. A project text is a complete definition and replaces the role's, as before,
+ * EXCEPT a text too short to be one (under `ROLE_PROMPT_REPLACEMENT_MIN_CHARS`) for a built-in
+ * role: that is the same accident as a short global override, so it is added to the role's
+ * definition instead of standing in for it, and the run records it. Never throws.
+ */
+export function mergeProjectRolePrompts(effective: Partial<Record<RuntimePromptRole, string>>, project: Record<string, string> | undefined): { rolePrompts: Record<string, string>; additions: Record<string, ProjectRoleAdditionFlag> } {
+  const rolePrompts: Record<string, string> = { ...effective as Record<string, string> }
+  const additions: Record<string, ProjectRoleAdditionFlag> = {}
+  for (const [role, text] of Object.entries(project ?? {})) {
+    const base = (PROMPT_ROLES as string[]).includes(role) ? builtinRoleDefinition(effective, role as RuntimePromptRole) : undefined
+    if (base === undefined || isPlausibleRoleReplacement(text)) { rolePrompts[role] = text; continue }
+    const joined = `${base.trimEnd()}\n\n${ROLE_PROMPT_ADDITION_HEADING}\n\n${text.trim()}`
+    const fits = joined.length <= ROLE_PROMPT_MAX_CHARS
+    rolePrompts[role] = fits ? joined : base
+    additions[role] = fits ? 'short-definition' : 'addition-dropped'
+  }
+  return { rolePrompts, additions }
+}
+
+const runtimeRolePromptsPath = (): string => path.join(resolveSpecrailsHome(), '.specrails', 'runtime-role-prompts.json')
+
+/** The stored global overrides. A hand-edited implausible replacement is returned as stored; composing demotes and flags it. */
+export function loadRuntimeRoleOverrides(): RuntimeRolePromptOverrides {
+  try { return parseRuntimeRoleOverrides(JSON.parse(fs.readFileSync(runtimeRolePromptsPath(), 'utf8'))) }
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}; throw error }
 }
-export function saveRuntimeRolePrompts(input: unknown): Partial<Record<RuntimePromptRole, string>> {
-  const prompts = validateRuntimeRolePrompts(input)
-  atomicJson(path.join(resolveSpecrailsHome(), '.specrails', 'runtime-role-prompts.json'), prompts)
-  return prompts
+
+/**
+ * Additions are written as bare strings (the original file shape, so a file holding only additions
+ * is unchanged on disk) and replacements as `{ mode: "replace", text }`.
+ */
+export function saveRuntimeRoleOverrides(input: unknown, defaults?: Partial<Record<RuntimePromptRole, string>>): RuntimeRolePromptOverrides {
+  const overrides = validateRuntimeRoleOverrides(input, defaults)
+  atomicJson(runtimeRolePromptsPath(), Object.fromEntries(Object.entries(overrides).map(([role, entry]) => [role, entry.mode === 'append' ? entry.text : entry])))
+  return overrides
+}
+
+/**
+ * Whole-definition replacements only, as `{ ...defaults, ...loadRuntimeRolePrompts() }` callers expect.
+ * Additions are NOT in this map (spreading one over the defaults would drop the built-in definition):
+ * use `effectiveRuntimeRolePrompts(defaults)` for the texts a run really uses.
+ */
+export function loadRuntimeRolePrompts(): Partial<Record<RuntimePromptRole, string>> {
+  return Object.fromEntries(Object.entries(loadRuntimeRoleOverrides()).filter(([, entry]) => entry.mode === 'replace' && isPlausibleRoleReplacement(entry.text)).map(([role, entry]) => [role, entry.text]))
+}
+export function saveRuntimeRolePrompts(input: unknown, defaults?: Partial<Record<RuntimePromptRole, string>>): RuntimeRolePromptOverrides {
+  return saveRuntimeRoleOverrides(input, defaults)
+}
+
+/** Where a run's role definition came from. `loop` is the launched loop's own text, `project` the project's runtime settings or a custom agent. */
+export type RoleDefinitionSource = 'built-in' | 'global' | 'project' | 'loop' | 'workflow'
+export interface RoleDefinitionFact {
+  source: RoleDefinitionSource
+  /** For `global`: whether the override was added to the built-in definition or replaced it. For `project`: `append` when a short project text was added to the role's definition. */
+  mode?: RolePromptOverrideMode
+  /** The built-in role a declared role follows (`inherit:<role>`). */
+  follows?: RuntimePromptRole
+  /** First 12 hex characters of the SHA-256 of the exact definition text the run received. */
+  hash: string
+  chars: number
+  /**
+   * `implausible-replacement`: a global replacement too short to be a definition was applied as an addition.
+   * `oversized-addition`: a global text too long to add, and at least as long as the built-in definition, was applied as the whole definition.
+   * `addition-dropped`: a text too long to add was left out; the role ran on the definition without it.
+   * `short-definition`: a project or loop text for a built-in role has fewer characters than a definition plausibly has. With
+   *   `mode: "append"` (project) it was added to the role's definition; without a mode (loop) it IS the whole definition.
+   */
+  flag?: RoleDefinitionFlag
+}
+export const ROLE_DEFINITION_FLAGS = ['implausible-replacement', 'oversized-addition', 'addition-dropped', 'short-definition'] as const
+export type RoleDefinitionFlag = typeof ROLE_DEFINITION_FLAGS[number]
+export type RoleDefinitionFacts = Record<string, RoleDefinitionFact>
+
+export function roleDefinitionHash(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
+}
+
+/**
+ * Classify the definition each role of a run really received. The texts are compared with the
+ * built-in and globally overridden definitions, so the fact reflects what Core was given whatever
+ * path produced it (launch merge, `inherit`, `inherit:<role>`).
+ */
+export function describeRoleDefinitions(input: {
+  /** Role id → the exact definition text in the run's frozen config. */
+  definitions: Record<string, string | undefined>
+  defaults: Partial<Record<RuntimePromptRole, string>>
+  overrides: RuntimeRolePromptOverrides
+  /** Source of a text that is neither built-in nor the global override (per role, else the fallback). */
+  ownSource(role: string): Exclude<RoleDefinitionSource, 'built-in' | 'global'>
+  /** Roles whose short project text was added to the role's definition (`mergeProjectRolePrompts`). */
+  projectAdditions?: Record<string, ProjectRoleAdditionFlag>
+}): RoleDefinitionFacts {
+  const composed = composeRoleDefinitions(input.defaults, input.overrides)
+  const facts: RoleDefinitionFacts = {}
+  for (const [role, text] of Object.entries(input.definitions)) {
+    if (typeof text !== 'string') continue
+    const identity = { hash: roleDefinitionHash(text), chars: text.length }
+    const added = input.projectAdditions?.[role]
+    if (added) { facts[role] = { source: 'project', mode: 'append', ...identity, flag: added }; continue }
+    // The role's own built-in definition first, then any built-in role it may follow.
+    const candidates = [...((PROMPT_ROLES as string[]).includes(role) ? [role as RuntimePromptRole] : []), ...PROMPT_ROLES.filter(candidate => candidate !== role)]
+    let fact: RoleDefinitionFact | undefined
+    for (const base of candidates) {
+      const follows = base === role ? {} : { follows: base }
+      const effective = composed[base]
+      if (effective?.mode && effective.text === text) { fact = { source: 'global', mode: effective.mode, ...follows, ...identity, ...(effective.flag ? { flag: effective.flag } : {}) }; break }
+      if (builtinRoleDefinition(input.defaults, base) === text) { fact = { source: 'built-in', ...follows, ...identity }; break }
+    }
+    facts[role] = fact ?? { source: input.ownSource(role), ...identity, ...((PROMPT_ROLES as string[]).includes(role) && !isPlausibleRoleReplacement(text) ? { flag: 'short-definition' as const } : {}) }
+  }
+  return facts
+}
+
+/** One operator-readable line, e.g. `architect: overridden (global, addition) 3f2a…; developer: built-in 9c1d…`. */
+export function formatRoleDefinitionFacts(facts: RoleDefinitionFacts): string {
+  return Object.entries(facts).map(([role, fact]) => {
+    const follows = fact.follows ? ` as ${fact.follows}` : ''
+    const note = fact.flag === 'implausible-replacement' ? ', implausible replacement applied as addition'
+      : fact.flag === 'oversized-addition' ? ', too long to add: applied as the whole definition'
+        : fact.flag === 'addition-dropped' ? ', too long to add: NOT applied' : ''
+    const label = fact.source === 'built-in' ? `built-in${follows}`
+      : fact.source === 'global' ? `overridden (global, ${fact.mode === 'replace' ? 'full replacement' : 'addition'}${note})${follows}`
+        : fact.mode === 'append' ? `overridden (${fact.source}, short text added to the built-in definition${note})`
+          : `own definition (${fact.source}${fact.flag === 'short-definition' ? `, only ${fact.chars} characters: it replaces the whole built-in definition` : ''})`
+    return `${role}: ${label} ${fact.hash}`
+  }).join('; ')
+}
+
+/** Tolerant reader for stored facts (run metadata written by this or a later build). */
+export function readRoleDefinitionFacts(value: unknown): RoleDefinitionFacts | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const facts: RoleDefinitionFacts = {}
+  for (const [role, raw] of Object.entries(value)) {
+    const fact = raw as Partial<RoleDefinitionFact> | null
+    if (!fact || typeof fact !== 'object' || typeof fact.source !== 'string' || typeof fact.hash !== 'string') continue
+    facts[role] = {
+      source: fact.source as RoleDefinitionSource, ...(fact.mode === 'append' || fact.mode === 'replace' ? { mode: fact.mode } : {}),
+      ...(typeof fact.follows === 'string' ? { follows: fact.follows as RuntimePromptRole } : {}), hash: fact.hash, chars: typeof fact.chars === 'number' ? fact.chars : 0,
+      ...((ROLE_DEFINITION_FLAGS as readonly unknown[]).includes(fact.flag) ? { flag: fact.flag as RoleDefinitionFlag } : {}),
+    }
+  }
+  return Object.keys(facts).length ? facts : null
 }
 
 
-export interface RuntimeProviderOverride { provider: string; model?: string; effort?: string }
+export interface RuntimeProviderOverride { provider: string; model?: string; effort?: string
+  /** Set by the launch only for a Settings default handed to a Core that advertises `effortPreference`; an explicit choice carries none (required). */
+  effortMode?: RuntimeEffortMode }
 export function validateRuntimeProviderOverride(value: unknown): RuntimeProviderOverride | undefined {
   if (value === undefined) return undefined
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new AgentRuntimeConfigError('Invalid runtime provider override')
   const raw = value as Record<string, unknown>
-  if (Object.keys(raw).some(key => !['provider', 'model', 'effort'].includes(key)) || typeof raw.provider !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(raw.provider)) throw new AgentRuntimeConfigError('Invalid runtime provider override provider')
+  if (Object.keys(raw).some(key => !['provider', 'model', 'effort', 'effortMode'].includes(key)) || typeof raw.provider !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(raw.provider)) throw new AgentRuntimeConfigError('Invalid runtime provider override provider')
   if (raw.model !== undefined && (typeof raw.model !== 'string' || !raw.model.trim() || raw.model.length > 256 || /^-|[\r\n\0]/.test(raw.model))) throw new AgentRuntimeConfigError('Invalid runtime provider override model')
   if (raw.effort !== undefined && (typeof raw.effort !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(raw.effort))) throw new AgentRuntimeConfigError('Invalid runtime provider override effort')
+  if (raw.effortMode !== undefined && ((raw.effortMode !== 'preference' && raw.effortMode !== 'required') || raw.effort === undefined)) throw new AgentRuntimeConfigError('Invalid runtime provider override effort mode')
   return structuredClone(raw) as unknown as RuntimeProviderOverride
+}
+
+/** The loaded Core treats `effortMode: "preference"` as a preference (contract 5.20). */
+export function coreSupportsEffortPreference(capabilities: Record<string, unknown> | undefined): boolean {
+  return capabilities?.effortPreference === 1
+}
+
+type EffortAssignment = { effort?: string; effortMode?: RuntimeEffortMode; model?: string; escalation?: { model: string; effort?: string } }
+/**
+ * `effortMode` reaches Core only when it advertises `effortPreference`: an older Core rejects
+ * the unknown key and refuses every unconfirmed effort. For such a Core the key is removed,
+ * and an effort that was only a preference is removed with it, so it cannot fail the run
+ * (the roles run at the provider default, as before the preference existed). Returns the
+ * roles whose preferred effort was dropped, for the run log. Mutates `config`.
+ */
+export function applyEffortModeGate(config: { agents: Record<string, EffortAssignment>; fixer?: EffortAssignment; roles?: Record<string, EffortAssignment> }, capabilities: Record<string, unknown> | undefined): string[] {
+  if (coreSupportsEffortPreference(capabilities)) return []
+  const dropped: string[] = []
+  for (const [role, agent] of [...Object.entries(config.agents), ...(config.fixer ? [['fixer', config.fixer] as const] : []), ...Object.entries(config.roles ?? {})]) {
+    if (agent.effortMode === undefined) continue
+    if (agent.effortMode === 'preference') {
+      if (agent.effort !== undefined) dropped.push(role)
+      delete agent.effort
+      if (agent.escalation?.effort !== undefined) {
+        dropped.includes(role) || dropped.push(role)
+        delete agent.escalation.effort
+        // An escalation that only raised the effort has nothing left to select.
+        if (agent.escalation.model === agent.model) delete agent.escalation
+      }
+    }
+    delete agent.effortMode
+  }
+  return dropped
 }
 
 /** Older Core runtimes reject unknown top-level keys: drop `guardrails` unless the loaded Core advertises `configurableGuardrails`, and `setup` unless it advertises `setupCommands`. */
 export function forCoreRuntime<T extends { guardrails?: unknown; setup?: unknown; agents?: Record<string, { thinking?: unknown }>; roles?: Record<string, { thinking?: unknown }>; fixer?: { thinking?: unknown } }>(config: T, capabilities: Record<string, number> | undefined): T {
   let out: T = config
+  // `effortMode` is known only to cores advertising `effortPreference` (see applyEffortModeGate).
+  const assignments = (value: T) => [...Object.values(value.agents ?? {}), ...Object.values(value.roles ?? {}), ...(value.fixer ? [value.fixer] : [])] as Array<{ effortMode?: unknown } | undefined>
+  if (!coreSupportsEffortPreference(capabilities) && out.agents && assignments(out).some(agent => agent?.effortMode !== undefined)) {
+    out = structuredClone(out)
+    applyEffortModeGate(out as unknown as Parameters<typeof applyEffortModeGate>[0], capabilities)
+  }
   if (capabilities?.openRoles !== 1 && out.roles !== undefined) {
     if (Object.keys(out.roles).length) throw new AgentRuntimeConfigError('Update the paired Core runtime to use custom roles')
     const { roles: _roles, ...rest } = out; out = rest as T

@@ -35,6 +35,17 @@ and supervises it in the [`SessionHostRegistry`](../../server/modules/agent-sess
   transport and the mission shows a notice with Retry;
 - causes a restart cannot fix degrade at once: another host owns the journal
   (`journal_locked`), the protocol does not match, or Core lacks the host;
+- `host.leaseLost` (code `lease_lost`) restarts the host like a crash. Core's
+  journal lease lasts 60 s and its heartbeat runs every 15 s, so a sleep longer
+  than the lease expires it with the same owner; that is not a takeover. If
+  another live host really owns the journal, the restart fails with
+  `journal_locked` and the scope degrades with that code;
+- a new turn re-probes a scope degraded by `journal_locked` or by repeated
+  failures (`ensureAvailable`, at most once per 15 s), so the scope recovers
+  once the other host is gone, without restarting Desktop. A probe that fails
+  again keeps the cause. `protocol_mismatch` and `driver_unavailable` are never
+  probed; they need a Core update. Intent errors (`flow_sessions_unavailable`)
+  say in plain words what the person can do;
 - removing a project stops its host; app shutdown sends `host.shutdown`, then
   tree-kills.
 
@@ -334,8 +345,8 @@ character manual written to `~/.specrails/agent-cwd/CLAUDE.md` (Claude injects
 it as project instructions, about 24.5k tokens) plus an 11.6k character system
 prompt. It is now one compact core (`buildOperatorSystemPrompt()`, about 17k
 characters, ~6k tokens) sent as the system prompt, with the cwd files reduced to a short
-pointer. The detail moved verbatim into `specrails_guide` topics that the agent
-reads on demand (see the [missions module](../../server/modules/missions/README.md#operator-core-and-guide-topics)
+pointer. The detail moved into operator guide topics (since rewritten for the
+v2 tools) that the agent reads on demand with `specrails_system(help, topic)` (see the [missions module](../../server/modules/missions/README.md#operator-core-and-guide-topics)
 and [the MCP guide](../mcp.md#guide-topics)).
 
 Measured with a throwaway replica of the Core Claude argv (`--setting-sources
@@ -349,6 +360,10 @@ Gemini and Kimi read the core from their cwd instructions file (`AGENTS.md`,
 manual, and it is no longer repeated in every user turn, so it does not pile
 up in a resumed session's history. Only local engines, which read no file,
 still get it folded into the turn.
+
+The MCP tool list shrank later: mission and Intent turns now get the v2 catalog
+(16 tools and the in-app instructions, 6,898 o200k tokens) instead of the 33 v1
+tools (13,840); see [MCP v2 › In-app sessions](mcp-v2.md#in-app-sessions).
 
 ## Rollout
 

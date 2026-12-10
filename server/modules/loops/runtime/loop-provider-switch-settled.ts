@@ -17,10 +17,10 @@ import type { DbInstance } from '../../../db'
 import { logLinesFromEvents, type FailureDiagnosis } from '../../recovery'
 import { readFailureAnalysis } from '../../recovery/adapters/sqlite'
 import { quotaResumeAt } from '../../provider-quota/runtime/quota-reports'
-import { currentRoleRoutes, type RouteSelection } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
+import type { RouteSelection } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
 import type { RouteOverrideSupport } from '../../agent-runtime/runtime/agent-runtime-bridge'
 import { getLoopRun, readDefinitionRun, readDefinitionSuccessor } from './loop-runs-store'
-import { rolesOnProvider } from './loop-provider-switch'
+import { rolesOnProvider, switchableRoleRoutes } from './loop-provider-switch'
 import type { LoopLimitPause, LoopProviderSwitch, ProviderSwitchTarget } from './loop-run-contract'
 export type { ProviderSwitchChoice } from './loop-run-contract'
 
@@ -104,7 +104,8 @@ export async function settledProviderSwitch(runId: string, deps: SettledSwitchDe
   const contextPath = readDefinitionRun(deps.db, runId)?.metadata.contextPath
   if (!contextPath) return null
   let routes: Record<string, RouteSelection>
-  try { routes = currentRoleRoutes(contextPath) } catch { return null }
+  // The carrier of an engine role the definition uses (the deriver's) is movable too, as on a live run.
+  try { routes = switchableRoleRoutes(contextPath) } catch { return null }
   let analysisCategory: string | null = null
   try { analysisCategory = readFailureAnalysis(deps.db, runId)?.analysis.category ?? null } catch { analysisCategory = null }
   let logLines: string[] = []

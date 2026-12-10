@@ -93,6 +93,30 @@
       ]
     }
   },
+  "agent-instructions": {
+    "publicEntries": [
+      "adapters/file-store.ts",
+      "adapters/http.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/file-store.ts": [
+        "../../../util/specrails-home",
+        "fs",
+        "node:crypto",
+        "path"
+      ],
+      "adapters/http.ts": [
+        "../domain",
+        "./file-store",
+        "express"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./domain"
+      ]
+    }
+  },
   "agent-policy": {
     "publicEntries": [
       "domain/denial.ts",
@@ -394,6 +418,7 @@
         "../../delivery/runtime/multi-repo-execution",
         "../../delivery/runtime/pr-naming",
         "../../delivery/runtime/rail-pr-store",
+        "../../loops/runtime/loop-run-evidence",
         "node:crypto",
         "node:fs"
       ],
@@ -1125,6 +1150,7 @@
   "delivery": {
     "publicEntries": [
       "adapters/decisions/metadata.ts",
+      "adapters/decisions/transitions.ts",
       "adapters/retained-worktrees-http.ts",
       "index.ts",
       "runtime/definition-fork.ts",
@@ -1132,6 +1158,7 @@
       "runtime/delivery-changes.ts",
       "runtime/delivery-evidence.ts",
       "runtime/delivery-observers.ts",
+      "runtime/delivery-verification-cut.ts",
       "runtime/flow-review-legacy.ts",
       "runtime/flow-review-outcome.ts",
       "runtime/flow-worktree-handoff.ts",
@@ -1140,6 +1167,7 @@
       "runtime/isolated-settlement-reconstruction.ts",
       "runtime/isolated-settlement-store.ts",
       "runtime/isolated-worktree.ts",
+      "runtime/merge-preview-git.ts",
       "runtime/merge-preview.ts",
       "runtime/multi-repo-execution-store.ts",
       "runtime/multi-repo-execution.ts",
@@ -1255,6 +1283,7 @@
         "../../../../ids",
         "../../../../integration-branch",
         "../../../../repo-lock",
+        "../../runtime/base-drift",
         "../../runtime/local-stash",
         "../../runtime/pr-naming",
         "../../runtime/rail-pr-store",
@@ -1266,6 +1295,7 @@
         "./metadata",
         "./ownership",
         "./transitions",
+        "fs",
         "path"
       ],
       "adapters/decisions/metadata.ts": [
@@ -1373,6 +1403,13 @@
         "./rail-worktrees-store",
         "fs"
       ],
+      "runtime/base-drift.ts": [
+        "../../../db",
+        "../../../worktree-manager",
+        "../../loops/runtime/loop-run-evidence",
+        "../../loops/runtime/loop-runs-store",
+        "./local-stash"
+      ],
       "runtime/companion-openspec-archive.ts": [
         "../../../openspec-shim",
         "../../loops/runtime/loop-shell-invocation",
@@ -1396,8 +1433,18 @@
         "node:fs",
         "node:path"
       ],
+      "runtime/delivery-base-drift.ts": [
+        "../../../db",
+        "../../../worktree-manager",
+        "../adapters/decisions/metadata",
+        "./base-drift",
+        "./multi-repo-execution",
+        "./multi-repo-execution-store",
+        "./rail-pr-store"
+      ],
       "runtime/delivery-base-refresh.ts": [
         "../../../worktree-manager",
+        "../../../worktree-overlay",
         "./pr-naming",
         "node:fs",
         "node:path"
@@ -1424,6 +1471,11 @@
       ],
       "runtime/delivery-observers.ts": [
         "../../../project-registry"
+      ],
+      "runtime/delivery-verification-cut.ts": [
+        "../../loops/runtime/loop-definition-recovery",
+        "../../loops/runtime/loop-factory",
+        "./delivery-base-refresh"
       ],
       "runtime/flow-review-legacy.ts": [
         "../../../db",
@@ -1575,6 +1627,8 @@
         "../../../repo-lock",
         "../../../workspace-resolution",
         "../../missions/runtime/agent-chat-registry",
+        "./base-drift",
+        "./delivery-base-drift",
         "./multi-repo-execution",
         "./multi-repo-execution-store",
         "./rail-pr-decision",
@@ -1667,6 +1721,7 @@
       ],
       "runtime/pr-ci/pr-ci-admission.ts": [
         "../../../../db",
+        "../../../../worktree-manager",
         "node:crypto"
       ],
       "runtime/pr-ci/pr-ci-handlers.ts": [
@@ -1799,7 +1854,9 @@
         "../../agent-runtime/runtime/core-capabilities",
         "../../code/runtime/file-provenance",
         "../../code/runtime/file-story",
+        "../../loops/runtime/launch-effort",
         "../../loops/runtime/loop-graph",
+        "../../loops/runtime/loop-run-manager",
         "./active-pr-continuation",
         "./delivery-evidence",
         "./flow-worktree-handoff",
@@ -2006,10 +2063,12 @@
         "../../../workspace-resolution",
         "../../agents/runtime/agent-defaults",
         "../../agents/runtime/profile-manager",
+        "../../loops/runtime/launch-effort",
         "../../loops/runtime/loop-command-catalog",
         "../../loops/runtime/loop-factory",
         "../../loops/runtime/loop-graph",
         "../../loops/runtime/loop-role-engines",
+        "../../loops/runtime/loop-run-manager",
         "../../specs/runtime/spec-models",
         "./rail-delivery-revision",
         "./rail-isolation",
@@ -2191,8 +2250,11 @@
         "path"
       ],
       "runtime/rails-merge-preview-http.ts": [
+        "../../../worktree-manager",
+        "./delivery-base-drift",
         "./merge-preview",
         "./merge-preview-git",
+        "./rail-pr-store",
         "./rails-http-shared",
         "express"
       ],
@@ -2312,6 +2374,7 @@
         "../../audit",
         "../../audit/adapters/sqlite",
         "../../loops/runtime/loop-factory",
+        "../../loops/runtime/loop-run-evidence",
         "../../specs/runtime/spec-addenda-core",
         "../domain/static-check",
         "./delivery-evidence",
@@ -2329,6 +2392,7 @@
       "runtime/run-continuation.ts": [
         "../../../db",
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
+        "../../loops/runtime/lineage-budget",
         "../../loops/runtime/loop-definition-recovery",
         "../../loops/runtime/loop-provider-switch",
         "../../loops/runtime/loop-provider-switch-settled",
@@ -2826,6 +2890,7 @@
         "../../delivery/runtime/isolated-worktree",
         "../../delivery/runtime/rail-pr-store",
         "../../delivery/runtime/rails-store",
+        "../../loops/runtime/continuation-intents",
         "../../missions/runtime/agent-failure-briefing",
         "../../missions/runtime/agent-flow-prompt",
         "../../missions/runtime/flow-turn-context",
@@ -2957,8 +3022,11 @@
   "loops": {
     "publicEntries": [
       "runtime/builtin-loops.ts",
+      "runtime/continuation-intents.ts",
       "runtime/definition-cancellation.ts",
+      "runtime/launch-effort.ts",
       "runtime/legacy-launch-telemetry.ts",
+      "runtime/lineage-budget.ts",
       "runtime/loop-budget-pauses.ts",
       "runtime/loop-budget-reset-resume.ts",
       "runtime/loop-budget-resume.ts",
@@ -2977,7 +3045,9 @@
       "runtime/loop-pr-ci-recipe.ts",
       "runtime/loop-provider-switch-settled.ts",
       "runtime/loop-provider-switch.ts",
+      "runtime/loop-restart-resume.ts",
       "runtime/loop-role-engines.ts",
+      "runtime/loop-run-evidence.ts",
       "runtime/loop-run-hold.ts",
       "runtime/loop-run-manager.ts",
       "runtime/loop-runs-store.ts",
@@ -2986,6 +3056,7 @@
       "runtime/loop-user-pauses.ts",
       "runtime/loops-router.ts",
       "runtime/loops-store.ts",
+      "runtime/receipt-carry-policy.ts",
       "runtime/run-attempts.ts"
     ],
     "dependencies": {
@@ -2997,12 +3068,28 @@
         "./loop-graph",
         "./loops-store"
       ],
+      "runtime/continuation-intents.ts": [
+        "../../../db",
+        "../../recovery",
+        "../../recovery/continuation",
+        "./loop-runs-store"
+      ],
       "runtime/definition-cancellation.ts": [
         "./loop-definition-recovery"
+      ],
+      "runtime/launch-effort.ts": [
+        "../../../providers/registry",
+        "../../agent-runtime/runtime/agent-runtime-settings"
       ],
       "runtime/legacy-launch-telemetry.ts": [
         "../../../db",
         "node:crypto"
+      ],
+      "runtime/lineage-budget.ts": [
+        "../../../db",
+        "../../recovery/domain",
+        "./continuation-intents",
+        "./loop-runs-store"
       ],
       "runtime/loop-agents.ts": [
         "../../agent-runtime/runtime/agent-runtime-settings"
@@ -3040,6 +3127,7 @@
       ],
       "runtime/loop-core-factory.ts": [
         "./loop-agents",
+        "./loop-experiments",
         "./loop-graph",
         "./loop-implement-recipe"
       ],
@@ -3061,7 +3149,10 @@
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
         "../../provider-quota/domain",
         "../../provider-quota/runtime/quota-reports",
+        "../../recovery/continuation",
         "../../recovery/domain",
+        "./continuation-intents",
+        "./lineage-budget",
         "./loop-definition-events",
         "./loop-definition-recovery",
         "./loop-definition-run",
@@ -3071,7 +3162,8 @@
         "./loop-run-pauses",
         "./loop-run-turn-estimates",
         "./loop-runs-store",
-        "./loop-user-pauses"
+        "./loop-user-pauses",
+        "./run-attempts"
       ],
       "runtime/loop-definition-recovery.ts": [
         "../../../core-node-runtime",
@@ -3089,14 +3181,18 @@
       "runtime/loop-definition-run.ts": [
         "../../../shared/run-question",
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
+        "../../agent-runtime/runtime/agent-runtime-settings",
         "../../machine-installs",
+        "./launch-effort",
+        "./loop-host-facts",
         "./loop-run-manager",
         "node:child_process"
       ],
       "runtime/loop-definition.ts": [
         "./loop-command-catalog",
         "./loop-constants",
-        "./loop-graph"
+        "./loop-graph",
+        "./loop-host-facts"
       ],
       "runtime/loop-effect.ts": [
         "./loop-graph"
@@ -3122,14 +3218,18 @@
         "../../agent-runtime/runtime/agent-runtime-bridge",
         "../../agent-runtime/runtime/agent-runtime-engines",
         "../../agent-runtime/runtime/agent-runtime-loader",
+        "../../agent-runtime/runtime/agent-runtime-settings",
         "../../delivery/runtime/multi-repo-execution-store",
         "../../delivery/runtime/rail-isolation",
         "../../execution/runtime/spawn-lifecycle",
         "../../terminals/runtime/run-port-leases",
+        "./launch-effort",
         "./loop-constants",
         "./loop-decider",
         "./loop-definition",
+        "./loop-experiments",
         "./loop-flow-spec-recipe",
+        "./loop-host-facts",
         "./loop-run-manager",
         "./loop-shell-invocation",
         "./loop-step-idle",
@@ -3139,23 +3239,32 @@
         "node:fs/promises",
         "node:path"
       ],
+      "runtime/loop-experiments.ts": [
+        "./loop-graph"
+      ],
       "runtime/loop-factory.ts": [
         "./loop-core-factory",
+        "./loop-experiments",
         "./loop-flow-spec-recipe",
         "./loop-graph",
         "./loop-mobile-test-recipe",
         "./loop-pr-ci-recipe"
       ],
       "runtime/loop-flow-spec-recipe.ts": [
-        "./loop-graph"
+        "./loop-experiments",
+        "./loop-graph",
+        "./loop-implement-recipe"
       ],
       "runtime/loop-graph.ts": [
         "./loop-agents"
       ],
+      "runtime/loop-host-facts.ts": [],
       "runtime/loop-implement-recipe.ts": [
         "../../agent-runtime/runtime/agent-runtime-settings",
         "./loop-agents",
-        "./loop-graph"
+        "./loop-experiments",
+        "./loop-graph",
+        "./loop-host-facts"
       ],
       "runtime/loop-interactive-ai-step.ts": [
         "../../../db",
@@ -3264,7 +3373,23 @@
         "../../provider-quota/domain",
         "../../provider-quota/runtime/quota-reports",
         "../../specs/runtime/spec-models",
-        "./loop-run-contract"
+        "./loop-run-contract",
+        "node:fs",
+        "node:path"
+      ],
+      "runtime/loop-recipe-core-compat.ts": [
+        "./loop-definition",
+        "./loop-factory",
+        "./loop-flow-spec-recipe",
+        "./loop-graph",
+        "./loop-implement-recipe",
+        "ajv",
+        "ajv/dist/2020"
+      ],
+      "runtime/loop-restart-resume.ts": [
+        "../../../db",
+        "../../../types",
+        "./loop-run-launch"
       ],
       "runtime/loop-role-engines.ts": [
         "../../../provider-selection",
@@ -3302,6 +3427,7 @@
         "../../execution",
         "../../execution/runtime/interactive-job-session",
         "../../machine-installs",
+        "./launch-effort",
         "./loop-decider",
         "./loop-definition-run",
         "./loop-graph",
@@ -3317,10 +3443,18 @@
         "./loop-run-contract",
         "./loop-runs-store"
       ],
+      "runtime/loop-run-evidence.ts": [
+        "../../../db",
+        "./loop-flow-spec-recipe",
+        "./loop-implement-recipe",
+        "./loop-runs-store",
+        "./receipt-carry-policy"
+      ],
       "runtime/loop-run-hold.ts": [
         "../../../db",
         "./loop-budget-pauses",
         "./loop-limit-pauses",
+        "./loop-restart-resume",
         "./loop-run-contract",
         "./loop-user-pauses"
       ],
@@ -3374,6 +3508,7 @@
         "./loop-runs-store",
         "./loop-step-accounting",
         "./loop-user-pauses",
+        "./receipt-carry-policy",
         "node:child_process"
       ],
       "runtime/loop-run-pauses.ts": [
@@ -3395,9 +3530,14 @@
         "../../../core-completion",
         "../../../types",
         "../../recovery",
+        "../../recovery/domain",
+        "./lineage-budget",
         "./loop-definition-events",
+        "./loop-definition-recovery",
+        "./loop-flow-spec-recipe",
         "./loop-run-context",
         "./loop-run-contract",
+        "./loop-run-evidence",
         "./loop-runs-store",
         "./loop-step-accounting"
       ],
@@ -3417,7 +3557,10 @@
         "../../../db",
         "../../../db/job-search",
         "../../agent-runtime/runtime/agent-runtime-retention-records",
+        "../../agent-runtime/runtime/agent-runtime-settings",
+        "./launch-effort",
         "./loop-budget-pauses",
+        "./loop-host-facts",
         "./loop-run-manager",
         "node:fs",
         "path"
@@ -3481,6 +3624,11 @@
         "./loop-graph",
         "crypto"
       ],
+      "runtime/receipt-carry-policy.ts": [
+        "../../../db",
+        "./loop-graph",
+        "./loop-implement-recipe"
+      ],
       "runtime/run-attempts.ts": [
         "../../../db"
       ]
@@ -3533,7 +3681,8 @@
       "runtime/mission-connectors.ts",
       "runtime/mission-core-sessions.ts",
       "runtime/mission-plan.ts",
-      "runtime/mission-run-notify.ts"
+      "runtime/mission-run-notify.ts",
+      "runtime/mobile-view.ts"
     ],
     "dependencies": {
       "runtime/agent-chat-manager.ts": [
@@ -3559,6 +3708,8 @@
         "../../../util/win-spawn",
         "../../../workspace-resolution",
         "../../accounting/runtime/result-event",
+        "../../agent-instructions",
+        "../../agent-instructions/adapters/file-store",
         "../../agent-policy",
         "../../agents/runtime/agent-store",
         "../../audit",
@@ -3654,9 +3805,12 @@
       ],
       "runtime/agent-spec-framing.ts": [
         "../../../db",
+        "../../../desktop-db",
         "../../../providers/registry",
+        "../../../workspace-resolution",
         "../../agents/runtime/agent-store",
         "../../specs/domain/intent",
+        "../../specs/runtime/ticket-store",
         "./agent-fence-promotion"
       ],
       "runtime/agent-steering.ts": [
@@ -3783,6 +3937,12 @@
         "../../../providers/runtime",
         "../../../providers/types",
         "../../agent-sessions"
+      ],
+      "runtime/mobile-view.ts": [
+        "../../../attachment-manager",
+        "../../../db",
+        "../../agents/runtime/agent-store",
+        "node:string_decoder"
       ]
     }
   },
@@ -3825,6 +3985,53 @@
       ],
       "domain.ts": [],
       "ports.ts": [
+        "./domain"
+      ]
+    }
+  },
+  "power": {
+    "publicEntries": [
+      "activity.ts",
+      "adapters/http.ts",
+      "adapters/process.ts",
+      "index.ts",
+      "settings.ts"
+    ],
+    "dependencies": {
+      "activity.ts": [
+        "./application"
+      ],
+      "adapters/http.ts": [
+        "../application",
+        "express"
+      ],
+      "adapters/process.ts": [
+        "../domain",
+        "../ports",
+        "node:child_process",
+        "node:fs",
+        "node:path"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports",
+        "./registry"
+      ],
+      "ports.ts": [
+        "./domain"
+      ],
+      "registry.ts": [
+        "./application"
+      ],
+      "settings.ts": [
+        "../../db",
+        "../../desktop-db",
         "./domain"
       ]
     }
@@ -3942,6 +4149,7 @@
   "recovery": {
     "publicEntries": [
       "adapters/sqlite.ts",
+      "continuation.ts",
       "domain.ts",
       "index.ts"
     ],
@@ -4005,6 +4213,28 @@
         "./ports"
       ],
       "ports.ts": [
+        "./domain"
+      ]
+    }
+  },
+  "scorecard": {
+    "publicEntries": [
+      "adapters/http.ts"
+    ],
+    "dependencies": {
+      "adapters/http.ts": [
+        "../../../db",
+        "../../loops/runtime/receipt-carry-policy",
+        "../domain",
+        "./sqlite",
+        "express"
+      ],
+      "adapters/sqlite.ts": [
+        "../../../db",
+        "../domain"
+      ],
+      "domain.ts": [],
+      "index.ts": [
         "./domain"
       ]
     }

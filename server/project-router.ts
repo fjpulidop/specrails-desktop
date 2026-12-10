@@ -31,6 +31,7 @@ import { readMilestoneEngineOverride, saveMilestoneEngineOverride } from './modu
 import { getDesktopSetting } from './desktop-db'
 import { registerJobsRoutes } from './project-router-jobs'
 import { registerSpendingRoutes } from './project-router-spending'
+import { registerScorecardHttp } from './modules/scorecard/adapters/http'
 import { registerChatRoutes } from './project-router-chat'
 import { registerSetupRoutes } from './project-router-setup'
 import { registerTicketsRoutes } from './project-router-tickets'
@@ -560,6 +561,8 @@ export function createProjectRouter(registry: ProjectRegistry): Router {
   const deps: ProjectRoutesDeps = { router, registry, ctx, ticketPath }
   registerJobsRoutes(deps)
   registerSpendingRoutes(deps)
+  // Loop scorecard (`/:projectId/analytics/scorecard`); MCP `specrails_insights(analytics, report: "scorecard")` reads it.
+  registerScorecardHttp(router, req => ctx(req).db)
   registerChatRoutes(deps)
   registerSetupRoutes(deps)
   registerTicketsRoutes(deps)

@@ -10,6 +10,8 @@ export interface PrDecisionDeps {
   /** Internal authority granted only by the group coordinator after parent admission. */
   repositoryChildOf?: string
   repositoryIntegrationBranch?: string
+  /** Whether "Integrate locally" pushes the integration branch of this repository (null: the project's primary) to origin. */
+  pushAfterLocalMerge?: (repositoryId: string | null) => boolean
   db: DbInstance
   project: { id: string; slug: string; path: string }
   git: GitRunner
@@ -55,6 +57,8 @@ export interface PrDecisionInput {
   expectedDecision: string
   /** Merge or publish a repository's pull request before the ones it depends on (the launch order). */
   force?: boolean
+  /** merge-local: integrate on a base that moved since the verification, without verifying the result (the person's choice). */
+  mergeUnverified?: boolean
 }
 
 

@@ -65,5 +65,7 @@
   "choice.chain_resume": "La catena della milestone continua.",
   "choice.chain_continue": "Avvia la spec successiva della catena.",
   "choice.chain_open": "Mostra lo stato della catena; non cambia nulla.",
-  "choice.mission_open": "Mostra la conversazione; non cambia nulla."
+  "choice.mission_open": "Mostra la conversazione; non cambia nulla.",
+  "confirm.deliver_with_findings": "La modifica viene consegnata con i rilievi della revisione ancora aperti, per decisione della persona. La consegna è contrassegnata come accettata con rilievi aperti e non conta come pulita.",
+  "confirm.deliver_question": "La domanda a cui si risponde: {{question}}"
 }

@@ -32,7 +32,7 @@ import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability, verifyAgentCapability } from '../../../mcp/agent-capability'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { createAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
+import { createAgentConversation, getAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
 import { getAgentInput } from './agent-input-store'
 import { getMissionCoreSession, getSessionCursor, listSubagents } from './agent-session-store'
@@ -264,6 +264,24 @@ describe('missions on Core agent sessions', () => {
     host.emit(conversation.id, [{ type: 'session.process', state: 'retired', generation: 1, reason: 'idle' }])
     await waitFor(() => verifyAgentCapability(secondCapability) === null)
     expect(mcp.remove).toHaveBeenCalledWith(conversation.id)
+  })
+
+  it('measures the context of a Core session turn that names no provider session (after a failed one)', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    // (As seen with Codex.) A failed first turn reset the provider session id; Core keeps the session and
+    // does not name it again, but still reports each turn's context.
+    updateAgentConversation(db, conversation.id, { session_id: null })
+    host.script = (inputId, turnId) => [
+      { type: 'input.state', inputId, state: 'started' },
+      { type: 'session.phase', phase: 'turn' },
+      { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+      { type: 'turn.completed', turnId, status: 'completed', text: 'ok', usage: usage(0), context: { usedTokens: 33698, windowTokens: 475000, model: 'claude-haiku' } } as SessionEvent,
+      { type: 'session.phase', phase: 'idle' },
+    ]
+    await manager.sendMessage(conversation.id, 'how are we doing?')
+    await waitFor(() => doneCount() === 1)
+    await waitFor(() => getAgentConversation(db, conversation.id)?.contextUsage != null)
+    expect(getAgentConversation(db, conversation.id)?.contextUsage).toMatchObject({ provider: 'claude', usedTokens: 33698, windowTokens: 475000, percent: 7 })
   })
 
   it('keeps the turn capability when Core restarts the provider for a config change', async () => {

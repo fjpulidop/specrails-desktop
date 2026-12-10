@@ -14,6 +14,11 @@ export interface TurnContinuityDeps {
   mission: (conversationId: string) => MissionView | null
   /** Rail/loop runs running right now (read at a graceful shutdown). */
   runningRuns?: () => RunRef[]
+  /**
+   * A run's `loop_runs.status` now (null: unknown). An interrupted run waits
+   * as `paused`; once resumed, finished or failed it is no longer one to offer.
+   */
+  runStatus?: (run: RunRef) => string | null
   now?: () => number
   log?: (message: string) => void
 }
@@ -115,9 +120,20 @@ export function createTurnContinuity(deps: TurnContinuityDeps) {
       return removed
     },
 
-    /** Runs the last restart interrupted (the client matches them to their Resume actions). */
+    /**
+     * Runs the last restart interrupted and still waiting (the client matches
+     * them to their Resume actions); one resumed, finished or failed since is
+     * dropped, as a stale mission offer is.
+     */
     interruptedRuns(): RunRef[] {
-      return [...state.interruptedRuns]
+      if (!deps.runStatus) return [...state.interruptedRuns]
+      const waiting = state.interruptedRuns.filter((run) => {
+        let status: string | null = null
+        try { status = deps.runStatus!(run) } catch { status = null }
+        return status === 'paused'
+      })
+      if (waiting.length !== state.interruptedRuns.length) { state = { ...state, interruptedRuns: waiting }; save() }
+      return [...waiting]
     },
 
     /** The person decided about the interrupted runs (resumed or left them in the Inbox). */

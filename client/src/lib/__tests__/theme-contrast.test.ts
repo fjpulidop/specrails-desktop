@@ -31,6 +31,8 @@ function blockAfter(selectorRe: RegExp): string {
 const base = parseBlock(blockAfter(/^@theme \{/m))
 const THEMES: Record<string, Tokens> = {
   dracula: base,
+  graphite: { ...base, ...parseBlock(blockAfter(/^\[data-theme="graphite"\] \{/m)) },
+  'graphite-light': { ...base, ...parseBlock(blockAfter(/^\[data-theme="graphite-light"\] \{/m)) },
   'aurora-light': { ...base, ...parseBlock(blockAfter(/^\[data-theme="aurora-light"\] \{/m)) },
   'code-rain': { ...base, ...parseBlock(blockAfter(/^\[data-theme="code-rain"\] \{/m)) },
   'obsidian-dark': { ...base, ...parseBlock(blockAfter(/^\[data-theme="obsidian-dark"\] \{/m)) },
@@ -66,8 +68,8 @@ const SURFACES = ['background', 'card', 'surface']
 const MUTED_VS_CARD_MIN: Record<string, number> = { dracula: 1.15, 'code-rain': 1.15, 'obsidian-dark': 1.15 }
 
 describe('theme contrast', () => {
-  it('parses the six themes', () => {
-    expect(Object.keys(THEMES)).toHaveLength(6)
+  it('parses the eight themes', () => {
+    expect(Object.keys(THEMES)).toHaveLength(8)
     for (const t of Object.values(THEMES)) expect(t.background).toBeTruthy()
   })
 

@@ -44,4 +44,13 @@ describe('envelope v2', () => {
     expect(api.error).toMatchObject({ code: 'conflict', backendCode: 'rail_busy', message: 'Rail is busy', http: { method: 'GET', path: '/x', status: 409 } })
     expect(failure(new Error('boom'), 'l').error.code).toBe('internal')
   })
+
+  it('names a reached spend cap as budget_exceeded, with the cap', () => {
+    const run = failure(new McpApiError('API POST /r → 409', 409, { error: 'daily_budget_exceeded', scope: 'project', period: 'run', budgetUsd: 2, spentUsd: 2.4, resetsAt: null, detail: 'This run\'s cost $2.40 is over its per-run cap of $2.00.' }, { method: 'POST', path: '/r' }), 'l')
+    expect(run.error).toMatchObject({ code: 'budget_exceeded', retryable: false, budget: { scope: 'project', period: 'run', budgetUsd: 2, spentUsd: 2.4, resetsAt: null } })
+    expect(run.error.backendCode).toBeUndefined()
+    // A daily cap's body has no period (the historical shape).
+    const daily = failure(new McpApiError('API POST /r → 409', 409, { error: 'daily_budget_exceeded', scope: 'desktop', budgetUsd: 5, spentUsd: 6, resetsAt: '2026-12-08T00:00:00.000Z' }), 'l')
+    expect(daily.error.budget).toEqual({ scope: 'desktop', period: 'day', budgetUsd: 5, spentUsd: 6, resetsAt: '2026-12-08T00:00:00.000Z' })
+  })
 })

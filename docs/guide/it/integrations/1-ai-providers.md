@@ -1,19 +1,42 @@
-<!-- guide-revision: mission-first-v1 -->
+# Collegare un provider di IA {#ai-providers}
 
-# Connettere un provider AI {#ai-providers}
+Specrails funziona con l’IA che hai già: una CLI di programmazione con accesso effettuato sul tuo computer, come Claude Code o Codex, oppure un modello che esegui tu. L’account del provider e la sua fatturazione restano tuoi.
 
-Specrails coordina la tua CLI Claude o Codex autenticata. L'installazione del provider, l'accesso all'account e la fatturazione dei modelli restano separati dall'applicazione.
+## Collegare una CLI
 
-## Connettere e verificare
+1. Installa la CLI seguendo le sue istruzioni ufficiali e accedi con l’account che vuoi usare.
+2. Apri **Impostazioni ▸ Provider di IA**. Specrails trova le CLI su questo computer e mostra se ognuna ha l’accesso effettuato.
+3. Scegli il provider e il modello in una missione o su un rail.
 
-Installa la CLI che vuoi seguendo le sue istruzioni ufficiali e accedi con l'account che intendi usare. Controlla la disponibilità in Specrails, poi seleziona un modello supportato e le impostazioni per la missione o il rail.
+Avere effettuato l’accesso non garantisce la quota per la chiamata successiva. Se una chiamata fallisce per l’accesso o per una versione vecchia, sistema il problema prima di lanciare di nuovo il lavoro.
 
-Un controllo di rilevamento riuscito non garantisce la disponibilità di quota o di rete per la chiamata successiva. Risolvi gli errori di autenticazione e di compatibilità prima di riprovare un'implementazione.
+## Vedere quanto resta del tuo piano
 
-## Capire il confine
+La barra di stato mostra un piccolo anello per provider che si riempie man mano che usi l’abbonamento. Cliccaci per vedere ogni finestra di utilizzo e quando si azzera. **Impostazioni ▸ Utilizzo abbonamenti** mostra lo stesso con più dettagli. I valori includono ciò che usi fuori da Specrails.
 
-L'app conserva i dati del progetto in locale, mentre le richieste ai modelli e le integrazioni configurate possono inviare contesto fuori dalla tua macchina. Scegli quali riferimenti e allegati fornire tenendone conto.
+## Aggiungere un motore locale
 
-Le capacità variano: i controlli di ragionamento, le risposte strutturate, i subagenti e la guida durante il turno attivo non sono intercambiabili tra provider. Vedi [impostazioni di esecuzione del provider](../pipeline/picking-an-engine-per-rail) e [guida in corsa](../pipeline/the-job-detail-view).
+Un motore locale è qualsiasi server con un endpoint compatibile con OpenAI, come Ollama, llama.cpp, LM Studio o vLLM.
 
-La selezione Sonnet esegue Claude Sonnet 5.5 (`claude-sonnet-5-5`). [Anthropic](https://platform.claude.com/docs/en/models/sonnet-5-5/overview).
+1. In **Impostazioni ▸ Provider di IA**, scegli **Mostra connessioni dei fornitori** e poi **Aggiungi motore locale**.
+2. Inserisci un id e l’**URL base dell’API**, per esempio `http://127.0.0.1:11434/v1`.
+3. Se il server richiede una chiave, inserisci il **nome** della variabile d’ambiente che la contiene. Specrails non conserva mai la chiave.
+4. Premi **Prova connessione**. Elenca i modelli offerti dal server.
+5. Scegli un **Modello predefinito** e salva.
+
+Il motore è poi disponibile nei rail, in Aggiungi spec e nelle missioni.
+
+- La **Finestra di contesto (token)** deve corrispondere alla dimensione reale del tuo server. Le missioni ne richiedono una grande: 64k token o più.
+- **Loop dell'agente** è **Compatto** per i modelli piccoli (sotto circa 30B) oppure **Libero** per quelli potenti. **Consigliato per modelli piccoli** imposta le opzioni che funzionano meglio con modelli da 7–14B.
+- Il **Costo** resta sconosciuto a meno che tu non inserisca le tariffe; allora è segnato come stimato.
+- Profili degli agenti, ruoli personalizzati e allegati non funzionano con i motori locali.
+
+La qualità dipende dal modello. Provalo in una sessione Esplora prima di affidargli un’intera implementazione.
+
+Se l’app dice che la variabile non è impostata, è perché un’app aperta dal Dock, dal Finder o dal menu Start non vede le variabili della tua shell. Impostala a livello di sistema, oppure avvia Specrails da un terminale che la contiene.
+
+## Cosa lascia il tuo computer
+
+Specrails tiene i propri dati sul tuo computer. Il provider che scegli riceve i messaggi, i file e i riferimenti di cui una richiesta ha bisogno. Un motore locale li riceve sul tuo server.
+
+I provider differiscono in ciò che supportano, per esempio l’effort di ragionamento o l’indirizzamento di una risposta in corso. Vedi [scegliere un motore per rail](../pipeline/4-picking-an-engine-per-rail.md) e [connettori e sotto-agenti nelle missioni](6-agent-chat.md).

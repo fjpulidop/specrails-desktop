@@ -44,7 +44,9 @@ describe('a run that settled on a usage limit', () => {
     expect(within(section).getByTestId('failure-switch-consequence')).toHaveTextContent('also route these roles to Claude')
     fireEvent.click(within(section).getByTestId('failure-switch-resume'))
     expect(within(section).getByTestId('failure-switch-resume')).toHaveTextContent('Continue with Claude')
-    expect(action.continueWith).toHaveBeenCalledWith({ provider: 'claude', model: 'haiku', effort: 'low', remember: true })
+    // The effort selector was not touched: the starting level is not sent as the person's choice (the server
+    // applies it as a preference, which cannot refuse the next attempt).
+    expect(action.continueWith).toHaveBeenCalledWith({ provider: 'claude', model: 'haiku', remember: true })
   })
 
   it('the analysis\' "change the model" option continues with the card\'s choice and its own guidance', async () => {
@@ -52,7 +54,7 @@ describe('a run that settled on a usage limit', () => {
     setup(action)
     const options = await screen.findAllByTestId('resolution-option')
     fireEvent.click(options.find((option) => option.getAttribute('data-option-id') === 'switch-provider')!)
-    expect(action.continueWith).toHaveBeenCalledWith({ provider: 'claude', model: 'haiku', effort: 'low' }, 'switch-provider')
+    expect(action.continueWith).toHaveBeenCalledWith({ provider: 'claude', model: 'haiku' }, 'switch-provider')
     expect(settings).not.toHaveBeenCalled()
   })
 

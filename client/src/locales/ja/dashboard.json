@@ -82,6 +82,8 @@
     "viewRunLog": "{{ref}} の実行ログを表示",
     "cleanupIncomplete_one": "クリーンアップが不完全です（警告 {{count}} 件）",
     "cleanupIncomplete_other": "クリーンアップが不完全です（警告 {{count}} 件）",
+    "integrationNotices_one": "統合済み（お知らせ {{count}} 件）",
+    "integrationNotices_other": "統合済み（お知らせ {{count}} 件）",
     "cleanupIncompleteHint": "ローカルの復旧データを保持しました。手動で削除する前に、以下の詳細を確認してください。",
     "copyCleanupDetails": "復旧情報をコピー",
     "unit": {
@@ -160,6 +162,7 @@
     "discardConfirmBody": "PR はリモートブランチを削除せずにクローズされます。Specrails が所有し、記録済みコミットのままのローカルブランチと worktree だけが削除されます。変更されたものは警告とともに保持されます。スペックは Specs のバックログに戻ります。削除されたローカルリソースは復旧できません。",
     "implementationFailedDiscardTitle": "失敗した配信を破棄しますか？",
     "implementationFailedDiscardBody": "カードを閉じ、スペックを Specs に戻します。ローカルの作業とブランチは確認できるよう保持されます。安全にクリーンアップできることが確認されたリソースのみ削除される場合があります。",
+    "retryLocalIntegration": "ローカル統合を再試行",
     "mergeLocal": "ローカルに統合",
     "mergeLocalTooltip": "配信されたブランチをローカルチェックアウトの {{base}} にマージします（GitHub 不要）",
     "mergeLocalConfirmTitle": "ローカルに統合しますか？",
@@ -348,6 +351,16 @@
     "pageTitleBare": "ボード"
   },
   "mergePreview": {
+    "recovery": {
+      "start": "解決して検証",
+      "confirm": "Specrails はエージェントに配信ワークツリー内のコンフリクトを解決させ、検証を再実行します。検証済みの結果を統合するかどうかは自分で決められます。",
+      "resolving": "コンフリクトを解決中…",
+      "verifying": "更新された配信を検証中…",
+      "verified": "更新された配信は検証に合格しました。レビューと統合の準備ができています。",
+      "manual_intervention_required": "一部のファイルには手動での対応が必要です。元の配信は引き続き利用できます。",
+      "failed": "リカバリーは停止しました。元の配信は引き続き利用できます。",
+      "log": "検証ログを開く"
+    },
     "conflictsWithBase_one": "{{files}} で {{base}} とコンフリクトします",
     "conflictsWithBase_other": "{{count}} ファイルで {{base}} とコンフリクトします: {{files}}",
     "collidesWithRail": "Rail {{rail}} と {{files}} で衝突します",

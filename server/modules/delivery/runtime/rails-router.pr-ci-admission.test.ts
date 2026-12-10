@@ -151,6 +151,9 @@ describe('start from the card', () => {
     expect(run).toHaveBeenCalledTimes(1)
     const input = run.mock.calls[0][0]
     expect(input).toMatchObject({ loopId: 'factory:pr-ci', projectId: 'p1', repositoryId: 'r-api', railIndex: null, ticketId: null })
+    // Settings names no effort: none is sent, and nothing is declared about one.
+    expect(input).not.toHaveProperty('effort')
+    expect(input).not.toHaveProperty('effortSource')
     expect(materialize.mock.calls[0][0]).toMatchObject({ repoDir: '/work/api', branch: 'fix/ci', baseRef: 'refs/remotes/origin/fix/ci' })
     expect([...hostRows.values()][0]).toMatchObject({ state: 'started', runId: input.runId })
     // Accepting the start is not a finished repair.
@@ -164,6 +167,17 @@ describe('start from the card', () => {
     const again = await prepare(API_PR)
     expect(again.body.admissionId).toBe(body.admissionId)
     expect(db.prepare('SELECT COUNT(*) AS n FROM pr_ci_admissions').get()).toEqual({ n: 1 })
+  })
+
+  it('starts the fix on the Settings default effort only as a preference: a default never refuses it', async () => {
+    const { applyAgentDefaultsPatch } = await import('../../agents/runtime/agent-defaults')
+    applyAgentDefaultsPatch(desktopDb, { providers: { claude: { custom: true, pipelineModel: 'sonnet', pipelineEffort: 'high' } } })
+    const { body } = await prepare(API_PR)
+    expect((await request(app()).post(`/rails/pr-ci/admissions/${body.admissionId}/start`)).status).toBe(202)
+    // Without the declaration Core would take the level as a must-confirm effort of the loop's steps.
+    expect(run.mock.calls[0][0]).toMatchObject({ loopId: 'factory:pr-ci', provider: 'claude', model: 'sonnet', effort: 'high', effortSource: 'settings-default' })
+    finishRun('success')
+    await settled()
   })
 
   it('stores a stop with its concrete reason', async () => {

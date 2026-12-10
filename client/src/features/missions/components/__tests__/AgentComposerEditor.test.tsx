@@ -324,3 +324,19 @@ describe('AgentComposerEditor', () => {
     expect(ref.current!.value).toBe('#1')
   })
 })
+
+describe('AgentComposerEditor autoFocus', () => {
+  it('takes the focus on mount unless a field that holds it is being edited', () => {
+    const { unmount } = render(<AgentComposerEditor value="" references={[]} placeholder="Write a message" autoFocus onChange={vi.fn()} />)
+    expect(screen.getByRole('textbox', { name: 'Write a message' })).toHaveFocus()
+    unmount()
+
+    const field = document.createElement('input')
+    field.dataset.holdsFocus = ''
+    document.body.append(field)
+    field.focus()
+    render(<AgentComposerEditor value="" references={[]} placeholder="Write a message" autoFocus onChange={vi.fn()} />)
+    expect(field).toHaveFocus()
+    field.remove()
+  })
+})

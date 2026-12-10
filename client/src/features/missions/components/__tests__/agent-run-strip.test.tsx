@@ -28,7 +28,7 @@ vi.mock('sonner', () => ({
 }))
 
 const conv = {
-  id: 'c1', title: null, provider: 'claude', model: null, session_id: null,
+  id: 'c1', title: null, provider: 'claude', model: null, session_id: 'sess-1',
   pinned_project_id: 'p1', tier_level: 0 as const, reasoning_effort: null,
   created_at: '', updated_at: '',
 }

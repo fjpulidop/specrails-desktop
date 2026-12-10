@@ -20,9 +20,17 @@ const coreDependencies: Record<string, string[]> = {
   'provider-quota/domain.ts': [],
   'provider-quota/ports.ts': ['./domain'],
   'launch-preflight/domain.ts': [],
+  // Power (sleep assertion): pure rules and a controller whose process access is injected.
+  'power/domain.ts': [],
+  'power/ports.ts': ['./domain'],
+  'power/application.ts': ['./domain', './ports'],
+  'power/index.ts': ['./application', './domain', './ports', './registry'],
   // Run capacity: pure admission rules; the queue and its probes are injected.
   'capacity/domain.ts': [],
   'capacity/index.ts': ['./domain', './admission'],
+  // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
+  'agent-instructions/domain.ts': [],
+  'agent-instructions/index.ts': ['./domain'],
   'project-settings/domain.ts': ['../../shared/git-branch-name'],
   'project-settings/ports.ts': ['./domain'],
   'project-settings/application.ts': ['./domain', './ports'],
@@ -66,6 +74,9 @@ const coreDependencies: Record<string, string[]> = {
   // Failure recovery: pure diagnosis vocabulary and rules (the provider-limit classifier is itself pure).
   'recovery/domain.ts': ['../../provider-limit', './continuation'],
   'recovery/index.ts': ['./domain', './continuation', './analysis', './verification-tests'],
+  // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
+  'scorecard/domain.ts': [],
+  'scorecard/index.ts': ['./domain'],
   'audit/domain.ts': [],
   'audit/ports.ts': ['./domain'],
   // The stream tap recognises in-turn policy denials with the policy's own (pure) marker parser.

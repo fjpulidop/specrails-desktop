@@ -31,12 +31,10 @@
       "replayTour": "Repetir el tour"
     },
     "sidebar": {
-      "collapseLeftKeepPinned": "Contraer barra lateral izquierda (mantener anclada)",
-      "unpinLeft": "Desanclar barra lateral izquierda",
-      "pinLeftOpen": "Anclar barra lateral izquierda abierta",
-      "collapseRightKeepPinned": "Contraer barra lateral derecha (mantener anclada)",
-      "unpinRight": "Desanclar barra lateral derecha",
-      "pinRightOpen": "Anclar barra lateral derecha abierta"
+      "hideLeft": "Ocultar barra lateral izquierda",
+      "showLeft": "Mostrar barra lateral izquierda",
+      "hideRight": "Ocultar barra lateral derecha",
+      "showRight": "Mostrar barra lateral derecha"
     },
     "footer": {
       "navigate": "navegar",
@@ -307,6 +305,10 @@
         "prePrompt": {
           "label": "Pre-prompt del rail",
           "keywords": "pre-prompt, preprompt, instrucciones, prompt, rail"
+        },
+        "agentInstructionsProject": {
+          "label": "Instrucciones del agente del proyecto",
+          "keywords": "agente, instrucciones, prompt, reglas, proyecto, misión, intent, comportamiento, persona"
         },
         "verificationCommands": {
           "label": "Comandos de verificación",

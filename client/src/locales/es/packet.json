@@ -110,7 +110,23 @@
     "verificationLeftToCi": "Sin verificar en local: una comprobación no pudo ejecutarse aquí y la verificación se dejó a la CI. Revisa la CI del pull request antes de mergear.",
     "environmentInstallFailed": "No se pudieron instalar las dependencias, así que las comprobaciones que las necesitan no se ejecutaron:",
     "reviewerFlag": "El revisor señaló:",
-    "noTestsForChangedCode": "{{files}} archivos de código cambiados sin cambios en tests."
+    "noTestsForChangedCode": "{{files}} archivos de código cambiados sin cambios en tests.",
+    "evidenceQualified": "No es una entrega limpia, por aquello en lo que se apoyan sus comprobaciones:",
+    "evidenceStacked": "Esta entrega se apoya en {{count}} relajaciones a la vez. Léela como una evidencia más débil que cualquiera de ellas por separado:",
+    "baseMovedMerge": "Integrado en una base que había avanzado desde la verificación, solo en archivos que este cambio no toca. El resultado no se verificó de nuevo."
+  },
+  "evidence": {
+    "full": "El plan de verificación pasó sobre el árbol entregado.",
+    "flakyPass_one": "{{count}} comprobación pasó al repetirla tras un fallo (inestable).",
+    "flakyPass_other": "{{count}} comprobaciones pasaron al repetirlas tras un fallo (inestables).",
+    "carriedReceipt": "La verificación completa pasó antes del archivado y su recibo se trasladó al árbol entregado; la suite no se volvió a ejecutar tras el archivado.",
+    "acceptedWithOpenFindings": "Entregado por decisión de la persona con hallazgos de la revisión aún abiertos.",
+    "unverified": "Sin verificar aquí sobre el árbol entregado.",
+    "droppedCheck": "Una comprobación que propuso el propio plan de la ejecución no pudo arrancar y se descartó por decisión de la persona; sobre el árbol entregado solo pasaron las comprobaciones configuradas.",
+    "structuredReemit": "La respuesta de un rol no tenía el formato requerido y un turno aparte la volvió a emitir en ese formato.",
+    "unread": "No se pudieron releer los resultados de las comprobaciones de la ejecución, así que no puede descartarse un paso al repetir.",
+    "stacked": "Esta entrega se apoya en {{count}} relajaciones a la vez.",
+    "unverifiedMerge": "Integrado por decisión de la persona en una base que había avanzado desde la verificación; el resultado de la fusión no se verificó."
   },
   "error": {
     "notFound": "No se encontró esta revisión.",

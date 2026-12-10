@@ -1,6 +1,9 @@
 import { load, JSON_SCHEMA } from 'js-yaml'
 export interface RuntimeRoleDescriptor {
-  provider: string; model?: string; maxTurns?: number; effort?: string; thinking?: 'on' | 'off'; escalation?: { model: string; effort?: string }
+  provider: string; model?: string; maxTurns?: number; effort?: string
+  /** Core `effortPreference`: `preference` marks an effort that came from a default; unset is an explicit choice. */
+  effortMode?: 'preference' | 'required'
+  thinking?: 'on' | 'off'; escalation?: { model: string; effort?: string }
   access: 'read' | 'write'
   artifacts: 'none' | 'tasks-checkboxes' | 'all'
   prompt?: string

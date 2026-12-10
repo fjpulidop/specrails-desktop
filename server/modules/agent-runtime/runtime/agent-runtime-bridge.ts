@@ -11,7 +11,7 @@ import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:p
 import { createInterface } from 'node:readline'
 import { findCoreAgentRuntimeCli, loadCoreAgentRuntime, validateRequestedRoleEfforts } from './agent-runtime-loader'
 import { retainAgentRuntime, prepareRetainedAgentRuntime, resolveRetainedAgentRuntime } from './agent-runtime-package'
-import { loadLoopRuntimeConfig, type LoopRuntimeSettings, loadRuntimeConfigFile, loadRuntimeRolePrompts, resolveInheritedRolePrompts, stripDesktopConnectionFields, coreConnectionFieldGates, coreSupportsSetupCommands } from './agent-runtime-settings'
+import { loadLoopRuntimeConfig, type LoopRuntimeSettings, loadRuntimeConfigFile, loadRuntimeRoleOverrides, effectiveRuntimeRolePrompts, mergeProjectRolePrompts, describeRoleDefinitions, formatRoleDefinitionFacts, type RoleDefinitionFacts, resolveInheritedRolePrompts, stripDesktopConnectionFields, coreConnectionFieldGates, coreSupportsSetupCommands, applyEffortModeGate } from './agent-runtime-settings'
 import { resolveCoreNodeRuntime } from '../../../core-node-runtime'
 import { coreChildSpawnOptions, trackCoreChild } from '../../../util/core-child-process'
 import { treeKillSafe, windowsSpawnEnv } from '../../../util/win-spawn'
@@ -23,7 +23,7 @@ import type { RuntimeConfig } from './agent-runtime-settings'
 import type { AiStepResult } from '../../loops/runtime/loop-run-manager'
 import { coreDefaultMaxTurns, withTurnLimitHint } from '../../loops/runtime/loop-turn-limits'
 import { observeQuotaFrame } from '../../provider-quota/runtime/stream-observer'
-import { acceptedRouteOverrides, applyRouteOverrides, recordAcceptedRouteOverride, type DefinitionRouteOverride } from './agent-runtime-route-overrides'
+import { acceptedRouteOverrides, applyRouteOverrides, gateRouteOverrideEffortMode, recordAcceptedRouteOverride, type DefinitionRouteOverride } from './agent-runtime-route-overrides'
 
 export function runtimeChangeName(runId: string): string {
   return 'runtime-' + createHash('sha256').update(runId).digest('hex').slice(0, 20)
@@ -88,11 +88,18 @@ function completeHostChecks(config: RuntimeConfig, repositories: Array<RuntimeLo
   }
 }
 
-/** Configured-only gates cannot obtain missing checks from an agent later. */
-function requiresConfiguredChecks(value: unknown): boolean {
+/**
+ * Configured-only gates cannot obtain missing checks from an agent later. Two kinds of node need none up front:
+ * - a baseline: Core skips it cleanly when nothing is configured;
+ * - a side check that routes `blocked`, in a workflow whose main verification collects an agent's checks.
+ */
+export function requiresConfiguredChecks(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false
-  const body = value as { nodes?: Record<string, { kind?: string; params?: { commands?: unknown; additionalCommandsFrom?: unknown; unverified?: unknown } }>; components?: Record<string, unknown> }
-  return Object.values(body.nodes ?? {}).some(node => node.kind === 'verify' && node.params?.commands === 'configured' && !node.params.additionalCommandsFrom && node.params.unverified !== true)
+  const body = value as { nodes?: Record<string, { kind?: string; params?: { commands?: unknown; additionalCommandsFrom?: unknown; unverified?: unknown; baseline?: unknown; hostBlockers?: unknown }; ends?: Record<string, unknown> }>; components?: Record<string, unknown> }
+  const verifications = Object.values(body.nodes ?? {}).filter(node => node.kind === 'verify')
+  const collectsChecks = verifications.some(node => node.params?.additionalCommandsFrom && node.params.baseline !== true)
+  return verifications.some(({ params, ends }) => params?.commands === 'configured' && !params.additionalCommandsFrom && params.unverified !== true
+    && params.baseline !== true && !(collectsChecks && params.hostBlockers === true && ends?.blocked))
     || Object.values(body.components ?? {}).some(requiresConfiguredChecks)
 }
 
@@ -200,6 +207,8 @@ interface RuntimeResult {
   error?: string | { code?: string; message?: string }
   /** Core contract 5.8+: structured classification of a failed or blocked run. */
   failure?: unknown
+  /** Core `stopRecord`: the typed stop of the run (code, node, attempt, retryable, actor). */
+  stop?: unknown
   completion?: DefinitionCompletion
   pendingInterrupts?: DefinitionInterrupt[]
   pendingApproval?: { stepId?: string; reason?: string }
@@ -244,6 +253,27 @@ export function runtimeErrorText(error: { code?: string; message?: string } | un
  * when it announces `baselineOnTouch: 1` / `architectClarifications: 1`; the
  * project's `baselineOnTouch` setting turns the switch on. Mutates `config`.
  */
+/** Core's resilience switches (config `resilience`), each one its own capability of the same name. */
+export const RESILIENCE_SWITCHES = ['launchRetry', 'structuredReemit', 'toolIdleWindow'] as const
+
+/**
+ * Loops phase 1: Core's opt-in resilience switches. Each one is sent only when the active Core
+ * announces the capability of the same name (an older Core rejects the unknown `resilience` key):
+ * - `launchRetry`: a provider process that died before doing any work is launched again (15 s, 45 s),
+ *   for read and write roles; no work means nothing changed, so it is safe for a write role too.
+ * - `structuredReemit`: a structured reply still invalid after its repair turn gets one fresh
+ *   read-only turn that re-emits it; Core flags an accepted one and the settlement records it as a
+ *   relaxation (`structured_reemit`), never as a clean delivery.
+ * - `toolIdleWindow`: while a tool call runs, the silence limit is the longest configured check plus
+ *   two minutes instead of the plain idle limit.
+ * Mutates `config`.
+ */
+export function applyResilienceSwitches(config: RuntimeConfig, capabilities: Record<string, number> | undefined): void {
+  const resilience = Object.fromEntries(RESILIENCE_SWITCHES.filter(name => capabilities?.[name] === 1).map(name => [name, true]))
+  if (Object.keys(resilience).length) config.resilience = resilience
+  else delete config.resilience
+}
+
 export function applyPhase3RuntimeSwitches(config: RuntimeConfig, capabilities: Record<string, number> | undefined, project: { baselineOnTouch?: boolean } | undefined): void {
   if (capabilities?.baselineOnTouch === 1) {
     if (project?.baselineOnTouch) config.baselineOnTouch = true
@@ -257,6 +287,36 @@ export function applyPhase3RuntimeSwitches(config: RuntimeConfig, capabilities: 
 
 /** Run-log line while the first launch on a new Core build prepares its retained package. */
 export const CORE_PREPARING_LINE = '[runtime] Preparing the updated Core runtime (first run on this Core build; this takes a few seconds)…'
+
+/** Run-log line naming the definition every role of the run received (source and short hash). */
+export const ROLE_DEFINITIONS_LINE_PREFIX = '[runtime] role definitions: '
+
+/**
+ * The definition facts of one run, read from the config Core is about to receive. A workflow
+ * definition names the roles it runs: only those are listed (the fixer stance rides on `developer`).
+ */
+export function runRoleDefinitionFacts(config: Pick<RuntimeConfig, 'rolePrompts' | 'roles'>, definition: unknown, input: {
+  defaults: Parameters<typeof describeRoleDefinitions>[0]['defaults']
+  overrides: Parameters<typeof describeRoleDefinitions>[0]['overrides']
+  /** The run uses a loop's own agent settings (its explicit texts belong to the loop, not the project). */
+  loop: boolean
+  /** Roles whose short project text was added to the role's definition instead of replacing it. */
+  projectAdditions?: Parameters<typeof describeRoleDefinitions>[0]['projectAdditions']
+  /** Roles the host bound with its own default text (neither the loop's nor the project's). */
+  workflowRoles?: readonly string[]
+}): RoleDefinitionFacts {
+  const declared = (definition as { roles?: unknown } | undefined)?.roles
+  const used = Array.isArray(declared) ? new Set(declared.filter((role): role is string => typeof role === 'string')) : undefined
+  const runs = (role: string): boolean => !used || used.has(role) || (role === 'fixer' && used.has('developer'))
+  const definitions: Record<string, string | undefined> = {}
+  for (const [role, text] of Object.entries(config.rolePrompts ?? {})) if (runs(role)) definitions[role] = text
+  // As in Core, a `rolePrompts` entry wins over the prompt of a declared role with the same id.
+  for (const [role, descriptor] of Object.entries(config.roles ?? {})) if (runs(role) && typeof descriptor.prompt === 'string' && definitions[role] === undefined) definitions[role] = descriptor.prompt
+  return describeRoleDefinitions({
+    definitions, defaults: input.defaults, overrides: input.overrides, projectAdditions: input.projectAdditions,
+    ownSource: role => input.workflowRoles?.includes(role) ? 'workflow' : input.loop ? 'loop' : 'project',
+  })
+}
 
 /** Core owns the complete agent workflow in one managed process. The existing
  * rail's cancellation and worktree ownership remain in Desktop. */
@@ -274,16 +334,21 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
   if (!options.resume) {
     if (!Array.isArray(admittedContext.repositories) || !admittedContext.repositories.length || admittedContext.repositories.some(repo => !repo || typeof repo.id !== 'string' || !repo.id)) throw new Error('Core context is missing its repository scope')
     const source = existsSync(options.configPath!) ? 'project-role' : 'default'
-    // The engine owns the factory role definitions; the user's global overrides sit on top. The Implement
-    // rail merges them under any project text, and loop recipes resolve their `inherit` definitions here.
-    const effectiveRolePrompts = { ...(await loadCoreAgentRuntime()).rolePromptDefaults(), ...loadRuntimeRolePrompts() }
+    // The engine owns the factory role definitions; a global override is ADDED to one unless it is a
+    // marked, plausible full replacement. The Implement rail merges the result under any project text,
+    // and loop recipes resolve their `inherit` definitions here.
+    const builtinRolePrompts = (await loadCoreAgentRuntime()).rolePromptDefaults()
+    const globalRoleOverrides = loadRuntimeRoleOverrides()
+    const effectiveRolePrompts = effectiveRuntimeRolePrompts(builtinRolePrompts, globalRoleOverrides)
     const loopConfig = options.loopConfig && resolveInheritedRolePrompts(options.loopConfig, effectiveRolePrompts)
     const { config, origins } = resolveEffectiveRuntimeConfig(loopConfig ? loadLoopRuntimeConfig(options.configPath!, loopConfig, options.providerOverride ?? { provider: options.defaultProvider ?? 'claude' }) : loadRuntimeConfigFile(options.configPath!, options.defaultProvider), {
       repositoryIds: admittedContext.repositories.map(repo => repo.id), source: options.loopConfig ? 'loop-role' : source, providerOverride: options.loopConfig ? undefined : options.providerOverride,
     })
     config.verification = scopedHostChecks(config.verification, admittedContext.repositories)
     if (definitionEngine) completeHostChecks(config, admittedContext.repositories, coreSupportsSetupCommands((await loadCoreAgentRuntime()).api?.capabilities))
-    if (!loopConfig) config.rolePrompts = { ...effectiveRolePrompts, ...config.rolePrompts }
+    // A project text is a role's whole definition, except one too short to be a definition: that is added (settings: mergeProjectRolePrompts).
+    const projectRoles = loopConfig ? undefined : mergeProjectRolePrompts(effectiveRolePrompts, config.rolePrompts)
+    if (projectRoles) config.rolePrompts = projectRoles.rolePrompts
     // Core rejects unknown connection keys: drop the desktop-only local-engine
     // fields (label/defaultModel/rates/supportsReasoningEffort) before Core sees it.
     const runtime = await loadCoreAgentRuntime()
@@ -295,6 +360,13 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
       delete config.setup
     } else if (config.setup) config.setup = scopedHostChecks(config.setup, admittedContext.repositories)
     applyPhase3RuntimeSwitches(config, runtime.api?.capabilities, options.projectRuntime)
+    applyResilienceSwitches(config, runtime.api?.capabilities)
+    // `effortMode` is an `effortPreference` capability: an older Core gets neither the key nor an effort that was only a preference.
+    const gateEffortMode = (): void => {
+      const dropped = applyEffortModeGate(config, runtime.api?.capabilities)
+      if (dropped.length) { try { options.onLine?.(`[runtime] Reasoning effort: the preferred effort of ${dropped.join(', ')} is not sent (the installed Core does not advertise effortPreference); those roles run at the provider default.\n`) } catch { /* Advisory log observer. */ } }
+    }
+    gateEffortMode()
     if (definitionEngine && (runtime.api?.capabilities?.engineV2 !== 1 || runtime.api?.capabilities?.workflowDefinitions !== 1)) throw new Error('engine_unsupported: Update Core to run workflow definitions')
     inlineHostTasks = Boolean(options.onHostTask && definitionEngine && runtime.api?.capabilities?.hostTaskInline === 1)
     const compilationConfig = structuredClone(config)
@@ -316,6 +388,10 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
     const workflowOrigins = { ...bindWorkflowRoleDefaults(config, draft), ...selectedOrigins }
     if (options.loopConfig) for (const role of Object.keys(config.roles ?? {})) workflowOrigins[role] = 'loop-role'
     const override = options.loopConfig ? undefined : options.providerOverride
+    // Which definition every role of this run received (source + hash): said once in the run log and frozen with the run.
+    const roleDefinitions = runRoleDefinitionFacts(config, draft, { defaults: builtinRolePrompts, overrides: globalRoleOverrides, loop: Boolean(options.loopConfig), projectAdditions: projectRoles?.additions, workflowRoles: Object.entries(workflowOrigins).filter(([, origin]) => origin === 'inherited-reviewer-engine').map(([role]) => role) })
+    // Roles bound after the first pass (workflow role selections) go through the same gate.
+    gateEffortMode()
     if (runtime.validateRuntimeConfigAsync) await runtime.validateRuntimeConfigAsync(JSON.parse(JSON.stringify(config)))
     else runtime.validateRuntimeConfig(JSON.parse(JSON.stringify(config)))
     validateRequestedRoleEfforts(runtime, config)
@@ -326,6 +402,7 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
     if (await prepareRetainedAgentRuntime(cli, { onPreparing: () => runLog(`${CORE_PREPARING_LINE}\n`) })) runLog(`[runtime] Core runtime ready (${((Date.now() - preparationStarted) / 1000).toFixed(1)} s)\n`)
     cli = retainAgentRuntime(cli, options.contextPath)
     args[0] = cli
+    if (Object.keys(roleDefinitions).length) runLog(`${ROLE_DEFINITIONS_LINE_PREFIX}${formatRoleDefinitionFacts(roleDefinitions)}\n`)
     saveHostContext(options)
     const selectionFile = join(dirname(options.contextPath), 'desktop-runtime-selection.json')
     const selection = JSON.stringify({ schemaVersion: 1, runId: admittedContext.runId, providerOverride: override ?? null, origins: { ...origins, ...workflowOrigins } }) + '\n'
@@ -348,7 +425,9 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
       try { writeFileSync(definitionPath, serializedDefinition, { flag: 'wx', mode: 0o600 }) }
       catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || readFileSync(definitionPath, 'utf8') !== serializedDefinition) throw new Error('Frozen workflow definition changed; start a new run') }
       const pinPath = join(dirname(options.contextPath), 'desktop-runtime-package.json')
-      options.onPrepared?.({ contextPath: options.contextPath, runtimeDirectory: dirname(options.contextPath), definitionPath, configPath: scopedPath, definitionHash: validation.version, definition: validation.definition as Record<string, unknown>, context: admittedContext as Record<string, unknown>, ...(existsSync(pinPath) ? {runtimeIdentity: JSON.parse(readFileSync(pinPath,'utf8')) as Record<string,unknown>} : {}) })
+      // `roleDefinitions` rides in the frozen run metadata (`loop_runs.runtime_metadata_json`), which forks inherit.
+      const prepared: DefinitionPrepared = { contextPath: options.contextPath, runtimeDirectory: dirname(options.contextPath), definitionPath, configPath: scopedPath, definitionHash: validation.version, definition: validation.definition as Record<string, unknown>, context: admittedContext as Record<string, unknown>, ...(existsSync(pinPath) ? {runtimeIdentity: JSON.parse(readFileSync(pinPath,'utf8')) as Record<string,unknown>} : {}), ...(Object.keys(roleDefinitions).length ? { roleDefinitions } : {}) }
+      options.onPrepared?.(prepared)
       args.push('--definition', definitionPath)
     }
     args.push('--config', scopedPath, '--change', options.change!)
@@ -412,7 +491,8 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
     const directory = join(dirname(options.contextPath), 'route-overrides')
     mkdirSync(directory, { recursive: true, mode: 0o700 })
     const file = join(directory, createHash('sha256').update(options.routeOverrides.requestId).digest('hex').slice(0, 32) + '.json')
-    writeFileSync(file, JSON.stringify(options.routeOverrides), { mode: 0o600 })
+    const routeOverrides = await routeOverridesForRetainedCore(options.routeOverrides, { contextPath: options.contextPath, cwd: options.cwd, env: options.env, runId: admittedContext.runId }, options.onLine)
+    writeFileSync(file, JSON.stringify(routeOverrides), { mode: 0o600 })
     args.push('--route-overrides', file)
   }
   // A run keeps the Core it started with: one that predates Core's Electron headless
@@ -572,7 +652,7 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
       resolve({
         text: summary || (failed ? errorText ?? '' : definitionEngine ? 'Workflow execution completed.' : 'Programmatic implementation verified and archived.'),
         provider: 'agent-runtime', model: 'per-role', failed, errorText,
-        ...(definitionEngine ? { runtimeStatus, ...(result?.failure !== undefined ? { failure: result.failure } : {}), completion: result?.completion, pendingInterrupts: result?.pendingInterrupts, pendingQuestion: result?.pendingQuestion, pendingApproval: result?.pendingApproval, ...(hostPause ? { pause: hostPause } : {}), graph } : {}),
+        ...(definitionEngine ? { runtimeStatus, ...(result?.failure !== undefined ? { failure: result.failure } : {}), ...(result?.stop !== undefined ? { stop: result.stop } : {}), completion: result?.completion, pendingInterrupts: result?.pendingInterrupts, pendingQuestion: result?.pendingQuestion, pendingApproval: result?.pendingApproval, ...(hostPause ? { pause: hostPause } : {}), graph } : {}),
         cost, tokensIn, tokensOut, tokens: tokensIn === undefined || tokensOut === undefined ? undefined : tokensIn + tokensOut,
         estimated: cost === undefined, durationMs: definitionEngine ? known(result?.usage?.durationMs) : Date.now() - started,
       })
@@ -643,11 +723,30 @@ function readHostPause(value: unknown): DefinitionHostPause | undefined {
 export interface RouteOverrideSupport { resume: boolean; fork: boolean }
 export async function retainedRuntimeRouteOverrideSupport(options: AgentRuntimeControlBase): Promise<RouteOverrideSupport> {
   try {
-    const cli = await resolveRetainedAgentRuntime(options.contextPath)
-    const events = await runControlProcess([cli, 'api'], options)
-    const capabilities = events.find(event => event.type === 'runtime-api')?.capabilities as Record<string, unknown> | undefined
+    const capabilities = await retainedRuntimeCapabilities(options)
     return { resume: capabilities?.routeOverrides === 1, fork: capabilities?.routeOverrides === 1 && capabilities?.forkRouteOverrides === 1 }
   } catch { return { resume: false, fork: false } }
+}
+
+/** What the run's retained Core announces (`runtime api`). Throws when that Core cannot be asked. */
+async function retainedRuntimeCapabilities(options: AgentRuntimeControlBase): Promise<Record<string, unknown> | undefined> {
+  const cli = await resolveRetainedAgentRuntime(options.contextPath)
+  const events = await runControlProcess([cli, 'api'], options)
+  return events.find(event => event.type === 'runtime-api')?.capabilities as Record<string, unknown> | undefined
+}
+
+/**
+ * The route override as the run's retained Core takes it. An `effortMode` is sent only to a Core
+ * that advertises `effortPreference`; for any other (or one that cannot be asked) the mark goes,
+ * and an effort that was only a preference with it, and the run log says so. The retained Core is
+ * asked only when the request carries a mark.
+ */
+async function routeOverridesForRetainedCore(request: DefinitionRouteOverride, control: AgentRuntimeControlBase, onLine: ((line: string) => void) | undefined): Promise<DefinitionRouteOverride> {
+  if (!Object.values(request.routes).some(route => route.effortMode !== undefined)) return request
+  const capabilities = await retainedRuntimeCapabilities({ contextPath: control.contextPath, cwd: control.cwd, env: control.env, runId: control.runId }).catch(() => undefined)
+  const { override, dropped } = gateRouteOverrideEffortMode(request, capabilities)
+  if (dropped.length) { try { onLine?.(`[runtime] Reasoning effort: the preferred effort of ${dropped.join(', ')} is not sent (this run's Core does not advertise effortPreference); those roles run at the provider default.\n`) } catch { /* Advisory log observer. */ } }
+  return override
 }
 
 /** True when the run's retained Core moves roles to another provider on resume (`routeOverrides`). */
@@ -829,7 +928,7 @@ export async function runAgentRuntimeControl(options: AgentRuntimeControlInvocat
   if (options.routeOverrides) {
     staged ??= mkdtempSync(join(tmpdir(), 'specrails-fork-'))
     const routesFile = join(staged, 'route-overrides.json')
-    writeFileSync(routesFile, JSON.stringify(options.routeOverrides), { mode: 0o600 })
+    writeFileSync(routesFile, JSON.stringify(await routeOverridesForRetainedCore(options.routeOverrides, options, options.onLine)), { mode: 0o600 })
     args.push('--route-overrides', routesFile)
   }
   try {

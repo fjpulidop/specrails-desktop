@@ -43,5 +43,17 @@
   "choice.local_restore": "Remet vos changements locaux mis de côté.",
   "choice.local_bring_back": "Applique les changements restaurés sur votre branche.",
   "choice.local_discard_branch": "Supprime la branche ; irréversible.",
-  "choice.approve": "L'accepte selon le dépôt ; irréversible."
+  "choice.approve": "L'accepte selon le dépôt ; irréversible.",
+  "offer.resolve_conflicts": "Résoudre les conflits ici, vérifier",
+  "effect.resolve_conflicts": "Un agent résout les conflits avec la {{base}} actuelle dans le worktree de la livraison, puis le résultat est vérifié.",
+  "choice.resolve_conflicts": "Résout les conflits sur place et revérifie (travail IA).",
+  "error.recovery_running": "Une récupération de conflits est déjà en cours pour cette livraison ; suivez-la avec get(fields:[\"recovery\"]).",
+  "error.recovery_unavailable": "La récupération de conflits ne peut pas démarrer (la livraison ou sa base a bougé, ou le worktree n'est pas propre) ; voir get(fields:[\"recovery\"]).",
+  "summary.recovery_started": "Récupération de conflits lancée.",
+  "hold.operation": "En cours : {{operation}}. Rien ne vous attend avant la fin.",
+  "summary.started": "{{decision}} lancé pour {{title}} : il tourne maintenant. Suivez-le avec specrails_wait (data.follow) au lieu de le relire.",
+  "offer.merge_unverified": "Intégrer sans vérifier",
+  "choice.merge_unverified": "Intègre sur la nouvelle base sans vérifier ; irréversible.",
+  "effect.merge_unverified": "La base a avancé depuis la vérification de ce changement : le résultat est intégré sans être vérifié et enregistré comme fusion non vérifiée.",
+  "error.base_moved": "{{base}} a avancé depuis la vérification de ce changement, y compris dans des fichiers qu'il touche. Vérifiez d'abord le résultat combiné avec refresh_on_base, ou intégrez-le tel quel avec options.mergeUnverified."
 }

@@ -45,6 +45,11 @@
   "summary.decision_times_empty": "Aucune livraison{{where}} {{period}} n'a encore de temps de décision mesuré ; {{pending}} attendent une décision.",
   "summary.loop_economics": "{{delivered}} livraisons sur {{loops}} boucles {{period}} ; {{avg}} par livraison, {{rounds}} tours de revue chacune.",
   "summary.loop_economics_empty": "Aucune livraison{{where}} {{period}} pour l'instant.",
+  "summary.scorecard": "{{attempts}} tentatives de boucle{{where}} {{period}} : {{success}} ont réussi et {{first}} du travail a réussi dès la première tentative. Temps actif {{active}} ; {{tax}} sont partis dans des tentatives qui n'ont pas réussi. Les vérifications ont pris {{verify}} du temps des étapes ({{repeat}} à répéter une suite sur un candidat inchangé).",
+  "summary.scorecard_empty": "Aucune tentative de boucle{{where}} {{period}} pour l'instant.",
+  "summary.scorecard_run_success": "La tentative {{attempt}} a réussi après {{active}} de temps actif ; les tentatives précédentes ont coûté {{tax}}.",
+  "summary.scorecard_run_other": "La tentative {{attempt}} n'a pas réussi : {{active}} de temps actif, arrêtée à {{end}}.",
+  "summary.scorecard_run_progress": "La tentative {{attempt}} est en cours : {{active}} de temps actif jusqu'ici.",
   "summary.profiles": "{{count}} profils d'agent ont effectué {{jobs}} tâches en {{days}} jours ; le plus utilisé : {{top}} ({{rate}} réussies).",
   "summary.profiles_empty": "Aucun profil d'agent n'a tourné ces {{days}} derniers jours.",
   "summary.export": "Export ({{mode}}, {{format}}){{where}} {{period}} renvoyé en ligne.",
@@ -126,5 +131,15 @@
   "error.spec": "ticket_summary requiert options.spec : une ref ou un numéro de spec.",
   "error.scenario": "options.scenario vaut {from, to, days?} avec des refs provider:model (claude:opus), ou \"list\".",
   "error.mission_project": "Cette mission n'est pas épinglée à un projet ; passez project.",
-  "choice.raise_cap": "Change la limite de dépense ; vous choisissez."
+  "choice.raise_cap": "Change la limite de dépense ; vous choisissez.",
+  "summary.scorecard_evidence": "{{clean}} livraisons sur {{delivered}} étaient propres ; les autres reposent sur un assouplissement ({{flags}}).",
+  "summary.receipt_carry_off": "Le report du reçu est désactivé dans {{where}} : la suite est relancée après chaque archivage et rien n'est mesuré.",
+  "summary.receipt_carry_trusted": "Le report du reçu est approuvé dans {{where}} : {{trusted}} loop(s) sautent la seconde exécution de la suite quand seuls des artefacts OpenSpec changent, et sont comparés à nouveau toutes les {{sample}} livraisons.",
+  "summary.receipt_carry_compare": "Le report du reçu est en mode comparaison dans {{where}} : la suite s'exécute toujours après chaque archivage et la décision de report est seulement vérifiée.",
+  "summary.receipt_carry_auto": "Un loop est approuvé après {{after}} livraisons consécutives concordantes.",
+  "summary.receipt_carry_manual": "La promotion est manuelle.",
+  "summary.receipt_carry_progress": "{{loop}} : {{agreed}} sur {{after}} pour l'instant.",
+  "summary.receipt_carry_audit": "Un audit est dû : la prochaine exécution d'un loop approuvé compare à nouveau.",
+  "summary.receipt_carry_saved": "Enregistré.",
+  "preview.receipt_carry_set": "Le report du reçu dans {{where}} passe à {{changes}} (actuellement : mode {{mode}}, promoteAfter {{after}}, sampleEvery {{sample}}). Un loop approuvé ne relance pas la suite après l'archivage."
 }

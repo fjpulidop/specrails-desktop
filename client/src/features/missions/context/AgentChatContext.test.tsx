@@ -16,6 +16,8 @@ vi.mock('../lib/mission-windows', async original => ({
 
 let wsHandler: ((msg: unknown) => void) | null = null
 const wsHandlers = new Map<string, (msg: unknown) => void>()
+/** The server's Favorite missions (GET /api/agent/favorites). */
+let serverFavorites: string[] = []
 let wsConnectionStatus: 'connected' | 'disconnected' = 'connected'
 
 vi.mock('../../../hooks/useSharedWebSocket', () => ({
@@ -78,6 +80,11 @@ vi.mock('../lib/agent-api', async (orig) => {
     })),
     patchAgentConversation: vi.fn(async (_id: string, patch: Record<string, unknown>) => ({ ...api.conv1, ...patch })),
     archiveAgentConversation: vi.fn(async () => ({ ...api.conv1, archivedAt: 'stamp' })),
+    listFavoriteAgentConversations: vi.fn(async () => [...serverFavorites]),
+    setAgentConversationFavorite: vi.fn(async (id: string, favorite: boolean) => {
+      serverFavorites = favorite ? [...new Set([...serverFavorites, id])] : serverFavorites.filter((x) => x !== id)
+      return { ...api.conv1, id, favorite }
+    }),
     unarchiveAgentConversation: vi.fn(async () => api.conv1),
     deleteAgentConversation: vi.fn(async () => {}),
     sendAgentMessage: vi.fn(async () => ({ queued: false })),
@@ -195,6 +202,7 @@ beforeEach(() => {
   missionWindowsMock.current = null
   localStorage.removeItem('specrails-desktop:missionArchiveScope')
   localStorage.removeItem('specrails-desktop:favorite-agent-conversations')
+  serverFavorites = []
   vi.mocked(agentApi.archiveAgentConversation).mockResolvedValue({ ...api.conv1, archivedAt: 'stamp' })
   vi.mocked(agentApi.unarchiveAgentConversation).mockResolvedValue(api.conv1)
   vi.mocked(agentApi.listAgentConversations).mockResolvedValue([api.conv1, api.conv2])
@@ -979,15 +987,33 @@ describe('AgentChatContext native window ownership', () => {
     expect(screen.getByTestId('apply-result')).toHaveTextContent('restore-failed')
   })
 
-  it('merges favorites with other windows and observes their changes', async () => {
+  it('reads favorites from the server, saves a toggle there and follows other windows', async () => {
+    serverFavorites = ['c2']
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    localStorage.setItem('specrails-desktop:favorite-agent-conversations', '["c2"]')
+    await waitFor(() => expect(screen.getByTestId('favorites').textContent).toBe('c2'))
     fireEvent.click(screen.getByText('favorite-c1'))
-    expect(JSON.parse(localStorage.getItem('specrails-desktop:favorite-agent-conversations')!)).toEqual(['c2', 'c1'])
-    localStorage.setItem('specrails-desktop:favorite-agent-conversations', '["c2"]')
-    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'specrails-desktop:favorite-agent-conversations' })) })
-    expect(screen.getByTestId('favorites')).toHaveTextContent('c2')
-    expect(screen.getByTestId('favorites')).not.toHaveTextContent('c1')
+    expect(screen.getByTestId('favorites').textContent).toBe('c1,c2')
+    expect(agentApi.setAgentConversationFavorite).toHaveBeenCalledWith('c1', true)
+    // Another window (or the companion, or the MCP) takes it out again.
+    act(() => { wsHandler?.({ type: 'agent_favorite', conversationId: 'c1', favorite: false }) })
+    expect(screen.getByTestId('favorites').textContent).toBe('c2')
+  })
+
+  it('moves this machine\'s local favorites to the server once', async () => {
+    localStorage.setItem('specrails-desktop:favorite-agent-conversations', '["c1"]')
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await waitFor(() => expect(screen.getByTestId('favorites').textContent).toBe('c1'))
+    expect(agentApi.setAgentConversationFavorite).toHaveBeenCalledWith('c1', true)
+    expect(serverFavorites).toEqual(['c1'])
+    expect(localStorage.getItem('specrails-desktop:favorite-agent-conversations')).toBeNull()
+  })
+
+  it('puts a favorite back when the server refuses the toggle', async () => {
+    vi.mocked(agentApi.setAgentConversationFavorite).mockRejectedValueOnce(new Error('offline'))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await waitFor(() => expect(agentApi.listFavoriteAgentConversations).toHaveBeenCalled())
+    await act(async () => { fireEvent.click(screen.getByText('favorite-c1')) })
+    await waitFor(() => expect(screen.getByTestId('favorites').textContent).toBe(''))
   })
 })
 
@@ -1195,14 +1221,13 @@ describe('mission archive scope state', () => {
   })
 
   it('preserves favorites absent from scoped or limited lists', async () => {
-    localStorage.setItem('specrails-desktop:favorite-agent-conversations', '["c1","omitted"]')
+    serverFavorites = ['c1', 'omitted']
     vi.mocked(agentApi.listAgentConversations).mockResolvedValue([api.conv2])
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await waitFor(() => expect(screen.getByTestId('conversation-ids').textContent).toBe('c2'))
     fireEvent.click(screen.getByText('scope-archived'))
     await waitFor(() => expect(screen.getByTestId('list-loading').textContent).toBe('false'))
     expect(screen.getByTestId('favorites').textContent).toBe('c1,omitted')
-    expect(JSON.parse(localStorage.getItem('specrails-desktop:favorite-agent-conversations')!)).toEqual(['c1', 'omitted'])
   })
 })
 
@@ -1224,7 +1249,7 @@ describe('mission archive mutations', () => {
   })
 
   it('preserves selection, history and favorites when archive is refused', async () => {
-    localStorage.setItem('specrails-desktop:favorite-agent-conversations', '["c1"]')
+    serverFavorites = ['c1']
     vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [{ id: 'm', conversation_id: 'c1', role: 'user', content: 'keep me', created_at: '' }] })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     fireEvent.click(screen.getByText('select-c1'))
@@ -1322,7 +1347,7 @@ describe('mission archive mutations', () => {
 
   it('archives, switches scope, reads history, refuses send and restores through the real provider', async () => {
     let mission = { ...api.conv1 }
-    localStorage.setItem('specrails-desktop:favorite-agent-conversations', '["c1"]')
+    serverFavorites = ['c1']
     const history = [{ id: 'm', conversation_id: 'c1', role: 'user' as const, content: 'preserved history', created_at: '' }]
     vi.mocked(agentApi.listAgentConversations).mockImplementation(async ({ archiveScope = 'active' } = {}) => archiveScope === 'all' || (archiveScope === 'archived') === Boolean(mission.archivedAt) ? [mission] : [])
     vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => ({ conversation: mission, messages: history }))

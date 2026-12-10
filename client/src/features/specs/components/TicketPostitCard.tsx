@@ -392,7 +392,7 @@ export function TicketPostitCard({
                 type="button"
                 onClick={handleMoveClick}
                 data-testid="move-to-rail-button"
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2 py-1 rounded-md text-label text-accent-info hover:bg-accent-info/10 hover:text-accent-info transition-colors"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2 py-1 rounded-md text-label text-foreground hover:bg-muted/50 transition-colors"
               >
                 {t('card.moveToRail')}
                 <ArrowRight className="w-2.5 h-2.5" aria-hidden />

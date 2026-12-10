@@ -116,7 +116,8 @@
     "notGit": "Context folder · no Git",
     "retry": "Retry",
     "copyBranch": "Copy branch name",
-    "branchCopied": "Branch name copied"
+    "branchCopied": "Branch name copied",
+    "copyBranchOf": "Copy branch name of {{repository}}"
   },
   "provider": {
     "label": "Provider",
@@ -253,7 +254,7 @@
   "search": "Search",
   "home": "Unassigned missions",
   "favoriteMissions": "Favorite missions",
-  "untitled": "Untitled",
+  "untitled": "Untitled mission",
   "workspace": {
     "title": "On workspace",
     "terminal": "Terminal",
@@ -423,11 +424,14 @@
     "noChangesExisting": "No new changes were needed; the existing PR is unchanged.",
     "noChangesNote": "No code changes were needed. Mark the specs done or return them to the backlog to refine.",
     "deliveryNeedsAttention": "Implementation complete; delivery needs attention",
+    "localIntegrationBlockedNote": "Review what blocked integration and retry once it is resolved.",
     "deliveryBlockedNote": "Implementation succeeded, but delivery is blocked. Review the stage detail and run logs before discarding the local result.",
     "partialDeliveryBlockedNote": "Part of the implementation succeeded, but nothing is safely deliverable yet. Review the per-unit evidence and run logs before choosing the next action.",
     "retryPushNote": "Implementation succeeded and the changes are safe locally. Retry only the push.",
     "cleanupIncomplete_one": "Cleanup is incomplete ({{count}} warning)",
     "cleanupIncomplete_other": "Cleanup is incomplete ({{count}} warnings)",
+    "integrationNotices_one": "Integrated with {{count}} notice",
+    "integrationNotices_other": "Integrated with {{count}} notices",
     "implementationFailedNote": "The run stopped before it had anything to deliver. Open its log to see why.",
     "degraded": {
       "pushed": "The branch was pushed but the PR could not be created. Retry to finish.",
@@ -458,11 +462,14 @@
         "discarded": "Discarded"
       }
     },
+    "retryLocalIntegration": "Retry local integration",
     "mergeLocal": "Integrate locally",
     "mergeLocalTooltip": "Merge the delivered branches into {{base}} in your local checkout (no GitHub needed)",
     "mergeLocalBlockedDirty": "Cannot integrate: local changes on {{base}} overlap the delivery. Commit or stash those changes, then retry.",
     "mergeLocalBlockedBranch": "Cannot integrate: your checkout is on {{current}}, not {{base}}. Check out {{base}}, then retry.",
     "mergedLocally": "Integrated into {{base}} locally",
+    "mergedLocallyPushed": "Integrated into {{base}} locally and pushed to origin",
+    "pushAfterMergeFailed": "Integrated into {{base}} locally, but the push to origin failed",
     "confirm": {
       "mergeLocalTitle": "Integrate locally?",
       "mergeLocalBody": "The delivered branches will be merged into {{base}} locally. Existing changes are preserved; overlapping edits may require resolution before integration.",
@@ -552,6 +559,15 @@
     "launchOrderForce": "Ship it anyway"
   },
   "specDraft": {
+    "create": "Create",
+    "creating": "Creating…",
+    "created": "Spec #{{id}} created",
+    "intentIncomplete": "The Intent is incomplete. Answer the Intent before creating the spec.",
+    "createError": "Could not create the spec. Try again.",
+    "followup": "Assign spec #{{id}} to a rail?",
+    "assign": "Assign",
+    "discard": "Discard",
+    "followupError": "Could not save your choice. Try again.",
     "heading": "Spec draft",
     "drafting": "Updating draft…",
     "acceptanceCriteria": "Acceptance criteria",
@@ -631,6 +647,7 @@
     "renamePlaceholder": "Mission name",
     "renameHint": "Double-click to rename",
     "renameFailed": "Could not rename",
+    "favoriteFailed": "Could not update the Favorite missions",
     "addFavorite": "Add to favorites",
     "removeFavorite": "Remove from favorites",
     "copyName": "Copy mission name",
@@ -969,7 +986,10 @@
     "noRoom": "Not enough room for this layout",
     "stacks": "Stacks",
     "resize": "Resize {{first}} and {{second}}",
-    "panes": "Open missions"
+    "panes": "Open missions",
+    "openLeft": "Open to the left",
+    "openAbove": "Open above",
+    "tabRenameHint": "Double-click to rename"
   },
   "runtimeSelector": {
     "label": "Model and effort",
@@ -1342,6 +1362,7 @@
     },
     "panel": {
       "branch": "Branch",
+      "branchPending": "Pending",
       "changes": "Changes",
       "cost": "Cost so far",
       "actions": "More Intent actions"
@@ -1517,8 +1538,12 @@
       "returned": "back from a rail",
       "handed_off": "handed off to a rail",
       "discarded": "discarded",
-      "closed": "closed, branch kept"
-    }
+      "closed": "closed, branch kept",
+      "paused": "agent session closed, nothing lost",
+      "resumed": "agent session reopened"
+    },
+    "paused": "Paused Intent",
+    "resumed": "Resumed Intent"
   },
   "unread": "Unread",
   "unreadCount": "{{count}} unread",
@@ -2164,5 +2189,16 @@
     },
     "newProject": "Want a brand-new project? Just ask: I'll create it and add it to Specrails for you.",
     "prompt": "Write your idea below"
+  },
+  "newMission": {
+    "options": "New mission options",
+    "inWindow": "Open in a new window",
+    "hint": "Click for a new mission here. Hold, right-click or use the arrow for more; drag it onto a mission to open beside it.",
+    "dragHint": "Tip: drag the button onto a mission to place the new one.",
+    "failed": "Couldn't start the new mission"
+  },
+  "newSinceAway": {
+    "short": "New",
+    "label": "New since you were away"
   }
 }

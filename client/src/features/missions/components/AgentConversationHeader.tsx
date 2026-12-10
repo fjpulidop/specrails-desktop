@@ -1,6 +1,6 @@
 import { useMissionConversationMode } from '../context/MissionExtensionsContext'
 import { MissionModeBadge } from './MissionModeBadge'
-import { useMissionPaneClose } from '../context/MissionSplitViewsContext'
+import { PRIMARY_PANE, useMissionPaneClose, useMissionPaneId } from '../context/MissionSplitViewsContext'
 import { MissionWindowAction } from './MissionWindowAction'
 import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -15,6 +15,8 @@ import { cn } from '../../../lib/utils'
 import type { AgentConversation, AgentMessage } from '../lib/agent-api'
 
 import { notifyError } from '../../../lib/notify-error'
+import { MissionTabControls, useMissionPaneTabbed } from './MissionTabControls'
+import { requestTabRename } from '../lib/mission-tab-rename'
 type TranscriptProject = {
   name?: string | null
   path?: string | null
@@ -83,7 +85,7 @@ export function safeTranscriptFilename(title: string | null | undefined, id: str
 export function AgentConversationHeader() {
   const closePane = useMissionPaneClose()
   const { t } = useTranslation('agent')
-  const { active, messages, renameConversation, deleteConversation, startNewConversation, favoriteConversationIds, toggleFavoriteConversation } = useAgentChat()
+  const { active, messages, renameConversation, deleteConversation, startNewConversation, favoriteConversationIds, toggleFavoriteConversation, draftPinnedProjectId, materializeDraftConversation } = useAgentChat()
   const streamingConversationIds = useStreamingConversationIds()
   const { projects } = useDesktop()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -92,12 +94,16 @@ export function AgentConversationHeader() {
   const [copied, setCopied] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  /** The controls ride the pane's tab while the panes show as tabs (MissionTabControls). */
+  const controlsRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const tabbed = useMissionPaneTabbed()
+  const paneId = useMissionPaneId() ?? PRIMARY_PANE
 
-  const project = active?.pinned_project_id
-    ? projects.find((p) => p.id === active.pinned_project_id) ?? null
-    : null
-  const title = active?.title?.trim() || t('header.untitled')
+  // A new mission (not created yet) has the same header: its chosen project, "New mission".
+  const projectId = active ? active.pinned_project_id : draftPinnedProjectId
+  const project = projectId ? projects.find((p) => p.id === projectId) ?? null : null
+  const title = active ? active.title?.trim() || t('header.untitled') : t('mission.new')
   const headerBadge = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)?.headerBadge ?? null
   const isFavorite = active ? favoriteConversationIds.has(active.id) : false
 
@@ -105,7 +111,9 @@ export function AgentConversationHeader() {
   useEffect(() => {
     if (!menuOpen) return
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setMenuOpen(false)
+      const target = e.target as Node
+      if (rootRef.current?.contains(target) || controlsRef.current?.contains(target)) return
+      setMenuOpen(false)
     }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
     document.addEventListener('mousedown', onDown)
@@ -149,21 +157,25 @@ export function AgentConversationHeader() {
   }, [editing])
 
   const startRename = useCallback(() => {
+    setMenuOpen(false)
+    // As tabs, the name lives in the tab: it edits there.
+    if (tabbed) { requestTabRename(paneId); return }
     setDraft(active?.title ?? '')
     setEditing(true)
-    setMenuOpen(false)
-  }, [active?.title])
+  }, [active?.title, tabbed, paneId])
 
   const commitRename = useCallback(async () => {
-    if (!active) return
     setEditing(false)
-    if ((active.title ?? '') === draft.trim()) return
+    const name = draft.trim()
+    if ((active?.title ?? '') === name) return
     try {
-      await renameConversation(active.id, draft)
+      // Naming a new mission creates it, as its first message would.
+      const target = active ?? await materializeDraftConversation()
+      await renameConversation(target.id, name)
     } catch {
       notifyError(t('header.renameFailed'))
     }
-  }, [active, draft, renameConversation, t])
+  }, [active, draft, renameConversation, materializeDraftConversation, t])
 
   const copy = useCallback(async (value: string, key: string) => {
     setMenuOpen(false)
@@ -225,16 +237,17 @@ export function AgentConversationHeader() {
   }, [active, closePane, deleteConversation, startNewConversation, t])
 
   const toggleFavorite = useCallback(() => {
-    if (!active) return
-    toggleFavoriteConversation(active.id)
     setMenuOpen(false)
-  }, [active, toggleFavoriteConversation])
-
-  if (!active) return null
+    if (active) { toggleFavoriteConversation(active.id); return }
+    // A new mission becomes one to keep: create it, then pin it to Favorites.
+    void materializeDraftConversation().then((created) => toggleFavoriteConversation(created.id)).catch(() => notifyError(t('header.favoriteFailed', { defaultValue: 'Could not add to favorites' })))
+  }, [active, toggleFavoriteConversation, materializeDraftConversation, t])
 
   const menuItems: Array<{ id: string; label: string; value: string } | 'divider'> = [
-    { id: 'name', label: t('header.copyName'), value: active.title ?? title },
-    { id: 'id', label: t('header.copyId'), value: active.id },
+    ...(active ? [
+      { id: 'name', label: t('header.copyName'), value: active.title ?? title },
+      { id: 'id', label: t('header.copyId'), value: active.id },
+    ] : []),
     ...(project
       ? [
           { id: 'project', label: t('header.copyProject'), value: project.name },
@@ -246,10 +259,11 @@ export function AgentConversationHeader() {
   return (
     <div
       ref={rootRef}
+      data-icon-motion
       data-agent-interactive
       // h-12 matches the sidebar headers so this bar's bottom border aligns with
       // the sidebars' header divider across the whole app width.
-      className="relative flex h-12 shrink-0 items-center gap-2 border-b border-border px-4"
+      className={cn('relative flex h-12 shrink-0 items-center gap-2 border-b border-border px-4', tabbed && 'hidden')}
     >
       {/* Breadcrumb — muted project path, then the conversation title (or its
           inline editor). Truncates gracefully on narrow widths. */}
@@ -291,6 +305,8 @@ export function AgentConversationHeader() {
         <span className="flex-1" aria-hidden />
       </div>
 
+      <MissionTabControls>
+      <div ref={controlsRef} data-icon-motion className="relative flex shrink-0 items-center gap-2">
       <MissionWindowAction />
       <MissionPaneLayoutMenu />
       {closePane && <button type="button" onClick={closePane} title={t('split.close')} aria-label={t('split.close')} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>}
@@ -322,7 +338,7 @@ export function AgentConversationHeader() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.14, ease: 'easeOut' }}
-            className="absolute right-3 top-11 z-50 min-w-[220px] overflow-hidden rounded-xl border border-border/50 bg-popover p-1 shadow-2xl"
+            className="absolute -right-1 top-full z-50 mt-1.5 min-w-[220px] overflow-hidden rounded-xl border border-border/50 bg-popover p-1 shadow-2xl"
           >
             {confirmingDelete ? (
               // Inline confirm — stays in the menu; confirm deletes + returns to
@@ -377,6 +393,8 @@ export function AgentConversationHeader() {
               />
               {isFavorite ? t('header.removeFavorite') : t('header.addFavorite')}
             </button>
+            {/* Delete and the transcript wait for a mission that exists. */}
+            {active && <>
             <button
               type="button"
               role="menuitem"
@@ -416,6 +434,7 @@ export function AgentConversationHeader() {
               <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-left">{t('header.exportTranscript', { defaultValue: 'Export transcript (.txt)' })}</span>
             </button>
+            </>}
 
             {menuItems.map((item) =>
               item === 'divider' ? null : (
@@ -441,6 +460,8 @@ export function AgentConversationHeader() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
+      </MissionTabControls>
     </div>
   )
 }

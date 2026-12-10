@@ -33,11 +33,7 @@ import type { LocalTicket, Attachment } from '../../../../types'
 import { keyboardLabel } from '../../../../lib/keyboard-label'
 
 import { notifyError } from '../../../../lib/notify-error'
-function isMacTauriOverlay(): boolean {
-  if (typeof window === 'undefined') return false
-  if (!('__TAURI_INTERNALS__' in window)) return false
-  return /mac/i.test(navigator.platform)
-}
+import { isMacTauriOverlay, MAC_TRAFFIC_LIGHT_PAD } from '../../../../lib/mac-overlay'
 
 interface BrowserCaptureBreakpoint {
   key: string
@@ -778,7 +774,7 @@ export function ExploreSpecShell({
     })
   }, [conversationId, draft.title, draft.description, draft.priority, draft.labels, draft.acceptanceCriteria, draft.repositoryIds, composerText])
 
-  const macPadLeft = isMacTauriOverlay() ? 'pl-[88px]' : 'pl-4'
+  const macPadLeft = isMacTauriOverlay() ? MAC_TRAFFIC_LIGHT_PAD : 'pl-4'
 
   // Full-screen shell with its own geometry and key handling, built on the raw
   // Radix primitives: FocusScope trap + `hideOthers` + focus return. The

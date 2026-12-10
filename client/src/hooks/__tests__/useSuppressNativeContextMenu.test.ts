@@ -53,4 +53,20 @@ describe('suppressNativeContextMenu', () => {
     suppressNativeContextMenu({ target, preventDefault } as unknown as MouseEvent)
     expect(preventDefault).not.toHaveBeenCalled()
   })
+  it('keeps the native menu on ⌥-right-click only when inspection is allowed (development)', () => {
+    const target = build('<div id="t"></div>', '#t')
+    const dev = vi.fn()
+    suppressNativeContextMenu({ target, altKey: true, preventDefault: dev } as unknown as MouseEvent, true)
+    expect(dev).not.toHaveBeenCalled()
+    const release = vi.fn()
+    suppressNativeContextMenu({ target, altKey: true, preventDefault: release } as unknown as MouseEvent)
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('suppresses a plain right-click in development too', () => {
+    const target = build('<div id="t"></div>', '#t')
+    const preventDefault = vi.fn()
+    suppressNativeContextMenu({ target, altKey: false, preventDefault } as unknown as MouseEvent, true)
+    expect(preventDefault).toHaveBeenCalledTimes(1)
+  })
 })

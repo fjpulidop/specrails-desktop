@@ -26,6 +26,7 @@
   "error.tier_raise": "Um {{keys}} einzuschalten, muss die Person im eigenen Bestätigungsdialog dieses Clients zustimmen (ein Bestätigungstoken reicht nicht, und App-Agenten können es nicht). Zeigt dieser Client keinen Dialog, schaltet die Person es in den Specrails-Einstellungen ▸ MCP ein.",
   "risk.commands_run": "Diese Befehle laufen bei jeder Verifizierung auf diesem Rechner.",
   "risk.connector_on": "Missions-Agenten können diesen Connector wieder verwenden.",
+  "risk.role_definition_replaced": "Ein vollständiger Ersatz entfernt die integrierte Definition dieser Rolle: Läufe verwenden nur Ihren Text. Um Anweisungen hinzuzufügen und die integrierte Definition zu behalten, verwenden Sie den Modus \"append\".",
   "risk.user_mcp_on": "Explore-Runden starten mit deinen eigenen MCP-Servern und deren Zugriff.",
   "risk.jira_post": "Klärungen werden in den Jira-Vorgängen des Projekts veröffentlicht.",
   "risk.browser_url": "Die Browser-Verknüpfung des Terminals öffnet diese Adresse.",
@@ -36,5 +37,11 @@
   "gui_only.mcp_token": "es ist das Geheimnis, mit dem sich dieser Client anmeldet; ein neues schließt die offenen Sitzungen.",
   "gui_only.pairing": "das Koppeln erfordert einen QR-Code, der zwischen beiden Geräten gescannt wird.",
   "risk.public_repos_on": "Agenten dürfen öffentliche GitHub-Repositorys beliebiger Eigentümer finden und klonen.",
-  "risk.agent_instructions_change": "Ändert die Anweisungen, denen alle Missions-Agenten folgen."
+  "risk.agent_instructions_change": "Ändert die Anweisungen, denen alle Missions-Agenten folgen.",
+  "risk.project_agent_instructions_change": "Ändert die Anweisungen, denen der Agent in Missionen und Intents dieses Projekts folgt (sie ersetzen hier die app-weiten).",
+  "summary.maintain": "Erledigt: {{op}}.",
+  "summary.rule_spec": "{{spec}} aus der Regel erstellt.",
+  "gui_only.agent_permissions": "es legt fest, was Missionsagenten ohne Nachfrage tun dürfen; nur die Person ändert es im Berechtigungsmenü der Mission.",
+  "summary.get_many": "Gelesen: {{sections}}.",
+  "summary.set_many": "Gespeichert: {{sections}}."
 }

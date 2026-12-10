@@ -33,4 +33,6 @@ export interface MobileDevicePublic {
   lastSeenAt: string | null
   lastIp: string | null
   revoked: boolean
+  /** Projects this device may reach; null = every project (missions and MCP decisions need that). */
+  allowedProjects: string[] | null
 }

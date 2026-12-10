@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render as baseRender, screen, fireEvent, act } from '../../test-utils'
+import { render as baseRender, screen, fireEvent } from '../../test-utils'
 import { useSidebarPin } from '../../context/SidebarPinContext'
 import { ProjectRightSidebar } from '../ProjectRightSidebar'
 
@@ -25,24 +25,12 @@ describe('ProjectRightSidebar', () => {
     expect(screen.getByRole('button', { name: 'Project settings' })).toBeInTheDocument()
   })
 
-  it('reveals the auto-hidden sidebar on keyboard focus without an icon rail', () => {
+  it('a docked sidebar stays open once a page is chosen', () => {
+    window.localStorage.setItem('specrails-desktop:sidebar-mode:right', 'pinned-open')
     render(<ProjectRightSidebar />)
-    const sidebar = screen.getByRole('complementary', { name: 'Project navigation' })
-    expect(sidebar).toHaveAttribute('tabindex', '0')
-    act(() => sidebar.focus())
-    expect(screen.getByRole('button', { name: 'Project settings' })).toBeInTheDocument()
-    expect(screen.getByTestId('project-right-sidebar-panel')).not.toHaveAttribute('inert')
-  })
-
-  it('a floating (unpinned) sidebar collapses once a page is chosen', () => {
-    render(<ProjectRightSidebar />)
-    const sidebar = screen.getByRole('complementary', { name: 'Project navigation' })
     const panel = screen.getByTestId('project-right-sidebar-panel')
-    fireEvent.mouseEnter(sidebar)
-    act(() => sidebar.focus())
-    expect(panel).not.toHaveAttribute('inert')
     fireEvent.click(screen.getByRole('button', { name: 'Project settings' }))
-    expect(panel).toHaveAttribute('inert')
+    expect(panel).not.toHaveAttribute('inert')
   })
 
   it('is drag-resizable when expanded', () => {
@@ -52,19 +40,19 @@ describe('ProjectRightSidebar', () => {
     expect((container.querySelector('aside') as HTMLElement).style.width).toBe('208px')
   })
 
-  it('[spec:app-area-chrome/sidebars-can-be-fully-hidden] hides icons and reserves no space in unpinned default state', () => {
+  it('[spec:app-area-chrome/sidebars-can-be-fully-hidden] hides icons and reserves no space in the hidden default state', () => {
     render(<ProjectRightSidebar />)
     expect(screen.getByTestId('project-right-sidebar-panel')).toHaveAttribute('inert')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('cycle unpinned → pinned-open expands and labels collapse', () => {
+  it('the toggle shows the hidden sidebar', () => {
     render(<ProjectRightSidebar />)
     fireEvent.click(screen.getByRole('button', { name: 'Cycle sidebar from header' }))
     expect(screen.getByTestId('project-right-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
   })
 
-  it('cycle pinned-open → pinned-collapsed collapses and labels unpin', () => {
+  it('the toggle hides it again, with no hover edge', () => {
     render(<ProjectRightSidebar />)
     const btn = () => screen.getByRole('button', { name: 'Cycle sidebar from header' })
     fireEvent.click(btn()) // pinned-open
@@ -72,26 +60,6 @@ describe('ProjectRightSidebar', () => {
     expect(screen.getByTestId('project-right-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByTestId('project-right-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.queryByTestId('sidebar-edge-right')).not.toBeInTheDocument()
-  })
-
-  it('expands on hover intent when unpinned, overlaying the content', () => {
-    vi.useFakeTimers()
-    const { container } = render(<ProjectRightSidebar />)
-    fireEvent.mouseEnter(container.firstChild as Element)
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.getByTestId('project-right-sidebar-panel')).toHaveAttribute('aria-hidden', 'false')
-    expect((container.firstChild as HTMLElement).style.width).toBe('0px')
-    expect(screen.getByTestId('project-right-sidebar-panel')).toHaveAttribute('data-overlay', 'true')
-  })
-
-  it('collapses on mouse leave when unpinned', () => {
-    vi.useFakeTimers()
-    const { container } = render(<ProjectRightSidebar />)
-    fireEvent.mouseEnter(container.firstChild as Element)
-    act(() => { vi.advanceTimersByTime(150) })
-    fireEvent.mouseLeave(container.firstChild as Element)
-    act(() => { vi.advanceTimersByTime(250) })
-    expect(screen.getByTestId('project-right-sidebar-panel')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('does not expand on hover when pinned-collapsed', () => {

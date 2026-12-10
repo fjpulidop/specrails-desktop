@@ -15,16 +15,12 @@
   "sidebarPin": {
     "withShortcut": "{{label}} ({{shortcut}})",
     "left": {
-      "pinnedOpen": "Recolher barra lateral esquerda (manter afixada)",
-      "pinnedCollapsed": "Desafixar barra lateral esquerda",
-      "unpinned": "Afixar barra lateral esquerda aberta",
-      "showOverlay": "Mostrar a barra lateral",
-      "hideOverlay": "Ocultar a barra lateral"
+      "hide": "Ocultar barra lateral esquerda",
+      "show": "Mostrar barra lateral esquerda"
     },
     "right": {
-      "pinnedOpen": "Recolher barra lateral direita (manter afixada)",
-      "pinnedCollapsed": "Desafixar barra lateral direita",
-      "unpinned": "Afixar barra lateral direita aberta"
+      "hide": "Ocultar barra lateral direita",
+      "show": "Mostrar barra lateral direita"
     },
     "resize": "Redimensionar barra lateral"
   },
@@ -41,9 +37,16 @@
     "assembling": "A preparar o workspace…",
     "assembleFailed": "Falha ao preparar o workspace — clique para tentar novamente",
     "retrySetup": "Repetir configuração",
-    "removeConfirmHint": "Prima novamente para remover {{project}}"
+    "removeConfirmHint": "Prima novamente para remover {{project}}",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "reorderFailed": "Não foi possível guardar a nova ordem dos projetos",
+    "moved": "{{name}} passa para a posição {{position}} de {{total}}"
   },
   "arcSidebar": {
+    "lightMode": "Mudar para o modo claro",
+    "darkMode": "Mudar para o modo escuro",
+    "themeFailed": "Não foi possível mudar o tema",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "Docs",
@@ -196,6 +199,23 @@
       "mission": "Essa missão já não existe e foi ignorada.",
       "job": "Esse job já não existe e foi ignorado.",
       "review": "Esse pacote de revisão já não existe e foi ignorado."
+    }
+  },
+  "missionFilter": {
+    "label": "Filtrar missões",
+    "labelActive": "Filtrar missões (a mostrar: {{filter}})",
+    "all": "Todas",
+    "active": "Ativas",
+    "archived": "Arquivadas",
+    "hint": {
+      "all": "Todas as missões não arquivadas",
+      "active": "Só as que estão a trabalhar agora",
+      "archived": "Só as missões arquivadas"
+    },
+    "empty": {
+      "all": "Ainda não há missões",
+      "active": "Nenhuma missão está a trabalhar agora",
+      "archived": "Não há missões arquivadas"
     }
   }
 }

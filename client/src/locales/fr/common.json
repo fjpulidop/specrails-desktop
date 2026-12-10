@@ -95,6 +95,7 @@
     "settlement_interrupted": "Préparation de la livraison interrompue",
     "recovery_unavailable": "Aucun résultat récupérable unique n’a pu être démontré sur cet ordinateur",
     "operation_interrupted": "Action de livraison précédente interrompue",
+    "local_integration_failed": "Échec de l'intégration locale",
     "delivery_failed": "Échec de la livraison",
     "pr_draft_ready": "Brouillon de PR prêt",
     "pr_ready": "PR prête",
@@ -148,6 +149,9 @@
     "browse": "Choisir un dossier",
     "integrationBranch": "Branche d’intégration",
     "branchDefault": "Utiliser la branche par défaut du dépôt",
+    "pushAfterLocalMerge": "Pousser après l’intégration locale",
+    "pushAfterLocalMergeHint": "« Intégrer en local » pousse aussi la branche d’intégration vers origin, pour que les nouvelles missions et les autres contributeurs en partent. Jamais forcé : un push refusé laisse un avertissement sur la livraison.",
+    "pushesToOrigin": "Pousse vers origin",
     "specScope": "Dépôts de cette spec",
     "scopeHint": "Sélectionnez les dépôts que cette spec peut modifier. Les autres dossiers restent disponibles comme contexte.",
     "invalidSelection": "Un dépôt sélectionné n’est plus enregistré. Mettez à jour la sélection avant d’enregistrer.",
@@ -383,5 +387,21 @@
     "notHere": "Ne pas le faire ici",
     "notHereMeaning": "Cette spec n’appartient pas à ce dépôt ; l’exécution s’arrête sans modification.",
     "sentEnds": "Réponse envoyée — l’exécution s’arrête."
+  },
+  "age": {
+    "now": "maint.",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "days": "{{count}} j",
+    "weeks": "{{count}} sem.",
+    "months": "{{count}} mois",
+    "years": "{{count}} an"
+  },
+  "baseMoved": {
+    "title": "{{base}} a avancé depuis la vérification de ce changement",
+    "update": "Mettre à jour et vérifier",
+    "asIs": "Intégrer quand même",
+    "updateFailed": "La livraison n'a pas pu être mise à jour depuis sa base",
+    "description": "Le nouveau travail modifie aussi des fichiers de ce changement. Le résultat combiné n'a pas été vérifié."
   }
 }

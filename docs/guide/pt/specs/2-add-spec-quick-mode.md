@@ -1,45 +1,24 @@
-# Adicionar Spec — modo Quick
+# Criar uma spec com Quick ou Raw
 
-O modo Quick é para quando já sabe o que quer. Escreve a sua ideia, a IA redige a spec completa, e ela aterra no seu quadro como **Por fazer**. Sem idas e vindas — basta descrever e avançar.
+O Quick transforma um pedido claro numa spec que pode rever. O Raw guarda exatamente o que escrever, sem usar IA. Se conhece o problema mas não a solução, use o [Intent](../missions/6-intent-mode.md), o modo em que **Nova spec** abre.
 
-> **Adicionar Spec abre no modo Intent.** O Intent funciona como o Quick, mas descreve o *problema* (quem o tem, o resultado que quer, como saberá que funcionou) em vez da solução. A IA escreve primeiro o intent e deriva a spec dele. Veja [Intent](../integrations/intent-mode#intent-mode). Escolha **Quick** quando quiser a spec diretamente a partir da sua ideia.
+## Quick: deixar a IA escrever
 
-## Criar uma spec no modo Quick
+1. Clique em **Nova spec** e escolha **Quick**.
+2. Diga quem precisa da alteração, o que deve acontecer e como vai verificá-lo. Anexe maquetes ou documentos, ou use **A partir de um website** para capturar parte de uma página web.
+3. Num projeto com vários repositórios, escolha quais altera.
+4. Prima **Gerar Spec**. Uma mensagem mostra o tempo; **Ver** abre a spec quando está pronta.
 
-Para criar uma spec rapidamente:
+A linha **Contexto:** mostra quanto do seu projeto a IA lê antes de escrever. Abra-a para mover o [seletor de contexto](3-add-spec-explore-mode.md#context-scope): mais contexto demora mais e custa mais, mas a spec ajusta-se melhor ao seu código.
 
-1. No Dashboard, clique em **Nova spec** (o botão Mais na barra de ferramentas da SpecsBoard).
-2. Escolha o modo **Quick** (Adicionar Spec abre no modo **Intent**).
-3. Escreva a sua ideia no campo de texto — uma frase ou um parágrafo, o que melhor a capturar.
-4. Clique para gerar.
+Lá dentro, o **Ajuste fino** tem **Enriquecer com Contract Layer**, que acrescenta os nomes, dados e ficheiros exatos que a alteração deve usar. Veja [a Contract Layer](4-drafts-and-contract-layer.md).
 
-Enquanto a spec está a ser escrita, uma pequena notificação no canto mostra o nome do projeto, um excerto da sua ideia e o **tempo decorrido** ("A gerar… 0:12"). Quando termina, a notificação muda para "Gerada em <tempo>" com uma ação **Ver** que o leva diretamente à sua nova spec.
+Leia o resultado antes de o lançar. Corrija tudo o que a IA tenha assumido.
 
-É este o fluxo completo. Tudo o que se segue é um ajuste fino opcional.
+## Raw: escrevê-la você mesmo
 
-## O que pode ajustar
+Escolha **Raw**, escreva ou cole a spec, defina o título, a prioridade e as etiquetas e prima **Criar**. Nenhuma IA corre. Pode acrescentar um intent mais tarde, a partir da spec.
 
-**Modelo** — por predefinição, a IA escolhe um modelo sensato. Pode substituí-lo por spec a partir do seletor de modelo se quiser um mais rápido ou mais capaz.
+## Guardar não lança nada
 
-**Contexto** — o modo Quick normalmente corre como um único turno, porque não precisa de ler a sua base de código para escrever uma spec a partir da sua descrição. Mas um seletor de contexto permite dar-lhe mais material para trabalhar:
-
-- No nível mais baixo, lê apenas a sua descrição.
-- Em níveis mais altos, pode ler as suas specs existentes, as specs OpenSpec do seu projeto, e até toda a sua base de código antes de escrever.
-
-Quanto mais contexto lhe der, mais demora a geração (passa a multi-turno para poder ler primeiro), mas a spec volta fundamentada no seu projeto real. Recorra a níveis de contexto mais altos quando a spec precisar de referenciar código real, nomes de ficheiros ou comportamentos existentes.
-
-**Anexos** — largue mockups, briefs ou ficheiros de dados no campo da ideia. A IA lê-os como parte da escrita da spec. (Os anexos também passam a geração para multi-turno.)
-
-**Enriquecer com Contract Layer** — um interruptor que acrescenta um bloco estruturado à spec gerada, para que o pipeline a jusante não tenha de adivinhar nomes nem formatos de dados. É opcional e está desativado por predefinição; a sua última escolha é memorizada por projeto. Veja [Rascunhos e o Contract Layer](drafts-and-contract-layer.md) para saber o que adiciona e quando vale a pena.
-
-## Quando usar o modo Quick vs Explore
-
-Use o **Quick** quando a ideia já está clara na sua cabeça — podia escrever a spec sozinho, mas prefere que a IA o faça. Use o [**Explore**](add-spec-explore-mode.md) quando ainda está a pensar no assunto e quer um parceiro que o ajude a dar-lhe forma.
-
-Uma spec criada no modo Quick é uma spec perfeitamente normal: pode mais tarde abri-la e **Continuar a editar** numa sessão de Explore, se precisar de refinamento.
-
-## Para onde ir a seguir
-
-- [Adicionar Spec — modo Explore](add-spec-explore-mode.md) — para specs que precisam de forma.
-- [Rascunhos e o Contract Layer](drafts-and-contract-layer.md) — o enriquecimento Contract Layer explicado.
-- [Executar pipelines](../pipeline/rails-and-jobs) — arraste a sua nova spec para um rail e implemente-a.
+A spec vai para o backlog. Para a construir, ponha-a num [rail](../pipeline/1-rails-and-jobs.md). Se ainda houver decisões por tomar, continue no [Explore](3-add-spec-explore-mode.md).

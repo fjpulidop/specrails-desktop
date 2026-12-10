@@ -1,5 +1,5 @@
 // ─── Intent app preview ─────────────────────────────────────────────────────────
-// The app the Intent agent started in the worktree (`specrails_background(start)`,
+// The app the Intent agent started in the worktree (`specrails_system(background, op:"start")`,
 // tagged with the Intent) as a split control in the Intent bar:
 // a live dot + "Preview" opening the local address, and a menu with the
 // network address (phones on the same Wi-Fi/VPN) and "Stop app". Mission apps

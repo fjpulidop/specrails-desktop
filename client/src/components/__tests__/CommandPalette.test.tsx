@@ -463,16 +463,16 @@ describe('CommandPalette', () => {
     await user.type(screen.getByPlaceholderText(/search/i), 'sidebar')
     await waitFor(() => {
       // New users start with the left sidebar pinned open.
-      expect(screen.getByText('Collapse left sidebar (keep pinned)')).toBeInTheDocument()
+      expect(screen.getByText('Hide left sidebar')).toBeInTheDocument()
     })
 
-    await user.click(screen.getByText('Collapse left sidebar (keep pinned)'))
+    await user.click(screen.getByText('Hide left sidebar'))
 
     // Palette closes; reopen and verify the label advanced one step in the cycle
     await user.keyboard('{Meta>}k{/Meta}')
     await user.type(screen.getByPlaceholderText(/search/i), 'sidebar')
     await waitFor(() => {
-      expect(screen.getByText('Unpin left sidebar')).toBeInTheDocument()
+      expect(screen.getByText('Show left sidebar')).toBeInTheDocument()
     })
   })
 

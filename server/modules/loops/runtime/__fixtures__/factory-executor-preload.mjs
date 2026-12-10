@@ -11,6 +11,13 @@ if (core && path.resolve(process.argv[1] ?? '') === path.join(core, 'dist/agent-
   const { OpenSpecTools, resolveOpenSpecCli, runOpenSpec } = await load('agent-runtime/openspec.js')
   const usage = { inputTokens: 10, outputTokens: 5, costUsd: null }
   let promptTurns = 0
+  // SPECRAILS_FACTORY_OWNED_FLAKE=<marker path>: the developer adds a test of its own that fails the first
+  // time it runs and passes ever after (the marker, outside the repository, remembers the first run).
+  const ownedFlake = (cwd, role) => {
+    const marker = process.env.SPECRAILS_FACTORY_OWNED_FLAKE
+    if (!marker || role !== 'build') return
+    fs.writeFileSync(path.join(cwd, 'flaky.test.cjs'), `const fs = require('node:fs')\nconst marker = ${JSON.stringify(marker)}\nif (!fs.existsSync(marker)) { fs.writeFileSync(marker, 'failed once'); console.error('FAIL flaky.test.cjs > settles the order: expected 2 to be 3'); process.exit(1) }\nconsole.log('PASS flaky.test.cjs')\n`)
+  }
   const artifacts = capability => ({
     'proposal.md': `## Why\nReturn the required value.\n## What Changes\nUpdate code.cjs.\n## Capabilities\n### New Capabilities\n- ${capability}: Return two.\n## Impact\nOne function.\n`,
     'design.md': '## Design\nSet the value and verify it with Node.\n\n## Non-Goals\n- Changing anything other than the value.\n',
@@ -34,6 +41,7 @@ if (core && path.resolve(process.argv[1] ?? '') === path.join(core, 'dist/agent-
           for (const [file, content] of Object.entries(artifacts('feature'))) { fs.mkdirSync(path.dirname(path.join(active, file)), { recursive: true }); fs.writeFileSync(path.join(active, file), content) }
         } else if (request.nativeCommand.id === 'opsx:apply') {
           fs.writeFileSync(path.join(request.cwd, 'code.cjs'), request.role === 'build' && process.env.SPECRAILS_FACTORY_CORRECT === '1' ? 'module.exports = 3\n' : 'module.exports = 2\n')
+          ownedFlake(request.cwd, request.role)
           fs.writeFileSync(path.join(active, 'tasks.md'), '- [x] 1. Update and verify the function\n')
         } else throw Error('Unexpected native command')
         return { text: 'Native skill completed', usage }
@@ -86,6 +94,7 @@ if (core && path.resolve(process.argv[1] ?? '') === path.join(core, 'dist/agent-
         }
         const breakReviewCorrection = request.role === 'correct' && process.env.SPECRAILS_FACTORY_STALE_REVIEW === '1' && calls.filter(call => call.role === 'correct').length === 1
         fs.writeFileSync(path.join(request.cwd, 'code.cjs'), (request.role === 'build' && process.env.SPECRAILS_FACTORY_CORRECT === '1') || breakReviewCorrection ? 'module.exports = 3\n' : 'module.exports = 2\n')
+        ownedFlake(request.cwd, request.role)
         const file = path.join(request.openspec.root, 'openspec/changes', change, 'tasks.md')
         fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('- [ ]', '- [x]'))
         return { text: request.role === 'developer' ? 'Implemented the required value.' : '{"summary":"Implemented the required value.","incomplete":[]}', usage }

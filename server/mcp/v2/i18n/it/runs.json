@@ -26,6 +26,7 @@
   "preview.warn": "Controlla prima di lanciare: {{chips}}.",
   "preview.blocking": "Ora verrebbe rifiutato: {{chips}}.",
   "preview.resume": "Continua {{title}}.",
+  "preview.start_over": "Ricomincia {{title}} sul suo binario, con le stesse spec e impostazioni.",
   "preview.cancel": "Annulla {{title}}; il suo lavoro incompiuto si ferma definitivamente.",
   "preview.delete": "Elimina la cronologia di {{what}}.",
   "preview.check": "Esegue il controllo {{kind}} di {{title}} nel suo worktree: lancia i comandi del progetto stesso.",
@@ -41,10 +42,12 @@
   "error.rail_empty": "Il binario {{rail}} non ha spec da avviare. Mettici delle spec con specrails_rails(configure) o avviale direttamente con target.specIds.",
   "error.fork_step": "fork richiede options.fromStep (un id di passaggio da view detail, fields graph).",
   "error.rail_idle": "Il rail {{rail}} non ha un'esecuzione attiva.",
+  "error.mission_project": "options.mission deve essere una missione fissata a questo progetto.",
   "error.cannot_continue": "Questa esecuzione non può più continuare dal passo fallito: il suo stato salvato non c'è più. Lancia di nuovo la spec (una nuova esecuzione).",
   "why.launch_again": "Lancia di nuovo la spec come nuova esecuzione.",
   "choice.stop": "Ferma l'esecuzione; i passi fatti restano.",
   "choice.settle": "Trasforma l'esecuzione finita in consegna.",
   "choice.dismiss": "La toglie dalle attese; nient'altro cambia.",
-  "choice.continue_on": "L'esecuzione continua su {{provider}} (IA)."
+  "choice.continue_on": "L'esecuzione continua su {{provider}} (IA).",
+  "summary.audit": "{{count}} azione/i dell'agente registrate per {{scope}}."
 }

@@ -1,10 +1,10 @@
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { isMacKeyboard, keyboardLabel } from '../lib/keyboard-label'
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Copy, Minus, PanelLeft, PanelRight, Search, Square, X } from 'lucide-react'
+import { BarChart3, BookOpen, Columns3, Copy, Minus, Moon, PanelLeft, PanelRight, Search, Settings, Smartphone, Square, Sun, X } from 'lucide-react'
 import { useDesktop } from '../hooks/useDesktop'
 import { useUiMode } from '../context/UiModeContext'
 import { hasRightSidebar } from '../lib/sidebar-layout'
@@ -12,6 +12,11 @@ import { cn } from '../lib/utils'
 import { PlaceNavButtons } from './PlaceNavButtons'
 import { Kbd } from './ui/kbd'
 import { InboxButton } from '../features/inbox/components/InboxButton'
+import { useThemeOptional } from '../features/settings/context/ThemeContext'
+import { isGraphite } from '../features/settings/lib/themes'
+import { notifyError } from '../lib/notify-error'
+import { requestOpenShellTool, type ShellTool } from '../lib/shell-tool-events'
+import { publishTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
 // ─── Detect Tauri environment ─────────────────────────────────────────────────
 
@@ -164,26 +169,113 @@ function SearchPill({ projectName, hidden = false }: { projectName: string | nul
  * Must be mounted as the very first child of the root layout so it sits at
  * the top of the window and the drag region covers the full width.
  */
-export function TitleBar({ showSidebarToggles = true }: { showSidebarToggles?: boolean }) {
-  if (!isTauriEnv()) return <BrowserTitleBar />
+export function TitleBar({ showSidebarToggles = true, overlay = false }: { showSidebarToggles?: boolean; overlay?: boolean }) {
+  const bar = !isTauriEnv()
+    ? <BrowserTitleBar />
+    : isMacOverlay()
+      ? <MacTitleBar showSidebarToggles={showSidebarToggles} />
+      : <DefaultTitleBar showSidebarToggles={showSidebarToggles} />
+  // Main window: the bar floats, transparent, over the top of the sidebars and
+  // the work area, so both sidebars run to the very top of the window (the
+  // traffic lights sit on the left sidebar). The shell reserves the band
+  // (`--titlebar-h`, globals.css `.titlebar-overlay`).
+  return overlay ? <div className="titlebar-overlay" data-testid="titlebar-overlay">{bar}</div> : bar
+}
 
-  const macOverlay = isMacOverlay()
+/**
+ * The app-level tools, left of the inbox, in three groups: what you watch (live
+ * board, all-projects analytics), where you take it (the mobile companion), and
+ * help and configuration (docs, settings). Main window only: mission windows
+ * have no shell to open them in.
+ */
+const SHELL_TOOL_GROUPS: { tool: ShellTool; label: string; Icon: typeof Columns3 }[][] = [
+  [
+    { tool: 'live-board', label: 'arcSidebar.liveBoard', Icon: Columns3 },
+    { tool: 'analytics', label: 'arcSidebar.analytics', Icon: BarChart3 },
+  ],
+  [{ tool: 'companion', label: 'arcSidebar.companion', Icon: Smartphone }],
+  [
+    { tool: 'docs', label: 'arcSidebar.docs', Icon: BookOpen },
+    { tool: 'settings', label: 'arcSidebar.settings', Icon: Settings },
+  ],
+]
 
-  if (macOverlay) {
-    return <MacTitleBar showSidebarToggles={showSidebarToggles} />
-  }
+function ShellToolButtons() {
+  const { t } = useTranslation('nav')
+  // The first tool's icon is the line the right sidebar's icons align to.
+  const firstRef = useRef<HTMLButtonElement | null>(null)
+  useLayoutEffect(() => {
+    const button = firstRef.current
+    if (!button) return
+    const measure = () => {
+      const icon = button.querySelector('svg') ?? button
+      publishTitleBarToolsInset(window.innerWidth - icon.getBoundingClientRect().left)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    if (button.parentElement?.parentElement) observer?.observe(button.parentElement.parentElement)
+    window.addEventListener('resize', measure)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); publishTitleBarToolsInset(null) }
+  }, [])
+  return <>
+    {SHELL_TOOL_GROUPS.map((group, i) => (
+      <div key={i} className="flex items-center gap-1">
+        {i > 0 && <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />}
+        {group.map(({ tool, label, Icon }) => (
+          <button
+            key={tool}
+            ref={tool === 'live-board' ? firstRef : undefined}
+            type="button"
+            aria-label={t(label)}
+            title={t(label)}
+            data-testid={`titlebar-tool-${tool}`}
+            onClick={() => requestOpenShellTool(tool)}
+            className="flex h-6 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-ring"
+            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          >
+            <Icon className="h-4 w-4" aria-hidden />
+          </button>
+        ))}
+      </div>
+    ))}
+    <ThemeToggleButton />
+    <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
+  </>
+}
 
-  return <DefaultTitleBar showSidebarToggles={showSidebarToggles} />
+/** Light / dark, for Graphite only: the one theme with both sides. The choice is saved. */
+function ThemeToggleButton() {
+  const { t } = useTranslation('nav')
+  const ctx = useThemeOptional()
+  if (!ctx || !isGraphite(ctx.themeId)) return null
+  const dark = ctx.themeId === 'graphite'
+  const label = t(dark ? 'arcSidebar.lightMode' : 'arcSidebar.darkMode')
+  const Icon = dark ? Sun : Moon
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      data-testid="titlebar-theme-toggle"
+      disabled={ctx.isUpdating}
+      onClick={() => { ctx.setTheme(dark ? 'graphite-light' : 'graphite').catch(() => notifyError(t('arcSidebar.themeFailed'))) }}
+      className="flex h-6 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-ring"
+      style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+    </button>
+  )
 }
 
 /** Web users also need a visible way back when both sidebars are hidden. */
 function BrowserTitleBar() {
   const showRight = useRightSidebarMounted()
-  return <div className="flex h-9 shrink-0 items-center justify-between border-b border-border surface-chrome px-2">
+  return <div data-icon-motion className="flex h-9 shrink-0 items-center justify-between border-b border-border surface-chrome px-2">
     <SidebarWindowButton side="left" />
     <span className="text-xs text-muted-foreground">Specrails</span>
     {/* Same right cluster as the desktop title bar: the inbox, then the right sidebar. */}
     <div className="flex items-center gap-1">
+      <ShellToolButtons />
       <InboxButton />
       {showRight ? <SidebarWindowButton side="right" /> : <span className="w-7" />}
     </div>
@@ -192,27 +284,22 @@ function BrowserTitleBar() {
 
 function SidebarWindowButton({ side }: { side: 'left' | 'right' }) {
   const { t } = useTranslation('nav')
-  const { leftMode, rightMode, cycleLeftMode, cycleRightMode, narrow, leftFlyoutOpen } = useSidebarPin()
-  const mode = side === 'left' ? leftMode : rightMode
-  // Narrow window: the left button shows/hides the sidebar overlay (see SidebarPinContext).
-  const flyout = side === 'left' && narrow
-  const key = flyout ? (leftFlyoutOpen ? 'hideOverlay' : 'showOverlay') : mode === 'pinned-open' ? 'pinnedOpen' : mode === 'pinned-collapsed' ? 'pinnedCollapsed' : 'unpinned'
-  const label = t(`sidebarPin.${side}.${key}`)
+  const { leftMode, rightMode, cycleLeftMode, cycleRightMode } = useSidebarPin()
+  const shown = (side === 'left' ? leftMode : rightMode) === 'pinned-open'
+  const label = t(`sidebarPin.${side}.${shown ? 'hide' : 'show'}`)
   const Icon = side === 'left' ? PanelLeft : PanelRight
-  const pinned = flyout ? leftFlyoutOpen : mode !== 'unpinned'
   // ⌘B = left sidebar, ⌥⌘B = right sidebar (VS Code / Cursor convention).
   return (
     <button
       type="button"
       aria-label={label}
-      aria-pressed={flyout ? undefined : pinned}
-      aria-expanded={flyout ? leftFlyoutOpen : undefined}
+      aria-pressed={shown}
       data-sidebar-toggle={side}
       title={t('sidebarPin.withShortcut', { label, shortcut: keyboardLabel(side === 'left' ? '⌘B' : '⌥⌘B') })}
       onClick={side === 'left' ? cycleLeftMode : cycleRightMode}
       className={cn(
         'flex h-6 w-7 shrink-0 items-center justify-center rounded focus-visible:outline focus-visible:outline-ring',
-        pinned ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+        shown ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
       )}
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >
@@ -239,6 +326,7 @@ function MacTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }) {
 
   return (
     <header
+      data-icon-motion
       data-tauri-drag-region
       style={{
         position: 'relative',
@@ -255,6 +343,7 @@ function MacTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }) {
       <div className="ml-[80px] flex items-center gap-2">{showSidebarToggles && <SidebarWindowButton side="left" />}<PlaceNavButtons /></div>
       <SearchPill projectName={activeProject?.name ?? null} hidden={uiMode === 'agent'} />
       <div className="ml-auto mr-2 flex items-center gap-1">
+        {showSidebarToggles && <ShellToolButtons />}
         <InboxButton />
         {showRight && showSidebarToggles && <SidebarWindowButton side="right" />}
       </div>
@@ -303,6 +392,7 @@ function DefaultTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }
 
   return (
     <header
+      data-icon-motion
       data-tauri-drag-region
       style={{
         position: 'relative',
@@ -335,6 +425,7 @@ function DefaultTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }
           WebkitAppRegion: 'no-drag',
         } as React.CSSProperties}
       >
+        {showSidebarToggles && <ShellToolButtons />}
         <InboxButton />
         {showRight && showSidebarToggles && <SidebarWindowButton side="right" />}
         <WinButton

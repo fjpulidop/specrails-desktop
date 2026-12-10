@@ -22,15 +22,7 @@ import { DIALOG_SCRIM_CLASS, DialogLayerProvider } from '../../../../components/
 import { DIALOG_LAYER_CLASS } from '../../../../lib/layers'
 
 import { RailTrack } from '../../../../components/brand/RailTrack'
-/**
- * Detect Tauri-on-Mac so we can reserve ~80px on the left for the native
- * traffic-light controls (close/min/max). Web build returns false → no padding.
- */
-function isMacTauriOverlay(): boolean {
-  if (typeof window === 'undefined') return false
-  if (!('__TAURI_INTERNALS__' in window)) return false
-  return /mac/i.test(navigator.platform)
-}
+import { isMacTauriOverlay, MAC_TRAFFIC_LIGHT_PAD } from '../../../../lib/mac-overlay'
 
 export type AiEditUiPhase =
   | 'composing'
@@ -289,7 +281,7 @@ function Header({
   const { t } = useTranslation('aiedit')
   // On Mac (Tauri overlay titlebar), traffic lights occupy ~80px at the
   // top-left. Pad the header so the back-arrow doesn't collide with them.
-  const macPadLeft = isMacTauriOverlay() ? 'pl-[88px]' : 'pl-4'
+  const macPadLeft = isMacTauriOverlay() ? MAC_TRAFFIC_LIGHT_PAD : 'pl-4'
   return (
     <div
       {...headerHandleProps}

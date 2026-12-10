@@ -14,7 +14,7 @@ This guide covers the intent artifact and its doors, the server and the
 client of Intent sessions: the lifecycle, the `factory:flow-spec` loop, the
 delivery settlement (spec rewrite, Jira create and review transition) and the
 client (Intent strip, cards, composer, board label). User guide:
-[Intent](../guide/en/integrations/8-intent-mode.md). OpenSpec: change
+[Intent](../guide/en/missions/6-intent-mode.md). OpenSpec: change
 [`intent-mode`](../../openspec/changes/intent-mode/), canonical spec
 [`intent-sessions`](../../openspec/specs/intent-sessions/spec.md) (archived
 change `2026-11-01-flow-mode`).
@@ -266,7 +266,8 @@ branch name (`companions`, migration 104). The placeholder spec's
 `repositoryIds` names them all.
 
 - **On demand:** the agent adds a repository with `specrails_missions`
-  `intent_add_repository` (v2: same action, `options.repository`;
+  `intent_add_repository` (`options.repository`; the in-app agent omits `ref`,
+  meaning its own Intent, and is admitted at any level inside its active Intent;
   `POST …/flow/:id/repositories`). The new worktree takes the Intent's branch,
   and the spec's `repositoryIds` follows.
 - **Agent context:** the session's cwd stays the Intent's own worktree.
@@ -280,7 +281,7 @@ branch name (`companions`, migration 104). The placeholder spec's
 - **Launch order:** which repositories' pull requests must merge before others
   (A → B: B depends on A; A & B → C). The agent records it with
   `intent_launch_order` (`dependsOn`: repositoryId → the repositories merged
-  before it; v2 `options.dependsOn`; `PUT …/flow/:id/launch-order`).
+  before it, as `options.dependsOn`; same `ref` rule; `PUT …/flow/:id/launch-order`).
   - It is validated: known repositories only, no cycle (`normalizeLaunchOrder`).
   - It is shown as waves (`A → B & C`), and stored on the Intent
     (`launch_order`, migration 104).
@@ -334,7 +335,11 @@ Intent turn:
   verify it. The Intent session has its own projection and bills `flow` (see
   [agent sessions](agent-sessions.md));
 - the static Intent persona ([agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts))
-  as the session `systemPrompt`, never a file in the worktree; per-turn facts
+  as the session `systemPrompt`, never a file in the worktree, followed by the
+  project's effective [agent instructions](../../server/modules/agent-instructions/README.md)
+  (its own, else the app-wide ones) when there are any. The repository's own
+  CLAUDE.md / AGENTS.md stay the project conventions; when two instructions
+  contradict each other the agent names both and asks which to follow; per-turn facts
   (worktree path, branch) ride the user turn. Its **Choices** rule ends every
   reply that offers a choice with the mission's fenced `options` block (2-6
   short, actionable labels; never otherwise), rendered as chips;
@@ -383,14 +388,14 @@ a rail. Normal (non-Intent) mission turns keep their read-only boundary
 
 The persona tells the agent to verify its work with its own shell
 (typecheck, tests) and to run every long-lived process (dev server, watcher)
-through `specrails_jobs background_start`, never from its shell. It offers it
+through `specrails_system(background, op:"start", options:{command, confirmed:true})`, never from its shell. It offers it
 first with the option chips **Start the app** / **Start and expose on the
 local network** / **Not now**. LAN exposure follows the operator rule: the
 framework's own host flag and a warning that anyone on that network can reach
 the app. Once the app is listening it gives the `appUrls` (local, then
 network) as links.
 
-`background_start` resolves the conversation's ACTIVE Intent through the
+Background `start` resolves the conversation's ACTIVE Intent through the
 project's Intent use cases (`ProjectContext.flow.getByConversation`, bound at
 composition; the authenticated capability supplies the conversation). Inside
 an active Intent:
@@ -402,10 +407,12 @@ an active Intent:
 - the call is admitted below the Autonomous level when the user confirmed it
   (`confirmed: true` after picking a start chip). Entering Intent already
   granted write and execution in that worktree, so asking for Autonomous
-  would only push the agent back to a raw shell. `background_kill` is admitted
+  would only push the agent back to a raw shell. `op:"kill"` is admitted
   the same way for a process tagged with that Intent. The exception is the
-  tool's `tierException` (`server/mcp/tools/types.ts`), consulted only for
-  in-app agent turns; external MCP clients keep the Settings ▸ MCP tiers.
+  `background` action's `tierException` (`server/mcp/v2/tools/system.ts`, which
+  reuses the v1 `flowBackgroundException` of `server/mcp/tools/background.ts`),
+  consulted only for in-app agent turns; external MCP clients cannot start a
+  background process and keep the Settings ▸ MCP tiers.
   Outside an active Intent, or without confirmation, the ladder applies as before.
 
 **The plan.** The persona's "Your plan" section has the agent keep its plan of
@@ -418,37 +425,38 @@ updates use; a create after a finished list starts a new plan), its older
 the Desktop app-server session (`codex-live-session.ts`) report
 `turn/plan/updated` as an `update_plan` tool call; `codex exec --json` reports
 its `todo_list` item (started / updated / completed, done or not, the first
-unfinished step in progress). Other providers call `specrails_missions` action `plan`
+unfinished step in progress). Other providers call `specrails_mission` action `plan`
 (its own mission only). A call seen on both the Core projector and the legacy
 event stream is applied once (keyed by tool-use id). Each turn's user message
 carries the still-open plan (`missionPlanNote`), so the agent resumes it as the
 person sees it. Outside Intent (no native task list: mission agents work
-through Specrails MCP tools) each turn asks for `specrails_missions plan` before
+through Specrails MCP tools) each turn asks for `specrails_mission(plan)` before
 the first step and again as each step starts and ends; the action's reply names
 the next step and says when one call closed several steps at once. The plan is a silent `mission-plan` system row
 (server/modules/missions/runtime/mission-plan.ts) shown in the composer's Plan
-pill (`MissionPlanPill`) and readable with `specrails_missions get` field `plan`
+pill (`MissionPlanPill`) and readable with `specrails_missions(get, fields:["plan"])`
 (OpenSpec changes `add-mission-plan`, `mirror-agent-task-lists-in-mission-plan`).
 
 **A mobile app on a device.** When the user asks to run the iOS or Android
 app, the persona's "Running a mobile app on a device" section sends the agent
-to `specrails_background` action `mobile_test` (in-app agents get the v1
-catalog; external clients use `specrails_integrations` `mobile_test` with
-`options.target: "mission"`): the server builds the Intent worktree with the built-in Test in Mobile Device loop
+to `specrails_integrations` action `mobile_test` with
+`options.target: "mission"`: the server builds the Intent worktree with the built-in Test in Mobile Device loop
 and opens it on a Tapflow device inside Specrails (never `xcodebuild`,
 `gradlew` or an emulator from the agent's shell). The mission comes from the
 agent's capability; the action's `tierException` admits it at any level inside
-the agent's own active Intent. The agent waits with `specrails_watch`
-(`loop_run`) and reads `specrails_background(mobile_status)`. The run shows in the mission's Processes (an
+the agent's own active Intent; `mobile_tests`, `mobile_reload`, `mobile_device`,
+`mobile_flow_save`, `mobile_flow_delete` and `mobile_flows_run` are admitted the
+same way. The agent waits with `specrails_wait(until)` on the returned run ref
+and reads `specrails_integrations(mobile_status)`. The run shows in the mission's Processes (an
 observed entry with the build and Tapflow's log) and its device in the
 mission's Resources (server/modules/tapflow/README.md).
 
 **App flows.** The persona's "App flows (Tapflow)" section tells the agent that
 flows are Tapflow YAML in `.tapflow/flows/<name>.yaml` of the Intent worktree
-(they travel with the delivery): it lists them (`specrails_background(flows)`)
-before writing, saves by name with a description (`flow_save`, validated by
+(they travel with the delivery): it lists them (`specrails_integrations(mobile_flows)`)
+before writing, saves by name with a description (`mobile_flow_save`, validated by
 Tapflow's parser; the same name overwrites), deletes obsolete ones
-(`flow_delete`) and runs them only when asked (`flows_run`, on the latest
+(`mobile_flow_delete`) and runs them only when asked (`mobile_flows_run`, on the latest
 launched build). The composer's Flows pill lists them when there are any
 (OpenSpec change `add-mobile-flows`).
 
@@ -498,6 +506,13 @@ placeholder spec. Discard after a hand-off is illegal.
    rollback). The `rail_worktrees` row and `flow_sessions.state = handed_off`
    commit in one transaction; a rollback after adoption returns ownership.
 5. Any failure before that commit reverts the Intent to `paused`.
+
+Before step 1, a hand-off with nothing built (no file differs from the base in
+any repository) is refused with `409 flow_nothing_to_hand_off`: Intent → Spec
+describes a diff, and Core's `derive-change` would stop on an empty change set.
+The Intent persona says the same (a spec agreed only in chat is not enough;
+build the change first), so the agent never promises a hand-off the code
+refuses.
 
 An Intent session in a non-primary repository launches with `repositoryIds: [id]`
 (`RequiredFlowWorktree.repositoryId`). The rails route accepts it only when the
@@ -567,6 +582,30 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
   a check cannot run: a repository with no check at all, a failing setup
   command or a missing toolchain. The run's reason names the action to take
   instead of a bare validation error.
+- **Older Cores.** Core rejects a definition that carries a param it does not
+  know, and then every hand-off fails before its first step. Whatever is newer
+  than the first Core with `deriveChange` is therefore added only behind a
+  capability: the tag step's `artifacts: 'test-evidence'` needs
+  `hostTaskInline` (Core 6.12.3); without it the step still tags and adds
+  tests but leaves `tasks.md` and `design.md` to the deriver. The
+  [recipe version-skew check](../../server/modules/loops/README.md#recipe-version-skew)
+  validates the recipe against recorded older Cores in every test run and
+  against the shipped Core in CI.
+- Both archive nodes pass `allowArchived: true`. On `archive-unverified` an
+  archive that already happened (the step is retried or resumed after the move)
+  is its own success. On the verified `archive` node the parameter is sent but
+  does not yet give that guarantee: Core's archive piece checks
+  `requiresVerified` and the verified candidate before it looks at
+  `allowArchived`, so a retry after the move can still end `failed: unverified`.
+  A phase-1 Core answers "already archived" first only while it can prove that
+  nothing outside the artifact tree changed since its own archive; otherwise
+  (another run, a fork, an edit during the pause) it judges the candidate it
+  finds and returns `failed` with `reason: unverified` or `candidate_changed`.
+  The phase-1 recipe (`archiveRetry`, with `endStopCode`) does not end there:
+  `archive-retry` sends that candidate back to `check` and through the review
+  again, at most `FLOW_ARCHIVE_RETRIES` = 2 times, and archives on that fresh
+  evidence. Any other archive failure (an OpenSpec rejection repeats
+  identically) still ends the run.
 - **Leaving verification to CI.** The Hand off and Relaunch option
   `verifyInCi` (HTTP body, `IntentLaunchOptions`, MCP `options.verifyInCi`) is
   frozen in the delivery's launch config, so a Relaunch keeps it unless the
@@ -611,6 +650,159 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
   person (an `options` block: keep it as a requirement, or revert it). Core's
   reviewer derivation section and deriver instructions carry the same rule.
 - Config: `change: 'new'`, `journal: 'ledger-only'`, `reviewerStepId: 'review'`.
+
+### Loops phase 1 routing
+
+The graph above is what every Core before loops phase 1 receives (Core
+6.13.0 included). A Core that advertises the phase-1 capabilities receives
+more, each part behind its own flag (`flowSpecFeatures` in the recipe), so a
+Core that lacks any one still gets a valid definition:
+
+| Feature | Core capabilities | What changes |
+| --- | --- | --- |
+| Typed ends, separate budgets | `endStopCode` | The failure ends carry a `stopCode`. Check repairs and review rounds have one budget each. |
+| Questions to the person | + `questionOptions`, `verificationSummary` | Scope decision, spent review budget, environment failure and a stuck check ask instead of ending. |
+| Environment branch | `endStopCode` + `environmentRepairSignal` | A check that fails on the environment never reaches the fixer. |
+| Flaky confirmation | `verificationFlakyConfirm` | `flakyConfirm: 'auto'` on every verification node. |
+| Requirement trace | `requirementTrace` (the node kind is listed in `CORE_NODE_KINDS`) | `trace`, `trace-receipt`, and the tag step only when needed on later rounds. |
+| Receipt carry | `receiptCarry` | `carryReceipt` on `archive` and the `archive-carried` route. |
+| Read retry | `nodeRetryCodes` | `review` retries a dropped provider turn. |
+
+```
+derive ─pass→ tag-gate ─first round→ tag → trace ─────────────→ check ─pass→ trace-receipt → review
+                 └─later round→ trace-gate ─clean/attention→ tag-skipped ↗
+                                    └─gaps/incomplete/failed→ tag
+
+check ─fail→ check-environment ─environment→ proposal-gate ─proposals→ check-configured ─pass→ proposal-question
+                  │                              │                              └─blocked (no configured plan)→ environment-question
+                  │                              └─none→ environment-question (retry once / it is a defect / stop)
+                  └─code→ check-findings → check-progress ─same failure→ check-stuck-room ─repair left→ check-stuck-question (again / stop)
+                                               │                                 └─none left→ check-repair-budget (ends at changes-requested)
+                                               └→ check-repair-budget (2) → check-total-budget → fix → derive
+
+review ─rejected→ scope-gate ─unrequested→ scope-revert-room ─round left→ scope-question (keep → derive / revert → fix / stop)
+                      │                            └─cap reached→ scope-question-final (keep → derive / stop)
+                      └→ review-budget (2) → review-total-budget → fix → derive
+                              └─spent→ budget-grant-left ─grant unused and room under the cap→ budget-question (one more round, once / stop)
+                                                  └─otherwise→ changes-requested
+
+archive (carryReceipt) → archive-carried ─carried→ done
+                              └─otherwise→ verify → done
+```
+
+- **Ends.** `changes-requested` (`budget_stop`), `scope-decision`
+  (`scope_decision`), `check-stalled` and `archive-verification-failed`
+  (`verification_failed`),
+  `environment-blocked` and the `host-blocked*` ends (`host_blocker`). A typed
+  end is a Core `end` piece (`type: 'core'`, `kind: 'end'`), because the
+  compiler passes only the classic fields of an `end` node. `failed` stays the
+  untyped end of an execution error, which Core classifies itself.
+- **Budgets.** `checkRepairs < checkRepairLimit` (2) and
+  `reviewRounds < reviewRoundLimit` (2) are separate, so a failing check no
+  longer spends a review round. `correctionRounds < totalRoundLimit` (5) is the
+  hard cap on fixer rounds, whatever the two budgets and the person's one
+  granted round add up to. Each is one plain `counter < limit` condition, which
+  is the shape `recipeBudgets` (lineage budget) reads. A fork keeps the
+  counters (`$vars`); a continuation does not reset them. Three budgets end at
+  the same `changes-requested`, so which one ran out is read from the path the
+  run took (the last budget check before the end, `spentBudgetAt` with
+  `walkedSteps`): a person's Continue grants one round of THAT budget at that
+  check, and gives the total cap the same single round of room when it is what
+  would stop the round.
+- **No progress.** `check-progress` stops the check repairs when Core counted
+  the same failure twice on the unchanged candidate (`noProgressCount >= 2`,
+  which includes a test of the change that failed and then passed), or when the
+  failure summary equals the one the previous check repair started from. A
+  review round clears that summary, because it starts from a passing check.
+- **Environment.** Core repairs the environment and verifies again inside the
+  `verify` piece before it sets `environmentFailure`. What still fails is the
+  person's: `environment-question` offers "I repaired it: run the checks again"
+  (once), "It is a defect: correct it" (a check repair, the only way such a
+  failure reaches the fixer) and "Back to Intent". Without questions the run
+  ends at `environment-blocked`.
+- **A round is offered only when it can run.** Every question that offers a
+  correction round checks first that the budgets have room for it, with a
+  routing condition that is not itself a budget check (`FLOW_CHECK_ROUND_ROOM_EXPR`
+  for a check repair, `FLOW_GRANT_ROOM_EXPR` for the extra review round), so
+  the lineage reader keeps naming each budget by its own node. With no check
+  repair left, the environment and proposal questions are asked without "It is
+  a defect: correct it" (`environment-question-final`: retry or back to Intent;
+  `proposal-question-final`: drop or back to Intent), the stuck-check question
+  is not asked at all (the budget's own check ends the run, so a Continue
+  grants exactly that round), and at the total cap the extra review round is
+  not offered. An option the budgets would refuse ended the run at
+  `changes-requested` with nothing done, after the person chose to go on.
+- **A proposed check that cannot launch.** When the deriver proposed checks and
+  the failure is the environment's, `check-configured` runs the configured
+  checks alone. If they pass, the failure belongs to a proposal and
+  `proposal-question` offers to drop it, with its output. This is never
+  automatic and never offered for a failing assertion. Once dropped, the
+  reviewer is told (`$vars.droppedChecks`) and the archived candidate is
+  verified by `verify-configured`. A drop covers the failure the person saw
+  (`$vars.droppedCheckFailure`, Core's summary of it), not every later one: the
+  deriver proposes again in each round, and another command, or the same one
+  failing differently, is asked about again. A run that stepped through
+  `use-configured` carries the evidence flag `dropped_check`, so its delivery is
+  never counted as a clean one and never stated as full evidence. If the
+  configured checks fail too, their assertions go to the fixer and their
+  environment to `environment-question`. If the configured checks alone are no
+  plan at all (`check-configured` answers `blocked`: the project configures
+  none, so the proposal was the only check), the run asks
+  `environment-question` as well, instead of ending on a missing configuration
+  it did not need until then.
+- **Scope decision.** `scope-question` offers keep, revert and stop. Keep
+  derives again with the decision in the feedback and reviews again; no fixer
+  round is counted. Revert is one correction round of its own that removes
+  exactly those changes: it counts against the total cap and spends no review
+  round, so the person's decision is carried out even when the review rounds
+  are gone. When the cap leaves no round (`scope-revert-room`), the question is
+  asked without the revert option (`scope-question-final`: keep, or back to
+  Intent), never offering what the run cannot do. The decision stays in
+  `$vars.scopeDecisions`, which every later findings text and the reviewer
+  prompt carry. The run asks at most `FLOW_SCOPE_QUESTIONS` (3) times.
+- **Spent review budget.** Reaching the review means the checks passed, so
+  `budget-question` offers one more round (once) or Back to Intent. Checks that
+  are still red when their own budget is spent end at `changes-requested`
+  without a question.
+- **Delivering with open findings.** Off unless the graph is built with
+  `openFindingsDelivery: true`. Then the choice is offered only when
+  `FLOW_DELIVER_GUARD_EXPR` holds: the checks are valid for the candidate the
+  reviewer judged, the reviewer's `requirementIssues` list is present and
+  empty, and the receipt-mode trace of that candidate is `clean`. The run still
+  archives and verifies, and ends at `done-with-findings`, which the run
+  evidence labels `accepted_with_open_findings`. The MCP tools confirm that
+  choice with the person before sending it.
+- **Tag step.** The first round always tags. On a later round `trace-gate`
+  decides: with a tagged test for every requirement the step is skipped and the
+  reviewer is told; with a gap, or a trace that could not be computed, it runs
+  as before. No trace outcome fails the run or sends work back.
+- **Receipt carry.** `compare` is the default and certifies nothing: the checks
+  run again after the archive and the completion records `carry_compare_*`.
+  Only `trusted`, and only when Core answers `carried: true`, goes straight to
+  `done`. Every fresh launch sets the project's mode on the graph
+  (`launchGraphWithReceiptCarry` in the run manager, over `withReceiptCarryMode`,
+  the same helper as for Implement); the policy reaches `trusted` only with the
+  person's opt-in.
+- **After the archive.** With `verificationFlakyConfirm`, a red `verify` on the
+  archived candidate is run once more (`verify-again`, `verify-mark`), unless
+  Core already settled it inside the visit (its own confirmation run reproduced
+  the failure, or the failing test is the change's: `archiveReverifyExpr`). A pass
+  then is one Core records as a flaky pass (`flaky`, `evidenceFlags`), never
+  for a test the change added, modified or tagged. Red twice ends at
+  `archive-verification-failed` (`verification_failed`). Nothing is corrected
+  after an approved review. Without that capability a red `verify` ends at
+  `failed` at once, as before.
+- **Retry.** Core re-runs only read nodes through `retry`, so `review` has it
+  (`FLOW_READ_RETRY`, the same list as Implement's `READ_ROLE_RETRY`: two
+  attempts, never for a provider outage, which Core's executor waits out
+  itself) and `derive`, `tag` and `fix` do not. A write turn that died before
+  any work is re-launched by Core's executor: the runtime bridge sends
+  `resilience.launchRetry` (with `structuredReemit` and `toolIdleWindow`) to a
+  Core that announces it (`applyResilienceSwitches`).
+- **Answering.** Every question has fixed option ids (`FLOW_QUESTIONS`) and
+  `stop` as the only choice that ends the run. An answer that names no option
+  (free text included) takes the same route as `stop`. They are ordinary run
+  questions: `specrails_runs(answer, ref, optionId)` or the inbox.
 
 Before the run, Desktop prepares the derivation inputs:
 

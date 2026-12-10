@@ -45,6 +45,11 @@
   "summary.decision_times_empty": "Noch keine Lieferung{{where}} {{period}} hat eine gemessene Entscheidungszeit; {{pending}} warten auf eine Entscheidung.",
   "summary.loop_economics": "{{delivered}} Lieferungen über {{loops}} Loops {{period}}; {{avg}} pro Lieferung, je {{rounds}} Review-Runden.",
   "summary.loop_economics_empty": "Noch keine Lieferung{{where}} {{period}}.",
+  "summary.scorecard": "{{attempts}} Loop-Versuche{{where}} {{period}}: {{success}} erfolgreich, {{first}} der Arbeit gelang beim ersten Versuch. Aktive Zeit {{active}}; {{tax}} davon entfielen auf Versuche ohne Erfolg. Prüfungen brauchten {{verify}} der Schrittzeit ({{repeat}} für wiederholte Suiten auf unverändertem Kandidaten).",
+  "summary.scorecard_empty": "Noch kein Loop-Versuch{{where}} {{period}}.",
+  "summary.scorecard_run_success": "Versuch {{attempt}} war nach {{active}} aktiver Zeit erfolgreich; die Versuche davor kosteten {{tax}}.",
+  "summary.scorecard_run_other": "Versuch {{attempt}} war nicht erfolgreich: {{active}} aktive Zeit, beendet bei {{end}}.",
+  "summary.scorecard_run_progress": "Versuch {{attempt}} läuft noch: bisher {{active}} aktive Zeit.",
   "summary.profiles": "{{count}} Agentenprofile haben in {{days}} Tagen {{jobs}} Jobs ausgeführt; am häufigsten genutzt: {{top}} ({{rate}} erfolgreich).",
   "summary.profiles_empty": "In den letzten {{days}} Tagen lief kein Agentenprofil.",
   "summary.export": "Export ({{mode}}, {{format}}){{where}} {{period}} inline zurückgegeben.",
@@ -126,5 +131,15 @@
   "error.spec": "ticket_summary braucht options.spec: eine Spec-Ref oder -Nummer.",
   "error.scenario": "options.scenario ist {from, to, days?} mit provider:model-Refs (claude:opus) oder \"list\".",
   "error.mission_project": "Diese Mission ist an kein Projekt gebunden; übergib project.",
-  "choice.raise_cap": "Ändert das Ausgabenlimit; du wählst."
+  "choice.raise_cap": "Ändert das Ausgabenlimit; du wählst.",
+  "summary.scorecard_evidence": "{{clean}} von {{delivered}} Lieferungen waren sauber; die übrigen stützen sich auf eine Lockerung ({{flags}}).",
+  "summary.receipt_carry_off": "Die Belegübernahme ist in {{where}} ausgeschaltet: Die Suite läuft nach jeder Archivierung erneut und es wird nichts gemessen.",
+  "summary.receipt_carry_trusted": "Die Belegübernahme gilt in {{where}} als vertrauenswürdig: {{trusted}} Loop(s) überspringen den zweiten Suite-Lauf, wenn sich nur OpenSpec-Artefakte ändern, und werden alle {{sample}} Lieferungen erneut verglichen.",
+  "summary.receipt_carry_compare": "Die Belegübernahme ist in {{where}} im Vergleichsmodus: Die Suite läuft weiterhin nach jeder Archivierung und die Übernahmeentscheidung wird nur geprüft.",
+  "summary.receipt_carry_auto": "Ein Loop gilt nach {{after}} übereinstimmenden Lieferungen in Folge als vertrauenswürdig.",
+  "summary.receipt_carry_manual": "Die Hochstufung erfolgt manuell.",
+  "summary.receipt_carry_progress": "{{loop}}: bisher {{agreed}} von {{after}}.",
+  "summary.receipt_carry_audit": "Eine Prüfung ist fällig: Der nächste Lauf eines vertrauenswürdigen Loops vergleicht erneut.",
+  "summary.receipt_carry_saved": "Gespeichert.",
+  "preview.receipt_carry_set": "Die Belegübernahme in {{where}} ändert sich zu {{changes}} (derzeit: mode {{mode}}, promoteAfter {{after}}, sampleEvery {{sample}}). Ein vertrauenswürdiger Loop führt die Suite nach der Archivierung nicht erneut aus."
 }

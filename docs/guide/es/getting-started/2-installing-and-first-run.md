@@ -1,43 +1,28 @@
-# Instalación y primer arranque
+# Instala y conecta tu proveedor
 
-Poner specrails en tu máquina te llevará un par de minutos. Aquí tienes todo el proceso.
+Instala Specrails, comprueba sus requisitos previos e inicia sesión en el proveedor que vas a usar antes de pedirle trabajo a un agente.
 
-## 1. Descarga e instala
+## Elige la aplicación
 
-Hazte con el instalador para tu plataforma:
+Descarga el instalador para tu equipo desde la [página de descargas](https://specrails.dev/download), que lista los instaladores publicados en [GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest). Las versiones nativas son para macOS con Apple Silicon (`.dmg`) y Windows en x64 o ARM64 (`.exe`). La app nativa incluye el Node.js, npm y Git que necesita, así que un equipo recién estrenado normalmente no necesita nada más de Specrails.
 
-- **macOS (Apple Silicon)** — un archivo `.dmg`. Ábrelo y arrastra **specrails** a tu carpeta de Aplicaciones.
-- **Windows** — un instalador `.exe`. Ejecútalo y sigue los pasos.
+La distribución npm sirve Specrails en el navegador y necesita Node.js 20.19+, Git y un CLI de proveedor con sesión iniciada:
 
-> **Aviso sobre los avisos de seguridad de macOS y Windows**
->
-> - En **Windows**, el instalador aún no está firmado, así que SmartScreen puede mostrar una advertencia. Haz clic en **Más información → Ejecutar de todas formas** para continuar.
-> - En **macOS**, la app está firmada y notarizada, así que debería abrirse sin problemas.
+```sh
+npm install -g specrails-desktop
+specrails-desktop start
+```
 
-## 2. Lo que vas a necesitar (requisitos previos)
+Abre `http://127.0.0.1:4200`. Esto no instala la app nativa ni activa las ventanas de misión nativas independientes. Evita ejecutar ambas distribuciones en el mismo puerto.
 
-specrails ejecuta pipelines de desarrollo con IA controlando herramientas de línea de comandos reales, así que hay algunas cosas que deben estar disponibles. La buena noticia: la app de escritorio **incluye la mayoría por ti** (Node.js, npm y Git vienen dentro de la app), así que en una máquina recién estrenada normalmente no hay nada que instalar.
+En cualquier caso, Desktop es el único software de Specrails que instalas. La app nativa incluye Specrails Core, su motor; la distribución npm descarga ella misma la versión de Core correspondiente cuando prepara un proyecto.
 
-Lo único que specrails no puede incluir es el **CLI del provider de IA** en sí. Necesitarás al menos uno de estos:
+## Completa la configuración
 
-- **Claude Code**
-- **Codex CLI**
+Instala y inicia sesión en al menos un proveedor compatible con su propio CLI, como Claude Code o Codex CLI. También puedes conectar un [motor local](../integrations/1-ai-providers.md) en su lugar. Specrails detecta los CLI instalados; si falta una herramienta necesaria, **Más información** muestra los comandos de instalación para tu sistema operativo, y puedes comprobarlo de nuevo sin reiniciar.
 
-Instala el que tengas pensado usar, inicia sesión una vez desde tu terminal y listo. specrails detecta automáticamente qué providers están presentes.
+No hay que crear ninguna cuenta. Specrails se abre en Misión, y un tour guiado corto te lo enseña con tarjetas pequeñas. En la primera eliges el idioma y un aspecto claro u oscuro; **Saltar** lo termina en cualquier momento. Cuando añades un proyecto, Desktop usa Core para preparar sus archivos de flujo: no hay un paquete de Core aparte que instalar ni un comando que ejecutar, y Core no incluye una suscripción a ningún modelo.
 
-> Si en algún momento ves una herramienta marcada como ausente, la app muestra un enlace de **Más información** con comandos de instalación listos para copiar y pegar, adaptados a tu sistema operativo (Homebrew en macOS, winget en Windows, apt/dnf en Linux). Puedes volver a comprobarlo en cualquier momento sin reiniciar.
+Si la configuración indica que falta un runtime o que hay una actualización pendiente, resuélvelo en Desktop antes de lanzar implementaciones. **Ajustes ▸ Actualizaciones ▸ Specrails Core** muestra la versión de Core en uso y ofrece **Completar actualización** tras una actualización interrumpida; no intentes instalar Core a mano. Guarda el error que se muestre: una vista vacía no prueba que se hayan borrado tus proyectos.
 
-## 3. Primer arranque — la pantalla de bienvenida
-
-La primera vez que abras specrails, llegarás a una **pantalla de bienvenida** limpia. Todavía no hay proyectos, así que la app te invita a añadir el primero.
-
-Verás:
-
-- Una breve descripción de lo que hace specrails.
-- Un único botón **Añadir tu primer proyecto**.
-
-Eso es toda la puesta en marcha: ninguna cuenta que crear, ningún registro. specrails funciona por completo en tu máquina.
-
-Haz clic en **Añadir tu primer proyecto** y continúa con [Añadir tu primer proyecto](adding-your-first-project).
-
-O empieza con el [proyecto de ejemplo](try-the-sample-project): un pequeño juego y tres specs ya escritas, con el coste indicado de antemano.
+Siguiente: [prueba el proyecto de ejemplo](3-try-the-sample-project.md) o [añade tu proyecto](4-adding-your-first-project.md).

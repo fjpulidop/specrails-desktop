@@ -63,6 +63,8 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Remove a registered project | Projects | `projects(unregister)` | action |
 | Retained worktrees, safety archives | Storage | `system(worktrees)` | action |
 | Daily budget (shown here) | Advanced ▸ Budget alerts | `settings(set, budget, {dailyBudgetUsd})` | rw |
+| Keep the machine awake (`runs` / `always` / `off`) | — (no GUI control yet; the status-bar toggle is a separate native assertion) | `settings(set, app, {keepAwake})`; live state in `settings(get, app).power` | **added** |
+| Continue runs after a restart | — (no GUI control yet) | `settings(set, app, {resumeRunsAfterRestart})` | **added** |
 | Resume on daily reset | Advanced | `settings(set, app | budget, {resumeOnDailyReset})` | rw |
 | Per-run cost alert (app) | Advanced ▸ Budget alerts | `settings(set, budget, {costAlertThresholdUsd})` | rw |
 | Webhooks (add, edit, enable, delete, test) | Webhooks | `settings(set, webhooks, …)` → `integrations(webhooks)` (URL: external; delete: irreversible) | rw |
@@ -98,6 +100,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Agent audit retention (days) | Telemetry ▸ Agent audit | `settings(set, telemetry | retention, {agentAuditRetentionDays})` | rw |
 | Post clarifications to Jira | Rules ▸ Anchoring | `settings(set, general, {jiraPostClarifications})` | rw, **policy** added: on is external |
 | Baseline on touch | Rules ▸ Anchoring | `settings(set, general, {baselineOnTouch})` | rw |
+| Agent instructions (project's own; '' inherits the app-wide ones) | Agent instructions | `settings(set, agent_instructions, {instructions})` (`info`: `effective`, `global`, `file`); v1: `specrails_settings(set, projectId, projectAgentInstructions)` | **added** (a change always confirms; the text is untrusted data) |
 | Project rules (inventory, spec from a rule) | Rules | `settings(get, rules)` | read; running the inventory is an action in the window |
 | Terminal overrides (the 10 terminal fields; null clears one) | Terminal | `settings(set, terminal, project, {…})` (`source`: `project` / `app`) | rw |
 | Recently deleted (restore, purge) | Recently deleted | `specs(trash / restore / purge)` | action |
@@ -136,7 +139,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 |---|---|---|---|
 | Orchestrator model, freestyle pre-prompt | `PATCH /projects/:id/settings` | `settings(set, general, {orchestratorModel, freestylePrePrompt})` | rw |
 | Agent defaults per provider | `PATCH /agent-defaults` | `settings(set, agent_defaults, …)` | rw |
-| Runtime role prompts | `PUT /runtime-role-prompts` | `settings(set, role_prompts, …)` | rw |
+| Runtime role prompts (addition by default; `{mode: "replace", text}` is a confirmed full replacement; `effective` = source and hash per role) | `PUT /runtime-role-prompts` | `settings(set, role_prompts, …)` | rw |
 | In-client confirmations and choices | `PATCH /mcp-admin/preferences` | `settings(set, mcp, …)` | **added** (above) |
 | Server port, specrails.tech URL | `PUT /settings` | `settings(get, app)` shows the port | API-only, not exposed: the port needs a restart and the URL is a development override |
 | Agent models in the install config | `PATCH /projects/:id/agent-models` | — | API-only, not exposed (no GUI control; profiles and runtime routes cover model choice) |

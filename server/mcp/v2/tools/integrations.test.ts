@@ -220,9 +220,15 @@ describe('plugins and Headroom', () => {
     expect(started.envelope.ok).toBe(true)
     // The mission comes from the agent's capability, never from its arguments.
     expect(calls(`POST ${P}/mobile-test/start`)[0].body).toEqual({ target: { kind: 'mission' }, platforms: ['android'], conversationId: 'conv-intent' })
+    // Testing the app it builds there is the same grant: its own tests, reload, device and flows.
+    route(`POST ${P}/mobile-test/tests/run`, { status: 202, body: { runId: 't-1' } })
+    expect((await tool({ action: 'mobile_tests' })).envelope.ok).toBe(true)
+    route(`POST ${P}/mobile-test/flows/run`, { status: 202, body: { files: ['a.yaml'], device: 'pixel' } })
+    expect((await tool({ action: 'mobile_flows_run' })).envelope.error?.code).not.toBe('unauthorized')
     // Observe level outside an Intent: the write tier still applies.
     flow.state = 'paused'
     expect((await tool({ action: 'mobile_test', options: { target: 'mission', platforms: ['ios'] } })).envelope.error.code).toBe('unauthorized')
+    expect((await tool({ action: 'mobile_tests' })).envelope.error.code).toBe('unauthorized')
   })
 
   it('[spec:mobile-device-testing/mcp-control] controls a mobile test end to end: options, status, open and release its device', async () => {
@@ -240,6 +246,13 @@ describe('plugins and Headroom', () => {
     expect((await tool({ action: 'mobile_release_device', ref: 'r-7', options: { now: true } })).envelope.ok).toBe(true)
     expect(calls(`POST ${P}/mobile-test/runs/r-7/release-device`)[0].body).toEqual({ now: true })
     expect((await tool({ action: 'mobile_status' })).envelope.error.code).toBe('invalid_input')
+    route(`POST ${P}/mobile-test/runs/r-7/again`, { status: 202, body: { runId: 'r-8' } })
+    route(`POST ${P}/mobile-test/dismiss`, { body: { ok: true } })
+    const again = await tool({ action: 'mobile_again', ref: 'run:p1/r-7', options: { temporarySigning: true } })
+    expect(again.envelope.refs.run).toMatch(/r-8$/)
+    expect(calls(`POST ${P}/mobile-test/runs/r-7/again`)[0].body).toEqual({ temporarySigning: true })
+    expect((await tool({ action: 'mobile_dismiss', options: { delivery: 'd-1' } })).envelope.ok).toBe(true)
+    expect(calls(`POST ${P}/mobile-test/dismiss`)[0].body).toEqual({ deliveryId: 'd-1' })
   })
 
   it('[spec:mobile-flows/agent-manages-flows] manages a mission\'s flows by its ref, with the mission\'s project', async () => {
@@ -303,6 +316,12 @@ describe('loops library', () => {
     expect(second.envelope.data.items[0].id).toBe('l25')
   })
 
+  it('lists the built-in (factory) loops the app serves', async () => {
+    route('GET /api/loops/factory', { body: { factoryLoops: [{ id: 'factory:implement', name: 'Implement', description: 'Spec to PR', mode: 'implement', status: 'published', graph: { nodes: [] } }] } })
+    const { envelope } = await tool({ action: 'loops_templates', options: { kind: 'factory' } })
+    expect(envelope.data).toEqual({ kind: 'factory', items: [{ id: 'factory:implement', name: 'Implement', description: 'Spec to PR', status: 'published' }] })
+  })
+
   it('creates, updates and forks through one save action', async () => {
     route('POST /api/loops', { status: 201, body: { loop: { id: 'n1', name: 'New', status: 'draft' } } })
     route('PUT /api/loops/n1', { body: { loop: { id: 'n1', name: 'Renamed', status: 'draft' } } })
@@ -330,12 +349,19 @@ describe('loops library', () => {
 
 describe('code explorer', () => {
   it('reads a bounded file page with the content marked untrusted', async () => {
-    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, content: 'line\n', startLine: 1, endLine: 200, totalLines: 900, nextLine: 201, hash: 'h' } }))
+    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, content: 'line\n', startLine: 1, startColumn: 1, endLine: 200, totalLines: 900, nextLine: 201, nextColumn: 1, fileHash: 'f'.repeat(64) } }))
     const { envelope } = await tool({ action: 'code_read', path: 'src/a.ts' })
     expect(envelope.summary).toContain('src/a.ts lines 1–200 of 900')
-    expect(envelope.data.nextLine).toBe(201)
+    expect(envelope.data).toMatchObject({ nextLine: 201, nextColumn: 1, startColumn: 1, fileHash: 'f'.repeat(64) })
     expect(envelope.untrusted).toContain('/data/content')
     expect(calls(`GET ${P}/code/file`)[0].query).toMatchObject({ path: 'src/a.ts', startLine: '1', endLine: '200' })
+  })
+
+  it('resumes a split line and refuses a changed file by its hash', async () => {
+    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, content: 'rest of a long line', startLine: 7, startColumn: 4001, endLine: 7, totalLines: 9, fileHash: 'a'.repeat(64) } }))
+    const { envelope } = await tool({ action: 'code_read', path: 'src/a.ts', options: { startLine: 7, startColumn: 4001, expectedHash: 'a'.repeat(64) } })
+    expect(envelope.data).toMatchObject({ startLine: 7, startColumn: 4001, fileHash: 'a'.repeat(64) })
+    expect(calls(`GET ${P}/code/file`)[0].query).toMatchObject({ startLine: '7', startColumn: '4001', expectedHash: 'a'.repeat(64) })
   })
 
   it('turns a missing file into a find hint', async () => {
@@ -357,6 +383,15 @@ describe('code explorer', () => {
   })
 })
 
+describe('plugins', () => {
+  it('installs a prerequisite a plugin reported missing', async () => {
+    route(`POST ${P}/plugins/_prerequisites/uv/install`, { status: 202, body: { ok: true, message: 'install started' } })
+    const out = await tool({ action: 'plugins_install', options: { prerequisite: 'uv' } })
+    expect(out.envelope.ok, JSON.stringify(out.envelope)).toBe(true)
+    expect(calls(`POST ${P}/plugins/_prerequisites/uv/install`)).toHaveLength(1)
+  })
+})
+
 describe('git and GitHub', () => {
   it('answers GitHub connectivity from gh repo + gh auth', async () => {
     route(`GET ${P}/git/diagnostic`, (req) => ({ body: req.query.action === 'gh_repo' ? { ok: true, stdout: 'name:\tacme/shop\n' } : { ok: false, exitCode: 1, stderr: 'not logged in' } }))
@@ -370,6 +405,17 @@ describe('git and GitHub', () => {
     route(`GET ${P}/git/diagnostic`, { body: { ok: true, stdout: '## main' } })
     expect((await tool({ action: 'git_status' })).envelope.untrusted).toContain('/data/stdout')
     expect((await tool({ action: 'git_info', options: { op: 'push' } })).envelope.error.code).toBe('invalid_input')
+  })
+
+  it('switches branches and creates the initial commit through the window\'s routes', async () => {
+    route(`POST ${P}/git/checkout`, { body: { branch: 'develop', repositoryId: 'primary' } })
+    route(`POST ${P}/git/initial-commit`, { status: 201, body: { sha: 'abcdef0123456789', repositoryId: 'primary' } })
+    expect((await tool({ action: 'git_checkout' })).envelope.error.code).toBe('invalid_input')
+    const switched = await tool({ action: 'git_checkout', options: { branch: 'develop' } })
+    expect(switched.envelope.summary).toContain('develop')
+    expect(calls(`POST ${P}/git/checkout`)[0].body).toEqual({ branch: 'develop' })
+    const first = await tool({ action: 'git_initial_commit' })
+    expect(first.envelope.summary).toContain('abcdef01')
   })
 })
 

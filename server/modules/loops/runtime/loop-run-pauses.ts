@@ -250,7 +250,7 @@ export async function awaitUserPause(ctx: LoopRunContext, requestId: string): Pr
 /** At most this many limit pauses per run: a provider that keeps refusing after its reset is a failure, not a wait. */
 export const MAX_LIMIT_PAUSES = 3
 
-export type LimitPauseOutcome = { action: 'resume' } | { action: 'switch'; provider: string; model: string; effort?: string; remember?: boolean } | { action: 'stop' }
+export type LimitPauseOutcome = { action: 'resume' } | { action: 'switch'; provider: string; model: string; effort?: string; effortMode?: 'preference'; remember?: boolean } | { action: 'stop' }
 
 /**
  * provider-quota: the provider refused the step on its usage limit. The run
@@ -327,5 +327,5 @@ export async function awaitProviderLimit(ctx: LoopRunContext, announced: Omit<Lo
   const slot = await reclaimSlot(ctx, decision.action === 'switch' ? decision.provider : undefined)
   if (slot === 'disposed') return new Promise(() => { /* startup recovery owns settlement */ })
   if (slot === 'stopped') return { action: 'stop' }
-  return decision.action === 'switch' ? { action: 'switch', provider: decision.provider, model: decision.model, ...(decision.effort ? { effort: decision.effort } : {}), ...(decision.remember ? { remember: true } : {}) } : { action: 'resume' }
+  return decision.action === 'switch' ? { action: 'switch', provider: decision.provider, model: decision.model, ...(decision.effort ? { effort: decision.effort, ...(decision.effortMode === 'preference' ? { effortMode: 'preference' as const } : {}) } : {}), ...(decision.remember ? { remember: true } : {}) } : { action: 'resume' }
 }

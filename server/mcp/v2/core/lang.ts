@@ -32,22 +32,79 @@ export function appLanguage(db: DbInstance | undefined): Lang | null {
  * session language when the session had none (first call wins; later explicit
  * values apply to their own call only, `projects(select, lang)` re-sets it).
  */
-/** The language an MCP client last asked for, kept across its sessions (a reconnect starts a new one). */
+/**
+ * The language an MCP client last asked for, so a reconnect (a new MCP session of the same client a moment
+ * later) keeps answering in it. Bound to the client's name and to a short window: another client, or the
+ * same client much later (a new conversation), starts from the app language instead of inheriting it.
+ */
 const LAST_LANG_KEY = 'mcp_last_lang'
+const RECONNECT_WINDOW_MS = 10 * 60_000
 
-export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang | null }; db?: DbInstance }): Lang {
+interface LastLang { lang: Lang; client: string; at: number }
+
+function readLast(db: DbInstance): LastLang | null {
+  try {
+    const raw = getDesktopSetting(db, LAST_LANG_KEY)
+    if (!raw) return null
+    const value = JSON.parse(raw) as Partial<LastLang>
+    const lang = normalizeLang(value.lang)
+    return lang && typeof value.client === 'string' && typeof value.at === 'number' ? { lang, client: value.client, at: value.at } : null
+  } catch { return null }
+}
+
+/** Very common words per language (lowercase, accents kept): enough to tell a sentence's language apart. */
+const MARKERS: Record<Exclude<Lang, 'zh' | 'ja'>, readonly string[]> = {
+  en: ['the', 'and', 'to', 'of', 'is', 'it', 'with', 'for', 'this', 'that', 'please', 'add', 'can', 'you', 'what'],
+  es: ['el', 'la', 'los', 'las', 'de', 'que', 'y', 'en', 'un', 'una', 'por', 'para', 'con', 'añade', 'quiero', 'esto', 'qué', 'es', 'del'],
+  fr: ['le', 'la', 'les', 'des', 'et', 'est', 'une', 'pour', 'avec', 'que', 'dans', 'ajoute', 'je', 'veux', 'du'],
+  de: ['der', 'die', 'das', 'und', 'ist', 'mit', 'für', 'ein', 'eine', 'nicht', 'bitte', 'ich', 'den', 'zu'],
+  pt: ['o', 'os', 'as', 'de', 'que', 'e', 'em', 'um', 'uma', 'para', 'com', 'não', 'adiciona', 'quero', 'do', 'da'],
+  it: ['il', 'lo', 'gli', 'di', 'che', 'e', 'per', 'con', 'una', 'non', 'aggiungi', 'voglio', 'del', 'della'],
+}
+
+/**
+ * The language of the person's own words (a message, note or answer), or null when it is not clear: a short
+ * text, or no language well ahead of the others. CJK scripts are told by their characters.
+ */
+export function detectLang(text: string): Lang | null {
+  const sample = text.slice(0, 2000)
+  if (/[\u3040-\u30ff]/.test(sample)) return 'ja'
+  if ((sample.match(/[\u4e00-\u9fff]/g)?.length ?? 0) >= 4) return 'zh'
+  const words = sample.toLowerCase().normalize('NFC').split(/[^\p{L}]+/u).filter(Boolean)
+  if (words.length < 5) return null
+  if (/[ñ¿¡]/.test(sample)) return 'es'
+  const scores = Object.entries(MARKERS).map(([lang, markers]) => [lang, words.filter((word) => markers.includes(word)).length] as const).sort((a, b) => b[1] - a[1])
+  const [best, second] = scores
+  return best[1] >= 2 && best[1] >= second[1] * 1.5 + 1 ? best[0] as Lang : null
+}
+
+/** The person's own words in a call (never ids, refs or code-like values). */
+const FREE_TEXT_FIELDS = ['message', 'note', 'answer', 'body', 'request'] as const
+
+export function freeTextOf(args: Record<string, unknown>): string {
+  return FREE_TEXT_FIELDS.map((field) => args[field]).filter((value): value is string => typeof value === 'string').join('\n')
+}
+
+export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang | null; clientName?: () => string | null }; db?: DbInstance; now?: number; text?: string }): Lang {
+  const now = input.now ?? Date.now()
+  const client = (() => { try { return input.session?.clientName?.() ?? '' } catch { return '' } })()
   const explicit = normalizeLang(input.explicit)
   if (explicit) {
     if (input.session && !input.session.lang) input.session.lang = explicit
-    if (input.db) { try { if (getDesktopSetting(input.db, LAST_LANG_KEY) !== explicit) setDesktopSetting(input.db, LAST_LANG_KEY, explicit) } catch { /* the session still keeps it */ } }
+    if (input.db) { try { setDesktopSetting(input.db, LAST_LANG_KEY, JSON.stringify({ lang: explicit, client, at: now })) } catch { /* the session still keeps it */ } }
     return explicit
   }
   if (input.session?.lang) return input.session.lang
-  // A new MCP session (the client reconnected) keeps the language the person chose.
-  let last: Lang | null = null
-  if (input.db) { try { last = normalizeLang(getDesktopSetting(input.db, LAST_LANG_KEY)) } catch { last = null } }
-  if (last && input.session) input.session.lang = last
-  return last ?? appLanguage(input.db) ?? 'en'
+  // The person's own words say which language they speak: the session follows it without waiting for lang.
+  const detected = input.text ? detectLang(input.text) : null
+  if (detected) {
+    if (input.session) input.session.lang = detected
+    return detected
+  }
+  const last = input.db ? readLast(input.db) : null
+  const reconnect = last && last.client === client && now - last.at <= RECONNECT_WINDOW_MS ? last.lang : null
+  if (reconnect && input.session) input.session.lang = reconnect
+  return reconnect ?? appLanguage(input.db) ?? 'en'
 }
 
 export type Params = Record<string, string | number | null | undefined>
