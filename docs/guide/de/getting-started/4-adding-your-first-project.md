@@ -1,39 +1,40 @@
-# Dein erstes Projekt hinzufügen
+# Ein Projekt und seine Repositorys hinzufügen
 
-Ein Projekt ist einfach ein Ordner auf deinem Computer, der eine Codebasis enthält. Verbinden wir eins.
+Ein Projekt ist ein Produkt mit einem gemeinsamen Backlog. Es kann ein Repository, mehrere Repositorys oder zusätzliche Ordner enthalten, die nur als Kontext dienen.
 
-## Den Dialog „Projekt hinzufügen“ öffnen
+## Wählen, wie du anfängst
 
-Klicke auf **Füge dein erstes Projekt hinzu** auf dem Willkommensbildschirm (oder später auf den Button **Projekt hinzufügen** in der linken Seitenleiste). Ein kleiner Dialog erscheint.
+Wähle in der Seitenleiste **Projekt hinzufügen**. Specrails fragt, wie du beginnen möchtest:
 
-## Die Details ausfüllen
+| Auswahl | Wähle sie, wenn |
+| --- | --- |
+| **Bestehendes Projekt** | der Code schon auf deinem Computer oder auf GitHub liegt |
+| **Neues Projekt** | du nur eine Idee hast. Siehe [ein neues Produkt erstellen](8-create-a-new-product.md) |
+| **In einer Mission besprechen** | du nicht sicher bist, welche Repositorys du brauchst. Nenne dem Agenten dein Ziel: Er findet passende Repositorys oder legt eines an und richtet das Projekt mit dir ein |
 
-**Projektordner** *(erforderlich)*
+## Ein bestehendes Projekt hinzufügen
 
-Zeige specrails den Ordner, der deinen Code enthält. In der Desktop-App kannst du auf das Ordnersymbol klicken, um visuell zu wählen, oder den vollständigen Pfad einfügen. Es sollte die Wurzel deines Repositories sein — der Ordner mit deinem Code und (üblicherweise) einem `.git`-Verzeichnis.
+1. Wähle unter **Projektpfad** den Ordner mit deinem Code. Um ihn von GitHub zu holen, wähle **Von GitHub klonen** und gib dann das Repository und einen neuen Ordner dafür an. Das Klonen nutzt die Git-Zugangsdaten auf deinem Computer.
+2. Gib einen **Anzeigenamen** an, wenn du möchtest. Sonst nimmt Specrails den Ordnernamen.
+3. Hat das Produkt mehr als einen Ordner, öffne **Einrichtung mit mehreren Repositorys** und füge die anderen hinzu.
+4. Wähle **Projekt hinzufügen**.
 
-Der Ordner kann ein Repository sein, das schon ein anderes Projekt nutzt. Es sind unabhängige Projekte, jedes mit eigenen Specs, Läufen, Einstellungen und eigenem Specrails-Workspace; nur der Code-Checkout wird geteilt. Entfernst du eines, bleiben die anderen unverändert.
+Specrails prüft zuerst die nötigen Tools. Fehlt etwas Wesentliches, bleibt die Schaltfläche deaktiviert, und **Mehr Infos** zeigt, wie du es installierst.
 
-**Projektname** *(optional)*
+Das Projekt erscheint sofort in der Seitenleiste, und Missionen, Intent und Specs funktionieren gleich. Im Hintergrund bereitet Specrails seine eigenen Dateien für das Projekt vor. Schlägt das fehl, steht in der Zeile des Projekts **Workspace-Einrichtung fehlgeschlagen — zum Wiederholen klicken**.
 
-Eine freundliche Bezeichnung in der Seitenleiste. Lässt du sie leer, verwendet specrails den Ordnernamen.
+Ein Projekt hinzuzufügen ändert dein Repository nicht. Specrails legt seine Dateien in einem eigenen Ordner ab; siehe [wo deine Daten liegen](../settings/4-where-your-data-lives.md).
 
-> Im Hintergrund läuft eine schnelle Prüfung, ob die erforderlichen Tools vorhanden sind. Fehlt etwas Wesentliches, bleibt der **Hinzufügen**-Button deaktiviert und ein **Mehr Infos**-Link liefert dir die genauen Installationsbefehle.
+## Später ändern
 
-Das ist das ganze Formular — klicke auf **Hinzufügen** und fertig.
+Öffne **Projekteinstellungen ▸ Allgemein ▸ Repositorys und Ordner**, um Ordner hinzuzufügen, zu bearbeiten oder zu lösen und den Integrationsbranch jedes Repositorys zu wählen. Ein Ordner ohne Git ist **Nur Kontext**: Agenten können ihn lesen, aber ein Lauf kann darin keine Änderungen liefern.
 
-## Die Einrichtung läuft still im Hintergrund
+## Auswählen, was eine Spec ändern darf
 
-Es gibt keinen Einrichtungsassistenten. Sobald du auf **Hinzufügen** klickst, ist das Projekt registriert und erscheint in deiner Seitenleiste — du kannst es sofort öffnen. Im Hintergrund baut specrails den Workspace des Projekts zusammen (wenige Sekunden, vollständig offline): Ein kleiner pulsierender Punkt in der Projektzeile zeigt die Arbeit an und verschwindet, sobald alles bereit ist. Schlägt etwas für einen Provider fehl, funktioniert das Projekt mit den anderen weiter — ein bernsteinfarbener Punkt erscheint, ein Klick darauf versucht es erneut.
+Eine Spec ohne Auswahl ändert das primäre Repository. Wähle jedes Repository aus, das eine Änderung braucht, bevor du sie startest. Siehe [mehrere Repositorys](6-multiple-repositories.md).
 
-Du brauchst keinen weiteren Einrichtungsschritt, um loszulegen: Missionen, Intent und Specs funktionieren sofort. Die tiefere Einrichtung weiter unten ist optional; sie fügt auf deinen Code zugeschnittene Agenten hinzu.
+## Mehrere Projekte auf einem Repository
 
-## Was installiert wird — und wo
+Du kannst ein Repository hinzufügen, das schon ein anderes Projekt nutzt. Die Projekte sind unabhängig: Jedes hat eigene Specs, Läufe und Einstellungen. Nur der Code wird geteilt. Wenn du ein Projekt entfernst, bleiben die anderen unberührt.
 
-Die Einrichtung ist bewusst **nicht-invasiv**: Dein Repository bleibt unberührt. Alle specrails-Artefakte (Agentendefinitionen, Befehle, Profile, lokale Einstellungen) liegen in einem Workspace pro Projekt unter deinem Home-Verzeichnis, verknüpft mit einer einzigen gemeinsamen Framework-Installation, die mit der App ausgeliefert wird. Dein Repo wird nie verändert — und bei einem App-Update erhält jedes Projekt das neue Framework automatisch, auf einmal.
-
-> **Lieber die tiefe Einrichtung?** Die App liefert absichtlich die schnelle Template-Installation. Wenn du den KI-angereicherten Ablauf bevorzugst (Codebasis-Analyse und individuelle Agenten-Personas), kannst du `npx specrails-core@latest init` im Projektordner in einem Terminal ausführen.
-
-## Du bist drin
-
-Das Projekt-Dashboard ist verfügbar, sobald du auf **Hinzufügen** klickst. Zeit für die Tour — siehe [Die Dashboard-Tour](the-dashboard-tour).
+Weiter: [dich zurechtfinden](5-the-dashboard-tour.md) und [deine erste Mission](../missions/1-first-mission.md).

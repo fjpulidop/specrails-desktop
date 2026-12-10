@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } fr
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { BarChart3, BookOpen, Columns3, Copy, Minus, PanelLeft, PanelRight, Search, Settings, Smartphone, Square, X } from 'lucide-react'
+import { BarChart3, BookOpen, Columns3, Copy, Minus, Moon, PanelLeft, PanelRight, Search, Settings, Smartphone, Square, Sun, X } from 'lucide-react'
 import { useDesktop } from '../hooks/useDesktop'
 import { useUiMode } from '../context/UiModeContext'
 import { hasRightSidebar } from '../lib/sidebar-layout'
@@ -12,6 +12,9 @@ import { cn } from '../lib/utils'
 import { PlaceNavButtons } from './PlaceNavButtons'
 import { Kbd } from './ui/kbd'
 import { InboxButton } from '../features/inbox/components/InboxButton'
+import { useThemeOptional } from '../features/settings/context/ThemeContext'
+import { isGraphite } from '../features/settings/lib/themes'
+import { notifyError } from '../lib/notify-error'
 import { requestOpenShellTool, type ShellTool } from '../lib/shell-tool-events'
 import { publishTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
@@ -235,8 +238,33 @@ function ShellToolButtons() {
         ))}
       </div>
     ))}
+    <ThemeToggleButton />
     <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
   </>
+}
+
+/** Light / dark, for Graphite only: the one theme with both sides. The choice is saved. */
+function ThemeToggleButton() {
+  const { t } = useTranslation('nav')
+  const ctx = useThemeOptional()
+  if (!ctx || !isGraphite(ctx.themeId)) return null
+  const dark = ctx.themeId === 'graphite'
+  const label = t(dark ? 'arcSidebar.lightMode' : 'arcSidebar.darkMode')
+  const Icon = dark ? Sun : Moon
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      data-testid="titlebar-theme-toggle"
+      disabled={ctx.isUpdating}
+      onClick={() => { ctx.setTheme(dark ? 'graphite-light' : 'graphite').catch(() => notifyError(t('arcSidebar.themeFailed'))) }}
+      className="flex h-6 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-ring"
+      style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+    </button>
+  )
 }
 
 /** Web users also need a visible way back when both sidebars are hidden. */

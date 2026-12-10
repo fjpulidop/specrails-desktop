@@ -15,8 +15,6 @@ vi.mock('../features/plugins/pages/PluginsPage', () => ({ default: () => <div da
 
 vi.mock('../features/loops/pages/LoopsPage', () => ({ default: () => <div data-testid="loops-library" /> }))
 
-vi.mock('../features/projects/components/OnboardingWizard', () => ({ OnboardingWizard: ({ open }: { open: boolean }) => (open ? <div data-testid="platform-tour" /> : null), hasSeenOnboarding: () => true }))
-vi.mock('../features/projects/lib/onboarding-state', () => ({ hasSeenOnboarding: () => true, resetOnboarding: () => {}, dismissOnboarding: () => {} }))
 
 vi.mock('sonner', () => ({
   toast: {
@@ -88,6 +86,8 @@ vi.mock('../hooks/useDesktop', async () => {
 describe('App — desktop bootstrap', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // Someone who already saw the tour.
+    localStorage.setItem('specrails-desktop:onboarding-dismissed', 'true')
   })
 
   it('mounts DesktopProvider unconditionally', async () => {
@@ -98,13 +98,13 @@ describe('App — desktop bootstrap', () => {
     })
   })
 
-  it('Help ▸ Replay tour reopens the platform tour (the Welcome screen no longer carries the button)', async () => {
+  it('Help ▸ Replay tour restarts the guided tour (the Welcome screen no longer carries the button)', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
     render(<App />)
     await waitFor(() => expect(screen.getByTestId('desktop-provider')).toBeInTheDocument())
-    expect(screen.queryByTestId('platform-tour')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('guided-tour')).not.toBeInTheDocument()
     act(() => { replayTour() })
-    expect(await screen.findByTestId('platform-tour')).toBeInTheDocument()
+    expect(await screen.findByTestId('guided-tour')).toBeInTheDocument()
   })
 
   it('does not probe /api/state for mode detection', () => {

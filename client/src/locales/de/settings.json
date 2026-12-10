@@ -88,7 +88,7 @@
     "projectRemoveFailed": "Projekt konnte nicht entfernt werden",
     "onboardingHeading": "Onboarding",
     "platformTour": "Plattform-Tour",
-    "platformTourDescription": "Den Willkommensassistenten erneut abspielen, um die wichtigsten Funktionen zu sehen.",
+    "platformTourDescription": "Spiele die Tour durch Mission und die durch das Board erneut ab.",
     "replayTour": "Tour erneut abspielen",
     "infoHeading": "Über",
     "infoPort": "Port",
@@ -161,7 +161,11 @@
     "budgetHelper": "Obergrenze für `surface=file-summary`-Ausgaben pro Kalendermonat. Von Nutzern angestoßene Neugenerierungen können sie überschreiten."
   },
   "appearance": {
+    "followSystem": "Dem System folgen",
+    "followSystemHint": "Graphite wird mit deinem Computer hell oder dunkel.",
     "taglines": {
+      "graphite": "Neutrales Graphit — weiße Schrift, Farbe nur dort, wo sie etwas bedeutet",
+      "graphite-light": "Graphit bei Tageslicht — schwarze Schrift auf Weiß, Farbe nur dort, wo sie etwas bedeutet",
       "dracula": "Das Original — dunkel mit Violettstich und lebhaften Neon-Akzenten",
       "aurora-light": "Zeichentisch bei Tageslicht — Tinte auf warmem Papier, Tiefe durch weiche Schatten",
       "obsidian-dark": "Graphit Pro — neutrales Fast-Schwarz mit einem gedämpften Violett-Akzent",
@@ -419,12 +423,12 @@
     "disabled": "Sub-Agenten deaktiviert",
     "saveFailed": "Die Sub-Agenten-Einstellung konnte nicht gespeichert werden",
     "project": {
-      "description": "Erlaubt Missionen, Explore- und Verfeinerungs-Agenten dieses Projekts, Sub-Agenten zu nutzen. Standardmäßig aus.",
+      "description": "Erlaubt Missionen, Explore- und Verfeinerungs-Agenten dieses Projekts, Sub-Agenten zu nutzen. Standardmäßig an.",
       "toggleLabel": "Sub-Agenten in diesem Projekt erlauben",
       "explainScope": "Implement-Pipelines sind nicht betroffen. Missionen mit laufenden Sub-Agenten übernehmen die Änderung, sobald diese fertig sind."
     },
     "global": {
-      "description": "Erlaubt Missionen ohne Projekt, Sub-Agenten zu nutzen. Standardmäßig aus.",
+      "description": "Erlaubt Missionen ohne Projekt, Sub-Agenten zu nutzen. Standardmäßig an.",
       "toggleLabel": "Sub-Agenten in Missionen ohne Projekt erlauben",
       "explainScope": "Jedes Projekt hat eine eigene Einstellung in den Projekteinstellungen. Missionen mit laufenden Sub-Agenten übernehmen die Änderung, sobald diese fertig sind."
     },

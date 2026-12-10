@@ -12,9 +12,11 @@ Specrails Companion is the phone and tablet app for your Specrails Desktop. From
 
 Pairing uses two QR codes, so you never type anything:
 
-1. On Desktop, open **Settings ▸ Mobile**, turn access on and choose **Pair web companion**. A QR code appears.
-2. In the app, choose **Connect to Desktop** and scan it.
-3. The phone shows a second QR code. Hold it up to your Mac's camera, and Desktop confirms the pairing.
+1. On Desktop, choose **Companion** in the title bar (it opens **Settings ▸ Mobile**). **Turn on** mobile access and choose **Pair web companion**. A QR code appears.
+2. In the app on your phone, choose **Connect to Desktop** and scan it. The phone then shows a QR code of its own.
+3. On Desktop, press **Scan phone's code** and hold the phone up to your computer's camera. Desktop says **✓ Paired**.
+
+If the phone's camera does not work, press **Copy code** on Desktop, get the code to your phone and paste it under **Enter code manually**. On Windows, allow Specrails on private networks if the firewall asks.
 
 You can pair one phone with several Desktops, such as a work Mac and a home Mac. **Settings ▸ Paired Desktops** in the app lists them, and the title on Home switches between them.
 
@@ -79,9 +81,13 @@ A project's **…** menu opens **Deliveries**, **Jobs** (its run history), its s
 
 On a wide screen, missions show the list next to the conversation, and two missions side by side. Deliveries show the files next to the open diff. With a keyboard, **⌘↵** sends, **Esc** goes back and **⌘1–3** switch sections.
 
+### Light or dark
+
+**Settings ▸ Appearance ▸ Theme** in the app has **System**, **Light** and **Dark**.
+
 ## Permissions
 
-The phone follows the same rules as Desktop's MCP server. **Settings ▸ MCP** on Desktop decides what it may do: make changes, spend money on AI runs, or take steps that cannot be undone. A switched-off action says so on the phone.
+The phone follows the same rules as Desktop's [MCP server](5-mcp-server.md). **Settings ▸ MCP** on Desktop decides what it may do: make changes, spend money on AI runs, or take steps that cannot be undone. A switched-off action says so on the phone.
 
 A step that spends money shows its cost first. A step that cannot be undone shows exactly what it will do and waits for your **Yes**.
 
@@ -89,9 +95,11 @@ In **Settings ▸ Mobile** on Desktop, you can limit a paired device to some pro
 
 ## Away from your Wi-Fi
 
-The phone talks to your Mac directly, over an encrypted connection; nothing goes through a cloud service. On the same Wi-Fi it simply works.
+The phone talks to your computer directly, over an encrypted connection. Your missions, specs and code never pass through a server of ours.
 
-Away from home, put both devices on the same private network, for example with **Tailscale**: install it on the Mac and on the phone and sign in to the same account. The app then reaches your Mac as if you were at home.
+Only reconnecting uses one: when the app opens again, the phone and Desktop find each other through a small mailbox at specrails.dev. It carries the connection details (network addresses and device identifiers), which expire after 60 seconds, and nothing about your projects.
+
+On the same Wi-Fi it simply works. Away from home, put both devices on the same private network, for example with **Tailscale**: install it on the computer and on the phone and sign in to the same account.
 
 ## Troubleshooting
 
@@ -103,5 +111,5 @@ Away from home, put both devices on the same private network, for example with *
 ## Good to know
 
 - **Local notifications only.** While the app is open, the phone tells you when a rail or loop finishes and when something needs you. While it is closed it receives nothing.
-- **Keep Desktop running.** The app talks to a running Desktop. If your Mac sleeps or Desktop closes, live updates pause until it is back.
+- **Keep Desktop running.** The app talks to a running Desktop. If your computer sleeps or Desktop closes, live updates pause until it is back. [Keep computer awake](../insights/4-background-processes.md) prevents it.
 - **Nothing runs on the phone.** Repositories, provider sessions and runs stay on your computer.

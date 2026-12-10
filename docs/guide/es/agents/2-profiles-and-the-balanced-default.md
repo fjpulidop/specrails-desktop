@@ -1,41 +1,26 @@
-# Perfiles y el equilibrado por defecto
+# Usa perfiles
 
-Un **perfil** es una receta guardada para una ejecución del pipeline. Responde a tres preguntas en un solo sitio:
+Un perfil guarda qué modelo usa cada rol de agente, así que puedes elegir un conjunto de modelos por rail. Los perfiles son opcionales: sin uno, cada rol usa su modelo habitual.
 
-1. **Qué agentes** participan (el trío base, más cualquier especialista o agente personalizado).
-2. **Con qué modelo** corre cada agente.
-3. **Cómo se enrutan las tareas** hacia esos agentes.
+## Crea tu primer perfil
 
-Encontrarás los perfiles en la sección **Agentes** de cualquier proyecto (barra lateral derecha → **Agentes** → la pestaña **Perfiles**).
+Abre la [página Agentes](1-meet-the-agents.md) y su pestaña **Perfiles**. Si aún no hay perfiles, elige uno:
 
-## El equilibrado por defecto
+- **Migrar desde los agentes actuales** crea un perfil llamado `default` con los tres roles y el modelo por defecto de tu proveedor. Empieza por aquí.
+- **Perfil en blanco** empieza vacío.
 
-Desde el primer momento, un proyecto resuelve hacia un perfil **default** sensato. Incluye el trío base — `sr-architect`, `sr-developer`, `sr-reviewer` — y enruta cada tarea al developer mediante una única regla comodín. Los modelos están equilibrados para el trabajo del día a día: un modelo capaz donde importa, sin tirar de la opción más cara en cada paso.
+Los perfiles funcionan con Claude. Codex y los motores locales no los usan.
 
-El botón **Migrar desde los agentes actuales** construye un perfil `default` a partir del trío base y de los agentes personalizados que el proyecto ya tenga — replica el comportamiento actual exactamente y no necesita que exista ningún archivo de rol. Si una instalación antigua aún conserva archivos de agente con modelos en su frontmatter, esos modelos se mantienen; nada cambia hasta que tú decidas ajustarlo.
+## Úsalo en un rail
 
-El titular: **no necesitas crear un perfil para usar Specrails.** El default simplemente funciona. Los perfiles son la forma de llegar más lejos.
+Cuando un proyecto tiene un perfil, sus rails muestran un selector de perfil si ejecutan Implement con Claude. Elige un perfil, o **Sin perfil**; el rail lo recuerda.
 
-## Cómo se elige un perfil para una ejecución
+La elección queda fijada al lanzar. Editar o borrar un perfil después no cambia una ejecución que ya empezó.
 
-Cuando lanzas un rail, Specrails elige un perfil en este orden:
+Si no eliges ninguno, Specrails usa el perfil llamado `default`, si existe.
 
-1. **Tu elección explícita** en la cabecera del rail (ver abajo).
-2. Tu **preferencia por desarrollador** — un perfil que has marcado como tu default personal para este proyecto (es local a ti y no se commitea).
-3. El perfil **`default`** del proyecto.
+## Compáralos
 
-El perfil se *toma como snapshot en el lanzamiento*, así que cada rail de un lote puede correr un perfil distinto, y cambiar un perfil más tarde nunca reescribe los trabajos que ya empezaron.
+Ejecuta specs parecidas con perfiles distintos y abre la pestaña **Uso**. Muestra los trabajos de cada perfil, cuántos terminaron bien, cuánto tardaron y los tokens que gastaron. Un modelo más barato que necesita más reintentos puede no ahorrar nada.
 
-## Seleccionar un perfil por rail
-
-La selección de perfil ocurre justo donde lanzas — en la **cabecera del rail**, mediante el selector de perfil.
-
-- Elige un perfil del desplegable para usarlo en **este lanzamiento solamente**.
-- Usa la opción de persistir para convertir un perfil en la elección permanente del rail de ahí en adelante.
-
-Ese es todo el flujo: elige un perfil, lanza, listo. Los rails concurrentes de un mismo lote pueden llevar cada uno su propio perfil, así que un arreglo rápido y una feature pesada pueden correr en paralelo con configuraciones distintas.
-
-## A dónde ir después
-
-- [Personalizar los modelos por agente](customizing-models-per-agent) — crea perfiles `fast` y `max`.
-- [Agentes personalizados y el catálogo](custom-agents-catalog) — conoce y amplía el equipo.
+Siguiente: [elige un modelo por rol](3-customizing-models-per-agent.md).

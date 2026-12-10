@@ -1,35 +1,29 @@
 # Essayer le projet exemple
 
-Vous voulez voir une spec devenir un changement relu avant de pointer specrails vers votre propre code ? Le **projet exemple** est un petit jeu web de morpion avec trois specs toutes prêtes. Il faut quelques minutes et on arrive à un vrai **paquet de revue**.
+Le projet exemple vous permet de voir une spec devenir un changement relu avant de pointer Specrails sur votre propre code. C'est un petit jeu de morpion web avec trois specs toutes prêtes, et il aboutit à un vrai dossier de revue.
 
-## Le lancer
+## Le créer
 
-Sur l'écran d'accueil, cliquez sur **Essayer sur un projet exemple** (à côté de **Ajouter votre premier projet**). La boîte de dialogue vous dit, avant tout :
+Tant que vous n'avez aucun projet, **Essayer sur un projet exemple** apparaît à deux endroits : sur l'écran d'accueil du Tableau, et sur la carte **Vos projets et missions** de la visite guidée. Choisissez-le. Avant que quoi que ce soit ne se passe, la boîte de dialogue indique ce qu'elle crée (un petit jeu dans son propre dépôt Git, avec trois specs), où (par défaut `~/Specrails Samples/tic-tac-toe` ; vous pouvez choisir un autre dossier, et un dossier existant n'est jamais écrasé) et ce que coûterait à peu près une exécution. Une fourchette en dollars n'apparaît que si votre fournisseur facture à l'usage ; avec un abonnement, elle indique qu'il n'y a aucun frais supplémentaire, et un moteur local n'a aucun coût d'API.
 
-- **Ce qui est créé** : un petit jeu web dans son propre dépôt git, avec trois specs déjà sur votre tableau.
-- **Où** : par défaut `~/Specrails Samples/tic-tac-toe`, dans votre dossier personnel. Vous pouvez changer le dossier ; un dossier existant n'est jamais écrasé.
-- **Ce qu'une exécution coûterait** : une estimation du type « ≈ 0,30–1 $ · environ 3–5 min ». Elle n'est donnée en dollars que si votre fournisseur facture à l'usage. Avec un abonnement, elle indique qu'il n'y a pas de frais supplémentaires, et avec un moteur local il n'y a aucun coût d'API.
+Créer l'exemple n'exécute rien et ne coûte rien. Choisissez **Créer le projet exemple** et vous arrivez sur le Tableau.
 
-Créer l'exemple ne coûte rien et n'exécute rien. Cliquez sur **Créer le projet exemple** et vous arrivez sur le Tableau.
+## Suivre les trois étapes
 
-## Les trois étapes
+Une petite carte de guidage pointe vers le vrai Tableau, une étape à la fois. Vous pouvez la fermer ; la pastille **Projet exemple** la fait revenir.
 
-Une petite carte de guidage montre le vrai Tableau, étape par étape. Vous pouvez la fermer à tout moment ; elle se réduit à une pastille **Projet exemple** d'où **Afficher le guide** la ramène.
+1. **La spec.** Chaque spec dit quoi construire et comment savoir que c'est terminé.
+2. **Le rail.** **Exécuter la première spec** la lance avec le loop Implement : il écrit le changement, le teste et s'arrête pour vous. Il utilise le modèle disponible le moins cher et une limite par exécution qui met en pause et vous demande avant de dépasser 1 $. Si vous avez un moteur local, vous pouvez l'exécuter dessus à la place.
+3. **La revue.** Rien n'est fusionné de lui-même. Le dossier de revue montre ce qui a changé et vous permet de l'accepter ou de l'abandonner.
 
-1. **La spec.** Les trois specs sont écrites pour vous. Chacune dit quoi construire et comment savoir que c'est terminé.
-2. **Le rail.** Cliquez sur **Exécuter la première spec**. L'exemple est réglé pour être économique et borné : mode rapide, le modèle le moins cher disponible et un plafond souple par exécution (elle s'arrête et demande avant de dépasser 1 $). Si un moteur local est configuré, vous pouvez le choisir, sans coût d'API.
-3. **La revue.** Rien n'est fusionné tout seul. À la fin de l'exécution, un **paquet de revue** montre ce qui a changé et vous laisse l'accepter ou l'écarter.
+Si aucun fournisseur n'est encore installé et connecté, vous obtenez **Voir une exécution enregistrée** à la place : une rediffusion clairement signalée, qui n'exécute et ne facture rien. Connectez-vous à un fournisseur, puis choisissez **Vérifier à nouveau** pour passer à une vraie exécution.
 
-## Aucun fournisseur d'IA prêt ?
+## Passer à votre propre projet
 
-Avant de proposer l'exécution, specrails vérifie qu'un fournisseur est installé et connecté. Si aucun ne l'est, vous obtenez **Voir une exécution enregistrée** : le rejeu d'une exécution terminée qui s'achève sur un paquet de revue. C'est clairement présenté comme un enregistrement ; rien ne s'exécute et rien n'est facturé. Installez un fournisseur ou connectez-vous, puis choisissez **Vérifier à nouveau** pour passer à une vraie exécution.
+Le guide se termine par **Ajouter maintenant votre projet**. **Supprimer l'exemple** désenregistre l'exemple ; son dossier reste sur le disque, sauf si vous choisissez aussi de le supprimer, ce qui est irréversible.
 
-## Ensuite, votre propre projet
+## Revoir la visite guidée
 
-Le guide se termine par **Ajouter maintenant votre projet**. Quand vous en avez fini avec l'exemple, **Supprimer l'exemple** le retire en un clic. Le dossier reste sur le disque, sauf si vous cochez **Supprimer aussi le dossier de l'exemple**, ce qui est irréversible.
+Le guide de l'exemple est distinct de la visite guidée. La visite comporte une partie pour Mission, affichée au premier lancement, et une pour le Tableau, affichée la première fois que vous l'ouvrez. Pour revoir les deux, choisissez **Rejouer la visite** dans **Docs**, dans la palette de commandes (**Cmd/Ctrl+K**) ou dans **Paramètres ▸ Apparence**.
 
-## Revoir la visite de la plateforme
-
-La visite n'est plus sur l'écran d'accueil. Ouvrez **Docs** et choisissez **Revoir la visite**, ou ouvrez la palette de commandes et tapez « Revoir la visite ». Elle est aussi dans **Réglages ▸ Apparence**.
-
-Suite : [Ajouter votre premier projet](adding-your-first-project).
+Ensuite : [ajoutez votre projet](4-adding-your-first-project.md).

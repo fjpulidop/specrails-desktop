@@ -1,48 +1,27 @@
-# Was ist specrails
+# Was ist Specrails
 
-Willkommen bei **specrails** – einer Desktop-App, die einen KI-Programmierassistenten in ein echtes Software-Team verwandelt, das an *deinen* Projekten arbeitet, auf *deinem* Rechner.
+Specrails ist eine App, die aus einer Softwareidee eine präzise Spec, eine Umsetzung und eine Lieferung macht, die du prüfen kannst. Du beginnst in Mission, wo du im Gespräch mit einem Agenten arbeitest. Das Board zeigt dasselbe Projekt als Specs und Rails. Siehe [Mission und Board](5-the-dashboard-tour.md).
 
-Statt Prompts hin und her zu kopieren, beschreibst du als **Spec**, was du haben möchtest, und specrails schickt sie durch eine komplette Entwicklungs-Pipeline – Entwerfen, Bauen, Prüfen und Ausliefern der Änderung – und du schaust live dabei zu.
+## Dein erster Weg
 
-## Spec-getriebene KI-Entwicklung
+1. Installiere die App und melde dich bei einem KI-Anbieter an.
+2. Probiere das [Beispielprojekt](3-try-the-sample-project.md) aus, [füge dein eigenes Projekt hinzu](4-adding-your-first-project.md) oder [erstelle aus einer Idee ein neues Produkt](8-create-a-new-product.md).
+3. Öffne eine Mission und beschreibe das Problem. Der Agent klärt mit dir einen [Intent](../missions/6-intent-mode.md), bevor er eine Spec schreibt.
+4. Erkunde die Änderung mit dem Agenten oder übergib die Spec an eine Rail und sieh dir ihre Nachweise an.
+5. Prüfe jedes betroffene Repository, bevor du seine Lieferung annimmst.
 
-Das Herzstück von specrails ist eine einfache Idee: **Der beste Weg zu gutem Code aus einer KI führt über eine klare Spec.**
+Eine Mission kann erkunden, Dateien ansehen, den Browser bedienen und Prozesse überwachen, nicht nur umsetzen. Eine Spec hält fest, was sich ändern muss; ein Loop legt fest, wie die Arbeit abläuft. Das sind zwei getrennte Entscheidungen.
 
-Eine *Spec* ist eine kurze, strukturierte Beschreibung einer einzelnen Aufgabe – ein Feature, ein Fix, ein Refactoring. Du schreibst sie in Sekunden oder formst sie in einem geführten Chat, der die richtigen Fragen stellt und sie für dich entwirft. Jede Spec wird zu einer **Spec** auf deinem Projektboard, genau wie eine Aufgabe in jedem Issue-Tracker.
+## Was wo läuft
 
-Von dort aus übergibst du die Spec an die Pipeline und überlässt der KI die Schwerarbeit.
+Specrails ist eine einzige App. Desktop bringt seine Engine mit, **Specrails Core**: Wenn du ein Projekt hinzufügst, bereitet Desktop mit Core die Workflow-Dateien vor, die dein Anbieter braucht. Der eingebaute Implement-Loop nutzt Core, um die Änderung zu planen, zu entwickeln, zu verifizieren und zu prüfen, und gibt das Ergebnis dann an Desktop zurück. Desktop kümmert sich um alles drumherum: Missionen, das Board, Worktrees, Commits, Pull Requests und den Verlauf.
 
-## Die Pipeline: Architect → Developer → Reviewer → Ship
+Desktop und Core arbeiten über eine Coding-CLI, die du installierst und bei der du dich anmeldest (zum Beispiel Claude Code oder Codex CLI), oder über eine lokale OpenAI-kompatible Engine, die du verbindest. Ein lokaler Projektverlauf heißt nicht, dass Modellaufrufe auf deinem Rechner bleiben: Aufrufe an Anbieter und eingerichtete Integrationen können Kontext senden und Kosten verursachen.
 
-Wenn du eine Spec startest, läuft sie bei specrails durch vier Phasen, jede gespielt von einem spezialisierten KI-Agenten:
+## Core ist in Desktop eingebaut
 
-1. **Architect** – liest deine Spec und den umgebenden Code und plant dann die Änderung: welche Dateien anzufassen sind und wie die Lösung aussehen soll.
-2. **Developer** – schreibt den eigentlichen Code, gemäß dem Plan.
-3. **Reviewer** – prüft die Arbeit auf Korrektheit und Qualität und fängt Probleme ab, bevor du sie bemerkst.
-4. **Ship** – finalisiert die Änderung, sodass sie bereit zum Commit ist.
+Core ist kein eigenes Produkt. Du installierst es nicht, startest es nicht im Terminal und fügst es nicht zu deinen Repositories hinzu. Desktop enthält eine getestete Version; **Einstellungen ▸ Updates ▸ Specrails Core** zeigt die verwendete Version und spielt Core-Updates für alle deine Projekte ein. Siehe [Updates](../settings/5-updates.md).
 
-Du siehst jede Phase, während sie läuft, mit Live-Logs direkt von der KI. Nichts bleibt verborgen – wenn etwas schiefläuft, siehst du genau, wo.
+Dieser Leitfaden beschreibt den aktuellen Arbeitsablauf des Produkts. Prüfe deine installierte Version und die [Release Notes](https://github.com/fjpulidop/specrails-desktop/releases), wenn ein Bedienelement fehlt.
 
-## Projekte
-
-In specrails dreht sich alles um **Projekte**. Ein Projekt ist einfach ein Ordner auf deinem Computer, der eine Codebasis enthält. Du kannst beliebig viele Projekte hinzufügen und blitzschnell zwischen ihnen wechseln – jedes behält seine eigenen Specs, seine Job-Historie, seine Analytics und seine Einstellungen.
-
-specrails fasst niemals Code an, um den du nicht gebeten hast. Es arbeitet in deinem bestehenden Repository, und du behältst die Kontrolle darüber, was committet wird.
-
-## Wähle deinen KI-Provider
-
-specrails arbeitet mit den großen KI-Programmier-CLIs zusammen:
-
-- **Claude** (Claude Code)
-- **Codex** (Codex CLI)
-
-Nimm einfach den, den du ohnehin schon nutzt – oder installiere mehrere und wähle pro Aufgabe. Ein Projekt kann mit einem einzelnen Provider oder mit mehreren gleichzeitig laufen, sodass du dich nie festlegen musst.
-
-## Warum es dir gefallen wird
-
-- **Tempo ohne Chaos** – Specs halten die KI fokussiert, sodass du brauchbare Änderungen bekommst statt ausufernder Rätselraterei.
-- **Volle Transparenz** – Live-Logs, eine übersichtliche Pipeline-Ansicht und Analytics pro Projekt zeigen dir genau, was passiert ist und was es gekostet hat.
-- **Dein Rechner, dein Code** – alles läuft lokal gegen dein echtes Repository.
-- **Alles an einem Ort** – Specs, Jobs, Chat, ein integriertes Terminal und Kostenverfolgung, alles in einem einzigen Fenster.
-
-Bereit loszulegen? Als Nächstes: [Installation & erster Start](installing-and-first-run).
+Weiter mit der [Installation](2-installing-and-first-run.md) oder [deiner ersten Mission](../missions/1-first-mission.md).

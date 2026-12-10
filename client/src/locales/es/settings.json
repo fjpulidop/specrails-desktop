@@ -88,7 +88,7 @@
     "projectRemoveFailed": "No se pudo eliminar el proyecto",
     "onboardingHeading": "Primeros pasos",
     "platformTour": "Tour de la plataforma",
-    "platformTourDescription": "Vuelve a ver el asistente de bienvenida para repasar las funciones clave.",
+    "platformTourDescription": "Vuelve a ver el recorrido de Misión y el del Tablero.",
     "replayTour": "Repetir tour",
     "infoHeading": "Acerca de",
     "infoPort": "Puerto",
@@ -161,7 +161,11 @@
     "budgetHelper": "Tope de gasto de `surface=file-summary` por mes natural. Las regeneraciones iniciadas por el usuario pueden sobrepasarlo."
   },
   "appearance": {
+    "followSystem": "Seguir al sistema",
+    "followSystemHint": "Graphite se pone claro u oscuro según tu ordenador.",
     "taglines": {
+      "graphite": "Grafito neutro — texto blanco y color solo donde significa algo",
+      "graphite-light": "Grafito a la luz del día — texto negro sobre blanco y color solo donde significa algo",
       "dracula": "El original — oscuro con tinte púrpura y acentos neón vivos",
       "aurora-light": "Mesa de dibujo a la luz del día — tinta sobre papel cálido, profundidad con sombras suaves",
       "obsidian-dark": "Grafito pro — casi negro neutro con un solo acento violeta apagado",
@@ -419,12 +423,12 @@
     "disabled": "Sub-agentes desactivados",
     "saveFailed": "No se pudo guardar el ajuste de sub-agentes",
     "project": {
-      "description": "Permite que las misiones, la exploración y los refinamientos de este proyecto usen sub-agentes. Desactivado por defecto.",
+      "description": "Permite que las misiones, la exploración y los refinamientos de este proyecto usen sub-agentes. Activado por defecto.",
       "toggleLabel": "Permitir sub-agentes en este proyecto",
       "explainScope": "No afecta a los pipelines de Implement. Las misiones con sub-agentes en marcha aplican el cambio cuando estos terminan."
     },
     "global": {
-      "description": "Permite que las misiones sin proyecto usen sub-agentes. Desactivado por defecto.",
+      "description": "Permite que las misiones sin proyecto usen sub-agentes. Activado por defecto.",
       "toggleLabel": "Permitir sub-agentes en misiones sin proyecto",
       "explainScope": "Cada proyecto tiene su propio ajuste en la configuración del proyecto. Las misiones con sub-agentes en marcha aplican el cambio cuando estos terminan."
     },

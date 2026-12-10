@@ -35,7 +35,7 @@
     "plan": "Nutzt dein Abo, keine Zusatzkosten · {{time}} (Schätzung)",
     "metered": "≈ {{usd}} · {{time}} (Schätzung)",
     "unknown": "≈ {{usd}} bei nutzungsabhängiger Abrechnung · {{time}} (Schätzung)",
-    "using": "Schnellmodus mit {{model}} bei {{provider}}",
+    "using": "{{model}} bei {{provider}}",
     "cap": "Er pausiert und fragt nach, bevor {{cap}} überschritten wird."
   },
   "guide": {
@@ -127,5 +127,97 @@
   },
   "help": {
     "replayTour": "Tour wiederholen"
+  },
+  "tour": {
+    "skip": "Tour überspringen",
+    "start": "Zeig es mir",
+    "openBoard": "Board öffnen",
+    "addProject": "Projekt hinzufügen",
+    "language": "Sprache",
+    "look": "Aussehen",
+    "lookSystem": "System",
+    "lookLight": "Hell",
+    "lookDark": "Dunkel",
+    "count": "{{mode}} · {{current}} von {{total}}",
+    "mode": {
+      "mission": "Mission",
+      "board": "Board"
+    },
+    "mission": {
+      "welcome": {
+        "title": "Willkommen bei Specrails",
+        "body": "Sag einem Agenten, was du bauen willst, einige dich mit ihm und prüfe das Ergebnis, bevor etwas übernommen wird. Diese kurze Tour zeigt dir, wo alles ist."
+      },
+      "composer": {
+        "title": "Fang einfach an",
+        "body": "Das ist Mission: Hier arbeitest du im Gespräch. Schreib in eigenen Worten, was du willst. Der Agent liest dein Projekt und erledigt die Arbeit in dieser Unterhaltung."
+      },
+      "level": {
+        "title": "Du setzt die Grenzen",
+        "body": "Beobachten liest nur. Bearbeiten erstellt und ändert Umkehrbares. Ausführen startet auch KI-Läufe, die Geld kosten. Autonom darf außerdem löschen und beenden. Klick zum Ändern."
+      },
+      "engine": {
+        "title": "Wo und mit welcher KI",
+        "body": "Wähl das Projekt, an dem der Agent arbeitet, das KI-Modell und wie gründlich es nachdenkt."
+      },
+      "start": {
+        "title": "Unsicher, wie du anfängst?",
+        "body": "Beginne mit einem Problem, und der Agent klärt mit dir, was gebaut wird. Dann wählst du: Erkunden, um es gemeinsam zu bauen, oder Delegieren, um es abzugeben und am Ende zu prüfen."
+      },
+      "projects": {
+        "title": "Deine Projekte und Missionen",
+        "body": "Hier sind alle Projekte mit ihren Missionen. Eine Mission behält ihr ganzes Gespräch, du kannst jederzeit zurückkommen."
+      },
+      "panel": {
+        "title": "Die Arbeit aus der Nähe",
+        "body": "Diese Seitenleiste zeigt Jobs, Specs, Kosten, Browser, Terminal und Dateien des Projekts, ohne die Mission zu verlassen."
+      },
+      "loops": {
+        "title": "Loops und Plugins",
+        "body": "Ein Loop ist das Rezept, dem ein Lauf folgt, etwa planen, bauen, testen und prüfen. Nutze die mitgelieferten oder erstelle eigene. Plugins bringen weitere Werkzeuge."
+      },
+      "topbar": {
+        "title": "Alles Weitere hier oben",
+        "body": "Von links nach rechts: was gerade läuft, Kosten, dein Handy mit Companion, Hilfe, Einstellungen und hell oder dunkel. Der Posteingang sammelt, was deine Entscheidung braucht."
+      },
+      "footer": {
+        "title": "Behalte es im Blick",
+        "body": "Hier unten siehst du, wie viel von deinem KI-Tarif übrig ist, was die App gerade ausführt, und das Terminal."
+      },
+      "modes": {
+        "title": "Und es gibt ein Board",
+        "body": "Mission ist zum Reden. Das Board zeigt dieselbe Arbeit als Specs und Rails und hat beim ersten Öffnen eine eigene kurze Tour. Mit {{search}} findest du alles."
+      }
+    },
+    "board": {
+      "specs": {
+        "title": "Das ist das Board",
+        "body": "Dasselbe Projekt als Liste von Specs. Eine Spec sagt, was gebaut wird und woran man erkennt, dass es fertig ist. Oben filterst du nach Status."
+      },
+      "newSpec": {
+        "title": "Spec hinzufügen",
+        "body": "Beschreib eine Idee und lass die KI die Spec schreiben, oder schreib sie selbst."
+      },
+      "rail": {
+        "title": "Rails erledigen die Arbeit",
+        "body": "Zieh eine Spec auf ein Rail. Es baut sie in einer getrennten Kopie deines Codes, so können mehrere gleichzeitig laufen."
+      },
+      "launch": {
+        "title": "Drück auf Start",
+        "body": "Jedes Rail hat seine KI und seinen Loop, beides kannst du ändern. Start startet eines, Alle starten jedes, das bereit ist."
+      },
+      "review": {
+        "title": "Du hast das letzte Wort",
+        "body": "Am Ende bittet das Rail um deine Prüfung: was sich geändert hat und wie es getestet wurde. Nimm es an, bitte um Änderungen oder verwirf es."
+      },
+      "pages": {
+        "title": "Der Rest des Projekts",
+        "body": "Jobs, Analytics, Code und die Einstellungen dieses Projekts."
+      },
+      "chat": {
+        "title": "Der Agent ist auch hier",
+        "body": "Frag ihn alles, ohne das Board zu verlassen. Das war’s!"
+      }
+    }
   }
 }

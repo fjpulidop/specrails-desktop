@@ -12,9 +12,11 @@ Specrails Companion est l'app pour téléphone et tablette de votre Specrails De
 
 L'appairage se fait avec deux QR codes, sans rien taper :
 
-1. Sur Desktop, ouvrez **Paramètres ▸ Mobile**, activez l'accès et choisissez **Appairer le compagnon web**. Un QR code s'affiche.
-2. Dans l'app, choisissez **Connecter à Desktop** et scannez-le.
-3. Le téléphone affiche un second QR code. Présentez-le à la caméra du Mac ; Desktop confirme l'appairage.
+1. Sur Desktop, choisissez **Companion** dans la barre de titre (cela ouvre **Paramètres ▸ Mobile**). **Activez** l'accès mobile et choisissez **Appairer le compagnon web**. Un QR code s'affiche.
+2. Dans l'app sur votre téléphone, choisissez **Connecter à Desktop** et scannez-le. Le téléphone affiche alors son propre QR code.
+3. Sur Desktop, appuyez sur **Scanner le code du téléphone** et présentez le téléphone à la caméra de votre ordinateur. Desktop affiche **✓ Appairé**.
+
+Si la caméra du téléphone ne fonctionne pas, appuyez sur **Copier le code** sur Desktop, faites parvenir le code à votre téléphone et collez-le sous **Saisir le code manuellement**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
 
 Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le Mac du bureau et celui de la maison. Dans l'app, **Paramètres ▸ Desktops appairés** les liste, et le titre de l'accueil passe de l'un à l'autre.
 
@@ -40,7 +42,7 @@ Dans une mission, vous pouvez :
 - joindre une photo ou un fichier avec **+** ;
 - décider de ses cartes : créer la spec, l'assigner, la construire dans Intent ou sur un rail, ou corriger la CI de la PR ;
 - voir les apps lancées par l'agent, avec l'adresse pour les ouvrir sur votre réseau ;
-- continuer après une limite d'usage, ou mettre en pause ou passer la main à son Intent.
+- continuer après une limite d'usage, ou mettre en pause ou remettre son Intent.
 
 Sous chaque réponse de l'agent, vous avez **Copier** et **Dériver d'ici**. Une dérivation est une nouvelle mission avec la conversation jusqu'à ce point. Elle s'ouvre aussitôt, et une ligne **Créée à partir de**, là où s'arrête l'historique copié, renvoie à l'originale. Le menu **…** de la mission propose **Dériver dans une nouvelle mission**, **Renommer**, **Ajouter aux favorites**, **Archiver** et **Mettre à la corbeille** (avec **Annuler**). Les favorites sont les mêmes que sur Desktop.
 
@@ -50,7 +52,7 @@ La barre du bas d'une mission bascule entre le chat, **Tableau** et **Statistiqu
 
 - **Specs.** Créez des specs (rapide, exploration ou rédigée), modifiez-les, joignez une photo, déplacez-les vers un rail ou supprimez-les. Une spec affiche son texte complet et ses critères d'acceptation.
 - **Notes pour le prochain lancement.** Sur une spec, **Ajouter une note** indique à l'agent quoi changer la prochaine fois que cette spec s'exécute. Vous pouvez mettre une note de côté et la **Réutiliser** plus tard.
-- **Rails.** Chaque rail affiche sa boucle, son moteur et ses specs, avec **Lancer** et Annuler. Quand deux rails ou plus sont prêts, **Lancer les N rails** les démarre ensemble. La prévision de coût de Desktop s'affiche d'abord.
+- **Rails.** Chaque rail affiche son loop, son moteur et ses specs, avec **Lancer** et Annuler. Quand deux rails ou plus sont prêts, **Lancer tous les rails** les démarre ensemble. La prévision de coût de Desktop s'affiche d'abord.
 
 ### Exécutions
 
@@ -67,21 +69,25 @@ Pendant qu'une exécution tourne, **Dire à l'agent** lui envoie une note. Il la
 ### Ce qui vous attend et les livraisons
 
 - **Votre décision est attendue** regroupe par projet tout ce qui vous attend. Depuis une ligne, vous pouvez répondre à une question, voir les changements, créer une pull request brouillon, approuver ou rejeter. Vous pouvez reporter une ligne ou la marquer comme faite ; Desktop voit la même chose. **Voir les options** liste tout ce que Desktop propose pour cette ligne.
-- **La revue d'une livraison** montre ce qui a changé, comment cela a été vérifié, quoi regarder, l'aperçu du merge, la CI et le diff de chaque fichier modifié. Ensuite, vous créez la pull request, fusionnez, demandez des changements avec une note, corrigez la CI ou abandonnez.
+- **La revue d'une livraison** montre ce qui a changé, comment cela a été vérifié, quoi regarder, l'aperçu de fusion, la CI et le diff de chaque fichier modifié. Ensuite, vous créez la pull request, fusionnez, demandez des changements avec une note, corrigez la CI ou abandonnez.
 
 ### Options du projet
 
 Le menu **…** d'un projet ouvre **Livraisons**, **Exécutions** (son historique), ses paramètres, **Code** (les fichiers du projet) et **Corbeille**. **Corbeille** garde les missions et specs supprimées ; **Restaurer** en récupère une. La suppression définitive se fait sur Desktop. Le même menu permet de mettre en pause ou de reprendre la file du projet.
 
-**Statistiques** montre la dépense IA et sa tendance, les exécutions, les tokens, la moyenne par exécution et le taux d'échec, sur 7, 30 ou 90 jours et par fournisseur.
+**Statistiques** montre la dépense d'IA et sa tendance, les exécutions, les tokens, la moyenne par exécution et le taux d'échec, sur 7, 30 ou 90 jours et par fournisseur.
 
 ### Tablettes
 
 Sur un grand écran, les missions affichent la liste à côté de la conversation, et deux missions côte à côte. Les livraisons affichent les fichiers à côté du diff ouvert. Au clavier, **⌘↵** envoie, **Esc** revient en arrière et **⌘1–3** change de section.
 
+### Clair ou sombre
+
+**Paramètres ▸ Apparence ▸ Thème** dans l'app propose **Système**, **Clair** et **Sombre**.
+
 ## Permissions
 
-Le téléphone suit les mêmes règles que le serveur MCP de Desktop. **Paramètres ▸ MCP** sur Desktop décide de ce qu'il peut faire : modifier, dépenser de l'argent en exécutions IA ou faire des actions irréversibles. Une action désactivée le signale sur le téléphone.
+Le téléphone suit les mêmes règles que le [serveur MCP](5-mcp-server.md) de Desktop. **Paramètres ▸ MCP** sur Desktop décide de ce qu'il peut faire : modifier, dépenser de l'argent en exécutions d'IA ou faire des actions irréversibles. Une action désactivée le signale sur le téléphone.
 
 Une action qui coûte de l'argent affiche d'abord son coût. Une action irréversible montre exactement ce qu'elle fera et attend votre **Oui**.
 
@@ -89,9 +95,11 @@ Dans **Paramètres ▸ Mobile** sur Desktop, vous pouvez limiter un appareil app
 
 ## Loin de votre Wi-Fi
 
-Le téléphone parle directement à votre Mac, par une connexion chiffrée ; rien ne passe par un service cloud. Sur le même Wi-Fi, ça marche tout seul.
+Le téléphone parle directement à votre ordinateur, par une connexion chiffrée. Vos missions, vos specs et votre code ne passent jamais par un de nos serveurs.
 
-Hors de chez vous, mettez les deux appareils sur le même réseau privé, par exemple avec **Tailscale** : installez-le sur le Mac et sur le téléphone, et connectez-vous au même compte. L'app atteint alors votre Mac comme si vous étiez chez vous.
+Seule la reconnexion en utilise un : quand l'app se rouvre, le téléphone et Desktop se retrouvent grâce à une petite boîte aux lettres sur specrails.dev. Elle transporte les informations de connexion (adresses réseau et identifiants d'appareil), qui expirent au bout de 60 secondes, et rien sur vos projets.
+
+Sur le même Wi-Fi, ça marche tout seul. Hors de chez vous, mettez les deux appareils sur le même réseau privé, par exemple avec **Tailscale** : installez-le sur l'ordinateur et sur le téléphone, et connectez-vous au même compte.
 
 ## En cas de problème
 
@@ -102,6 +110,6 @@ Hors de chez vous, mettez les deux appareils sur le même réseau privé, par ex
 
 ## À garder à l'esprit
 
-- **Notifications locales uniquement.** Quand l'app est ouverte, le téléphone vous prévient quand un rail ou une boucle se termine et quand quelque chose vous attend. Fermée, elle ne reçoit rien.
-- **Gardez Desktop ouvert.** L'app parle à un Desktop en marche. Si votre Mac se met en veille ou si Desktop se ferme, les mises à jour en direct s'interrompent jusqu'à son retour.
+- **Notifications locales uniquement.** Quand l'app est ouverte, le téléphone vous prévient quand un rail ou un loop se termine et quand quelque chose vous attend. Fermée, elle ne reçoit rien.
+- **Gardez Desktop ouvert.** L'app parle à un Desktop en marche. Si votre ordinateur se met en veille ou si Desktop se ferme, les mises à jour en direct s'interrompent jusqu'à son retour. [Garder l'ordinateur éveillé](../insights/4-background-processes.md) l'évite.
 - **Rien ne s'exécute sur le téléphone.** Les dépôts, les sessions des fournisseurs et les exécutions restent sur votre ordinateur.

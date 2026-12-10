@@ -189,7 +189,7 @@ client/src/
 │   ├── code/pages/CodePage.tsx               # Code explorer
 │   ├── jobs/pages/JobDetailPage.tsx          # Full log viewer for a single job (+ JobsPage)
 │   ├── settings/pages/                       # SettingsPage (project route), GlobalSettingsPage
-│   └── projects/components/                  # AddProjectDialog, OnboardingWizard (product tour)
+│   └── projects/components/                  # AddProjectDialog
 ├── hooks/
 │   ├── useDesktop.tsx          # DesktopProvider context: project list, active project
 │   ├── useProjectCache.ts      # Stale-while-revalidate per-project cache

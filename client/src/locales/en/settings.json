@@ -88,7 +88,7 @@
     "projectRemoveFailed": "Failed to remove project",
     "onboardingHeading": "Onboarding",
     "platformTour": "Platform tour",
-    "platformTourDescription": "Replay the welcome wizard to review key features.",
+    "platformTourDescription": "Replay the guided tour of Mission and of the Board.",
     "replayTour": "Replay tour",
     "infoHeading": "About",
     "infoPort": "Port",
@@ -161,7 +161,11 @@
     "budgetHelper": "Limit on `surface=file-summary` spend per calendar month. User-initiated regenerations can override."
   },
   "appearance": {
+    "followSystem": "Match the system",
+    "followSystemHint": "Graphite turns light or dark with your computer.",
     "taglines": {
+      "graphite": "Neutral graphite — white type, colour only where it means something",
+      "graphite-light": "Graphite by daylight — black type on white, colour only where it means something",
       "dracula": "The original — dark purple-tinted with vivid neon accents",
       "aurora-light": "Daylight drafting table — ink on warm paper, depth from soft shadows",
       "obsidian-dark": "Graphite pro — neutral near-black with one muted violet accent",
@@ -419,12 +423,12 @@
     "disabled": "Sub-agents turned off",
     "saveFailed": "Could not save the sub-agent setting",
     "project": {
-      "description": "Let this project's missions, explore and refinement agents use sub-agents. Off by default.",
+      "description": "Let this project's missions, explore and refinement agents use sub-agents. On by default.",
       "toggleLabel": "Allow sub-agents in this project",
       "explainScope": "Implement pipelines are not affected. Missions with sub-agents running apply a change once those finish."
     },
     "global": {
-      "description": "Let missions that are not attached to a project use sub-agents. Off by default.",
+      "description": "Let missions that are not attached to a project use sub-agents. On by default.",
       "toggleLabel": "Allow sub-agents in missions without a project",
       "explainScope": "Each project has its own setting in its project settings. Missions with sub-agents running apply a change once those finish."
     },

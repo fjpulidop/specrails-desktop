@@ -62,7 +62,9 @@
         try {
           var k = 'specrails-desktop:ui-theme'
           var legacyThemeIds = { 'star-wars': 'galaxy', matrix: 'code-rain' }
-          var allowed = ['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy']
+          var allowed = ['graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy']
+          // 'system' (the default), nothing or an unknown value: Graphite, light or dark like the OS.
+          var systemTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'graphite-light' : 'graphite'
           var v = localStorage.getItem(k)
           var migrated = legacyThemeIds[v]
           if (migrated) {
@@ -70,7 +72,7 @@
             localStorage.setItem(k, migrated)
           }
           document.documentElement.dataset.theme =
-            v && allowed.indexOf(v) !== -1 ? v : 'graphite'
+            v && allowed.indexOf(v) !== -1 ? v : systemTheme
         } catch (_) {
           document.documentElement.dataset.theme = 'graphite'
         }
@@ -91,6 +93,13 @@
         --splash-primary: transparent;
         --splash-secondary: transparent;
         --splash-muted: #a3a3a3;
+      }
+      html[data-theme="graphite-light"] {
+        --splash-bg: #fcfcfc;
+        --splash-fg: #1c1c1c;
+        --splash-primary: transparent;
+        --splash-secondary: transparent;
+        --splash-muted: #616161;
       }
       html[data-theme="dracula"] {
         --splash-bg: #282a36;

@@ -18,6 +18,11 @@ describe('useBoardSpecColumns', () => {
     expect(specTickets.map((t) => t.id)).toEqual([1, 2])
   })
 
+  it("shows the sample project's specs", () => {
+    const sample = { ...ticket(1, 'manual'), created_by: 'specrails' }
+    expect(columns([sample]).specTickets.map((t) => t.id)).toEqual([1])
+  })
+
   it('leaves the specs on a rail to the rail', () => {
     const rail = { id: '1', label: 'Rail 1', ticketIds: [1], mode: 'implement', status: 'idle' } as RailState
     const { specTickets } = columns([ticket(1, 'hub'), ticket(2, 'hub')], [rail])

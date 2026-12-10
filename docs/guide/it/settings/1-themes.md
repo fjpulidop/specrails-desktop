@@ -1,37 +1,31 @@
-# Temi {#themes}
+# Scegliere un tema {#themes}
 
-Dai a Specrails l'aspetto che preferisci. L'app include cinque temi rifiniti a mano tra cui passare all'istante — senza riavvii, senza ricompilazioni, senza niente da configurare.
+Apri **Impostazioni ▸ Aspetto** per scegliere l’aspetto di Specrails. Un tema si applica subito, a ogni progetto, e viene ricordato su questo computer.
 
-## I cinque temi integrati
+## Scegliere un tema
 
-| Tema | Atmosfera |
+| Tema | Aspetto |
 | --- | --- |
-| **Specrails** | Quello predefinito. Equilibrato, sobrio, in linea con il brand. |
-| **Dracula** | Il classico viola scuro. Riposante per gli occhi di notte. |
-| **Aurora Light** | Un tema chiaro luminoso e arioso per lavorare di giorno. |
-| **Obsidian Dark** | Modalità scura profonda e ad alto contrasto. |
-| **Matrix** | Verde su nero, per quando vuoi sentirti dentro il mainframe. |
+| **Graphite** | Scuro neutro, con il colore solo dove ha un significato |
+| **Graphite Light** | Lo stesso su bianco |
+| **Dracula** | Viola scuro con accenti vivaci |
+| **Aurora Light** | Inchiostro su carta calda |
+| **Obsidian Dark** | Quasi nero con un solo accento viola |
+| **Code Rain** | Menta su nero con una sfumatura verde |
+| **Specrails** | Blu notte profondo con accenti ciano |
+| **Galaxy** | Blu dello spazio profondo |
 
-## Come cambiarlo
+Il tema colora anche il terminale, i grafici e il codice. Le pagine che apri nel browser integrato mantengono i propri colori.
 
-1. Apri le **Impostazioni** (la finestra delle impostazioni globali dell'app).
-2. Vai alla sezione **Aspetto**.
-3. Scegli un tema. Si applica subito a tutta l'app.
+## Chiaro o scuro in base al computer
 
-Tutto qui. La modifica ha effetto nell'istante in cui clicchi — l'interfaccia si riveste dal vivo.
+Una nuova installazione usa Graphite e passa da chiaro a scuro insieme al tuo sistema operativo. Con uno dei due temi Graphite:
 
-## Dove si applica
+- **Segui il sistema** in **Impostazioni ▸ Aspetto** segue il tuo computer.
+- Il pulsante con il sole o la luna nella barra del titolo passa da chiaro a scuro e ricorda la tua scelta.
 
-La scelta del tema è **valida per tutta l'app**, non per singolo progetto. Ogni progetto, ogni pagina, ogni pannello segue lo stesso tema. E raggiunge anche posti che forse non ti aspetti:
+Con qualsiasi altro tema, quel pulsante è nascosto. Per tornare indietro, scegli di nuovo un tema Graphite.
 
-- **Il pannello terminale** si ricolora dal vivo, mantenendo intatti lo scrollback e qualsiasi sessione di shell in corso.
-- **I grafici** della pagina Analytics si ritingono di conseguenza.
-- **L'evidenziazione della sintassi del codice** nel visualizzatore Code segue anch'essa il tema.
+## Densità e movimento
 
-## Ricorda la tua scelta
-
-La tua selezione viene salvata insieme all'app, quindi resta anche dopo i riavvii. Per evitare quel breve lampo dei colori sbagliati quando l'app si apre, Specrails applica il tema salvato ancora prima che l'interfaccia finisca di caricarsi — così quello che vedi è già corretto fin dal primo fotogramma.
-
-## Una nota per i curiosi
-
-I temi sono costruiti su un piccolo insieme di ruoli cromatici semantici (un colore "accent", un colore "surface" e così via) anziché su tonalità fisse e codificate a mano. È per questo che aggiungere il tema successivo è semplice ed è per questo che ogni tema resta coerente al suo interno — ciascuno si limita a rimappare quei ruoli. Non devi pensare a nulla di tutto questo per usarlo; è semplicemente il motivo per cui il theming risulta così fluido.
+Nello stesso posto puoi far entrare più cose sullo schermo o disattivare le animazioni. Vedi l’[accessibilità](8-accessibility.md).

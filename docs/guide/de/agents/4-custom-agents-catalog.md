@@ -1,31 +1,25 @@
-# Custom-Agents & der Katalog
+# Eigene Agenten hinzufügen
 
-Profile entscheiden, *welche Agents mit welchen Modellen laufen*. Doch woher kommen die Agents selbst? Aus dem **Agents-Katalog**.
+Ein eigener Agent ist eine Rolle, die du selbst schreibst, zum Beispiel eine, die Sicherheits- oder Datenbankänderungen prüft. Füge ihn hinzu, wenn du immer wieder dieselbe spezialisierte Arbeit brauchst.
 
-Öffne in einem beliebigen Projekt **Agents → Katalog**. Es ist eine schreibgeschützte Ansicht jedes Agents, der diesem Projekt zur Verfügung steht, in zwei Gruppen:
+## Einen erstellen
 
-- **Upstream-Agents** – die Rollen, die die Core-Engine zur Laufzeit definiert: das Basis-Trio (`sr-architect`, `sr-developer`, `sr-reviewer`). Sie sind keine Dateien in deinem Repo; der Katalog zeigt die live geltende Definition jeder Rolle schreibgeschützt an, bearbeiten kannst du sie unter **Einstellungen → Agenten-Laufzeit**.
-- **Custom-Agents** – Agents, die du selbst hinzugefügt hast, benannt als `custom-*`.
+Öffne die [Seite „Agenten“](1-meet-the-agents.md) und dann **Katalog**. Wähle, wie du anfangen willst:
 
-Jeder Katalogeintrag zeigt, wofür der Agent da ist; Custom-Agents zeigen zusätzlich ihr Standardmodell, während die Basis-Rollen mit Provider und Modell aus **Einstellungen → Agenten-Laufzeit** laufen. So siehst du in jedem Fall die vollständige Aufstellung, bevor du Agents in eine Profil-Kette einbindest.
+- **Vorlage**: eine Bibliothek fertiger Agenten für Entwicklung, Tests, Sicherheit, Produkt und mehr. Wähle **Im Studio öffnen →**, um einen anzupassen.
+- **Generieren**: Beschreibe den Agenten, und Claude entwirft ihn für dich.
+- **Leer**: Schreibe ihn von Grund auf.
 
-## Einen Custom-Agent hinzufügen
+Sein Name muss mit `custom-` beginnen. Prüfe den Text und speichere ihn. Später hilft dir **AI Edit**, ihn zu verbessern.
 
-Weil sie in deinem Repo leben, sind Custom-Agents **committfähige Team-Assets**: Committe die Datei, und dein ganzes Team bekommt den Agent. Das spiegelt die Kernidee, die sich durch den gesamten Agents-Bereich zieht –
+Die drei eingebauten Rollen stehen ebenfalls im Katalog, schreibgeschützt. **Dupliziere** eine, um von ihr auszugehen.
 
-> **Custom-Agent-Definitionen sind geteilt (sie leben im Repo und reisen mit `git` mit); die Basis-Rollen definiert die Core-Laufzeit. Die Modellkonfiguration ist projektbezogen (sie lebt in Profilen).**
+## Einen guten schreiben
 
-## Einen Custom-Agent einsetzen
+Gib ihm genau eine enge Aufgabe. Sag, was er ansehen soll, was er tun muss und was er antworten muss. Zum Beispiel: „Vergleiche eine API-Änderung mit dem Code, der sie aufruft, und liste jede Inkompatibilität auf.“
 
-Der typische Ablauf:
+## Verwenden
 
-## Beobachten, wie sich Profile schlagen
+Füge den Agenten einem [Profil](2-profiles-and-the-balanced-default.md) hinzu und dazu eine Routing-Regel, die festlegt, welche Aufgaben er bekommt. Arbeit ohne passende Regel geht an den Entwickler. Zeigt keine Regel auf deinen Agenten, warnt dich Specrails beim Speichern.
 
-Der Agents-Bereich hat außerdem einen **Nutzung**-Tab – eine Aufschlüsselung pro Profil, wie viele Jobs in einem gewählten Zeitraum unter jedem Profil liefen. Das ist eine schnelle Möglichkeit zu prüfen, ob deine Aufteilung in `fast`/`max` tatsächlich so genutzt wird, wie du es beabsichtigt hast, und zu erkennen, zu welchem Profil dein Team tendiert.
-
-## Zusammenfassung des gesamten Bereichs
-
-- **Agents** sind die spezialisierten Teammitglieder – das geteilte Trio plus Spezialisten und deine Custom-Agents. ([Die Agents im Überblick](meet-the-agents))
-- **Profile** bündeln, welche Agents mit welchen Modellen laufen und wie Aufgaben geroutet werden – pro Rail beim Start ausgewählt. Das default-Profil ist die ausgewogene Alltagswahl. ([Profile & der ausgewogene Standard](profiles-and-the-balanced-default))
-- **Modelle** werden pro Agent, pro Projekt, innerhalb von Profilen feinjustiert – baue `fast` und `max`, passend zur Aufgabe. ([Modelle pro Agent anpassen](customizing-models-per-agent))
-- **Der Katalog** zeigt jeden Agent, und der `custom-*`-Namespace lässt dich das Team erweitern – Definitionen geteilt, Konfiguration projektbezogen.
+Eigene Agenten gehören zum Projekt und werden zusammen mit den eigenen Daten von Specrails gespeichert, nicht in deinem Repository. Nimm sie in dein [Backup](../settings/4-where-your-data-lives.md) auf.

@@ -35,7 +35,7 @@
     "plan": "Usa tu plan, sin cargo adicional · {{time}} (estimación)",
     "metered": "≈ {{usd}} · {{time}} (estimación)",
     "unknown": "≈ {{usd}} si se factura por uso · {{time}} (estimación)",
-    "using": "Modo rápido con {{model}} en {{provider}}",
+    "using": "{{model}} en {{provider}}",
     "cap": "Se detiene y pregunta antes de superar {{cap}}."
   },
   "guide": {
@@ -127,5 +127,97 @@
   },
   "help": {
     "replayTour": "Repetir el tour"
+  },
+  "tour": {
+    "skip": "Saltar",
+    "start": "Enséñame",
+    "openBoard": "Abrir el Tablero",
+    "addProject": "Añadir un proyecto",
+    "language": "Idioma",
+    "look": "Aspecto",
+    "lookSystem": "Sistema",
+    "lookLight": "Claro",
+    "lookDark": "Oscuro",
+    "count": "{{mode}} · {{current}} de {{total}}",
+    "mode": {
+      "mission": "Misión",
+      "board": "Tablero"
+    },
+    "mission": {
+      "welcome": {
+        "title": "Te damos la bienvenida",
+        "body": "Dile a un agente qué quieres construir, poneos de acuerdo y revisa el resultado antes de integrarlo. Este recorrido corto te enseña dónde está todo."
+      },
+      "composer": {
+        "title": "Empieza pidiendo",
+        "body": "Esto es Misión, donde trabajas conversando. Escribe lo que quieres con tus palabras: el agente lee tu proyecto y hace el trabajo en esta conversación."
+      },
+      "level": {
+        "title": "Los límites los pones tú",
+        "body": "Observa solo lee. Edita crea y cambia cosas que puedes deshacer. Opera también lanza ejecuciones de IA, que tienen coste. Autónomo además puede borrar y detener. Haz clic para cambiarlo."
+      },
+      "engine": {
+        "title": "Dónde y con qué IA",
+        "body": "Elige el proyecto en el que trabaja el agente, el modelo de IA y cuánto razona."
+      },
+      "start": {
+        "title": "¿No sabes por dónde empezar?",
+        "body": "Parte de un problema y el agente acuerda contigo qué construir. Después eliges: Explorar, para hacerlo juntos, o Delegar, para encargárselo y revisarlo cuando termine."
+      },
+      "projects": {
+        "title": "Tus proyectos y misiones",
+        "body": "Aquí están todos tus proyectos, con sus misiones debajo. Cada misión guarda su conversación entera: vuelve cuando quieras."
+      },
+      "panel": {
+        "title": "El trabajo, de cerca",
+        "body": "Este panel lateral muestra los trabajos, las specs, los costes, el navegador, el terminal y los archivos del proyecto sin salir de la misión."
+      },
+      "loops": {
+        "title": "Loops y plugins",
+        "body": "Un loop es la receta que sigue una ejecución: por ejemplo planificar, construir, comprobar y revisar. Usa los incluidos o crea los tuyos. Los plugins añaden otras herramientas."
+      },
+      "topbar": {
+        "title": "Lo demás, aquí arriba",
+        "body": "De izquierda a derecha: lo que se está ejecutando, los costes, tu móvil con Companion, la ayuda, los ajustes y claro u oscuro. La bandeja reúne lo que espera tu decisión."
+      },
+      "footer": {
+        "title": "Tenlo controlado",
+        "body": "Aquí abajo ves cuánto te queda de tu plan de IA, qué está ejecutando la app y el terminal."
+      },
+      "modes": {
+        "title": "Y también hay un Tablero",
+        "body": "Misión es para conversar. El Tablero muestra el mismo trabajo como specs y rails, y tiene su propio recorrido la primera vez que lo abres. Para encontrar cualquier cosa, pulsa {{search}}."
+      }
+    },
+    "board": {
+      "specs": {
+        "title": "Esto es el Tablero",
+        "body": "El mismo proyecto, como una lista de specs. Una spec dice qué construir y cómo saber que está terminado. Arriba puedes filtrarlas por estado."
+      },
+      "newSpec": {
+        "title": "Añade una spec",
+        "body": "Describe una idea y deja que la IA escriba la spec, o escríbela tú."
+      },
+      "rail": {
+        "title": "Los rails hacen el trabajo",
+        "body": "Arrastra una spec a un rail. El rail la construye en una copia aparte de tu código, así que pueden trabajar varios a la vez."
+      },
+      "launch": {
+        "title": "Dale al play",
+        "body": "Cada rail tiene su IA y su loop, y puedes cambiarlos. Pulsa play para lanzar uno, o Lanzar todos para lanzar los que estén listos."
+      },
+      "review": {
+        "title": "Tú tienes la última palabra",
+        "body": "Cuando termina, el rail te pide revisión: qué ha cambiado y cómo se ha comprobado. Acéptalo, pide cambios o descártalo."
+      },
+      "pages": {
+        "title": "El resto del proyecto",
+        "body": "Trabajos, analíticas, código y los ajustes de este proyecto."
+      },
+      "chat": {
+        "title": "El agente también está aquí",
+        "body": "Pregúntale lo que quieras sin salir del Tablero. ¡Eso es todo!"
+      }
+    }
   }
 }

@@ -1,41 +1,26 @@
-# Profili e il default bilanciato
+# Usare i profili
 
-Un **profilo** è una ricetta salvata per un'esecuzione della pipeline. Risponde a tre domande in un unico posto:
+Un profilo salva quale modello usa ogni ruolo degli agenti, così puoi scegliere un insieme di modelli per ogni rail. I profili sono facoltativi: senza un profilo, ogni ruolo usa il suo modello abituale.
 
-1. **Quali agenti** partecipano (il trio di base, più eventuali specialisti o agenti custom).
-2. **Con quale modello** gira ciascun agente.
-3. **Come vengono instradati** i task verso quegli agenti.
+## Crea il tuo primo profilo
 
-Trovi i profili nella sezione **Agenti** di qualsiasi progetto (barra laterale destra → **Agenti** → scheda **Profili**).
+Apri la [pagina Agenti](1-meet-the-agents.md) e la sua scheda **Profili**. Se non ci sono ancora profili, scegli una delle due opzioni:
 
-## Il default bilanciato
+- **Migra dagli agenti attuali** crea un profilo chiamato `default` con i tre ruoli e il modello predefinito del tuo provider. Parti da qui.
+- **Profilo vuoto** parte da zero.
 
-Fin da subito, un progetto si risolve verso un sensato profilo **default**. Include il trio di base — `sr-architect`, `sr-developer`, `sr-reviewer` — e instrada ogni task al developer tramite un'unica regola "cattura-tutto". I modelli sono bilanciati per il lavoro di tutti i giorni: un modello capace dove conta, senza ricorrere all'opzione più costosa a ogni passaggio.
+I profili funzionano con Claude. Codex e i motori locali non li usano.
 
-Il pulsante **Migra dagli agenti attuali** costruisce un profilo `default` a partire dal trio di base e dagli agenti personalizzati che il progetto ha già — rispecchia esattamente il comportamento attuale e non ha bisogno di alcun file di ruolo. Se un'installazione più vecchia conserva ancora file agente con i modelli nel frontmatter, quei modelli vengono mantenuti; niente cambia finché non decidi tu di metterci mano.
+## Usalo su un rail
 
-Il punto chiave: **non sei obbligato a creare un profilo per usare Specrails.** Il default funziona e basta. I profili sono il modo per andare oltre.
+Quando un progetto ha un profilo, sui suoi rail compare un selettore del profilo se eseguono Implement con Claude. Scegli un profilo oppure **Nessun profilo**; il rail se lo ricorda.
 
-## Come viene scelto un profilo per un'esecuzione
+La scelta è fissata al lancio. Modificare o eliminare un profilo più tardi non cambia un’esecuzione già avviata.
 
-Quando avvii un rail, Specrails sceglie un profilo in questo ordine:
+Se non scegli nulla, Specrails usa il profilo chiamato `default`, se esiste.
 
-1. La tua **scelta esplicita** nell'intestazione del rail (vedi sotto).
-2. La tua **preferenza per sviluppatore** — un profilo che hai contrassegnato come tuo default personale per questo progetto (è locale a te e non viene committato).
-3. Il profilo **`default`** del progetto.
+## Confrontali
 
-Il profilo viene *fotografato in uno snapshot all'avvio*, così ogni rail di un batch può girare con un profilo diverso, e modificare un profilo in seguito non riscrive mai i job che sono già partiti.
+Esegui spec simili con profili diversi, poi apri la scheda **Utilizzo**. Mostra i job di ogni profilo, quanti sono riusciti, quanto sono durati e quanti token hanno usato. Un modello più economico che richiede più tentativi potrebbe non far risparmiare nulla.
 
-## Selezionare un profilo per ogni rail
-
-La scelta del profilo avviene proprio dove si lancia — nell'**intestazione del rail**, tramite il selettore di profilo.
-
-- Scegli un profilo dal menu a discesa per usarlo **solo per questo avvio**.
-- Usa l'opzione di persistenza per rendere un profilo la scelta stabile del rail da qui in avanti.
-
-È tutto il flusso: scegli un profilo, avvia, fatto. I rail concorrenti nello stesso batch possono portare ciascuno il proprio profilo, così una correzione veloce e una feature impegnativa possono girare fianco a fianco con configurazioni diverse.
-
-## Dove andare adesso
-
-- [Personalizzare i modelli per agente](customizing-models-per-agent) — costruisci i profili `fast` e `max`.
-- [Agenti custom e il catalogo](custom-agents-catalog) — vedi ed estendi la squadra.
+Poi: [scegli un modello per ruolo](3-customizing-models-per-agent.md).

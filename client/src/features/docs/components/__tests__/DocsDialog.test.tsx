@@ -39,6 +39,8 @@ describe('resolveDocHref', () => {
   })
   it('strips a trailing .md, a #fragment and a ?query', () => {
     expect(resolveDocHref('rails-and-jobs.md#queue', 'pipeline')).toEqual({ category: 'pipeline', slug: 'rails-and-jobs' })
+    expect(resolveDocHref('1-rails-and-jobs.md', 'missions')).toEqual({ category: 'missions', slug: 'rails-and-jobs' })
+    expect(resolveDocHref('../pipeline/1-rails-and-jobs.md#queue', 'missions')).toEqual({ category: 'pipeline', slug: 'rails-and-jobs' })
     expect(resolveDocHref('rails-and-jobs?x=1', 'pipeline')).toEqual({ category: 'pipeline', slug: 'rails-and-jobs' })
   })
   it('returns null for external schemes and pure anchors', () => {

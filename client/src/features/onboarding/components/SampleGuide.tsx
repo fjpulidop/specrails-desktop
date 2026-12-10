@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ChevronLeft, ChevronRight, Sparkles, Trash2, X } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { cn } from '../../../lib/utils'
 import { LAYER_CLASS } from '../../../lib/layers'
+import { useUiMode } from '../../../context/UiModeContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useAssembleProgress } from '../../jobs/hooks/useAssembleProgress'
 import { useAnchorRect } from '../hooks/useAnchorRect'
 import { useSampleStatus } from '../hooks/useSampleStatus'
 import { removeSampleProject, SampleApiError } from '../lib/sample-api'
 import { clearGuideState, readGuideState, writeGuideState, type SampleGuideState } from '../lib/sample-guide-state'
+import { tourRunning } from '../lib/tour-model'
 import { GUIDE_STEPS, type GuideStep } from '../lib/sample-model'
 import { RecordedRunDialog } from './RecordedRunDialog'
 import { RemoveSampleDialog } from './RemoveSampleDialog'
@@ -38,6 +40,7 @@ interface SampleGuideProps {
 export function SampleGuide({ onAddProject }: SampleGuideProps) {
   const { t } = useTranslation('onboarding')
   const { activeProjectId, refreshProjects } = useDesktop()
+  const { uiMode } = useUiMode()
   const { status, refresh } = useSampleStatus({ refreshKey: activeProjectId })
   const assemble = useAssembleProgress()
   const sample = status?.sample ?? null
@@ -61,11 +64,14 @@ export function SampleGuide({ onAddProject }: SampleGuideProps) {
   }, [])
 
   const step = guide ? GUIDE_STEPS[guide.step] : 'spec'
-  const expanded = !!guide && !guide.done
+  // The steps point at the Board, and only one guide talks at a time.
+  const touring = useSyncExternalStore(tourRunning.subscribe, tourRunning.get)
+  const hidden = uiMode === 'agent' || touring
+  const expanded = !!guide && !guide.done && !hidden
   const rect = useAnchorRect(ANCHORS[step], expanded)
   const specId = useMemo(() => sample?.specIds[0] ?? null, [sample])
 
-  if (!active || !sample || !guide || !status) return null
+  if (!active || !sample || !guide || !status || hidden) return null
 
   const dismiss = () => update({ done: true })
   const last = guide.step === GUIDE_STEPS.length - 1

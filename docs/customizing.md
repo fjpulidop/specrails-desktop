@@ -10,13 +10,16 @@ Built-in themes:
 
 | Theme | Vibe |
 |-------|------|
-| **Graphite** *(default)* | Neutral graphite — white type and icons, colour only for state and the brand mark. On macOS the left sidebar is faintly translucent |
+| **Graphite** *(default, dark or light with your system)* | Neutral graphite — white type and icons, colour only for state and the brand mark. On macOS the left sidebar is faintly translucent |
+| **Graphite Light** | Graphite by daylight — black type on white, colour only for state and the brand mark |
 | **Specrails** | Brand theme — deep navy-indigo with saturated cyan accents |
 | **Dracula** | The original — dark purple-tinted with vivid neon accents |
 | **Aurora Light** | Daylight drafting table — ink on warm paper, depth from soft shadows |
 | **Obsidian Dark** | Premium dark — near-black blue-tinted with electric accents |
 | **Code Rain** | Phosphor terminal — soft mint on green-tinted near-black |
 | **Galaxy** | Deep space — blue-black with starlight accents |
+
+A new install follows the operating system: Graphite on a dark system, Graphite Light on a light one. The sun / moon button in the title bar switches between the two and keeps your choice; it shows only while one of them is active. **Settings → Appearance → Match the system** goes back to following it.
 
 The selection is app-wide (one theme across all projects) and applies instantly:
 
@@ -136,7 +139,7 @@ Most settings live in the UI. A few app-level switches are env-only because they
 |----------|--------|
 | `SPECRAILS_CORE_BIN` | Override the `specrails-core` binary (default: the Core bundled with the desktop app; without a bundle, `npx --yes --prefer-online specrails-core@^6.0.0`, the `CORE_PACKAGE_SPEC` range in `server/core-package.ts`) |
 | `SPECRAILS_TECH_URL` | Override the specrails-tech proxy base URL |
-| `SPECRAILS_LOGIN_SHELL_TIMEOUT_MS` | Budget in milliseconds for reading configured project environment names from your login shell (default `10000`, max `120000`). Raise it when the Environment card shows **Shell timed out**. See the [project environment guide](guide/en/settings/5-project-environment.md) |
+| `SPECRAILS_LOGIN_SHELL_TIMEOUT_MS` | Budget in milliseconds for reading configured project environment names from your login shell (default `10000`, max `120000`). Raise it when the Environment card shows **Shell timed out**. See the [project environment guide](guide/en/settings/6-project-environment.md) |
 | `SPECRAILS_AGENTS_SECTION=false` | Hide the Agents section from every project |
 | `SPECRAILS_PLUGINS_SECTION=false` | Hide the Integrations section from every project |
 | `SPECRAILS_JIRA_SECTION=false` | Hide the Jira integration and 404 its routes |
@@ -172,7 +175,9 @@ Set them in the shell that launches the app. Desktop app users can set them in t
 
 ## Resetting the app
 
-To wipe all app state (project registry, settings, theme) but keep your project source code intact:
+> **This deletes your specs.** Specrails keeps each project's specs, agent profiles and plugin settings under `~/.specrails/projects/`, not in your repository. Make a [backup](#backup) first.
+
+To start over with no projects, specs, history or settings, keeping your source code:
 
 ```bash
 specrails-desktop stop
@@ -180,7 +185,7 @@ rm -rf ~/.specrails/desktop.sqlite* ~/.specrails/projects/
 specrails-desktop start
 ```
 
-The `desktop.sqlite*` glob also removes the SQLite WAL/SHM sidecars. This deletes the project registry and every per-project SQLite. Your project directories on disk and their `.specrails/` folders (specs, profiles, plugins) are untouched. `desktop.token` and `manager.pid` regenerate harmlessly on the next start.
+The `desktop.sqlite*` glob also removes the SQLite WAL/SHM sidecars. This deletes the project registry, every project's specs, profiles and plugin settings, and all run history. Your repositories on disk are untouched. `desktop.token` and `manager.pid` regenerate harmlessly on the next start.
 
 For a more surgical reset (e.g. clear job history for one project but keep the registration), see [internals/operations-runbook.md](internals/operations-runbook.md).
 
@@ -194,7 +199,7 @@ tar -czf specrails-backup-$(date +%F).tar.gz -C ~ .specrails
 
 Restore by extracting the archive in `~/`.
 
-Per-project specs, profiles, and plugins live in your project directories (`<project>/.specrails/`), so they ride along with `git`.
+That includes every project's specs, profiles and plugin settings: they are not in your repositories, so `git` does not back them up. (Projects set up long ago may still keep theirs in `<project>/.specrails/`.)
 
 ## Where to go next
 

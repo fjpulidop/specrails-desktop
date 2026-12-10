@@ -35,7 +35,7 @@
     "plan": "Usa o teu plano, sem custo extra · {{time}} (estimativa)",
     "metered": "≈ {{usd}} · {{time}} (estimativa)",
     "unknown": "≈ {{usd}} se faturado por utilização · {{time}} (estimativa)",
-    "using": "Modo rápido com {{model}} em {{provider}}",
+    "using": "{{model}} em {{provider}}",
     "cap": "Para e pergunta antes de ultrapassar {{cap}}."
   },
   "guide": {
@@ -127,5 +127,97 @@
   },
   "help": {
     "replayTour": "Rever o tour"
+  },
+  "tour": {
+    "skip": "Saltar",
+    "start": "Mostrar",
+    "openBoard": "Abrir o Quadro",
+    "addProject": "Adicionar um projeto",
+    "language": "Idioma",
+    "look": "Aspeto",
+    "lookSystem": "Sistema",
+    "lookLight": "Claro",
+    "lookDark": "Escuro",
+    "count": "{{mode}} · {{current}} de {{total}}",
+    "mode": {
+      "mission": "Missão",
+      "board": "Quadro"
+    },
+    "mission": {
+      "welcome": {
+        "title": "Boas-vindas ao Specrails",
+        "body": "Diga a um agente o que quer construir, cheguem a acordo e reveja o resultado antes de o integrar. Esta visita curta mostra onde está tudo."
+      },
+      "composer": {
+        "title": "Comece por pedir",
+        "body": "Isto é a Missão, onde se trabalha a conversar. Escreva o que quer por palavras suas: o agente lê o seu projeto e faz o trabalho nesta conversa."
+      },
+      "level": {
+        "title": "Os limites são seus",
+        "body": "Observa só lê. Edita cria e altera coisas reversíveis. Opera também lança execuções de IA, que têm custo. Autónomo pode ainda eliminar e terminar. Clique para mudar."
+      },
+      "engine": {
+        "title": "Onde e com que IA",
+        "body": "Escolha o projeto em que o agente trabalha, o modelo de IA e o quanto raciocina."
+      },
+      "start": {
+        "title": "Não sabe por onde começar?",
+        "body": "Comece por um problema e o agente acorda consigo o que construir. Depois escolhe: Explorar, para o fazerem juntos, ou Delegar, para o entregar e rever no fim."
+      },
+      "projects": {
+        "title": "Os seus projetos e missões",
+        "body": "Todos os projetos estão aqui, com as suas missões. Cada missão guarda a conversa inteira: volte quando quiser."
+      },
+      "panel": {
+        "title": "O trabalho, de perto",
+        "body": "Este painel lateral mostra os jobs, as specs, os custos, o navegador, o terminal e os ficheiros do projeto sem sair da missão."
+      },
+      "loops": {
+        "title": "Loops e plugins",
+        "body": "Um loop é a receita que uma execução segue: por exemplo planear, construir, verificar e rever. Use os incluídos ou crie os seus. Os plugins acrescentam outras ferramentas."
+      },
+      "topbar": {
+        "title": "O resto, aqui em cima",
+        "body": "Da esquerda para a direita: o que está a correr, os custos, o seu telemóvel com o Companion, a ajuda, as definições e claro ou escuro. A caixa de entrada reúne o que espera a sua decisão."
+      },
+      "footer": {
+        "title": "Mantenha-o sob controlo",
+        "body": "Aqui em baixo vê quanto resta do seu plano de IA, o que a app está a executar e o terminal."
+      },
+      "modes": {
+        "title": "E também há um Quadro",
+        "body": "A Missão é para conversar. O Quadro mostra o mesmo trabalho como specs e rails, e tem uma visita própria na primeira vez que o abre. Para encontrar qualquer coisa, prima {{search}}."
+      }
+    },
+    "board": {
+      "specs": {
+        "title": "Isto é o Quadro",
+        "body": "O mesmo projeto, como lista de specs. Uma spec diz o que construir e como saber que está pronto. Em cima pode filtrá-las por estado."
+      },
+      "newSpec": {
+        "title": "Adicione uma spec",
+        "body": "Descreva uma ideia e deixe a IA escrever a spec, ou escreva-a."
+      },
+      "rail": {
+        "title": "Os rails fazem o trabalho",
+        "body": "Arraste uma spec para um rail. O rail constrói-a numa cópia separada do seu código, por isso vários podem trabalhar ao mesmo tempo."
+      },
+      "launch": {
+        "title": "Carregue em iniciar",
+        "body": "Cada rail tem a sua IA e o seu loop, que pode mudar. Inicie um, ou use Lançar todos para lançar os que estiverem prontos."
+      },
+      "review": {
+        "title": "A última palavra é sua",
+        "body": "No fim, o rail pede a sua revisão: o que mudou e como foi verificado. Aceite, peça alterações ou descarte."
+      },
+      "pages": {
+        "title": "O resto do projeto",
+        "body": "Jobs, análises, código e as definições deste projeto."
+      },
+      "chat": {
+        "title": "O agente também está aqui",
+        "body": "Pergunte-lhe o que quiser sem sair do Quadro. É tudo!"
+      }
+    }
   }
 }

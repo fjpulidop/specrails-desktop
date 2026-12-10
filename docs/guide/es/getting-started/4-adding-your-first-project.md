@@ -1,39 +1,40 @@
-# Añadir tu primer proyecto
+# Añade un proyecto y sus repositorios
 
-Un proyecto no es más que una carpeta de tu ordenador que contiene una base de código. Vamos a conectar una.
+Un proyecto es un producto con un único backlog compartido. Puede tener un repositorio, varios, o carpetas extra que sirven solo de contexto.
 
-## Abre el diálogo de Añadir proyecto
+## Elige cómo empezar
 
-Haz clic en **Añade tu primer proyecto** en la pantalla de bienvenida (o en el botón **Añadir proyecto** de la barra lateral izquierda más adelante). Aparece un pequeño diálogo.
+Pulsa **Añadir proyecto** en la barra lateral. Specrails te pregunta cómo quieres empezar:
 
-## Rellena los datos
+| Opción | Úsala cuando |
+| --- | --- |
+| **Proyecto existente** | El código ya está en tu ordenador o en GitHub |
+| **Proyecto nuevo** | Solo tienes una idea. Consulta [crear un producto nuevo](8-create-a-new-product.md) |
+| **Hablarlo en una misión** | No tienes claro qué repositorios necesitas. Cuéntale tu objetivo al agente: encuentra los repositorios que encajan, o crea uno, y configura el proyecto contigo |
 
-**Carpeta del proyecto** *(obligatorio)*
+## Añade un proyecto existente
 
-Indica a specrails la carpeta que contiene tu código. En la app de escritorio puedes hacer clic en el icono de carpeta para navegar y elegirla visualmente, o pegar la ruta completa. Debe ser la raíz de tu repositorio: la carpeta que contiene tu código y (normalmente) un directorio `.git`.
+1. En **Ruta del proyecto**, elige la carpeta con tu código. Para traerlo de GitHub, pulsa **Clonar desde GitHub**, indica el repositorio y una carpeta nueva para él. La clonación usa las credenciales de Git de tu ordenador.
+2. Ponle un **Nombre para mostrar** si quieres. Si no, Specrails usa el nombre de la carpeta.
+3. Si el producto tiene más de una carpeta, abre **Configuración multirrepositorio** y añade las demás.
+4. Pulsa **Añadir proyecto**.
 
-La carpeta puede ser un repositorio que ya usa otro proyecto. Son proyectos independientes, cada uno con sus propias specs, ejecuciones, ajustes y workspace de Specrails; solo se comparte la copia del código. Quitar uno deja los demás intactos.
+Specrails comprueba primero las herramientas necesarias. Si falta algo esencial, el botón queda desactivado y **Más información** te explica cómo instalarlo.
 
-**Nombre del proyecto** *(opcional)*
+El proyecto aparece enseguida en la barra lateral, y las misiones, Intent y las specs funcionan desde el primer momento. En segundo plano Specrails prepara sus propios archivos para el proyecto. Si eso falla, la fila del proyecto dice **Fallo al preparar el workspace — clic para reintentar**.
 
-Una etiqueta amigable que se muestra en la barra lateral. Si lo dejas en blanco, specrails usa el nombre de la carpeta.
+Añadir un proyecto no cambia tu repositorio. Specrails guarda sus archivos en su propia carpeta; consulta [dónde viven tus datos](../settings/4-where-your-data-lives.md).
 
-> Una comprobación rápida se ejecuta en segundo plano para confirmar que las herramientas necesarias están presentes. Si falta algo esencial, el botón **Añadir** permanece deshabilitado y un enlace **Más info** te da los comandos de instalación exactos.
+## Cámbialo más tarde
 
-Ese es todo el formulario — haz clic en **Añadir** y listo.
+Abre **Ajustes del proyecto ▸ General ▸ Workspaces y carpetas de contexto del proyecto** para añadir, editar o desvincular carpetas y elegir la rama de integración de cada repositorio. Una carpeta sin Git es **Solo contexto**: los agentes pueden leerla, pero una ejecución no puede entregar cambios en ella.
 
-## La configuración ocurre en silencio
+## Selecciona qué puede cambiar una spec
 
-No hay asistente de configuración. En el momento en que haces clic en **Añadir**, el proyecto queda registrado y aparece en tu barra lateral — puedes abrirlo de inmediato. En segundo plano, specrails ensambla el workspace del proyecto (unos segundos, totalmente offline): un pequeño punto parpadeante en la fila del proyecto indica que está trabajando, y desaparece cuando todo está listo. Si algo falla para un proveedor, el proyecto sigue funcionando con los demás — aparece un punto ámbar y, al hacer clic, se reintenta.
+Una spec sin selección cambia el repositorio principal. Selecciona todos los repositorios que necesite un cambio antes de lanzarlo. Consulta [varios repositorios](6-multiple-repositories.md).
 
-No necesitas ningún otro paso de configuración para empezar a trabajar: las misiones, Intent y las specs funcionan desde el primer momento. La configuración más profunda que se describe abajo es opcional; añade agentes adaptados a tu código.
+## Varios proyectos sobre un mismo repositorio
 
-## Qué se instala — y dónde
+Puedes añadir un repositorio que ya usa otro proyecto. Los proyectos son independientes: cada uno tiene sus propias specs, ejecuciones y ajustes. Solo se comparte el código. Quitar un proyecto deja intactos los demás.
 
-La configuración es deliberadamente **no invasiva**: tu repositorio permanece intacto. Todos los artefactos de specrails (definiciones de agentes, comandos, perfiles, ajustes locales) viven en un workspace por proyecto bajo tu directorio home, enlazado a una única instalación compartida del framework que viene con la app. Tu repo nunca se modifica — y cuando la app se actualiza, todos los proyectos reciben el nuevo framework automáticamente, a la vez.
-
-> **¿Prefieres la configuración profunda?** La app incluye a propósito la instalación rápida con plantillas. Si prefieres el flujo enriquecido con IA (análisis del código base y personas de agentes personalizadas), puedes ejecutar `npx specrails-core@latest init` desde la carpeta de tu proyecto en un terminal.
-
-## Ya estás dentro
-
-El panel del proyecto está disponible en cuanto haces clic en **Añadir**. Es hora del recorrido — consulta [El recorrido por el panel](the-dashboard-tour).
+Siguiente: [orientarte en la app](5-the-dashboard-tour.md) y [tu primera misión](../missions/1-first-mission.md).

@@ -12,7 +12,7 @@
  * No component code changes required (OCP).
  */
 
-export const THEME_IDS = ['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'] as const
+export const THEME_IDS = ['graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
 export const LEGACY_THEME_ID_MAP: Record<string, ThemeId> = {
@@ -30,7 +30,25 @@ export function isThemeId(v: unknown): v is ThemeId {
   return typeof v === 'string' && (THEME_IDS as readonly string[]).includes(v)
 }
 
+/** Fallback when nothing else is known (Graphite is the app's default look). */
 export const DEFAULT_THEME: ThemeId = 'graphite'
+
+/**
+ * What the person chose: a theme, or `system`, the default: Graphite following the
+ * operating system's appearance (Graphite Light on a light system).
+ */
+export type ThemePreference = ThemeId | 'system'
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'system'
+
+/** The only theme with a light and a dark side. */
+export function isGraphite(id: ThemeId): id is 'graphite' | 'graphite-light' {
+  return id === 'graphite' || id === 'graphite-light'
+}
+
+export function resolveTheme(preference: ThemePreference, systemLight: boolean): ThemeId {
+  if (preference !== 'system') return preference
+  return systemLight ? 'graphite-light' : 'graphite'
+}
 
 /**
  * Full xterm.js theme. Mirrors `ITheme` from xterm — duplicated to avoid a
@@ -523,10 +541,72 @@ const GRAPHITE: ThemeDescriptor = {
   },
 }
 
+// ─── Graphite Light ─────────────────────────────────────────────────────────
+// Graphite by daylight: the same hue-free ladder turned over. Near-black type
+// and actions on white; state colours deep enough to read as text.
+
+const GRAPHITE_LIGHT_PALETTE = {
+  bg:        'hsl(0 0% 99%)',
+  fg:        'hsl(0 0% 11%)',
+  muted:     'hsl(0 0% 38%)',
+  primary:   'hsl(190 78% 32%)',
+  info:      'hsl(208 72% 38%)',
+  success:   'hsl(148 70% 28%)',
+  secondary: 'hsl(268 45% 50%)',
+  warning:   'hsl(32 92% 32%)',
+  destructive: 'hsl(0 68% 45%)',
+} as const
+
+const GRAPHITE_LIGHT: ThemeDescriptor = {
+  id: 'graphite-light',
+  displayName: 'Graphite Light',
+  tagline: 'Graphite by daylight — black type on white, colour only where it means something',
+  scheme: 'light',
+  previewSwatches: {
+    background: GRAPHITE_LIGHT_PALETTE.bg,
+    foreground: GRAPHITE_LIGHT_PALETTE.fg,
+    accents: [GRAPHITE_LIGHT_PALETTE.fg, GRAPHITE_LIGHT_PALETTE.primary, GRAPHITE_LIGHT_PALETTE.secondary, GRAPHITE_LIGHT_PALETTE.success],
+    railEnd: GRAPHITE_LIGHT_PALETTE.secondary,
+  },
+  xterm: {
+    background: GRAPHITE_LIGHT_PALETTE.bg,
+    foreground: GRAPHITE_LIGHT_PALETTE.fg,
+    cursor: GRAPHITE_LIGHT_PALETTE.fg,
+    cursorAccent: GRAPHITE_LIGHT_PALETTE.bg,
+    selectionBackground: 'hsl(0 0% 85%)',
+    black: 'hsl(0 0% 11%)',
+    red: GRAPHITE_LIGHT_PALETTE.destructive,
+    green: GRAPHITE_LIGHT_PALETTE.success,
+    yellow: GRAPHITE_LIGHT_PALETTE.warning,
+    blue: GRAPHITE_LIGHT_PALETTE.info,
+    magenta: GRAPHITE_LIGHT_PALETTE.secondary,
+    cyan: GRAPHITE_LIGHT_PALETTE.primary,
+    // Programs print "white" as text: on a white terminal it has to be ink.
+    white: 'hsl(0 0% 32%)',
+    brightBlack: GRAPHITE_LIGHT_PALETTE.muted,
+    brightRed: 'hsl(0 72% 36%)',
+    brightGreen: 'hsl(148 75% 21%)',
+    brightYellow: 'hsl(32 92% 25%)',
+    brightBlue: 'hsl(208 78% 29%)',
+    brightMagenta: 'hsl(268 48% 39%)',
+    brightCyan: 'hsl(190 80% 24%)',
+    brightWhite: 'hsl(0 0% 5%)',
+  },
+  chart: [GRAPHITE_LIGHT_PALETTE.primary, GRAPHITE_LIGHT_PALETTE.secondary, GRAPHITE_LIGHT_PALETTE.success, GRAPHITE_LIGHT_PALETTE.info, GRAPHITE_LIGHT_PALETTE.warning],
+  status: {
+    completed: GRAPHITE_LIGHT_PALETTE.success,
+    failed:    GRAPHITE_LIGHT_PALETTE.destructive,
+    canceled:  GRAPHITE_LIGHT_PALETTE.warning,
+    running:   GRAPHITE_LIGHT_PALETTE.primary,
+    queued:    GRAPHITE_LIGHT_PALETTE.muted,
+  },
+}
+
 // ─── Public registry ───────────────────────────────────────────────────────
 
 export const THEMES: Record<ThemeId, ThemeDescriptor> = {
   'graphite':      GRAPHITE,
+  'graphite-light': GRAPHITE_LIGHT,
   'dracula':       DRACULA,
   'aurora-light':  AURORA_LIGHT,
   'obsidian-dark': OBSIDIAN_DARK,

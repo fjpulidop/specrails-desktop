@@ -1307,7 +1307,7 @@ export function ArcSidebar({
       {/* Loops + Plugins — global tools, above the project list */}
       {FEATURE_LOOPS_SECTION && (
         <>
-          <nav aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
+          <nav data-tour="sidebar-tools" aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
             {expanded && <div className={SECTION_LABEL} aria-hidden>{t('arcSidebar.sectionTools')}</div>}
             <button
               type="button"
@@ -1339,7 +1339,7 @@ export function ArcSidebar({
       )}
 
       {/* Projects list */}
-      <nav aria-label={t('arcSidebar.sectionProjects')} className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">
+      <nav data-tour="sidebar-projects" aria-label={t('arcSidebar.sectionProjects')} className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">
         {agentMode && visibleFavorites.length > 0 && (
           <div className="mb-2 space-y-0.5 border-b border-border/70 pb-2">
             <GroupHeader

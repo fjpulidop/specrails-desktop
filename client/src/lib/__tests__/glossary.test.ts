@@ -155,8 +155,8 @@ describe('glossary: guide pages', () => {
     }
     return out
   }
-  /** Prose only: code spans, link targets, URLs, tags and Jira tickets are exempt. */
-  const prose = (line: string) => line.replace(/`[^`\n]*`|\]\([^)]*\)|https?:\/\/\S+|<[^>\n]+>|\{\{[^}]*\}\}|\b[Tt]icket(s)? (de )?Jira|\bJira[- ](ticket|issue)s?/g, '')
+  /** Prose only: code spans, heading anchors, link targets, URLs, tags and Jira tickets are exempt. */
+  const prose = (line: string) => line.replace(/`[^`\n]*`|\{#[^}]*\}|\]\([^)]*\)|https?:\/\/\S+|<[^>\n]+>|\{\{[^}]*\}\}|\b[Tt]icket(s)? (de )?Jira|\bJira[- ](ticket|issue)s?/g, '')
 
   it('the Spanish pages say Tablero / Trabajos / spec / ejecución', () => {
     const bad: string[] = []

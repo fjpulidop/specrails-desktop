@@ -101,7 +101,7 @@ export function ProjectRightSidebar() {
           type="button"
           data-area="settings"
           aria-label={t('rightSidebar.settings')}
-          onClick={() => openProjectSettings}
+          onClick={() => openProjectSettings()}
           className={cn('area-nav flex h-8 w-full items-center gap-2 rounded-md text-muted-foreground hover:bg-muted/50 hover:text-foreground',
             expanded ? 'px-2' : 'justify-center', FOCUS_RING)}
         >

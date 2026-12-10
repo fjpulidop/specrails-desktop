@@ -1,48 +1,27 @@
-# Qu'est-ce que specrails
+# Découvrir Specrails
 
-Bienvenue dans **specrails** — une application de bureau qui transforme un assistant de codage IA en une véritable équipe de développement qui travaille sur *vos* projets, sur *votre* machine.
+Specrails est une application qui transforme une idée de logiciel en spec précise, en implémentation et en livraison que vous pouvez relire. Vous commencez dans Mission, où vous travaillez en discutant avec un agent. Le Tableau montre le même projet sous forme de specs et de rails. Voir [Mission et Tableau](5-the-dashboard-tour.md).
 
-Au lieu de copier-coller des prompts dans tous les sens, vous décrivez ce que vous voulez sous la forme d'une **spec**, et specrails la fait passer dans un pipeline de développement complet — conception, construction, relecture et livraison de la modification — pendant que vous regardez tout se dérouler en direct.
+## Votre premier parcours
 
-## Le développement IA piloté par les specs
+1. Installez l'application et connectez-vous à un fournisseur d'IA.
+2. Essayez le [projet exemple](3-try-the-sample-project.md), [ajoutez votre propre projet](4-adding-your-first-project.md) ou [créez un nouveau produit](8-create-a-new-product.md) à partir d'une idée.
+3. Ouvrez une mission et décrivez le problème. L'agent convient avec vous d'un [intent](../missions/6-intent-mode.md) avant d'écrire une spec.
+4. Explorez le changement avec l'agent, ou déléguez la spec à un rail et suivez ses preuves.
+5. Examinez chaque dépôt concerné avant d'accepter sa livraison.
 
-Le cœur de specrails repose sur une idée simple : **la meilleure façon d'obtenir du bon code d'une IA, c'est de partir d'une spec claire.**
+Une mission peut explorer, examiner des fichiers, piloter le navigateur et superviser des processus, en plus d'implémenter. Une spec consigne ce qui doit changer ; un loop définit comment le travail se déroule. Ce sont deux décisions distinctes.
 
-Une *spec*, c'est une description courte et structurée d'un seul morceau de travail — une fonctionnalité, un correctif, un refactoring. Vous pouvez en rédiger une en quelques secondes, ou la façonner au fil d'un chat guidé qui pose les bonnes questions et la rédige pour vous. Chaque spec devient une **spec** sur le tableau de votre projet, tout comme une tâche dans n'importe quel outil de suivi.
+## Ce qui s'exécute où
 
-À partir de là, vous confiez la spec au pipeline et vous laissez l'IA faire le gros du travail.
+Specrails est une seule application. Desktop inclut son moteur, **Specrails Core** : quand vous ajoutez un projet, Desktop utilise Core pour préparer les fichiers de workflow dont votre fournisseur a besoin, et le loop Implement intégré s'appuie sur Core pour planifier, développer, vérifier et relire le changement avant de rendre le résultat à Desktop. Desktop gère tout le reste : missions, Tableau, worktrees, commits, pull requests et historique.
 
-## Le pipeline : Architect → Developer → Reviewer → Ship
+Desktop et Core passent par une CLI de code que vous installez et à laquelle vous vous connectez (comme Claude Code ou Codex CLI), ou par un moteur local compatible OpenAI que vous connectez. Un historique de projet local ne signifie pas que les appels aux modèles restent sur votre machine : les appels au fournisseur et les intégrations configurées peuvent envoyer du contexte et entraîner des frais.
 
-Quand vous lancez une spec, specrails la fait passer par quatre étapes, chacune jouée par un agent IA spécialisé :
+## Core est intégré à Desktop
 
-1. **Architect** — lit votre spec et le code environnant, puis planifie la modification : quels fichiers toucher, quelle forme doit prendre la solution.
-2. **Developer** — écrit le code lui-même, en suivant le plan.
-3. **Reviewer** — vérifie le travail pour la justesse et la qualité, et repère les problèmes avant vous.
-4. **Ship** — finalise la modification pour qu'elle soit prête à être commitée.
+Core n'est pas un produit à part. Vous ne l'installez pas, ne le lancez pas depuis un terminal et ne l'ajoutez pas à vos dépôts. Desktop en inclut une version testée ; **Paramètres ▸ Mises à jour ▸ Specrails Core** affiche la version utilisée et applique les mises à jour de Core à tous vos projets. Voir les [mises à jour](../settings/5-updates.md).
 
-Vous voyez chaque étape au moment où elle s'exécute, avec des logs en direct diffusés directement depuis l'IA. Rien n'est caché — si quelque chose dérape, vous verrez exactement où.
+Ce guide décrit le workflow actuel du produit. Vérifiez votre version installée et les [notes de version](https://github.com/fjpulidop/specrails-desktop/releases) si une commande n'est pas disponible.
 
-## Les projets
-
-Tout dans specrails s'organise autour des **projets**. Un projet est simplement un dossier sur votre ordinateur qui contient une base de code. Vous pouvez ajouter autant de projets que vous le souhaitez et basculer de l'un à l'autre instantanément — chacun conserve ses propres specs, son historique de jobs, ses analytics et ses paramètres.
-
-Specrails ne touche jamais à du code que vous ne lui avez pas demandé de toucher. Il travaille à l'intérieur de votre dépôt existant, et vous gardez le contrôle de ce qui finit par être commité.
-
-## Choisissez votre fournisseur d'IA
-
-Specrails fonctionne avec les principales CLI de codage IA :
-
-- **Claude** (Claude Code)
-- **Codex** (Codex CLI)
-
-Choisissez celui que vous utilisez déjà — ou installez-en plusieurs et choisissez selon la tâche. Un projet peut tourner sur un seul fournisseur ou sur plusieurs à la fois, vous n'êtes donc jamais enfermé.
-
-## Pourquoi vous allez l'adorer
-
-- **De la vitesse sans le chaos** — les specs gardent l'IA concentrée, vous obtenez donc des modifications utiles plutôt que des suppositions tous azimuts.
-- **Une visibilité totale** — des logs en direct, une vue claire du pipeline et des analytics par projet vous montrent exactement ce qui s'est passé et ce que ça a coûté.
-- **Votre machine, votre code** — tout tourne en local sur votre vrai dépôt.
-- **Tout au même endroit** — specs, jobs, chat, un terminal intégré et le suivi des coûts, le tout dans une seule fenêtre.
-
-Prêt à vous lancer ? La suite : [Installation et premier lancement](installing-and-first-run).
+Continuez avec [l'installation](2-installing-and-first-run.md) ou [votre première mission](../missions/1-first-mission.md).

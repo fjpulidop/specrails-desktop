@@ -1,38 +1,34 @@
-# Conheça os agentes {#agents}
+# Compreender os papéis dos agentes {#agents}
 
-Quando lança um rail de **Implement**, o Specrails não entrega a sua spec a uma única IA na esperança de que tudo corra bem. Em vez disso, põe a trabalhar uma pequena equipa de *agentes* especializados, cada um com uma tarefa, numa ordem bem pensada. Esta página apresenta quem faz parte dessa equipa e o que cada um faz.
+Quando um rail executa o Implement, o trabalho é dividido entre agentes especializados. Cada um tem uma só função, por isso vê onde uma alteração foi planeada, feita e verificada.
 
-## O trio de base
+## Quem faz o quê
 
-Todas as execuções do pipeline usam estes três agentes — são a espinha dorsal, e um projeto não consegue lançar um rail sem eles.
+| Papel | O que faz |
+| --- | --- |
+| **Arquiteto** (`sr-architect`) | Lê a spec e o seu código e planeia a alteração |
+| **Programador** (`sr-developer`) | Escreve o código e os testes |
+| **Revisor** (`sr-reviewer`) | Verifica o resultado face à spec e pode devolvê-lo |
 
-| Agente | Função | O que faz |
-|--------|--------|-----------|
-| **sr-architect** | O planeador | Lê a sua spec, analisa a base de código e produz um plano de implementação concreto — que ficheiros mexer, que forma vai ter a alteração, com o que ter cuidado. Pensa antes de alguém escrever código. |
-| **sr-developer** | O construtor | Pega no plano do architect e escreve mesmo o código: ficheiros novos, edições, testes. É aqui que a sua spec se transforma num diff real. |
-| **sr-reviewer** | O crítico | Valida o trabalho do developer face à spec e ao plano, deteta regressões e contesta quando algo não está bem. É a barreira de qualidade antes de a alteração ser considerada concluída. |
+O agente com quem fala numa missão é outro. Esse explora, cria specs e lança execuções; estes três trabalham dentro de uma execução.
 
-Pense nisto como **desenhar → construir → rever**, o mesmo ciclo que uma equipa humana cuidadosa seguiria. Cada agente entrega o seu resultado ao seguinte, por isso o developer nunca trabalha às cegas e o reviewer tem sempre a intenção original para comparar.
+Todos os papéis recebem primeiro o [intent](../missions/6-intent-mode.md) da spec: porque se quer a alteração e o que deve alcançar.
 
-## Agentes especialistas
+## Abrir a página Agentes
 
-Para além do trio, um projeto pode incluir **agentes especialistas** opcionais que tratam de tipos de trabalho específicos. O mais comum que vai encontrar é:
+A página Agentes pertence a um projeto e não tem um botão próprio:
 
-- **sr-merge-resolver** — um agente utilitário que ajuda a desenredar conflitos de merge e a conciliar alterações que se sobrepõem. É opcional: os perfis só o incluem quando o quiser, e nunca bloqueia o pipeline se estiver ausente.
+1. Mude para **Quadro** e escolha o projeto.
+2. Prima **Cmd+4** (**Ctrl+4** no Windows e no Linux).
 
-Os especialistas são de adesão voluntária. Um projeto acabado de criar corre apenas com o trio; adicione especialistas (e os seus próprios **agentes personalizados** — veja [Agentes personalizados e o catálogo](custom-agents-catalog)) quando o fluxo de trabalho do projeto o exigir.
+Tem três separadores:
 
-## Como as tarefas chegam ao agente certo
+- **Perfis**: guarde os modelos que cada papel usa. Veja os [perfis](2-profiles-and-the-balanced-default.md).
+- **Utilização**: como correram os jobs de cada perfil.
+- **Catálogo**: leia os três papéis e acrescente [agentes personalizados](4-custom-agents-catalog.md).
 
-Dentro de uma execução, o trabalho é *encaminhado*. Uma tarefa traz tags, e as regras de encaminhamento de um perfil enviam as tarefas etiquetadas para o agente mais indicado para elas — com uma regra final do tipo apanha-tudo que manda o resto para o developer. Para uma utilização normal não precisa de pensar nisto; a configuração predefinida encaminha tudo de forma sensata logo à partida. Quando estiver pronto para direcionar tipos de trabalho específicos para agentes específicos, veja [Personalizar modelos por agente](customizing-models-per-agent).
+Não precisa desta página para trabalhar com o Specrails. Os papéis já vêm na app e não precisam de configuração.
 
-## Uma ideia importante, já agora
+## Verifique o resultado, não o rótulo
 
-A *definição* de cada agente de base — as suas instruções, a sua personalidade, o que lhe é permitido fazer — vem do **runtime** do motor Core, não de um ficheiro no seu repositório. Não há nada para instalar nem para manter sincronizado: leia a definição de cada papel no catálogo de Agentes e afine-a para todos os projetos em **Definições → Motor de agentes**. Os agentes personalizados são a exceção: vivem como ficheiros (`.claude/agents/custom-*.md`) que viajam com o seu repositório, por isso toda a equipa corre os mesmos.
-
-O que é **por projeto** é a *configuração* por cima: com que modelo cada agente corre, e que combinação de agentes escolhe para um dado rail. É para isso que servem os perfis — e esse é o tema da próxima página.
-
-## Para onde ir a seguir
-
-- [Perfis e a predefinição equilibrada](profiles-and-the-balanced-default) — como a configuração da equipa é empacotada e selecionada.
-- [Personalizar modelos por agente](customizing-models-per-agent) — afine o custo e a qualidade.
+O nome de um papel não prova que o trabalho ficou bem feito. Abra o [job](../pipeline/2-the-job-detail-view.md) para ver cada passo, as verificações que correram e o que o revisor encontrou.

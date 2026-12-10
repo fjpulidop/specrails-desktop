@@ -44,6 +44,9 @@
     "moved": "{{name}} moved to position {{position}} of {{total}}"
   },
   "arcSidebar": {
+    "lightMode": "Switch to light mode",
+    "darkMode": "Switch to dark mode",
+    "themeFailed": "Couldn't change the theme",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "Docs",

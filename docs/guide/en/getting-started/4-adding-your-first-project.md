@@ -1,39 +1,40 @@
-# Adding your first project
+# Add a project and its repositories
 
-A project is just a folder on your computer that contains a codebase. Let's connect one.
+A project is a product with one shared backlog. It can hold one repository, several repositories, or extra folders used only as context.
 
-## Open the Add Project dialog
+## Choose how to start
 
-Click **Add your first project** on the welcome screen (or the **Add project** button in the left sidebar later on). A small dialog appears.
+Choose **Add project** in the sidebar. Specrails asks how you want to begin:
 
-## Fill in the details
+| Choice | Use it when |
+| --- | --- |
+| **Existing project** | The code is already on your computer or on GitHub |
+| **New project** | You only have an idea. See [create a new product](8-create-a-new-product.md) |
+| **Talk it through in a mission** | You are not sure which repositories you need. Tell the agent your goal: it finds the repositories that fit, or creates one, and sets the project up with you |
 
-**Project folder** *(required)*
+## Add an existing project
 
-Point specrails at the folder that holds your code. On the desktop app you can click the folder icon to browse and pick it visually, or paste the full path. This should be the root of your repository — the folder that contains your code and (usually) a `.git` directory.
+1. In **Project path**, choose the folder with your code. To get it from GitHub, choose **Clone from GitHub**, then give the repository and a new folder for it. Cloning uses the Git credentials on your computer.
+2. Give it a **Display name** if you want one. Otherwise Specrails uses the folder name.
+3. If the product has more than one folder, open **Multi-repository setup** and add the others.
+4. Choose **Add project**.
 
-The folder can be a repository that another project already uses. The two are independent projects, each with its own specs, runs, settings and Specrails workspace; only the code checkout is shared. Removing one leaves the others intact.
+Specrails checks the required tools first. If something essential is missing, the button stays off and **More info** shows how to install it.
 
-**Project name** *(optional)*
+The project appears in the sidebar at once, and missions, Intent and specs work right away. In the background Specrails prepares its own files for the project. If that fails, the project's row says **Workspace setup failed — click to retry**.
 
-A friendly label shown in the sidebar. If you leave it blank, specrails uses the folder name.
+Adding a project does not change your repository. Specrails keeps its files in its own folder; see [where your data lives](../settings/4-where-your-data-lives.md).
 
-> A quick check runs in the background to confirm the required tools are present. If something essential is missing, the **Add** button stays disabled and a **More info** link gives you exact install commands.
+## Change it later
 
-That's the whole form — click **Add** and you're done.
+Open **Project settings ▸ General ▸ Project workspaces and context folders** to add, edit or detach folders and choose each repository's integration branch. A folder without Git is **Context only**: agents can read it, but a run cannot deliver changes in it.
 
-## Setup happens silently
+## Select what a spec may change
 
-There is no setup wizard. The moment you click **Add**, the project is registered and appears in your sidebar — you can open it immediately. In the background, specrails assembles the project's workspace (a few seconds, fully offline): a tiny pulsing dot on the project's sidebar row shows it's working, and it simply disappears when everything is ready. If something goes wrong for one provider, the project still works with the others — an amber dot appears, and clicking it retries.
+A spec with no selection changes the primary repository. Select every repository a change needs before you launch it. See [several repositories](6-multiple-repositories.md).
 
-You don't need any other setup step to start working: missions, Intent and specs work right away. The deeper setup described below is optional; it adds agents tailored to your code.
+## Several projects on one repository
 
-## What gets installed — and where
+You can add a repository that another project already uses. The projects are independent: each has its own specs, runs and settings. Only the code is shared. Removing one project leaves the others intact.
 
-Setup is deliberately **non-invasive**: your repository stays pristine. All specrails artifacts (agent definitions, commands, profiles, local settings) live in a per-project workspace under your home directory, linked to a single shared framework installation that ships with the app. Your repo is never modified — and when the app updates, every project picks up the new framework automatically, at once.
-
-> **Want the deep setup instead?** The app ships the fast template install on purpose. If you'd prefer the AI-enriched flow (codebase analysis and custom agent personas), you can run `npx specrails-core@latest init` from your project folder in a terminal.
-
-## You're in
-
-The project dashboard is available the moment you click **Add**. Time for the tour — see [The dashboard tour](the-dashboard-tour).
+Next: [find your way around](5-the-dashboard-tour.md) and [your first mission](../missions/1-first-mission.md).

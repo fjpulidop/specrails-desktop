@@ -17,7 +17,6 @@ load every UI component. Changes to this surface require updating the boundary m
 - [context/JiraDiscardContext.tsx](context/JiraDiscardContext.tsx)
 - [hooks/useJiraConnection.ts](hooks/useJiraConnection.ts)
 - [lib/companion-signal.ts](lib/companion-signal.ts)
-- [lib/companion.ts](lib/companion.ts)
 - [lib/jira-api.ts](lib/jira-api.ts)
 - [pages/IntegrationsPage.tsx](pages/IntegrationsPage.tsx)
 

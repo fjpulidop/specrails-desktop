@@ -209,7 +209,6 @@
       "context/JiraDiscardContext.tsx",
       "hooks/useJiraConnection.ts",
       "lib/companion-signal.ts",
-      "lib/companion.ts",
       "lib/jira-api.ts",
       "pages/IntegrationsPage.tsx"
     ],
@@ -366,11 +365,13 @@
   },
   "onboarding": {
     "publicEntries": [
+      "components/GuidedTour.tsx",
       "components/SampleGuide.tsx",
       "components/SampleProjectEntry.tsx"
     ],
     "dependencies": [
-      "jobs"
+      "jobs",
+      "settings"
     ]
   },
   "plugins": {
@@ -387,18 +388,14 @@
     "publicEntries": [
       "components/AddProjectDialog.tsx",
       "components/CloneRepositoryDialog.tsx",
-      "components/OnboardingWizard.tsx",
       "components/ProjectErrorBoundary.tsx",
       "components/RepositoryScopeSelector.tsx",
       "hooks/usePrerequisites.ts",
-      "lib/onboarding-state.ts",
       "lib/project-repositories.ts",
       "types/multi-repo.ts"
     ],
     "dependencies": [
-      "integrations",
-      "providers",
-      "settings"
+      "providers"
     ]
   },
   "provider-quota": {
@@ -492,8 +489,6 @@
       "components/RuntimeGuardrails.tsx",
       "components/RuntimeRecovery.tsx",
       "components/RuntimeSteering.tsx",
-      "components/pickers/LanguagePickerGrid.tsx",
-      "components/pickers/ThemePickerGrid.tsx",
       "components/theme-effects/Starfield.tsx",
       "components/theme-effects/ThemeEffectLayer.tsx",
       "context/LanguageContext.tsx",

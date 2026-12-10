@@ -1,133 +1,64 @@
-# Rails e jobs
+# Escolher um loop e acompanhar o rail
 
-Já tem specs no quadro. É aqui que elas se transformam em código. Um **rail** é a pista que conduz uma spec por todo o pipeline — Architect → Developer → Reviewer → Ship — executando agentes de IA reais para o seu projeto. Esta página explica como lançar um rail, a execução em paralelo e como acompanhar o trabalho a acontecer ao vivo.
+Um rail é a faixa onde as specs são construídas. O seu loop é o processo que segue e cada lançamento é uma execução. Uma missão pode lançar rails por si; no Quadro, lança-os você.
 
-## O que é um rail
+## Lançar um rail
 
-Imagine o seu ecrã dividido em dois:
+1. Arraste uma spec para um rail, ou prima `M` num cartão em foco e escolha o rail.
+2. Verifique o motor, o modelo e o loop. Se o projeto tiver vários repositórios, verifique também esses.
+3. Prima **Lançar**.
 
-```
-SpecsBoard (esquerda)       Rails (direita)
-─────────────────           ─────────────────
-#1 Login flow      ─┐
-#2 Webhook retry    │  arraste para
-#3 Cost limits      │ ────────────►   Rail 1   ▶ Play
-#4 Audit log        │
-                    └────────────►   Rail 2   ▶ Play
-```
+Num repositório Git, cada execução trabalha na sua própria cópia isolada, por isso vários rails podem correr ao mesmo tempo sem tocar na sua pasta. Numa pasta sem Git, a execução trabalha diretamente nos seus ficheiros e não há pull request.
 
-Um rail é uma **pista de execução**. Arrasta um cartão de spec do SpecsBoard para um rail e depois carrega em **▶ Play**. Em repositórios git, o rail dispara o pipeline num git worktree isolado, para que a IA possa editar ficheiros e correr testes sem tocar na sua árvore de trabalho ativa. Se o projeto ainda não for um repositório git, o Specrails passa de forma explícita a executar na pasta partilhada e avisa que não haverá branch nem cartão de PR.
+As specs do mesmo rail são construídas em conjunto numa só execução. Ponha as specs independentes em rails separados. **Adicionar rail** cria outro e **Lançar todos** inicia todos os rails prontos depois de confirmar.
 
-Pode ter vários rails para organizar o trabalho em pistas com nome (uma para a feature em que está concentrado, outra na fila atrás dela). Os rails são **dinâmicos**: o botão **+ Adicionar** no cabeçalho de Rails cria uma nova pista (até 12 por projeto) e as pistas vazias e inativas podem ser removidas. Cada rail é mantido pelo servidor, por isso o seu conjunto de pistas sobrevive a recarregamentos e fica visível para o companion móvel e para o agente integrado — o agente pode até criar um rail sozinho quando todas as pistas estão ocupadas.
+## O que um rail executa {#rail-loops}
 
-## Lançar um rail sobre uma spec
+O loop a escolher para uma spec é o **Implement**:
 
-1. **Arraste um cartão de spec** do SpecsBoard para um rail. O ID da spec aparece na lista de specs do rail. (Prefere não arrastar? Use o popover **Mover para o rail** no cartão da spec — mostra um indicador de estado por rail, para não largar trabalho numa pista ocupada.)
-2. **Escolha um Loop** no cabeçalho do rail. Um rail executa um **Loop** — é o trabalho que realiza. A predefinição é o Loop `Implement` incorporado; também pode escolher um loop personalizado — um que construiu ou adicionou a partir da galeria de loops (por exemplo `Freestyle` ou `SDD Quick (OpenSpec)`). Veja [O Loop Builder](the-loop-builder).
-3. **Carregue em ▶ Play.**
+1. Um arquiteto planeia a alteração.
+2. Um programador constrói-a.
+3. O Specrails executa as verificações do seu projeto.
+4. Um revisor compara o resultado com a spec.
 
-É só isto. O rail arranca um processo de CLI de IA no contexto de execução certo e inicia o pipeline.
+Se as verificações ou o revisor encontrarem um problema, um corretor corrige-o e voltam a analisar. Quando tudo passa, o trabalho torna-se uma [entrega](../missions/3-review-and-delivery.md) para si decidir.
 
-### O que há no cabeçalho de um rail
+O seletor também lista os seus próprios loops, incluindo os que acrescenta da [galeria de modelos](5-the-loop-builder.md). Se a spec tiver uma [triagem](../specs/1-specs-and-the-backlog.md#triage) e não tiver escolhido um loop, o rail começa com o recomendado.
 
-| Controlo | O que faz |
-|---------|--------------|
-| **Pílula de estado** | `idle`, `running` ou `failed`. Não há um "completed" separado — um rail volta a `idle` quando o seu job termina sem erros. |
-| **Lista de specs** | Os IDs atribuídos a este rail. Arraste mais para dentro, ou arraste para fora para desanexar. |
-| **Seletor de Loop** | O Loop que este rail executa — o `Implement` incorporado ou um loop personalizado. Veja a tabela abaixo. Guardado por rail. |
-| **▶ Play / ■ Stop** | Iniciar ou cancelar. |
+Outros três loops vêm com a app, mas não se escolhem num rail:
 
-### O que um rail executa: Loops {#rail-loops}
-
-Um rail executa um **Loop** — a receita do trabalho. Um loop é **incorporado** e cobre o caso comum; todos os outros são loops personalizados que adiciona a partir da galeria ou constrói:
-
-| Loop incorporado | Comando | O que faz |
-|------|---------|--------------|
-| **Implement** | `/specrails:implement` | Um job que cobre todas as specs do rail. Executa o pipeline completo Architect → Developer → Reviewer → Ship. A predefinição do dia a dia. |
-
-**Freestyle** e **SDD Quick (OpenSpec)** deixaram de ser incorporados. São modelos comuns da galeria de loops: adicione um em **Loops → Modelos**, publique a sua cópia e escolha-a num rail como qualquer loop personalizado. A app nunca os oferece por iniciativa própria, e um rail que estivesse configurado com algum deles volta a `Implement`. O Freestyle precisa de um fornecedor com suporte para Freestyle (Claude, Codex, Gemini, Kimi ou um motor local).
-
-Para executar várias specs, coloque as relacionadas (até 3) num único rail — o `Implement` executa-as como um só job agregado — ou distribua specs independentes por vários rails: cada rail com git corre em paralelo no seu próprio worktree isolado.
-
-Os incorporados também são editáveis: edite um no Loop Builder e publique-o, e todos os rails que o escolhem passam a executar a sua versão (use **Restaurar original** para voltar atrás).
-
-Além dos incorporados, pode **construir os seus próprios loops** — repetir um ciclo verify → fix → verify até atingir um objetivo, encadear comandos de shell entre AI Steps e muito mais. Esses loops personalizados aparecem no mesmo seletor de Loop. É essa a próxima grande ideia: [O Loop Builder](the-loop-builder).
-
-## A fila de jobs
-
-Sempre que carrega em Play, a execução do rail torna-se um **job**. A regra mais importante a reter:
-
-> **Os rails correm em paralelo.** Cada lançamento suportado por git isola o seu trabalho num worktree do git por spec, por isso vários rails podem correr ao mesmo tempo dentro do mesmo projeto sem se atropelarem. O trabalho novo termina num cartão de decisão **Em revisão**, onde pode criar uma draft PR ou descartar; o trabalho de seguimento para uma spec que já tem uma PR aberta continua o branch dessa PR em vez de recomeçar a partir do branch de integração.
-
-Quer pôr tudo a andar de uma vez? O botão **Lançar todos** no cabeçalho de Rails inicia todas as pistas prontas de uma só vez, após uma única confirmação que enquadra o custo total (N rails × gasto de IA). Os rails vazios, já em execução ou a aguardar uma decisão de PR são ignorados e indicados num toast de resumo compacto. O agente integrado tem o mesmo poder através de `specrails_rails(launch_all)` — e cria um rail novo quando não existe nenhuma pista livre.
-
-Enquanto a caixa **Launch all** está aberta, o Specrails já prepara até três worktrees em segundo plano, para que os rails comecem mais cedo quando confirmar; um lançamento sem nada preparado preenche o seu worktree enquanto faz o fetch. O seu hook Git `post-checkout` continua a correr uma vez para cada worktree novo. Fechar a caixa sem lançar descarta o que foi preparado.
-
-Os projetos sem git não têm isolamento por worktree nem continuação de PR. Podem ser executados na mesma, mas o rail escreve diretamente na pasta partilhada do projeto e o resultado é aceite ou revertido manualmente a partir do quadro de specs.
-
-Não há nenhum botão global de concorrência para ajustar. O único limite automático baseia-se no orçamento: se tiver definido um orçamento diário (do projeto ou da app), a fila entra em pausa automaticamente assim que o gasto do dia atinge o teto.
-
-## Acompanhar a execução
-
-Encontra todos os jobs em **Jobs**, na barra lateral direita do projeto — uma lista de cartões, os mais recentes primeiro. Cada cartão mostra um selo de estado, o selo de perfil, um selo de prioridade, a duração, o custo e o comando lançado. Acima da lista:
-
-- **Chips de filtro de estado** — mostram apenas os jobs num dado estado.
-- **Filtro por intervalo de datas** — restringe a uma janela de tempo.
-- **Comparar** — escolha dois jobs e veja-os lado a lado.
-
-Clique em qualquer cartão para abrir a **vista de detalhe do Job**, onde estão o log em streaming ao vivo e as métricas ao vivo — e onde, nos jobs Claude, um compositor de chat permite **fazer perguntas ao agente em execução ou orientá-lo a meio da execução** sem parar nada. É essa a próxima página: [A vista de detalhe do job](the-job-detail-view).
-
-## Cancelar um job
-
-Clique em **■ Stop** no cabeçalho do rail. A app envia `SIGTERM` ao subprocesso, espera **5 segundos** por uma saída limpa e depois faz `SIGKILL`. Nenhum processo fica lançado a meio.
-
-## Parar tudo
-
-Se algo parecer errado:
-
-- **Um rail** — clique em **■ Stop** no cabeçalho desse rail.
-- **Pausa automática por orçamento** — defina um orçamento diário e a fila entra em pausa sozinha quando o gasto do dia atinge o teto.
-- **Tudo** — feche a app de desktop, ou execute `specrails-desktop stop`.
-
-## Integrar localmente com alterações sem commit
-
-**Integrar localmente** junta uma entrega aprovada no seu branch de integração (por exemplo `main`) neste computador, sem PR. Não precisa de um checkout limpo:
-
-- As alterações sem commit que não tocam nos ficheiros entregues ficam onde estão.
-- Se as suas alterações tocam nos mesmos ficheiros, o Specrails guarda-as num git stash chamado `specrails: before integrating #N (…)`, integra e volta a colocá-las. O aviso diz *Guardei as suas alterações locais, integrei #N e restaurei-as.*
-- Se ao voltar a colocá-las houver conflitos com o código integrado, o Specrails deixa o branch exatamente como integrado e **mantém o stash**: nada se perde. O cartão mostra *As suas alterações locais estão guardadas num stash* com os ficheiros em conflito, **Restaurar as minhas alterações** (nova tentativa, por exemplo depois de alterar o código) e o nome do stash para copiar. Depois, o Specrails restaura-as ele próprio num novo branch `specrails/restore-local-<id>`, num worktree separado: se aí se aplicarem sem conflitos, faz commit; caso contrário, um resolvedor de conflitos com IA trabalha apenas dentro desse worktree, mantendo a sua intenção e o código integrado, e o Specrails faz commit do resultado. O cartão lista os ficheiros restaurados; **Trazê-las de volta para <branch>** coloca-as no seu branch (só então o stash é descartado) e **Descartar o branch restaurado** remove o branch e mantém o stash. Uma missão é apenas informada; nunca tem de executar nada. As skills e comandos OpenSpec gerados pelo Specrails (por exemplo `.claude/skills/openspec-*/SKILL.md`) não contam como alterações suas: num conflito mantêm a versão integrada.
-- Os ficheiros ignorados nunca vão para o stash: se algum colidir com a entrega, o Specrails pede-lhe que o mova primeiro.
-- Se a app parar entre guardar e restaurar, restaura as suas alterações da próxima vez que o projeto abrir (só se o mesmo branch estiver em checkout).
-
-## Trabalhar com um ramo de integração {#integration-branch}
-
-Cada repositório pode ter um ramo de integração, por exemplo `staging` (**Definições do projeto → Geral → Repositórios e pastas**). Os novos rails e missões partem dele, e **Integrar localmente** faz a fusão nele.
-
-- **O trabalho novo parte da versão mais recente.** O Specrails faz primeiro `fetch` da `origin`. Se o seu ramo local tiver commits integrados que a `origin` ainda não tem, o trabalho novo parte do ramo local, por isso inclui o que integrou e ainda não enviou. Se cada lado tiver commits que o outro não tem, parte do ramo local e regista um aviso: faça `pull` para incluir os restantes.
-- **Fazer push depois de integrar localmente** (nas definições do repositório) faz com que **Integrar localmente** também envie o ramo de integração para a `origin`, para que outras pessoas e outros computadores partam dele. O push nunca é forçado: se a `origin` tiver avançado, a integração fica neste computador, e a notificação e o cartão indicam que o push falhou, com o comando para o concluir. Está desativado por predefinição. A partir de um agente: `specrails_projects` `repository_update` com `options.pushAfterLocalMerge`.
-- **Atualizar depois de uma release.** Com essa opção ativada, **Integrar localmente** primeiro avança o seu ramo de integração local quando a `origin` avançou e o seu ramo apenas está atrás (por exemplo, depois de uma release trazer a `main` de volta para `staging`), para que a integração parta daí e o push entre. Nunca faz merge nem força: um ramo com commits próprios por enviar, ou alterações sem commit que o avanço substituiria, ficam como estão e o push avisa.
+- **Corrigir CI da PR** repara um pull request. Começa em **Corrigir CI / conflitos** numa entrega, numa oferta de uma missão ou em **Executar numa PR…** em **Loops**.
+- **Testar em dispositivo móvel** abre a sua app num dispositivo. Precisa do plugin Tapflow e começa depois de uma entrega ou em **Loops**.
+- A [passagem do Intent](../missions/6-intent-mode.md#intent-hand-off) começa quando prime **Passar a um rail**.
 
 ## Previsão de tempo e custo {#launch-forecast}
 
-Antes de clicar em Iniciar, um rail pode mostrar quanto tempo as execuções como esta costumam demorar e, quando faz sentido, quanto costumam custar, por exemplo *Normalmente 6–9 min · $2–4 em execuções como esta*.
+Antes de lançar, o rail mostra quanto tempo costumam demorar execuções como esta e quanto costumam custar, por exemplo *Normalmente 6–9 min · 2–4 $ em execuções como esta*. Vem das suas próprias execuções concluídas neste projeto com o mesmo motor. Enquanto não houver pelo menos cinco, diz **Ainda sem histórico suficiente**. O custo só aparece quando o motor cobra por utilização. É uma estimativa, não uma fatura.
 
-O intervalo é a metade central do seu próprio histórico: do percentil 25 ao 75 das execuções concluídas neste projeto com o mesmo loop ou comando e o mesmo motor. São precisas pelo menos 5 execuções comparáveis. Até lá, a linha diz *Ainda sem histórico suficiente* em vez de um palpite. Só entram os custos comunicados pelo fornecedor; os custos estimados ficam de fora. É uma estimativa, nunca uma cobrança.
+**Pode ficar em pausa no orçamento** significa que esta execução pode atingir um dos seus [limites de gasto](../insights/1-analytics-and-cost-tracking.md#daily-budget). Quando um limite se esgota, os lançamentos são recusados até o aumentar ou ele reiniciar.
 
-O valor em dólares só aparece quando se sabe que o motor cobra por uso (por exemplo, uma chave de API). Num plano de subscrição, ou enquanto o modo de cobrança ainda não é conhecido, só aparece o tempo. Quando o rail tem várias specs, o intervalo vale para uma spec e diz isso com *(por spec)*. Se o gasto de hoje mais o topo do intervalo puder atingir o seu orçamento diário, a linha acrescenta *Pode pausar no orçamento* com uma ligação para as definições de orçamento. Se o orçamento de hoje já tiver acabado, Iniciar pede confirmação antes, porque a execução ficaria em pausa até o orçamento ser reposto.
+## Porque é que uma execução espera antes de começar
 
+- **Sem vaga livre.** A app só executa tantos rails ao mesmo tempo quantos o seu computador, o projeto e o fornecedor de IA permitirem. A execução diz o que espera (uma vaga livre, o CPU, a memória ou a quota do fornecedor) e começa sozinha.
+- **Limite de revisão.** Em **Definições do projeto ▸ Orçamento** pode definir um **Limite de revisão**: quantas entregas podem esperar por si ao mesmo tempo. Quando é atingido, decida sobre uma antes de lançar algo novo.
+- **Uma verificação falhada.** **Lançar todos** verifica o espaço livre em disco e se os seus motores e o GitHub têm sessão iniciada. Corrija a verificação falhada e escolha **Verificar novamente**.
 
 ## Limites de utilização {#usage-limits}
 
-Os planos de subscrição limitam quanto pode usar numa janela de 5 horas e numa semanal. A app lê esse limite do fornecedor enquanto as suas execuções trabalham, por isso sabe a hora exata em que uma janela é reposta em vez de a adivinhar a partir do texto do fornecedor.
+Os planos de subscrição limitam quanto pode usar num período. Quando uma execução atinge esse limite, fica em pausa em vez de falhar e retoma sozinha quando o limite reinicia. Também pode escolher:
 
-- **Barra de estado.** O medidor de utilização mostra o fornecedor mais perto do seu limite; fica âmbar a 80 % e vermelho a 90 % de uma janela, com o nome do fornecedor. Definições ▸ Uso de assinaturas mostra os mesmos valores. Quando o fornecedor recusa pedidos mostra *limite · repõe 15:00*, e uma notificação avisa uma vez (categoria **Limites de gasto** em Definições ▸ Notificações).
-- **Verificações de lançamento.** **Lançar todos** verifica, num ou dois segundos: o espaço livre onde vivem os worktrees (recusa abaixo de 1 GB e avisa abaixo de 5 GB), se cada motor e o GitHub têm sessão iniciada e quanta quota resta. Lançar N rails numa janela a 80 % ou mais, ou numa recusada, mostra um aviso com a hora de reposição. Uma verificação falhada bloqueia o lançamento até a corrigir.
-- **Em pausa no limite.** Quando uma execução atinge o limite fica em pausa em vez de falhar. Retoma sozinha na reposição e repete o passo que o fornecedor recusou. Pode desligar isso numa execução com **Não retomar sozinha**, retomá-la já com **Retomar agora** ou, num loop cujos passos a app executa, **Continuar agora com** outro fornecedor; o novo fornecedor recebe o que foi feito como contexto, nunca como instruções. A pausa sobrevive a um reinício. Uma execução nunca arranca enquanto o computador dorme: espera até estar acordado há dois minutos.
-- **Missões.** Um turno de missão que atinge o limite deixa um cartão com a hora de reposição. Nunca continua sozinho: escolha **Continuar às 15:00** ou **Continuar agora com** outro fornecedor.
+- **Retomar agora**.
+- **Não retomar sozinha**, para a deixar em pausa.
+- **Continuar agora com** outro fornecedor, quando a execução o permitir. O trabalho feito até aí é mantido.
 
-Após três recusas seguidas a execução para com a mensagem do próprio fornecedor, como antes.
+Numa missão, escolha se quer continuar quando o limite reiniciar ou já, com outro fornecedor.
 
-## Para onde ir agora
+## Pausar ou parar
 
-- [O Loop Builder](the-loop-builder) — o que um rail executa, e como construir os seus próprios loops.
-- [A vista de detalhe do job](the-job-detail-view) — fases, métricas ao vivo, cartões de ticket.
+Num rail em execução, **Pausar** espera que o passo atual termine e **Retomar** continua a mesma execução. **Parar** termina-a; ainda pode [continuá-la](2-the-job-detail-view.md) mais tarde. As execuções que não podem pausar mostram apenas **Parar**.
+
+## Trabalhar num branch de integração {#integration-branch}
+
+O branch de integração é onde o seu trabalho se junta, por exemplo `staging`. O trabalho novo parte dele e **Integrar localmente** integra nele. Defina-o em **Definições do projeto ▸ Branch**. Se o deixar vazio, é o branch predefinido do repositório.
+
+Cada repositório pode ter o seu: **Definições do projeto ▸ Geral** e depois **Editar** no repositório. Aí também pode ativar **Fazer push depois de integrar localmente**, que também envia o branch para `origin` depois de cada integração local. Nunca força: se o push for rejeitado, a entrega diz-o e o seu trabalho fica neste computador.

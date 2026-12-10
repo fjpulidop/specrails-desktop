@@ -1,55 +1,31 @@
-# Télémétrie & diagnostics du pipeline {#telemetry}
+# Diagnostiquer un problème avec des preuves {#telemetry}
 
-La télémétrie enregistre les diagnostics du pipeline localement. Elle est **activée par défaut** pour les projets sans préférence enregistrée. Vous pouvez la désactiver par projet ; les choix explicitement enregistrés sont conservés.
+Un bon rapport de problème identifie la version de l'application, l'opération concernée et l'échec observable sans exposer de données de projet sans rapport.
 
-## De quoi s'agit-il
+## Relever l'état pertinent
 
-La télémétrie capture des signaux de diagnostic structurés (traces, métriques et logs) émis par la CLI d'IA pendant qu'elle exécute un job de pipeline. Voyez-la comme une boîte noire de vos exécutions de pipeline : minutages, usage de tokens et activité étape par étape, capturés localement pour que vous puissiez inspecter un job après coup.
+Notez votre système d'exploitation, la version de Specrails, le fournisseur d'IA, l'exécution ou la mission, l'étape qui a échoué et l'erreur exacte. Si l'application semble vide, regardez d'abord la barre d'état : elle a peut-être seulement perdu son serveur local, et vos données sont toujours là.
 
-Elle repose sur **OpenTelemetry**, un format ouvert et standard — vos données ne sont donc pas enfermées dans une boîte propriétaire.
+Pour les problèmes de livraison, identifiez le dépôt, la branche et l'action. Conservez les modifications locales et les worktrees jusqu'à ce que l'échec soit compris. Pour les problèmes de navigateur, dites si vous utilisiez l'application native ou la version navigateur.
 
-## L'activer
+## Enregistrer un rapport de problème
 
-La télémétrie se configure **par projet** :
+**Signaler un problème** enregistre un ZIP sur votre ordinateur ; rien n'est envoyé. Ouvrez-le depuis **Paramètres ▸ À propos**, depuis la bannière après l'arrêt du serveur, ou en tapant *signaler un problème* dans la palette de commandes. Avant l'enregistrement, la fenêtre liste chaque fichier et en montre le contenu : versions et système d'exploitation, paramètres de l'application sans secrets, logs du serveur, arrêts inattendus et moments où l'application ne répondait plus. Les jetons, clés, mots de passe et identifiants présents dans des URL sont masqués et votre dossier personnel apparaît sous la forme `~`, mais lisez les fichiers avant de les partager : un nom de projet ou de fichier peut quand même y figurer.
 
-1. Ouvrez la page **Paramètres** du projet (la route de paramètres propre au projet).
-2. Repérez l'interrupteur **Télémétrie du pipeline**.
-3. Activez-le.
+## Si le serveur local s'arrête
 
-À partir de là, les jobs de pipeline de ce projet enregistrent la télémétrie. Les autres projets ne sont pas affectés — chaque projet décide pour lui-même.
+Specrails le redémarre tout seul et vous dit pourquoi il s'est arrêté. Voir [si le serveur local s'arrête](9-server-recovery-and-problem-reports.md).
 
-### Ce qui est couvert
+## Partager un rapport limité
 
-La télémétrie s'applique aux jobs qui passent par la **file de jobs** du projet : les exécutions de pipeline de la CLI (les rails quand les Loops sont désactivés, et les commandes `implement` envoyées depuis la CLI `specrails-desktop`). Les exécutions de loop — le mode d'exécution par défaut des rails — et les sessions interactives comme le chat, Explore et les missions ne sont pas instrumentées.
+Retirez les identifiants, les jetons de session et le code source sans rapport des logs ou des captures d'écran. Envoyez les étapes qui reproduisent le problème, et ce que vous attendiez, via le [suivi des tickets](https://github.com/fjpulidop/specrails-desktop/issues) du projet.
 
-## Où vivent les données
+## Télémétrie du pipeline
 
-Tout reste sur votre machine, sous votre dossier personnel (`~/.specrails/`) — jamais dans votre dépôt. Les enregistrements bruts sont stockés compressés à côté de leur job, et les plus anciens sont automatiquement condensés en résumés compacts au bout d'une semaine pour garder le tout bien rangé. Vous n'avez jamais à gérer quoi que ce soit à la main.
+La télémétrie du pipeline enregistre localement les traces, métriques et logs des jobs de pipeline mis en file, au format standard OpenTelemetry. Elle est activée par défaut pour les projets sans choix enregistré ; désactivez-la dans **Paramètres du projet ▸ Télémétrie ▸ Télémétrie du pipeline**. Quand un job a de la télémétrie, le bouton **Exporter le diagnostic** sur la page du job télécharge un ZIP avec les métadonnées du job, les signaux, le log et un résumé lisible. Les exécutions de loops et les missions ne sont pas enregistrées. Rien n'est envoyé nulle part.
 
-## Exporter un bundle de diagnostic
+La même section contient **Journal des actions des agents** : un log de ce que les agents ont lu, écrit et exécuté dans ce projet. Choisissez combien de jours le conserver ; vous pouvez l'exporter depuis un job ou depuis la revue. Le contenu des fichiers et les valeurs d'environnement ne sont jamais stockés.
 
-Le plus utile que débloque la télémétrie, c'est l'**export de diagnostic** — une unique archive ZIP qui rassemble tout ce qui concerne un job, pour le dépannage ou le partage.
+## Preuve d'achèvement
 
-Lorsqu'un job a de la télémétrie enregistrée, un **bouton d'export** apparaît sur sa carte de job. Cliquez dessus pour télécharger un ZIP contenant :
-
-- **`job-metadata.json`** — l'identité et les paramètres du job
-- **`telemetry.ndjson`** — les signaux bruts enregistrés
-- **`logs.txt`** — la sortie de logs capturée
-- **`summary.md`** — un résumé lisible de l'exécution
-
-Si le projet utilise des plugins, le bundle inclut aussi un instantané des plugins qui étaient actifs pour ce job.
-
-C'est le bundle à récupérer quand vous voulez comprendre une exécution délicate, en garder une trace, ou transmettre des détails à quelqu'un qui vous aide à déboguer.
-
-## Le désactiver
-
-Remettez l'interrupteur en position désactivée à tout moment. Les nouveaux jobs cessent d'enregistrer immédiatement. Tout ce qui a déjà été capturé reste sur le disque jusqu'à sa compaction ou jusqu'à ce que vous supprimiez le projet — rien n'est envoyé où que ce soit ni perdu à votre insu.
-
-
-## Preuves d'achèvement
-
-L'historique des loops enregistre un résultat final indépendamment de la télémétrie facultative du fournisseur.
-Il sépare l'exécution du processus de l'acceptation et de la livraison par Core, et distingue
-les étapes, les évaluations du décideur et les tours d'agent. Les durées et tentatives de phase proviennent
-du journal de Core ; aucun coût par phase n'est déduit du total. Avec les anciens runtimes,
-les preuves d'acceptation restent indisponibles.
+Chaque exécution de loop garde son propre résultat, avec ou sans télémétrie. Il montre séparément si l'exécution s'est terminée, si le travail a été accepté et ce qui a été livré. Voir comment [lire le résultat de l'implémentation](../pipeline/2-the-job-detail-view.md).

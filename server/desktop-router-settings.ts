@@ -44,7 +44,7 @@ import type { WsMessage } from './types'
 
 // Theme allow-list. Mirror of THEME_IDS in `client/src/features/settings/lib/themes.ts` —
 // kept duplicated to avoid pulling client code into the server bundle.
-const THEME_ID_ALLOWLIST = new Set<string>(['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
+const THEME_ID_ALLOWLIST = new Set<string>(['system', 'graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
 const LEGACY_THEME_ID_MAP: Record<string, string> = {
   'star-wars': 'galaxy',
   matrix: 'code-rain',
@@ -380,12 +380,13 @@ function registerUiPreferenceRoutes(router: Router, registry: ProjectRegistry): 
   })
 
   // ─── Theme (app-wide UI theme) ────────────────────────────────────────────
-  // Allow-list synchronized with `client/src/features/settings/lib/themes.ts THEME_IDS`.
+  // Allow-list synchronized with `client/src/features/settings/lib/themes.ts THEME_IDS`, plus
+  // `system` (the default): Graphite following the operating system's light or dark appearance.
   // Persisted under desktop_settings key `ui_theme`. Default seeded by migration 8.
   router.get('/theme', (_req, res) => {
     const stored = getDesktopSetting(registry.desktopDb, 'ui_theme')
     const migrated = stored ? LEGACY_THEME_ID_MAP[stored] : undefined
-    const theme = migrated ?? (stored && THEME_ID_ALLOWLIST.has(stored) ? stored : 'graphite')
+    const theme = migrated ?? (stored && THEME_ID_ALLOWLIST.has(stored) ? stored : 'system')
     if (migrated) setDesktopSetting(registry.desktopDb, 'ui_theme', migrated)
     res.json({ theme })
   })

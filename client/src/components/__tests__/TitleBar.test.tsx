@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Link, MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { SidebarPinProvider } from '../../context/SidebarPinContext'
+import { ThemeProvider } from '../../features/settings/context/ThemeContext'
 import { UiModeProvider } from '../../context/UiModeContext'
 import { TitleBar as TitleBarComponent } from '../TitleBar'
 import { OPEN_SHELL_TOOL_EVENT } from '../../lib/shell-tool-events'
@@ -247,6 +248,32 @@ describe('TitleBar', () => {
     for (const tool of tools) fireEvent.click(tool)
     expect(opened).toEqual(['live-board', 'analytics', 'companion', 'docs', 'settings'])
     window.removeEventListener(OPEN_SHELL_TOOL_EVENT, listener)
+  })
+
+  it('switches Graphite between light and dark, and saves the choice', async () => {
+    const sent: unknown[] = []
+    vi.spyOn(global, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'PATCH') sent.push(JSON.parse(String(init.body)))
+      return { ok: true, status: 200, json: async () => ({ theme: 'graphite' }) } as unknown as Response
+    })
+    localStorage.setItem('specrails-desktop:ui-theme', 'graphite')
+    document.documentElement.dataset.theme = 'graphite'
+    render(<ThemeProvider><SidebarPinProvider><TitleBar /></SidebarPinProvider></ThemeProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+    expect(document.documentElement.dataset.theme).toBe('graphite-light')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeEnabled())
+    expect(sent).toEqual([{ theme: 'graphite-light' }])
+    expect(localStorage.getItem('specrails-desktop:ui-theme')).toBe('graphite-light')
+    localStorage.clear()
+  })
+
+  it('has no light / dark button in any other theme', () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true, status: 200, json: async () => ({ theme: 'dracula' }) } as unknown as Response)
+    localStorage.setItem('specrails-desktop:ui-theme', 'dracula')
+    document.documentElement.dataset.theme = 'dracula'
+    render(<ThemeProvider><SidebarPinProvider><TitleBar /></SidebarPinProvider></ThemeProvider>)
+    expect(screen.queryByTestId('titlebar-theme-toggle')).not.toBeInTheDocument()
+    localStorage.clear()
   })
 
   it('leaves the app-level tools out of mission windows', () => {

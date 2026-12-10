@@ -18,7 +18,7 @@ import { UndoProvider } from './hooks/useUndo'
 import { Puzzle, Workflow, Eye } from 'lucide-react'
 import { _registerRouteForcer } from './lib/route-memory'
 import { OPEN_DOCS_EVENT, type DocsTarget, type OpenDocsDetail } from './lib/docs-events'
-import { REPLAY_TOUR_EVENT } from './lib/onboarding-events'
+import { replayTour } from './lib/onboarding-events'
 import { BUDGET_PANEL_PARAM, OPEN_APP_SETTINGS_EVENT, OPEN_BUDGET_PANEL_EVENT, OPEN_PROJECT_SETTINGS_EVENT, PROJECT_SETTINGS_SECTION_PARAM, PROJECT_SETTINGS_SETTING_PARAM, type AppSettingsSection, type OpenAppSettingsDetail, type OpenProjectSettingsDetail } from './lib/app-settings-events'
 import { dispatchTerminalSettingsUpdated } from './features/settings/lib/terminal-settings-events'
 import { Surface, useNativeWindowHandoff } from './components/ui/surface'
@@ -43,10 +43,10 @@ import { ThemeEffectLayer } from './features/settings/components/theme-effects/T
 const loadDashboardPage = () => import('./features/dashboard/pages/DashboardPage')
 if (readStoredUiMode() === 'kanban') void loadDashboardPage().catch(() => {})
 const DashboardPage = lazy(loadDashboardPage)
-// Settings (project route and app modal) and the platform tour load on first use.
+// Settings (project route and app modal) load on first use.
 const ProjectSettingsDialog = lazy(() => import('./features/settings/pages/SettingsPage').then(module => ({ default: module.ProjectSettingsDialog })))
 const SettingsDialog = lazy(() => import('./features/settings/pages/GlobalSettingsPage'))
-const OnboardingWizard = lazy(() => import('./features/projects/components/OnboardingWizard').then(module => ({ default: module.OnboardingWizard })))
+
 
 // Lazy-loaded pages — never visible at initial render
 const JobDetailPage = lazy(() => import('./features/jobs/pages/JobDetailPage'))
@@ -69,8 +69,8 @@ const ReportProblemDialog = lazy(() => import('./features/diagnostics/components
 import { ProjectLayout } from './components/ProjectLayout'
 import { ProjectErrorBoundary } from './features/projects/components/ProjectErrorBoundary'
 import { WelcomeScreen } from './components/WelcomeScreen'
-import { hasSeenOnboarding } from './features/projects/lib/onboarding-state'
 import { useMountOnOpen } from './hooks/useMountOnOpen'
+import { GuidedTour } from './features/onboarding/components/GuidedTour'
 import { SampleGuide } from './features/onboarding/components/SampleGuide'
 import { ArcSidebar } from './components/ArcSidebar'
 import { ServerRecoveryBanner } from './features/diagnostics/components/ServerRecoveryBanner'
@@ -87,8 +87,6 @@ import { ContractRefineTrackerProvider } from './features/specs/hooks/useContrac
 import { SmashTrackerProvider } from './features/specs/context/SmashTrackerContext'
 import { useOsNotifications } from './hooks/useOsNotifications'
 import { useAttentionReturn } from './hooks/useAttentionReturn'
-import { useStartupQueue } from './hooks/useStartupQueue'
-import { decideTour, startupQueue } from './lib/startup-queue'
 import { useMissionReplyNotifications } from './features/missions/hooks/useMissionReplyNotifications'
 import { useDesktopUpdateNotifier } from './hooks/useDesktopUpdateNotifier'
 import { useDesktopUpdateRemote } from './hooks/useDesktopUpdateRemote'
@@ -297,7 +295,7 @@ function DesktopApp() {
   const inbox = useInbox()
   const liveBoard = useLiveBoard()
   const liveBoardMounted = useMountOnOpen(!!liveBoard?.isOpen)
-  const { uiMode } = useUiMode()
+  const { uiMode, setUiMode } = useUiMode()
 
   // Two-way sync between split-view comparison state and ?compare=… URL params.
   useCompareUrlSync()
@@ -470,31 +468,6 @@ function DesktopApp() {
 
   // Selected mission ⇄ ?mission=<id>.
   useMissionPlaceSync()
-  // The product tour opens on a first install only when the startup queue says the
-  // launch is clean (no crash to explain, nothing to resume); otherwise it waits
-  // for the next clean launch. Replay (Help, ⌘K, Settings) opens it at once.
-  const [onboardingOpen, setOnboardingOpen] = useState(false)
-  const onboardingMounted = useMountOnOpen(onboardingOpen)
-  const startup = useStartupQueue()
-  const tourDecided = useRef(false)
-  useEffect(() => {
-    if (tourDecided.current || hasSeenOnboarding()) return
-    const decision = decideTour(startup)
-    if (decision === 'pending') return
-    tourDecided.current = true
-    if (decision === 'show') setOnboardingOpen(true)
-  }, [startup])
-  useEffect(() => {
-    if (!onboardingOpen) return
-    return startupQueue.hold('tour')
-  }, [onboardingOpen])
-  // Help ▸ Replay tour (Docs dialog, ⌘K) reopens the platform tour without importing the shell.
-  useEffect(() => {
-    const onReplay = () => setOnboardingOpen(true)
-    window.addEventListener(REPLAY_TOUR_EVENT, onReplay)
-    return () => window.removeEventListener(REPLAY_TOUR_EVENT, onReplay)
-  }, [])
-
   // Remember which page each project was on
   useProjectRouteMemory(activeProjectId)
   // Bookmarks and old place-history entries still open their settings target.
@@ -800,6 +773,16 @@ function DesktopApp() {
       {/* New-project path (reskin): the chooser's New card puts the AGENT into
           builder mode (floating panel in board mode; mission surface + sidebar
           transform in Agent Mode) — no standalone overlay. */}
+      <GuidedTour
+        surface={uiMode === 'agent' ? (onGlobalRoute ? null : 'mission') : location.pathname === '/' && activeProject ? 'board' : null}
+        hasProjects={projects.length > 0}
+        onAddProject={() => setAddDialogOpen(true)}
+        onOpenBoard={() => setUiMode('kanban')}
+        onReplay={() => {
+          if (location.pathname !== '/') navigate('/')
+          if (uiMode === 'kanban' && !activeProject) setUiMode('agent')
+        }}
+      />
       <SampleGuide onAddProject={() => setAddDialogOpen(true)} />
       <AddProjectDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} onOpenBuilder={() => agentChat.builderMode.enter()} onTalkInMission={() => { void startWorkspaceMission().catch((err) => notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message, retry: () => void startWorkspaceMission() })) }} />
       {/* App settings: a native window in the desktop app, this modal in the browser. */}
@@ -810,12 +793,12 @@ function DesktopApp() {
         onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }}
         onResult={(result) => {
           // Shell requests ("Open budget") arrive through useSurfaceShellRequests.
-          if (isAppSettingsSurfaceResult(result)) setOnboardingOpen(true)
+          if (isAppSettingsSurfaceResult(result)) replayTour()
         }}
       >
         {settingsMounted && (
           <Suspense fallback={null}>
-            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }} onOpenOnboarding={() => { setSettingsOpen(false); setOnboardingOpen(true) }} />
+            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }} onOpenOnboarding={() => { setSettingsOpen(false); replayTour() }} />
           </Suspense>
         )}
       </Surface>
@@ -916,15 +899,6 @@ function DesktopApp() {
         onOpenDocs={() => openOverlay('docs')}
       />
       <KeyboardShortcutsCheatsheet open={cheatsheetOpen} onOpenChange={setCheatsheetOpen} />
-      {onboardingMounted && (
-        <Suspense fallback={null}>
-          <OnboardingWizard
-            open={onboardingOpen}
-            onClose={() => setOnboardingOpen(false)}
-            onFinish={() => { if (projects.length === 0) setAddDialogOpen(true) }}
-          />
-        </Suspense>
-      )}
     </div>
   )
 }
