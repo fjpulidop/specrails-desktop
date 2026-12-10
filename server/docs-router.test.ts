@@ -266,7 +266,7 @@ describe('docs-router', () => {
 
       const res = await request(buildApp()).get('/docs/getting-started/what-is-specrails')
       expect(res.status).toBe(200)
-      expect(res.body.content).toContain('# What is specrails')
+      expect(res.body.content).toContain('# What is Specrails')
 
       fs.rmSync(emptyHome, { recursive: true, force: true })
     })
@@ -348,7 +348,7 @@ describe('docs-router', () => {
       expect(res.body.results[0]).toMatchObject({ category: 'pipeline', slug: 'rails', heading: null, anchor: null })
       const forecast = await request(buildApp()).get('/docs/search').query({ q: 'forecast' })
       expect(forecast.body.results).toEqual([
-        { category: 'pipeline', categoryName: 'Pipeline', slug: 'rails', title: 'Rails & jobs', heading: 'Time and cost forecast', anchor: 'launch-forecast' },
+        { category: 'pipeline', categoryName: 'Loops and rails', slug: 'rails', title: 'Rails & jobs', heading: 'Time and cost forecast', anchor: 'launch-forecast' },
       ])
     })
 

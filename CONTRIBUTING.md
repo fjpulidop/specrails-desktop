@@ -142,7 +142,7 @@ Tip: `npm run ci` runs typecheck + tests + both coverage gates in one shot.
 - **API calls in client:** always use `getApiBase()` from `lib/api.ts`, never hardcode `/api/...`
 - **State per project:** never use module-level caches that could bleed between projects — use `useProjectCache` or per-project Maps in refs
 - **WS handlers:** always filter `msg.projectId` against active project via ref, not stale closure
-- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale
+- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale, and that links between pages work. It is the only user guide: specrails.dev imports it (in specrails-web, `npm run docs:sync -- --desktop-source <this checkout>`), so keep it short, name files in links (`../missions/6-intent-mode.md`) and never rename a page
 
 ## API changes and deprecations
 

@@ -35,7 +35,7 @@
     "plan": "Uses your plan, no extra charge · {{time}} (estimate)",
     "metered": "≈ {{usd}} · {{time}} (estimate)",
     "unknown": "≈ {{usd}} if billed per use · {{time}} (estimate)",
-    "using": "Quick mode with {{model}} on {{provider}}",
+    "using": "{{model}} on {{provider}}",
     "cap": "It pauses and asks before passing {{cap}}."
   },
   "guide": {

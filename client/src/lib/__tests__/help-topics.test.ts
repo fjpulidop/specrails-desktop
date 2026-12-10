@@ -59,6 +59,26 @@ describe('help topics', () => {
     })
   }
 
+  for (const lang of LANGUAGE_IDS) {
+    it(`${lang}: every link between guide pages names a page that exists`, () => {
+      const dead: string[] = []
+      for (const category of fs.readdirSync(path.join(GUIDE_ROOT, lang))) {
+        const dir = path.join(GUIDE_ROOT, lang, category)
+        for (const file of fs.readdirSync(dir)) {
+          for (const [, target] of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/\]\((?!#|[a-z][a-z0-9+.-]*:)([^)#?\s]+)[^)]*\)/gi)) {
+            if (!fs.existsSync(path.join(dir, target))) dead.push(`${lang}/${category}/${file}: ${target}`)
+          }
+        }
+      }
+      expect(dead).toEqual([])
+    })
+  }
+
+  it('every language has every page', () => {
+    const pages = (lang: string) => fs.readdirSync(path.join(GUIDE_ROOT, lang)).flatMap((category) => fs.readdirSync(path.join(GUIDE_ROOT, lang, category)).map((file) => `${category}/${file}`)).sort()
+    for (const lang of LANGUAGE_IDS) expect(pages(lang), lang).toEqual(pages('en'))
+  })
+
   it('every topic has a human name for the accessible label', () => {
     const names = (en as { help: { topics: Record<string, string> } }).help.topics
     expect(Object.keys(names).sort()).toEqual(Object.keys(HELP_TOPICS).sort())

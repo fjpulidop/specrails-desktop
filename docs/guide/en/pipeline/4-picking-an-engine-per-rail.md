@@ -1,19 +1,19 @@
-<!-- guide-revision: mission-first-v1 -->
-
 # Choose a provider and its capabilities {#provider-capabilities}
 
-Execution settings belong to the chosen provider. A familiar model name does not imply that every provider supports the same reasoning, structured output or approval controls.
+Each rail can use a different AI provider and model. Not all of them offer the same options, so the controls you see depend on your choice.
 
-## Check availability first
+## Check that it is available
 
-Authenticate the provider CLI and confirm its status in Specrails. Choose among the models and effort values offered by that provider's controls. An installed CLI can still fail because its session, quota or remote service is unavailable.
+Install and sign in to the provider, then check its status in **Settings ▸ AI providers**. An installed provider can still fail if its session has expired or its quota has run out.
 
-Claude and Codex have different adapters. Unsupported combinations should fail before a loop starts; for example, a step requiring a structured no-tools response cannot be assumed to work with every provider.
+## Choose it
 
-## Use the right level of control
+The rail shows the engine picker when the project has more than one provider. Pick the engine before pressing **Play**; the model and reasoning effort appear when they apply.
 
-A rail's provider/model choice controls its execution. The Freestyle loop from the gallery runs on every CLI provider and local engine; only Claude adds the interactive in-job chat. Role profiles and per-agent routing depend on the provider and on the Core workflow Desktop installed in the project; inspect the effective configuration rather than assuming a profile changes every call.
+A project can also give each role, such as developer or reviewer, its own provider and model. A loop can fix them for its own steps, and a mission launch uses the mission's provider, model and effort unless you change them on the launch card.
 
-When comparing runs, keep the same spec, repository revision and verification criteria. Treat reported, estimated and unavailable cost separately. See [profiles](../agents/profiles-and-the-balanced-default) and [usage](../insights/analytics-and-cost-tracking).
+If a combination is not possible, the run does not start and says why. For example, not every provider can reply in the format a step needs.
 
-For a mission launch, loop steps inherit the mission provider, model and effort unless an agent explicitly overrides them in the loop editor. General settings manage provider connections; the previous Provider defaults block and the Roles selector are no longer offered.
+## Compare fairly
+
+To compare two providers, use the same spec, the same starting code and the same checks. Keep reported costs apart from estimated ones. See [agent profiles](../agents/2-profiles-and-the-balanced-default.md) and [costs](../insights/1-analytics-and-cost-tracking.md).

@@ -1,36 +1,34 @@
-# Plugins (Integrationen) {#plugins}
+# Plugins hinzufügen {#plugins}
 
-Der Bereich **Integrationen** ist ein projektbezogener Marktplatz für optionale Erweiterungen, die den Funktionsumfang der KI ausbauen. Jedes Projekt entscheidet eigenständig, welche Plugins es haben möchte — ein Plugin in einem Projekt zu installieren, berührt nie ein anderes.
+Plugins verbinden Specrails mit anderen Tools. Öffne **Plugins** in der linken Seitenleiste, um die zu sehen, die du hast und die du hinzufügen kannst. Sie sind alle in der App enthalten.
 
-Plugins funktionieren, indem sie unauffällig einen **MCP-Server** (Model Context Protocol) in deinem Projekt registrieren und der KI so neue Tools an die Hand geben, die sie während Rails und Chat aufrufen kann. Du musst MCP nicht verstehen, um sie zu nutzen — installieren, und beim nächsten Rail-Lauf stehen sie bereit.
+## Der Katalog
 
-## Was heute verfügbar ist
+| Plugin | Geltungsbereich | Was es tut |
+| --- | --- | --- |
+| **Headroom AI** | Ganz Specrails | Leitet Claude- und Codex-Anfragen über einen lokalen Proxy, der Tokens spart |
+| **Tapflow** | Ganz Specrails | Betreibt iPhone-Simulatoren und Android-Emulatoren, damit du und die Agenten [mobile Apps testen](7-mobile-app-testing.md) können |
+| **Jira** | Ein Projekt | Hält die Specs eines Projekts mit einem [Jira-Board](3-jira-integration.md) synchron |
+| **Serena** | Ein Projekt | Hilft dem Agenten, sich im Code über Symbole und Verweise zurechtzufinden, nicht nur über Text |
 
-Diese Version wird **ausschließlich gebündelt** ausgeliefert: Die installierbaren Plugins sind die, die in die App eingebaut sind. Es gibt keine Remote-Registry, keine von Nutzern hochgeladenen Plugins und kein Laden von Drittanbieter-Code — alles im Katalog ist also geprüft und wird mit Specrails ausgeliefert.
+Ein **Globales** Plugin gilt überall. Ein **Projekt**-Plugin wirkt nur in den Projekten, in denen du es eingerichtet hast.
 
-Das Vorzeige-Plugin ist:
+Jede Karte hat eine Schaltfläche: **Installieren**, **Verwalten**, sobald es da ist, oder **Prüfen**, wenn etwas deine Aufmerksamkeit braucht.
 
-- **Serena** — semantische Code-Navigation. Es gibt der KI ein vom Language-Server gestütztes Verständnis deiner Codebasis (Gehe-zu-Definition, Referenzen finden, symbolbewusste Suche) statt schlichtem Textabgleich. Ideal für größere oder unbekannte Repos, in denen der Agent über echte Symbole schlussfolgern soll.
+## Headroom AI
 
-  Serena benötigt das Tool `uv` in deinem `PATH` (es läuft über `uvx`). Die App erkennt automatisch, ob `uv` vorhanden ist, und weist dich darauf hin, falls es fehlt.
+Drücke auf der Karte **Installieren**. Öffne dann **Verwalten** und schalte es für Codex, Claude oder beide ein; solange du das nicht tust, läuft nichts darüber. Das Panel zeigt die gesparten Tokens bei Eingabe und Ausgabe. **Alle Routen deaktivieren** schaltet es aus, und **Headroom deinstallieren** entfernt es. Hattest du Headroom schon selbst installiert, hört **Headroom trennen** auf, es zu nutzen, und lässt deine Kopie in Ruhe.
 
-## Ein Plugin installieren
+## Serena
 
-1. Öffne **Integrationen** über die rechte Seitenleiste.
-2. Finde das Plugin im Katalog. Jede Karte zeigt einen Status: **Nicht installiert**, **Installiert**, **Beeinträchtigt** oder **Verwaist**.
-3. Klicke in das Plugin hinein, um die **Installation vorab anzusehen** — das zeigt dir genau, welche Dateien sich ändern werden, bevor irgendetwas passiert.
-4. Klicke auf **Installieren**. Du siehst den Fortschritt live, während es eingerichtet wird.
+1. Drücke auf der Karte **Installieren** und wähle das Projekt. Es braucht Claude oder Codex in diesem Projekt.
+2. Wähle den **KI-Anbieter** und prüfe **Dateien** (was sich im Projekt ändert) und **Voraussetzungen**. Serena braucht `uv`.
+3. Drücke **Installieren**.
 
-Im Hintergrund läuft die Installation *chirurgisch und additiv*: Sie ergänzt nur die native MCP-Konfiguration des gewählten Providers (und bei manchen Claude-Installationen ein Fragment unter `.claude/agents/`). Sie schreibt die Konfiguration nie komplett neu und rollt bei fehlgeschlagener Verifikation sauber zurück.
+Agenten können es im nächsten Lauf oder Missions-Turn nutzen. Ist es installiert, funktioniert aber nicht, überspringt ein Lauf es und macht weiter.
 
-## Installierte Plugins verwalten
+Die Zeile **Status** sagt, wie es um Serena in diesem Projekt steht: *installiert*, *deaktiviert* (installiert, aber ausgeschaltet), *beeinträchtigt* (installiert, funktioniert aber nicht), *verwaist* (Reste einer unterbrochenen Installation) oder *nicht installiert*. Um es auszuschalten oder zu deinstallieren, bitte den Agenten in einer Mission dieses Projekts.
 
-- **Gesundheit.** Jedes Plugin hat eine Gesundheitsprüfung auf Abruf. Ein Plugin, das sich zwar installieren lässt, später aber nicht starten kann, wird als **Beeinträchtigt** markiert — es blockiert deine Rails nicht, du siehst nur das Badge und einen Grund.
-- **Deinstallieren.** Beim Entfernen eines Plugins werden chirurgisch nur die Einträge gelöscht, die ihm gehören; der Rest deiner Konfiguration bleibt unangetastet.
-- **Verwaiste Einträge.** Bleiben die Dateien eines Plugins ohne sauberen Zustand zurück (etwa nach einer abgebrochenen Änderung), erscheint es als **Verwaist** und du kannst es mit einem Klick aufräumen.
+## Jira
 
-## Wie Plugins in deiner Arbeit auftauchen
-
-- **Rails.** Bevor eine Rail läuft, prüft Specrails, welche Plugins installiert und fehlerfrei sind, und stellt deren Tools dem Agent für diesen Job bereit. Ein beeinträchtigtes Plugin wird für diesen Lauf einfach übersprungen — die Rail startet trotzdem normal. Jeder Job speichert einen Schnappschuss davon, welche Plugins aktiv waren; den siehst du im diagnostischen Export des Jobs.
-- **Chat.** Der Chat übernimmt automatisch die MCP-Konfiguration deines Projekts, sodass installierte Plugins auch dort verfügbar sind.
-- **Einrichtung.** Während ein Projekt noch eingerichtet wird, werden Plugins ignoriert — sie kommen ins Spiel, sobald das Projekt bereit ist.
+Drücke auf der Karte **Installieren**, wähle das Projekt und folge den Schritten. Jedes Projekt verbindet sich mit seinem eigenen Board. Siehe [Jira](3-jira-integration.md).

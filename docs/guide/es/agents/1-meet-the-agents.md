@@ -1,38 +1,34 @@
-# Conoce a los agentes {#agents}
+# Conoce los roles de los agentes {#agents}
 
-Cuando lanzas un rail de **Implement**, Specrails no le entrega tu spec a una sola IA con la esperanza de que salga bien. En su lugar, pone a trabajar a un pequeño equipo de *agentes* especializados, cada uno con una única tarea, en un orden deliberado. Esta página te presenta a quiénes forman ese equipo y qué hace cada uno.
+Cuando un rail ejecuta Implement, el trabajo se reparte entre agentes especializados. Cada uno tiene una sola tarea, así que puedes ver dónde se planificó, se construyó y se comprobó un cambio.
 
-## El trío base
+## Quién hace qué
 
-Cada ejecución del pipeline usa estos tres agentes — son la columna vertebral, y un proyecto no puede lanzar un rail sin ellos.
+| Rol | Qué hace |
+| --- | --- |
+| **Arquitecto** (`sr-architect`) | Lee la spec y tu código, y planifica el cambio |
+| **Desarrollador** (`sr-developer`) | Escribe el código y los tests |
+| **Revisor** (`sr-reviewer`) | Comprueba el resultado con la spec y puede devolverlo |
 
-| Agente | Rol | Qué hace |
-|-------|------|--------------|
-| **sr-architect** | El que planifica | Lee tu spec, inspecciona el código y produce un plan de implementación concreto: qué archivos tocar, qué forma tendrá el cambio y a qué prestar atención. Piensa antes de que nadie escriba código. |
-| **sr-developer** | El que construye | Toma el plan del architect y escribe el código de verdad: archivos nuevos, ediciones, tests. Aquí es donde tu spec se convierte en un diff real. |
-| **sr-reviewer** | El crítico | Valida el trabajo del developer contra la spec y el plan, detecta regresiones y pone reparos cuando algo no encaja. Es el control de calidad antes de dar el cambio por terminado. |
+El agente con el que hablas en una misión es otro distinto. Explora, crea specs y lanza ejecuciones; estos tres trabajan dentro de una ejecución.
 
-Piénsalo como **diseñar → construir → revisar**, el mismo ciclo que seguiría un equipo humano cuidadoso. Cada agente le pasa su resultado al siguiente, así que el developer nunca trabaja a ciegas y el reviewer siempre tiene la intención original con la que contrastar.
+Todos los roles reciben primero el [intent](../missions/6-intent-mode.md) de la spec: por qué se quiere el cambio y qué debe conseguir.
 
-## Agentes especialistas
+## Abre la página Agentes
 
-Más allá del trío, un proyecto puede incluir **agentes especialistas** opcionales que se encargan de tipos de trabajo específicos. El más común que verás es:
+La página Agentes pertenece a un proyecto y no tiene un botón propio:
 
-- **sr-merge-resolver** — un agente de utilidad que ayuda a desenredar conflictos de merge y a reconciliar cambios que se solapan. Es opcional: los perfiles lo incluyen solo cuando lo quieres, y nunca bloquea el pipeline si no está presente.
+1. Cambia a **Tablero** y elige el proyecto.
+2. Pulsa **Cmd+4** (**Ctrl+4** en Windows y Linux).
 
-Los especialistas son opcionales y de adhesión voluntaria. Un proyecto recién creado funciona solo con el trío; añades especialistas (y tus propios **agentes personalizados** — consulta [Agentes personalizados y el catálogo](custom-agents-catalog)) cuando el flujo de trabajo del proyecto lo pide.
+Tiene tres pestañas:
 
-## Cómo llega cada tarea al agente adecuado
+- **Perfiles**: guarda qué modelos usa cada rol. Consulta los [perfiles](2-profiles-and-the-balanced-default.md).
+- **Uso**: cómo fueron los trabajos de cada perfil.
+- **Catálogo**: lee los tres roles y añade [agentes personalizados](4-custom-agents-catalog.md).
 
-Dentro de una ejecución, el trabajo se *enruta*. Cada tarea lleva etiquetas, y las reglas de enrutado de un perfil envían las tareas etiquetadas al agente que mejor encaja con ellas — con una regla final que sirve de comodín y manda todo lo demás al developer. No tienes que pensar en esto para el uso normal; la configuración por defecto enruta todo con sentido desde el primer momento. Cuando estés listo para dirigir ciertos tipos de trabajo a ciertos agentes, consulta [Personalizar los modelos por agente](customizing-models-per-agent).
+No necesitas esta página para trabajar con Specrails. Los roles vienen incluidos en la app y no hay que configurarlos.
 
-## Una idea importante, de entrada
+## Comprueba el resultado, no la etiqueta
 
-La *definición* de cada agente base — sus instrucciones, su personalidad, lo que tiene permitido hacer — viene del **runtime** del motor Core, no de un archivo en tu repositorio. No hay nada que instalar ni que mantener sincronizado: lee la definición de cada rol en el catálogo de Agentes y ajústala para todos los proyectos en **Ajustes → Motor de agentes**. Los agentes personalizados son la excepción: viven en archivos (`.claude/agents/custom-*.md`) que viajan con tu repositorio, así que todo tu equipo ejecuta los mismos.
-
-Lo que es **por proyecto** es la *configuración* que se monta encima: con qué modelo corre cada agente y qué combinación de agentes eliges para un rail concreto. Para eso están los perfiles — y de eso trata la siguiente página.
-
-## A dónde ir después
-
-- [Perfiles y el equilibrado por defecto](profiles-and-the-balanced-default) — cómo se empaqueta y se selecciona la configuración del equipo.
-- [Personalizar los modelos por agente](customizing-models-per-agent) — ajusta coste y calidad.
+El nombre de un rol no demuestra que su trabajo fuera bueno. Abre el [trabajo](../pipeline/2-the-job-detail-view.md) para ver cada paso, las comprobaciones que se ejecutaron y lo que encontró el revisor.

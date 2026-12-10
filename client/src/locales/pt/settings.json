@@ -88,7 +88,7 @@
     "projectRemoveFailed": "Falha ao remover o projeto",
     "onboardingHeading": "Onboarding",
     "platformTour": "Tour da plataforma",
-    "platformTourDescription": "Repita o assistente de boas-vindas para rever as funcionalidades principais.",
+    "platformTourDescription": "Repita a visita guiada da Missão e a do Quadro.",
     "replayTour": "Repetir tour",
     "infoHeading": "Sobre",
     "infoPort": "Porta",
@@ -423,12 +423,12 @@
     "disabled": "Subagentes desativados",
     "saveFailed": "Não foi possível guardar a definição de subagentes",
     "project": {
-      "description": "Permite que missões, exploração e refinamentos deste projeto usem subagentes. Desativado por omissão.",
+      "description": "Permite que missões, exploração e refinamentos deste projeto usem subagentes. Ativado por omissão.",
       "toggleLabel": "Permitir subagentes neste projeto",
       "explainScope": "Os pipelines de Implement não são afetados. As missões com subagentes em execução aplicam a alteração quando estes terminam."
     },
     "global": {
-      "description": "Permite que missões sem projeto usem subagentes. Desativado por omissão.",
+      "description": "Permite que missões sem projeto usem subagentes. Ativado por omissão.",
       "toggleLabel": "Permitir subagentes em missões sem projeto",
       "explainScope": "Cada projeto tem a sua própria definição nas definições do projeto. As missões com subagentes em execução aplicam a alteração quando estes terminam."
     },

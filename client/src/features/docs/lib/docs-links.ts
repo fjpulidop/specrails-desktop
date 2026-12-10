@@ -3,10 +3,10 @@
  * the { category, slug } it targets, so a click can navigate WITHIN the docs
  * surface instead of letting the browser/router follow a bare relative href
  * (which resolves off-route — closing the docs modal / bouncing to the
- * dashboard). Guide links omit the `<order>-` prefix and the `.md` extension:
+ * dashboard). Guide links name the file, so they also work on GitHub:
  *
- *   - `the-loop-builder`            → same category, that slug
- *   - `../integrations/using-codex` → category `integrations`, slug `using-codex`
+ *   - `5-the-loop-builder.md`           → same category, slug `the-loop-builder`
+ *   - `../integrations/2-plugins.md#x`  → category `integrations`, slug `plugins`
  *
  * Returns null for external (`scheme:`) and pure-anchor (`#…`) hrefs.
  */
@@ -25,6 +25,8 @@ export function resolveDocHref(
     else stack.push(part)
   }
   if (stack.length === 0) return null
+  // Pages are named `<order>-<slug>.md`, and that is what a link that also works on GitHub says.
+  stack.push(stack.pop()!.replace(/^\d+-/, ''))
   if (stack.length === 1) return { category: currentCategory, slug: stack[0] }
   return { category: stack[stack.length - 2], slug: stack[stack.length - 1] }
 }

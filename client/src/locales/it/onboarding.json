@@ -35,7 +35,7 @@
     "plan": "Usa il tuo piano, nessun costo extra · {{time}} (stima)",
     "metered": "≈ {{usd}} · {{time}} (stima)",
     "unknown": "≈ {{usd}} se fatturato a consumo · {{time}} (stima)",
-    "using": "Modalità rapida con {{model}} su {{provider}}",
+    "using": "{{model}} su {{provider}}",
     "cap": "Si ferma e chiede prima di superare {{cap}}."
   },
   "guide": {

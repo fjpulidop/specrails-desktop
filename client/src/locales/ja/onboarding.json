@@ -35,7 +35,7 @@
     "plan": "ご利用のプランを使用、追加料金なし · {{time}}（見積もり）",
     "metered": "≈ {{usd}} · {{time}}（見積もり）",
     "unknown": "従量課金の場合は ≈ {{usd}} · {{time}}（見積もり）",
-    "using": "{{provider}} の {{model}} によるクイックモード",
+    "using": "{{provider}} の {{model}}",
     "cap": "{{cap}} を超える前に一時停止して確認します。"
   },
   "guide": {

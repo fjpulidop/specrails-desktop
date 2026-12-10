@@ -1,6 +1,6 @@
 # Accessibilité et personnalisation {#accessibility}
 
-Specrails s'adapte à votre façon de travailler. Tout se trouve dans **Réglages ▸ Apparence**, s'applique immédiatement et est enregistré sur cet ordinateur.
+Specrails s'adapte à votre façon de travailler. Tout se trouve dans **Paramètres ▸ Apparence**, s'applique immédiatement et est enregistré sur cet ordinateur.
 
 ## Densité {#density}
 

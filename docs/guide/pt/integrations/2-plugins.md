@@ -1,36 +1,34 @@
-# Plugins (Integrações) {#plugins}
+# Adicionar plugins {#plugins}
 
-A secção **Integrações** é um marketplace por projeto de extras opcionais que ampliam o que a IA consegue fazer. Cada projeto decide de forma independente que plugins quer — instalar um plugin num projeto nunca afeta outro.
+Os plugins ligam o Specrails a outras ferramentas. Abra **Plugins** na barra lateral esquerda para ver os que tem e os que pode adicionar. Todos vêm com a app.
 
-Os plugins funcionam registando discretamente um **servidor MCP** (Model Context Protocol) no seu projeto, dando à IA novas ferramentas para invocar durante rails e chat. Não precisa de perceber de MCP para os usar — instale-os e ficam disponíveis na próxima vez que um rail correr.
+## O catálogo
 
-## O que está disponível hoje
+| Plugin | Âmbito | O que faz |
+| --- | --- | --- |
+| **Headroom AI** | Todo o Specrails | Envia os pedidos do Claude e do Codex por um proxy local que poupa tokens |
+| **Tapflow** | Todo o Specrails | Executa simuladores de iPhone e emuladores Android, para que você e os agentes possam [testar apps móveis](7-mobile-app-testing.md) |
+| **Jira** | Um projeto | Mantém as specs de um projeto sincronizadas com um [quadro Jira](3-jira-integration.md) |
+| **Serena** | Um projeto | Ajuda o agente a orientar-se no código por símbolos e referências, não só por texto |
 
-Esta versão inclui **apenas plugins incorporados**: os plugins que pode instalar são os que vêm integrados na app. Não há registo remoto, nem plugins carregados por utilizadores, nem carregamento de código de terceiros — por isso tudo o que está no catálogo é verificado e distribuído com o Specrails.
+Um plugin **Global** aplica-se em todo o lado. Um plugin de **Projeto** só afeta os projetos em que o configurar.
 
-O plugin de destaque é:
+Cada cartão tem um botão: **Instalar**, **Gerir** depois de instalado, ou **Rever** quando algo precisa da sua atenção.
 
-- **Serena** — navegação semântica de código. Dá à IA uma compreensão da sua base de código apoiada por um language server (saltar para a definição, encontrar referências, pesquisa consciente de símbolos) em vez de uma simples correspondência de texto. Ótimo para repositórios maiores ou desconhecidos onde quer que o agente raciocine sobre símbolos reais.
+## Headroom AI
 
-  O Serena requer a ferramenta `uv` no seu `PATH` (corre via `uvx`). A app deteta automaticamente se o `uv` está presente e avisa-o caso esteja em falta.
+Prima **Instalar** no cartão. Depois abra **Gerir** e ative-o para o Codex, o Claude ou ambos; nada passa por ele até o fazer. O painel mostra os tokens poupados na entrada e na saída. **Desativar todas as rotas** desliga-o e **Desinstalar Headroom** remove-o. Se já tinha o Headroom instalado por si, **Desassociar Headroom** deixa de o usar e não mexe na sua cópia.
 
-## Instalar um plugin
+## Serena
 
-1. Abra **Integrações** a partir da barra lateral direita.
-2. Encontre o plugin no catálogo. Cada cartão mostra um estado: **Não instalado**, **Instalado**, **Degradado** ou **Órfão**.
-3. Clique no plugin para **pré-visualizar a instalação** — isto mostra-lhe exatamente que ficheiros vão mudar antes de qualquer coisa acontecer.
-4. Clique em **Instalar**. Verá o progresso em tempo real à medida que tudo é configurado.
+1. Prima **Instalar** no cartão e escolha o projeto. Precisa do Claude ou do Codex nesse projeto.
+2. Escolha o **Fornecedor de IA** e confira os **Ficheiros** (o que vai mudar no projeto) e os **Pré-requisitos**. O Serena precisa do `uv`.
+3. Prima **Instalar**.
 
-Nos bastidores, a instalação é *cirúrgica e aditiva*: só acrescenta entradas à configuração MCP nativa do fornecedor escolhido (e, em algumas instalações Claude, um fragmento em `.claude/agents/`). Nunca reescreve toda a configuração e faz rollback limpo se a verificação falhar.
+Os agentes podem usá-lo na execução ou no turno de missão seguinte. Se estiver instalado mas não funcionar, uma execução ignora-o e continua.
 
-## Gerir plugins instalados
+A linha **Estado** diz como está o Serena nesse projeto: *instalado*, *desativado* (instalado, mas desligado), *degradado* (instalado, mas a não funcionar), *órfão* (restos de uma instalação interrompida) ou *não instalado*. Para o desligar ou desinstalar, peça ao agente numa missão desse projeto.
 
-- **Saúde.** Cada plugin tem uma verificação de saúde a pedido. Um plugin que instala bem mas que mais tarde não consegue arrancar é marcado como **Degradado** — não bloqueia os seus rails, apenas verá o selo e um motivo.
-- **Desinstalar.** Remover um plugin elimina cirurgicamente apenas as entradas que lhe pertencem, deixando o resto da sua configuração intacto.
-- **Órfãos.** Se os ficheiros de um plugin ficarem para trás sem o estado adequado (por exemplo, após uma alteração interrompida), aparece como **Órfão** e pode limpá-lo com um clique.
+## Jira
 
-## Como os plugins surgem no seu trabalho
-
-- **Rails.** Antes de um rail correr, o Specrails verifica quais os plugins instalados e saudáveis e disponibiliza essas ferramentas ao agente para esse trabalho. Um plugin degradado é simplesmente ignorado nessa execução — o rail é lançado normalmente. Cada trabalho regista um instantâneo de quais os plugins que estavam ativos, que pode consultar na exportação de diagnóstico do trabalho.
-- **Chat.** O chat recolhe automaticamente a configuração MCP do seu projeto, por isso os plugins instalados também ficam disponíveis aí.
-- **Configuração.** Os plugins são ignorados enquanto um projeto ainda está a ser configurado — entram em ação assim que o projeto fica pronto.
+Prima **Instalar** no cartão, escolha o projeto e siga os passos. Cada projeto liga-se ao seu próprio quadro. Veja o [Jira](3-jira-integration.md).

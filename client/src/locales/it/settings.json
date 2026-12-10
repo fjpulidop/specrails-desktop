@@ -88,7 +88,7 @@
     "projectRemoveFailed": "Rimozione del progetto non riuscita",
     "onboardingHeading": "Onboarding",
     "platformTour": "Tour della piattaforma",
-    "platformTourDescription": "Rivedi il wizard di benvenuto per ripassare le funzionalità principali.",
+    "platformTourDescription": "Rivedi il tour di Missione e quello della Board.",
     "replayTour": "Rivedi il tour",
     "infoHeading": "Informazioni",
     "infoPort": "Porta",
@@ -423,12 +423,12 @@
     "disabled": "Sotto-agenti disattivati",
     "saveFailed": "Impossibile salvare l'impostazione dei sotto-agenti",
     "project": {
-      "description": "Consente a missioni, esplorazione e rifiniture di questo progetto di usare sotto-agenti. Disattivato per impostazione predefinita.",
+      "description": "Consente a missioni, esplorazione e rifiniture di questo progetto di usare sotto-agenti. Attivato per impostazione predefinita.",
       "toggleLabel": "Consenti sotto-agenti in questo progetto",
       "explainScope": "Le pipeline Implement non sono interessate. Le missioni con sotto-agenti attivi applicano la modifica quando questi finiscono."
     },
     "global": {
-      "description": "Consente alle missioni senza progetto di usare sotto-agenti. Disattivato per impostazione predefinita.",
+      "description": "Consente alle missioni senza progetto di usare sotto-agenti. Attivato per impostazione predefinita.",
       "toggleLabel": "Consenti sotto-agenti nelle missioni senza progetto",
       "explainScope": "Ogni progetto ha la propria impostazione nelle impostazioni del progetto. Le missioni con sotto-agenti attivi applicano la modifica quando questi finiscono."
     },

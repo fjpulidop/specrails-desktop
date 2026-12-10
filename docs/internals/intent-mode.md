@@ -14,7 +14,7 @@ This guide covers the intent artifact and its doors, the server and the
 client of Intent sessions: the lifecycle, the `factory:flow-spec` loop, the
 delivery settlement (spec rewrite, Jira create and review transition) and the
 client (Intent strip, cards, composer, board label). User guide:
-[Intent](../guide/en/integrations/8-intent-mode.md). OpenSpec: change
+[Intent](../guide/en/missions/6-intent-mode.md). OpenSpec: change
 [`intent-mode`](../../openspec/changes/intent-mode/), canonical spec
 [`intent-sessions`](../../openspec/specs/intent-sessions/spec.md) (archived
 change `2026-11-01-flow-mode`).

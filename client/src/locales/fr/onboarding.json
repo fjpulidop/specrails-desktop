@@ -35,7 +35,7 @@
     "plan": "Utilise votre abonnement, sans frais supplémentaires · {{time}} (estimation)",
     "metered": "≈ {{usd}} · {{time}} (estimation)",
     "unknown": "≈ {{usd}} si facturé à l'usage · {{time}} (estimation)",
-    "using": "Mode rapide avec {{model}} sur {{provider}}",
+    "using": "{{model}} sur {{provider}}",
     "cap": "Elle s'arrête et demande avant de dépasser {{cap}}."
   },
   "guide": {

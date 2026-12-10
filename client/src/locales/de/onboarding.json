@@ -35,7 +35,7 @@
     "plan": "Nutzt dein Abo, keine Zusatzkosten · {{time}} (Schätzung)",
     "metered": "≈ {{usd}} · {{time}} (Schätzung)",
     "unknown": "≈ {{usd}} bei nutzungsabhängiger Abrechnung · {{time}} (Schätzung)",
-    "using": "Schnellmodus mit {{model}} bei {{provider}}",
+    "using": "{{model}} bei {{provider}}",
     "cap": "Er pausiert und fragt nach, bevor {{cap}} überschritten wird."
   },
   "guide": {

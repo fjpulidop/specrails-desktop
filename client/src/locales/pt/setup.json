@@ -101,7 +101,7 @@
     "jiraHint": "Ligue cada projeto ao seu próprio quadro Jira — as specs ficam sincronizadas nos dois sentidos.",
     "mcpHint": "Liga ferramentas de IA externas ao Specrails através de um servidor MCP local seguro: ligado por defeito, gere-o em Definições → MCP.",
     "agentChatHint": "Opere o Specrails a conversar — um agente integrado gere specs, rails e análises por si através do MCP local. Abra-o pela bolha ou com ⌘⇧A.",
-    "localEnginesHint": "Só um modelo local? Adicione um endpoint compatível com OpenAI em Definições → Agentes Specrails e todas as superfícies — rails, chat, missões — passam a usá-lo por predefinição.",
+    "localEnginesHint": "Só um modelo local? Adicione um endpoint compatível com OpenAI em Definições → Fornecedores de IA e todas as superfícies — rails, chat, missões — passam a usá-lo por predefinição.",
     "replayTour": "Repetir tour"
   }
 }

@@ -35,7 +35,7 @@
     "plan": "Usa o teu plano, sem custo extra · {{time}} (estimativa)",
     "metered": "≈ {{usd}} · {{time}} (estimativa)",
     "unknown": "≈ {{usd}} se faturado por utilização · {{time}} (estimativa)",
-    "using": "Modo rápido com {{model}} em {{provider}}",
+    "using": "{{model}} em {{provider}}",
     "cap": "Para e pergunta antes de ultrapassar {{cap}}."
   },
   "guide": {

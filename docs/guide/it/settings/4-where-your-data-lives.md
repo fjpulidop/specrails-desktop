@@ -1,78 +1,52 @@
-# Dove vivono i tuoi dati
+# Sapere cosa salvare in un backup
 
-In breve: **Specrails mantiene i tuoi repository immacolati.** Quando punti l'app a uno dei tuoi progetti, non ci si insedia, non sparpaglia file di configurazione in giro e non riscrive nulla che non gli abbia chiesto. Il tuo codice resta tuo, e pulito.
+Il tuo codice e i dati di Specrails stanno in posti diversi. Git protegge il codice. Non protegge le tue spec, quindi fai il backup di entrambi.
 
-## Il tuo repo resta pulito
+## Dove si trova tutto
 
-I file di Specrails — i suoi database, lo stato per progetto, le definizioni degli agent, le impostazioni, la telemetria, i riassunti e tutto il resto che gli serve per funzionare — vivono in un'unica casa ordinata sotto la tua home directory:
+| Cosa | Dove | In Git? |
+| --- | --- | --- |
+| Il tuo codice | Le cartelle che hai aggiunto | Sì |
+| La descrizione scritta di cosa deve fare ogni modifica (OpenSpec) | `openspec/` nel tuo repository | Sì, quando ne fai il commit |
+| Il tuo backlog: ogni spec, con stato ed etichette | `~/.specrails/projects` | No |
+| Profili degli agenti, agenti personalizzati e cronologia delle esecuzioni | `~/.specrails/projects` | No |
+| Missioni e impostazioni dell’app | `~/.specrails` | No |
 
-```
-~/.specrails/
-```
+Specrails non cambia il tuo `.gitignore` e non lascia i propri file nel tuo repository.
 
-**Impostazioni ▸ Informazioni** mostra la posizione esatta del database e la versione dell'app che stai usando.
+> **Eliminare `~/.specrails/projects` elimina le tue spec e i tuoi profili.** Git non ne ha una copia.
 
-Quella cartella è il workspace privato dell'app. È dove vivono il registro dei progetti, i database per progetto, gli strumenti integrati e tutte le parti operative. I tuoi repository di codice veri e propri non vengono mai usati come discarica per nulla di tutto ciò.
+## Fare un backup
 
-Questo significa che:
+1. Chiudi Specrails, così non si sta scrivendo nulla.
+2. Copia l’intera cartella `~/.specrails` in un posto sicuro. **Impostazioni ▸ Info** mostra la posizione esatta del database.
 
-- Il `.gitignore` del tuo repo **non** viene riscritto dall'app.
-- Il tuo repo non viene riempito di configurazioni di strumenti o directory di stato nascoste.
-- Rimuovere un progetto da Specrails non lascia disordine nel tuo codice.
+Per ripristinare, chiudi Specrails e rimetti la cartella al suo posto. Tieni la copia originale finché non hai controllato i tuoi progetti. Non eliminare la cartella per risolvere un errore all’avvio: [segnala invece il problema](9-server-recovery-and-problem-reports.md).
 
-Se in passato hai usato strumenti che aggiungevano silenziosamente cartelle e file in giro per il tuo progetto, qui si tratta di una scelta deliberatamente diversa. Specrails è costruito in modo che puntarlo a un repo sia un **non-evento** per la storia git di quel repo.
+## Prima di rimuovere un progetto
 
-## L'unica cosa che *viene* committata — di proposito
+Rimuovere un progetto da Specrails non elimina mai il tuo codice, ma **elimina le spec, i profili e la cronologia del progetto**. Aggiungere di nuovo la cartella non li riporta indietro. Fai prima un backup se potrebbero servirti.
 
-C'è esattamente un'eccezione voluta, ed è il senso stesso dello strumento: **le tue spec OpenSpec.**
+## Recuperare spazio dai worktree conservati {#retained-worktrees}
 
-Le spec vivono nel tuo repository, sotto:
+Ogni esecuzione di un rail lavora nel proprio worktree Git, una copia separata del tuo codice. Quando l’esecuzione si è conclusa, Specrails rimuove quella copia se non si perderebbe nulla. Altrimenti la conserva.
 
-```
-openspec/
-```
+**Impostazioni ▸ Archiviazione ▸ Worktree delle esecuzioni conservati su disco** li elenca per ogni progetto, con la loro dimensione, da quanto sono inattivi e perché sono stati conservati:
 
-E questo è voluto. Le tue spec sono un **deliverable** — un resoconto versionato e revisionabile di cosa hai deciso di costruire e perché. Devono stare accanto al tuo codice, tracciate in git, visibili nelle pull request, condivise con il tuo team. È lì il valore: le spec non sono stato temporaneo da buttare via, sono parte della storia del tuo progetto.
+1. Seleziona quelli segnati **Niente da perdere**, oppure scegli **Seleziona tutti quelli senza niente da perdere**.
+2. Scegli **Rimuovi**. I branch vengono conservati, a meno che tu non scelga anche **Elimina anche i branch che non contengono nulla di nuovo**.
 
-Quindi la regola è semplice e onesta:
+Non puoi selezionare un worktree con modifiche non committate, o con file che esistono solo lì.
 
-- **`openspec/`** → vive nel tuo repo, committata, di proposito.
-- **Tutto il resto di cui Specrails ha bisogno** → vive sotto `~/.specrails/`, fuori dai piedi.
+**File conservati fuori da una PR**, nello stesso posto, elenca i file che Specrails non ha potuto confermare come propri dopo un’esecuzione. Li mette da parte invece di eliminarli. Guardali, poi elimina quelli che non ti servono.
 
-## Perché funziona così
+## Trovare un’impostazione
 
-Specrails esegue gli strumenti AI dal proprio workspace privato (sotto `~/.specrails/`) e raggiunge il tuo repository reale solo per le cose che hanno davvero bisogno di toccarlo — leggere il tuo codice e scrivere le spec che hai richiesto. Gli strumenti, le definizioni del framework e tutta la contabilità restano nella cartella di casa dell'app.
+Premi **Cmd+K** (**Ctrl+K**) e digita `/` per cercare tra tutte le impostazioni. Queste sono quelle che nessun’altra pagina spiega:
 
-Il vantaggio per te: puoi aggiungere un progetto, eseguire pipeline, esplorare spec e fare esperimenti con la certezza che il working tree e la storia git del tuo repository cambino solo nei modi che ti aspetteresti — le tue spec committate e il codice che le tue pipeline scrivono. Nient'altro si intrufola.
-
-## Rimuovere un progetto
-
-Quando rimuovi un progetto da Specrails, l'app fa pulizia del proprio stato per progetto sotto `~/.specrails/`. Le spec già committate nel tuo repo restano dove devono stare — nel tuo repo — perché sono tue.
-
-## Worktree delle esecuzioni conservati su disco {#retained-worktrees}
-
-Ogni esecuzione di un rail lavora nel proprio worktree Git in `~/.specrails/projects/<progetto>/worktrees/`. Quando un'esecuzione termina, Specrails rimuove quel worktree, ma solo se può dimostrare che non si perderà nulla. Se non può (modifiche non committate, file che esistono solo lì o una rimozione non riuscita), lo conserva. Col tempo si accumulano.
-
-**Impostazioni ▸ Archiviazione** li elenca per tutti i progetti. Puoi arrivarci anche dal popover **Risorse dell'app** nella barra di stato. Ogni worktree mostra la sua dimensione (misurata in background), da quanto è inattivo, la sua PR e cosa si perderebbe rimuovendolo:
-
-- **Niente da perdere**: nessuna modifica non committata, e ogni file ignorato è rigenerabile (`node_modules`), un link o identico allo stesso file nel checkout principale (ad esempio un `.env` copiato). Ogni commit del suo branch è su un remote o su un altro branch, oppure la sua consegna è stata unita.
-- **Ti aspetta**: qualcosa ha ancora bisogno di te. Ogni motivo è indicato: modifiche non committate, file ignorati che esistono solo lì, commit solo su questo branch, una consegna che attende la tua decisione, attività recente (l'ultima ora) o Git non è riuscito a verificarlo. Un worktree che Git non riesce a verificare non è mai considerato pulito.
-
-Seleziona i worktree e scegli **Rimuovi**. La conferma indica quanto spazio recuperi e cosa succede ai branch:
-
-- Per impostazione predefinita i branch vengono **conservati**, quindi i loro commit restano disponibili.
-- Con **Elimina anche i branch che non contengono nulla di nuovo**, un branch viene eliminato solo se non ha niente da perdere e solo se punta ancora al commit verificato da Specrails.
-
-I worktree con modifiche non committate o file che esistono solo lì non si possono selezionare. Prima fai commit di quel lavoro, copialo o scartalo. Un worktree che appartiene a una sessione Intent compare nell'elenco ma si gestisce dalla sua sessione. Subito prima della rimozione ogni worktree viene ricontrollato: se qualcosa è cambiato dopo la tua conferma, viene conservato e il risultato spiega perché. I processi ancora attivi in un worktree rimosso (ad esempio un server di sviluppo) vengono fermati.
-
-## File conservati fuori da una PR {#safety-archives}
-
-Mentre un'esecuzione lavora, Specrails aggiunge al worktree alcuni file suoi: le istruzioni del progetto (`CLAUDE.md`), impostazioni locali con il suo hook di sicurezza e link ai suoi comandi e skill. Non entrano mai nella PR. Quando il worktree viene rimosso, Specrails li elimina se sono esattamente come li ha scritti, quindi un'esecuzione normale non lascia nulla.
-
-Se uno di essi è cambiato (ad esempio un agente ha modificato `CLAUDE.md`) o Specrails non può dimostrare che un file è suo, non lo elimina. Lo sposta in una cartella accanto al worktree (`<worktree>.specrails-overlay-quarantine-…`) e la scheda della PR indica **Sono stati conservati N file rimasti fuori dalla PR**:
-
-- **Dettagli** mostra la cartella (con **Copia percorso** e **Mostra nel Finder**) e ogni file conservato con la sua dimensione.
-- **Elimina** chiede prima conferma, indicando la cartella e quanti file contiene, poi elimina solo quella cartella.
-- **Ignora** nasconde l'avviso. I file restano dove sono.
-
-**Impostazioni ▸ Archiviazione ▸ File conservati fuori da una PR** elenca tutte queste cartelle di tutti i progetti con dimensione ed età. Selezionane più di una ed eliminale in un colpo solo. Specrails elimina solo una cartella con esattamente quel nome nell'area dei worktree del progetto, e non segue mai link verso l'esterno.
+- **Impostazioni ▸ Provider di IA ▸ Agente di missione**: le tue istruzioni per ogni missione, se gli agenti possono usare repository pubblici di GitHub e dove li clonano.
+- **Impostazioni ▸ Provider di IA ▸ Continua le esecuzioni fallite**: se Specrails riprova una volta da solo dopo un errore che sa come risolvere.
+- **Impostazioni ▸ Provider di IA ▸ Installazioni ricordate**: gli strumenti che hai consentito alle esecuzioni di installare sul tuo computer. Revocane uno per ricevere di nuovo la richiesta.
+- **Impostazioni ▸ Provider di IA ▸ Connettori nelle missioni**: quali connettori dei tuoi provider le missioni possono usare.
+- **Impostazioni ▸ Codice ▸ Editor**: l’editor che usa **Apri nell’editor**.
+- **Impostazioni ▸ Webhooks**: invia un messaggio a uno strumento come Slack o Zapier quando un job finisce o fallisce, o un limite giornaliero viene superato. Aggiungi l’indirizzo, scegli gli eventi e provalo con **Invia ping di test**. Con un segreto di firma, chi riceve può verificare che un messaggio venga da te.

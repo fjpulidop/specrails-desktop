@@ -34,7 +34,7 @@ Revisions preserve the repository scope and build on the previous delivery commi
 
 ## Intent across several repositories
 
-An Intent can work in several repositories of the project. Each repository gets its own worktree on the same branch, and its own OpenSpec change. The agent can add another repository when it needs it and records the order in which the pull requests must go in (A → B, or A & B → C). Hand off launches one delivery with one pull request per repository; merging a repository before the ones it depends on is refused unless you force it after confirming. See [Intent across several repositories](guide/en/integrations/8-intent-mode.md#intent-multi-repo).
+An Intent can work in several repositories of the project. Each repository gets its own worktree on the same branch, and its own OpenSpec change. The agent can add another repository when it needs it and records the order in which the pull requests must go in (A → B, or A & B → C). Hand off launches one delivery with one pull request per repository; merging a repository before the ones it depends on is refused unless you force it after confirming. See [Intent across several repositories](guide/en/missions/6-intent-mode.md#intent-multi-repo).
 
 ## Change or detach a repository
 

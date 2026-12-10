@@ -88,7 +88,7 @@
     "projectRemoveFailed": "移除项目失败",
     "onboardingHeading": "新手引导",
     "platformTour": "平台导览",
-    "platformTourDescription": "重播欢迎向导，回顾核心功能。",
+    "platformTourDescription": "重新播放任务和看板的导览。",
     "replayTour": "重播导览",
     "infoHeading": "关于",
     "infoPort": "端口",
@@ -423,12 +423,12 @@
     "disabled": "已关闭子代理",
     "saveFailed": "无法保存子代理设置",
     "project": {
-      "description": "允许此项目的任务、探索和细化代理使用子代理。默认关闭。",
+      "description": "允许此项目的任务、探索和细化代理使用子代理。默认开启。",
       "toggleLabel": "在此项目中允许子代理",
       "explainScope": "不影响 Implement 流水线。正在运行子代理的任务会在子代理完成后应用更改。"
     },
     "global": {
-      "description": "允许不属于任何项目的任务使用子代理。默认关闭。",
+      "description": "允许不属于任何项目的任务使用子代理。默认开启。",
       "toggleLabel": "在无项目的任务中允许子代理",
       "explainScope": "每个项目在其项目设置中有独立的设置。正在运行子代理的任务会在子代理完成后应用更改。"
     },

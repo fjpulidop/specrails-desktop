@@ -1,35 +1,29 @@
-# Prova il progetto di esempio
+# Provare il progetto di esempio
 
-Vuoi vedere una spec diventare una modifica rivista prima di puntare specrails al tuo codice? Il **progetto di esempio** è un piccolo gioco web del tris con tre spec già pronte. Richiede pochi minuti e termina in un vero **pacchetto di revisione**.
+Il progetto di esempio ti fa vedere una spec diventare una modifica rivista prima di puntare Specrails sul tuo codice. È un piccolo gioco web del tris con tre spec già pronte, e termina con un vero pacchetto di revisione.
 
-## Avviarlo
+## Crealo
 
-Nella schermata di benvenuto, fai clic su **Provalo su un progetto di esempio** (accanto a **Aggiungi il tuo primo progetto**). La finestra ti dice, prima che accada qualsiasi cosa:
+Finché non hai progetti, **Provalo su un progetto di esempio** compare in due punti: nella schermata di benvenuto del Board e nella scheda **I tuoi progetti e missioni** del tour guidato. Sceglilo. Prima che succeda qualsiasi cosa, la finestra dice cosa crea (un piccolo gioco nel suo repository Git, con tre spec), dove (per impostazione predefinita `~/Specrails Samples/tic-tac-toe`; puoi scegliere un’altra cartella, e una cartella esistente non viene mai sovrascritta) e quanto costerebbe all’incirca un’esecuzione. Un intervallo in dollari compare solo quando il tuo provider fattura a consumo; con un abbonamento indica che non ci sono costi aggiuntivi, e un motore locale non ha costi API.
 
-- **Cosa viene creato**: un piccolo gioco web nel suo repository git, con tre spec già sulla tua bacheca.
-- **Dove**: per impostazione predefinita `~/Specrails Samples/tic-tac-toe`, nella tua cartella personale. Puoi cambiare cartella; una cartella esistente non viene mai sovrascritta.
-- **Quanto costerebbe un'esecuzione**: una stima come «≈ $0,30–$1 · circa 3–5 min». Compare in dollari solo se il tuo provider fattura a consumo. Con un piano in abbonamento dice che non ci sono costi aggiuntivi, e con un motore locale non c'è alcun costo API.
+Creare l’esempio non esegue nulla e non costa nulla. Scegli **Crea progetto di esempio** e arrivi sul Board.
 
-Creare l'esempio non costa nulla e non esegue nulla. Fai clic su **Crea progetto di esempio** e arrivi alla Bacheca.
+## Segui i tre passaggi
 
-## I tre passi
+Una piccola scheda guida indica il Board reale un passaggio alla volta. Puoi chiuderla; la pillola **Progetto di esempio** la riapre.
 
-Una piccola scheda guida indica la vera Bacheca, un passo alla volta. Puoi chiuderla in qualsiasi momento; si riduce a una pillola **Progetto di esempio** da cui **Mostra la guida** la riporta.
+1. **La spec.** Ogni spec dice cosa costruire e come capire che è finito.
+2. **Il rail.** **Esegui la prima spec** la avvia con il loop Implement: scrive la modifica, la testa e si ferma per te. Usa il modello disponibile più economico e un limite per esecuzione che mette in pausa e chiede prima di superare 1 $. Se hai un motore locale, puoi eseguirla lì.
+3. **La revisione.** Nulla viene unito da solo. Il pacchetto di revisione mostra cosa è cambiato e ti permette di accettarlo o scartarlo.
 
-1. **La spec.** Le tre spec sono scritte per te. Ognuna dice cosa costruire e come capire che è finita.
-2. **Il rail.** Fai clic su **Esegui la prima spec**. L'esempio è impostato per essere economico e limitato: modalità rapida, il modello più economico disponibile e un tetto morbido per esecuzione (l'esecuzione si ferma e chiede prima di superare $1). Se hai un motore locale configurato puoi sceglierlo, senza costi API.
-3. **La revisione.** Nulla viene unito da solo. Quando l'esecuzione finisce, un **pacchetto di revisione** mostra cosa è cambiato e ti lascia accettarlo o scartarlo.
+Se non hai ancora installato un provider e non hai effettuato l’accesso, ottieni invece **Guarda un'esecuzione registrata**: una riproduzione chiaramente indicata come tale, che non esegue né addebita nulla. Accedi a un provider, poi scegli **Controlla di nuovo** per passare a un’esecuzione reale.
 
-## Nessun provider di IA pronto?
+## Passa al tuo progetto
 
-Prima di offrirti l'esecuzione, specrails controlla che un provider sia installato e con accesso effettuato. Se nessuno è pronto, ottieni **Guarda un'esecuzione registrata**: la riproduzione di un'esecuzione completata che termina in un pacchetto di revisione. È chiaramente indicata come registrazione; nulla viene eseguito e nulla viene addebitato. Installa un provider o accedi, poi scegli **Controlla di nuovo** per passare a un'esecuzione reale.
+La guida termina con **Ora aggiungi il tuo progetto**. **Rimuovi l'esempio** annulla la registrazione dell’esempio; la sua cartella resta sul disco a meno che tu non scelga anche di eliminarla, operazione che non si può annullare.
 
-## Poi, il tuo progetto
+## Rivedere il tour guidato
 
-La guida termina con **Ora aggiungi il tuo progetto**. Quando hai finito con l'esempio, **Rimuovi l'esempio** lo rimuove con un clic. La cartella resta sul disco, a meno che tu non selezioni **Elimina anche la cartella dell'esempio**, che non può essere annullato.
+La guida dell’esempio è separata dal tour guidato. Il tour ha una parte per Mission, mostrata al primo avvio, e una per il Board, mostrata la prima volta che lo apri. Per rivederle entrambe, scegli **Rivedi il tour** in **Docs**, nella palette dei comandi (**Cmd/Ctrl+K**) o in **Impostazioni ▸ Aspetto**.
 
-## Rivedere il tour della piattaforma
-
-Il tour non è più nella schermata di benvenuto. Apri **Docs** e scegli **Rivedi il tour**, oppure apri la palette dei comandi e scrivi «Rivedi il tour». È anche in **Impostazioni ▸ Aspetto**.
-
-Avanti: [Aggiungere il tuo primo progetto](adding-your-first-project).
+Poi: [aggiungi il tuo progetto](4-adding-your-first-project.md).

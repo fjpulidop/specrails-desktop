@@ -1,35 +1,29 @@
 # Experimentar o projeto de exemplo
 
-Queres ver uma spec tornar-se uma alteração revista antes de apontar o specrails ao teu próprio código? O **projeto de exemplo** é um pequeno jogo web do galo com três specs já escritas. Demora alguns minutos e termina num **pacote de revisão** real.
+O projeto de exemplo permite ver uma spec transformar-se numa alteração revista antes de apontar o Specrails ao seu próprio código. É um pequeno jogo do galo para a web com três specs prontas e termina num pacote de revisão real.
 
-## Começar
+## Criá-lo
 
-No ecrã de boas-vindas, clica em **Experimente num projeto de exemplo** (ao lado de **Adicione o seu primeiro projeto**). O diálogo diz-te, antes de acontecer qualquer coisa:
+Enquanto não tiver projetos, **Experimente num projeto de exemplo** aparece em dois sítios: no ecrã de boas-vindas do Quadro e no cartão **Os seus projetos e missões** da visita guiada. Escolha-o. Antes de acontecer o que quer que seja, o diálogo diz o que cria (um pequeno jogo no seu próprio repositório Git, com três specs), onde (por omissão `~/Specrails Samples/tic-tac-toe`; pode escolher outra pasta e uma pasta existente nunca é substituída) e quanto custaria aproximadamente uma execução. Só aparece um intervalo em dólares quando o seu fornecedor cobra por utilização; num plano de subscrição indica que não há custo adicional e um motor local não tem custo de API.
 
-- **O que é criado**: um pequeno jogo web no seu próprio repositório git, com três specs já no teu quadro.
-- **Onde**: por defeito `~/Specrails Samples/tic-tac-toe`, dentro da tua pasta pessoal. Podes mudar a pasta; uma pasta existente nunca é substituída.
-- **Quanto custaria uma execução**: uma estimativa como «≈ $0,30–$1 · cerca de 3–5 min». Só aparece em dólares quando o teu fornecedor fatura por utilização. Com um plano de subscrição indica que não há custo extra, e com um motor local não há custo de API.
+Criar o exemplo não executa nada nem custa nada. Escolha **Criar projeto de exemplo** e vai parar ao Quadro.
 
-Criar o exemplo não custa nada e não executa nada. Clica em **Criar projeto de exemplo** e chegas ao Quadro.
+## Seguir os três passos
 
-## Os três passos
+Um pequeno cartão de guia aponta para o Quadro real, um passo de cada vez. Pode fechá-lo; o indicador **Projeto de exemplo** volta a mostrá-lo.
 
-Um pequeno cartão guia aponta para o Quadro real, passo a passo. Podes fechá-lo a qualquer momento; reduz-se a uma pílula **Projeto de exemplo** de onde **Mostrar guia** o traz de volta.
+1. **A spec.** Cada spec diz o que construir e como saber que está concluído.
+2. **O rail.** **Executar a primeira spec** lança-a com o loop Implement: escreve a alteração, testa-a e pára à sua espera. Usa o modelo disponível mais barato e um limite por execução que pausa e pergunta antes de passar de 1 $. Se tiver um motor local, pode executá-la nele.
+3. **A revisão.** Nada é integrado por si só. O pacote de revisão mostra o que mudou e permite-lhe aceitar ou descartar.
 
-1. **A spec.** As três specs foram escritas para ti. Cada uma diz o que construir e como saber que está concluída.
-2. **O rail.** Clica em **Executar a primeira spec**. O exemplo está preparado para ser barato e limitado: modo rápido, o modelo mais barato disponível e um limite suave por execução (a execução pára e pergunta antes de ultrapassar $1). Se tiveres um motor local configurado, podes escolhê-lo, sem custo de API.
-3. **A revisão.** Nada é integrado sozinho. Quando a execução termina, um **pacote de revisão** mostra o que mudou e deixa-te aceitar ou descartar.
+Se ainda não houver nenhum fornecedor instalado e com sessão iniciada, aparece **Ver uma execução gravada**: uma reprodução claramente identificada, que não executa nem cobra nada. Inicie sessão num fornecedor e escolha **Verificar novamente** para passar a uma execução real.
 
-## Nenhum fornecedor de IA pronto?
+## Passar ao seu próprio projeto
 
-Antes de te oferecer a execução, o specrails verifica se há um fornecedor instalado e com sessão iniciada. Se não houver, vês **Ver uma execução gravada**: a repetição de uma execução concluída que termina num pacote de revisão. Está claramente identificada como gravação; nada corre e nada é cobrado. Instala um fornecedor ou inicia sessão e escolhe **Verificar novamente** para passar a uma execução real.
+O guia termina com **Agora adiciona o teu próprio projeto**. **Remover exemplo** retira o exemplo da lista de projetos; a pasta fica no disco, a menos que escolha apagá-la também, o que não se pode desfazer.
 
-## Depois, o teu próprio projeto
+## Ver a visita guiada outra vez
 
-O guia termina com **Agora adiciona o teu próprio projeto**. Quando terminares com o exemplo, **Remover exemplo** remove-o com um clique. A pasta fica no disco, a menos que marques **Eliminar também a pasta do exemplo**, o que não pode ser desfeito.
+O guia do exemplo é independente da visita guiada. A visita tem uma parte para a Missão, mostrada no primeiro arranque, e outra para o Quadro, mostrada na primeira vez que o abre. Para ver ambas outra vez, escolha **Rever o tour** em **Docs** ou na paleta de comandos (**Cmd/Ctrl+K**), ou **Repetir tour** em **Definições ▸ Aparência**.
 
-## Rever o tour da plataforma
-
-O tour já não está no ecrã de boas-vindas. Abre **Docs** e escolhe **Rever o tour**, ou abre a paleta de comandos e escreve «Rever o tour». Também está em **Definições ▸ Aparência**.
-
-Seguinte: [Adicionar o teu primeiro projeto](adding-your-first-project).
+A seguir: [adicione o seu projeto](4-adding-your-first-project.md).

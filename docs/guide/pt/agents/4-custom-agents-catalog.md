@@ -1,31 +1,25 @@
-# Agentes personalizados e o catálogo
+# Acrescentar agentes personalizados
 
-Os perfis decidem *que agentes correm e com que modelos*. Mas de onde vêm os próprios agentes? Vêm do **catálogo de Agentes**.
+Um agente personalizado é um papel que você escreve, por exemplo um que reveja alterações de segurança ou de bases de dados. Acrescente-o quando pedir sempre o mesmo trabalho especializado.
 
-Abra **Agentes → Catálogo** em qualquer projeto. É um visualizador apenas de leitura de todos os agentes disponíveis para esse projeto, em dois grupos:
+## Criar um
 
-- **Agentes upstream** — os papéis que o motor Core define em tempo de execução: o trio de base (`sr-architect`, `sr-developer`, `sr-reviewer`). Não são ficheiros do seu repositório; o catálogo mostra a definição em vigor de cada papel apenas em leitura, e edita-a em **Definições → Motor de agentes**.
-- **Agentes personalizados** — agentes que adicionou por si próprio, com o nome `custom-*`.
+Abra a [página Agentes](1-meet-the-agents.md) e depois **Catálogo**. Escolha como começar:
 
-Cada entrada do catálogo mostra para que serve o agente; os agentes personalizados mostram também o seu modelo predefinido, enquanto os papéis de base correm com o fornecedor e o modelo definidos em **Definições → Motor de agentes**. Em qualquer caso, pode ver toda a equipa antes de ligar os agentes a uma cadeia de perfil.
+- **Modelo**: uma biblioteca de agentes prontos para engenharia, testes, segurança, produto e mais. Escolha **Abrir no Studio →** para adaptar um.
+- **Gerar**: descreva o agente e o Claude cria um rascunho.
+- **Em branco**: escreva-o de raiz.
 
-## Adicionar um agente personalizado
+O nome tem de começar por `custom-`. Reveja o texto e guarde. Mais tarde, a **Edição com IA** ajuda-o a melhorá-lo.
 
-Como vivem no seu repositório, os agentes personalizados são **ativos de equipa que se podem committar**: faça commit do ficheiro e toda a equipa fica com o agente. Isto espelha a ideia central de toda a secção Agentes —
+Os três papéis de base também estão no catálogo, só de leitura. **Duplique** um para começar a partir dele.
 
-> **As definições dos agentes personalizados são partilhadas (vivem no repositório e viajam com o `git`); os papéis de base são definidos pelo runtime do Core. A configuração dos modelos é por projeto (vive nos perfis).**
+## Escrever um bom agente
 
-## Pôr um agente personalizado a trabalhar
+Dê-lhe uma tarefa estreita. Diga o que deve analisar, o que tem de fazer e o que tem de responder. Por exemplo: "Compara uma alteração de API com o código que a chama e lista todas as incompatibilidades."
 
-O fluxo típico:
+## Usá-lo
 
-## Acompanhar o desempenho dos perfis
+Acrescente o agente a um [perfil](2-profiles-and-the-balanced-default.md) e uma regra de encaminhamento que diga que tarefas recebe. O trabalho sem uma regra correspondente vai para o programador. Se nenhuma regra apontar para o seu agente, o Specrails avisa-o ao guardar.
 
-A secção Agentes tem também um separador **Utilização** — uma análise por perfil de quantos jobs correram sob cada perfil numa janela selecionada. É uma forma rápida de confirmar que a sua divisão `fast`/`max` está mesmo a ser usada como pretendia, e de detetar para que perfil a sua equipa tende a gravitar.
-
-## Resumo de toda a secção
-
-- Os **Agentes** são os membros especializados da equipa — o trio partilhado mais especialistas e os seus agentes personalizados. ([Conheça os agentes](meet-the-agents))
-- Os **Perfis** empacotam que agentes correm, com que modelos e como as tarefas são encaminhadas — selecionados por rail no lançamento. O perfil default é a escolha equilibrada do dia a dia. ([Perfis e a predefinição equilibrada](profiles-and-the-balanced-default))
-- Os **Modelos** são afinados por agente, por projeto, dentro dos perfis — construa `fast` e `max` à medida do trabalho. ([Personalizar modelos por agente](customizing-models-per-agent))
-- O **catálogo** mostra todos os agentes, e o namespace `custom-*` permite-lhe fazer crescer a equipa — definições partilhadas, configuração por projeto.
+Os agentes personalizados pertencem ao projeto e ficam guardados com os dados do próprio Specrails, não no seu repositório. Inclua-os na sua [cópia de segurança](../settings/4-where-your-data-lives.md).

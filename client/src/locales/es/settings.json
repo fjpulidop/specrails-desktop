@@ -88,7 +88,7 @@
     "projectRemoveFailed": "No se pudo eliminar el proyecto",
     "onboardingHeading": "Primeros pasos",
     "platformTour": "Tour de la plataforma",
-    "platformTourDescription": "Vuelve a ver el asistente de bienvenida para repasar las funciones clave.",
+    "platformTourDescription": "Vuelve a ver el recorrido de Misión y el del Tablero.",
     "replayTour": "Repetir tour",
     "infoHeading": "Acerca de",
     "infoPort": "Puerto",
@@ -423,12 +423,12 @@
     "disabled": "Sub-agentes desactivados",
     "saveFailed": "No se pudo guardar el ajuste de sub-agentes",
     "project": {
-      "description": "Permite que las misiones, la exploración y los refinamientos de este proyecto usen sub-agentes. Desactivado por defecto.",
+      "description": "Permite que las misiones, la exploración y los refinamientos de este proyecto usen sub-agentes. Activado por defecto.",
       "toggleLabel": "Permitir sub-agentes en este proyecto",
       "explainScope": "No afecta a los pipelines de Implement. Las misiones con sub-agentes en marcha aplican el cambio cuando estos terminan."
     },
     "global": {
-      "description": "Permite que las misiones sin proyecto usen sub-agentes. Desactivado por defecto.",
+      "description": "Permite que las misiones sin proyecto usen sub-agentes. Activado por defecto.",
       "toggleLabel": "Permitir sub-agentes en misiones sin proyecto",
       "explainScope": "Cada proyecto tiene su propio ajuste en la configuración del proyecto. Las misiones con sub-agentes en marcha aplican el cambio cuando estos terminan."
     },

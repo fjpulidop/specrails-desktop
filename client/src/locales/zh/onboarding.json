@@ -35,7 +35,7 @@
     "plan": "使用你的套餐，无额外费用 · {{time}}（估算）",
     "metered": "≈ {{usd}} · {{time}}（估算）",
     "unknown": "如按用量计费约 {{usd}} · {{time}}（估算）",
-    "using": "快速模式，使用 {{provider}} 上的 {{model}}",
+    "using": "使用 {{provider}} 上的 {{model}}",
     "cap": "超过 {{cap}} 之前会暂停并询问你。"
   },
   "guide": {

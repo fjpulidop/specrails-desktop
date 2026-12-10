@@ -88,7 +88,7 @@
     "projectRemoveFailed": "Échec de la suppression du projet",
     "onboardingHeading": "Onboarding",
     "platformTour": "Visite de la plateforme",
-    "platformTourDescription": "Rejouez l'assistant de bienvenue pour revoir les fonctionnalités clés.",
+    "platformTourDescription": "Revoyez la visite guidée de Mission et celle du Tableau.",
     "replayTour": "Rejouer la visite",
     "infoHeading": "À propos",
     "infoPort": "Port",
@@ -423,12 +423,12 @@
     "disabled": "Sous-agents désactivés",
     "saveFailed": "Impossible d'enregistrer le réglage des sous-agents",
     "project": {
-      "description": "Autorise les missions, l'exploration et les affinages de ce projet à utiliser des sous-agents. Désactivé par défaut.",
+      "description": "Autorise les missions, l'exploration et les affinages de ce projet à utiliser des sous-agents. Activé par défaut.",
       "toggleLabel": "Autoriser les sous-agents dans ce projet",
       "explainScope": "Les pipelines Implement ne sont pas concernés. Les missions dont des sous-agents tournent appliquent le changement quand ils ont fini."
     },
     "global": {
-      "description": "Autorise les missions sans projet à utiliser des sous-agents. Désactivé par défaut.",
+      "description": "Autorise les missions sans projet à utiliser des sous-agents. Activé par défaut.",
       "toggleLabel": "Autoriser les sous-agents dans les missions sans projet",
       "explainScope": "Chaque projet a son propre réglage dans ses paramètres. Les missions dont des sous-agents tournent appliquent le changement quand ils ont fini."
     },
