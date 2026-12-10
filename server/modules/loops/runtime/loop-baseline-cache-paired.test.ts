@@ -37,7 +37,8 @@ interface RunResult { state: { status: string; scopes: Scope[] }; completion?: {
  * alone in a graph: start → baseline → end. Nothing else of the recipe is needed to read the cache.
  */
 function baselineGraph(): LoopGraph {
-  const recipe = configurableImplementGraph(capabilities)
+  // The measuring mode: with `verificationBaselineCached` the recipe only restates a stored baseline.
+  const recipe = configurableImplementGraph({ ...capabilities, verificationBaselineCached: 0 })
   const baseline = recipe.nodes.find(node => node.id === 'baseline')!
   expect(baseline.data?.params).toMatchObject({ commands: 'configured', baseline: true })
   // A baseline certifies nothing (it never installs a verified candidate), so the end that follows it does not ask for one.

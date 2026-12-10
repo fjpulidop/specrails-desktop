@@ -112,7 +112,8 @@
     "reviewerFlag": "The reviewer flagged:",
     "noTestsForChangedCode": "{{files}} code files changed with no test changes.",
     "evidenceQualified": "Not a clean delivery, because of what its checks rest on:",
-    "evidenceStacked": "This delivery rests on {{count}} relaxations at once. Read it as weaker evidence than any one of them alone:"
+    "evidenceStacked": "This delivery rests on {{count}} relaxations at once. Read it as weaker evidence than any one of them alone:",
+    "baseMovedMerge": "Integrated on a base that had moved since the verification, only in files this change does not touch. The merged result was not verified again."
   },
   "evidence": {
     "full": "The verification plan passed on the delivered tree.",
@@ -124,7 +125,8 @@
     "droppedCheck": "A check the run's own plan proposed could not launch and was dropped by the person's decision; only the configured checks passed on the delivered tree.",
     "structuredReemit": "A role's reply was not in the required format and was re-emitted in it by a separate turn.",
     "unread": "The run's check results could not be read back, so a pass on a re-run cannot be ruled out.",
-    "stacked": "This delivery rests on {{count}} relaxations at once."
+    "stacked": "This delivery rests on {{count}} relaxations at once.",
+    "unverifiedMerge": "Integrated by the person's decision into a base that had moved since the verification; the merged result was not verified."
   },
   "error": {
     "notFound": "This review could not be found.",

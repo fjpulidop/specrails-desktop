@@ -51,5 +51,9 @@
   "error.recovery_unavailable": "La recuperación de conflictos no puede empezar ahora (la entrega o su base han cambiado, o el worktree no está limpio); consulta get(fields:[\"recovery\"]).",
   "summary.recovery_started": "Recuperación de conflictos iniciada.",
   "hold.operation": "Trabajando: {{operation}}. Nada espera de ti hasta que termine.",
-  "summary.started": "{{decision}} iniciado para {{title}}: está en marcha. Síguelo con specrails_wait (data.follow) en vez de volver a leerlo."
+  "summary.started": "{{decision}} iniciado para {{title}}: está en marcha. Síguelo con specrails_wait (data.follow) en vez de volver a leerlo.",
+  "offer.merge_unverified": "Integrar sin verificar",
+  "choice.merge_unverified": "Integra sobre la base nueva sin verificar; no se puede deshacer.",
+  "effect.merge_unverified": "La base avanzó desde que se verificó este cambio: el resultado se integra sin verificarlo y queda registrado como fusión sin verificar.",
+  "error.base_moved": "{{base}} avanzó desde que se verificó este cambio, también en archivos que este cambio toca. Verifica antes el resultado conjunto con refresh_on_base o intégralo tal cual con options.mergeUnverified."
 }

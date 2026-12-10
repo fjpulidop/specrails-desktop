@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2114 source/build files. Nearby tests are linked where names
+Includes 2119 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -450,6 +450,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/delivery/lib
 
+- [base-moved.ts](../../client/src/features/delivery/lib/base-moved.ts)
 - [changes-model.ts](../../client/src/features/delivery/lib/changes-model.ts) · [test](../../client/src/features/delivery/lib/__tests__/changes-model.test.ts)
 - [delivery-run-state.ts](../../client/src/features/delivery/lib/delivery-run-state.ts) · [test](../../client/src/features/delivery/lib/__tests__/delivery-run-state.test.ts)
 - [merge-preview-store.ts](../../client/src/features/delivery/lib/merge-preview-store.ts)
@@ -2161,12 +2162,15 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/delivery/runtime
 
 - [active-pr-continuation.ts](../../server/modules/delivery/runtime/active-pr-continuation.ts) · [test](../../server/modules/delivery/runtime/active-pr-continuation.test.ts)
+- [base-drift.ts](../../server/modules/delivery/runtime/base-drift.ts)
 - [companion-openspec-archive.ts](../../server/modules/delivery/runtime/companion-openspec-archive.ts) · [test](../../server/modules/delivery/runtime/companion-openspec-archive.test.ts)
 - [definition-fork.ts](../../server/modules/delivery/runtime/definition-fork.ts) · [test](../../server/modules/delivery/runtime/definition-fork.test.ts)
+- [delivery-base-drift.ts](../../server/modules/delivery/runtime/delivery-base-drift.ts)
 - [delivery-base-refresh.ts](../../server/modules/delivery/runtime/delivery-base-refresh.ts) · [test](../../server/modules/delivery/runtime/delivery-base-refresh.test.ts)
 - [delivery-changes.ts](../../server/modules/delivery/runtime/delivery-changes.ts) · [test](../../server/modules/delivery/runtime/delivery-changes.test.ts)
 - [delivery-evidence.ts](../../server/modules/delivery/runtime/delivery-evidence.ts) · [test](../../server/modules/delivery/runtime/delivery-evidence.test.ts)
 - [delivery-observers.ts](../../server/modules/delivery/runtime/delivery-observers.ts)
+- [delivery-verification-cut.ts](../../server/modules/delivery/runtime/delivery-verification-cut.ts) · [test](../../server/modules/delivery/runtime/delivery-verification-cut.test.ts)
 - [flow-review-legacy.ts](../../server/modules/delivery/runtime/flow-review-legacy.ts) · [test](../../server/modules/delivery/runtime/flow-review-legacy.test.ts)
 - [flow-review-outcome.ts](../../server/modules/delivery/runtime/flow-review-outcome.ts)
 - [flow-worktree-handoff.ts](../../server/modules/delivery/runtime/flow-worktree-handoff.ts)
@@ -2425,6 +2429,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-definition.ts](../../server/modules/loops/runtime/loop-definition.ts) · [test](../../server/modules/loops/runtime/loop-definition.test.ts)
 - [loop-effect.ts](../../server/modules/loops/runtime/loop-effect.ts) · [test](../../server/modules/loops/runtime/loop-effect.test.ts)
 - [loop-executors.ts](../../server/modules/loops/runtime/loop-executors.ts) · [test](../../server/modules/loops/runtime/loop-executors.test.ts)
+- [loop-experiments.ts](../../server/modules/loops/runtime/loop-experiments.ts) · [test](../../server/modules/loops/runtime/loop-experiments.test.ts)
 - [loop-factory.ts](../../server/modules/loops/runtime/loop-factory.ts) · [test](../../server/modules/loops/runtime/loop-factory.test.ts)
 - [loop-flow-spec-recipe.ts](../../server/modules/loops/runtime/loop-flow-spec-recipe.ts) · [test](../../server/modules/loops/runtime/loop-flow-spec-recipe.test.ts)
 - [loop-graph.ts](../../server/modules/loops/runtime/loop-graph.ts) · [test](../../server/modules/loops/runtime/loop-graph.test.ts)

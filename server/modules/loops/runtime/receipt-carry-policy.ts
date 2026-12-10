@@ -14,6 +14,8 @@
  *   over. A different plan hash starts that loop over.
  * - A trusted loop is audited: after `sampleEvery - 1` carried deliveries its next launch runs in
  *   `compare` again, inside the run, before the delivery is offered.
+ * - `compare` set by the person stays: it measures and is never promoted until they turn
+ *   `autoPromote` on (or set `trusted`).
  * - `off` is the person's switch: nothing is carried and nothing is measured.
  *
  * The stored mode is `off | compare | trusted` (default `compare`). The person can set it; setting
@@ -80,12 +82,13 @@ export class ReceiptCarrySettingsError extends Error {
 }
 
 /**
- * `autoPromote` is OFF unless the person turns it on: skipping the suite after the archive is a
- * relaxation, and the delivery steps that read the verification after the archive (base refresh,
- * delivery recovery) have not been proven on a run that skipped it. By default a project measures
- * (`compare`) and nothing is ever skipped; `trusted`, or `autoPromote`, is the person's opt-in.
+ * `autoPromote` is ON by default: a loop that earned it (`promoteAfter` deliveries in a row whose full
+ * verification after the archive agreed) stops running the suite twice. A project still starts in
+ * `compare`, where nothing is skipped. Every later step that needs fresh evidence (base refresh,
+ * delivery recovery) runs the suite again (`deliveryVerificationCut`). The person's own setting
+ * wins: `autoPromote: false`, `off`, or `compare` set by hand, which turns `autoPromote` off.
  */
-export const defaultReceiptCarrySettings = (): ReceiptCarrySettings => ({ mode: 'compare', autoPromote: false, promoteAfter: DEFAULT_RECEIPT_CARRY_PROMOTE_AFTER, sampleEvery: DEFAULT_RECEIPT_CARRY_SAMPLE_EVERY })
+export const defaultReceiptCarrySettings = (): ReceiptCarrySettings => ({ mode: 'compare', autoPromote: true, promoteAfter: DEFAULT_RECEIPT_CARRY_PROMOTE_AFTER, sampleEvery: DEFAULT_RECEIPT_CARRY_SAMPLE_EVERY })
 const emptyLoop = (): ReceiptCarryLoopState => ({ planHash: null, agreed: 0, carriedSinceAudit: 0, lastResult: null, lastRunId: null, lastAt: null })
 export const emptyReceiptCarryState = (): ReceiptCarryState => ({ settings: defaultReceiptCarrySettings(), loops: {}, countedRuns: [], history: [] })
 
@@ -120,12 +123,13 @@ export function parseReceiptCarrySettingsPatch(input: unknown): Partial<ReceiptC
 /** A stored value that no longer parses reads as the default (`compare`): never as trust. */
 export function parseReceiptCarryState(settingsRaw: string | null | undefined, stateRaw: string | null | undefined): ReceiptCarryState {
   const state = emptyReceiptCarryState()
-  let settings: Row = {}, stored: Row = {}
-  try { settings = record(JSON.parse(settingsRaw ?? '{}')) } catch { /* default */ }
+  let settings: Row = {}, stored: Row = {}, readable = true
+  try { settings = record(JSON.parse(settingsRaw ?? '{}')) } catch { readable = false }
   try { stored = record(JSON.parse(stateRaw ?? '{}')) } catch { /* nothing earned */ }
   state.settings = {
     mode: (RECEIPT_CARRY_MODES as readonly unknown[]).includes(settings.mode) ? settings.mode as ReceiptCarryMode : 'compare',
-    autoPromote: settings.autoPromote === true,
+    // Never set: the default. Settings that cannot be read may hold the person's "no".
+    autoPromote: settings.autoPromote === undefined ? readable && state.settings.autoPromote : settings.autoPromote === true,
     promoteAfter: intIn(settings.promoteAfter, PROMOTE_AFTER_RANGE, DEFAULT_RECEIPT_CARRY_PROMOTE_AFTER),
     sampleEvery: intIn(settings.sampleEvery, SAMPLE_EVERY_RANGE, DEFAULT_RECEIPT_CARRY_SAMPLE_EVERY),
   }
@@ -243,9 +247,9 @@ export function applyReceiptCarryOutcome(state: ReceiptCarryState, outcome: Rece
   return { state: next, transition }
 }
 
-/** Pure: the person's change. `compare` set by hand starts every loop over; `trusted` never skips the earning. */
+/** Pure: the person's change. `compare` set by hand starts every loop over and stays (no promotion); `trusted` never skips the earning. */
 export function applyReceiptCarrySettings(state: ReceiptCarryState, patch: Partial<ReceiptCarrySettings>, at: string): ReceiptCarryState {
-  const next: ReceiptCarryState = { settings: { ...state.settings, ...patch }, loops: { ...state.loops }, countedRuns: state.countedRuns, history: state.history }
+  const next: ReceiptCarryState = { settings: { ...state.settings, ...(patch.mode === 'compare' ? { autoPromote: false } : {}), ...patch }, loops: { ...state.loops }, countedRuns: state.countedRuns, history: state.history }
   if (patch.mode !== undefined && patch.mode !== state.settings.mode) {
     if (patch.mode === 'compare') for (const id of Object.keys(next.loops)) next.loops[id] = { ...next.loops[id]!, agreed: 0, carriedSinceAudit: 0 }
     next.history = [...state.history, { at, event: 'set' as const, reason: 'person', mode: patch.mode }].slice(-HISTORY_CAP)

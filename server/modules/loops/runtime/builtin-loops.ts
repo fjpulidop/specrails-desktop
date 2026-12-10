@@ -70,9 +70,9 @@ function toDefault(factory: FactoryLoop): BuiltinLoopDefault {
   return { id: factory.id, name: factory.name, description: factory.description, graph: factory.graph }
 }
 
-/** Current defaults of the seeded built-ins for these capabilities. */
+/** Current defaults of the seeded built-ins for these capabilities. A stored default never carries a speed experiment. */
 export function builtinLoopDefaults(capabilities: Record<string, number> | undefined): BuiltinLoopDefault[] {
-  return factoryLoopsForCapabilities(capabilities)
+  return factoryLoopsForCapabilities(capabilities, [])
     .filter(factory => EDITABLE_BUILTIN_LOOP_IDS.includes(factory.id))
     .map(toDefault)
 }
@@ -120,6 +120,6 @@ export async function restoreBuiltin(db: DbInstance, id: string, env: BuiltinLoo
   const row = getBuiltinLoop(db, id)
   if (!row) return undefined
   const probe = await probeCoreCapabilities(env)
-  const factory = getFactoryLoop(id, probe.capabilities)
+  const factory = getFactoryLoop(id, probe.capabilities, [])
   return factory ? restoreBuiltinLoop(db, toDefault(factory)) : undefined
 }

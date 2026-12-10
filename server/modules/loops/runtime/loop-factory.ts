@@ -19,6 +19,7 @@
  * (which are random) and the rail resolver can recognise a factory loop.
  */
 import { coreFactoryGraph } from './loop-core-factory'
+import { loopExperiments, type LoopExperiment } from './loop-experiments'
 import { flowSpecGraph } from './loop-flow-spec-recipe'
 import { PR_CI_LOOP_ID, prCiGraph, supportsPrCi } from './loop-pr-ci-recipe'
 import { MOBILE_TEST_LOOP_ID, mobileTestGraph } from './loop-mobile-test-recipe'
@@ -177,21 +178,23 @@ const FACTORY_BY_ID = new Map<string, FactoryLoop>([
 ])
 
 /** Factory loops the selected Core can run. Intent -> Spec exists only with
- *  `deriveChange` (no legacy variant: the graph is Core pieces only). */
-export function factoryLoopsForCapabilities(capabilities?: Record<string, number>): FactoryLoop[] {
+ *  `deriveChange` (no legacy variant: the graph is Core pieces only). `experiments`: the speed
+ *  experiments a launch runs with, by default the ones this process was started with; what is
+ *  stored as a loop's default passes none. */
+export function factoryLoopsForCapabilities(capabilities?: Record<string, number>, experiments: readonly LoopExperiment[] = loopExperiments()): FactoryLoop[] {
   if (capabilities?.engineV2 !== 1 || capabilities.workflowDefinitions !== 1) return FACTORY_LOOPS
-  const loops = FACTORY_LOOPS.map(factory => ({ ...factory, graph: coreFactoryGraph('implement', capabilities.implementationSteps === 1, capabilities.workflowAgentSteps === 1, capabilities) }))
+  const loops = FACTORY_LOOPS.map(factory => ({ ...factory, graph: coreFactoryGraph('implement', capabilities.implementationSteps === 1, capabilities.workflowAgentSteps === 1, capabilities, experiments) }))
   return [
     ...loops,
-    ...(supportsFlowSpec(capabilities) ? [{ ...FLOW_SPEC_FACTORY, graph: flowSpecGraph(capabilities) }] : []),
+    ...(supportsFlowSpec(capabilities) ? [{ ...FLOW_SPEC_FACTORY, graph: flowSpecGraph(capabilities, { experiments }) }] : []),
     ...(supportsPrCi(capabilities) ? [{ ...PR_CI_FACTORY, graph: prCiGraph(capabilities) }, MOBILE_TEST_FACTORY] : []),
   ]
 }
 
-export function getFactoryLoop(id: string, capabilities?: Record<string, number>): FactoryLoop | undefined {
+export function getFactoryLoop(id: string, capabilities?: Record<string, number>, experiments?: readonly LoopExperiment[]): FactoryLoop | undefined {
   const legacy = FACTORY_BY_ID.get(id)
   if (!legacy) return undefined
-  return factoryLoopsForCapabilities(capabilities).find(factory => factory.id === legacy.id)
+  return factoryLoopsForCapabilities(capabilities, experiments).find(factory => factory.id === legacy.id)
 }
 
 /** Canonical id of a factory loop or alias, independent of Core capabilities. */

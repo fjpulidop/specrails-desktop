@@ -40,6 +40,7 @@ import { PacketBaseline } from '../components/review-packet/PacketBaseline'
 import { NeedsHumanEyes } from '../components/review-packet/NeedsHumanEyes'
 import { ChangesTab } from '../components/review-packet/ChangesTab'
 import { coerceRailPrStateSnapshot, derivePrDeliveryPresentation, isLocalIntegrationFailure } from '../lib/pr-delivery'
+import { offerBaseMoved } from '../lib/base-moved'
 import { packetVerbAction, resolvePacketVerbs, type PacketVerb } from '../lib/packet-verbs'
 import { notifyGitChanged } from '../../code/lib/git-refresh'
 import type {
@@ -64,7 +65,7 @@ const TIER_ACCENT: Record<ProofTier, string> = {
 
 /** The relaxation a delivery rests on (`values.flag` of `watch.evidenceQualified`) → its statement in the person's language. */
 const EVIDENCE_STATEMENT: Record<string, string> = {
-  flaky_pass: 'evidence.flakyPass', carried_receipt: 'evidence.carriedReceipt', accepted_with_open_findings: 'evidence.acceptedWithOpenFindings',
+  flaky_pass: 'evidence.flakyPass', carried_receipt: 'evidence.carriedReceipt', accepted_with_open_findings: 'evidence.acceptedWithOpenFindings', unverified_merge: 'evidence.unverifiedMerge',
   unverified: 'evidence.unverified', dropped_check: 'evidence.droppedCheck', structured_reemit: 'evidence.structuredReemit', evidence_unread: 'evidence.unread',
 }
 
@@ -276,7 +277,7 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
     })
   }, [packet, capability, retryLocalIntegration, recoveredLocalIntegration])
 
-  const runVerb = useCallback(async (verb: PacketVerb) => {
+  const runVerb = useCallback(async (verb: PacketVerb, mergeUnverified = false) => {
     if (!packet || !verbs || operationBusy || !isCurrentScope()) return
     const action = packetVerbAction(verb, verbs)
     if (!action) return
@@ -285,10 +286,13 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
     try {
       const targetRepository = repositoryId ?? (action === 'merge-local' ? soleRepository?.repositoryId : undefined)
       const result = await (targetRepository && delivery
-        ? act(delivery.railIndex, action, delivery.decision, delivery.prDeliveryId, targetRepository)
-        : act(packet.railIndex, action, packet.decision, packet.prDeliveryId))
+        ? act(delivery.railIndex, action, delivery.decision, delivery.prDeliveryId, targetRepository, ...(mergeUnverified ? [{ mergeUnverified }] as const : []))
+        : mergeUnverified ? act(packet.railIndex, action, packet.decision, packet.prDeliveryId, undefined, { mergeUnverified }) : act(packet.railIndex, action, packet.decision, packet.prDeliveryId))
       if (!isCurrentScope()) return
-      if (!result.ok) {
+      if (!result.ok && result.error === 'merge_local_blocked' && result.reason === 'base_moved' && activeProjectId) {
+        // The base moved since the change was verified: update and verify it, or integrate it as it is.
+        offerBaseMoved({ projectId: activeProjectId, prDeliveryId: packet.prDeliveryId, base: result.base ?? '', mergeAsIs: () => { void runVerbRef.current(verb, true) } })
+      } else if (!result.ok) {
         setActionError(result.status === 409 && result.error === 'stale_decision' ? 'alreadyResolved' : 'actionFailed')
       } else {
         if (activeProjectId) notifyGitChanged(activeProjectId)
@@ -298,6 +302,8 @@ export default function ReviewPacketPage(props: ReviewPacketPageProps = {}) {
       if (isCurrentScope()) { setPending(null); setConfirmIrreversible(false) }
     }
   }, [act, activeProjectId, load, packet, verbs, delivery, repositoryId, soleRepository, operationBusy, isCurrentScope])
+  const runVerbRef = useRef(runVerb)
+  useEffect(() => { runVerbRef.current = runVerb }, [runVerb])
 
   /**
    * "Ask for changes" launches a revision (Implement, the server default) against THIS

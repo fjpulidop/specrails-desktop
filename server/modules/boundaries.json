@@ -1158,6 +1158,7 @@
       "runtime/delivery-changes.ts",
       "runtime/delivery-evidence.ts",
       "runtime/delivery-observers.ts",
+      "runtime/delivery-verification-cut.ts",
       "runtime/flow-review-legacy.ts",
       "runtime/flow-review-outcome.ts",
       "runtime/flow-worktree-handoff.ts",
@@ -1282,6 +1283,7 @@
         "../../../../ids",
         "../../../../integration-branch",
         "../../../../repo-lock",
+        "../../runtime/base-drift",
         "../../runtime/local-stash",
         "../../runtime/pr-naming",
         "../../runtime/rail-pr-store",
@@ -1401,6 +1403,13 @@
         "./rail-worktrees-store",
         "fs"
       ],
+      "runtime/base-drift.ts": [
+        "../../../db",
+        "../../../worktree-manager",
+        "../../loops/runtime/loop-run-evidence",
+        "../../loops/runtime/loop-runs-store",
+        "./local-stash"
+      ],
       "runtime/companion-openspec-archive.ts": [
         "../../../openspec-shim",
         "../../loops/runtime/loop-shell-invocation",
@@ -1423,6 +1432,15 @@
         "node:crypto",
         "node:fs",
         "node:path"
+      ],
+      "runtime/delivery-base-drift.ts": [
+        "../../../db",
+        "../../../worktree-manager",
+        "../adapters/decisions/metadata",
+        "./base-drift",
+        "./multi-repo-execution",
+        "./multi-repo-execution-store",
+        "./rail-pr-store"
       ],
       "runtime/delivery-base-refresh.ts": [
         "../../../worktree-manager",
@@ -1453,6 +1471,11 @@
       ],
       "runtime/delivery-observers.ts": [
         "../../../project-registry"
+      ],
+      "runtime/delivery-verification-cut.ts": [
+        "../../loops/runtime/loop-definition-recovery",
+        "../../loops/runtime/loop-factory",
+        "./delivery-base-refresh"
       ],
       "runtime/flow-review-legacy.ts": [
         "../../../db",
@@ -1604,6 +1627,8 @@
         "../../../repo-lock",
         "../../../workspace-resolution",
         "../../missions/runtime/agent-chat-registry",
+        "./base-drift",
+        "./delivery-base-drift",
         "./multi-repo-execution",
         "./multi-repo-execution-store",
         "./rail-pr-decision",
@@ -2225,8 +2250,11 @@
         "path"
       ],
       "runtime/rails-merge-preview-http.ts": [
+        "../../../worktree-manager",
+        "./delivery-base-drift",
         "./merge-preview",
         "./merge-preview-git",
+        "./rail-pr-store",
         "./rails-http-shared",
         "express"
       ],
@@ -3099,6 +3127,7 @@
       ],
       "runtime/loop-core-factory.ts": [
         "./loop-agents",
+        "./loop-experiments",
         "./loop-graph",
         "./loop-implement-recipe"
       ],
@@ -3198,6 +3227,7 @@
         "./loop-constants",
         "./loop-decider",
         "./loop-definition",
+        "./loop-experiments",
         "./loop-flow-spec-recipe",
         "./loop-host-facts",
         "./loop-run-manager",
@@ -3209,14 +3239,19 @@
         "node:fs/promises",
         "node:path"
       ],
+      "runtime/loop-experiments.ts": [
+        "./loop-graph"
+      ],
       "runtime/loop-factory.ts": [
         "./loop-core-factory",
+        "./loop-experiments",
         "./loop-flow-spec-recipe",
         "./loop-graph",
         "./loop-mobile-test-recipe",
         "./loop-pr-ci-recipe"
       ],
       "runtime/loop-flow-spec-recipe.ts": [
+        "./loop-experiments",
         "./loop-graph",
         "./loop-implement-recipe"
       ],
@@ -3227,6 +3262,7 @@
       "runtime/loop-implement-recipe.ts": [
         "../../agent-runtime/runtime/agent-runtime-settings",
         "./loop-agents",
+        "./loop-experiments",
         "./loop-graph",
         "./loop-host-facts"
       ],

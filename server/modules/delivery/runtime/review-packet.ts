@@ -508,6 +508,7 @@ function buildWatchOut(
     const line = strength.lines[0]!
     out.push({ tier: 'app-verified', code: 'watch.evidenceQualified', values: { ...line.values, flag: line.flag }, rawExcerpt: [strength.statement, ...(line.items ?? []).map((item) => `- ${item}`)].join('\n').slice(0, 1500) })
   }
+  if (strength?.baseMovedMerge) out.push({ tier: 'app-verified', code: 'watch.baseMovedMerge' })
   if (unverified) out.push({ tier: 'app-verified', code: 'watch.verificationLeftToCi' })
   for (const failure of environmentFailures.slice(0, 2)) {
     out.push({ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: failure })

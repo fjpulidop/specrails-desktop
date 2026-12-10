@@ -396,5 +396,12 @@
     "weeks": "{{count}} Wo.",
     "months": "{{count}} Mon.",
     "years": "{{count}} J."
+  },
+  "baseMoved": {
+    "title": "{{base}} hat sich seit der Prüfung dieser Änderung bewegt",
+    "update": "Aktualisieren und prüfen",
+    "asIs": "Trotzdem integrieren",
+    "updateFailed": "Die Lieferung konnte nicht von ihrer Basis aktualisiert werden",
+    "description": "Das Neue ändert auch Dateien dieser Änderung. Das gemeinsame Ergebnis wurde nie geprüft."
   }
 }

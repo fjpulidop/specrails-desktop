@@ -51,5 +51,9 @@
   "error.recovery_unavailable": "競合回復は今は開始できません(配信またはベースが変わったか、ワークツリーがクリーンではありません)。get(fields:[\"recovery\"]) を確認してください。",
   "summary.recovery_started": "競合回復を開始しました。",
   "hold.operation": "処理中: {{operation}}。終わるまであなたの対応は不要です。",
-  "summary.started": "{{title}} の {{decision}} を開始しました: 実行中です。再読み込みせず specrails_wait (data.follow) で追跡してください。"
+  "summary.started": "{{title}} の {{decision}} を開始しました: 実行中です。再読み込みせず specrails_wait (data.follow) で追跡してください。",
+  "offer.merge_unverified": "検証せずに統合",
+  "choice.merge_unverified": "新しいベースに未検証で統合します。元に戻せません。",
+  "effect.merge_unverified": "この変更の検証後にベースが進みました。結果は検証されずに統合され、未検証のマージとして記録されます。",
+  "error.base_moved": "この変更の検証後に {{base}} が進み、この変更が触れるファイルも変わりました。先に refresh_on_base で統合後の結果を検証するか、options.mergeUnverified でそのまま統合してください。"
 }

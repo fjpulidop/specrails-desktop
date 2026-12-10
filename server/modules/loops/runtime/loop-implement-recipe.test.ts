@@ -512,11 +512,19 @@ describe('loops phase 1', () => {
   })
 
   describe('baseline first (verificationBaseline)', () => {
+    it('lets a write turn the provider cut go on, and only where Core can', () => {
+      for (const id of ['developer', 'unblock', 'fixer']) {
+        expect((compile(full).nodes[id] as { retry?: unknown }).retry).toEqual({ writes: 'continue', maxAttempts: 2, backoffMs: 5000 })
+        expect(compile({ ...full, writeTurnRecovery: 0 }).nodes[id]).not.toHaveProperty('retry')
+      }
+    })
+
     it('runs the configured checks before the architect and ends on a host blocker before any role turn', () => {
       const nodes = compile(full).nodes
       expect(nodes['initialize-plan'].ends).toMatchObject({ next: 'baseline' })
       // Configured checks only: no architect proposal can run on the unchanged code.
-      expect(nodes.baseline.params).toEqual({ commands: 'configured', setup: 'configured', hostBlockers: true, machineInstalls: 'ask', baseline: true })
+      expect(nodes.baseline.params).toEqual({ commands: 'configured', setup: 'configured', hostBlockers: true, machineInstalls: 'ask', baseline: true, baselineRun: 'cached' })
+      expect(compile({ ...full, verificationBaselineCached: 0 }).nodes.baseline.params).not.toHaveProperty('baselineRun')
       expect(nodes.baseline.ends).toEqual({ pass: 'record-baseline', fail: 'record-baseline', failed: 'baseline-unavailable', blocked: 'host-blocked-baseline' })
       expect(nodes['host-blocked-baseline'].params).toMatchObject({ outcome: 'failure', blockerFrom: 'baseline' })
       for (const id of ['record-baseline', 'baseline-unavailable']) expect(nodes[id].ends).toMatchObject({ next: 'architect' })
@@ -827,16 +835,17 @@ describe('loops phase 1', () => {
   })
 
   describe('engine retry of read role turns (nodeRetryCodes)', () => {
-    it('retries the architect and the reviewer as fresh turns and no write turn', () => {
+    it('retries the architect and the reviewer as fresh turns, and no write turn as one', () => {
       const nodes = compile(full).nodes
       for (const id of ['architect', 'reviewer']) expect(nodes[id].retry).toEqual({ maxAttempts: 2, backoffMs: 5000, retryOn: ['idle_timeout', 'provider_request_error', 'provider_execution_error', 'incomplete_response'] })
       // An outage is the CLI executor's own wait (15 s, 45 s): a node retry on top multiplied it by the attempts.
       expect(READ_ROLE_RETRY.retryOn).not.toContain('provider_unavailable')
-      for (const id of ['developer', 'unblock', 'fixer']) expect(nodes[id]).not.toHaveProperty('retry')
+      // A write turn goes on with what it left (`writes: 'continue'`), under Core's own list of codes.
+      for (const id of ['developer', 'unblock', 'fixer']) expect(nodes[id].retry).toEqual({ writes: 'continue', maxAttempts: 2, backoffMs: 5000 })
       // A failed start is the executor's retry, never a node's: Core rejects the code here.
       expect(READ_ROLE_RETRY.retryOn).not.toContain('launch_failed')
       expect(READ_ROLE_RETRY.retryOn).not.toContain('output_limit')
-      expect(Object.values(compile(without(full, 'nodeRetryCodes')).nodes).filter(node => node.retry)).toEqual([])
+      expect(Object.values(compile(without(without(full, 'nodeRetryCodes'), 'writeTurnRecovery')).nodes).filter(node => node.retry)).toEqual([])
       // Two compilations never share the retry list.
       expect(configurableImplementGraph(full).nodes.find(node => node.id === 'architect')!.data!.retry!.retryOn).not.toBe(configurableImplementGraph(full).nodes.find(node => node.id === 'architect')!.data!.retry!.retryOn)
     })
@@ -898,8 +907,19 @@ describe('loops phase 1: the routes a run really takes', () => {
   describe('the preflight of the plan (what the baseline cannot see is still found before the developer)', () => {
     const blocked: Step = { outcome: 'blocked', output: { valid: false, blocker: { kind: 'toolchain', reason: 'cargo: command not found', requiredAction: 'Install the Rust toolchain' } } }
 
+    const skippedBaseline: Step = { outcome: 'pass', output: { valid: true, baseline: true, skipped: true, baselineNote: 'No check is configured for this project.' } }
+
+    it('is not run where checks are configured, whatever the plan proposes and whether the baseline was measured', () => {
+      const proposals = planned([{ repositoryId: 'repo', command: 'npm', args: ['run', 'test:unit'] }])
+      for (const baseline of [undefined, { outcome: 'pass', output: { valid: false, baseline: true, skipped: true, notMeasured: true, baselineNote: 'not run' } } as Step]) {
+        const result = run({ architect: [proposals], ...(baseline ? { baseline: [baseline] } : {}) })
+        expect(result.visits('preflight')).toBe(0)
+        expect(result.end).toBe('done')
+      }
+    })
+
     it('ends on a host blocker of a proposed command before any write role spends a turn', () => {
-      const result = run({ architect: [planned([{ repositoryId: 'repo', command: 'cargo', args: ['test'] }])], preflight: [blocked] })
+      const result = run({ baseline: [skippedBaseline], architect: [planned([{ repositoryId: 'repo', command: 'cargo', args: ['test'] }])], preflight: [blocked] })
       expect(result.path.slice(-4)).toEqual(['initialize-corrections', 'preflight-gate', 'preflight', 'host-blocked-preflight'])
       expect(result.visits('developer')).toBe(0)
       expect(result.completion).toMatchObject({ outcome: 'failure', blockerFrom: 'preflight' })
@@ -909,21 +929,28 @@ describe('loops phase 1: the routes a run really takes', () => {
     })
 
     it('runs for a project that configures no check at all, whose baseline is a clean skip', () => {
-      const skipped: Step = { outcome: 'pass', output: { valid: true, baseline: true, skipped: true, baselineNote: 'No check is configured for this project.' } }
       const noPlan: Step = { outcome: 'blocked', output: { valid: false, blocker: { kind: 'setup', reason: 'no verification command is configured for this project and the plan proposed none', requiredAction: 'Configure a check' } } }
-      const result = run({ baseline: [skipped], preflight: [noPlan] })
+      const result = run({ baseline: [skippedBaseline], preflight: [noPlan] })
       expect(result.end).toBe('host-blocked-preflight')
       expect(result.visits('developer')).toBe(0)
     })
 
     it('never fails the run for a proposal that is red on the unchanged code: the test it runs does not exist yet', () => {
       for (const outcome of ['pass', 'fail', 'failed']) {
-        const result = run({ architect: [planned([{ repositoryId: 'repo', command: 'node', args: ['--test', 'new.test.js'] }])], preflight: [{ outcome, output: { valid: outcome === 'pass', candidateHash: 'base', summary: 'node --test new.test.js (repo): exit 1' } }] })
+        const result = run({ baseline: [skippedBaseline], architect: [planned([{ repositoryId: 'repo', command: 'node', args: ['--test', 'new.test.js'] }])], preflight: [{ outcome, output: { valid: outcome === 'pass', candidateHash: 'base', summary: 'node --test new.test.js (repo): exit 1' } }] })
         expect(result.visits('preflight'), outcome).toBe(1)
         expect(result.end, outcome).toBe('done')
       }
-      expect(PREFLIGHT_NEEDED_EXPR).toBe('exists($outputs.architect.structured.verification.0) || (exists($outputs.baseline.skipped) && $outputs.baseline.skipped == true)')
     })
+  })
+
+  it('a correction that turns a check red keeps the findings of the review before it in front of the fixer', () => {
+    const result = run({ verify: [green('c1'), red('c2'), state => green(current(state))], reviewer: [rejected('c1'), HAPPY.reviewer![0]!], fixer: [wrote('c2'), wrote('c3')] })
+    const between = result.path.slice(result.path.indexOf('capture-review'))
+    expect(between).toContain('clear-review')
+    expect(String(result.vars.lastFindings)).toContain('the empty state is not handled')
+    expect(String(result.vars.latestReview)).toContain('Findings of the last review, made on an earlier candidate')
+    expect(result.end).toBe('done')
   })
 
   describe('an intermittent test of the change', () => {
@@ -1195,7 +1222,7 @@ describe('loops phase 1: the routes a run really takes', () => {
       const result = walkDefinition(definition(), { ...HAPPY, ...everything() }, undefined, 10_000)
       expect(result.end).toBe('done')
       expect(result.vars).toMatchObject({ planRepairs: 2, implementationAttempts: 3, unblockAttempts: 2, traceRepairs: 2, correctionAttempts: 6, correctionLimit: 6, personDecisions: 3, archiveRetries: 2 })
-      expect([result.visits('preflight'), result.visits('fixer'), result.visits('archive'), result.visits('verify-archive')]).toEqual([1, 6, 3, 2])
+      expect([result.visits('preflight'), result.visits('fixer'), result.visits('archive'), result.visits('verify-archive')]).toEqual([0, 6, 3, 2])
       // One granted round up to its delivery: from the grant to the end, with an archive that needs no retry.
       const round = result.path.slice(result.path.lastIndexOf('grant-correction'), result.path.indexOf('archive')).length + result.path.slice(result.path.lastIndexOf('archive')).length
       // The run uses well under half of the ceiling, and the rest holds many granted rounds.

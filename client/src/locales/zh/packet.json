@@ -112,7 +112,8 @@
     "reviewerFlag": "审阅者标记：",
     "noTestsForChangedCode": "{{files}} 个代码文件有改动但测试无改动。",
     "evidenceQualified": "这不是一次干净的交付，原因在于其检查所依赖的条件：",
-    "evidenceStacked": "此次交付同时依赖 {{count}} 项放宽。请把它视为比其中任何一项单独存在时更弱的证据："
+    "evidenceStacked": "此次交付同时依赖 {{count}} 项放宽。请把它视为比其中任何一项单独存在时更弱的证据：",
+    "baseMovedMerge": "合入了验证后仅在此更改未涉及的文件中前进的基线。合并结果未再次验证。"
   },
   "evidence": {
     "full": "验证计划在交付的代码树上通过。",
@@ -124,7 +125,8 @@
     "droppedCheck": "运行自身计划提出的一项检查无法启动，已根据本人的决定放弃；交付的代码树上只通过了已配置的检查。",
     "structuredReemit": "某个角色的回复不符合要求的格式，由单独的一轮按该格式重新输出。",
     "unread": "无法读回该运行的检查结果，因此不能排除是重跑后才通过。",
-    "stacked": "此次交付同时依赖 {{count}} 项放宽。"
+    "stacked": "此次交付同时依赖 {{count}} 项放宽。",
+    "unverifiedMerge": "根据本人的决定合入验证后已前进的基线；合并结果未经验证。"
   },
   "error": {
     "notFound": "找不到此审阅。",

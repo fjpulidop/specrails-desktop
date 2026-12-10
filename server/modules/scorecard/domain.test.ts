@@ -75,7 +75,7 @@ describe('timeBuckets', () => {
 const facts = (over: Partial<AttemptFacts> = {}): AttemptFacts => ({
   runId: 'r1', projectId: 'p1', loopId: 'implement', loopName: 'Implement', provider: 'claude', model: 'sonnet', effort: 'high', lineageId: 'r1', attemptNumber: 1, forkOf: null,
   status: 'completed', outcome: 'success', startedAt: '2026-12-01T10:00:00.000Z', finishedAt: '2026-12-01T11:00:00.000Z', heldMs: 0, activeMs: null, activeSinceMs: null,
-  endNodeId: 'done', failureCode: null, failureClass: null, failureActor: null, evidenceFlags: [], ...over,
+  endNodeId: 'done', failureCode: null, failureClass: null, failureActor: null, evidenceFlags: [], experiments: [], ...over,
 })
 
 describe('attempt', () => {

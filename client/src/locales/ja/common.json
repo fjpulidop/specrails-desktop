@@ -396,5 +396,12 @@
     "weeks": "{{count}}週",
     "months": "{{count}}か月",
     "years": "{{count}}年"
+  },
+  "baseMoved": {
+    "title": "この変更の検証後に {{base}} が進みました",
+    "update": "更新して検証",
+    "asIs": "このまま統合",
+    "updateFailed": "ベースからデリバリーを更新できませんでした",
+    "description": "新しい作業はこの変更のファイルも変更しています。統合後の結果は検証されていません。"
   }
 }

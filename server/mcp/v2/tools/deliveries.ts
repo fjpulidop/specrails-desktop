@@ -143,6 +143,24 @@ async function mergePreviews(ctx: V2CallContext, project: ProjectRow, deliveryId
   } catch { return new Map() }
 }
 
+interface BaseDriftRow { repositoryId: string | null; drift: { baseBranch: string; baseCommit: string; deliveryCommit: string; commits: number | null; baseFileCount: number; overlappingFiles: string[]; overlapCount: number; overlap: boolean } }
+
+/** The repositories whose integration branch moved since the delivery was verified; only an `overlap` one stops a local merge (none for a delivery that is not awaiting a local merge). */
+async function baseDrift(ctx: V2CallContext, project: ProjectRow, row: RailPrDeliveryRow): Promise<BaseDriftRow[]> {
+  if (row.decision !== 'on_review' || row.pr_url) return []
+  try {
+    const body = await apiCall(ctx, 'GET', `${projectBase(project)}/rails/base-drift?deliveryId=${encodeURIComponent(row.id)}`) as { repositories?: BaseDriftRow[] }
+    return (Array.isArray(body?.repositories) ? body.repositories : []).filter((entry) => entry?.drift && typeof entry.drift.baseBranch === 'string')
+  } catch { return [] }
+}
+
+/** The refusal of a merge on a moved base: why, and the two ways on (in `state.offers`). */
+function baseMoved(ctx: V2CallContext, state: DecisionState, base: string): V2ToolError {
+  return new V2ToolError('held', ctx.v2.t('deliveries.error.base_moved', { base }), { state, reason: 'base_moved' })
+}
+
+const mergesUnverified = (args: Record<string, unknown>): boolean => optionsOf(args).mergeUnverified === true
+
 const summaryOf = (preview: MergePreviewRow | undefined): MergePreviewSummary | null => preview
   ? { status: preview.status, conflictFileCount: preview.conflictFileCount, siblingConflictCount: preview.siblings?.length ?? 0, baseAdvancedBy: preview.baseAdvancedBy }
   : null
@@ -178,6 +196,8 @@ function loadDelivery(ctx: V2CallContext, args: Record<string, unknown>): Loaded
 }
 
 interface FactsHints {
+  /** Whether the base moved since the verification; read when absent (a list page passes false: one Git read per delivery is too many). */
+  baseMoved?: boolean
   previews?: Map<string, MergePreviewRow>
   accept?: AcceptTarget | null
 }
@@ -201,6 +221,7 @@ async function factsOf(ctx: V2CallContext, l: Pick<Loaded, 'project' | 'db' | 'r
     mergePreview: summaryOf(previews.get(row.id)),
     accept: hints.accept !== undefined ? hints.accept : await acceptTargetFor(project.path),
     since: row.on_review_at ?? row.updated_at ?? null,
+    baseMoved: hints.baseMoved ?? (await baseDrift(ctx, project, row)).some((entry) => entry.drift.overlap),
   }
 }
 
@@ -291,7 +312,7 @@ async function listDeliveries(ctx: V2CallContext, args: Record<string, unknown>)
     const snap = toPrDeliverySnapshot(c.row)
     const loaded: Loaded = { project: c.project, db: c.db, row: c.row, snap, ref: formatRef('delivery', c.row.id, c.project.slug), repositoryId: null }
     const terminal = rank(c.row) === 2
-    const state = await stateOf(ctx, loaded, { previews: previews.get(c.project.id), ...(terminal ? { accept: null } : {}) })
+    const state = await stateOf(ctx, loaded, { previews: previews.get(c.project.id), baseMoved: false, ...(terminal ? { accept: null } : {}) })
     out.push({
       ref: loaded.ref,
       title: titleOf(c.row),
@@ -337,7 +358,7 @@ const evidenceFlags = (value: unknown): string[] => (Array.isArray(value) ? valu
 /** The packet's evidence strength in one line; null when the delivery's runs recorded none. */
 function evidenceSummary(strength: Record<string, any> | null | undefined) {
   if (!strength || typeof strength !== 'object' || !EVIDENCE_LEVELS.has(strength.level)) return null
-  return { level: strength.level as string, statement: clip(typeof strength.statement === 'string' ? strength.statement : null, 700), relaxations: evidenceFlags(strength.relaxations), stacked: strength.stacked === true }
+  return { level: strength.level as string, statement: clip(typeof strength.statement === 'string' ? strength.statement : null, 700), relaxations: evidenceFlags(strength.relaxations), stacked: strength.stacked === true, ...(strength.baseMovedMerge === true ? { baseMovedMerge: true } : {}) }
 }
 
 /** The same with each relaxation's specifics (the commands, the findings) and the facts that are not relaxations. */
@@ -591,7 +612,8 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
   if (accept) rememberAccept(l.project.path, accept)
   const previews = OPEN.has(l.row.decision) ? await mergePreviews(ctx, l.project, l.row.id) : new Map<string, MergePreviewRow>()
   const cost = typeof packet?.cost?.totalUsd === 'number' ? { spentUsd: packet.cost.totalUsd, estimated: packet.cost.estimated === true } : undefined
-  const state = await stateOf(ctx, l, { previews, ...(accept ? { accept } : {}) }, cost)
+  const drift = await baseDrift(ctx, l.project, l.row)
+  const state = await stateOf(ctx, l, { previews, baseMoved: drift.some((entry) => entry.drift.overlap), ...(accept ? { accept } : {}) }, cost)
   const { snap } = l
   const specs = readSpecSnapshot(l.row.spec_snapshot) ?? []
   const preview = previews.get(l.row.id)
@@ -613,6 +635,8 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
     ...(snap.executionManifest ? { repositories: (snap.repositoryDeliveries ?? []).map((r) => clipDeep({ id: r.repositoryId, decision: r.decision, prUrl: r.prUrl, branch: r.branch }, 200)) } : {}),
     review: reviewSummary(packet),
     mergePreview: summaryOf(preview),
+    // The integration branch moved since the verification: with `overlap` (files this change touches too) a local merge is refused; without, it goes ahead with a note.
+    ...(drift.length ? { baseMoved: drift.slice(0, 5).map((entry) => clipDeep({ ...(entry.repositoryId ? { repositoryId: entry.repositoryId } : {}), ...entry.drift }, 200, 10)) } : {}),
     updatedAt: snap.updatedAt,
   }
   let page
@@ -647,7 +671,7 @@ async function getDelivery(ctx: V2CallContext, args: Record<string, unknown>) {
     ...(page ? { page } : {}),
     ...(warnings.length ? { warnings } : {}),
     untrusted: untrusted('/data/title', '/data/specs', '/data/statusDetail', '/data/revisionNote', '/data/review', '/data/packet',
-      '/data/changes/files', '/data/changes/annotations', '/data/changes/diffs', '/data/file_diff/path', '/data/file_diff/oldPath', '/data/file_diff/hunks', '/data/ci', '/data/local_changes', '/data/merge_preview', '/data/recovery/conflictFiles', '/data/recovery/unresolvedPaths', '/data/recovery/failureReason'),
+      '/data/changes/files', '/data/changes/annotations', '/data/changes/diffs', '/data/file_diff/path', '/data/file_diff/oldPath', '/data/file_diff/hunks', '/data/ci', '/data/local_changes', '/data/merge_preview', '/data/baseMoved', '/data/recovery/conflictFiles', '/data/recovery/unresolvedPaths', '/data/recovery/failureReason'),
   })
 }
 
@@ -707,10 +731,16 @@ async function decidePoint(ctx: V2CallContext, args: Record<string, unknown>): P
 
 async function decidePreview(ctx: V2CallContext, args: Record<string, unknown>): Promise<PreviewInput> {
   const { l, state, decision } = await decisionContext(ctx, args)
+  const unverified = decision === 'merge_local' && mergesUnverified(args)
+  if (decision === 'merge_local' && !unverified) {
+    const moved = (await baseDrift(ctx, l.project, l.row)).find((entry) => entry.drift.overlap && (!l.repositoryId || entry.repositoryId === l.repositoryId))
+    if (moved) throw baseMoved(ctx, state, moved.drift.baseBranch)
+  }
   const params = { title: titleOf(l.row), base: l.snap.baseBranch, branch: l.snap.branch ?? l.snap.units[0]?.branch ?? '—', pr: l.snap.prUrl ?? '—' }
   const effect = [
     ...(args.decision === 'approve' ? [ctx.v2.t('deliveries.effect.approve', { resolved: ctx.v2.t(DECISION_LABEL_KEY(decision)) })] : []),
     ctx.v2.t(`deliveries.effect.${decision}`, params),
+    ...(unverified ? [ctx.v2.t('deliveries.effect.merge_unverified', params)] : []),
   ].join(' ')
   const confirm = DECISION_POLICY[decision].confirm
   return {
@@ -719,7 +749,7 @@ async function decidePreview(ctx: V2CallContext, args: Record<string, unknown>):
   }
 }
 
-const OUTCOME_KEYS = ['ok', 'decision', 'prUrl', 'prState', 'merged', 'detail', 'branch', 'prDeliveryId', 'loopRunIds', 'loopRunId', 'runId', 'mergeSha', 'conflicts', 'localChanges', 'warnings', 'cleanupWarnings', 'reason']
+const OUTCOME_KEYS = ['ok', 'decision', 'prUrl', 'prState', 'merged', 'detail', 'branch', 'prDeliveryId', 'loopRunIds', 'loopRunId', 'runId', 'mergeSha', 'conflicts', 'localChanges', 'warnings', 'cleanupWarnings', 'reason', 'unverifiedMerge', 'baseMovedMerge']
 
 function outcomeOf(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== 'object') return {}
@@ -737,7 +767,7 @@ async function execute(ctx: V2CallContext, dc: DecisionContext, args: Record<str
   if (prAction) {
     // options.force: ship a repository before the ones it depends on (the group's launch order), after the person agreed.
     const force = (args.options as Record<string, unknown> | undefined)?.force === true ? { force: true } : {}
-    return apiCall(ctx, 'POST', `${rails}/pr-decision`, { prDeliveryId: l.row.id, action: prAction, expectedDecision: l.row.decision, ...repository, ...force }, { timeoutMs })
+    return apiCall(ctx, 'POST', `${rails}/pr-decision`, { prDeliveryId: l.row.id, action: prAction, expectedDecision: l.row.decision, ...repository, ...force, ...(prAction === 'merge-local' && mergesUnverified(args) ? { mergeUnverified: true } : {}) }, { timeoutMs })
   }
   const local = LOCAL_CHANGES[decision]
   if (local) return apiCall(ctx, 'POST', `${rails}/pr-local-changes/${local}`, { prDeliveryId: l.row.id }, { timeoutMs })
@@ -776,6 +806,10 @@ async function decide(ctx: V2CallContext, args: Record<string, unknown>) {
     if (err instanceof McpApiError && err.code === 'stale_decision') {
       const fresh = loadDelivery(ctx, args)
       throw new V2ToolError('stale', ctx.v2.t('deliveries.error.stale_decision'), { state: await stateOf(ctx, fresh), reason: 'stale' })
+    }
+    const refusal = err instanceof McpApiError ? asRow(err.data) : {}
+    if (refusal.error === 'merge_local_blocked' && refusal.reason === 'base_moved') {
+      throw baseMoved(ctx, await stateOf(ctx, loadDelivery(ctx, args), { baseMoved: true }), str(refusal.base) ?? '—')
     }
     throw err
   }
@@ -835,7 +869,7 @@ export const deliveriesTool = defineTool({
     },
     decide: {
       tier: (args) => policyOf(args).tier, confirm: (args) => policyOf(args).confirm, required: ['ref', 'decision'],
-      doc: 'Run a legal decision (state.offers). approve = the repository\'s Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order.',
+      doc: 'Run a legal decision (state.offers). approve = the repository\'s Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order. merge_local answers base_moved when the base moved since the verification in files the delivery changes too: refresh_on_base verifies the merged result, or options.mergeUnverified (only after the person agreed) integrates it as it is.',
       choose: { fields: ['decision'], point: decidePoint },
       preview: decidePreview, handler: decide,
     },

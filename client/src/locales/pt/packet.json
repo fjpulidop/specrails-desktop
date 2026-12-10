@@ -112,7 +112,8 @@
     "reviewerFlag": "O revisor sinalizou:",
     "noTestsForChangedCode": "{{files}} ficheiros de código alterados sem alterações em testes.",
     "evidenceQualified": "Não é uma entrega limpa, devido àquilo em que assentam as suas verificações:",
-    "evidenceStacked": "Esta entrega assenta em {{count}} flexibilizações ao mesmo tempo. Lê-a como uma evidência mais fraca do que qualquer uma delas isolada:"
+    "evidenceStacked": "Esta entrega assenta em {{count}} flexibilizações ao mesmo tempo. Lê-a como uma evidência mais fraca do que qualquer uma delas isolada:",
+    "baseMovedMerge": "Integrado numa base que tinha avançado desde a verificação, apenas em ficheiros que esta alteração não toca. O resultado não foi verificado de novo."
   },
   "evidence": {
     "full": "O plano de verificação passou na árvore entregue.",
@@ -124,7 +125,8 @@
     "droppedCheck": "Uma verificação proposta pelo próprio plano da execução não conseguiu arrancar e foi descartada por decisão da pessoa; na árvore entregue só passaram as verificações configuradas.",
     "structuredReemit": "A resposta de um papel não estava no formato exigido e foi reemitida nesse formato por um turno separado.",
     "unread": "Não foi possível reler os resultados das verificações da execução, pelo que não se pode excluir uma passagem ao repetir.",
-    "stacked": "Esta entrega assenta em {{count}} flexibilizações ao mesmo tempo."
+    "stacked": "Esta entrega assenta em {{count}} flexibilizações ao mesmo tempo.",
+    "unverifiedMerge": "Integrado por decisão da pessoa numa base que tinha avançado desde a verificação; o resultado do merge não foi verificado."
   },
   "error": {
     "notFound": "Esta revisão não foi encontrada.",

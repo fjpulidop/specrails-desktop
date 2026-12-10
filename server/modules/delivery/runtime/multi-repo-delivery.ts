@@ -9,6 +9,8 @@ import {
   type PrDecisionOperation, type RailPrDeliveryRow,
 } from './rail-pr-store'
 import { applyRailPrTicketEffect } from './rail-pr-ticket-effects'
+import { baseMovedBody } from './base-drift'
+import { readDeliveryBaseDrift } from './delivery-base-drift'
 import { listRepositoryDeliveries, refreshRepositoryDeliveryGroup } from './multi-repo-execution'
 import { readExecutionManifest } from './multi-repo-execution-store'
 
@@ -96,6 +98,14 @@ export async function executeRepositoryGroupDecision(deps: PrDecisionDeps, input
       } }
     }
   }
+  // A repository whose base moved, since the run verified it, in files the delivery changes too: refused before any of them merges, so
+  // the group is never left half integrated by it.
+  if (!input.mergeUnverified && ordered.some((step) => step.action === 'merge-local')) {
+    const merging = new Set(ordered.filter((step) => step.action === 'merge-local').map((step) => step.row.repository_id))
+    const moved = (await readDeliveryBaseDrift({ db: deps.db, git: deps.git, projectPath: deps.project.path, row: parent }))
+      .flatMap(({ repositoryId, drift }) => repositoryId && drift.overlap && merging.has(repositoryId) ? [{ repositoryId, drift }] : [])
+    if (moved.length) return { status: 409, body: baseMovedBody(moved[0]!.drift, moved) }
+  }
   const token = newId()
   if (!claimPrDeliveryOperation(deps.db, parent.id, parent.decision, input.action, token)) {
     return { status: 409, body: { error: 'operation_in_progress', current: getPrDelivery(deps.db, parent.id)?.decision } }
@@ -126,7 +136,7 @@ export async function executeRepositoryGroupDecision(deps: PrDecisionDeps, input
         repositoryChildOf: parent.id, repositoryIntegrationBranch: readExecutionManifest(row.execution_manifest)?.repositories.find((repo) => repo.repositoryId === row.repository_id)?.integrationBranch, jiraSyncManager: undefined, broadcast: () => {}, agentChat: () => null,
       }
       try {
-        const perform = () => executePrDecision(childDeps, { prDeliveryId: row.id, action, expectedDecision: current.decision })
+        const perform = () => executePrDecision(childDeps, { prDeliveryId: row.id, action, expectedDecision: current.decision, ...(input.mergeUnverified ? { mergeUnverified: true } : {}) })
         // merge-local already locks around its checkout resolution and merge.
         const result = action === 'merge-local' ? await perform() : await withRepoLock(row.repository_path!, perform)
         outcomes.push({ repositoryId: row.repository_id!, ...result })
@@ -145,7 +155,7 @@ export async function executeRepositoryGroupDecision(deps: PrDecisionDeps, input
     const failure = outcomes.find((outcome) => outcome.status >= 400)
     return {
       status: failure?.status ?? 200,
-      body: { ok: !failure, ...(failure ? { error: 'repository_delivery_incomplete', detail: outcomes.filter((outcome) => outcome.status >= 400).map((outcome) => `${outcome.repositoryId}: ${outcome.body.detail ?? outcome.body.error ?? 'delivery failed'}`).join('; ') } : {}), repositories: outcomes,
+      body: { ok: !failure, ...(failure ? { error: 'repository_delivery_incomplete', detail: outcomes.filter((outcome) => outcome.status >= 400).map((outcome) => `${outcome.repositoryId}: ${outcome.body.detail ?? outcome.body.error ?? 'delivery failed'}`).join('; ') } : {}), repositories: outcomes, ...(outcomes.some((outcome) => outcome.body.baseMovedMerge) ? { baseMovedMerge: true } : {}),
         decision: aggregate.decision, prState: aggregate.pr_state, statusCode: aggregate.status_code, statusDetail: aggregate.status_detail,
         snapshot: toPrDeliverySnapshot(getPrDelivery(deps.db, parent.id)!), delivery: toPrDeliverySnapshot(getPrDelivery(deps.db, parent.id)!) },
     }

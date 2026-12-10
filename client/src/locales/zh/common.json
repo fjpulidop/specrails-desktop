@@ -396,5 +396,12 @@
     "weeks": "{{count}}周",
     "months": "{{count}}个月",
     "years": "{{count}}年"
+  },
+  "baseMoved": {
+    "title": "此更改验证后 {{base}} 已前进",
+    "update": "更新并验证",
+    "asIs": "仍然集成",
+    "updateFailed": "无法从基线更新此交付",
+    "description": "新内容也修改了此更改的文件。合并后的结果从未验证。"
   }
 }

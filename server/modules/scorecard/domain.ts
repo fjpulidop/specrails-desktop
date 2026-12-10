@@ -78,6 +78,8 @@ export interface AttemptFacts {
   effort: string | null
   /** The effort the launch asked for; differs from `effort` when a Settings default was not applied. */
   effortRequested: string | null
+  /** Speed experiments the attempt's graph was built with (`SPECRAILS_LOOP_EXPERIMENTS`); empty for an ordinary run. */
+  experiments: string[]
   lineageId: string
   attemptNumber: number
   forkOf: string | null
@@ -130,6 +132,8 @@ export interface AttemptScorecard {
   effort: string | null
   /** The effort the launch asked for; differs from `effort` when a Settings default was not applied. */
   effortRequested: string | null
+  /** Speed experiments the attempt's graph was built with (`SPECRAILS_LOOP_EXPERIMENTS`); empty for an ordinary run. */
+  experiments: string[]
   lineageId: string
   attemptNumber: number
   forkOf: string | null
@@ -271,7 +275,7 @@ export function attemptScorecard(input: {
   }
   const result = attemptResult(attempt.status, attempt.outcome)
   return {
-    runId: attempt.runId, projectId: attempt.projectId, loopId: attempt.loopId, loopName: attempt.loopName, provider: attempt.provider, model: attempt.model, effort: attempt.effort, effortRequested: attempt.effortRequested,
+    runId: attempt.runId, projectId: attempt.projectId, loopId: attempt.loopId, loopName: attempt.loopName, provider: attempt.provider, model: attempt.model, effort: attempt.effort, effortRequested: attempt.effortRequested, experiments: attempt.experiments,
     lineageId: attempt.lineageId, attemptNumber: attempt.attemptNumber, forkOf: attempt.forkOf, result, startedAt: attempt.startedAt, finishedAt: attempt.finishedAt,
     activeMs, activeSource, heldMs: attempt.heldMs,
     bucketsMs: time.bucketsMs, bucketSource: clipped ? 'clipped' : 'unclipped', overheadMs: clipped ? Math.max(0, activeMs - stepMs) : null,

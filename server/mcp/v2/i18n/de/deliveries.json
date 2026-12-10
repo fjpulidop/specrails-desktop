@@ -51,5 +51,9 @@
   "error.recovery_unavailable": "Die Konfliktlösung kann jetzt nicht starten (Lieferung oder Basis haben sich bewegt oder der Worktree ist nicht sauber); siehe get(fields:[\"recovery\"]).",
   "summary.recovery_started": "Konfliktlösung gestartet.",
   "hold.operation": "Läuft: {{operation}}. Bis zum Ende wartet nichts auf dich.",
-  "summary.started": "{{decision}} für {{title}} gestartet: läuft jetzt. Mit specrails_wait (data.follow) verfolgen statt erneut zu lesen."
+  "summary.started": "{{decision}} für {{title}} gestartet: läuft jetzt. Mit specrails_wait (data.follow) verfolgen statt erneut zu lesen.",
+  "offer.merge_unverified": "Ohne Prüfung integrieren",
+  "choice.merge_unverified": "Integriert ungeprüft auf der neuen Basis; nicht umkehrbar.",
+  "effect.merge_unverified": "Die Basis hat sich seit der Prüfung dieser Änderung bewegt: Das Ergebnis wird ungeprüft integriert und als ungeprüfter Merge vermerkt.",
+  "error.base_moved": "{{base}} hat sich seit der Prüfung dieser Änderung bewegt, auch in Dateien dieser Änderung. Prüfe das gemeinsame Ergebnis zuerst mit refresh_on_base oder integriere es unverändert mit options.mergeUnverified."
 }

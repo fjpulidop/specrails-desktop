@@ -51,5 +51,9 @@
   "error.recovery_unavailable": "Il recupero dei conflitti non può partire ora (la consegna o la sua base sono cambiate, o il worktree non è pulito); vedi get(fields:[\"recovery\"]).",
   "summary.recovery_started": "Recupero dei conflitti avviato.",
   "hold.operation": "In corso: {{operation}}. Nulla aspetta te finché non termina.",
-  "summary.started": "{{decision}} avviato per {{title}}: è in corso. Seguilo con specrails_wait (data.follow) invece di rileggerlo."
+  "summary.started": "{{decision}} avviato per {{title}}: è in corso. Seguilo con specrails_wait (data.follow) invece di rileggerlo.",
+  "offer.merge_unverified": "Integra senza verificare",
+  "choice.merge_unverified": "Integra sulla nuova base senza verifica; irreversibile.",
+  "effect.merge_unverified": "La base è avanzata dopo la verifica di questa modifica: il risultato viene integrato senza verificarlo e registrato come merge non verificato.",
+  "error.base_moved": "{{base}} è avanzata dopo la verifica di questa modifica, anche in file che questa modifica tocca. Verifica prima il risultato combinato con refresh_on_base o integralo così com'è con options.mergeUnverified."
 }

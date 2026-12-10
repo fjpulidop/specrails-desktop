@@ -396,5 +396,12 @@
     "weeks": "{{count}} sett.",
     "months": "{{count}} mesi",
     "years": "{{count}} a"
+  },
+  "baseMoved": {
+    "title": "{{base}} è avanzata dopo la verifica di questa modifica",
+    "update": "Aggiorna e verifica",
+    "asIs": "Integra comunque",
+    "updateFailed": "Non è stato possibile aggiornare la consegna dalla sua base",
+    "description": "Le novità cambiano anche file di questa modifica. Il risultato combinato non è stato verificato."
   }
 }

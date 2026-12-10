@@ -15,7 +15,7 @@ export interface CoreDefinitionNode {
   kind: CoreNodeKind
   params: Record<string, unknown>
   ends: Record<string, string | null>
-  retry?: { maxAttempts?: number; backoffMs?: number; retryOn?: string[] }
+  retry?: { maxAttempts?: number; backoffMs?: number; retryOn?: string[]; writes?: 'continue' }
   label?: string
 }
 export interface CoreComponentDefinition {

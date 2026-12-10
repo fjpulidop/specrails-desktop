@@ -1,5 +1,6 @@
 import { CORE_NODE_KINDS, type CoreNodeKind, type LoopGraph, type LoopNode } from './loop-graph'
-import { archiveReverifyExpr, READ_ROLE_RETRY } from './loop-implement-recipe'
+import { ADDRESS_EVERY_FINDING_RULE, COMPLETE_FINDINGS_RULE, FAILURE_SET_PARAMS, FAILURE_SET_RULE, FOCUSED_CHECKS_RULE, FOCUSED_FIXER_RULE, FOCUSED_REVIEWER_RULE, insertCompactEvidence, LOOP_EXPERIMENTS, RE_REVIEW_VAR, REVIEW_EVIDENCE_VAR, reReviewNote, type LoopExperiment } from './loop-experiments'
+import { archiveReverifyExpr, READ_ROLE_RETRY, supportsWriteTurnRecovery, WRITE_ROLE_RETRY } from './loop-implement-recipe'
 
 /**
  * Intent -> Spec recipe (feedback-2026-10 Intent mode, arch section 4.8). The code
@@ -244,6 +245,8 @@ export interface FlowSpecOptions {
    * out of clean deliveries and of review acceptance. Even when on, it is offered only under `FLOW_DELIVER_GUARD_EXPR`.
    */
   openFindingsDelivery?: boolean
+  /** Speed experiments (`loop-experiments.ts`): none by default. One the Core cannot serve changes nothing. */
+  experiments?: readonly LoopExperiment[]
 }
 
 /**
@@ -336,6 +339,21 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   const change = '{{run.changeId}}'
   const features = flowSpecFeatures(capabilities, options)
   const { hostBlockers, testEvidence, typedEnds, decisions, environmentBranch, proposalDrop, fingerprint, flakyConfirm, requestedReverify, archiveRetry, trace, carry, readRetry, deliver } = features
+  // Speed experiments: only the ones this Core can serve, and only those travel with the graph.
+  const servable: Record<LoopExperiment, boolean> = {
+    // Advice is the review's own `followUps` list here, so the re-review rules need no capability.
+    'focused-checks': true, 'complete-findings': true, 'convergent-review': true,
+    // This review's own prompt already says it.
+    'material-findings': false,
+    'failure-set': capabilities?.verificationFailureSet === 1,
+    // `counts` is only in the output of a verify node that uses a phase-1 param (`flakyConfirm`).
+    'compact-evidence': flakyConfirm && capabilities?.verificationSummary === 1,
+  }
+  const experiments = LOOP_EXPERIMENTS.filter(name => options.experiments?.includes(name) === true && servable[name])
+  const experiment = (name: LoopExperiment): boolean => experiments.includes(name)
+  const focused = experiment('focused-checks'), complete = experiment('complete-findings'), convergent = experiment('convergent-review'), failureSet = experiment('failure-set'), compact = experiment('compact-evidence')
+  // The verifications a correction follows; the ones after the archive have no fixer behind them.
+  const failureSetParams = failureSet ? FAILURE_SET_PARAMS : {}
   const extended = typedEnds || flakyConfirm || trace || carry || readRetry
   const configuredParams = { commands: 'configured', setup: 'configured', ...(hostBlockers ? { hostBlockers: true } : {}), ...(flakyConfirm ? { flakyConfirm: 'auto' } : {}) }
   const verifyParams = { commands: 'configured', additionalCommandsFrom: 'derive', setup: 'configured', ...(hostBlockers ? { hostBlockers: true } : {}), ...(flakyConfirm ? { flakyConfirm: 'auto' } : {}) }
@@ -375,6 +393,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     ...(archiveRetry ? { archiveRetries: 0 } : {}),
     ...(proposalDrop ? { proposalsDropped: 0, droppedChecks: 'none', droppedCheckFailure: '' } : {}),
     ...(trace ? { laterRound: 0 } : {}),
+    ...(convergent ? { [RE_REVIEW_VAR]: '' } : {}),
+    ...(compact ? { [REVIEW_EVIDENCE_VAR]: '' } : {}),
     ...(deliver ? { openFindings: 0 } : {}),
     ...(typedEnds && flakyConfirm ? { archiveReverified: '' } : {}) } }, { next: 'derive', failed: 'failed' })
   node('derive', 'Derive OpenSpec change', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}' }, { pass: afterDerive, fail: 'repair-guard' })
@@ -430,7 +450,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   // (`personReverifyVars`): the question promises no mark on the delivery, a pass after a failure of
   // the environment is a repaired environment, and a test this change owns that failed for another
   // reason on this candidate and passes now stays intermittent.
-  node('check', 'Verify derived candidate', 'verify', { ...verifyParams, ...(requestedReverify ? { reverifyVars: [FLOW_REVERIFY_REQUEST_VAR] } : {}) }, { pass: afterCheckPass, fail: environmentBranch ? 'check-environment' : 'check-findings', failed: 'failed', ...(hostBlockers ? { blocked: 'check-blocked' } : {}) })
+  node('check', 'Verify derived candidate', 'verify', { ...verifyParams, ...failureSetParams, ...(requestedReverify ? { reverifyVars: [FLOW_REVERIFY_REQUEST_VAR] } : {}) }, { pass: afterCheckPass, fail: environmentBranch ? 'check-environment' : 'check-findings', failed: 'failed', ...(hostBlockers ? { blocked: 'check-blocked' } : {}) })
   if (hostBlockers) node('check-blocked', 'Verification left to CI?', 'condition', { expr: '$vars.verifyInCi == "1"' }, { true: 'review', false: 'host-blocked' })
   // With its receipt the trace also says which tagged tests a passing command reached.
   if (trace) node('trace-receipt', 'Trace requirements to the checks that ran', tracePiece, { change, mode: 'receipt' }, traceEnds('review'))
@@ -449,7 +469,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
       // none, or one repository has none): the proposal was the only check, so nothing can tell a
       // broken proposal from a broken environment. That is the environment question, never an end
       // that blames a missing configuration the run did not need until now.
-      node('check-configured', 'Verify with the configured checks alone', 'verify', configuredParams, { pass: 'proposal-decided', fail: 'configured-failed', failed: 'failed', ...(hostBlockers ? { blocked: 'environment-budget' } : {}) }, 1080)
+      node('check-configured', 'Verify with the configured checks alone', 'verify', { ...configuredParams, ...failureSetParams }, { pass: 'proposal-decided', fail: 'configured-failed', failed: 'failed', ...(hostBlockers ? { blocked: 'environment-budget' } : {}) }, 1080)
       condition('configured-failed', 'Do the configured checks fail on the environment too?', flowEnvironmentFailureExpr('check-configured'), 'environment-budget', 'configured-findings', 1080)
       assign('configured-findings', 'Capture the failing configured checks', { set: { latestFindings: 'Host verification of the configured checks failed for the current candidate: {{outputs.check-configured}}{{run.scopeDecisions}}' } }, checkRepairEntry, 1080)
       // A drop covers the failure the person saw, not every later one: the deriver proposes again in
@@ -516,7 +536,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
       `Review OpenSpec change ${change}, derived from code that already exists in this worktree (an Intent session built it with the user).`,
       'Judge whether the derived proposal, design, delta specs and checked tasks describe the real code faithfully: no invented requirements, nothing material left out.',
       'Derivation coverage measured by Core (every changed file must appear in design.md "## Blast radius"): {{outputs.derive.derivation}}.',
-      'Treat EVERY file in unexplainedFiles as an issue. Inspect the real code and the host verification evidence: {{outputs.check}}.',
+      `Treat EVERY file in unexplainedFiles as an issue. Inspect the real code and the host verification evidence: ${compact ? `{{run.${REVIEW_EVIDENCE_VAR}}}` : '{{outputs.check}}'}.`,
+      ...(focused ? [FOCUSED_REVIEWER_RULE.trim()] : []),
       ...(flakyConfirm ? ['When that evidence carries flaky or flakyNote, a check failed once and passed when the host ran it again on the same unchanged candidate: say so in summary for the person; it is a note, never an issue and never a reason to reject.'] : []),
       ...(proposalDrop ? ['When the host verification evidence above is valid, ignore this note; otherwise it says which verification gates the change: {{run.droppedChecks}}'] : []),
       // The host check runs only the configured and proposed commands; the tag step ran every test file it
@@ -532,9 +553,16 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
       // Convergence: one complete pass, then verification. A reviewer that hunts for new edge cases every round never approves.
       'issues are BLOCKING only: an acceptance criterion or requirement the code does not meet, requested behaviour that is broken, a failing check, artifacts that misdescribe the code, an unexplained file, or an ADDED/MODIFIED requirement with no tagged test. Hardening beyond the requirements, extra edge cases, stress experiments and nicer or broader tests are followUps: they never block approval.',
       ...(deliver ? ['requirementIssues repeats, word for word, every issue that is about an acceptance criterion, a requirement of the delta specs or behaviour the person requested that is not met or is broken, a failing check, or a requirement without a test; an issue only about how the artifacts describe correct code stays out of it. When in doubt, include the issue.'] : []),
-      'Correction round: {{run.correctionRounds}}. In round 0 review completely, once: list every blocking issue you can find now, because later rounds only verify.',
-      'From round 1 on this is a RE-REVIEW. Your previous verdict (or the failing check) was: {{run.latestFindings}}. Read what the correction changed (the commits since that verdict) before judging.',
-      'In a re-review, verify that each previous blocking issue is resolved and that the fix introduced no regression; approve when they are. Raise a new blocking issue only for a defect the fix introduced or one the previous pass could not have seen; anything else is a followUp.',
+      ...(complete ? [COMPLETE_FINDINGS_RULE.trim()] : []),
+      ...(convergent
+        // A round that only repaired a failing check is still followed by a first review: the variable is
+        // empty until a review rejected the change, and then carries that review's own findings.
+        ? [`Correction round: {{run.correctionRounds}}. Unless this prompt says that this is a re-review, review completely, once: list every blocking issue you can find now, because later rounds start from your findings.{{run.${RE_REVIEW_VAR}}}`]
+        : [
+          'Correction round: {{run.correctionRounds}}. In round 0 review completely, once: list every blocking issue you can find now, because later rounds only verify.',
+          'From round 1 on this is a RE-REVIEW. Your previous verdict (or the failing check) was: {{run.latestFindings}}. Read what the correction changed (the commits since that verdict) before judging.',
+          'In a re-review, verify that each previous blocking issue is resolved and that the fix introduced no regression; approve when they are. Raise a new blocking issue only for a defect the fix introduced or one the previous pass could not have seen; anything else is a followUp.',
+        ]),
       deliver
         ? 'Return approved, summary, issues (empty when none), requirementIssues (empty when none), score (0-100), unrequested (empty when none) and followUps (empty when none).'
         : 'Return approved, summary, issues (empty when none), score (0-100), unrequested (empty when none) and followUps (empty when none).',
@@ -547,7 +575,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     sessionContinuity: 'none',
   }, { next: 'review-policy', invalid: 'failed', failed: 'failed' }, 0, readRetry ? { ...FLOW_READ_RETRY, retryOn: [...FLOW_READ_RETRY.retryOn] } : undefined)
   node('review-policy', 'Review acceptance policy', 'condition', { expr: '$outputs.review.structured.approved == true && !exists($outputs.review.structured.unrequested.0)' }, { true: archiveEntry, false: 'review-findings' })
-  node('review-findings', 'Capture review findings', 'assign', { set: { latestFindings: '{{outputs.review.structured}}' + (decisions ? '{{run.scopeDecisions}}' : '') } }, { next: 'scope-gate', failed: 'failed' }, 720)
+  node('review-findings', 'Capture review findings', 'assign', { set: { latestFindings: '{{outputs.review.structured}}' + (decisions ? '{{run.scopeDecisions}}' : ''), ...(convergent ? { [RE_REVIEW_VAR]: reReviewNote('review', 'list it in followUps') } : {}) } }, { next: 'scope-gate', failed: 'failed' }, 720)
   // A change nobody asked for is the person's call: no fixer round may revert (or bless) it.
   node('scope-gate', 'Ask the person about unrequested changes', 'condition', { expr: 'exists($outputs.review.structured.unrequested.0)' }, { true: decisions ? 'scope-budget' : FLOW_SCOPE_DECISION_END, false: reviewRoundEntry }, 720)
   if (decisions) {
@@ -652,6 +680,9 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
       'Do not edit anything under openspec/: Core re-derives proposal, design, specs and tasks from the code after your turn, so a finding about the artifacts needs no code change.',
       'Never revert, remove or restore behaviour: what the person asked for or decided in the Intent session is requested scope, and whether to keep a change nobody asked for is the person\'s decision, not yours. List a finding that asks for a revert under incomplete with that reason.',
       ...(decisions ? ['The one exception is a change the person decided to revert during this run: the findings then end with a line "Scope decision of the person in this run: REVERT"; revert exactly what it names and nothing else.'] : []),
+      ...(failureSet ? [FAILURE_SET_RULE.trim()] : []),
+      ...(complete ? [ADDRESS_EVERY_FINDING_RULE.trim()] : []),
+      ...(focused ? [FOCUSED_CHECKS_RULE.trim() + FOCUSED_FIXER_RULE] : []),
       'Return summary and incomplete (each finding you could not resolve, with the reason).',
     ].join(' '),
     structuredOutput: FIX_SCHEMA,
@@ -734,6 +765,9 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     nodes.push(hostBlocked('host-blocked', 'check'), hostBlocked('host-blocked-archive', 'verify'))
     if (proposalDrop) nodes.push(hostBlocked('host-blocked-archive-configured', 'verify-configured'))
   }
+  // A write turn the provider cut mid-work goes on once on what it left (Core `writeTurnRecovery`).
+  if (supportsWriteTurnRecovery(capabilities)) for (const id of ['tag', 'fix']) nodes.find(item => item.id === id)!.data!.retry = { ...WRITE_ROLE_RETRY }
+  if (compact) insertCompactEvidence({ nodes, edges }, 'review', 'check')
   edges.unshift({ id: 'e-start', source: 'start', target: 'init' })
   return {
     nodes,
@@ -749,6 +783,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
       reviewerStepId: 'review',
       // The one unverified success end is explicit; `done` still requires verification.
       ...(hostBlockers ? { deliveryRequiresVerified: false } : {}),
+      ...(experiments.length ? { experiments } : {}),
     },
   }
 }

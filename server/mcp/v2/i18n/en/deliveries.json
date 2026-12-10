@@ -51,5 +51,9 @@
   "error.recovery_unavailable": "Conflict recovery cannot start now (the delivery or its base moved, or the worktree is not clean); read get(fields:[\"recovery\"]).",
   "summary.recovery_started": "Conflict recovery started.",
   "hold.operation": "Working: {{operation}}. Nothing waits on you until it ends.",
-  "summary.started": "{{decision}} started for {{title}}: it runs now. Follow it with specrails_wait (data.follow) instead of reading it again."
+  "summary.started": "{{decision}} started for {{title}}: it runs now. Follow it with specrails_wait (data.follow) instead of reading it again.",
+  "offer.merge_unverified": "Integrate without verifying",
+  "choice.merge_unverified": "Merges onto the moved base unverified; cannot be undone.",
+  "effect.merge_unverified": "The base moved since this change was verified: the merged result is integrated without verifying it, and recorded as an unverified merge.",
+  "error.base_moved": "{{base}} moved since this change was verified, also in files this change touches. Verify the combined result first with refresh_on_base, or integrate it as it is with options.mergeUnverified."
 }

@@ -15,7 +15,7 @@ const settled = (comparison: 'agreed' | 'disagreed' | 'inconclusive' | null, ove
 })
 const after = (state: ReceiptCarryState, ...outcomes: ReceiptCarryOutcome[]): ReceiptCarryState => outcomes.reduce((current, outcome) => applyReceiptCarryOutcome(current, outcome).state, state)
 const agreedTimes = (n: number, over: Parameters<typeof settled>[1] = {}) => Array.from({ length: n }, () => settled('agreed', over))
-/** A project whose person turned automatic promotion on: it is off unless they do. */
+/** A project whose person set automatic promotion themselves (it is on by default). */
 const optedIn = (): ReceiptCarryState => applyReceiptCarrySettings(emptyReceiptCarryState(), { autoPromote: true }, 'now')
 
 beforeEach(() => { counter = 0 })
@@ -23,20 +23,33 @@ beforeEach(() => { counter = 0 })
 describe('the mode a launch gets', () => {
   it('starts every project in compare and never trusts a loop that has not earned it', () => {
     const state = emptyReceiptCarryState()
-    expect(state.settings).toEqual({ mode: 'compare', autoPromote: false, promoteAfter: 5, sampleEvery: 20 })
+    expect(state.settings).toEqual({ mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20 })
     expect(receiptCarryModeFor(state, IMPLEMENT)).toBe('compare')
     // The person allowing trust does not skip the earning.
     expect(receiptCarryModeFor(applyReceiptCarrySettings(state, { mode: 'trusted' }, 'now'), IMPLEMENT)).toBe('compare')
     expect(receiptCarryModeFor(applyReceiptCarrySettings(state, { mode: 'off' }, 'now'), IMPLEMENT)).toBe('off')
   })
 
-  it('never skips the suite by itself: without the person\'s opt-in a project only measures, however many deliveries agree', () => {
-    const measured = after(emptyReceiptCarryState(), ...agreedTimes(40))
-    expect([measured.settings.mode, measured.loops[IMPLEMENT]!.agreed, receiptCarryModeFor(measured, IMPLEMENT)]).toEqual(['compare', 40, 'compare'])
-    expect(measured.history).toEqual([])
-    // The loop earned it; only the person's own `trusted` (or their `autoPromote`) lets it carry.
+  it('trusts a loop by itself once it earned it, and never over the person\'s own no', () => {
+    const start = emptyReceiptCarryState()
+    expect(after(start, ...agreedTimes(5)).settings.mode).toBe('trusted')
+    for (const no of [{ mode: 'off' }, { mode: 'compare' }, { autoPromote: false }] as const) {
+      // `compare` is already the default mode: setting it by hand is still the person's choice.
+      const kept = after(applyReceiptCarrySettings(start, no, 'now'), ...agreedTimes(40))
+      expect([kept.settings.mode, receiptCarryModeFor(kept, IMPLEMENT) === 'trusted'], JSON.stringify(no)).toEqual(['mode' in no ? no.mode : 'compare', false])
+      expect(kept.history.some(entry => entry.event === 'promoted')).toBe(false)
+    }
+    const measured = after(applyReceiptCarrySettings(start, { mode: 'compare' }, 'now'), ...agreedTimes(40))
     expect(receiptCarryModeFor(applyReceiptCarrySettings(measured, { mode: 'trusted' }, 'now'), IMPLEMENT)).toBe('trusted')
     expect(applyReceiptCarryOutcome(applyReceiptCarrySettings(measured, { autoPromote: true }, 'now'), settled('agreed'))).toMatchObject({ transition: 'promoted', state: { settings: { mode: 'trusted' } } })
+    expect(applyReceiptCarrySettings(start, { mode: 'compare', autoPromote: true }, 'now').settings).toMatchObject({ mode: 'compare', autoPromote: true })
+  })
+
+  it('earns its trust again after a disagreement, by itself', () => {
+    const demoted = after(emptyReceiptCarryState(), ...agreedTimes(5), settled('disagreed'))
+    expect(demoted.settings).toMatchObject({ mode: 'compare', autoPromote: true })
+    expect(after(demoted, ...agreedTimes(4)).settings.mode).toBe('compare')
+    expect(after(demoted, ...agreedTimes(5)).settings.mode).toBe('trusted')
   })
 
   it('promotes a loop after the configured consecutive agreements, and only that loop', () => {
@@ -206,7 +219,8 @@ describe('settings validation', () => {
   })
 
   it('reads a damaged stored value as compare with nothing earned, never as trust', () => {
-    expect(parseReceiptCarryState('{broken', 'also broken')).toEqual(emptyReceiptCarryState())
+    // Settings that cannot be read may hold the person's "no": no promotion.
+    expect(parseReceiptCarryState('{broken', 'also broken')).toEqual({ ...emptyReceiptCarryState(), settings: { ...emptyReceiptCarryState().settings, autoPromote: false } })
     const state = parseReceiptCarryState(JSON.stringify({ mode: 'always', promoteAfter: 0, sampleEvery: 'x', autoPromote: 'no' }), JSON.stringify({ loops: { 'bad id!': { agreed: 9 }, [IMPLEMENT]: { agreed: -3, planHash: 7, lastResult: 'won' } }, countedRuns: 'x', history: [{ at: 1 }, { at: 'now', event: 'promoted', mode: 'trusted', reason: 'agreements' }] }))
     expect(state.settings).toEqual({ mode: 'compare', autoPromote: false, promoteAfter: 5, sampleEvery: 20 })
     expect(state.loops).toEqual({ [IMPLEMENT]: { planHash: null, agreed: 0, carriedSinceAudit: 0, lastResult: null, lastRunId: null, lastAt: null } })

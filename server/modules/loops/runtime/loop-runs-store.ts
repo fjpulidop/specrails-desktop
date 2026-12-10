@@ -80,7 +80,7 @@ export interface LoopRunRow {
 }
 
 /** Facts that qualify a successful attempt. A success with none is a clean delivery. */
-export const LOOP_RUN_EVIDENCE_FLAGS = ['accepted_with_open_findings', 'flaky_pass', 'unverified', 'carried_receipt'] as const
+export const LOOP_RUN_EVIDENCE_FLAGS = ['accepted_with_open_findings', 'flaky_pass', 'unverified', 'carried_receipt', 'unverified_merge'] as const
 export type LoopRunEvidenceFlag = typeof LOOP_RUN_EVIDENCE_FLAGS[number]
 
 export function parseLoopRunEvidenceFlags(raw: string | null | undefined): LoopRunEvidenceFlag[] {
@@ -95,6 +95,12 @@ export function setLoopRunEvidenceFlags(db: DbInstance, runId: string, flags: re
   const unknown = flags.filter(flag => !(LOOP_RUN_EVIDENCE_FLAGS as readonly string[]).includes(flag))
   if (unknown.length) throw new Error(`Unknown loop run evidence flag: ${unknown.join(', ')}`)
   db.prepare('UPDATE loop_runs SET evidence_flags = ? WHERE id = ?').run(JSON.stringify(LOOP_RUN_EVIDENCE_FLAGS.filter(flag => flags.includes(flag))), runId)
+}
+
+/** Add evidence flags to one attempt, keeping the ones it has. */
+export function addLoopRunEvidenceFlags(db: DbInstance, runId: string, flags: readonly LoopRunEvidenceFlag[]): void {
+  const stored = db.prepare('SELECT evidence_flags FROM loop_runs WHERE id = ?').get(runId) as { evidence_flags: string | null } | undefined
+  if (stored) setLoopRunEvidenceFlags(db, runId, [...parseLoopRunEvidenceFlags(stored.evidence_flags), ...flags])
 }
 
 /**

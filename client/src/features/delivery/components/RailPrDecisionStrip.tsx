@@ -36,6 +36,7 @@ import { SafetyArchiveNotice } from './SafetyArchiveNotice'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useStackedHeadDeliveryIds } from '../../builder/hooks/useMilestoneProgress'
 
+import { offerBaseMoved } from '../lib/base-moved'
 import { notifyError } from '../../../lib/notify-error'
 interface RailPrDecisionStripProps {
   decision: RailPrStateSnapshot
@@ -46,6 +47,7 @@ interface RailPrDecisionStripProps {
     expectedDecision: RailPrDecision,
     expectedPrDeliveryId: string,
     repositoryId?: string,
+    options?: { mergeUnverified?: boolean },
   ) => Promise<RailPrActResult>
   /** Checks out this delivery's PR branch in the user's main repo. */
   checkout?: (expectedPrDeliveryId: string, repositoryId?: string) => Promise<RailPrCheckoutResult>
@@ -185,6 +187,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
     expected: RailPrDecision,
     expectedDeliveryId = decision.prDeliveryId,
     repositoryId?: string,
+    mergeUnverified = false,
   ) {
     if (hasRepositoryDeliveries && !repositoryId && ['create-pr', 'merge-local', 'publish', 'poll-merge', 'reopen', 'acknowledge-no-changes'].includes(action)) return
     if (
@@ -199,7 +202,7 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
     pendingKindRef.current = null
     setInFlight(action)
     try {
-      const res = await (repositoryId ? act(action, expected, expectedDeliveryId, repositoryId) : act(action, expected, expectedDeliveryId))
+      const res = await (mergeUnverified ? act(action, expected, expectedDeliveryId, repositoryId, { mergeUnverified }) : repositoryId ? act(action, expected, expectedDeliveryId, repositoryId) : act(action, expected, expectedDeliveryId))
       if (!mountedRef.current || currentDeliveryIdRef.current !== expectedDeliveryId) return
       if (res.status === 409) {
         if (res.error === 'project_recovery_in_progress') {
@@ -216,6 +219,12 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
           toast.warning(res.reason === 'dirty'
             ? t('railPr.mergeLocalBlockedDirty', { base: res.base ?? targetBase })
             : t('railPr.mergeLocalBlockedBranch', { base: res.base ?? targetBase, current: res.current ?? '?' }))
+          return
+        }
+        // The base moved since the change was verified: update and verify it, or integrate it as it is.
+        if (res.error === 'merge_local_blocked' && res.reason === 'base_moved' && stripProjectId) {
+          offerBaseMoved({ projectId: stripProjectId, prDeliveryId: expectedDeliveryId, base: res.base ?? targetBase,
+            mergeAsIs: () => void run(action, expected, expectedDeliveryId, repositoryId, true) })
           return
         }
         // A concurrent answer (other surface / other client) won — the

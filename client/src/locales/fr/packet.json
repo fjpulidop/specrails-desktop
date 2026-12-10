@@ -112,7 +112,8 @@
     "reviewerFlag": "Le relecteur a signalé :",
     "noTestsForChangedCode": "{{files}} fichiers de code modifiés sans changement de test.",
     "evidenceQualified": "Ce n'est pas une livraison propre, en raison de ce sur quoi reposent ses contrôles :",
-    "evidenceStacked": "Cette livraison repose sur {{count}} assouplissements à la fois. Lisez-la comme une preuve plus faible que chacun d'eux pris seul :"
+    "evidenceStacked": "Cette livraison repose sur {{count}} assouplissements à la fois. Lisez-la comme une preuve plus faible que chacun d'eux pris seul :",
+    "baseMovedMerge": "Intégré sur une base qui avait avancé depuis la vérification, seulement dans des fichiers que ce changement ne touche pas. Le résultat n'a pas été revérifié."
   },
   "evidence": {
     "full": "Le plan de vérification a réussi sur l'arborescence livrée.",
@@ -124,7 +125,8 @@
     "droppedCheck": "Un contrôle proposé par le plan de l'exécution n'a pas pu démarrer et a été écarté par décision de la personne ; seuls les contrôles configurés ont réussi sur l'arborescence livrée.",
     "structuredReemit": "La réponse d'un rôle n'était pas au format requis et a été réémise dans ce format par un tour séparé.",
     "unread": "Les résultats des contrôles de l'exécution n'ont pas pu être relus ; une réussite à la relance ne peut donc pas être exclue.",
-    "stacked": "Cette livraison repose sur {{count}} assouplissements à la fois."
+    "stacked": "Cette livraison repose sur {{count}} assouplissements à la fois.",
+    "unverifiedMerge": "Intégré par décision de la personne sur une base qui avait avancé depuis la vérification ; le résultat de la fusion n'a pas été vérifié."
   },
   "error": {
     "notFound": "Cette relecture est introuvable.",
