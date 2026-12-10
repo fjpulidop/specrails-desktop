@@ -12,19 +12,15 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [components/AddProjectDialog.tsx](components/AddProjectDialog.tsx)
 - [components/CloneRepositoryDialog.tsx](components/CloneRepositoryDialog.tsx)
-- [components/OnboardingWizard.tsx](components/OnboardingWizard.tsx)
 - [components/ProjectErrorBoundary.tsx](components/ProjectErrorBoundary.tsx)
 - [components/RepositoryScopeSelector.tsx](components/RepositoryScopeSelector.tsx)
 - [hooks/usePrerequisites.ts](hooks/usePrerequisites.ts)
-- [lib/onboarding-state.ts](lib/onboarding-state.ts)
 - [lib/project-repositories.ts](lib/project-repositories.ts)
 - [types/multi-repo.ts](types/multi-repo.ts)
 
 ## Feature dependencies
 
-- [integrations](../integrations/README.md)
 - [providers](../providers/README.md)
-- [settings](../settings/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
 independent or that this is a hexagonal frontend. Pure models should not gain

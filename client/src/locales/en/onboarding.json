@@ -127,5 +127,97 @@
   },
   "help": {
     "replayTour": "Replay tour"
+  },
+  "tour": {
+    "skip": "Skip tour",
+    "start": "Show me around",
+    "openBoard": "Open the Board",
+    "addProject": "Add a project",
+    "language": "Language",
+    "look": "Look",
+    "lookSystem": "System",
+    "lookLight": "Light",
+    "lookDark": "Dark",
+    "count": "{{mode}} · {{current}} of {{total}}",
+    "mode": {
+      "mission": "Mission",
+      "board": "Board"
+    },
+    "mission": {
+      "welcome": {
+        "title": "Welcome to Specrails",
+        "body": "Tell an agent what you want to build, agree on it, and review the result before anything is merged. This short tour shows you where everything is."
+      },
+      "composer": {
+        "title": "Start by asking",
+        "body": "This is Mission, where you work by talking. Write what you want in your own words: the agent reads your project and does the work in this conversation."
+      },
+      "level": {
+        "title": "You set the limits",
+        "body": "Observe only reads. Edit creates and changes things you can undo. Operate also launches AI runs, which cost money. Autonomous can delete and stop things too. Click to change it."
+      },
+      "engine": {
+        "title": "Where, and with which AI",
+        "body": "Choose the project the agent works on, the AI model that does it and how hard it thinks."
+      },
+      "start": {
+        "title": "Not sure how to begin?",
+        "body": "Start from a problem and the agent agrees with you on what to build. Then you choose: Explore, to build it together, or Delegate, to hand it over and review it when it is done."
+      },
+      "projects": {
+        "title": "Your projects and missions",
+        "body": "Every project is here, with its missions under it. A mission keeps its whole conversation, so you can come back to it any time."
+      },
+      "panel": {
+        "title": "The work, up close",
+        "body": "This side panel shows the project's jobs, specs, costs, browser, terminal and files without leaving the mission."
+      },
+      "loops": {
+        "title": "Loops and plugins",
+        "body": "A loop is the recipe a run follows, for example plan, build, check and review. Use the built-in ones or make your own. Plugins add other tools."
+      },
+      "topbar": {
+        "title": "Everything else, up here",
+        "body": "From left to right: what is running now, costs, your phone with Companion, help, settings and light or dark. The inbox gathers whatever needs your decision."
+      },
+      "footer": {
+        "title": "Keep an eye on it",
+        "body": "Down here you see how much of your AI plan is left, what the app is running, and the terminal."
+      },
+      "modes": {
+        "title": "And there is a Board",
+        "body": "Mission is for talking. The Board shows the same work as specs and rails, and has its own short tour the first time you open it. To find anything, press {{search}}."
+      }
+    },
+    "board": {
+      "specs": {
+        "title": "This is the Board",
+        "body": "The same project, as a list of specs. A spec says what to build and how to know it is done. Filter them by status at the top."
+      },
+      "newSpec": {
+        "title": "Add a spec",
+        "body": "Describe an idea and let the AI write the spec, or write it yourself."
+      },
+      "rail": {
+        "title": "Rails do the work",
+        "body": "Drag a spec onto a rail. The rail builds it in a separate copy of your code, so several can run at once."
+      },
+      "launch": {
+        "title": "Press play",
+        "body": "Each rail has its AI and its loop, which you can change. Press play to start one, or Launch all to start every rail that is ready."
+      },
+      "review": {
+        "title": "You have the last word",
+        "body": "When a run ends, the rail asks for your review: what changed and how it was checked. Accept it, ask for changes or discard it."
+      },
+      "pages": {
+        "title": "The rest of the project",
+        "body": "Jobs, analytics, code and this project's settings."
+      },
+      "chat": {
+        "title": "The agent is here too",
+        "body": "Ask it anything without leaving the Board. That is all!"
+      }
+    }
   }
 }

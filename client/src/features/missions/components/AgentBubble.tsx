@@ -152,6 +152,7 @@ export function AgentBubble() {
   return (
     <motion.button
       type="button"
+      data-tour="agent-bubble"
       onClick={handleClick}
       onHoverStart={() => setHovered(true)}
       onHoverEnd={() => setHovered(false)}

@@ -127,5 +127,97 @@
   },
   "help": {
     "replayTour": "Rivedi il tour"
+  },
+  "tour": {
+    "skip": "Salta",
+    "start": "Mostrami",
+    "openBoard": "Apri la Board",
+    "addProject": "Aggiungi un progetto",
+    "language": "Lingua",
+    "look": "Aspetto",
+    "lookSystem": "Sistema",
+    "lookLight": "Chiaro",
+    "lookDark": "Scuro",
+    "count": "{{mode}} · {{current}} di {{total}}",
+    "mode": {
+      "mission": "Missione",
+      "board": "Board"
+    },
+    "mission": {
+      "welcome": {
+        "title": "Ti diamo il benvenuto",
+        "body": "Di’ a un agente cosa vuoi costruire, mettetevi d’accordo e rivedi il risultato prima di integrarlo. Questo breve tour ti mostra dove si trova tutto."
+      },
+      "composer": {
+        "title": "Inizia chiedendo",
+        "body": "Questa è Missione, dove si lavora conversando. Scrivi cosa vuoi con parole tue: l’agente legge il progetto e fa il lavoro in questa conversazione."
+      },
+      "level": {
+        "title": "I limiti li decidi tu",
+        "body": "Osserva legge soltanto. Modifica crea e cambia cose reversibili. Opera avvia anche esecuzioni di IA, a pagamento. Autonomo può anche eliminare e arrestare. Clicca per cambiare."
+      },
+      "engine": {
+        "title": "Dove e con quale IA",
+        "body": "Scegli il progetto su cui lavora l’agente, il modello di IA e quanto deve ragionare."
+      },
+      "start": {
+        "title": "Non sai da dove iniziare?",
+        "body": "Parti da un problema e l’agente concorda con te cosa costruire. Poi scegli: Esplora, per farlo insieme, o Delega, per affidarglielo e rivederlo alla fine."
+      },
+      "projects": {
+        "title": "I tuoi progetti e missioni",
+        "body": "Qui ci sono tutti i progetti, con le loro missioni. Ogni missione conserva l’intera conversazione: torna quando vuoi."
+      },
+      "panel": {
+        "title": "Il lavoro, da vicino",
+        "body": "Questo pannello mostra job, spec, costi, browser, terminale e file del progetto senza uscire dalla missione."
+      },
+      "loops": {
+        "title": "Loop e plugin",
+        "body": "Un loop è la ricetta che un’esecuzione segue: per esempio pianificare, costruire, verificare e rivedere. Usa quelli inclusi o creane di tuoi. I plugin aggiungono altri strumenti."
+      },
+      "topbar": {
+        "title": "Tutto il resto, quassù",
+        "body": "Da sinistra a destra: cosa è in esecuzione, i costi, il telefono con Companion, la guida, le impostazioni e chiaro o scuro. La posta in arrivo raccoglie ciò che attende una tua decisione."
+      },
+      "footer": {
+        "title": "Tieni tutto sotto controllo",
+        "body": "Quaggiù vedi quanto resta del tuo piano di IA, cosa sta eseguendo l’app e il terminale."
+      },
+      "modes": {
+        "title": "E c’è anche una Board",
+        "body": "Missione serve a conversare. La Board mostra lo stesso lavoro come spec e rail, con un breve tour alla prima apertura. Per trovare qualsiasi cosa, premi {{search}}."
+      }
+    },
+    "board": {
+      "specs": {
+        "title": "Questa è la Board",
+        "body": "Lo stesso progetto, come elenco di spec. Una spec dice cosa costruire e come capire che è finito. In alto puoi filtrarle per stato."
+      },
+      "newSpec": {
+        "title": "Aggiungi una spec",
+        "body": "Descrivi un’idea e lascia che l’IA scriva la spec, oppure scrivila tu."
+      },
+      "rail": {
+        "title": "I rail fanno il lavoro",
+        "body": "Trascina una spec su un rail. Il rail la costruisce in una copia separata del codice, così possono lavorarne diversi insieme."
+      },
+      "launch": {
+        "title": "Premi avvia",
+        "body": "Ogni rail ha la sua IA e il suo loop, che puoi cambiare. Avviane uno, oppure usa Lancia tutti per avviare quelli pronti."
+      },
+      "review": {
+        "title": "L’ultima parola è tua",
+        "body": "Alla fine il rail chiede la tua revisione: cosa è cambiato e come è stato verificato. Accetta, chiedi modifiche o scarta."
+      },
+      "pages": {
+        "title": "Il resto del progetto",
+        "body": "Job, analytics, codice e le impostazioni di questo progetto."
+      },
+      "chat": {
+        "title": "L’agente è anche qui",
+        "body": "Chiedigli quello che vuoi senza uscire dalla Board. È tutto!"
+      }
+    }
   }
 }

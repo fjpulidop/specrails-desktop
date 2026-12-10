@@ -202,24 +202,6 @@ describe('themes', () => {
         expect(Object.values(taglines).join('\n')).not.toMatch(/Star Wars|lightsaber|sable láser|sabre laser|Lichtschwert|spada laser|ライトセーバー|光剑/)
       }
     })
-
-    it('describes the current six-theme catalog in every setup locale', () => {
-      const localeDirs = readdirSync('src/locales', { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name)
-
-      for (const locale of localeDirs) {
-        const setup = JSON.parse(readFileSync(`src/locales/${locale}/setup.json`, 'utf8')) as {
-          onboarding?: { workspace?: { themesBody?: string } }
-        }
-        const themesBody = setup.onboarding?.workspace?.themesBody ?? ''
-
-        expect(themesBody).toContain('code-rain')
-        expect(themesBody).toContain('galaxy')
-        expect(themesBody).not.toMatch(/\bmatrix\b|matrix rain/i)
-        expect(themesBody).not.toMatch(/\bfive\b|cinco|cinq|fünf|cinque|5つ|五个/i)
-      }
-    })
   })
 
   describe('code-rain theme', () => {

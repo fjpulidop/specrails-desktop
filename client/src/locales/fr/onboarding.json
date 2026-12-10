@@ -127,5 +127,97 @@
   },
   "help": {
     "replayTour": "Revoir la visite"
+  },
+  "tour": {
+    "skip": "Passer la visite",
+    "start": "Faire le tour",
+    "openBoard": "Ouvrir le Tableau",
+    "addProject": "Ajouter un projet",
+    "language": "Langue",
+    "look": "Apparence",
+    "lookSystem": "Système",
+    "lookLight": "Clair",
+    "lookDark": "Sombre",
+    "count": "{{mode}} · {{current}} sur {{total}}",
+    "mode": {
+      "mission": "Mission",
+      "board": "Tableau"
+    },
+    "mission": {
+      "welcome": {
+        "title": "Bienvenue dans Specrails",
+        "body": "Dites à un agent ce que vous voulez construire, mettez-vous d’accord, puis relisez le résultat avant toute intégration. Cette courte visite vous montre où tout se trouve."
+      },
+      "composer": {
+        "title": "Commencez par demander",
+        "body": "Voici Mission, où l’on travaille en discutant. Écrivez ce que vous voulez avec vos mots : l’agent lit votre projet et fait le travail dans cette conversation."
+      },
+      "level": {
+        "title": "Vous fixez les limites",
+        "body": "Observer ne fait que lire. Modifier crée et change des choses réversibles. Opérer lance aussi des exécutions d’IA, payantes. Autonome peut en plus supprimer et arrêter. Cliquez pour changer."
+      },
+      "engine": {
+        "title": "Où, et avec quelle IA",
+        "body": "Choisissez le projet sur lequel l’agent travaille, le modèle d’IA et son niveau de réflexion."
+      },
+      "start": {
+        "title": "Par où commencer ?",
+        "body": "Partez d’un problème et l’agent convient avec vous de ce qu’il faut construire. Puis choisissez : Explorer, pour le faire ensemble, ou Déléguer, pour le confier et le relire une fois terminé."
+      },
+      "projects": {
+        "title": "Vos projets et missions",
+        "body": "Tous vos projets sont ici, avec leurs missions. Une mission garde toute sa conversation : revenez-y quand vous voulez."
+      },
+      "panel": {
+        "title": "Le travail, de près",
+        "body": "Ce panneau montre les jobs, les specs, les coûts, le navigateur, le terminal et les fichiers du projet sans quitter la mission."
+      },
+      "loops": {
+        "title": "Loops et plugins",
+        "body": "Une loop est la recette que suit une exécution : par exemple planifier, construire, vérifier et relire. Utilisez celles fournies ou créez les vôtres. Les plugins ajoutent d’autres outils."
+      },
+      "topbar": {
+        "title": "Tout le reste, là-haut",
+        "body": "De gauche à droite : ce qui tourne, les coûts, votre téléphone avec Companion, l’aide, les paramètres et clair ou sombre. La boîte de réception réunit ce qui attend votre décision."
+      },
+      "footer": {
+        "title": "Gardez un œil dessus",
+        "body": "Ici en bas : ce qu’il reste de votre forfait d’IA, ce que l’app exécute, et le terminal."
+      },
+      "modes": {
+        "title": "Et il y a un Tableau",
+        "body": "Mission sert à discuter. Le Tableau montre le même travail sous forme de specs et de rails, avec sa propre visite à la première ouverture. Pour tout retrouver, appuyez sur {{search}}."
+      }
+    },
+    "board": {
+      "specs": {
+        "title": "Voici le Tableau",
+        "body": "Le même projet, sous forme de liste de specs. Une spec dit quoi construire et comment savoir que c’est terminé. Filtrez-les par état en haut."
+      },
+      "newSpec": {
+        "title": "Ajoutez une spec",
+        "body": "Décrivez une idée et laissez l’IA rédiger la spec, ou écrivez-la vous-même."
+      },
+      "rail": {
+        "title": "Les rails font le travail",
+        "body": "Glissez une spec sur un rail. Le rail la construit dans une copie séparée de votre code : plusieurs peuvent avancer en même temps."
+      },
+      "launch": {
+        "title": "Appuyez sur lecture",
+        "body": "Chaque rail a son IA et sa loop, que vous pouvez changer. Appuyez sur lecture pour en lancer un, ou sur Tout lancer pour tous ceux qui sont prêts."
+      },
+      "review": {
+        "title": "Vous avez le dernier mot",
+        "body": "À la fin, le rail demande votre relecture : ce qui a changé et comment cela a été vérifié. Acceptez, demandez des changements ou abandonnez."
+      },
+      "pages": {
+        "title": "Le reste du projet",
+        "body": "Jobs, analytics, code et paramètres de ce projet."
+      },
+      "chat": {
+        "title": "L’agent est là aussi",
+        "body": "Demandez-lui ce que vous voulez sans quitter le Tableau. C’est tout !"
+      }
+    }
   }
 }

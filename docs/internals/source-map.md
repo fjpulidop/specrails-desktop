@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2119 source/build files. Nearby tests are linked where names
+Includes 2118 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -536,7 +536,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/integrations/lib
 
 - [companion-signal.ts](../../client/src/features/integrations/lib/companion-signal.ts) · [test](../../client/src/features/integrations/lib/companion-signal.test.ts)
-- [companion.ts](../../client/src/features/integrations/lib/companion.ts)
 - [jira-api.ts](../../client/src/features/integrations/lib/jira-api.ts) · [test](../../client/src/features/integrations/lib/__tests__/jira-api.test.ts)
 
 ## client/src/features/integrations/pages
@@ -921,6 +920,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/onboarding/components
 
+- [GuidedTour.tsx](../../client/src/features/onboarding/components/GuidedTour.tsx)
 - [RecordedRunDialog.tsx](../../client/src/features/onboarding/components/RecordedRunDialog.tsx)
 - [RemoveSampleDialog.tsx](../../client/src/features/onboarding/components/RemoveSampleDialog.tsx)
 - [RunFirstSpec.tsx](../../client/src/features/onboarding/components/RunFirstSpec.tsx)
@@ -941,6 +941,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [sample-api.ts](../../client/src/features/onboarding/lib/sample-api.ts)
 - [sample-guide-state.ts](../../client/src/features/onboarding/lib/sample-guide-state.ts)
 - [sample-model.ts](../../client/src/features/onboarding/lib/sample-model.ts)
+- [tour-model.ts](../../client/src/features/onboarding/lib/tour-model.ts)
 
 ## client/src/features/plugins/components
 
@@ -959,7 +960,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AddProjectDialog.tsx](../../client/src/features/projects/components/AddProjectDialog.tsx) · [test](../../client/src/features/projects/components/__tests__/AddProjectDialog.test.tsx)
 - [CloneRepositoryDialog.tsx](../../client/src/features/projects/components/CloneRepositoryDialog.tsx) · [test](../../client/src/features/projects/components/__tests__/CloneRepositoryDialog.test.tsx)
 - [InstallInstructionsModal.tsx](../../client/src/features/projects/components/InstallInstructionsModal.tsx) · [test](../../client/src/features/projects/components/__tests__/InstallInstructionsModal.test.tsx)
-- [OnboardingWizard.tsx](../../client/src/features/projects/components/OnboardingWizard.tsx) · [test](../../client/src/features/projects/components/__tests__/OnboardingWizard.test.tsx)
 - [PrerequisitesPanel.tsx](../../client/src/features/projects/components/PrerequisitesPanel.tsx) · [test](../../client/src/features/projects/components/__tests__/PrerequisitesPanel.test.tsx)
 - [ProjectErrorBoundary.tsx](../../client/src/features/projects/components/ProjectErrorBoundary.tsx) · [test](../../client/src/features/projects/components/__tests__/ProjectErrorBoundary.test.tsx)
 - [RepositoryScopeSelector.tsx](../../client/src/features/projects/components/RepositoryScopeSelector.tsx) · [test](../../client/src/features/projects/components/__tests__/RepositoryScopeSelector.test.tsx)
@@ -970,7 +970,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/projects/lib
 
-- [onboarding-state.ts](../../client/src/features/projects/lib/onboarding-state.ts)
 - [project-repositories.ts](../../client/src/features/projects/lib/project-repositories.ts)
 
 ## client/src/features/projects/types

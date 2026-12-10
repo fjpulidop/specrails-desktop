@@ -12,12 +12,14 @@ These are the explicit entry points consumed by application composition or other
 features. Keep imports focused on a subpath so importing a model does not eagerly
 load every UI component. Changes to this surface require updating the boundary manifest.
 
+- [components/GuidedTour.tsx](components/GuidedTour.tsx)
 - [components/SampleGuide.tsx](components/SampleGuide.tsx)
 - [components/SampleProjectEntry.tsx](components/SampleProjectEntry.tsx)
 
 ## Feature dependencies
 
 - [jobs](../jobs/README.md)
+- [settings](../settings/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
 independent or that this is a hexagonal frontend. Pure models should not gain
@@ -57,11 +59,22 @@ React, network or native-shell dependencies. Bind effects in hooks and adapters.
 7. **Remove** ([RemoveSampleDialog](components/RemoveSampleDialog.tsx)): unregisters the
    project; deleting the folder is a separate, unchecked, irreversible choice.
 
-## Where the old tour went
+## The guided tour
 
-The platform tour (the onboarding wizard) is no longer on the Welcome screen. Replay it from
-**Docs (Help) -> Replay tour**, from the command palette (*Replay tour*), or from Settings ->
-Appearance. They all ask the shell through `lib/onboarding-events.ts` (`replayTour()`).
+[GuidedTour](components/GuidedTour.tsx) shows a newcomer around: a small non-modal card beside
+the real part of the app it explains, with a ring around it. The steps, where each one points and
+where its card goes are in [tour-model](lib/tour-model.ts).
+
+- **One tour per mode.** Mission is the mode everyone starts in: its tour runs at the first clean
+  launch (`lib/startup-queue.ts`) and also covers what both modes share. The Board's runs the first
+  time the Board is on screen, and explains only the Board.
+- **It never gets in the way**: no scrim, the app stays usable, the card steps aside while a dialog
+  is open, and *Skip*, the close button or Escape end it for good.
+- A step whose target is not on screen is skipped. Progress is per viewer (`localStorage`); whoever
+  saw the wizard it replaced is not toured again.
+- **Replay**: Docs, the command palette or Settings -> Appearance, through
+  `lib/onboarding-events.ts` (`replayTour()`). It restarts both tours.
+- The sample project's guide is Board-only and waits while a tour card is on screen.
 
 ## Invariants
 

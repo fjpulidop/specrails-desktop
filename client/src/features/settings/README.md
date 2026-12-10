@@ -18,8 +18,6 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/RuntimeGuardrails.tsx](components/RuntimeGuardrails.tsx)
 - [components/RuntimeRecovery.tsx](components/RuntimeRecovery.tsx)
 - [components/RuntimeSteering.tsx](components/RuntimeSteering.tsx)
-- [components/pickers/LanguagePickerGrid.tsx](components/pickers/LanguagePickerGrid.tsx)
-- [components/pickers/ThemePickerGrid.tsx](components/pickers/ThemePickerGrid.tsx)
 - [components/theme-effects/Starfield.tsx](components/theme-effects/Starfield.tsx)
 - [components/theme-effects/ThemeEffectLayer.tsx](components/theme-effects/ThemeEffectLayer.tsx)
 - [context/LanguageContext.tsx](context/LanguageContext.tsx)
