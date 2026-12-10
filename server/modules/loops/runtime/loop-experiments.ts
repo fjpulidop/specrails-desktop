@@ -1,9 +1,11 @@
 import type { CoreNodeKind, LoopGraph, LoopNode } from './loop-graph'
 
 /**
- * Speed experiments of the Implement and Intent → Spec recipes, each one switchable on its own so it
- * can be measured against a run without it. All are OFF unless `SPECRAILS_LOOP_EXPERIMENTS` names
- * them (a comma list). Without a name the recipes compile exactly the graph they compile today.
+ * Speed rules of the Implement and Intent → Spec recipes, each one switchable on its own so it can be
+ * measured against a run without it. The measured ones (`DEFAULT_LOOP_EXPERIMENTS`) are ON with a Core
+ * that advertises `writeTurnRecovery`, the generation they were measured on; an older Core compiles
+ * exactly the graph it compiled before. `SPECRAILS_LOOP_EXPERIMENTS` (a comma list) replaces the
+ * default on any Core: it names the rules to run with, and empty or `none` runs without any.
  *
  * None of them relaxes a gate: the complete host verification and a fresh independent review run on
  * every candidate, and the host never drops or downgrades a finding.
@@ -23,10 +25,12 @@ import type { CoreNodeKind, LoopGraph, LoopNode } from './loop-graph'
 export const LOOP_EXPERIMENTS_ENV = 'SPECRAILS_LOOP_EXPERIMENTS'
 export const LOOP_EXPERIMENTS = ['focused-checks', 'complete-findings', 'material-findings', 'convergent-review', 'failure-set', 'compact-evidence'] as const
 export type LoopExperiment = typeof LOOP_EXPERIMENTS[number]
+/** On by default. `compact-evidence` is not measured yet. */
+export const DEFAULT_LOOP_EXPERIMENTS: readonly LoopExperiment[] = ['focused-checks', 'complete-findings', 'material-findings', 'convergent-review', 'failure-set']
 
 /** The known names of a comma list, in the canonical order, and the ones nobody knows. */
 export function parseLoopExperiments(raw: string | null | undefined): { experiments: LoopExperiment[]; unknown: string[] } {
-  const names = [...new Set((raw ?? '').split(',').map(name => name.trim()).filter(Boolean))]
+  const names = [...new Set((raw ?? '').split(',').map(name => name.trim()).filter(name => name && name !== 'none'))]
   return {
     experiments: LOOP_EXPERIMENTS.filter(name => names.includes(name)),
     unknown: names.filter(name => !(LOOP_EXPERIMENTS as readonly string[]).includes(name)),
@@ -34,9 +38,10 @@ export function parseLoopExperiments(raw: string | null | undefined): { experime
 }
 
 const reported = new Set<string>()
-/** The experiments this process was started with. Factory graphs are built often: an unknown name is said once per value. */
-export function loopExperiments(env: NodeJS.ProcessEnv = process.env, warn: (line: string) => void = line => console.warn(line)): LoopExperiment[] {
+/** The rules a launch with this Core runs with: the ones this process was started with, else the default. Factory graphs are built often: an unknown name is said once per value. */
+export function loopExperiments(capabilities: Record<string, number> | undefined, env: NodeJS.ProcessEnv = process.env, warn: (line: string) => void = line => console.warn(line)): LoopExperiment[] {
   const raw = env[LOOP_EXPERIMENTS_ENV]
+  if (raw === undefined) return capabilities?.writeTurnRecovery === 1 ? [...DEFAULT_LOOP_EXPERIMENTS] : []
   const { experiments, unknown } = parseLoopExperiments(raw)
   if (unknown.length && !reported.has(raw!)) {
     reported.add(raw!)
@@ -48,7 +53,7 @@ export function loopExperiments(env: NodeJS.ProcessEnv = process.env, warn: (lin
 /** The line a run's log states its experiments with; null for a run without any. */
 export function loopExperimentsLine(graph: LoopGraph): string | null {
   const names = graph.config.experiments
-  return names?.length ? `[experiments] This run uses: ${names.join(', ')}` : null
+  return names?.length ? `[speed rules] This run uses: ${names.join(', ')}` : null
 }
 
 // ─── focused-checks ─────────────────────────────────────────────────────────────────────────────
@@ -68,7 +73,7 @@ export const ADDRESS_EVERY_FINDING_RULE = ' Address every finding in this turn, 
 
 // ─── material-findings ──────────────────────────────────────────────────────────────────────────
 /** Implement only (the Intent → Spec reviewer already reads such a rule). Needs the reviewer's `[advice]` mark. */
-export const MATERIAL_FINDINGS_RULE = ' What blocks: an entry of issues names the approved task, requirement, scenario or acceptance criterion the change breaks, the failing check, or a defect in correctness, security or data safety that inputs and uses the product really meets can reach; say which ones reach it. A real defect in ordinary use always blocks, however small, and so does a requirement no test exercises, or one whose test would pass without the behaviour. Hardening nobody asked for does not: one more boundary or invalid value for a behaviour a real test already covers and the code handles correctly, values at the limits of the language itself, sizes no caller produces, extra edge cases, stress experiments, and a limit the surrounding code already has and this change only shares are `[advice] `, unless the ticket is about them. When you cannot tell whether ordinary use reaches a defect in the code, it is an issue.'
+export const MATERIAL_FINDINGS_RULE = ' What blocks: an entry of issues names the approved task, requirement, scenario or acceptance criterion the change breaks, the failing check, or a defect in correctness, security or data safety that inputs and uses the product really meets can reach; say which ones reach it. A real defect in ordinary use always blocks, however small, and so does a requirement no test exercises, or one whose test would pass with that behaviour missing. Once a test really exercises the behaviour, that it would also pass with some other implementation, one this change does not contain, is `[advice] `. Hardening nobody asked for does not: one more boundary or invalid value for a behaviour a real test already covers and the code handles correctly, values at the limits of the language itself, sizes no caller produces, extra edge cases, stress experiments, and a limit the surrounding code already has and this change only shares are `[advice] `, unless the ticket is about them. When you cannot tell whether ordinary use reaches a defect in the code, it is an issue.'
 
 // ─── convergent-review ──────────────────────────────────────────────────────────────────────────
 /** Run variable: empty until a review rejected a candidate, so the first review reads exactly what it read before. */

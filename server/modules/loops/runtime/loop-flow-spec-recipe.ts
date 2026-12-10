@@ -245,7 +245,7 @@ export interface FlowSpecOptions {
    * out of clean deliveries and of review acceptance. Even when on, it is offered only under `FLOW_DELIVER_GUARD_EXPR`.
    */
   openFindingsDelivery?: boolean
-  /** Speed experiments (`loop-experiments.ts`): none by default. One the Core cannot serve changes nothing. */
+  /** Speed rules (`loop-experiments.ts`): none unless the caller passes them. One the Core cannot serve changes nothing. */
   experiments?: readonly LoopExperiment[]
 }
 

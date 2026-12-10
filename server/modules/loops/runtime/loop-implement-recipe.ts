@@ -141,7 +141,7 @@ export interface ImplementRecipeOptions {
    * deliveries and review acceptance. Even when on, the graph offers it only under `OPEN_FINDINGS_ELIGIBLE_EXPR`.
    */
   openFindingsDelivery?: boolean
-  /** Speed experiments (`loop-experiments.ts`): none by default. One the Core cannot serve changes nothing. */
+  /** Speed rules (`loop-experiments.ts`): none unless the caller passes them. One the Core cannot serve changes nothing. */
   experiments?: readonly LoopExperiment[]
 }
 

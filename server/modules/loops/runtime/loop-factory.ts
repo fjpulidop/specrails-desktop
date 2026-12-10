@@ -179,9 +179,9 @@ const FACTORY_BY_ID = new Map<string, FactoryLoop>([
 
 /** Factory loops the selected Core can run. Intent -> Spec exists only with
  *  `deriveChange` (no legacy variant: the graph is Core pieces only). `experiments`: the speed
- *  experiments a launch runs with, by default the ones this process was started with; what is
+ *  rules a launch runs with, by default the ones `loopExperiments` resolves; what is
  *  stored as a loop's default passes none. */
-export function factoryLoopsForCapabilities(capabilities?: Record<string, number>, experiments: readonly LoopExperiment[] = loopExperiments()): FactoryLoop[] {
+export function factoryLoopsForCapabilities(capabilities?: Record<string, number>, experiments: readonly LoopExperiment[] = loopExperiments(capabilities)): FactoryLoop[] {
   if (capabilities?.engineV2 !== 1 || capabilities.workflowDefinitions !== 1) return FACTORY_LOOPS
   const loops = FACTORY_LOOPS.map(factory => ({ ...factory, graph: coreFactoryGraph('implement', capabilities.implementationSteps === 1, capabilities.workflowAgentSteps === 1, capabilities, experiments) }))
   return [

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { builtinLoopDefaults } from './builtin-loops'
 import { compileLoopToDefinition } from './loop-definition'
-import { ADDRESS_EVERY_FINDING_RULE, COMPLETE_FINDINGS_RULE, FAILURE_SET_RULE, FOCUSED_CHECKS_RULE, FOCUSED_FIXER_RULE, FOCUSED_REVIEWER_RULE, LOOP_EXPERIMENTS, LOOP_EXPERIMENTS_ENV, loopExperiments, loopExperimentsLine, parseLoopExperiments, type LoopExperiment } from './loop-experiments'
+import { ADDRESS_EVERY_FINDING_RULE, COMPLETE_FINDINGS_RULE, DEFAULT_LOOP_EXPERIMENTS, FAILURE_SET_RULE, FOCUSED_CHECKS_RULE, FOCUSED_FIXER_RULE, FOCUSED_REVIEWER_RULE, LOOP_EXPERIMENTS, LOOP_EXPERIMENTS_ENV, loopExperiments, loopExperimentsLine, parseLoopExperiments, type LoopExperiment } from './loop-experiments'
 import { factoryLoopsForCapabilities } from './loop-factory'
 import { flowSpecGraph } from './loop-flow-spec-recipe'
 import { validateLoopGraph, type LoopGraph } from './loop-graph'
@@ -32,9 +32,22 @@ describe('the switch', () => {
     expect(parseLoopExperiments(undefined)).toEqual({ experiments: [], unknown: [] })
     expect(parseLoopExperiments(' failure-set, focused-checks,,focused-checks, turbo ')).toEqual({ experiments: ['focused-checks', 'failure-set'], unknown: ['turbo'] })
     const warn = vi.fn(), env = { [LOOP_EXPERIMENTS_ENV]: 'warp,failure-set' }
-    expect([loopExperiments(env, warn), loopExperiments(env, warn)]).toEqual([['failure-set'], ['failure-set']])
+    expect([loopExperiments(CORE, env, warn), loopExperiments(CORE, env, warn)]).toEqual([['failure-set'], ['failure-set']])
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]![0]).toContain('warp')
+  })
+
+  it('the measured rules are on by default with the Core they were measured on, and the variable replaces them', () => {
+    expect(loopExperiments(CORE, {})).toEqual(DEFAULT_LOOP_EXPERIMENTS)
+    for (const capabilities of [undefined, OLD, without('writeTurnRecovery')]) expect(loopExperiments(capabilities, {})).toEqual([])
+    for (const off of ['', 'none']) expect(loopExperiments(CORE, { [LOOP_EXPERIMENTS_ENV]: off }), off).toEqual([])
+    expect(loopExperiments(OLD, { [LOOP_EXPERIMENTS_ENV]: 'focused-checks' })).toEqual(['focused-checks'])
+    vi.stubEnv(LOOP_EXPERIMENTS_ENV, undefined)
+    const graph = (id: string, capabilities: Record<string, number>): LoopGraph => factoryLoopsForCapabilities(capabilities).find(loop => loop.id === id)!.graph
+    expect(graph('factory:implement', CORE)).toEqual(implement(DEFAULT_LOOP_EXPERIMENTS))
+    expect(graph('factory:flow-spec', CORE)).toEqual(flow(DEFAULT_LOOP_EXPERIMENTS))
+    const older = without('writeTurnRecovery')
+    expect(JSON.stringify(factoryLoopsForCapabilities(older))).toBe(JSON.stringify(factoryLoopsForCapabilities(older, [])))
   })
 
   it('without experiments every graph is byte for byte the recipe without the option', () => {
@@ -59,7 +72,7 @@ describe('the switch', () => {
       expect(build(LOOP_EXPERIMENTS).config.experiments, name).toEqual(LOOP_EXPERIMENTS.filter(experiment => name === 'Implement' || experiment !== 'material-findings'))
       // The launch policy that sets the carry mode keeps them.
       expect(withReceiptCarryMode(build(['failure-set']), 'off').config.experiments, name).toEqual(['failure-set'])
-      expect(loopExperimentsLine(build(['failure-set', 'focused-checks']))).toBe('[experiments] This run uses: focused-checks, failure-set')
+      expect(loopExperimentsLine(build(['failure-set', 'focused-checks']))).toBe('[speed rules] This run uses: focused-checks, failure-set')
       expect(loopExperimentsLine(build())).toBeNull()
     }
   })

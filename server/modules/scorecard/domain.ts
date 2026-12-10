@@ -78,7 +78,7 @@ export interface AttemptFacts {
   effort: string | null
   /** The effort the launch asked for; differs from `effort` when a Settings default was not applied. */
   effortRequested: string | null
-  /** Speed experiments the attempt's graph was built with (`SPECRAILS_LOOP_EXPERIMENTS`); empty for an ordinary run. */
+  /** Speed rules the attempt's graph was built with (loop-experiments.ts); most are on by default. */
   experiments: string[]
   lineageId: string
   attemptNumber: number
@@ -132,7 +132,7 @@ export interface AttemptScorecard {
   effort: string | null
   /** The effort the launch asked for; differs from `effort` when a Settings default was not applied. */
   effortRequested: string | null
-  /** Speed experiments the attempt's graph was built with (`SPECRAILS_LOOP_EXPERIMENTS`); empty for an ordinary run. */
+  /** Speed rules the attempt's graph was built with (loop-experiments.ts); most are on by default. */
   experiments: string[]
   lineageId: string
   attemptNumber: number
