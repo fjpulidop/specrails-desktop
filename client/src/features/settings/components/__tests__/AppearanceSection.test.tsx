@@ -96,6 +96,25 @@ describe('AppearanceSection', () => {
     expect(patchCount).toBe(0)
   })
 
+  it('offers following the system with Graphite, and only with it', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('specrails-desktop:ui-theme', 'graphite')
+    document.documentElement.dataset.theme = 'graphite'
+    const sent: unknown[] = []
+    vi.spyOn(global, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'PATCH') sent.push(JSON.parse(String(init.body)))
+      return ok({ theme: 'graphite' })
+    })
+    render(<ThemeProvider><AppearanceSection /></ThemeProvider>)
+    const follow = screen.getByRole('switch', { name: 'Match the system' })
+    expect(follow).not.toBeChecked()
+    await user.click(follow)
+    await waitFor(() => expect(sent).toEqual([{ theme: 'system' }]))
+    expect(screen.getByRole('switch')).toBeChecked()
+    await user.click(screen.getByTestId('theme-card-dracula'))
+    await waitFor(() => expect(screen.queryByRole('switch')).not.toBeInTheDocument())
+  })
+
   it('cards use radiogroup semantics', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(ok({ theme: 'dracula' }))
     render(<ThemeProvider><AppearanceSection /></ThemeProvider>)

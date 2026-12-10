@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import {
   THEMES,
-  DEFAULT_THEME,
+  DEFAULT_THEME_PREFERENCE,
   LEGACY_THEME_ID_MAP,
   THEME_LOCAL_STORAGE_KEY,
+  isGraphite,
   isThemeId,
+  resolveTheme,
   type ThemeId,
+  type ThemePreference,
   type ThemeDescriptor,
 } from '../lib/themes'
 import { getActiveTheme } from '../lib/theme-palette'
@@ -28,57 +31,74 @@ function authedHeaders(extra: Record<string, string> = {}): Record<string, strin
 interface ThemeContextValue {
   /** Current active theme descriptor — re-renders consumers on change. */
   theme: ThemeDescriptor
-  /** Current active theme ID. */
+  /** Theme on screen. */
   themeId: ThemeId
+  /** What the person chose: a theme, or `system` (Graphite following the OS appearance). */
+  preference: ThemePreference
   /** Switch theme: updates DOM, localStorage, and persists to server. */
-  setTheme: (id: ThemeId) => Promise<void>
+  setTheme: (next: ThemePreference) => Promise<void>
   /** True while a switch is in flight (server PATCH pending). */
   isUpdating: boolean
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
-function normalizeThemeId(value: unknown): ThemeId | null {
-  if (isThemeId(value)) return value
+function normalizePreference(value: unknown): ThemePreference | null {
+  if (value === 'system' || isThemeId(value)) return value
   if (typeof value === 'string') return LEGACY_THEME_ID_MAP[value] ?? null
   return null
 }
 
-function readBootTheme(): ThemeId {
-  if (typeof document === 'undefined') return DEFAULT_THEME
+const SYSTEM_LIGHT = '(prefers-color-scheme: light)'
+
+function systemIsLight(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia(SYSTEM_LIGHT).matches === true
+}
+
+function readStorage(): string | null {
+  if (typeof localStorage === 'undefined') return null
+  try { return localStorage.getItem(THEME_LOCAL_STORAGE_KEY) } catch { return null }
+}
+
+function readBootPreference(): ThemePreference {
+  if (typeof document === 'undefined') return DEFAULT_THEME_PREFERENCE
+  const stored = readStorage()
+  if (stored === 'system') return 'system'
   const attr = document.documentElement.dataset.theme
-  const attrTheme = normalizeThemeId(attr)
+  const attrTheme = normalizePreference(attr)
   if (attrTheme) {
+    // Nothing chosen yet: the boot script painted Graphite after the system.
+    if (stored === null && attrTheme !== 'system' && isGraphite(attrTheme)) return 'system'
     if (attrTheme !== attr) {
-      applyThemeToDocument(attrTheme)
-      persistThemeToLocalStorage(attrTheme)
+      applyPreference(attrTheme)
+      persistToLocalStorage(attrTheme)
     }
     return attrTheme
   }
-  if (typeof localStorage !== 'undefined') {
-    try {
-      const v = localStorage.getItem(THEME_LOCAL_STORAGE_KEY)
-      const storedTheme = normalizeThemeId(v)
-      if (storedTheme) {
-        if (storedTheme !== v) {
-          applyThemeToDocument(storedTheme)
-          persistThemeToLocalStorage(storedTheme)
-        }
-        return storedTheme
-      }
-    } catch { /* ignore */ }
+  const storedTheme = normalizePreference(stored)
+  if (!storedTheme) return DEFAULT_THEME_PREFERENCE
+  if (storedTheme !== stored) {
+    applyPreference(storedTheme)
+    persistToLocalStorage(storedTheme)
   }
-  return DEFAULT_THEME
+  return storedTheme
 }
 
-function applyThemeToDocument(id: ThemeId): void {
+function applyPreference(preference: ThemePreference): void {
   if (typeof document === 'undefined') return
-  document.documentElement.dataset.theme = id
+  const root = document.documentElement
+  const next = resolveTheme(preference, systemIsLight())
+  if (root.dataset.theme === next) return
+  // One cut: no control eases its colours on its own clock (globals.css).
+  root.dataset.themeSwitching = ''
+  root.dataset.theme = next
+  window.setTimeout(() => { delete root.dataset.themeSwitching }, 60)
 }
 
-function persistThemeToLocalStorage(id: ThemeId): void {
+function persistToLocalStorage(preference: ThemePreference): void {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.setItem(THEME_LOCAL_STORAGE_KEY, id) } catch { /* ignore */ }
+  try { localStorage.setItem(THEME_LOCAL_STORAGE_KEY, preference) } catch { /* ignore */ }
 }
 
 interface ThemeProviderProps {
@@ -90,9 +110,12 @@ interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children, endpoint = '/api/theme' }: ThemeProviderProps) {
-  const [themeId, setThemeIdState] = useState<ThemeId>(() => readBootTheme())
+  const [preference, setPreference] = useState<ThemePreference>(() => readBootPreference())
+  const [systemLight, setSystemLight] = useState(systemIsLight)
+  const themeId = resolveTheme(preference, systemLight)
   const [isUpdating, setIsUpdating] = useState(false)
   const reconciledOnMount = useRef(false)
+  const chosenHere = useRef(false)
 
   // On mount: reconcile against server. If server differs from boot value,
   // adopt server (cross-device source of truth) and refresh localStorage.
@@ -105,21 +128,22 @@ export function ThemeProvider({ children, endpoint = '/api/theme' }: ThemeProvid
         const res = await fetch(endpoint, { headers: authedHeaders() })
         if (!res.ok) return
         const data = (await res.json()) as { theme?: unknown }
-        if (cancelled) return
-        const serverTheme = normalizeThemeId(data.theme)
-        if (serverTheme && serverTheme !== themeId) {
-          applyThemeToDocument(serverTheme)
-          persistThemeToLocalStorage(serverTheme)
-          setThemeIdState(serverTheme)
+        // A theme picked while the answer was on its way wins over it.
+        if (cancelled || chosenHere.current) return
+        const serverPreference = normalizePreference(data.theme)
+        if (serverPreference && serverPreference !== preference) {
+          applyPreference(serverPreference)
+          setPreference(serverPreference)
         }
+        if (serverPreference) persistToLocalStorage(serverPreference)
       } catch {
         // Server unreachable — keep boot value. No throw, no toast: this is
         // a best-effort reconcile, not a blocking operation.
       }
     })()
     return () => { cancelled = true }
-  // Only run once on mount; themeId is read inside the effect via closure but
-  // we deliberately don't re-fire on themeId changes.
+  // Only run once on mount; preference is read inside the effect via closure
+  // but we deliberately don't re-fire on its changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint])
 
@@ -128,23 +152,36 @@ export function ThemeProvider({ children, endpoint = '/api/theme' }: ThemeProvid
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== THEME_LOCAL_STORAGE_KEY) return
-      const next = normalizeThemeId(event.newValue)
+      const next = normalizePreference(event.newValue)
       if (!next) return
-      applyThemeToDocument(next)
-      setThemeIdState(next)
+      applyPreference(next)
+      setPreference(next)
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  const setTheme = useCallback(async (next: ThemeId): Promise<void> => {
-    if (next === themeId) return
-    const previous = themeId
+  // The system switched between light and dark: follow it, live, unless a theme was chosen.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia(SYSTEM_LIGHT)
+    const onChange = () => {
+      setSystemLight(query.matches)
+      if (preference === 'system') applyPreference('system')
+    }
+    query.addEventListener?.('change', onChange)
+    return () => query.removeEventListener?.('change', onChange)
+  }, [preference])
+
+  const setTheme = useCallback(async (next: ThemePreference): Promise<void> => {
+    if (next === preference) return
+    const previous = preference
+    chosenHere.current = true
 
     // Optimistic apply: paint immediately, mirror to localStorage.
-    applyThemeToDocument(next)
-    persistThemeToLocalStorage(next)
-    setThemeIdState(next)
+    applyPreference(next)
+    persistToLocalStorage(next)
+    setPreference(next)
     setIsUpdating(true)
 
     try {
@@ -156,20 +193,20 @@ export function ThemeProvider({ children, endpoint = '/api/theme' }: ThemeProvid
       if (!res.ok) throw new Error(`server rejected theme: ${res.status}`)
     } catch (err) {
       // Revert on failure — restore previous theme everywhere.
-      applyThemeToDocument(previous)
-      persistThemeToLocalStorage(previous)
-      setThemeIdState(previous)
+      applyPreference(previous)
+      persistToLocalStorage(previous)
+      setPreference(previous)
       throw err
     } finally {
       setIsUpdating(false)
     }
-  }, [themeId, endpoint])
+  }, [preference, endpoint])
 
   // Memoise so the many useActiveTheme/useTheme consumers (charts, xterm, code
   // explorer, …) only re-render on an actual theme/isUpdating change.
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme: THEMES[themeId], themeId, setTheme, isUpdating }),
-    [themeId, setTheme, isUpdating],
+    () => ({ theme: THEMES[themeId], themeId, preference, setTheme, isUpdating }),
+    [themeId, preference, setTheme, isUpdating],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

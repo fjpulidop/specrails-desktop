@@ -161,7 +161,11 @@
     "budgetHelper": "Obergrenze für `surface=file-summary`-Ausgaben pro Kalendermonat. Von Nutzern angestoßene Neugenerierungen können sie überschreiten."
   },
   "appearance": {
+    "followSystem": "Dem System folgen",
+    "followSystemHint": "Graphite wird mit deinem Computer hell oder dunkel.",
     "taglines": {
+      "graphite": "Neutrales Graphit — weiße Schrift, Farbe nur dort, wo sie etwas bedeutet",
+      "graphite-light": "Graphit bei Tageslicht — schwarze Schrift auf Weiß, Farbe nur dort, wo sie etwas bedeutet",
       "dracula": "Das Original — dunkel mit Violettstich und lebhaften Neon-Akzenten",
       "aurora-light": "Zeichentisch bei Tageslicht — Tinte auf warmem Papier, Tiefe durch weiche Schatten",
       "obsidian-dark": "Graphit Pro — neutrales Fast-Schwarz mit einem gedämpften Violett-Akzent",

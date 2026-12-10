@@ -44,6 +44,9 @@
     "moved": "{{name}} を {{total}} 件中 {{position}} 番目に移動しました"
   },
   "arcSidebar": {
+    "lightMode": "ライトモードに切り替え",
+    "darkMode": "ダークモードに切り替え",
+    "themeFailed": "テーマを変更できませんでした",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "ドキュメント",

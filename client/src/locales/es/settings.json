@@ -161,7 +161,11 @@
     "budgetHelper": "Tope de gasto de `surface=file-summary` por mes natural. Las regeneraciones iniciadas por el usuario pueden sobrepasarlo."
   },
   "appearance": {
+    "followSystem": "Seguir al sistema",
+    "followSystemHint": "Graphite se pone claro u oscuro según tu ordenador.",
     "taglines": {
+      "graphite": "Grafito neutro — texto blanco y color solo donde significa algo",
+      "graphite-light": "Grafito a la luz del día — texto negro sobre blanco y color solo donde significa algo",
       "dracula": "El original — oscuro con tinte púrpura y acentos neón vivos",
       "aurora-light": "Mesa de dibujo a la luz del día — tinta sobre papel cálido, profundidad con sombras suaves",
       "obsidian-dark": "Grafito pro — casi negro neutro con un solo acento violeta apagado",

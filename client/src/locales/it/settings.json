@@ -161,7 +161,11 @@
     "budgetHelper": "Tetto alla spesa `surface=file-summary` per mese di calendario. Le rigenerazioni avviate dall'utente possono superarlo."
   },
   "appearance": {
+    "followSystem": "Segui il sistema",
+    "followSystemHint": "Graphite diventa chiaro o scuro insieme al computer.",
     "taglines": {
+      "graphite": "Grafite neutra — testo bianco, colore solo dove ha un significato",
+      "graphite-light": "Grafite alla luce del giorno — testo nero su bianco, colore solo dove ha un significato",
       "dracula": "L'originale — scuro con sfumature viola e vividi accenti neon",
       "aurora-light": "Tavolo da disegno alla luce del giorno — inchiostro su carta calda, profondità con ombre morbide",
       "obsidian-dark": "Grafite pro — quasi nero neutro con un solo accento viola tenue",

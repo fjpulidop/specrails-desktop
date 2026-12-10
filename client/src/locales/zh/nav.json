@@ -44,6 +44,9 @@
     "moved": "{{name}} 已移到第 {{position}} 位（共 {{total}} 个）"
   },
   "arcSidebar": {
+    "lightMode": "切换到浅色模式",
+    "darkMode": "切换到深色模式",
+    "themeFailed": "无法更改主题",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "文档",

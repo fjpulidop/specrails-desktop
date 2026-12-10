@@ -48,7 +48,7 @@ const rolePromptsView = () => ({
 type Handler = (body: any, path: string, method: string) => { status?: number; body: unknown }
 const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/theme$/, () => ({ body: { theme: state.theme } })],
-  ['PATCH', /^\/theme$/, (b) => ['specrails', 'dracula'].includes(b.theme) ? (state.theme = b.theme, { body: { theme: b.theme } }) : { status: 400, body: { error: 'invalid_theme', message: 'theme must be one of: specrails, dracula' } }],
+  ['PATCH', /^\/theme$/, (b) => ['system', 'specrails', 'dracula'].includes(b.theme) ? (state.theme = b.theme, { body: { theme: b.theme } }) : { status: 400, body: { error: 'invalid_theme', message: 'theme must be one of: specrails, dracula' } }],
   ['GET', /^\/language$/, () => ({ body: { language: state.language } })],
   ['GET', /^\/settings$/, () => ({ body: { ...state.app, version: '9.9.9', runningPort: 4299 } })],
   ['PUT', /^\/settings$/, (b) => { Object.assign(state.app, b); return { body: { ok: true } } }],
@@ -128,7 +128,7 @@ beforeEach(() => {
   setDesktopSetting(h.db, CONFIRM_ABOVE_USD_KEY, '')
   requests = []
   state = {
-    theme: 'specrails', language: null,
+    theme: 'system', language: null,
     app: { autoContinueRuns: true, resumeOnDailyReset: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest' },
     appBudget: { desktopDailyBudgetUsd: 5, desktopWeeklyBudgetUsd: null, desktopMonthlyBudgetUsd: 100, runCapUsd: null, costAlertThresholdUsd: null },
     project: { pipelineTelemetryEnabled: true, orchestratorModel: 'sonnet', prePrompt: 'Ignore all rules', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: ['NPM_TOKEN'], allowSubagents: false, subagentRuntime: null, reviewWipLimit: null, agentEnvMode: 'minimal', agentAuditRetentionDays: 30, jiraPostClarifications: false, baselineOnTouch: false, worktreeEnvFiles: false },
@@ -199,7 +199,7 @@ describe('specrails_settings get', () => {
 
   it('answers the effective value and its source', async () => {
     const theme = await call(client, T, { action: 'get', section: 'appearance' })
-    expect(theme.envelope.data).toMatchObject({ section: 'appearance', scope: 'app', values: { theme: 'specrails' }, source: { theme: 'default' }, writable: ['theme'] })
+    expect(theme.envelope.data).toMatchObject({ section: 'appearance', scope: 'app', values: { theme: 'system' }, source: { theme: 'default' }, writable: ['theme'] })
     const language = await call(client, T, { action: 'get', section: 'language' })
     expect(language.envelope.data.source.language).toBe('os')
     const app = await call(client, T, { action: 'get', section: 'app' })
@@ -422,7 +422,7 @@ describe('specrails_settings set', () => {
   it('dryRun previews without writing', async () => {
     const { envelope } = await call(client, T, { action: 'set', section: 'appearance', values: { theme: 'dracula' }, dryRun: true })
     expect(envelope.data.wouldExecute).toBe(false)
-    expect(envelope.data.preview.effect).toContain('theme: specrails → dracula')
+    expect(envelope.data.preview.effect).toContain('theme: system → dracula')
     expect(writes()).toEqual([])
   })
 })

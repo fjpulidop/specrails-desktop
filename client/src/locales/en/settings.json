@@ -161,7 +161,11 @@
     "budgetHelper": "Limit on `surface=file-summary` spend per calendar month. User-initiated regenerations can override."
   },
   "appearance": {
+    "followSystem": "Match the system",
+    "followSystemHint": "Graphite turns light or dark with your computer.",
     "taglines": {
+      "graphite": "Neutral graphite — white type, colour only where it means something",
+      "graphite-light": "Graphite by daylight — black type on white, colour only where it means something",
       "dracula": "The original — dark purple-tinted with vivid neon accents",
       "aurora-light": "Daylight drafting table — ink on warm paper, depth from soft shadows",
       "obsidian-dark": "Graphite pro — neutral near-black with one muted violet accent",

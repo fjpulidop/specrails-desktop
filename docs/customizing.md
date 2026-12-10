@@ -10,13 +10,16 @@ Built-in themes:
 
 | Theme | Vibe |
 |-------|------|
-| **Graphite** *(default)* | Neutral graphite — white type and icons, colour only for state and the brand mark. On macOS the left sidebar is faintly translucent |
+| **Graphite** *(default, dark or light with your system)* | Neutral graphite — white type and icons, colour only for state and the brand mark. On macOS the left sidebar is faintly translucent |
+| **Graphite Light** | Graphite by daylight — black type on white, colour only for state and the brand mark |
 | **Specrails** | Brand theme — deep navy-indigo with saturated cyan accents |
 | **Dracula** | The original — dark purple-tinted with vivid neon accents |
 | **Aurora Light** | Daylight drafting table — ink on warm paper, depth from soft shadows |
 | **Obsidian Dark** | Premium dark — near-black blue-tinted with electric accents |
 | **Code Rain** | Phosphor terminal — soft mint on green-tinted near-black |
 | **Galaxy** | Deep space — blue-black with starlight accents |
+
+A new install follows the operating system: Graphite on a dark system, Graphite Light on a light one. The sun / moon button in the title bar switches between the two and keeps your choice; it shows only while one of them is active. **Settings → Appearance → Match the system** goes back to following it.
 
 The selection is app-wide (one theme across all projects) and applies instantly:
 

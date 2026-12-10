@@ -38,8 +38,8 @@ describe('themes', () => {
   }
 
   describe('THEME_IDS allow-list', () => {
-    it('contains the seven documented built-in themes, graphite first', () => {
-      expect([...THEME_IDS]).toEqual(['graphite', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
+    it('contains the eight documented built-in themes, graphite first', () => {
+      expect([...THEME_IDS]).toEqual(['graphite', 'graphite-light', 'dracula', 'aurora-light', 'obsidian-dark', 'code-rain', 'specrails', 'galaxy'])
       expect(THEME_IDS).not.toContain('matrix')
       expect(THEME_IDS).not.toContain('star-wars')
     })
@@ -147,8 +147,10 @@ describe('themes', () => {
       }
     })
 
-    it('aurora-light has scheme=light, others=dark', () => {
+    it('aurora-light and graphite-light have scheme=light, others=dark', () => {
       expect(THEMES['aurora-light'].scheme).toBe('light')
+      expect(THEMES['graphite-light'].scheme).toBe('light')
+      expect(THEMES['graphite'].scheme).toBe('dark')
       expect(THEMES['dracula'].scheme).toBe('dark')
       expect(THEMES['obsidian-dark'].scheme).toBe('dark')
       expect(THEMES['code-rain'].scheme).toBe('dark')

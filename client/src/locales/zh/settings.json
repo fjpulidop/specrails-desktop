@@ -161,7 +161,11 @@
     "budgetHelper": "每个自然月 `surface=file-summary` 支出的上限。用户手动发起的重新生成可超出此限制。"
   },
   "appearance": {
+    "followSystem": "跟随系统",
+    "followSystemHint": "Graphite 会随电脑切换浅色或深色。",
     "taglines": {
+      "graphite": "中性石墨灰 — 白色文字，仅在有意义时使用色彩",
+      "graphite-light": "日光石墨 — 白底黑字，仅在有意义时使用色彩",
       "dracula": "经典原版 — 紫色调暗色主题，霓虹色点缀鲜明",
       "aurora-light": "日光下的绘图桌 — 暖色纸面上的墨迹，以柔和阴影营造层次",
       "obsidian-dark": "石墨专业版 — 中性近黑底色，仅一抹柔和紫色点缀",

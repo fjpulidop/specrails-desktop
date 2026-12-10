@@ -161,7 +161,11 @@
     "budgetHelper": "Limite de gasto em `surface=file-summary` por mês de calendário. Regenerações iniciadas pelo utilizador podem ignorá-lo."
   },
   "appearance": {
+    "followSystem": "Seguir o sistema",
+    "followSystemHint": "O Graphite fica claro ou escuro com o computador.",
     "taglines": {
+      "graphite": "Grafite neutro — texto branco, cor só onde significa algo",
+      "graphite-light": "Grafite à luz do dia — texto preto sobre branco, cor só onde significa algo",
       "dracula": "O original — escuro com tom púrpura e acentos néon vivos",
       "aurora-light": "Mesa de desenho à luz do dia — tinta sobre papel quente, profundidade com sombras suaves",
       "obsidian-dark": "Grafite pro — quase preto neutro com um único acento violeta suave",

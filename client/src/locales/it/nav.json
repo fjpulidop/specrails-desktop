@@ -44,6 +44,9 @@
     "moved": "{{name}} spostato in posizione {{position}} di {{total}}"
   },
   "arcSidebar": {
+    "lightMode": "Passa alla modalità chiara",
+    "darkMode": "Passa alla modalità scura",
+    "themeFailed": "Impossibile cambiare il tema",
     "desktopTitle": "Desktop",
     "loops": "Loops",
     "docs": "Docs",

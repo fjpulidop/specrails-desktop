@@ -115,7 +115,7 @@ Specrails is a dispatch desk for specs travelling down rails to delivery. The ch
 The one authored motion is rail travel: a pill decelerating along a hairline track. It means "work is moving" while things run and "arrived" when work ships. All other motion is 100 to 200 ms state feedback. The app is a native desktop tool used for long sessions, so density and calm beat spectacle; peaks are reserved for three proportionate arrivals (PR created, Intent handed off, job completed).
 
 **Key Characteristics:**
-- Dark-first, seven selectable themes sharing one token contract (see Colors); the default, `graphite`, is a neutral graphite with white type.
+- Dark-first, eight selectable themes sharing one token contract (see Colors); the default, `graphite`, is a neutral graphite with white type.
 - Hierarchy from a role-based type scale and numerals, not from weight alone.
 - Status is a lamp (dot plus label), never colour alone.
 - Hairline borders and edge highlights create depth; shadows are structural, not decorative.
@@ -185,6 +185,7 @@ Contrast is enforced per theme by `client/src/lib/__tests__/theme-contrast.test.
 
 ### Theme characters
 - **graphite** (default): the register of the big desktop AI apps. A hue-free graphite work area (hsl(0 0% 10%)) with sidebars a step darker (hsl(0 0% 8%)), white type and icons, white primary actions, and active or selected states in white rather than a hue. Colour stays for lamps and the travelling rail pill (`--color-rail-start` / `--color-rail-end`); the brand mark is flat white and area accents are monochrome. On macOS the window carries the native sidebar material and the left sidebar shows it through a graphite veil (`--sidebar-veil`, 0.55); every other plane is opaque.
+- **graphite-light**: graphite by daylight, the same hue-free ladder turned over. A near-white work area (hsl(0 0% 99%)) with sidebars a step darker (hsl(0 0% 96%)), near-black type, actions and selected states, and state colours deep enough to read as text. Every plane is opaque, the macOS sidebar included.
 - **specrails**: night signal box, indigo-black with cyan lamps.
 - **aurora-light**: daylight drafting table, paper and ink, elevation by shadow rather than tint.
 - **obsidian-dark**: graphite pro, neutral hue 220 at 8% saturation or less, a single desaturated violet accent.

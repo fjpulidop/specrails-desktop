@@ -40,8 +40,9 @@
 /* ─────────────────────────────────────────────────────────────────────────────
  * Theme system
  *
- * Seven first-class themes selectable via `<html data-theme="...">`:
+ * Eight first-class themes selectable via `<html data-theme="...">`:
  *   - graphite       (neutral graphite, white type; the runtime default, see DEFAULT_THEME)
+ *   - graphite-light (graphite by daylight: white planes, near-black type)
  *   - dracula        (legacy palette; the base `@theme` block below carries these values)
  *   - aurora-light   (daylight drafting table: paper and ink, elevation by shadow)
  *   - obsidian-dark  (graphite pro: neutral near-black, one muted violet accent)
@@ -189,6 +190,11 @@
 
 /* Dracula is the base block above: declare its native color-scheme on the root. */
 :root { color-scheme: dark; }
+
+/* Switching theme is one cut (ThemeContext sets this for a moment). */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after { transition: none !important; }
 
 /* ─── Aurora Light (premium light theme) ─── */
 [data-theme="aurora-light"] {
@@ -364,6 +370,58 @@
   color-scheme: dark;
   --shadow-color:        hsl(0 0% 0% / 0.45);
   --shadow-color-strong: hsl(0 0% 0% / 0.6);
+}
+
+/* ─── Graphite Light (graphite by daylight) ───────────────────────────────────
+ * The same hue-free ladder turned over: a white work area, side panels one grey
+ * darker, near-black type and actions, and colour reserved for state, deep
+ * enough to read as text. */
+[data-theme="graphite-light"] {
+  --color-background:             hsl(0 0% 99%);    /* #fcfcfc work area */
+  --color-foreground:             hsl(0 0% 11%);
+  --color-card:                   hsl(0 0% 100%);
+  --color-card-foreground:        hsl(0 0% 11%);
+  --color-popover:                hsl(0 0% 100%);
+  --color-popover-foreground:     hsl(0 0% 11%);
+  --color-primary:                hsl(0 0% 11%);    /* black actions */
+  --color-primary-foreground:     hsl(0 0% 99%);
+  --color-secondary:              hsl(0 0% 95%);
+  --color-secondary-foreground:   hsl(0 0% 11%);
+  --color-muted:                  hsl(0 0% 94%);
+  --color-muted-foreground:       hsl(0 0% 38%);
+  --color-accent:                 hsl(0 0% 95%);
+  --color-accent-foreground:      hsl(0 0% 11%);
+  --color-destructive:            hsl(0 68% 45%);
+  --color-destructive-foreground: hsl(0 0% 99%);
+  --color-border:                 hsl(0 0% 0% / 0.12);
+  --color-input:                  hsl(0 0% 96%);
+  --color-ring:                   hsl(0 0% 45%);
+
+  --color-accent-primary:    hsl(0 0% 11%);     /* active/selected = black, graphite's white turned over */
+  --color-rail-start:        hsl(190 78% 34%);
+  --color-rail-end:          hsl(268 45% 50%);
+  --color-accent-info:       hsl(208 72% 38%);
+  --color-accent-intent:     hsl(170 70% 26%);
+  --color-accent-success:    hsl(148 70% 28%);
+  --color-accent-secondary:  hsl(268 45% 50%);
+  --color-accent-warning:    hsl(32 92% 32%);
+  --color-accent-review:     hsl(295 42% 42%);
+  --color-accent-highlight:  hsl(43 92% 28%);
+  --color-surface:            hsl(0 0% 100%);   /* raised, as graphite: same plane as the card */
+  --color-background-deep:   hsl(0 0% 96%);     /* #f5f5f5 sidebars */
+
+  --color-scrollbar-thumb:       hsl(0 0% 0% / 0.18);
+  --color-scrollbar-thumb-hover: hsl(0 0% 0% / 0.32);
+  --color-prose-table-stripe:    hsl(0 0% 0% / 0.025);
+  --color-prose-table-header:    hsl(0 0% 0% / 0.05);
+  --color-toast-shadow:          hsl(0 0% 0% / 0.16);
+  --color-scrim:                 rgb(0 0 0 / 0.35);  /* lighter scrim on the light themes */
+  --glass-card-opacity:          92%;
+
+  color-scheme: light;
+  --shadow-color:        hsl(0 0% 0% / 0.1);
+  --shadow-color-strong: hsl(0 0% 0% / 0.18);
+  --edge-highlight:      inset 0 0 0 0 transparent;  /* no top-edge light on white */
 }
 
 /* ─── Obsidian Dark (premium dark theme — distinct from Dracula) ─── */
@@ -1307,7 +1365,7 @@ select {
 
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * Aurora Light — premium readability polish (scoped; dark themes untouched)
+ * Light themes — premium readability polish (scoped; dark themes untouched)
  *
  * Every `prose prose-invert …` surface (spec description in TicketDetailModal,
  * chat bubbles, setup/log markdown, …) assumes a DARK background: prose-invert
@@ -1315,9 +1373,9 @@ select {
  * code as neon `text-cyan-300`. On Aurora Light's near-white surface that text
  * washes out and the code glows ("azul fosforito"). Re-point the *inverted*
  * prose variables to dark ink + readable accents so every prose surface reads
- * crisply — and only under aurora-light.
+ * crisply — and only under the light themes.
  * ═══════════════════════════════════════════════════════════════════════════ */
-[data-theme="aurora-light"] .prose-invert {
+:is([data-theme="aurora-light"], [data-theme="graphite-light"]) .prose-invert {
   --tw-prose-invert-body:          var(--color-foreground);
   --tw-prose-invert-headings:      var(--color-foreground);
   --tw-prose-invert-lead:          var(--color-muted-foreground);
@@ -1338,7 +1396,7 @@ select {
 /* Inline code (`prose-code:text-cyan-300` utility) — tame the neon to a deep,
  * readable magenta-ink. Direct-child `code` only, so fenced ``` blocks keep the
  * pre-code colour above. Higher specificity than the utility, so it wins. */
-[data-theme="aurora-light"] .prose-invert :not(pre) > code {
+:is([data-theme="aurora-light"], [data-theme="graphite-light"]) .prose-invert :not(pre) > code {
   color: var(--color-accent-secondary);
 }
 
@@ -1523,10 +1581,11 @@ select {
 [data-theme="specrails"] [data-area="files"], [data-theme="specrails"] [data-area="builder"] { --area-accent: var(--color-accent-review); }
 /* Graphite is flat: no decorative accent glows (in it the accent is white, so
    they read as a spotlight). */
-[data-theme="graphite"] .accent-glow { display: none; }
+[data-theme="graphite"] .accent-glow, [data-theme="graphite-light"] .accent-glow { display: none; }
 [data-theme="graphite"] { --segment-bg: hsl(0 0% 22%); }
+[data-theme="graphite-light"] { --segment-bg: hsl(0 0% 91%); }
 /* Graphite keeps chrome monochrome: white type and icons, no per-area hue. */
-[data-theme="graphite"] [data-area] { --area-accent: var(--color-foreground); }
+[data-theme="graphite"] [data-area], [data-theme="graphite-light"] [data-area] { --area-accent: var(--color-foreground); }
 .area-surface[data-area] h1 { color: var(--area-accent, var(--color-foreground)); }
 /* No top border per panel: the title bar's 1px hairline is the one continuous
    seam across left sidebar, centre and right sidebar. An accent rule here drew a
@@ -1560,11 +1619,13 @@ select {
 }
 /* Graphite: flat neutral planes like the major desktop AI apps — the work area
    and title bar share one grey; sidebars sit a step darker, with no accent wash. */
-[data-theme="graphite"] {
+[data-theme="graphite"],
+[data-theme="graphite-light"] {
   --surface-chrome-depth: 0%;
   --surface-center-depth: 0%;
 }
-[data-theme="graphite"] .surface-side {
+[data-theme="graphite"] .surface-side,
+[data-theme="graphite-light"] .surface-side {
   background-color: var(--color-background-deep);
   background-image: none;
 }

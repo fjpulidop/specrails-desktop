@@ -96,15 +96,15 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     description: 'App settings. Actions: get, set (write), runtime_providers.list, runtime_providers.test (probe baseUrl), runtime_providers.save (write: replace all). Budgets APP-WIDE (project caps: specrails_analytics). MCP tiers, sub-agents: read-only.',
     fields: {
       projectAgentInstructions: "needs projectId; '' inherits app-wide",
-      baseUrl: 'runtime_providers.test: OpenAI-compatible base URL',
+      baseUrl: 'runtime_providers.test: base URL',
       apiKeyEnv: 'runtime_providers.test: key env var NAME, not the key',
       providers: 'runtime_providers.save: FULL connections list',
       dailyBudgetUsd: 'App-wide daily cap; null clears',
       weeklyBudgetUsd: 'App-wide weekly cap (Monday on); null clears',
       monthlyBudgetUsd: 'App-wide monthly cap; null clears',
       runCapUsd: 'App-wide per-run soft cap; null clears',
-      summaryLanguage: 'Code Explorer summary language',
-      summaryMonthlyBudgetUsd: 'Code Explorer monthly budget (default 5)',
+      summaryLanguage: 'File-summary language',
+      summaryMonthlyBudgetUsd: 'Monthly file-summary budget (default 5)',
     },
   },
   specrails_watch: {

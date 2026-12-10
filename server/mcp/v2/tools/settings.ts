@@ -387,7 +387,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     keys: { theme: text(64) },
     async read({ ctx }) {
       const { theme } = await get(ctx, '/theme')
-      return { values: { theme }, source: { theme: theme === 'specrails' ? 'default' : 'app' } }
+      return { values: { theme }, source: { theme: theme === 'system' ? 'default' : 'app' } }
     },
     async write({ ctx }, values) { await send(ctx, 'PATCH', '/theme', values) },
   },

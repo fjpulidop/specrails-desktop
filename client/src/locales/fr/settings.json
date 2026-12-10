@@ -161,7 +161,11 @@
     "budgetHelper": "Plafond de dépense `surface=file-summary` par mois calendaire. Les régénérations lancées par l'utilisateur peuvent le dépasser."
   },
   "appearance": {
+    "followSystem": "Suivre le système",
+    "followSystemHint": "Graphite passe en clair ou en sombre avec votre ordinateur.",
     "taglines": {
+      "graphite": "Graphite neutre — texte blanc, la couleur seulement quand elle a un sens",
+      "graphite-light": "Graphite en plein jour — texte noir sur blanc, la couleur seulement quand elle a un sens",
       "dracula": "L'original — sombre teinté de violet aux accents néon éclatants",
       "aurora-light": "Table à dessin en plein jour — encre sur papier chaud, profondeur par des ombres douces",
       "obsidian-dark": "Graphite pro — presque noir neutre avec un seul accent violet atténué",
