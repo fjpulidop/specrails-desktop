@@ -1,4 +1,5 @@
 import { defaultLoopAgents } from '../../loops/runtime/loop-agents'
+import { recipeCompatCases } from '../../loops/runtime/loop-recipe-core-compat'
 import nodePath from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readRuntimeHistory } from './agent-runtime-history'
@@ -11,7 +12,7 @@ vi.mock('./agent-runtime-package', () => ({ retainAgentRuntime: () => fixture.cl
 vi.mock('../../../path-resolver', () => ({ resolveBundledNodeExe: () => fixture.node }))
 import { loadRuntimeConfigFile, roleDefinitionHash, saveRuntimeRolePrompts } from './agent-runtime-settings'
 import { configureCoreChildRegistry } from '../../../util/core-child-process'
-import { CORE_PREPARING_LINE, ROLE_DEFINITIONS_LINE_PREFIX, coreProviderEnv, runAgentRuntimeInvocation, runtimeChangeName, scopedHostChecks } from './agent-runtime-bridge'
+import { CORE_PREPARING_LINE, ROLE_DEFINITIONS_LINE_PREFIX, coreProviderEnv, requiresConfiguredChecks, runAgentRuntimeInvocation, runtimeChangeName, scopedHostChecks } from './agent-runtime-bridge'
 
 // A host that already runs headless (Specrails itself) loads Core's guard into this process, which hands it to
 // every child it spawns. Strip only that inherited option so the assertions see what the bridge itself added.
@@ -123,6 +124,33 @@ describe('provider CLI environment', () => {
     const env = { PATH: '/bin', SPECRAILS_CORE_BIN: '/core/bin/specrails-core.mjs', SPECRAILS_CORE_RUNTIME_PATH: '/core/dist/agent-runtime/index.js', SPECRAILS_FRAMEWORK_AUTOSWAP: 'false', SPECRAILS_GIT_AUTO: 'false' }
     expect(coreProviderEnv(env)).toEqual({ PATH: '/bin', SPECRAILS_GIT_AUTO: 'false', SPECRAILS_HEADLESS: '1', GEMINI_CLI_TRUST_WORKSPACE: 'true' })
     expect(env.SPECRAILS_CORE_BIN).toBe('/core/bin/specrails-core.mjs')
+  })
+})
+
+describe('workflows that need configured checks before they start', () => {
+  const side = (params: object = {}) => ({ kind: 'verify', params: { commands: 'configured', hostBlockers: true, ...params }, ends: { pass: 'done', blocked: 'stopped' } })
+  const collecting = { kind: 'verify', params: { commands: 'configured', additionalCommandsFrom: 'architect' } }
+
+  it('lets a new project with no check yet start: a baseline is skipped and the plan brings the checks', () => {
+    expect(requiresConfiguredChecks({ nodes: { baseline: side({ baseline: true }), verify: collecting } })).toBe(false)
+    expect(requiresConfiguredChecks({ nodes: { baseline: side({ baseline: true }) } })).toBe(false)
+    expect(requiresConfiguredChecks({ nodes: { 'check-configured': side(), verify: collecting } })).toBe(false)
+  })
+
+  it('still needs them when nothing else brings a check or the node cannot say it is blocked', () => {
+    expect(requiresConfiguredChecks({ nodes: { local: side() } })).toBe(true)
+    expect(requiresConfiguredChecks({ nodes: { baseline: side({ baseline: true }), local: side() } })).toBe(true)
+    expect(requiresConfiguredChecks({ nodes: { verify: collecting, gate: { kind: 'verify', params: { commands: 'configured' }, ends: { pass: 'done' } } } })).toBe(true)
+    expect(requiresConfiguredChecks({ components: { part: { nodes: { local: side() } } } })).toBe(true)
+  })
+
+  // With Core 6.14, Implement and the Intent hand-off ended at once (verification_checks_missing) in a project without checks.
+  it.each(['6.12.2', '6.13.0', '6.13.1'])('never blocks Implement or Intent → Spec on Core %s, and always the PR CI loop', version => {
+    const { capabilities } = JSON.parse(readFileSync(nodePath.join(__dirname, '../../loops/runtime/__fixtures__/core-generations', `core-${version}.json`), 'utf8')) as { capabilities: Record<string, number> }
+    for (const { recipe, definition, capabilitySets } of recipeCompatCases(capabilities)) {
+      if (recipe.endsWith('pr-ci')) expect(requiresConfiguredChecks(definition), recipe).toBe(true)
+      else if (recipe.includes('implement') || (recipe.includes('flow-spec') && !capabilitySets.includes('without hostBlockers'))) expect(requiresConfiguredChecks(definition), `${recipe} (${capabilitySets.join(', ')})`).toBe(false)
+    }
   })
 })
 
