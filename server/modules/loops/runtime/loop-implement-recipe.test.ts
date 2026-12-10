@@ -1030,7 +1030,9 @@ describe('loops phase 1: the routes a run really takes', () => {
       for (const id of ['verify-archive', 'baseline', 'preflight']) for (const param of ['reverifyVars', 'personReverifyVars']) expect(nodes[id].params, id).not.toHaveProperty(param)
       // Every red result of `verify` records its receipt; an intermittent visit (green receipt) keeps the red one, as Core does.
       expect(nodes['verify-red']).toMatchObject({ kind: 'condition', params: { expr: 'exists($outputs.verify.intermittent)' }, ends: { true: 'verify-unsettled', false: 'record-red-receipt' } })
-      expect(nodes['record-red-receipt']).toMatchObject({ kind: 'assign', params: { set: { redReceipt: '{{outputs.verify.receiptId}}' } }, ends: { next: 'verify-unsettled' } })
+      expect(nodes['record-red-receipt']).toMatchObject({ kind: 'assign', params: { set: { redReceipt: '{{outputs.verify.receiptId}}', redChecks: '{{run.redChecks}}; {{outputs.verify.summary}}' } }, ends: { next: 'verify-unsettled' } })
+      // The reviewer reads them: a repair a red check needed is never unrequested work.
+      expect(nodes.reviewer.params.prompt).toContain('failed on earlier candidates of this run, in order: {{run.redChecks}}')
       expect(nodes['initialize-corrections'].params).toMatchObject({ set: { redReceipt: 'none' } })
       // The two requests: the environment repair and the person's own "run the checks again".
       expect(nodes['mark-environment-reverify'].params).toEqual({ set: { environmentReverified: '{{outputs.verify.candidateHash}}', unreproducedReceipt: '{{outputs.verify.receiptId}}', environmentReverifyRequest: '{{run.redReceipt}}' } })
