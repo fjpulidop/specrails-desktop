@@ -6,7 +6,8 @@ import { getProjectRepositories } from './project-repositories'
 import { defaultGitRunner, type GitRunner } from './worktree-manager'
 import { deliveryIntegrationTarget } from './modules/delivery/adapters/decisions/metadata'
 import { finalizeTransition } from './modules/delivery/adapters/decisions/transitions'
-import { BASE_REFRESH_FORK_NODE, mergeBaseIntoDelivery, rollbackBaseRefresh, type ResolverInput } from './modules/delivery/runtime/delivery-base-refresh'
+import { deliveryVerificationCut } from './modules/delivery/runtime/delivery-verification-cut'
+import { mergeBaseIntoDelivery, rollbackBaseRefresh, type ResolverInput } from './modules/delivery/runtime/delivery-base-refresh'
 import { readIsolatedSettlementRecords } from './modules/delivery/runtime/isolated-settlement-store'
 import { previewPairMerge } from './modules/delivery/runtime/merge-preview-git'
 import { claimPrDeliveryOperation, getPrDelivery, readSpecSnapshot, releasePrDeliveryOperation, toPrDeliverySnapshot, toRailPrStateMessage, transitionClaimedDecision } from './modules/delivery/runtime/rail-pr-store'
@@ -98,9 +99,8 @@ function eligibleDelivery(c: ProjectContext, deliveryId: string) {
     if (realpathSync(ledger.worktree_path) === realpathSync(repository.path)) return null
   } catch { return null }
   if (row.loop_id !== FLOW_SPEC_LOOP_ID && row.loop_id !== 'factory:implement') return null
-  const verificationNode = row.loop_id === FLOW_SPEC_LOOP_ID ? 'verify' : BASE_REFRESH_FORK_NODE
   const baseBranch = member?.integrationBranch ?? deliveryIntegrationTarget(c.db, row)
-  return { root, row, snapshot, run, repository, deliveryCommit, contextPath, frozen, verificationNode, baseBranch,
+  return { root, row, snapshot, run, repository, deliveryCommit, contextPath, frozen, baseBranch,
     grouped: row.id !== root.id, overlayEvidence: unit.overlayCleanupEvidence ?? [] }
 }
 
@@ -149,19 +149,16 @@ async function isCurrentWorktree(git: GitRunner, delivery: EligibleDelivery): Pr
 }
 
 async function verifyCandidate(c: ProjectContext, delivery: EligibleDelivery, verificationRunId: string) {
-  const { run, contextPath, verificationNode } = delivery
+  const { run, contextPath } = delivery
   const probe = await probeDefinitionRun({ db: c.db, cwd: c.project.path, env: process.env }, run.runId, true)
-  const visits = (probe.scopes ?? [])
-    .filter((scope) => scope.scopeId === 'root' && scope.nodePath === verificationNode)
-    .map((scope) => scope.visits ?? 0)
-  const visit = Math.max(0, ...visits)
-  if (probe.status !== 'succeeded' || !visit) throw new Error('The previous run has no final verification to repeat.')
+  const cut = probe.status === 'succeeded' ? deliveryVerificationCut(delivery.row.loop_id, probe.scopes) : null
+  if (!cut) throw new Error('The previous run has no final verification to repeat.')
   const frozenHost = readFrozenRuntimeHost(contextPath, process.env, run.runId)
   const env = withRunPortEnv(frozenHost.env, run.handle.worktreePath)
   // Fork Core directly. Desktop's normal fork transfers delivery ownership
   // immediately, which would replace the original before verification passes.
   const child = await runAgentRuntimeControl({ kind: 'fork', runId: run.runId, childRunId: verificationRunId,
-    contextPath, cwd: frozenHost.cwd, env, fromNodePath: verificationNode, scopeId: 'root', visit })
+    contextPath, cwd: frozenHost.cwd, env, ...cut })
   const host = readFrozenRuntimeHost(child.contextPath, env, verificationRunId)
   let sequence = 0
   const result = await runAgentRuntimeInvocation({ ...host, contextPath: child.contextPath, engineVersion: 2, resume: true, timeoutMs: 15 * 60_000,

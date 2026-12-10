@@ -96,9 +96,10 @@ it.skipIf(!phase1)('runs the baseline before the architect, traces before verifi
   expect(run.calls()[2]!.prompt).toContain('Host requirement trace of your last candidate')
   expect(run.calls()[2]!.prompt).not.toContain('{{run.traceGaps}}')
   expect(run.calls()[1]!.prompt).toContain('gaps to close before anything else (it says none when there are none): none')
-  // The developer reads Core's classification of the red baseline as context that waives nothing.
+  // The developer reads what is known of the unchanged code as context that waives nothing: Core's classification of
+  // the red baseline, or, where the recipe asks Core only for a stored one, that none was measured.
   expect(run.calls()[1]!.prompt).toContain('Baseline of the configured checks on the unchanged code')
-  expect(run.calls()[1]!.prompt).toMatch(/fails on the unchanged code, twice in a row \(pre-existing/)
+  expect(run.calls()[1]!.prompt).toMatch(advertised.verificationBaselineCached === 1 ? /were not run on the unchanged code/ : /fails on the unchanged code, twice in a row \(pre-existing/)
   // The reviewer reads the receipt-mode trace of the candidate it reviews.
   expect(steps.indexOf('trace-receipt')).toBeGreaterThan(steps.indexOf('verify'))
   expect(steps.indexOf('trace-receipt')).toBeLessThan(steps.indexOf('reviewer'))

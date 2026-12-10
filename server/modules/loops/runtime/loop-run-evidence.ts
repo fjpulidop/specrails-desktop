@@ -114,6 +114,8 @@ export interface RunEvidence {
   reemitted: string[]
   /** `read`: the committed node outputs were read; `unavailable`: they were needed and could not be read; `not-read`: nothing in the run needed them. */
   outputs: 'read' | 'unavailable' | 'not-read'
+  /** Integrated locally on a base that moved since the verification, only in files the delivery does not touch. A note, not a relaxation. */
+  baseMovedMerge?: true
 }
 
 /** A committed scope of Core's full status (`DefinitionRunProbe.scopes`). */
@@ -302,6 +304,7 @@ export function parseRunEvidence(raw: unknown): RunEvidence | null {
     openFindings: strings(stored.openFindings, FINDING_CAP, 300), openFindingsOmitted: count(stored.openFindingsOmitted) ?? 0,
     reemitted: strings(stored.reemitted, NODE_CAP, 200),
     outputs: stored.outputs === 'read' || stored.outputs === 'unavailable' ? stored.outputs : 'not-read',
+    ...(stored.baseMovedMerge === true ? { baseMovedMerge: true as const } : {}),
   }
 }
 
@@ -426,6 +429,8 @@ export interface EvidenceStrength {
   lines: EvidenceStrengthLine[]
   /** Facts that are not relaxations (a carry comparison that agreed). */
   notes: string[]
+  /** Integrated on a base that moved in other files (also said in `notes`): never lowers `level`. */
+  baseMovedMerge?: true
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
@@ -458,6 +463,8 @@ export function evidenceStrength(runs: ReadonlyArray<RunEvidence | null | undefi
         text: n > 0 ? `delivered by the person's decision with ${plural(n, 'review finding', 'review findings')} still open` : 'delivered by the person\'s decision with review findings still open', ...(findings.length ? { items: findings.slice(0, 8) } : {}) })
     } else if (flag === 'unverified') {
       lines.push({ flag, code: 'evidence.unverified', values: {}, text: 'not verified here on the delivered tree' })
+    } else if (flag === 'unverified_merge') {
+      lines.push({ flag, code: 'evidence.unverifiedMerge', values: {}, text: 'integrated by the person\'s decision into a base that had moved since the verification; the merged result was not verified' })
     } else if (flag === FLOW_DROPPED_CHECK_FLAG) {
       lines.push({ flag, code: 'evidence.droppedCheck', values: {}, text: 'a check the run\'s own plan proposed could not launch and was dropped by the person\'s decision; only the configured checks passed on the delivered tree' })
     } else if (flag === 'structured_reemit') {
@@ -472,20 +479,23 @@ export function evidenceStrength(runs: ReadonlyArray<RunEvidence | null | undefi
   for (const result of ['agreed', 'disagreed', 'inconclusive'] as const) {
     if (comparisons.some(carry => carry.comparison === result)) notes.push(`receipt carry was only compared: the full verification after the archive ${result === 'agreed' ? 'agreed with it' : result === 'disagreed' ? 'disagreed with it' : 'learnt nothing independent about it'}`)
   }
+  const baseMoved = known.some(run => run.baseMovedMerge)
+  if (baseMoved) notes.push('integrated on a base that had moved since the verification, only in files this change does not touch; the merged result was not verified')
+  const extra = baseMoved ? { baseMovedMerge: true as const } : {}
   const sentence = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1) + '.'
   if (!relaxations.length) {
     // "Full" needs Core's receipt for the delivered candidate on every successful run; one that says nothing is not counted as verified.
-    if (known.some(run => run.verified === false)) return { level: 'unverified', code: 'evidence.unverified', statement: 'Not verified here on the delivered tree.', relaxations: [], stacked: false, lines: [], notes }
+    if (known.some(run => run.verified === false)) return { level: 'unverified', code: 'evidence.unverified', statement: 'Not verified here on the delivered tree.', relaxations: [], stacked: false, lines: [], notes, ...extra }
     if (known.some(run => run.verified === null)) return null
-    return { level: 'full', code: 'evidence.full', statement: 'The verification plan passed on the delivered tree.', relaxations, stacked: false, lines, notes }
+    return { level: 'full', code: 'evidence.full', statement: 'The verification plan passed on the delivered tree.', relaxations, stacked: false, lines, notes, ...extra }
   }
   if (relaxations.length === 1) {
-    return { level: relaxations[0] === 'unverified' ? 'unverified' : 'qualified', code: lines[0]!.code, statement: sentence(lines[0]!.text), relaxations, stacked: false, lines, notes }
+    return { level: relaxations[0] === 'unverified' ? 'unverified' : 'qualified', code: lines[0]!.code, statement: sentence(lines[0]!.text), relaxations, stacked: false, lines, notes, ...extra }
   }
   return {
     level: 'stacked', code: 'evidence.stacked',
     statement: `This delivery rests on ${relaxations.length} relaxations at once: ${lines.map(line => line.text).join('; ')}. Read it as weaker evidence than any one of them alone.`,
-    relaxations, stacked: true, lines, notes,
+    relaxations, stacked: true, lines, notes, ...extra,
   }
 }
 

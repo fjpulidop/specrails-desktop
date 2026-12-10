@@ -205,6 +205,8 @@ export function registerRailReviewRoutes(router: Router): void {
     const { prDeliveryId, action, expectedDecision, repositoryId } = req.body ?? {}
     // Out of the launch order on purpose (the person confirmed it).
     const force = req.body?.force === true
+    // merge-local on a base that moved since the verification, without verifying the result (the person confirmed it).
+    const mergeUnverified = req.body?.mergeUnverified === true
     if (repositoryId !== undefined && (typeof repositoryId !== 'string' || !repositoryId)) { res.status(400).json({ error: 'repositoryId must be a nonempty string' }); return }
     if (typeof prDeliveryId !== 'string' || !prDeliveryId) {
       res.status(400).json({ error: 'prDeliveryId is required' }); return
@@ -248,7 +250,7 @@ export function registerRailReviewRoutes(router: Router): void {
             const repositories = getProjectRepositories(c.project)
             return (id ? repositories.find((repository) => repository.id === id) : repositories.find((repository) => repository.isPrimary))?.pushAfterLocalMerge === true
           },
-        }, { prDeliveryId, action, expectedDecision, repositoryId, ...(force ? { force } : {}) })
+        }, { prDeliveryId, action, expectedDecision, repositoryId, ...(force ? { force } : {}), ...(mergeUnverified ? { mergeUnverified } : {}) })
       }
       // Every decision that can touch refs/worktrees shares the same project
       // mutex as startup reconciliation, launch allocation and checkout. Local

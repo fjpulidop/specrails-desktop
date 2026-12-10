@@ -53,13 +53,14 @@ export function createInternalApi(deps: InternalApiDeps): InternalApi {
 }
 
 /** Extract the router's `{ error, detail }` from a failed response body. */
-export function internalApiError(res: InternalApiResponse): { error: string; detail?: string } {
+export function internalApiError(res: InternalApiResponse): { error: string; detail?: string; reason?: string } {
   const body = res.body
   if (body && typeof body === 'object') {
-    const obj = body as { error?: unknown; detail?: unknown }
+    const obj = body as { error?: unknown; detail?: unknown; reason?: unknown }
     return {
       error: typeof obj.error === 'string' ? obj.error : `http_${res.status}`,
       ...(typeof obj.detail === 'string' ? { detail: obj.detail } : {}),
+      ...(typeof obj.reason === 'string' ? { reason: obj.reason } : {}),
     }
   }
   return { error: `http_${res.status}`, ...(typeof body === 'string' && body ? { detail: body.slice(0, 200) } : {}) }

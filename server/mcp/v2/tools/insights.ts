@@ -1312,7 +1312,7 @@ export const insightsTool = defineTool({
     resources: { tier: 'read', doc: 'CPU and memory of everything Specrails launched; options.mission for one mission.', handler: resources },
     receipt_carry_get: { tier: 'read', doc: 'The project\'s receipt-carry policy: mode off|compare|trusted (may a run skip the second suite run after the archive when only OpenSpec artifacts changed), and per loop how many agreeing deliveries it has and what its next run will do.', handler: receiptCarryGet },
     receipt_carry_set: {
-      tier: 'write', doc: 'options: mode off|compare|trusted, autoPromote (default false: a project only measures until the person allows trust), promoteAfter (2-50), sampleEvery (2-200). compare starts every loop over; trusted allows the skip only for a loop that earned it. Allowing trust (mode trusted or autoPromote true), or asking for fewer agreeing deliveries, confirms.',
+      tier: 'write', doc: 'options: mode off|compare|trusted, autoPromote (default true: a loop that earned it is trusted by itself; false only measures), promoteAfter (2-50), sampleEvery (2-200). compare starts every loop over and turns autoPromote off; trusted allows the skip only for a loop that earned it. Allowing trust (mode trusted or autoPromote true), or asking for fewer agreeing deliveries, confirms.',
       // Allowing a run to skip its second suite run, or asking for less proof first, lowers a safeguard.
       confirm: (args) => { const options = optionsOf(args); return options.mode === 'trusted' || options.autoPromote === true || options.promoteAfter !== undefined || options.sampleEvery !== undefined ? 'risky' : null },
       preview: async (ctx, args) => {

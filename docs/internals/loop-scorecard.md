@@ -43,6 +43,7 @@ unchanged.
 | `endNodeId` | The last node the attempt started (an `end` node on an ordinary finish). |
 | `failureCode`, `failureClass`, `failureActor` | Core's typed terminal cause. `failureCode` is Core's `failure.code`, else Core's `failure.kind` when Core is certain of it; `null` otherwise. Never derived from text. |
 | `evidence` | `flags`: every relaxation recorded for the attempt (`loop_runs.evidence_flags` and its `loop_evidence` record). `clean` is a success with no flag; `stacked` is a success with more than one. |
+| `experiments` | The speed rules the attempt's graph was built with (`SPECRAILS_LOOP_EXPERIMENTS`, see [loop-experiments.ts](../../server/modules/loops/runtime/loop-experiments.ts)), read from the graph frozen in `run_request_json`; only the ones that changed it. Most are on by default; `none` in the variable turns them off. |
 | `effort`, `effortRequested` | `effort` is the level the roles were really given, from the facts the run froze at launch (`runtime_metadata_json.launchEffort`); `null` is the provider default. `effortRequested` is what the launch asked for: the two differ when a Settings default was not applied. A Settings default sent to Core as a preference (`default-preferred`) is applied per provider call: `effort` is the level when every call that asked for one was given it (from the calls' efficiency events), `null` otherwise. A run that froze no facts (an earlier build, the legacy engine) reports the requested level in both. |
 
 ### Buckets
@@ -109,6 +110,7 @@ the person; a success without any is the only clean delivery.
 | --- | --- | --- |
 | `flaky_pass` | A check failed and then passed on the same unchanged candidate. | The committed `verify` outputs (`flaky`, `evidenceFlags`), and the step a recipe takes only then (`record-flaky-pass*`). A baseline run does not count. |
 | `carried_receipt` | The delivered tree stands on the receipt of the verification before the archive; the suite did not run again after it. | Core's `completion.evidenceFlags` / `receiptCarry.carried` (trusted mode). |
+| `unverified_merge` | The person integrated the delivery locally on a base that had moved, since its verification, in files the delivery changes too, without verifying the merged result. | `merge-local` with `mergeUnverified` on a `base_moved` refusal ([base-drift.ts](../../server/modules/delivery/runtime/base-drift.ts)). |
 | `accepted_with_open_findings` | The person chose to deliver with review findings still open. | The run ended through `done-open-findings` (Implement) or `done-with-findings` (Intent → Spec); the findings are the issues of the last committed review. |
 | `unverified` | No verification receipt for the delivered candidate. | `completion.verified === false` on a success, and the `done-unverified` end (verification left to CI). |
 | `dropped_check` | A check the run's own plan proposed could not launch and the person dropped it: only the configured checks passed on the delivered tree. | The step a recipe takes only then (Intent → Spec's `use-configured`, `DROPPED_CHECK_NODES`). |
@@ -120,6 +122,13 @@ with their detail (which commands, which findings, the carry mode, what the comp
 stored as one `loop_evidence` event per settlement; readers take the latest. A carry that was only
 compared (`carry_compare_agreed | disagreed | inconclusive`) is recorded in that detail and is not
 a relaxation: the suite ran after the archive.
+
+`baseMovedMerge` (in the `loop_evidence` record) is a note, **not** a flag: the delivery was integrated
+locally on a base that had moved since its verification, only in files the delivery does not touch.
+The merged result was not verified, and the packet (`watch.baseMovedMerge`) and MCP say so, but
+**the delivery stays clean**: integrating several deliveries one after another is ordinary, and
+blocking or discounting each would cost a suite run or a click per merge for a risk the files do not
+show. Overlapping files, or files that cannot be read, are `unverified_merge` instead.
 
 Writers: [loop-run-evidence.ts](../../server/modules/loops/runtime/loop-run-evidence.ts)
 (`settleRunEvidence`) and the settlement's own `unverified` for the `done-unverified` end.
@@ -167,12 +176,14 @@ the project's own database:
 - The mode is `off`, `compare` (default) or `trusted`. In `compare` the suite still runs after the
   archive and Core only reports whether it agreed with the carry decision.
 - A loop earns trust with `promoteAfter` (default 5) consecutive successful deliveries whose
-  comparison agreed on the same verification plan. Earning it changes nothing by itself:
-  `autoPromote` is **off by default**, so a project only measures until the person sets the mode
-  to `trusted` (or turns `autoPromote` on, which then moves the project to `trusted` when a loop
-  earns it). Skipping the suite is a relaxation, and the delivery steps that read the verification
-  after the archive (base refresh, delivery recovery) have not been proven on a run that skipped
-  it: until they are, trust is the person's explicit choice. Trust is per loop.
+  comparison agreed on the same verification plan. `autoPromote` is **on by default**: the
+  project then moves to `trusted` by itself and that loop skips the second run. The person's
+  setting wins: `off`, `autoPromote: false`, or `compare` set by hand (which turns `autoPromote`
+  off) keep the suite running. A delivery step that needs fresh evidence never relies on the
+  carry: a base refresh and a conflict recovery fork a carried run at `archive-carried` with
+  `carried: false`
+  ([delivery-verification-cut.ts](../../server/modules/delivery/runtime/delivery-verification-cut.ts)),
+  so the suite runs on the merged candidate. Trust is per loop.
 - Every fresh launch reads the policy once (`launchGraphWithReceiptCarry`, called by
   `LoopRunManager`): the archive step of the graph gets `off`, `compare` or, for a loop that earned
   it in a project that allows it, `trusted`. A resumed run and a fork keep the mode they froze. A

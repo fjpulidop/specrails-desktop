@@ -396,5 +396,12 @@
     "weeks": "{{count}}w",
     "months": "{{count}}mo",
     "years": "{{count}}y"
+  },
+  "baseMoved": {
+    "title": "{{base}} moved since this change was verified",
+    "update": "Update and verify",
+    "asIs": "Integrate anyway",
+    "updateFailed": "The delivery could not be updated from its base",
+    "description": "The new work also changes files of this change. The combined result was never verified."
   }
 }

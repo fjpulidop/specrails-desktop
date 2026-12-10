@@ -290,7 +290,7 @@ Deliveries waiting for a decision first: review packet, changes, diffs, merge pr
 | `list` | read | — | Deliveries, waiting for you first. filter: decision[] (decision or status), spec, since (ISO), pending. |
 | `pr_ci_offer` | write | — | Requires `options.prUrl`. Prepares the "Fix PR CI" card for any open pull request of the project (options.prUrl, the full URL); the person starts it on the card, nothing runs now. A Specrails delivery fixes its own CI with decide(ci_fix). |
 | `get` | read | — | Requires `ref`. Review packet summary + state. detail fields: packet, changes (paged files; a small change inlines its diffs, diffsComplete), file_diff (path; paged lines), merge_preview, ci, local_changes, recovery (conflict recovery: canStart, attempt phase). options.repositoryId for one repository. |
-| `decide` | per call | per call | Requires `ref`, `decision`. Run a legal decision (state.offers). approve = the repository's Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order. |
+| `decide` | per call | per call | Requires `ref`, `decision`. Run a legal decision (state.offers). approve = the repository's Accept (create_pr or merge_local). request_changes needs note. No decision: the person picks. options.version guards against a changed delivery. A launch_order_blocked answer: merge the repositories it names first, or options.force (only after the person agreed) to ship out of order. merge_local answers base_moved when the base moved since the verification in files the delivery changes too: refresh_on_base verifies the merged result, or options.mergeUnverified (only after the person agreed) integrates it as it is. |
 
 ### `specrails_missions`
 
@@ -366,7 +366,7 @@ Spend and analytics, subscription usage and provider quotas, capacity, preflight
 | `budget_set` | write | — | Requires `scope`, `options.limits`. options.limits {day, week, month, run, alert}: number > 0 sets, null clears. Runs specrails_settings(set, budget); a raise confirms there. |
 | `resources` | read | — | CPU and memory of everything Specrails launched; options.mission for one mission. |
 | `receipt_carry_get` | read | — | The project's receipt-carry policy: mode off\|compare\|trusted (may a run skip the second suite run after the archive when only OpenSpec artifacts changed), and per loop how many agreeing deliveries it has and what its next run will do. |
-| `receipt_carry_set` | write | per call | options: mode off\|compare\|trusted, autoPromote (default false: a project only measures until the person allows trust), promoteAfter (2-50), sampleEvery (2-200). compare starts every loop over; trusted allows the skip only for a loop that earned it. Allowing trust (mode trusted or autoPromote true), or asking for fewer agreeing deliveries, confirms. |
+| `receipt_carry_set` | write | per call | options: mode off\|compare\|trusted, autoPromote (default true: a loop that earned it is trusted by itself; false only measures), promoteAfter (2-50), sampleEvery (2-200). compare starts every loop over and turns autoPromote off; trusted allows the skip only for a loop that earned it. Allowing trust (mode trusted or autoPromote true), or asking for fewer agreeing deliveries, confirms. |
 
 ### `specrails_settings`
 

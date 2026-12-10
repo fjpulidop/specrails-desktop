@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import { createRepo } from './repos.mjs'
 import { chooseAnswer } from './scenarios.mjs'
-import { checkScenario } from './acceptance.mjs'
+import { checkScenarioApart } from './acceptance.mjs'
 import { holdPorts } from './ports.mjs'
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -247,7 +247,9 @@ export async function runScenario(scenario, ctx, prepared = null) {
     }
     // Independent spec conformance: hidden acceptance tests, full suite and lint on the delivered branch.
     if (result.status === 'delivered' && scenario.repos.some(r => Object.keys(r.hidden ?? {}).length)) {
-      result.acceptance = checkScenario(scenario, ctx.workDir)
+      // The run is over here: the time of the checks is the harness's own, not the run's.
+      result.durationS = Math.round((Date.now() - started) / 1000)
+      result.acceptance = await checkScenarioApart(scenario, ctx.workDir)
       log(`${scenario.name}: acceptance ${result.acceptance.pass ? 'pass' : 'FAIL'} ${result.acceptance.repos.map(r => `${r.name} suite=${r.suite} lint=${r.lint} hidden=${r.hidden?.pass}/${r.hidden?.tests}`).join('; ')}`)
     }
   } catch (error) {
@@ -255,7 +257,7 @@ export async function runScenario(scenario, ctx, prepared = null) {
   } finally {
     await held?.close()
   }
-  result.durationS = Math.round((Date.now() - started) / 1000)
+  result.durationS ??= Math.round((Date.now() - started) / 1000)
   result.pass = scenario.expect.status === 'any' || result.status === scenario.expect.status
   return result
 }

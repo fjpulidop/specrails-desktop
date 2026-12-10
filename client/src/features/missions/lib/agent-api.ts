@@ -876,6 +876,8 @@ export type AgentPrDecisionOutcome =
   | { kind: 'failed'; detail: string; snapshot: RailPrStateSnapshot | null }
   /** A multi-repository delivery's launch order blocks this merge/publish (resend with force to override). */
   | { kind: 'out_of_order'; detail: string; snapshot: RailPrStateSnapshot | null }
+  /** merge-local: the base moved since the change was verified (resend with mergeUnverified to integrate it as it is). */
+  | { kind: 'base_moved'; base: string; snapshot: RailPrStateSnapshot | null }
 
 /**
  * POST the user's decision to the CARD's project. The agent chat is app-global,
@@ -886,7 +888,7 @@ export type AgentPrDecisionOutcome =
  */
 export async function postRailPrDecision(
   projectId: string,
-  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string; force?: boolean },
+  body: { repositoryId?: string; prDeliveryId: string; action: AgentPrDecisionAction; expectedDecision: AgentPrDecisionValue; conversationId?: string; force?: boolean; mergeUnverified?: boolean },
 ): Promise<AgentPrDecisionOutcome> {
   const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/rails/pr-decision`, {
     method: 'POST',
@@ -939,6 +941,9 @@ export async function postRailPrDecision(
           : null,
         snapshot,
       }
+    }
+    if (data?.error === 'merge_local_blocked' && data.reason === 'base_moved') {
+      return { kind: 'base_moved', base: String(data.base ?? ''), snapshot: coerceRailPrStateSnapshot(data.snapshot) }
     }
     if (data?.error === 'merge_local_blocked' && (data.reason === 'dirty' || data.reason === 'wrong_branch')) {
       return {

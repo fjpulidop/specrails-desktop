@@ -13,7 +13,8 @@ import {
 
 const ATTEMPT_COLUMNS = `id, project_id, loop_id, loop_name, provider, model, reasoning_effort, lineage_id, attempt_number, fork_of,
   status, final_outcome, started_at, finished_at, held_ms, active_ms, active_since_ms, end_node_id, failure_code, failure_class, failure_actor, evidence_flags,
-  CASE WHEN json_valid(runtime_metadata_json) THEN json_extract(runtime_metadata_json, '$.launchEffort') END AS launch_effort`
+  CASE WHEN json_valid(runtime_metadata_json) THEN json_extract(runtime_metadata_json, '$.launchEffort') END AS launch_effort,
+  CASE WHEN json_valid(run_request_json) THEN json_extract(run_request_json, '$.graph.config.experiments') END AS experiments`
 
 interface AttemptRow {
   id: string; project_id: string; loop_id: string; loop_name: string | null; provider: string | null; model: string | null; reasoning_effort: string | null
@@ -22,6 +23,8 @@ interface AttemptRow {
   end_node_id: string | null; failure_code: string | null; failure_class: string | null; failure_actor: string | null; evidence_flags: string | null
   /** JSON of the effort facts the run froze at launch (requested, applied, outcome); null when it recorded none. */
   launch_effort: string | null
+  /** JSON list of the speed experiments frozen in the graph the run was launched with; null without any. */
+  experiments: string | null
 }
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -62,13 +65,18 @@ function evidenceFlagsOf(db: DbInstance, row: AttemptRow): string[] {
   return [...new Set([...list(parse(row.evidence_flags)), ...list(record(parse(recorded?.payload)).flags)])]
 }
 
+function experimentsOf(row: AttemptRow): string[] {
+  const names = parse(row.experiments)
+  return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(name)) : []
+}
+
 function factsOf(db: DbInstance, row: AttemptRow): AttemptFacts {
   return {
     runId: row.id, projectId: row.project_id, loopId: row.loop_id, loopName: row.loop_name, provider: row.provider, model: row.model, ...effortOf(db, row),
     lineageId: row.lineage_id ?? row.id, attemptNumber: row.attempt_number ?? 1, forkOf: row.fork_of, status: row.status, outcome: row.final_outcome,
     startedAt: row.started_at, finishedAt: row.finished_at, heldMs: row.held_ms ?? 0, activeMs: row.active_ms, activeSinceMs: row.active_since_ms,
     endNodeId: row.end_node_id, failureCode: row.failure_code, failureClass: row.failure_class, failureActor: row.failure_actor,
-    evidenceFlags: evidenceFlagsOf(db, row),
+    evidenceFlags: evidenceFlagsOf(db, row), experiments: experimentsOf(row),
   }
 }
 

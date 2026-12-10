@@ -382,8 +382,7 @@ a check: every shortcut is recorded and shown.
   (`$outputs.archive.carried == true`) skips `verify-archive`; the completion then carries
   `carried_receipt`. The mode of a launch is the project's policy, not the recipe's:
   `LoopRunManager` sets it on every fresh launch (`launchGraphWithReceiptCarry`,
-  `receipt-carry-policy.ts`), and that policy never reaches `trusted` without the person's
-  opt-in (see [loop scorecard](../../../docs/internals/loop-scorecard.md#receipt-carry-policy)).
+  `receipt-carry-policy.ts`): a loop reaches `trusted` by earning it, unless the person said no (see [loop scorecard](../../../docs/internals/loop-scorecard.md#receipt-carry-policy)).
 - **Decisions instead of failure ends** (`questionOptions`, `verificationSummary` and
   `endStopCode`). With the correction budget spent, or a correction that changed nothing, and
   every host check green on the candidate the reviewer judged (`REVIEWED_GREEN_EXPR`), the run

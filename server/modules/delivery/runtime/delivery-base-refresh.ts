@@ -32,7 +32,7 @@ import type { GitRunner } from '../../../worktree-manager'
 export const BASE_REFRESH_LIMIT = 2
 /** Fork request ids of base refreshes start with this (counted against the limit). */
 export const BASE_REFRESH_REQUEST_PREFIX = 'base-refresh-'
-/** The node a refreshed run re-verifies from: the final verification of the Implement recipe. */
+/** The final verification of the Implement recipe. Where a given run is forked: delivery-verification-cut.ts. */
 export const BASE_REFRESH_FORK_NODE = 'verify-archive'
 
 /** Resolver turns per refresh: the second sees only the files the first left conflicted. */

@@ -62,7 +62,7 @@ export async function executePrDecision(deps: PrDecisionDeps, input: PrDecisionI
       case 'dismiss': return await runDismiss(deps, claimedRow)
       case 'poll-merge': return await runPollMerge(deps, claimedRow)
       case 'reopen': return await runReopen(deps, claimedRow)
-      case 'merge-local': return await runMergeLocal(deps, claimedRow)
+      case 'merge-local': return await runMergeLocal(deps, claimedRow, { mergeUnverified: input.mergeUnverified === true })
       case 'acknowledge-no-changes': return await runAcknowledgeNoChanges(deps, claimedRow)
       case 'recover-and-retry': return await runRecoverAndRetry(deps, claimedRow)
     }

@@ -42,7 +42,7 @@ export interface LoopNode {
   data?: Record<string, unknown> & {
     kind?: CoreNodeKind
     params?: Record<string, unknown>
-    retry?: { maxAttempts?: number; backoffMs?: number; retryOn?: string[] }
+    retry?: { maxAttempts?: number; backoffMs?: number; retryOn?: string[]; writes?: 'continue' }
     /** One in-run retry; cross-phase targets may only repair artifacts. */
     failureRecovery?: { target: string; maxRetries: number; artifactOnly?: boolean }
     /** Shell steps in a multi-repository execution must name a selected repository. */
@@ -104,6 +104,8 @@ export interface LoopGraphConfig {
    * push is gated by a verified candidate inside the graph (`pr.sync`).
    */
   deliveryRequiresVerified?: boolean
+  /** Speed experiments a built-in recipe was compiled with (`loop-experiments.ts`); a run freezes them with its graph. Never sent to Core. */
+  experiments?: readonly string[]
   /** Converted legacy deciders inherit the rail/decider launch engine. */
   legacyDeciderRole?: string
   policies?: { failFast?: number; noProgress?: number; historyMaxChars?: number; concurrency?: number }

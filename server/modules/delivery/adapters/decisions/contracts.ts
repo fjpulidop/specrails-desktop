@@ -57,6 +57,8 @@ export interface PrDecisionInput {
   expectedDecision: string
   /** Merge or publish a repository's pull request before the ones it depends on (the launch order). */
   force?: boolean
+  /** merge-local: integrate on a base that moved since the verification, without verifying the result (the person's choice). */
+  mergeUnverified?: boolean
 }
 
 

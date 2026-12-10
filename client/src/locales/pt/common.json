@@ -396,5 +396,12 @@
     "weeks": "{{count}} sem",
     "months": "{{count}} mês",
     "years": "{{count}} a"
+  },
+  "baseMoved": {
+    "title": "{{base}} avançou desde a verificação desta alteração",
+    "update": "Atualizar e verificar",
+    "asIs": "Integrar mesmo assim",
+    "updateFailed": "Não foi possível atualizar a entrega a partir da sua base",
+    "description": "O novo trabalho também altera ficheiros desta alteração. O resultado combinado não foi verificado."
   }
 }

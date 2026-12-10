@@ -5,10 +5,11 @@
 // into the repository the agent worked in. `parseTapSummary`,
 // `unexpectedPaths` and `acceptanceVerdict` are pure.
 
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL, fileURLToPath } from 'node:url'
 
 /** `# pass N` / `# fail N` counts of a node --test TAP report. */
 export function parseTapSummary(text) {
@@ -88,4 +89,22 @@ export function checkScenario(scenario, workDir) {
     try { return checkRepository(path.join(workDir, 'repos', spec.name), spec) } catch (error) { return { name: spec.name, pass: false, failures: [String(error.message ?? error).slice(0, 300)] } }
   })
   return { pass: repos.every(r => r.pass), repos }
+}
+
+/**
+ * `checkScenario` in a process of its own. The checks run whole suites synchronously: inside the harness
+ * they would stop every other scenario's polling for minutes, and its idle connections to the server expire.
+ */
+export function checkScenarioApart(scenario, workDir) {
+  const script = `import { checkScenario } from ${JSON.stringify(pathToFileURL(fileURLToPath(import.meta.url)).href)}
+let input = ''; for await (const chunk of process.stdin) input += chunk
+const { scenario, workDir } = JSON.parse(input)
+process.stdout.write(JSON.stringify(checkScenario(scenario, workDir)))`
+  return new Promise((resolve, reject) => {
+    const child = execFile(process.execPath, ['--input-type=module', '-e', script], { maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
+      if (error) return reject(error)
+      try { resolve(JSON.parse(stdout)) } catch (parseError) { reject(parseError) }
+    })
+    child.stdin.end(JSON.stringify({ scenario, workDir }))
+  })
 }

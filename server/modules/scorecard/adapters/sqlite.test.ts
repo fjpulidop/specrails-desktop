@@ -221,6 +221,13 @@ describe('parent + fork + resume', () => {
     expect(readProjectScorecard(db, { nowMs: NOW, includeRuns: true }).runs!.map(run => [run.runId, run.effort, run.effortRequested])).toEqual([['fork', 'high', 'high'], ['parent', 'medium', 'medium']])
   })
 
+  it('reports the speed experiments of the graph each attempt was launched with', () => {
+    db.prepare("UPDATE loop_runs SET run_request_json = ? WHERE id = 'fork'").run(JSON.stringify({ graph: { config: { experiments: ['focused-checks', 'failure-set', 7] } } }))
+    db.prepare("UPDATE loop_runs SET run_request_json = '{not json' WHERE id = 'parent'").run()
+    expect(readRunScorecard(db, 'fork', NOW)!.attempt.experiments).toEqual(['focused-checks', 'failure-set'])
+    expect(readRunScorecard(db, 'parent', NOW)!.attempt.experiments).toEqual([])
+  })
+
   it('does not count a delivery whose verification was left to CI as a clean one', () => {
     launch('ci', T1 + 5000 * S, { loopId: 'flow-spec', loopName: 'Intent to spec', ticketIds: [11] })
     // As the settlement writes it when the run ends through `done-unverified`.
@@ -279,8 +286,8 @@ describe('HTTP', () => {
   it('serves and changes the receipt-carry policy of the project', async () => {
     const json = () => express().use(express.json()).use('/api/projects', (() => { const router = express.Router(); registerScorecardHttp(router, () => db, () => NOW); return router })())
     const initial = await request(json()).get('/api/projects/p1/analytics/receipt-carry')
-    // Out of the box a project only measures: nothing promotes it to skipping the suite by itself.
-    expect(initial.body.receiptCarry).toMatchObject({ mode: 'compare', autoPromote: false, promoteAfter: 5, sampleEvery: 20, loops: [], history: [] })
+    // Out of the box a project measures, and a loop that earns it is promoted by itself.
+    expect(initial.body.receiptCarry).toMatchObject({ mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20, loops: [], history: [] })
     const changed = await request(json()).put('/api/projects/p1/analytics/receipt-carry').send({ mode: 'off', promoteAfter: 3 })
     expect(changed.status).toBe(200)
     expect(changed.body.receiptCarry).toMatchObject({ mode: 'off', promoteAfter: 3, history: [{ event: 'set', reason: 'person', mode: 'off', at: new Date(NOW).toISOString() }] })

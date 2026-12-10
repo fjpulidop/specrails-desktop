@@ -359,6 +359,57 @@ describe(`specrails_${T}(decide)`, () => {
     expect(replay.error.code).toBe('held')
   })
 
+  it('refuses merge_local on a moved base with a structured reason, offers the verification first, and integrates as it is only when told to', async () => {
+    delivery('d1', 'on_review')
+    const drift = { baseBranch: 'main', baseCommit: SHA, deliveryCommit: SHA, commits: 2, baseFileCount: 1, overlappingFiles: ['src/a.ts'], overlapCount: 1, overlap: true }
+    route(/\/rails\/base-drift/, () => ({ body: { repositories: [{ repositoryId: null, drift }] } }))
+    const got = (await call(client, 'specrails_deliveries', { action: 'get', ref: 'd1' })).envelope
+    expect(got.data.baseMoved).toMatchObject([{ baseBranch: 'main', commits: 2, overlap: true }])
+    expect(got.state.recommended).toBe('decide.refresh_on_base')
+    expect(got.state.offers.find((offer: { id: string }) => offer.id === 'decide.merge_local')).toMatchObject({ label: 'Integrate without verifying', irreversible: true, call: { args: { decision: 'merge_local', options: { mergeUnverified: true } } } })
+
+    const refused = (await decide({ decision: 'merge_local' })).envelope
+    expect(refused.error).toMatchObject({ code: 'held', reason: 'base_moved', message: expect.stringContaining('also in files this change touches'), state: { recommended: 'decide.refresh_on_base' } })
+    expect(refused.error.confirmToken).toBeUndefined()
+    // `approve` integrates here: the same refusal.
+    expect((await decide({ decision: 'approve' })).envelope.error).toMatchObject({ code: 'held', reason: 'base_moved' })
+    expect(postsTo('/pr-decision')).toHaveLength(0)
+
+    route(/\/refresh-on-base/, () => ({ status: 202, body: { ok: true, loopRunId: 'fork-1' } }))
+    const refresh = (await decide({ decision: 'refresh_on_base' })).envelope
+    const refreshed = refresh.ok ? refresh : (await decide({ decision: 'refresh_on_base', confirm: refresh.error.confirmToken })).envelope
+    expect(refreshed).toMatchObject({ ok: true, refs: { 'run.fork-1': 'run:shop-api/fork-1' } })
+
+    route(/\/pr-decision/, () => { transitionDecision(db, 'd1', 'on_review', 'merged'); return { body: { ok: true, decision: 'merged', merged: true, unverifiedMerge: true } } })
+    const asked = (await decide({ decision: 'merge_local', options: { mergeUnverified: true } })).envelope
+    expect(asked.error).toMatchObject({ code: 'confirmation_required', preview: { class: 'irreversible', effect: expect.stringContaining('recorded as an unverified merge') } })
+    const done = (await decide({ decision: 'merge_local', options: { mergeUnverified: true }, confirm: asked.error.confirmToken })).envelope
+    expect(done).toMatchObject({ ok: true, data: { outcome: { decision: 'merged', unverifiedMerge: true } } })
+    expect(postsTo('/pr-decision')[0].body).toEqual({ prDeliveryId: 'd1', action: 'merge-local', expectedDecision: 'on_review', mergeUnverified: true })
+  })
+
+  it('merges as always when the base moved only in other files, showing it in the delivery and the outcome', async () => {
+    delivery('d1', 'on_review')
+    route(/\/rails\/base-drift/, () => ({ body: { repositories: [{ repositoryId: null, drift: { baseBranch: 'main', baseCommit: SHA, deliveryCommit: SHA, commits: 2, baseFileCount: 1, overlappingFiles: [], overlapCount: 0, overlap: false } }] } }))
+    const got = (await call(client, 'specrails_deliveries', { action: 'get', ref: 'd1' })).envelope
+    expect(got.data.baseMoved).toMatchObject([{ overlap: false }])
+    expect(got.state.recommended).toBe('decide.merge_local')
+    expect(got.state.offers.map((offer: { id: string }) => offer.id)).not.toContain('decide.refresh_on_base')
+    route(/\/pr-decision/, () => { transitionDecision(db, 'd1', 'on_review', 'merged'); return { body: { ok: true, decision: 'merged', merged: true, baseMovedMerge: true } } })
+    const asked = (await decide({ decision: 'merge_local' })).envelope
+    expect(asked.error.code).toBe('confirmation_required')
+    const done = (await decide({ decision: 'merge_local', confirm: asked.error.confirmToken })).envelope
+    expect(done).toMatchObject({ ok: true, data: { outcome: { decision: 'merged', baseMovedMerge: true } } })
+    expect(postsTo('/pr-decision')[0].body).not.toHaveProperty('mergeUnverified')
+  })
+
+  it('gives the same structured reason when the base moves between the preview and the merge', async () => {
+    delivery('d1', 'on_review')
+    route(/\/pr-decision/, () => ({ status: 409, body: { error: 'merge_local_blocked', reason: 'base_moved', base: 'main', drift: { baseBranch: 'main', overlap: true } } }))
+    const asked = (await decide({ decision: 'merge_local' })).envelope
+    expect((await decide({ decision: 'merge_local', confirm: asked.error.confirmToken })).envelope.error).toMatchObject({ code: 'held', reason: 'base_moved', message: expect.stringContaining('also in files this change touches'), state: { recommended: 'decide.refresh_on_base' } })
+  })
+
   it('answers stale with a fresh preview when the delivery changed after the preview', async () => {
     delivery('d1', 'on_review')
     route(/\/pr-decision/, () => ({ body: { ok: true, decision: 'discarded' } }))

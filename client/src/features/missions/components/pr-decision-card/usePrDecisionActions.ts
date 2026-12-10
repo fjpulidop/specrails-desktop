@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { notifyError } from '../../../../lib/notify-error'
 import { isTauri, revealItemInDir } from '../../../../lib/tauri-shell'
 import { notifyGitChanged } from '../../../code/lib/git-refresh'
+import { offerBaseMoved } from '../../../delivery/lib/base-moved'
 import { prDeliveryCheckoutBranch, type PrDeliveryPresentation } from '../../../delivery/lib/pr-delivery'
 import { useAgentChat } from '../../context/AgentChatContext'
 import {
@@ -71,7 +72,7 @@ export function usePrDecisionActions(args: {
       ? (repositoryId ? undefined : confirmMergeLocal)
       : () => void act(action, repositoryId)
 
-  const act = async (action: AgentPrDecisionAction, repositoryId?: string, force = false) => {
+  const act = async (action: AgentPrDecisionAction, repositoryId?: string, force = false, mergeUnverified = false) => {
     if (checkingOut || busy || envelope.operation) return
     if (hasRepositoryDeliveries && !repositoryId && ['create-pr', 'merge-local', 'publish', 'poll-merge', 'reopen', 'acknowledge-no-changes'].includes(action)) return
     const repository = envelope.repositoryDeliveries?.find((item) => item.repositoryId === repositoryId)
@@ -84,6 +85,7 @@ export function usePrDecisionActions(args: {
         expectedDecision: decision,
         ...(repositoryId ? { repositoryId } : {}),
         ...(force ? { force: true } : {}),
+        ...(mergeUnverified ? { mergeUnverified: true } : {}),
         // Run-only cards (no delivery row) are resolved against the origin
         // conversation's persisted card — the server needs its id.
         ...(runOnly && conversationId ? { conversationId } : {}),
@@ -114,6 +116,8 @@ export function usePrDecisionActions(args: {
         toast.warning(r.reason === 'dirty'
           ? t('prCard.mergeLocalBlockedDirty', { base: r.base || targetBase })
           : t('prCard.mergeLocalBlockedBranch', { base: r.base || targetBase, current: r.current ?? '?' }))
+      } else if (r.kind === 'base_moved') {
+        offerBaseMoved({ projectId: envelope.projectId, prDeliveryId: envelope.prDeliveryId, base: r.base || targetBase, mergeAsIs: () => void act(action, repositoryId, force, true) })
       } else if (r.kind === 'out_of_order') {
         // The repositories it depends on are not merged yet: say which, and let the person ship it anyway.
         toast.warning(t('prCard.launchOrderBlocked'), {

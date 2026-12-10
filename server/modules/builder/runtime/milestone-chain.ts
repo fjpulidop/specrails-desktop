@@ -74,7 +74,12 @@ export function isBuilderRailName(name: string | null | undefined): boolean {
 /** Pause reason when every rail slot is taken by undecided work. */
 export const RAIL_LIMIT_REACHED = 'rail_limit_reached'
 
-export type ChainIoFailure = { ok: false; status: number; error: string; detail?: string }
+export type ChainIoFailure = { ok: false; status: number; error: string; detail?: string; reason?: string }
+
+/** A clean merge refused because the base moved since the delivery was verified. */
+export function isBaseMoved(failure: ChainIoFailure): boolean {
+  return failure.error === 'merge_local_blocked' && failure.reason === 'base_moved'
+}
 
 /** A local integration Git refused because the delivery conflicts with the base. */
 export function isIntegrationConflict(failure: ChainIoFailure): boolean {
@@ -656,7 +661,7 @@ export class MilestoneChainManager {
       if (!current || !isActiveChainStatus(current.status) || current.current_delivery_id !== snap.id) return
       const settled = this.io.getDelivery(snap.id)
       if (settled?.decision === 'merged' || settled?.decision === 'completed') this.completeIntegrated(current)
-      else if (!result.ok && isIntegrationConflict(result) && this.io.refreshDelivery) await this.refreshConflicted(current, snap)
+      else if (!result.ok && (isIntegrationConflict(result) || isBaseMoved(result)) && this.io.refreshDelivery) await this.refreshConflicted(current, snap, isBaseMoved(result))
       else this.pause(current, 'integration_failed:' + (result.ok ? 'not_confirmed' : result.error))
     } catch {
       const current = getChain(this.db, chainId)
@@ -665,12 +670,13 @@ export class MilestoneChainManager {
   }
 
   /**
-   * The delivery conflicts with the base integrated since it was built: before pausing, bring the
+   * The delivery conflicts with the base integrated since it was built, or merges cleanly into a
+   * base its verification never saw: before pausing, bring the
    * base into it (an agent step resolves real conflicts) and verify it again. The chain follows that
    * run like any chunk: its settle back to review integrates again, a failure pauses with the
    * failed-spec options. Only a refresh that cannot run pauses here, with its reason.
    */
-  private async refreshConflicted(row: MilestoneChainRow, snap: PrDeliverySnapshot): Promise<void> {
+  private async refreshConflicted(row: MilestoneChainRow, snap: PrDeliverySnapshot, moved = false): Promise<void> {
     // Every surface says the spec is being updated on the integrated base (then, with real conflicts,
     // that an agent resolves them), not "integrating" while minutes of merge and agent work go by.
     this.markIntegrationPhase(row.id, snap.id, INTEGRATION_REFRESHING)
@@ -680,7 +686,7 @@ export class MilestoneChainManager {
     }
     const current = getChain(this.db, row.id)
     if (!current || !isActiveChainStatus(current.status) || current.current_delivery_id !== snap.id) return
-    if (!refreshed.ok) { this.pause(current, `integration_failed:${CONFLICT_REASON[refreshed.error] ?? 'conflict'}`); return }
+    if (!refreshed.ok) { this.pause(current, `integration_failed:${CONFLICT_REASON[refreshed.error] ?? (moved ? 'base_moved' : 'conflict')}`); return }
     // The re-verification is the same rail's run: its launch record carries it (with the engine
     // the rail was launched on), so following, adopting or resuming it keeps that engine.
     const runId = refreshed.runId

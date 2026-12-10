@@ -3,6 +3,7 @@ import * as path from 'path'
 import { durableBranchHeads, durableOverlayCleanupEvidence, durableSettlementIgnoredPaths, releaseRailWorktrees } from '../../runtime/rail-worktree-release'
 import { formatConventionalSubject } from '../../runtime/pr-naming'
 import { getPrDelivery, setPrDeliveryLocalStash, toPrDeliverySnapshot, type LocalStashRecord, type RailPrDeliveryRow } from '../../runtime/rail-pr-store'
+import { baseMovedBody, readBaseDrift, recordBaseMovedMerge, recordUnverifiedMerge } from '../../runtime/base-drift'
 import { changedPathsBetween, listUserDirtyPaths, pathsOverlap, recordAfterRestore, restoreLocalChanges, saveLocalChanges } from '../../runtime/local-stash'
 import { handleConflictingRestore, localChangesBody } from './local-changes'
 import { newId } from '../../../../ids'
@@ -16,12 +17,17 @@ import { releasableWorktreeIds, deleteOwnedBranchesIfUnchanged } from './ownersh
 import { sweepMergedChainAncestors } from './chains'
 
 
-export async function runMergeLocal(deps: PrDecisionDeps, row: RailPrDeliveryRow): Promise<PrDecisionResult> {
-  return withRepoLock(deps.project.path, () => runMergeLocalLocked(deps, row))
+export interface MergeLocalOptions {
+  /** The person chose to integrate on a moved base without verifying the merged result. */
+  mergeUnverified?: boolean
+}
+
+export async function runMergeLocal(deps: PrDecisionDeps, row: RailPrDeliveryRow, options: MergeLocalOptions = {}): Promise<PrDecisionResult> {
+  return withRepoLock(deps.project.path, () => runMergeLocalLocked(deps, row, options))
 }
 
 
-export async function runMergeLocalLocked(deps: PrDecisionDeps, row: RailPrDeliveryRow): Promise<PrDecisionResult> {
+export async function runMergeLocalLocked(deps: PrDecisionDeps, row: RailPrDeliveryRow, options: MergeLocalOptions = {}): Promise<PrDecisionResult> {
   // A stacked milestone delivery targets the chain integration branch, not
   // the previous feature branch recorded as its PR base. Freeze that target
   // for the whole locked operation and every pre/post-advance check.
@@ -46,7 +52,7 @@ export async function runMergeLocalLocked(deps: PrDecisionDeps, row: RailPrDeliv
   if (head.code !== 0 && head.code !== 1) {
     return { status: 409, body: { error: 'merge_local_blocked', reason: 'unresolved_head', base: integrationTarget } }
   }
-  if (head.stdout.trim() === `refs/heads/${integrationTarget}`) return runMergeLocalIntoCheckout(deps, row, deps.project.path, integrationTarget)
+  if (head.stdout.trim() === `refs/heads/${integrationTarget}`) return runMergeLocalIntoCheckout(deps, row, deps.project.path, integrationTarget, options)
 
   // Claim the designated base in an ordinary linked checkout. Git refuses if
   // another worktree already holds it; never update-ref a checked-out branch
@@ -65,7 +71,7 @@ export async function runMergeLocalLocked(deps: PrDecisionDeps, row: RailPrDeliv
   }
   let result: PrDecisionResult | undefined
   try {
-    result = await runMergeLocalIntoCheckout(deps, row, target, integrationTarget)
+    result = await runMergeLocalIntoCheckout(deps, row, target, integrationTarget, options)
     return result
   } finally {
     // Even failed assembly must release the temporary base checkout. Non-force
@@ -91,7 +97,7 @@ export async function runMergeLocalLocked(deps: PrDecisionDeps, row: RailPrDeliv
 }
 
 
-export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailPrDeliveryRow, targetRepo: string, integrationTarget: string): Promise<PrDecisionResult> {
+export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailPrDeliveryRow, targetRepo: string, integrationTarget: string, options: MergeLocalOptions = {}): Promise<PrDecisionResult> {
   const snap = toPrDeliverySnapshot(row)
   const cleanupWarnings: string[] = []
 
@@ -212,6 +218,24 @@ export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailP
       const conflict = persistAssemblyFailure(detail)
       if (conflict) return conflict
       return { status: 502, body: { error: 'merge_failed', detail } }
+    }
+
+    // The merge is clean. When the base moved since the verification, what would land is a tree
+    // nobody verified. With files both sides changed, refresh-on-base verifies it first unless the
+    // person chose to integrate it as it is; otherwise it lands with a note. A merge that lands exactly the delivery's own tree is not drift.
+    let drift = await readBaseDrift({ db: deps.db, git: deps.git, repositoryPath: deps.project.path, baseBranch: integrationTarget, baseCommit: startingSha, runIds: snap.runIds, heads: toMerge })
+    if (drift && toMerge.length === 1) {
+      const trees = await Promise.all([assembledSha, toMerge[0]].map((sha) => deps.git.run(['rev-parse', '--verify', `${sha}^{tree}`], deps.project.path)))
+      if (trees.every((tree) => tree.code === 0) && trees[0].stdout.trim() === trees[1].stdout.trim()) drift = null
+    }
+    if (drift?.overlap && !options.mergeUnverified) {
+      await removeAssembly()
+      if (cleanupWarnings.length > 0) {
+        const conflict = casTransition(deps, row, row.decision, { cleanupWarnings })
+        if (conflict) return conflict
+        finalizeTransition(deps, row.id)
+      }
+      return { status: 409, body: baseMovedBody(drift) }
     }
 
     const [finalBranch, finalStatus, finalHead] = await Promise.all([
@@ -372,10 +396,12 @@ export async function runMergeLocalIntoCheckout(deps: PrDecisionDeps, row: RailP
     })
     if (conflict) return conflict
     applyTerminalTicketEffect(deps, row, 'merged', cleanupWarnings)
+    if (drift?.overlap) recordUnverifiedMerge(deps.db, snap.runIds)
+    else if (drift) recordBaseMovedMerge(deps.db, snap.runIds)
     finalizeTransition(deps, row.id)
     await sweepMergedChainAncestors(deps, row)
     if (restoredStash?.state === 'needs_attention') handleConflictingRestore(deps, row, restoredStash, integrationTarget)
-    return { status: 200, body: { ok: true, decision: 'merged', merged: true, local: true, ...(push ? { pushed: push.ok, ...(push.ok ? {} : { pushError: push.detail }) } : {}), ...(restoredStash ? { localChanges: localChangesBody(restoredStash) } : {}) } }
+    return { status: 200, body: { ok: true, decision: 'merged', merged: true, local: true, ...(drift ? drift.overlap ? { unverifiedMerge: true } : { baseMovedMerge: true } : {}), ...(push ? { pushed: push.ok, ...(push.ok ? {} : { pushError: push.detail }) } : {}), ...(restoredStash ? { localChanges: localChangesBody(restoredStash) } : {}) } }
   } finally {
     // Runner exceptions (spawn failures/timeouts) must release the temporary
     // assembly as well. A failed non-force removal leaves a recorded archive.

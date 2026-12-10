@@ -34,6 +34,7 @@ import { finaliseInvocationResult } from '../../accounting/runtime/result-event'
 import { terminalResultError } from '../../../providers/terminal-result'
 import { readClaudeBackgroundTasks } from '../../../providers/claude-background-tasks'
 import { FOREGROUND_RULE } from './loop-constants'
+import { loopExperimentsLine } from './loop-experiments'
 import { FLOW_SUMMARY_FILE, FLOW_SUMMARY_LIMIT_BYTES, flowChangeId, type IntentChangeIdHolder } from './loop-flow-spec-recipe'
 import type { RunExecutionManifest } from '../../delivery/runtime/multi-repo-execution-store'
 import { parseDeciderDecision } from './loop-decider'
@@ -378,6 +379,7 @@ export function createLoopExecutors(
       const hostFacts = { browserToolAvailable: Boolean(core.env.SPECRAILS_BROWSE) }
       if (!hostFacts.browserToolAvailable) say(BROWSER_TOOL_UNAVAILABLE_LINE)
       say(launchEffort.line)
+      if (!input.resume) say(loopExperimentsLine(request.graph))
       // What the compiled prompt steps and the legacy Decider carry: a Settings default only with its preference mark.
       const { effort, effortMode } = launchEffort.stepEffort
       const launchStepEffort = { ...(effort ? { effort, ...(effortMode ? { effortMode } : {}) } : {}) }

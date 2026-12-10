@@ -57,13 +57,14 @@ const flagsColumn = (runId: string): string[] => JSON.parse((db.prepare('SELECT 
 const evidenceEvents = (runId: string) => getJobEvents(db, runId).filter(event => event.event_type === RUN_EVIDENCE_EVENT)
 
 describe('the receipt-carry mode a launch runs with', () => {
-  it('is the project policy\'s: compare by default, the person\'s off, and trusted only for a loop that earned it after the person allowed it', async () => {
+  it('is the project policy\'s: compare by default, the person\'s off, and trusted only for a loop that earned it', async () => {
     const graph = configurableImplementGraph(capabilities)
-    // The recipe's own default, and what a project that changed nothing runs with: nothing is ever skipped.
+    // The recipe's own default, and what a project that changed nothing starts with: nothing is skipped.
     await manager(core(() => ({ completion: agreed }))).run(request('first', graph))
     expect(carryModeOf('first')).toBe('compare')
 
-    // Forty agreeing deliveries later the project still only measures: skipping is the person's opt-in.
+    // Set to compare by the person, it only measures however many deliveries agree.
+    updateReceiptCarrySettings(db, { mode: 'compare' })
     for (let index = 0; index < 6; index += 1) await manager(core(() => ({ completion: agreed }))).run(request(`measured-${index}`, graph))
     expect(readReceiptCarryState(db)).toMatchObject({ settings: { mode: 'compare', autoPromote: false }, loops: { 'factory:implement': { agreed: 7, planHash: 'plan-1' } } })
     await manager(core(() => ({ completion: agreed }))).run(request('still-compare', graph))
@@ -81,6 +82,17 @@ describe('the receipt-carry mode a launch runs with', () => {
     updateReceiptCarrySettings(db, { mode: 'off' })
     await manager(core(() => ({ completion: verified }))).run(request('off', graph))
     expect(carryModeOf('off')).toBe('off')
+  })
+
+  it('skips the second suite by itself once the loop earned it, in a project nobody configured', async () => {
+    const graph = configurableImplementGraph(capabilities)
+    for (let index = 0; index < 5; index += 1) {
+      await manager(core(() => ({ completion: agreed }))).run(request(`earning-${index}`, graph))
+      expect(carryModeOf(`earning-${index}`)).toBe('compare')
+    }
+    await manager(core(() => ({ completion: carried(), steps: ['archive', 'archive-carried', 'done'] }))).run(request('earned', graph))
+    expect(carryModeOf('earned')).toBe('trusted')
+    expect(flagsColumn('earned')).toEqual(['carried_receipt'])
   })
 
   it('says in the run\'s own log when a loop is promoted, numbered after the evidence record (never sharing its number)', async () => {

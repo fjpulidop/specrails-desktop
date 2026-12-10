@@ -256,14 +256,38 @@ function eventText(event: EventRow): string {
 }
 
 /**
+ * The steps that stand in for `verify` in a run that has none, in order: a run forked at the
+ * verification after the archive (a base refresh), and an Intent → Spec run that archived on a
+ * carried receipt (no `verify`; its evidence is the `check` before the archive). Without them the
+ * excerpt and the verdict would be read from the whole stream, where an agent's own words count.
+ */
+const VERIFY_STEP_FALLBACKS = [['verify-archive', 'verify-configured'], ['check', 'check-configured']] as const
+
+function verifyStepIds(events: readonly EventRow[]): ReadonlySet<string> {
+  const stepped = new Set<string>()
+  for (const event of events) {
+    const nodeId = event.event_type === 'loop_step' ? parseLoopStepPayload(event.payload)?.nodeId : null
+    if (nodeId) stepped.add(nodeId)
+  }
+  if (!stepped.has('verify')) {
+    const [afterArchive, beforeArchive] = VERIFY_STEP_FALLBACKS
+    if (afterArchive.some((id) => stepped.has(id))) return new Set(afterArchive)
+    if (stepped.has('archive-carried') && beforeArchive.some((id) => stepped.has(id))) return new Set(beforeArchive)
+  }
+  return new Set(['verify'])
+}
+
+/**
  * Text of the LAST `verify` step in the run (loop_step nodeId === 'verify'
- * through its loop_step_end / next step / stream end). Runs without a verify
+ * through its loop_step_end / next step / stream end; see VERIFY_STEP_FALLBACKS
+ * for a run without that step). Runs without a verify
  * step boundary (non-loop jobs, legacy runs) fall back to the whole stream's
  * text — still raw output, just unscoped.
  */
 export function extractVerifyStepText(
   events: readonly EventRow[],
 ): { text: string; scoped: boolean; startedAtMs: number | null; status: 'ok' | 'failed' | null } {
+  const verifyIds = verifyStepIds(events)
   let start = -1
   let end = events.length
   let stepIndex: number | null = null
@@ -273,7 +297,7 @@ export function extractVerifyStepText(
     const event = events[i]
     if (event.event_type === 'loop_step') {
       const step = parseLoopStepPayload(event.payload)
-      if (step?.nodeId === 'verify') {
+      if (step?.nodeId && verifyIds.has(step.nodeId)) {
         start = i
         stepIndex = step.index
         end = events.length
