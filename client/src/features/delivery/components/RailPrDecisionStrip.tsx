@@ -121,6 +121,10 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
   // An Intent session → Spec run relaunches from its Intent (mission card): the rail relaunch refuses that loop.
   const flowSpecRun = decision.loopId === FLOW_SPEC_LOOP_ID
   const loopLabel = useLoopLabel(decision.loopId, decision.loopName)
+  // Every hook stays above the early return below: the same strip outlives its delivery's states.
+  const ciAvailable = usePrCiAvailability(FEATURE_PR_CI_CARD ? stripProjectId : null)
+  const [ciStarting, setCiStarting] = useState(false)
+  const ciInFlight = useRef(false)
   const interruptedOperationDetail = isInterruptedPrDeliveryOperation(decision.statusCode, decision.statusDetail)
   const statusDetail = localizeStatusDetail(decision.statusDetail, t('railPr.failed.generic'))
   const recoveredInterruptedOperation = decision.operation == null && interruptedOperationDetail
@@ -501,9 +505,6 @@ export function RailPrDecisionStrip({ decision, density, act, checkout }: RailPr
   )
 
   // pr-ci-loop: "Fix CI" — watch and fix the attached PR's CI (Core-run loop).
-  const ciAvailable = usePrCiAvailability(FEATURE_PR_CI_CARD ? stripProjectId : null)
-  const [ciStarting, setCiStarting] = useState(false)
-  const ciInFlight = useRef(false)
   const canFixCi = ciAvailable && prCiFixable({ decision: decision.decision, prUrl: decision.prUrl, repositoryDeliveries: decision.repositoryDeliveries })
   async function fixCi(): Promise<void> {
     if (!stripProjectId || ciInFlight.current || busy) return

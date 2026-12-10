@@ -105,6 +105,22 @@ function inspectFetch(archive: string, fileCount = 1) {
   return () => { global.fetch = original }
 }
 
+describe('RailPrDecisionStrip across a delivery', () => {
+  it.each(['merged', 'discarded', 'completed', 'superseded'] as const)('survives a run finishing on screen, then ending as %s', (end) => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const strip = (decision: RailPrStateSnapshot['decision']) =>
+      <RailPrDecisionStrip decision={snapshot({ decision })} density="normal" act={vi.fn()} />
+    const view = render(strip('building'))
+    expect(view.container).toBeEmptyDOMElement()
+    view.rerender(strip('on_review'))
+    expect(view.container).not.toBeEmptyDOMElement()
+    view.rerender(strip(end))
+    expect(view.container).toBeEmptyDOMElement()
+    expect(errors.mock.calls.map(String).filter((line) => /order of Hooks|hooks than/i.test(line))).toEqual([])
+    errors.mockRestore()
+  })
+})
+
 describe('grouped RailPrDecisionStrip actions', () => {
   const repositories: RepositoryDeliverySnapshot[] = ['web', 'api'].map((repositoryId) => ({
     repositoryId, name: repositoryId, path: `/repos/${repositoryId}`, deliveryId: `child-${repositoryId}`,
