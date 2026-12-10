@@ -6,12 +6,9 @@ name: Windows parity
 # installer can be published.
 
 on:
+  # Staging is where everything is tested; main repeats it only when its files differ.
   push:
-    # Branch pushes already get the pull_request run; a second, concurrent
-    # Windows job per push only added runner contention and timeouts.
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [staging, main]
   merge_group:
     types: [checks_requested]
 
@@ -23,16 +20,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Source-level Windows regressions on every PR; installed NSIS tests
+  # What already passed is not tested again (scripts/reuse-green-ci.mjs).
+  reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      green: ${{ steps.reuse.outputs.green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Look for a green run of these exact files
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-green-ci.mjs
+
+  # Source-level Windows regressions; installed NSIS tests
   # also run in Desktop Release before its artifacts can reach publication.
   # The jsdom client suite is not repeated here: it runs on Linux in CI.
   windows-parity:
+    needs: reuse
+    if: needs.reuse.outputs.green != 'true'
     strategy:
       fail-fast: false
       matrix:
-        # ARM64 shares the code paths; run it on main pushes only and keep
-        # pull requests on the faster x64 runner.
-        os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["windows-latest", "windows-11-arm"]' || '["windows-latest"]') }}
+        # ARM64 shares the code paths; the merge queue keeps to the faster x64 runner.
+        os: ${{ fromJSON(github.event_name == 'push' && '["windows-latest", "windows-11-arm"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # Keep independent checks running after a failure so one run exposes every
@@ -134,10 +152,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Exercise the ARM containment regression before merge, without repeating the
-  # complete Rust/WebView build that already runs on main.
+  # Exercise the ARM containment regression in the merge queue, without repeating
+  # the complete Rust/WebView build that already runs on pushes.
   arm-background-containment:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'merge_group'
     runs-on: windows-11-arm
     timeout-minutes: 10
     steps:
