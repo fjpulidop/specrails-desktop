@@ -160,6 +160,33 @@ beforeEach(() => {
 
 const writes = () => requests.filter((r) => r.method !== 'GET')
 
+describe('specrails_settings keep awake and restart resume', () => {
+  it('reads both settings with their defaults, and what keeps the machine awake when the server reports it', async () => {
+    const before = await call(client, T, { action: 'get', section: 'app' })
+    expect(before.envelope.data.writable).toEqual(expect.arrayContaining(['keepAwake', 'resumeRunsAfterRestart']))
+    // An older server without the route: the section still answers, without the power block.
+    expect(before.envelope.data.power).toBeUndefined()
+    Object.assign(state.app, { keepAwake: 'runs', resumeRunsAfterRestart: true })
+    routes.push(['GET', /^\/power$/, () => ({ body: { mode: 'runs', platform: 'linux', state: 'unsupported', guarantee: 'none', holders: ['work:run:shop-api/r1'], powerSource: 'unknown', reason: 'systemd-inhibit is not available on this system, so nothing keeps it awake.', note: 'Specrails cannot keep this machine awake.', since: null } })])
+    try {
+      const app = await call(client, T, { action: 'get', section: 'app' })
+      expect(app.envelope.data.values).toMatchObject({ keepAwake: 'runs', resumeRunsAfterRestart: true })
+      expect(app.envelope.data.source).toMatchObject({ keepAwake: 'default', resumeRunsAfterRestart: 'default' })
+      expect(app.envelope.data.power).toEqual({ state: 'unsupported', guarantee: 'none', holders: ['work:run:shop-api/r1'], powerSource: 'unknown', reason: expect.stringContaining('systemd-inhibit'), note: 'Specrails cannot keep this machine awake.' })
+    } finally { routes.pop() }
+  })
+
+  it('writes them through the settings route and refuses a value it does not know', async () => {
+    const set = await call(client, T, { action: 'set', section: 'app', values: { keepAwake: 'off', resumeRunsAfterRestart: false } })
+    expect(set.envelope.ok).toBe(true)
+    expect(writes()).toContainEqual({ method: 'PUT', path: '/settings', body: { keepAwake: 'off', resumeRunsAfterRestart: false } })
+    const bad = await call(client, T, { action: 'set', section: 'app', values: { keepAwake: 'sometimes' } })
+    expect(bad.envelope.ok).toBe(false)
+    const badFlag = await call(client, T, { action: 'set', section: 'app', values: { resumeRunsAfterRestart: 'yes' } })
+    expect(badFlag.envelope.ok).toBe(false)
+  })
+})
+
 describe('specrails_settings get', () => {
   it('answers the section index without a section, and no route call', async () => {
     const { envelope } = await call(client, T, { action: 'get' })

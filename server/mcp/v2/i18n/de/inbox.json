@@ -65,5 +65,7 @@
   "choice.chain_resume": "Die Meilenstein-Kette läuft weiter.",
   "choice.chain_continue": "Startet die nächste Spec der Kette.",
   "choice.chain_open": "Zeigt den Stand der Kette; ändert nichts.",
-  "choice.mission_open": "Zeigt das Gespräch; ändert nichts."
+  "choice.mission_open": "Zeigt das Gespräch; ändert nichts.",
+  "confirm.deliver_with_findings": "Die Änderung wird auf Entscheidung der Person mit noch offenen Review-Befunden geliefert. Die Lieferung wird als mit offenen Befunden akzeptiert markiert und zählt nicht als sauber.",
+  "confirm.deliver_question": "Die Frage, die beantwortet wird: {{question}}"
 }

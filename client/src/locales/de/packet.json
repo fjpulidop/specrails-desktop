@@ -110,7 +110,21 @@
     "verificationLeftToCi": "Lokal nicht verifiziert: Eine Prüfung konnte hier nicht laufen, die Verifikation wurde der CI überlassen. Prüfe die CI des Pull Requests vor dem Mergen.",
     "environmentInstallFailed": "Abhängigkeiten konnten nicht installiert werden, daher liefen Prüfungen, die sie brauchen, nicht:",
     "reviewerFlag": "Der Reviewer merkte an:",
-    "noTestsForChangedCode": "{{files}} Code-Dateien geändert, ohne Teständerungen."
+    "noTestsForChangedCode": "{{files}} Code-Dateien geändert, ohne Teständerungen.",
+    "evidenceQualified": "Keine saubere Lieferung, wegen dem, worauf sich ihre Prüfungen stützen:",
+    "evidenceStacked": "Diese Lieferung stützt sich auf {{count}} Lockerungen zugleich. Lies sie als schwächeren Nachweis als jede einzelne davon:"
+  },
+  "evidence": {
+    "full": "Der Verifizierungsplan wurde auf dem gelieferten Stand bestanden.",
+    "flakyPass_one": "{{count}} Prüfung wurde nach einem Fehlschlag erst im erneuten Lauf bestanden (instabil).",
+    "flakyPass_other": "{{count}} Prüfungen wurden nach einem Fehlschlag erst im erneuten Lauf bestanden (instabil).",
+    "carriedReceipt": "Die vollständige Verifizierung wurde vor der Archivierung bestanden und ihr Beleg auf den gelieferten Stand übernommen; die Suite lief nach der Archivierung nicht erneut.",
+    "acceptedWithOpenFindings": "Auf Entscheidung der Person mit noch offenen Review-Befunden geliefert.",
+    "unverified": "Hier auf dem gelieferten Stand nicht verifiziert.",
+    "droppedCheck": "Eine vom Plan des Laufs selbst vorgeschlagene Prüfung konnte nicht starten und wurde auf Entscheidung der Person verworfen; auf dem gelieferten Stand wurden nur die konfigurierten Prüfungen bestanden.",
+    "structuredReemit": "Die Antwort einer Rolle hatte nicht das geforderte Format und wurde in einem eigenen Schritt in diesem Format neu ausgegeben.",
+    "unread": "Die Prüfergebnisse des Laufs konnten nicht zurückgelesen werden; ein Bestehen erst im erneuten Lauf lässt sich daher nicht ausschließen.",
+    "stacked": "Diese Lieferung stützt sich auf {{count}} Lockerungen zugleich."
   },
   "error": {
     "notFound": "Diese Prüfung wurde nicht gefunden.",

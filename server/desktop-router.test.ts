@@ -1443,6 +1443,27 @@ describe('desktop-router', () => {
       expect((await request(app).get('/api/settings')).body.autoContinueRuns).toBe(false)
     })
 
+    it('keeps the keep-awake mode and the restart resume setting, both on by default, and applies the mode at once', async () => {
+      const { setPowerController } = await import('./modules/power')
+      const refresh = vi.fn()
+      setPowerController({ refresh } as never)
+      try {
+        const { app } = createApp()
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'runs', resumeRunsAfterRestart: true })
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'off', resumeRunsAfterRestart: false })).status).toBe(200)
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off', resumeRunsAfterRestart: false })
+        expect(refresh).toHaveBeenCalledTimes(1)
+        // A value it does not know writes nothing, not even the valid half of the request.
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'sometimes', resumeRunsAfterRestart: true })).status).toBe(400)
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'always', resumeRunsAfterRestart: 'yes' })).status).toBe(400)
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off', resumeRunsAfterRestart: false })
+        expect(refresh).toHaveBeenCalledTimes(1)
+        // Another setting alone leaves the assertion untouched.
+        expect((await request(app).put('/api/settings').send({ autoContinueRuns: true })).status).toBe(200)
+        expect(refresh).toHaveBeenCalledTimes(1)
+      } finally { setPowerController(null) }
+    })
+
     it('rejects a non-boolean allowSubagents without writing anything', async () => {
       const { app } = createApp()
       const res = await request(app).put('/api/settings').send({ allowSubagents: 'yes', port: 4300 })

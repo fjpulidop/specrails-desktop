@@ -774,7 +774,8 @@ export async function continueDefinitionRun(c: ProjectContext, runId: string, re
     if (probe.status === 'unavailable') return { status: 503, body: { error: 'runtime_status_unavailable', detail: probe.error?.message } }
     const stored = c.db.prepare('SELECT failure_diagnosis FROM loop_runs WHERE id = ?').get(runId) as { failure_diagnosis: string | null } | undefined
     const diagnosis = parseStoredDiagnosis(stored?.failure_diagnosis ?? null)
-    let plan = planContinuation(c.db, runId, remedy, probe, diagnosis)
+    // Specrails continuing by itself never extends a spent budget and never undoes a person's stop.
+    let plan = planContinuation(c.db, runId, remedy, probe, diagnosis, { automatic: !!options.automatic })
     // Continue on another provider: the next attempt starts with the moved routes (withProviderSwitch).
     let routeOverrides: DefinitionRouteOverride | undefined
     if (options.providerSwitch) {
@@ -816,6 +817,8 @@ export async function continueDefinitionRun(c: ProjectContext, runId: string, re
     } catch (error) { console.warn(`[continue] could not record the continuation of ${runId}:`, error instanceof Error ? error.message : error) }
     const resumed = await resumeDefinitionRunFromStop(c, plan.mode === 'fork' ? target : runId, routeOverrides ? { routeOverrides } : {})
     return { status: plan.mode === 'fork' ? 201 : 202, body: { loopRunId: target, remedy, mode: plan.mode, fromStep: plan.fromStep, resumed: resumed.ok, ...(guided === undefined ? {} : { guided }),
+      // The one round of a spent budget this Continue granted (the counter, and the limit it had).
+      ...(plan.mode === 'fork' && plan.grant ? { grant: plan.grant } : {}),
       ...(resumed.ok ? {} : { resumeError: resumed.error, ...(resumed.detail ? { resumeDetail: resumed.detail } : {}) }) } }
   } catch (error) {
     if (error instanceof IncompleteTasksRemedyError) return { status: 409, body: { error: error.code, detail: error.message } }
@@ -842,7 +845,7 @@ export async function resumeDefinitionRunFromStop(c: ProjectContext, runId: stri
   return { ok: false, error: typeof body.error === 'string' ? body.error : `http_${outcome.status}`, ...(typeof body.detail === 'string' ? { detail: body.detail } : {}) }
 }
 
-export async function resumeRetainedDefinitionRun(c: ProjectContext, runId: string, rawControls: unknown, options: { restartResume?: boolean; waitForStaleLease?: boolean } = {}): Promise<{ status: number; body: object }> {
+export async function resumeRetainedDefinitionRun(c: ProjectContext, runId: string, rawControls: unknown, options: { restartResume?: boolean; waitForStaleLease?: boolean; /** Startup's own resume of a run the restart cut off: refused when the run turns out to need a person. */ automatic?: boolean } = {}): Promise<{ status: number; body: object }> {
   const run = getLoopRun(c.db, runId)
   if (!run || run.project_id !== c.project.id || run.engine_version !== 2) return { status: 404, body: { error: 'Definition run not found' } }
   try {
@@ -865,13 +868,19 @@ export async function resumeRetainedDefinitionRun(c: ProjectContext, runId: stri
     // Restart resume: the Core child the restart killed still holds its lease (up to a
     // minute) and the restart dialog offers Resume at boot, so wait it out (bounded)
     // instead of answering runtime_run_active. Nothing in this process runs it.
-    const staleWait = options.restartResume || options.waitForStaleLease ? staleLeaseWaitMs(probe.lease, Date.now(), residentHere) : 0
-    if (staleWait > 0) {
-      await new Promise((resolve) => setTimeout(resolve, staleWait))
-      probe = await probeDefinitionRun({ db: c.db, cwd: c.project.path, env: process.env }, runId)
+    if (options.restartResume || options.waitForStaleLease) {
+      probe = await awaitStaleLease(probe, {
+        probe: () => probeDefinitionRun({ db: c.db, cwd: c.project.path, env: process.env }, runId),
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: Date.now, runningHere: residentHere,
+      })
     }
     if (probe.status === 'unavailable') { return { status: 503, body: { error: 'runtime_status_unavailable', detail: probe.error?.message } } }
     if (probe.lease?.active) { return { status: 409, body: { error: 'runtime_run_active' } } }
+    // Startup never answers a question or re-runs an interrupted write on the person's behalf.
+    if (options.automatic && !residentHere) {
+      const needsPerson = automaticResumeRefusal(probe)
+      if (needsPerson) return { status: 409, body: { error: 'restart_resume_needs_person', detail: needsPerson } }
+    }
     // The person's Resume of a run the restart cut off authorizes re-running the
     // interrupted steps, instead of failing on "An interrupted write requires explicit recovery".
     const requested = options.restartResume && !residentHere ? restartRecoveryControls(rawControls, probe.recoverableSteps ?? []) : rawControls
@@ -962,6 +971,37 @@ export function staleLeaseWaitMs(lease: { active: boolean; expiresAt?: number | 
   if (runningHere || !lease?.active || typeof lease.expiresAt !== 'number') return 0
   const remaining = lease.expiresAt - nowMs + 250
   return remaining > 0 && remaining <= STALE_LEASE_MAX_WAIT_MS ? remaining : 0
+}
+
+/** How often a restart resume asks Core again whether the dead owner's lease is gone. */
+export const STALE_LEASE_POLL_MS = 3_000
+
+/**
+ * Wait for the lease of a Core child that died with the previous Desktop process, and
+ * no longer than needed. Core reports a lease as inactive as soon as its owner process
+ * is gone (boot already killed every orphan), so this normally returns at once. When
+ * Core cannot tell (an owner it cannot verify), the lease is asked again every few
+ * seconds instead of sleeping until its expiry, bounded by `STALE_LEASE_MAX_WAIT_MS`.
+ * Returns the last probe; the caller still refuses a lease that is active.
+ */
+export async function awaitStaleLease<P extends { lease: { active: boolean; expiresAt?: number | null } | null }>(first: P, deps: {
+  probe: () => Promise<P>; sleep: (ms: number) => Promise<unknown>; now: () => number; runningHere: boolean
+}): Promise<P> {
+  let probe = first
+  const deadline = deps.now() + STALE_LEASE_MAX_WAIT_MS + 250
+  for (;;) {
+    const remaining = staleLeaseWaitMs(probe.lease, deps.now(), deps.runningHere)
+    if (remaining <= 0 || deps.now() >= deadline) return probe
+    await deps.sleep(Math.min(remaining, STALE_LEASE_POLL_MS))
+    probe = await deps.probe()
+  }
+}
+
+/** Why startup's own resume must leave this run to the person, or null when it may continue. */
+export function automaticResumeRefusal(probe: { recoverableSteps?: ReadonlyArray<unknown>; pendingInterrupts?: ReadonlyArray<{ kind?: unknown }> }): string | null {
+  if ((probe.recoverableSteps?.length ?? 0) > 0) return 'A step that was changing files was interrupted; running it again needs the person'
+  if ((probe.pendingInterrupts ?? []).some((item) => item?.kind !== 'host-task')) return 'The run waits for an answer'
+  return null
 }
 
 /** The stored AI analysis' next steps for this run, as plain lines (empty when there is none, or when

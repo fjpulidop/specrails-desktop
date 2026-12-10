@@ -65,5 +65,7 @@
   "choice.chain_resume": "マイルストーンのチェーンが続きます。",
   "choice.chain_continue": "チェーンの次の spec を始めます。",
   "choice.chain_open": "チェーンの状態を表示します（変更なし）。",
-  "choice.mission_open": "会話を表示します（変更なし）。"
+  "choice.mission_open": "会話を表示します（変更なし）。",
+  "confirm.deliver_with_findings": "本人の判断により、レビューの指摘が未解決のまま変更を納品します。この納品は「未解決の指摘付きで受理」と記録され、クリーンな納品には数えられません。",
+  "confirm.deliver_question": "回答する質問：{{question}}"
 }

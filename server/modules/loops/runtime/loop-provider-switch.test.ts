@@ -7,7 +7,7 @@ import { LoopRunManager, type LoopExecutors, type LoopRunRequest } from './loop-
 import { readLimitPause } from './loop-limit-pauses'
 import type { DefinitionLoopInvocation, DefinitionPrepared, DefinitionRuntimeResult } from './loop-definition-run'
 import type { LoopProviderSwitch, LoopRunAdmission } from './loop-run-contract'
-import { rememberRoutes, rolesOnProvider, routeOverrideRequest, switchedLine, switchTargetsFor, validateSwitchChoice } from './loop-provider-switch'
+import { ENGINE_ROLE_CARRIERS, rememberRoutes, rolesOnProvider, routeOverrideRequest, switchableRoleRoutes, switchedLine, switchTargetsFor, validateSwitchChoice } from './loop-provider-switch'
 import { acceptedRouteOverrides, currentRoleRoutes, frozenRoleRoutes, gateRouteOverrideEffortMode, recordAcceptedRouteOverride } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
 import type { RuntimeConfig } from '../../agent-runtime/runtime/agent-runtime-settings'
 
@@ -45,6 +45,41 @@ describe('provider switch pieces', () => {
     // A second limit, now on claude, moves every role on claude (the original architect/reviewer and the moved ones).
     expect(rolesOnProvider(currentRoleRoutes(prepared.contextPath), 'claude')).toEqual(['developer', 'fixer', 'architect', 'reviewer'])
     expect(readFileSync(prepared.configPath, 'utf8')).toBe(frozen)
+  })
+
+  it('moves the architect when the definition runs the engine role that inherits its route (Intent → Spec\'s deriver)', () => {
+    // Intent → Spec: the definition names deriver, developer and reviewer; the deriver has no route of
+    // its own and runs on the architect's, which the definition never names.
+    const prepared = preparedRun()
+    writeFileSync(prepared.definitionPath, JSON.stringify({ roles: ['deriver', 'developer', 'reviewer'] }))
+    writeFileSync(prepared.configPath, JSON.stringify({ schemaVersion: 1, providers: [], verification: [],
+      agents: { architect: { provider: 'codex', model: 'gpt-6-sol', effort: 'high', maxTurns: 60 }, developer: { provider: 'claude', model: 'sonnet' }, reviewer: { provider: 'claude' } },
+      fixer: { provider: 'claude', model: 'sonnet' } }))
+    // What the switch used to see: nothing on codex, so no offer, and the run waited for the reset.
+    expect(rolesOnProvider(currentRoleRoutes(prepared.contextPath), 'codex')).toEqual([])
+    const routes = switchableRoleRoutes(prepared.contextPath)
+    expect(routes.architect).toEqual({ provider: 'codex', model: 'gpt-6-sol', effort: 'high', maxTurns: 60 })
+    expect(rolesOnProvider(routes, 'codex')).toEqual(['architect'])
+    // The request names the carrier, never the engine role: Core refuses an override for `deriver`.
+    const request = routeOverrideRequest({ runId: 'r1', sequence: 1, fromProvider: 'codex', roles: rolesOnProvider(routes, 'codex'), choice: { provider: 'claude', model: 'sonnet' } })
+    expect(Object.keys(request.routes)).toEqual(['architect'])
+    expect(Object.keys(request.routes)).not.toContain('deriver')
+    for (const carrier of Object.values(ENGINE_ROLE_CARRIERS)) expect(['architect', 'developer', 'reviewer']).toContain(carrier)
+    // Once Core accepted the move, the carrier is on its new route: a later limit on codex moves nothing twice.
+    recordAcceptedRouteOverride(prepared.contextPath, request)
+    expect(switchableRoleRoutes(prepared.contextPath).architect).toEqual({ provider: 'claude', model: 'sonnet', maxTurns: 60 })
+    expect(rolesOnProvider(switchableRoleRoutes(prepared.contextPath), 'codex')).toEqual([])
+    expect(rolesOnProvider(switchableRoleRoutes(prepared.contextPath), 'claude')).toEqual(['developer', 'fixer', 'architect', 'reviewer'])
+  })
+
+  it('adds nothing for a definition without an engine role, or one that already names the carrier', () => {
+    const prepared = preparedRun()
+    expect(switchableRoleRoutes(prepared.contextPath)).toEqual(currentRoleRoutes(prepared.contextPath))
+    writeFileSync(prepared.definitionPath, JSON.stringify({ roles: ['developer', 'reviewer'] }))
+    expect(Object.keys(switchableRoleRoutes(prepared.contextPath)).sort()).toEqual(['developer', 'fixer', 'reviewer'])
+    // A definition file that cannot be read changes nothing either.
+    writeFileSync(prepared.definitionPath, '{not json')
+    expect(switchableRoleRoutes(prepared.contextPath)).toEqual(currentRoleRoutes(prepared.contextPath))
   })
 
   it('offers the other installed providers that do not share the quota, starting at the project route for those roles', () => {

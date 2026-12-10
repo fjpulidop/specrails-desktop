@@ -707,3 +707,63 @@ describe('loop runs — the person\'s Pause', () => {
     expect(beginDefinitionResume).not.toHaveBeenCalled()
   })
 })
+
+describe('the dead Core child lease at a restart resume', () => {
+  const lease = (active: boolean, expiresAt: number) => ({ lease: { active, expiresAt } })
+
+  it('does not wait at all when Core already reports the owner gone', async () => {
+    const { awaitStaleLease } = await import('./project-router-loop-runs')
+    const sleep = vi.fn(async () => {}), probe = vi.fn(async () => lease(false, 60_000))
+    const first = lease(false, 60_000)
+    expect(await awaitStaleLease(first, { probe, sleep, now: () => 1_000, runningHere: false })).toBe(first)
+    expect(await awaitStaleLease({ lease: null }, { probe: vi.fn(), sleep, now: () => 1_000, runningHere: false })).toEqual({ lease: null })
+    expect(sleep).not.toHaveBeenCalled()
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  it('asks again every few seconds and returns as soon as the lease is released, not at its expiry', async () => {
+    const { awaitStaleLease, STALE_LEASE_POLL_MS } = await import('./project-router-loop-runs')
+    let now = 0
+    const waits: number[] = []
+    const sleep = async (ms: number) => { waits.push(ms); now += ms }
+    const answers = [lease(true, 60_000), lease(false, 60_000)]
+    const probe = vi.fn(async () => answers.shift()!)
+    const last = await awaitStaleLease(lease(true, 60_000), { probe, sleep, now: () => now, runningHere: false })
+    expect(last.lease.active).toBe(false)
+    expect(waits).toEqual([STALE_LEASE_POLL_MS, STALE_LEASE_POLL_MS])
+    expect(now).toBeLessThan(60_000)
+  })
+
+  it('is bounded: an owner that stays live is waited for until its expiry, then the last probe decides', async () => {
+    const { awaitStaleLease, STALE_LEASE_MAX_WAIT_MS, STALE_LEASE_POLL_MS } = await import('./project-router-loop-runs')
+    let now = 0
+    const sleep = async (ms: number) => { now += ms }
+    // The owner keeps renewing: the lease never ends by itself.
+    const probe = vi.fn(async () => lease(true, now + 60_000))
+    const last = await awaitStaleLease(lease(true, 60_000), { probe, sleep, now: () => now, runningHere: false })
+    expect(last.lease.active).toBe(true)
+    expect(now).toBeLessThanOrEqual(STALE_LEASE_MAX_WAIT_MS + 250 + STALE_LEASE_POLL_MS)
+    expect(probe.mock.calls.length).toBeLessThanOrEqual(Math.ceil((STALE_LEASE_MAX_WAIT_MS + 250) / STALE_LEASE_POLL_MS))
+  })
+
+  it('never waits for a run alive in this process, and sleeps only the remainder when it is short', async () => {
+    const { awaitStaleLease } = await import('./project-router-loop-runs')
+    const sleep = vi.fn(async () => {})
+    await awaitStaleLease(lease(true, 60_000), { probe: vi.fn(), sleep, now: () => 0, runningHere: true })
+    expect(sleep).not.toHaveBeenCalled()
+    let now = 59_000
+    const waits: number[] = []
+    await awaitStaleLease(lease(true, 60_000), { probe: async () => lease(true, 60_000), sleep: async (ms) => { waits.push(ms); now += ms }, now: () => now, runningHere: false })
+    expect(waits).toEqual([1_250])
+  })
+
+  it('startup\'s own resume refuses a run that needs a person', async () => {
+    const { automaticResumeRefusal } = await import('./project-router-loop-runs')
+    expect(automaticResumeRefusal({ recoverableSteps: [], pendingInterrupts: [] })).toBeNull()
+    expect(automaticResumeRefusal({})).toBeNull()
+    expect(automaticResumeRefusal({ pendingInterrupts: [{ kind: 'host-task' }] })).toBeNull()
+    expect(automaticResumeRefusal({ recoverableSteps: [{ attemptId: 'a1' }] })).toContain('needs the person')
+    expect(automaticResumeRefusal({ pendingInterrupts: [{ kind: 'question' }] })).toContain('waits for an answer')
+    expect(automaticResumeRefusal({ pendingInterrupts: [{ kind: 'host-task' }, { kind: 'approval' }] })).toContain('waits for an answer')
+  })
+})

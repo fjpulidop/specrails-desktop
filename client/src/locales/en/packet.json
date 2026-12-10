@@ -110,7 +110,21 @@
     "verificationLeftToCi": "Not verified locally: a check could not run here and verification was left to CI. Check the pull request's CI before merging.",
     "environmentInstallFailed": "Dependencies could not be installed, so checks that need them did not run:",
     "reviewerFlag": "The reviewer flagged:",
-    "noTestsForChangedCode": "{{files}} code files changed with no test changes."
+    "noTestsForChangedCode": "{{files}} code files changed with no test changes.",
+    "evidenceQualified": "Not a clean delivery, because of what its checks rest on:",
+    "evidenceStacked": "This delivery rests on {{count}} relaxations at once. Read it as weaker evidence than any one of them alone:"
+  },
+  "evidence": {
+    "full": "The verification plan passed on the delivered tree.",
+    "flakyPass_one": "{{count}} check passed on a re-run after a failure (flaky).",
+    "flakyPass_other": "{{count}} checks passed on a re-run after a failure (flaky).",
+    "carriedReceipt": "The full verification passed before the archive and its receipt was carried to the delivered tree; the suite did not run again after the archive.",
+    "acceptedWithOpenFindings": "Delivered by the person's decision with review findings still open.",
+    "unverified": "Not verified here on the delivered tree.",
+    "droppedCheck": "A check the run's own plan proposed could not launch and was dropped by the person's decision; only the configured checks passed on the delivered tree.",
+    "structuredReemit": "A role's reply was not in the required format and was re-emitted in it by a separate turn.",
+    "unread": "The run's check results could not be read back, so a pass on a re-run cannot be ruled out.",
+    "stacked": "This delivery rests on {{count}} relaxations at once."
   },
   "error": {
     "notFound": "This review could not be found.",

@@ -200,6 +200,8 @@ interface RuntimeResult {
   error?: string | { code?: string; message?: string }
   /** Core contract 5.8+: structured classification of a failed or blocked run. */
   failure?: unknown
+  /** Core `stopRecord`: the typed stop of the run (code, node, attempt, retryable, actor). */
+  stop?: unknown
   completion?: DefinitionCompletion
   pendingInterrupts?: DefinitionInterrupt[]
   pendingApproval?: { stepId?: string; reason?: string }
@@ -244,6 +246,27 @@ export function runtimeErrorText(error: { code?: string; message?: string } | un
  * when it announces `baselineOnTouch: 1` / `architectClarifications: 1`; the
  * project's `baselineOnTouch` setting turns the switch on. Mutates `config`.
  */
+/** Core's resilience switches (config `resilience`), each one its own capability of the same name. */
+export const RESILIENCE_SWITCHES = ['launchRetry', 'structuredReemit', 'toolIdleWindow'] as const
+
+/**
+ * Loops phase 1: Core's opt-in resilience switches. Each one is sent only when the active Core
+ * announces the capability of the same name (an older Core rejects the unknown `resilience` key):
+ * - `launchRetry`: a provider process that died before doing any work is launched again (15 s, 45 s),
+ *   for read and write roles; no work means nothing changed, so it is safe for a write role too.
+ * - `structuredReemit`: a structured reply still invalid after its repair turn gets one fresh
+ *   read-only turn that re-emits it; Core flags an accepted one and the settlement records it as a
+ *   relaxation (`structured_reemit`), never as a clean delivery.
+ * - `toolIdleWindow`: while a tool call runs, the silence limit is the longest configured check plus
+ *   two minutes instead of the plain idle limit.
+ * Mutates `config`.
+ */
+export function applyResilienceSwitches(config: RuntimeConfig, capabilities: Record<string, number> | undefined): void {
+  const resilience = Object.fromEntries(RESILIENCE_SWITCHES.filter(name => capabilities?.[name] === 1).map(name => [name, true]))
+  if (Object.keys(resilience).length) config.resilience = resilience
+  else delete config.resilience
+}
+
 export function applyPhase3RuntimeSwitches(config: RuntimeConfig, capabilities: Record<string, number> | undefined, project: { baselineOnTouch?: boolean } | undefined): void {
   if (capabilities?.baselineOnTouch === 1) {
     if (project?.baselineOnTouch) config.baselineOnTouch = true
@@ -330,6 +353,7 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
       delete config.setup
     } else if (config.setup) config.setup = scopedHostChecks(config.setup, admittedContext.repositories)
     applyPhase3RuntimeSwitches(config, runtime.api?.capabilities, options.projectRuntime)
+    applyResilienceSwitches(config, runtime.api?.capabilities)
     // `effortMode` is an `effortPreference` capability: an older Core gets neither the key nor an effort that was only a preference.
     const gateEffortMode = (): void => {
       const dropped = applyEffortModeGate(config, runtime.api?.capabilities)
@@ -621,7 +645,7 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
       resolve({
         text: summary || (failed ? errorText ?? '' : definitionEngine ? 'Workflow execution completed.' : 'Programmatic implementation verified and archived.'),
         provider: 'agent-runtime', model: 'per-role', failed, errorText,
-        ...(definitionEngine ? { runtimeStatus, ...(result?.failure !== undefined ? { failure: result.failure } : {}), completion: result?.completion, pendingInterrupts: result?.pendingInterrupts, pendingQuestion: result?.pendingQuestion, pendingApproval: result?.pendingApproval, ...(hostPause ? { pause: hostPause } : {}), graph } : {}),
+        ...(definitionEngine ? { runtimeStatus, ...(result?.failure !== undefined ? { failure: result.failure } : {}), ...(result?.stop !== undefined ? { stop: result.stop } : {}), completion: result?.completion, pendingInterrupts: result?.pendingInterrupts, pendingQuestion: result?.pendingQuestion, pendingApproval: result?.pendingApproval, ...(hostPause ? { pause: hostPause } : {}), graph } : {}),
         cost, tokensIn, tokensOut, tokens: tokensIn === undefined || tokensOut === undefined ? undefined : tokensIn + tokensOut,
         estimated: cost === undefined, durationMs: definitionEngine ? known(result?.usage?.durationMs) : Date.now() - started,
       })

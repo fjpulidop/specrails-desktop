@@ -418,6 +418,7 @@
         "../../delivery/runtime/multi-repo-execution",
         "../../delivery/runtime/pr-naming",
         "../../delivery/runtime/rail-pr-store",
+        "../../loops/runtime/loop-run-evidence",
         "node:crypto",
         "node:fs"
       ],
@@ -2345,6 +2346,7 @@
         "../../audit",
         "../../audit/adapters/sqlite",
         "../../loops/runtime/loop-factory",
+        "../../loops/runtime/loop-run-evidence",
         "../../specs/runtime/spec-addenda-core",
         "../domain/static-check",
         "./delivery-evidence",
@@ -2362,6 +2364,7 @@
       "runtime/run-continuation.ts": [
         "../../../db",
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
+        "../../loops/runtime/lineage-budget",
         "../../loops/runtime/loop-definition-recovery",
         "../../loops/runtime/loop-provider-switch",
         "../../loops/runtime/loop-provider-switch-settled",
@@ -2859,6 +2862,7 @@
         "../../delivery/runtime/isolated-worktree",
         "../../delivery/runtime/rail-pr-store",
         "../../delivery/runtime/rails-store",
+        "../../loops/runtime/continuation-intents",
         "../../missions/runtime/agent-failure-briefing",
         "../../missions/runtime/agent-flow-prompt",
         "../../missions/runtime/flow-turn-context",
@@ -2990,9 +2994,11 @@
   "loops": {
     "publicEntries": [
       "runtime/builtin-loops.ts",
+      "runtime/continuation-intents.ts",
       "runtime/definition-cancellation.ts",
       "runtime/launch-effort.ts",
       "runtime/legacy-launch-telemetry.ts",
+      "runtime/lineage-budget.ts",
       "runtime/loop-budget-pauses.ts",
       "runtime/loop-budget-reset-resume.ts",
       "runtime/loop-budget-resume.ts",
@@ -3011,7 +3017,9 @@
       "runtime/loop-pr-ci-recipe.ts",
       "runtime/loop-provider-switch-settled.ts",
       "runtime/loop-provider-switch.ts",
+      "runtime/loop-restart-resume.ts",
       "runtime/loop-role-engines.ts",
+      "runtime/loop-run-evidence.ts",
       "runtime/loop-run-hold.ts",
       "runtime/loop-run-manager.ts",
       "runtime/loop-runs-store.ts",
@@ -3020,6 +3028,7 @@
       "runtime/loop-user-pauses.ts",
       "runtime/loops-router.ts",
       "runtime/loops-store.ts",
+      "runtime/receipt-carry-policy.ts",
       "runtime/run-attempts.ts"
     ],
     "dependencies": {
@@ -3031,6 +3040,12 @@
         "./loop-graph",
         "./loops-store"
       ],
+      "runtime/continuation-intents.ts": [
+        "../../../db",
+        "../../recovery",
+        "../../recovery/continuation",
+        "./loop-runs-store"
+      ],
       "runtime/definition-cancellation.ts": [
         "./loop-definition-recovery"
       ],
@@ -3041,6 +3056,12 @@
       "runtime/legacy-launch-telemetry.ts": [
         "../../../db",
         "node:crypto"
+      ],
+      "runtime/lineage-budget.ts": [
+        "../../../db",
+        "../../recovery/domain",
+        "./continuation-intents",
+        "./loop-runs-store"
       ],
       "runtime/loop-agents.ts": [
         "../../agent-runtime/runtime/agent-runtime-settings"
@@ -3099,7 +3120,10 @@
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
         "../../provider-quota/domain",
         "../../provider-quota/runtime/quota-reports",
+        "../../recovery/continuation",
         "../../recovery/domain",
+        "./continuation-intents",
+        "./lineage-budget",
         "./loop-definition-events",
         "./loop-definition-recovery",
         "./loop-definition-run",
@@ -3109,7 +3133,8 @@
         "./loop-run-pauses",
         "./loop-run-turn-estimates",
         "./loop-runs-store",
-        "./loop-user-pauses"
+        "./loop-user-pauses",
+        "./run-attempts"
       ],
       "runtime/loop-definition-recovery.ts": [
         "../../../core-node-runtime",
@@ -3192,7 +3217,8 @@
         "./loop-pr-ci-recipe"
       ],
       "runtime/loop-flow-spec-recipe.ts": [
-        "./loop-graph"
+        "./loop-graph",
+        "./loop-implement-recipe"
       ],
       "runtime/loop-graph.ts": [
         "./loop-agents"
@@ -3311,7 +3337,9 @@
         "../../provider-quota/domain",
         "../../provider-quota/runtime/quota-reports",
         "../../specs/runtime/spec-models",
-        "./loop-run-contract"
+        "./loop-run-contract",
+        "node:fs",
+        "node:path"
       ],
       "runtime/loop-recipe-core-compat.ts": [
         "./loop-definition",
@@ -3321,6 +3349,11 @@
         "./loop-implement-recipe",
         "ajv",
         "ajv/dist/2020"
+      ],
+      "runtime/loop-restart-resume.ts": [
+        "../../../db",
+        "../../../types",
+        "./loop-run-launch"
       ],
       "runtime/loop-role-engines.ts": [
         "../../../provider-selection",
@@ -3374,10 +3407,18 @@
         "./loop-run-contract",
         "./loop-runs-store"
       ],
+      "runtime/loop-run-evidence.ts": [
+        "../../../db",
+        "./loop-flow-spec-recipe",
+        "./loop-implement-recipe",
+        "./loop-runs-store",
+        "./receipt-carry-policy"
+      ],
       "runtime/loop-run-hold.ts": [
         "../../../db",
         "./loop-budget-pauses",
         "./loop-limit-pauses",
+        "./loop-restart-resume",
         "./loop-run-contract",
         "./loop-user-pauses"
       ],
@@ -3431,6 +3472,7 @@
         "./loop-runs-store",
         "./loop-step-accounting",
         "./loop-user-pauses",
+        "./receipt-carry-policy",
         "node:child_process"
       ],
       "runtime/loop-run-pauses.ts": [
@@ -3452,10 +3494,14 @@
         "../../../core-completion",
         "../../../types",
         "../../recovery",
+        "../../recovery/domain",
+        "./lineage-budget",
         "./loop-definition-events",
+        "./loop-definition-recovery",
         "./loop-flow-spec-recipe",
         "./loop-run-context",
         "./loop-run-contract",
+        "./loop-run-evidence",
         "./loop-runs-store",
         "./loop-step-accounting"
       ],
@@ -3541,6 +3587,11 @@
         "../../../db",
         "./loop-graph",
         "crypto"
+      ],
+      "runtime/receipt-carry-policy.ts": [
+        "../../../db",
+        "./loop-graph",
+        "./loop-implement-recipe"
       ],
       "runtime/run-attempts.ts": [
         "../../../db"
@@ -3902,6 +3953,53 @@
       ]
     }
   },
+  "power": {
+    "publicEntries": [
+      "activity.ts",
+      "adapters/http.ts",
+      "adapters/process.ts",
+      "index.ts",
+      "settings.ts"
+    ],
+    "dependencies": {
+      "activity.ts": [
+        "./application"
+      ],
+      "adapters/http.ts": [
+        "../application",
+        "express"
+      ],
+      "adapters/process.ts": [
+        "../domain",
+        "../ports",
+        "node:child_process",
+        "node:fs",
+        "node:path"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports",
+        "./registry"
+      ],
+      "ports.ts": [
+        "./domain"
+      ],
+      "registry.ts": [
+        "./application"
+      ],
+      "settings.ts": [
+        "../../db",
+        "../../desktop-db",
+        "./domain"
+      ]
+    }
+  },
   "project-rules": {
     "publicEntries": [
       "adapters/http.ts",
@@ -4015,6 +4113,7 @@
   "recovery": {
     "publicEntries": [
       "adapters/sqlite.ts",
+      "continuation.ts",
       "domain.ts",
       "index.ts"
     ],
@@ -4089,6 +4188,7 @@
     "dependencies": {
       "adapters/http.ts": [
         "../../../db",
+        "../../loops/runtime/receipt-carry-policy",
         "../domain",
         "./sqlite",
         "express"

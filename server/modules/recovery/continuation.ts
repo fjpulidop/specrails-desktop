@@ -11,8 +11,14 @@
  * does for a cause a person must resolve (credentials and secrets, policy,
  * spend caps, a usage limit, a spec to edit), for a stop the person chose, for a
  * cause it cannot name, or when the attempt failed exactly like the one before.
+ * Core's typed stop code decides first when the run has one (`STOP_CODE_TABLE`);
+ * the kind rules below it serve an older Core and the recipes' own ends.
+ *
+ * Budgets belong to the piece of work, not to one attempt: no continuation
+ * resets a correction, implementation or unblock budget. A run that spent one
+ * goes on only when a person continues it, which grants exactly one more round.
  */
-import { EXTERNAL_STOP, type FailureDiagnosis, type FailureKind } from './domain'
+import { EXTERNAL_STOP, stopAutomation, type FailureDiagnosis, type FailureKind } from './domain'
 
 const TASK_TEXT = 600
 
@@ -190,7 +196,14 @@ export type AutoContinueVerdict =
   | { continue: true; reason: AutoContinueReason; /** Wait this long first (a provider outage clears by itself). */ delayMs?: number }
   | { continue: false; reason: AutoContinueRefusal }
 export type AutoContinueReason = 'unfinished_tasks' | 'missing_tool' | 'transient_error' | 'provider_unavailable' | 'stalled'
-export type AutoContinueRefusal = 'disabled' | 'not_failed' | 'unknown_cause' | 'person_must_resolve' | 'already_continued' | 'repeated_failure' | 'not_auto_fixable'
+export type AutoContinueRefusal = 'disabled' | 'not_failed' | 'unknown_cause' | 'person_must_resolve' | 'already_continued' | 'lineage_cap' | 'repeated_failure' | 'budget_spent' | 'not_auto_fixable'
+
+/**
+ * Automatic continuations one lineage may have in all (forks and same-step re-runs, whatever
+ * started them). One per fork chain still applies; this bounds a piece of work that is
+ * relaunched and fails again. Past it only a person continues.
+ */
+export const AUTO_CONTINUATIONS_PER_LINEAGE = 4
 
 const TRANSIENT: ReadonlySet<FailureKind> = new Set(['crash', 'timeout', 'tool_inactivity'])
 /** A verification command stopped at its wall-clock limit: the same suite is as slow on the next attempt. */
@@ -267,6 +280,8 @@ export function autoContinueVerdict(input: {
   chainAlreadyContinued: boolean
   /** The chain's latest attempts keep stopping for the same cause (`repeatedStop`). */
   repeated?: boolean
+  /** Automatic continuations the whole lineage already had (`AUTO_CONTINUATIONS_PER_LINEAGE`). */
+  lineageAutomaticContinuations?: number
 }): AutoContinueVerdict {
   const { diagnosis } = input
   if (!input.enabled) return { continue: false, reason: 'disabled' }
@@ -276,9 +291,17 @@ export function autoContinueVerdict(input: {
   const words = [diagnosis.detail, diagnosis.blocker?.reason, diagnosis.blocker?.requiredAction].filter(Boolean).join(' ')
   if (diagnosis.kind === 'provider_limit' || diagnosis.kind === 'spec_invalid' || PERSON_ONLY.test(words)) return { continue: false, reason: 'person_must_resolve' }
   if (input.chainAlreadyContinued) return { continue: false, reason: 'already_continued' }
+  if ((input.lineageAutomaticContinuations ?? 0) >= AUTO_CONTINUATIONS_PER_LINEAGE) return { continue: false, reason: 'lineage_cap' }
   // Someone outside the app stopped the process on purpose: Continue is theirs to press.
   if (diagnosis.detail && EXTERNAL_STOP.test(diagnosis.detail)) return { continue: false, reason: 'not_auto_fixable' }
   if (input.repeated || (input.previous && failureFingerprint(input.previous) === failureFingerprint(diagnosis))) return { continue: false, reason: 'repeated_failure' }
+  // Core named the stop with a code: the table decides, and Core's own `retryable` is its ceiling.
+  // A recipe's own end (`by-kind`) and a run without a code go on to the kind rules below.
+  const automation = diagnosis.code ? stopAutomation({ code: diagnosis.code, retryable: diagnosis.retryable === true }) : null
+  if (automation === 'never') return { continue: false, reason: diagnosis.actor === 'person' ? 'person_must_resolve' : 'not_auto_fixable' }
+  if (automation === 'wait') return { continue: true, reason: 'provider_unavailable', delayMs: PROVIDER_OUTAGE_WAIT_MS }
+  // `in-place` reaches this rule only when the run could not re-run its step by itself before it settled.
+  if (automation === 'continue' || automation === 'in-place') return { continue: true, reason: 'transient_error' }
   if (diagnosis.kind === 'incomplete_tasks') return { continue: true, reason: 'unfinished_tasks' }
   if (diagnosis.kind === 'environment') {
     // An unnamed or other kind of host blocker (network, scope, a variable) is the person's to resolve.
@@ -292,6 +315,10 @@ export function autoContinueVerdict(input: {
   // the person's to raise or speed up; a hanging test ("produced no output") stays transient.
   if (diagnosis.kind === 'timeout' && diagnosis.detail && VERIFICATION_TIME_LIMIT.test(diagnosis.detail)) return { continue: false, reason: 'person_must_resolve' }
   if (TRANSIENT.has(diagnosis.kind)) return { continue: true, reason: 'transient_error' }
-  if (recipeStall(diagnosis)) return { continue: true, reason: 'stalled' }
+  // A fixer that changed nothing: the same verification runs again on the same candidate, inside the
+  // budget the lineage has left. A budget that ran out is the person's to extend, one round at a time.
+  const stall = recipeStall(diagnosis)
+  if (stall === 'correction-stalled') return { continue: true, reason: 'stalled' }
+  if (stall) return { continue: false, reason: 'budget_spent' }
   return { continue: false, reason: 'not_auto_fixable' }
 }

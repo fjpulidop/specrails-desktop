@@ -295,6 +295,83 @@ describe('analytics', () => {
     expect(invalid.envelope.error?.code ?? invalid.envelope.code).toBe('invalid_input')
   })
 
+  it('separates clean deliveries from flagged ones in the scorecard, and says so', async () => {
+    const nodes = new Map<string, NodeFacts>()
+    const facts = (runId: string, evidenceFlags: string[], outcome = 'success'): AttemptFacts => ({
+      runId, projectId: 'p1', loopId: 'factory:implement', loopName: 'Implement', provider: 'claude', model: 'sonnet', effort: null, effortRequested: null, lineageId: runId, attemptNumber: 1, forkOf: null, status: 'completed', outcome,
+      startedAt: '2026-12-01T10:00:00.000Z', finishedAt: '2026-12-01T10:20:00.000Z', heldMs: 0, activeMs: 600_000, activeSinceMs: null, endNodeId: 'done', failureCode: null, failureClass: null, failureActor: null, evidenceFlags,
+    })
+    const cards = [facts('clean', []), facts('flaky', ['flaky_pass']), facts('both', ['flaky_pass', 'carried_receipt']), facts('lost', [], 'failed')].map((attempt) => attemptScorecard({ attempt, nodes, steps: [], windows: [], invocations: [], nowMs: 0 }))
+    const lineageAttempts: LineageAttempt[] = cards.map((card) => ({ runId: card.runId, lineageId: card.lineageId, attemptNumber: 1, result: card.result, activeMs: card.activeMs, startedAt: card.startedAt, projectId: 'p1', loopId: card.loopId, loopName: card.loopName, provider: card.provider, evidenceFlags: card.evidence.flags }))
+    const body: ProjectScorecard = {
+      version: 2, window: { since: null, until: null }, filters: { loopId: null, provider: null }, groupBy: [], ...aggregateScorecards({ attempts: cards, lineageAttempts, groupBy: [] }),
+      runs: cards, sources: { attempts: 4, measuredAttempts: 4, derivedAttempts: 0, truncated: false },
+    }
+    route(/^\/projects\/p1\/analytics\/scorecard\?/, body)
+    const { envelope } = await call(client, T, { action: 'analytics', report: 'scorecard', project: 'p1', view: 'detail', options: { groupBy: 'none' } })
+    expect(envelope.data.total.evidence).toEqual({ clean: 1, flagged: 2, stacked: 1, byFlag: { flaky_pass: 2, carried_receipt: 1 }, cleanRatePct: 33.3, flagRatePct: { flaky_pass: 66.7, carried_receipt: 33.3 } })
+    // Three of four pieces of work were delivered; one of them cleanly.
+    expect(envelope.data.total.lineages).toMatchObject({ delivered: 3, deliveryRatePct: 75, deliveredClean: 1, cleanDeliveryRatePct: 25, deliveredStacked: 1, deliveredByFlag: { flaky_pass: 2, carried_receipt: 1 }, deliveryFlagRatePct: { flaky_pass: 66.7, carried_receipt: 33.3 } })
+    expect(envelope.data.runs.find((run: { ref: string }) => run.ref === 'run:shop-api/both').evidence).toEqual({ flags: ['flaky_pass', 'carried_receipt'], clean: false, stacked: true })
+    expect(envelope.summary).toContain('1 of 3 deliveries were clean; the rest rest on a relaxation (flaky pass 2, carried receipt 1).')
+  })
+
+  it('shows the receipt-carry policy of a project and where each loop stands', async () => {
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, { receiptCarry: { mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20,
+      loops: [{ loopId: 'factory:implement', nextMode: 'compare', earned: false, agreed: 3, remaining: 2, auditDue: false, carriedSinceAudit: 0, lastResult: 'agreed', lastRunId: 'r9', lastAt: '2026-12-08T10:00:00.000Z', planHash: 'abc' }],
+      history: [{ at: '2026-12-01T00:00:00.000Z', event: 'demoted', reason: 'disagreed', mode: 'compare', loopId: 'factory:implement', runId: 'r2' }] } })
+    const { envelope } = await call(client, T, { action: 'receipt_carry_get', project: 'p1' })
+    expect(requests.at(-1)).toMatchObject({ method: 'GET', path: '/projects/p1/analytics/receipt-carry' })
+    expect(envelope.data).toMatchObject({ project: 'project:shop-api', mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20,
+      loops: [{ loop: 'loop:factory:implement', nextMode: 'compare', earned: false, agreed: 3, remaining: 2, lastResult: 'agreed', lastRun: 'run:shop-api/r9' }],
+      history: [{ event: 'demoted', reason: 'disagreed', mode: 'compare', loop: 'loop:factory:implement', run: 'run:shop-api/r2' }] })
+    expect(envelope.summary).toBe('Receipt carry is in compare mode in Shop API: the suite still runs after every archive and the carry decision is only checked. A loop is trusted after 5 deliveries in a row that agree. factory:implement: 3 of 5 so far.')
+    expect(envelope.refs['run:shop-api/r9']).toBe('run:shop-api/r9')
+    // A value this version does not know is read as the safe mode, never as trust.
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, { receiptCarry: { mode: 'always', loops: [{ loopId: 'factory:implement', nextMode: 'forced' }] } })
+    expect((await call(client, T, { action: 'receipt_carry_get', project: 'p1' })).envelope.data).toMatchObject({ mode: 'compare', loops: [{ nextMode: 'compare' }] })
+    // The same sentences in the person's language, from the catalog (the language sticks: set back for the tests below).
+    const spanish = (await call(client, T, { action: 'receipt_carry_get', project: 'p1', lang: 'es' })).envelope.summary
+    expect(spanish).toContain('El traslado del recibo está en modo comparación en Shop API: la suite se sigue ejecutando tras cada archivado y la decisión de traslado solo se comprueba. La promoción es manual.')
+    expect(spanish).not.toContain('Receipt carry')
+    expect((await call(client, T, { action: 'receipt_carry_get', project: 'p1', lang: 'en' })).envelope.summary).toContain('Receipt carry is in compare mode in Shop API')
+  })
+
+  it('changes the receipt-carry policy: turning it off is direct, allowing trust asks first', async () => {
+    let stored = { mode: 'compare', autoPromote: true, promoteAfter: 5, sampleEvery: 20, loops: [], history: [] as unknown[] }
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, (body) => {
+      if (body) stored = { ...stored, ...body }
+      return { body: { receiptCarry: stored } }
+    })
+    const off = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'off' } })
+    expect(requests.at(-1)).toMatchObject({ method: 'PUT', path: '/projects/p1/analytics/receipt-carry', body: { mode: 'off' } })
+    expect(off.envelope.summary).toBe('Saved. Receipt carry is off in Shop API: the suite runs again after every archive and nothing is measured.')
+
+    // Lowering the safeguard is a confirmation, with the change spelled out.
+    const before = requests.length
+    const asked = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'trusted', promoteAfter: 3 } })
+    expect(asked.envelope.error?.code ?? asked.envelope.code).toBe('confirmation_required')
+    expect(requests.slice(before).every((request) => request.method === 'GET')).toBe(true)
+    expect(JSON.stringify(asked.envelope)).toContain('mode trusted, promoteAfter 3')
+    const token = asked.envelope.error?.confirmToken ?? asked.envelope.error?.details?.confirmToken ?? asked.envelope.confirmToken
+    const done = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'trusted', promoteAfter: 3 }, confirm: token })
+    expect(requests.at(-1)).toMatchObject({ method: 'PUT', body: { mode: 'trusted', promoteAfter: 3 } })
+    expect(done.envelope.data).toMatchObject({ mode: 'trusted', promoteAfter: 3 })
+  })
+
+  it('refuses an unknown key before calling the app and relays the app\'s own validation', async () => {
+    const before = requests.length
+    const unknown = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'off', trust: true } })
+    expect(unknown.envelope.error?.code ?? unknown.envelope.code).toBe('invalid_input')
+    const empty = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: {} })
+    expect(empty.envelope.error?.code ?? empty.envelope.code).toBe('invalid_input')
+    expect(requests.length).toBe(before)
+    route(/^\/projects\/p1\/analytics\/receipt-carry$/, () => ({ status: 400, body: { error: 'mode must be one of: off, compare, trusted' } }))
+    const refused = await call(client, T, { action: 'receipt_carry_set', project: 'p1', options: { mode: 'sometimes' } })
+    expect(refused.envelope.error?.code ?? refused.envelope.code).toBe('invalid_input')
+    expect(JSON.stringify(refused.envelope)).toContain('mode must be one of: off, compare, trusted')
+  })
+
   it('exports inline under the export cap', async () => {
     route(/analytics\/export/, '# Totals\ntotalCostUsd,totalRuns\n5,4\n')
     const { envelope } = await call(client, T, { action: 'export', project: 'p1' })

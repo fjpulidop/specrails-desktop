@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyPhase3RuntimeSwitches, BASELINE_CHARACTERIZATION_FAILED, runtimeErrorText } from './agent-runtime-bridge'
+import { applyPhase3RuntimeSwitches, applyResilienceSwitches, BASELINE_CHARACTERIZATION_FAILED, RESILIENCE_SWITCHES, runtimeErrorText } from './agent-runtime-bridge'
 import type { RuntimeConfig } from './agent-runtime-settings'
 import { corePhase3Capabilities, phase3CapabilitiesFrom } from './core-capabilities'
 
@@ -10,6 +10,30 @@ vi.mock('./agent-runtime-loader', async (importOriginal) => ({
 import { loadCoreAgentRuntime } from './agent-runtime-loader'
 
 const base = (): RuntimeConfig => ({ schemaVersion: 1, enabled: true, providers: [], agents: {} as RuntimeConfig['agents'], verification: [] })
+
+describe('resilience switches (loops phase 1)', () => {
+  it('sends each switch only to a Core that announces the capability of the same name', () => {
+    const all = base()
+    applyResilienceSwitches(all, { launchRetry: 1, structuredReemit: 1, toolIdleWindow: 1 })
+    expect(all.resilience).toEqual({ launchRetry: true, structuredReemit: true, toolIdleWindow: true })
+    expect(RESILIENCE_SWITCHES).toEqual(['launchRetry', 'structuredReemit', 'toolIdleWindow'])
+    const some = base()
+    applyResilienceSwitches(some, { launchRetry: 1, structuredReemit: 0 })
+    expect(some.resilience).toEqual({ launchRetry: true })
+  })
+
+  it('sends no resilience key at all to a Core released before it (the pinned Core rejects unknown config keys)', () => {
+    for (const capabilities of [undefined, {}, { hostBlockers: 1, verificationSummary: 1, questionOptions: 1 }]) {
+      const config = base()
+      applyResilienceSwitches(config, capabilities)
+      expect('resilience' in config).toBe(false)
+      // A stale key from a stored configuration never reaches such a Core either.
+      const stale: RuntimeConfig = { ...base(), resilience: { launchRetry: true } }
+      applyResilienceSwitches(stale, capabilities)
+      expect('resilience' in stale).toBe(false)
+    }
+  })
+})
 
 describe('phase-3 runtime switches (contract 5.7)', () => {
   it('forwards baselineOnTouch only when Core announces it and the project enabled it', () => {

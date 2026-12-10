@@ -10,8 +10,13 @@
  *   hand), and the fork re-runs the task check, then host verification, the
  *   reviewer and normal delivery.
  * - `retry-with-browser`: the run can finish them itself. The fork restarts
- *   the developer with fresh attempt budgets; its instructions carry the
- *   browser tool and the install-what-is-missing rule.
+ *   the developer inside the attempts the lineage has left (budgets belong to
+ *   the piece of work and are never reset here; a spent one is extended only by
+ *   a person's Continue). This module only names the developer's visit and
+ *   clears the progress marker: `run-continuation.ts` adds the counters the run
+ *   spent (Core cuts a fork before the visit, so the fork's own state predates
+ *   the unblock rounds) and decides where the fork starts. Its instructions
+ *   carry the browser tool and the install-what-is-missing rule.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, lstatSync } from 'node:fs'
@@ -79,7 +84,10 @@ export function prepareIncompleteTasksFork(db: DbInstance, runId: string, remedy
   if (remedy === 'retry-with-browser') {
     const visit = latestVisit(probe, 'developer')
     if (!visit || !nodes.developer) throw new IncompleteTasksRemedyError('remedy_not_applicable', 'The run has no developer step to restart')
-    return { requestId, fromNodePath: 'developer', scopeId: 'root', visit, state: { $vars: { implementationAttempts: 0, unblockAttempts: 0, lastImplementationHash: '' } } }
+    // The budgets belong to the lineage and none is reset here: the caller carries the spent counters
+    // (`continueUnfinishedTasks`). Only the progress marker is cleared, so the developer's first
+    // turn with the browser is not read as "no change since the last attempt".
+    return { requestId, fromNodePath: 'developer', scopeId: 'root', visit, state: { $vars: { lastImplementationHash: '' } } }
   }
   // Re-check tasks where the run last checked them, now that the remaining ones are human checks.
   const fromNodePath = latestVisit(probe, 'unblock-tasks') ? 'unblock-tasks' : 'tasks'

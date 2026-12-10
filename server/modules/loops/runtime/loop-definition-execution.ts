@@ -10,11 +10,15 @@ import { carriesHumanDecision, runDefinitionLoop } from './loop-definition-run'
 import { beginLoopRunActivity, definitionRunNeverReachedCore, endLoopRunActivity, getLoopRun, isCommittedCoreEvent, readDefinitionRun, recordDefinitionRunning, saveDefinitionRun } from './loop-runs-store'
 import { awaitBudget, awaitHumanDecision, awaitProviderLimit, awaitUserPause, MAX_LIMIT_PAUSES } from './loop-run-pauses'
 import { USER_PAUSE_REASON } from './loop-user-pauses'
-import { parseCoreFailure } from '../../recovery/domain'
+import { mergeCoreStop, parseCoreFailure, parseCoreStop, stopAutomation, stopPolicy } from '../../recovery/domain'
+import { AUTO_CONTINUATIONS_PER_LINEAGE } from '../../recovery/continuation'
+import { CONTINUATION_EVENT, inPlaceContinuationPayload } from './continuation-intents'
+import { automaticContinuationsOf, lineageRunIds } from './lineage-budget'
+import { chainHasAutomaticContinuation } from './run-attempts'
 import { classifyProviderLimit } from '../../../provider-limit'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, reportProviderRefusal } from '../../provider-quota/runtime/quota-reports'
-import type { DefinitionRuntimeResult } from './loop-definition-run'
+import type { DefinitionLoopExecutionPorts, DefinitionRuntimeResult } from './loop-definition-run'
 import type { LoopRunRequest } from './loop-run-contract'
 
 /** The provider whose account refused: the one Core names, else the one the quota store knows is refusing, else the run's own. */
@@ -24,8 +28,8 @@ function limitedProvider(req: LoopRunRequest, named?: string): string {
   return candidates.find(id => quotaResumeAt(id) !== null) ?? req.provider
 }
 import type { LoopRunContext } from './loop-run-context'
-import { acceptedRouteOverrides, currentRoleRoutes, type DefinitionRouteOverride } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
-import { rolesOnProvider, routeOverrideRequest, switchedLine } from './loop-provider-switch'
+import { acceptedRouteOverrides, type DefinitionRouteOverride } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
+import { rolesOnProvider, routeOverrideRequest, switchableRoleRoutes, switchedLine } from './loop-provider-switch'
 import type { ProviderSwitchTarget } from './loop-run-contract'
 import { AI_NODE_KINDS, invalidateNodeCostHistory } from './loop-run-turn-estimates'
 import type { RunCapProjection } from './loop-run-context'
@@ -79,6 +83,36 @@ export function createReplayedLineFilter(isCommitted: (eventId: string) => boole
     },
     dropped: (): number => dropped,
   }
+}
+
+/**
+ * Core's typed stop of a terminal run (contract `stopRecord`): the one on the runtime result when
+ * the bridge passes it, else the one Core wrote on its durable `workflow_failed` /
+ * `workflow_cancelled` event. A stop Specrails itself asked for is the person's, whatever signal
+ * carried it (Desktop stops a run by ending its process, which Core reports as a signal).
+ */
+export function terminalStopOf(result: { runtimeStatus?: string; stop?: unknown }, observed: unknown, requestedByPerson: boolean): unknown {
+  const stop = result.stop ?? observed
+  if (!stop || typeof stop !== 'object' || Array.isArray(stop)) return undefined
+  if (result.runtimeStatus === 'cancelled' && requestedByPerson && (stop as { code?: unknown }).code === 'cancelled_by_signal') {
+    return { ...stop, code: 'cancelled_by_person', actor: 'person', retryable: false }
+  }
+  return stop
+}
+
+/** The host switch for re-running a stopped step inside the run (wired by the composition root; absent = off). */
+export interface InPlaceContinuationPort { enabled(): boolean }
+
+/**
+ * Whether a run that just failed may re-run its stopped step in place, once, before it settles:
+ * Core named the stop with a code the table marks `in-place`, says the host can go on by itself
+ * (`retryable`, actor `host`), and nothing durable ended the run. Pure.
+ */
+export function inPlaceEligible(input: { result: Pick<DefinitionRuntimeResult, 'runtimeStatus' | 'completion' | 'failure'>; stop: unknown; alreadyUsed: boolean; enabled: boolean }): { code: string; nodeId: string | null } | null {
+  if (input.alreadyUsed || !input.enabled || input.result.runtimeStatus !== 'failed' || input.result.completion) return null
+  const stop = parseCoreStop(mergeCoreStop(input.result.failure, input.stop))
+  if (!stop || stop.actor !== 'host' || stopAutomation(stop) !== 'in-place') return null
+  return { code: stop.code, nodeId: stop.nodeId }
 }
 
 export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
@@ -150,10 +184,14 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
   }
   // The step Core was running last: an unrequested stop names it.
   let lastStep: string | null = null
+  // Core's typed stop on its terminal event (contract `stopRecord`); a step starting after it makes it history.
+  let observedStop: unknown
   // A provider turn starting is where the next turn's budget is checked ahead.
   const observeTurns = (event: Record<string, unknown>): void => {
     probePauseSupport()
-    const workflow = event.type === 'workflow-event' ? event.event as { type?: unknown; nodePath?: unknown } | undefined : undefined
+    const workflow = event.type === 'workflow-event' ? event.event as { type?: unknown; nodePath?: unknown; stop?: unknown; payload?: { stop?: unknown } } | undefined : undefined
+    if (workflow?.type === 'workflow_failed' || workflow?.type === 'workflow_cancelled') observedStop = workflow.stop ?? workflow.payload?.stop
+    else if (workflow?.type === 'step_started' || workflow?.type === 'workflow_resumed') observedStop = undefined
     if (workflow?.type === 'step_started' && typeof workflow.nodePath === 'string') lastStep = workflow.nodePath
     if (event.type === 'runtime-graph' && Array.isArray(event.nodes)) {
       for (const node of event.nodes as Array<{ path?: unknown; kind?: unknown }>) if (typeof node?.path === 'string' && AI_NODE_KINDS.has(String(node.kind))) aiNodes.add(node.path)
@@ -220,7 +258,8 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
     if (!contextPath || !port || !executors.supportsRouteOverrides) return null
     try {
       if (!await executors.supportsRouteOverrides({ runId, contextPath })) return null
-      const roles = rolesOnProvider(currentRoleRoutes(contextPath), provider)
+      // Includes the built-in role an engine role runs on (the deriver runs on the architect's route).
+      const roles = rolesOnProvider(switchableRoleRoutes(contextPath), provider)
       const targets = roles.length ? port.targets({ fromProvider: provider, roles }) : []
       return targets.length ? { contextPath, roles, targets } : null
     } catch (error) {
@@ -254,7 +293,7 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
     const breach = host.budgetBreach(runId, { beforeStart: true })
     if (breach?.period === 'run' && await awaitBudget(ctx, breach) === 'stop') { state.outcome = 'stopped'; return }
   }
-  const result = await runDefinitionLoop(req, runId, { continuation: continuation && coreStarted ? continuation : undefined, contextPath: () => readDefinitionRun(db, runId)?.metadata.contextPath,
+  const loopPorts: DefinitionLoopExecutionPorts = { continuation: continuation && coreStarted ? continuation : undefined, contextPath: () => readDefinitionRun(db, runId)?.metadata.contextPath,
     onPrepared: metadata => { saveDefinitionRun(db, runId, metadata) },
     invoke: input => {
       host.claimDefinition({ ...req, runId })
@@ -332,9 +371,50 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
       // Core consumed every pause request with the budget's: a Pause asked meanwhile still holds the run.
       return pendingUserPause()
     },
-  })
+  }
+  // A failure of Desktop's own side of the run (an unanswerable pause, an event of another run) is
+  // not a failure of the work: the record names it and the step, instead of an unknown cause.
+  const traversal = async (ports: DefinitionLoopExecutionPorts): Promise<DefinitionRuntimeResult> => {
+    try { return await runDefinitionLoop(req, runId, ports) } catch (error) {
+      if (!host.isDisposed()) {
+        const message = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim().slice(0, 600)
+        state.failureText = `The run stopped on an error of the app's own run handling, not of the work: ${message}`
+        state.failedStepId = lastStep ?? undefined
+        state.coreFailure = { kind: 'crash', confidence: 'high', source: 'desktop', code: 'engine_error', actor: 'host', retryable: false, phase: lastStep, detail: state.failureText }
+      }
+      throw error
+    }
+  }
+  let result = await traversal(loopPorts)
+  // In-place continuation: a turn that was cut off or went silent (Core: retryable, actor host) runs
+  // again in the SAME run, once, before the run settles as failed. No new attempt, no fork, no
+  // budget touched: the step re-runs from its saved state with the work in the tree. Bounded by the
+  // person's setting, one automatic continuation per attempt chain and the cap of the lineage.
+  const inPlace = async (failed: DefinitionRuntimeResult): Promise<{ resume: true; recover?: string[] } | null> => {
+    const port: InPlaceContinuationPort | null | undefined = host.options.inPlaceContinuation?.()
+    const eligible = inPlaceEligible({ result: failed, stop: terminalStopOf(failed as { stop?: unknown }, observedStop, false), alreadyUsed: false, enabled: !!port?.enabled() })
+    if (!eligible || host.isCancelled(runId) || host.isDisposed()) return null
+    if (chainHasAutomaticContinuation(db, runId) || automaticContinuationsOf(db, lineageRunIds(db, runId)) >= AUTO_CONTINUATIONS_PER_LINEAGE) return null
+    // A spent budget parks the run at its next boundary anyway: let it settle and be continued when it allows.
+    if (host.budgetBreach(runId)) return null
+    const probe = await probeDefinitionRun({ db, cwd: req.cwd, env: process.env }, runId)
+    if (!probe.resumable) return null
+    const recover = probe.recoverableSteps.map(step => step.attemptId)
+    if (failed.errorText) logLine(failed.errorText, 'stderr')
+    emitRunEvent(CONTINUATION_EVENT, inPlaceContinuationPayload({ code: eligible.code, nodeId: eligible.nodeId, at: new Date(host.now()).toISOString() }))
+    logLine(`\n▶ Specrails continued automatically: ${stopPolicy(eligible.code)?.detail ?? 'the step stopped for a cause that running it again can clear.'} The ${eligible.nodeId ?? lastStep ?? 'stopped'} step runs once more in this run (no new attempt, no budget reset).`)
+    return { resume: true, ...(recover.length ? { recover } : {}) }
+  }
+  let again: Awaited<ReturnType<typeof inPlace>> = null
+  try { again = await inPlace(result) } catch (error) { console.error(`[loop-run] in-place continuation of ${runId} not started: ${error instanceof Error ? error.message : String(error)}`) }
+  if (again) {
+    observedStop = undefined
+    result = await traversal({ ...loopPorts, continuation: again })
+  }
   state.definitionCompletion = result.completion
-  state.coreFailure = result.failure
+  // Core's `failure` (failed and blocked) with the typed stop of the run filled in: the diagnosis
+  // and the run's terminal facts read a code, also for an interrupted or cancelled run.
+  state.coreFailure = result.runtimeStatus === 'succeeded' ? result.failure : mergeCoreStop(result.failure, terminalStopOf(result as { runtimeStatus?: string; stop?: unknown }, observedStop, host.isCancelled(runId)))
   if (result.errorText) state.failureText = result.errorText
   if (result.durationMs !== undefined) state.totalDuration = result.durationMs
   if (result.errorText) logLine(result.errorText, 'stderr')

@@ -20,6 +20,11 @@ const coreDependencies: Record<string, string[]> = {
   'provider-quota/domain.ts': [],
   'provider-quota/ports.ts': ['./domain'],
   'launch-preflight/domain.ts': [],
+  // Power (sleep assertion): pure rules and a controller whose process access is injected.
+  'power/domain.ts': [],
+  'power/ports.ts': ['./domain'],
+  'power/application.ts': ['./domain', './ports'],
+  'power/index.ts': ['./application', './domain', './ports', './registry'],
   // Run capacity: pure admission rules; the queue and its probes are injected.
   'capacity/domain.ts': [],
   'capacity/index.ts': ['./domain', './admission'],

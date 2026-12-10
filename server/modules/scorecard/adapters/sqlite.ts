@@ -51,14 +51,24 @@ function effortOf(db: DbInstance, row: AttemptRow): { effort: string | null; eff
   return { effort: row.reasoning_effort, effortRequested: row.reasoning_effort }
 }
 
+/**
+ * Every relaxation recorded for the attempt: the `evidence_flags` column and the flags of its
+ * latest `loop_evidence` record (the settlement's own account, which also holds the relaxations
+ * the column does not: a re-emitted reply, check results that could not be read back).
+ */
+function evidenceFlagsOf(db: DbInstance, row: AttemptRow): string[] {
+  const list = (value: unknown): string[] => Array.isArray(value) ? value.filter((flag): flag is string => typeof flag === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(flag)) : []
+  const recorded = db.prepare("SELECT payload FROM events WHERE job_id = ? AND event_type = 'loop_evidence' ORDER BY id DESC LIMIT 1").get(row.id) as { payload: string } | undefined
+  return [...new Set([...list(parse(row.evidence_flags)), ...list(record(parse(recorded?.payload)).flags)])]
+}
+
 function factsOf(db: DbInstance, row: AttemptRow): AttemptFacts {
-  const flags = parse(row.evidence_flags)
   return {
     runId: row.id, projectId: row.project_id, loopId: row.loop_id, loopName: row.loop_name, provider: row.provider, model: row.model, ...effortOf(db, row),
     lineageId: row.lineage_id ?? row.id, attemptNumber: row.attempt_number ?? 1, forkOf: row.fork_of, status: row.status, outcome: row.final_outcome,
     startedAt: row.started_at, finishedAt: row.finished_at, heldMs: row.held_ms ?? 0, activeMs: row.active_ms, activeSinceMs: row.active_since_ms,
     endNodeId: row.end_node_id, failureCode: row.failure_code, failureClass: row.failure_class, failureActor: row.failure_actor,
-    evidenceFlags: Array.isArray(flags) ? flags.filter((flag): flag is string => typeof flag === 'string') : [],
+    evidenceFlags: evidenceFlagsOf(db, row),
   }
 }
 
@@ -67,6 +77,7 @@ function lineageAttemptOf(db: DbInstance, row: AttemptRow, nowMs: number): Linea
   return {
     runId: facts.runId, lineageId: facts.lineageId, attemptNumber: facts.attemptNumber, result: attemptResult(facts.status, facts.outcome),
     activeMs: attemptActiveMs(facts, nowMs).activeMs, startedAt: facts.startedAt, projectId: facts.projectId, loopId: facts.loopId, loopName: facts.loopName, provider: facts.provider,
+    evidenceFlags: facts.evidenceFlags,
   }
 }
 

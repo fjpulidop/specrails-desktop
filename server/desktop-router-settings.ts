@@ -11,6 +11,8 @@ import type { Router } from 'express'
 import { readDesktopVersion } from './core-compat'
 import { parseSubagentRuntimeSetting } from './modules/project-settings'
 import type { ProjectRegistry } from './project-registry'
+import { getPowerController } from './modules/power'
+import { getKeepAwakeMode, getResumeRunsAfterRestart, isKeepAwakeMode, setKeepAwakeMode, setResumeRunsAfterRestart } from './modules/power/settings'
 import { AGENT_PUBLIC_GITHUB_REPOS_KEY, AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, defaultAgentCloneRoot, getAgentCloneRoot, getAgentPublicGithubRepos, getMissionAgentInstructions, normalizeAgentCloneRoot, normalizeMissionAgentInstructions, setAgentCloneRoot, setMissionAgentInstructions, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getMobileFlowsOutsideIntent, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
 import { DESKTOP_CAP_KEYS, readDesktopCaps } from './modules/execution/adapters/budget-storage'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
@@ -153,6 +155,8 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       port: parseInt(port, 10), specrailsTechUrl, costAlertThresholdUsd, allowSubagents,
       autoContinueRuns: getAutoContinueRuns(registry.desktopDb),
       resumeOnDailyReset: getResumeOnDailyReset(registry.desktopDb),
+      keepAwake: getKeepAwakeMode(registry.desktopDb),
+      resumeRunsAfterRestart: getResumeRunsAfterRestart(registry.desktopDb),
       mobileFlowsOutsideIntent: getMobileFlowsOutsideIntent(registry.desktopDb),
       missionAgentInstructions: getMissionAgentInstructions(registry.desktopDb),
       agentPublicGithubRepos: getAgentPublicGithubRepos(registry.desktopDb),
@@ -191,6 +195,15 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       if (agentCloneRoot !== undefined) normalizeAgentCloneRoot(agentCloneRoot)
     } catch (error) {
       res.status(400).json({ error: (error as Error).message })
+      return
+    }
+    const { keepAwake, resumeRunsAfterRestart } = (req.body ?? {}) as { keepAwake?: unknown; resumeRunsAfterRestart?: unknown }
+    if (keepAwake !== undefined && !isKeepAwakeMode(keepAwake)) {
+      res.status(400).json({ error: 'keepAwake must be one of: runs, always, off' })
+      return
+    }
+    if (resumeRunsAfterRestart !== undefined && typeof resumeRunsAfterRestart !== 'boolean') {
+      res.status(400).json({ error: 'resumeRunsAfterRestart must be a boolean' })
       return
     }
     if (resumeOnDailyReset !== undefined && typeof resumeOnDailyReset !== 'boolean') {
@@ -248,6 +261,9 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     if (updateChannel !== undefined) setUpdateChannel(registry.desktopDb, updateChannel)
     if (autoContinueRuns !== undefined) setDesktopSetting(registry.desktopDb, AUTO_CONTINUE_RUNS_KEY, autoContinueRuns ? 'true' : 'false')
     if (resumeOnDailyReset !== undefined) setDesktopSetting(registry.desktopDb, RESUME_ON_DAILY_RESET_KEY, resumeOnDailyReset ? 'true' : 'false')
+    // Applied at once: the assertion is taken or released without waiting for the next activity read.
+    if (keepAwake !== undefined) { setKeepAwakeMode(registry.desktopDb, keepAwake); getPowerController()?.refresh() }
+    if (resumeRunsAfterRestart !== undefined) setResumeRunsAfterRestart(registry.desktopDb, resumeRunsAfterRestart)
     if (mobileFlowsOutsideIntent !== undefined) setDesktopSetting(registry.desktopDb, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, mobileFlowsOutsideIntent ? 'true' : 'false')
     // Read by the next mission turn (prompt, turn note, clone checks): no session restart needed.
     if (missionAgentInstructions !== undefined) setMissionAgentInstructions(registry.desktopDb, missionAgentInstructions)

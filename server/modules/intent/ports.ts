@@ -189,6 +189,12 @@ export interface IntentRailLauncher {
    * change) runs inside it, so ownership moves atomically. Throws (409) when
    * the delivery cannot give the worktree back. */
   returnWorktree(input: { deliveryId: string; worktreePath: string; companionWorktreePaths?: string[]; detail: string; commit: () => void }): void
+  /**
+   * Whether the automatic return of a failed delivery must wait: its run's own automatic
+   * continuation is pending or already took the work over. Absent ⇒ the return never waits.
+   * Never throws for a caller that tolerates it; null when the delivery or its run is unknown.
+   */
+  continuationHold?(deliveryId: string): { hold: boolean; reason?: string; recheckMs?: number } | null
 }
 
 /** What the closing success card is built from (see `IntentConversation.postDeliveredSummary`). */

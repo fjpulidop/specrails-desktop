@@ -65,5 +65,7 @@
   "choice.chain_resume": "里程碑链继续运行。",
   "choice.chain_continue": "启动链中的下一个 spec。",
   "choice.chain_open": "显示链的状态；不做更改。",
-  "choice.mission_open": "显示对话；不做更改。"
+  "choice.mission_open": "显示对话；不做更改。",
+  "confirm.deliver_with_findings": "根据本人的决定，该变更在评审发现仍未解决的情况下交付。此次交付会标记为“带未解决发现接受”，不计为干净交付。",
+  "confirm.deliver_question": "正在回答的问题：{{question}}"
 }

@@ -11,11 +11,12 @@ import path from 'path'
 import type { DbInstance } from './db'
 import { getProjectSettings } from './db'
 import type { ProjectRow } from './desktop-db'
-import { getResumeOnDailyReset } from './desktop-db'
+import { getAutoContinueRuns, getResumeOnDailyReset } from './desktop-db'
 import { isPrCiLoopEnabled } from './feature-flags'
 import type { JiraSyncManager } from './jira/jira-sync-manager'
 import { createLoopProfilePathResolver } from './modules/agents/runtime/agent-defaults'
 import { createHostTaskDispatcher } from './modules/agent-runtime/runtime/host-task-dispatcher'
+import { loadCoreAgentRuntime } from './modules/agent-runtime/runtime/agent-runtime-loader'
 import type { ProjectAgentAudit } from './modules/audit/adapters/runtime'
 import { createPrCiHandlers } from './modules/delivery/runtime/pr-ci/pr-ci-handlers'
 import { createMobileTestHandlersFor, mobileOfferEnv } from './modules/tapflow'
@@ -116,6 +117,12 @@ export function createProjectLoopRuntime(deps: {
       supportsProfiles: projectSupportsProfiles,
     }),
   }), undefined, { dailyBudget: deps.dailyBudgetRejection, resumeOnDailyReset: () => getResumeOnDailyReset(deps.desktopDb), runCapDefault: deps.runCapDefault, agentAudit: deps.agentAudit.recorder, onDefinitionInvocationEnd: (runId, ticketIds) => publishRunClarifications(runId, ticketIds),
+    // A step that was cut off or went silent runs once more in the same run, under the person's
+    // "continue runs automatically" setting (the same switch the automatic continuation obeys).
+    inPlaceContinuation: () => ({ enabled: () => getAutoContinueRuns(deps.desktopDb) }),
+    // Runs are sent `resilience.structuredReemit` when the active Core announces it: their settlement
+    // then reads the role outputs back, where a re-emitted reply is flagged.
+    evidenceOutputs: async () => (await loadCoreAgentRuntime().catch(() => null))?.api?.capabilities?.structuredReemit === 1,
     // Core machine interrupts (pr-ci-loop): one dispatcher per project, with the PR handlers bound to this project's records.
     hostTasks: () => hostTaskDispatcher,
     // Machine-wide installs a run asks for: approvals live in the app database (machine-wide, like the tool).

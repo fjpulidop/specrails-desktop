@@ -335,6 +335,83 @@ describe('composeReviewPacket — watch out', () => {
     expect(deliveredWithoutLocalVerification(db, ['run-2'])).toBe(false)
   })
 
+  describe('evidence strength', () => {
+    const run = (id: string, record: Record<string, unknown> | null, flags: string[] = []) => {
+      db.prepare("INSERT INTO jobs (id, command, started_at, status) VALUES (?, 'loop: implement', datetime('now'), 'completed') ON CONFLICT(id) DO NOTHING").run(id)
+      db.prepare("INSERT INTO loop_runs (id, project_id, loop_id, status, final_outcome, started_at, evidence_flags) VALUES (?, 'p1', 'factory:implement', 'completed', 'success', datetime('now'), ?)").run(id, JSON.stringify(flags))
+      if (record) db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES (?, 1, 'loop_evidence', 'stdout', ?)").run(id, JSON.stringify({ version: 1, success: true, flags, verified: true, flaky: [], carry: null, openFindings: [], openFindingsOmitted: 0, reemitted: [], outputs: 'read', ...record }))
+    }
+    const settled = () => delivery({ evidence: evidence({ confidence: { changeName: 'c', overall: 96, aspects: {}, flags: [], raw: null } }) })
+
+    it('claims nothing for a run that recorded no evidence', () => {
+      churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+      const packet = settled()
+      expect(packet.evidenceStrength).toBeNull()
+      expect(packet.watchOut).toEqual([])
+    })
+
+    it('says a clean delivery rests on the full verification, without a warning', () => {
+      churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+      run('run-1', {})
+      const packet = settled()
+      expect(packet.evidenceStrength).toMatchObject({ level: 'full', statement: 'The verification plan passed on the delivered tree.', relaxations: [], stacked: false })
+      expect(packet.watchOut).toEqual([])
+    })
+
+    it('puts a single relaxation first in what to watch out for, with its specifics', () => {
+      churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+      run('run-1', { flaky: [{ nodePath: 'verify', command: 'npm test' }] }, ['flaky_pass'])
+      const packet = settled()
+      expect(packet.evidenceStrength).toMatchObject({ level: 'qualified', code: 'evidence.flakyPass', relaxations: ['flaky_pass'], stacked: false })
+      expect(packet.watchOut).toEqual([{ tier: 'app-verified', code: 'watch.evidenceQualified', values: { count: 1, flag: 'flaky_pass' }, rawExcerpt: '1 check passed on a re-run after a failure (flaky).\n- npm test' }])
+      expect(packetHasUnsourcedNumericClaim(packet)).toBe(false)
+    })
+
+    it('lists the findings the person accepted as open', () => {
+      churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+      run('run-1', { openFindings: ['The empty state has no test'] }, ['accepted_with_open_findings'])
+      expect(settled().watchOut[0]).toEqual({ tier: 'app-verified', code: 'watch.evidenceQualified', values: { count: 1, flag: 'accepted_with_open_findings' },
+        rawExcerpt: 'Delivered by the person\'s decision with 1 review finding still open.\n- The empty state has no test' })
+    })
+
+    it('says prominently when the delivery rests on several relaxations at once, before every other warning', () => {
+      // Code changed without tests and a low reviewer score: the stacked evidence still comes first and is never cut.
+      churn([{ path: 'src/auth.ts' }, { path: 'src/session.ts' }])
+      run('run-1', { flaky: [{ nodePath: 'verify', command: 'npm test' }], carry: { mode: 'trusted', carried: true, comparison: null, reason: 'artifact_tree_only', changeCount: 2 } }, ['flaky_pass', 'carried_receipt'])
+      const packet = delivery({ evidence: evidence({ confidence: { changeName: 'c', overall: 41, aspects: {}, flags: ['a', 'b', 'c'], raw: null } }) })
+      expect(packet.evidenceStrength).toMatchObject({ level: 'stacked', stacked: true, relaxations: ['flaky_pass', 'carried_receipt'] })
+      expect(packet.watchOut).toHaveLength(3)
+      expect(packet.watchOut[0]).toEqual({ tier: 'app-verified', code: 'watch.evidenceStacked', values: { count: 2 },
+        rawExcerpt: '- 1 check passed on a re-run after a failure (flaky)\n- the full verification passed before the archive; its receipt was carried to the delivered tree (only OpenSpec artifacts changed, 2 files); the suite did not run again after the archive' })
+    })
+
+    it('counts relaxations across the runs of one delivery', () => {
+      churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+      run('run-1', {}, ['flaky_pass'])
+      run('run-2', { verified: false }, ['unverified'])
+      const packet = delivery({ runIds: ['run-1', 'run-2'], evidence: evidence({ confidence: { changeName: 'c', overall: 96, aspects: {}, flags: [], raw: null } }) })
+      expect(packet.evidenceStrength).toMatchObject({ level: 'stacked', relaxations: ['flaky_pass', 'unverified'] })
+      expect(packet.watchOut[0]!.code).toBe('watch.evidenceStacked')
+    })
+
+    it('does not repeat the left-to-CI warning as a second item', () => {
+      churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+      run('run-1', null, ['unverified'])
+      db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES ('run-1', 2, 'loop_step_end', 'stdout', ?)").run(JSON.stringify({ nodeId: 'done-unverified', status: 'ok' }))
+      const packet = settled()
+      expect(packet.evidenceStrength).toMatchObject({ level: 'unverified', relaxations: ['unverified'] })
+      expect(packet.watchOut).toEqual([{ tier: 'app-verified', code: 'watch.verificationLeftToCi' }])
+    })
+
+    it('states an unverified success of a recipe without host checks without adding a warning', () => {
+      churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
+      run('run-1', { verified: false }, ['unverified'])
+      const packet = settled()
+      expect(packet.evidenceStrength).toMatchObject({ level: 'unverified', statement: 'Not verified here on the delivered tree.', relaxations: ['unverified'] })
+      expect(packet.watchOut).toEqual([])
+    })
+  })
+
   it('stays silent when there is nothing real to warn about', () => {
     churn([{ path: 'src/auth.ts' }, { path: 'src/auth.test.ts' }])
     const packet = delivery({

@@ -58,6 +58,8 @@ import { resolveBundledChromiumExecutable } from './chromium-resolver'
 import { createTurnContinuity, type TurnContinuity } from './modules/continuity'
 import { createFileContinuityStore } from './modules/continuity/adapters/file-store'
 import { registerContinuityRoutes } from './modules/continuity/adapters/http'
+import { registerPowerRoutes } from './modules/power/adapters/http'
+import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { createFlowTurnContext } from './modules/intent/adapters/bindings'
 import { getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
@@ -417,6 +419,8 @@ let _getProjectCount: () => number = () => 0
 /** When this server process started: the client lists runs paused by THIS restart. */
 const SERVER_BOOTED_AT = new Date().toISOString()
 let _usageService: ReturnType<typeof createDesktopUsageService> | null = null
+/** The server-owned sleep assertion (modules/power); released on shutdown. */
+let _power: PowerManagement | null = null
 let _quotaStore: ReturnType<typeof createDesktopQuotaStore> | null = null
 let _registry: ProjectRegistry | null = null
 let _policyDenialSpool: { stop(): void } | null = null
@@ -1069,6 +1073,15 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return { missions: turning.size + background, runs }
     },
   })
+  // Keep the machine awake while work is active (modules/power): held by this process,
+  // so it does not depend on a window being open.
+  const power = startPowerManagement({
+    desktopDb: registry.desktopDb,
+    projects: () => registry.listContexts().map((context) => ({ slug: context.project.slug, db: context.db })),
+    missionTurns: () => agentChatManager.activeTurns().turns.map((turn) => turn.conversationId),
+  })
+  _power = power
+  registerPowerRoutes(continuityRouter, { power: power.controller })
   app.use('/api', continuityRouter)
   app.use('/api', createDesktopRouter(registry, broadcast, usageService, { missionConnectors, quotaStore }))
 
@@ -1210,6 +1223,7 @@ async function shutdown(exitCode = 0): Promise<void> {
   // children have received their termination signal.
   await Promise.allSettled([
     Promise.resolve().then(() => _usageService?.dispose()),
+    Promise.resolve().then(() => _power?.dispose()),
     Promise.resolve().then(() => _policyDenialSpool?.stop()),
     Promise.resolve().then(() => _quotaStore?.dispose()),
     Promise.resolve().then(() => bindRunAdmission(null)),
@@ -1260,6 +1274,7 @@ installProcessFaultHandlers({ shutdown })
 // Last-resort PID-file cleanup for paths that bypass shutdown() (hard crash,
 // uncaught exception). 'exit' handlers must be synchronous.
 process.on('exit', () => {
+  try { _power?.dispose() } catch { /* the helper ends with this process anyway */ }
   try { fs.unlinkSync(PID_FILE) } catch { /* best effort */ }
   releaseDataHomeLock()
 })

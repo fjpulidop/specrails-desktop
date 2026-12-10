@@ -131,5 +131,15 @@
   "error.spec": "ticket_summary richiede options.spec: un ref o un numero di spec.",
   "error.scenario": "options.scenario è {from, to, days?} con ref provider:model (claude:opus), oppure \"list\".",
   "error.mission_project": "Questa missione non è fissata a un progetto; passa project.",
-  "choice.raise_cap": "Cambia il limite di spesa; scegli tu."
+  "choice.raise_cap": "Cambia il limite di spesa; scegli tu.",
+  "summary.scorecard_evidence": "{{clean}} consegne su {{delivered}} erano pulite; le altre poggiano su un allentamento ({{flags}}).",
+  "summary.receipt_carry_off": "Il riporto della ricevuta è disattivato in {{where}}: la suite viene rieseguita dopo ogni archiviazione e non si misura nulla.",
+  "summary.receipt_carry_trusted": "Il riporto della ricevuta è attendibile in {{where}}: {{trusted}} loop saltano la seconda esecuzione della suite quando cambiano solo artefatti OpenSpec, e vengono confrontati di nuovo ogni {{sample}} consegne.",
+  "summary.receipt_carry_compare": "Il riporto della ricevuta è in modalità confronto in {{where}}: la suite viene ancora eseguita dopo ogni archiviazione e la decisione di riporto viene solo verificata.",
+  "summary.receipt_carry_auto": "Un loop diventa attendibile dopo {{after}} consegne consecutive concordi.",
+  "summary.receipt_carry_manual": "La promozione è manuale.",
+  "summary.receipt_carry_progress": "{{loop}}: {{agreed}} su {{after}} finora.",
+  "summary.receipt_carry_audit": "È prevista una verifica: la prossima esecuzione di un loop attendibile confronta di nuovo.",
+  "summary.receipt_carry_saved": "Salvato.",
+  "preview.receipt_carry_set": "Il riporto della ricevuta in {{where}} passa a {{changes}} (ora: mode {{mode}}, promoteAfter {{after}}, sampleEvery {{sample}}). Un loop attendibile non riesegue la suite dopo l'archiviazione."
 }

@@ -597,8 +597,15 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
   does not yet give that guarantee: Core's archive piece checks
   `requiresVerified` and the verified candidate before it looks at
   `allowArchived`, so a retry after the move can still end `failed: unverified`.
-  Making that path idempotent is a Core change (check the already-archived
-  change, bound to the run's receipt, first).
+  A phase-1 Core answers "already archived" first only while it can prove that
+  nothing outside the artifact tree changed since its own archive; otherwise
+  (another run, a fork, an edit during the pause) it judges the candidate it
+  finds and returns `failed` with `reason: unverified` or `candidate_changed`.
+  The phase-1 recipe (`archiveRetry`, with `endStopCode`) does not end there:
+  `archive-retry` sends that candidate back to `check` and through the review
+  again, at most `FLOW_ARCHIVE_RETRIES` = 2 times, and archives on that fresh
+  evidence. Any other archive failure (an OpenSpec rejection repeats
+  identically) still ends the run.
 - **Leaving verification to CI.** The Hand off and Relaunch option
   `verifyInCi` (HTTP body, `IntentLaunchOptions`, MCP `options.verifyInCi`) is
   frozen in the delivery's launch config, so a Relaunch keeps it unless the
@@ -643,6 +650,159 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
   person (an `options` block: keep it as a requirement, or revert it). Core's
   reviewer derivation section and deriver instructions carry the same rule.
 - Config: `change: 'new'`, `journal: 'ledger-only'`, `reviewerStepId: 'review'`.
+
+### Loops phase 1 routing
+
+The graph above is what every Core before loops phase 1 receives (Core
+6.13.0 included). A Core that advertises the phase-1 capabilities receives
+more, each part behind its own flag (`flowSpecFeatures` in the recipe), so a
+Core that lacks any one still gets a valid definition:
+
+| Feature | Core capabilities | What changes |
+| --- | --- | --- |
+| Typed ends, separate budgets | `endStopCode` | The failure ends carry a `stopCode`. Check repairs and review rounds have one budget each. |
+| Questions to the person | + `questionOptions`, `verificationSummary` | Scope decision, spent review budget, environment failure and a stuck check ask instead of ending. |
+| Environment branch | `endStopCode` + `environmentRepairSignal` | A check that fails on the environment never reaches the fixer. |
+| Flaky confirmation | `verificationFlakyConfirm` | `flakyConfirm: 'auto'` on every verification node. |
+| Requirement trace | `requirementTrace` (the node kind is listed in `CORE_NODE_KINDS`) | `trace`, `trace-receipt`, and the tag step only when needed on later rounds. |
+| Receipt carry | `receiptCarry` | `carryReceipt` on `archive` and the `archive-carried` route. |
+| Read retry | `nodeRetryCodes` | `review` retries a dropped provider turn. |
+
+```
+derive ─pass→ tag-gate ─first round→ tag → trace ─────────────→ check ─pass→ trace-receipt → review
+                 └─later round→ trace-gate ─clean/attention→ tag-skipped ↗
+                                    └─gaps/incomplete/failed→ tag
+
+check ─fail→ check-environment ─environment→ proposal-gate ─proposals→ check-configured ─pass→ proposal-question
+                  │                              │                              └─blocked (no configured plan)→ environment-question
+                  │                              └─none→ environment-question (retry once / it is a defect / stop)
+                  └─code→ check-findings → check-progress ─same failure→ check-stuck-room ─repair left→ check-stuck-question (again / stop)
+                                               │                                 └─none left→ check-repair-budget (ends at changes-requested)
+                                               └→ check-repair-budget (2) → check-total-budget → fix → derive
+
+review ─rejected→ scope-gate ─unrequested→ scope-revert-room ─round left→ scope-question (keep → derive / revert → fix / stop)
+                      │                            └─cap reached→ scope-question-final (keep → derive / stop)
+                      └→ review-budget (2) → review-total-budget → fix → derive
+                              └─spent→ budget-grant-left ─grant unused and room under the cap→ budget-question (one more round, once / stop)
+                                                  └─otherwise→ changes-requested
+
+archive (carryReceipt) → archive-carried ─carried→ done
+                              └─otherwise→ verify → done
+```
+
+- **Ends.** `changes-requested` (`budget_stop`), `scope-decision`
+  (`scope_decision`), `check-stalled` and `archive-verification-failed`
+  (`verification_failed`),
+  `environment-blocked` and the `host-blocked*` ends (`host_blocker`). A typed
+  end is a Core `end` piece (`type: 'core'`, `kind: 'end'`), because the
+  compiler passes only the classic fields of an `end` node. `failed` stays the
+  untyped end of an execution error, which Core classifies itself.
+- **Budgets.** `checkRepairs < checkRepairLimit` (2) and
+  `reviewRounds < reviewRoundLimit` (2) are separate, so a failing check no
+  longer spends a review round. `correctionRounds < totalRoundLimit` (5) is the
+  hard cap on fixer rounds, whatever the two budgets and the person's one
+  granted round add up to. Each is one plain `counter < limit` condition, which
+  is the shape `recipeBudgets` (lineage budget) reads. A fork keeps the
+  counters (`$vars`); a continuation does not reset them. Three budgets end at
+  the same `changes-requested`, so which one ran out is read from the path the
+  run took (the last budget check before the end, `spentBudgetAt` with
+  `walkedSteps`): a person's Continue grants one round of THAT budget at that
+  check, and gives the total cap the same single round of room when it is what
+  would stop the round.
+- **No progress.** `check-progress` stops the check repairs when Core counted
+  the same failure twice on the unchanged candidate (`noProgressCount >= 2`,
+  which includes a test of the change that failed and then passed), or when the
+  failure summary equals the one the previous check repair started from. A
+  review round clears that summary, because it starts from a passing check.
+- **Environment.** Core repairs the environment and verifies again inside the
+  `verify` piece before it sets `environmentFailure`. What still fails is the
+  person's: `environment-question` offers "I repaired it: run the checks again"
+  (once), "It is a defect: correct it" (a check repair, the only way such a
+  failure reaches the fixer) and "Back to Intent". Without questions the run
+  ends at `environment-blocked`.
+- **A round is offered only when it can run.** Every question that offers a
+  correction round checks first that the budgets have room for it, with a
+  routing condition that is not itself a budget check (`FLOW_CHECK_ROUND_ROOM_EXPR`
+  for a check repair, `FLOW_GRANT_ROOM_EXPR` for the extra review round), so
+  the lineage reader keeps naming each budget by its own node. With no check
+  repair left, the environment and proposal questions are asked without "It is
+  a defect: correct it" (`environment-question-final`: retry or back to Intent;
+  `proposal-question-final`: drop or back to Intent), the stuck-check question
+  is not asked at all (the budget's own check ends the run, so a Continue
+  grants exactly that round), and at the total cap the extra review round is
+  not offered. An option the budgets would refuse ended the run at
+  `changes-requested` with nothing done, after the person chose to go on.
+- **A proposed check that cannot launch.** When the deriver proposed checks and
+  the failure is the environment's, `check-configured` runs the configured
+  checks alone. If they pass, the failure belongs to a proposal and
+  `proposal-question` offers to drop it, with its output. This is never
+  automatic and never offered for a failing assertion. Once dropped, the
+  reviewer is told (`$vars.droppedChecks`) and the archived candidate is
+  verified by `verify-configured`. A drop covers the failure the person saw
+  (`$vars.droppedCheckFailure`, Core's summary of it), not every later one: the
+  deriver proposes again in each round, and another command, or the same one
+  failing differently, is asked about again. A run that stepped through
+  `use-configured` carries the evidence flag `dropped_check`, so its delivery is
+  never counted as a clean one and never stated as full evidence. If the
+  configured checks fail too, their assertions go to the fixer and their
+  environment to `environment-question`. If the configured checks alone are no
+  plan at all (`check-configured` answers `blocked`: the project configures
+  none, so the proposal was the only check), the run asks
+  `environment-question` as well, instead of ending on a missing configuration
+  it did not need until then.
+- **Scope decision.** `scope-question` offers keep, revert and stop. Keep
+  derives again with the decision in the feedback and reviews again; no fixer
+  round is counted. Revert is one correction round of its own that removes
+  exactly those changes: it counts against the total cap and spends no review
+  round, so the person's decision is carried out even when the review rounds
+  are gone. When the cap leaves no round (`scope-revert-room`), the question is
+  asked without the revert option (`scope-question-final`: keep, or back to
+  Intent), never offering what the run cannot do. The decision stays in
+  `$vars.scopeDecisions`, which every later findings text and the reviewer
+  prompt carry. The run asks at most `FLOW_SCOPE_QUESTIONS` (3) times.
+- **Spent review budget.** Reaching the review means the checks passed, so
+  `budget-question` offers one more round (once) or Back to Intent. Checks that
+  are still red when their own budget is spent end at `changes-requested`
+  without a question.
+- **Delivering with open findings.** Off unless the graph is built with
+  `openFindingsDelivery: true`. Then the choice is offered only when
+  `FLOW_DELIVER_GUARD_EXPR` holds: the checks are valid for the candidate the
+  reviewer judged, the reviewer's `requirementIssues` list is present and
+  empty, and the receipt-mode trace of that candidate is `clean`. The run still
+  archives and verifies, and ends at `done-with-findings`, which the run
+  evidence labels `accepted_with_open_findings`. The MCP tools confirm that
+  choice with the person before sending it.
+- **Tag step.** The first round always tags. On a later round `trace-gate`
+  decides: with a tagged test for every requirement the step is skipped and the
+  reviewer is told; with a gap, or a trace that could not be computed, it runs
+  as before. No trace outcome fails the run or sends work back.
+- **Receipt carry.** `compare` is the default and certifies nothing: the checks
+  run again after the archive and the completion records `carry_compare_*`.
+  Only `trusted`, and only when Core answers `carried: true`, goes straight to
+  `done`. Every fresh launch sets the project's mode on the graph
+  (`launchGraphWithReceiptCarry` in the run manager, over `withReceiptCarryMode`,
+  the same helper as for Implement); the policy reaches `trusted` only with the
+  person's opt-in.
+- **After the archive.** With `verificationFlakyConfirm`, a red `verify` on the
+  archived candidate is run once more (`verify-again`, `verify-mark`), unless
+  Core already settled it inside the visit (its own confirmation run reproduced
+  the failure, or the failing test is the change's: `archiveReverifyExpr`). A pass
+  then is one Core records as a flaky pass (`flaky`, `evidenceFlags`), never
+  for a test the change added, modified or tagged. Red twice ends at
+  `archive-verification-failed` (`verification_failed`). Nothing is corrected
+  after an approved review. Without that capability a red `verify` ends at
+  `failed` at once, as before.
+- **Retry.** Core re-runs only read nodes through `retry`, so `review` has it
+  (`FLOW_READ_RETRY`, the same list as Implement's `READ_ROLE_RETRY`: two
+  attempts, never for a provider outage, which Core's executor waits out
+  itself) and `derive`, `tag` and `fix` do not. A write turn that died before
+  any work is re-launched by Core's executor: the runtime bridge sends
+  `resilience.launchRetry` (with `structuredReemit` and `toolIdleWindow`) to a
+  Core that announces it (`applyResilienceSwitches`).
+- **Answering.** Every question has fixed option ids (`FLOW_QUESTIONS`) and
+  `stop` as the only choice that ends the run. An answer that names no option
+  (free text included) takes the same route as `stop`. They are ordinary run
+  questions: `specrails_runs(answer, ref, optionId)` or the inbox.
 
 Before the run, Desktop prepares the derivation inputs:
 

@@ -468,6 +468,19 @@ export function readDefinitionLineage(db: DbInstance, runId: string): Definition
 }
 
 /** Persist fork ancestry and Core cut provenance on a NEW child row. The source row is never touched. */
+/**
+ * The run variables a fork was started with: `state.$vars` of the durable request that created it
+ * (`definition_fork_operations`). Core's status shows what a run's own steps assigned, never a patch
+ * applied when it was forked, so a later continuation reads it here. Empty for a first attempt.
+ */
+export function readDefinitionForkStartVars(db: DbInstance, childRunId: string): Record<string, unknown> {
+  try {
+    const row = db.prepare('SELECT request_json FROM definition_fork_operations WHERE child_run_id=?').get(childRunId) as { request_json: string } | undefined
+    const vars = row ? (JSON.parse(row.request_json) as { state?: { $vars?: unknown } } | null)?.state?.$vars : undefined
+    return vars && typeof vars === 'object' && !Array.isArray(vars) ? vars as Record<string, unknown> : {}
+  } catch { return {} }
+}
+
 export function linkDefinitionFork(db: DbInstance, childRunId: string, link: { forkOf: string; forkCut: Record<string, unknown> }): void {
   db.transaction(() => {
     const child = readDefinitionRun(db, childRunId)

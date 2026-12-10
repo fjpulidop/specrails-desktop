@@ -42,7 +42,7 @@ unchanged.
 | `costUsd`, `costUnrecorded` | Sum of the recorded invocation costs. An invocation with tokens and a missing or zero cost is counted in `costUnrecorded`; the sum is then a lower bound. |
 | `endNodeId` | The last node the attempt started (an `end` node on an ordinary finish). |
 | `failureCode`, `failureClass`, `failureActor` | Core's typed terminal cause. `failureCode` is Core's `failure.code`, else Core's `failure.kind` when Core is certain of it; `null` otherwise. Never derived from text. |
-| `evidence` | `flags` from `loop_runs.evidence_flags`; `clean` is a success with no flag. |
+| `evidence` | `flags`: every relaxation recorded for the attempt (`loop_runs.evidence_flags` and its `loop_evidence` record). `clean` is a success with no flag; `stacked` is a success with more than one. |
 | `effort`, `effortRequested` | `effort` is the level the roles were really given, from the facts the run froze at launch (`runtime_metadata_json.launchEffort`); `null` is the provider default. `effortRequested` is what the launch asked for: the two differ when a Settings default was not applied. A Settings default sent to Core as a preference (`default-preferred`) is applied per provider call: `effort` is the level when every call that asked for one was given it (from the calls' efficiency events), `null` otherwise. A run that froze no facts (an earlier build, the legacy engine) reports the requested level in both. |
 
 ### Buckets
@@ -71,10 +71,21 @@ the graph frozen with the attempt.
 | `failedAttemptTaxMs` | Active time of the non-successful attempts before the first success; all of them when there is none. |
 | `activeToSuccessMs` | Failed-attempt tax plus the successful attempt's active time. |
 
+| `deliveredClean`, `deliveryFlags` | Whether the attempt that delivered the lineage (its first success) rests on no relaxation, and the relaxations it rests on. |
+
 Aggregates (`total` and one group per `groupBy` key: loop, provider, project, day, week) add success
 rate over concluded attempts, the active-time distribution, bucket shares, the share of active time
 spent in non-successful attempts, first-attempt success rate, delivery rate, the evidence split of
-the successes and the end nodes of the non-successful attempts. An attempt is grouped by its own
+the successes and the end nodes of the non-successful attempts.
+
+`lineages.deliveryRate` counts every delivery. `lineages.cleanDeliveryRate` counts only the
+lineages delivered by a success without a relaxation, over the same lineages, so the two can be
+read side by side: a change that turns failures into person decisions or flaky passes raises the
+first and leaves the second where it was. `deliveredByFlag` and `deliveryFlagRate` give each
+relaxation's count and its share of the delivered lineages (flaky pass, carried receipt, accepted
+with open findings, unverified, apart); `deliveredStacked` counts deliveries that rest on more
+than one. `evidence.cleanRate` and `evidence.flagRate` are the same split over successful
+attempts. First-attempt success and the failed-attempt tax do not read the flags. An attempt is grouped by its own
 row. A lineage is grouped by its final attempt (the first success, else the latest) and always
 read whole: a window never shortens it.
 
@@ -91,21 +102,108 @@ read whole: a window never shortens it.
 
 ## Evidence flags
 
-`loop_runs.evidence_flags` is a JSON array, empty by default. Values: `accepted_with_open_findings`,
-`flaky_pass`, `unverified`, `carried_receipt`.
+A relaxation is a shortcut a successful run took. Each one is recorded on the attempt and shown to
+the person; a success without any is the only clean delivery.
 
-- `unverified` is written at settlement, in the same commit as the outcome, when a successful
-  attempt ended through the Intent → Spec end `done-unverified` (verification left to CI and a
-  check could not run here). Such a delivery is never counted as clean.
-- The other three have no writer yet: `setLoopRunEvidenceFlags` (or `terminalFacts.evidenceFlags`
-  at settlement) is the writer for the changes that introduce those cases. Until then `clean`
-  means "a success that did not end unverified", not "no open finding, no flaky pass".
+| Flag | Meaning | Read from |
+| --- | --- | --- |
+| `flaky_pass` | A check failed and then passed on the same unchanged candidate. | The committed `verify` outputs (`flaky`, `evidenceFlags`), and the step a recipe takes only then (`record-flaky-pass*`). A baseline run does not count. |
+| `carried_receipt` | The delivered tree stands on the receipt of the verification before the archive; the suite did not run again after it. | Core's `completion.evidenceFlags` / `receiptCarry.carried` (trusted mode). |
+| `accepted_with_open_findings` | The person chose to deliver with review findings still open. | The run ended through `done-open-findings` (Implement) or `done-with-findings` (Intent → Spec); the findings are the issues of the last committed review. |
+| `unverified` | No verification receipt for the delivered candidate. | `completion.verified === false` on a success, and the `done-unverified` end (verification left to CI). |
+| `dropped_check` | A check the run's own plan proposed could not launch and the person dropped it: only the configured checks passed on the delivered tree. | The step a recipe takes only then (Intent → Spec's `use-configured`, `DROPPED_CHECK_NODES`). |
+| `structured_reemit` | A role's reply was not in the required format and a separate turn re-emitted it. | The role turn's output `evidenceFlags`. |
+| `evidence_unread` | The node outputs were needed to rule out a flaky pass and could not be read back. | The settlement's own probe failing. |
+
+The first four are stored in `loop_runs.evidence_flags` (the values the store accepts). All of them,
+with their detail (which commands, which findings, the carry mode, what the comparison said), are
+stored as one `loop_evidence` event per settlement; readers take the latest. A carry that was only
+compared (`carry_compare_agreed | disagreed | inconclusive`) is recorded in that detail and is not
+a relaxation: the suite ran after the archive.
+
+Writers: [loop-run-evidence.ts](../../server/modules/loops/runtime/loop-run-evidence.ts)
+(`settleRunEvidence`) and the settlement's own `unverified` for the `done-unverified` end.
+`settleLoopRun` ([loop-run-settlement.ts](../../server/modules/loops/runtime/loop-run-settlement.ts))
+calls it for every Core definition run BEFORE the run is stored as settled, so a success is never
+visible without its record (`loop-run-evidence-settlement.test.ts` runs it through the real run
+manager). Flags qualify a success only; a failed run records none. The node outputs are read from
+Core (`status` without `--compact`) only when the run can depend on them: its graph asks for
+`flakyConfirm`, it carried or compared a receipt, it ended through one of the ends or steps above,
+or the project's runs are sent `resilience.structuredReemit` (the manager option
+`evidenceOutputs`). Outputs that were needed and could not be read are recorded as
+`evidence_unread`, never assumed clean.
+
+`settleRuntimeContinuation`
+([agent-runtime-settlement.ts](../../server/modules/agent-runtime/runtime/agent-runtime-settlement.ts)),
+the host's local settlement after a Core recovery, turns a run that settled as failed into a
+success, so it makes the same call once the run is a success: Core's own completion decides
+(`verified` stands as a full verification; `with-exceptions`, or a completion that cannot be read
+back, is recorded as `unverified`). A flag the failed attempt already recorded stays and now
+qualifies the success, and so does a flaky pass the run stepped through: such a recovered delivery
+is flagged and is not a clean delivery in the scorecard, while one with nothing to qualify it is
+clean. The record is numbered after the events the settlement appends and is broadcast with them.
+This path settles the pipeline engine only (a Core definition run has its own settlement), so no
+node outputs are read. A settlement that is refused records nothing
+(`agent-runtime-settlement.test.ts`).
+
+### Evidence strength
+
+`evidenceStrength` ([same module](../../server/modules/loops/runtime/loop-run-evidence.ts)) turns
+the evidence of a delivery's runs into one statement: `full` (the verification plan passed on the
+delivered tree), `qualified` (one relaxation, said in a sentence), `unverified`, or `stacked` (more
+than one relaxation at once). The review packet carries it as `evidenceStrength` and puts a
+qualified or stacked delivery first in "watch out" (`watch.evidenceQualified`,
+`watch.evidenceStacked`); the scorecard counts a stacked delivery in `deliveredStacked`. A delivery
+whose runs recorded nothing (an earlier build, the legacy engine) has no statement: nothing is
+claimed about it.
+
+## Receipt carry policy
+
+Core can skip the second full suite run after the archive when only OpenSpec artifacts changed
+(`openspec-archive` param `carryReceipt`). Whether a project lets it is this policy
+([receipt-carry-policy.ts](../../server/modules/loops/runtime/receipt-carry-policy.ts)), stored in
+the project's own database:
+
+- The mode is `off`, `compare` (default) or `trusted`. In `compare` the suite still runs after the
+  archive and Core only reports whether it agreed with the carry decision.
+- A loop earns trust with `promoteAfter` (default 5) consecutive successful deliveries whose
+  comparison agreed on the same verification plan. Earning it changes nothing by itself:
+  `autoPromote` is **off by default**, so a project only measures until the person sets the mode
+  to `trusted` (or turns `autoPromote` on, which then moves the project to `trusted` when a loop
+  earns it). Skipping the suite is a relaxation, and the delivery steps that read the verification
+  after the archive (base refresh, delivery recovery) have not been proven on a run that skipped
+  it: until they are, trust is the person's explicit choice. Trust is per loop.
+- Every fresh launch reads the policy once (`launchGraphWithReceiptCarry`, called by
+  `LoopRunManager`): the archive step of the graph gets `off`, `compare` or, for a loop that earned
+  it in a project that allows it, `trusted`. A resumed run and a fork keep the mode they froze. A
+  graph built for a Core without `receiptCarry` has no such param and is left as it is.
+- The plan trust is bound to is the project's own: Core's `configuredPlanHash` (the configured
+  checks, without the commands a role proposed for the ticket), read from the carried record and
+  from the comparison (`receiptCarryTrustKey`). Core's `planHash` covers every command of the
+  receipt, proposals included, so it differs from ticket to ticket; it is the key only when Core
+  names no configured plan (a plan made only of proposals, or an older Core), and such a loop
+  never earns trust. The run evidence keeps both hashes.
+- A trusted run names its verification plan too: when it differs from the plan the trust was
+  earned on (a configured check was added or removed), that loop goes back to `compare` from zero
+  on its very next launch.
+- One disagreement moves the project back to `compare` and every loop starts over. A different
+  plan hash starts that loop over. Setting `compare` by hand starts every loop over; setting
+  `trusted` allows promotion and never skips the earning.
+- A trusted loop is compared again once every `sampleEvery` (default 20) deliveries, inside the run.
+- A Core that does not announce `receiptCarry` never receives the param.
+
+Routes: `GET` / `PUT /api/projects/:projectId/analytics/receipt-carry`. MCP:
+`specrails_insights(receipt_carry_get | receipt_carry_set)`; allowing trust or asking for fewer
+agreeing deliveries is a confirmed change.
 
 ## Reading it
 
 - HTTP: `GET /api/projects/:projectId/analytics/scorecard` and
   `/analytics/scorecard/runs/:runId` ([API reference](api-reference.md)).
 - MCP: `specrails_insights(analytics, report: "scorecard")`; `options.run` for one attempt.
+  `specrails_runs(get)` says what a run's result rests on (`evidence`, and `verification.basis` in
+  detail); `specrails_deliveries(get)` carries the delivery's evidence strength (`review.evidence`,
+  `packet.evidence`).
 - SQL: the view `loop_run_attempts` (one row per attempt, `active_measured` says how the active
   time is known) for benchmark scripts.
 

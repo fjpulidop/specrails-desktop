@@ -181,7 +181,7 @@ describe('parent + fork + resume', () => {
     expect(total.lineages).toMatchObject({ total: 1, delivered: 1, deliveryRate: 1, firstAttemptSuccessRate: 0, failedAttemptTaxBeforeSuccessMs: 1000 * S })
     expect(total.lineages.attemptsToSuccess).toMatchObject({ count: 1, median: 2 })
     expect(total.ends).toEqual([{ endNodeId: 'correction-exhausted', failureCode: null, result: 'failed', count: 1 }])
-    expect(total.evidence).toEqual({ clean: 1, flagged: 0, byFlag: {} })
+    expect(total.evidence).toEqual({ clean: 1, flagged: 0, stacked: 0, byFlag: {}, cleanRate: 1, flagRate: {} })
     expect(scorecard.groups).toHaveLength(1)
     expect(scorecard.groups[0].key).toEqual({ loopId: 'implement', loopName: 'Implement' })
     expect(scorecard.runs!.map(run => run.runId)).toEqual(['fork', 'parent'])
@@ -225,14 +225,28 @@ describe('parent + fork + resume', () => {
     launch('ci', T1 + 5000 * S, { loopId: 'flow-spec', loopName: 'Intent to spec', ticketIds: [11] })
     // As the settlement writes it when the run ends through `done-unverified`.
     finishLoopRun(db, 'ci', { outcome: 'success', finishedAt: new Date(T1 + 5100 * S).toISOString(), terminalFacts: { endNodeId: 'done-unverified', evidenceFlags: ['unverified'] } })
-    expect(readRunScorecard(db, 'ci', NOW)!.attempt.evidence).toEqual({ flags: ['unverified'], clean: false })
-    expect(readProjectScorecard(db, { nowMs: NOW, loopId: 'flow-spec' }).total.evidence).toEqual({ clean: 0, flagged: 1, byFlag: { unverified: 1 } })
+    expect(readRunScorecard(db, 'ci', NOW)!.attempt.evidence).toEqual({ flags: ['unverified'], clean: false, stacked: false })
+    expect(readProjectScorecard(db, { nowMs: NOW, loopId: 'flow-spec' }).total.evidence).toEqual({ clean: 0, flagged: 1, stacked: 0, byFlag: { unverified: 1 }, cleanRate: 0, flagRate: { unverified: 1 } })
+  })
+
+  it('reads the relaxations of the settlement record with the stored flags, and counts a stacked delivery apart', () => {
+    setLoopRunEvidenceFlags(db, 'fork', ['flaky_pass'])
+    // The settlement's own record also holds what the column does not (a re-emitted reply).
+    appendEvent(db, 'fork', ++seq, { event_type: 'loop_evidence', source: 'stdout', payload: JSON.stringify({ version: 1, flags: ['flaky_pass', 'structured_reemit', 'NOT A FLAG', 7] }) })
+    expect(readRunScorecard(db, 'fork', NOW)!.attempt.evidence).toEqual({ flags: ['flaky_pass', 'structured_reemit'], clean: false, stacked: true })
+    const total = readProjectScorecard(db, { nowMs: NOW }).total
+    expect(total.evidence).toMatchObject({ clean: 0, flagged: 1, stacked: 1, cleanRate: 0, flagRate: { flaky_pass: 1, structured_reemit: 1 } })
+    // The lineage was delivered, but not cleanly.
+    expect(total.lineages).toMatchObject({ delivered: 1, deliveryRate: 1, deliveredClean: 0, cleanDeliveryRate: 0, deliveredStacked: 1, deliveredByFlag: { flaky_pass: 1, structured_reemit: 1 } })
+    // An unreadable record never hides the stored flags.
+    appendEvent(db, 'fork', ++seq, { event_type: 'loop_evidence', source: 'stdout', payload: '{not json' })
+    expect(readRunScorecard(db, 'fork', NOW)!.attempt.evidence.flags).toEqual(['flaky_pass'])
   })
 
   it('tells a clean delivery from a qualified one, and filters by loop and provider', () => {
     setLoopRunEvidenceFlags(db, 'fork', ['accepted_with_open_findings'])
-    expect(readProjectScorecard(db, { nowMs: NOW }).total.evidence).toEqual({ clean: 0, flagged: 1, byFlag: { accepted_with_open_findings: 1 } })
-    expect(readRunScorecard(db, 'fork', NOW)!.attempt.evidence).toEqual({ flags: ['accepted_with_open_findings'], clean: false })
+    expect(readProjectScorecard(db, { nowMs: NOW }).total.evidence).toEqual({ clean: 0, flagged: 1, stacked: 0, byFlag: { accepted_with_open_findings: 1 }, cleanRate: 0, flagRate: { accepted_with_open_findings: 1 } })
+    expect(readRunScorecard(db, 'fork', NOW)!.attempt.evidence).toEqual({ flags: ['accepted_with_open_findings'], clean: false, stacked: false })
     launch('spec', T1, { loopId: 'flow-spec', loopName: 'Intent to spec', provider: 'codex', ticketIds: [9] })
     expect(readProjectScorecard(db, { nowMs: NOW, loopId: 'flow-spec' }).total.attempts).toMatchObject({ total: 1, inProgress: 1, concluded: 0, successRate: null })
     expect(readProjectScorecard(db, { nowMs: NOW, provider: 'claude' }).total.attempts.total).toBe(2)
@@ -254,12 +268,29 @@ describe('HTTP', () => {
   it('serves the aggregated scorecard and one run', async () => {
     const aggregated = await request(app()).get('/api/projects/p1/analytics/scorecard?groupBy=loop,provider&runs=1')
     expect(aggregated.status).toBe(200)
-    expect(aggregated.body).toMatchObject({ version: 1, groupBy: ['loop', 'provider'], total: { attempts: { total: 2 }, activeMs: { sum: 1451 * S } }, sources: { attempts: 2 } })
+    expect(aggregated.body).toMatchObject({ version: 2, groupBy: ['loop', 'provider'], total: { attempts: { total: 2 }, activeMs: { sum: 1451 * S } }, sources: { attempts: 2 } })
     expect(aggregated.body.window.since).toBe(new Date(NOW - 30 * 86_400_000).toISOString())
     expect(aggregated.body.runs).toHaveLength(2)
     const run = await request(app()).get('/api/projects/p1/analytics/scorecard/runs/fork')
     expect(run.body).toMatchObject({ attempt: { runId: 'fork', activeMs: 451 * S }, lineage: { attemptsToSuccess: 2 } })
     expect((await request(app()).get('/api/projects/p1/analytics/scorecard/runs/nope')).status).toBe(404)
+  })
+
+  it('serves and changes the receipt-carry policy of the project', async () => {
+    const json = () => express().use(express.json()).use('/api/projects', (() => { const router = express.Router(); registerScorecardHttp(router, () => db, () => NOW); return router })())
+    const initial = await request(json()).get('/api/projects/p1/analytics/receipt-carry')
+    // Out of the box a project only measures: nothing promotes it to skipping the suite by itself.
+    expect(initial.body.receiptCarry).toMatchObject({ mode: 'compare', autoPromote: false, promoteAfter: 5, sampleEvery: 20, loops: [], history: [] })
+    const changed = await request(json()).put('/api/projects/p1/analytics/receipt-carry').send({ mode: 'off', promoteAfter: 3 })
+    expect(changed.status).toBe(200)
+    expect(changed.body.receiptCarry).toMatchObject({ mode: 'off', promoteAfter: 3, history: [{ event: 'set', reason: 'person', mode: 'off', at: new Date(NOW).toISOString() }] })
+    expect((await request(json()).get('/api/projects/p1/analytics/receipt-carry')).body.receiptCarry.mode).toBe('off')
+    for (const body of [{ mode: 'always' }, { promoteAfter: 1 }, { sampleEvery: 1.5 }, { autoPromote: 'yes' }, { trust: true }]) {
+      const refused = await request(json()).put('/api/projects/p1/analytics/receipt-carry').send(body)
+      expect([refused.status, typeof refused.body.error], JSON.stringify(body)).toEqual([400, 'string'])
+    }
+    // A refused change leaves the stored policy as it was.
+    expect((await request(json()).get('/api/projects/p1/analytics/receipt-carry')).body.receiptCarry).toMatchObject({ mode: 'off', promoteAfter: 3 })
   })
 
   it('applies the window and rejects a malformed query', async () => {

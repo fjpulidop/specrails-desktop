@@ -24,6 +24,8 @@ import type { DefinitionCompletion, DefinitionInterrupt, DefinitionLoopInvocatio
 export interface AiStepResult {
   /** Core's structured `failure` record (contract 5.8+), raw; validated by the recovery module. */
   failure?: unknown
+  /** Core's typed stop record of the run (capability `stopRecord`), raw; the same record the durable `workflow_failed` event carries. */
+  stop?: unknown
   runtimeStatus?: DefinitionRuntimeResult['runtimeStatus']
   completion?: DefinitionCompletion
   pendingInterrupts?: DefinitionInterrupt[]
@@ -547,6 +549,18 @@ export interface LoopRunManagerOptions {
    *  the composition reads Core's run records (architect clarifications).
    *  Advisory: a throw never affects the run. */
   onDefinitionInvocationEnd?: (runId: string, ticketIds: readonly number[], runtimeStatus: string) => void
+  /**
+   * In-place continuation of a step that was cut off or went silent (Core's typed stop: retryable,
+   * actor host): the step runs once more in the SAME run before it settles as failed. Bound at
+   * composition to the person's "continue runs automatically" setting. Absent ⇒ never.
+   */
+  inPlaceContinuation?: () => { enabled(): boolean } | null | undefined
+  /**
+   * True when the runs of this project are sent `resilience.structuredReemit` (the active Core
+   * announces it): a settlement then reads the node outputs back even when the graph asks for
+   * nothing else, because a re-emitted reply is a relaxation only the role turn's output reports.
+   */
+  evidenceOutputs?: () => boolean | Promise<boolean>
   /** Resolver of Core MACHINE interrupts (`host-task`, Core `hostTasks`), bound at
    *  composition. Absent ⇒ a host task fails its node instead of waiting. */
   hostTasks?: () => HostTaskDispatcher | undefined

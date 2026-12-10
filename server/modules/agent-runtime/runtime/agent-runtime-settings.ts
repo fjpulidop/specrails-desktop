@@ -143,6 +143,8 @@ export interface RuntimeConfig {
   architect?: { onLowConfidence?: 'ask' | 'proceed'; clarifications?: 'ask-on-high' | 'always-proceed' }
   /** Baseline on touch (Core `baselineOnTouch: 1`): characterize uncovered modules before changing them. Default false. */
   baselineOnTouch?: boolean
+  /** Core's resilience switches; the bridge sets each one the active Core announces (`applyResilienceSwitches`). */
+  resilience?: { launchRetry?: boolean; structuredReemit?: boolean; toolIdleWindow?: boolean }
   /** Compact-runtime guardrails the project switched OFF (`{ id: false }`); unset = all on. Forwarded to Core only when it advertises `configurableGuardrails`. */
   guardrails?: Record<string, boolean>
 }

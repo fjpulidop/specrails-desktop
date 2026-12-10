@@ -122,8 +122,12 @@ describe('the same cause twice', () => {
     expect(repeatedStop(chain.slice(0, 3))).toEqual({ repeated: false, times: 1 })
   })
   it('makes automatic continuation refuse a repeat', () => {
-    const stalled = diagnosis({ detail: 'Implementation attempt limit reached (3/3)' })
+    // A fixer that changed nothing goes on by itself once (the verification runs again); a repeat never does.
+    const stalled = diagnosis({ phase: 'correction-stalled', detail: 'Automatic correction made no candidate changes.' })
     expect(autoContinueVerdict({ enabled: true, outcome: 'failed', diagnosis: stalled, chainAlreadyContinued: false })).toMatchObject({ continue: true })
     expect(autoContinueVerdict({ enabled: true, outcome: 'failed', diagnosis: stalled, chainAlreadyContinued: false, repeated: true })).toEqual({ continue: false, reason: 'repeated_failure' })
+    // A spent budget is the person's to extend, repeated or not.
+    const spent = diagnosis({ phase: 'implementation-exhausted', detail: 'Implementation attempt limit reached (3/3)' })
+    expect(autoContinueVerdict({ enabled: true, outcome: 'failed', diagnosis: spent, chainAlreadyContinued: false })).toEqual({ continue: false, reason: 'budget_spent' })
   })
 })

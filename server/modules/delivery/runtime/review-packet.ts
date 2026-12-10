@@ -36,6 +36,8 @@ import { readSettleEvidence, type DeliveryConfidenceScore, type DeliveryDerivati
 import { buildBaselineSection, buildRequirementsDemonstrated, type DeliveryBaseline, type PacketRequirementsDemonstrated } from './run-records'
 export type { PacketRequirementsDemonstrated } from './run-records'
 import { FLOW_SPEC_LOOP_ID } from '../../loops/runtime/loop-factory'
+import { readEvidenceStrength, type EvidenceStrength } from '../../loops/runtime/loop-run-evidence'
+export type { EvidenceStrength } from '../../loops/runtime/loop-run-evidence'
 import {
   getPrDelivery,
   readSpecSnapshot,
@@ -176,6 +178,14 @@ export interface ReviewPacket {
   /** Risk counts per delivery (analytics + cards); null when no brief was recorded. */
   riskSummary: DeliveryRiskSummary | null
   cost: PacketCost
+  /**
+   * What the delivery rests on, in one statement: the verification plan passed on the delivered
+   * tree, or the relaxations it took to get there (a check that passed on a re-run, a receipt
+   * carried across the archive, findings the person accepted as open, no local verification).
+   * `stacked` says more than one applies at once. App-verified: read from the runs' own evidence
+   * records, never from prose. Null when no run recorded any (an earlier build, the legacy engine).
+   */
+  evidenceStrength: EvidenceStrength | null
   /** True when the settle harvest could not read anything at all. */
   evidenceUnavailable: boolean
   runIds: string[]
@@ -485,8 +495,19 @@ function buildWatchOut(
   variant: PacketVariant,
   environmentFailures: readonly string[] = [],
   unverified = false,
+  strength: EvidenceStrength | null = null,
 ): PacketProofItem[] {
   const out: PacketProofItem[] = []
+  // What the delivery rests on comes first, so the cap below can never cut it. Several
+  // relaxations at once are said as one item, not spread over the list.
+  if (strength?.stacked) {
+    out.push({ tier: 'app-verified', code: 'watch.evidenceStacked', values: { count: strength.relaxations.length }, rawExcerpt: strength.lines.map((line) => `- ${line.text}`).join('\n').slice(0, 1500) })
+  } else if (strength && strength.relaxations.length === 1 && strength.relaxations[0] !== 'unverified') {
+    // A lone "not verified here" is not repeated: a run that left verification to CI says so below, and a
+    // recipe without host checks (Freestyle) never claimed any. `evidenceStrength` carries it either way.
+    const line = strength.lines[0]!
+    out.push({ tier: 'app-verified', code: 'watch.evidenceQualified', values: { ...line.values, flag: line.flag }, rawExcerpt: [strength.statement, ...(line.items ?? []).map((item) => `- ${item}`)].join('\n').slice(0, 1500) })
+  }
   if (unverified) out.push({ tier: 'app-verified', code: 'watch.verificationLeftToCi' })
   for (const failure of environmentFailures.slice(0, 2)) {
     out.push({ tier: 'app-verified', code: 'watch.environmentInstallFailed', rawExcerpt: failure })
@@ -689,6 +710,8 @@ export function composeReviewPacket({ db, row, repositoryId = row.repository_id 
     : row.implementation_outcome === 'failed' ? ticketIds.length : 0
 
   const costSum = sumInvocationCostForRuns(db, runIds)
+  let evidenceStrength: EvidenceStrength | null = null
+  try { evidenceStrength = readEvidenceStrength(db, runIds) } catch { /* no evidence record (old project): nothing is claimed */ }
 
   const chain = versionChain(db, row)
   const versions: PacketVersion[] = chain.map((entry, index) => {
@@ -736,11 +759,12 @@ export function composeReviewPacket({ db, row, repositoryId = row.repository_id 
     totalCount: units.length > 0 ? new Set(units.map((u) => u.ticketId)).size : ticketIds.length,
     sections,
     proof: buildProof(units, evidence?.units ?? null, churn, confidence, variant !== 'failed', { ...(repositoryId ? { repositoryId } : {}), ...(repositoryNames ? { repositoryNames } : {}) }, measured),
-    watchOut: buildWatchOut(confidence, churn, variant, environmentInstallFailures(db, runIds), deliveredWithoutLocalVerification(db, runIds)),
+    watchOut: buildWatchOut(confidence, churn, variant, environmentInstallFailures(db, runIds), deliveredWithoutLocalVerification(db, runIds), evidenceStrength),
     confidence,
     whatToLookAt: buildWhatToLookAt(evidence?.units ?? []),
     riskSummary: summarizeReviewBriefs((evidence?.units ?? []).map((unit) => unit.reviewBrief)),
     cost: { totalUsd: costSum?.totalUsd ?? null, estimated: costSum?.estimated ?? false },
+    evidenceStrength,
     evidenceUnavailable: evidence === null || evidence.harvest === 'failed',
     runIds,
     supersedesDeliveryId: row.supersedes_delivery_id,

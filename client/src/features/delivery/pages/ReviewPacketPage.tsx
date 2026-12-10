@@ -62,19 +62,30 @@ const TIER_ACCENT: Record<ProofTier, string> = {
   'reviewer-score': 'text-accent-info border-accent-info/30 bg-accent-info/5',
 }
 
+/** The relaxation a delivery rests on (`values.flag` of `watch.evidenceQualified`) → its statement in the person's language. */
+const EVIDENCE_STATEMENT: Record<string, string> = {
+  flaky_pass: 'evidence.flakyPass', carried_receipt: 'evidence.carriedReceipt', accepted_with_open_findings: 'evidence.acceptedWithOpenFindings',
+  unverified: 'evidence.unverified', dropped_check: 'evidence.droppedCheck', structured_reemit: 'evidence.structuredReemit', evidence_unread: 'evidence.unread',
+}
+
 function ProofRow({ item }: { item: PacketProofItem }) {
   const { t } = useTranslation('packet')
   const values = item.values ?? {}
   // A measured count (files, branches) picks the singular or plural sentence ("1 branch", not "1 branch(es)").
   const count = values.count ?? values.files ?? values.branches
+  // What a qualified delivery rests on is said in the person's language. The server's excerpt starts
+  // with the same statement in English: with a localized one, only its specifics (the lines after it) stay.
+  const statement = item.code === 'watch.evidenceQualified' && typeof values.flag === 'string' ? EVIDENCE_STATEMENT[values.flag] : undefined
+  const excerpt = statement ? item.rawExcerpt?.split('\n').slice(1).join('\n') : item.rawExcerpt
   return (
     <li className="flex flex-col gap-1 py-1.5">
       <span className="text-sm text-foreground">
         {t(item.code, { ...values, ...(typeof count === 'number' ? { count } : {}), defaultValue: item.code })}
+        {statement ? <>{' '}<span data-testid="packet-evidence-statement">{t(statement, { ...values, ...(typeof count === 'number' ? { count } : {}) })}</span></> : null}
       </span>
-      {item.rawExcerpt ? (
+      {excerpt ? (
         <pre className="max-h-32 overflow-auto rounded border border-border/60 bg-background-deep/60 p-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap">
-          {item.rawExcerpt}
+          {excerpt}
         </pre>
       ) : null}
       {item.earlier?.length ? (

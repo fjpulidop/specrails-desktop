@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { present } from '../core/text'
 import type { ProjectRow } from '../../../desktop-db'
 import { periodEnd, periodStart, type CapPeriod } from '../../../modules/execution/domain/spend-caps'
-import { apiCall } from '../../tools/types'
+import { McpApiError, apiCall } from '../../tools/types'
+import { shortHash } from '../core/canonical'
 import { decodeCursor, encodeCursor } from '../core/cursor'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { hasMessage, type Lang } from '../core/lang'
@@ -548,6 +549,10 @@ const SCORECARD_GROUPS = ['loop', 'provider', 'day', 'week'] as const
 const stats = (value: unknown) => { const item = rec(value); return { count: num(item.count) ?? 0, sum: num(item.sum) ?? 0, mean: num(item.mean), median: num(item.median), p90: num(item.p90), max: num(item.max) } }
 const pctMap = (value: unknown): Record<string, number | null> => Object.fromEntries(Object.entries(rec(value)).map(([key, ratio]) => [key, pct100(num(ratio))]))
 
+const EVIDENCE_FLAG = /^[a-z][a-z0-9_]{0,63}$/
+const flagCounts = (value: unknown): Record<string, number> => Object.fromEntries(Object.entries(rec(value)).filter(([flag, count]) => EVIDENCE_FLAG.test(flag) && num(count) !== null).map(([flag, count]) => [flag, count as number]))
+const flagPcts = (value: unknown): Record<string, number | null> => Object.fromEntries(Object.entries(rec(value)).filter(([flag]) => EVIDENCE_FLAG.test(flag)).map(([flag, ratio]) => [flag, pct100(num(ratio))]))
+
 function scorecardGroup(group: Row, detail: boolean) {
   const key = rec(group.key), attempts = rec(group.attempts), lineages = rec(group.lineages), evidence = rec(group.evidence)
   const ends = rows(group.ends).slice(0, detail ? 20 : 5).map((end) => ({ endNodeId: clipUntrusted(end.endNodeId, 120), failureCode: clipUntrusted(end.failureCode, 120), result: String(end.result ?? ''), count: num(end.count) ?? 0 }))
@@ -560,10 +565,13 @@ function scorecardGroup(group: Row, detail: boolean) {
     suiteRuns: num(group.suiteRuns) ?? 0, verifyRepeatRuns: num(group.verifyRepeatRuns) ?? 0, reviewRounds: num(group.reviewRounds) ?? 0, correctionRounds: num(group.correctionRounds) ?? 0, correctionRoundsPerAttempt: num(group.correctionRoundsPerAttempt),
     lineages: {
       total: num(lineages.total) ?? 0, delivered: num(lineages.delivered) ?? 0, inProgress: num(lineages.inProgress) ?? 0, deliveryRatePct: pct100(num(lineages.deliveryRate)), firstAttemptSuccessRatePct: pct100(num(lineages.firstAttemptSuccessRate)),
+      // A delivery that rests on a relaxation (a flaky pass, a carried receipt, open findings accepted, no local verification) is not a clean one.
+      deliveredClean: num(lineages.deliveredClean), cleanDeliveryRatePct: pct100(num(lineages.cleanDeliveryRate)), deliveredStacked: num(lineages.deliveredStacked) ?? 0,
+      deliveredByFlag: flagCounts(lineages.deliveredByFlag), deliveryFlagRatePct: flagPcts(lineages.deliveryFlagRate),
       attemptsToSuccess: stats(lineages.attemptsToSuccess), failedAttemptTaxMs: stats(lineages.failedAttemptTaxMs), failedAttemptTaxBeforeSuccessMs: num(lineages.failedAttemptTaxBeforeSuccessMs) ?? 0, activeToSuccessMs: stats(lineages.activeToSuccessMs),
     },
     costUsd: money4(num(group.costUsd)), costEstimated: group.costEstimated === true, costUnrecorded: num(group.costUnrecorded) ?? 0,
-    evidence: { clean: num(evidence.clean) ?? 0, flagged: num(evidence.flagged) ?? 0, byFlag: rec(evidence.byFlag) },
+    evidence: { clean: num(evidence.clean) ?? 0, flagged: num(evidence.flagged) ?? 0, stacked: num(evidence.stacked) ?? 0, byFlag: flagCounts(evidence.byFlag), cleanRatePct: pct100(num(evidence.cleanRate)), flagRatePct: flagPcts(evidence.flagRate) },
     ends, ...(detail ? { tokens: rec(group.tokens) } : {}),
   }
 }
@@ -578,7 +586,7 @@ function scorecardAttempt(attempt: Row, project: ProjectRow, detail: boolean) {
     suiteRuns: num(attempt.suiteRuns) ?? 0, verifyRepeatRuns: num(attempt.verifyRepeatRuns) ?? 0, reviewRounds: num(attempt.reviewRounds) ?? 0, correctionRounds: num(attempt.correctionRounds) ?? 0,
     costUsd: money4(num(attempt.costUsd)), costEstimated: attempt.costEstimated === true, costUnrecorded: num(attempt.costUnrecorded) ?? 0,
     endNodeId: clipUntrusted(attempt.endNodeId, 120), failureCode: clipUntrusted(attempt.failureCode, 120), failureClass: clipUntrusted(attempt.failureClass, 120), failureActor: clipUntrusted(attempt.failureActor, 120),
-    evidence: { flags: Array.isArray(evidence.flags) ? evidence.flags.filter((flag): flag is string => typeof flag === 'string') : [], clean: evidence.clean === true },
+    evidence: { flags: Array.isArray(evidence.flags) ? evidence.flags.filter((flag): flag is string => typeof flag === 'string' && EVIDENCE_FLAG.test(flag)) : [], clean: evidence.clean === true, stacked: evidence.stacked === true },
     ...(detail ? { tokens: rec(attempt.tokens) } : {}),
   }
 }
@@ -630,10 +638,95 @@ async function scorecard(ctx: V2CallContext, args: Record<string, unknown>, proj
     attempts: total.attempts.total, success: pctText(total.attempts.successRatePct), first: pctText(total.lineages.firstAttemptSuccessRatePct), active: durationText(total.activeMs.sum), tax: pctText(total.failedAttemptSharePct),
     verify: pctText(verifyShare), repeat: pctText(share.verifyRepeat ?? null), where: whereText(ctx, project), period: periodWord(ctx, window),
   }
+  // Said only when a delivery was flagged: the delivery rate alone would overstate the clean ones.
+  const flagged = total.evidence.flagged > 0 && total.lineages.delivered > 0
+    ? say(ctx, 'insights.summary.scorecard_evidence', `${total.lineages.deliveredClean ?? 0} of ${total.lineages.delivered} deliveries were clean; the rest rest on a relaxation (${Object.entries(total.lineages.deliveredByFlag).map(([flag, count]) => `${flag.replace(/_/g, ' ')} ${count}`).join(', ')}).`,
+      { clean: total.lineages.deliveredClean ?? 0, delivered: total.lineages.delivered, flags: Object.entries(total.lineages.deliveredByFlag).map(([flag, count]) => `${flag.replace(/_/g, ' ')} ${count}`).join(', ') })
+    : null
   return result(out, {
-    summary: ctx.v2.t(total.attempts.total > 0 ? 'insights.summary.scorecard' : 'insights.summary.scorecard_empty', params),
+    summary: join(ctx.v2.t(total.attempts.total > 0 ? 'insights.summary.scorecard' : 'insights.summary.scorecard_empty', params), flagged),
     refs, untrusted: untrusted('/data/total/ends', '/data/groups/*/ends', '/data/groups/*/loopName', '/data/runs/*/endNodeId', '/data/runs/*/failureCode', '/data/runs/*/failureClass', '/data/runs/*/failureActor'),
   })
+}
+
+// ── receipt carry (the project's policy; docs/internals/loop-scorecard.md) ──
+// Core can skip the second full suite run after the archive when only OpenSpec artifacts changed.
+// A project earns that per loop: it starts in `compare` (the suite still runs and the carry
+// decision is only checked) and a loop is trusted after enough consecutive agreeing deliveries.
+
+/** A catalog sentence when the language has it, else the same sentence in English. */
+function say(ctx: V2CallContext, key: string, fallback: string, params: Record<string, string | number | null | undefined> = {}): string {
+  return hasMessage(key) ? ctx.v2.t(key, params) : fallback
+}
+
+const CARRY_MODES = ['off', 'compare', 'trusted'] as const
+const CARRY_KEYS = ['mode', 'autoPromote', 'promoteAfter', 'sampleEvery'] as const
+
+function receiptCarryData(project: ProjectRow, raw: unknown) {
+  const policy = rec(rec(raw).receiptCarry)
+  const mode = (CARRY_MODES as readonly unknown[]).includes(policy.mode) ? policy.mode as typeof CARRY_MODES[number] : 'compare'
+  const next = (value: unknown) => (CARRY_MODES as readonly unknown[]).includes(value) ? value as string : 'compare'
+  return {
+    project: projectRef(project), mode, autoPromote: policy.autoPromote === true, promoteAfter: num(policy.promoteAfter) ?? 5, sampleEvery: num(policy.sampleEvery) ?? 20,
+    loops: rows(policy.loops).slice(0, 20).map((loop) => ({
+      loop: formatRef('loop', String(loop.loopId ?? '')), nextMode: next(loop.nextMode), earned: loop.earned === true, agreed: num(loop.agreed) ?? 0, remaining: num(loop.remaining) ?? 0,
+      auditDue: loop.auditDue === true, carriedSinceAudit: num(loop.carriedSinceAudit) ?? 0, lastResult: str(loop.lastResult),
+      ...(str(loop.lastRunId) ? { lastRun: formatRef('run', String(loop.lastRunId), project.slug) } : {}), lastAt: str(loop.lastAt),
+    })),
+    history: rows(policy.history).slice(-10).map((entry) => ({
+      at: str(entry.at), event: str(entry.event), reason: str(entry.reason), mode: next(entry.mode),
+      ...(str(entry.loopId) ? { loop: formatRef('loop', String(entry.loopId)) } : {}), ...(str(entry.runId) ? { run: formatRef('run', String(entry.runId), project.slug) } : {}),
+    })),
+  }
+}
+
+function receiptCarrySummary(ctx: V2CallContext, project: ProjectRow, data: ReturnType<typeof receiptCarryData>): string {
+  const where = neutralize(project.name)
+  if (data.mode === 'off') return say(ctx, 'insights.summary.receipt_carry_off', `Receipt carry is off in ${where}: the suite runs again after every archive and nothing is measured.`, { where })
+  const trusted = data.loops.filter((loop) => loop.nextMode === 'trusted').length, earning = data.loops.filter((loop) => !loop.earned)
+  const closest = [...earning].sort((a, b) => a.remaining - b.remaining)[0]
+  return join(
+    data.mode === 'trusted'
+      ? say(ctx, 'insights.summary.receipt_carry_trusted', `Receipt carry is trusted in ${where}: ${trusted} loop(s) skip the second suite run when only OpenSpec artifacts change, and are compared again every ${data.sampleEvery} deliveries.`, { where, trusted, sample: data.sampleEvery })
+      : join(say(ctx, 'insights.summary.receipt_carry_compare', `Receipt carry is in compare mode in ${where}: the suite still runs after every archive and the carry decision is only checked.`, { where }),
+        data.autoPromote ? say(ctx, 'insights.summary.receipt_carry_auto', `A loop is trusted after ${data.promoteAfter} deliveries in a row that agree.`, { after: data.promoteAfter }) : say(ctx, 'insights.summary.receipt_carry_manual', 'Promotion is manual.')),
+    closest ? say(ctx, 'insights.summary.receipt_carry_progress', `${closest.loop.replace(/^loop:/, '')}: ${closest.agreed} of ${data.promoteAfter} so far.`, { loop: closest.loop.replace(/^loop:/, ''), agreed: closest.agreed, after: data.promoteAfter }) : null,
+    data.loops.some((loop) => loop.auditDue) ? say(ctx, 'insights.summary.receipt_carry_audit', 'An audit is due: the next run of a trusted loop compares again.') : null,
+  )
+}
+
+function receiptCarryResult(ctx: V2CallContext, project: ProjectRow, raw: unknown, saved = false) {
+  const data = receiptCarryData(project, raw)
+  const refs: Record<string, Ref> = { project: projectRef(project) }
+  for (const loop of data.loops) if (loop.lastRun) refs[loop.lastRun] = loop.lastRun
+  return result(data, { summary: join(saved ? say(ctx, 'insights.summary.receipt_carry_saved', 'Saved.') : null, receiptCarrySummary(ctx, project, data)), refs })
+}
+
+async function receiptCarryGet(ctx: V2CallContext, args: Record<string, unknown>) {
+  const project = ctx.v2.project(args)
+  return receiptCarryResult(ctx, project, await apiCall(ctx, 'GET', `${projectPath(project)}/analytics/receipt-carry`))
+}
+
+/** The keys of `options` that change the policy; anything else in `options` is refused, not ignored. */
+function receiptCarryPatch(args: Record<string, unknown>): Record<string, unknown> {
+  const options = optionsOf(args)
+  const unknown = Object.keys(options).filter((key) => !(CARRY_KEYS as readonly string[]).includes(key))
+  if (unknown.length) throw new V2ToolError('invalid_input', `options: ${CARRY_KEYS.join(' | ')}. Unknown: ${unknown.join(', ')}.`)
+  const patch = Object.fromEntries(CARRY_KEYS.filter((key) => options[key] !== undefined).map((key) => [key, options[key]]))
+  if (!Object.keys(patch).length) throw new V2ToolError('invalid_input', `options: at least one of ${CARRY_KEYS.join(', ')}.`)
+  return patch
+}
+
+async function receiptCarrySet(ctx: V2CallContext, args: Record<string, unknown>) {
+  const project = ctx.v2.project(args)
+  const patch = receiptCarryPatch(args)
+  try {
+    return receiptCarryResult(ctx, project, await apiCall(ctx, 'PUT', `${projectPath(project)}/analytics/receipt-carry`, patch), true)
+  } catch (error) {
+    // The route validates: its message names the key and the allowed range.
+    if (error instanceof McpApiError && error.status === 400) throw new V2ToolError('invalid_input', error.code ?? error.message)
+    throw error
+  }
 }
 
 async function profiles(ctx: V2CallContext, args: Record<string, unknown>, project: ProjectRow) {
@@ -1217,5 +1310,21 @@ export const insightsTool = defineTool({
     budget_get: { tier: 'read', doc: 'Caps (day/week/month/run, alert) with spend, resets and what they hold; scope app or project.', handler: budgetGet },
     budget_set: { tier: 'write', required: ['scope', 'options.limits'], doc: 'options.limits {day, week, month, run, alert}: number > 0 sets, null clears. Runs specrails_settings(set, budget); a raise confirms there.', handler: budgetSet },
     resources: { tier: 'read', doc: 'CPU and memory of everything Specrails launched; options.mission for one mission.', handler: resources },
+    receipt_carry_get: { tier: 'read', doc: 'The project\'s receipt-carry policy: mode off|compare|trusted (may a run skip the second suite run after the archive when only OpenSpec artifacts changed), and per loop how many agreeing deliveries it has and what its next run will do.', handler: receiptCarryGet },
+    receipt_carry_set: {
+      tier: 'write', doc: 'options: mode off|compare|trusted, autoPromote (default false: a project only measures until the person allows trust), promoteAfter (2-50), sampleEvery (2-200). compare starts every loop over; trusted allows the skip only for a loop that earned it. Allowing trust (mode trusted or autoPromote true), or asking for fewer agreeing deliveries, confirms.',
+      // Allowing a run to skip its second suite run, or asking for less proof first, lowers a safeguard.
+      confirm: (args) => { const options = optionsOf(args); return options.mode === 'trusted' || options.autoPromote === true || options.promoteAfter !== undefined || options.sampleEvery !== undefined ? 'risky' : null },
+      preview: async (ctx, args) => {
+        const project = ctx.v2.project(args), patch = receiptCarryPatch(args)
+        const current = receiptCarryData(project, await apiCall(ctx, 'GET', `${projectPath(project)}/analytics/receipt-carry`))
+        return {
+          effect: say(ctx, 'insights.preview.receipt_carry_set', `Receipt carry in ${neutralize(project.name)} changes to ${Object.entries(patch).map(([key, value]) => `${key} ${String(value)}`).join(', ')} (now: mode ${current.mode}, promoteAfter ${current.promoteAfter}, sampleEvery ${current.sampleEvery}). A trusted loop does not run the suite again after the archive.`,
+            { where: neutralize(project.name), changes: Object.entries(patch).map(([key, value]) => `${key} ${String(value)}`).join(', '), mode: current.mode, after: current.promoteAfter, sample: current.sampleEvery }),
+          refs: [projectRef(project)], version: `c${shortHash([current.mode, current.autoPromote, current.promoteAfter, current.sampleEvery, patch])}`,
+        }
+      },
+      handler: receiptCarrySet,
+    },
   },
 })
