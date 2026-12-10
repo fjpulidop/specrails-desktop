@@ -88,11 +88,18 @@ function completeHostChecks(config: RuntimeConfig, repositories: Array<RuntimeLo
   }
 }
 
-/** Configured-only gates cannot obtain missing checks from an agent later. */
-function requiresConfiguredChecks(value: unknown): boolean {
+/**
+ * Configured-only gates cannot obtain missing checks from an agent later. Two kinds of node need none up front:
+ * - a baseline: Core skips it cleanly when nothing is configured;
+ * - a side check that routes `blocked`, in a workflow whose main verification collects an agent's checks.
+ */
+export function requiresConfiguredChecks(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false
-  const body = value as { nodes?: Record<string, { kind?: string; params?: { commands?: unknown; additionalCommandsFrom?: unknown; unverified?: unknown } }>; components?: Record<string, unknown> }
-  return Object.values(body.nodes ?? {}).some(node => node.kind === 'verify' && node.params?.commands === 'configured' && !node.params.additionalCommandsFrom && node.params.unverified !== true)
+  const body = value as { nodes?: Record<string, { kind?: string; params?: { commands?: unknown; additionalCommandsFrom?: unknown; unverified?: unknown; baseline?: unknown; hostBlockers?: unknown }; ends?: Record<string, unknown> }>; components?: Record<string, unknown> }
+  const verifications = Object.values(body.nodes ?? {}).filter(node => node.kind === 'verify')
+  const collectsChecks = verifications.some(node => node.params?.additionalCommandsFrom && node.params.baseline !== true)
+  return verifications.some(({ params, ends }) => params?.commands === 'configured' && !params.additionalCommandsFrom && params.unverified !== true
+    && params.baseline !== true && !(collectsChecks && params.hostBlockers === true && ends?.blocked))
     || Object.values(body.components ?? {}).some(requiresConfiguredChecks)
 }
 

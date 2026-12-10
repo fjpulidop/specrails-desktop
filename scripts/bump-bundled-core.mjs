@@ -4,8 +4,8 @@
 //   - scripts/assemble-bundled-core.lock.json: the vendored npm lockfile the
 //     release installs with `npm ci` (version, tarball and integrity);
 //   - .github/workflows/desktop-release.yml: CORE_BUNDLE_VERSION;
-//   - .github/workflows/ci.yml: the paired Core checkout, pinned to that
-//     version's release commit;
+//   - .github/workflows/ci.yml and mcp-eval.yml: the paired Core checkout, pinned
+//     to that version's release commit (before a release it may name a staging one);
 //   - docs/internals/core-runtime-updates.md: the documented pins.
 // When the new version keeps the locked version's dependencies, engines and bin,
 // only the specrails-core entry of the lock changes (a small, reviewable diff).
@@ -28,6 +28,7 @@ export const FILES = {
   lock: 'scripts/assemble-bundled-core.lock.json',
   release: '.github/workflows/desktop-release.yml',
   ci: '.github/workflows/ci.yml',
+  mcpEval: '.github/workflows/mcp-eval.yml',
   docs: 'docs/internals/core-runtime-updates.md',
 }
 
@@ -68,13 +69,13 @@ export function bumpRelease(text, version) {
   return replaceOnce(text, /CORE_BUNDLE_VERSION: "\d+\.\d+\.\d+"/, `CORE_BUNDLE_VERSION: "${version}"`, `CORE_BUNDLE_VERSION in ${FILES.release}`)
 }
 
-export function bumpCi(text, version, sha) {
-  return replaceOnce(text, /ref: [0-9a-f]{40}( *)# Core \d+\.\d+\.\d+ release commit/, (_match, spaces) => `ref: ${sha}${spaces}# Core ${version} release commit`, `paired Core ref in ${FILES.ci}`)
+export function bumpCi(text, version, sha, file = FILES.ci) {
+  return replaceOnce(text, /ref: [0-9a-f]{40}( *)# Core \d+\.\d+\.\d+ (?:release|staging) commit/, (_match, spaces) => `ref: ${sha}${spaces}# Core ${version} release commit`, `paired Core ref in ${file}`)
 }
 
 export function bumpDocs(text, version, sha) {
   const pinned = replaceOnce(text, /pins Core \d+\.\d+\.\d+ in/, `pins Core ${version} in`, `release pin in ${FILES.docs}`)
-  return replaceOnce(pinned, /immutable Core \d+\.\d+\.\d+ release commit(\r?\n)`[0-9a-f]{40}`/, (_match, eol) => `immutable Core ${version} release commit${eol}\`${sha}\``, `paired commit in ${FILES.docs}`)
+  return replaceOnce(pinned, /immutable Core \d+\.\d+\.\d+ (?:release|staging) commit(\r?\n)`[0-9a-f]{40}`/, (_match, eol) => `immutable Core ${version} release commit${eol}\`${sha}\``, `paired commit in ${FILES.docs}`)
 }
 
 async function registry(version) {
@@ -107,6 +108,7 @@ async function main(argv) {
   const next = { [FILES.lock]: bumpLock(lockText, await registry(current), await registry(version)) }
   next[FILES.release] = bumpRelease(read(FILES.release), version)
   next[FILES.ci] = bumpCi(read(FILES.ci), version, sha)
+  next[FILES.mcpEval] = bumpCi(read(FILES.mcpEval), version, sha, FILES.mcpEval)
   next[FILES.docs] = bumpDocs(read(FILES.docs), version, sha)
   for (const [file, text] of Object.entries(next)) {
     if (!dryRun) fs.writeFileSync(path.join(ROOT, file), text)
