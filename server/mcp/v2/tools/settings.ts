@@ -480,14 +480,22 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     async write({ ctx }, values) { await send(ctx, 'PATCH', '/mission-connectors', values) },
     risks: (v) => v.enabled === true ? ['connector_on'] : [],
   },
+  // Global role definitions. A value is text (an ADDITION to the built-in definition) or
+  // { mode: 'append' | 'replace', text }; a full replacement is a marked choice and always confirmed.
+  // `effective` names, per role, the source and hash a launch would use (also recorded with every run).
   role_prompts: {
     scope: 'app',
     keys: '*',
-    untrusted: ['/data/values/*', '/data/defaults/*'],
+    untrusted: ['/data/values/*/text', '/data/defaults/*'],
     async read({ ctx }) {
       const body = await get(ctx, '/runtime-role-prompts')
       const overrides = rec(body.overrides)
-      return { values: overrides, source: Object.fromEntries(Object.keys(rec(body.defaults)).map((role) => [role, role in overrides ? 'app' : 'default'])), detail: { defaults: body.defaults ?? {} } }
+      return {
+        values: overrides,
+        source: Object.fromEntries(Object.keys(rec(body.defaults)).map((role) => [role, role in overrides ? 'app' : 'default'])),
+        info: { effective: body.effective ?? {}, limits: body.limits ?? {} },
+        detail: { defaults: body.defaults ?? {} },
+      }
     },
     async write({ ctx }, values) {
       const { overrides } = await get(ctx, '/runtime-role-prompts')
@@ -495,6 +503,8 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       for (const [role, prompt] of Object.entries(values)) { if (prompt === null) delete next[role]; else next[role] = prompt }
       await send(ctx, 'PUT', '/runtime-role-prompts', { overrides: next })
     },
+    // Replacing a whole built-in definition removes the engine's own instructions for that role.
+    risks: (v) => Object.values(v).some((entry) => rec(entry).mode === 'replace') ? ['role_definition_replaced'] : [],
   },
   agent_defaults: {
     scope: 'app',

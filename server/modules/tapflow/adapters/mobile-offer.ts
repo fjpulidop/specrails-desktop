@@ -416,7 +416,8 @@ export async function startMobileTest(c: ProjectContext, request: MobileStartReq
     runId, loopId: MOBILE_TEST_LOOP_ID, loopName: resolved?.name ?? 'Test in Mobile Device', graph: resolved?.graph ?? mobileTestGraph(), projectId: c.project.id,
     repositoryId: repository.id, cwd: target.path, repoDir: target.path,
     railIndex: null, ticketId: null, spec: undefined,
-    constants: loadConstantMap(c.desktopDb), provider, model, ...(effort ? { effort } : {}),
+    // The effort is only the Settings default: a preference, never a reason to refuse the test (launch-effort.ts).
+    constants: loadConstantMap(c.desktopDb), provider, model, ...(effort ? { effort, effortSource: 'settings-default' as const } : {}),
   }
   // The previous test of this working copy reports "launched" while its loop is still closing, and only one
   // run may hold a working copy: "test again" right away waits for it instead of failing. Nothing started

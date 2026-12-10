@@ -50,11 +50,17 @@ describe('Intent persona prompt', () => {
 })
 
 describe('intent-mode: ending the Intent', () => {
-  it('tells the agent the hand-off derives the spec from the conversation too and bans file workarounds', () => {
+  it('tells the agent the hand-off derives the spec from the conversation too, needs something built and bans file workarounds', () => {
     const prompt = FLOW_SYSTEM_PROMPT
     expect(prompt).toContain('## Ending the Intent')
-    expect(prompt).toContain('a spec agreed here in chat with no file changed is a valid hand-off')
-    expect(prompt).toContain('never write a file into the worktree just to "enable" it')
+    expect(prompt).toContain('derives the spec from the worktree changes AND this conversation (the decisions log)')
+    // The prompt and the hand-off agree: with no file changed the hand-off is refused, so the agent never promises it.
+    expect(prompt).toContain('it needs at least one file that differs from the base')
+    expect(prompt).toContain('Specrails refuses the hand-off (`flow_nothing_to_hand_off`)')
+    expect(prompt).toContain('a spec agreed only in chat is not enough')
+    expect(prompt).not.toContain('is a valid hand-off')
+    expect(prompt).toContain('never write a placeholder file or a spec document into the worktree just to "enable" it')
+    expect(prompt).toContain('once the change is built, the hand-off turns both into the spec')
     // From an MCP client there is no Intent strip: the agent names the MCP action, never a button.
     expect(prompt).toContain('`Surface: MCP client`')
     expect(prompt).toContain('`specrails_missions` action `intent_hand_off`')

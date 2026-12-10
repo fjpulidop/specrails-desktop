@@ -16,11 +16,24 @@ import { EXTERNAL_STOP, type FailureDiagnosis, type FailureKind } from './domain
 
 const TASK_TEXT = 600
 
-/** The guidance for an attempt that left approved tasks unticked: the browser tool, the install rule and the exact tasks. */
-export function unfinishedTasksGuidance(incompleteTasks: readonly string[]): string {
+/**
+ * The guidance for an attempt that left approved tasks unticked: the browser tool, the install rule and the exact tasks.
+ * `browserToolAvailable: false` is a run whose processes get no `$SPECRAILS_BROWSE` (the fact the run froze at launch):
+ * it is never told to use a tool it does not have.
+ */
+export function unfinishedTasksGuidance(incompleteTasks: readonly string[], host: { browserToolAvailable?: boolean | null } = {}): string {
   const tasks = incompleteTasks.length
     ? incompleteTasks.map((task) => `- ${task.length > TASK_TEXT ? `${task.slice(0, TASK_TEXT)}…` : task}`).join('\n')
     : '- (the unticked tasks in tasks.md)'
+  if (host.browserToolAvailable === false) return [
+    'Specrails continued this run because these approved tasks were left unticked:',
+    tasks,
+    '',
+    'This run has NO headless browser tool (`$SPECRAILS_BROWSE` is not set): no agent in it can open a page or look at rendered UI.',
+    'Complete every task a command can complete (tests, builds, state the code exposes for tests) and tick it.',
+    'For a task that only looking at the rendered result can settle, never claim you checked it: report exactly what a person has to open and look at.',
+    'If any other tool you need is missing, install it (project-local or the Specrails cache). Never leave a task undone because such a tool is missing.',
+  ].join('\n')
   return [
     'Specrails continued this run because these approved tasks were left unticked:',
     tasks,
@@ -73,7 +86,7 @@ export function recipeStall(diagnosis: (Pick<FailureDiagnosis, 'kind' | 'detail'
 /** How much of a stall's full end reason the next attempt reads (the diagnosis detail is a one-line summary). */
 const STALL_REASON_LIMIT = 2_000
 
-export function continuationGuidance(diagnosis: Pick<FailureDiagnosis, 'kind' | 'confidence' | 'detail' | 'blocker' | 'port' | 'incompleteTasks'> | null, evidence: { completionReasons?: readonly unknown[] | null; envFilesCopied?: readonly string[] | null; flakyTests?: readonly string[] | null } = {}): string | null {
+export function continuationGuidance(diagnosis: Pick<FailureDiagnosis, 'kind' | 'confidence' | 'detail' | 'blocker' | 'port' | 'incompleteTasks'> | null, evidence: { completionReasons?: readonly unknown[] | null; envFilesCopied?: readonly string[] | null; flakyTests?: readonly string[] | null; browserToolAvailable?: boolean | null } = {}): string | null {
   if (!diagnosis || diagnosis.confidence !== 'high') return null
   const cause = causeGuidance(diagnosis, evidence)
   // Tests the record shows to be flaky: the next agent turn (the fixer, after a correction budget) makes them deterministic.
@@ -117,9 +130,9 @@ export function resolutionGuidance(choice: ResolutionChoice | null | undefined):
   return guidance ? `${header}\nWhat to do: ${bounded(guidance)}\nVerify it against the code; the reviewer's findings stay authoritative.` : `${header}\nGo on with the same approach.`
 }
 
-function causeGuidance(diagnosis: Pick<FailureDiagnosis, 'kind' | 'confidence' | 'detail' | 'blocker' | 'port' | 'incompleteTasks'>, evidence: { completionReasons?: readonly unknown[] | null; envFilesCopied?: readonly string[] | null }): string | null {
+function causeGuidance(diagnosis: Pick<FailureDiagnosis, 'kind' | 'confidence' | 'detail' | 'blocker' | 'port' | 'incompleteTasks'>, evidence: { completionReasons?: readonly unknown[] | null; envFilesCopied?: readonly string[] | null; browserToolAvailable?: boolean | null }): string | null {
   switch (diagnosis.kind) {
-    case 'incomplete_tasks': return unfinishedTasksGuidance(diagnosis.incompleteTasks ?? [])
+    case 'incomplete_tasks': return unfinishedTasksGuidance(diagnosis.incompleteTasks ?? [], { browserToolAvailable: evidence.browserToolAvailable })
     case 'environment': {
       const blocker = diagnosis.blocker
       const command = blocker ? [blocker.command, ...blocker.args].filter(Boolean).join(' ') : ''
@@ -148,9 +161,9 @@ function causeGuidance(diagnosis: Pick<FailureDiagnosis, 'kind' | 'confidence' |
       stall === 'correction-stalled'
         ? 'Host verification ran again on the unchanged candidate before this turn. Work from its current output: if a failure the fixer could not reproduce came back, reproduce it the way the verification runs it (same command, port and parallelism) and fix its cause instead of reporting again that it did not reproduce.'
         : 'Re-read the approved tasks and the last failing output, and change approach instead of repeating the last edit.',
-      'Checks that need a browser can use `$SPECRAILS_BROWSE` (run `"$SPECRAILS_BROWSE" --help`).',
+      evidence.browserToolAvailable === false ? null : 'Checks that need a browser can use `$SPECRAILS_BROWSE` (run `"$SPECRAILS_BROWSE" --help`).',
       INSTALL_RULE,
-    ].join('\n') : null
+    ].filter((line): line is string => line !== null).join('\n') : null
     }
     default: return null
   }

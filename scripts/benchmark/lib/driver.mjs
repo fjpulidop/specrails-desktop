@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { createRepo } from './repos.mjs'
 import { chooseAnswer } from './scenarios.mjs'
 import { checkScenario } from './acceptance.mjs'
+import { holdPorts } from './ports.mjs'
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
@@ -125,8 +126,11 @@ export async function runScenario(scenario, ctx, prepared = null) {
   const result = { name: scenario.name, group: scenario.group, provider: scenario.provider, model: scenario.model ?? null, expected: scenario.expect.status,
     status: 'error', costUsd: null, durationS: null, questions: [], actions: [], phases: [], holds: [], runIds: [], notes: [] }
   let started = Date.now()
+  let held = null
   try {
     const ready = prepared ?? await prepareScenario(scenario, ctx)
+    // Fault fixture: keep the scenario's fixed ports taken from before the launch until the run ends.
+    if (scenario.holdPorts?.length) { held = await holdPorts(scenario.holdPorts); log(`${scenario.name}: holding port ${held.ports.join(', ')}`) }
     const { projectId, rail, body } = ready
     result.projectId = projectId
     result.rail = rail
@@ -248,6 +252,8 @@ export async function runScenario(scenario, ctx, prepared = null) {
     }
   } catch (error) {
     result.notes.push(String(error.message ?? error))
+  } finally {
+    await held?.close()
   }
   result.durationS = Math.round((Date.now() - started) / 1000)
   result.pass = scenario.expect.status === 'any' || result.status === scenario.expect.status

@@ -29,7 +29,7 @@ import {
 import { resolveProjectExecution } from '../../../workspace-resolution'
 import { loadCoreAgentRuntime } from '../../agent-runtime/runtime/agent-runtime-loader'
 import {
-  loadRuntimeRolePrompts,
+  effectiveRuntimeRolePrompts,
   type RuntimePromptRole,
   type RuntimeRole,
 } from '../../agent-runtime/runtime/agent-runtime-settings'
@@ -123,7 +123,8 @@ type RuntimeRoleDefinitions = { prompts: Partial<Record<RuntimePromptRole, strin
 async function loadRuntimeRoleDefinitions(): Promise<RuntimeRoleDefinitions> {
   try {
     const runtime = await loadCoreAgentRuntime()
-    return { prompts: { ...runtime.rolePromptDefaults(), ...loadRuntimeRolePrompts() } }
+    // The definitions runs really use: the built-in text with the global override added or replacing it.
+    return { prompts: effectiveRuntimeRolePrompts(runtime.rolePromptDefaults()) }
   } catch (error) {
     return { prompts: {}, error: error instanceof Error ? error.message : 'Core role prompt catalog is unavailable' }
   }

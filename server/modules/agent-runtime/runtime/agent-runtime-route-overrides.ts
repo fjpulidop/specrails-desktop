@@ -14,7 +14,8 @@ export interface DefinitionRouteOverride {
   requestId: string
   reason?: string
   fromProvider?: string
-  routes: Record<string, { provider: string; model?: string; effort?: string }>
+  /** `effortMode` (Core `effortPreference`): unset is an explicit choice, refused when the new provider cannot confirm it. */
+  routes: Record<string, { provider: string; model?: string; effort?: string; effortMode?: 'preference' | 'required' }>
   providers?: Array<{ id: string; kind: 'cli'; cli: 'claude' | 'codex' | 'gemini' | 'kimi' }>
 }
 
@@ -27,10 +28,28 @@ function parse(value: unknown): DefinitionRouteOverride | null {
   const routes: DefinitionRouteOverride['routes'] = {}
   for (const [role, route] of Object.entries(raw.routes)) {
     if (!route || typeof route.provider !== 'string') return null
-    routes[role] = { provider: route.provider, ...(typeof route.model === 'string' ? { model: route.model } : {}), ...(typeof route.effort === 'string' ? { effort: route.effort } : {}) }
+    routes[role] = { provider: route.provider, ...(typeof route.model === 'string' ? { model: route.model } : {}), ...(typeof route.effort === 'string' ? { effort: route.effort, ...(route.effortMode === 'preference' || route.effortMode === 'required' ? { effortMode: route.effortMode } : {}) } : {}) }
   }
   return { schemaVersion: 1, requestId: raw.requestId, ...(typeof raw.reason === 'string' ? { reason: raw.reason } : {}), ...(typeof raw.fromProvider === 'string' ? { fromProvider: raw.fromProvider } : {}), routes,
     ...(Array.isArray(raw.providers) ? { providers: raw.providers } : {}) }
+}
+
+/**
+ * `effortMode` on a moved route is a Core `effortPreference` capability. A run resumes on the Core
+ * it started with, and one that predates the capability rejects the unknown key and would refuse
+ * an unconfirmed level after the run had spent. For such a Core the mark is removed, and an effort
+ * that was only a preference is removed with it (the moved roles run at the provider default).
+ * Returns the request to send and the roles whose preferred effort was dropped, for the run log.
+ */
+export function gateRouteOverrideEffortMode(override: DefinitionRouteOverride, capabilities: Record<string, unknown> | undefined): { override: DefinitionRouteOverride; dropped: string[] } {
+  if (capabilities?.effortPreference === 1 || !Object.values(override.routes).some(route => route.effortMode !== undefined)) return { override, dropped: [] }
+  const dropped: string[] = []
+  const routes = Object.fromEntries(Object.entries(override.routes).map(([role, route]) => {
+    const { effortMode, effort, ...rest } = route
+    if (effortMode === 'preference' && effort !== undefined) { dropped.push(role); return [role, rest] }
+    return [role, { ...rest, ...(effort !== undefined ? { effort } : {}) }]
+  }))
+  return { override: { ...override, routes }, dropped }
 }
 
 /** Overrides Core accepted for this run, oldest first (one per request id). */

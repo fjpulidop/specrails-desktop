@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { assertLocalRemote } from './isolation.mjs'
 import { bigLibFiles } from './big-repos.mjs'
 import { shopLibFiles } from './speed-suite.mjs'
+import { realSuiteFiles } from './real-suite.mjs'
 
 const NT = "import test from 'node:test'\nimport assert from 'node:assert'\n"
 const pkg = (name, scripts = {}, extra = {}) => JSON.stringify({ name, version: '1.0.0', private: true, type: 'module', scripts: { test: 'node --test', ...scripts }, ...extra }, null, 2) + '\n'
@@ -21,6 +22,9 @@ export const TEMPLATES = {
   'big-lib-xl': name => bigLibFiles(name, { count: 40, slow: [24, 15] }),
   // Speed benchmark: a small library with a convention lint in `npm test`.
   'shop-lib': name => shopLibFiles(name),
+  // Quality corpus: a warehouse service whose real suite takes about two minutes (lib/real-suite.mjs;
+  // a scenario sets another duration by overriding test/support/pace.json).
+  'real-suite': name => realSuiteFiles(name),
   'node-lib': name => ({
     'package.json': pkg(name),
     'src/cart.js': "export function total(items) {\n  return items.reduce((sum, i) => sum + i.price * i.qty, 0)\n}\n",

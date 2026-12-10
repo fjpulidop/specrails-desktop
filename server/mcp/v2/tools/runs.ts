@@ -211,6 +211,101 @@ function questionView(job: Row): Row | null {
   }
 }
 
+const ROLE_SOURCES = new Set(['built-in', 'global', 'project', 'loop', 'workflow'])
+const ROLE_FLAGS = new Set(['implausible-replacement', 'oversized-addition', 'addition-dropped', 'short-definition'])
+/**
+ * The definition every role of the run received, frozen at launch in the run's metadata
+ * (`loop_runs.runtime_metadata_json.roleDefinitions`): where it came from (`built-in`, a `global`
+ * override added to or replacing it, the `project`, the `loop`) and a short hash of the exact text.
+ * Null for runs launched before the fact was recorded. Only known enum values and hex hashes pass.
+ */
+export function roleDefinitionsOf(run: Pick<LoadedRun, 'loopRun'>): Record<string, Row> | null {
+  const stored = run.loopRun?.runtime_metadata_json
+  let metadata: Row = {}
+  try { metadata = rec(typeof stored === 'string' ? JSON.parse(stored) : stored) } catch { return null }
+  const out: Record<string, Row> = {}
+  for (const [role, raw] of Object.entries(rec(metadata.roleDefinitions)).slice(0, 40)) {
+    const fact = rec(raw)
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(role) || typeof fact.source !== 'string' || !ROLE_SOURCES.has(fact.source) || typeof fact.hash !== 'string' || !/^[a-f0-9]{8,64}$/.test(fact.hash)) continue
+    out[role] = {
+      source: fact.source,
+      ...(fact.mode === 'append' || fact.mode === 'replace' ? { mode: fact.mode } : {}),
+      ...(typeof fact.follows === 'string' && /^[a-z]{1,16}$/.test(fact.follows) ? { follows: fact.follows } : {}),
+      hash: fact.hash,
+      ...(num(fact.chars) !== null ? { chars: fact.chars } : {}),
+      ...(typeof fact.flag === 'string' && ROLE_FLAGS.has(fact.flag) ? { flag: fact.flag } : {}),
+    }
+  }
+  return Object.keys(out).length ? out : null
+}
+
+function runMetadataOf(loopRun: Row): Row {
+  const stored = loopRun.runtime_metadata_json
+  try { return rec(typeof stored === 'string' ? JSON.parse(stored) : stored) } catch { return {} }
+}
+
+const EFFORT_LEVEL = /^[a-z][a-z0-9_-]{0,31}$/
+// `default-applied` and `default-unconfirmed` were written while Desktop probed the provider itself; they are still read.
+const EFFORT_OUTCOMES = new Set(['none', 'explicit', 'default-preferred', 'default-not-forwarded', 'default-applied', 'default-unconfirmed'])
+const EFFORT_REASONS = new Set(['role-settings', 'mixed-providers', 'local-engine', 'config-unavailable', 'core-unsupported'])
+/**
+ * The effort the run asked for and what its launch handed to Core, frozen at launch
+ * (`runtime_metadata_json.launchEffort`). `applied: null` is the provider default, except for
+ * `default-preferred`: there Core decides per role invocation (`roleEffortsOf`). Null for a
+ * run that recorded none (an earlier build, the legacy engine). Only known values pass.
+ */
+export function launchEffortOf(loopRun: Row): { requested: string | null; applied: string | null; outcome: string; reason?: string } | null {
+  const facts = rec(runMetadataOf(loopRun).launchEffort)
+  if (typeof facts.outcome !== 'string' || !EFFORT_OUTCOMES.has(facts.outcome)) return null
+  const level = (value: unknown): string | null => typeof value === 'string' && EFFORT_LEVEL.test(value) ? value : null
+  return { requested: level(facts.requested), applied: level(facts.applied), outcome: facts.outcome, ...(typeof facts.reason === 'string' && EFFORT_REASONS.has(facts.reason) ? { reason: facts.reason } : {}) }
+}
+
+const ROLE_EFFORT_OUTCOMES = new Set(['confirmed', 'unverified', 'provider-default'])
+const ROLE_EFFORT_REASONS = new Set(['unsupported', 'unknown', 'not-listed'])
+/** How far a call's effort is from the one asked for: the provider default ran, it was sent unverified, it was confirmed. */
+const ROLE_EFFORT_SEVERITY: Record<string, number> = { confirmed: 0, unverified: 1, 'provider-default': 2 }
+/**
+ * What each role was really asked to run at, from Core's own record of its calls: every
+ * invocation that requested an effort settles with `requestedEffort`, `appliedEffort` (null =
+ * the provider default), `effortMode` and `effortOutcome` in its efficiency event (Core
+ * `effortPreference`). A role makes many calls (base and escalation tiers, every prompt step
+ * shares the role `prompt`), so a role reports its WORST call, never just its latest: one
+ * that ran at the provider default is not hidden by a later confirmed one. `calls` and
+ * `callsNotConfirmed` are added when only some of a role's calls were not confirmed.
+ * Null when no call recorded any (no effort was requested, an older Core, or the run has
+ * not called a provider yet).
+ */
+export function roleEffortsOf(events: readonly EventRow[]): Record<string, Row> | null {
+  const roles: Record<string, Row> = {}
+  const counts: Record<string, { calls: number; notConfirmed: number }> = {}
+  for (const event of events) {
+    if (event.event_type !== 'runtime-efficiency-event' || !event.payload || !event.payload.includes('effortOutcome')) continue
+    let payload: Row
+    try { payload = rec(rec(JSON.parse(event.payload)).payload) } catch { continue }
+    const role = payload.role, outcome = payload.effortOutcome, requested = payload.requestedEffort, applied = payload.appliedEffort
+    if (typeof role !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(role) || typeof outcome !== 'string' || !ROLE_EFFORT_OUTCOMES.has(outcome)) continue
+    if (typeof requested !== 'string' || !EFFORT_LEVEL.test(requested) || (applied !== null && (typeof applied !== 'string' || !EFFORT_LEVEL.test(applied)))) continue
+    const count = counts[role] ??= { calls: 0, notConfirmed: 0 }
+    count.calls += 1
+    if (outcome !== 'confirmed') count.notConfirmed += 1
+    // Worst first; among equally bad calls the latest is the one reported.
+    if (roles[role] && ROLE_EFFORT_SEVERITY[outcome]! < ROLE_EFFORT_SEVERITY[roles[role]!.outcome as string]!) continue
+    roles[role] = { requested, applied, outcome, ...(payload.effortMode === 'preference' || payload.effortMode === 'required' ? { mode: payload.effortMode } : {}),
+      ...(typeof payload.effortReason === 'string' && ROLE_EFFORT_REASONS.has(payload.effortReason) ? { reason: payload.effortReason } : {}) }
+  }
+  for (const [role, count] of Object.entries(counts)) {
+    if (count.notConfirmed > 0 && count.notConfirmed < count.calls) roles[role] = { ...roles[role], calls: count.calls, callsNotConfirmed: count.notConfirmed }
+  }
+  return Object.keys(roles).length ? roles : null
+}
+
+/** The roles that did not run on the engine's built-in definition (absent when every role did). */
+function roleOverridesOf(run: LoadedRun): Record<string, Row> | null {
+  const changed = Object.entries(roleDefinitionsOf(run) ?? {}).filter(([, fact]) => fact.source !== 'built-in')
+  return changed.length ? Object.fromEntries(changed) : null
+}
+
 /** The lean run shape (summary view). */
 function runSummary(run: LoadedRun): Row {
   const { job, project } = run
@@ -242,6 +337,11 @@ function runSummary(run: LoadedRun): Row {
       ...(str(diagnosis.phase) ? { step: diagnosis.phase } : {}), ...(arr(diagnosis.failingTests).length ? { failingTests: arr(diagnosis.failingTests).slice(0, 5) } : {}) }
   }
   if (typeof attempt.attempt === 'number') view.attempt = { n: attempt.attempt, of: arr(attempt.attempts).length }
+  // "architect: overridden (global)": said on every read of the run, not only in its detail.
+  const roleOverrides = roleOverridesOf(run)
+  if (roleOverrides) view.roleOverrides = roleOverrides
+  // A run whose processes had no browser tool sent its visual checks to the person: said on every read.
+  if (rec(runMetadataOf(loopRun).hostFacts).browserToolAvailable === false) view.browserTool = 'unavailable'
   return view
 }
 
@@ -261,13 +361,59 @@ function stepMatches(step: LogStep, selector: unknown): boolean {
  * (`provider_switched`, roles moved for the rest of the run) wins, as on the live board.
  */
 function engineOf(run: LoadedRun, job: Row, loopRun: Row): Row {
-  const launched: Row = { provider: job.provider ?? loopRun.provider ?? null, model: job.model ?? loopRun.model ?? null, ...(str(loopRun.reasoning_effort) ? { effort: loopRun.reasoning_effort } : {}) }
-  const event = [...run.events].reverse().find((entry) => entry.event_type === 'provider_switched')
+  // `effort` is what the roles were really given, never just the level the launch asked for (the row).
+  // Core's record of each role's calls is the authority once it exists: a level every role applied
+  // and confirmed is `effort`; anything else is spelled out per role (`effortByRole`: requested,
+  // applied, null = the provider default, and why). Before any call, the launch's own record says
+  // what was handed to Core: the explicit level, a Settings default sent as a preference
+  // (`default-preferred`: applied per role when the provider confirms it) or not sent at all.
+  const recorded = launchEffortOf(loopRun)
+  const fromLaunch = (): Row => !recorded ? (str(loopRun.reasoning_effort) ? { effort: loopRun.reasoning_effort } : {}) : {
+    ...(recorded.applied ? { effort: recorded.applied } : {}),
+    ...(recorded.requested && recorded.requested !== recorded.applied ? { effortRequested: recorded.requested, effortOutcome: recorded.outcome, ...(recorded.reason ? { effortReason: recorded.reason } : {}) } : {}),
+  }
+  // `asked` is the level the launch (or the provider switch) asked for; `notForwarded` is a Settings
+  // default the launch did not send, which stays visible even when every role confirmed its own level.
+  const fromRoles = (observed: Record<string, Row>, asked: string | null, notForwarded: { requested: string; reason?: string } | null): Row => {
+    const rows = Object.values(observed)
+    const applied = new Set(rows.map((row) => row.applied as string | null)), requested = new Set(rows.map((row) => row.requested as string))
+    const level = applied.size === 1 ? [...applied][0]! : null
+    // A role whose worst call was confirmed had every call confirmed (roleEffortsOf).
+    if (level && rows.every((row) => row.outcome === 'confirmed')) {
+      return notForwarded && notForwarded.requested !== level
+        ? { effort: level, effortRequested: notForwarded.requested, effortOutcome: 'default-not-forwarded', ...(notForwarded.reason ? { effortReason: notForwarded.reason } : {}), effortByRole: observed }
+        : { effort: level }
+    }
+    const outcomes = new Set(rows.map((row) => row.outcome as string)), reasons = new Set(rows.map((row) => row.reason as string | undefined))
+    const wanted = asked ?? (requested.size === 1 ? [...requested][0]! : null)
+    return {
+      ...(level ? { effort: level } : {}),
+      ...(wanted ? { effortRequested: wanted } : {}),
+      effortOutcome: outcomes.size === 1 ? [...outcomes][0]! : 'mixed',
+      ...(reasons.size === 1 && [...reasons][0] ? { effortReason: [...reasons][0] } : {}),
+      effortByRole: observed,
+    }
+  }
+  const launchNotForwarded = recorded?.outcome === 'default-not-forwarded' && recorded.requested ? { requested: recorded.requested, ...(recorded.reason ? { reason: recorded.reason } : {}) } : null
+  const roles = roleEffortsOf(run.events)
+  const effort: Row = roles ? fromRoles(roles, recorded?.requested ?? null, launchNotForwarded) : fromLaunch()
+  const launched: Row = { provider: job.provider ?? loopRun.provider ?? null, model: job.model ?? loopRun.model ?? null, ...effort }
+  let switchedAt = -1
+  for (let index = run.events.length - 1; index >= 0; index -= 1) if (run.events[index]!.event_type === 'provider_switched') { switchedAt = index; break }
+  const event = switchedAt >= 0 ? run.events[switchedAt] : undefined
   if (!event?.payload) return launched
   try {
     const moved = rec(JSON.parse(event.payload))
     if (!str(moved.provider) || (Array.isArray(moved.roles) && moved.roles.length === 0)) return launched
-    return { provider: moved.provider, model: str(moved.model), ...(str(moved.effort) ? { effort: moved.effort } : {}), switchedFrom: str(moved.fromProvider) ?? launched.provider }
+    // After a switch the roles' own calls stay the authority: the level the switch asked for is
+    // `effortRequested` until Core's record of a call says what a role really got on the new route.
+    const asked = str(moved.effort) && EFFORT_LEVEL.test(String(moved.effort)) ? String(moved.effort) : null
+    const since = roleEffortsOf(run.events.slice(switchedAt + 1))
+    const now: Row = since ? fromRoles(since, asked, null)
+      : !asked ? {}
+      : moved.effortMode === 'preference' ? { effortRequested: asked, effortOutcome: 'default-preferred' }
+      : { effort: asked }
+    return { provider: moved.provider, model: str(moved.model), ...now, switchedFrom: str(moved.fromProvider) ?? launched.provider }
   } catch { return launched }
 }
 
@@ -962,7 +1108,7 @@ export const runsTool = defineTool({
     },
     get: {
       tier: 'read', required: ['ref'],
-      doc: 'view detail + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier)',
+      doc: 'effort: the level the roles really got (absent = provider default), from Core\'s record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global|project|loop, mode append|replace, hash). view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier)',
       handler: async (ctx, args) => {
         // `verification` reads Core's runtime state and evidence (two Core processes): only when named.
         const fields = resolveFields(args, RUN_FIELDS).filter((field) => (field !== 'verification' && field !== 'transcript') || Array.isArray(args.fields))
@@ -973,6 +1119,8 @@ export const runsTool = defineTool({
           ...runSummary(run),
           ...(str(run.job.command) ? { command: oneLine(neutralize(String(run.job.command)), 300) } : {}),
           ...(num(run.job.num_turns) !== null ? { numTurns: run.job.num_turns } : {}),
+          // Every role's definition source and hash in the detail view; the summary names only the overridden ones.
+          ...(ctx.v2.view === 'detail' && roleDefinitionsOf(run) ? { roleDefinitions: roleDefinitionsOf(run) } : {}),
           ...await detailOf(ctx, run, args, fields),
         }
         const refs: Record<string, Ref> = { run: run.target.ref }
@@ -1118,7 +1266,7 @@ export const runsTool = defineTool({
     },
     limit: {
       tier: (args) => args.choice === 'switch' ? 'ai-spawn' : 'write', confirm: LIMIT_SWITCH, required: ['ref', 'choice'],
-      doc: 'choice resume_now | auto (options.enabled) | switch (provider, model?, effort?, options.remember); no choice: the person picks',
+      doc: 'choice resume_now | auto (options.enabled) | switch (provider, model?, effort?, options.remember; effort omitted: the offered level as a preference, which cannot refuse the run; given: it must be confirmed); no choice: the person picks',
       choose: { fields: ['choice'], point: limitPoint },
       preview: (ctx, args) => costedPreview(ctx, args, 'runs.preview.resume'),
       handler: async (ctx, args) => {
@@ -1136,8 +1284,10 @@ export const runsTool = defineTool({
           const targets = arr(limit.switchTargets).map(rec)
           const provider = str(args.provider) ?? str(targets[0]?.provider)
           const match = targets.find((candidate) => candidate.provider === provider)
+          // An effort is sent only when the caller names one (an explicit level, which Core must confirm). Without
+          // it the server starts the moved roles at the offer's level as a preference, which cannot refuse the run.
           body = { action: 'switch', provider, ...(str(args.model) ?? str(match?.model) ? { model: str(args.model) ?? match!.model } : {}),
-            ...(str(args.effort) ?? str(match?.effort) ? { effort: str(args.effort) ?? match!.effort } : {}), ...(options.remember === true ? { remember: true } : {}) }
+            ...(str(args.effort) ? { effort: args.effort } : {}), ...(options.remember === true ? { remember: true } : {}) }
         } else throw new V2ToolError('invalid_input', `limit takes choice resume_now, auto or switch, not ${choice}.`)
         return await accepted(ctx, target, 'Limit', await api(ctx, 'POST', `${projectBase(run.project)}/loop-runs/${encodeURIComponent(target.id)}/limit`, body))
       },

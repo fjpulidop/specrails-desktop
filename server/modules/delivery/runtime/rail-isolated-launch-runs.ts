@@ -106,7 +106,7 @@ export function startIsolatedRuns(stage: RunLaunchStageInput): RunLaunchStageRes
         },
         ticketCompletionStatus: runFinishedOpts.ticketCompletionStatus,
         deferTerminalOutcome: true,
-        constants, provider, model, effort, ...(deciderEngine ? { deciderEngine } : {}),
+        constants, provider, model, effort, ...(input.effortSource ? { effortSource: input.effortSource } : {}), ...(deciderEngine ? { deciderEngine } : {}),
         profileName: input.profileName,
         ...(input.runCapUsd !== undefined ? { runCapUsd: input.runCapUsd } : {}),
         ...(input.followUp ? { followUp: { id: input.followUp.id, version: input.followUp.version, hash: input.followUp.hash, openspecChangeName: input.followUp.openspecChangeName ?? null, briefing: renderFollowUpBriefing(input.followUp, { prNumber: (launchContinuation as ActivePrContinuationTarget | null)?.prNumber ?? input.explicitPrTarget?.prNumber ?? null, ticketIds }) } } : {}),

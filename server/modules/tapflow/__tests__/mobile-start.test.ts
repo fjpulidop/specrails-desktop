@@ -75,6 +75,24 @@ describe('starting Test in Mobile Device by hand', () => {
     finish()
   })
 
+  it('starts on the Settings default effort only as a preference: a default never refuses the test', async () => {
+    const { applyAgentDefaultsPatch } = await import('../../agents/runtime/agent-defaults')
+    const { c, runs, finish } = project()
+    applyAgentDefaultsPatch(c.desktopDb, { providers: { claude: { custom: true, pipelineModel: 'sonnet', pipelineEffort: 'high' } } })
+    expect(await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'], devices: { ios: 'D656F70B-FFE8' } }, env())).toMatchObject({ ok: true })
+    // Without the declaration Core would take the level as a must-confirm effort of the test's steps.
+    expect(runs[0]).toMatchObject({ provider: 'claude', model: 'sonnet', effort: 'high', effortSource: 'settings-default' })
+    finish()
+  })
+
+  it('declares no effort source when Settings names no effort', async () => {
+    const { c, runs, finish } = project()
+    expect(await startMobileTest(c, { target: { kind: 'checkout' }, platforms: ['ios'], devices: { ios: 'D656F70B-FFE8' } }, env())).toMatchObject({ ok: true })
+    expect(runs[0]).not.toHaveProperty('effort')
+    expect(runs[0]).not.toHaveProperty('effortSource')
+    finish()
+  })
+
   it('[spec:mobile-device-testing/build-outside-repo] removes earlier build output from the checkout before the loop checks it, and fails a run the loop ended early', async () => {
     const { c, repo } = project()
     write(repo, '.specrails/mobile-build/ios/SourcePackages/checkouts/Pkg/.git/HEAD', 'ref')

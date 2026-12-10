@@ -12,6 +12,9 @@ import { existsSync, realpathSync } from 'node:fs'
 import type { DbInstance } from '../../../db'
 import { safeIndexJob } from '../../../db/job-search'
 import type { LoopRunRequest } from './loop-run-manager'
+import type { RoleDefinitionFacts } from '../../agent-runtime/runtime/agent-runtime-settings'
+import type { LaunchEffortFacts } from './launch-effort'
+import type { HostRunFacts } from './loop-host-facts'
 
 export type LoopRunStatus = 'running' | 'paused' | 'completed'
 // `blocked` — halted on a human decision the Decider flagged (not a failure,
@@ -58,6 +61,164 @@ export interface LoopRunRow {
   failure_diagnosis?: string | null
   /** Time spent held (question, approval, restart, limit, budget), summed at each resume (migration 97). */
   held_ms?: number
+  /** The attempts of one piece of work share a lineage (migration 107; see `lineageForNewRun`). */
+  lineage_id?: string | null
+  /** 1-based position of this attempt in its lineage. */
+  attempt_number?: number | null
+  /** Time a Core process of THIS attempt was alive; never inherited from a fork source. NULL = not measured. */
+  active_ms?: number | null
+  /** Start of the Core invocation still open (epoch ms); NULL between invocations. */
+  active_since_ms?: number | null
+  /** The last node the attempt reached (an `end` node on an ordinary finish). */
+  end_node_id?: string | null
+  /** Core's typed terminal cause; NULL when Core supplied none. Never derived from text. */
+  failure_code?: string | null
+  failure_class?: string | null
+  failure_actor?: string | null
+  /** JSON array of `LoopRunEvidenceFlag`; `[]` = nothing qualifies the result. */
+  evidence_flags?: string
+}
+
+/** Facts that qualify a successful attempt. A success with none is a clean delivery. */
+export const LOOP_RUN_EVIDENCE_FLAGS = ['accepted_with_open_findings', 'flaky_pass', 'unverified', 'carried_receipt'] as const
+export type LoopRunEvidenceFlag = typeof LOOP_RUN_EVIDENCE_FLAGS[number]
+
+export function parseLoopRunEvidenceFlags(raw: string | null | undefined): LoopRunEvidenceFlag[] {
+  try {
+    const parsed = JSON.parse(raw ?? '[]') as unknown
+    return Array.isArray(parsed) ? LOOP_RUN_EVIDENCE_FLAGS.filter(flag => parsed.includes(flag)) : []
+  } catch { return [] }
+}
+
+/** Replace the evidence flags of one attempt. Unknown flags are rejected, not stored. */
+export function setLoopRunEvidenceFlags(db: DbInstance, runId: string, flags: readonly LoopRunEvidenceFlag[]): void {
+  const unknown = flags.filter(flag => !(LOOP_RUN_EVIDENCE_FLAGS as readonly string[]).includes(flag))
+  if (unknown.length) throw new Error(`Unknown loop run evidence flag: ${unknown.join(', ')}`)
+  db.prepare('UPDATE loop_runs SET evidence_flags = ? WHERE id = ?').run(JSON.stringify(LOOP_RUN_EVIDENCE_FLAGS.filter(flag => flags.includes(flag))), runId)
+}
+
+/**
+ * Core's typed terminal cause, as far as Core supplied one. `code`, `class`, `actor` and
+ * `endNodeId` are read as given. A Core that only classifies (`kind` + `confidence`) yields
+ * its kind as the code when it is certain of it. Nothing here reads error text.
+ */
+export function coreTerminalFacts(coreFailure: unknown): { failureCode: string | null; failureClass: string | null; failureActor: string | null; endNodeId: string | null } {
+  const value = coreFailure && typeof coreFailure === 'object' && !Array.isArray(coreFailure) ? coreFailure as Record<string, unknown> : {}
+  const token = (raw: unknown): string | null => typeof raw === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,119}$/.test(raw) ? raw : null
+  const classified = value.confidence === 'high' && value.kind !== 'unknown' ? token(value.kind) : null
+  return { failureCode: token(value.code) ?? classified, failureClass: token(value.class), failureActor: token(value.actor), endNodeId: token(value.endNodeId) }
+}
+
+/** The last node this attempt started, from its own step events. */
+export function readLoopRunLastNode(db: DbInstance, runId: string): string | null {
+  const row = db.prepare(`SELECT COALESCE(json_extract(payload,'$.nodePath'), json_extract(payload,'$.nodeId')) AS node
+      FROM events WHERE job_id = ? AND event_type = 'loop_step' ORDER BY id DESC LIMIT 1`).get(runId) as { node: unknown } | undefined
+  return typeof row?.node === 'string' && row.node.length > 0 ? row.node.slice(0, 200) : null
+}
+
+/** Was this durable Core event committed by an earlier delivery (a resume replays the run's events)? */
+export function isCommittedCoreEvent(db: DbInstance, runId: string, eventId: string): boolean {
+  return db.prepare("SELECT 1 FROM events WHERE job_id = ? AND event_type = 'workflow-event' AND json_extract(payload,'$.event.id') = ? LIMIT 1").get(runId, eventId) !== undefined
+}
+
+// ── Active time of one attempt ───────────────────────────────────────────────
+// An attempt is active while one of its Core processes is alive. Each invocation is a
+// `loop_activity` start/end event pair (the windows the scorecard clips step time to) and adds
+// to `loop_runs.active_ms`. Waiting for a person, a limit reset, a budget or a restart happens
+// between invocations and is never counted. A run that began before this bookkeeping existed
+// stays unmeasured (active_ms NULL) instead of being measured in part.
+
+const nextEventSeq = (db: DbInstance, runId: string) => (): number =>
+  Number((db.prepare('SELECT COALESCE(MAX(seq), -1) + 1 AS seq FROM events WHERE job_id = ?').get(runId) as { seq: number }).seq)
+
+/** `timestamp` is given only for a row written after the fact: it then carries the instant it describes. */
+function appendActivityEvent(db: DbInstance, runId: string, seq: number, payload: Record<string, unknown>, timestamp?: string): void {
+  // Best-effort like every run log write: a row without a backing job keeps its counter.
+  try {
+    if (timestamp) db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload, timestamp) VALUES (?, ?, 'loop_activity', 'stdout', ?, ?)").run(runId, seq, JSON.stringify(payload), timestamp)
+    else db.prepare("INSERT INTO events (job_id, seq, event_type, source, payload) VALUES (?, ?, 'loop_activity', 'stdout', ?)").run(runId, seq, JSON.stringify(payload))
+  } catch { /* events are advisory */ }
+}
+
+function closeActivity(db: DbInstance, runId: string, sinceMs: number, endedAtMs: number, takeSeq: () => number, recovered: boolean, timestamp?: string): void {
+  const durationMs = Math.max(0, Math.trunc(endedAtMs - sinceMs))
+  db.prepare('UPDATE loop_runs SET active_ms = COALESCE(active_ms, 0) + ?, active_since_ms = NULL WHERE id = ?').run(durationMs, runId)
+  appendActivityEvent(db, runId, takeSeq(), { phase: 'end', atMs: sinceMs + durationMs, startedAtMs: sinceMs, durationMs, ...(recovered ? { recovered: true } : {}) }, timestamp)
+}
+
+/**
+ * Close an invocation whose process died without reporting its end (app crash, restart).
+ * It ends at the run's last recorded event, never later: the time nobody was working is not
+ * active time. Idempotent; returns whether a window was closed.
+ */
+export function closeDanglingLoopRunActivity(db: DbInstance, runId: string, takeSeq: () => number = nextEventSeq(db, runId)): boolean {
+  return db.transaction((): boolean => {
+    const row = db.prepare('SELECT active_since_ms FROM loop_runs WHERE id = ?').get(runId) as { active_since_ms: number | null } | undefined
+    if (row?.active_since_ms == null) return false
+    const last = db.prepare("SELECT CAST(strftime('%s', MAX(timestamp)) AS INTEGER) AS at, MAX(timestamp) AS stamp FROM events WHERE job_id = ?").get(runId) as { at: number | null; stamp: string | null }
+    // Event rows carry whole seconds: the last one may read up to a second before the start.
+    const lastMs = last.at === null ? row.active_since_ms : (last.at + 1) * 1000
+    // This row is written when the app comes back, possibly days later, but it describes the
+    // moment the process was last seen. It is stamped with that moment so it never becomes the
+    // run's "last recorded event": the held time (`resumeLoopRun`) and the hold's last activity
+    // (`readRunHolds`) both read MAX(events.timestamp) and must keep counting from there.
+    const stamp = last.stamp ?? new Date(row.active_since_ms).toISOString().slice(0, 19).replace('T', ' ')
+    closeActivity(db, runId, row.active_since_ms, Math.max(row.active_since_ms, lastMs), takeSeq, true, stamp)
+    return true
+  })()
+}
+
+/** A Core process of this attempt starts. Returns false when the attempt is not measured. */
+export function beginLoopRunActivity(db: DbInstance, runId: string, atMs: number, takeSeq: () => number = nextEventSeq(db, runId)): boolean {
+  return db.transaction((): boolean => {
+    closeDanglingLoopRunActivity(db, runId, takeSeq)
+    const row = db.prepare(`SELECT active_ms,
+        EXISTS (SELECT 1 FROM events WHERE job_id = loop_runs.id AND event_type IN ('workflow-event', 'loop_step')) AS started
+      FROM loop_runs WHERE id = ?`).get(runId) as { active_ms: number | null; started: number } | undefined
+    if (!row || row.active_ms === null && row.started === 1) return false
+    const startedAtMs = Math.trunc(atMs)
+    db.prepare('UPDATE loop_runs SET active_ms = COALESCE(active_ms, 0), active_since_ms = ? WHERE id = ?').run(startedAtMs, runId)
+    appendActivityEvent(db, runId, takeSeq(), { phase: 'start', atMs: startedAtMs })
+    return true
+  })()
+}
+
+/** The Core process of this attempt ended. A no-op when no invocation is open. */
+export function endLoopRunActivity(db: DbInstance, runId: string, atMs: number, takeSeq: () => number = nextEventSeq(db, runId)): void {
+  db.transaction(() => {
+    const row = db.prepare('SELECT active_since_ms FROM loop_runs WHERE id = ?').get(runId) as { active_since_ms: number | null } | undefined
+    if (row?.active_since_ms == null) return
+    closeActivity(db, runId, row.active_since_ms, Number.isFinite(atMs) ? Math.max(row.active_since_ms, Math.trunc(atMs)) : row.active_since_ms, takeSeq, false)
+  })()
+}
+
+// ── Lineage ──────────────────────────────────────────────────────────────────
+
+const ticketSetKey = (raw: string | null | undefined): string => parseTicketIdsJson(raw).sort((a, b) => a - b).join(',')
+
+/**
+ * The lineage a NEW attempt belongs to. A lineage is one piece of work: the same loop run for
+ * the same exact ticket set in one project, until an attempt succeeds.
+ *  - A relaunch joins the lineage of the latest earlier attempt for that loop and ticket set,
+ *    unless that attempt succeeded: work after a success is a new lineage.
+ *  - A run without tickets has no identity to match on: it starts its own lineage.
+ *  - A fork always continues its source's lineage (`linkDefinitionFork`), whatever its tickets.
+ */
+function lineageForNewRun(db: DbInstance, run: { id: string; projectId: string; loopId: string; ticketIdsJson: string }): { lineageId: string; attemptNumber: number } {
+  const key = ticketSetKey(run.ticketIdsJson)
+  if (key) {
+    const earlier = db.prepare(`SELECT id, lineage_id, ticket_ids_json, final_outcome FROM loop_runs
+        WHERE project_id = ? AND loop_id = ? AND id != ? ORDER BY started_at DESC, rowid DESC LIMIT 500`)
+      .all(run.projectId, run.loopId, run.id) as Array<{ id: string; lineage_id: string | null; ticket_ids_json: string | null; final_outcome: string | null }>
+    const latest = earlier.find(row => ticketSetKey(row.ticket_ids_json) === key)
+    if (latest && latest.final_outcome !== 'success') return { lineageId: latest.lineage_id ?? latest.id, attemptNumber: nextAttemptNumber(db, latest.lineage_id ?? latest.id, run.id) }
+  }
+  return { lineageId: run.id, attemptNumber: 1 }
+}
+
+function nextAttemptNumber(db: DbInstance, lineageId: string, excludingRunId: string): number {
+  const row = db.prepare('SELECT COALESCE(MAX(attempt_number), 0) AS last, COUNT(*) AS count FROM loop_runs WHERE lineage_id = ? AND id != ?').get(lineageId, excludingRunId) as { last: number; count: number }
+  return Math.max(row.last, row.count) + 1
 }
 
 export interface DefinitionRunMetadata {
@@ -72,6 +233,10 @@ export interface DefinitionRunMetadata {
   context?: Record<string, unknown>
   runtimeIdentity?: Record<string, unknown>
   inheritedAddendaClaims?: Array<{ runId: string; ids: string[] }>
+  /** Frozen at launch (`DefinitionPrepared`): each role's definition, the applied effort, the host facts. A fork inherits its source's. */
+  roleDefinitions?: RoleDefinitionFacts
+  launchEffort?: LaunchEffortFacts
+  hostFacts?: HostRunFacts
 }
 export interface DefinitionRunSnapshot {
   row: LoopRunRow
@@ -310,6 +475,10 @@ export function linkDefinitionFork(db: DbInstance, childRunId: string, link: { f
     if (childRunId === link.forkOf || !getLoopRun(db, link.forkOf)) throw new Error('Fork source is missing or identical to the child')
     if (child.row.fork_of && child.row.fork_of !== link.forkOf) throw new Error('Fork ancestry cannot change')
     db.prepare('UPDATE loop_runs SET fork_of = ?, fork_cut_json = ? WHERE id = ?').run(link.forkOf, frozenJson(link.forkCut), childRunId)
+    // A fork is the next attempt of its source's lineage, whatever its own launch matched.
+    const source = getLoopRun(db, link.forkOf)!
+    const lineageId = source.lineage_id ?? source.id
+    if (child.row.lineage_id !== lineageId) db.prepare('UPDATE loop_runs SET lineage_id = ?, attempt_number = ? WHERE id = ?').run(lineageId, nextAttemptNumber(db, lineageId, childRunId), childRunId)
   })()
 }
 
@@ -338,13 +507,16 @@ export interface LoopRunCounters {
 }
 
 export function createLoopRun(db: DbInstance, input: CreateLoopRunInput): LoopRunRow {
+  const ticketIdsJson = JSON.stringify([...new Set(input.ticketIds ?? (input.ticketId == null ? [] : [input.ticketId]))])
+  db.transaction(() => {
+  const lineage = lineageForNewRun(db, { id: input.id, projectId: input.projectId, loopId: input.loopId, ticketIdsJson })
   db.prepare(`
     INSERT INTO loop_runs (
       id, project_id, loop_id, loop_name, rail_index, ticket_id, provider, model,
       reasoning_effort, ticket_ids_json, ticket_completion_status,
       causal_ownership, status,
-      iteration_limit, started_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)
+      iteration_limit, started_at, lineage_id, attempt_number
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?, ?)
   `).run(
     input.id,
     input.projectId,
@@ -355,12 +527,15 @@ export function createLoopRun(db: DbInstance, input: CreateLoopRunInput): LoopRu
     input.provider ?? null,
     input.model ?? null,
     input.reasoningEffort ?? null,
-    JSON.stringify([...new Set(input.ticketIds ?? (input.ticketId == null ? [] : [input.ticketId]))]),
+    ticketIdsJson,
     input.ticketCompletionStatus ?? 'done',
     input.causalOwnership ? 1 : 0,
     input.iterationLimit,
     input.startedAt,
+    lineage.lineageId,
+    lineage.attemptNumber,
   )
+  })()
   safeIndexJob(db, input.id)
   return getLoopRun(db, input.id)!
 }
@@ -425,12 +600,17 @@ export function finishLoopRunAndJob(
     outcomeFinalized?: boolean
     /** Serialized FailureDiagnosis, written in the same commit as the outcome. */
     failureDiagnosis?: string | null
+    /** Where the attempt ended and Core's typed cause, written in the same commit as the outcome. */
+    terminalFacts?: LoopRunTerminalFacts
   },
 ): LoopTerminalRecoveryPayload | undefined {
   const tx = db.transaction(() => {
     const run = getLoopRun(db, id)
     if (!run) return undefined
     updateLoopRunCounters(db, id, opts.counters)
+    // Settlement follows the last Core invocation: an invocation still open ends here.
+    endLoopRunActivity(db, id, Date.parse(opts.finishedAt))
+    writeLoopRunTerminalFacts(db, id, opts.terminalFacts)
     db.prepare(`
       UPDATE loop_runs
          SET status = 'completed', final_outcome = ?, finished_at = ?, failure_diagnosis = ?
@@ -506,6 +686,32 @@ export function finishLoopRunAndJob(
     return payload
   })
   return tx() as LoopTerminalRecoveryPayload | undefined
+}
+
+export interface LoopRunTerminalFacts {
+  endNodeId?: string | null
+  failureCode?: string | null
+  failureClass?: string | null
+  failureActor?: string | null
+  /** Facts that qualify this attempt's result, added to the ones already recorded. */
+  evidenceFlags?: readonly LoopRunEvidenceFlag[]
+}
+
+/** Did the attempt end through this node? Reads its own step events (an `end` node closes as a step). */
+export function loopRunEndedThrough(db: DbInstance, runId: string, nodeId: string): boolean {
+  return db.prepare("SELECT 1 FROM events WHERE job_id = ? AND event_type = 'loop_step_end' AND json_extract(payload, '$.nodeId') = ? LIMIT 1").get(runId, nodeId) !== undefined
+}
+
+/** Terminal facts never erase what an earlier write recorded: an absent or null fact keeps the stored one. */
+function writeLoopRunTerminalFacts(db: DbInstance, id: string, facts: LoopRunTerminalFacts | undefined): void {
+  if (!facts) return
+  if (facts.evidenceFlags?.length) {
+    const stored = db.prepare('SELECT evidence_flags FROM loop_runs WHERE id = ?').get(id) as { evidence_flags: string | null } | undefined
+    setLoopRunEvidenceFlags(db, id, [...parseLoopRunEvidenceFlags(stored?.evidence_flags), ...facts.evidenceFlags])
+  }
+  db.prepare(`UPDATE loop_runs SET end_node_id = COALESCE(?, end_node_id), failure_code = COALESCE(?, failure_code),
+      failure_class = COALESCE(?, failure_class), failure_actor = COALESCE(?, failure_actor) WHERE id = ?`)
+    .run(facts.endNodeId ?? null, facts.failureCode ?? null, facts.failureClass ?? null, facts.failureActor ?? null, id)
 }
 
 export function listPendingLoopTerminalRecoveries(db: DbInstance): LoopTerminalRecoveryRow[] {
@@ -727,9 +933,11 @@ export function updateLoopRunCounters(db: DbInstance, id: string, counters: Part
 export function finishLoopRun(
   db: DbInstance,
   id: string,
-  opts: { outcome: LoopRunOutcome; finishedAt: string; counters?: Partial<LoopRunCounters>; failureDiagnosis?: string | null }
+  opts: { outcome: LoopRunOutcome; finishedAt: string; counters?: Partial<LoopRunCounters>; failureDiagnosis?: string | null; terminalFacts?: LoopRunTerminalFacts }
 ): LoopRunRow | undefined {
   if (opts.counters) updateLoopRunCounters(db, id, opts.counters)
+  endLoopRunActivity(db, id, Date.parse(opts.finishedAt))
+  writeLoopRunTerminalFacts(db, id, opts.terminalFacts)
   db.prepare(
     `UPDATE loop_runs SET status = 'completed', final_outcome = ?, finished_at = ?, failure_diagnosis = ? WHERE id = ?`
   ).run(opts.outcome, opts.finishedAt, opts.failureDiagnosis ?? null, id)
@@ -898,6 +1106,8 @@ export function reconcileOrphanLoopRuns(
     const releaseClaim = db.prepare('DELETE FROM definition_execution_claims WHERE run_id = ?')
     let reconciled = 0
     for (const run of active) {
+      // No process survived: an invocation the old process left open ended at its last event.
+      closeDanglingLoopRunActivity(db, run.id)
       // Adoption already transferred execution/delivery ownership to the child.
       // The parent's paused row is immutable history, not another orphan launch.
       if (readDefinitionSuccessor(db, run.id)) { releaseClaim.run(run.id); continue }

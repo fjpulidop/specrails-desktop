@@ -223,9 +223,10 @@ describe('Intent turns in missions', () => {
     const prompt = String(open.systemPrompt)
     const conflictRule = "- When two instructions you were given contradict each other (the repository's files, the person's instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it."
     expect(prompt).toContain(conflictRule)
-    // The persona after the move to the v2 tools, with the single accepted conflict rule removed.
+    // The persona after its hand-off rule was aligned with the refusal of an empty diff (it used to call a
+    // hand-off with no file changed valid), with the single accepted conflict rule removed.
     const historicalPersona = prompt.replace(`${conflictRule}\n`, '')
-    expect(createHash('sha256').update(historicalPersona).digest('hex')).toBe('0c35f2de823f2d76fa8c95173dd81e26af5849ae4873e7ef8225e2f3f7ba6e13')
+    expect(createHash('sha256').update(historicalPersona).digest('hex')).toBe('775980984feb96c41ba092aadcf481b75b515484abf8315110c8c9969ae72446')
     expect(open.providerSessionRef).toBeUndefined()
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)

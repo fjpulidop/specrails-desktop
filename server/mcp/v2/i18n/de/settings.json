@@ -26,6 +26,7 @@
   "error.tier_raise": "Um {{keys}} einzuschalten, muss die Person im eigenen Bestätigungsdialog dieses Clients zustimmen (ein Bestätigungstoken reicht nicht, und App-Agenten können es nicht). Zeigt dieser Client keinen Dialog, schaltet die Person es in den Specrails-Einstellungen ▸ MCP ein.",
   "risk.commands_run": "Diese Befehle laufen bei jeder Verifizierung auf diesem Rechner.",
   "risk.connector_on": "Missions-Agenten können diesen Connector wieder verwenden.",
+  "risk.role_definition_replaced": "Ein vollständiger Ersatz entfernt die integrierte Definition dieser Rolle: Läufe verwenden nur Ihren Text. Um Anweisungen hinzuzufügen und die integrierte Definition zu behalten, verwenden Sie den Modus \"append\".",
   "risk.user_mcp_on": "Explore-Runden starten mit deinen eigenen MCP-Servern und deren Zugriff.",
   "risk.jira_post": "Klärungen werden in den Jira-Vorgängen des Projekts veröffentlicht.",
   "risk.browser_url": "Die Browser-Verknüpfung des Terminals öffnet diese Adresse.",

@@ -84,3 +84,30 @@ describe('fillDefaultRoleModels', () => {
     } finally { unregisterAdapter('localbox') }
   })
 })
+
+describe('effort mode (Core effortPreference) follows the effort it qualifies', () => {
+  const plain: RuntimeConfig = { ...config, agents: { architect: { provider: 'codex', model: 'gpt' }, developer: { provider: 'codex', model: 'gpt' }, reviewer: { provider: 'codex', model: 'gpt' } }, fixer: { provider: 'codex', model: 'gpt' },
+    roles: { auditor: { provider: 'codex', model: 'gpt', access: 'read', artifacts: 'none' } } }
+  const resolve = (input: RuntimeConfig, providerOverride: Parameters<typeof resolveEffectiveRuntimeConfig>[1]['providerOverride']) => resolveEffectiveRuntimeConfig(input, { repositoryIds: [], source: 'default', providerOverride }).config
+
+  it('marks every role that takes a preferred launch effort: agents, fixer and custom roles', () => {
+    const effective = resolve(plain, { provider: 'codex', effort: 'high', effortMode: 'preference' })
+    for (const role of [...Object.values(effective.agents), effective.fixer!, effective.roles!.auditor]) expect(role).toMatchObject({ provider: 'codex', model: 'gpt', effort: 'high', effortMode: 'preference' })
+  })
+
+  it('leaves an explicit launch effort unmarked (required), also over a role that had a preferred one', () => {
+    const preferring: RuntimeConfig = { ...plain, agents: { ...plain.agents, developer: { provider: 'codex', model: 'gpt', effort: 'low', effortMode: 'preference' } } }
+    const effective = resolve(preferring, { provider: 'codex', effort: 'high' })
+    expect(effective.agents.developer.effort).toBe('high')
+    expect(effective.agents.developer.effortMode).toBeUndefined()
+    expect(JSON.stringify(effective)).not.toContain('effortMode')
+  })
+
+  it("keeps a role's own effort and mode when the override leaves it alone, and drops both when it moves the role", () => {
+    const preferring: RuntimeConfig = { ...plain, agents: { ...plain.agents, developer: { provider: 'codex', model: 'gpt', effort: 'low', effortMode: 'preference' } } }
+    expect(resolve(preferring, { provider: 'codex' }).agents.developer).toMatchObject({ effort: 'low', effortMode: 'preference' })
+    const moved = resolve(preferring, { provider: 'codex', model: 'other' }).agents.developer
+    expect(moved.effort).toBeUndefined()
+    expect(moved.effortMode).toBeUndefined()
+  })
+})

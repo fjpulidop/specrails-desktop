@@ -9,7 +9,8 @@ import type { CoreCompletionSnapshot } from '../../../core-completion'
 import type { JobStatus } from '../../../types'
 import { deriveFailureDiagnosis, isDiagnosableOutcome, serializeDiagnosis } from '../../recovery'
 import { readDefinitionUsage } from './loop-definition-events'
-import { finishLoopRunAndJob, getLoopRun, type LoopRunOutcome } from './loop-runs-store'
+import { coreTerminalFacts, finishLoopRunAndJob, getLoopRun, loopRunEndedThrough, readLoopRunLastNode, type LoopRunOutcome, type LoopRunTerminalFacts } from './loop-runs-store'
+import { FLOW_UNVERIFIED_END } from './loop-flow-spec-recipe'
 import { programmaticUsageAvailability, recoverOrphanLoopStepAccounting } from './loop-step-accounting'
 import type { LoopRunContext } from './loop-run-context'
 import type { LoopRunResult } from './loop-run-contract'
@@ -118,6 +119,18 @@ function failureDiagnosisOf(ctx: LoopRunContext, outcome: LoopRunOutcome, coreCo
     : null
 }
 
+/** Where the attempt ended and Core's typed cause. Facts only: an unknown cause stays null. */
+export function terminalFactsOf(ctx: Pick<LoopRunContext, "runId"> & { host: Pick<LoopRunContext["host"], "db">; state: Pick<LoopRunContext["state"], "coreFailure"> }, outcome: LoopRunOutcome): LoopRunTerminalFacts {
+  const core = outcome === 'success' ? { failureCode: null, failureClass: null, failureActor: null, endNodeId: null } : coreTerminalFacts(ctx.state.coreFailure)
+  let lastNode: string | null = null
+  try { lastNode = readLoopRunLastNode(ctx.host.db, ctx.runId) } catch { /* the step log is advisory */ }
+  // A success that ended through the "verification left to CI" end is not a clean delivery:
+  // the scorecard must not count it as one (review-packet.ts reads the same fact for the person).
+  let unverified = false
+  if (outcome === 'success') { try { unverified = lastNode === FLOW_UNVERIFIED_END || loopRunEndedThrough(ctx.host.db, ctx.runId, FLOW_UNVERIFIED_END) } catch { /* the step log is advisory */ } }
+  return { endNodeId: core.endNodeId ?? lastNode, failureCode: core.failureCode, failureClass: core.failureClass, failureActor: core.failureActor, ...(unverified ? { evidenceFlags: ['unverified' as const] } : {}) }
+}
+
 export async function settleLoopRun(ctx: LoopRunContext): Promise<LoopRunResult> {
   const { host, req, runId, state, definitionEngine, exactTicketIds } = ctx
   const { db } = host
@@ -193,6 +206,7 @@ export async function settleLoopRun(ctx: LoopRunContext): Promise<LoopRunResult>
     callbackOutcome: req.deferTerminalOutcome ? 'failed' : outcome,
     outcomeFinalized: !req.deferTerminalOutcome,
     failureDiagnosis: failureDiagnosisOf(ctx, outcome, coreCompletion),
+    terminalFacts: terminalFactsOf(ctx, outcome),
   })
   host.emit({
     type: 'job.finalized',

@@ -69,6 +69,9 @@ const coreDependencies: Record<string, string[]> = {
   // Failure recovery: pure diagnosis vocabulary and rules (the provider-limit classifier is itself pure).
   'recovery/domain.ts': ['../../provider-limit', './continuation'],
   'recovery/index.ts': ['./domain', './continuation', './analysis', './verification-tests'],
+  // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
+  'scorecard/domain.ts': [],
+  'scorecard/index.ts': ['./domain'],
   'audit/domain.ts': [],
   'audit/ports.ts': ['./domain'],
   // The stream tap recognises in-turn policy denials with the policy's own (pure) marker parser.

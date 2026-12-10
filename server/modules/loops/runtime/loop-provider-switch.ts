@@ -71,13 +71,18 @@ export function validateSwitchChoice(limit: LoopLimitPause, body: { provider?: u
   const efforts = reasoningEffortsForModel(adapter, model) as readonly string[]
   if (body.effort !== undefined && body.effort !== null && (typeof body.effort !== 'string' || !efforts.includes(body.effort))) return fail(400, 'invalid_effort', `${String(body.effort)} is not a reasoning effort of ${model}`)
   if (body.remember !== undefined && typeof body.remember !== 'boolean') return fail(400, 'invalid_remember', 'remember must be a boolean')
-  const effort = typeof body.effort === 'string' ? body.effort : undefined
-  return { ok: true, choice: { provider, model, ...(effort ? { effort } : {}), ...(body.remember === true ? { remember: true } : {}) } }
+  if (typeof body.effort === 'string') return { ok: true, choice: { provider, model, effort: body.effort, ...(body.remember === true ? { remember: true } : {}) } }
+  // No effort named (`null` asks for none): the roles start at the offer's level for that model, as the
+  // card shows it. Nobody picked it, so it travels as a preference and cannot refuse the continuation.
+  const starting = body.effort === null ? undefined : offered?.effort && efforts.includes(offered.effort) ? offered.effort : defaultReasoningEffortForModel(adapter, model) ?? undefined
+  return { ok: true, choice: { provider, model, ...(starting && efforts.includes(starting) ? { effort: starting, effortMode: 'preference' as const } : {}), ...(body.remember === true ? { remember: true } : {}) } }
 }
 
 /** The Core request moving `roles` to the chosen route (a CLI connection the frozen config may lack rides along). */
 export function routeOverrideRequest(input: { runId: string; sequence: number; fromProvider: string; roles: readonly string[]; choice: ProviderSwitchChoice }): DefinitionRouteOverride {
-  const route = { provider: input.choice.provider, model: input.choice.model, ...(input.choice.effort ? { effort: input.choice.effort } : {}) }
+  // `effortMode` reaches only a retained Core that advertises `effortPreference`: the bridge drops the mark,
+  // and a preferred effort with it, for any other (agent-runtime-route-overrides: gateRouteOverrideEffortMode).
+  const route = { provider: input.choice.provider, model: input.choice.model, ...(input.choice.effort ? { effort: input.choice.effort, ...(input.choice.effortMode === 'preference' ? { effortMode: 'preference' as const } : {}) } : {}) }
   return { schemaVersion: 1, requestId: `desktop-switch:${input.runId.slice(0, 80)}:${input.sequence}`, reason: 'provider-limit', fromProvider: input.fromProvider,
     routes: Object.fromEntries(input.roles.map(role => [role, route])),
     ...(CLI.has(input.choice.provider) ? { providers: [{ id: input.choice.provider, kind: 'cli' as const, cli: input.choice.provider as 'claude' | 'codex' | 'gemini' | 'kimi' }] } : {}) }
@@ -89,14 +94,16 @@ const label = (provider: string): string => { if (SHORT[provider]) return SHORT[
 
 /** The run log / attempt history line: "Switched to Claude/haiku (low) after Codex's usage limit". */
 export function switchedLine(fromProvider: string, choice: ProviderSwitchChoice): string {
-  return `Switched to ${label(choice.provider)}/${choice.model}${choice.effort ? ` (${choice.effort})` : ''} after ${label(fromProvider)}'s usage limit`
+  return `Switched to ${label(choice.provider)}/${choice.model}${choice.effort ? ` (${choice.effort}${choice.effortMode === 'preference' ? ' preferred' : ''})` : ''} after ${label(fromProvider)}'s usage limit`
 }
 
+type RememberedRoute = Parameters<LoopProviderSwitch['remember']>[0][string]
 /** Store the moved routes as the project's agent runtime role routes. Custom roles the project does not configure are left alone. */
-export function rememberRoutes(config: RuntimeConfig, routes: Record<string, { provider: string; model: string; effort?: string }>): RuntimeConfig {
+export function rememberRoutes(config: RuntimeConfig, routes: Record<string, RememberedRoute>): RuntimeConfig {
   const next = structuredClone(config)
-  const moved = (previous: RouteSelection | undefined, route: { provider: string; model: string; effort?: string }) => ({
-    provider: route.provider, model: route.model, ...(route.effort ? { effort: route.effort } : {}), ...(previous?.maxTurns !== undefined ? { maxTurns: previous.maxTurns } : {}) })
+  // An effort nobody picked is remembered as what it is (a preference), never as the role's must-confirm setting.
+  const moved = (previous: RouteSelection | undefined, route: RememberedRoute) => ({
+    provider: route.provider, model: route.model, ...(route.effort ? { effort: route.effort, ...(route.effortMode === 'preference' ? { effortMode: 'preference' as const } : {}) } : {}), ...(previous?.maxTurns !== undefined ? { maxTurns: previous.maxTurns } : {}) })
   for (const [role, route] of Object.entries(routes)) {
     if (role === 'fixer') next.fixer = moved(next.fixer, route)
     else if (role in next.agents) (next.agents as Record<string, RouteSelection>)[role] = moved((next.agents as Record<string, RouteSelection>)[role], route)

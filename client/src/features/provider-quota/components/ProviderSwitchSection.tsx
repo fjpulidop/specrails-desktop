@@ -17,7 +17,11 @@ import { defaultReasoningEffortForProvider, reasoningEffortsForProvider } from '
 import { providerLabel } from '../lib/labels'
 import type { SwitchTarget } from '../lib/limit-pause'
 
-/** What the person chose: the provider, model and effort the moved roles continue with, and whether the project keeps it. */
+/**
+ * What the person chose: the provider, model and effort the moved roles continue with, and whether the project
+ * keeps it. `effort` is sent only when the person picked a level: the one the selector starts on is the server's
+ * own starting level, which it applies as a preference (it cannot refuse the run) when the choice names none.
+ */
 export interface ProviderSwitchChoice { provider: string; model: string; effort?: string; remember?: boolean }
 
 /** The models offered for a target: its catalog, with the server's starting model first when the catalog lacks it. */
@@ -54,6 +58,8 @@ export function useProviderSwitchChoice(targets: readonly SwitchTarget[]): Provi
   const target = targets.find((item) => item.provider === provider) ?? first
   const [model, setModel] = useState(first?.model ?? '')
   const [effort, setEffort] = useState<string | null>(first ? switchEfforts(first, first.model).initial : null)
+  // Whether the person picked the effort themselves; picking another provider starts over.
+  const [effortPicked, setEffortPicked] = useState(false)
   const [remember, setRemember] = useState(false)
   const models = useMemo(() => (target ? switchModels(target) : []), [target])
   if (!target) return null
@@ -67,16 +73,19 @@ export function useProviderSwitchChoice(targets: readonly SwitchTarget[]): Provi
     chooseProvider: (next) => {
       const chosen = targets.find((item) => item.provider === next)
       if (!chosen) return
-      setProvider(next); setModel(chosen.model); setEffort(switchEfforts(chosen, chosen.model).initial)
+      setProvider(next); setModel(chosen.model); setEffort(switchEfforts(chosen, chosen.model).initial); setEffortPicked(false)
     },
     chooseModel: (next) => {
       setProvider(target.provider); setModel(next)
       const options = switchEfforts(target, next)
-      setEffort(currentEffort && options.efforts.includes(currentEffort) ? currentEffort : options.initial)
+      const kept = Boolean(currentEffort && options.efforts.includes(currentEffort))
+      setEffort(kept ? currentEffort : options.initial)
+      // A picked level the new model lacks is gone: the selector is back on the starting level.
+      if (!kept) setEffortPicked(false)
     },
-    setEffort: (next) => { setProvider(target.provider); setModel(currentModel); setEffort(next) },
+    setEffort: (next) => { setProvider(target.provider); setModel(currentModel); setEffort(next); setEffortPicked(true) },
     setRemember,
-    choice: { provider: target.provider, model: currentModel, ...(currentEffort ? { effort: currentEffort } : {}), ...(remember ? { remember: true } : {}) },
+    choice: { provider: target.provider, model: currentModel, ...(currentEffort && effortPicked && picked ? { effort: currentEffort } : {}), ...(remember ? { remember: true } : {}) },
   }
 }
 

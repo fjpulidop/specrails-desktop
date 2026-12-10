@@ -7,7 +7,7 @@
 import { createDefinitionEventProjection } from './loop-definition-events'
 import { probeDefinitionRun } from './loop-definition-recovery'
 import { carriesHumanDecision, runDefinitionLoop } from './loop-definition-run'
-import { definitionRunNeverReachedCore, getLoopRun, readDefinitionRun, recordDefinitionRunning, saveDefinitionRun } from './loop-runs-store'
+import { beginLoopRunActivity, definitionRunNeverReachedCore, endLoopRunActivity, getLoopRun, isCommittedCoreEvent, readDefinitionRun, recordDefinitionRunning, saveDefinitionRun } from './loop-runs-store'
 import { awaitBudget, awaitHumanDecision, awaitProviderLimit, awaitUserPause, MAX_LIMIT_PAUSES } from './loop-run-pauses'
 import { USER_PAUSE_REASON } from './loop-user-pauses'
 import { parseCoreFailure } from '../../recovery/domain'
@@ -41,12 +41,55 @@ export function unrequestedStopText(errorText: string | undefined, step: string 
   return `The run's Core process received ${signal}, a stop Specrails did not request: something outside the app (a script, a terminal or the system) ended it${step ? ` during the ${step} step` : ''}. The work so far is kept.`
 }
 
+/**
+ * A resumed Core process replays the run's durable events from the start. The event
+ * projection already ignores an event it committed; the bridge still prints the event's
+ * `[runtime] …` log line, so every resume wrote the run's earlier step lines again. This
+ * filter drops exactly that line, and only for an event proven to be in the run's stored
+ * events: an event that was never committed is never treated as a replay, so no real event
+ * or line can be lost.
+ *
+ * Contract with the bridge: for one workflow event it calls `observe` (before the event is
+ * projected) and then, synchronously, the log sink with that event's line.
+ */
+export function createReplayedLineFilter(isCommitted: (eventId: string) => boolean) {
+  // Events at or below the cursor were committed by an earlier process of this run.
+  let cursor = 0
+  let pendingLine: string | null = null
+  let dropped = 0
+  return {
+    /** A Core process starts: `committedCursor` is the run's stored Core event cursor. */
+    beginInvocation(committedCursor: number): void { cursor = Number.isSafeInteger(committedCursor) && committedCursor > 0 ? committedCursor : 0; pendingLine = null },
+    /** Call BEFORE projecting the event. Returns whether it is a replay of a committed event. */
+    observe(event: Record<string, unknown>): boolean {
+      pendingLine = null
+      const workflow = event.type === 'workflow-event' && event.event && typeof event.event === 'object' ? event.event as { id?: unknown; sequence?: unknown; type?: unknown; outcome?: unknown } : undefined
+      if (!workflow || typeof workflow.id !== 'string' || typeof workflow.type !== 'string' || !Number.isSafeInteger(workflow.sequence)) return false
+      if ((workflow.sequence as number) > cursor || !isCommitted(workflow.id)) return false
+      // The bridge's own wording for this event (agent-runtime-bridge: `[runtime] <kind>…`).
+      pendingLine = `[runtime] ${workflow.type === 'step_succeeded' && workflow.outcome === 'fail' ? 'verification_failed' : workflow.type}`
+      return true
+    },
+    /** Should this log line be written? False only for the line of the replayed event just observed. */
+    admit(line: string, source: 'stdout' | 'stderr' = 'stdout'): boolean {
+      if (pendingLine === null || source !== 'stdout' || !line.startsWith(pendingLine)) return true
+      pendingLine = null
+      dropped += 1
+      return false
+    },
+    dropped: (): number => dropped,
+  }
+}
 
 export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
   const aiNodes = new Set<string>()
   const { host, req, runId, state, continuation, exactTicketIds } = ctx
   const { logLine, emitRunEvent, takeSeq, auditTap } = ctx.events
   const { db, executors } = host
+  const replayedLines = createReplayedLineFilter(eventId => isCommittedCoreEvent(db, runId, eventId))
+  // Active time of this attempt: one window per Core process (never inherited from a fork source,
+  // never the time the run waits between invocations). Bookkeeping only: it cannot stop a run.
+  const endActivity = (): void => { try { endLoopRunActivity(db, runId, host.now(), takeSeq) } catch (error) { console.error(`[loop-run] active time not recorded for ${runId}:`, error) } }
   // rail-loop-budget-guard (mid-run): Core schedules every step inside one
   // invocation, so a budget crossed by a role's spend is enforced with
   // Core's cooperative pause (`pauseRuns`): the current step finishes, Core
@@ -155,16 +198,16 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
     // Continue now on another provider (Core routeOverrides): every role that ran on the limited
     // provider moves, for the rest of this run. Switching answered the pause, so the automatic
     // resume scheduled for the old provider is gone with it.
-    const choice = { provider: outcome.provider, model: outcome.model, ...(outcome.effort ? { effort: outcome.effort } : {}) }
+    const choice = { provider: outcome.provider, model: outcome.model, ...(outcome.effort ? { effort: outcome.effort, ...(outcome.effortMode === 'preference' ? { effortMode: 'preference' as const } : {}) } : {}) }
     const request = routeOverrideRequest({ runId, sequence: acceptedRouteOverrides(switching.contextPath).length + 1, fromProvider: provider, roles: switching.roles, choice })
     const line = switchedLine(provider, choice)
     logLine(`\n▶ ${line}. The ${switching.roles.join(', ')} steps continue there for the rest of this run: the interrupted step starts again with a fresh session and the work already in the worktree is kept.`)
-    emitRunEvent('provider_switched', { fromProvider: provider, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, roles: switching.roles, remember: outcome.remember === true, text: line })
+    emitRunEvent('provider_switched', { fromProvider: provider, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}), roles: switching.roles, remember: outcome.remember === true, text: line })
     // Capacity: the run's slot now counts against the new provider's slots and quota.
     try { host.options.admission?.()?.reassign?.(runId, choice.provider) } catch { /* advisory accounting */ }
     if (outcome.remember) {
       try {
-        host.options.providerSwitch?.()?.remember(Object.fromEntries(switching.roles.map(role => [role, choice as { provider: string; model: string; effort?: string }])))
+        host.options.providerSwitch?.()?.remember(Object.fromEntries(switching.roles.map(role => [role, choice])))
         logLine(`  The project now routes ${switching.roles.join(', ')} to ${choice.provider}/${choice.model}${choice.effort ? ` (${choice.effort})` : ''}.`)
       } catch (error) { logLine(`  The project routes could not be updated: ${error instanceof Error ? error.message : String(error)}`, 'stderr') }
     }
@@ -189,10 +232,10 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
   if (continuation?.routeOverrides) {
     const moved = continuation.routeOverrides, first = Object.values(moved.routes)[0]
     if (first?.model) {
-      const choice = { provider: first.provider, model: first.model, ...(first.effort ? { effort: first.effort } : {}) }
+      const choice = { provider: first.provider, model: first.model, ...(first.effort ? { effort: first.effort, ...(first.effortMode === 'preference' ? { effortMode: 'preference' as const } : {}) } : {}) }
       const line = switchedLine(moved.fromProvider ?? req.provider, choice)
       logLine(`\n▶ ${line}. The ${Object.keys(moved.routes).join(', ')} steps continue there for the rest of this run: the interrupted step starts again with a fresh session and the work already in the worktree is kept.`)
-      emitRunEvent('provider_switched', { fromProvider: moved.fromProvider ?? req.provider, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, roles: Object.keys(moved.routes), text: line })
+      emitRunEvent('provider_switched', { fromProvider: moved.fromProvider ?? req.provider, provider: choice.provider, model: choice.model, effort: choice.effort ?? null, ...(choice.effortMode ? { effortMode: choice.effortMode } : {}), roles: Object.keys(moved.routes), text: line })
     }
   }
   // A retained run answered while a budget is spent (the route lets the answer through): it
@@ -217,10 +260,15 @@ export async function runDefinitionEngine(ctx: LoopRunContext): Promise<void> {
       host.claimDefinition({ ...req, runId })
       // Resuming answers the stored pause: the API shows the run working from now, not after Core's first event.
       if (input.resume) { try { recordDefinitionRunning(db, runId, getLoopRun(db, runId)?.core_event_cursor ?? 0) } catch { /* the projection settles it on workflow_resumed */ } }
-      return executors.runDefinition!(input)
+      replayedLines.beginInvocation(getLoopRun(db, runId)?.core_event_cursor ?? 0)
+      try { beginLoopRunActivity(db, runId, host.now(), takeSeq) } catch (error) { console.error(`[loop-run] active time not recorded for ${runId}:`, error) }
+      let invocation: ReturnType<NonNullable<typeof executors.runDefinition>>
+      try { invocation = executors.runDefinition!(input) } catch (error) { endActivity(); throw error }
+      return Promise.resolve(invocation).finally(endActivity)
     }, isCancelled: () => host.isCancelled(runId),
     remainingMs: () => req.graph.config.timeoutMinutes > 0 ? Math.max(1, req.graph.config.timeoutMinutes * 60_000 - activeDurationMs) : undefined,
-    onLine: logLine, onRuntimeEvent: event => { auditTap?.(event); projectEvent(event); observeTurns(event) }, onSpawn: child => {
+    onLine: (line, source, metadata) => { if (replayedLines.admit(line, source)) logLine(line, source, metadata) },
+    onRuntimeEvent: event => { replayedLines.observe(event); auditTap?.(event); projectEvent(event); observeTurns(event) }, onSpawn: child => {
       host.setActiveChild(runId, child)
       if (host.isCancelled(runId)) host.cancelResident(runId, false)
     },

@@ -137,7 +137,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 |---|---|---|---|
 | Orchestrator model, freestyle pre-prompt | `PATCH /projects/:id/settings` | `settings(set, general, {orchestratorModel, freestylePrePrompt})` | rw |
 | Agent defaults per provider | `PATCH /agent-defaults` | `settings(set, agent_defaults, …)` | rw |
-| Runtime role prompts | `PUT /runtime-role-prompts` | `settings(set, role_prompts, …)` | rw |
+| Runtime role prompts (addition by default; `{mode: "replace", text}` is a confirmed full replacement; `effective` = source and hash per role) | `PUT /runtime-role-prompts` | `settings(set, role_prompts, …)` | rw |
 | In-client confirmations and choices | `PATCH /mcp-admin/preferences` | `settings(set, mcp, …)` | **added** (above) |
 | Server port, specrails.tech URL | `PUT /settings` | `settings(get, app)` shows the port | API-only, not exposed: the port needs a restart and the URL is a development override |
 | Agent models in the install config | `PATCH /projects/:id/agent-models` | — | API-only, not exposed (no GUI control; profiles and runtime routes cover model choice) |

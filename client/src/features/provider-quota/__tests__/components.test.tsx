@@ -206,12 +206,27 @@ describe('useProviderSwitchChoice', () => {
     const { result, rerender } = renderHook(({ list }) => useProviderSwitchChoice(list), { initialProps: { list: [] as typeof targets } })
     expect(result.current).toBeNull()
     rerender({ list: targets })
-    expect(result.current!.choice).toEqual({ provider: 'claude', model: 'sonnet', effort: 'medium' })
+    // The selector shows the starting level, but nobody picked it: it is not sent as the person's choice.
+    expect(result.current!.effort).toBe('medium')
+    expect(result.current!.choice).toEqual({ provider: 'claude', model: 'sonnet' })
     act(() => result.current!.chooseModel('haiku'))
-    expect(result.current!.choice).toMatchObject({ provider: 'claude', model: 'haiku' })
+    expect(result.current!.choice).toEqual({ provider: 'claude', model: 'haiku' })
     act(() => result.current!.setEffort('low'))
     expect(result.current!.choice).toEqual({ provider: 'claude', model: 'haiku', effort: 'low' })
+    // A picked level the next model also has stays picked.
+    act(() => result.current!.chooseModel('sonnet'))
+    expect(result.current!.choice).toEqual({ provider: 'claude', model: 'sonnet', effort: 'low' })
     act(() => result.current!.chooseProvider('gemini'))
-    expect(result.current!.choice).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash' })
+    expect(result.current!.choice).toEqual({ provider: 'gemini', model: 'gemini-3.5-flash' })
+    // Back on the first provider the selector starts over: the earlier pick is gone.
+    act(() => result.current!.chooseProvider('claude'))
+    expect(result.current!.effort).toBe('medium')
+    expect(result.current!.choice).toEqual({ provider: 'claude', model: 'sonnet' })
+  })
+
+  it('sends the starting level even when the person picks exactly it', () => {
+    const { result } = renderHook(() => useProviderSwitchChoice([{ provider: 'claude', model: 'sonnet', effort: 'medium' }]))
+    act(() => result.current!.setEffort('medium'))
+    expect(result.current!.choice).toEqual({ provider: 'claude', model: 'sonnet', effort: 'medium' })
   })
 })

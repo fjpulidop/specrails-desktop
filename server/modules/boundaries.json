@@ -1828,7 +1828,9 @@
         "../../agent-runtime/runtime/core-capabilities",
         "../../code/runtime/file-provenance",
         "../../code/runtime/file-story",
+        "../../loops/runtime/launch-effort",
         "../../loops/runtime/loop-graph",
+        "../../loops/runtime/loop-run-manager",
         "./active-pr-continuation",
         "./delivery-evidence",
         "./flow-worktree-handoff",
@@ -2035,10 +2037,12 @@
         "../../../workspace-resolution",
         "../../agents/runtime/agent-defaults",
         "../../agents/runtime/profile-manager",
+        "../../loops/runtime/launch-effort",
         "../../loops/runtime/loop-command-catalog",
         "../../loops/runtime/loop-factory",
         "../../loops/runtime/loop-graph",
         "../../loops/runtime/loop-role-engines",
+        "../../loops/runtime/loop-run-manager",
         "../../specs/runtime/spec-models",
         "./rail-delivery-revision",
         "./rail-isolation",
@@ -2987,6 +2991,7 @@
     "publicEntries": [
       "runtime/builtin-loops.ts",
       "runtime/definition-cancellation.ts",
+      "runtime/launch-effort.ts",
       "runtime/legacy-launch-telemetry.ts",
       "runtime/loop-budget-pauses.ts",
       "runtime/loop-budget-reset-resume.ts",
@@ -3028,6 +3033,10 @@
       ],
       "runtime/definition-cancellation.ts": [
         "./loop-definition-recovery"
+      ],
+      "runtime/launch-effort.ts": [
+        "../../../providers/registry",
+        "../../agent-runtime/runtime/agent-runtime-settings"
       ],
       "runtime/legacy-launch-telemetry.ts": [
         "../../../db",
@@ -3118,14 +3127,18 @@
       "runtime/loop-definition-run.ts": [
         "../../../shared/run-question",
         "../../agent-runtime/runtime/agent-runtime-route-overrides",
+        "../../agent-runtime/runtime/agent-runtime-settings",
         "../../machine-installs",
+        "./launch-effort",
+        "./loop-host-facts",
         "./loop-run-manager",
         "node:child_process"
       ],
       "runtime/loop-definition.ts": [
         "./loop-command-catalog",
         "./loop-constants",
-        "./loop-graph"
+        "./loop-graph",
+        "./loop-host-facts"
       ],
       "runtime/loop-effect.ts": [
         "./loop-graph"
@@ -3151,14 +3164,17 @@
         "../../agent-runtime/runtime/agent-runtime-bridge",
         "../../agent-runtime/runtime/agent-runtime-engines",
         "../../agent-runtime/runtime/agent-runtime-loader",
+        "../../agent-runtime/runtime/agent-runtime-settings",
         "../../delivery/runtime/multi-repo-execution-store",
         "../../delivery/runtime/rail-isolation",
         "../../execution/runtime/spawn-lifecycle",
         "../../terminals/runtime/run-port-leases",
+        "./launch-effort",
         "./loop-constants",
         "./loop-decider",
         "./loop-definition",
         "./loop-flow-spec-recipe",
+        "./loop-host-facts",
         "./loop-run-manager",
         "./loop-shell-invocation",
         "./loop-step-idle",
@@ -3181,10 +3197,12 @@
       "runtime/loop-graph.ts": [
         "./loop-agents"
       ],
+      "runtime/loop-host-facts.ts": [],
       "runtime/loop-implement-recipe.ts": [
         "../../agent-runtime/runtime/agent-runtime-settings",
         "./loop-agents",
-        "./loop-graph"
+        "./loop-graph",
+        "./loop-host-facts"
       ],
       "runtime/loop-interactive-ai-step.ts": [
         "../../../db",
@@ -3295,6 +3313,15 @@
         "../../specs/runtime/spec-models",
         "./loop-run-contract"
       ],
+      "runtime/loop-recipe-core-compat.ts": [
+        "./loop-definition",
+        "./loop-factory",
+        "./loop-flow-spec-recipe",
+        "./loop-graph",
+        "./loop-implement-recipe",
+        "ajv",
+        "ajv/dist/2020"
+      ],
       "runtime/loop-role-engines.ts": [
         "../../../provider-selection",
         "../../../providers",
@@ -3331,6 +3358,7 @@
         "../../execution",
         "../../execution/runtime/interactive-job-session",
         "../../machine-installs",
+        "./launch-effort",
         "./loop-decider",
         "./loop-definition-run",
         "./loop-graph",
@@ -3425,6 +3453,7 @@
         "../../../types",
         "../../recovery",
         "./loop-definition-events",
+        "./loop-flow-spec-recipe",
         "./loop-run-context",
         "./loop-run-contract",
         "./loop-runs-store",
@@ -3446,7 +3475,10 @@
         "../../../db",
         "../../../db/job-search",
         "../../agent-runtime/runtime/agent-runtime-retention-records",
+        "../../agent-runtime/runtime/agent-runtime-settings",
+        "./launch-effort",
         "./loop-budget-pauses",
+        "./loop-host-facts",
         "./loop-run-manager",
         "node:fs",
         "path"
@@ -4046,6 +4078,27 @@
         "./ports"
       ],
       "ports.ts": [
+        "./domain"
+      ]
+    }
+  },
+  "scorecard": {
+    "publicEntries": [
+      "adapters/http.ts"
+    ],
+    "dependencies": {
+      "adapters/http.ts": [
+        "../../../db",
+        "../domain",
+        "./sqlite",
+        "express"
+      ],
+      "adapters/sqlite.ts": [
+        "../../../db",
+        "../domain"
+      ],
+      "domain.ts": [],
+      "index.ts": [
         "./domain"
       ]
     }

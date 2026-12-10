@@ -507,6 +507,13 @@ placeholder spec. Discard after a hand-off is illegal.
    commit in one transaction; a rollback after adoption returns ownership.
 5. Any failure before that commit reverts the Intent to `paused`.
 
+Before step 1, a hand-off with nothing built (no file differs from the base in
+any repository) is refused with `409 flow_nothing_to_hand_off`: Intent → Spec
+describes a diff, and Core's `derive-change` would stop on an empty change set.
+The Intent persona says the same (a spec agreed only in chat is not enough;
+build the change first), so the agent never promises a hand-off the code
+refuses.
+
 An Intent session in a non-primary repository launches with `repositoryIds: [id]`
 (`RequiredFlowWorktree.repositoryId`). The rails route accepts it only when the
 scope is exactly that repository; `launchIsolatedRail` diverts to the
@@ -575,6 +582,23 @@ init → derive (derive-change) ─pass→ check (verify) ─pass→ review → 
   a check cannot run: a repository with no check at all, a failing setup
   command or a missing toolchain. The run's reason names the action to take
   instead of a bare validation error.
+- **Older Cores.** Core rejects a definition that carries a param it does not
+  know, and then every hand-off fails before its first step. Whatever is newer
+  than the first Core with `deriveChange` is therefore added only behind a
+  capability: the tag step's `artifacts: 'test-evidence'` needs
+  `hostTaskInline` (Core 6.12.3); without it the step still tags and adds
+  tests but leaves `tasks.md` and `design.md` to the deriver. The
+  [recipe version-skew check](../../server/modules/loops/README.md#recipe-version-skew)
+  validates the recipe against recorded older Cores in every test run and
+  against the shipped Core in CI.
+- Both archive nodes pass `allowArchived: true`. On `archive-unverified` an
+  archive that already happened (the step is retried or resumed after the move)
+  is its own success. On the verified `archive` node the parameter is sent but
+  does not yet give that guarantee: Core's archive piece checks
+  `requiresVerified` and the verified candidate before it looks at
+  `allowArchived`, so a retry after the move can still end `failed: unverified`.
+  Making that path idempotent is a Core change (check the already-archived
+  change, bound to the run's receipt, first).
 - **Leaving verification to CI.** The Hand off and Relaunch option
   `verifyInCi` (HTTP body, `IntentLaunchOptions`, MCP `options.verifyInCi`) is
   frozen in the delivery's launch config, so a Relaunch keeps it unless the

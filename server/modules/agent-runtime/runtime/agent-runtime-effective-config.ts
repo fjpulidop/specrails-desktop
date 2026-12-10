@@ -39,6 +39,12 @@ export function bindWorkflowRoleDefaults(config: RuntimeConfig, definition: unkn
   return { 'loop-decider': 'inherited-reviewer-engine' }
 }
 
+/** The mode travels with the effort it qualifies: the override's with the override's effort, the role's own with its own (while it keeps one). */
+function effortModeAfter(override: RuntimeProviderOverride, current: { effort?: string; effortMode?: RuntimeProviderOverride['effortMode']; escalation?: { effort?: string } }, changed: boolean): RuntimeProviderOverride['effortMode'] {
+  if (override.effort !== undefined) return override.effortMode
+  return changed ? undefined : current.effortMode
+}
+
 /** A pure admission resolver; only deliberate launch intent overrides a project role. */
 export function resolveEffectiveRuntimeConfig(input: RuntimeConfig, options: {
   repositoryIds: string[]
@@ -59,6 +65,7 @@ export function resolveEffectiveRuntimeConfig(input: RuntimeConfig, options: {
         ...current, provider: provider.id,
         model: override.model ?? (changedProvider ? undefined : current.model),
         effort: override.effort ?? (changedProvider || changedModel ? undefined : current.effort),
+        effortMode: effortModeAfter(override, current, changedProvider || changedModel),
         escalation: changedProvider || changedModel ? undefined : current.escalation,
       }
       if (role === 'fixer') config.fixer = next; else config.agents[role] = next
@@ -66,7 +73,7 @@ export function resolveEffectiveRuntimeConfig(input: RuntimeConfig, options: {
   }
   if (override && config.roles) for (const [id, current] of Object.entries(config.roles)) {
     const changed = current.provider !== override.provider || (override.model !== undefined && override.model !== current.model)
-    config.roles[id] = { ...current, provider: override.provider, model: override.model ?? (current.provider !== override.provider ? undefined : current.model), effort: override.effort ?? (changed ? undefined : current.effort), escalation: changed ? undefined : current.escalation }
+    config.roles[id] = { ...current, provider: override.provider, model: override.model ?? (current.provider !== override.provider ? undefined : current.model), effort: override.effort ?? (changed ? undefined : current.effort), effortMode: effortModeAfter(override, current, changed), escalation: changed ? undefined : current.escalation }
   }
   fillDefaultRoleModels(config)
   config.verification = config.verification.filter(check => options.repositoryIds.includes(check.repositoryId))

@@ -24,10 +24,14 @@ vi.mock('../../agent-runtime/runtime/agent-runtime-loader', async (original) => 
     }),
   }),
 }))
-vi.mock('../../agent-runtime/runtime/agent-runtime-settings', async (original) => ({
-  ...await original<typeof import('../../agent-runtime/runtime/agent-runtime-settings')>(),
-  loadRuntimeRolePrompts: () => ({ reviewer: 'Overridden reviewer definition' }),
-}))
+// The stored global overrides of this suite: an addition to the reviewer definition.
+vi.mock('../../agent-runtime/runtime/agent-runtime-settings', async (original) => {
+  const actual = await original<typeof import('../../agent-runtime/runtime/agent-runtime-settings')>()
+  return {
+    ...actual,
+    effectiveRuntimeRolePrompts: (defaults: Parameters<typeof actual.effectiveRuntimeRolePrompts>[0]) => actual.effectiveRuntimeRolePrompts(defaults, { reviewer: { mode: 'append', text: 'Always check accessibility' } }),
+  }
+})
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -568,8 +572,8 @@ describe('GET /profiles/catalog', () => {
       body: 'Runtime architect definition',
       description: expect.stringMatching(/runtime-defined by specrails-core/i),
     })
-    // Global Settings → Agent runtime overrides win over the Core defaults.
-    expect(byId.get('sr-reviewer')).toMatchObject({ kind: 'upstream', body: 'Overridden reviewer definition' })
+    // The catalog shows the definition runs really use: a global override is added to the Core default, never hidden.
+    expect(byId.get('sr-reviewer')).toMatchObject({ kind: 'upstream', body: 'Runtime reviewer definition\n\n## Additional instructions\n\nAlways check accessibility' })
     expect(byId.get('sr-developer')).not.toHaveProperty('model')
     expect(byId.get('sr-developer')).not.toHaveProperty('runtimeRoleError')
   })

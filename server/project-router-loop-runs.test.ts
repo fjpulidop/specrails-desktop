@@ -137,6 +137,22 @@ describe('project-router standalone loop runs', () => {
     expect((run.mock.calls[0][0] as { model: string }).model).toBe('sonnet')
   })
 
+  it('declares who chose the effort: the Settings default is a preference, the body\'s an explicit level', async () => {
+    const { applyAgentDefaultsPatch } = await import('./modules/agents/runtime/agent-defaults')
+    const id = publish('ci-watch')
+    const app = buildApp({ provider: 'claude', providers: ['claude'] })
+    // Neither names an effort: nothing to declare.
+    expect((await request(app).post('/api/projects/p1/loop-runs').send({ loopId: id })).status).toBe(202)
+    expect(run.mock.lastCall![0]).not.toHaveProperty('effortSource')
+    expect(run.mock.lastCall![0].effort).toBeUndefined()
+    applyAgentDefaultsPatch(desktopDb, { providers: { claude: { custom: true, pipelineModel: 'sonnet', pipelineEffort: 'high' } } })
+    // The default fills the effort: without the declaration Core would treat it as a must-confirm level.
+    expect((await request(app).post('/api/projects/p1/loop-runs').send({ loopId: id })).status).toBe(202)
+    expect(run.mock.lastCall![0]).toMatchObject({ model: 'sonnet', effort: 'high', effortSource: 'settings-default' })
+    expect((await request(app).post('/api/projects/p1/loop-runs').send({ loopId: id, reasoning_effort: 'low' })).status).toBe(202)
+    expect(run.mock.lastCall![0]).toMatchObject({ effort: 'low', effortSource: 'launch' })
+  })
+
   it('passes a valid explicit model through to the run', async () => {
     const id = publish('ci-watch')
     const res = await request(buildApp({ provider: 'claude', providers: ['claude'] }))
@@ -531,8 +547,15 @@ describe('continuing a limit-paused Core run on another provider (Core routeOver
     expect(switched.status).toBe(202)
     expect(switched.body).toMatchObject({ provider: 'claude', model: 'haiku', effort: 'low' })
     expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'haiku', effort: 'low', remember: true })
-    // The model defaults to the offered one.
-    await post(app, { provider: 'claude' })
+    // The model defaults to the offered one. An answer that picks no effort starts at the offered level as a
+    // preference: nobody chose it, so it must not be able to refuse a run that already spent.
+    const unpicked = await post(app, { provider: 'claude' })
+    expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' })
+    expect(unpicked.body).toMatchObject({ provider: 'claude', model: 'sonnet', effort: 'medium', effortMode: 'preference' })
+    // The same level picked by the person is an explicit one, and `null` asks for none.
+    await post(app, { provider: 'claude', effort: 'medium' })
+    expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'sonnet', effort: 'medium' })
+    await post(app, { provider: 'claude', effort: null })
     expect(resolveLimitPause).toHaveBeenLastCalledWith('run-1', { action: 'switch', provider: 'claude', model: 'sonnet' })
   })
 

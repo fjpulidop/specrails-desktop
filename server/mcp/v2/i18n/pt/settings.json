@@ -26,6 +26,7 @@
   "error.tier_raise": "Ativar {{keys}} exige que a pessoa aceite no próprio diálogo de confirmação deste cliente (um token de confirmação não basta e os agentes da aplicação não o podem fazer). Se este cliente não mostrar diálogos, a pessoa ativa-o em Definições do Specrails ▸ MCP.",
   "risk.commands_run": "Estes comandos são executados nesta máquina em cada verificação.",
   "risk.connector_on": "Os agentes das missões poderão voltar a usar este conector.",
+  "risk.role_definition_replaced": "Uma substituição completa remove a definição integrada dessa função: as execuções usam apenas o seu texto. Para acrescentar instruções e manter a definição integrada, use o modo \"append\".",
   "risk.user_mcp_on": "Os turnos de Explorar começarão com os seus próprios servidores MCP e o acesso deles.",
   "risk.jira_post": "Os esclarecimentos serão publicados nas issues do Jira do projeto.",
   "risk.browser_url": "O atalho de navegador do terminal abrirá este endereço.",

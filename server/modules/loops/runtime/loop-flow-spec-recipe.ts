@@ -30,6 +30,16 @@ import type { CoreNodeKind, LoopGraph, LoopNode } from './loop-graph'
  * Desktop data only: the roles (`deriver`, `developer` in the fixer stance,
  * `reviewer`) and their instructions are Core's. Requires Core capability
  * `deriveChange: 1`.
+ *
+ * Version skew: Core validates every node against a closed params schema, so one
+ * param an installed Core does not know rejects the whole definition and every
+ * hand-off fails before its first step. The baseline of this recipe is what the
+ * first Core advertising `deriveChange` accepts (the fixer stance, `setup`,
+ * `additionalCommandsFrom`, `allowArchived`); every node, param, edge and end
+ * newer than that is added only behind the capability that proves the Core
+ * accepts it, with a smaller but valid definition otherwise.
+ * `loop-recipe-core-compat.test.ts` compiles the recipe for each recorded Core
+ * generation and validates it against that generation's own schemas.
  */
 
 /** Relative to `.specrails/pipeline/<runId>/`; written by Desktop before launch. */
@@ -117,20 +127,30 @@ const FIX_SCHEMA = {
   },
 }
 
-/**
- * `capabilities`: the installed Core's runtime capabilities. With `hostBlockers` a check
- * that cannot run (a repository with no check at all, a setup command that fails, a
- * missing toolchain) ends the run naming the action to take, instead of a bare
- * validation failure after the derivation was paid for.
- */
 /** Launch constant set to "1" when the person leaves verification to CI (Hand off / Relaunch option). */
 export const FLOW_VERIFY_IN_CI_CONSTANT = 'VERIFY_IN_CI'
 /** The success end of a run delivered without local verification. */
 export const FLOW_UNVERIFIED_END = 'done-unverified'
 
+/**
+ * A Core whose `role-turn` accepts `artifacts: 'test-evidence'` (the tag step may record its tests in
+ * tasks.md and design.md). Core advertises no capability of its own for that param: it shipped in the
+ * same Core change as `hostTaskInline` (first release 6.12.3), so that capability is the proof. A Core
+ * with `deriveChange` but without it (6.7.0 to 6.12.2) rejects the param, and with it the definition.
+ */
+export const supportsTestEvidenceArtifacts = (capabilities?: Record<string, number>): boolean => capabilities?.hostTaskInline === 1
+
+/**
+ * `capabilities`: the installed Core's runtime capabilities. With `hostBlockers` a check
+ * that cannot run (a repository with no check at all, a setup command that fails, a
+ * missing toolchain) ends the run naming the action to take, instead of a bare
+ * validation failure after the derivation was paid for. Without `hostTaskInline` the tag
+ * step still tags and adds tests but leaves tasks.md and design.md to the deriver.
+ */
 export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph {
   const change = '{{run.changeId}}'
   const hostBlockers = capabilities?.hostBlockers === 1
+  const testEvidence = supportsTestEvidenceArtifacts(capabilities)
   const verifyParams = { commands: 'configured', additionalCommandsFrom: 'derive', setup: 'configured', ...(hostBlockers ? { hostBlockers: true } : {}) }
   const nodes: LoopNode[] = [{ id: 'start', type: 'start', position: { x: 0, y: 0 } }]
   const edges: LoopGraph['edges'] = []
@@ -151,14 +171,18 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
     roleId: 'developer',
     stance: 'fixer',
     // The developer's own OpenSpec access is checkbox-only: on Codex, which writes the artifacts through
-    // Core's scoped tools, the evidence edits were refused (benchmark exp. 8, spec #10).
-    artifacts: 'test-evidence',
+    // Core's scoped tools, the evidence edits were refused (benchmark exp. 8, spec #10). A Core without
+    // the param keeps that checkbox-only access, so there the step is not asked for those edits: the
+    // deriver brings tasks.md and design.md up to date when a correction round re-derives.
+    ...(testEvidence ? { artifacts: 'test-evidence' } : {}),
     prompt: [
       `Tag the existing tests of OpenSpec change ${change} with the requirements they demonstrate.`,
       `Read the delta specs under openspec/changes/${change}/specs/. For every ADDED or MODIFIED requirement, find the tests in this worktree that demonstrate it and add its id to their titles as \`[spec:<capability>/<requirement-slug>]\` (or a \`// spec: <capability>/<requirement-slug>\` comment, \`# spec:\` in Python and shell, on the line before the test).`,
       'The slug is the requirement name after `### Requirement:`, lowercased, accents removed, every run of other characters one dash. A test already carrying the right tag stays as it is.',
       'Then, for every ADDED or MODIFIED requirement no existing test demonstrates, add one focused test that asserts its observable behaviour (its scenarios), tagged with its id, in a test file that already differs from the base (part of this change), reusing that file\'s harness and helpers. Run every test file you touched, in full.',
-      `Then bring openspec/changes/${change}/tasks.md and design.md up to date with the tests: wherever they say a behaviour has no automated test or name the evidence for a task, cite the tests you tagged or added, and add every test file you changed to the files the change touches. Change nothing else there.`,
+      ...(testEvidence
+        ? [`Then bring openspec/changes/${change}/tasks.md and design.md up to date with the tests: wherever they say a behaviour has no automated test or name the evidence for a task, cite the tests you tagged or added, and add every test file you changed to the files the change touches. Change nothing else there.`]
+        : [`Do not edit anything under openspec/changes/${change}/: name every test you tagged or added in your summary instead.`]),
       'Never change production code, existing assertions, the delta specs or the proposal, and never expand scope: a test only demonstrates behaviour the code already has. A requirement only documentation can show needs no test. List under incomplete each requirement you could not demonstrate, with the reason, and every test that fails, with the command you ran and its error: you never fix production code, the review does.',
       'Return summary and incomplete.',
     ].join(' '),
@@ -234,9 +258,15 @@ export function flowSpecGraph(capabilities?: Record<string, number>): LoopGraph 
   if (hostBlockers) {
     // Unverified only when the person left verification to CI AND the latest check could not run: a check that ran still decides.
     node('archive-gate', 'Delivering without local verification?', 'condition', { expr: '$vars.verifyInCi == "1" && exists($outputs.check.blocker)' }, { true: 'archive-unverified', false: 'archive' })
-    node('archive-unverified', 'Archive OpenSpec (verification left to CI)', 'openspec-archive', { change }, { next: FLOW_UNVERIFIED_END, failed: 'failed' })
+    node('archive-unverified', 'Archive OpenSpec (verification left to CI)', 'openspec-archive', { change, allowArchived: true }, { next: FLOW_UNVERIFIED_END, failed: 'failed' })
   }
-  node('archive', 'Archive OpenSpec', 'openspec-archive', { change, requiresVerified: true }, { next: 'verify', failed: 'failed' })
+  // `allowArchived`: an archive that already happened (the step is retried or resumed after the move)
+  // is its own success instead of a failure on a change that is no longer active. The change name is
+  // this run's own (`flowChangeId` never reuses an archived name). The param is as old as the piece,
+  // so it needs no capability. On THIS node the guarantee is not complete yet: Core checks
+  // `requiresVerified` and the verified candidate before `allowArchived`, so a retry after the move
+  // can still fail as `unverified` (a Core-side change); it is effective on `archive-unverified`.
+  node('archive', 'Archive OpenSpec', 'openspec-archive', { change, allowArchived: true, requiresVerified: true }, { next: 'verify', failed: 'failed' })
   node('verify', 'Verify archived candidate', 'verify', verifyParams, { pass: 'done', fail: 'failed', failed: 'failed', ...(hostBlockers ? { blocked: 'host-blocked-archive' } : {}) })
   nodes.push(
     { id: 'done', type: 'end', position: { x: 0, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: true } },
