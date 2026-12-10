@@ -351,6 +351,13 @@ function evidenceDetail(strength: Record<string, any> | null | undefined) {
   }
 }
 
+/** The proof lines a reviewer decides on: what changed, and what ran. */
+const REVIEW_CHECKS = new Set(['filesChanged', 'testFilesChanged', 'noTestFilesChanged', 'hostCommandPassed', 'hostStaticCheckPassed', 'hostCommandFailed',
+  'acceptanceCheckPassed', 'acceptanceCheckFailed', 'verificationPassed', 'verificationFailed', 'noVerificationReported'].map((code) => `proof.${code}`))
+
+/** One packet line as a code and its values, without its family prefix. */
+const reviewFact = (item: Record<string, any>) => ({ code: String(item.code).replace(/^(proof|watch)\./, ''), ...(item.values ? { values: clipDeep(item.values, 160) } : {}) })
+
 /** The decision-ready review block every `get` carries (summary view). */
 function reviewSummary(packet: Record<string, any> | null | undefined) {
   if (!packet) return null
@@ -366,6 +373,9 @@ function reviewSummary(packet: Record<string, any> | null | undefined) {
       spec: section.ticketId, text: clip(section.whatChanged ?? section.solution ?? section.title ?? null, 300),
     })),
     verification,
+    // The same facts as data, for a client that writes its own sentences (Companion), with the commands the host ran itself.
+    checks: proof.filter((item) => typeof item.code === 'string' && REVIEW_CHECKS.has(item.code)).slice(0, 12).map(reviewFact),
+    watch: (Array.isArray(packet.watchOut) ? packet.watchOut : []).slice(0, 6).map(reviewFact),
     risks: packet.riskSummary ? { high: packet.riskSummary.highCount, medium: packet.riskSummary.mediumCount, low: packet.riskSummary.lowCount, top: clipDeep(packet.riskSummary.top, 240) } : null,
     humanChecks: (look?.humanChecks?.length ?? 0) + (Array.isArray(packet.needsHumanEyes) ? packet.needsHumanEyes.length : 0),
     reviewNotesNotActedOn: look?.reviewNotes?.length ?? 0,

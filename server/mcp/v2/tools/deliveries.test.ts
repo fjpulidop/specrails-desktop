@@ -159,12 +159,31 @@ describe(`specrails_${T}(get)`, () => {
       headline: 'headline.success', verification: ['verificationPassed 3'], humanChecks: 2, reviewNotesNotActedOn: 1,
       risks: { high: 1 }, confidence: 82, costUsd: 0.42,
     })
+    expect(envelope.data.review.checks).toEqual([{ code: 'verificationPassed', values: { count: 3 } }])
+    expect(envelope.data.review.watch).toEqual([{ code: 'reviewerFlag' }])
     expect(envelope.data.review.whatChanged[0]).toEqual({ spec: 7, text: 'Adds a cache in front of the price lookup.' })
     expect(envelope.state).toMatchObject({ status: 'ready_for_review', recommended: 'decide.merge_local', cost: { spentUsd: 0.42 } })
     expect(envelope.refs).toMatchObject({ delivery: 'delivery:shop-api/d1', 'spec.7': 'spec:shop-api/7' })
     expect(envelope.summary).toContain('Recommended: Integrate locally')
     expect(covered(envelope, '/data/review/whatChanged/0/text')).toBe(true)
     expect(approxTokens(JSON.stringify(envelope))).toBeLessThan(RESPONSE_BUDGET.summaryCap)
+  })
+
+  it('lists the commands the host ran itself among the review checks, as code and values', async () => {
+    delivery('d1', 'on_review')
+    const proof = [
+      { tier: 'app-verified', code: 'proof.filesChanged', values: { files: 3, added: 16, removed: 2 } },
+      { tier: 'app-verified', code: 'proof.commitsRecorded', values: { branches: 1 } },
+      { tier: 'app-verified', code: 'proof.hostCommandPassed', values: { label: 'npm test', exitCode: 0, seconds: 12 }, rawExcerpt: 'ok' },
+    ]
+    routes = routes.map(([pattern, answer]) => pattern.test('/packet')
+      ? [pattern, () => ({ body: { packet: { ...PACKET, proof }, acceptCapability: { target: probe.target } } })] as (typeof routes)[number] : [pattern, answer])
+    const { envelope } = await call(client, 'specrails_deliveries', { action: 'get', ref: 'd1' })
+    expect(envelope.data.review.checks).toEqual([
+      { code: 'filesChanged', values: { files: 3, added: 16, removed: 2 } },
+      { code: 'hostCommandPassed', values: { label: 'npm test', exitCode: 0, seconds: 12 } },
+    ])
+    expect(covered(envelope, '/data/review/checks/1/values/label')).toBe(true)
   })
 
   it('returns the full packet (evidence, risks, human checks, reviewer notes) as untrusted detail', async () => {
