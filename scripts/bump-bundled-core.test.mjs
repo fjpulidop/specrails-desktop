@@ -42,6 +42,8 @@ test('refuses a version whose dependencies changed, and a lock on another versio
 test('moves the release, paired CI and documented pins of the real files', () => {
   assert.match(bumpRelease(read(FILES.release), '99.1.0'), /CORE_BUNDLE_VERSION: "99\.1\.0"/)
   assert.match(bumpCi(read(FILES.ci), '99.1.0', SHA), new RegExp(`ref: ${SHA} +# Core 99\\.1\\.0 release commit`))
+  assert.match(bumpCi(read(FILES.mcpEval), '99.1.0', SHA, FILES.mcpEval), new RegExp(`ref: ${SHA} +# Core 99\\.1\\.0 release commit`))
+  assert.match(bumpCi(`ref: ${'b'.repeat(40)}  # Core 99.0.0 staging commit`, '99.1.0', SHA), /# Core 99\.1\.0 release commit/)
   const docs = bumpDocs(read(FILES.docs), '99.1.0', SHA)
   assert.match(docs, /pins Core 99\.1\.0 in/)
   assert.match(docs, new RegExp(`immutable Core 99\\.1\\.0 release commit\\r?\\n\`${SHA}\``))
