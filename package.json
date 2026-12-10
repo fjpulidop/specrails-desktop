@@ -1,7 +1,7 @@
 {
   "name": "specrails-desktop",
   "version": "3.8.0",
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/fjpulidop/specrails-desktop.git"
