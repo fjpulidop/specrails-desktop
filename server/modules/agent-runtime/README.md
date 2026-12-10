@@ -50,6 +50,13 @@ and keeps `efficiencySummary.baseline` spend. Loop executors receive the
 project switches through `projectRuntime`. See
 [existing-project anchoring](../../../docs/internals/existing-project-anchoring.md).
 
+`applyResilienceSwitches` (bridge) sends Core's opt-in `resilience` switches with the config of
+every new run, each one only to a Core that announces the capability of the same name:
+`launchRetry` (a provider process that died before any work is launched again), `structuredReemit`
+(one fresh read-only turn re-emits a reply that stayed invalid; the settlement records it as the
+relaxation `structured_reemit`) and `toolIdleWindow` (a longer silence limit while a tool call
+runs). A Core released before them receives no `resilience` key.
+
 Readable verification logs fold long quoted assertion-input blocks, including
 blocks spanning runtime events, while preserving the assertion, expected value,
 application stack and original raw events. Failed results without an explicit

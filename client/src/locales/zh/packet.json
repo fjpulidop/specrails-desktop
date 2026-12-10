@@ -110,7 +110,21 @@
     "verificationLeftToCi": "未在本地验证：此处无法运行某项检查，验证已交给 CI。合并前请查看该拉取请求的 CI。",
     "environmentInstallFailed": "依赖无法安装，因此需要它们的检查没有运行：",
     "reviewerFlag": "审阅者标记：",
-    "noTestsForChangedCode": "{{files}} 个代码文件有改动但测试无改动。"
+    "noTestsForChangedCode": "{{files}} 个代码文件有改动但测试无改动。",
+    "evidenceQualified": "这不是一次干净的交付，原因在于其检查所依赖的条件：",
+    "evidenceStacked": "此次交付同时依赖 {{count}} 项放宽。请把它视为比其中任何一项单独存在时更弱的证据："
+  },
+  "evidence": {
+    "full": "验证计划在交付的代码树上通过。",
+    "flakyPass_one": "{{count}} 项检查在失败后重跑时通过（不稳定）。",
+    "flakyPass_other": "{{count}} 项检查在失败后重跑时通过（不稳定）。",
+    "carriedReceipt": "完整验证在归档前通过，其回执沿用到交付的代码树；归档后未再次运行测试套件。",
+    "acceptedWithOpenFindings": "根据本人的决定，在评审发现仍未解决的情况下交付。",
+    "unverified": "未在此处对交付的代码树进行验证。",
+    "droppedCheck": "运行自身计划提出的一项检查无法启动，已根据本人的决定放弃；交付的代码树上只通过了已配置的检查。",
+    "structuredReemit": "某个角色的回复不符合要求的格式，由单独的一轮按该格式重新输出。",
+    "unread": "无法读回该运行的检查结果，因此不能排除是重跑后才通过。",
+    "stacked": "此次交付同时依赖 {{count}} 项放宽。"
   },
   "error": {
     "notFound": "找不到此审阅。",

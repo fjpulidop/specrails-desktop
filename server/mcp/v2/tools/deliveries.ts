@@ -331,6 +331,26 @@ async function readPacket(ctx: V2CallContext, l: Loaded): Promise<PacketResponse
   }
 }
 
+const EVIDENCE_LEVELS = new Set(['full', 'qualified', 'stacked', 'unverified'])
+const evidenceFlags = (value: unknown): string[] => (Array.isArray(value) ? value : []).filter((flag): flag is string => typeof flag === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(flag)).slice(0, 8)
+
+/** The packet's evidence strength in one line; null when the delivery's runs recorded none. */
+function evidenceSummary(strength: Record<string, any> | null | undefined) {
+  if (!strength || typeof strength !== 'object' || !EVIDENCE_LEVELS.has(strength.level)) return null
+  return { level: strength.level as string, statement: clip(typeof strength.statement === 'string' ? strength.statement : null, 700), relaxations: evidenceFlags(strength.relaxations), stacked: strength.stacked === true }
+}
+
+/** The same with each relaxation's specifics (the commands, the findings) and the facts that are not relaxations. */
+function evidenceDetail(strength: Record<string, any> | null | undefined) {
+  const summary = evidenceSummary(strength)
+  if (!summary) return null
+  return {
+    ...summary,
+    lines: (Array.isArray(strength!.lines) ? strength!.lines : []).slice(0, 8).map((line: Record<string, any>) => ({ flag: evidenceFlags([line?.flag])[0] ?? null, text: clip(typeof line?.text === 'string' ? line.text : null, 400), ...(Array.isArray(line?.items) && line.items.length ? { items: clipDeep(line.items, 300, 8) } : {}) })),
+    notes: clipDeep(Array.isArray(strength!.notes) ? strength!.notes : [], 200, 5),
+  }
+}
+
 /** The decision-ready review block every `get` carries (summary view). */
 function reviewSummary(packet: Record<string, any> | null | undefined) {
   if (!packet) return null
@@ -350,6 +370,8 @@ function reviewSummary(packet: Record<string, any> | null | undefined) {
     humanChecks: (look?.humanChecks?.length ?? 0) + (Array.isArray(packet.needsHumanEyes) ? packet.needsHumanEyes.length : 0),
     reviewNotesNotActedOn: look?.reviewNotes?.length ?? 0,
     watchOut: (Array.isArray(packet.watchOut) ? packet.watchOut : []).map((item: Record<string, any>) => item.code).slice(0, 6),
+    // What the delivery rests on, on every read: the full verification, or the relaxations behind it (`stacked`: several at once).
+    evidence: evidenceSummary(packet.evidenceStrength),
     confidence: packet.confidence?.overall ?? null,
     costUsd: packet.cost?.totalUsd ?? null,
     versions: Array.isArray(packet.versions) ? packet.versions.length : 1,
@@ -367,6 +389,7 @@ function packetDetail(project: ProjectRow, packet: Record<string, any>) {
     })),
     verification: (packet.proof ?? []).slice(0, 20).map(proofItem),
     watchOut: (packet.watchOut ?? []).slice(0, 10).map(proofItem),
+    evidence: evidenceDetail(packet.evidenceStrength),
     risks: clipDeep(look.risks ?? [], 400, 15),
     humanChecks: [...(look.humanChecks ?? []), ...(packet.needsHumanEyes ?? [])].slice(0, 15).map((item: Record<string, any>) => clipDeep(item, 400)),
     reviewNotesNotActedOn: clipDeep(look.reviewNotes ?? [], 400, 15),

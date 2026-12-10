@@ -63,6 +63,8 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Remove a registered project | Projects | `projects(unregister)` | action |
 | Retained worktrees, safety archives | Storage | `system(worktrees)` | action |
 | Daily budget (shown here) | Advanced ▸ Budget alerts | `settings(set, budget, {dailyBudgetUsd})` | rw |
+| Keep the machine awake (`runs` / `always` / `off`) | — (no GUI control yet; the status-bar toggle is a separate native assertion) | `settings(set, app, {keepAwake})`; live state in `settings(get, app).power` | **added** |
+| Continue runs after a restart | — (no GUI control yet) | `settings(set, app, {resumeRunsAfterRestart})` | **added** |
 | Resume on daily reset | Advanced | `settings(set, app | budget, {resumeOnDailyReset})` | rw |
 | Per-run cost alert (app) | Advanced ▸ Budget alerts | `settings(set, budget, {costAlertThresholdUsd})` | rw |
 | Webhooks (add, edit, enable, delete, test) | Webhooks | `settings(set, webhooks, …)` → `integrations(webhooks)` (URL: external; delete: irreversible) | rw |

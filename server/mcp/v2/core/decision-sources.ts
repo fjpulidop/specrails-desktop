@@ -43,6 +43,11 @@ export interface RunHoldExtras {
 export function holdFromRun(hold: RunHold, translate: Translate): HoldDraft {
   const draft: HoldDraft = { kind: hold.kind, since: hold.since }
   if (hold.kind === 'paused' && hold.byYou) draft.reasonKey = 'core.hold.paused_by_you'
+  // Why Specrails did not continue a restart-paused run by itself: a code and its own sentence (`core.hold.restart.<code>`).
+  if (hold.kind === 'restart' && hold.code) {
+    draft.code = hold.code
+    draft.params = { attempts: hold.restartResume?.attempts ?? 0, limit: hold.restartResume?.limit ?? 0 }
+  }
   if (hold.kind === 'provider_limit' && hold.resumeAt) {
     draft.reasonKey = 'core.hold.provider_limit_until'
     draft.params = { at: hold.resumeAt }

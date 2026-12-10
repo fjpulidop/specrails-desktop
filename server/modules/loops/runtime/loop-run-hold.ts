@@ -15,6 +15,7 @@ import { readRetainedBudgetPause } from './loop-budget-pauses'
 import { readLimitPause } from './loop-limit-pauses'
 import { readUserPause } from './loop-user-pauses'
 import type { LoopLimitPause } from './loop-run-contract'
+import { readRestartResumeOfHold, type RestartResumeFactsOfHold, type RestartWaitCode } from './loop-restart-resume'
 
 export const RUN_HOLD_KINDS = ['restart', 'interrupted', 'provider_limit', 'budget', 'question', 'approval', 'paused', 'queued'] as const
 export type RunHoldKind = typeof RUN_HOLD_KINDS[number]
@@ -33,6 +34,14 @@ export interface RunHold {
   position?: number
   /** `paused`: the person paused it (Pause); only their Resume continues it. */
   byYou?: true
+  /**
+   * `restart`: why Specrails did not continue the run by itself after the restart (`RESTART_WAIT_CODES`:
+   * the setting is off, a write step was cut, it was interrupted again, the cap of automatic resumes).
+   * Absent when it simply was not judged yet or the reason has a hold of its own.
+   */
+  code?: RestartWaitCode
+  /** `restart`: the automatic resumes this run already got, their cap and the last one (ISO). */
+  restartResume?: { attempts: number; limit: number; last: string | null }
 }
 
 /** What the live manager knows about a run it holds parked in this process. */
@@ -64,6 +73,8 @@ export interface RunHoldFacts {
   lastActivityAt: string | null
   /** The run waits for a machine run slot in this process (capacity admission). */
   queued?: { waitingFor: string; since: string; position: number } | null
+  /** What startup recorded about the automatic resume of a restart-paused run (`queue_state`). */
+  restartResume?: RestartResumeFactsOfHold | null
 }
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
@@ -117,7 +128,10 @@ export function deriveRunHold(facts: RunHoldFacts): RunHold | null {
     if (facts.restartReason === 'user_paused' || facts.retainedUserPause) return at('paused', facts.lastActivityAt, { byYou: true })
     const asked = interruptHold(interruptKinds(facts.checkpoint?.pendingInterrupts))
     if (asked) return at(asked)
-    if (facts.restartReason === 'restart') return at('restart')
+    if (facts.restartReason === 'restart') {
+      const resume = facts.restartResume
+      return at('restart', facts.lastActivityAt, resume ? { ...(resume.code ? { code: resume.code } : {}), restartResume: { attempts: resume.attempts, limit: resume.limit, last: resume.last } } : {})
+    }
     const core = [facts.checkpoint?.status, facts.checkpoint?.coreStatus]
     if (core.includes('interrupted')) return at('interrupted')
     return at('paused')
@@ -194,6 +208,7 @@ export function readRunHolds(db: DbInstance, jobIds: readonly string[], sources:
         retainedLimit: row.status === 'paused' && !live ? readLimitPause(db, row.id) : null,
         retainedBudget: row.status === 'paused' && !live ? readRetainedBudgetPause(db, row.id) : false,
         retainedUserPause: row.status === 'paused' && !live ? !!readUserPause(db, row.id) : false,
+        restartResume: row.status === 'paused' && !live && row.restart_reason === 'restart' ? readRestartResumeOfHold(db, row.id) : null,
         live, restartPending: sources.restartPending?.has(row.id) ?? false, lastActivityAt: isoTimestamp(row.last_event_at),
         queued: (() => { try { return sources.queued?.(row.id) ?? null } catch { return null } })(),
       })

@@ -131,5 +131,15 @@
   "error.spec": "ticket_summary braucht options.spec: eine Spec-Ref oder -Nummer.",
   "error.scenario": "options.scenario ist {from, to, days?} mit provider:model-Refs (claude:opus) oder \"list\".",
   "error.mission_project": "Diese Mission ist an kein Projekt gebunden; übergib project.",
-  "choice.raise_cap": "Ändert das Ausgabenlimit; du wählst."
+  "choice.raise_cap": "Ändert das Ausgabenlimit; du wählst.",
+  "summary.scorecard_evidence": "{{clean}} von {{delivered}} Lieferungen waren sauber; die übrigen stützen sich auf eine Lockerung ({{flags}}).",
+  "summary.receipt_carry_off": "Die Belegübernahme ist in {{where}} ausgeschaltet: Die Suite läuft nach jeder Archivierung erneut und es wird nichts gemessen.",
+  "summary.receipt_carry_trusted": "Die Belegübernahme gilt in {{where}} als vertrauenswürdig: {{trusted}} Loop(s) überspringen den zweiten Suite-Lauf, wenn sich nur OpenSpec-Artefakte ändern, und werden alle {{sample}} Lieferungen erneut verglichen.",
+  "summary.receipt_carry_compare": "Die Belegübernahme ist in {{where}} im Vergleichsmodus: Die Suite läuft weiterhin nach jeder Archivierung und die Übernahmeentscheidung wird nur geprüft.",
+  "summary.receipt_carry_auto": "Ein Loop gilt nach {{after}} übereinstimmenden Lieferungen in Folge als vertrauenswürdig.",
+  "summary.receipt_carry_manual": "Die Hochstufung erfolgt manuell.",
+  "summary.receipt_carry_progress": "{{loop}}: bisher {{agreed}} von {{after}}.",
+  "summary.receipt_carry_audit": "Eine Prüfung ist fällig: Der nächste Lauf eines vertrauenswürdigen Loops vergleicht erneut.",
+  "summary.receipt_carry_saved": "Gespeichert.",
+  "preview.receipt_carry_set": "Die Belegübernahme in {{where}} ändert sich zu {{changes}} (derzeit: mode {{mode}}, promoteAfter {{after}}, sampleEvery {{sample}}). Ein vertrauenswürdiger Loop führt die Suite nach der Archivierung nicht erneut aus."
 }

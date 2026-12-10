@@ -5,7 +5,8 @@
  * Metric definitions: docs/internals/loop-scorecard.md.
  */
 
-export const SCORECARD_VERSION = 1
+/** 2: evidence flags have writers; clean rates and the per-flag split of deliveries were added. */
+export const SCORECARD_VERSION = 2
 
 /** Where an attempt's active time went. They never overlap; with `overheadMs` they add up to the active time. */
 export const TIME_BUCKETS = ['plan', 'build', 'verifyFirst', 'verifyRepeat', 'review', 'fix', 'control', 'hostTask', 'other'] as const
@@ -93,6 +94,7 @@ export interface AttemptFacts {
   failureCode: string | null
   failureClass: string | null
   failureActor: string | null
+  /** Every relaxation recorded for the attempt (`loop_runs.evidence_flags` and its `loop_evidence` record). */
   evidenceFlags: string[]
 }
 
@@ -161,7 +163,11 @@ export interface AttemptScorecard {
   failureCode: string | null
   failureClass: string | null
   failureActor: string | null
-  evidence: { flags: string[]; clean: boolean }
+  /**
+   * What qualifies the result. `clean`: a success with no relaxation. `stacked`: a success that
+   * rests on more than one relaxation at once (never clean, and reported apart).
+   */
+  evidence: { flags: string[]; clean: boolean; stacked: boolean }
 }
 
 function overlapMs(startMs: number, endMs: number, windows: readonly ActivityWindow[]): number {
@@ -272,7 +278,7 @@ export function attemptScorecard(input: {
     suiteRuns: time.suiteRuns, verifyRepeatRuns: time.verifyRepeatRuns, reviewRounds: time.reviewRounds, correctionRounds: time.correctionRounds,
     tokens, costUsd: cost, costEstimated, costUnrecorded,
     endNodeId: attempt.endNodeId, failureCode: attempt.failureCode, failureClass: attempt.failureClass, failureActor: attempt.failureActor,
-    evidence: { flags: attempt.evidenceFlags, clean: result === 'success' && attempt.evidenceFlags.length === 0 },
+    evidence: { flags: attempt.evidenceFlags, clean: result === 'success' && attempt.evidenceFlags.length === 0, stacked: result === 'success' && attempt.evidenceFlags.length > 1 },
   }
 }
 
@@ -290,6 +296,8 @@ export interface LineageAttempt {
   loopId: string
   loopName: string | null
   provider: string | null
+  /** The relaxations recorded for this attempt; absent = none. */
+  evidenceFlags?: readonly string[]
 }
 
 export interface LineageSummary {
@@ -297,6 +305,10 @@ export interface LineageSummary {
   /** Concluded attempts (an attempt still running or held is not one yet). */
   attempts: number
   delivered: boolean
+  /** Delivered by a success that rests on no relaxation. False for a flagged delivery and without a delivery. */
+  deliveredClean: boolean
+  /** The relaxations of the delivering attempt (the first success); empty without one. */
+  deliveryFlags: string[]
   inProgress: boolean
   /** Concluded attempts up to and including the first success; null without a success. */
   attemptsToSuccess: number | null
@@ -318,8 +330,9 @@ export function lineageSummary(attempts: readonly LineageAttempt[]): LineageSumm
   const before = successAt < 0 ? concluded : concluded.slice(0, successAt)
   const failedAttemptTaxMs = before.reduce((sum, attempt) => sum + attempt.activeMs, 0)
   const first = ordered[0]
+  const deliveryFlags = successAt < 0 ? [] : [...new Set(concluded[successAt].evidenceFlags ?? [])]
   return {
-    lineageId: first.lineageId, attempts: concluded.length, delivered: successAt >= 0, inProgress: ordered.some(attempt => attempt.result === 'in_progress'),
+    lineageId: first.lineageId, attempts: concluded.length, delivered: successAt >= 0, deliveredClean: successAt >= 0 && deliveryFlags.length === 0, deliveryFlags, inProgress: ordered.some(attempt => attempt.result === 'in_progress'),
     attemptsToSuccess: successAt < 0 ? null : successAt + 1,
     firstAttemptSucceeded: first.result === 'in_progress' ? null : first.result === 'success',
     failedAttemptTaxMs, activeToSuccessMs: successAt < 0 ? null : failedAttemptTaxMs + concluded[successAt].activeMs,
@@ -393,16 +406,29 @@ export interface ScorecardGroup {
   costUsd: number | null
   costEstimated: boolean
   costUnrecorded: number
-  /** Successful attempts by what qualifies them; `clean` has no flag. */
-  evidence: { clean: number; flagged: number; byFlag: Record<string, number> }
+  /**
+   * Successful attempts by what qualifies them. `clean` has no flag; `flagged` has at least one;
+   * `stacked` (part of `flagged`) has more than one. `cleanRate` and `flagRate` are shares of the
+   * successful attempts; a success with two flags counts in both of their rates.
+   */
+  evidence: { clean: number; flagged: number; stacked: number; byFlag: Record<string, number>; cleanRate: number | null; flagRate: Record<string, number | null> }
   /** Where the non-successful attempts ended, most frequent first. */
   ends: Array<{ endNodeId: string | null; failureCode: string | null; result: AttemptResult; count: number }>
   lineages: {
     total: number
     delivered: number
     inProgress: number
-    /** delivered / lineages with no attempt in progress (or already delivered). */
+    /** delivered / lineages with no attempt in progress (or already delivered). Counts every delivery, flagged or not. */
     deliveryRate: number | null
+    /** Lineages delivered by a success with no relaxation. */
+    deliveredClean: number
+    /** deliveredClean / the same lineages as `deliveryRate`: a flaky pass, a carried receipt, a delivery accepted with open findings or an unverified end is not a clean delivery. */
+    cleanDeliveryRate: number | null
+    /** Delivered lineages by the relaxation their delivery rests on, and each one's share of the delivered lineages. */
+    deliveredByFlag: Record<string, number>
+    deliveryFlagRate: Record<string, number | null>
+    /** Delivered lineages whose delivery rests on more than one relaxation. */
+    deliveredStacked: number
     /** Lineages whose first attempt succeeded / lineages whose first attempt concluded. */
     firstAttemptSuccessRate: number | null
     /** Attempts needed to succeed, over delivered lineages. */
@@ -422,7 +448,7 @@ function groupOf(key: GroupKey, attempts: readonly AttemptScorecard[], lineages:
   for (const attempt of concluded) byResult[attempt.result as keyof typeof byResult] += 1
   const bucketsMs = Object.fromEntries(TIME_BUCKETS.map(bucket => [bucket, 0])) as Record<TimeBucket, number>
   const tokens = Object.fromEntries(ROLE_BUCKETS.map(bucket => [bucket, noTokens()])) as Record<RoleBucket, RoleTokens>
-  const evidence = { clean: 0, flagged: 0, byFlag: {} as Record<string, number> }
+  const evidence = { clean: 0, flagged: 0, stacked: 0, byFlag: {} as Record<string, number> }
   const ends = new Map<string, ScorecardGroup['ends'][number]>()
   let overheadMs = 0, suiteRuns = 0, verifyRepeatRuns = 0, reviewRounds = 0, correctionRounds = 0, cost: number | null = null, costEstimated = false, costUnrecorded = 0, failedActive = 0
   for (const attempt of attempts) {
@@ -436,7 +462,7 @@ function groupOf(key: GroupKey, attempts: readonly AttemptScorecard[], lineages:
     correctionRounds += attempt.correctionRounds
     if (attempt.result === 'success') {
       if (attempt.evidence.clean) evidence.clean += 1
-      else { evidence.flagged += 1; for (const flag of attempt.evidence.flags) evidence.byFlag[flag] = (evidence.byFlag[flag] ?? 0) + 1 }
+      else { evidence.flagged += 1; if (attempt.evidence.stacked) evidence.stacked += 1; for (const flag of new Set(attempt.evidence.flags)) evidence.byFlag[flag] = (evidence.byFlag[flag] ?? 0) + 1 }
       continue
     }
     failedActive += attempt.activeMs
@@ -450,17 +476,24 @@ function groupOf(key: GroupKey, attempts: readonly AttemptScorecard[], lineages:
   const delivered = lineages.filter(lineage => lineage.delivered)
   const decided = lineages.filter(lineage => lineage.delivered || !lineage.inProgress)
   const firstKnown = lineages.filter(lineage => lineage.firstAttemptSucceeded !== null)
+  const deliveredByFlag: Record<string, number> = {}
+  for (const lineage of delivered) for (const flag of lineage.deliveryFlags) deliveredByFlag[flag] = (deliveredByFlag[flag] ?? 0) + 1
+  const deliveredClean = delivered.filter(lineage => lineage.deliveredClean).length
+  const shares = (counts: Record<string, number>, whole: number): Record<string, number | null> => Object.fromEntries(Object.entries(counts).map(([flag, n]) => [flag, ratio(n, whole)]))
   return {
     key,
     attempts: { total: attempts.length, concluded: concluded.length, inProgress: attempts.length - concluded.length, byResult, successRate: ratio(byResult.success, concluded.length), measured: attempts.filter(attempt => attempt.activeSource === 'measured').length },
     activeMs, failedAttemptActiveMs: failedActive, failedAttemptShare: ratio(failedActive, activeMs.sum),
     bucketsMs, bucketShare: Object.fromEntries(TIME_BUCKETS.map(bucket => [bucket, ratio(bucketsMs[bucket], stepMs)])) as Record<TimeBucket, number | null>, overheadMs,
     suiteRuns, verifyRepeatRuns, reviewRounds, correctionRounds, correctionRoundsPerAttempt: ratio(correctionRounds, concluded.length),
-    tokens, costUsd: cost, costEstimated, costUnrecorded, evidence,
+    tokens, costUsd: cost, costEstimated, costUnrecorded,
+    evidence: { ...evidence, cleanRate: ratio(evidence.clean, byResult.success), flagRate: shares(evidence.byFlag, byResult.success) },
     ends: [...ends.values()].sort((a, b) => b.count - a.count || String(a.endNodeId).localeCompare(String(b.endNodeId))),
     lineages: {
       total: lineages.length, delivered: delivered.length, inProgress: lineages.filter(lineage => lineage.inProgress && !lineage.delivered).length,
       deliveryRate: ratio(delivered.length, decided.length),
+      deliveredClean, cleanDeliveryRate: ratio(deliveredClean, decided.length), deliveredByFlag, deliveryFlagRate: shares(deliveredByFlag, delivered.length),
+      deliveredStacked: delivered.filter(lineage => lineage.deliveryFlags.length > 1).length,
       firstAttemptSuccessRate: ratio(firstKnown.filter(lineage => lineage.firstAttemptSucceeded).length, firstKnown.length),
       attemptsToSuccess: distribution(delivered.map(lineage => lineage.attemptsToSuccess!)),
       failedAttemptTaxMs: distribution(lineages.map(lineage => lineage.failedAttemptTaxMs)),

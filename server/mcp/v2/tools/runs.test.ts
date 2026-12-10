@@ -278,6 +278,48 @@ describe('specrails_runs reads', () => {
     expect((await runs({ action: 'get', ref: RUN })).envelope.data.browserTool).toBeUndefined()
   })
 
+  it('says on every read when a run\'s result rests on a relaxation, and the specifics in the verification detail', async () => {
+    const done = { ...base, status: 'completed', finished_at: '2026-11-21T10:30:00Z' }
+    // A clean, verified success: no evidence line on the summary; the detail says what it rests on.
+    useJob(done, { events: [...EVENTS, ev('loop_evidence', { version: 1, success: true, flags: [], verified: true, flaky: [], carry: null, openFindings: [], openFindingsOmitted: 0, reemitted: [], outputs: 'not-read' })] })
+    expect((await runs({ action: 'get', ref: RUN })).envelope.data.evidence).toBeUndefined()
+    const clean = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['verification'] })
+    expect(clean.envelope.data.verification.basis).toEqual({ verified: true, flags: [], outputs: 'not-read', strength: { level: 'full', statement: 'The verification plan passed on the delivered tree.', stacked: false } })
+
+    // A flaky pass and findings the person accepted as open: the settlement's record plus the flag column.
+    const record = { version: 1, success: true, flags: ['accepted_with_open_findings', 'flaky_pass'], verified: true, outputs: 'read', carry: null, reemitted: [], openFindingsOmitted: 0,
+      flaky: [{ nodePath: 'verify', command: 'npm test \u202e-- --run', repositoryId: 'app', scope: 'confirmation', reason: 'passed on the unchanged candidate' }], openFindings: ['The empty state has no test'] }
+    useJob(done, { events: [...EVENTS, ev('loop_evidence', { version: 1, success: true, flags: [] }), ev('loop_evidence', record)], loopRun: { evidence_flags: JSON.stringify(['accepted_with_open_findings', 'flaky_pass', 'unverified']) } })
+    const summary = (await runs({ action: 'get', ref: RUN })).envelope.data
+    expect(summary.evidence).toMatchObject({ flags: ['accepted_with_open_findings', 'flaky_pass', 'unverified'], level: 'stacked', stacked: true })
+    expect(summary.evidence.statement).toMatch(/^This delivery rests on 3 relaxations at once: /)
+    const detail = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['verification'] })
+    expect(detail.envelope.data.verification.basis).toMatchObject({
+      verified: true, flags: ['accepted_with_open_findings', 'flaky_pass', 'unverified'], outputs: 'read', strength: { level: 'stacked', stacked: true },
+      flaky: [{ step: 'verify', command: 'npm test -- --run', repository: 'app', scope: 'confirmation', reason: 'passed on the unchanged candidate' }],
+      openFindings: ['The empty state has no test'], openFindingsOmitted: 0,
+    })
+    expect(detail.envelope.untrusted).toEqual(expect.arrayContaining(['/data/verification/basis/flaky', '/data/verification/basis/openFindings']))
+
+    // A carried receipt, and a row whose only fact is the flag settlement wrote (no record).
+    useJob(done, { events: [...EVENTS, ev('loop_evidence', { version: 1, success: true, flags: ['carried_receipt'], verified: true, carry: { mode: 'trusted', carried: true, comparison: null, eligible: true, reason: 'artifact_tree_only', changeCount: 3 } })] })
+    const carried = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['verification'] })
+    expect(carried.envelope.data.evidence).toMatchObject({ flags: ['carried_receipt'] })
+    expect(carried.envelope.data.evidence.stacked).toBeUndefined()
+    expect(carried.envelope.data.verification.basis.carry).toEqual({ mode: 'trusted', carried: true, comparison: null, eligible: true, reason: 'artifact_tree_only', changedFiles: 3 })
+    useJob(done, { loopRun: { evidence_flags: '["unverified"]', final_outcome: 'success' } })
+    expect((await runs({ action: 'get', ref: RUN })).envelope.data.evidence).toEqual({ flags: ['unverified'], level: 'unverified', statement: 'Not verified here on the delivered tree.' })
+    // A failed attempt stands behind no delivery: its record is shown, no strength is claimed.
+    useJob({ ...done, status: 'failed' }, { events: [...EVENTS, ev('loop_evidence', { version: 1, success: false, flags: [], verified: false, carry: { mode: 'compare', carried: false, comparison: 'disagreed' } })], loopRun: { final_outcome: 'failed' } })
+    const failed = await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['verification'] })
+    expect(failed.envelope.data.evidence).toBeUndefined()
+    expect(failed.envelope.data.verification.basis).toEqual({ verified: false, flags: [], outputs: 'not-read', carry: { mode: 'compare', carried: false, comparison: 'disagreed' } })
+    // Nothing recorded, an unreadable column: nothing is claimed.
+    useJob(done, { loopRun: { evidence_flags: '{broken' } })
+    expect((await runs({ action: 'get', ref: RUN })).envelope.data.evidence).toBeUndefined()
+    expect((await runs({ action: 'get', ref: RUN, view: 'detail', fields: ['verification'] })).envelope.data.verification.basis).toBeUndefined()
+  })
+
   it('reports the engine a run moved to at a usage limit, not its launch engine', async () => {
     useJob(JOBS.working, { events: [...EVENTS, ev('provider_switched', { fromProvider: 'claude', provider: 'codex', model: 'gpt-6.2-sol', effort: 'medium', roles: ['developer', 'reviewer'] })] })
     const { envelope } = await runs({ action: 'get', ref: RUN })
@@ -568,6 +610,37 @@ describe('specrails_runs offers execute the run window\'s routes', () => {
     expect((await runs({ action: 'remedy', ref: RUN, choice: 'change_model' })).envelope.error.code).toBe('invalid_input')
   })
 
+  it('gives Core\'s typed stop, the lineage budgets and the granted round as fields, on get, diagnose and remedy', async () => {
+    const lineage = { attempts: 2, automaticContinuations: 1, budgets: [{ counter: 'correctionAttempts', spent: 3, limit: 3, granted: 0 }, { counter: 'traceRepairs', spent: 1, limit: 2, granted: 0 }, { counter: '', spent: 1 }] }
+    const typed = { ...JOBS.failed.failureDiagnosis, kind: 'correction_limit', detail: 'Automatic correction limit reached (3/3).', phase: 'correction-exhausted', resumablePhase: 'correction-budget',
+      code: 'budget_stop', actor: 'person', retryable: false, attempt: 1, classifiedBy: 'code', lineage,
+      blocker: { kind: 'toolchain', reason: 'cargo: command not found\u202e', command: 'cargo', args: ['test'], cwd: '.', requiredAction: 'Install the Rust toolchain' } }
+    useJob({ ...JOBS.failed, failureDiagnosis: typed })
+    const read = (await runs({ action: 'get', ref: RUN })).envelope.data
+    expect(read.failure).toMatchObject({ kind: 'correction_limit', step: 'correction-exhausted', code: 'budget_stop', actor: 'person', retryable: false, attempt: 1, classifiedBy: 'code' })
+    // A bounded copy: a malformed budget line is dropped, nothing is invented.
+    expect(read.lineage).toEqual({ attempts: 2, automaticContinuations: 1, budgets: [{ counter: 'correctionAttempts', spent: 3, limit: 3, granted: 0 }, { counter: 'traceRepairs', spent: 1, limit: 2, granted: 0 }] })
+    const diagnosed = (await runs({ action: 'diagnose', ref: RUN })).envelope
+    expect(diagnosed.data.diagnosis).toMatchObject({ kind: 'correction_limit', step: 'correction-exhausted', resumableStep: 'correction-budget', code: 'budget_stop', actor: 'person', retryable: false, attempt: 1, classifiedBy: 'code',
+      blocker: { kind: 'toolchain', reason: 'cargo: command not found', command: 'cargo test', cwd: '.', requiredAction: 'Install the Rust toolchain' }, lineage: read.lineage })
+    expect(diagnosed.untrusted).toEqual(expect.arrayContaining(['/data/diagnosis/detail', '/data/diagnosis/blocker']))
+    // An older Core named no code: the fields are absent, never guessed; an unknown actor or a malformed code is dropped.
+    useJob({ ...JOBS.failed, failureDiagnosis: { ...JOBS.failed.failureDiagnosis, classifiedBy: 'text', actor: 'nobody', code: 'Not A Code', retryable: 'yes' } })
+    const older = (await runs({ action: 'get', ref: RUN })).envelope.data
+    expect(older.failure).toEqual({ kind: 'tests_failed', detail: '2 tests failed', step: 'developer', failingTests: ['a.test.ts › logs in'], classifiedBy: 'text' })
+    expect(older.lineage).toBeUndefined()
+    // A person's Continue of a spent budget: the one round it granted comes back with the new attempt.
+    useJob({ ...JOBS.failed, failureDiagnosis: typed })
+    routes.set(`POST ${P}/loop-runs/r1/remedy`, { status: 201, body: { loopRunId: 'r1', remedy: 'continue', mode: 'fork', fromStep: 'correction-budget', resumed: true, grant: { counter: 'correctionAttempts', rounds: 1, limit: 3, by: 'person', extra: 'dropped' } } })
+    const state = (await runs({ action: 'get', ref: RUN })).envelope
+    const continued = await act(offer(state, 'remedy.continue').call)
+    expect(continued.envelope.data).toMatchObject({ mode: 'fork', fromStep: 'correction-budget', grant: { counter: 'correctionAttempts', rounds: 1, limit: 3, by: 'person' } })
+    expect(continued.envelope.data.grant).toEqual({ counter: 'correctionAttempts', rounds: 1, limit: 3, by: 'person' })
+    // A continuation that granted nothing says nothing.
+    routes.set(`POST ${P}/loop-runs/r1/remedy`, { status: 202, body: { loopRunId: 'r1', remedy: 'continue', mode: 'resume', fromStep: 'developer', resumed: true } })
+    expect((await act(offer(state, 'remedy.continue').call)).envelope.data).not.toHaveProperty('grant')
+  })
+
   it('says a continue cannot work when the run lost its saved state, and offers a fresh launch', async () => {
     useJob(JOBS.failed)
     routes.set(`POST ${P}/loop-runs/r1/remedy`, { status: 503, body: { error: 'runtime_status_unavailable', detail: 'ENOENT desktop-context.json' } })
@@ -812,5 +885,61 @@ describe('a delivery ref names its run', () => {
     const diagnosis = await runs({ action: 'diagnose', ref: 'delivery:shop-api/d1' })
     expect(diagnosis.envelope.ok, JSON.stringify(diagnosis.envelope)).toBe(true)
     expect(diagnosis.envelope.refs.run).toBe(RUN)
+  })
+})
+
+describe('a run an app restart left paused (the automatic resume as structured fields)', () => {
+  const restartJob = (hold: Record<string, unknown> = {}) => ({ ...base, status: 'running', hold: { kind: 'restart', step: 'developer', since: '2026-11-21T10:00:00Z', ...hold } })
+  const REASONS: Array<[code: string, says: string]> = [
+    ['disabled', '"Continue runs after a restart" is off'],
+    ['interrupted_write', 'while a step was changing files'],
+    ['repeated_interruption', 'stopped again right after this run continued by itself'],
+    ['resume_cap', 'already continued by itself after 3 restarts (the limit is 3)'],
+    ['status_unavailable', 'could not read the run\'s state'],
+    ['resume_failed', 'the resume was refused'],
+  ]
+
+  it.each(REASONS)('says why Specrails did not continue it by itself: %s', async (code, says) => {
+    useJob(restartJob({ code, restartResume: { attempts: code === 'resume_cap' ? 3 : 1, limit: 3, last: '2026-11-21T09:40:00.000Z' } }))
+    const { envelope } = await runs({ action: 'get', ref: RUN })
+    // The reason is a code an agent can branch on, with its own sentence; the generic restart text is not used.
+    expect(envelope.state.hold).toMatchObject({ kind: 'restart', code, reason: expect.stringContaining(says) })
+    expect(envelope.state.hold.reason).not.toBe('Stopped by an app restart; resume it to continue from where it was.')
+    expect(envelope.data.restartResume).toEqual({ attempts: code === 'resume_cap' ? 3 : 1, limit: 3, last: '2026-11-21T09:40:00.000Z', reason: code })
+    expect(envelope.summary).toContain(says)
+    // Resuming stays the person's move: the offers are the same, the reason is what changed.
+    expect(envelope.state.offers.map((item: { id: string }) => item.id)).toEqual(expect.arrayContaining(['resume', 'recover']))
+  })
+
+  it('keeps the plain restart hold for a run nothing was decided about, and counts earlier automatic resumes without inventing a reason', async () => {
+    useJob(restartJob())
+    const plain = (await runs({ action: 'get', ref: RUN })).envelope
+    expect(plain.state.hold).toMatchObject({ kind: 'restart', reason: 'Stopped by an app restart; resume it to continue from where it was.' })
+    expect(plain.state.hold).not.toHaveProperty('code')
+    expect(plain.data).not.toHaveProperty('restartResume')
+    useJob(restartJob({ restartResume: { attempts: 2, limit: 3, last: null } }))
+    const counted = (await runs({ action: 'get', ref: RUN })).envelope
+    expect(counted.state.hold).not.toHaveProperty('code')
+    expect(counted.data.restartResume).toEqual({ attempts: 2, limit: 3, last: null })
+    // Another hold never carries it, whatever the row holds.
+    useJob({ ...JOBS.budget, hold: { ...JOBS.budget.hold, restartResume: { attempts: 2, limit: 3, last: null } } })
+    expect((await runs({ action: 'get', ref: RUN })).envelope.data).not.toHaveProperty('restartResume')
+  })
+
+  it('answers in the person\'s language', async () => {
+    useJob(restartJob({ code: 'interrupted_write', restartResume: { attempts: 0, limit: 3, last: null } }))
+    const { envelope } = await runs({ action: 'get', ref: RUN, lang: 'es' })
+    expect(envelope.state.hold).toMatchObject({ code: 'interrupted_write', reason: expect.stringContaining('mientras un paso modificaba archivos') })
+    await runs({ action: 'get', ref: RUN, lang: 'en' })
+  })
+
+  it('lists the automatic resume in the events with its attempt, the cap and the keep-awake note', async () => {
+    useJob(JOBS.working, { events: [ev('log', { line: 'The app restarted while this run was working' }), ev('run-restart-auto-resume', { boot: 'b#1', attempt: 2, note: 'The machine may sleep: no keep-awake tool was found.' }), ev('run-restart-auto-resume', { boot: 'b#2', attempt: 3 })] })
+    const { envelope } = await runs({ action: 'get', ref: RUN, fields: ['events'] })
+    expect(envelope.data.events.items).toEqual([
+      { type: 'log', at: '2026-11-21T10:00:00Z', text: 'The app restarted while this run was working' },
+      { type: 'run-restart-auto-resume', at: '2026-11-21T10:00:00Z', attempt: 2, limit: 3, note: 'The machine may sleep: no keep-awake tool was found.' },
+      { type: 'run-restart-auto-resume', at: '2026-11-21T10:00:00Z', attempt: 3, limit: 3 },
+    ])
   })
 })

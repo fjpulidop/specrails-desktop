@@ -369,7 +369,7 @@ Offer { id, label, effect?, call: { tool, args }, tier, irreversible?, external?
 
   | Source | Projector | Built on |
   |---|---|---|
-  | run holds | `projectRunHold` | `RunHold` and `RunPauseControl` from loop-run-hold.ts: restart/interrupted → resume and recover; provider_limit → limit `resume_now`/`auto`/`switch`; budget → resume with `runCap` once/ignore/raise; question → answer; approval → approve/reject; paused → resume; queued → no offers, with `waitingFor` |
+  | run holds | `projectRunHold` | `RunHold` and `RunPauseControl` from loop-run-hold.ts: restart/interrupted → resume and recover (a restart hold carries `code`, why Specrails did not continue the run by itself, with its own sentence `core.hold.restart.<code>`, and `specrails_runs(get)` adds `restartResume {attempts, limit, last, reason?}`); provider_limit → limit `resume_now`/`auto`/`switch`; budget → resume with `runCap` once/ignore/raise; question → answer; approval → approve/reject; paused → resume; queued → no offers, with `waitingFor` |
   | failures | `projectFailure` | ranked `RemedyId`s plus analysis `ResolutionOption`s. Recommended: the option the analysis marks, unless high risk; else its first low-risk option; else the top remedy |
   | deliveries | `projectDelivery` | `actionAllowed` and `ciFixAllowed`. Recommended: `merge_local` when the merge preview is clean and the person prefers local; else `create_pr` when the project delivers by PR |
   | chains | `projectChain` | `ChainPlan.offers` from milestone-chain-reconcile.ts, with the first offer recommended; resume semantics through `from` |
@@ -430,6 +430,11 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
   the same state the handler acts on. Use `state.version` of the entity, and a `launch-forecast` /
   `run-duration-range` cost for costly actions. Without a preview, the version is a hash of the arguments, so stale
   detection is impossible. Every confirmable action must ship a preview.
+- An answer to a run's question that needs a yes (delivering with open findings) binds to the question itself, not to
+  its arguments: `questionConfirmVersion` (`core/question-binding.ts`) hashes Core's interrupt id and the words shown
+  with the option, and the preview's effect quotes the question and its findings. `ref` and `optionId` are the same
+  for every question a run asks with the same choices, so a version made of them let a token issued for one question
+  confirm the next one. `specrails_runs(answer)` and `specrails_inbox(answer)` both use it.
 - **Flow:**
   1. A call without `confirm` returns `confirmation_required` with `preview`, `confirmToken` and `resend` (the exact
      confirming call: the same arguments without `dryRun`, plus `confirm`). The summary carries the effect once; the

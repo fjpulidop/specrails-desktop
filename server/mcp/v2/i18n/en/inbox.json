@@ -65,5 +65,7 @@
   "choice.chain_resume": "The milestone chain continues.",
   "choice.chain_continue": "Starts the next spec of the chain.",
   "choice.chain_open": "Shows the chain's state; changes nothing.",
-  "choice.mission_open": "Shows the conversation; changes nothing."
+  "choice.mission_open": "Shows the conversation; changes nothing.",
+  "confirm.deliver_with_findings": "The change is delivered with its review findings still open, by the person's decision. The delivery is marked as accepted with open findings and is not counted as a clean one.",
+  "confirm.deliver_question": "The question being answered: {{question}}"
 }

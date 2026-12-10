@@ -270,6 +270,168 @@ With Core's `questionOptions: 1` the architect also returns `questionOptions` (e
 (`optionsFrom: 'architect'`, `endsRun: ['not-here']`) and a rejected approval ends at `rejected`
 with the person's reason; every pause a person answers is rendered as one card
 ([run questions](../../../docs/internals/run-questions.md)).
+#### Implement on a Core with the loops phase-1 capabilities
+
+Each item below is opted into only when Core advertises its capability; without it the recipe
+compiles exactly the graph described above (the pinned Core gets today's graph, byte for byte:
+`loop-implement-recipe.test.ts` and the recorded generation 6.13.0 pin that). Nothing here waives
+a check: every shortcut is recorded and shown.
+
+- **Baseline first** (`verificationBaseline`, with `hostBlockers` and `verificationSummary`).
+  `initialize-plan` → `baseline` → `architect`: the configured checks run on the unchanged code
+  before any role turn, with `baseline: true` and without `additionalCommandsFrom` (an architect
+  proposal is expected to fail on the unchanged code, so it never runs there). A host blocker ends
+  at `host-blocked-baseline` before any model spend; a project with no configured check skips
+  cleanly. What only the plan can show is still found before the developer: when the architect
+  proposed commands, or the baseline skipped because the project configures no check
+  (`PREFLIGHT_NEEDED_EXPR`), `preflight` runs the whole plan once on the unchanged code and a
+  host blocker (a proposal whose toolchain is missing, a repository no command covers, no check
+  at all) ends at `host-blocked-preflight` with no write-role turn spent; a red result there is
+  expected (the proposed test does not exist yet) and never fails the run. When the plan adds
+  nothing to the configured checks the preflight is skipped, so the common case stays at one
+  suite run before the developer. `{{run.baselineSummary}}` is Core's `baselineNote` (red twice = pre-existing, red then
+  green = an unreliable check) and reaches the developer, unblock, fixer and reviewer as context
+  that waives nothing. `verify` and `verify-archive` carry `baselineFrom: 'baseline'`, so each
+  failed command is placed against the baseline in their output. Without the capability the
+  baseline stays after the plan, as before.
+- **Flaky confirmation** (`verificationFlakyConfirm`). `verify` and `verify-archive` send
+  `flakyConfirm: 'auto'`: Core runs the plan once more for a red result with a port, launch or
+  timing signature, never for a test the change added, modified or tagged. A pass on re-run goes
+  through `record-flaky-pass` / `record-flaky-pass-archive` (`IMPLEMENT_FLAKY_PASS_NODES`), which
+  put Core's `flakyNote` in the reviewer prompt as a note for the person, never a defect.
+- **Unreproduced failure** (same capability). An unchanged fixer candidate after a red
+  verification is verified once more (`correction-unreproduced` → `mark-unreproduced-reverify`,
+  `UNREPRODUCED_REVERIFY_EXPR`: once per candidate, never on top of an environment
+  re-verification) instead of ending at `correction-stalled`. Core decides what a pass then
+  means: a flaky pass on record, or `intermittent` for a test the change owns (still a failure).
+  An intermittent test of the change goes to the fixer FIRST, once per candidate and inside the
+  correction budget, with both executions (`verify-intermittent`, `INTERMITTENT_FIRST_EXPR`);
+  the person is asked only when the fixer could not make it deterministic. The same failure
+  again goes to the person (`verify-unsettled`, `UNSETTLED_RED_EXPR` → `checks-decision`). The
+  two cases are two questions (`CHECKS_DECISION_NODES`). On a Core without
+  `verificationReverify`, "run the checks again" is offered only for the same failure, and says
+  that a third identical red ends the run (Core stops it itself, `verification_no_progress`);
+  for an intermittent test it is not offered at all, because a third verification of the same
+  code fails whatever it prints. A red `verify-archive` is
+  verified once more (`archive-reverify`) unless Core already settled it inside the visit
+  (`archiveReverifyExpr`: its own confirmation run reproduced the failure, or the failing test
+  is the change's), and then ends at `archive-verification-failed`; the recipe has no
+  correction after the archive, so nothing changed after the review can be delivered.
+- **Requested re-verification** (`verificationReverify`, `supportsRequestedReverify`). `verify`
+  names two run variables (`REVERIFY_REQUEST_VARS`): the recipe sets one to the receipt id of the
+  red result it sends back on purpose, when the person answered "run the checks again"
+  (`request-person-reverify`) and when the environment was repaired outside the candidate
+  (`mark-environment-reverify`). Core is told who asked: the person's variable goes in
+  `personReverifyVars` (`PERSON_REVERIFY_VARS`) and the environment one in `reverifyVars`
+  (`RECIPE_REVERIFY_VARS`). Both keep an identical failure out of Core's no-progress count. Only
+  the person's request lifts the rule that a test this change owns which failed and then passes
+  is `intermittent`: the environment request may rest on nothing but the fixer's word that it
+  repaired something, so after it such a test is still a failure for the fixer and then for the
+  person. Every red result records its receipt first
+  (`verify-red` → `record-red-receipt`, `redReceipt`); an intermittent visit keeps the red one,
+  as Core does, because its own receipt is green. On such a visit Core does not count an
+  identical failure toward its no-progress stop (at most three requests of one failure), so the
+  failure comes back to the question instead of ending the run, bounded by the decision cap:
+  `request-person-reverify` records the candidate (`personReverifyCandidate`) and `verify-unsettled`
+  also holds when Core reports the failure as the one that request sent back
+  (`PERSON_REVERIFY_RED_EXPR`), on every route (after an environment failure too), so the
+  person's request never becomes a correction round nobody asked for. A pass the person asked
+  for is a pass on a re-run that was asked for (`flaky_pass`, through `record-flaky-pass`, so the
+  delivery says it), also after a failure of the environment. With the capability both questions
+  offer "run the checks again".
+  The automatic re-verification of a failure the fixer did not reproduce is not a request: a
+  pass there on a test the change owns stays `intermittent`. `verify-archive` never takes the
+  param. Intent → Spec sends the request of "I repaired it: run the checks again"
+  (`FLOW_REVERIFY_REQUEST_VAR` on `check`, set in `count-environment-retry`) as the recipe's
+  (`reverifyVars`): its question promises no mark, a pass after a failure of the environment is a
+  repaired environment, and a test of the change that failed for another reason stays intermittent.
+- **Ceiling of node visits.** Core counts every visit of a node (`maxTransitions`) and a fork or
+  a Continue inherits the count of the run it starts from. The graph a Core released before
+  phase 1 compiles keeps 200 (`IMPLEMENT_MAX_TRANSITIONS`). The phase-1 graph has more bounded
+  budgets and routes each through more nodes: every budget spent in one run is some 260 visits,
+  so its ceiling is `IMPLEMENT_EXTENDED_MAX_TRANSITIONS` (800), which also leaves room for a
+  dozen rounds a person grants with Continue. The recipe test walks that run and fails if the
+  ceiling stops leaving that room.
+- **Requirement trace gate** (`requirementTrace`, and the piece listed in `CORE_NODE_KINDS`,
+  which lists it: `supportsRequirementTrace`). `tasks` → `trace` → `verify`: gaps (a requirement without a
+  tagged test, a hollow test, an unknown tag) go back to the developer with the exact list
+  (`{{run.traceGaps}}`) before any verification or review is spent, only when the candidate
+  moved since the last return (`traceReturnExpr`) and within a budget of its own:
+  `trace-budget` / `trace-receipt-budget` are plain `traceRepairs < traceRepairLimit`
+  conditions (`TRACE_BUDGET_EXPR`, `TRACE_REPAIR_LIMIT` = 2 per lineage), so the lineage reader
+  names it as a budget and a continuation never resets it. A trace return never spends an
+  implementation attempt: that budget counts unfinished tasks only, and its ends
+  (`implementation-exhausted`, `implementation-stalled`) keep saying exactly that. No end closes
+  the trace budget: when it is spent the run goes on to verification and review, where the
+  correction rounds can still close a gap. After a passing verification `trace-receipt`
+  (`mode: 'receipt'`) runs against the receipt; a tagged test no passing command reached
+  (`not-executed`) is returned to the developer once per candidate inside the same budget, and
+  is otherwise the reviewer's to judge. Its summary is the reviewer's `{{run.traceSummary}}`
+  with the rule that a tag proves presence, never demonstration. With
+  `requirementTraceUntestable` (`supportsDeclaredUntestable`) both trace nodes send
+  `untestableFrom: 'developer'` and the developer's schema gains the optional `untestable`
+  list (`[{requirement, reason}]`): a requirement no automated test can demonstrate is then
+  `attention` (the author's claim, listed for the reviewer), neither a gap nor clean.
+  `attention`, `incomplete`, a trace that could not run and a candidate whose verification
+  failed are never read as clean and never sent back to the author; the run never fails on a
+  trace.
+- **Receipt carry** (`receiptCarry`). `archive` sends `carryReceipt` (`ImplementRecipeOptions`,
+  default `compare`; `withReceiptCarryMode(graph, mode)` sets it on an already built graph).
+  `compare` certifies nothing: `archive-carried` is false, `verify-archive` runs as before and
+  the completion reports `carry_compare_*`. Only `trusted` with an eligible carry
+  (`$outputs.archive.carried == true`) skips `verify-archive`; the completion then carries
+  `carried_receipt`. The mode of a launch is the project's policy, not the recipe's:
+  `LoopRunManager` sets it on every fresh launch (`launchGraphWithReceiptCarry`,
+  `receipt-carry-policy.ts`), and that policy never reaches `trusted` without the person's
+  opt-in (see [loop scorecard](../../../docs/internals/loop-scorecard.md#receipt-carry-policy)).
+- **Decisions instead of failure ends** (`questionOptions`, `verificationSummary` and
+  `endStopCode`). With the correction budget spent, or a correction that changed nothing, and
+  every host check green on the candidate the reviewer judged (`REVIEWED_GREEN_EXPR`), the run
+  asks the person (`review-decision`): one more round (`grant-correction` raises the limit by
+  one) or stop (`stopped-by-person`, stop code `policy_end`). With red checks the budget end
+  stays `correction-exhausted`. `checks-decision` offers correct once more, run the checks
+  again, or stop (`stopped-on-checks`, `verification_failed`); it never offers a delivery. A
+  question waits for the person: no option is chosen for them, a free-text answer means one
+  more round with their words in the history, and an unanswered question is still pending
+  after a resume. `PERSON_DECISION_LIMIT` = 3 questions per ticket lineage (the counter is a
+  run variable, kept by forks and continues; the cap is a literal in the condition, because
+  `counter < $vars.limit` is how a recipe declares a budget of rounds a Continue may extend,
+  and a question is not one); after that `correction-exhausted`, `correction-stalled` or
+  `checks-unresolved` end the run. Answers arrive through the ordinary question path
+  (`specrails_inbox` / `specrails_runs` `answer` with `optionId`).
+- **Delivery with open findings** is off unless the launch passes `openFindingsDelivery: true`.
+  Then `review-decision-deliverable` adds the option `deliver-open-findings`, offered only
+  under `OPEN_FINDINGS_ELIGIBLE_EXPR` on top of the green check: the reviewer's typed
+  `requirementIssues` list is present and empty, security met its threshold, and the
+  receipt-mode trace of that same candidate is `clean`. Only the explicit choice delivers
+  (approval, archive and the verification after it still run), and the run ends at
+  `done-open-findings` (`IMPLEMENT_OPEN_FINDINGS_END`), whose reason starts with
+  `accepted_with_open_findings`: never a clean delivery. The acceptance belongs to the candidate
+  the person saw (`openFindingsCandidate`). When the archive sends the run back through
+  verification and review (`archive-retry`), the same verified candidate goes on to the archive
+  without another round on findings already accepted (`open-findings-standing` →
+  `open-findings-same-candidate`); a candidate that changed since is judged from scratch
+  (`clear-open-findings`), and any correction round withdraws the acceptance (`begin-correction`),
+  so a change that is corrected and approved afterwards is delivered as a clean one. Over MCP the
+  confirmation of that choice is bound to the pending question (its interrupt id and words):
+  a token issued for an earlier question of the run answers `stale`
+  (`server/mcp/v2/core/question-binding.ts`).
+- **Read-turn retry** (`nodeRetryCodes`). The architect and reviewer (and the Intent → Spec
+  review: one shared list) carry `READ_ROLE_RETRY`: two attempts (Core's own default) for a
+  provider execution error, a cut-off reply, an idle timeout or a request error: a fresh full
+  turn. A provider outage is not in the list: Core's CLI executor already waits it out (15 s,
+  45 s) and is the only layer that owns that retry. Write turns are never retried by a node; a start that
+  failed before any work is the executor's retry (runtime config `resilience.launchRetry`).
+- **Typed ends** (`endStopCode`). The ends added above name their stop code as Core `end`
+  pieces. Existing ends are unchanged; Core derives their code from the node id.
+
+Not consumed: a verification digest in prompts (Core's `summary` has no test counts or
+executed test files for passing commands, so the reviewer and fixer still read the whole
+`{{outputs.verify}}`), `failureSet: 'complete'`, and `archiveFrom` on `done` (the base refresh
+re-verifies a merged candidate from `verify-archive`, which that binding would refuse).
+Tests: `loop-implement-recipe.test.ts` (every branch, every capability alone and without each
+one), `loop-implement-phase1-paired.test.ts` (real Core, `SPECRAILS_CORE_SOURCE_DIR`).
+
 `configurableImplementGraph(capabilities)` omits `hostBlockers`, `setup`, `blockerFrom`
 and the `blocked` edges on an older Core; `effectivePieceOutcomes` in `loop-graph.ts`
 (and the client `effectiveOutcomes`) advertise `blocked` for `verify` only with the flag.
@@ -323,6 +485,7 @@ mutable run state and the `NodeStep` routing result).
 | `loop-user-pauses.ts` | The person's Pause of a Core definition run: durable record (`queue_state` `user_pause:<runId>`) written when Pause is asked, stamped when Core parks at the next step boundary (`runtime pause`, reason `requested`, unique request ids), cleared by any resume or the settlement. While it exists the run holds as `paused` by you (`hold.byYou`), gives its capacity slot back, survives a restart as paused and never resumes by itself (startup recovery skips it); Resume continues the same attempt in place. `LoopRunManager.requestUserPause` / `resumeUserPause` / `userPauseControl` |
 | `loop-budget-pauses.ts` | Durable record (`queue_state` `budget_pause:<runId>`) that a restart retained a run parked at its budget, so the run stays held by the budget instead of a generic restart Resume; cleared when a resume moves the run on; `budget_hold:<runId>` records which cap holds it and when it resets |
 | `loop-budget-reset-resume.ts` | A run held on the DAILY budget resumes by itself at the budget's own reset (`resetsAt`, local/UTC midnight per scope), setting `resume_runs_on_daily_reset` (default on, `resumeOnDailyReset` option). Resident: `awaitBudget` schedules it on the wake-aware clock and re-checks every cap when it fires. Retained over a restart: `budget_hold:<runId>` (which cap, when it resets) is scheduled at startup (`scheduleRetainedDailyBudgetResumes`) and resumes through the person's Resume path (budget gate, capacity admission). Never a run paused by you, held by its per-run cap or a weekly/monthly cap. Log line + `run-budget-reset-resume` run event |
+| `loop-restart-resume.ts` | Why a run was NOT continued is kept with the run as a structured code (`queue_state` `restart_resume_wait:<runId>`, `RESTART_WAIT_CODES`: `disabled`, `interrupted_write`, `repeated_interruption`, `resume_cap`, `status_unavailable`, `resume_failed`) and travels on its hold (`RunHold.code`, `RunHold.restartResume { attempts, limit, last }`), so the app and MCP read the reason as a field, not from the log. A Core run that was executing when the app stopped continues by itself once after the restart (setting `resume_runs_after_restart`, default on), through the person's Resume path. `planRestartResume` (pure) never resumes a run the person paused, one with an open question/approval/gate, one a budget or usage limit holds, one that was already waiting, or one whose write step was cut mid-flight (that stays the person's Resume, with a log line saying so). One automatic resume per run per server process (`queue_state` `restart_auto_resume:<runId>`); interrupted again within 5 minutes, it waits for the person; and never more than `RESTART_AUTO_RESUME_LIMIT` = 3 automatic resumes of one run in all (the native shell relaunches a server that dies, so a restart is not always a person's act). Log line + `run-restart-auto-resume` run event. Composed by `resumeRunsInterruptedByRestart` in `project-context-recovery.ts` |
 | `loop-budget-resume.ts` | Per-run cap gate for resuming such a retained run (`{ runCap: 'ignore' }` / `{ runCap: 'once' }` / `{ runCapUsd: n }`, 409 while the cap stands), same answers as a resident budget pause |
 | `loop-run-turn-estimates.ts` | What a Core run's next AI step is expected to cost, for the per-run cap. A turn already started cannot be stopped, so the cap is enforced BEFORE a step, against that step's estimate: its largest earlier turn in this run, else the median of its turns in the project's recent runs on the same provider/model (`runtime-efficiency-event` role-context rows joined to `ai_invocations`), else a rate-card estimate of a typical turn of its kind. The next step comes from Core's `runtime-graph` (nodes + edges; the loop definition before Core starts): AI nodes reachable through non-AI nodes, preferring steps the run has not run (a way back is a retry), the most expensive one when it branches. Checked before Core starts the first AI step, armed as a cooperative pause while each AI step runs (this step's + the next step's estimate), and decided at the pause with what the step really cost. A Core graph without edges, and legacy traversal, keep the largest-turn projection. **Run this step once** (`{ once: true }`) waives the cap until the next AI step starts |
 | `loop-legacy-traversal.ts` | Engine-1 traversal: between-step guards and node dispatch |
@@ -535,8 +698,16 @@ definition otherwise.
 
 | Recipe | Offered with | Baseline (needs no gate) | Gated additions |
 | --- | --- | --- | --- |
-| Implement (`configurableImplementGraph`) | `workflowAgentSteps` | what Core 6.2.0 accepts | `hostBlockers`, `verificationSummary`, `unlimitedTurns`, `humanTasks`, `roleDecisions`, `machineInstalls`, `questionOptions`, `reviewTriage` |
-| Intent → Spec (`flowSpecGraph`) | `deriveChange` | what Core 6.7.0 accepts: the fixer stance, `setup`, `additionalCommandsFrom`, `allowArchived` | `hostBlockers` (blocked checks, leaving verification to CI); `hostTaskInline` (the tag step's `artifacts: 'test-evidence'`) |
+| Implement (`configurableImplementGraph`) | `workflowAgentSteps` | what Core 6.2.0 accepts | `hostBlockers`, `verificationSummary`, `unlimitedTurns`, `humanTasks`, `roleDecisions`, `machineInstalls`, `questionOptions`, `reviewTriage`; loops phase 1: `verificationBaseline`, `verificationFlakyConfirm`, `requirementTrace`, `receiptCarry`, `endStopCode`, `nodeRetryCodes` |
+| Intent → Spec (`flowSpecGraph`) | `deriveChange` | what Core 6.7.0 accepts: the fixer stance, `setup`, `additionalCommandsFrom`, `allowArchived` | `hostBlockers` (blocked checks, leaving verification to CI); `hostTaskInline` (the tag step's `artifacts: 'test-evidence'`); loops phase 1, each on its own flag (`flowSpecFeatures`): `endStopCode` (typed ends, separate budgets, the no-progress stop), with `questionOptions` and `verificationSummary` the questions to the person, with `environmentRepairSignal` the environment branch, `verificationFlakyConfirm`, `verificationReverify` (the person's retry after an environment repair is a requested re-verification), `requirementTrace`, `receiptCarry`, `nodeRetryCodes`; with `endStopCode` an archive refused as `unverified` / `candidate_changed` is checked and reviewed again (`archive-retry`) |
+
+Intent → Spec and loops phase 1: a Core that does not advertise `endStopCode`
+(6.13.0 and every earlier one) receives the definition it received before,
+node for node, even though it already has questions and the environment
+signal. `__fixtures__/flow-spec-legacy-definitions.json` is that definition as
+recorded before phase 1, and `loop-flow-spec-recipe.test.ts` compares it for
+every capability set of every recorded generation. What each flag adds, and
+the routes, are in [Intent mode](../../../docs/internals/intent-mode.md#loops-phase-1-routing).
 
 `role-turn`'s `artifacts` param has no capability of its own: Core added it in
 the same change as `hostTaskInline` (first release 6.12.3), so
@@ -544,8 +715,9 @@ the same change as `hostTaskInline` (first release 6.12.3), so
 tags and adds tests, and is not asked to edit `tasks.md` or `design.md`.
 
 [`loop-recipe-core-compat.ts`](runtime/loop-recipe-core-compat.ts) compiles
-every built-in loop as the factory selects it, and the two recipes on their own,
-for three kinds of capability set: everything a Core advertises, only the
+every built-in loop as the factory selects it, and the two recipes on their own
+(Implement also with its launch options, `recipe:implement+options`: trusted
+carry and the open-findings offer), for three kinds of capability set: everything a Core advertises, only the
 definition engine (`minimal`), and everything but one capability at a time. The
 result is checked two ways:
 
@@ -555,8 +727,10 @@ result is checked two ways:
   (its capabilities, its definition schema and every piece's params schema),
   written by `node scripts/snapshot-core-generation.mjs <built Core directory>`
   from that Core's own CLI and never by hand. Kept: 6.2.0 (first with role
-  steps), 6.7.0 (first with `derive-change`) and 6.12.2 (last without
-  `test-evidence`). This is the only check that sees an older Core, so it is
+  steps), 6.7.0 (first with `derive-change`), 6.12.2 (last without
+  `test-evidence`), 6.13.0 (the pinned release, last before loops phase 1) and
+  6.13.1 (first with the phase-1 capabilities and the `requirement-trace` piece;
+  recorded from the development build, to be recorded again from the release). This is the only check that sees an older Core, so it is
   the one that catches a new param added without a gate. It covers the schema
   half of Core's validation, not routing or expressions.
 - **Against the real Core**, through `runtime workflows validate`
@@ -625,7 +799,10 @@ error case tasks.md names has a test, then the configured checks run again. Most
 reviews that rejected a candidate named such a gap, and each one cost a fixer, verify and
 review round.
 The configurable Implement recipe stops after any correction that leaves the
-candidate unchanged, including a rejected review whose host checks passed.
+candidate unchanged, including a rejected review whose host checks passed (on a
+Core with the phase-1 capabilities it verifies an unreproduced failure once more
+and asks the person instead: see "Implement on a Core with the loops phase-1
+capabilities").
 Changed corrections must pass host verification and review again. A scoped counter
 limits each frozen plan to three automatic fixer turns and survives pause/resume;
 a forked recipe can edit its declared correction limit. Stalled or exhausted runs

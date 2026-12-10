@@ -105,6 +105,9 @@ describe('attempt', () => {
     expect(card).toMatchObject({ costUsd: 0.5, costUnrecorded: 1, bucketSource: 'clipped', overheadMs: 100 * S, evidence: { flags: [], clean: true } })
     expect(attemptScorecard({ attempt: facts({ evidenceFlags: ['flaky_pass'] }), nodes: IMPLEMENT, steps: [], windows: [], invocations: [], nowMs: 0 }))
       .toMatchObject({ costUsd: null, bucketSource: 'unclipped', overheadMs: null, evidence: { flags: ['flaky_pass'], clean: false } })
+    // More than one relaxation at once is said apart; a failure is never clean nor stacked.
+    expect(attemptScorecard({ attempt: facts({ evidenceFlags: ['flaky_pass', 'carried_receipt'] }), nodes: IMPLEMENT, steps: [], windows: [], invocations: [], nowMs: 0 }).evidence).toEqual({ flags: ['flaky_pass', 'carried_receipt'], clean: false, stacked: true })
+    expect(attemptScorecard({ attempt: facts({ outcome: 'failed', evidenceFlags: ['flaky_pass', 'carried_receipt'] }), nodes: IMPLEMENT, steps: [], windows: [], invocations: [], nowMs: 0 }).evidence).toMatchObject({ clean: false, stacked: false })
   })
 })
 
@@ -139,7 +142,7 @@ describe('aggregate', () => {
       attempt('a1', 'A', 1, 'failed', 1000), attempt('a2', 'A', 2, 'success', 500, { provider: 'codex' }),
       attempt('b1', 'B', 1, 'success', 300), attempt('c1', 'C', 1, 'failed', 200), attempt('d1', 'D', 1, 'in_progress', 50),
     ]
-    const cards = all.map(item => card(item, item.runId === 'a1' ? { endNodeId: 'correction-exhausted', correctionRounds: 3 } : item.runId === 'c1' ? { endNodeId: 'developer', failureCode: 'idle_timeout' } : item.runId === 'b1' ? { evidence: { flags: ['flaky_pass'], clean: false } } : {}))
+    const cards = all.map(item => card(item, item.runId === 'a1' ? { endNodeId: 'correction-exhausted', correctionRounds: 3 } : item.runId === 'c1' ? { endNodeId: 'developer', failureCode: 'idle_timeout' } : item.runId === 'b1' ? { evidence: { flags: ['flaky_pass'], clean: false, stacked: false } } : {}))
     const { total, groups } = aggregateScorecards({ attempts: cards, lineageAttempts: all, groupBy: ['provider'] })
     expect(total.attempts).toMatchObject({ total: 5, concluded: 4, inProgress: 1, successRate: 0.5, byResult: { success: 2, failed: 2 } })
     expect(total.activeMs.sum).toBe(2000 * S)
@@ -153,6 +156,38 @@ describe('aggregate', () => {
     const claude = groups.find(group => group.key.provider === 'claude')!, codex = groups.find(group => group.key.provider === 'codex')!
     expect([claude.attempts.total, claude.lineages.total, codex.attempts.total, codex.lineages.total]).toEqual([4, 3, 1, 1])
     expect(codex.lineages.attemptsToSuccess.max).toBe(2)
+  })
+
+  it('keeps flagged deliveries out of the clean delivery rate and reports each relaxation apart', () => {
+    // Five decided lineages: a clean delivery, a flaky pass, a carried receipt, one resting on two relaxations, one not delivered.
+    const all = [
+      attempt('clean', 'A', 1, 'success', 100), attempt('flaky', 'B', 1, 'success', 100, { evidenceFlags: ['flaky_pass'] }),
+      attempt('carried', 'C', 1, 'success', 100, { evidenceFlags: ['carried_receipt'] }),
+      attempt('retry', 'D', 1, 'failed', 400), attempt('both', 'D', 2, 'success', 100, { evidenceFlags: ['flaky_pass', 'accepted_with_open_findings'] }),
+      attempt('lost', 'E', 1, 'failed', 300),
+    ]
+    const cards = all.map(item => card(item, item.evidenceFlags ? { evidence: { flags: [...item.evidenceFlags], clean: false, stacked: item.evidenceFlags.length > 1 } } : {}))
+    const { total } = aggregateScorecards({ attempts: cards, lineageAttempts: all, groupBy: [] })
+    expect(total.evidence).toEqual({
+      clean: 1, flagged: 3, stacked: 1, byFlag: { flaky_pass: 2, carried_receipt: 1, accepted_with_open_findings: 1 }, cleanRate: 0.25,
+      flagRate: { flaky_pass: 0.5, carried_receipt: 0.25, accepted_with_open_findings: 0.25 },
+    })
+    // Every delivery counts in the delivery rate; only the unflagged one in the clean rate.
+    expect(total.lineages).toMatchObject({ total: 5, delivered: 4, deliveryRate: 0.8, deliveredClean: 1, cleanDeliveryRate: 0.2, deliveredStacked: 1,
+      deliveredByFlag: { flaky_pass: 2, carried_receipt: 1, accepted_with_open_findings: 1 }, deliveryFlagRate: { flaky_pass: 0.5, carried_receipt: 0.25, accepted_with_open_findings: 0.25 } })
+    // First-attempt success and the failed-attempt tax do not read the flags.
+    expect(total.lineages.firstAttemptSuccessRate).toBe(0.6)
+    expect(total.lineages.failedAttemptTaxBeforeSuccessMs).toBe(400 * S)
+    expect(total.failedAttemptActiveMs).toBe(700 * S)
+  })
+
+  it('judges a lineage by the attempt that delivered it, not by a later or an earlier one', () => {
+    const summary = lineageSummary([attempt('a', 'L', 1, 'failed', 10, { evidenceFlags: ['flaky_pass'] }), attempt('b', 'L', 2, 'success', 10), attempt('c', 'L', 3, 'success', 10, { evidenceFlags: ['unverified'] })])
+    expect(summary).toMatchObject({ delivered: true, deliveredClean: true, deliveryFlags: [] })
+    expect(lineageSummary([attempt('a', 'L', 1, 'success', 10, { evidenceFlags: ['carried_receipt', 'carried_receipt'] })])).toMatchObject({ deliveredClean: false, deliveryFlags: ['carried_receipt'] })
+    expect(lineageSummary([attempt('a', 'L', 1, 'failed', 10)])).toMatchObject({ delivered: false, deliveredClean: false, deliveryFlags: [] })
+    const none = aggregateScorecards({ attempts: [], lineageAttempts: [], groupBy: [] }).total
+    expect([none.evidence.cleanRate, none.lineages.cleanDeliveryRate, none.lineages.deliveredClean]).toEqual([null, null, 0])
   })
 
   it('never cuts a lineage by the window: earlier attempts still count towards the success', () => {

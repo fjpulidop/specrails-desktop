@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { compileLoopToDefinition } from './loop-definition'
 import { flowSpecGraph } from './loop-flow-spec-recipe'
+import { CORE_NODE_KINDS } from './loop-graph'
 import { configurableImplementGraph } from './loop-implement-recipe'
 import {
-  checkRecipesAgainstGeneration, DEFINITION_ENGINE_CAPABILITIES, formatRecipeCompatIssue, recipeCapabilitySets, recipeCompatCases,
+  checkRecipesAgainstGeneration, DEFINITION_ENGINE_CAPABILITIES, formatRecipeCompatIssue, IMPLEMENT_OPTIONS_RECIPE, recipeCapabilitySets, recipeCompatCases,
   validateDefinitionAgainstGeneration, validateRecipesWithCore, type CoreGeneration,
 } from './loop-recipe-core-compat'
 
@@ -17,9 +18,19 @@ const generations = readdirSync(directory).filter(file => /^core-\d+\.\d+\.\d+\.
 const generation = (version: string): CoreGeneration => generations.find(candidate => candidate.coreVersion === version)!
 const launch = { id: 'factory:flow-spec', title: 'Intent → Spec', provider: 'claude', constants: {}, roles: { reviewer: { access: 'read' as const } } }
 
+/** What the Implement recipe opts into in loops phase 1, each behind its own capability. */
+const PHASE1_CAPABILITIES = ['verificationBaseline', 'verificationFlakyConfirm', 'verificationReverify', 'requirementTrace', 'requirementTraceUntestable', 'receiptCarry', 'endStopCode', 'nodeRetryCodes'] as const
+
 describe('recorded Core generations', () => {
-  it('keeps the releases that bound each recipe: the first with role steps, the first with derive-change, the last before test evidence', () => {
-    expect(generations.map(candidate => candidate.coreVersion)).toEqual(['6.2.0', '6.7.0', '6.12.2'])
+  it('keeps the releases that bound each recipe: the first with role steps, the first with derive-change, the last before test evidence, the last before loops phase 1 and the first with it', () => {
+    expect(generations.map(candidate => candidate.coreVersion)).toEqual(['6.2.0', '6.7.0', '6.12.2', '6.13.0', '6.13.1'])
+    // 6.13.0 is the release Desktop pins: none of the phase-1 capabilities, so it must get exactly today's recipes.
+    for (const name of PHASE1_CAPABILITIES) {
+      expect(generation('6.13.0').capabilities, name).not.toHaveProperty(name)
+      expect(generation('6.13.1').capabilities[name], name).toBe(1)
+    }
+    expect(generation('6.13.1').nodeKinds.map(piece => piece.kind)).toContain('requirement-trace')
+    expect(generation('6.13.0').nodeKinds.map(piece => piece.kind)).not.toContain('requirement-trace')
     expect(generation('6.2.0').capabilities).toMatchObject({ ...DEFINITION_ENGINE_CAPABILITIES, workflowAgentSteps: 1 })
     expect(generation('6.2.0').capabilities).not.toHaveProperty('deriveChange')
     expect(generation('6.7.0').capabilities).toMatchObject({ deriveChange: 1, hostBlockers: 1, setupCommands: 1 })
@@ -40,7 +51,7 @@ describe('built-in recipes against every recorded Core generation', () => {
   it('checks both recipes, as the factory selects them and on their own', () => {
     const cases = recipeCompatCases(generation('6.12.2').capabilities)
     const recipes = new Set(cases.map(candidate => candidate.recipe))
-    expect([...recipes].sort()).toEqual(['factory:flow-spec', 'factory:implement', 'factory:mobile-test', 'factory:pr-ci', 'recipe:flow-spec', 'recipe:implement'])
+    expect([...recipes].sort()).toEqual(['factory:flow-spec', 'factory:implement', 'factory:mobile-test', 'factory:pr-ci', 'recipe:flow-spec', 'recipe:implement', IMPLEMENT_OPTIONS_RECIPE])
     // The advertised set and the minimal one are different definitions of each recipe.
     for (const recipe of ['recipe:flow-spec', 'recipe:implement']) {
       const own = cases.filter(candidate => candidate.recipe === recipe)
@@ -82,6 +93,68 @@ describe('built-in recipes against every recorded Core generation', () => {
     expect(validateDefinitionAgainstGeneration(implement, oldest)).toEqual([{ path: '/nodes/developer/params', message: 'must NOT have additional properties: decisions' }])
     delete (implement.nodes.developer!.params as Record<string, unknown>).decisions
     expect(validateDefinitionAgainstGeneration({ ...implement, unknownField: true } as typeof implement, oldest)).toEqual([{ path: '/', message: 'must NOT have additional properties' }])
+  })
+})
+
+describe('the Implement recipe across loops phase 1', () => {
+  const pinned = generation('6.13.0'), phase1 = generation('6.13.1')
+  const kinds = CORE_NODE_KINDS as unknown as string[]
+  let addedKind = false
+  // The recipe compiles the trace only when the graph model lists the piece: check the definitions WITH it.
+  beforeAll(() => { if (!kinds.includes('requirement-trace')) { kinds.push('requirement-trace'); addedKind = true } })
+  afterAll(() => { if (addedKind) kinds.splice(kinds.indexOf('requirement-trace'), 1) })
+  const implement = (capabilities: Record<string, number>, options?: Parameters<typeof configurableImplementGraph>[1]) => {
+    const graph = configurableImplementGraph(capabilities, options)
+    return compileLoopToDefinition(graph, { ...launch, id: 'factory:implement', title: 'Implement', loopAgents: graph.config.agents })
+  }
+
+  it('the first phase-1 Core accepts every recipe with the trace piece, for every capability set and both option sets', () => {
+    expect(checkRecipesAgainstGeneration(phase1).map(formatRecipeCompatIssue)).toEqual([])
+    const cases = recipeCompatCases(phase1.capabilities)
+    const advertised = (recipe: string) => cases.find(candidate => candidate.recipe === recipe && candidate.capabilitySets.includes('advertised'))!.definition
+    expect(advertised('recipe:implement').nodes).toHaveProperty('trace')
+    expect(advertised('recipe:implement').nodes.archive!.params).toMatchObject({ carryReceipt: 'compare' })
+    expect(advertised(IMPLEMENT_OPTIONS_RECIPE).nodes.archive!.params).toMatchObject({ carryReceipt: 'trusted' })
+    expect(advertised(IMPLEMENT_OPTIONS_RECIPE).nodes).toHaveProperty('done-open-findings')
+    // Each phase-1 capability is its own gate: taking one away changes the definition, and the result is still valid.
+    for (const name of PHASE1_CAPABILITIES) {
+      const capabilities = { ...phase1.capabilities }
+      delete capabilities[name]
+      expect(implement(capabilities), name).not.toEqual(implement(phase1.capabilities))
+      expect(validateDefinitionAgainstGeneration(implement(capabilities, { carryReceipt: 'trusted', openFindingsDelivery: true }), phase1), name).toEqual([])
+    }
+    // Each phase-1 capability alone on top of the pinned set is valid too (a gate never needs another one's param).
+    for (const name of PHASE1_CAPABILITIES) expect(validateDefinitionAgainstGeneration(implement({ ...pinned.capabilities, [name]: 1 }, { carryReceipt: 'trusted', openFindingsDelivery: true }), phase1), name).toEqual([])
+  })
+
+  it('the pinned Core gets the recipe of before, and would reject every phase-1 addition sent to it ungated', () => {
+    expect(checkRecipesAgainstGeneration(pinned).map(formatRecipeCompatIssue)).toEqual([])
+    expect(implement(pinned.capabilities, { carryReceipt: 'trusted', openFindingsDelivery: true })).toEqual(implement(pinned.capabilities))
+    const issues = validateDefinitionAgainstGeneration(implement(phase1.capabilities, { openFindingsDelivery: true }), pinned)
+    expect(issues).toEqual(expect.arrayContaining([
+      { path: '/nodes/trace', message: 'Piece requirement-trace is not implemented by Core 6.13.0' },
+      { path: '/nodes/trace-receipt', message: 'Piece requirement-trace is not implemented by Core 6.13.0' },
+      { path: '/nodes/verify/params', message: 'must NOT have additional properties: flakyConfirm' },
+      { path: '/nodes/verify/params', message: 'must NOT have additional properties: baselineFrom' },
+      // A param behind its own capability: the pinned Core, and a Core that only confirms flaky checks, reject it.
+      { path: '/nodes/verify/params', message: 'must NOT have additional properties: reverifyVars' },
+      { path: '/nodes/baseline/params', message: 'must NOT have additional properties: baseline' },
+      { path: '/nodes/archive/params', message: 'must NOT have additional properties: carryReceipt' },
+      { path: '/nodes/stopped-by-person/params', message: 'must NOT have additional properties: stopCode' },
+    ]))
+    // `untestableFrom` rides on a piece the pinned Core does not have at all; on the Core that has the piece
+    // it is sent only with its own capability.
+    const withoutUntestable = { ...phase1.capabilities }
+    delete withoutUntestable.requirementTraceUntestable
+    expect(JSON.stringify(implement(withoutUntestable))).not.toContain('untestableFrom')
+    expect(implement(phase1.capabilities).nodes.trace!.params).toMatchObject({ untestableFrom: 'developer' })
+    const withoutReverify = { ...phase1.capabilities }
+    delete withoutReverify.verificationReverify
+    expect(JSON.stringify(implement(withoutReverify))).not.toContain('reverifyVars')
+    expect(JSON.stringify(compileLoopToDefinition(flowSpecGraph(withoutReverify), launch))).not.toContain('reverifyVars')
+    expect(compileLoopToDefinition(flowSpecGraph(phase1.capabilities), launch).nodes.check!.params).toMatchObject({ reverifyVars: ['environmentReverifyRequest'] })
+    // The provider CLI retry codes are outside the pinned Core's enum.
+    expect(issues.some(issue => issue.path.startsWith('/nodes/architect/retry/retryOn/'))).toBe(true)
   })
 })
 

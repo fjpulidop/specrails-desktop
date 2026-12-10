@@ -388,6 +388,30 @@ describe('ReviewPacketPage — above the fold', () => {
     expect(screen.getByText('Work was recorded on 3 branches')).toBeInTheDocument()
   })
 
+  it('says what a qualified delivery rests on, in plain words, and keeps the specifics of the run', async () => {
+    respond({ packet: packet({ watchOut: [
+      { tier: 'app-verified', code: 'watch.evidenceQualified', values: { count: 1, flag: 'flaky_pass' }, rawExcerpt: '1 check passed on a re-run after a failure (flaky).\n- npm test' },
+    ] }) })
+    const { unmount } = renderPage()
+    expect(await screen.findByText(/Not a clean delivery, because of what its checks rest on:/)).toBeInTheDocument()
+    expect(screen.getByTestId('packet-evidence-statement')).toHaveTextContent('1 check passed on a re-run after a failure (flaky).')
+    // The statement is said once; the command it is about stays.
+    expect(screen.getByText('- npm test')).toBeInTheDocument()
+    expect(screen.getAllByText(/passed on a re-run after a failure/)).toHaveLength(1)
+    unmount()
+    // A dropped proposed check has no specifics: the sentence alone.
+    respond({ packet: packet({ watchOut: [{ tier: 'app-verified', code: 'watch.evidenceQualified', values: { flag: 'dropped_check' }, rawExcerpt: 'A check the run\'s own plan proposed could not launch and was dropped by the person\'s decision; only the configured checks passed on the delivered tree.' }] }) })
+    const dropped = renderPage()
+    expect(await screen.findByTestId('packet-evidence-statement')).toHaveTextContent('could not launch and was dropped by the person\'s decision')
+    expect(document.querySelector('pre')).toBeNull()
+    dropped.unmount()
+    // Several relaxations at once are one prominent line, with each of them listed.
+    respond({ packet: packet({ watchOut: [{ tier: 'app-verified', code: 'watch.evidenceStacked', values: { count: 2 }, rawExcerpt: '- 1 check passed on a re-run after a failure (flaky)\n- not verified here on the delivered tree' }] }) })
+    renderPage()
+    expect(await screen.findByText('This delivery rests on 2 relaxations at once. Read it as weaker evidence than any one of them alone:')).toBeInTheDocument()
+    expect(screen.getByText(/- not verified here on the delivered tree/)).toBeInTheDocument()
+  })
+
   it('says the reviewer score is unavailable rather than implying a good one', async () => {
     respond({ packet: packet({ confidence: null }) })
     renderPage()

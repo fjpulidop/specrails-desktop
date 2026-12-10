@@ -13,6 +13,7 @@ import {
   type IntentSession,
   type IntentSettlementEffect,
 } from '..'
+import { AUTO_RETURN_RECHECK_LIMIT } from '../application'
 
 const HEAD = 'a'.repeat(40)
 const BASE = 'b'.repeat(40)
@@ -1063,6 +1064,78 @@ describe('automatic return after an Intent session → Spec run fails outright',
     await discarded.service.discardFlow(flow.id)
     discarded.publication.deliveryState.mockReturnValue({ delivered: false, crashed: true } as { delivered: boolean })
     await expect(discarded.service.observeDelivery('delivery-1')).resolves.toBeNull()
+  })
+
+  it('leaves the worktree with the run while its own automatic continuation is pending, then returns only if that gives up', async () => {
+    vi.useFakeTimers()
+    try {
+      const ctx = await crashed()
+      // A transient cause (a provider outage, a silent turn): the run's continuation goes first.
+      const hold = vi.fn<(deliveryId: string) => { hold: boolean; reason?: string; recheckMs?: number } | null>(() => ({ hold: true, reason: 'pending', recheckMs: 5_000 }))
+      ;(ctx.rails as unknown as { continuationHold: typeof hold }).continuationHold = hold
+      await expect(ctx.service.observeDelivery('delivery-1')).resolves.toBeNull()
+      // A burst of the same observation schedules one recheck, not one each.
+      await ctx.service.observeDelivery('delivery-1')
+      expect(ctx.rails.returnWorktree).not.toHaveBeenCalled()
+      expect(ctx.repository.get(ctx.flow.id)?.state).toBe('handed_off')
+      expect(vi.getTimerCount()).toBe(1)
+      // Still pending at the recheck: it waits again.
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(ctx.rails.returnWorktree).not.toHaveBeenCalled()
+      expect(hold).toHaveBeenCalledTimes(3)
+      // The continuation was declined (or failed): the next recheck returns the worktree to the Intent.
+      hold.mockReturnValue({ hold: false, reason: 'resolved' })
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(ctx.rails.returnWorktree).toHaveBeenCalledTimes(1)
+      expect(ctx.repository.get(ctx.flow.id)).toMatchObject({ state: 'active', deliveryId: 'delivery-1' })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('does not return at all when the continuation took the run over, and returns at once for a cause a person must act on', async () => {
+    vi.useFakeTimers()
+    try {
+      const continued = await crashed()
+      ;(continued.rails as unknown as { continuationHold: () => unknown }).continuationHold = () => ({ hold: true, reason: 'pending', recheckMs: 1_000 })
+      await continued.service.observeDelivery('delivery-1')
+      // The next attempt is running: the delivery is no longer a crashed one.
+      continued.publication.deliveryState.mockReturnValue({ delivered: false, crashed: false } as { delivered: boolean })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(continued.rails.returnWorktree).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+
+      const personal = await crashed()
+      ;(personal.rails as unknown as { continuationHold: () => unknown }).continuationHold = () => ({ hold: false, reason: 'person_or_agent' })
+      await expect(personal.service.observeDelivery('delivery-1')).resolves.toMatchObject({ state: 'active' })
+      expect(personal.rails.returnWorktree).toHaveBeenCalledTimes(1)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('never waits forever: a hold that keeps saying wait, or throws, ends in the return', async () => {
+    vi.useFakeTimers()
+    try {
+      const ctx = await crashed()
+      ;(ctx.rails as unknown as { continuationHold: () => unknown }).continuationHold = () => ({ hold: true, recheckMs: 250 })
+      await ctx.service.observeDelivery('delivery-1')
+      for (let recheck = 0; recheck < AUTO_RETURN_RECHECK_LIMIT + 1 && !ctx.rails.returnWorktree.mock.calls.length; recheck++) await vi.advanceTimersByTimeAsync(250)
+      expect(ctx.rails.returnWorktree).toHaveBeenCalledTimes(1)
+      expect(vi.getTimerCount()).toBe(0)
+
+      const broken = await crashed()
+      ;(broken.rails as unknown as { continuationHold: () => unknown }).continuationHold = () => { throw new Error('unreadable') }
+      await expect(broken.service.observeDelivery('delivery-1')).resolves.toMatchObject({ state: 'active' })
+    } finally { vi.useRealTimers() }
+  })
+
+  it('a restart applies the same rule: a run whose continuation is still owed is not returned by the replay', async () => {
+    vi.useFakeTimers()
+    try {
+      const ctx = await crashed()
+      ;(ctx.rails as unknown as { continuationHold: () => unknown }).continuationHold = () => ({ hold: true, reason: 'pending', recheckMs: 5_000 })
+      await ctx.service.replaySettlement()
+      expect(ctx.rails.returnWorktree).not.toHaveBeenCalled()
+      expect(ctx.repository.get(ctx.flow.id)?.state).toBe('handed_off')
+    } finally { vi.clearAllTimers(); vi.useRealTimers() }
   })
 
   it('a refused automatic return only logs; the card keeps the manual Back to Intent', async () => {

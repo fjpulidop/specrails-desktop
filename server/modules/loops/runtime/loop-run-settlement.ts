@@ -7,7 +7,11 @@
  */
 import type { CoreCompletionSnapshot } from '../../../core-completion'
 import type { JobStatus } from '../../../types'
-import { deriveFailureDiagnosis, isDiagnosableOutcome, serializeDiagnosis } from '../../recovery'
+import { deriveFailureDiagnosis, isDiagnosableOutcome, serializeDiagnosis, type FailureDiagnosis } from '../../recovery'
+import { isUnclassifiedStop, lineageBudgetLine } from '../../recovery/domain'
+import { readLineageBudget } from './lineage-budget'
+import { probeDefinitionRun } from './loop-definition-recovery'
+import { settleRunEvidence } from './loop-run-evidence'
 import { readDefinitionUsage } from './loop-definition-events'
 import { coreTerminalFacts, finishLoopRunAndJob, getLoopRun, loopRunEndedThrough, readLoopRunLastNode, type LoopRunOutcome, type LoopRunTerminalFacts } from './loop-runs-store'
 import { FLOW_UNVERIFIED_END } from './loop-flow-spec-recipe'
@@ -110,14 +114,27 @@ function acceptedOutcome(ctx: LoopRunContext, coreCompletion: CoreCompletionSnap
   return outcome
 }
 
-function failureDiagnosisOf(ctx: LoopRunContext, outcome: LoopRunOutcome, coreCompletion: CoreCompletionSnapshot | null): string | null {
+/**
+ * The run's diagnosis. `state.coreFailure` carries Core's typed stop (code, node, attempt,
+ * retryable, actor) merged in by the definition execution, so the record names a code whenever
+ * Core gave one; a definition run also records what its lineage has spent so far.
+ */
+function failureDiagnosisOf(ctx: LoopRunContext, outcome: LoopRunOutcome, coreCompletion: CoreCompletionSnapshot | null, lineage: FailureDiagnosis['lineage']): FailureDiagnosis | null {
   const { state } = ctx
   const definitionCompletion = state.definitionCompletion
-  return isDiagnosableOutcome(outcome)
-    ? serializeDiagnosis(deriveFailureDiagnosis({ outcome, stallReason: state.stallReason ?? null, providerLimit: state.providerLimitHit ?? null, errorText: state.failureText ?? null, stepId: state.failedStepId ?? null, core: state.coreFailure, hostBlocker: definitionCompletion?.blocker ?? null, portConflict: state.portConflict ?? null,
-      blockedReason: definitionCompletion && !definitionCompletion.ok ? definitionCompletion.reasons.join('; ') : coreCompletion && outcome === 'blocked' ? `validation ${coreCompletion.completion.validation}, implementation ${coreCompletion.completion.implementation}` : null }))
-    : null
+  if (!isDiagnosableOutcome(outcome)) return null
+  const diagnosis = deriveFailureDiagnosis({ outcome, stallReason: state.stallReason ?? null, providerLimit: state.providerLimitHit ?? null, errorText: state.failureText ?? null, stepId: state.failedStepId ?? null, core: state.coreFailure, hostBlocker: definitionCompletion?.blocker ?? null, portConflict: state.portConflict ?? null,
+    blockedReason: definitionCompletion && !definitionCompletion.ok ? definitionCompletion.reasons.join('; ') : coreCompletion && outcome === 'blocked' ? `validation ${coreCompletion.completion.validation}, implementation ${coreCompletion.completion.implementation}` : null })
+  return lineage ? { ...diagnosis, lineage } : diagnosis
 }
+
+/**
+ * Stops nobody could classify since this process started. The goal is zero: a run may end failed
+ * only for a cause a person can act on, and a cause without a name is a defect of the loop design.
+ * Each one is also a `loop_defect` event on its run, so the count survives the process.
+ */
+let unclassifiedStops = 0
+export function unclassifiedStopCount(): number { return unclassifiedStops }
 
 /** Where the attempt ended and Core's typed cause. Facts only: an unknown cause stays null. */
 export function terminalFactsOf(ctx: Pick<LoopRunContext, "runId"> & { host: Pick<LoopRunContext["host"], "db">; state: Pick<LoopRunContext["state"], "coreFailure"> }, outcome: LoopRunOutcome): LoopRunTerminalFacts {
@@ -179,6 +196,31 @@ export async function settleLoopRun(ctx: LoopRunContext): Promise<LoopRunResult>
         : 'usage/cost unavailable'),
   )
   if (coreCompletion) logLine(`Core result: implementation=${coreCompletion.completion.implementation}; validation=${coreCompletion.completion.validation}; archive=${coreCompletion.completion.archive}; delivery=${coreCompletion.completion.delivery}`)
+  // What every attempt of this work has spent: a continuation never starts these budgets again.
+  // Said in the run's own log for a run that failed and for any later attempt, whatever its outcome.
+  let lineage: FailureDiagnosis['lineage'] = null
+  if (definitionEngine) { try { lineage = readLineageBudget(db, runId) } catch { lineage = null } }
+  const diagnosis = failureDiagnosisOf(ctx, outcome, coreCompletion, lineage)
+  const budgets = diagnosis || (lineage?.attempts ?? 0) > 1 ? lineageBudgetLine(lineage) : null
+  if (budgets) logLine(budgets)
+  if (diagnosis && definitionEngine && (outcome === 'failed' || outcome === 'blocked') && isUnclassifiedStop(diagnosis)) {
+    unclassifiedStops += 1
+    console.warn(`[loop] defect unclassified_stop run=${runId} loop=${req.loopId} code=${diagnosis.code ?? 'none'} step=${diagnosis.phase ?? 'unknown'}`)
+    emitRunEvent('loop_defect', { defect: 'unclassified_stop', code: diagnosis.code ?? null, step: diagnosis.phase ?? null, classifiedBy: diagnosis.classifiedBy ?? null })
+  }
+  // What the result rests on (a pass on a re-run, a carried receipt, a dropped check, open findings,
+  // no local verification) is recorded BEFORE the run becomes a settled success: a success without
+  // this record would be counted as a clean delivery. It also feeds the project's receipt-carry
+  // policy. Never throws; evidence that cannot be read back is itself recorded.
+  if (definitionEngine) {
+    let readOutputs = false
+    try { readOutputs = (await host.options.evidenceOutputs?.()) === true } catch { readOutputs = false }
+    await settleRunEvidence(db, runId, {
+      outcome, completion: definitionCompletion,
+      probe: id => probeDefinitionRun({ db, cwd: req.cwd, env: process.env }, id, true),
+      readOutputs, log: line => logLine(line), nextSeq: ctx.events.takeSeq, now: host.now,
+    })
+  }
   const finishedAt = new Date(host.now()).toISOString()
   host.untrackRunCap(runId)
   finishLoopRunAndJob(db, runId, {
@@ -205,7 +247,7 @@ export async function settleLoopRun(ctx: LoopRunContext): Promise<LoopRunResult>
     },
     callbackOutcome: req.deferTerminalOutcome ? 'failed' : outcome,
     outcomeFinalized: !req.deferTerminalOutcome,
-    failureDiagnosis: failureDiagnosisOf(ctx, outcome, coreCompletion),
+    failureDiagnosis: diagnosis ? serializeDiagnosis(diagnosis) : null,
     terminalFacts: terminalFactsOf(ctx, outcome),
   })
   host.emit({

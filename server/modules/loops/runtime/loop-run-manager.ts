@@ -48,6 +48,7 @@ import { seedChangeId } from './loop-run-vars'
 import { runInteractiveAiStep } from './loop-interactive-ai-step'
 import { createLoopRunEvents } from './loop-run-events'
 import { bindRunCap, initialEventSeq, normalizeLoopRunRequest, persistLoopRunLaunch, resolveRunLimits, writeRunHeader } from './loop-run-launch'
+import { launchGraphWithReceiptCarry } from './receipt-carry-policy'
 import { runDefinitionEngine } from './loop-definition-execution'
 import { runLegacyTraversal } from './loop-legacy-traversal'
 import { saveLimitPause } from './loop-limit-pauses'
@@ -701,8 +702,11 @@ export class LoopRunManager {
    *  legacy traversal), settle. A manager disposed mid-run never settles —
    *  startup recovery owns those rows. */
   private async _run(input: LoopRunRequest, continuation?: DefinitionResumeControls & {resume:true}): Promise<LoopRunResult> {
-    const req = normalizeLoopRunRequest(input)
-    const definitionEngine = isDefinitionGraph(req.graph)
+    const normalized = normalizeLoopRunRequest(input)
+    const definitionEngine = isDefinitionGraph(normalized.graph)
+    // A fresh launch reads the project's receipt-carry policy once: the archive step carries `off`,
+    // `compare` or, for a loop that earned it, `trusted`. A resumed run keeps the graph it froze.
+    const req = definitionEngine && !continuation ? { ...normalized, graph: launchGraphWithReceiptCarry(this.db, normalized.loopId, normalized.graph) } : normalized
     if (definitionEngine && !this.executors.runDefinition) throw new Error('engine_unsupported: Core workflow execution is unavailable')
     // Saved runs resume with their retained package whatever the active Core lists.
     if (!continuation) await this.assertEngineSupport(req.graph)
@@ -812,6 +816,8 @@ export class LoopRunManager {
       } catch (err) {
         if (this._disposed) return neverAfterDispose()
         state.outcome = 'failed'
+        // The cause travels to the diagnosis (the definition engine records its own, with the step).
+        if (!state.failureText) state.failureText = `The run stopped on an error of the app's own run handling, not of the work: ${String((err as Error)?.message ?? err).replace(/\s+/g, ' ').trim().slice(0, 600)}`
         console.error(`[loop] run=${runId} traversal threw:`, err)
         ctx.events.logLine(`error: ${(err as Error)?.message ?? String(err)}`, 'stderr')
       }

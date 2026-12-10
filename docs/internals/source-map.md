@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2098 source/build files. Nearby tests are linked where names
+Includes 2114 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1617,6 +1617,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [path-resolver.ts](../../server/path-resolver.ts) · [test](../../server/path-resolver.test.ts)
 - [plugin-manager.ts](../../server/plugin-manager.ts) · [test](../../server/plugin-manager.test.ts)
 - [plugins-router.ts](../../server/plugins-router.ts) · [test](../../server/plugins-router.test.ts)
+- [power-wiring.ts](../../server/power-wiring.ts) · [test](../../server/power-wiring.test.ts)
 - [pre-assembly-specs.ts](../../server/pre-assembly-specs.ts) · [test](../../server/pre-assembly-specs.test.ts)
 - [process-admission.ts](../../server/process-admission.ts) · [test](../../server/process-admission.test.ts)
 - [process-fault-handlers.ts](../../server/process-fault-handlers.ts) · [test](../../server/process-fault-handlers.test.ts)
@@ -1821,6 +1822,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loopback.ts](../../server/mcp/v2/core/loopback.ts)
 - [mission-journal.ts](../../server/mcp/v2/core/mission-journal.ts) · [test](../../server/mcp/v2/core/mission-journal.test.ts)
 - [named-refs.ts](../../server/mcp/v2/core/named-refs.ts)
+- [question-binding.ts](../../server/mcp/v2/core/question-binding.ts)
 - [refs.ts](../../server/mcp/v2/core/refs.ts) · [test](../../server/mcp/v2/core/refs.test.ts)
 - [registry.ts](../../server/mcp/v2/core/registry.ts) · [test](../../server/mcp/v2/core/registry.test.ts)
 - [size-guard.ts](../../server/mcp/v2/core/size-guard.ts) · [test](../../server/mcp/v2/core/size-guard.test.ts)
@@ -2400,9 +2402,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/loops/runtime
 
 - [builtin-loops.ts](../../server/modules/loops/runtime/builtin-loops.ts) · [test](../../server/modules/loops/runtime/builtin-loops.test.ts)
+- [continuation-intents.ts](../../server/modules/loops/runtime/continuation-intents.ts) · [test](../../server/modules/loops/runtime/continuation-intents.test.ts)
 - [definition-cancellation.ts](../../server/modules/loops/runtime/definition-cancellation.ts) · [test](../../server/modules/loops/runtime/definition-cancellation.test.ts)
 - [launch-effort.ts](../../server/modules/loops/runtime/launch-effort.ts) · [test](../../server/modules/loops/runtime/launch-effort.test.ts)
 - [legacy-launch-telemetry.ts](../../server/modules/loops/runtime/legacy-launch-telemetry.ts) · [test](../../server/modules/loops/runtime/legacy-launch-telemetry.test.ts)
+- [lineage-budget.ts](../../server/modules/loops/runtime/lineage-budget.ts) · [test](../../server/modules/loops/runtime/lineage-budget.test.ts)
 - [loop-agents.ts](../../server/modules/loops/runtime/loop-agents.ts) · [test](../../server/modules/loops/runtime/loop-agents.test.ts)
 - [loop-ai-step-signals.ts](../../server/modules/loops/runtime/loop-ai-step-signals.ts)
 - [loop-budget-pauses.ts](../../server/modules/loops/runtime/loop-budget-pauses.ts)
@@ -2422,7 +2426,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-effect.ts](../../server/modules/loops/runtime/loop-effect.ts) · [test](../../server/modules/loops/runtime/loop-effect.test.ts)
 - [loop-executors.ts](../../server/modules/loops/runtime/loop-executors.ts) · [test](../../server/modules/loops/runtime/loop-executors.test.ts)
 - [loop-factory.ts](../../server/modules/loops/runtime/loop-factory.ts) · [test](../../server/modules/loops/runtime/loop-factory.test.ts)
-- [loop-flow-spec-recipe.ts](../../server/modules/loops/runtime/loop-flow-spec-recipe.ts)
+- [loop-flow-spec-recipe.ts](../../server/modules/loops/runtime/loop-flow-spec-recipe.ts) · [test](../../server/modules/loops/runtime/loop-flow-spec-recipe.test.ts)
 - [loop-graph.ts](../../server/modules/loops/runtime/loop-graph.ts) · [test](../../server/modules/loops/runtime/loop-graph.test.ts)
 - [loop-host-facts.ts](../../server/modules/loops/runtime/loop-host-facts.ts) · [test](../../server/modules/loops/runtime/loop-host-facts.test.ts)
 - [loop-implement-recipe.ts](../../server/modules/loops/runtime/loop-implement-recipe.ts) · [test](../../server/modules/loops/runtime/loop-implement-recipe.test.ts)
@@ -2440,10 +2444,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-provider-switch-settled.ts](../../server/modules/loops/runtime/loop-provider-switch-settled.ts) · [test](../../server/modules/loops/runtime/loop-provider-switch-settled.test.ts)
 - [loop-provider-switch.ts](../../server/modules/loops/runtime/loop-provider-switch.ts) · [test](../../server/modules/loops/runtime/loop-provider-switch.test.ts)
 - [loop-recipe-core-compat.ts](../../server/modules/loops/runtime/loop-recipe-core-compat.ts) · [test](../../server/modules/loops/runtime/loop-recipe-core-compat.test.ts)
+- [loop-restart-resume.ts](../../server/modules/loops/runtime/loop-restart-resume.ts) · [test](../../server/modules/loops/runtime/loop-restart-resume.test.ts)
 - [loop-role-engines.ts](../../server/modules/loops/runtime/loop-role-engines.ts) · [test](../../server/modules/loops/runtime/loop-role-engines.test.ts)
 - [loop-run-context.ts](../../server/modules/loops/runtime/loop-run-context.ts)
 - [loop-run-contract.ts](../../server/modules/loops/runtime/loop-run-contract.ts)
 - [loop-run-events.ts](../../server/modules/loops/runtime/loop-run-events.ts)
+- [loop-run-evidence.ts](../../server/modules/loops/runtime/loop-run-evidence.ts) · [test](../../server/modules/loops/runtime/loop-run-evidence.test.ts)
 - [loop-run-hold.ts](../../server/modules/loops/runtime/loop-run-hold.ts) · [test](../../server/modules/loops/runtime/loop-run-hold.test.ts)
 - [loop-run-launch.ts](../../server/modules/loops/runtime/loop-run-launch.ts)
 - [loop-run-ledger.ts](../../server/modules/loops/runtime/loop-run-ledger.ts)
@@ -2461,6 +2467,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-user-pauses.ts](../../server/modules/loops/runtime/loop-user-pauses.ts)
 - [loops-router.ts](../../server/modules/loops/runtime/loops-router.ts) · [test](../../server/modules/loops/runtime/loops-router.test.ts)
 - [loops-store.ts](../../server/modules/loops/runtime/loops-store.ts) · [test](../../server/modules/loops/runtime/loops-store.test.ts)
+- [receipt-carry-policy.ts](../../server/modules/loops/runtime/receipt-carry-policy.ts) · [test](../../server/modules/loops/runtime/receipt-carry-policy.test.ts)
 - [run-attempts.ts](../../server/modules/loops/runtime/run-attempts.ts) · [test](../../server/modules/loops/runtime/run-attempts.test.ts)
 
 ## server/modules/machine-installs
@@ -2519,6 +2526,21 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [http.ts](../../server/modules/onboarding/adapters/http.ts)
 - [providers.ts](../../server/modules/onboarding/adapters/providers.ts)
 - [runtime.ts](../../server/modules/onboarding/adapters/runtime.ts)
+
+## server/modules/power
+
+- [activity.ts](../../server/modules/power/activity.ts)
+- [application.ts](../../server/modules/power/application.ts)
+- [domain.ts](../../server/modules/power/domain.ts)
+- [index.ts](../../server/modules/power/index.ts)
+- [ports.ts](../../server/modules/power/ports.ts)
+- [registry.ts](../../server/modules/power/registry.ts)
+- [settings.ts](../../server/modules/power/settings.ts) · [test](../../server/modules/power/__tests__/settings.test.ts)
+
+## server/modules/power/adapters
+
+- [http.ts](../../server/modules/power/adapters/http.ts)
+- [process.ts](../../server/modules/power/adapters/process.ts)
 
 ## server/modules/project-rules
 

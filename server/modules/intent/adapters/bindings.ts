@@ -10,7 +10,8 @@ import { newId } from '../../../ids'
 import { normalizeSpecIntent, renderIntentForAgents } from '../../specs/domain/intent'
 import type { ProjectContext } from '../../../project-registry'
 import { internalApiError, type InternalApi } from '../../../internal-api'
-import { sumFlowInvocations } from '../../../desktop-db'
+import { getAutoContinueRuns, sumFlowInvocations } from '../../../desktop-db'
+import { continuationHold } from '../../loops/runtime/continuation-intents'
 import { withRepoLock } from '../../../repo-lock'
 import {
   PR_NEVER_STAGE_PATHSPEC_ROOTS, commitWorktreeAndVerify, defaultGitRunner, listWorktrees, removeWorktree, worktreePath as ticketWorktreePath,
@@ -719,6 +720,15 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           derivation: derivation ? { change: derivation.change, files: derivation.files, explained: derivation.explained, unexplainedFiles: derivation.unexplainedFiles.slice(0, FLOW_UNEXPLAINED_FILES_CAP), unexplainedOmitted: derivation.unexplainedOmitted + Math.max(0, derivation.unexplainedFiles.length - FLOW_UNEXPLAINED_FILES_CAP) } : null,
           failure: deliveryFailureOf(snap),
         }
+      },
+      // The Intent's automatic return waits while the run's own automatic continuation may still
+      // take the work on (a transient stop); the hold follows the chain to the newest attempt.
+      continuationHold(deliveryId) {
+        const row = getPrDelivery(ctx.db, deliveryId)
+        const runId = row ? toPrDeliverySnapshot(row).runIds[0] : undefined
+        if (!runId) return null
+        const { hold, reason, recheckMs } = continuationHold(ctx.db, runId, { enabled: getAutoContinueRuns(ctx.desktopDb), now: Date.now() })
+        return { hold, reason, ...(recheckMs === undefined ? {} : { recheckMs }) }
       },
       async runFailure(deliveryId) {
         try {

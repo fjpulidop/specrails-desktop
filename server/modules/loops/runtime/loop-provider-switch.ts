@@ -16,11 +16,52 @@ import { getAdapter, hasAdapter } from '../../../providers/registry'
 import { defaultReasoningEffortForModel, isModelAvailableForAdapter, reasoningEffortsForModel } from '../../../providers/runtime'
 import { getProviderDefault, type SpecProvider } from '../../specs/runtime/spec-models'
 import { loadAgentRuntimeConfig, saveAgentRuntimeConfig, type RuntimeConfig, type RuntimeConfigProject } from '../../agent-runtime/runtime/agent-runtime-settings'
-import type { DefinitionRouteOverride, RouteSelection } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { acceptedRouteOverrides, applyRouteOverrides, currentRoleRoutes, frozenRoleRoutes, type DefinitionRouteOverride, type RouteSelection } from '../../agent-runtime/runtime/agent-runtime-route-overrides'
 import type { LoopLimitPause, LoopProviderSwitch, ProviderSwitchChoice, ProviderSwitchTarget } from './loop-run-contract'
 
 const CLI = new Set(['claude', 'codex', 'gemini', 'kimi'])
 const ROLE_ORDER = ['developer', 'fixer', 'architect', 'reviewer']
+
+/**
+ * Engine roles and the built-in role whose route each one runs on. Core gives an engine role no
+ * route of its own (`deriver`, the role of the derive-change piece, inherits the architect's), and
+ * it refuses an override that names one ("Role deriver is not configured for this run"). So a
+ * provider switch moves the CARRIER: the engine role follows it.
+ */
+export const ENGINE_ROLE_CARRIERS: Readonly<Record<string, string>> = { deriver: 'architect' }
+
+/**
+ * The routes a provider switch may move for this run: the roles the definition runs
+ * (`currentRoleRoutes`) plus the carrier of every engine role it uses, even when the definition
+ * never names that carrier itself. Without it an Intent → Spec run limited on its deriver's
+ * provider had nothing to move for the deriver and waited for the reset with another provider free.
+ */
+export function switchableRoleRoutes(contextPath: string): Record<string, RouteSelection> {
+  const routes = currentRoleRoutes(contextPath)
+  const directory = dirname(contextPath)
+  let used: string[] = []
+  try {
+    const roles = (JSON.parse(readFileSync(join(directory, 'desktop-workflow-definition.json'), 'utf8')) as { roles?: unknown }).roles
+    used = Array.isArray(roles) ? roles.filter((role): role is string => typeof role === 'string') : []
+  } catch { return routes }
+  // A carrier the definition names itself is already among the routes, with its own turn ceiling.
+  let named: Record<string, RouteSelection> = {}
+  try { named = frozenRoleRoutes(contextPath) } catch { return routes }
+  const carriers = [...new Set(used.map(role => ENGINE_ROLE_CARRIERS[role]).filter((role): role is string => !!role && !named[role]))]
+  if (!carriers.length) return routes
+  let agents: Record<string, RouteSelection> = {}
+  try { agents = (JSON.parse(readFileSync(join(directory, 'desktop-runtime-config.json'), 'utf8')) as { agents?: Record<string, RouteSelection> }).agents ?? {} } catch { return routes }
+  const frozen: Record<string, RouteSelection> = {}
+  for (const role of carriers) {
+    const route = agents[role]
+    if (!route || typeof route.provider !== 'string') continue
+    frozen[role] = { provider: route.provider, ...(route.model ? { model: route.model } : {}), ...(route.effort ? { effort: route.effort } : {}), ...(route.maxTurns !== undefined ? { maxTurns: route.maxTurns } : {}) }
+  }
+  // A carrier already moved by an earlier switch of this run is on its new route.
+  return { ...routes, ...applyRouteOverrides(frozen, acceptedRouteOverrides(contextPath).map(override => ({ ...override, routes: Object.fromEntries(Object.entries(override.routes).filter(([role]) => role in frozen)) }))) }
+}
 
 /** Roles whose current route spends the limited provider's quota, in a stable order. */
 export function rolesOnProvider(routes: Record<string, RouteSelection>, provider: string): string[] {

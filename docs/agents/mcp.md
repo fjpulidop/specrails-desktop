@@ -109,7 +109,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_runs` | yes | 27 |
 | `specrails_deliveries` | yes | 4 |
 | `specrails_missions` |  | 48 |
-| `specrails_insights` |  | 12 |
+| `specrails_insights` |  | 14 |
 | `specrails_settings` |  | 7 |
 | `specrails_providers` |  | 21 |
 | `specrails_integrations` |  | 65 |
@@ -134,7 +134,7 @@ What needs the person across projects, most urgent first. act runs any offer by 
 |---|---|---|---|
 | `list` | read | — | filter: { project (or a list), kind: question\|review\|mission\|chain\|failed\|blocked\|budget\|jira (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state. |
 | `open` | read | — | Requires `ref`. ref: inbox:<id>, or the run/delivery/chain ref it is about. Full state, question card, diagnosis and AI analysis. |
-| `answer` | write | — | Requires `ref`. optionId: one of the question's options (its label is sent); answer: free text. Neither: the person picks. |
+| `answer` | write | per call | Requires `ref`. optionId: one of the question's options (its label is sent); answer: free text. Neither: the person picks. Delivering with open findings confirms: the preview shows the question and its findings, and the token holds for that question only. |
 | `approve` | write | — | Requires `ref`. |
 | `reject` | write | — | Requires `ref`. options.reason (or answer): why, passed to the run. |
 | `snooze` | write | — | Requires `ref`, `until`. until: ISO time, 1h/3h/1d or tomorrow (max 30 days). Shared with the paired phone. |
@@ -254,21 +254,21 @@ Runs (jobs, loop and Intent runs): list, get views, launch (assign+launch in one
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | filter: status[] (v2 words), kind[] loop\|job (intent: the Intent sessions, as missions(intent_list)), spec, since (ISO), needsYou, q (search the logs); no project = every project: live runs with their hold first, then history, paged |
-| `get` | read | — | Requires `ref`. effort: the level the roles really got (absent = provider default), from Core's record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global\|project\|loop, mode append\|replace, hash). view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) |
+| `get` | read | — | Requires `ref`. effort: the level the roles really got (absent = provider default), from Core's record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global\|project\|loop, mode append\|replace, hash). failure: kind, step + Core's typed stop when it gave one: code, actor (engine\|host\|person\|provider), retryable, attempt, classifiedBy. lineage: budgets spent over every attempt of the work (counter, spent, limit, granted). evidence: flags, level (qualified\|stacked\|unverified), statement when the result rests on a relaxation. view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) A run an app restart left paused (state.hold.kind restart): state.hold.code says why Specrails did not continue it by itself (disabled \| interrupted_write: a step was changing files \| repeated_interruption \| resume_cap \| status_unavailable \| resume_failed) and restartResume {attempts, limit, last, reason?} how often it already did; fields:[events] gives each automatic resume its attempt, limit and note. |
 | `launch` | ai-spawn | costly | Requires `target`. target {specIds[], rail?} \| {rail} \| {loopId, specIds?} \| {command} \| {template}; provider/model/effort; options: parallel (each spec on its own new rail, all in this one call; else one rail in order), runCapUsd, loopId, profile, targetPr, repositoryIds, workspaceSelection, baseBranch, revisionOf+revisionNote, followUp, mission (the mission ref the run reports to) |
 | `launch_all` | ai-spawn | costly | every rail with specs and no active run, each with its own settings |
 | `pause` | write | — | Requires `ref`. a run or a rail ref (the rail's active run); Core finishes the step, then holds. Answers once it holds (options.waitMs, default 25 s, max 45 s; 0 = at once) |
 | `resume` | ai-spawn | costly | Requires `ref`. a held run (or rail): options.mode recover (the interrupted steps), options.runCap once\|ignore or options.runCapUsd (budget hold) |
 | `stop` | write | — | Requires `ref`. a run, or a rail ref (stops every run on it) |
 | `cancel` | destructive | irreversible | Requires `ref`. cancel a runtime continuation or Core run for good (stop is the reversible-looking everyday Stop) |
-| `answer` | write | — | Requires `ref`. the pending question: optionId (data.question.options) or a free answer; neither: the person picks |
+| `answer` | write | per call | Requires `ref`. the pending question: optionId (data.question.options) or a free answer; neither: the person picks. Delivering with open findings confirms: the preview shows the question and its findings, and the token holds for that question only (a later question of the run answers stale). |
 | `approve` | write | — | Requires `ref`. |
 | `reject` | write | — | Requires `ref`. answer: the reason (required) |
 | `limit` | per call | per call | Requires `ref`, `choice`. choice resume_now \| auto (options.enabled) \| switch (provider, model?, effort?, options.remember; effort omitted: the offered level as a preference, which cannot refuse the run; given: it must be confirmed); no choice: the person picks |
-| `remedy` | per call | per call | Requires `ref`. a failed/stopped run: choice continue (options.instruction; provider/model/effort to switch) \| continue_to_review \| start_over \| edit_spec, or optionId of an analysis option; options.copyEnvFiles |
+| `remedy` | per call | per call | Requires `ref`. a failed/stopped run: choice continue (options.instruction; provider/model/effort to switch) \| continue_to_review \| start_over \| edit_spec, or optionId of an analysis option; options.copyEnvFiles. grant: the one round of a spent budget this Continue granted (counter, rounds, limit, by) |
 | `fork` | ai-spawn | costly | Requires `ref`. a new attempt from one step: options.fromStep (graph node id), options.scopeId, options.visit |
 | `steer` | write | — | Requires `ref`, `message`. a message the running agent reads at its next turn (options.requestId keeps it idempotent) |
-| `diagnose` | per call | per call | Requires `ref`. why a failed run stopped: diagnosis + AI analysis; options.generate asks for a fresh analysis, options.runtime adds the runtime recovery assessment |
+| `diagnose` | per call | per call | Requires `ref`. why a failed run stopped: diagnosis (kind, step, remedies + code, actor, retryable, attempt, classifiedBy, resumableStep, blocker, lineage when known) + AI analysis; options.generate asks for a fresh analysis, options.runtime adds the runtime recovery assessment |
 | `recovery_inspect` | read | — | Requires `ref`. the original worktree: repositories, checks, recent repairs, plus the loop run's recovery options |
 | `recovery_read` | read | — | Requires `ref`, `options.path`. options: path, repositoryId, startLine, endLine; or options.list true for a directory |
 | `recovery_diff` | read | — | Requires `ref`. options.repositoryId; options.history true for the repair history (options.offset) |
@@ -365,6 +365,8 @@ Spend and analytics, subscription usage and provider quotas, capacity, preflight
 | `budget_get` | read | — | Caps (day/week/month/run, alert) with spend, resets and what they hold; scope app or project. |
 | `budget_set` | write | — | Requires `scope`, `options.limits`. options.limits {day, week, month, run, alert}: number > 0 sets, null clears. Runs specrails_settings(set, budget); a raise confirms there. |
 | `resources` | read | — | CPU and memory of everything Specrails launched; options.mission for one mission. |
+| `receipt_carry_get` | read | — | The project's receipt-carry policy: mode off\|compare\|trusted (may a run skip the second suite run after the archive when only OpenSpec artifacts changed), and per loop how many agreeing deliveries it has and what its next run will do. |
+| `receipt_carry_set` | write | per call | options: mode off\|compare\|trusted, autoPromote (default false: a project only measures until the person allows trust), promoteAfter (2-50), sampleEvery (2-200). compare starts every loop over; trusted allows the skip only for a loop that earned it. Allowing trust (mode trusted or autoPromote true), or asking for fewer agreeing deliveries, confirms. |
 
 ### `specrails_settings`
 

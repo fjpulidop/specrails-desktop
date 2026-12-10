@@ -79,9 +79,14 @@ function compile(id: string, title: string, graph: LoopGraph): CoreWorkflowDefin
   })
 }
 
+/** The Implement recipe with the launch options that change its definition: the trusted receipt carry and the
+ *  open-findings offer. On a Core without their capabilities it is the plain recipe. */
+export const IMPLEMENT_OPTIONS_RECIPE = 'recipe:implement+options'
+
 /** The two recipes called directly, each with the capability a Core must advertise before Desktop offers it. */
 const RECIPES: ReadonlyArray<{ recipe: string; title: string; requires: string; graph(capabilities: Record<string, number>): LoopGraph }> = [
-  { recipe: 'recipe:implement', title: 'Implement', requires: 'workflowAgentSteps', graph: configurableImplementGraph },
+  { recipe: 'recipe:implement', title: 'Implement', requires: 'workflowAgentSteps', graph: capabilities => configurableImplementGraph(capabilities) },
+  { recipe: IMPLEMENT_OPTIONS_RECIPE, title: 'Implement', requires: 'workflowAgentSteps', graph: capabilities => configurableImplementGraph(capabilities, { carryReceipt: 'trusted', openFindingsDelivery: true }) },
   { recipe: 'recipe:flow-spec', title: 'Intent → Spec', requires: 'deriveChange', graph: flowSpecGraph },
 ]
 

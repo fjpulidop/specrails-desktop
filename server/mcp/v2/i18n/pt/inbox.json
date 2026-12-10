@@ -65,5 +65,7 @@
   "choice.chain_resume": "A cadeia do marco continua.",
   "choice.chain_continue": "Inicia a próxima spec da cadeia.",
   "choice.chain_open": "Mostra o estado da cadeia; não altera nada.",
-  "choice.mission_open": "Mostra a conversa; não altera nada."
+  "choice.mission_open": "Mostra a conversa; não altera nada.",
+  "confirm.deliver_with_findings": "A alteração é entregue com as conclusões da revisão ainda em aberto, por decisão da pessoa. A entrega fica marcada como aceite com conclusões em aberto e não conta como limpa.",
+  "confirm.deliver_question": "A pergunta a que se responde: {{question}}"
 }

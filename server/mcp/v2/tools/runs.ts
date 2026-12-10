@@ -6,8 +6,12 @@ import { extractDisplayText } from '../../../util/stream-display'
 import { McpApiError, apiCall, originConversationDefaults } from '../../tools/types'
 import { clipDeep } from '../core/text'
 import { getPrDelivery, toPrDeliverySnapshot } from '../../../modules/delivery/runtime/rail-pr-store'
+import { DELIVER_WITH_FINDINGS_OPTIONS, RUN_EVIDENCE_EVENT, RUN_EVIDENCE_FLAGS, emptyRunEvidence, evidenceStrength, parseRunEvidence, type EvidenceStrength, type RunEvidence } from '../../../modules/loops/runtime/loop-run-evidence'
+import { STOP_ACTORS, parseLineageBudget } from '../../../modules/recovery/domain'
+import { RESTART_AUTO_RESUME_EVENT, RESTART_AUTO_RESUME_LIMIT } from '../../../modules/loops/runtime/loop-restart-resume'
 import { findFailedStep, splitSteps, type LogStep } from '../../tools/job-logs'
 import { shortHash } from '../core/canonical'
+import { deliverWithFindingsEffect, questionConfirmVersion } from '../core/question-binding'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { needsPerson, type DecisionState } from '../core/decision-state'
 import { V2ToolError, oneLine, relay, result } from '../core/envelope'
@@ -204,7 +208,7 @@ function questionView(job: Row): Row | null {
     kind: question.kind, text: oneLine(neutralize(String(question.text ?? '')), 600),
     ...(str(question.why) ? { why: oneLine(neutralize(String(question.why)), 300) } : {}),
     ...(str(question.detail) ? { detail: oneLine(neutralize(String(question.detail)), 400) } : {}),
-    options: arr(question.options).map(rec).map((option) => ({ id: option.id, label: oneLine(neutralize(String(option.label ?? '')), 160) })),
+    options: arr(question.options).map(rec).map((option) => ({ id: option.id, label: oneLine(neutralize(String(option.label ?? '')), 160), ...(str(option.meaning) ? { meaning: oneLine(neutralize(String(option.meaning)), 300) } : {}) })),
     ...(str(question.recommended) ? { recommended: question.recommended } : {}),
     ...(question.canReject === true ? { canReject: true } : {}),
     ...(arr(question.endsRun).length ? { endsRun: question.endsRun } : {}),
@@ -300,10 +304,90 @@ export function roleEffortsOf(events: readonly EventRow[]): Record<string, Row> 
   return Object.keys(roles).length ? roles : null
 }
 
+/**
+ * What the run's result rests on: its settlement's evidence record (the latest `loop_evidence`
+ * event) with every flag on its row (`loop_runs.evidence_flags`), and the one-line strength of
+ * that evidence. Null for a run that recorded neither (still running, a job, an earlier build).
+ * A relaxation (a check that passed on a re-run, a carried receipt, findings accepted as open,
+ * no local verification) is never left for the detail view only.
+ */
+export function runEvidenceOf(run: Pick<LoadedRun, 'loopRun' | 'events'>): { evidence: RunEvidence; strength: EvidenceStrength | null } | null {
+  if (!run.loopRun) return null
+  let recorded: RunEvidence | null = null
+  for (let index = run.events.length - 1; index >= 0; index -= 1) {
+    if (run.events[index]!.event_type === RUN_EVIDENCE_EVENT) { recorded = parseRunEvidence(run.events[index]!.payload); break }
+  }
+  const stored = run.loopRun.evidence_flags
+  let column: unknown = stored
+  if (typeof stored === 'string') { try { column = JSON.parse(stored) } catch { column = [] } }
+  const flags = new Set<string>([...(recorded?.flags ?? []), ...(Array.isArray(column) ? column.filter((flag): flag is string => typeof flag === 'string') : [])])
+  const base = recorded ?? emptyRunEvidence()
+  const evidence: RunEvidence = { ...base, success: base.success || run.loopRun.final_outcome === 'success', flags: RUN_EVIDENCE_FLAGS.filter((flag) => flags.has(flag)) }
+  if (!recorded && !evidence.flags.length) return null
+  return { evidence, strength: evidenceStrength([evidence]) }
+}
+
+/** The evidence as the detail view gives it: bounded, with third-party text neutralized. */
+function evidenceBasis(found: NonNullable<ReturnType<typeof runEvidenceOf>>): Row {
+  const { evidence, strength } = found
+  const clean = (value: string, max: number) => oneLine(neutralize(value), max)
+  return {
+    verified: evidence.verified, flags: evidence.flags, outputs: evidence.outputs,
+    ...(strength ? { strength: { level: strength.level, statement: clean(strength.statement, 700), stacked: strength.stacked, ...(strength.notes.length ? { notes: strength.notes.map((note) => clean(note, 200)) } : {}) } } : {}),
+    ...(evidence.flaky.length ? { flaky: evidence.flaky.slice(0, 10).map((entry) => ({ step: clean(entry.nodePath, 120), command: clean(entry.command, 200), ...(entry.repositoryId ? { repository: clean(entry.repositoryId, 80) } : {}), ...(entry.scope ? { scope: entry.scope } : {}), ...(entry.reason ? { reason: clean(entry.reason, 200) } : {}) })) } : {}),
+    ...(evidence.carry ? { carry: { mode: evidence.carry.mode, carried: evidence.carry.carried, comparison: evidence.carry.comparison, ...(evidence.carry.eligible !== undefined ? { eligible: evidence.carry.eligible } : {}), ...(evidence.carry.reason ? { reason: clean(evidence.carry.reason, 80) } : {}),
+      ...(evidence.carry.changeCount !== undefined ? { changedFiles: evidence.carry.changeCount } : {}), ...(evidence.carry.executedCommands !== undefined ? { executedCommands: evidence.carry.executedCommands, reusedCommands: evidence.carry.reusedCommands ?? 0 } : {}) } } : {}),
+    ...(evidence.flags.includes('accepted_with_open_findings') ? { openFindings: evidence.openFindings.slice(0, 10).map((finding) => clean(finding, 300)), openFindingsOmitted: evidence.openFindingsOmitted + Math.max(0, evidence.openFindings.length - 10) } : {}),
+    ...(evidence.reemitted.length ? { reemitted: evidence.reemitted.slice(0, 10).map((node) => clean(node, 120)) } : {}),
+  }
+}
+
 /** The roles that did not run on the engine's built-in definition (absent when every role did). */
 function roleOverridesOf(run: LoadedRun): Record<string, Row> | null {
   const changed = Object.entries(roleDefinitionsOf(run) ?? {}).filter(([, fact]) => fact.source !== 'built-in')
   return changed.length ? Object.fromEntries(changed) : null
+}
+
+/**
+ * Core's typed stop, as the diagnosis recorded it: the closed `code` of why the run stopped, who must
+ * act (`actor`), whether the same step can simply run again (`retryable`), the attempt of the step,
+ * and how the cause was named (`classifiedBy`: Core's code, or the run's own words on an older Core).
+ * Only what the diagnosis really carries; nothing is derived here.
+ */
+export function stopFactsOf(diagnosis: Row): Row {
+  const code = str(diagnosis.code), actor = str(diagnosis.actor), by = str(diagnosis.classifiedBy), attempt = num(diagnosis.attempt)
+  return {
+    ...(code && /^[a-z][a-z0-9_]{0,63}$/.test(code) ? { code } : {}),
+    ...(actor && (STOP_ACTORS as readonly string[]).includes(actor) ? { actor } : {}),
+    ...(typeof diagnosis.retryable === 'boolean' ? { retryable: diagnosis.retryable } : {}),
+    ...(attempt !== null && attempt >= 1 ? { attempt } : {}),
+    ...(by === 'code' || by === 'text' ? { classifiedBy: by } : {}),
+  }
+}
+
+/** The budgets every attempt of this piece of work has spent, as of the stop (bounded copy); null when the diagnosis has none. */
+export function lineageOf(diagnosis: Row): Row | null {
+  const lineage = parseLineageBudget(diagnosis.lineage)
+  if (!lineage) return null
+  return { attempts: lineage.attempts, automaticContinuations: lineage.automaticContinuations,
+    budgets: lineage.budgets.map((line) => ({ counter: line.counter, spent: line.spent, limit: line.limit, granted: line.granted })) }
+}
+
+/** What the host must do before the run can go on, when Core named it (third-party text neutralized). */
+function blockerOf(diagnosis: Row): Row | null {
+  const blocker = rec(diagnosis.blocker)
+  if (!str(blocker.kind)) return null
+  const clean = (value: unknown, max: number) => oneLine(neutralize(String(value ?? '')), max)
+  return { kind: clean(blocker.kind, 40), reason: clean(blocker.reason, 400), requiredAction: clean(blocker.requiredAction, 400),
+    ...(str(blocker.command) ? { command: clean([blocker.command, ...arr(blocker.args)].join(' '), 300) } : {}), ...(str(blocker.cwd) ? { cwd: clean(blocker.cwd, 200) } : {}),
+    ...(str(blocker.install) ? { install: clean(blocker.install, 200) } : {}) }
+}
+
+/** The one round of a spent budget a person's Continue granted (`POST /loop-runs/:id/remedy` → `grant`); null when it granted none. */
+export function grantOf(response: Row): Row | null {
+  const grant = rec(response.grant), counter = str(grant.counter)
+  if (!counter) return null
+  return { counter: oneLine(counter, 80), rounds: num(grant.rounds) ?? 1, limit: num(grant.limit), by: grant.by === 'person' ? 'person' : String(grant.by ?? 'person').slice(0, 20) }
 }
 
 /** The lean run shape (summary view). */
@@ -327,6 +411,12 @@ function runSummary(run: LoadedRun): Row {
   }
   const question = questionView(job)
   if (question) view.question = question
+  // A run an app restart left paused: how often Specrails already continued it by itself, the cap, and (as
+  // `reason`, also `state.hold.code`) why it did not this time. An agent reads this before it resumes.
+  const restart = rec(rec(job.hold).restartResume)
+  if (rec(job.hold).kind === 'restart' && num(restart.attempts) !== null) {
+    view.restartResume = { attempts: restart.attempts, limit: restart.limit ?? null, last: str(restart.last) ?? null, ...(str(rec(job.hold).code) ? { reason: rec(job.hold).code } : {}) }
+  }
   if (job.loopPauseBudget) view.budget = job.loopPauseBudget
   if (Object.keys(limit).length) {
     view.limit = { provider: limit.providerId, resumeAt: limit.resumeAt ?? null, autoResume: limit.autoResume === true,
@@ -334,12 +424,20 @@ function runSummary(run: LoadedRun): Row {
   }
   if (Object.keys(diagnosis).length) {
     view.failure = { kind: diagnosis.kind, ...(str(diagnosis.detail) ? { detail: oneLine(neutralize(String(diagnosis.detail)), 400) } : {}),
-      ...(str(diagnosis.phase) ? { step: diagnosis.phase } : {}), ...(arr(diagnosis.failingTests).length ? { failingTests: arr(diagnosis.failingTests).slice(0, 5) } : {}) }
+      ...(str(diagnosis.phase) ? { step: diagnosis.phase } : {}), ...(arr(diagnosis.failingTests).length ? { failingTests: arr(diagnosis.failingTests).slice(0, 5) } : {}),
+      // Core's typed stop: why (code), who acts next, and whether the same step can run again.
+      ...stopFactsOf(diagnosis) }
+    // What every attempt of this work has spent: a continuation resets none of it.
+    const lineage = lineageOf(diagnosis)
+    if (lineage) view.lineage = lineage
   }
   if (typeof attempt.attempt === 'number') view.attempt = { n: attempt.attempt, of: arr(attempt.attempts).length }
   // "architect: overridden (global)": said on every read of the run, not only in its detail.
   const roleOverrides = roleOverridesOf(run)
   if (roleOverrides) view.roleOverrides = roleOverrides
+  // A result that rests on a relaxation says so on every read, not only in the verification detail.
+  const rests = runEvidenceOf(run)
+  if (rests?.strength && rests.evidence.flags.length) view.evidence = { flags: rests.evidence.flags, level: rests.strength.level, statement: oneLine(neutralize(rests.strength.statement), 500), ...(rests.strength.stacked ? { stacked: true } : {}) }
   // A run whose processes had no browser tool sent its visual checks to the person: said on every read.
   if (rec(runMetadataOf(loopRun).hostFacts).browserToolAvailable === false) view.browserTool = 'unavailable'
   return view
@@ -489,8 +587,11 @@ function graphSection(run: LoadedRun): Row {
 async function verificationSection(ctx: V2CallContext, run: LoadedRun): Promise<Row> {
   const diagnosis = rec(run.job.failureDiagnosis)
   const evidence = run.runtime ? await maybe(ctx, `${projectBase(run.project)}/agent-runtime/runs/${encodeURIComponent(run.target.id)}/evidence?limit=10`) : null
+  const rests = runEvidenceOf(run)
   return {
     completion: run.runtime?.completion ?? null,
+    // What the result rests on: Core's verified flag, every relaxation and its specifics.
+    ...(rests ? { basis: evidenceBasis(rests) } : {}),
     ...(arr(diagnosis.failingTests).length ? { failingTests: arr(diagnosis.failingTests).slice(0, 10) } : {}),
     ...(arr(diagnosis.flakyTests).length ? { flakyTests: arr(diagnosis.flakyTests).slice(0, 10) } : {}),
     evidence: evidence ? { items: arr(evidence.items ?? evidence.evidence).slice(0, 10), next: evidence.nextCursor ?? evidence.cursor ?? null } : null,
@@ -540,6 +641,15 @@ function attemptsSection(run: LoadedRun): Row {
   }
 }
 
+/** The structured facts of an event that has no display text: an automatic restart resume says which attempt it was and what keeps the machine awake. */
+function eventFactsOf(event: { event_type: string; payload?: string | null }): Row {
+  if (event.event_type !== RESTART_AUTO_RESUME_EVENT) return {}
+  try {
+    const payload = rec(JSON.parse(event.payload ?? '{}'))
+    return { ...(num(payload.attempt) !== null ? { attempt: payload.attempt, limit: RESTART_AUTO_RESUME_LIMIT } : {}), ...(str(payload.note) ? { note: oneLine(neutralize(String(payload.note)), 240) } : {}) }
+  } catch { return {} }
+}
+
 function eventsSection(run: LoadedRun, args: Row): Row {
   const cursor = decodeCursor(args.cursor)
   const skip = cursor?.key === 'events' ? cursor.offset : 0
@@ -548,7 +658,7 @@ function eventsSection(run: LoadedRun, args: Row): Row {
   const items = run.events.slice(start, end).map((event) => {
     let text: string | null = null
     try { const payload = rec(JSON.parse(event.payload ?? '{}')); text = extractDisplayText(payload) ?? str(payload.line) ?? str(payload.text) ?? str(payload.title) } catch { text = event.payload }
-    return { type: event.event_type, at: event.timestamp ?? null, ...(text ? { text: oneLine(neutralize(text), 240) } : {}) }
+    return { type: event.event_type, at: event.timestamp ?? null, ...(text ? { text: oneLine(neutralize(text), 240) } : {}), ...eventFactsOf(event) }
   })
   return { total: run.events.length, items, next: start > 0 ? encodeCursor({ offset: skip + items.length, path: '/data/events/items', key: 'events' }) : null }
 }
@@ -624,7 +734,7 @@ async function detailOf(ctx: V2CallContext, run: LoadedRun, args: Row, fields: R
 }
 
 const RUN_UNTRUSTED = untrusted('/data/title', '/data/question/*', '/data/failure/detail', '/data/logs/lines/*', '/data/narrated/*/said/*',
-  '/data/events/items/*/text', '/data/transcript/items/*/text', '/data/verification/evidence/*', '/state/offers/*/label', '/state/offers/*/why')
+  '/data/events/items/*/text', '/data/transcript/items/*/text', '/data/verification/evidence/*', '/data/verification/basis/flaky', '/data/verification/basis/openFindings', '/data/verification/basis/reemitted', '/state/offers/*/label', '/state/offers/*/why')
 
 function summaryOf(ctx: V2CallContext, title: string, state: DecisionState): string {
   return state.hold ? ctx.v2.t('runs.summary.get_hold', { title, status: state.label, reason: state.hold.reason }) : ctx.v2.t('runs.summary.get', { title, status: state.label })
@@ -679,7 +789,8 @@ async function answerPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint |
   if (state.offers.some((offer) => offer.id === 'answer')) {
     const effect = ctx.v2.t('core.choice.run.answer')
     const choices: Choice[] = arr(question.options).map(rec).filter((option) => option.id !== undefined && option.id !== null).map((option) => ({
-      id: String(option.id), label: oneLine(neutralize(String(option.label ?? option.id)), 80), effect,
+      // What the choice means is the question's own text for it, when it gives one.
+      id: String(option.id), label: oneLine(neutralize(String(option.label ?? option.id)), 80), effect: str(option.meaning) ? oneLine(neutralize(String(option.meaning)), 300) : effect,
       ...(question.recommended === option.id ? { recommended: true } : {}),
       call: { tool: 'specrails_runs', args: { action: 'answer', ref, optionId: option.id } },
     }))
@@ -1108,7 +1219,7 @@ export const runsTool = defineTool({
     },
     get: {
       tier: 'read', required: ['ref'],
-      doc: 'effort: the level the roles really got (absent = provider default), from Core\'s record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global|project|loop, mode append|replace, hash). view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier)',
+      doc: 'effort: the level the roles really got (absent = provider default), from Core\'s record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global|project|loop, mode append|replace, hash). failure: kind, step + Core\'s typed stop when it gave one: code, actor (engine|host|person|provider), retryable, attempt, classifiedBy. lineage: budgets spent over every attempt of the work (counter, spent, limit, granted). evidence: flags, level (qualified|stacked|unverified), statement when the result rests on a relaxation. view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) A run an app restart left paused (state.hold.kind restart): state.hold.code says why Specrails did not continue it by itself (disabled | interrupted_write: a step was changing files | repeated_interruption | resume_cap | status_unavailable | resume_failed) and restartResume {attempts, limit, last, reason?} how often it already did; fields:[events] gives each automatic resume its attempt, limit and note.',
       handler: async (ctx, args) => {
         // `verification` reads Core's runtime state and evidence (two Core processes): only when named.
         const fields = resolveFields(args, RUN_FIELDS).filter((field) => (field !== 'verification' && field !== 'transcript') || Array.isArray(args.fields))
@@ -1225,7 +1336,17 @@ export const runsTool = defineTool({
     },
     answer: {
       tier: 'write', required: ['ref'], oneOf: ['answer', 'optionId'],
-      doc: 'the pending question: optionId (data.question.options) or a free answer; neither: the person picks',
+      doc: 'the pending question: optionId (data.question.options) or a free answer; neither: the person picks. Delivering with open findings confirms: the preview shows the question and its findings, and the token holds for that question only (a later question of the run answers stale).',
+      // Delivering a change with its review findings still open is the person's own act: asked first, spelled out.
+      confirm: (args) => typeof args.optionId === 'string' && DELIVER_WITH_FINDINGS_OPTIONS.includes(args.optionId) ? 'risky' : null,
+      // The yes holds for the question the person saw: the version names the pending question (Core's interrupt id
+      // and the words shown), so a token issued for an earlier question of this run is stale for the next one.
+      preview: async (ctx, args) => {
+        // The job row carries the pending question: no read of Core's runtime state is needed to name it.
+        const run = await loadRun(ctx, runTarget(ctx, args))
+        const question = rec(run.job.question)
+        return { effect: deliverWithFindingsEffect(ctx.v2.t, question), refs: [run.target.ref], version: questionConfirmVersion(run.target.ref, args.optionId, question) }
+      },
       choose: { fields: ['answer', 'optionId'], point: answerPoint },
       handler: async (ctx, args) => {
         const run = await loadRun(ctx, runTarget(ctx, args), { runtime: true })
@@ -1294,7 +1415,7 @@ export const runsTool = defineTool({
     },
     remedy: {
       tier: (args) => remedySpawns(args) ? 'ai-spawn' : 'read', confirm: (args) => remedySpawns(args) ? 'costly' : null, required: ['ref'], oneOf: ['choice', 'optionId'],
-      doc: 'a failed/stopped run: choice continue (options.instruction; provider/model/effort to switch) | continue_to_review | start_over | edit_spec, or optionId of an analysis option; options.copyEnvFiles',
+      doc: 'a failed/stopped run: choice continue (options.instruction; provider/model/effort to switch) | continue_to_review | start_over | edit_spec, or optionId of an analysis option; options.copyEnvFiles. grant: the one round of a spent budget this Continue granted (counter, rounds, limit, by)',
       // Starting over is a new attempt from the same source, not a continuation: the preview says which.
       preview: (ctx, args) => costedPreview(ctx, args, args.choice === 'start_over' ? 'runs.preview.start_over' : 'runs.preview.resume'),
       handler: async (ctx, args) => {
@@ -1349,11 +1470,15 @@ export const runsTool = defineTool({
         // A settled run goes on as a NEW attempt (a fork): answer with that attempt, so the agent
         // follows it (waiting on the old ref only sees the old attempt's failure again).
         const child = str(response.loopRunId)
+        // The round of a spent budget this Continue granted, as a bounded field (absent when it granted none).
+        const { grant: _rawGrant, ...rest } = response
+        const granted = grantOf(response)
+        const data: Row = { ...rest, ...(granted ? { grant: granted } : {}) }
         if (response.mode === 'fork' && child && child !== run.target.id) {
           const next: Target = { ...run.target, id: child, ref: formatRef('run', child, run.project.slug) }
-          return await accepted(ctx, next, 'Continue', { ...response, run: next.ref, source: run.target.ref })
+          return await accepted(ctx, next, 'Continue', { ...data, run: next.ref, source: run.target.ref })
         }
-        return await accepted(ctx, run.target, 'Continue', response)
+        return await accepted(ctx, run.target, 'Continue', data)
       },
     },
     fork: {
@@ -1390,7 +1515,7 @@ export const runsTool = defineTool({
     },
     diagnose: {
       tier: (args) => generates(args) ? 'ai-spawn' : 'read', confirm: (args) => generates(args) ? 'costly' : null, required: ['ref'],
-      doc: 'why a failed run stopped: diagnosis + AI analysis; options.generate asks for a fresh analysis, options.runtime adds the runtime recovery assessment',
+      doc: 'why a failed run stopped: diagnosis (kind, step, remedies + code, actor, retryable, attempt, classifiedBy, resumableStep, blocker, lineage when known) + AI analysis; options.generate asks for a fresh analysis, options.runtime adds the runtime recovery assessment',
       preview: async (ctx, args) => {
         const run = await loadRun(ctx, runTarget(ctx, args))
         return { refs: [run.target.ref], version: runState(ctx, run).version, cost: { forecastUsd: null, runs: 1 } }
@@ -1413,14 +1538,17 @@ export const runsTool = defineTool({
         const reason = str(analysis?.headline) ?? str(diagnosis.detail) ?? String(diagnosis.kind ?? 'unknown')
         return result({
           ref: run.target.ref, jobStatus: status,
-          diagnosis: Object.keys(diagnosis).length ? { kind: diagnosis.kind, detail: diagnosis.detail ?? null, step: diagnosis.phase ?? null, remedies: diagnosis.remedies ?? [], failingTests: arr(diagnosis.failingTests).slice(0, 10), ...(diagnosis.strongerModel ? { strongerModel: diagnosis.strongerModel } : {}) } : null,
+          diagnosis: Object.keys(diagnosis).length ? { kind: diagnosis.kind, detail: diagnosis.detail ?? null, step: diagnosis.phase ?? null, remedies: diagnosis.remedies ?? [], failingTests: arr(diagnosis.failingTests).slice(0, 10), ...(diagnosis.strongerModel ? { strongerModel: diagnosis.strongerModel } : {}),
+            // Core's typed stop and the lineage's budgets, as fields (the run log says the same in words).
+            ...stopFactsOf(diagnosis), ...(str(diagnosis.resumablePhase) ? { resumableStep: diagnosis.resumablePhase } : {}),
+            ...(blockerOf(diagnosis) ? { blocker: blockerOf(diagnosis) } : {}), ...(lineageOf(diagnosis) ? { lineage: lineageOf(diagnosis) } : {}) } : null,
           analysis: analysis ? { headline: analysis.headline, cause: analysis.cause, category: analysis.category, failedStep: analysis.failedStep ?? null, evidence: arr(analysis.evidence).slice(0, 6), nextSteps: arr(analysis.nextSteps).slice(0, 6),
             options: arr(analysis.options).map(rec).map((option) => ({ id: option.id, kind: option.kind, label: option.label, does: option.does, consequence: option.consequence, risk: option.risk ?? null, recommended: option.recommended === true })),
             stale: run.analysis?.stale === true, provider: run.analysis?.provider ?? null, createdAt: run.analysis?.createdAt ?? null } : null,
           ...(runtime ? { runtime } : {}),
         }, {
           summary: ctx.v2.t('runs.summary.diagnose', { title, reason: oneLine(neutralize(reason), 200) }), state, refs: { run: run.target.ref },
-          untrusted: untrusted('/data/diagnosis/detail', '/data/analysis/*', '/data/runtime/*', '/state/offers/*/label', '/state/offers/*/why'),
+          untrusted: untrusted('/data/diagnosis/detail', '/data/diagnosis/blocker', '/data/analysis/*', '/data/runtime/*', '/state/offers/*/label', '/state/offers/*/why'),
         })
       },
     },

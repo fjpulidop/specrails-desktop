@@ -3,6 +3,7 @@ import { initDb, createJob, appendEvent, type DbInstance } from '../../../db'
 import { createLoopRun, pauseLoopRun } from './loop-runs-store'
 import { saveLimitPause } from './loop-limit-pauses'
 import { deriveRunHold, readRunHold, readRunHolds, type RunHoldFacts } from './loop-run-hold'
+import { RESTART_AUTO_RESUME_LIMIT, saveRestartAutoResume, saveRestartResumeWait } from './loop-restart-resume'
 
 const facts = (over: Partial<RunHoldFacts> = {}): RunHoldFacts => ({
   loopStatus: 'paused', restartReason: null, checkpoint: null, retainedLimit: null, live: null,
@@ -20,6 +21,20 @@ describe('deriveRunHold', () => {
   it('a run paused by an app restart is a restart hold of the step that was working, since its last event', () => {
     expect(deriveRunHold(facts({ restartReason: 'restart', checkpoint: RESTART_CHECKPOINT })))
       .toEqual({ kind: 'restart', step: 'developer', since: '2026-11-19T14:51:45.000Z' })
+  })
+
+  it('a restart hold says why Specrails did not continue the run by itself, and how often it already did', () => {
+    const resume = { code: 'interrupted_write' as const, attempts: 1, limit: 3, last: '2026-11-19T14:00:00.000Z' }
+    expect(deriveRunHold(facts({ restartReason: 'restart', checkpoint: RESTART_CHECKPOINT, restartResume: resume })))
+      .toEqual({ kind: 'restart', step: 'developer', since: '2026-11-19T14:51:45.000Z', code: 'interrupted_write', restartResume: { attempts: 1, limit: 3, last: '2026-11-19T14:00:00.000Z' } })
+    // Resumes on record and no reason: the count travels, no code is invented.
+    const counted = deriveRunHold(facts({ restartReason: 'restart', restartResume: { code: null, attempts: 2, limit: 3, last: null } }))!
+    expect(counted).toMatchObject({ kind: 'restart', restartResume: { attempts: 2, limit: 3, last: null } })
+    expect(counted).not.toHaveProperty('code')
+    // The reason belongs to the restart hold only: a question, a usage limit or the person's pause keep their own.
+    expect(deriveRunHold(facts({ restartReason: 'restart', restartResume: resume, checkpoint: { pendingInterrupts: [{ kind: 'question', nodePath: 'architect' }] } }))).not.toHaveProperty('code')
+    expect(deriveRunHold(facts({ restartReason: 'restart', restartResume: resume, retainedLimit: LIMIT }))).not.toHaveProperty('restartResume')
+    expect(deriveRunHold(facts({ restartReason: 'user_paused', restartResume: resume }))).not.toHaveProperty('code')
   })
 
   it('a run startup recovery has not reconciled yet reads as paused by the restart at once', () => {
@@ -70,6 +85,23 @@ describe('readRunHolds', () => {
     db.prepare("UPDATE events SET timestamp = '2026-11-19 14:51:45' WHERE job_id = 'r1'").run()
     db.prepare("UPDATE loop_runs SET status='paused', restart_reason='restart', runtime_status_json=? WHERE id='r1'").run(JSON.stringify(RESTART_CHECKPOINT))
     expect(readRunHold(db, 'r1')).toEqual({ kind: 'restart', step: 'developer', since: '2026-11-19T14:51:45.000Z' })
+  })
+
+  it('reads the recorded reason and the automatic resumes into the restart hold, and only there', () => {
+    run('cut'); run('asked')
+    for (const id of ['cut', 'asked']) {
+      db.prepare("UPDATE loop_runs SET status='paused', restart_reason='restart' WHERE id=?").run(id)
+      saveRestartResumeWait(db, id, { code: 'resume_cap', boot: 'b#1', at: '2026-11-19T15:00:00.000Z' })
+      saveRestartAutoResume(db, id, { boot: 'a#1', at: '2026-11-19T14:40:00.000Z', attempts: 3 })
+    }
+    expect(readRunHold(db, 'cut')).toMatchObject({ kind: 'restart', code: 'resume_cap', restartResume: { attempts: 3, limit: RESTART_AUTO_RESUME_LIMIT, last: '2026-11-19T14:40:00.000Z' } })
+    // A run the live process holds on a question is that question, whatever an older record says.
+    const live = readRunHold(db, 'asked', { livePause: () => ({ budget: false, limit: null, pending: [{ kind: 'question' }] }) })!
+    expect(live.kind).toBe('question')
+    expect(live).not.toHaveProperty('code')
+    // A run paused for another reason never reads the record.
+    db.prepare("UPDATE loop_runs SET restart_reason='user_paused' WHERE id='asked'").run()
+    expect(readRunHold(db, 'asked')).not.toHaveProperty('restartResume')
   })
 
   it('omits working runs and reads retained usage limits and startup-pending runs', () => {

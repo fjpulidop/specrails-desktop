@@ -110,7 +110,21 @@
     "verificationLeftToCi": "Não verificado localmente: uma verificação não pôde correr aqui e a verificação foi deixada à CI. Revê a CI do pull request antes de fazer merge.",
     "environmentInstallFailed": "Não foi possível instalar as dependências, por isso as verificações que delas precisam não correram:",
     "reviewerFlag": "O revisor sinalizou:",
-    "noTestsForChangedCode": "{{files}} ficheiros de código alterados sem alterações em testes."
+    "noTestsForChangedCode": "{{files}} ficheiros de código alterados sem alterações em testes.",
+    "evidenceQualified": "Não é uma entrega limpa, devido àquilo em que assentam as suas verificações:",
+    "evidenceStacked": "Esta entrega assenta em {{count}} flexibilizações ao mesmo tempo. Lê-a como uma evidência mais fraca do que qualquer uma delas isolada:"
+  },
+  "evidence": {
+    "full": "O plano de verificação passou na árvore entregue.",
+    "flakyPass_one": "{{count}} verificação passou ao repetir após uma falha (instável).",
+    "flakyPass_other": "{{count}} verificações passaram ao repetir após uma falha (instáveis).",
+    "carriedReceipt": "A verificação completa passou antes do arquivo e o seu recibo foi transportado para a árvore entregue; a suite não voltou a correr após o arquivo.",
+    "acceptedWithOpenFindings": "Entregue por decisão da pessoa com conclusões da revisão ainda em aberto.",
+    "unverified": "Não verificado aqui na árvore entregue.",
+    "droppedCheck": "Uma verificação proposta pelo próprio plano da execução não conseguiu arrancar e foi descartada por decisão da pessoa; na árvore entregue só passaram as verificações configuradas.",
+    "structuredReemit": "A resposta de um papel não estava no formato exigido e foi reemitida nesse formato por um turno separado.",
+    "unread": "Não foi possível reler os resultados das verificações da execução, pelo que não se pode excluir uma passagem ao repetir.",
+    "stacked": "Esta entrega assenta em {{count}} flexibilizações ao mesmo tempo."
   },
   "error": {
     "notFound": "Esta revisão não foi encontrada.",

@@ -65,5 +65,7 @@
   "choice.chain_resume": "La cadena del hito continúa.",
   "choice.chain_continue": "Arranca la siguiente spec de la cadena.",
   "choice.chain_open": "Muestra el estado de la cadena; no cambia nada.",
-  "choice.mission_open": "Muestra la conversación; no cambia nada."
+  "choice.mission_open": "Muestra la conversación; no cambia nada.",
+  "confirm.deliver_with_findings": "El cambio se entrega con los hallazgos de la revisión aún abiertos, por decisión de la persona. La entrega queda marcada como aceptada con hallazgos abiertos y no cuenta como limpia.",
+  "confirm.deliver_question": "La pregunta que se responde: {{question}}"
 }

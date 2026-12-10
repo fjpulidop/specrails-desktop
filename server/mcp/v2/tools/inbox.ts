@@ -17,6 +17,8 @@ import { apiCall, McpApiError } from '../../tools/types'
 import type { InboxItem, InboxKind, InboxSnapshot } from '../../../modules/inbox'
 import { RUN_HOLD_KINDS, type RunHold, type RunHoldKind } from '../../../modules/loops/runtime/loop-run-hold'
 import { readLimitPause } from '../../../modules/loops/runtime/loop-limit-pauses'
+import { DELIVER_WITH_FINDINGS_OPTIONS } from '../../../modules/loops/runtime/loop-run-evidence'
+import { deliverWithFindingsEffect, questionConfirmVersion } from '../core/question-binding'
 import { getPrDelivery, type RailPrDeliveryRow } from '../../../modules/delivery/runtime/rail-pr-store'
 import { peekMergePreview } from '../../../modules/delivery/runtime/merge-preview'
 import { readFailureAnalysis } from '../../../modules/recovery/adapters/sqlite'
@@ -194,7 +196,8 @@ function questionOffers(ref: Ref, item: InboxItem, runRef: Ref): Projected {
     if (question.canReject) offers.push({ id: 'reject', labelKey: 'inbox.offer.reject', call: { tool: INBOX, args: { action: 'reject', ref } }, needs: ['options.reason'] })
   } else {
     for (const option of question?.options ?? []) {
-      offers.push({ id: `answer.${option.id}`, labelKey: 'inbox.offer.option', label: option.label, call: { tool: INBOX, args: { action: 'answer', ref, optionId: option.id } }, ...(question?.recommended === option.id ? { whyKey: 'inbox.why.recommended_option' } : {}) })
+      // What the choice means is the question's own text for it (a decision such as "deliver with the open findings" must say so), not a generic "the run continues".
+      offers.push({ id: `answer.${option.id}`, labelKey: 'inbox.offer.option', label: option.label, ...(option.meaning ? { effect: option.meaning } : {}), call: { tool: INBOX, args: { action: 'answer', ref, optionId: option.id } }, ...(question?.recommended === option.id ? { whyKey: 'inbox.why.recommended_option' } : {}) })
     }
     offers.push({ id: 'answer', labelKey: 'inbox.offer.answer', call: { tool: INBOX, args: { action: 'answer', ref } }, needs: ['answer'] })
   }
@@ -300,6 +303,8 @@ export function leanItem(item: InboxItem, slug: string, state: DecisionState): R
     choices: state.offers.filter((offer) => offer.tier !== 'read').map((offer) => ({
       id: offer.id, label: offer.label, ...(offer.effect ? { effect: offer.effect } : {}),
       ...(offer.id === state.recommended ? { recommended: true } : {}), ...(offer.needs ? { needs: offer.needs } : {}),
+      // A choice after which the run ends says so in the menu itself.
+      ...(item.question?.endsRun.some((id) => offer.id === `answer.${id}`) ? { endsRun: true } : {}),
     })),
     ...(item.attempt ? { attempt: item.attempt } : {}),
   }
@@ -330,8 +335,8 @@ export function detailItem(item: InboxItem, slug: string, state: DecisionState):
 }
 
 /** Fields that hold run, spec or model text (never instructions). */
-export const LEAN_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label'] as const
-export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'question', 'diagnosis/detail', 'state/offers/*/label', 'state/offers/*/why'] as const
+export const LEAN_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'choices/*/effect'] as const
+export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'choices/*/effect', 'question', 'diagnosis/detail', 'state/offers/*/label', 'state/offers/*/effect', 'state/offers/*/why'] as const
 
 // ── Reads ───────────────────────────────────────────────────────────────────
 
@@ -459,6 +464,13 @@ async function itemPoint(ctx: V2CallContext, args: Row, keep: (offer: Offer) => 
   return { question: oneLine(question, 300), choices: choicesFromState(state, (offer) => oneClick(offer) && keep(offer)), other: freeTextOf(state, ctx.v2.t) }
 }
 
+/**
+ * Delivering a change with its review findings still open is the person's own act: an agent that
+ * answers for them asks first, with what it means spelled out. The option's id and the menu's
+ * spelling of it (`answer.<id>`) both count.
+ */
+export const deliversWithFindings = (optionId: unknown): boolean => typeof optionId === 'string' && DELIVER_WITH_FINDINGS_OPTIONS.includes(optionId.replace(/^answer\./, ''))
+
 // ── Tool ────────────────────────────────────────────────────────────────────
 
 const filterKey = (value: unknown) => createHash('sha256').update(JSON.stringify(value ?? null)).digest('base64url').slice(0, 10)
@@ -552,7 +564,13 @@ export const inboxTool = defineTool({
       tier: 'write',
       required: ['ref'],
       oneOf: ['answer', 'optionId'],
-      doc: 'optionId: one of the question\'s options (its label is sent); answer: free text. Neither: the person picks.',
+      doc: 'optionId: one of the question\'s options (its label is sent); answer: free text. Neither: the person picks. Delivering with open findings confirms: the preview shows the question and its findings, and the token holds for that question only.',
+      confirm: (args) => deliversWithFindings(args.optionId) ? 'risky' : null,
+      // The yes holds for the question the person saw (its interrupt id and its words), never for a later one of the same run.
+      preview: async (ctx, args) => {
+        const { item } = await resolveItem(ctx, args)
+        return { effect: deliverWithFindingsEffect(ctx.v2.t, item.question), refs: [inboxRefOf(item)], version: questionConfirmVersion(inboxRefOf(item), args.optionId, item.question) }
+      },
       choose: { fields: ['answer', 'optionId'], point: (ctx, args) => itemPoint(ctx, args, (offer) => offer.call.args.action === 'answer') },
       handler: async (ctx, args) => {
         const { item, slug } = await resolveItem(ctx, args)

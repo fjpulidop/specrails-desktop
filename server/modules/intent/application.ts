@@ -88,6 +88,16 @@ export interface IntentCost {
   providers?: IntentProviderCost[]
 }
 
+/**
+ * Whether the automatic return of a failed delivery must wait: its run's own automatic
+ * continuation is pending or already took the work over. Optional on the rails port
+ * (`continuationHold`); absent, the return never waits.
+ */
+export type AutoReturnHold = NonNullable<ReturnType<NonNullable<IntentPorts['rails']['continuationHold']>>>
+/** How often one delivery's return is decided again while its run may still go on by itself, and the default step. */
+export const AUTO_RETURN_RECHECK_LIMIT = 200
+const AUTO_RETURN_RECHECK_MS = 5_000
+
 export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'> = console) {
   const queues = new Map<string, Promise<unknown>>()
   /** Intents whose closing card already scheduled its one billing retry. */
@@ -599,15 +609,40 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
 
   /** Deliveries whose automatic return is in flight (observer bursts, startup replay). */
   const autoReturning = new Set<string>()
+  /** Deliveries whose return waits for the run's own continuation: how often each was asked again, and whether a recheck is scheduled. */
+  const autoReturnHolds = new Map<string, { rechecks: number; scheduled: boolean }>()
 
   /**
    * An Intent session → Spec run that failed outright (no review verdict) goes back to
    * its Intent on its own — the same Back to Intent, idempotent by delivery — and
    * the Intent agent receives the failure. A refusal (worktree gone, delivery
    * busy) only logs: the card still offers Back to Intent by hand.
+   *
+   * It returns only for a cause the Intent agent or the person must act on. A
+   * transient or retryable cause (a provider outage, a silent turn, a cut-off
+   * step) belongs to the run's own automatic continuation first: while that is
+   * pending (`rails.continuationHold`) the worktree stays with the run, and the
+   * return is decided again shortly. The wait is bounded twice: the hold itself
+   * expires, and after `AUTO_RETURN_RECHECK_LIMIT` rechecks the return happens anyway.
    */
   async function autoReturn(deliveryId: string): Promise<IntentSession | null> {
     if (autoReturning.has(deliveryId)) return null
+    const held = autoReturnHolds.get(deliveryId) ?? { rechecks: 0, scheduled: false }
+    let hold: AutoReturnHold | null = null
+    try { hold = ports.rails.continuationHold?.(deliveryId) ?? null } catch { hold = null }
+    if (hold?.hold && held.rechecks < AUTO_RETURN_RECHECK_LIMIT) {
+      if (!held.scheduled) {
+        autoReturnHolds.set(deliveryId, { rechecks: held.rechecks + 1, scheduled: true })
+        const timer = setTimeout(() => {
+          const current = autoReturnHolds.get(deliveryId)
+          if (current) autoReturnHolds.set(deliveryId, { ...current, scheduled: false })
+          void observeDelivery(deliveryId).catch((error) => log.warn(`[flow] delivery ${deliveryId} not observed again: ${error instanceof Error ? error.message : String(error)}`))
+        }, Math.max(250, Math.min(hold.recheckMs ?? AUTO_RETURN_RECHECK_MS, 60_000)))
+        timer.unref?.()
+      }
+      return null
+    }
+    autoReturnHolds.delete(deliveryId)
     autoReturning.add(deliveryId)
     try {
       return await returnToFlow({ deliveryId })
