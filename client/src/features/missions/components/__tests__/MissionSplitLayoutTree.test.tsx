@@ -24,6 +24,7 @@ vi.mock('../../context/AgentChatContext', () => ({
   },
 }))
 vi.mock('../../context/AgentWorkspaceContext', () => ({ AgentWorkspaceProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
+vi.mock('../../../background/context/BackgroundProcessesContext', () => ({ BackgroundProcessesProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('../AgentBrowserCaptureHost', () => ({ AgentBrowserCaptureHost: () => null }))
 vi.mock('../AgentModeSurface', () => ({ AgentModeSurface: () => <Probe /> }))
 

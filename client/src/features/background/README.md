@@ -37,6 +37,13 @@ Run the adjacent tests with `npm run test --prefix client -- src/features/backgr
 For moves, update imports and mocks together, then run client coverage and typecheck.
 Validate navigation with `node scripts/audit-client-features.mjs --check`.
 
+## A mission's processes
+
+`BackgroundProcessesProvider` keeps the processes of the mission in scope
+(`useAgentChat().active`). The app mounts one for the main pane, and each split
+pane mounts its own inside its chat provider, so every composer shows its own
+mission's processes. Each provider registers its own WebSocket handler.
+
 ## Mission resources history
 
 `useMissionResourceHistory` reads live totals and persisted `history` from the

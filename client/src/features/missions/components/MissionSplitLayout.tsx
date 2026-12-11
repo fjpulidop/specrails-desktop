@@ -6,6 +6,7 @@ import { MissionSplitWindowScope } from '../context/MissionWindowsContext'
 import { MissionPaneControls, PRIMARY_PANE, useMissionSplitViews } from '../context/MissionSplitViewsContext'
 import { AgentModeSurface } from './AgentModeSurface'
 import { AgentBrowserCaptureHost } from './AgentBrowserCaptureHost'
+import { BackgroundProcessesProvider } from '../../background/context/BackgroundProcessesContext'
 import { MissionSplitDivider, dividerStyle, type DividerDrag } from './MissionSplitDivider'
 import {
   clampRatio, fitTree, fitsIn, nodeAt, paneRects, ratioBounds, setRatioAt, snapRatio, splitDividers, splitLeaves,
@@ -40,12 +41,15 @@ function SplitConversation({ id, onClose }: { id: string; onClose(): void }) {
   return <MissionPaneControls paneId={id} splitPaneId={id} onClose={onClose}><AgentModeSurface splitPane /><AgentBrowserCaptureHost /></MissionPaneControls>
 }
 
-/** An extra pane's whole mission stack. Memoised: a layout change re-renders only the frame around it. */
+/**
+ * An extra pane's whole mission stack. Memoised: a layout change re-renders only the frame around it.
+ * Its processes are its own mission's: the app's provider follows the main pane.
+ */
 const SplitPaneContent = memo(function SplitPaneContent({ id, onClose }: { id: string; onClose(id: string): void }) {
   const close = useCallback(() => onClose(id), [id, onClose])
-  return <MissionSplitWindowScope><AgentWorkspaceProvider><AgentChatProvider fixedConversationId={id}>
+  return <MissionSplitWindowScope><AgentWorkspaceProvider><AgentChatProvider fixedConversationId={id}><BackgroundProcessesProvider>
     <SplitConversation id={id} onClose={close} />
-  </AgentChatProvider></AgentWorkspaceProvider></MissionSplitWindowScope>
+  </BackgroundProcessesProvider></AgentChatProvider></AgentWorkspaceProvider></MissionSplitWindowScope>
 })
 
 const FULL: PaneRect = { x: 0, y: 0, width: 1, height: 1 }
