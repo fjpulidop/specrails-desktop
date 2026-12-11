@@ -35,16 +35,23 @@ export interface SignalReconnectDeps {
   acceptAnswer: (room: string, sdp: string) => Promise<boolean>
 }
 
+/** How long after an offer the phone's answer may take, and how often it is looked for meanwhile. */
+const ANSWER_WAIT_MS = 20_000
+const ANSWER_POLL_MS = 500
+
 export class MobileSignalReconnect {
+  /** Rooms with an offer out, and until when its answer is waited for. */
+  private _awaiting = new Map<string, number>()
+  private _watching = new Set<string>()
   private _timer: ReturnType<typeof setInterval> | null = null
   private _attempts = new Map<string, string | null>()
   private _busy = false
   private _epoch = 0
   private _requests = new Set<AbortController>()
 
-  constructor(private _deps: SignalReconnectDeps, private _timeoutMs = 8000) {}
+  constructor(private _deps: SignalReconnectDeps, private _timeoutMs = 8000, private _answerPollMs = ANSWER_POLL_MS) {}
 
-  start(intervalMs = 3000): void {
+  start(intervalMs = 2000): void {
     if (this._timer) return
     this._timer = setInterval(() => void this.poll().catch(logRejection('mobile signal reconnect poll')), intervalMs)
     this._timer.unref?.()
@@ -54,6 +61,7 @@ export class MobileSignalReconnect {
   stop(): void {
     this._epoch++
     this._attempts.clear()
+    this._awaiting.clear()
     for (const controller of this._requests) controller.abort()
     this._requests.clear()
     if (this._timer) {
@@ -90,22 +98,14 @@ export class MobileSignalReconnect {
                 'offer',
                 JSON.stringify({ sdp: offer.sdp, hub: offer.hubInstanceId, name: offer.hubName, ...(requestId ? { requestId } : {}) }),
               )
+              if (epoch !== this._epoch) return
+              this._awaiting.set(room, Date.now() + ANSWER_WAIT_MS)
+              this._watchAnswer(room, epoch)
             }
           }
           // A phone's answer waiting? → complete the connection.
           if (epoch !== this._epoch) return
-          const ans = await this._get(room, 'answer')
-          if (epoch !== this._epoch) return
-          if (ans) {
-            try {
-              const parsed = JSON.parse(ans) as { sdp?: unknown; requestId?: unknown }
-              const expected = this._attempts.get(room)
-              if (expected && parsed.requestId !== expected) continue
-              if (typeof parsed.sdp === 'string' && await this._deps.acceptAnswer(room, parsed.sdp)) this._attempts.delete(room)
-            } catch {
-              /* malformed answer — ignore */
-            }
-          }
+          if (this._awaiting.has(room)) await this._takeAnswer(room, epoch)
         } catch {
           /* transient per-room network error — retry next cycle */
         }
@@ -116,6 +116,41 @@ export class MobileSignalReconnect {
     } finally {
       this._busy = false
     }
+  }
+
+  /** Reads the room's answer, if it is there, and completes the connection with it. */
+  private async _takeAnswer(room: string, epoch: number): Promise<void> {
+    const ans = await this._get(room, 'answer')
+    if (epoch !== this._epoch || !ans) return
+    try {
+      const parsed = JSON.parse(ans) as { sdp?: unknown; requestId?: unknown }
+      const expected = this._attempts.get(room)
+      if (expected && parsed.requestId !== expected) return
+      if (typeof parsed.sdp === 'string' && await this._deps.acceptAnswer(room, parsed.sdp)) {
+        this._attempts.delete(room)
+        this._awaiting.delete(room)
+      }
+    } catch {
+      /* malformed answer — ignore */
+    }
+  }
+
+  /**
+   * While an offer is out, the answer is seconds away: look for it twice a
+   * second instead of at the next cycle, so a phone that lost its link is back
+   * before the person notices. Nothing is polled for an answer otherwise.
+   */
+  private _watchAnswer(room: string, epoch: number): void {
+    if (this._watching.has(room)) return
+    this._watching.add(room)
+    void (async () => {
+      while (epoch === this._epoch && Date.now() < (this._awaiting.get(room) ?? 0)) {
+        await new Promise<void>((done) => { setTimeout(done, this._answerPollMs).unref?.() })
+        if (epoch !== this._epoch || !this._awaiting.has(room)) break
+        await this._takeAnswer(room, epoch).catch(() => { /* transient: try again */ })
+      }
+      if (epoch === this._epoch) this._awaiting.delete(room)
+    })().catch(logRejection('mobile signal reconnect answer')).finally(() => this._watching.delete(room))
   }
 
   private async _request(room: string, slot: string, body?: string): Promise<string | null> {

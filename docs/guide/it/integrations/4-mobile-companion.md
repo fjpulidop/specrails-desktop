@@ -37,10 +37,10 @@ Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di
 
 In una missione puoi:
 
-- guardare la risposta mentre l’agente la scrive;
-- inviare un messaggio mentre lavora: aspetta sotto **Queued for the next turn**, dove puoi modificarlo, usare **Steer now** o rimuoverlo;
+- guardare la risposta mentre l’agente la scrive, e cosa sta facendo intanto: sopra la casella del messaggio una pillola dice il passo in corso, e altre aprono il piano e gli agenti, se ci sono;
+- inviare un messaggio mentre lavora: aspetta sotto **Queued for the next turn**, dove puoi modificarlo, usare **Steer now** o rimuoverlo. Senza connessione parte da solo appena la connessione torna;
 - allegare una foto o un file con **+**;
-- decidere le sue schede: creare la spec, assegnarla, costruirla in Intent o su un rail, oppure correggere la CI della PR;
+- decidere le sue schede: creare la spec, assegnarla, costruirla in Intent o su un rail, correggere la CI della PR, rilanciare un’esecuzione fallita oppure decidere lì stesso la consegna (unire, pubblicare la PR, chiedere modifiche o scartare);
 - vedere le app avviate dall’agente, con l’indirizzo per aprirle sulla tua rete;
 - continuare dopo un limite di utilizzo, oppure mettere in pausa o affidare il suo Intent.
 

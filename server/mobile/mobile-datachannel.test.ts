@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { DataChannelPeer, ChunkReassembler, type DataChannelLike, type WelcomeResult } from './mobile-datachannel'
+import { DataChannelPeer, DataChannelSocket, FrameSender, ChunkReassembler, type DataChannelLike, type WelcomeResult } from './mobile-datachannel'
 import { MobileWsBridge } from './mobile-ws'
 import type { WsMessage } from '../types'
 
@@ -163,5 +163,70 @@ describe('DataChannelPeer', () => {
     expect(bridge.socketCount).toBe(1)
     ch.drop()
     expect(bridge.socketCount).toBe(0)
+  })
+})
+
+describe('FrameSender', () => {
+  /** A channel that takes bytes only while its queue is short, and drains on demand. */
+  class SlowChannel extends FakeChannel {
+    bufferedAmount = 0
+    closed = 0
+    private _drain?: () => void
+    override send(d: string): void { super.send(d); this.bufferedAmount += d.length }
+    onDrain(cb: () => void): void { this._drain = cb }
+    close(): void { this.closed++ }
+    drain(): void { this.bufferedAmount = 0; this._drain?.() }
+  }
+
+  it('lets live frames pass between the chunks of a large answer', () => {
+    const ch = new SlowChannel()
+    const sender = new FrameSender(ch)
+    sender.send(JSON.stringify({ type: 'rpc_result', json: 'x'.repeat(200_000) }))
+    const before = ch.sent.length
+    expect(before).toBeGreaterThan(0)
+    expect(before).toBeLessThan(13) // it waits for the channel instead of writing it all
+    sender.send(JSON.stringify({ type: 'pong' }))
+    expect(ch.json().some((f) => f.type === 'pong')).toBe(false)
+    ch.drain()
+    expect(ch.json()[before]).toEqual({ type: 'pong' }) // the very next frame
+    for (let i = 0; i < 20; i++) ch.drain()
+    const reasm = new ChunkReassembler()
+    let full: string | null = null
+    for (const raw of ch.sent) { const r = reasm.push(raw); if (r && r.includes('rpc_result')) full = r }
+    expect((JSON.parse(full!) as { json: string }).json).toHaveLength(200_000)
+  })
+
+  it('closes a channel that stopped reading rather than hold everything for it', () => {
+    const ch = new SlowChannel()
+    const sender = new FrameSender(ch)
+    for (let i = 0; i < 50; i++) sender.send('x'.repeat(200_000))
+    expect(ch.closed).toBe(1)
+  })
+})
+
+describe('DataChannelSocket closing', () => {
+  it('closes the channel itself, so the phone reconnects instead of going deaf', async () => {
+    const ch = Object.assign(new FakeChannel(), { close: vi.fn() })
+    const sock = new DataChannelSocket(ch)
+    const left = vi.fn()
+    sock.on('close', left)
+    sock.close(1008)
+    expect(left).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(ch.close).toHaveBeenCalledOnce())
+  })
+})
+
+describe('DataChannelPeer handshake extras', () => {
+  it('answers ping at once, announces what the channel understands and names the app instance', async () => {
+    const ch = new FakeChannel()
+    const onWelcome = vi.fn()
+    new DataChannelPeer(ch, { ...deps(), onWelcome })
+    ch.recv({ type: 'hello', sec: 'good', deviceName: 'iPhone', platform: 'web', instance: 'abcd1234' })
+    await flush()
+    expect(ch.json().find((f) => f.type === 'welcome')?.features).toEqual(['ping', 'watch_missions'])
+    expect(onWelcome).toHaveBeenCalledWith({ deviceId: 'dev-1', instance: 'abcd1234' })
+    ch.recv({ type: 'ping', t: 7 })
+    await flush()
+    expect(ch.json().at(-1)).toEqual({ type: 'pong', t: 7 })
   })
 })

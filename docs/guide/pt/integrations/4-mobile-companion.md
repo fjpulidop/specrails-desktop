@@ -37,10 +37,10 @@ Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e ou
 
 Numa missão pode:
 
-- ver a resposta enquanto o agente a escreve;
-- enviar uma mensagem enquanto ele trabalha: fica em **Em fila para o próximo turno**, onde a pode editar, **Orientar agora** ou remover;
+- ver a resposta enquanto o agente a escreve, e o que está a fazer entretanto: por cima da caixa de mensagem, uma pílula diz o passo atual e outras abrem o plano e os agentes, se os tiver;
+- enviar uma mensagem enquanto ele trabalha: fica em **Em fila para o próximo turno**, onde a pode editar, **Orientar agora** ou remover. Sem ligação, segue sozinha quando a ligação voltar;
 - anexar uma foto ou um ficheiro com **+**;
-- decidir os respetivos cartões: criar a spec, atribuí-la, construí-la no Intent ou num rail, ou corrigir a CI do PR;
+- decidir os respetivos cartões: criar a spec, atribuí-la, construí-la no Intent ou num rail, corrigir a CI do PR, voltar a lançar uma execução falhada ou decidir ali mesmo a entrega (integrar, publicar o PR, pedir alterações ou descartar);
 - ver as apps que o agente iniciou, com o endereço para as abrir na sua rede;
 - continuar depois de um limite de utilização, ou pausar o Intent ou passá-lo a um rail.
 

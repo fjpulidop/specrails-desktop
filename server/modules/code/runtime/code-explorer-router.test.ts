@@ -438,6 +438,26 @@ describe('GET /tree pagination', () => {
     expect(r.body.nextCursor).toBeNull()
   })
 
+  it('lists one folder at a time, folders first, paged on its own', async () => {
+    for (const file of ['src/deep/a.ts', 'src/b.ts', 'src/c.ts', 'README.md', 'zeta/z.ts']) {
+      fs.mkdirSync(path.dirname(path.join(projectPath, file)), { recursive: true })
+      fs.writeFileSync(path.join(projectPath, file), 'x')
+    }
+    fs.mkdirSync(path.join(projectPath, 'hollow'))
+    const get = (query: string) => request(app).get(`/api/projects/proj-test/code/tree?filter=all&${query}`)
+    const root = await get('dir=.')
+    expect(root.body).toMatchObject({ dir: '', total: 3, nextCursor: null })
+    expect(root.body.entries.map((e: { path: string; kind: string }) => [e.path, e.kind])).toEqual([['src', 'dir'], ['zeta', 'dir'], ['README.md', 'file']])
+    const first = await get('dir=src&limit=2')
+    expect(first.body.entries.map((e: { path: string }) => e.path)).toEqual(['src/deep', 'src/b.ts'])
+    const second = await get(`dir=src&limit=2&cursor=${first.body.nextCursor}`)
+    expect(second.body.entries.map((e: { path: string }) => e.path)).toEqual(['src/c.ts'])
+    expect(second.body.nextCursor).toBeNull()
+    expect((await get('dir=nope')).status).toBe(404)
+    for (const bad of ['dir=../x', 'dir=/etc', 'dir=src//deep']) expect((await get(bad)).status).toBe(400)
+    expect((await get(`dir=zeta&cursor=${first.body.nextCursor}`)).body.error).toBe('tree_cursor_scope_mismatch')
+  })
+
   it('respects the deny-list (node_modules, dotfiles)', async () => {
     fs.mkdirSync(path.join(projectPath, 'node_modules', 'foo'), { recursive: true })
     fs.writeFileSync(path.join(projectPath, 'node_modules', 'foo', 'index.js'), 'x')

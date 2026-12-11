@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "从 {{mission}} 中智能体的草稿创建规格“{{title}}”(由 Contract Layer 细化)。",
   "preview.card_launch_edits": "附带修改:{{edits}}。",
   "summary.spec_created": "已从 {{mission}} 的草稿创建 {{spec}}。下一步:分配(打开启动卡片)或放弃。",
-  "summary.spec_assigned": "已分配。启动卡片 {{card}}:决定 launch(修改放在 options 中)或 dismiss。"
+  "summary.spec_assigned": "已分配。启动卡片 {{card}}:决定 launch(修改放在 options 中)或 dismiss。",
+  "preview.edit_rail_new": "新 rail",
+  "preview.edit_rail_named": "新 rail“{{name}}”",
+  "preview.edit_rail": "在 rail {{rail}} 上",
+  "preview.edit_loop": "使用循环",
+  "preview.edit_implement": "实现模式",
+  "preview.edit_model": "模型 {{value}}",
+  "preview.edit_effort": "推理强度 {{value}}",
+  "preview.edit_profile": "配置 {{value}}",
+  "preview.edit_repositories": "{{count}} 个仓库",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "分支 {{branch}}"
 }

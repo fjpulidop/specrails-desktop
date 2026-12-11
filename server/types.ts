@@ -1466,7 +1466,7 @@ export type WsMessage =
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
-  | AgentTitleMessage | AgentFavoriteMessage | AgentContextUsageMessage | AgentLimitContinueMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1633,6 +1633,24 @@ export interface AgentTitleMessage {
   type: 'agent_title'
   conversationId: string
   title: string
+  timestamp: string
+}
+
+/** A mission started working (`live`) or is free again: a read of it now shows that state. */
+export interface AgentLiveMessage {
+  type: 'agent_live'
+  conversationId: string
+  live: boolean
+  timestamp: string
+}
+
+/** A message of a mission changed in place: a decision taken on one of its cards. */
+export interface AgentMessageUpdatedMessage {
+  type: 'agent_message_updated'
+  conversationId: string
+  messageId: string
+  /** The message's decisions, as they now stand. */
+  intents: import('./modules/agents/runtime/agent-store').AgentMessageIntent[]
   timestamp: string
 }
 

@@ -211,6 +211,27 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     }
   })
 
+  it('says when a mission starts working and when it is really free: a client that re-reads it then sees what it was told', async () => {
+    const conv = createAgentConversation(db)
+    const seen: Array<{ live: unknown; streaming: boolean }> = []
+    broadcast.mockImplementation((msg) => {
+      if ((msg as { type: string }).type === 'agent_live') seen.push({ live: (msg as unknown as { live: unknown }).live, streaming: mgr.conversationLive(conv.id).isStreaming })
+    })
+    primeTurn([assistantLine('Done'), resultLine({ session_id: 's' })])
+    await mgr.sendMessage(conv.id, 'Go')
+    expect(seen[0]).toMatchObject({ live: true })
+    expect(seen.at(-1)).toEqual({ live: false, streaming: false })
+  })
+
+  it('a decision on one of a message\'s cards reaches the other clients with the message\'s decisions', () => {
+    const conv = createAgentConversation(db)
+    const message = addAgentMessage(db, { conversationId: conv.id, role: 'assistant', content: 'Here is the spec.' })
+    mgr.announceMessageUpdated(conv.id, message.id)
+    expect(broadcastsOfType(broadcast, 'agent_message_updated')).toEqual([
+      expect.objectContaining({ conversationId: conv.id, messageId: message.id, intents: message.intents ?? [] }),
+    ])
+  })
+
   it('refuses archived admission before creating input or message rows and allows it after restore', async () => {
     const conv = createAgentConversation(db)
     updateAgentConversation(db, conv.id, { title: 'Existing mission' })

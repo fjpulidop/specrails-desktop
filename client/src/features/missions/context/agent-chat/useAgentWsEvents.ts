@@ -11,7 +11,7 @@ import { notifyError } from '../../../../lib/notify-error'
 import { EMPTY_LIVE } from '../../lib/live-store'
 import { coercePrDecisionEnvelope, type AgentConversation, type AgentContextUsage, type AgentMessage, type AgentPrDecisionEnvelope } from '../../lib/agent-api'
 import { upsertPrDecisionMessage } from '../../lib/agent-chat-pr-envelopes'
-import { latestReceipt, mergeTranscriptRows, patchCachedTitle } from '../../lib/agent-chat-transcript'
+import { latestReceipt, mergeTranscriptRows, patchCachedTitle, withIntents } from '../../lib/agent-chat-transcript'
 import { describeAgentError, describeAgentErrorToast, nextQueueSeq, nextToolSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
 import { emitMobileFlowsChanged } from '../../lib/mobile-flows-api'
 import { emitAppLogsEvent } from '../../lib/mobile-app-logs'
@@ -104,6 +104,23 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         setActive((a) => (a && a.id === msg.conversationId ? { ...a, contextUsage } : a))
         const cached = conversationCacheRef.current.get(msg.conversationId)
         if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, conversation: { ...cached.conversation, contextUsage } })
+        return
+      }
+      // The phone follows a mission's turns by this; here the turn's own events already tell.
+      if (msg.type === 'agent_live') return
+      // A card of this mission was decided somewhere else (another window, the phone).
+      if (msg.type === 'agent_message_updated' && msg.conversationId) {
+        const { messageId, intents } = msg as { messageId?: string; intents?: AgentMessage['intents'] }
+        if (!messageId || !Array.isArray(intents)) return
+        const patch = (messages: AgentMessage[]) => withIntents(messages, messageId, intents)
+        const held = transcriptEventsRef.current.get(msg.conversationId)
+        if (held) transcriptEventsRef.current.set(msg.conversationId, patch(held))
+        const cached = conversationCacheRef.current.get(msg.conversationId)
+        if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, messages: patch(cached.messages) })
+        if (msg.conversationId === activeIdRef.current) {
+          messagesRef.current = patch(messagesRef.current)
+          setMessages(patch)
+        }
         return
       }
       const convId = msg.conversationId

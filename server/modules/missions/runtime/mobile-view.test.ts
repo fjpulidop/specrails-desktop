@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { missionSnapshot } from './mobile-view'
+import { missionSnapshot, snapshotSince } from './mobile-view'
 
 // The phone's mission DTOs (MCP `specrails_missions(get|list, options.view: "mobile")`).
 describe('mobile mission view', () => {
@@ -57,5 +57,72 @@ describe('mobile mission view', () => {
     expect(result.conversation).toMatchObject({ id: 'c1', contextUsage: { usedTokens: 18612, windowTokens: 200000, percent: 9.3, compacted: false, measuredAt: 't' } })
     expect(JSON.stringify(result)).not.toContain('session-file')
     expect(JSON.stringify(result)).not.toContain('private')
+  })
+})
+
+describe('the phone\'s whole mission screen', () => {
+  const system = (id: string, content: Record<string, unknown>) => ({ id, role: 'system', content: JSON.stringify(content) })
+
+  it('carries the plan, the sub-agents and what the agent does now, without what the sub-agents ran', () => {
+    const view = missionSnapshot({
+      conversation: { id: 'c1' },
+      messages: [system('p', { kind: 'mission-plan', title: 'Ship it', steps: [{ content: 'Read', status: 'completed' }, { content: 'Write', status: 'in_progress' }], at: 't' })],
+      live: { isStreaming: true, tool: 'Bash', startedAt: 's', background: { turnId: 'b1', startedAt: 's2', text: 'Reviewing', tool: 'Read' } },
+      session: { residentPhase: 'background', liveSubagents: 1, processAlive: true, subagents: [
+        { subagentId: 'a1', parentId: null, description: 'Check the API', phase: 'running', agentType: 'Explore', startedAt: 's', endedAt: null, launchedInTurnId: 't1', resultSummary: 'private output', delegated: { driver: 'codex', model: 'gpt-6' } },
+      ] },
+    })
+    expect(view.plan).toMatchObject({ title: 'Ship it', steps: [{ content: 'Read', status: 'completed' }, { content: 'Write', status: 'in_progress' }] })
+    expect(view.subagents).toEqual([{ id: 'a1', parentId: null, description: 'Check the API', phase: 'running', type: 'Explore', startedAt: 's', endedAt: null, turnId: 't1', provider: 'codex', model: 'gpt-6' }])
+    expect(view.live).toMatchObject({ isStreaming: true, tool: 'Bash', phase: 'background', liveSubagents: 1, background: { text: 'Reviewing', tool: 'Read' } })
+    expect(view.messages).toEqual([]) // the plan is not a message
+    expect(JSON.stringify(view)).not.toContain('private output')
+  })
+
+  it('never shows a sub-agent as working once its session is gone', () => {
+    const view = missionSnapshot({ messages: [], session: { processAlive: false, subagents: [{ subagentId: 'a', description: 'x', phase: 'running' }, { subagentId: 'b', description: 'y', phase: 'idle' }] } })
+    expect(view.subagents.map((node) => node.phase)).toEqual(['interrupted', 'idle'])
+  })
+
+  it('sends every card to a phone that knows them, and only the first two kinds to one that does not', () => {
+    const messages = [
+      system('d', { kind: 'pr_decision', decision: 'on_review', repositoryDeliveries: [{ repositoryId: 'r', name: 'Web', path: '/Users/x/private', decision: 'on_review' }], units: [{ worktreePath: '/Users/x/private' }], runtime: { status: 'failed', failure: { code: 'stalled', detail: 'It stopped', stepId: 'dev' } } }),
+      system('ci', { kind: 'pr-ci-offer', state: 'offered', prNumber: 4, prUrl: 'https://x/4', projectId: 'private' }),
+      system('u', { kind: 'usage-limit', provider: 'claude', resumeAt: 'r', message: 'm' }),
+      system('m', { kind: 'spec-framing.committed', publication: { private: true } }),
+    ]
+    const all = missionSnapshot({ messages }, () => null, { rich: true })
+    expect(all.messages.map((m) => (m.card as { kind: string }).kind)).toEqual(['pr_decision', 'pr-ci-offer', 'usage-limit'])
+    expect(all.messages[0]!.card).toMatchObject({ failure: { code: 'stalled', detail: 'It stopped', stepId: 'dev' }, repositoryDeliveries: [{ repositoryName: 'Web', decision: 'on_review' }] })
+    expect(JSON.stringify(all)).not.toContain('private')
+    expect(missionSnapshot({ messages }).messages.map((m) => m.id)).toEqual(['d'])
+  })
+})
+
+describe('reading only what changed', () => {
+  const view = (ids: string[], over: Record<string, unknown> = {}) => ({ conversation: { id: 'c' }, pendingMessages: [], plan: null, subagents: [], cards: [], live: { isStreaming: true }, messages: ids.map((id) => ({ id, content: id })), ...over })
+
+  it('sends new and changed messages, and the sections that moved', () => {
+    const first = snapshotSince(view(['a', 'b']), undefined, undefined)
+    expect(first.view.base).toBeUndefined()
+    expect((first.view.messages as unknown[])).toHaveLength(2)
+    const next = view(['a', 'b', 'c'], { plan: { steps: [] } })
+    ;(next.messages[1] as { content: string }).content = 'edited'
+    const since = snapshotSince(next, first.sent, first.sent.id)
+    expect(since.view).toMatchObject({ base: first.sent.id, drop: 0, messages: [{ id: 'b', content: 'edited' }, { id: 'c', content: 'c' }], plan: { steps: [] } })
+    expect(since.view).not.toHaveProperty('subagents')
+    expect(since.view.live).toEqual({ isStreaming: true })
+  })
+
+  it('says how many left the front of the window', () => {
+    const first = snapshotSince(view(['a', 'b', 'c']), undefined, undefined)
+    expect(snapshotSince(view(['b', 'c', 'd']), first.sent, first.sent.id).view).toMatchObject({ drop: 1, messages: [{ id: 'd' }] })
+  })
+
+  it('sends everything when the phone has something else, or the middle changed', () => {
+    const first = snapshotSince(view(['a', 'b', 'c']), undefined, undefined)
+    expect(snapshotSince(view(['a', 'b', 'c', 'd']), first.sent, 'lost').view.base).toBeUndefined()
+    expect(snapshotSince(view(['a', 'c', 'd']), first.sent, first.sent.id).view.base).toBeUndefined()
+    expect(snapshotSince(view(['x', 'y']), first.sent, first.sent.id).view.base).toBeUndefined()
   })
 })

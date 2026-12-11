@@ -37,10 +37,10 @@ You can pair one phone with several Desktops, such as a work Mac and a home Mac.
 
 In a mission you can:
 
-- watch the reply as the agent writes it;
-- send a message while it works: it waits under **Queued for the next turn**, where you can edit it, **Steer now** or remove it;
+- watch the reply as the agent writes it, and what it is doing meanwhile: above the message box, one pill says its current step, and others open its plan and its agents when it has them;
+- send a message while it works: it waits under **Queued for the next turn**, where you can edit it, **Steer now** or remove it. Without a connection it goes out on its own when the connection is back;
 - attach a photo or a file with **+**;
-- decide its cards: create the spec, assign it, build it in Intent or on a rail, or fix the PR's CI;
+- decide its cards: create the spec, assign it, build it in Intent or on a rail, fix the PR's CI, start a failed run again, or decide the delivery right there (merge, publish the pull request, request changes or discard);
 - see the apps the agent started, with the address to open them on your network;
 - continue after a usage limit, or pause or hand off its Intent.
 

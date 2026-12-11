@@ -76,6 +76,13 @@ export function placeOptimisticRows(base: AgentMessage[], optimistic: AgentMessa
   return rows
 }
 
+/** A message's decisions as they now stand (taken in another window, or on the phone). */
+export function withIntents(messages: AgentMessage[], messageId: string, intents: AgentMessage['intents']): AgentMessage[] {
+  return messages.some((message) => message.id === messageId)
+    ? messages.map((message) => (message.id === messageId ? { ...message, intents } : message))
+    : messages
+}
+
 /** A renamed mission must also read renamed when it is repainted from the revisit cache. */
 export function patchCachedTitle(cache: Map<string, ConversationSnapshot>, id: string, title: string | null): void {
   const cached = cache.get(id)
