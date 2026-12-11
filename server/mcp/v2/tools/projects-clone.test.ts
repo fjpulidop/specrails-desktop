@@ -7,6 +7,7 @@ import { buildToolSpecs } from '../../tools/catalog'
 import { addProject } from '../../../desktop-db'
 import { eventJournalFor, stopEventJournal } from '../../../modules/events-journal'
 import { _forgetRunningClonesForTest } from '../core/clone-jobs'
+import { setAgentGithubPortForTests } from '../../../modules/repository-access/adapters/runtime'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 import type { WsMessage } from '../../../types'
 
@@ -23,6 +24,12 @@ let client: Client
 let release: (() => void) | null = null
 
 beforeEach(async () => {
+  // No real GitHub in tests (a runner without gh cannot reach it): acme is the person's organization.
+  setAgentGithubPortForTests({
+    identity: async () => ({ login: 'jdoe', organizations: ['acme'] }),
+    visibility: async () => 'public',
+    search: async () => [],
+  })
   h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }] })
   desktop = await startDesktop(h)
   registerV2Surface(h.server, h.ctx, buildToolSpecs(), { inApp: false })
@@ -33,6 +40,7 @@ beforeEach(async () => {
   })
 })
 afterEach(async () => {
+  setAgentGithubPortForTests(null)
   release?.()
   release = null
   await client.close()
