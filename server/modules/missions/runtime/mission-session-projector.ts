@@ -8,6 +8,7 @@ import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agen
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionCursor, isCoreTurnRecorded, setResidentState, upsertSubagent } from './agent-session-store'
+import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
 import { isTodoTool, planFromTodoCall, publishMissionPlan } from './mission-plan'
 
 type Broadcast = (message: Record<string, unknown>) => void
@@ -133,10 +134,14 @@ export class MissionSessionProjector implements ProjectionSink {
           case 'turn.opened':
             if (op.origin === 'user') break
             this.background.set(op.turnId, { origin: op.origin, triggeredBy: op.triggeredBy, startedAt: op.at, images: new Map() })
+            backgroundTurnStarted(conversationId, op.turnId, op.at)
             outbox.push({ type: 'agent_turn_started', conversationId, turnId: op.turnId, origin: op.origin, triggeredBy: op.triggeredBy, ...this.tag, timestamp })
             break
           case 'turn.delta':
-            if (op.channel === 'text' && this.background.has(op.turnId)) outbox.push({ type: 'agent_stream', conversationId, turnId: op.turnId, delta: op.delta, timestamp })
+            if (op.channel === 'text' && this.background.has(op.turnId)) {
+              backgroundTurnSaid(conversationId, op.turnId, op.delta)
+              outbox.push({ type: 'agent_stream', conversationId, turnId: op.turnId, delta: op.delta, timestamp })
+            }
             break
           case 'turn.tool':
             if (op.tool.phase === 'started') audited.push({ name: op.tool.name, input: op.tool.input, role: 'mission' })
@@ -147,6 +152,7 @@ export class MissionSessionProjector implements ProjectionSink {
             }
             noteTool(op.tool, 'mission')
             if (!this.background.has(op.turnId)) break
+            if (op.tool.phase === 'started') backgroundTurnUsed(conversationId, op.turnId, op.tool.name)
             outbox.push(op.tool.phase === 'started'
               ? { type: 'agent_tool', conversationId, turnId: op.turnId, tool: op.tool.name, toolId: op.tool.toolUseId, timestamp }
               : { type: 'agent_tool_result', conversationId, turnId: op.turnId, toolId: op.tool.toolUseId, output: (op.tool.output ?? '').slice(0, 4000), ...(op.tool.isError ? { isError: true } : {}), timestamp })
@@ -159,6 +165,7 @@ export class MissionSessionProjector implements ProjectionSink {
             const turn = this.background.get(op.turnId)
             if (!turn) break
             this.background.delete(op.turnId)
+            backgroundTurnEnded(conversationId, op.turnId)
             const conversation = getAgentConversation(this.deps.db, conversationId)
             if (!conversation) break
             // A journal replay (projection rebuild) must not record a turn twice.
@@ -211,6 +218,7 @@ export class MissionSessionProjector implements ProjectionSink {
             // The capability is left alone: a closed old generation must not
             // revoke the one the mission's current generation presents.
             this.applyResident('idle', false, 0, outbox, timestamp)
+            for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
             break
           case 'provider.ref':
           case 'input.state':
@@ -224,6 +232,7 @@ export class MissionSessionProjector implements ProjectionSink {
     if (audited.length > 0) this.recordAudit(audited)
     if (denials.length > 0) this.recordDenials(denials)
     // The mission's capability belongs to its own resident process only.
+    if (processEnded) for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
     if (processEnded && this.missionSession) this.deps.onProcessEnded?.(conversationId)
   }
 

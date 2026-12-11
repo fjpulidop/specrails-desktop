@@ -49,6 +49,7 @@ import {
   type AgentContextRegistry,
 } from './agent-context-resolver'
 import {
+  getAgentMessage,
   getAgentConversation,
   addAgentMessage,
   markAgentMessageSurface,
@@ -91,6 +92,7 @@ import { FAILURE_BRIEFING_REF_KIND } from './agent-failure-briefing'
 import { buildSessionSeedBlock, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 import { conversationSessionState, listActiveSessionCursors, listSubagents, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
+import { backgroundTurnOf } from './mission-live'
 import { isTodoTool, missionPlanNote, planFromTodoCall, publishMissionPlan } from './mission-plan'
 
 export type { AgentContextReference } from './agent-context-resolver'
@@ -179,6 +181,8 @@ export class AgentChatManager {
   private readonly _queue = new Map<string, QueuedTurn[]>()
   private readonly _steeringCapabilities = new Map<string, string>()
   private readonly _streamingText = new Map<string, string>()
+  /** The tool the running turn called last (the provider's own name). */
+  private readonly _liveTool = new Map<string, string>()
   /** Conversations whose in-flight turn the user deliberately stopped. Consulted
    *  at settle so an abort is never mistaken for a stale session (auto-heal
    *  would resurrect the aborted prompt) nor surfaced as an error. */
@@ -527,6 +531,9 @@ export class AgentChatManager {
       isStreaming: this.isBusy(conversationId),
       streamingText: this._streamingText.get(conversationId) ?? '',
       startedAt: this._turnStartedAt.get(conversationId),
+      // For a client that opens the mission mid-turn: what it would have heard.
+      tool: this._liveTool.get(conversationId) ?? null,
+      background: backgroundTurnOf(conversationId),
     }
   }
 
@@ -638,16 +645,37 @@ export class AgentChatManager {
   private _startLifecycle(conversationId: string): void {
     const startedAt = new Date().toISOString()
     this._turnStartedAt.set(conversationId, startedAt)
+    this._liveTool.delete(conversationId)
     this._turnSnapshotVersion += 1
+    this._announceLive(conversationId, true)
     console.info('[agent-chat] lifecycle', JSON.stringify({ conversationId, state: 'active', startedAt }))
     try { this._lifecycleObserver?.started(conversationId) } catch { /* continuity is best-effort */ }
   }
 
   private _settleLifecycle(conversationId: string, state: 'terminal' | 'aborted' | 'interrupted'): void {
     if (!this._turnStartedAt.delete(conversationId)) return
+    this._liveTool.delete(conversationId)
     this._turnSnapshotVersion += 1
     console.info('[agent-chat] lifecycle', JSON.stringify({ conversationId, state, settledAt: new Date().toISOString() }))
     try { this._lifecycleObserver?.settled(conversationId, state) } catch { /* continuity is best-effort */ }
+  }
+
+  /** A decision was taken on one of a message's cards: other clients showing it re-read it. */
+  announceMessageUpdated(conversationId: string, messageId: string): void {
+    if (this._disposed) return
+    const intents = getAgentMessage(this._db, messageId)?.intents ?? []
+    this._broadcast({ type: 'agent_message_updated', conversationId, messageId, intents, timestamp: new Date().toISOString() })
+  }
+
+  /**
+   * A mission started working, or is free again. `agent_done` is sent while
+   * the turn still holds its slot (and a stopped turn that said nothing sends
+   * none), so a client that re-reads the mission on it can find it busy and
+   * hear nothing more; this is sent once a read shows the new state.
+   */
+  private _announceLive(conversationId: string, live: boolean): void {
+    if (this._disposed) return
+    this._broadcast({ type: 'agent_live', conversationId, live, timestamp: new Date().toISOString() })
   }
 
   /**
@@ -715,6 +743,7 @@ export class AgentChatManager {
       this._reserved.delete(conversationId)
       this._abortedTurns.delete(conversationId)
       this._streamingText.delete(conversationId)
+      this._announceLive(conversationId, false)
     }
   }
 
@@ -818,6 +847,7 @@ export class AgentChatManager {
           this._reserved.delete(conversationId)
           this._abortedTurns.delete(conversationId)
           this._streamingText.delete(conversationId)
+          this._announceLive(conversationId, false)
         }).catch(logRejection('mission queued turn drain'))
       } else {
         this._reserved.delete(conversationId)
@@ -1426,6 +1456,7 @@ export class AgentChatManager {
                   } catch { /* audit is observing only */ }
                 }
                 if (this._isTurnLive(conversationId)) {
+                  this._liveTool.set(conversationId, ev.name)
                   this._broadcast({
                     type: 'agent_tool',
                     conversationId,

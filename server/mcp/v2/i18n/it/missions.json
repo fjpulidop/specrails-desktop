@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "Crea la spec «{{title}}» dalla bozza dell'agente in {{mission}} (il Contract Layer la rifinisce).",
   "preview.card_launch_edits": "Con modifiche: {{edits}}.",
   "summary.spec_created": "{{spec}} creata dalla bozza in {{mission}}. Poi: assegnala (apre la scheda di avvio) o scartala.",
-  "summary.spec_assigned": "Assegnata. Scheda di avvio {{card}}: decidi launch (modifiche in options) o dismiss."
+  "summary.spec_assigned": "Assegnata. Scheda di avvio {{card}}: decidi launch (modifiche in options) o dismiss.",
+  "preview.edit_rail_new": "nuovo rail",
+  "preview.edit_rail_named": "nuovo rail «{{name}}»",
+  "preview.edit_rail": "sul rail {{rail}}",
+  "preview.edit_loop": "con un loop",
+  "preview.edit_implement": "modalità Implementa",
+  "preview.edit_model": "modello {{value}}",
+  "preview.edit_effort": "sforzo {{value}}",
+  "preview.edit_profile": "profilo {{value}}",
+  "preview.edit_repositories": "{{count}} repository",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "ramo {{branch}}"
 }

@@ -501,6 +501,8 @@ export function registerTicketDraftRoutes(deps: ProjectRoutesDeps): void {
             timestamp: new Date().toISOString(),
           }
       broadcast(msg)
+      // The mission's draft card is now a created spec, wherever it is shown.
+      if (agentMessage && created) broadcast({ type: 'agent_message_updated', conversationId: agentMessage.conversation_id, messageId: agentMessage.id, intents: getAgentMessage(ctx(req).desktopDb, agentMessage.id)?.intents ?? [], timestamp: new Date().toISOString() })
 
       // Back-fill ticket_id on the conversation's prior ai_invocations rows.
       if (conversationId && created) {

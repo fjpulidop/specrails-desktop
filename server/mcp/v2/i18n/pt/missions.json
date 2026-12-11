@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "Cria a spec «{{title}}» a partir do rascunho do agente em {{mission}} (a Contract Layer refina-a).",
   "preview.card_launch_edits": "Com alterações: {{edits}}.",
   "summary.spec_created": "{{spec}} criada a partir do rascunho em {{mission}}. A seguir: atribua-a (abre o cartão de lançamento) ou descarte-a.",
-  "summary.spec_assigned": "Atribuída. Cartão de lançamento {{card}}: decida launch (alterações em options) ou dismiss."
+  "summary.spec_assigned": "Atribuída. Cartão de lançamento {{card}}: decida launch (alterações em options) ou dismiss.",
+  "preview.edit_rail_new": "novo rail",
+  "preview.edit_rail_named": "novo rail «{{name}}»",
+  "preview.edit_rail": "no rail {{rail}}",
+  "preview.edit_loop": "com um loop",
+  "preview.edit_implement": "modo Implementar",
+  "preview.edit_model": "modelo {{value}}",
+  "preview.edit_effort": "esforço {{value}}",
+  "preview.edit_profile": "perfil {{value}}",
+  "preview.edit_repositories": "{{count}} repositórios",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "ramo {{branch}}"
 }

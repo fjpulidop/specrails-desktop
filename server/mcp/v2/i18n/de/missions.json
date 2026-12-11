@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "Erstellt die Spec „{{title}}“ aus dem Entwurf des Agenten in {{mission}} (der Contract Layer verfeinert sie).",
   "preview.card_launch_edits": "Mit Änderungen: {{edits}}.",
   "summary.spec_created": "{{spec}} aus dem Entwurf in {{mission}} erstellt. Weiter: zuweisen (öffnet die Startkarte) oder verwerfen.",
-  "summary.spec_assigned": "Zugewiesen. Startkarte {{card}}: launch (Änderungen in options) oder dismiss entscheiden."
+  "summary.spec_assigned": "Zugewiesen. Startkarte {{card}}: launch (Änderungen in options) oder dismiss entscheiden.",
+  "preview.edit_rail_new": "neue Rail",
+  "preview.edit_rail_named": "neue Rail „{{name}}“",
+  "preview.edit_rail": "Rail {{rail}}",
+  "preview.edit_loop": "mit einem Loop",
+  "preview.edit_implement": "Modus Implementieren",
+  "preview.edit_model": "Modell {{value}}",
+  "preview.edit_effort": "Aufwand {{value}}",
+  "preview.edit_profile": "Profil {{value}}",
+  "preview.edit_repositories": "{{count}} Repositories",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "Branch {{branch}}"
 }

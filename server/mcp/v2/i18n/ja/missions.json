@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "{{mission}} のエージェント下書きからスペック「{{title}}」を作成します(Contract Layer が精緻化します)。",
   "preview.card_launch_edits": "変更あり: {{edits}}。",
   "summary.spec_created": "{{mission}} の下書きから {{spec}} を作成しました。次: 割り当て(起動カードを開く)または破棄。",
-  "summary.spec_assigned": "割り当て済み。起動カード {{card}}: launch(変更は options)か dismiss を決定してください。"
+  "summary.spec_assigned": "割り当て済み。起動カード {{card}}: launch(変更は options)か dismiss を決定してください。",
+  "preview.edit_rail_new": "新しいレール",
+  "preview.edit_rail_named": "新しいレール「{{name}}」",
+  "preview.edit_rail": "レール {{rail}}",
+  "preview.edit_loop": "ループを使用",
+  "preview.edit_implement": "実装モード",
+  "preview.edit_model": "モデル {{value}}",
+  "preview.edit_effort": "推論の強さ {{value}}",
+  "preview.edit_profile": "プロファイル {{value}}",
+  "preview.edit_repositories": "{{count}} 個のリポジトリ",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "ブランチ {{branch}}"
 }

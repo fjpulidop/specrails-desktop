@@ -27,18 +27,72 @@ const WS_CLOSED = 3
 const CHUNK_SIZE = 16000
 let _chunkGroup = 0
 
-/** Send `data` over `ch`, splitting into `__chunk` frames when it exceeds the
- *  safe per-message size. Small frames go out verbatim (no envelope overhead). */
-function framedSend(ch: DataChannelLike, data: string): void {
-  if (data.length <= CHUNK_SIZE) {
-    ch.send(data)
-    return
-  }
+/** Announced in `welcome`: `ping` frames, and `watch_missions` (live words only for the missions on screen). */
+const CHANNEL_FEATURES = ['ping', 'watch_missions'] as const
+
+/** `data` as the frames that cross the wire: itself, or ordered `__chunk` envelopes when it exceeds the safe per-message size. */
+function framesOf(data: string): string[] {
+  if (data.length <= CHUNK_SIZE) return [data]
   const g = _chunkGroup++
   const n = Math.ceil(data.length / CHUNK_SIZE)
-  for (let i = 0; i < n; i++) {
-    const d = data.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE)
-    ch.send(JSON.stringify({ type: '__chunk', g, i, n, d }))
+  return Array.from({ length: n }, (_, i) => JSON.stringify({ type: '__chunk', g, i, n, d: data.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE) }))
+}
+
+/** Bytes the channel may hold before the sender waits for it to drain. */
+const HIGH_WATER_BYTES = 32 * 1024
+/** A peer this far behind is not reading: closing it lets the phone reconnect and read a fresh snapshot. */
+const MAX_BACKLOG_BYTES = 8 * 1024 * 1024
+
+/**
+ * Everything one channel sends, in two lanes. The channel is ordered, so a
+ * large answer (a long mission's transcript) written at once would hold back
+ * the live words, hints and health checks behind it until it is all through:
+ * over a slow link the phone then takes the silence for a dead connection.
+ * Here large frames go out chunk by chunk as the channel drains, and small
+ * frames pass between the chunks. Small frames keep their order among
+ * themselves, and so do large ones.
+ */
+export class FrameSender {
+  private _small: string[] = []
+  private _large: string[] = []
+  private _backlog = 0
+
+  constructor(private _ch: DataChannelLike) {
+    _ch.onDrain?.(() => this._pump())
+  }
+
+  send(data: string): void {
+    const frames = framesOf(data)
+    const lane = frames.length === 1 ? this._small : this._large
+    for (const frame of frames) {
+      lane.push(frame)
+      this._backlog += frame.length
+    }
+    if (this._backlog > MAX_BACKLOG_BYTES) {
+      this.clear()
+      this._ch.close?.()
+      return
+    }
+    this._pump()
+  }
+
+  clear(): void {
+    this._small = []
+    this._large = []
+    this._backlog = 0
+  }
+
+  private _pump(): void {
+    while (this._ch.readyState === 'open' && (this._ch.bufferedAmount ?? 0) < HIGH_WATER_BYTES) {
+      const frame = this._small.shift() ?? this._large.shift()
+      if (frame === undefined) return
+      this._backlog -= frame.length
+      try {
+        this._ch.send(frame)
+      } catch {
+        return // the channel went away mid-send: onClose reaps it
+      }
+    }
   }
 }
 
@@ -92,10 +146,19 @@ export class ChunkReassembler {
  *  browser type), so the wiring adapter and tests can both satisfy it. */
 export interface DataChannelLike {
   readonly readyState: string // 'open' | 'closed' | 'connecting' | 'closing'
+  /** Bytes queued and not yet on the wire (absent: the channel never pushes back). */
+  readonly bufferedAmount?: number
   send(data: string): void
   onMessage(cb: (data: string) => void): void
   onClose(cb: () => void): void
+  /** Called each time the queue drains below the channel's low-water mark. */
+  onDrain?(cb: () => void): void
+  /** Close the channel and its peer connection for real. */
+  close?(): void
 }
+
+/** How long a closing channel keeps open for its last frame to leave. */
+const CLOSE_FLUSH_MS = 400
 
 /** Presents a DataChannel to MobileWsBridge as if it were a ws.WebSocket, so the
  *  existing fan-out (redaction, per-subscription filtering, log batching) is
@@ -103,18 +166,14 @@ export interface DataChannelLike {
  *  synchronously — DTLS keepalive + onClose drive real liveness. */
 export class DataChannelSocket implements SocketLike {
   private _handlers = new Map<string, Array<(...a: unknown[]) => void>>()
-  constructor(private _ch: DataChannelLike) {}
+  constructor(private _ch: DataChannelLike, private _sender: FrameSender = new FrameSender(_ch)) {}
 
   get readyState(): number {
     return this._ch.readyState === 'open' ? WS_OPEN : WS_CLOSED
   }
 
   send(data: string): void {
-    try {
-      framedSend(this._ch, data)
-    } catch {
-      /* channel went away mid-send — onClose will reap it */
-    }
+    this._sender.send(data)
   }
 
   on(event: string, cb: (...args: unknown[]) => void): void {
@@ -129,8 +188,14 @@ export class DataChannelSocket implements SocketLike {
 
   terminate(): void {
     this._emit('close')
+    this._ch.close?.()
   }
 
+  /**
+   * Leaves the bridge AND closes the channel. Leaving the bridge alone would
+   * strand the phone: its requests would still be answered while no event ever
+   * reached it again, so nothing would tell it to reconnect.
+   */
   close(code?: number): void {
     // 4401 = the device was revoked from the desktop — tell the companion so it
     // drops to the pairing screen instead of silently going stale.
@@ -142,6 +207,8 @@ export class DataChannelSocket implements SocketLike {
       }
     }
     this._emit('close')
+    const timer = setTimeout(() => this._ch.close?.(), code === 4401 ? CLOSE_FLUSH_MS : 0)
+    timer.unref?.()
   }
 
   /** Hand an inbound control frame to the bridge (its `message` listener). */
@@ -183,6 +250,9 @@ export interface DataChannelPeerDeps {
     platform: string
     token?: string
   }) => Promise<WelcomeResult | { ok: false }>
+  /** A device said hello on this channel. `instance`: which running copy of the
+   *  app it is (a phone and a browser tab may share one pairing). */
+  onWelcome?: (input: { deviceId: string; instance: string | null }) => void
   /** Dispatch a /v1 RPC carrying the device's token; returns status + json. */
   rpcDispatch: (input: {
     method: string
@@ -196,18 +266,23 @@ export interface DataChannelPeerDeps {
  *  frames; everything else (push) flows out via the bridge. */
 export class DataChannelPeer {
   private _sock: DataChannelSocket
+  private _sender: FrameSender
   private _authed = false
   private _token = ''
   private _reasm = new ChunkReassembler()
 
-  constructor(private _ch: DataChannelLike, private _deps: DataChannelPeerDeps) {
-    this._sock = new DataChannelSocket(_ch)
+  constructor(_ch: DataChannelLike, private _deps: DataChannelPeerDeps) {
+    this._sender = new FrameSender(_ch)
+    this._sock = new DataChannelSocket(_ch, this._sender)
     _ch.onMessage((data) => {
       const full = this._reasm.push(data)
       if (full === null) return
       void this._onMessage(full).catch(logRejection('mobile datachannel message'))
     })
-    _ch.onClose(() => this._sock.closed())
+    _ch.onClose(() => {
+      this._sender.clear()
+      this._sock.closed()
+    })
   }
 
   get authed(): boolean {
@@ -215,11 +290,7 @@ export class DataChannelPeer {
   }
 
   private _send(obj: unknown): void {
-    try {
-      framedSend(this._ch, JSON.stringify(obj))
-    } catch {
-      /* ignore */
-    }
+    this._sender.send(JSON.stringify(obj))
   }
 
   private async _onMessage(data: string): Promise<void> {
@@ -253,9 +324,17 @@ export class DataChannelPeer {
           // FROZEN field names — mobile pairing wire contract.
           hubName: r.hubName,
           hubInstanceId: r.hubInstanceId,
+          // What this Desktop's channel understands beyond the v1 frames.
+          features: CHANNEL_FEATURES,
         })
+        this._deps.onWelcome?.({ deviceId: r.deviceId, instance: typeof msg.instance === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(msg.instance) ? msg.instance : null })
         return
       }
+
+      // The phone's health check: answered here, ahead of any large answer in flight.
+      case 'ping':
+        this._send({ type: 'pong', t: typeof msg.t === 'number' ? msg.t : null })
+        return
 
       case 'rpc': {
         const id = typeof msg.id === 'string' ? msg.id : null

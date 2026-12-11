@@ -504,7 +504,7 @@ describe('specrails_missions: get, cards and links', () => {
   function seedCards(id: string) {
     say(id, 'user', 'launch the login specs')
     say(id, 'assistant', 'Here is a plan.\n```rail-launch\n{"ticketIds":[4,5],"railIndex":1,"mode":"implement","aiEngine":"claude"}\n```\n')
-    say(id, 'system', JSON.stringify({ kind: 'pr_decision', railIndex: 0, ticketIds: [2], runIds: ['run-1'], prDeliveryId: 'del-1', decision: 'pending', phase: 'settled' }))
+    say(id, 'system', JSON.stringify({ kind: 'pr_decision', railIndex: 0, ticketIds: [2], runIds: ['run-1'], prDeliveryId: 'del-1', decision: 'on_review', phase: 'settled' }))
     say(id, 'system', JSON.stringify({ kind: 'pr-ci-offer', projectId: 'p1', prDeliveryId: 'del-1', railIndex: 0, prNumber: 12, prUrl: 'https://x/pr/12', state: 'offered', at: 'x' }))
     say(id, 'assistant', 'Which one?\n```options\n["Ship it","Wait"]\n```')
   }
@@ -1059,18 +1059,33 @@ describe('specrails_missions: spec drafts and launch edits', () => {
     const edits = { action: 'card_decide', ref: `mission:${id}`, cardId: launchId, decision: 'launch', provider: 'codex', effort: 'low', options: { rail: 2, profile: 'fast' } }
     const first = await missions(edits)
     expect(first.envelope.error?.code, JSON.stringify(first.envelope)).toBe('confirmation_required')
-    expect(first.envelope.error.preview.effect).toContain('"provider":"codex"')
+    // The person reads what changes in plain words, never the call's JSON.
+    expect(first.envelope.error.preview.effect).toContain('With edits: rail 3 · codex · low effort · profile fast.')
     // A token for one set of edits cannot launch another.
     const swapped = await missions({ ...edits, options: { rail: 3 }, confirm: first.envelope.error.confirmToken })
     expect(swapped.envelope.error.code).not.toBe(undefined)
     const fresh = await missions(edits)
     // The engine inside options (where agents also put it) is the same edit.
     const nested = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: launchId, decision: 'launch', options: { rail: 2, profile: 'fast', provider: 'codex', effort: 'low' } })
-    expect(nested.envelope.error.preview.effect).toContain('"provider":"codex"')
+    expect(nested.envelope.error.preview.effect).toContain('codex · low effort')
     const launched = await missions({ ...edits, confirm: fresh.envelope.error.confirmToken })
     expect(launched.envelope.ok, JSON.stringify(launched.envelope)).toBe(true)
     expect(routeLog.at(-1)).toMatchObject({ path: '/p1/rails/launch-specs', body: { railIndex: 2, aiEngine: 'codex', reasoning_effort: 'low', profileName: 'fast' } })
     expect(routeLog.at(-1)!.body.specIds).toEqual([31])
+  })
+
+  it('a confirmation is for the card: the mission changing around it (its title, more messages) keeps it good', async () => {
+    const id = mission({ title: 'Untitled' })
+    say(id, 'user', 'throttle logins')
+    say(id, 'assistant', `Here is the spec.\n${draft}`)
+    const card = (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards.find((c: Row) => c.kind === 'spec-draft')
+    const call = { action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'create' }
+    const asked = await missions(call)
+    expect(asked.envelope.error?.code).toBe('confirmation_required')
+    expect(asked.envelope.error.preview.effect).toContain('“Untitled”')
+    h.db.prepare('UPDATE agent_conversations SET title = ?, updated_at = ? WHERE id = ?').run('Throttle the logins', new Date(Date.now() + 5000).toISOString(), id)
+    const created = await missions({ ...call, confirm: asked.envelope.error.confirmToken })
+    expect(created.envelope.ok, JSON.stringify(created.envelope)).toBe(true)
   })
 
   it('Dismiss on the created spec closes it without a launch card', async () => {
@@ -1111,6 +1126,31 @@ describe('specrails_missions: the Companion\'s conversation screen (options.view
     expect(got.envelope.state).toBeUndefined()
     expect(got.envelope.data.pendingCards).toBeUndefined()
     expectUntrusted(got.envelope, `/data/messages/0/content`)
+  })
+
+  it('get with options.cards "all" draws the whole screen: the cards to decide, the next steps, and only what changed', async () => {
+    const id = mission({ title: 'Checkout' })
+    say(id, 'user', 'Write the spec')
+    say(id, 'assistant', 'Here is a plan.\n```rail-launch\n{"ticketIds":[4],"railIndex":1,"mode":"implement"}\n```\n')
+    say(id, 'system', JSON.stringify({ kind: 'pr-ci-offer', projectId: 'p1', prDeliveryId: 'del-1', railIndex: 0, prNumber: 12, prUrl: 'https://x/pr/12', state: 'offered', at: 'x' }))
+    const read = async (base?: string) => (await missions({ action: 'get', ref: `mission:${id}`, project: 'shop-api', options: { ...mobile, cards: 'all', ...(base ? { base } : {}) } })).envelope
+    ;(h.ctx.sessionState as Row).companion = true // the phone: whole screens, no model budget
+    const first = await read()
+    expect(first.ok, JSON.stringify(first)).toBe(true)
+    expect(first.data.cards).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'rail-launch', pending: true, decisions: ['launch', 'dismiss'], data: expect.objectContaining({ ticketIds: [4] }) }),
+      expect.objectContaining({ kind: 'pr-ci-offer', pending: true, decisions: ['start', 'dismiss'] }),
+    ]))
+    expect(first.data.messages.at(-1).card).toMatchObject({ kind: 'pr-ci-offer', state: 'offered', prNumber: 12 })
+    expect(first.state.offers.length).toBeGreaterThan(0)
+    say(id, 'assistant', 'And one more thing.')
+    const second = await read(first.data.snapshotId)
+    expect(second.data).toMatchObject({ base: first.data.snapshotId, drop: 0 })
+    expect(second.data.messages.map((m: Row) => m.content)).toEqual(['And one more thing.'])
+    expect(second.data).not.toHaveProperty('plan')
+    // A read the phone lost is answered whole.
+    expect((await read(first.data.snapshotId)).data.messages).toHaveLength(4)
+    delete (h.ctx.sessionState as Row).companion
   })
 
   it('get refuses a mission that is not the named project\'s', async () => {

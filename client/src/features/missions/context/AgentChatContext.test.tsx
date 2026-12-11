@@ -483,6 +483,22 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
   })
 
+  it('shows a card decision taken on the phone without reloading the mission', async () => {
+    const message = { id: 'm1', conversation_id: 'c1', role: 'assistant' as const, content: 'Launch?', created_at: '' }
+    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [message], pendingMessages: [], live: { isStreaming: false, streamingText: '' } })
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    const intents = [{ kind: 'rail-launch', proposalIndex: 0, status: 'launched', at: 'now', railIndex: 1 }]
+    const reads = vi.mocked(agentApi.getAgentConversation).mock.calls.length
+    await act(async () => {
+      wsHandler!({ type: 'agent_message_updated', conversationId: 'c1', messageId: 'm1', intents })
+      wsHandler!({ type: 'agent_message_updated', conversationId: 'c1', messageId: 'unknown', intents })
+      wsHandler!({ type: 'agent_live', conversationId: 'c1', live: false })
+    })
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([{ ...message, intents }])
+    expect(vi.mocked(agentApi.getAgentConversation).mock.calls.length).toBe(reads)
+  })
+
   it('hydrates unconfirmed delivery status and ignores replayed delivery checkpoints after reload', async () => {
     const segment = { id: 'persisted-segment', conversation_id: 'c1', role: 'assistant' as const, content: 'Persisted output', created_at: '' }
     const user = { id: 'persisted-uncertain', conversation_id: 'c1', role: 'user' as const, content: 'Unconfirmed correction', delivery_status: 'interrupted' as const, attachment_ids: ['saved-file'], context_refs: [{ kind: 'spec' as const, id: '12', token: '#12' }], created_at: '' }

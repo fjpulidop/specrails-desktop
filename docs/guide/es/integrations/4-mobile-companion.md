@@ -37,10 +37,10 @@ Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trab
 
 En una misión puedes:
 
-- ver la respuesta mientras el agente la escribe;
-- enviar un mensaje mientras trabaja: espera en **En cola para el siguiente turno**, donde puedes editarlo, **Orientar ahora** o quitarlo;
+- ver la respuesta mientras el agente la escribe, y qué está haciendo mientras tanto: sobre la caja de mensaje, una píldora dice su paso actual y otras abren su plan y sus agentes, si los tiene;
+- enviar un mensaje mientras trabaja: espera en **En cola para el siguiente turno**, donde puedes editarlo, **Orientar ahora** o quitarlo. Sin conexión, sale solo cuando vuelve la conexión;
 - adjuntar una foto o un archivo con **+**;
-- decidir sus tarjetas: crear la spec, asignarla, construirla en Intent o en un rail, o arreglar la CI de la PR;
+- decidir sus tarjetas: crear la spec, asignarla, construirla en Intent o en un rail, arreglar la CI de la PR, volver a lanzar una ejecución fallida o decidir ahí mismo la entrega (fusionar, publicar la PR, pedir cambios o descartar);
 - ver las apps que arrancó el agente, con la dirección para abrirlas en tu red;
 - continuar tras un límite de uso, o pausar o entregar su Intent.
 

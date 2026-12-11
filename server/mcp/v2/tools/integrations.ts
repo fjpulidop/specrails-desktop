@@ -1030,17 +1030,17 @@ export const integrationsTool = defineTool({
     // ── Code Explorer (read; summary regeneration is costly) ──
     code_tree: {
       tier: 'read',
-      doc: 'The file tree, AI-touched files by default. options: filter (touched-by-ai|all), withProvenance, ticketId, jobId. Pages with cursor.',
+      doc: 'The file tree, AI-touched files by default. options: filter (touched-by-ai|all), dir (one folder\'s own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const options = optionsOf(args)
         const out = asRecord(await apiCall(ctx, 'GET', `${scope.base}/code/tree${qs({
-          filter: str(options.filter), withProvenance: options.withProvenance === true ? '1' : undefined, cursor: str(args.cursor),
+          filter: options.dir !== undefined ? 'all' : str(options.filter), dir: typeof options.dir === 'string' ? options.dir || '.' : undefined, withProvenance: options.withProvenance === true ? '1' : undefined, cursor: str(args.cursor),
           limit: typeof args.limit === 'number' ? args.limit : 100, ticketId: num(options.ticketId), jobId: str(options.jobId),
         })}`))
         const entries = asArray(out.entries).map(asRecord).map((entry) => options.withProvenance === true ? entry : { path: entry.path, kind: entry.kind, ...(entry.repositoryId ? { repositoryId: entry.repositoryId } : {}) })
         const cursor = str(out.nextCursor) ?? null
-        return result({ items: entries }, {
+        return result({ items: entries, ...(typeof out.dir === 'string' ? { dir: out.dir, total: out.total } : {}) }, {
           summary: ctx.v2.t('integrations.summary.code_tree', { count: entries.length, more: cursor ? '+' : '' }),
           page: { cursor, truncated: Boolean(cursor) },
         })

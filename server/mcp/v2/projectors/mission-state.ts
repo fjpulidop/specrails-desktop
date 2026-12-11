@@ -158,7 +158,8 @@ function systemCard(message: MessageLike): MissionCard | null {
   switch (kind) {
     case 'pr_decision': {
       const decision = text(row.decision)
-      const pending = ['pending', 'pr_draft', 'pr_ready', 'implementation_failed', 'delivery_failed', 'no_changes'].includes(decision) || row.phase === 'awaiting_decision'
+      // The delivery states that wait for the person (PrDecision, modules/delivery/domain/state.ts).
+      const pending = ['on_review', 'pr_draft', 'pr_ready', 'implementation_failed', 'pr_failed', 'no_changes'].includes(decision)
       return { ...base, pending, decided: decision || undefined, data: pick(row, ['railIndex', 'railName', 'ticketIds', 'runIds', 'prDeliveryId', 'prNumber', 'decision', 'phase', 'baseBranch', 'statusCode']) }
     }
     case 'pr-ci-offer': {

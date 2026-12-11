@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "Crée la spec « {{title}} » depuis le brouillon de l'agent dans {{mission}} (la Contract Layer l'affine).",
   "preview.card_launch_edits": "Avec modifications : {{edits}}.",
   "summary.spec_created": "{{spec}} créée depuis le brouillon de {{mission}}. Ensuite : l'assigner (ouvre la carte de lancement) ou l'écarter.",
-  "summary.spec_assigned": "Assignée. Carte de lancement {{card}} : décidez launch (modifications dans options) ou dismiss."
+  "summary.spec_assigned": "Assignée. Carte de lancement {{card}} : décidez launch (modifications dans options) ou dismiss.",
+  "preview.edit_rail_new": "nouveau rail",
+  "preview.edit_rail_named": "nouveau rail « {{name}} »",
+  "preview.edit_rail": "sur le rail {{rail}}",
+  "preview.edit_loop": "avec une boucle",
+  "preview.edit_implement": "mode Implémenter",
+  "preview.edit_model": "modèle {{value}}",
+  "preview.edit_effort": "effort {{value}}",
+  "preview.edit_profile": "profil {{value}}",
+  "preview.edit_repositories": "{{count}} dépôts",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "branche {{branch}}"
 }
