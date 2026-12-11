@@ -6,7 +6,7 @@ Desktop distributes an npm package and native installers. Their publication work
 
 | Workflow or command | What it checks |
 | --- | --- |
-| `CI` on pushes, pull requests and merge queues | Workflow syntax, secrets, TypeScript, server/client coverage, package contents and platform regressions |
+| `CI` on pushes and merge queues | Workflow syntax, secrets, TypeScript, server/client coverage, package contents and platform regressions |
 | `npm run test:scripts` | Every `scripts/*.test.mjs` helper, including release admission, package integrity and Core dispatch handling |
 | `npm run build` then `npm run check:package` | A real npm tarball, isolated production install with lifecycle scripts disabled, CLI help/version, MCP and required runtime resources |
 | Windows x64 and ARM64 jobs | Native filesystem/process regressions, terminal/background containment, client tests, bundled Core and native browser/mission window fixtures |
@@ -19,6 +19,12 @@ The npm package check does not start a server or exercise native postinstall reb
 Actions are pinned to commit SHAs. Downloaded actionlint and gitleaks binaries have fixed checksums verified before execution. Actionlint checks workflow structure, expressions and action inputs; its ShellCheck integration is disabled, so it does not claim complete shell-script analysis. Dependabot covers root/client/MCP npm dependencies, GitHub Actions and Cargo.
 
 ## Pipeline speed
+
+Each change runs `CI` once, on the push of its branch; a pull request shows that run. A branch from a fork gets no `CI` until a maintainer pushes it to this repository.
+
+What already passed is not tested again (`scripts/reuse-green-ci.mjs`). A push with exactly the same files (the same git tree) as a commit with a green push run of that workflow runs only the quick jobs, and the `test` gate accepts the others as skipped. A release commit, which only moves the version and the changelog, reuses its parent's result. So a change is tested in full when it reaches `staging`, and its promotion to `main`, the release pull request and its merge are quick. Any other difference, or a failed lookup, runs everything, so a fix pushed straight to `main` is tested in full. `Windows parity` and `MCP eval` follow the same rule.
+
+The release rules below do not change: publication still needs a successful `CI` of the exact `main` commit.
 
 The CI critical path is kept near the slowest ordinary job (~8 min) rather than one long serial suite. Add a paired suite by naming it `*-paired.test.ts`; it is assigned automatically, and `scripts/paired-core-shards.test.mjs` fails if any suite is unassigned, duplicated or has a stale timing weight. Refresh `WEIGHTS` from a CI JUnit artifact when suites grow.
 

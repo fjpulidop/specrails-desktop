@@ -7,15 +7,10 @@ name: MCP eval
 
 on:
   push:
-    branches: [staging, main]
+    branches: ["**"]
     paths:
       - "server/mcp/**"
       - "server/modules/**"
-      - "eval/mcp/**"
-      - ".github/workflows/mcp-eval.yml"
-  pull_request:
-    paths:
-      - "server/mcp/**"
       - "eval/mcp/**"
       - ".github/workflows/mcp-eval.yml"
   workflow_dispatch:
@@ -28,7 +23,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What already passed is not tested again (scripts/reuse-green-ci.mjs).
+  reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      green: ${{ steps.reuse.outputs.green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Look for a green run of these exact files
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-green-ci.mjs
+
   replay:
+    needs: reuse
+    if: needs.reuse.outputs.green != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

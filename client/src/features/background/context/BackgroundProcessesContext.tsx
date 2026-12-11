@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import type { BackgroundProcess } from '../../../types'
 import { backgroundProcessKey, listBackgroundProcesses, stopBackgroundProcess } from '../lib/background-processes-api'
@@ -22,8 +22,15 @@ export const BACKGROUND_TERMINAL_RETENTION_MS = 120_000
 export const BACKGROUND_STOP_CONFIRMATION_MS = 15_000
 type ProcessRecord = BackgroundProcessView & { completedAt?: number }
 
+/**
+ * The processes of the mission in scope (`useAgentChat().active`). Mount one per
+ * mission view: the app's, and each split pane's inside its own chat provider,
+ * so a pane shows its own mission's processes and not the main pane's.
+ */
 export function BackgroundProcessesProvider({ children }: { children: ReactNode }) {
   const { registerHandler, unregisterHandler, connectionStatus } = useSharedWebSocket()
+  // One WebSocket handler per provider: a shared id would let one pane's handler replace another's.
+  const handlerId = `background-processes:${useId()}`
   const { active, draftPinnedProjectId } = useAgentChat()
   const { activeProjectId } = useDesktop()
   const projectId = active?.pinned_project_id ?? draftPinnedProjectId ?? activeProjectId
@@ -77,9 +84,9 @@ export function BackgroundProcessesProvider({ children }: { children: ReactNode 
     })
   }, [commitRecords, mergeProcess])
   useEffect(() => {
-    registerHandler('background-processes', handleMessage)
-    return () => unregisterHandler('background-processes')
-  }, [handleMessage, registerHandler, unregisterHandler])
+    registerHandler(handlerId, handleMessage)
+    return () => unregisterHandler(handlerId)
+  }, [handlerId, handleMessage, registerHandler, unregisterHandler])
 
   const hydrate = useCallback(async (signal?: AbortSignal) => {
     if (!projectId || !chatId) return

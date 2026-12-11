@@ -87,7 +87,7 @@ Tests: `node --test eval/mcp/*.test.mjs` (also part of `npm run test:scripts`; m
 
 ## Regression guard
 
-`.github/workflows/mcp-eval.yml` replays every scenario on each push or pull request that touches `server/mcp`,
+`.github/workflows/mcp-eval.yml` replays every scenario on each push that touches `server/mcp`,
 `server/modules` or `eval/mcp` (scripted engine, no AI provider, fleet skipped). The live runs (`eval:mcp:live`)
 need the person's own Claude and Codex sign-ins, so they run on their machine, about once a week and before a
 release. When a live scenario fails, read its trace before blaming the MCP: a careful model refusing scripted
