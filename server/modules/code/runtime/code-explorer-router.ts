@@ -201,6 +201,24 @@ function languageForExt(ext: string): string {
   }
 }
 
+/**
+ * A folder's own children out of the scanned tree, folders first. A folder
+ * that holds no file at any depth (its content is all ignored) is left out
+ * when the scan saw everything; a partial scan cannot tell.
+ */
+export function folderChildren<T extends { rel: string; isDir: boolean }>(entries: readonly T[], dir: string, complete: boolean): T[] {
+  const prefix = dir === '' ? '' : `${dir}/`
+  const holding = new Set<string>()
+  for (const entry of entries) {
+    if (entry.isDir || !entry.rel.startsWith(prefix)) continue
+    const slash = entry.rel.indexOf('/', prefix.length)
+    if (slash > 0) holding.add(entry.rel.slice(0, slash))
+  }
+  return entries
+    .filter((entry) => entry.rel.startsWith(prefix) && entry.rel.length > prefix.length && !entry.rel.slice(prefix.length).includes('/') && (!entry.isDir || !complete || holding.has(entry.rel)))
+    .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.rel.localeCompare(b.rel))
+}
+
 interface TreeCursor { v: 2; snapshot: string; skip: number }
 function decodeCursor(raw: unknown): TreeCursor | 'expired' | null {
   if (raw === undefined) return null
@@ -699,8 +717,14 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     if ((req.query.ticketId !== undefined && ticketId === null) || (req.query.jobId !== undefined && jobId === null)) {
       res.status(400).json({ error: 'invalid_tree_scope' }); return
     }
+    // `dir`: one folder's own children, folders first ('.' is the root), for a
+    // client that browses folder by folder instead of holding the whole tree.
+    const dir = req.query.dir === undefined ? null : req.query.dir === '.' || req.query.dir === '' ? '' : req.query.dir
+    if (dir !== null && (filter !== 'all' || typeof dir !== 'string' || dir.length > 4096 || (dir !== '' && dir.split('/').some((part) => part === '' || part === '.' || part === '..')))) {
+      res.status(400).json({ error: 'invalid_tree_dir' }); return
+    }
     const scope = JSON.stringify([deps.projectId, deps.repositoryId, deps.projectPath, filter, withProvenance,
-      filter === 'touched-by-ai' ? ticketId : null, filter === 'touched-by-ai' ? jobId : null])
+      filter === 'touched-by-ai' ? ticketId : null, filter === 'touched-by-ai' ? jobId : null, dir])
     let cursor: TreeCursor | 'expired' | null
     try { cursor = decodeCursor(req.query.cursor) } catch {
       res.status(400).json({ error: 'invalid_tree_cursor' }); return
@@ -752,6 +776,12 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
           scanMeta = { ...metadata, truncated: true, reason: 'entry-limit', maxEntries: DEFAULT_MAX_TREE_ENTRIES }
         }
       }
+      if (dir !== null) {
+        if (dir !== '' && !entries.some((entry) => entry.isDir && entry.rel === dir)) {
+          res.status(404).json({ error: 'unknown_tree_dir' }); return
+        }
+        entries = folderChildren(entries, dir, scanMeta?.truncated !== true)
+      }
       snapshot = { id: randomUUID(), scope, createdAt: nowMs(), entries: entries.slice(0, DEFAULT_MAX_TREE_ENTRIES), scanMeta }
       if (snapshot.entries.length > pageLimit) {
         while (treeSnapshots.size >= MAX_TREE_SNAPSHOTS) treeSnapshots.delete(treeSnapshots.keys().next().value!)
@@ -799,6 +829,7 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     const scanMeta = snapshot.scanMeta
     res.json({
       entries: out.map(entry => ({ ...entry, provenance: treeProvenanceToJson(entry.provenance) })), nextCursor,
+      ...(dir !== null ? { dir, total: snapshot.entries.length } : {}),
       ...(scanMeta ? {
         truncated: scanMeta.truncated, truncationReason: scanMeta.reason,
         scan: { visited: scanMeta.visited, durationMs: scanMeta.durationMs, maxEntries: scanMeta.maxEntries,

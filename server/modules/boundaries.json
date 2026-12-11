@@ -3734,6 +3734,7 @@
         "./mission-connectors-discovery",
         "./mission-context-usage",
         "./mission-core-sessions",
+        "./mission-live",
         "./mission-plan",
         "./mission-session-summary",
         "./mission-tool-policy",
@@ -3876,6 +3877,7 @@
         "./mission-session-projector",
         "./mission-tool-policy"
       ],
+      "runtime/mission-live.ts": [],
       "runtime/mission-plan.ts": [
         "../../../db",
         "../../agents/runtime/agent-store",
@@ -3899,6 +3901,7 @@
         "../../agents/runtime/agent-store",
         "../../audit",
         "./agent-session-store",
+        "./mission-live",
         "./mission-plan"
       ],
       "runtime/mission-session-summary.ts": [
@@ -3942,6 +3945,8 @@
         "../../../attachment-manager",
         "../../../db",
         "../../agents/runtime/agent-store",
+        "./mission-plan",
+        "node:crypto",
         "node:string_decoder"
       ]
     }

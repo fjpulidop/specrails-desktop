@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "Creates the spec \"{{title}}\" from the agent's draft in {{mission}} (the Contract Layer refines it).",
   "preview.card_launch_edits": "With edits: {{edits}}.",
   "summary.spec_created": "Created {{spec}} from the draft in {{mission}}. Next: assign it (opens the launch card) or dismiss.",
-  "summary.spec_assigned": "Assigned. Launch card {{card}}: decide launch (edits go in options) or dismiss."
+  "summary.spec_assigned": "Assigned. Launch card {{card}}: decide launch (edits go in options) or dismiss.",
+  "preview.edit_rail_new": "new rail",
+  "preview.edit_rail_named": "new rail “{{name}}”",
+  "preview.edit_rail": "rail {{rail}}",
+  "preview.edit_loop": "with a loop",
+  "preview.edit_implement": "Implement mode",
+  "preview.edit_model": "model {{value}}",
+  "preview.edit_effort": "{{value}} effort",
+  "preview.edit_profile": "profile {{value}}",
+  "preview.edit_repositories": "{{count}} repositories",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "branch {{branch}}"
 }

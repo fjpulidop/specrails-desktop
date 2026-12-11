@@ -892,6 +892,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       if (result.reason === 'not_found') { res.status(404).json({ error: 'Unknown message' }); return }
       res.status(409).json({ error: 'already_decided', ...(kind === 'spec-created-followup' ? { message } : {}) }); return
     }
+    // Another window, or the phone, shows the same card.
+    manager.announceMessageUpdated?.(conversation.id, message.id)
     res.json({ message: result.message })
   })
 

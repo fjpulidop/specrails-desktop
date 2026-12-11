@@ -37,10 +37,10 @@ Du kannst ein Smartphone mit mehreren Desktops koppeln, etwa dem Mac im Büro un
 
 In einer Mission kannst du:
 
-- die Antwort lesen, während der Agent sie schreibt;
-- eine Nachricht schicken, während er arbeitet: Sie wartet unter **Für den nächsten Zug eingereiht**, wo du sie bearbeiten, **Jetzt steuern** oder entfernen kannst;
+- die Antwort lesen, während der Agent sie schreibt, und sehen, was er gerade tut: Über dem Nachrichtenfeld nennt eine Pille seinen aktuellen Schritt, andere öffnen seinen Plan und seine Agenten, falls es sie gibt;
+- eine Nachricht schicken, während er arbeitet: Sie wartet unter **Für den nächsten Zug eingereiht**, wo du sie bearbeiten, **Jetzt steuern** oder entfernen kannst. Ohne Verbindung geht sie von selbst raus, sobald die Verbindung wieder da ist;
 - mit **+** ein Foto oder eine Datei anhängen;
-- über ihre Karten entscheiden: die Spec erstellen, zuweisen, in Intent oder auf einer Rail bauen oder die CI des PR reparieren;
+- über ihre Karten entscheiden: die Spec erstellen, zuweisen, in Intent oder auf einer Rail bauen, die CI des PR reparieren, einen fehlgeschlagenen Lauf neu starten oder gleich dort über die Lieferung entscheiden (zusammenführen, den PR veröffentlichen, Änderungen anfordern oder verwerfen);
 - die Apps sehen, die der Agent gestartet hat, mit der Adresse, unter der du sie in deinem Netz öffnest;
 - nach einem Nutzungslimit weitermachen oder ihren Intent pausieren oder übergeben.
 

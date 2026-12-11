@@ -145,3 +145,25 @@ describe('reconnect attempt correlation', () => {
     expect(acceptAnswer).toHaveBeenCalledWith('device-1','current')
   })
 })
+
+describe('reconnect speed', () => {
+  it('takes the answer as soon as it arrives, without waiting for the next cycle', async () => {
+    const { store, doFetch } = fakeMailbox()
+    const acceptAnswer = vi.fn(async () => true)
+    const r = new MobileSignalReconnect({ signalBase: 'http://h/s.php', doFetch, rooms: () => ['dev-1'], makeOffer: async () => ({ sdp: 'offer', secret: 's', hubName: 'Mac', hubInstanceId: 'i' }), acceptAnswer }, 8000, 5)
+    store.set('dev-1:req', JSON.stringify({ requestId: 'attempt-1' }))
+    await r.poll()
+    store.set('dev-1:answer', JSON.stringify({ requestId: 'attempt-1', sdp: 'ANSWER' }))
+    await vi.waitFor(() => expect(acceptAnswer).toHaveBeenCalledWith('dev-1', 'ANSWER'))
+    r.stop()
+  })
+
+  it('asks the mailbox for an answer only while an offer is out', async () => {
+    const slots: string[] = []
+    const r = new MobileSignalReconnect({ signalBase: 'http://h/s.php', rooms: () => ['dev-1'], makeOffer: async () => null, acceptAnswer: async () => true,
+      doFetch: async (url) => { slots.push(new URL(url).searchParams.get('slot')!); return { status: 204, text: async () => '' } } })
+    await r.poll()
+    await r.poll()
+    expect(slots).toEqual(['req', 'req'])
+  })
+})

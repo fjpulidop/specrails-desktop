@@ -21,7 +21,7 @@ import { loadOrGenerateToken } from '../../../auth'
 import { FLOW_SPEC_LOOP_ID, type IntentSession } from '../../../modules/intent'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
-import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList } from '../../../modules/missions/runtime/mobile-view'
+import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
 import {
   coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
   type MessageLike, type MissionCard,
@@ -111,8 +111,8 @@ function projectOfPin(ctx: V2CallContext, pin: unknown): ProjectRow | null {
 
 interface MissionRead { conversation: Row; messages: MessageLike[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null }
 
-async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead> {
-  const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`))
+/** The mission's route body as this tool reads it. */
+function missionRead(body: Row): MissionRead {
   return {
     conversation: record(body.conversation),
     messages: rows(body.messages).map((message) => ({
@@ -125,6 +125,10 @@ async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead>
     session: body.session ? record(body.session) : null,
     limitContinueAt: str(body.limitContinueAt),
   }
+}
+
+async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead> {
+  return missionRead(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)))
 }
 
 function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], flow?: { ref: Ref; state: string; session?: IntentSession } | null): DecisionState {
@@ -789,9 +793,35 @@ function launchEdits(args: Row): Row | null {
   return Object.keys(edits).length ? edits : null
 }
 
+/** What a launch changes from its card, in the person's words; what stays as proposed is not repeated. */
+function launchEditsText(ctx: V2CallContext, card: MissionCard, edits: Row): string {
+  const t = (key: string, vars: Record<string, string | number> = {}) => ctx.v2.t(`missions.preview.edit_${key}`, vars)
+  const changed = (value: unknown, proposed: unknown) => value !== undefined && String(value) !== String(proposed ?? '')
+  const parts: string[] = []
+  if (edits.rail === 'new' && (str(edits.railName) || typeof card.data.railIndex === 'number')) parts.push(str(edits.railName) ? t('rail_named', { name: str(edits.railName)! }) : t('rail_new'))
+  else if (edits.rail !== undefined && edits.rail !== 'new') {
+    const index = railIndexOf(ctx, edits.rail)
+    if (changed(index, card.data.railIndex)) parts.push(t('rail', { rail: index + 1 }))
+  }
+  if (str(edits.loopId) ? changed(edits.loopId, card.data.loopId) : edits.mode === 'loop' && changed(edits.mode, card.data.mode ?? 'implement')) parts.push(t('loop'))
+  else if (edits.mode === 'implement' && changed(edits.mode, card.data.mode ?? 'implement')) parts.push(t('implement'))
+  if (changed(edits.provider, card.data.aiEngine)) parts.push(String(edits.provider))
+  if (changed(edits.model, card.data.model)) parts.push(t('model', { value: String(edits.model) }))
+  if (changed(edits.effort, card.data.reasoningEffort)) parts.push(t('effort', { value: String(edits.effort) }))
+  if (changed(edits.profile, card.data.profileName)) parts.push(t('profile', { value: String(edits.profile) }))
+  if (Array.isArray(edits.repositoryIds) && edits.repositoryIds.length) parts.push(t('repositories', { count: edits.repositoryIds.length }))
+  if (Number(edits.targetPr) > 0 && changed(edits.targetPr, card.data.targetPrNumber)) parts.push(t('target_pr', { number: Number(edits.targetPr) }))
+  if (str(edits.baseBranch) && changed(edits.baseBranch, card.data.baseBranch)) parts.push(t('base', { branch: str(edits.baseBranch)! }))
+  return parts.length ? ctx.v2.t('missions.preview.card_launch_edits', { edits: parts.join(' · ') }) : ''
+}
+
 async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
-  const { id, ref, read, cards, card } = await cardOf(ctx, args)
-  const state = missionState(ctx, id, read, cards)
+  const { id, ref, read, card } = await cardOf(ctx, args)
+  // The yes is to this card as it stands, not to the mission around it: a
+  // title arriving, a plan step or another message does not void it.
+  const decided = { card: card.id, data: card.data, decisions: card.decisions ?? [] }
+  // The mission by its title, as the person knows it.
+  const mission = excerpt(read.conversation.title, 80) ? `“${excerpt(read.conversation.title, 80)}”` : ref
   if (card.kind === 'workspace-plan') {
     const preview = await workspacePreview(ctx, id, card, args)
     const project = record(preview.project)
@@ -801,9 +831,9 @@ async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput>
     })
     if (preview.canApply !== true) throw new V2ToolError('conflict', `${ctx.v2.t('missions.error.workspace_blocked')} ${lines.join(' ')}`.trim())
     return {
-      effect: `${ctx.v2.t(project.mode === 'create' ? 'missions.preview.workspace_create' : 'missions.preview.workspace_extend', { project: String(project.name ?? project.projectId ?? ''), mission: ref })} ${lines.join(' ')}`.trim(),
+      effect: `${ctx.v2.t(project.mode === 'create' ? 'missions.preview.workspace_create' : 'missions.preview.workspace_extend', { project: String(project.name ?? project.projectId ?? ''), mission })} ${lines.join(' ')}`.trim(),
       refs: [ref],
-      version: `w${shortHash({ state: state.version, choices: workspaceChoices(args) })}`,
+      version: `w${shortHash({ ...decided, choices: workspaceChoices(args) })}`,
       // Approving also starts the agent's next turn (it continues from the set-up workspace).
       cost: { forecastUsd: missionForecast(ctx, id), runs: 1 },
     }
@@ -813,11 +843,11 @@ async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput>
   // A launch with edits: the preview names them and the token binds them (a token for one set cannot launch another).
   const edits = card.kind === 'rail-launch' ? launchEdits(args) : null
   const specIds = Array.isArray(edits?.specIds) ? edits.specIds as unknown[] : Array.isArray(card.data.ticketIds) ? card.data.ticketIds as unknown[] : []
-  const effect = ctx.v2.t(`missions.preview.card_${kind.replace(/-/g, '_')}`, { mission: ref, decision: String(args.decision), title: String(card.data.title ?? ''), specs: specIds.map((t) => `#${String(t).replace(/^.*\//, '')}`).join(', ') })
+  const effect = ctx.v2.t(`missions.preview.card_${kind.replace(/-/g, '_')}`, { mission, decision: String(args.decision), title: String(card.data.title ?? ''), specs: specIds.map((t) => `#${String(t).replace(/^.*\//, '')}`).join(', ') })
   return {
-    effect: edits ? `${effect} ${ctx.v2.t('missions.preview.card_launch_edits', { edits: JSON.stringify(edits) })}` : effect,
+    effect: edits ? `${effect} ${launchEditsText(ctx, card, edits)}`.trim() : effect,
     refs: [ref],
-    version: edits ? `e${shortHash({ state: state.version, edits })}` : state.version,
+    version: `c${shortHash({ ...decided, edits })}`,
     cost: { forecastUsd: !explore && (card.kind === 'options' || card.kind === 'intent-draft') ? missionForecast(ctx, id) : null, runs: 1 },
   }
 }
@@ -909,25 +939,59 @@ async function missionFlow(ctx: V2CallContext, row: ProjectRow, id: string): Pro
 /** `options.view: "mobile"`: the Companion's conversation screen (see mobileMission). */
 const isMobileView = (args: Row) => optionsOf(args).view === 'mobile'
 
+/** The last snapshot sent to each phone session, per mission (the newest few). */
+const sentSnapshots = new WeakMap<object, Map<string, SentSnapshot>>()
+const SENT_SNAPSHOTS_MAX = 8
+
+/** The cards a phone decides on, newest last: what it needs to draw the decision where it belongs. */
+const mobileCards = (cards: readonly MissionCard[]): Row[] => cards.filter((card) => card.kind !== 'options' && (card.pending || card.kind === 'spec-draft' || card.kind === 'spec-created' || card.kind === 'rail-launch')).slice(-40)
+  .map((card) => ({ ...brief(card), messageId: card.messageId, pending: card.pending, data: card.data }))
+
 /**
  * The Companion's conversation screen, read on every live hint while a turn
  * streams: the mission's own mobile DTO (missionSnapshot, the one the legacy
- * phone route answers), straight from the app's route. No decision state, cards
- * projection or Intent lookup: the phone renders the transcript itself. A named
- * `project` must be the mission's pin (the phone's screen is a project's).
+ * phone route answers), straight from the app's route. A named `project` must
+ * be the mission's pin (the phone's screen is a project's).
+ *
+ * `options.cards: "all"` adds what the screen decides from (the cards that
+ * wait, with their facts) and the mission's state and next steps, so one call
+ * draws the whole screen. `options.base` is the `snapshotId` of the read the
+ * phone already has: only what changed since is sent.
  */
 async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref } = await missionId(ctx, args)
+  const options = optionsOf(args)
+  const rich = options.cards === 'all'
   const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`))
   if (args.project !== undefined && args.project !== null && record(body.conversation).pinned_project_id !== ctx.v2.project(args).id) {
     throw new V2ToolError('not_found', ctx.v2.t('missions.error.not_in_project', { mission: ref }))
   }
-  return result(missionSnapshot(body, (attachmentId) => mobileAttachmentView(id, attachmentId)), {
+  let view: Row = missionSnapshot(body, (attachmentId) => mobileAttachmentView(id, attachmentId), { rich })
+  let state: DecisionState | undefined
+  if (rich) {
+    const read = missionRead(body)
+    const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, provider: String(read.conversation.provider ?? 'claude') })
+    const row = projectOfPin(ctx, read.conversation.pinned_project_id)
+    const flow = row ? await missionFlow(ctx, row, id) : null
+    const flowRef = flow && row ? intentRef(row, flow.id) : null
+    state = missionState(ctx, id, read, cards, flow && flowRef ? { ref: flowRef, state: flow.state, session: flow } : null)
+    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state } : null, limitContinueAt: read.limitContinueAt }
+    const session = ctx.sessionState as object
+    const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
+    sentSnapshots.set(session, sent)
+    const since = snapshotSince(view, sent.get(id), options.base)
+    sent.delete(id)
+    sent.set(id, since.sent)
+    while (sent.size > SENT_SNAPSHOTS_MAX) sent.delete(sent.keys().next().value as string)
+    view = since.view
+  }
+  return result(view, {
     // The snapshot holds its own budget (480 KB of text, 200 messages), as the phone's screen always had:
     // the size guard would cut the newest end of the transcript. Another client gets the guard.
     ...(ctx.sessionState.companion === true ? { bounded: true as const } : {}),
     refs: { mission: ref },
-    untrusted: untrusted('/data/conversation/title', '/data/messages/*/content', '/data/pendingMessages/*/text', '/data/live/streamingText'),
+    ...(state ? { state } : {}),
+    untrusted: untrusted('/data/conversation/title', '/data/messages/*/content', '/data/messages/*/card', '/data/pendingMessages/*/text', '/data/live/streamingText', '/data/live/background/text', '/data/cards/*/data', '/data/plan/title', '/data/plan/steps/*/content', '/data/subagents/*/description'),
   })
 }
 
@@ -1234,7 +1298,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply).', handler: getMission },
+    get: { ...read, doc: 'One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',

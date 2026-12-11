@@ -182,5 +182,16 @@
   "preview.card_spec_draft": "Crea la spec «{{title}}» a partir del borrador del agente en {{mission}} (la Contract Layer la refina).",
   "preview.card_launch_edits": "Con cambios: {{edits}}.",
   "summary.spec_created": "{{spec}} creada a partir del borrador de {{mission}}. Siguiente: asígnala (abre la tarjeta de lanzamiento) o descártala.",
-  "summary.spec_assigned": "Asignada. Tarjeta de lanzamiento {{card}}: decide launch (los cambios van en options) o dismiss."
+  "summary.spec_assigned": "Asignada. Tarjeta de lanzamiento {{card}}: decide launch (los cambios van en options) o dismiss.",
+  "preview.edit_rail_new": "rail nuevo",
+  "preview.edit_rail_named": "rail nuevo «{{name}}»",
+  "preview.edit_rail": "en el rail {{rail}}",
+  "preview.edit_loop": "con un loop",
+  "preview.edit_implement": "modo Implementar",
+  "preview.edit_model": "modelo {{value}}",
+  "preview.edit_effort": "esfuerzo {{value}}",
+  "preview.edit_profile": "perfil {{value}}",
+  "preview.edit_repositories": "{{count}} repositorios",
+  "preview.edit_target_pr": "PR #{{number}}",
+  "preview.edit_base": "rama {{branch}}"
 }

@@ -37,10 +37,10 @@ Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le
 
 Dans une mission, vous pouvez :
 
-- voir la réponse pendant que l'agent l'écrit ;
-- envoyer un message pendant qu'il travaille : il attend sous **En file pour le prochain tour**, où vous pouvez le modifier, **Orienter maintenant** ou le retirer ;
+- voir la réponse pendant que l'agent l'écrit, et ce qu'il fait pendant ce temps : au-dessus de la zone de message, une pastille indique son étape en cours et d'autres ouvrent son plan et ses agents, s'il en a ;
+- envoyer un message pendant qu'il travaille : il attend sous **En file pour le prochain tour**, où vous pouvez le modifier, **Orienter maintenant** ou le retirer. Sans connexion, il part tout seul dès qu'elle revient ;
 - joindre une photo ou un fichier avec **+** ;
-- décider de ses cartes : créer la spec, l'assigner, la construire dans Intent ou sur un rail, ou corriger la CI de la PR ;
+- décider de ses cartes : créer la spec, l'assigner, la construire dans Intent ou sur un rail, corriger la CI de la PR, relancer une exécution échouée ou décider de la livraison sur place (fusionner, publier la PR, demander des changements ou abandonner) ;
 - voir les apps lancées par l'agent, avec l'adresse pour les ouvrir sur votre réseau ;
 - continuer après une limite d'usage, ou mettre en pause ou remettre son Intent.
 

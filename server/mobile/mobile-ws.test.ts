@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { MobileWsBridge, type SocketLike } from './mobile-ws'
 import type { WsMessage } from '../types'
 
@@ -184,7 +184,7 @@ describe('MobileWsBridge', () => {
     const bridge = new MobileWsBridge({ clock: () => 1000 })
     const s = new StubSocket()
     bridge.attach(s, 'dev-1')
-    for (let i = 0; i < 32; i++) s.emit('message', JSON.stringify({ type: 'noop' }))
+    for (let i = 0; i < 242; i++) s.emit('message', JSON.stringify({ type: 'noop' }))
     expect(s.closed?.code).toBe(1008)
   })
 
@@ -288,6 +288,19 @@ describe('MobileWsBridge', () => {
   })
 })
 
+describe('run and delivery news', () => {
+  it('reaches a rails subscriber as bare facts', () => {
+    const bridge = new MobileWsBridge()
+    const s = new StubSocket(); bridge.attach(s, 'phone'); sub(s, ['p1'], ['rails'])
+    bridge.dispatch({ type: 'rail.pr_state', projectId: 'p1', railIndex: 2, decision: 'on_review', units: [{ worktreePath: '/Users/x/private' }], statusDetail: 'private' } as unknown as WsMessage)
+    bridge.dispatch({ type: 'loop.limit_pause', projectId: 'p1', loopRunId: 'r1', limit: { message: 'private' } } as unknown as WsMessage)
+    expect(s.sent).toEqual([
+      { type: 'rail.pr_state', projectId: 'p1', railIndex: 2, decision: 'on_review' },
+      { type: 'loop.limit_pause', projectId: 'p1', loopRunId: 'r1' },
+    ])
+  })
+})
+
 describe('mission capabilities and live ACL boundaries', () => {
   it('sends bounded mission invalidations without provider payloads to the authoritative project only', () => {
     const bridge = new MobileWsBridge({ missionProjectFor: id => id === 'c1' ? 'p1' : null })
@@ -300,7 +313,58 @@ describe('mission capabilities and live ACL boundaries', () => {
     bridge.dispatch({ type: 'agent_stream', conversationId: 'foreign', delta: 'private', projectId: 'p1' } as unknown as WsMessage)
     expect(one.sent).toHaveLength(1)
     bridge.dispatch({ type: 'agent_stream', conversationId: 'c1', delta: 'x'.repeat(20000) } as unknown as WsMessage)
+    // The next event of the mission carries the held words out first.
+    bridge.dispatch({ type: 'agent_done', conversationId: 'c1' } as unknown as WsMessage)
     expect((one.sent[1] as { delta: string }).delta).toHaveLength(16000)
+    expect(one.sent[2]).toMatchObject({ event: 'agent_done' })
+  })
+
+  it('tells the phone about everything that changes a mission outside the person\'s own turns', () => {
+    const bridge = new MobileWsBridge({ missionProjectFor: () => 'p1' })
+    const s = new StubSocket(); bridge.attach(s, 'phone'); sub(s, ['p1'], ['missions'])
+    const events = ['agent_turn_started', 'agent_turn_done', 'agent_system_row', 'agent_run_failure', 'agent_limit_continue',
+      'agent_subagent', 'agent_resident_state', 'agent_input_started', 'flow.state']
+    for (const type of events) bridge.dispatch({ type, conversationId: 'c1', fullText: 'private', subagent: { description: 'private' } } as unknown as WsMessage)
+    expect(s.sent.map((m) => (m as { event: string }).event)).toEqual(events)
+    expect(JSON.stringify(s.sent)).not.toContain('private')
+  })
+
+  it('gathers a reply\'s words into few frames, and in order', () => {
+    vi.useFakeTimers()
+    try {
+      const bridge = new MobileWsBridge({ missionProjectFor: () => 'p1' })
+      const s = new StubSocket(); bridge.attach(s, 'phone'); sub(s, ['p1'], ['missions'])
+      for (const delta of ['Hel', 'lo ', 'there']) bridge.dispatch({ type: 'agent_stream', conversationId: 'c1', delta } as unknown as WsMessage)
+      expect(s.sent).toHaveLength(0)
+      vi.advanceTimersByTime(150)
+      expect(s.sent).toEqual([{ type: 'mission.updated', projectId: 'p1', conversationId: 'c1', event: 'agent_stream', delta: 'Hello there' }])
+      bridge.stop()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('streams words only for the missions on the phone\'s screen', () => {
+    vi.useFakeTimers()
+    try {
+      const bridge = new MobileWsBridge({ missionProjectFor: () => 'p1' })
+      const s = new StubSocket(); bridge.attach(s, 'phone'); sub(s, ['p1'], ['missions'])
+      s.emit('message', JSON.stringify({ type: 'watch_missions', conversationIds: ['c1'] }))
+      bridge.dispatch({ type: 'agent_stream', conversationId: 'c1', delta: 'seen' } as unknown as WsMessage)
+      bridge.dispatch({ type: 'agent_stream', conversationId: 'c2', delta: 'unseen' } as unknown as WsMessage)
+      bridge.dispatch({ type: 'agent_done', conversationId: 'c2' } as unknown as WsMessage)
+      vi.advanceTimersByTime(150)
+      expect(s.sent.map((m) => [(m as { conversationId: string }).conversationId, (m as { event: string }).event])).toEqual([['c2', 'agent_done'], ['c1', 'agent_stream']])
+      bridge.stop()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('drops held words when the device loses its grant before they leave', () => {
+    let allowed: Set<string> | null = null
+    const bridge = new MobileWsBridge({ allowedProjectsFor: () => allowed, missionProjectFor: () => 'p1' })
+    const s = new StubSocket(); bridge.attach(s, 'phone'); sub(s, ['p1'], ['missions'])
+    bridge.dispatch({ type: 'agent_stream', conversationId: 'c1', delta: 'private' } as unknown as WsMessage)
+    allowed = new Set(['p1'])
+    ;(bridge as unknown as { _socks: Set<{ deltas: Map<string, unknown> }> })._socks.forEach((sock) => (bridge as unknown as { flushDelta(s: unknown, id: string): void }).flushDelta(sock, 'c1'))
+    expect(s.sent).toHaveLength(0)
   })
   it('enforces restrictions immediately without reconnect and filters registry/budget events', () => {
     let allowed: Set<string> | null = null
@@ -333,7 +397,7 @@ describe('MobileWsBridge inbox nudges', () => {
     const bridge = new MobileWsBridge()
     const s = new StubSocket(), noTopic = new StubSocket()
     bridge.attach(s, 'dev-1'); bridge.attach(noTopic, 'dev-2')
-    sub(s, ['p1'], ['inbox']); sub(noTopic, ['p1'], ['rails'])
+    sub(s, ['p1'], ['inbox']); sub(noTopic, ['p1'], ['queue'])
     bridge.dispatch(nudge('p1'))
     bridge.dispatch(nudge('p2'))
     bridge.dispatch(nudge('p1', 'loop.run_paused'))

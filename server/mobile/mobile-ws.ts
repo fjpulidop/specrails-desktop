@@ -9,9 +9,17 @@ import { redact } from './mobile-redact'
 
 const OPEN = 1
 const INBOUND_MAX_BYTES = 4096
-const INBOUND_MAX_PER_MIN = 30
+// Control frames only (requests travel on their own path). A person moving
+// fast through the app re-subscribes on every screen; only a runaway client
+// gets here.
+const INBOUND_MAX_PER_MIN = 240
 const HEARTBEAT_MS = 30_000
 const LOG_FLUSH_MS = 250
+/** A reply's words are sent at most this often per mission, gathered (a frame per token floods the link). */
+const DELTA_FLUSH_MS = 120
+const DELTA_MAX = 16_000
+/** Missions one device may follow word by word (the ones on its screen). */
+const WATCHED_MISSIONS_MAX = 8
 const LOG_LINE_MAX = 2048
 const LOG_BATCH_MAX = 60
 
@@ -45,6 +53,10 @@ interface SockState {
   alive: boolean
   logBuf: Map<string, string[]>
   logDropped: Map<string, number>
+  /** The missions on the phone's screen; null: a phone that does not say (it gets every mission's words). */
+  watchedMissions: Set<string> | null
+  /** Reply words gathered since the last flush, by conversation. */
+  deltas: Map<string, { projectId: string; text: string }>
 }
 
 // The topic NAME 'hub' is part of the mobile wire contract (the phone
@@ -55,8 +67,18 @@ function topicFor(type: string): TopicName | 'jobtail' | 'hub' | null {
   switch (type) {
     case 'agent_stream': case 'agent_done': case 'agent_partial': case 'agent_error': case 'agent_title':
     case 'agent_tool': case 'agent_tool_result': case 'agent_queued': case 'agent_dequeued': case 'agent_steered':
-    case 'agent_queue_edited': case 'agent_queue_removed': case 'agent_queue_cleared': case 'agent_input_receipt':
-    case 'agent_pr_decision': case 'background_process.started': case 'background_process.updated': case 'background_process.exited': return 'missions'
+    case 'agent_queue_edited': case 'agent_queue_removed': case 'agent_queue_cleared': case 'agent_input_receipt': case 'agent_input_started':
+    case 'agent_pr_decision': case 'background_process.started': case 'background_process.updated': case 'background_process.exited':
+    // Turns the session starts itself (after sub-agents finish, or a policy): they begin and end on their own events.
+    case 'agent_turn_started': case 'agent_turn_done': case 'agent_resident_state':
+    // Any turn beginning, or the mission being free again.
+    case 'agent_live':
+    // Cards and lines Desktop writes into the conversation outside a turn (a plan, a created spec, a failed run…).
+    case 'agent_message_updated':
+    case 'agent_system_row': case 'agent_run_failure': case 'agent_limit_continue':
+    // The mission's Intent moved (started, paused, handed off…): its line and its next steps change.
+    case 'flow.state':
+    case 'agent_subagent': case 'agent_context_usage': case 'agent_favorite': case 'agent_session_notice': return 'missions'
     case 'queue': return 'queue'
     case 'phase': return 'phase'
     case 'ticket_created':
@@ -80,7 +102,13 @@ function topicFor(type: string): TopicName | 'jobtail' | 'hub' | null {
     case 'loop.run_started':
     case 'loop.run_progress':
     case 'loop.run_stopped':
-    case 'loop.run_completed': return 'rails'
+    case 'loop.run_completed':
+    // A run queued, held or let go, and a delivery that moved: what a mission's card says changes.
+    case 'loop.run_queued':
+    case 'loop.run_paused':
+    case 'loop.run_resumed':
+    case 'loop.limit_pause':
+    case 'rail.pr_state': return 'rails'
     case 'spending.invalidated': return 'spending'
     case 'chat_stream':
     case 'chat_done':
@@ -113,6 +141,9 @@ const LEGACY_WIRE_TYPES: Record<string, string> = {
   desktop_daily_budget_exceeded: 'hub_daily_budget_exceeded',
 }
 
+/** Rail news the phone only needs to hear of: it re-reads the run or the delivery itself. */
+const BARE_RAIL_TYPES: ReadonlySet<string> = new Set(['loop.run_queued', 'loop.run_paused', 'loop.run_resumed', 'loop.limit_pause', 'rail.pr_state'])
+
 function toMobileWire(msg: WsMessage): unknown {
   // SECURITY: loop.run_progress carries `reasoning` — free-text LLM output that
   // the path-only `redact()` does NOT scrub for repo content. Drop it at the
@@ -121,6 +152,10 @@ function toMobileWire(msg: WsMessage): unknown {
   if (msg.type === 'loop.run_progress') {
     const { reasoning: _drop, ...rest } = msg as unknown as Record<string, unknown>
     return rest
+  }
+  if (BARE_RAIL_TYPES.has(msg.type)) {
+    const { type, projectId, railIndex, loopRunId, runId, prDeliveryId, decision, timestamp } = msg as unknown as Record<string, unknown>
+    return Object.fromEntries(Object.entries({ type, projectId, railIndex, loopRunId, runId, prDeliveryId, decision, timestamp }).filter(([, value]) => value !== undefined))
   }
   const legacyType = LEGACY_WIRE_TYPES[msg.type]
   if (!legacyType) return msg
@@ -138,6 +173,7 @@ export class MobileWsBridge {
   private _unsub: (() => void) | null = null
   private _flush: ReturnType<typeof setInterval> | null = null
   private _hb: ReturnType<typeof setInterval> | null = null
+  private _deltaFlush: ReturnType<typeof setTimeout> | null = null
   private _clock: () => number
   // BUG-MOBILE-02: resolve a device's per-project ACL. `null` ⇒ unrestricted
   // (all projects, legacy). When provided, a `subscribe` is intersected against
@@ -166,6 +202,7 @@ export class MobileWsBridge {
     if (this._unsub) { this._unsub(); this._unsub = null }
     if (this._flush) { clearInterval(this._flush); this._flush = null }
     if (this._hb) { clearInterval(this._hb); this._hb = null }
+    if (this._deltaFlush) { clearTimeout(this._deltaFlush); this._deltaFlush = null }
     for (const s of this._socks) {
       try { s.ws.close(1001, 'gateway stopping') } catch { /* ignore */ }
     }
@@ -183,6 +220,7 @@ export class MobileWsBridge {
       projects: new Set(), topics: new Set(), watchedJob: null,
       inbound: [], alive: true,
       logBuf: new Map(), logDropped: new Map(),
+      watchedMissions: null, deltas: new Map(),
     }
     this._socks.add(state)
     ws.on('message', (...args: unknown[]) => this.onInbound(state, args[0]))
@@ -238,6 +276,14 @@ export class MobileWsBridge {
       case 'unwatch_job':
         state.watchedJob = null
         break
+      // The missions on the phone's screen: only their replies stream word by
+      // word; the others still announce that they changed.
+      case 'watch_missions': {
+        const ids = Array.isArray(msg.conversationIds) ? msg.conversationIds.filter((x): x is string => typeof x === 'string' && x.length <= 160) : []
+        state.watchedMissions = new Set(ids.slice(0, WATCHED_MISSIONS_MAX))
+        for (const id of [...state.deltas.keys()]) if (!state.watchedMissions.has(id)) state.deltas.delete(id)
+        break
+      }
     }
   }
 
@@ -257,8 +303,13 @@ export class MobileWsBridge {
         if (!projectId || !s.projects.has(projectId)) continue
         // The snapshot is authoritative. Events are bounded invalidation hints;
         // never stream tool inputs/results or arbitrary provider payloads.
+        if (msg.type === 'agent_stream') {
+          if (cid && (s.watchedMissions === null || s.watchedMissions.has(cid))) this.gatherDelta(s, projectId, cid, String(value.delta ?? ''))
+          continue
+        }
+        // What was said before this event reaches the phone before it.
+        if (cid) this.flushDelta(s, cid)
         this.send(s, redact({ type: 'mission.updated', projectId, conversationId: cid, event: msg.type, timestamp: value.timestamp,
-          ...(msg.type === 'agent_stream' ? { delta: String(value.delta ?? '').slice(0, 16_000) } : {}),
           ...(msg.type === 'agent_tool' ? { tool: String(value.tool ?? '').slice(0, 100) } : {}) }))
         continue
       }
@@ -312,6 +363,28 @@ export class MobileWsBridge {
       if (allowed !== null && !allowed.has(projectId)) continue
       this.send(s, { type: 'inbox.changed', projectId, reason: msg.type })
     }
+  }
+
+  private gatherDelta(s: SockState, projectId: string, cid: string, delta: string): void {
+    if (!delta) return
+    const words = delta.slice(0, DELTA_MAX)
+    if ((s.deltas.get(cid)?.text.length ?? 0) + words.length > DELTA_MAX) this.flushDelta(s, cid)
+    s.deltas.set(cid, { projectId, text: (s.deltas.get(cid)?.text ?? '') + words })
+    if (this._deltaFlush) return
+    this._deltaFlush = setTimeout(() => {
+      this._deltaFlush = null
+      for (const sock of this._socks) for (const id of [...sock.deltas.keys()]) this.flushDelta(sock, id)
+    }, DELTA_FLUSH_MS)
+    this._deltaFlush.unref?.()
+  }
+
+  private flushDelta(s: SockState, cid: string): void {
+    const held = s.deltas.get(cid)
+    if (!held) return
+    s.deltas.delete(cid)
+    // The grant may have changed while the words were held.
+    if (this._allowedProjectsFor(s.deviceId) !== null) return
+    this.send(s, redact({ type: 'mission.updated', projectId: held.projectId, conversationId: cid, event: 'agent_stream', delta: held.text }))
   }
 
   private bufferLog(s: SockState, jobId: string, line: string): void {

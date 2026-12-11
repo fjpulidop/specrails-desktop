@@ -777,6 +777,7 @@ A non-developer-friendly file tree + Monaco viewer with plain-language AI summar
 | Method | Path | Notes |
 |--------|------|-------|
 | `GET` | `/tree?withProvenance=1&filter=touched-by-ai\|all&cursor=…` | Virtualised file tree (pagination cap 2000, `.gitignore`-aware) |
+| `GET` | `/tree?dir=…&cursor=…` | One folder at a time (what the Companion browses): its subfolders and files, folders first, with `dir` and `total`; same guards |
 | `GET` | `/file?path=…` | File contents (binary refusal, 2 MB cap, path-traversal guard) |
 | `PUT` | `/file` | In-app edit: overwrite an **existing** text file. Body `{ path, content }`. Overwrite-only (no create, no rename); same traversal / deny-list / `.gitignore` guards as the read path. `404` if the path does not exist, `413` over the 2 MB cap, `415` for binary content/files |
 | `GET` | `/summary?path=…` | Plain-language AI summary for a file |
