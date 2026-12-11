@@ -10,6 +10,7 @@ import { MissionSplitLayout } from '../MissionSplitLayout'
 import { MissionConversationMenu } from '../MissionConversationMenu'
 import { AgentComposer, __clearComposerDrafts } from '../AgentComposer'
 import * as api from '../../lib/agent-api'
+import { BackgroundProcessesProvider } from '../../../background/context/BackgroundProcessesContext'
 
 const ws = vi.hoisted(() => {
   const handlers = new Map<string, (message: unknown) => void>()
@@ -34,6 +35,9 @@ vi.mock('../../lib/agent-api', async original => {
     getMcpStatus: vi.fn(async () => ({ enabled: true })), getAvailableProviders: vi.fn(async () => ({ any: true, installed: ['claude'] })) }
 })
 vi.mock('../AgentModeSurface', () => ({ AgentModeSurface: () => <Pane /> }))
+vi.mock('../../../background/lib/background-processes-api', async original => ({
+  ...await original<typeof import('../../../background/lib/background-processes-api')>(), listBackgroundProcesses: vi.fn(async () => []),
+}))
 
 let showConversation = false
 function Pane() {
@@ -70,7 +74,7 @@ it('adds conversations without replacing the current one, isolates drafts and li
   const second = await screen.findByTestId('pane-c2')
   expect(screen.getByTestId('primary-id')).toHaveTextContent('c1')
   expect(second.dataset.layoutId).not.toBe(primary.dataset.layoutId)
-  expect([...ws.handlers.keys()].filter((id) => !String(id).startsWith('mission-sessions:') && !String(id).startsWith('favorite-missions-'))).toHaveLength(2)
+  expect([...ws.handlers.keys()].filter((id) => !String(id).startsWith('mission-sessions:') && !String(id).startsWith('favorite-missions-') && !String(id).startsWith('background-processes:'))).toHaveLength(2)
   const secondEditor = within(second).getByRole('textbox')
   await user.type(secondEditor, 'Second input')
   await user.keyboard('{Enter}')
@@ -102,7 +106,28 @@ it('adds conversations without replacing the current one, isolates drafts and li
   expect(api.abortAgentTurn).not.toHaveBeenCalled()
   expect(api.deleteAgentConversation).not.toHaveBeenCalled()
   expect(ws.setProject).not.toHaveBeenCalled()
-  expect([...ws.handlers.keys()].filter((id) => !String(id).startsWith('mission-sessions:') && !String(id).startsWith('favorite-missions-'))).toHaveLength(1)
+  expect([...ws.handlers.keys()].filter((id) => !String(id).startsWith('mission-sessions:') && !String(id).startsWith('favorite-missions-') && !String(id).startsWith('background-processes:'))).toHaveLength(1)
+})
+
+it('shows each pane only its own mission\'s running processes', async () => {
+  const user = userEvent.setup()
+  // As in the app: one process provider for the main pane, around the layout.
+  render(<AgentChatProvider><BackgroundProcessesProvider><Workspace /></BackgroundProcessesProvider></AgentChatProvider>)
+  const primary = await screen.findByTestId('pane-c1')
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Open c2' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Split view' }))
+  const second = await screen.findByTestId('pane-c2')
+  const started = (chatId: string, projectId: string, command: string) => act(() => {
+    for (const [id, handler] of ws.handlers) if (String(id).startsWith('background-processes:')) handler({ type: 'background_process.started', projectId,
+      process: { processId: `run-${chatId}`, pid: 4242, command, cwd: '/repo', startedAt: 10, status: 'running', chatId, projectId } })
+  })
+  started('c1', 'p1', 'python3 -u tools/serve.py')
+  await waitFor(() => expect(within(primary).getByText('python3 -u tools/serve.py')).toBeInTheDocument())
+  expect(within(second).queryByText('python3 -u tools/serve.py')).not.toBeInTheDocument()
+  started('c2', 'p2', 'npm run dev')
+  await waitFor(() => expect(within(second).getByText('npm run dev')).toBeInTheDocument())
+  expect(within(primary).queryByText('npm run dev')).not.toBeInTheDocument()
+  expect(within(second).queryByText('python3 -u tools/serve.py')).not.toBeInTheDocument()
 })
 
 it('keeps the remaining split full width when the original pane is closed, then restores the original when all splits close', async () => {
