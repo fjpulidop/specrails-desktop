@@ -1,10 +1,10 @@
 name: CI
 
 on:
+  # A pull request shows the CI of its branch's push: running it again for the
+  # pull request only repeated it.
   push:
     branches: ["**"]
-  pull_request:
-    branches: [main]
   merge_group:
     types: [checks_requested]
 
@@ -16,6 +16,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What already passed is not tested again (scripts/reuse-green-ci.mjs).
+  reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      green: ${{ steps.reuse.outputs.green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Look for a green run of these exact files
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-green-ci.mjs
+
   workflow-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -52,6 +72,8 @@ jobs:
   # junction/copy-fallback lifecycle before a tag can reach Desktop Release.
   # This is intentionally independent of the heavy Rust/Tauri build.
   bundled-core-windows:
+    needs: reuse
+    if: needs.reuse.outputs.green != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -72,6 +94,8 @@ jobs:
   # Runtime fixtures use temporary projects, SQLite and ordinary Node fake CLIs.
   # All Claude/Codex/Gemini/Kimi and local-provider paths run without AI calls.
   agent-runtime-portability:
+    needs: reuse
+    if: needs.reuse.outputs.green != 'true'
     name: Agent runtime (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -111,6 +135,8 @@ jobs:
   # each shard still runs its files serially. Windows is ~2.5x slower, so it
   # gets more shards to keep every runner near the rest of CI (~8 min).
   paired-core-engine:
+    needs: reuse
+    if: needs.reuse.outputs.green != 'true'
     name: Paired Core engine (${{ matrix.os }} ${{ matrix.part }}/${{ matrix.count }})
     strategy:
       fail-fast: false
@@ -165,6 +191,8 @@ jobs:
   # These fixtures use local/in-memory pages and temporary native profiles.
   # They do not start a sidecar, read a user database or call an AI provider.
   native-macos:
+    needs: reuse
+    if: needs.reuse.outputs.green != 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -262,6 +290,8 @@ jobs:
   # Partial reports never authorize a release. Each merge verifies commit,
   # locks, Vitest version and an exhaustive, non-overlapping test inventory.
   coverage-shards:
+    needs: reuse
+    if: needs.reuse.outputs.green != 'true'
     name: Coverage (${{ matrix.suite }} ${{ matrix.part }}/${{ matrix.count }})
     strategy:
       fail-fast: false
@@ -358,15 +388,17 @@ jobs:
           retention-days: 30
 
   # Preserve the required check name. A skipped/failed/cancelled prerequisite
-  # must never turn the aggregate green, including on merge queue runs.
+  # must never turn the aggregate green, including on merge queue runs. The one
+  # exception: a job skipped because these exact files already passed it.
   test:
     if: always()
-    needs: [quality, server-coverage, client-coverage, workflow-lint, secret-scan, bundled-core-windows, agent-runtime-portability, paired-core-engine, native-macos]
+    needs: [reuse, quality, server-coverage, client-coverage, workflow-lint, secret-scan, bundled-core-windows, agent-runtime-portability, paired-core-engine, native-macos]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every CI gate to succeed
         env:
           CI_GATE_RESULTS: ${{ toJSON(needs) }}
+          SKIPPABLE: '["bundled-core-windows", "agent-runtime-portability", "paired-core-engine", "native-macos", "server-coverage", "client-coverage"]'
         run: |
-          node -e 'const gates = JSON.parse(process.env.CI_GATE_RESULTS); const failed = Object.entries(gates).filter(([, gate]) => gate.result !== "success"); if (failed.length) { console.error(failed.map(([name, gate]) => name + ": " + gate.result).join("\n")); process.exit(1) }'
+          node -e 'const gates = JSON.parse(process.env.CI_GATE_RESULTS); const reused = gates.reuse.result === "success" && gates.reuse.outputs.green === "true" ? JSON.parse(process.env.SKIPPABLE) : []; const failed = Object.entries(gates).filter(([name, gate]) => gate.result !== "success" && !(gate.result === "skipped" && reused.includes(name))); if (failed.length) { console.error(failed.map(([name, gate]) => name + ": " + gate.result).join("\n")); process.exit(1) }'
