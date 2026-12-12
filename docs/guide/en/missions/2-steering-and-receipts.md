@@ -21,3 +21,11 @@ Hover over the receipt for its explanation. A later model response does not auto
 Use **Stop** when you want the agent to stop working.
 
 To limit what the agent may do by itself, change its [permission level](1-first-mission.md#permission-levels).
+
+## Keyboard and commands
+
+**Esc** interrupts the running turn: a toast offers **Undo** for a moment, and a second **Esc** stops it at once. **⌘↵** (Ctrl+Enter on Windows and Linux) sends even with a menu open, and **⌘K** (Ctrl+K) puts the cursor back in the composer.
+
+Type **/** at the start of the composer for commands: `/model`, `/effort`, `/plan`, `/compact` (or `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` and `/help`. Any other text that starts with **/** is sent to the agent as you typed it. Type **@** to mention a file, spec or run: `@spec:`, `@run:` and `@file:` narrow the list, and the letters only need to be in order (`@agcomp` finds `AgentComposer.tsx`).
+
+While the agent works, each tool call appears as a row with its duration; select it to see the whole input and output. File edits show their changes inline.
