@@ -208,10 +208,10 @@ describe('checkCoreCompat', () => {
       cli: { initArgs: ['init', '--yes', '--provider', provider] },
       workflows: { implement: 'implement', retry: 'retry' },
     }]))
-    const sessions = (capabilities: string[]) => ({ version: 1, protocolVersions: [1], capability: 'sessions', cliOperation: 'host', eventTypes: [...KNOWN_EVENT_TYPES], capabilities, deliveries: ['queue', 'steer', 'interrupt'] })
+    const sessions = (capabilities: string[], extra: string[] = []) => ({ version: 1, protocolVersions: [1], capability: 'sessions', cliOperation: 'host', eventTypes: [...KNOWN_EVENT_TYPES, ...extra], capabilities, deliveries: ['queue', 'steer', 'interrupt'] })
     const base = { coreVersion: '6.16.0', lifecycle: { mode: 'deterministic', requiresEnrich: false }, providers, checkpoints: { base_install: 'Installed', command_generation: 'Verified' } }
-    setupContractInTmpDir({ ...base, schemaVersion: '5.24', agentRuntime: { sessions: sessions(['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits', 'sessionFreshProvider']) } }, tmpDir)
-    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.24', sessions: { compatible: true, flowSessions: true, freshProvider: true } })
+    setupContractInTmpDir({ ...base, schemaVersion: '5.24', agentRuntime: { sessions: sessions(['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits', 'sessionFreshProvider'], ['notice.seed']) } }, tmpDir)
+    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.24', sessions: { compatible: true, flowSessions: true, freshProvider: true, unknownEventTypes: [] } })
     setupContractInTmpDir({ ...base, coreVersion: '6.15.0', schemaVersion: '5.23', agentRuntime: { sessions: sessions(['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits']) } }, tmpDir)
     expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.23', sessions: { compatible: true, flowSessions: true, freshProvider: false } })
   })

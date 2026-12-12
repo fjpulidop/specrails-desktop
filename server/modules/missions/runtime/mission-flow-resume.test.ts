@@ -28,7 +28,7 @@ import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
-import { FRESH_PROVIDER_SEED_LEVEL, SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
+import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import { addAgentMessage, createAgentConversation, findAgentSystemMessages } from '../../agents/runtime/agent-store'
 import { SESSION_RENEWAL_DEFAULTS, type SessionRenewalSettings } from '../../../shared/session-renewal-settings'
@@ -55,28 +55,59 @@ class FakeCoreHost implements SessionHostClient {
   closed = new Set<string>()
   turn = 0
   turnContext: { usedTokens: number | null; windowTokens: number | null; model: string | null } | null = null
-  /** Turns Core runs on its own (a sub-agent result): a fresh provider session waits for them. */
+  /** Turns Core runs on its own (a sub-agent result, a provider continuation): a fresh provider session waits for them. */
   liveTurns = new Set<string>()
-  /** Fresh provider sessions Core deferred, applied when the session is free. */
-  pendingFresh = new Set<string>()
+  /** Fresh provider session requests Core deferred, with their seed (the latest wins). */
+  pendingFresh = new Map<string, string | null>()
   freshOutcomes: string[] = []
   failFresh = false
-  /** `freshSeed` of a deferred request, then of the applied one until a turn consumes it (any origin). */
-  pendingSeeds = new Map<string, string>()
+  /** An applied seed, armed until the fresh session's first input consumes it (any origin). */
   activeSeeds = new Map<string, string>()
-  /** What each turn's provider received: Core prepends an active seed to the first turn of the fresh session. */
+  /** Sends Core holds while a fresh request is pending, delivered in order once it applies. */
+  held = new Map<string, Array<{ inputId: string; text: string }>>()
+  /** What each turn's provider received: Core prefixes an armed seed (then a blank line) to the fresh session's first input. */
   turnInputs: Array<{ sessionId: string; origin: string; text: string }> = []
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
 
-  /** Level 1: fresh provider sessions; level 2 (FRESH_PROVIDER_SEED_LEVEL): with `freshSeed`. */
-  advertiseFreshProvider(level = 1): void {
-    this.initialize = { ...this.initialize, capabilities: { ...this.initialize.capabilities, sessionFreshProvider: level } }
+  /** `sessionFreshProvider: 1` (contract 5.24): fresh provider sessions with `freshSeed`. */
+  advertiseFreshProvider(): void {
+    this.initialize = { ...this.initialize, capabilities: { ...this.initialize.capabilities, sessionFreshProvider: 1 } }
   }
 
-  private providerInput(sessionId: string, origin: string, text: string): void {
+  private providerInput(sessionId: string, origin: string, inputId: string, text: string): void {
     const seed = this.activeSeeds.get(sessionId)
     this.activeSeeds.delete(sessionId)
+    if (seed) this.emit(sessionId, [{ type: 'notice.seed', inputId, chars: seed.length }])
     this.turnInputs.push({ sessionId, origin, text: seed ? `${seed}\n\n${text}` : text })
+  }
+
+  /** The request applies: `session.updated` applied, the process retires (`fresh_session`), the seed is armed, held sends go to the fresh session. */
+  private applyFresh(sessionId: string, seed: string | null): void {
+    if (seed) this.activeSeeds.set(sessionId, seed)
+    this.freshOutcomes.push('applied')
+    this.emit(sessionId, [
+      { type: 'session.updated', changes: { providerSession: 'fresh', ...(seed ? { freshSeed: seed } : {}) }, outcome: 'applied' },
+      { type: 'session.process', state: 'retired', generation: 1, reason: 'fresh_session' },
+    ])
+    for (const input of this.held.get(sessionId)?.splice(0) ?? []) this.runInput(sessionId, input)
+  }
+
+  /** A deferred request ends without applying (`superseded` / `dropped`). */
+  settleFresh(sessionId: string, outcome: 'superseded' | 'dropped', reason: string): void {
+    this.pendingFresh.delete(sessionId)
+    this.freshOutcomes.push(outcome)
+    this.emit(sessionId, [{ type: 'session.updated', changes: { providerSession: 'fresh' }, outcome, reason }])
+  }
+
+  private runInput(sessionId: string, input: { inputId: string; text: string }): void {
+    this.providerInput(sessionId, 'user', input.inputId, input.text)
+    const turnId = `t${++this.turn}`
+    setImmediate(() => this.emit(sessionId, [
+      { type: 'input.state', inputId: input.inputId, state: 'started' },
+      { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
+      { type: 'turn.output', turnId, channel: 'text', delta: 'done' },
+      { type: 'turn.completed', turnId, status: 'completed', text: `reply ${turnId}`, usage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body,
+    ]))
   }
 
   async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -103,14 +134,12 @@ class FakeCoreHost implements SessionHostClient {
           if (this.failFresh) throw new SessionRequestError('provider gone', { code: 'driver_unavailable', retryable: true })
           const seed = typeof params.freshSeed === 'string' ? params.freshSeed : null
           if (this.liveTurns.has(sessionId)) {
-            this.pendingFresh.add(sessionId)
-            if (seed) this.pendingSeeds.set(sessionId, seed)
+            this.pendingFresh.set(sessionId, seed ?? this.pendingFresh.get(sessionId) ?? null)
             this.freshOutcomes.push('deferred')
+            this.emit(sessionId, [{ type: 'session.updated', changes: { providerSession: 'fresh' }, outcome: 'deferred' }])
             return { outcome: 'deferred' } as T
           }
-          if (seed) this.activeSeeds.set(sessionId, seed)
-          this.freshOutcomes.push('applied')
-          this.emit(sessionId, [{ type: 'session.updated', changes: { providerSession: 'fresh' }, outcome: 'applied' }])
+          this.applyFresh(sessionId, seed)
           return { outcome: 'applied' } as T
         }
         return { outcome: 'applied' } as T
@@ -119,14 +148,9 @@ class FakeCoreHost implements SessionHostClient {
       case 'session.send': {
         const input = params.input as { inputId: string; text: string; delivery: 'queue' | 'steer' | 'interrupt' }
         this.emit(sessionId, [{ type: 'input.accepted', inputId: input.inputId, delivery: input.delivery, text: input.text }])
-        this.providerInput(sessionId, 'user', input.text)
-        const turnId = `t${++this.turn}`
-        setImmediate(() => this.emit(sessionId, [
-          { type: 'input.state', inputId: input.inputId, state: 'started' },
-          { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
-          { type: 'turn.output', turnId, channel: 'text', delta: 'done' },
-          { type: 'turn.completed', turnId, status: 'completed', text: `reply ${turnId}`, usage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body,
-        ]))
+        // Held while a fresh request is pending: it goes to the fresh session.
+        if (this.pendingFresh.has(sessionId)) this.held.set(sessionId, [...(this.held.get(sessionId) ?? []), { inputId: input.inputId, text: input.text }])
+        else this.runInput(sessionId, { inputId: input.inputId, text: input.text })
         return { inputId: input.inputId, state: 'accepted' } as T
       }
       default:
@@ -134,27 +158,25 @@ class FakeCoreHost implements SessionHostClient {
     }
   }
 
-  /** Core starts a turn on its own: a sub-agent's result arrived. */
+  /** Core (or the provider) starts a turn on its own: a sub-agent's result arrived. */
   startAgentTurn(sessionId: string, turnId: string): void {
     this.liveTurns.add(sessionId)
-    this.providerInput(sessionId, 'subagent', `[sub-agent ${turnId} finished]`)
+    this.providerInput(sessionId, 'subagent', `core-${turnId}`, `[sub-agent ${turnId} finished]`)
     this.emit(sessionId, [
       { type: 'turn.started', turnId, origin: 'subagent', inputIds: [] },
       { type: 'turn.output', turnId, channel: 'text', delta: 'sub-agent result' },
     ])
   }
 
-  /** That turn ends; a fresh provider session Core deferred applies now (nothing runs). */
-  finishAgentTurn(sessionId: string, turnId: string, text: string): void {
+  /** That turn ends; a fresh provider session Core deferred applies now (nothing runs), unless `settle` ends it otherwise. */
+  finishAgentTurn(sessionId: string, turnId: string, text: string, options: { settle?: 'superseded' | 'dropped' } = {}): void {
     this.liveTurns.delete(sessionId)
-    const fresh = this.pendingFresh.delete(sessionId)
-    const seed = this.pendingSeeds.get(sessionId)
-    this.pendingSeeds.delete(sessionId)
-    if (fresh && seed) this.activeSeeds.set(sessionId, seed)
-    this.emit(sessionId, [
-      { type: 'turn.completed', turnId, status: 'completed', text, usage },
-      ...(fresh ? [{ type: 'session.updated', changes: { providerSession: 'fresh' }, outcome: 'applied' } as Body] : []),
-    ])
+    this.emit(sessionId, [{ type: 'turn.completed', turnId, status: 'completed', text, usage }])
+    if (!this.pendingFresh.has(sessionId)) return
+    if (options.settle) { this.settleFresh(sessionId, options.settle, options.settle === 'dropped' ? 'session_closed' : 'unchanged'); return }
+    const seed = this.pendingFresh.get(sessionId) ?? null
+    this.pendingFresh.delete(sessionId)
+    this.applyFresh(sessionId, seed)
   }
 
   emit(sessionId: string, bodies: Body[]) {
@@ -309,91 +331,28 @@ describe('Intent sessions: resume from a handoff, renew with a fresh provider se
     expect(history).not.toContain('Handoff from the previous session')
   })
 
-  it('Core 5.24 without freshSeed: renews in place at Core\'s own safe point; a sub-agent result that starts a turn during the renewal runs first and seeds the next turn (nothing lost)', async () => {
+  it('Core 5.24 seeds the fresh session itself (freshSeed): its first turn is a sub-agent result\'s and still starts from the handoff; Desktop\'s turns carry no seed', async () => {
     host.advertiseFreshProvider()
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'EARLIER-MISSION-TALK' })
     flow = flowTurn()
     host.turnContext = { usedTokens: 150_000, windowTokens: 200_000, model: 'haiku' }
     await manager.sendMessage(conversation.id, 'build the schema')
     await waitFor(() => doneCount() === 1)
     expect(getSessionContextUsage(db, conversation.id, 'flow:f1')).toMatchObject({ percent: 75 })
     host.turnContext = null
-
-    // The race: while the handoff is written, a sub-agent's result makes Core start a turn of its own.
-    duringSeed = () => { duringSeed = null; host.startAgentTurn('flow:f1', 'sa1') }
     const renewal = manager.sessionRenewal()!
-    const outcome = await renewal.force(conversation.id)
-    expect(outcome).toMatchObject({ status: 'renewed', fromSession: 'flow:f1', toSession: 'flow:f1' })
-    // Core defers the fresh provider session; the Core session stays (no close, no new session).
-    expect(freshUpdates().map((request) => request.params)).toEqual([{ sessionId: 'flow:f1', providerSession: 'fresh' }])
-    expect(host.freshOutcomes).toEqual(['deferred'])
-    expect(host.requests.some((request) => request.method === 'session.close')).toBe(false)
-    expect(renewSession).not.toHaveBeenCalled()
-    const [row] = handoffRows(conversation.id)
-    expect(row).toMatchObject({ reason: 'forced', providerSession: 'fresh', fromSession: 'flow:f1', toSession: 'flow:f1' })
-    expect(row.coversThrough).toBeTruthy()
-    // The automatic turn waits while the agent's own turn runs.
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    expect(sends('flow:f1')).toHaveLength(1)
-
-    // That turn ends: Core applies the fresh provider session, then the automatic turn runs from the handoff.
-    host.finishAgentTurn('flow:f1', 'sa1', 'SUBAGENT-RESULT: 14 tests pass')
-    await waitFor(() => sends('flow:f1').length === 2)
-    await waitFor(() => doneCount() === 2)
-    const seeded = textOf(sends('flow:f1')[1]!)
-    expect(seeded).toContain('## Handoff from the previous session')
-    expect(seeded).toContain('HANDOFF-DECISION')
-    expect(seeded).toContain('SUBAGENT-RESULT: 14 tests pass')
-    expect(seeded).toContain('continue with the next step: "API"')
-    expect(seeded.indexOf('HANDOFF-DECISION')).toBeLessThan(seeded.indexOf('SUBAGENT-RESULT'))
-    // The old provider session's context is gone; the fresh one is measured by its next turn.
-    expect(getSessionContextUsage(db, conversation.id, 'flow:f1')).toBeNull()
-    expect(renewal.state(conversation.id)).toMatchObject({ coreSessionId: 'flow:f1', generation: 2, pending: null, last: { mode: 'fresh-provider', source: 'note' } })
-    expect(broadcasts.filter((message) => message.type === 'agent_session_renewal').map((message) => message.phase)).toEqual(['renewing', 'renewed'])
-
-    // Later turns of the same session are not seeded again.
-    await manager.sendMessage(conversation.id, 'third')
-    await waitFor(() => doneCount() === 3)
-    expect(textOf(sends('flow:f1')[2]!)).not.toContain('Handoff from the previous session')
-
-    // A second renewal in place: its own row (keyed by the conversation point), generation 3.
-    expect(await renewal.force(conversation.id, { continueAfter: false })).toMatchObject({ status: 'renewed', toSession: 'flow:f1' })
-    expect(host.freshOutcomes).toEqual(['deferred', 'applied'])
-    expect(handoffRows(conversation.id)).toHaveLength(2)
-    expect(renewal.state(conversation.id)).toMatchObject({ generation: 3 })
-  })
-
-  it('Core 5.24, a result that lands while the handoff is written: applied at once, and the result still seeds the next turn', async () => {
-    host.advertiseFreshProvider()
-    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
-    flow = flowTurn()
-    await manager.sendMessage(conversation.id, 'build the schema')
-    await waitFor(() => doneCount() === 1)
-    duringSeed = () => { duringSeed = null; host.startAgentTurn('flow:f1', 'sa1'); host.finishAgentTurn('flow:f1', 'sa1', 'SUBAGENT-RESULT: landed before the handoff row') }
-    expect(await manager.sessionRenewal()!.force(conversation.id)).toMatchObject({ status: 'renewed', toSession: 'flow:f1' })
-    expect(host.freshOutcomes).toEqual(['applied'])
-    await waitFor(() => sends('flow:f1').length === 2)
-    const seeded = textOf(sends('flow:f1')[1]!)
-    expect(seeded).toContain('HANDOFF-DECISION')
-    expect(seeded).toContain('SUBAGENT-RESULT: landed before the handoff row')
-  })
-
-  it('Core seeds the fresh session itself (freshSeed): its first turn is a sub-agent result\'s and still starts from the handoff; Desktop\'s turns carry no seed', async () => {
-    host.advertiseFreshProvider(FRESH_PROVIDER_SEED_LEVEL)
-    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
-    addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'EARLIER-MISSION-TALK' })
-    flow = flowTurn()
-    await manager.sendMessage(conversation.id, 'build the schema')
-    await waitFor(() => doneCount() === 1)
-    const renewal = manager.sessionRenewal()!
-    expect(await renewal.force(conversation.id, { continueAfter: false })).toMatchObject({ status: 'renewed', fromSession: 'flow:f1', toSession: 'flow:f1', mode: 'fresh-provider' })
+    expect(await renewal.force(conversation.id, { continueAfter: false })).toMatchObject({ status: 'renewed', fromSession: 'flow:f1', toSession: 'flow:f1', mode: 'fresh-provider', applied: true })
     const [update] = freshUpdates()
     expect(update!.params).toMatchObject({ sessionId: 'flow:f1', providerSession: 'fresh' })
     const seed = String(update!.params.freshSeed)
     expect(seed).toContain('## Handoff from the previous session')
     expect(seed).toContain('HANDOFF-DECISION')
     expect(seed).not.toContain('EARLIER-MISSION-TALK')
-    expect(host.freshOutcomes).toEqual(['applied'])
+    // Same Core session: no close, no new session; its measured context is gone once Core applied it.
+    expect(host.requests.some((request) => request.method === 'session.close')).toBe(false)
+    expect(renewSession).not.toHaveBeenCalled()
+    await waitFor(() => getSessionContextUsage(db, conversation.id, 'flow:f1') === null)
 
     // The first turn in the fresh provider session is Core's own (a sub-agent's result): it starts from the handoff.
     host.startAgentTurn('flow:f1', 'sa1')
@@ -401,9 +360,11 @@ describe('Intent sessions: resume from a handoff, renew with a fresh provider se
     expect(host.turnInputs.at(-1)!.text).toContain('HANDOFF-DECISION')
     expect(host.turnInputs.at(-1)!.text).toContain('[sub-agent sa1 finished]')
     host.finishAgentTurn('flow:f1', 'sa1', 'SUBAGENT-RESULT: 14 tests pass')
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    // Core said where the seed went (`notice.seed`): kept for diagnostics.
+    await waitFor(() => renewal.state(conversation.id)?.last?.seed !== undefined)
+    expect(renewal.state(conversation.id)).toMatchObject({ coreSessionId: 'flow:f1', generation: 2, renewing: false, last: { mode: 'fresh-provider', outcome: 'applied', seed: { chars: seed.length } } })
 
-    // Desktop's next turn is not seeded again, by Desktop or by Core.
+    // Desktop's next turn is not seeded again, by Desktop or by Core; the `fresh_session` retirement continues nothing.
     await manager.sendMessage(conversation.id, 'NEXT-TURN')
     await waitFor(() => doneCount() === 2)
     const next = textOf(sends('flow:f1').at(-1)!)
@@ -411,25 +372,39 @@ describe('Intent sessions: resume from a handoff, renew with a fresh provider se
     expect(next).not.toContain('Handoff from the previous session')
     expect(next).not.toContain('Since the handoff this session started from')
     expect(host.turnInputs.at(-1)!.text).not.toContain('HANDOFF-DECISION')
-    expect(renewal.state(conversation.id)).toMatchObject({ coreSessionId: 'flow:f1', generation: 2, last: { mode: 'fresh-provider' } })
+    expect(findAgentSystemMessages(db, conversation.id, (content) => content.includes('mission-auto-continue'))).toHaveLength(0)
   })
 
-  it('seeded and deferred: the turn the provider was running ends in the old session, and the next Desktop turn adds what it said (not the handoff again)', async () => {
-    host.advertiseFreshProvider(FRESH_PROVIDER_SEED_LEVEL)
+  it('Core 5.24, deferred: the renewal waits for Core\'s terminal outcome; the turn the provider was running ends in the old session and the next Desktop turn adds what it said, never the handoff again', async () => {
+    host.advertiseFreshProvider()
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     flow = flowTurn()
     await manager.sendMessage(conversation.id, 'build the schema')
     await waitFor(() => doneCount() === 1)
+    // The race: while the handoff is written, a sub-agent's result makes the provider start a turn of its own.
     duringSeed = () => { duringSeed = null; host.startAgentTurn('flow:f1', 'sa1') }
-    expect(await manager.sessionRenewal()!.force(conversation.id)).toMatchObject({ status: 'renewed', toSession: 'flow:f1' })
+    const renewal = manager.sessionRenewal()!
+    expect(await renewal.force(conversation.id)).toMatchObject({ status: 'renewed', fromSession: 'flow:f1', toSession: 'flow:f1', applied: false })
     expect(host.freshOutcomes).toEqual(['deferred'])
     expect(String(freshUpdates()[0]!.params.freshSeed)).toContain('HANDOFF-DECISION')
-    // The automatic turn waits for the provider's turn; then Core applies the request with its seed.
+    expect(host.requests.some((request) => request.method === 'session.close')).toBe(false)
+    expect(renewSession).not.toHaveBeenCalled()
+    const [row] = handoffRows(conversation.id)
+    expect(row).toMatchObject({ reason: 'forced', providerSession: 'fresh', fromSession: 'flow:f1', toSession: 'flow:f1' })
+    expect(row.coversThrough).toBeTruthy()
+    // Not renewed yet: no second renewal while Core holds the request; the automatic turn waits.
+    expect(renewal.state(conversation.id)).toMatchObject({ renewing: true, last: { mode: 'fresh-provider', outcome: null } })
+    expect(await renewal.force(conversation.id)).toEqual({ status: 'none', reason: 'renewal-applying' })
+    expect(broadcasts.filter((message) => message.type === 'agent_session_renewal').map((message) => message.phase)).toEqual(['renewing'])
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(sends('flow:f1')).toHaveLength(1)
+
+    // That turn ends: Core applies the request (terminal outcome), then the automatic turn is the fresh session's first.
     host.finishAgentTurn('flow:f1', 'sa1', 'SUBAGENT-RESULT: 14 tests pass')
     await waitFor(() => sends('flow:f1').length === 2)
     await waitFor(() => doneCount() === 2)
+    expect(broadcasts.filter((message) => message.type === 'agent_session_renewal').map((message) => message.phase)).toEqual(['renewing', 'renewed'])
+    expect(renewal.state(conversation.id)).toMatchObject({ coreSessionId: 'flow:f1', generation: 2, renewing: false, pending: null, last: { outcome: 'applied', seed: { chars: expect.any(Number) } } })
     const continuation = textOf(sends('flow:f1')[1]!)
     expect(continuation).toContain('## Since the handoff this session started from')
     expect(continuation).toContain('SUBAGENT-RESULT: 14 tests pass')
@@ -439,12 +414,60 @@ describe('Intent sessions: resume from a handoff, renew with a fresh provider se
     const received = host.turnInputs.at(-1)!.text
     expect(received.indexOf('HANDOFF-DECISION')).toBeGreaterThanOrEqual(0)
     expect(received.indexOf('HANDOFF-DECISION')).toBeLessThan(received.indexOf('SUBAGENT-RESULT'))
+    expect(getSessionContextUsage(db, conversation.id, 'flow:f1')).toBeNull()
     // Once only.
     await manager.sendMessage(conversation.id, 'third')
     await waitFor(() => doneCount() === 3)
     const third = textOf(sends('flow:f1')[2]!)
     expect(third).not.toContain('Since the handoff this session started from')
     expect(third).not.toContain('Handoff from the previous session')
+
+    // A second renewal in place: its own row (keyed by the conversation point), generation 3.
+    expect(await renewal.force(conversation.id, { continueAfter: false })).toMatchObject({ status: 'renewed', toSession: 'flow:f1', applied: true })
+    expect(handoffRows(conversation.id)).toHaveLength(2)
+    expect(renewal.state(conversation.id)).toMatchObject({ generation: 3 })
+  })
+
+  it('Core 5.24, a result that lands while the handoff is written: applied at once, and the seed Core delivers carries it', async () => {
+    host.advertiseFreshProvider()
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    flow = flowTurn()
+    await manager.sendMessage(conversation.id, 'build the schema')
+    await waitFor(() => doneCount() === 1)
+    duringSeed = () => { duringSeed = null; host.startAgentTurn('flow:f1', 'sa1'); host.finishAgentTurn('flow:f1', 'sa1', 'SUBAGENT-RESULT: landed before the handoff row') }
+    expect(await manager.sessionRenewal()!.force(conversation.id)).toMatchObject({ status: 'renewed', toSession: 'flow:f1', applied: true })
+    expect(host.freshOutcomes).toEqual(['applied'])
+    const seed = String(freshUpdates()[0]!.params.freshSeed)
+    expect(seed).toContain('HANDOFF-DECISION')
+    expect(seed).toContain('SUBAGENT-RESULT: landed before the handoff row')
+    await waitFor(() => sends('flow:f1').length === 2)
+    expect(textOf(sends('flow:f1')[1]!)).not.toContain('Handoff from the previous session')
+    expect(host.turnInputs.at(-1)!.text).toContain('SUBAGENT-RESULT: landed before the handoff row')
+  })
+
+  it('Core 5.24, a deferred request that never applies: dropped fails the renewal; superseded renews and Desktop seeds its next turn itself', async () => {
+    host.advertiseFreshProvider()
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    flow = flowTurn()
+    await manager.sendMessage(conversation.id, 'build the schema')
+    await waitFor(() => doneCount() === 1)
+    const renewal = manager.sessionRenewal()!
+    duringSeed = () => { duringSeed = null; host.startAgentTurn('flow:f1', 'sa1') }
+    expect(await renewal.force(conversation.id, { continueAfter: false })).toMatchObject({ status: 'renewed', applied: false })
+    host.finishAgentTurn('flow:f1', 'sa1', 'one', { settle: 'superseded' })
+    await waitFor(() => renewal.state(conversation.id)?.renewing === false)
+    expect(renewal.state(conversation.id)).toMatchObject({ last: { outcome: 'superseded' } })
+    expect(broadcasts.filter((message) => message.type === 'agent_session_renewal').map((message) => message.phase)).toEqual(['renewing', 'renewed'])
+    await manager.sendMessage(conversation.id, 'after superseded')
+    await waitFor(() => doneCount() === 2)
+    expect(textOf(sends('flow:f1').at(-1)!)).toContain('## Handoff from the previous session')
+
+    duringSeed = () => { duringSeed = null; host.startAgentTurn('flow:f1', 'sa2') }
+    expect(await renewal.force(conversation.id, { continueAfter: false })).toMatchObject({ status: 'renewed', applied: false })
+    host.finishAgentTurn('flow:f1', 'sa2', 'two', { settle: 'dropped' })
+    await waitFor(() => renewal.state(conversation.id)?.renewing === false)
+    expect(renewal.state(conversation.id)).toMatchObject({ last: { outcome: 'dropped' } })
+    expect(broadcasts.filter((message) => message.type === 'agent_session_renewal').at(-1)).toMatchObject({ phase: 'failed', code: 'FRESH_SESSION_DROPPED' })
   })
 
   it('without the capability (Core 5.23) the renewal closes the session and opens a new one, as before; a failed update changes nothing', async () => {

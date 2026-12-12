@@ -20,10 +20,12 @@
  *    `session-handoff` row (the agent's note plus the plan and the files
  *    changed; a written summary when there is no note) and renews the session:
  *    - Core contract 5.24 (`sessionFreshProvider`): `session.update
- *      { providerSession: 'fresh' }` on the SAME Core session; Core retires the
- *      provider process at its own next safe point (no turn, no live native
- *      sub-agent, no held input), so a sub-agent result that starts a turn
- *      meanwhile runs first and its output seeds the next turn (nothing lost);
+ *      { providerSession: 'fresh', freshSeed }` on the SAME Core session; Core
+ *      retires the provider process at its own next safe point and prefixes the
+ *      seed to the fresh session's first input, whoever starts it. A deferred
+ *      request is done at its terminal `session.updated` (`freshOutcome`); a turn
+ *      the provider ran meanwhile reaches the fresh session with the next
+ *      Desktop turn (nothing lost);
  *    - older Cores: Core's snapshot is checked for live work and the Intent
  *      moves to a new Core session in the SAME worktree and branch.
  *    Then one automatic turn continues the work from the handoff.
@@ -88,6 +90,8 @@ export interface SessionRenewalResult {
   toSession: string | null
   /** `fresh-provider`: renewed in place (same Core session, fresh provider session, Core 5.24); `new-session` otherwise. */
   mode?: RenewalMode
+  /** In place: false while Core defers the fresh provider session (its terminal `session.updated` settles the renewal). */
+  applied?: boolean
 }
 
 /** How a session was renewed: a fresh provider session in the same Core session (Core 5.24), or a new Core session. */
@@ -144,6 +148,10 @@ export interface RenewalRecord {
   toSession: string | null
   source: 'note' | 'summary'
   mode: RenewalMode
+  /** In place: Core's terminal outcome (`applied` at once, or after a deferral; `superseded`, `dropped`); null while it is pending. */
+  outcome: 'applied' | 'superseded' | 'dropped' | null
+  /** Core prefixed the seed to the fresh session's first input (`notice.seed`). */
+  seed?: { chars: number; at: string }
 }
 
 /** How a conversation's Intent starts its next session after a pause (route and MCP `intent_get`). */
@@ -159,7 +167,7 @@ export type ResumeHandoffOutcome =
   | { status: 'skipped'; reason: 'history' | 'current' | 'no-note' | 'unavailable' | 'not-saved' }
 
 export type RenewalOutcome =
-  | { status: 'renewed'; fromSession: string | null; toSession: string | null; messageId: string; mode?: RenewalMode }
+  | { status: 'renewed'; fromSession: string | null; toSession: string | null; messageId: string; mode?: RenewalMode; applied?: boolean }
   | { status: 'pending'; waitsOn: RenewalWait[]; since: string }
   | { status: 'none'; reason: string }
   | { status: 'failed'; code: string; error: string }
@@ -182,6 +190,8 @@ const BUSY_CODES = new Set(['MISSION_BUSY', 'SESSION_LIVE'])
 export class SessionRenewalCoordinator {
   private readonly pending = new Map<string, PendingRenewal>()
   private readonly running = new Map<string, Promise<RenewalOutcome>>()
+  /** Renewals in place Core deferred: done only at its terminal `session.updated` (no other renewal meanwhile). */
+  private readonly applying = new Map<string, { coreSessionId: string; announce: Record<string, unknown> }>()
   private readonly last = new Map<string, RenewalRecord>()
   /** Renewals in place (fresh provider sessions) per conversation and Intent: the generation counts them (lazy, from the rows). */
   private readonly freshRenewals = new Map<string, number>()
@@ -196,6 +206,7 @@ export class SessionRenewalCoordinator {
     this.disposed = true
     this.unsubscribe()
     this.pending.clear()
+    this.applying.clear()
   }
 
   private context(conversationId: string, coreSessionId: string): ContextUsageSnapshot | null {
@@ -267,6 +278,7 @@ export class SessionRenewalCoordinator {
   async force(conversationId: string, options: { continueAfter?: boolean } = {}): Promise<RenewalOutcome> {
     const running = this.running.get(conversationId)
     if (running) return running
+    if (this.isApplying(conversationId)) return { status: 'none', reason: 'renewal-applying' }
     const decision = this.evaluate(conversationId, 'force', { continueAfter: options.continueAfter ?? true, deferRenew: false })
     if (!decision) return { status: 'none', reason: 'no-session' }
     if (decision.kind === 'renew') return this.renew(conversationId, { reason: 'forced', continueAfter: options.continueAfter ?? true })
@@ -304,7 +316,7 @@ export class SessionRenewalCoordinator {
       context: context ? { percent: context.percent, usedTokens: context.usedTokens, windowTokens: context.windowTokens, measuredAt: context.measuredAt || null } : null,
       settings: this.deps.settings(conversationId, session.surface),
       pending: pending && pending.coreSessionId === session.coreSessionId ? { reason: pending.reason, since: pending.since, waitsOn: renewalWaitsOn(live) } : null,
-      renewing: this.running.has(conversationId),
+      renewing: this.running.has(conversationId) || this.isApplying(conversationId),
       last: this.last.get(conversationId) ?? null,
     }
   }
@@ -313,7 +325,7 @@ export class SessionRenewalCoordinator {
   private evaluate(conversationId: string, trigger: 'step-boundary' | 'recheck' | 'force', options: { continueAfter?: boolean; deferRenew?: boolean } = {}): RenewalDecision | null {
     if (this.disposed) return null
     try {
-      if (this.running.has(conversationId)) return null
+      if (this.running.has(conversationId) || this.isApplying(conversationId)) return null
       const session = this.deps.host.renewalSession(conversationId)
       if (!session) { this.drop(conversationId, null, 'no-session'); return null }
       let pending = this.pending.get(conversationId) ?? null
@@ -402,13 +414,17 @@ export class SessionRenewalCoordinator {
       const generation = generationBefore + 1
       // In place, the host's generation (its Core sessions) does not move: count it here.
       if (mode === 'fresh-provider' && session.flowId) this.freshRenewals.set(`${conversationId}\u0000${session.flowId}`, generation - session.generation)
-      const record: RenewalRecord = { at: this.nowIso(), reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, source, mode }
+      // Core deferred the fresh provider session: the renewal is done at its terminal outcome (`freshOutcome`).
+      const deferred = mode === 'fresh-provider' && result.applied === false
+      const record: RenewalRecord = { at: this.nowIso(), reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, source, mode, outcome: mode === 'fresh-provider' ? (deferred ? null : 'applied') : null }
       this.last.set(conversationId, record)
-      this.deps.broadcast({
+      const renewed = {
         type: 'agent_session_renewal', conversationId, surface: session.surface, coreSessionId: result.toSession ?? session.coreSessionId, generation,
-        contextPercent, phase: 'renewed', reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId, source, mode, timestamp: this.nowIso(),
-      })
-      console.log(`[session-renewal] ${conversationId}: ${result.fromSession ?? '?'} → ${result.toSession ?? '?'} (${options.reason}, ${mode}, context ${contextPercent ?? '?'}%, ${source})`)
+        contextPercent, phase: 'renewed', reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId, source, mode,
+      }
+      if (deferred) this.applying.set(conversationId, { coreSessionId: result.toSession ?? session.coreSessionId, announce: renewed })
+      else this.deps.broadcast({ ...renewed, timestamp: this.nowIso() })
+      console.log(`[session-renewal] ${conversationId}: ${result.fromSession ?? '?'} → ${result.toSession ?? '?'} (${options.reason}, ${mode}${deferred ? ', Core applies it at its safe point' : ''}, context ${contextPercent ?? '?'}%, ${source})`)
       if (options.continueAfter) {
         const next = nextStepOf(this.plan(conversationId))
         await this.deps.host.startAutomaticTurn(conversationId, continuationText(session.surface, { next, contextPercent, reason: options.reason }), {
@@ -417,7 +433,7 @@ export class SessionRenewalCoordinator {
           label: SESSION_RENEWAL_TURN_LABEL,
         })
       }
-      return { status: 'renewed', fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId, mode }
+      return { status: 'renewed', fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId, mode, ...(mode === 'fresh-provider' ? { applied: !deferred } : {}) }
     } catch (error) {
       if (error instanceof SessionRenewalError && BUSY_CODES.has(error.code) && options.reason !== 'manual') {
         // Work started meanwhile (the agent's own turn, Core still busy): keep it pending; the next re-check runs it.
@@ -436,6 +452,43 @@ export class SessionRenewalCoordinator {
       this.announce(conversationId, session, { phase: 'failed', reason: options.reason, code })
       return { status: 'failed', code, error: message }
     }
+  }
+
+  /** A renewal in place Core deferred is still waiting for its terminal outcome (dropped when the session changed). */
+  private isApplying(conversationId: string): boolean {
+    const applying = this.applying.get(conversationId)
+    if (!applying) return false
+    let session: RenewalSession | null = null
+    try { session = this.deps.host.renewalSession(conversationId) } catch { session = null }
+    if (session?.coreSessionId === applying.coreSessionId) return true
+    this.applying.delete(conversationId)
+    return false
+  }
+
+  /**
+   * Core's terminal outcome of a fresh provider session request (`session.updated`
+   * applied / superseded / dropped, Core contract 5.24). A deferred renewal is done
+   * here: `applied` or `superseded` (nothing was left to drop) announce it renewed,
+   * `dropped` (the session closed first) failed. Never throws.
+   */
+  freshOutcome(conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped'): void {
+    const last = this.last.get(conversationId)
+    if (last?.mode === 'fresh-provider' && last.toSession === coreSessionId && last.outcome === null) this.last.set(conversationId, { ...last, outcome })
+    const applying = this.applying.get(conversationId)
+    if (!applying || applying.coreSessionId !== coreSessionId) return
+    this.applying.delete(conversationId)
+    if (outcome === 'dropped') {
+      this.deps.broadcast({ ...applying.announce, phase: 'failed', code: 'FRESH_SESSION_DROPPED', timestamp: this.nowIso() })
+      console.warn(`[session-renewal] ${conversationId}: Core dropped the fresh provider session of ${coreSessionId}`)
+      return
+    }
+    this.deps.broadcast({ ...applying.announce, outcome, timestamp: this.nowIso() })
+  }
+
+  /** Core prefixed the fresh session's seed to an input (`notice.seed`): recorded on the last renewal (diagnostics). Never throws. */
+  seedDelivered(conversationId: string, coreSessionId: string, seed: { chars: number; at: string }): void {
+    const last = this.last.get(conversationId)
+    if (last?.mode === 'fresh-provider' && last.toSession === coreSessionId && !last.seed) this.last.set(conversationId, { ...last, seed: { chars: seed.chars, at: seed.at } })
   }
 
   /** How the conversation's Intent starts its next session (the setting and the current handoff, if any). Never throws. */

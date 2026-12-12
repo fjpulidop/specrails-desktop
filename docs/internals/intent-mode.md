@@ -503,26 +503,35 @@ the session's context measurement (when Core answers `applied`, or when the
 projection sees `session.updated` applied for `providerSession`), so the next
 step boundary never reads the old provider session's context.
 
-Seed of a renewal in place. When the host accepts it (`sessionFreshProvider` at
-`FRESH_PROVIDER_SEED_LEVEL`, `hostSupportsFreshSeed`), the same update carries
-`freshSeed`: the seed block (the handoff and the messages after `coversThrough`).
-Core prepends it to the first turn of the fresh provider session whatever starts
-it (a sub-agent result's turn included) and keeps it across a host restart, so
-Desktop's own turns carry no seed. A host at level 1 gets no `freshSeed`: the
-session's next Desktop turn carries the seed instead (the fallback below).
+Seed of a renewal in place. `sessionFreshProvider: 1` includes `freshSeed`:
+the same update carries the seed block (the handoff and the messages after
+`coversThrough`; the projection is settled from Core's journal first, so a turn
+that just ended is in it). Core prefixes it to the first input of the fresh
+provider session whatever starts it (a host input, or a turn Core starts with
+delegated sub-agent results), journals `notice.seed { inputId, chars }`
+(recorded on the renewal as `last.seed`, diagnostics only) and keeps it across a
+host restart, so Desktop's own turns carry no seed. Core holds every send while
+the request is pending and delivers them in order to the fresh session. When it
+applies, Core journals `session.updated` applied (Desktop clears that session's
+measured context; Desktop keeps no provider ref for Intent sessions, Core clears
+its own), retires the process with `fresh_session` (no automatic continuation)
+and the next turn reports a new `session.provider-ref` with usage from zero.
+
+The renewal waits for Core's terminal outcome. `applied` at once: renewed. `deferred`:
+the coordinator keeps it as renewing (no other renewal, `force` answers
+`renewal-applying`) until the terminal `session.updated` (`freshOutcome`):
+`applied` or `superseded` announce it renewed, `dropped` (the session closed
+first) failed (`FRESH_SESSION_DROPPED`). `last.outcome` records it.
 
 Race: a sub-agent result can make Core start a turn between Desktop's safe-point
 check and the renewal. With Core 5.24 nothing is cut or lost: the handoff row is
 posted first, Core answers `deferred` and lets that turn finish in the old
-provider session, then applies the fresh one (its `session.updated` applied
-reaches the manager through `onFreshProvider`). Desktop queues the automatic
-turn while the agent's own turn runs. Seeded by Core, the messages that turn
-added after the seed was written ride the next Desktop turn once
-(`buildSeedCatchUpBlock`, `_freshCatchUp`); a request that never applies
-(`superseded`, `dropped`) falls back to Desktop seeding its next turn. Without
-`freshSeed`, until Core confirms the fresh provider session every Desktop turn
-of that session carries the seed (`_awaitingFreshProvider`); the result itself
-is in the seed, as a message after the row or after `coversThrough`. With an older Core the close path keeps
+provider session, then applies the fresh one. Desktop queues the automatic turn
+while the agent's own turn runs. What the old session said after the seed was
+written (up to the newest message when Core applied the request) rides the next
+Desktop turn once (`buildSeedCatchUpBlock`, `_freshCatchUp`); a request that
+never applies (`superseded`, `dropped`) falls back to Desktop seeding its next
+turn. With an older Core the close path keeps
 its last-moment check: a turn starting in that instant is cut by the close and
 its input settles through the projection. Desktop gates strictly on the
 capability (an older Core rejects the field); a failed update removes the row

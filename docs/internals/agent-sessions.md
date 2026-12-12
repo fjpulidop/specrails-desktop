@@ -74,15 +74,15 @@ normal turn changes nothing. The runner offers its input sink before any wait
 queued chips stay editable.
 
 **Fresh provider sessions (Core contract 5.24).** A host that advertises
-`sessionFreshProvider: 1` accepts `session.update { providerSession: 'fresh' }`:
-Core retires the provider process at its next point where nothing runs and the
-next turn starts a new provider session in the SAME Core session (`applied` or
-`deferred`, then `session.updated` and a new `session.provider-ref`). Session
-renewal uses it instead of closing the session
-([Intent mode](intent-mode.md#session-renewal)); the projection clears that
-session's context measurement when Core applies it. From
-`FRESH_PROVIDER_SEED_LEVEL` the update also carries `freshSeed` (the handoff),
-which Core prepends to the fresh session's first turn whatever starts it.
+`sessionFreshProvider: 1` accepts `session.update { providerSession: 'fresh',
+freshSeed }`: Core retires the provider process at the first point where
+nothing would be cut (`fresh_session`) and the next turn starts a new provider
+session in the SAME Core session, its first input prefixed with the seed
+(`notice.seed`). `applied`, or `deferred` then exactly one terminal
+`session.updated` (`applied`, `superseded`, `dropped`); sends wait for the fresh
+session meanwhile. Session renewal uses it instead of closing the session and
+waits for that terminal outcome ([Intent mode](intent-mode.md#session-renewal));
+the projection clears the session's context measurement when Core applies it.
 Desktop never sends either field to a host that does not advertise it.
 
 **Turns the agent starts on its own** (a `<task-notification>`, sub-agent

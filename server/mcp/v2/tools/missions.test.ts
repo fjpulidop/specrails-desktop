@@ -1591,11 +1591,14 @@ describe('specrails_missions: automatic session renewal (MCP parity)', () => {
     renewalFake.state = {
       surface: 'intent', coreSessionId: 'flow:f1', generation: 3, context: null,
       settings: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000, resumeWith: 'handoff' },
-      pending: null, renewing: false, last: { at: '2026-12-12T10:20:05.000Z', reason: 'step-boundary', source: 'note', mode: 'fresh-provider', fromSession: 'flow:f1', toSession: 'flow:f1' },
+      pending: null, renewing: false, last: { at: '2026-12-12T10:20:05.000Z', reason: 'step-boundary', source: 'note', mode: 'fresh-provider', outcome: 'applied', seed: { chars: 3072, at: '2026-12-12T10:20:09.000Z' }, fromSession: 'flow:f1', toSession: 'flow:f1' },
     }
     const active = await missions({ action: 'intent_get', ref: `mission:${id}` })
     expect(active.envelope.data.resume).toBeUndefined()
-    expect(active.envelope.data.session).toMatchObject({ generation: 3, renewal: { resumeWith: 'handoff', last: { reason: 'step-boundary', source: 'note', inPlace: true } } })
+    expect(active.envelope.data.session).toMatchObject({ generation: 3, renewal: { resumeWith: 'handoff', last: { reason: 'step-boundary', source: 'note', inPlace: true, outcome: 'applied', seedChars: 3072 } } })
+    // Deferred by Core: renewed, still applying (no outcome yet).
+    renewalFake.state = { ...renewalFake.state, renewing: true, last: { ...(renewalFake.state.last as Record<string, unknown>), outcome: null, seed: undefined } }
+    expect((await missions({ action: 'intent_get', ref: `mission:${id}` })).envelope.data.session).toMatchObject({ renewal: { renewing: true, last: { inPlace: true, outcome: 'pending' } } })
   })
 
   it('a plain mission\'s state stays out of intent_get, and a server without renewal refuses session_renew', async () => {

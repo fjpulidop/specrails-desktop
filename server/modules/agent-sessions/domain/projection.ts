@@ -51,6 +51,8 @@ export type ProjectionOp =
   | { kind: 'process.ended'; state: 'retired' | 'exited'; reason: string | null; at: string; limit?: LimitRetirement }
   | { kind: 'provider.ref'; providerSessionRef: string }
   | { kind: 'session.updated'; changes: Record<string, unknown>; outcome: SessionUpdateOutcome; reason?: string }
+  /** A fresh provider session's seed was prefixed to this input (Core contract 5.24, `notice.seed`). */
+  | { kind: 'seed.delivered'; inputId: string; chars: number; at: string }
   | { kind: 'session.closed'; reason: string }
   /** A generated image of a turn, saved by the provider at `path` (local, absolute). */
   | { kind: 'turn.image'; turnId: string; imageId: string; path: string; mimeType: string; prompt: string | null }
@@ -272,6 +274,9 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       next.driver = event.driver
       break
     case 'notice.interruption':
+      break
+    case 'notice.seed':
+      ops.push({ kind: 'seed.delivered', inputId: event.inputId, chars: typeof event.chars === 'number' ? event.chars : 0, at: event.at })
       break
   }
   return undo?.length ? { status: 'applied', state: next, ops, revert: () => { for (const step of undo.reverse()) step() } } : { status: 'applied', state: next, ops }

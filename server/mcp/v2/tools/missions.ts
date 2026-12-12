@@ -1643,7 +1643,7 @@ export const missionsTool = defineTool({
         return result({
           ref, status,
           // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
-          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null, ...(outcome.mode ? { inPlace: outcome.mode === 'fresh-provider' } : {}) } : {}),
+          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null, ...(outcome.mode ? { inPlace: outcome.mode === 'fresh-provider' } : {}), ...(outcome.applied === false ? { applying: true } : {}) } : {}),
           ...(status === 'pending' ? { waitsOn: Array.isArray(outcome.waitsOn) ? outcome.waitsOn : [], since: minute(outcome.since) } : {}),
           ...(status === 'none' ? { reason: outcome.reason ?? null } : {}),
           ...(renewal ? { session: renewal } : {}),
@@ -2072,7 +2072,12 @@ function sessionView(renewal: Row): Row {
       ...(pending ? { pending: { reason: pending.reason, since: minute(pending.since), waitsOn: Array.isArray(pending.waitsOn) ? pending.waitsOn : [] } } : {}),
       ...(renewal.renewing === true ? { renewing: true } : {}),
       // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
-      ...(last ? { last: { at: minute(last.at), reason: last.reason, source: last.source, ...(last.mode ? { inPlace: last.mode === 'fresh-provider' } : {}) } } : {}),
+      // In place, Core's terminal outcome (`pending` until it applies) and the seed it delivered (characters).
+      ...(last ? { last: {
+        at: minute(last.at), reason: last.reason, source: last.source, ...(last.mode ? { inPlace: last.mode === 'fresh-provider' } : {}),
+        ...(last.mode === 'fresh-provider' ? { outcome: last.outcome ?? 'pending' } : {}),
+        ...(last.seed && typeof record(last.seed).chars === 'number' ? { seedChars: record(last.seed).chars } : {}),
+      } } : {}),
     },
   }
 }

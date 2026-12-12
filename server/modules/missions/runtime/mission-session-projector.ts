@@ -47,6 +47,8 @@ export interface MissionSessionProjectorDeps {
    * provider session; `superseded` / `dropped` = it never will.
    */
   onFreshProvider?: (conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped') => void
+  /** Core prefixed a fresh provider session's seed to an input (`notice.seed`, after commit): diagnostics only. */
+  onSeedDelivered?: (conversationId: string, coreSessionId: string, seed: { inputId: string; chars: number; at: string }) => void
 }
 
 /** A `session.updated` that renewed the provider session (`changes.providerSession: 'fresh'`). */
@@ -235,6 +237,7 @@ export class MissionSessionProjector implements ProjectionSink {
     const inputStates: Array<{ inputId: string; state: string; turnId: string | null }> = []
     const retirements: ProcessRetirement[] = []
     let freshProvider: 'applied' | 'superseded' | 'dropped' | null = null
+    const seeds: Array<{ inputId: string; chars: number; at: string }> = []
     const noteTool = (tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null; isError?: boolean }, role: string) => {
       if (tool.phase === 'started') {
         this.calls.set(tool.toolUseId, { name: tool.name, input: tool.input })
@@ -386,6 +389,9 @@ export class MissionSessionProjector implements ProjectionSink {
           case 'provider.ref':
             // Provider refs are settled by the mission manager.
             break
+          case 'seed.delivered':
+            seeds.push({ inputId: op.inputId, chars: op.chars, at: op.at })
+            break
         }
       }
       advanceSessionCursor(this.deps.db, conversationId, seq, this.coreSessionId)
@@ -404,6 +410,9 @@ export class MissionSessionProjector implements ProjectionSink {
     }
     if (freshProvider) {
       try { this.deps.onFreshProvider?.(conversationId, this.coreSessionId, freshProvider) } catch { /* observers never break the projection */ }
+    }
+    for (const seed of seeds) {
+      try { this.deps.onSeedDelivered?.(conversationId, this.coreSessionId, seed) } catch { /* observers never break the projection */ }
     }
     if (idle) {
       try { this.deps.onSessionIdle?.(conversationId, this.coreSessionId) } catch { /* observers never break the projection */ }
