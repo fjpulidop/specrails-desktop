@@ -91,7 +91,7 @@ export function ProjectAgentHelpersSection() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
     } catch (error) {
       rollback()
-      notifyError(t('agentHelpers.saveFailed'), { detail: (error as Error).message })
+      notifyError(t('agentHelpers.saveFailed'), { detail: (error as Error).message, retry: () => void save(body, rollback) })
     } finally {
       setSaving(false)
     }
@@ -233,7 +233,7 @@ export function GlobalHelperRoutingSection() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
     } catch (error) {
       setRouting(previous)
-      notifyError(t('agentHelpers.saveFailed'), { detail: (error as Error).message })
+      notifyError(t('agentHelpers.saveFailed'), { detail: (error as Error).message, retry: () => void change(next) })
     } finally {
       setSaving(false)
     }

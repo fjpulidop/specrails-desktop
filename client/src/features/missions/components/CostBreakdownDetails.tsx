@@ -47,6 +47,7 @@ export function CostBreakdownDetails({ costUsd, breakdown, metrics }: {
             <span className="min-w-0 truncate">{t('costDetails.subagents')}</span>
             <span className={amount} title={t('costDetails.estimatedHint')}>
               {money(attributed.subagentsUsd + attributed.billedSubagentsUsd, attributed.subagentsUsd > 0)}
+              <span className="sr-only"> ({t('costDetails.estimatedHint')})</span>
             </span>
           </div>
           {unsplit > 0.005 && (

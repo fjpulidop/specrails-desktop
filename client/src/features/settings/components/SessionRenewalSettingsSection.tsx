@@ -140,7 +140,7 @@ export function GlobalSessionRenewalSection() {
       await save(`${API_ORIGIN}/api/settings`, 'PUT', next)
     } catch (error) {
       setValue(previous)
-      notifyError(t('sessionRenewal.saveFailed'), { detail: (error as Error).message })
+      notifyError(t('sessionRenewal.saveFailed'), { detail: (error as Error).message, retry: () => void change(next) })
     } finally {
       setSaving(false)
     }
@@ -192,7 +192,7 @@ export function ProjectSessionRenewalSection() {
       await save(url!, 'PATCH', next)
     } catch (error) {
       setValue(previous)
-      notifyError(t('sessionRenewal.saveFailed'), { detail: (error as Error).message })
+      notifyError(t('sessionRenewal.saveFailed'), { detail: (error as Error).message, retry: () => void change(next) })
     } finally {
       setSaving(false)
     }
