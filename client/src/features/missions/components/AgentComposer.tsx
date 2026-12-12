@@ -960,7 +960,7 @@ export function AgentComposer({
         />}
           <AgentTierChip compact level={active?.tier_level ?? draftTierLevel} onCycle={cycleTier} />
           {composerMode && (unstarted || showModeBadge) && <MissionModeBadge badge={composerMode.badge} variant="composer" testId="agent-composer-mode-chip" />}
-          {activeId && !unstarted && <MissionPlanPill messages={messages} />}
+          {activeId && !unstarted && <MissionPlanPill messages={messages} projectId={backgroundProjectId} conversationId={activeId} />}
           {activeId && !unstarted && backgroundProjectId && <MissionFlowsPill projectId={backgroundProjectId} conversationId={activeId} workingCopy={conversationMode?.attributes?.['data-flow'] ?? ''} />}
           {activeId && !unstarted && backgroundProjectId && (
             <HoverPopover

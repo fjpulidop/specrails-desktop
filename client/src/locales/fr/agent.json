@@ -1827,6 +1827,25 @@
       "pending": "à faire",
       "in_progress": "en cours",
       "completed": "fait"
+    },
+    "delegated": {
+      "label": "Délégué",
+      "other": "Autres étapes déléguées",
+      "files_one": "{{count}} fichier",
+      "files_other": "{{count}} fichiers",
+      "state": {
+        "queued": "en file",
+        "preparing": "en préparation",
+        "running": "en cours",
+        "verifying": "vérification",
+        "ready": "prêt à intégrer",
+        "integrating": "intégration",
+        "integrated": "intégré",
+        "conflicts": "conflits",
+        "failed": "échec",
+        "budget_exhausted": "budget atteint",
+        "cancelled": "arrêté"
+      }
     }
   },
   "missionFlows": {

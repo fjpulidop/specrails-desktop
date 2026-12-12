@@ -14,6 +14,7 @@ import { upsertPrDecisionMessage } from '../../lib/agent-chat-pr-envelopes'
 import { latestReceipt, mergeTranscriptRows, patchCachedTitle, withIntents } from '../../lib/agent-chat-transcript'
 import { describeAgentError, describeAgentErrorToast, nextQueueSeq, nextToolSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
 import { emitMobileFlowsChanged } from '../../lib/mobile-flows-api'
+import { emitDelegatedStepChanged, type DelegatedStepView } from '../../lib/delegated-steps-api'
 import { emitAppLogsEvent } from '../../lib/mobile-app-logs'
 import { emitLiveReload, type LiveReloadDevice } from '../../lib/mobile-live-reload'
 import { railStateDiffersFromCard } from '../usePrCardResync'
@@ -56,6 +57,13 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
       if (msg.type === 'mobile_flows.changed') {
         const flows = raw as { projectId?: unknown; conversationId?: unknown }
         if (typeof flows.projectId === 'string') emitMobileFlowsChanged({ projectId: flows.projectId, ...(typeof flows.conversationId === 'string' ? { conversationId: flows.conversationId } : {}) })
+        return
+      }
+      if (msg.type === 'delegation.step') {
+        const changed = raw as { projectId?: unknown; conversationId?: unknown; step?: DelegatedStepView }
+        if (typeof changed.projectId === 'string' && typeof changed.conversationId === 'string' && changed.step) {
+          emitDelegatedStepChanged({ projectId: changed.projectId, conversationId: changed.conversationId, step: changed.step })
+        }
         return
       }
       if (msg.type === 'mobile_reload.changed') {
