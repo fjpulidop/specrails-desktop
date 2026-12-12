@@ -554,6 +554,18 @@ jobs:
       - name: Verify and restore the same frontend on every platform
         run: node scripts/verified-client.mjs restore '${{ runner.temp }}/verified-client'
 
+      # The Windows runner images stopped shipping unzip in Git Bash (image
+      # 20261207, Git for Windows 2.56.1.windows.2), which broke v3.10.0. The
+      # bsdtar in System32 is part of Windows itself and reads zip archives,
+      # so the runtime downloads below never depend on the image's toolset.
+      - name: Locate the Windows zip extractor
+        shell: bash
+        run: |
+          set -euo pipefail
+          WIN_TAR="$(cygpath -u "${SYSTEMROOT}")/System32/tar.exe"
+          "${WIN_TAR}" --version
+          echo "WIN_TAR=${WIN_TAR}" >> "${GITHUB_ENV}"
+
       - name: Download and verify Node.js ${{ env.NODE_BUNDLE_VERSION }} (Windows x64)
         shell: bash
         run: |
@@ -572,7 +584,8 @@ jobs:
           fi
           echo "Checksum OK: ${ACTUAL_SHA}"
           mkdir -p src-tauri/runtimes/node
-          unzip -q "${ZIPFILE}" -d tmp_node
+          mkdir -p tmp_node
+          "${WIN_TAR}" -xf "${ZIPFILE}" -C tmp_node
           # The zip extracts to node-vX.Y.Z-win-x64/ — move contents up one level.
           mv "tmp_node/node-${NODE_VERSION}-win-x64/"* src-tauri/runtimes/node/
           rmdir "tmp_node/node-${NODE_VERSION}-win-x64" tmp_node
@@ -626,7 +639,8 @@ jobs:
             exit 1
           fi
           echo "Checksum OK: ${ACTUAL_SHA}"
-          unzip -q "${ZIPFILE}" -d tmp_gh
+          mkdir -p tmp_gh
+          "${WIN_TAR}" -xf "${ZIPFILE}" -C tmp_gh
           GH_BIN=$(find tmp_gh -type f -name gh.exe | head -1)
           test -n "${GH_BIN}"
           mkdir -p src-tauri/runtimes/gh/bin
@@ -651,7 +665,8 @@ jobs:
           fi
           rm -rf src-tauri/runtimes/uv tmp_uv
           mkdir -p src-tauri/runtimes/uv tmp_uv
-          unzip -q "${ZIPFILE}" -d tmp_uv
+          mkdir -p tmp_uv
+          "${WIN_TAR}" -xf "${ZIPFILE}" -C tmp_uv
           UV_BIN=$(find tmp_uv -type f -name uv.exe | head -1)
           test -n "${UV_BIN}"
           mv "${UV_BIN}" src-tauri/runtimes/uv/uv.exe
@@ -849,6 +864,18 @@ jobs:
       - name: Verify and restore the same frontend on every platform
         run: node scripts/verified-client.mjs restore '${{ runner.temp }}/verified-client'
 
+      # The Windows runner images stopped shipping unzip in Git Bash (image
+      # 20261207, Git for Windows 2.56.1.windows.2), which broke v3.10.0. The
+      # bsdtar in System32 is part of Windows itself and reads zip archives,
+      # so the runtime downloads below never depend on the image's toolset.
+      - name: Locate the Windows zip extractor
+        shell: bash
+        run: |
+          set -euo pipefail
+          WIN_TAR="$(cygpath -u "${SYSTEMROOT}")/System32/tar.exe"
+          "${WIN_TAR}" --version
+          echo "WIN_TAR=${WIN_TAR}" >> "${GITHUB_ENV}"
+
       - name: Download and verify Node.js ${{ env.NODE_BUNDLE_VERSION }} (Windows arm64)
         shell: bash
         run: |
@@ -867,7 +894,8 @@ jobs:
           fi
           echo "Checksum OK: ${ACTUAL_SHA}"
           mkdir -p src-tauri/runtimes/node
-          unzip -q "${ZIPFILE}" -d tmp_node
+          mkdir -p tmp_node
+          "${WIN_TAR}" -xf "${ZIPFILE}" -C tmp_node
           mv "tmp_node/node-${NODE_VERSION}-win-arm64/"* src-tauri/runtimes/node/
           rmdir "tmp_node/node-${NODE_VERSION}-win-arm64" tmp_node
           rm "${ZIPFILE}"
@@ -916,7 +944,8 @@ jobs:
             exit 1
           fi
           echo "Checksum OK: ${ACTUAL_SHA}"
-          unzip -q "${ZIPFILE}" -d tmp_gh
+          mkdir -p tmp_gh
+          "${WIN_TAR}" -xf "${ZIPFILE}" -C tmp_gh
           GH_BIN=$(find tmp_gh -type f -name gh.exe | head -1)
           test -n "${GH_BIN}"
           mkdir -p src-tauri/runtimes/gh/bin
@@ -941,7 +970,8 @@ jobs:
           fi
           rm -rf src-tauri/runtimes/uv tmp_uv
           mkdir -p src-tauri/runtimes/uv tmp_uv
-          unzip -q "${ZIPFILE}" -d tmp_uv
+          mkdir -p tmp_uv
+          "${WIN_TAR}" -xf "${ZIPFILE}" -C tmp_uv
           UV_BIN=$(find tmp_uv -type f -name uv.exe | head -1)
           test -n "${UV_BIN}"
           mv "${UV_BIN}" src-tauri/runtimes/uv/uv.exe
