@@ -369,7 +369,9 @@ shaped the persona and four platform capabilities. Everything is stack-neutral
 and zero-config: nothing changes for the person by default.
 
 **Persona** ([agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts)):
-13,178 → 9,524 characters (with the sub-agent addendum 13,854 → 10,767; a
+13,178 → 9,524 characters (9,790 → 9,980 with parallel plan steps, the helper
+marker and the App-language rule: every visible message, short progress notes
+too, in the App language the turn names) (with the sub-agent addendum 13,854 → 10,767; a
 test pins the budget and the bytes). The agent plans, delegates and judges
 (no long test/capture loops of its own, no redoing a verifier's work); never
 busy-waits (background runs and completion notices); runs heavy runtime
@@ -387,7 +389,8 @@ copy starts from the last commit, without the Intent's uncommitted work).
 
 **Turn note.** `intentTurnNote` (`flow-turn-context.ts`) carries only the
 dynamic facts and a short plan reminder (696 → 472 characters on a typical
-Intent prefix), and appends `buildTurnTelemetryLine` (agent-sessions public
+Intent prefix; the parallel-steps reminder is 17 characters shorter, which pays
+for ` for every visible message` on the `App language` note of both surfaces), and appends `buildTurnTelemetryLine` (agent-sessions public
 API): the mission's billed cost (one indexed sum over its `agent_invocations`
 rows, `missionBilled`), the Intent session's own context share (with "over
 half: delegate") and live sub-agents. A new turn has no elapsed time yet, so
@@ -544,7 +547,8 @@ project run cap, `autoIntegrate` on) and needs no Core change: each step is a
 - **Visibility.** The step's result carries the summary, the verification
   outcome, files and diffstat, the cost per helper role, the slot wait and the
   integration outcome. The person sees it quietly on its plan step in the Plan
-  pill and its run in Activity; `specrails_runs` lists and steers the run
+  pill (linked by its `step`: a marker, a number, an id or the text; the plan
+  step moves to in progress, review or blocked with it) and its run in Activity; `specrails_runs` lists and steers the run
   (`delegatedStep`). The persona has one line: prefer delegated steps for edits
   that can run apart, especially on Codex, and keep the sub-agent tool for
   quick lookups.
@@ -609,9 +613,20 @@ an active Intent:
   background process and keep the Settings ▸ MCP tiers.
   Outside an active Intent, or without confirmation, the ladder applies as before.
 
-**The plan.** The persona's "Your plan" section has the agent keep its plan of
-work visible and moving step by step (`in_progress` right before a step starts,
-`completed` the moment it ends). The agent's own task list is mirrored live from
+**The plan.** The persona's "Your plan and handoff" section has the agent keep its
+plan of work visible and current while work runs in parallel: several steps may be
+`in_progress` at once, a step is `completed` only once verified, `blocked` is
+allowed, and every helper's description (a sub-agent, or a delegated step's
+`step`) starts with its step marker (`[step 3]`, any language, or `[<id>]`).
+Specrails overlays live facts on the agent's statuses (a linked helper running →
+in progress, its helpers done → `review`, a stuck delegated step → `blocked`; the
+agent's `completed` wins), publishes them as `source: specrails` and reminds a
+working agent whose plan went stale (10 min without a change, a helper on a
+pending step, a step left in review 5 min): one note at the next tool boundary,
+at most every 15 min, tunable per mission (Advanced; MCP `options.autonomy`
+`planNudge`, `planStaleMinutes`). Model, links and the reminder:
+[missions README](../../server/modules/missions/README.md#the-mission-plan-v2-parallel-work-kept-accurate).
+The agent's own task list is mirrored live from
 the turn's tool calls (`planFromTodoCall`): Claude's `TaskCreate`/`TaskUpdate`
 (one task per call, folded per mission; the create result names the task id the
 updates use; a create after a finished list starts a new plan), its older
@@ -620,15 +635,19 @@ the Desktop app-server session (`codex-live-session.ts`) report
 `turn/plan/updated` as an `update_plan` tool call; `codex exec --json` reports
 its `todo_list` item (started / updated / completed, done or not, the first
 unfinished step in progress). Other providers call `specrails_mission` action `plan`
-(its own mission only). A call seen on both the Core projector and the legacy
+(its own mission only; optional `id`, statuses `pending`, `in_progress`,
+`completed`, `blocked`). Codex's `update_plan` allows one step in progress; the
+overlay shows its parallel helpers anyway. A call seen on both the Core projector and the legacy
 event stream is applied once (keyed by tool-use id). Each turn's user message
-carries the still-open plan (`missionPlanNote`), so the agent resumes it as the
-person sees it. Outside Intent (no native task list: mission agents work
+carries the still-open effective plan (`missionPlanNote`: numbered steps, live
+helpers, review and blocked), so the agent resumes it as the person sees it. Outside Intent (no native task list: mission agents work
 through Specrails MCP tools) each turn asks for `specrails_mission(plan)` before
 the first step and again as each step starts and ends; the action's reply names
 the next step and says when one call closed several steps at once. The plan is a silent `mission-plan` system row
 (server/modules/missions/runtime/mission-plan.ts) shown in the composer's Plan
-pill (`MissionPlanPill`) and readable with `specrails_missions(get, fields:["plan"])`
+pill (`MissionPlanPill`: several steps in progress, review and blocked, a quiet chip per
+helper) and readable with `specrails_missions(get)` (the open plan; `fields:["plan"]`
+every step) and `intent_get`, both with `source`, the helpers per step and `stale`
 (OpenSpec changes `add-mission-plan`, `mirror-agent-task-lists-in-mission-plan`).
 
 **A mobile app on a device.** When the user asks to run the iOS or Android
