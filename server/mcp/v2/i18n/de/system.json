@@ -79,5 +79,7 @@
   "summary.slots": "{{count}} Ausführungsslot-Klasse(n): {{held}} belegt, {{waiting}} wartend.",
   "summary.slots_unavailable": "Ausführungsslots sind aus: der installierte Core unterstützt sie nicht.",
   "summary.slots_release_force": "Slot {{slot}} von {{class}} freigegeben.",
-  "summary.slots_release_stale": "{{count}} veraltete Slot-Einträge entfernt."
+  "summary.slots_release_stale": "{{count}} veraltete Slot-Einträge entfernt.",
+  "summary.environment_provider": "{{provider}}: {{servers}} MCP-Server, {{skills}} Skill(s), {{hooks}} Hook(s) ({{sessions}}).",
+  "summary.environment_none": "Keine Claude-Code- oder Codex-Konfiguration auf diesem Rechner."
 }

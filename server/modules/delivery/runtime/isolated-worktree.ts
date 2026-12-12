@@ -31,8 +31,9 @@ import {
   type ClaimPreparedCheckout, type GitRunner, type WorktreeHandle,
 } from '../../../worktree-manager'
 import { ensurePreparedCheckout, preparedCheckoutClaimer } from './worktree-preparation-pool'
-import { applyWorktreeOverlay, type OverlayCleanupEvidence } from '../../../worktree-overlay'
+import { applyWorktreeOverlay, type OverlayCleanupEvidence, type OverlayUserScope } from '../../../worktree-overlay'
 import { currentPolicyHookCommand } from '../../agent-policy'
+import { overlayUserScope } from '../../user-environment'
 import { linkNodeModulesIntoWorktree } from '../../../worktree-node-modules'
 import { syncWorktreeEnvFiles } from '../../../worktree-env-files'
 import { snapshotWorkingTree, type WorkingTreeSnapshot } from '../../code/runtime/file-provenance'
@@ -122,6 +123,9 @@ export interface OverlaySources {
   /** Claude worktrees: the agent policy hook command the overlay merges into
    *  the managed `.claude/settings.local.json` (null: policy off). */
   policyHookCommand?: string | null
+  /** Providers whose sessions carry the person's user scope: where it lives, so
+   *  every full pass recognises and removes what an Intent session carried. */
+  userScope?: OverlayUserScope
 }
 
 /**
@@ -194,15 +198,17 @@ export function resolveOverlaySources(
   } catch { /* legacy fallback */ }
   let providerDir = '.claude'
   let instructionsFilename = 'CLAUDE.md'
+  let userScope: OverlayUserScope | undefined
   try {
     const adapter = getAdapter(input.provider)
     providerDir = adapter.projectDirName
     instructionsFilename = adapter.instructionsFilename
+    userScope = overlayUserScope(adapter.userEnvironment)
   } catch { /* unknown provider — claude-shaped defaults */ }
   // The in-turn policy hook rides in the worktree's managed local settings
   // (Claude reads them through `--setting-sources project,local`).
   const policyHookCommand = providerDir === '.claude' ? currentPolicyHookCommand() : undefined
-  return { sourceRoot, fallbackSourceRoots, providerDir, instructionsFilename, ...(policyHookCommand !== undefined ? { policyHookCommand } : {}) }
+  return { sourceRoot, fallbackSourceRoots, providerDir, instructionsFilename, ...(policyHookCommand !== undefined ? { policyHookCommand } : {}), ...(userScope ? { userScope } : {}) }
 }
 
 export interface MaterializeIsolatedWorktreeInput {

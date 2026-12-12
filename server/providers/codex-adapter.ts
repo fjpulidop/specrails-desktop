@@ -449,6 +449,9 @@ export const codexAdapter = {
       return entry ? (entry.small ? 1 : 2) : null
     },
   },
+  // Every spawn keeps the person's own CODEX_HOME: config.toml, AGENTS.md,
+  // skills, prompts, plugins and trusted hooks load natively.
+  userEnvironment: { format: 'codex', homeEnv: 'CODEX_HOME', homeDir: '.codex', sessions: 'native' },
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectCodexInstalled,
 } satisfies ProviderAdapter

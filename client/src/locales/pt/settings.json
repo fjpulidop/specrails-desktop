@@ -865,5 +865,61 @@
     "resetHintsDone": "As dicas voltam a aparecer da próxima vez que encontrar cada conceito.",
     "failed": "Não foi possível guardar a definição de interface.",
     "loadFailed": "Não foi possível ler a definição de interface."
+  },
+  "userEnvironment": {
+    "line": "Usando {{parts}}",
+    "provider": "sua configuração do {{provider}}: {{items}}",
+    "notCarried": "sua configuração do {{provider}} não é levada",
+    "details": "Detalhes",
+    "hide": "Ocultar detalhes",
+    "more": "+{{count}} a mais",
+    "project": "Do próprio projeto: {{items}}",
+    "conflictsTitle": "O Specrails define de propósito",
+    "carryLabel": "Levar minha configuração do Claude Code para as sessões do Specrails",
+    "carryHint": "Missões e sessões Intent recebem seus hooks (ao lado do hook de segurança do Specrails), plugins, skills, subagentes, comandos e CLAUDE.md. Rails e loops mantêm a configuração própria do Specrails.",
+    "saveFailed": "Não foi possível salvar a configuração",
+    "count": {
+      "mcpServers_one": "{{count}} servidor MCP",
+      "mcpServers_other": "{{count}} servidores MCP",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "commands_one": "{{count}} comando",
+      "commands_other": "{{count}} comandos",
+      "agents_one": "{{count}} subagente",
+      "agents_other": "{{count}} subagentes",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugins",
+      "hooks_one": "{{count}} hook",
+      "hooks_other": "{{count}} hooks"
+    },
+    "kinds": {
+      "instructions": "Instruções",
+      "mcpServers": "Servidores MCP",
+      "skills": "Skills",
+      "commands": "Comandos",
+      "agents": "Subagentes",
+      "plugins": "Plugins",
+      "hooks": "Hooks"
+    },
+    "sessions": {
+      "carried": "Levada para missões e sessões Intent.",
+      "native": "Lida nativamente por toda sessão do Specrails.",
+      "off": "Não levada: desativada."
+    },
+    "conflict": {
+      "model": "Modelo {{yours}}: as sessões usam o modelo escolhido no Specrails.",
+      "effort": "Esforço {{yours}}: as sessões usam o esforço escolhido no Specrails.",
+      "permission_mode": "Modo de permissão {{yours}}: o Specrails define o seu por superfície (missões somente leitura, acesso total nos worktrees de Intent e de execução, com seu hook de segurança por cima).",
+      "permission_rules": "{{yours}} regras de permissão não são levadas: uma pergunta travaria uma sessão sem supervisão.",
+      "output_style": "Estilo de saída {{yours}}: as sessões usam o prompt de sistema próprio do Specrails.",
+      "approval_policy": "Política de aprovação {{yours}}: as sessões rodam com never; as verificações do Specrails decidem.",
+      "sandbox_mode": "Sandbox {{yours}}: o Specrails escolhe o sandbox por superfície.",
+      "env_not_carried": "{{yours}} variáveis env das configurações não são copiadas para as pastas de sessão (seus valores podem ser segredos).",
+      "hooks_disabled": "Suas configurações desligam todos os hooks, então nenhum é levado.",
+      "specrails_mcp_duplicate": "{{yours}} é o servidor MCP do próprio Specrails: as sessões usam o delas.",
+      "mcp_off_in_specrails": "Desligados no Specrails (Conectores ou servidores deste projeto): {{yours}}.",
+      "local_mcp_not_loaded": "Servidores adicionados só a este projeto (claude mcp add) não são carregados: {{yours}}.",
+      "carry_off": "Levar sua configuração está desativado."
+    }
   }
 }

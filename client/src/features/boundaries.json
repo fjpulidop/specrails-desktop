@@ -518,7 +518,8 @@
       "projects",
       "providers",
       "specs",
-      "subscription-usage"
+      "subscription-usage",
+      "user-environment"
     ]
   },
   "specs": {
@@ -584,5 +585,11 @@
       "providers",
       "settings"
     ]
+  },
+  "user-environment": {
+    "publicEntries": [
+      "components/UserEnvironmentSummary.tsx"
+    ],
+    "dependencies": []
   }
 }

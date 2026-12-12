@@ -269,6 +269,25 @@ export interface ProviderSessionRoles {
   modelRank(model: string | null): number | null
 }
 
+/** See `ProviderAdapter.userEnvironment`. */
+export interface ProviderUserEnvironment {
+  /** Layout of the person's own configuration, read by `server/modules/user-environment`. */
+  readonly format: 'claude-code' | 'codex'
+  /** Environment variable that relocates the provider's config home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). */
+  readonly homeEnv: string
+  /** Config home under the person's home directory when `homeEnv` is unset (`.claude`, `.codex`). */
+  readonly homeDir: string
+  /**
+   * How Specrails agent sessions get the person's user scope. `native`: the
+   * CLI reads it itself (Codex runs on the person's own CODEX_HOME). `carried`:
+   * sessions start with the user scope off (Claude `--setting-sources
+   * project,local`, an argv Core owns), so Desktop carries it into the session
+   * directory: hooks and enabled plugins in the local settings beside the policy
+   * hook, skills, commands and sub-agents as links, the instructions as a rule.
+   */
+  readonly sessions: 'native' | 'carried'
+}
+
 export interface ProviderAdapter {
   readonly id: ProviderId
   readonly displayName: string
@@ -337,6 +356,14 @@ export interface ProviderAdapter {
    * its sessions use a general sub-agent with the same brief.
    */
   readonly sessionRoles?: ProviderSessionRoles
+
+  /**
+   * The person's own configuration for this CLI (instructions, settings, MCP
+   * servers, skills, commands, sub-agents, plugins, hooks): where it lives and
+   * how Specrails sessions honour it (`server/modules/user-environment`).
+   * Absent = Specrails neither reports nor carries it.
+   */
+  readonly userEnvironment?: ProviderUserEnvironment
 
   // Stream parsing — uniform event shape across providers. Returns null only
   // for empty input lines; unknown JSON event types resolve to { kind: 'other' }.

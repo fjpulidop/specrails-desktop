@@ -865,5 +865,61 @@
     "resetHintsDone": "The tips will show again the next time you meet each concept.",
     "failed": "Could not save the interface setting.",
     "loadFailed": "Could not read the interface setting."
+  },
+  "userEnvironment": {
+    "line": "Using {{parts}}",
+    "provider": "your {{provider}} setup: {{items}}",
+    "notCarried": "your {{provider}} setup is not carried",
+    "details": "Details",
+    "hide": "Hide details",
+    "more": "+{{count}} more",
+    "project": "This project's own: {{items}}",
+    "conflictsTitle": "Specrails sets on purpose",
+    "carryLabel": "Carry my Claude Code setup into Specrails sessions",
+    "carryHint": "Missions and Intent sessions get your hooks (beside Specrails' safety hook), plugins, skills, sub-agents, commands and CLAUDE.md. Rails and loops keep Specrails' own setup.",
+    "saveFailed": "Could not save the setting",
+    "count": {
+      "mcpServers_one": "{{count}} MCP server",
+      "mcpServers_other": "{{count}} MCP servers",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "commands_one": "{{count}} command",
+      "commands_other": "{{count}} commands",
+      "agents_one": "{{count}} sub-agent",
+      "agents_other": "{{count}} sub-agents",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugins",
+      "hooks_one": "{{count}} hook",
+      "hooks_other": "{{count}} hooks"
+    },
+    "kinds": {
+      "instructions": "Instructions",
+      "mcpServers": "MCP servers",
+      "skills": "Skills",
+      "commands": "Commands",
+      "agents": "Sub-agents",
+      "plugins": "Plugins",
+      "hooks": "Hooks"
+    },
+    "sessions": {
+      "carried": "Carried into missions and Intent sessions.",
+      "native": "Read natively by every Specrails session.",
+      "off": "Not carried: turned off."
+    },
+    "conflict": {
+      "model": "Model {{yours}}: sessions use the model picked in Specrails.",
+      "effort": "Effort {{yours}}: sessions use the effort picked in Specrails.",
+      "permission_mode": "Permission mode {{yours}}: Specrails sets its own per surface (read-only missions, full access inside Intent and run worktrees, its safety hook on top).",
+      "permission_rules": "{{yours}} permission rules are not carried: an ask would stall an unattended session.",
+      "output_style": "Output style {{yours}}: sessions use Specrails' own system prompt.",
+      "approval_policy": "Approval policy {{yours}}: sessions run with never; Specrails' own gates decide.",
+      "sandbox_mode": "Sandbox {{yours}}: Specrails picks the sandbox per surface.",
+      "env_not_carried": "{{yours}} settings env variables are not copied into session folders (their values may be secrets).",
+      "hooks_disabled": "Your settings turn every hook off, so none is carried.",
+      "specrails_mcp_duplicate": "{{yours}} is Specrails' own MCP server: sessions use their own.",
+      "mcp_off_in_specrails": "Off in Specrails (Connectors or this project's servers): {{yours}}.",
+      "local_mcp_not_loaded": "Servers added to this project only (claude mcp add) are not loaded: {{yours}}.",
+      "carry_off": "Carrying your setup is turned off."
+    }
   }
 }

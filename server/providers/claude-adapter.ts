@@ -595,6 +595,11 @@ export const claudeAdapter = {
     tiers: { balanced: { model: 'sonnet', effort: 'medium' }, fast: { model: 'haiku' } },
     modelRank: (model) => CLAUDE_MODEL_RANK[normaliseModel(model ?? 'sonnet')] ?? null,
   },
+  // Sessions run with `--setting-sources project,local` (Core's argv), so the
+  // person's user scope is carried into the session directory (verified on
+  // Claude Code 2.1.337: local-settings hooks and `enabledPlugins`, linked
+  // `.claude/{skills,agents,commands}` entries and `.claude/rules/*.md` load).
+  userEnvironment: { format: 'claude-code', homeEnv: 'CLAUDE_CONFIG_DIR', homeDir: '.claude', sessions: 'carried' },
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectClaudeInstalled,
 } satisfies ProviderAdapter

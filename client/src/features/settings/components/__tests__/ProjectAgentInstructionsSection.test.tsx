@@ -145,7 +145,8 @@ describe('ProjectAgentInstructionsSection', () => {
 
     secondProjectAvailable = true
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(fetch).toHaveBeenLastCalledWith('/api/projects/p2/agent-instructions')
+    // The card's own reload (the header's summary line reads /api/user-environment separately).
+    expect(fetch.mock.calls.map(([url]) => url).filter((url) => url.includes('/agent-instructions')).at(-1)).toBe('/api/projects/p2/agent-instructions')
     const recovered = await screen.findByTestId('project-agent-instructions-text')
     expect(recovered).toHaveValue('Second project')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
