@@ -503,15 +503,26 @@ the session's context measurement (when Core answers `applied`, or when the
 projection sees `session.updated` applied for `providerSession`), so the next
 step boundary never reads the old provider session's context.
 
+Seed of a renewal in place. When the host accepts it (`sessionFreshProvider` at
+`FRESH_PROVIDER_SEED_LEVEL`, `hostSupportsFreshSeed`), the same update carries
+`freshSeed`: the seed block (the handoff and the messages after `coversThrough`).
+Core prepends it to the first turn of the fresh provider session whatever starts
+it (a sub-agent result's turn included) and keeps it across a host restart, so
+Desktop's own turns carry no seed. A host at level 1 gets no `freshSeed`: the
+session's next Desktop turn carries the seed instead (the fallback below).
+
 Race: a sub-agent result can make Core start a turn between Desktop's safe-point
 check and the renewal. With Core 5.24 nothing is cut or lost: the handoff row is
 posted first, Core answers `deferred` and lets that turn finish in the old
 provider session, then applies the fresh one (its `session.updated` applied
 reaches the manager through `onFreshProvider`). Desktop queues the automatic
-turn while the agent's own turn runs, and until Core confirms the fresh
-provider session every Desktop turn of that session carries the seed
-(`_awaitingFreshProvider`); the result itself is in the seed, as a message
-after the row or after `coversThrough`. With an older Core the close path keeps
+turn while the agent's own turn runs. Seeded by Core, the messages that turn
+added after the seed was written ride the next Desktop turn once
+(`buildSeedCatchUpBlock`, `_freshCatchUp`); a request that never applies
+(`superseded`, `dropped`) falls back to Desktop seeding its next turn. Without
+`freshSeed`, until Core confirms the fresh provider session every Desktop turn
+of that session carries the seed (`_awaitingFreshProvider`); the result itself
+is in the seed, as a message after the row or after `coversThrough`. With an older Core the close path keeps
 its last-moment check: a turn starting in that instant is cut by the close and
 its input settles through the projection. Desktop gates strictly on the
 capability (an older Core rejects the field); a failed update removes the row

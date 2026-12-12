@@ -461,8 +461,12 @@ when it started) and renews the session. With Core 5.24
 (`sessionFreshProvider`) it renews in place: `MissionCoreSessions.freshProviderSession`
 sends `session.update { providerSession: 'fresh' }` to the same Core session and
 Core applies it at its own safe point (`applied` or `deferred`, then
-`session.updated`, observed through `onFreshProvider`); until it applies,
-every Desktop turn of that session carries the seed (`_awaitingFreshProvider`).
+`session.updated`, observed through `onFreshProvider`). A host that accepts
+`freshSeed` (`hostSupportsFreshSeed`) gets the seed in the same update and
+prepends it to the fresh session's first turn, whatever starts it; after a
+deferral the next Desktop turn adds only what the old session said meanwhile
+(`buildSeedCatchUpBlock`). Without it, until Core applies the request every
+Desktop turn of that session carries the seed (`_awaitingFreshProvider`).
 Older Cores: Core's `session.snapshot` is re-checked and the Intent moves to a
 new Core session through `_renewFlowTurn` (same worktree and branch). A plain
 mission (forced only) uses the summary path. Then one automatic turn

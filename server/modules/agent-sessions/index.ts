@@ -11,6 +11,8 @@ export {
   hostSupportsBackgroundLimits,
   hostSupportsFlowSessions,
   hostSupportsFreshProvider,
+  hostSupportsFreshSeed,
+  FRESH_PROVIDER_SEED_LEVEL,
   type DriverDescriptor,
   type InitializeResult,
   type InputDelivery,

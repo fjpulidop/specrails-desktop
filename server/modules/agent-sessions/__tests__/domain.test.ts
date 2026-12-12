@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_SUPERVISION, INITIAL_HOST_STATE, acceptsSessions, canTransition, onDemand, onFailure, onReady, onRestartDue, onRetry, onStop } from '../domain/host-state'
 import { PROJECTION_SNAPSHOT_VERSION, initialProjection, liveSubagentCount, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionState } from '../domain/projection'
-import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, hostSupportsFlowSessions, hostSupportsFreshProvider, type SessionEvent, type Usage } from '../domain/protocol'
+import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, FRESH_PROVIDER_SEED_LEVEL, hostSupportsFlowSessions, hostSupportsFreshProvider, hostSupportsFreshSeed, type SessionEvent, type Usage } from '../domain/protocol'
 import { resolveSubagentPolicy, resolveSubagentRuntime } from '../domain/subagent-policy'
 
 const usage = (costUsd: number | null): Usage => ({ inputTokens: null, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd, costEstimated: false, model: 'm' })
@@ -181,6 +181,11 @@ describe('session contract check', () => {
     expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, flowSessions: 1, sessionBackgroundLimits: 1 } })).toBe(false)
     expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, sessionFreshProvider: 0 } })).toBe(false)
     expect(hostSupportsFreshProvider(null)).toBe(false)
+    // Seeds (`freshSeed`) from their own level on; level 1 renews without one.
+    expect(hostSupportsFreshSeed({ capabilities: { sessionFreshProvider: 1 } })).toBe(false)
+    expect(hostSupportsFreshSeed({ capabilities: { sessionFreshProvider: FRESH_PROVIDER_SEED_LEVEL } })).toBe(true)
+    expect(hostSupportsFreshProvider({ capabilities: { sessionFreshProvider: FRESH_PROVIDER_SEED_LEVEL } })).toBe(true)
+    expect(hostSupportsFreshSeed(undefined)).toBe(false)
   })
 
   it('rejects missing blocks, protocol mismatches and dropped event types', () => {

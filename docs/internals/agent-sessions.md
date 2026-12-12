@@ -80,8 +80,10 @@ next turn starts a new provider session in the SAME Core session (`applied` or
 `deferred`, then `session.updated` and a new `session.provider-ref`). Session
 renewal uses it instead of closing the session
 ([Intent mode](intent-mode.md#session-renewal)); the projection clears that
-session's context measurement when Core applies it. Desktop never sends the
-field to a host that does not advertise it.
+session's context measurement when Core applies it. From
+`FRESH_PROVIDER_SEED_LEVEL` the update also carries `freshSeed` (the handoff),
+which Core prepends to the fresh session's first turn whatever starts it.
+Desktop never sends either field to a host that does not advertise it.
 
 **Turns the agent starts on its own** (a `<task-notification>`, sub-agent
 results, `system` turns) count as live for routing: `isBusy` is true, a message

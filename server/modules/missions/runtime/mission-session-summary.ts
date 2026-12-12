@@ -226,6 +226,22 @@ export function buildSessionSeedBlock(messages: AgentMessage[], options: Session
   return [...head, after.length ? buildAgentHistoryBlock(after) : '## Current turn'].join('\n\n')
 }
 
+/**
+ * A session Core seeds itself (`freshSeed`, a renewal in place) gets the seed
+ * Desktop wrote when it asked; when Core deferred the request, a turn the
+ * provider was running finished in the old session after that. Its messages
+ * (those after `seedThrough`) ride the next Desktop turn: '' when there are none
+ * or the point is unknown.
+ */
+export function buildSeedCatchUpBlock(messages: AgentMessage[], seedThrough: string | null): string {
+  if (!seedThrough) return ''
+  const index = messages.findIndex((message) => message.id === seedThrough)
+  if (index < 0) return ''
+  const after = messages.slice(index + 1)
+  if (!after.length) return ''
+  return ['## Since the handoff this session started from', 'The earlier session finished a turn after Specrails wrote that handoff; these messages are what it added.', buildAgentHistoryBlock(after)].join('\n\n')
+}
+
 function clip(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max)}…[truncated]` : value
 }

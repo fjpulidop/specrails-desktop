@@ -280,6 +280,19 @@ export function hostSupportsFreshProvider(initialize: Pick<InitializeResult, 'ca
   return (initialize?.capabilities?.sessionFreshProvider ?? 0) >= 1
 }
 
+/**
+ * The `sessionFreshProvider` level from which `session.update` also accepts
+ * `freshSeed`: Core prepends it to the first turn of the fresh provider session,
+ * whatever starts that turn (a sub-agent result included), and keeps it across a
+ * host restart. The one place to change if Core ships seeds at level 1.
+ */
+export const FRESH_PROVIDER_SEED_LEVEL = 2
+
+/** True when this host accepts `freshSeed` with `providerSession: 'fresh'` (see FRESH_PROVIDER_SEED_LEVEL). */
+export function hostSupportsFreshSeed(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
+  return (initialize?.capabilities?.sessionFreshProvider ?? 0) >= FRESH_PROVIDER_SEED_LEVEL
+}
+
 /** True when this session host accepts `delivery: 'interrupt'` (initialize `flowSessions: 1`). */
 export function hostSupportsFlowSessions(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
   return (initialize?.capabilities?.flowSessions ?? 0) >= 1

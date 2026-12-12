@@ -2,7 +2,7 @@ import type { DbInstance } from '../../../db'
 import { prepareAgentMcpSpec, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import type { ResolvedExternalServer } from '../../../external-mcp'
 import type { ProviderAdapter } from '../../../providers/types'
-import { hostSupportsBackgroundLimits, hostSupportsFlowSessions, hostSupportsFreshProvider, resolveSubagentRuntime, type CoreSessionsAvailability, type DriverDescriptor, type SessionPolicyInput, type SubagentRuntimeChoice } from '../../agent-sessions'
+import { hostSupportsBackgroundLimits, hostSupportsFlowSessions, hostSupportsFreshProvider, hostSupportsFreshSeed, resolveSubagentRuntime, type CoreSessionsAvailability, type DriverDescriptor, type SessionPolicyInput, type SubagentRuntimeChoice } from '../../agent-sessions'
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
@@ -425,23 +425,30 @@ export class MissionCoreSessions {
    * SAME Core session (journal, cwd, policy and projection stay). Core retires the
    * provider process at its next point where nothing runs (no turn, no live native
    * sub-agent, no held input) and the next turn starts a fresh provider session, so
-   * a sub-agent result that starts a turn meanwhile runs to its end first. Returns
-   * Core's outcome (`applied` now, or `deferred`: a terminal `session.updated`
-   * follows, see `onFreshProvider`), or null when the host lacks the capability or
-   * the request failed (the caller keeps the session). Never throws.
+   * a sub-agent result that starts a turn meanwhile runs to its end first.
+   *
+   * `seed`: the handoff the fresh session starts from. Sent as `freshSeed` only to
+   * a host that accepts it (`hostSupportsFreshSeed`): Core then prepends it to the
+   * first turn of the fresh provider session, whatever starts it, and `seeded` is
+   * true. Otherwise the caller seeds its own next turns.
+   *
+   * Returns Core's outcome (`applied` now, or `deferred`: a terminal
+   * `session.updated` follows, see `onFreshProvider`), or null when the host lacks
+   * the capability or the request failed (the caller keeps the session). Never throws.
    */
-  async freshProviderSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string): Promise<{ outcome: 'applied' | 'deferred' } | null> {
+  async freshProviderSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string, options: { seed?: string | null } = {}): Promise<{ outcome: 'applied' | 'deferred'; seeded: boolean } | null> {
     if (this.closedSessions.has(coreSessionId) || !this.tracked.has(coreSessionId)) return null
     try {
       const client = await this.deps.registry.acquire(this.scopeOf(conversation))
       // Gate strictly on the capability: an older Core rejects the field.
       if (!hostSupportsFreshProvider(client.initialize)) return null
-      const result = await client.request<{ outcome?: string } | null>('session.update', { sessionId: coreSessionId, providerSession: 'fresh' })
+      const seeded = !!options.seed?.trim() && hostSupportsFreshSeed(client.initialize)
+      const result = await client.request<{ outcome?: string } | null>('session.update', { sessionId: coreSessionId, providerSession: 'fresh', ...(seeded ? { freshSeed: options.seed } : {}) })
       const outcome = result?.outcome === 'deferred' ? 'deferred' : 'applied'
       // The old provider session's context is not the next turn's (the projection clears it again when Core applies a deferred one).
       if (outcome === 'applied') setSessionContextUsage(this.deps.db, conversation.id, coreSessionId, null)
-      console.log(`[agent-chat] ${coreSessionId}: fresh provider session ${outcome}`)
-      return { outcome }
+      console.log(`[agent-chat] ${coreSessionId}: fresh provider session ${outcome}${seeded ? ' (seeded by Core)' : ''}`)
+      return { outcome, seeded }
     } catch (error) {
       console.warn(`[agent-chat] could not renew the provider session of ${coreSessionId}: ${(error as Error).message}`)
       return null
