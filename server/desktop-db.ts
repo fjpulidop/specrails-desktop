@@ -1403,8 +1403,10 @@ export function clearProjectSetupSession(db: DbInstance, projectId: string): voi
 export type AgentInvocationStatus = 'success' | 'failed' | 'aborted'
 /** `agent-chat` = a mission turn; `flow` = an Intent session turn (its own Core session in the Intent worktree);
  *  `side-question` = an "Ask about this" side question about a mission selection (counted under Missions);
- *  `session-summary` = the summary written when a mission starts a fresh provider session (counted under Missions). */
-export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary'
+ *  `session-summary` = the summary written when a mission starts a fresh provider session (counted under Missions);
+ *  `mission-title` = the short AI call that names a new mission (counted under Missions; not a turn, so cost
+ *  attribution and per-turn forecasts leave it out). Older ledgers recorded it as `agent-chat`. */
+export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary' | 'mission-title'
 
 /** One agent-chat turn's billable accounting. App-global — `project_id` is the
  *  pinned project id when the turn ran project-scoped, else NULL (Home). Cost is

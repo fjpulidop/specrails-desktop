@@ -105,6 +105,15 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
     expect(view.breakdown.turns.find((turn) => turn.turnId === 'tD')).toMatchObject({ reportedUsd: null, ownUsd: null, subagentsUsd: 0 })
   })
 
+  it('counts the call that names a new mission in its cost, never as a turn awaiting attribution', () => {
+    const before = missionCost(db, conversationId)
+    const at = new Date(Date.UTC(2026, 11, 11, 22, 0, 0)).toISOString()
+    recordAgentInvocation(db, { id: 'title-1', conversation_id: conversationId, provider: 'claude', surface: 'mission-title', status: 'success', started_at: at, finished_at: at, total_cost_usd: 0.0072, model: 'sonnet' })
+    const after = missionCost(db, conversationId)
+    expect(after.costUsd).toBeCloseTo(before.costUsd + 0.0072, 9)
+    expect(after.breakdown.attribution).toEqual(before.breakdown.attribution)
+  })
+
   it('replays the journal into the same rows (projection rebuild)', () => {
     const before = { turns: turns(), shares: shares() }
     resetSessionProjection(db, conversationId, FLOW)

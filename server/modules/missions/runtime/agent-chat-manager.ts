@@ -2468,8 +2468,9 @@ export class AgentChatManager {
         const fresh = getAgentConversation(this._db, conversationId)
         if (!fresh) return // deleted mid-generation — FK-safe: skip record + update
         // Cost accounting parity with ChatManager LOW-1: the title spawn is a
-        // real billable invocation — record one agent_invocations row.
-        this._recordTurn(fresh, adapter, model, { events, startedAt, sessionId: null }, code === 0 ? 'success' : 'failed')
+        // real billable invocation — record one agent_invocations row, as its own
+        // surface (not a turn: cost attribution and turn forecasts leave it out).
+        this._recordTurn(fresh, adapter, model, { events, startedAt, sessionId: null }, code === 0 ? 'success' : 'failed', 'mission-title')
         if (code !== 0) return
         const title = sanitizeAgentTitle(raw)
         if (!title || title === fresh.title) return
