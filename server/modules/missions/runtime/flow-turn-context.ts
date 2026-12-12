@@ -35,18 +35,20 @@ export interface IntentTurn {
 export const INTENT_PLAN_REMINDER = 'Plan: several steps → show it first; parallel steps OK: in_progress as each starts, completed once verified; helpers start with [step N]'
 
 /**
- * The Intent segment of the per-turn prefix (` | Intent: … | Plan: …`), plus
- * the telemetry line when there is one. Only dynamic facts: the worktree(s),
- * branch and launch order; the static rules live in the byte-stable persona.
- * Replaces the long inline note of earlier versions (same facts, ~60% fewer
- * characters).
+ * The Intent segment of the per-turn header (` | Intent: … | Plan: …`). Only
+ * facts that hold for the whole Intent: the worktree(s), branch and launch
+ * order; the static rules live in the byte-stable persona. Replaces the long
+ * inline note of earlier versions (same facts, ~60% fewer characters). The
+ * volatile telemetry line is not part of it: it goes last in Desktop's part of
+ * the turn (docs/internals/prompt-caching.md), so this segment repeats the same
+ * bytes on every turn of the Intent.
  */
-export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { telemetry?: string | null; slots?: string | null } = {}): string {
+export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { slots?: string | null } = {}): string {
   const where = turn.worktrees?.length
     ? `worktrees=${turn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${turn.branch ? ` branch=${turn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${turn.launchOrder ?? 'not set'}`
     : `worktree=${JSON.stringify(turn.cwd)}${turn.branch ? ` branch=${turn.branch}` : ''} (write only inside it)`
   // `slots`: the project's execution slot classes (`Slots: …`), absent when none are declared.
-  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}${options.telemetry ? ` | ${options.telemetry}` : ''}`
+  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}`
 }
 
 export interface IntentTurnContext {

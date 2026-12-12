@@ -610,16 +610,19 @@ describe('Intent turns in missions', () => {
       const open = opens()[0]!.params
       expect(open.policy).toMatchObject({ mcp: { inheritUserScope: false, servers: expect.arrayContaining([expect.objectContaining({ name: 'db-tools' })]) } })
       const text = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
-      expect(text).toContain('| Telemetry: mission $41.20 | context 63% (126k/200k) over half: delegate')
-      expect(text).toContain(`| ${INTENT_PLAN_REMINDER} | Telemetry:`)
+      // Rounded, and last before the person's message: the header keeps the same bytes every turn (prompt caching).
+      expect(text).toContain('\n\nTelemetry: mission $41 | context 60% of 200k over half: delegate\n\nbuild the board')
+      expect(text).toContain(`| ${INTENT_PLAN_REMINDER}`)
+      expect(text.slice(0, text.indexOf(']\n\n'))).not.toContain('Telemetry')
       expect(text).not.toContain('changing the execution target requires changing the conversation pin')
-      // A plain mission turn of the same project carries neither.
+      // A plain mission turn of the same project carries no telemetry; the pin rule is the operator core's (its system prompt), never repeated per turn.
       flow = null
       await manager.sendMessage(conversation.id, 'and now?')
       await waitFor(() => doneCount() === 2)
       const mission = String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
       expect(mission).not.toContain('Telemetry:')
-      expect(mission).toContain('changing the execution target requires changing the conversation pin')
+      expect(mission).not.toContain('changing the execution target requires changing the conversation pin')
+      expect(String(opens().at(-1)!.params.systemPrompt)).toContain('cannot change a mission pin')
       expect(connectors).toHaveBeenLastCalledWith('claude', expect.objectContaining({ projectId: 'p1' }))
     })
   })

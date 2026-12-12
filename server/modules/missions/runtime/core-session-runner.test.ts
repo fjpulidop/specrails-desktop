@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SessionRequestError, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import type { LiveInputSink, LiveSessionHooks } from '../../../providers/live-session-types'
 import type { AdapterEvent } from '../../../providers/types'
-import { addUsage, CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, type TurnHandle } from './core-session-runner'
+import { addUsage, CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, sessionPolicyFor, type TurnHandle } from './core-session-runner'
 
 const at = '2026-10-07T10:00:00.000Z'
 const tick = async () => { for (let index = 0; index < 6; index++) await new Promise((resolve) => setImmediate(resolve)) }
@@ -115,6 +115,17 @@ const context = (client: FakeCore, extra: Partial<Parameters<typeof createCoreSe
   policy: { subagents: 'enabled' as const, permissions: 'bypass' as const },
   mcpServers: [{ name: 'specrails', command: 'node', args: ['bridge.js'], env: { SPECRAILS_AGENT_CAPABILITY_FILE: '/x' } }],
   ...extra,
+})
+
+describe('sessionPolicyFor (prompt caching)', () => {
+  it('lists the MCP servers in one order, Specrails first, whatever order their sources gave', () => {
+    const servers = [{ name: 'linear', command: 'npx' }, { name: 'specrails', command: 'node' }, { name: 'Figma', url: 'https://figma.example/mcp' }, { name: 'github', command: 'npx' }]
+    const policy = (list: typeof servers) => JSON.stringify(sessionPolicyFor({ policy: { subagents: 'disabled', mcp: { inheritUserScope: true } }, mcpServers: list }))
+    expect(policy([...servers].reverse())).toBe(policy(servers))
+    expect(JSON.parse(policy(servers)).mcp.servers.map((server: { name: string }) => server.name)).toEqual(['specrails', 'Figma', 'github', 'linear'])
+    // The context keeps its own list untouched.
+    expect(servers[0]!.name).toBe('linear')
+  })
 })
 
 describe('CoreSessionTurnRunner', () => {
