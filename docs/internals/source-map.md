@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2175 source/build files. Nearby tests are linked where names
+Includes 2183 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1315,6 +1315,14 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [search-decorations.ts](../../client/src/features/terminals/lib/search-decorations.ts) · [test](../../client/src/features/terminals/lib/__tests__/search-decorations.test.ts)
 - [terminal-notifications.ts](../../client/src/features/terminals/lib/terminal-notifications.ts)
 - [xterm-runtime.ts](../../client/src/features/terminals/lib/xterm-runtime.ts)
+
+## client/src/features/user-environment/components
+
+- [UserEnvironmentSummary.tsx](../../client/src/features/user-environment/components/UserEnvironmentSummary.tsx)
+
+## client/src/features/user-environment/lib
+
+- [user-environment-api.ts](../../client/src/features/user-environment/lib/user-environment-api.ts)
 
 ## client/src/hooks
 
@@ -2834,6 +2842,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [terminal-settings.ts](../../server/modules/terminals/runtime/terminal-settings.ts) · [test](../../server/modules/terminals/runtime/terminal-settings.test.ts)
 - [worktree-container-reaper.ts](../../server/modules/terminals/runtime/worktree-container-reaper.ts) · [test](../../server/modules/terminals/runtime/worktree-container-reaper.test.ts)
 - [worktree-process-reaper.ts](../../server/modules/terminals/runtime/worktree-process-reaper.ts) · [test](../../server/modules/terminals/runtime/worktree-process-reaper.test.ts)
+
+## server/modules/user-environment
+
+- [domain.ts](../../server/modules/user-environment/domain.ts) · [test](../../server/modules/user-environment/__tests__/domain.test.ts)
+- [index.ts](../../server/modules/user-environment/index.ts)
+
+## server/modules/user-environment/adapters
+
+- [carry.ts](../../server/modules/user-environment/adapters/carry.ts)
+- [detect.ts](../../server/modules/user-environment/adapters/detect.ts)
+- [http.ts](../../server/modules/user-environment/adapters/http.ts)
+- [settings.ts](../../server/modules/user-environment/adapters/settings.ts)
 
 ## server/modules/workspace-setup
 
