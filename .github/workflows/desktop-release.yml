@@ -603,9 +603,14 @@ jobs:
           # Update this when bumping GIT_BUNDLE_VERSION.
           GIT_SHA256="bc980a64e875304ea5aa88386fda37e8a0089d0f2023616b9995b1ca75b471dd"
           URL="https://github.com/git-for-windows/git/releases/download/v${GIT_VERSION}.windows.1/${ARCHIVE}"
+          # Outside the checkout and never deleted here: Windows can keep the
+          # self-extractor it just ran in use for a moment, and `rm` then failed
+          # the v3.10.1 release ("Device or resource busy"). The runner empties
+          # RUNNER_TEMP after the job.
+          ARCHIVE_PATH="$(cygpath -u "${RUNNER_TEMP}")/${ARCHIVE}"
           echo "Downloading Git for Windows ${GIT_VERSION} portable (x64)..."
-          curl -fsSL -L "${URL}" -o "${ARCHIVE}"
-          ACTUAL_SHA=$(sha256sum "${ARCHIVE}" | awk '{print $1}')
+          curl -fsSL -L "${URL}" -o "${ARCHIVE_PATH}"
+          ACTUAL_SHA=$(sha256sum "${ARCHIVE_PATH}" | awk '{print $1}')
           if [[ "${GIT_SHA256}" != "${ACTUAL_SHA}" ]]; then
             echo "CHECKSUM MISMATCH for ${ARCHIVE}: expected=${GIT_SHA256} actual=${ACTUAL_SHA}"
             exit 1
@@ -615,9 +620,10 @@ jobs:
           mkdir -p src-tauri/runtimes/git
           # The portable 7z.exe is a self-extracting archive; -o<dir> sets the output dir
           # (no space) and -y assumes yes for unattended extraction.
-          chmod +x "${ARCHIVE}"
-          ./"${ARCHIVE}" -o"src-tauri/runtimes/git" -y
-          rm "${ARCHIVE}"
+          chmod +x "${ARCHIVE_PATH}"
+          # An absolute Windows path: the self-extractor no longer runs from the
+          # checkout, so a relative -o must not depend on how it resolves one.
+          "${ARCHIVE_PATH}" -o"$(cygpath -w "${PWD}/src-tauri/runtimes/git")" -y
           test -f src-tauri/runtimes/git/cmd/git.exe
           echo "Extracted Git for Windows to src-tauri/runtimes/git/"
 
@@ -911,18 +917,24 @@ jobs:
           # SHA256 from the v2.49.0.windows.1 release body. Update on version bump.
           GIT_SHA256="8fa7e49b319b1109173a90a110aaeb0e9004600ff2ed44adc7dfe56ab21e4148"
           URL="https://github.com/git-for-windows/git/releases/download/v${GIT_VERSION}.windows.1/${ARCHIVE}"
+          # Outside the checkout and never deleted here: Windows can keep the
+          # self-extractor it just ran in use for a moment, and `rm` then failed
+          # the v3.10.1 release ("Device or resource busy"). The runner empties
+          # RUNNER_TEMP after the job.
+          ARCHIVE_PATH="$(cygpath -u "${RUNNER_TEMP}")/${ARCHIVE}"
           echo "Downloading Git for Windows ${GIT_VERSION} portable (arm64)..."
-          curl -fsSL -L "${URL}" -o "${ARCHIVE}"
-          ACTUAL_SHA=$(sha256sum "${ARCHIVE}" | awk '{print $1}')
+          curl -fsSL -L "${URL}" -o "${ARCHIVE_PATH}"
+          ACTUAL_SHA=$(sha256sum "${ARCHIVE_PATH}" | awk '{print $1}')
           if [[ "${GIT_SHA256}" != "${ACTUAL_SHA}" ]]; then
             echo "CHECKSUM MISMATCH for ${ARCHIVE}: expected=${GIT_SHA256} actual=${ACTUAL_SHA}"
             exit 1
           fi
           echo "Checksum OK: ${ACTUAL_SHA}"
           mkdir -p src-tauri/runtimes/git
-          chmod +x "${ARCHIVE}"
-          ./"${ARCHIVE}" -o"src-tauri/runtimes/git" -y
-          rm "${ARCHIVE}"
+          chmod +x "${ARCHIVE_PATH}"
+          # An absolute Windows path: the self-extractor no longer runs from the
+          # checkout, so a relative -o must not depend on how it resolves one.
+          "${ARCHIVE_PATH}" -o"$(cygpath -w "${PWD}/src-tauri/runtimes/git")" -y
           test -f src-tauri/runtimes/git/cmd/git.exe
           echo "Extracted Git for Windows (arm64) to src-tauri/runtimes/git/"
 
