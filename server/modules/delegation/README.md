@@ -53,6 +53,7 @@ terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
 | Orchestrators blocked in `specrails_wait` (safe point) | [adapters/orchestrator-waits.ts](adapters/orchestrator-waits.ts), entered by [v2/tools/wait.ts](../../mcp/v2/tools/wait.ts) |
 | `GET /delegated-steps`, `GET /delegated-steps/:id`, `POST …/integrate | retry | stop` | [adapters/http.ts](adapters/http.ts) |
 | Composition (Intent parents, loop launch, safe point, bus listeners, teardown) | [server/project-context-delegation.ts](../../project-context-delegation.ts); reconcile after startup recovery in [project-registry.ts](../../project-registry.ts) |
+| The mission plan follows each step (`events.changed` → `notifyPlanOfStep` → missions' `delegatedStepChanged`: running → in progress, integrated → review, conflicts / failed / spend limit → blocked) | [server/project-context-delegation.ts](../../project-context-delegation.ts), overlay in [mission-plan.ts](../missions/runtime/mission-plan.ts) |
 | Intent: `stopDelegatedSteps` on pause/discard, `flow_steps_running` on hand-off | [intent](../intent/README.md) port `delegatedSteps` |
 
 ## Session renewal
@@ -83,6 +84,9 @@ a step back.
   a wake carries the step's outcome.
 - `specrails_runs` lists and steers the step's loop run (`delegatedStep` on
   `get` and `list`); `specrails_settings(section: "delegation")`.
+- The mission's plan links the step by its `step` (a marker such as `[step 3]`, a
+  number, a step id or its text) and shows it with its ref on that plan step
+  (`specrails_missions get` / `intent_get`, `plan.steps[].helpers`).
 
 ## Failures
 

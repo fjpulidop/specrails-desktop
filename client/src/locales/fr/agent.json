@@ -1826,6 +1826,8 @@
     "status": {
       "pending": "à faire",
       "in_progress": "en cours",
+      "review": "à vérifier",
+      "blocked": "bloquée",
       "completed": "fait"
     },
     "delegated": {
@@ -1844,6 +1846,25 @@
         "conflicts": "conflits",
         "failed": "échec",
         "budget_exhausted": "budget atteint",
+        "cancelled": "arrêté"
+      }
+    },
+    "stepNote": {
+      "review": "Ses assistants ont terminé : l'agent la vérifie ensuite.",
+      "blocked": "Bloquée : elle demande l'attention de l'agent."
+    },
+    "reviewCount_one": "{{count}} étape à vérifier",
+    "reviewCount_other": "{{count}} étapes à vérifier",
+    "blockedCount_one": "{{count}} bloquée",
+    "blockedCount_other": "{{count}} bloquées",
+    "helper": {
+      "unnamed": "Assistant",
+      "more": "+{{count}}",
+      "state": {
+        "running": "en cours",
+        "done": "terminé",
+        "failed": "échec",
+        "blocked": "bloqué",
         "cancelled": "arrêté"
       }
     }
@@ -2300,6 +2321,9 @@
     "hours": "Heures en arrière-plan",
     "used_one": "{{count}} sur {{max}} utilisée ces dernières 24 h",
     "used_other": "{{count}} sur {{max}} utilisées ces dernières 24 h",
+    "planNudge": "Garder le plan à jour",
+    "planNudgeHint": "Quand le plan ne reflète plus le travail en cours, Specrails le rappelle à l'agent à sa prochaine étape. Pour toutes les missions.",
+    "planStaleMinutes": "Plan périmé après (minutes)",
     "reset": "Rétablir les valeurs par défaut",
     "loadFailed": "Impossible de charger les réglages de la mission",
     "saveFailed": "Impossible d’enregistrer les réglages de la mission"

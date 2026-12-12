@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "No attachment {{id}} in this mission.",
-  "error.autonomy_invalid": "options.autonomy takes autoContinue (true or false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) or reset: true.",
+  "error.autonomy_invalid": "options.autonomy takes autoContinue (true or false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (true or false), planStaleMinutes (2–240) or reset: true.",
   "error.card_decided": "Card {{card}} is not waiting for that decision. It takes: {{decisions}}.",
   "error.card_delivery": "Delivery cards are decided with specrails_deliveries.",
   "error.card_unknown": "No card {{card}} in this mission. Read the mission's cards for their ids.",

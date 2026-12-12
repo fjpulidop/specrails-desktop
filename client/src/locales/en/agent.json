@@ -1826,6 +1826,8 @@
     "status": {
       "pending": "pending",
       "in_progress": "in progress",
+      "review": "to review",
+      "blocked": "blocked",
       "completed": "done"
     },
     "delegated": {
@@ -1844,6 +1846,25 @@
         "conflicts": "conflicts",
         "failed": "failed",
         "budget_exhausted": "spend limit reached",
+        "cancelled": "stopped"
+      }
+    },
+    "stepNote": {
+      "review": "Its helpers finished: the agent checks it next.",
+      "blocked": "Blocked: it needs the agent's attention."
+    },
+    "reviewCount_one": "{{count}} step to review",
+    "reviewCount_other": "{{count}} steps to review",
+    "blockedCount_one": "{{count}} blocked",
+    "blockedCount_other": "{{count}} blocked",
+    "helper": {
+      "unnamed": "Helper",
+      "more": "+{{count}}",
+      "state": {
+        "running": "working",
+        "done": "finished",
+        "failed": "failed",
+        "blocked": "stuck",
         "cancelled": "stopped"
       }
     }
@@ -2300,6 +2321,9 @@
     "hours": "Background hours",
     "used_one": "{{count}} of {{max}} used in the last 24 h",
     "used_other": "{{count}} of {{max}} used in the last 24 h",
+    "planNudge": "Keep the plan current",
+    "planNudgeHint": "When the plan stops matching the work in progress, Specrails reminds the agent at its next step. Every mission.",
+    "planStaleMinutes": "Plan is stale after (minutes)",
     "reset": "Restore defaults",
     "loadFailed": "Could not load the mission settings",
     "saveFailed": "Could not save the mission settings"

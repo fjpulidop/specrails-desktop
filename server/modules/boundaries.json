@@ -3929,6 +3929,7 @@
         "./mission-core-sessions",
         "./mission-live",
         "./mission-plan",
+        "./mission-plan-nudge",
         "./mission-session-projector",
         "./mission-session-summary",
         "./mission-supervisor",
@@ -4081,10 +4082,16 @@
         "./mission-tool-policy"
       ],
       "runtime/mission-live.ts": [],
+      "runtime/mission-plan-model.ts": [],
+      "runtime/mission-plan-nudge.ts": [
+        "./mission-plan",
+        "./mission-supervisor"
+      ],
       "runtime/mission-plan.ts": [
         "../../../db",
         "../../agents/runtime/agent-store",
-        "./agent-chat-registry"
+        "./agent-chat-registry",
+        "./mission-plan-model"
       ],
       "runtime/mission-run-notify.ts": [
         "../../../feature-flags",

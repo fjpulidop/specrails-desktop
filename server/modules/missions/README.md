@@ -16,6 +16,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/agent-tier.ts](runtime/agent-tier.ts)
 - [runtime/flow-turn-context.ts](runtime/flow-turn-context.ts)
 - [runtime/mission-core-sessions.ts](runtime/mission-core-sessions.ts)
+- [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan (v2) and its overlay; `delegatedStepChanged` is the delegation composition's hook
 - [runtime/mission-run-notify.ts](runtime/mission-run-notify.ts)
 - [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
@@ -251,7 +252,7 @@ Nothing here needs configuring; it is how a mission behaves by default.
 - **Supervisor** ([mission-supervisor.ts](runtime/mission-supervisor.ts), pure
   rules; `superviseNow()` applies them every 15 s): heals a Desktop turn Core
   does not run for 60 s, delivers input nothing holds, steers waiting input into
-  the agent's own turn. A heal that changed something leaves one quiet
+  the agent's own turn, and reminds the agent of a stale plan (below). A heal that changed something leaves one quiet
   `mission-healed` system row; `supervisorState()` (mission route `supervisor`,
   MCP v2) reports the current hold and the last heal.
 - **Autonomy that survives limits** ([mission-autonomy.ts](runtime/mission-autonomy.ts)):
@@ -269,6 +270,45 @@ Nothing here needs configuring; it is how a mission behaves by default.
 
 Verify with `npx vitest run server/modules/missions` (the Dec 12 deadlock is
 reproduced in `mission-input-delivery.test.ts`).
+
+## The mission plan (v2): parallel work, kept accurate
+
+Nothing to configure. [mission-plan-model.ts](runtime/mission-plan-model.ts) is the pure model,
+[mission-plan.ts](runtime/mission-plan.ts) keeps the state per mission and publishes the silent
+`mission-plan` row (`v: 2`, rewritten in place; rows of the first format are still read).
+
+- **Model.** Every source (Claude's task list or `TodoWrite`, Codex `update_plan`, `specrails_mission plan`)
+  normalizes to steps with a stable `id` (the agent's, else `s<n>`, kept across rewordings by normalized
+  text plus position), several `in_progress` at once, `blocked` (agent or Specrails) and `review`
+  (Specrails). `source`: `todo-tool`, `agent` (the plan action; first-format rows said `specrails`) or
+  `specrails` (the overlay).
+- **Overlay.** The published status combines the agent's with its helpers: a live helper or running
+  delegated step → `in_progress`; every helper finished → `review` until the agent completes it; the
+  latest delegated attempt in `conflicts` / `failed` / `budget_exhausted` → `blocked`; the agent's
+  `completed` always wins. The row keeps `agentStatus` when it differs and the helpers per step (live
+  first, six at most). Overlay changes are debounced (1.2 s) and written with source `specrails`.
+- **Links.** Sub-agents (Core projection `subagent.upsert`, any provider) link at launch by the marker
+  that starts their description (`[step 3]`, `[paso 3]`, `[第3步]`, `[<id>]`; a bare number is the
+  position the turn note shows), else to the single step in progress, else to none; accounting's
+  `plan_step` follows the link. Delegated steps arrive from the delegation composition
+  (`notifyPlanOfStep` → `delegatedStepChanged`) and link by their `step` (marker, number, id or text).
+  A helper seen before the plan links when the plan names it. After a restart the open plan resumes
+  from its row (`AgentChatManager.latestPlanRow`): same row, same ids.
+- **Turn note** (`missionPlanNote`): the effective plan, numbered, with live helpers, review and
+  blocked per step (8 steps ≈ 340 characters, about the size of the previous note).
+- **Stale-plan reminder** ([mission-plan-nudge.ts](runtime/mission-plan-nudge.ts), pure rule
+  `decidePlanNudge` in [mission-supervisor.ts](runtime/mission-supervisor.ts)): on each supervisor pass,
+  a plan with unfinished steps and activity (tool calls since the agent's last change, or live
+  helpers) gets one short note when it has not changed for `planStaleMinutes` (10), a helper runs on
+  a step the agent still has as pending (2 min grace), or a step sits in `review` 5 min after its
+  helpers finished. Steered into the running turn (`sendDetached`, next tool boundary, never an
+  interrupt, never a user message), at most once per 15 min; held while no turn runs. Per mission
+  (mission menu ▸ Advanced, `PATCH /conversations/:id/autonomy`, MCP `update options.autonomy`):
+  `planNudge` (on), `planStaleMinutes` (2–240).
+- **Reads.** `GET /conversations/:id/plan` (effective plan plus `stale`); MCP v2 `specrails_missions`
+  `get` (open plan by default, every step with `fields: ["plan"]`; `supervisor.plan`: `stale`,
+  `reminderHeld`, `lastReminder`) and `intent_get` (open plan); `specrails_mission(plan)` accepts `id`
+  and `blocked`.
 
 **Mid-turn native updates** (Steer through the provider's input channel) keep the
 agent-side `specrails_mission(acknowledge_inputs)`: output streamed after the

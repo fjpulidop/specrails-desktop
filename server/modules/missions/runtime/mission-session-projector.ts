@@ -11,7 +11,7 @@ import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
 import { contextSnapshotFromCore } from './mission-context-usage'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
-import { currentMissionPlan, isTodoTool, normalizePlan, planFromTodoCall, publishMissionPlan, type MissionPlan } from './mission-plan'
+import { currentMissionPlan, isTodoTool, normalizePlan, notePlanActivity, planFromTodoCall, publishMissionPlan, subagentChanged, type MissionPlan } from './mission-plan'
 
 type Broadcast = (message: Record<string, unknown>) => void
 
@@ -227,6 +227,8 @@ export class MissionSessionProjector implements ProjectionSink {
               const plan = planOfCall(conversationId, op.tool)
               if (plan) this.plan = plan
               if (plan && isTodoTool(op.tool.name)) publishMissionPlan(conversationId, plan, 'todo-tool')
+              // Any other call is activity the stale-plan nudge weighs.
+              else if (op.tool.phase === 'started' && !isTodoTool(op.tool.name) && !PLAN_ACTION_TOOL.test(op.tool.name)) notePlanActivity(conversationId)
             }
             this.countRequest(op.turnId, op.tool.phase)
             noteTool(op.tool, 'mission')
@@ -270,14 +272,17 @@ export class MissionSessionProjector implements ProjectionSink {
             if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
             break
           }
-          case 'subagent.upsert':
+          case 'subagent.upsert': {
             upsertSubagent(this.deps.db, conversationId, op.subagent, this.coreSessionId)
+            // The plan links the helper to the step its description names (Specrails overlay).
+            const linked = subagentChanged(conversationId, { id: op.subagent.subagentId, description: op.subagent.description, phase: op.subagent.phase, startedAt: op.subagent.startedAt, endedAt: op.subagent.endedAt })
             if (op.launched) {
-              const step = stepInProgress(this.plan === undefined ? currentMissionPlan(conversationId) : this.plan)
+              const step = linked ?? stepInProgress(this.plan === undefined ? currentMissionPlan(conversationId) : this.plan)
               attributeSafely(this.deps.db, 'plan step', () => recordSubagentPlanStep(this.deps.db, this.sessionRef(), op.subagent.subagentId, step))
             }
             outbox.push({ type: 'agent_subagent', conversationId, subagent: op.subagent, ...this.tag, timestamp })
             break
+          }
           case 'subagent.output':
             if (!this.subagentKnown(op.subagentId)) break
             if (op.tool?.phase === 'started') audited.push({ name: op.tool.name, input: op.tool.input, role: 'subagent' })

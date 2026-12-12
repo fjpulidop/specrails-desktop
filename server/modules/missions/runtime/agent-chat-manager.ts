@@ -97,7 +97,8 @@ import { buildSessionSeedBlock, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, Sess
 import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
-import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, planFromTodoCall, publishMissionPlan } from './mission-plan'
+import { currentMissionPlan, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
+import { MissionPlanNudger, type PlanNudgeState } from './mission-plan-nudge'
 import { STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
 import { autoContinueDecision, autoContinueNote, autonomyBackgroundMaxMs, forgetMissionAutonomy, readMissionAutonomy, recordAutoContinue, writeMissionAutonomy, type MissionAutonomySettings, type MissionAutonomyView } from './mission-autonomy'
 import type { ProcessRetirement } from './mission-session-projector'
@@ -240,6 +241,13 @@ export class AgentChatManager {
   private readonly _unsubscribeAgentTurns: () => void
   /** The supervisor's clock (a test seam). */
   private _now: () => number = () => Date.now()
+  /** Stale-plan reminder (mission-plan-nudge.ts): checked on each supervisor pass, steered at a tool boundary. */
+  private readonly _planNudge = new MissionPlanNudger({
+    now: () => this._now(),
+    settings: (conversationId) => readMissionAutonomy(this._db, conversationId).settings,
+    turnRunning: (conversationId) => this._isTurnLive(conversationId) || this._isAgentTurnLive(conversationId),
+    steer: (conversationId, text) => this._steerPlanNote(conversationId, text),
+  })
 
   constructor(broadcast: (msg: WsMessage) => void, db: DbInstance, port: number, registry?: AgentContextRegistry | null) {
     this._broadcast = broadcast
@@ -2829,7 +2837,7 @@ export class AgentChatManager {
     if (this._disposed) return Promise.resolve()
     if (this._supervising) return this._supervising
     this._supervising = (async () => {
-      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...this._pendingAutoContinue.keys(), ...(this._renewal?.pendingIds() ?? [])])
+      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...this._pendingAutoContinue.keys(), ...(this._renewal?.pendingIds() ?? []), ...this._planNudge.ids()])
       for (const conversationId of ids) {
         if (this._disposed) return
         try { await this._superviseOne(conversationId) }
@@ -2860,6 +2868,7 @@ export class AgentChatManager {
       this._startPendingAutoContinue(conversationId)
       this._renewalRecheck(conversationId, 'supervisor')
     }
+    await this._planNudge.check(conversationId)
   }
 
   private async _applySupervision(conversationId: string, action: SupervisorAction, handle: ReturnType<MissionCoreSessions['handle']> | null): Promise<void> {
@@ -2901,7 +2910,7 @@ export class AgentChatManager {
    * What holds the mission's input now and the last thing the supervisor healed
    * (MCP v2 mission state, the mission route). Null fields when nothing holds.
    */
-  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; autoContinue: { pending: boolean; reason: string | null } } {
+  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; autoContinue: { pending: boolean; reason: string | null }; plan: PlanNudgeState | null } {
     const probe = this._coreSessions?.handle(conversationId)?.probe?.() ?? null
     const pending = this._queue.get(conversationId) ?? []
     const oldest = pending.reduce<string | null>((min, item) => !min || item.timestamp < min ? item.timestamp : min, null)
@@ -2914,7 +2923,32 @@ export class AgentChatManager {
       hold = { kind: 'behind_agent_turn', since: oldest, queued: pending.length }
     }
     const retirement = this._pendingAutoContinue.get(conversationId)
-    return { hold, lastHeal: this._heals.get(conversationId) ?? null, autoContinue: { pending: !!retirement, reason: retirement?.reason ?? null } }
+    return { hold, lastHeal: this._heals.get(conversationId) ?? null, autoContinue: { pending: !!retirement, reason: retirement?.reason ?? null }, plan: this._planNudge.state(conversationId) }
+  }
+
+  // ─── Mission plan (mission-plan.ts, mission-plan-nudge.ts) ────────────────
+
+  /** The mission's latest plan row: mission-plan.ts resumes an unfinished plan from it after a restart. */
+  latestPlanRow(conversationId: string): MissionPlanRow | null {
+    const rows = findAgentSystemMessages(this._db, conversationId, (content) => content.includes('"kind":"mission-plan"'))
+    for (let index = rows.length - 1; index >= 0; index--) {
+      const row = parseMissionPlanRow(rows[index]!.content)
+      if (row) return row
+    }
+    return null
+  }
+
+  /** The stale-plan reminder, steered into the running turn at its next tool boundary (never an interrupt, never a user message). */
+  private async _steerPlanNote(conversationId: string, text: string): Promise<boolean> {
+    const conversation = getAgentConversation(this._db, conversationId)
+    if (this._disposed || !this._coreSessions || !conversation || conversation.archivedAt) return false
+    try {
+      await this._coreSessions.sendDetached(conversation, { inputId: `in_plan_note_${randomUUID()}`, text })
+      return true
+    } catch (error) {
+      console.warn(`[agent-chat] could not steer the plan reminder (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+      return false
+    }
   }
 
   // ─── Autonomy that survives limits (mission-autonomy.ts) ──────────────────
@@ -2947,6 +2981,8 @@ export class AgentChatManager {
     this._heals.delete(conversationId)
     this._suspects.delete(conversationId)
     this._pendingAutoContinue.delete(conversationId)
+    this._planNudge.forget(conversationId)
+    forgetMissionPlan(conversationId)
   }
 
   /** Whether the latest plan of the mission still has work left. */

@@ -9,11 +9,15 @@ function previousNote(cwd: string, branch: string): string {
 describe('intentTurnNote', () => {
   const cwd = '/Users/dev/.specrails/projects/app/worktrees/0f3c9a2e/ticket-12'
 
-  it('keeps the dynamic facts and a short plan reminder', () => {
+  it('keeps the dynamic facts and a short plan reminder for parallel steps', () => {
     const note = intentTurnNote({ cwd, branch: 'feat/12-idea' })
     expect(note).toBe(` | Intent: worktree=${JSON.stringify(cwd)} branch=feat/12-idea (write only inside it) | ${INTENT_PLAN_REMINDER}`)
     expect(note).toContain('in_progress')
-    expect(note).toContain('completed')
+    expect(note).toContain('completed once verified')
+    expect(note).toContain('parallel steps OK')
+    expect(note).toContain('[step N]')
+    // Shorter than the one-step-at-a-time reminder it replaces (153 characters): room for the language line.
+    expect(INTENT_PLAN_REMINDER.length).toBeLessThan(140)
   })
 
   it('is much shorter than the note it replaces', () => {

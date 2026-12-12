@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "No existe el adjunto {{id}} en esta misión.",
-  "error.autonomy_invalid": "options.autonomy admite autoContinue (true o false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) o reset: true.",
+  "error.autonomy_invalid": "options.autonomy admite autoContinue (true o false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (true o false), planStaleMinutes (2–240) o reset: true.",
   "error.card_decided": "La tarjeta {{card}} no espera esa decisión. Admite: {{decisions}}.",
   "error.card_delivery": "Las tarjetas de entrega se deciden con specrails_deliveries.",
   "error.card_unknown": "No existe la tarjeta {{card}} en esta misión. Lee las tarjetas de la misión para ver sus ids.",

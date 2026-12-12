@@ -549,8 +549,119 @@ describe('specrails_missions: send and wait', () => {
     expect((await missions({ action: 'get', ref, fields: ['plan'] })).envelope.data.plan).toBeNull()
     say(id, 'system', JSON.stringify({ kind: 'mission-plan', title: 'Login', steps: [{ content: 'Form', status: 'completed' }, { content: 'Tests', status: 'in_progress' }], source: 'todo-tool', at: '2026-11-28T16:00:00Z' }))
     const got = await missions({ action: 'get', ref, fields: ['plan'] })
-    expect(got.envelope.data.plan).toEqual({ title: 'Login', done: 1, total: 2, steps: [{ step: 'Form', status: 'completed' }, { step: 'Tests', status: 'in_progress' }], at: '2026-11-28T16:00:00Z' })
-    expect(got.envelope.untrusted).toEqual(expect.arrayContaining(['/data/plan/steps/*/step']))
+    // A first-format row: ids derived from the position, the source read as written.
+    expect(got.envelope.data.plan).toEqual({ title: 'Login', done: 1, total: 2, source: 'todo-tool', steps: [{ id: 's1', n: 1, step: 'Form', status: 'completed' }, { id: 's2', n: 2, step: 'Tests', status: 'in_progress' }], at: '2026-11-28T16:00:00Z' })
+    expect(got.envelope.untrusted).toEqual(expect.arrayContaining(['/data/plan/steps/*/step', '/data/plan/steps/*/helpers/*/label']))
+  })
+
+  it('[spec:mission-plan/parallel] get, fields plan and intent_get show the effective plan: overlay statuses, helpers per step, source and the stale flag', async () => {
+    const id = mission()
+    const ref = `mission:${id}`
+    say(id, 'system', JSON.stringify({
+      kind: 'mission-plan', v: 2, title: 'La vagoneta', source: 'specrails', at: '2026-12-12T10:20:00.000Z', agentAt: '2026-12-12T10:00:00.000Z',
+      steps: [
+        { id: 's1', content: 'Postures', status: 'completed' },
+        { id: 's2', content: 'Minecart', status: 'in_progress', agentStatus: 'pending', helpers: [{ kind: 'subagent', id: 'a1', label: 'Build the cart', state: 'running' }] },
+        { id: 's3', content: 'Sounds', status: 'blocked', agentStatus: 'in_progress', helpers: [{ kind: 'step', id: 'd1', label: 'Sounds', state: 'blocked', at: '2026-12-12T10:15:00.000Z', ref: 'step:shop-api/d1' }] },
+        { id: 's4', content: 'Score', status: 'pending' },
+      ],
+    }))
+    supervisors.set(id, {
+      hold: null, lastHeal: null, autoContinue: { pending: false, reason: null },
+      plan: { stale: true, hold: { waitsOn: 'cap', reasons: ['stale', 'helper-on-pending'], steps: [2, 3], until: '2026-12-12T10:35:10.000Z' }, last: { at: '2026-12-12T10:20:10.000Z', reasons: ['stale'], steps: [2] } },
+    })
+    const get = await missions({ action: 'get', ref })
+    expect(get.envelope.data.plan).toMatchInlineSnapshot(`
+      {
+        "agentAt": "2026-12-12T10:00:00.000Z",
+        "at": "2026-12-12T10:20:00.000Z",
+        "done": 1,
+        "source": "specrails",
+        "stale": true,
+        "steps": [
+          {
+            "agentStatus": "pending",
+            "helpers": [
+              {
+                "id": "a1",
+                "kind": "subagent",
+                "label": "Build the cart",
+                "state": "running",
+              },
+            ],
+            "id": "s2",
+            "n": 2,
+            "status": "in_progress",
+            "step": "Minecart",
+          },
+          {
+            "agentStatus": "in_progress",
+            "helpers": [
+              {
+                "id": "d1",
+                "kind": "step",
+                "label": "Sounds",
+                "ref": "step:shop-api/d1",
+                "state": "blocked",
+              },
+            ],
+            "id": "s3",
+            "n": 3,
+            "status": "blocked",
+            "step": "Sounds",
+          },
+          {
+            "id": "s4",
+            "n": 4,
+            "status": "pending",
+            "step": "Score",
+          },
+        ],
+        "title": "La vagoneta",
+        "total": 4,
+      }
+    `)
+    expect(get.envelope.data.supervisor).toMatchInlineSnapshot(`
+      {
+        "plan": {
+          "lastReminder": {
+            "at": "2026-12-12T10:20Z",
+            "reasons": [
+              "stale",
+            ],
+            "steps": [
+              2,
+            ],
+          },
+          "reminderHeld": {
+            "reasons": [
+              "stale",
+              "helper-on-pending",
+            ],
+            "steps": [
+              2,
+              3,
+            ],
+            "until": "2026-12-12T10:35Z",
+            "waitsOn": "cap",
+          },
+          "stale": true,
+        },
+      }
+    `)
+    expectUntrusted(get.envelope, '/data/plan/steps/0/step')
+    expectUntrusted(get.envelope, '/data/plan/steps/0/helpers/0/label')
+    const full = await missions({ action: 'get', ref, fields: ['plan'] })
+    expect(full.envelope.data.plan.steps.map((step: Row) => `${step.n}:${step.status}`)).toEqual(['1:completed', '2:in_progress', '3:blocked', '4:pending'])
+    expect(full.envelope.data.plan.source).toBe('specrails')
+    flows.set('f1', flowSession({ conversationId: id }))
+    const intent = await missions({ action: 'intent_get', ref })
+    expect(intent.envelope.data.plan).toEqual(get.envelope.data.plan)
+    expectUntrusted(intent.envelope, '/data/plan/steps/0/step')
+    // A finished plan is not repeated on every get.
+    say(id, 'system', JSON.stringify({ kind: 'mission-plan', v: 2, title: null, source: 'agent', at: 't', steps: [{ id: 's1', content: 'Done', status: 'completed' }] }))
+    supervisors.delete(id)
+    expect((await missions({ action: 'get', ref })).envelope.data.plan).toBeUndefined()
   })
 
   it('edits, steers and removes queued messages', async () => {
@@ -1383,6 +1494,14 @@ describe('specrails_missions: input delivery, healing and autonomy', () => {
     expect(autonomyPatches.at(-1)).toBeNull()
     expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { maxAutoContinuesPerDay: 'many' } } })).envelope.error.code).toBe('invalid_input')
     expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: {} } })).envelope.error.code).toBe('invalid_input')
+  })
+
+  it('tunes or turns off the stale-plan reminder through options.autonomy (the person, never the mission\'s own agent)', async () => {
+    const id = mission()
+    autonomyPatches.length = 0
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { planNudge: false, planStaleMinutes: 20 } } })).envelope.ok).toBe(true)
+    expect(autonomyPatches).toEqual([{ planNudge: false, planStaleMinutes: 20 }])
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { planStaleMinutes: 'soon' } } })).envelope.error.code).toBe('invalid_input')
   })
 })
 

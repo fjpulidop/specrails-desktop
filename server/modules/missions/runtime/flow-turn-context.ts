@@ -32,7 +32,7 @@ export interface IntentTurn {
  * skipped it for short changes). The persona holds the full rule; this is the
  * per-turn nudge, kept short because it rides every message.
  */
-export const INTENT_PLAN_REMINDER = 'Plan: more than one step → show the plan first, then mark each step in_progress before it and completed right after (task list or specrails_mission plan)'
+export const INTENT_PLAN_REMINDER = 'Plan: several steps → show it first; parallel steps OK: in_progress as each starts, completed once verified; helpers start with [step N]'
 
 /**
  * The Intent segment of the per-turn prefix (` | Intent: … | Plan: …`), plus

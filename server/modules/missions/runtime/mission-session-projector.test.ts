@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const plans = vi.hoisted(() => [] as Array<{ conversationId: string; plan: unknown; source: string }>)
+const helpers = vi.hoisted(() => ({ seen: [] as Array<{ id: string; description: string; phase: string }>, activity: 0 }))
 vi.mock('./mission-plan', async (load) => ({
   ...(await load<typeof import('./mission-plan')>()),
   publishMissionPlan: (conversationId: string, plan: unknown, source: string) => { plans.push({ conversationId, plan, source }); return true },
+  // The plan links each sub-agent to the step its marker names (here: step 2 of a plan "Cart").
+  subagentChanged: (_conversationId: string, subagent: { id: string; description: string; phase: string }) => {
+    helpers.seen.push({ id: subagent.id, description: subagent.description, phase: subagent.phase })
+    return subagent.description.startsWith('[step 2]') ? { title: 'Cart', step: 'Postures' } : null
+  },
+  notePlanActivity: () => { helpers.activity += 1 },
 }))
 
 import { initDesktopDb } from '../../../desktop-db'
@@ -295,6 +302,23 @@ describe('MissionSessionProjector', () => {
       { type: 'turn.tool', turnId: 't1', toolUseId: 'r', name: 'Read', phase: 'started', input: { file_path: 'README.md' } },
     ])
     expect(plans).toEqual([{ conversationId: pinned, source: 'todo-tool', plan: { title: null, steps: [{ content: 'Read the screen', status: 'completed' }, { content: 'Add the form', status: 'in_progress' }] } }])
+  })
+
+  it('links each sub-agent to its plan step (the overlay), attributes its cost to that step and counts the agent\'s tool calls as activity', () => {
+    helpers.seen.length = 0
+    helpers.activity = 0
+    feed([
+      { type: 'session.process', state: 'started', generation: 1 },
+      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
+      { type: 'turn.tool', turnId: 't1', toolUseId: 'r', name: 'Read', phase: 'started', input: { file_path: 'README.md' } },
+      { type: 'turn.tool', turnId: 't1', toolUseId: 'td', name: 'TodoWrite', phase: 'started', input: { todos: [{ content: 'Minecart', status: 'in_progress' }] } },
+      { type: 'subagent.started', subagentId: 'a1', parentId: null, kind: 'background', agentType: 'general-purpose', description: '[step 2] Build the poses' },
+      { type: 'subagent.phase', subagentId: 'a1', phase: 'idle' },
+    ])
+    expect(helpers.seen).toEqual([{ id: 'a1', description: '[step 2] Build the poses', phase: 'running' }, { id: 'a1', description: '[step 2] Build the poses', phase: 'idle' }])
+    // Read counts; the todo tool itself is the plan, not activity.
+    expect(helpers.activity).toBe(1)
+    expect(db.prepare('SELECT plan_title, plan_step FROM agent_subagents WHERE subagent_id = ?').get('a1')).toEqual({ plan_title: 'Cart', plan_step: 'Postures' })
   })
 
   it('a Core tool call denied by the policy hook is audited and handed to the transcript', () => {

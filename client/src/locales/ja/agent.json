@@ -1826,6 +1826,8 @@
     "status": {
       "pending": "未着手",
       "in_progress": "進行中",
+      "review": "確認待ち",
+      "blocked": "ブロック中",
       "completed": "完了"
     },
     "delegated": {
@@ -1844,6 +1846,25 @@
         "conflicts": "競合",
         "failed": "失敗",
         "budget_exhausted": "予算上限",
+        "cancelled": "停止"
+      }
+    },
+    "stepNote": {
+      "review": "ヘルパーが完了しました。次にエージェントが確認します。",
+      "blocked": "ブロック中: エージェントの対応が必要です。"
+    },
+    "reviewCount_one": "確認待ち {{count}} ステップ",
+    "reviewCount_other": "確認待ち {{count}} ステップ",
+    "blockedCount_one": "ブロック中 {{count}}",
+    "blockedCount_other": "ブロック中 {{count}}",
+    "helper": {
+      "unnamed": "ヘルパー",
+      "more": "+{{count}}",
+      "state": {
+        "running": "作業中",
+        "done": "完了",
+        "failed": "失敗",
+        "blocked": "停滞",
         "cancelled": "停止"
       }
     }
@@ -2300,6 +2321,9 @@
     "hours": "バックグラウンドの時間",
     "used_one": "過去 24 時間で {{max}} 回中 {{count}} 回使用",
     "used_other": "過去 24 時間で {{max}} 回中 {{count}} 回使用",
+    "planNudge": "プランを最新に保つ",
+    "planNudgeHint": "プランが進行中の作業と合わなくなると、Specrails が次のステップでエージェントに知らせます。すべてのミッションに適用されます。",
+    "planStaleMinutes": "プランが古いとみなすまで（分）",
     "reset": "デフォルトに戻す",
     "loadFailed": "ミッションの設定を読み込めませんでした",
     "saveFailed": "ミッションの設定を保存できませんでした"

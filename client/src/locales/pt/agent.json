@@ -1826,6 +1826,8 @@
     "status": {
       "pending": "pendente",
       "in_progress": "em curso",
+      "review": "para revisar",
+      "blocked": "bloqueado",
       "completed": "feito"
     },
     "delegated": {
@@ -1845,6 +1847,25 @@
         "failed": "falhou",
         "budget_exhausted": "orçamento atingido",
         "cancelled": "parado"
+      }
+    },
+    "stepNote": {
+      "review": "Os seus ajudantes terminaram: o agente verifica-o a seguir.",
+      "blocked": "Bloqueado: precisa da atenção do agente."
+    },
+    "reviewCount_one": "{{count}} passo para revisar",
+    "reviewCount_other": "{{count}} passos para revisar",
+    "blockedCount_one": "{{count}} bloqueado",
+    "blockedCount_other": "{{count}} bloqueados",
+    "helper": {
+      "unnamed": "Ajudante",
+      "more": "+{{count}}",
+      "state": {
+        "running": "a trabalhar",
+        "done": "terminado",
+        "failed": "falhou",
+        "blocked": "parado",
+        "cancelled": "interrompido"
       }
     }
   },
@@ -2300,6 +2321,9 @@
     "hours": "Horas em segundo plano",
     "used_one": "{{count}} de {{max}} usada nas últimas 24 h",
     "used_other": "{{count}} de {{max}} usadas nas últimas 24 h",
+    "planNudge": "Manter o plano atualizado",
+    "planNudgeHint": "Quando o plano deixa de refletir o trabalho em curso, o Specrails lembra o agente no próximo passo. Em todas as missões.",
+    "planStaleMinutes": "O plano fica desatualizado após (minutos)",
     "reset": "Restaurar padrões",
     "loadFailed": "Não foi possível carregar as configurações da missão",
     "saveFailed": "Não foi possível salvar as configurações da missão"
