@@ -537,6 +537,7 @@ Read with `specrails_system(help, topic:"<id>")` or the resource `specrails://gu
 | `settings-and-providers` | app and project settings, AI providers, profiles |
 | `integrations` | Jira, plugins, loops, code and Git reads |
 | `setup-and-projects` | adding or cloning a project, provisioning, the session default |
+| `mobile-apps` | running, testing or debugging an iOS or Android app on a simulator or device, and its Tapflow flows |
 | `system-and-support` | health, help, problems, updates, background processes |
 
 <!-- END GENERATED: mcp-v2-catalog -->
