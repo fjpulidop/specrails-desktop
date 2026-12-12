@@ -1,5 +1,5 @@
 import type { DbInstance } from '../../../db/types'
-import { DEFAULT_AGENT_MCP_SERVERS, parseAgentMcpServersSetting, parseProjectAgentRoles, type AgentMcpServersSetting, type AgentRolesSetting, DEFAULT_AGENT_AUDIT_RETENTION_DAYS, DEFAULT_MOBILE_GRADLE_PROPERTIES, parseMobileGradlePropertiesSetting, type MobileGradlePropertiesSetting, DEFAULT_FREESTYLE_PRE_PROMPT, normalizeWorktreeEnvPassthrough, parseAgentAuditRetentionDays, parseReviewWipLimit, parseSubagentRuntimeSetting, type ProjectSettings, type SubagentRuntimeSetting } from '../domain'
+import { DEFAULT_AGENT_MCP_SERVERS, parseAgentMcpServersSetting, parseProjectAgentRoles, parseProjectSessionRenewal, type SessionRenewalOverride, type AgentMcpServersSetting, type AgentRolesSetting, DEFAULT_AGENT_AUDIT_RETENTION_DAYS, DEFAULT_MOBILE_GRADLE_PROPERTIES, parseMobileGradlePropertiesSetting, type MobileGradlePropertiesSetting, DEFAULT_FREESTYLE_PRE_PROMPT, normalizeWorktreeEnvPassthrough, parseAgentAuditRetentionDays, parseReviewWipLimit, parseSubagentRuntimeSetting, type ProjectSettings, type SubagentRuntimeSetting } from '../domain'
 import type { ProjectSettingsRepository } from '../ports'
 
 function parseWorktreeEnvPassthrough(raw: string | undefined): string[] {
@@ -33,6 +33,12 @@ function readAgentRoles(raw: string | undefined): AgentRolesSetting | null {
   try { return parseProjectAgentRoles(JSON.parse(raw)) } catch { return null }
 }
 
+/** A stored override that no longer parses reads as "the app decides". */
+function readSessionRenewal(raw: string | undefined): SessionRenewalOverride | null {
+  if (!raw) return null
+  try { return parseProjectSessionRenewal(JSON.parse(raw)) } catch { return null }
+}
+
 function readAgentMcpServers(raw: string | undefined): AgentMcpServersSetting {
   if (!raw) return DEFAULT_AGENT_MCP_SERVERS
   try { return parseAgentMcpServersSetting(JSON.parse(raw)) } catch { return DEFAULT_AGENT_MCP_SERVERS }
@@ -58,7 +64,7 @@ export function getProjectSettings(db: DbInstance): ProjectSettings {
       'config.agent_audit_retention_days',
       'config.jira_post_clarifications', 'config.baseline_on_touch',
       'config.worktree_env_files', 'config.mobile_gradle_properties',
-      'config.agent_roles', 'config.agent_mcp_servers'
+      'config.agent_roles', 'config.agent_mcp_servers', 'config.session_renewal'
     )
   `).all() as Array<{ key: string; value: string }>
   const settings = new Map(rows.map(row => [row.key, row]))
@@ -90,6 +96,7 @@ export function getProjectSettings(db: DbInstance): ProjectSettings {
     worktreeEnvFiles: settings.get('config.worktree_env_files')?.value === 'true',
     agentRoles: readAgentRoles(settings.get('config.agent_roles')?.value),
     agentMcpServers: readAgentMcpServers(settings.get('config.agent_mcp_servers')?.value),
+    sessionRenewal: readSessionRenewal(settings.get('config.session_renewal')?.value),
   }
 }
 
@@ -160,6 +167,10 @@ export function updateProjectSettings(db: DbInstance, patch: Partial<ProjectSett
   if (patch.agentRoles !== undefined) {
     if (patch.agentRoles === null) db.prepare(`DELETE FROM queue_state WHERE key = 'config.agent_roles'`).run()
     else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.agent_roles', ?)`).run(JSON.stringify(patch.agentRoles))
+  }
+  if (patch.sessionRenewal !== undefined) {
+    if (patch.sessionRenewal === null) db.prepare(`DELETE FROM queue_state WHERE key = 'config.session_renewal'`).run()
+    else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.session_renewal', ?)`).run(JSON.stringify(patch.sessionRenewal))
   }
   if (patch.agentMcpServers !== undefined) {
     if (patch.agentMcpServers.mode === 'app') db.prepare(`DELETE FROM queue_state WHERE key = 'config.agent_mcp_servers'`).run()

@@ -187,3 +187,19 @@ describe('session helper roles and MCP servers persistence (agent intelligence)'
     }
   })
 })
+
+describe('session renewal override persistence (automatic session renewal)', () => {
+  it('no row by default, stores only what it changes, clears with null, rejects bad shapes', () => {
+    const { db, service } = setup()
+    expect(service.getSettings().sessionRenewal).toBeNull()
+    expect(service.updateSettings({ sessionRenewal: { atTokens: 300_000 } } as never).sessionRenewal).toEqual({ atTokens: 300_000 })
+    expect(service.updateSettings({ sessionRenewal: { mode: 'off' } } as never).sessionRenewal).toEqual({ mode: 'off' })
+    service.updateSettings({ sessionRenewal: null } as never)
+    expect(db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.session_renewal'").get()).toBeUndefined()
+    for (const bad of [{ mode: 'always' }, { atPercent: 99 }, { other: 1 }, 'off']) {
+      expect(() => service.updateSettings({ sessionRenewal: bad } as never)).toThrow(/sessionRenewal/)
+    }
+    db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.session_renewal', '{\"atPercent\":2}')").run()
+    expect(service.getSettings().sessionRenewal).toBeNull()
+  })
+})

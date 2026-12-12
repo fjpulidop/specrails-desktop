@@ -17,6 +17,8 @@ export {
   DEFAULT_AGENT_MCP_SERVERS,
   parseAgentMcpServersSetting,
   parseProjectAgentRoles,
+  parseProjectSessionRenewal,
+  type SessionRenewalOverride,
   type AgentMcpServersSetting,
   type AgentRolesSetting,
   type AgentEnvMode,

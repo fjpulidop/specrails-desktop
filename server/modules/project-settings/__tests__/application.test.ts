@@ -13,6 +13,7 @@ const initial: ProjectSettings = {
   worktreeEnvFiles: false,
   agentRoles: null,
   agentMcpServers: { mode: 'app' },
+  sessionRenewal: null,
 }
 function setup() {
   const repository: ProjectSettingsRepository = {
