@@ -33,7 +33,7 @@ const coreDependencies: Record<string, string[]> = {
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
-  'project-settings/domain.ts': ['../../shared/git-branch-name', '../../shared/agent-role-settings', '../../shared/session-renewal-settings'],
+  'project-settings/domain.ts': ['../../shared/git-branch-name', '../../shared/agent-role-settings', '../../shared/session-renewal-settings', '../../shared/execution-slots'],
   'project-settings/ports.ts': ['./domain'],
   'project-settings/application.ts': ['./domain', './ports'],
   'project-settings/index.ts': ['./domain', './ports', './application'],
@@ -91,13 +91,20 @@ const coreDependencies: Record<string, string[]> = {
   'audit/index.ts': ['./application', './domain', './ports'],
   // Agent policy: pure rules (git rules shared with the app's push path), shell reader, denial marker, settings merge.
   'agent-policy/domain/shell.ts': [],
-  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait'],
+  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './slots'],
+  // Execution-slot steering reads the host's ledger with the shared (pure) setting rules.
+  'agent-policy/domain/slots.ts': ['./shell', '../../../shared/execution-slots'],
   'agent-policy/domain/busy-wait.ts': ['./shell'],
   'agent-policy/domain/denial.ts': ['./rules'],
   'agent-policy/domain/settings.ts': [],
   'agent-policy/domain/run-dirs.ts': [],
   'agent-policy/domain/report.ts': ['./rules'],
   'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report', './domain/busy-wait'],
+  // Execution slots: pure declarations, environment and state rules on the shared setting; the store and Core are ports.
+  'execution-slots/domain.ts': ['../../shared/execution-slots'],
+  'execution-slots/ports.ts': ['./domain'],
+  'execution-slots/application.ts': ['./domain', './ports'],
+  'execution-slots/index.ts': ['./domain', './application', './ports'],
   // Restart continuity: pure marker/offer rules; use cases depend only on their own port.
   'continuity/domain.ts': [],
   'continuity/ports.ts': ['./domain'],

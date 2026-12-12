@@ -169,11 +169,16 @@
       "domain/rules.ts": [
         "../../../git-guardrails",
         "./busy-wait",
-        "./shell"
+        "./shell",
+        "./slots"
       ],
       "domain/run-dirs.ts": [],
       "domain/settings.ts": [],
       "domain/shell.ts": [],
+      "domain/slots.ts": [
+        "../../../shared/execution-slots",
+        "./shell"
+      ],
       "hook/main.ts": [
         "../domain/report",
         "./policy-hook",
@@ -184,6 +189,7 @@
       ],
       "hook/policy-hook-bundle.generated.ts": [],
       "hook/policy-hook.ts": [
+        "../../../shared/execution-slots",
         "../domain/denial",
         "../domain/report",
         "../domain/rules",
@@ -2852,6 +2858,69 @@
       "runtime/verification-sentinel.ts": []
     }
   },
+  "execution-slots": {
+    "publicEntries": [],
+    "dependencies": {
+      "adapters/core-cli.ts": [
+        "../domain",
+        "../ports",
+        "node:child_process"
+      ],
+      "adapters/filesystem.ts": [
+        "../../../shared/execution-slots",
+        "../domain",
+        "../ports",
+        "../shims",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "adapters/http.ts": [
+        "../domain",
+        "../runtime/binding",
+        "express"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [
+        "../../shared/execution-slots"
+      ],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain"
+      ],
+      "runtime/binding.ts": [
+        "./service"
+      ],
+      "runtime/composition.ts": [
+        "../../../core-node-runtime",
+        "../../../util/specrails-home",
+        "../../agent-runtime/runtime/agent-runtime-loader",
+        "../adapters/core-cli",
+        "../adapters/filesystem",
+        "../domain",
+        "./service",
+        "node:fs",
+        "node:path"
+      ],
+      "runtime/service.ts": [
+        "../adapters/core-cli",
+        "../adapters/filesystem",
+        "../application",
+        "../domain",
+        "../ports",
+        "../shims"
+      ],
+      "shims.ts": []
+    }
+  },
   "inbox": {
     "publicEntries": [
       "adapters/http.ts",
@@ -4164,6 +4233,7 @@
       ],
       "adapters/sqlite.ts": [
         "../../../db/types",
+        "../../../shared/execution-slots",
         "../domain",
         "../ports"
       ],
@@ -4173,6 +4243,7 @@
       ],
       "domain.ts": [
         "../../shared/agent-role-settings",
+        "../../shared/execution-slots",
         "../../shared/git-branch-name",
         "../../shared/session-renewal-settings"
       ],
