@@ -1,6 +1,7 @@
 import fs from 'fs'
 import { normalizeAppLanguage } from './agent-operator-prompt'
 import { listSubagents, pageSubagentEvents } from './agent-session-store'
+import { missionCost } from '../../accounting/runtime/mission-cost'
 import multer from 'multer'
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import type { DbInstance } from '../../../db'
@@ -449,6 +450,13 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
     res.json({ subagents: listSubagents(desktopDb, conversation.id), session: manager.sessionState(conversation.id) })
+  })
+
+  // Billed total, own turns vs sub-agents (estimated split), by sub-agent / plan step and the efficiency metrics.
+  router.get('/conversations/:id/cost', (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    res.json(missionCost(desktopDb, conversation.id))
   })
 
   router.get('/conversations/:id/subagents/:subagentId/events', (req: Request, res: Response) => {

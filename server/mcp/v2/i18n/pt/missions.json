@@ -92,6 +92,7 @@
   "summary.intent_repository_added": "Repositório adicionado a {{ref}}: tem o seu próprio worktree no branch da Intent.",
   "summary.intent_launch_order_set": "Ordem de merge de {{ref}} registada: um pull request não pode ser integrado antes daqueles de que depende.",
   "summary.intent_cost": "O Intent custou {{usd}} USD em {{turns}} turno(s) cobrado(s).",
+  "summary.mission_cost": "A missão custou {{usd}} USD em {{turns}} turno(s) cobrado(s); cerca de {{subagents}} USD foram dos seus subagentes (divisão estimada).",
   "summary.intent_diff": "{{files}} ficheiro(s) alterado(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} descartado.",
   "summary.intent_get": "{{ref}} está {{state}}.",

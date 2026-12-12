@@ -911,6 +911,71 @@ function applyDesktopMigrations(db: DbInstance): void {
       const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
       if (!columns.includes('favorited_at')) db.exec('ALTER TABLE agent_conversations ADD COLUMN favorited_at TEXT')
     },
+    // 47: cost attribution of Core session turns (server/modules/accounting/domain/cost-attribution.ts).
+    // A provider-native sub-agent's spend is folded into whichever parent turn settles next, so
+    // `agent_invocations` (the provider-reported ledger, unchanged) cannot say what a turn or a helper
+    // cost. `agent_turn_costs` keeps each Core turn's reported cost and its split (own share +
+    // estimated sub-agent shares, integer micro-dollars that sum exactly to the reported figure);
+    // `agent_subagent_costs` the shares per sub-agent (carved estimates, or a delegated sub-agent's
+    // own billed usage). Sub-agents meter their usage reports (`metered_*`) until a priced turn
+    // settles them (`settled_*`), and record the plan step in progress when they were launched.
+    // Rebuildable from the Core journal like the rest of the projection. Column-guarded.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_turn_costs (
+          conversation_id     TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id     TEXT NOT NULL,
+          turn_id             TEXT NOT NULL,
+          seq                 INTEGER NOT NULL,
+          origin              TEXT NOT NULL,
+          status              TEXT NOT NULL,
+          outcome             TEXT NOT NULL,
+          provider            TEXT,
+          model               TEXT,
+          started_at          TEXT NOT NULL,
+          completed_at        TEXT NOT NULL,
+          reported_micros     INTEGER,
+          cost_estimated      INTEGER NOT NULL DEFAULT 0,
+          own_micros          INTEGER,
+          subagent_micros     INTEGER NOT NULL DEFAULT 0,
+          own_ceiling_micros  INTEGER,
+          tokens_in           INTEGER,
+          tokens_out          INTEGER,
+          tokens_cache_read   INTEGER,
+          tokens_cache_create INTEGER,
+          api_calls           INTEGER,
+          context_tokens      INTEGER,
+          context_window      INTEGER,
+          compacted           INTEGER,
+          invocation_id       TEXT,
+          PRIMARY KEY (conversation_id, core_session_id, turn_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_turn_costs_completed ON agent_turn_costs(conversation_id, completed_at);
+        CREATE TABLE IF NOT EXISTS agent_subagent_costs (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          subagent_id     TEXT NOT NULL,
+          source          TEXT NOT NULL,
+          micros          INTEGER,
+          estimated       INTEGER NOT NULL,
+          tokens          INTEGER,
+          calls           INTEGER,
+          provider        TEXT,
+          model           TEXT,
+          at              TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id, subagent_id, source)
+        );
+      `)
+      const columns = (db.prepare('PRAGMA table_info(agent_subagents)').all() as { name: string }[]).map((c) => c.name)
+      const add = (name: string, type: string) => { if (!columns.includes(name)) db.exec(`ALTER TABLE agent_subagents ADD COLUMN ${name} ${type}`) }
+      add('metered_tokens', 'INTEGER NOT NULL DEFAULT 0')
+      add('metered_calls', 'INTEGER NOT NULL DEFAULT 0')
+      add('settled_tokens', 'INTEGER NOT NULL DEFAULT 0')
+      add('settled_calls', 'INTEGER NOT NULL DEFAULT 0')
+      add('meter_seq', 'INTEGER')
+      add('plan_title', 'TEXT')
+      add('plan_step', 'TEXT')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

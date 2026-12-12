@@ -77,10 +77,10 @@ describe('desktop-db', () => {
       expect(names).toContain('idx_projects_path')
     })
 
-    it('applies migrations 1 through 46 and records them', () => {
+    it('applies migrations 1 through 47 and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(46)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 46 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(47)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 47 }, (_, i) => i + 1))
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
       expect(columns.map((c) => c.name)).toContain('context_refs')
       // 23: durable Builder snapshots
@@ -214,7 +214,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(46)
+      expect(versions).toHaveLength(47)
     })
   })
 
@@ -947,7 +947,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 46 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 47 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -966,7 +966,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 46 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 47 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -974,5 +974,24 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT COUNT(*) AS n FROM loops WHERE builtin_id IS NOT NULL").get()).toEqual({ n: 1 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 47 adds the cost attribution tables and sub-agent meters, column-guarded on replay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cost-attribution-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    const columns = () => (connection.prepare('PRAGMA table_info(agent_subagents)').all() as Array<{ name: string }>).map((column) => column.name)
+    expect(columns()).toEqual(expect.arrayContaining(['metered_tokens', 'metered_calls', 'settled_tokens', 'settled_calls', 'meter_seq', 'plan_title', 'plan_step']))
+    expect(connection.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('agent_turn_costs', 'agent_subagent_costs') ORDER BY name").all())
+      .toEqual([{ name: 'agent_subagent_costs' }, { name: 'agent_turn_costs' }])
+    // The ledger stays as it was: no column added to agent_invocations.
+    expect((connection.prepare('PRAGMA table_info(agent_invocations)').all() as Array<{ name: string }>).map((column) => column.name)).not.toContain('own_micros')
+    connection.exec('DELETE FROM schema_migrations WHERE version = 47')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(columns().filter((name) => name === 'metered_tokens')).toHaveLength(1)
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 47 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })

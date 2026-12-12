@@ -1527,6 +1527,18 @@ export const missionsTool = defineTool({
         return result({ ref, items }, { summary: ctx.v2.t('missions.summary.subagents', { count: items.length, working }), refs: { mission: ref }, untrusted: untrusted('/data/items/*/description', '/data/items/*/result') })
       },
     },
+    cost: {
+      ...read, doc: 'What the mission cost (every surface: its turns and its Intents\' turns, provider-billed costUsd) and who spent it: breakdown.own vs breakdown.subagents (sub-agent shares are carved estimates, estimated:true; they sum with own to the billed turns), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split. An Intent alone: intent_cost.',
+      handler: async (ctx, args) => {
+        const { id, ref } = await missionId(ctx, args)
+        const cost = costView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/cost`)), ctx.v2.view === 'detail')
+        const breakdown = record(cost.breakdown)
+        return result({ ref, ...cost }, {
+          summary: ctx.v2.t('missions.summary.mission_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0), subagents: Number(record(breakdown.subagents).usd ?? 0).toFixed(2) }),
+          refs: { mission: ref }, untrusted: untrusted(...COST_UNTRUSTED),
+        })
+      },
+    },
     subagents_stop: {
       ...write, doc: 'Stops sub-agents (options.subagentIds; default all of the mission).',
       handler: async (ctx, args) => {
@@ -1769,11 +1781,11 @@ export const missionsTool = defineTool({
       },
     },
     intent_cost: {
-      ...read, doc: 'Provider-billed cost of the Intent turns (never estimated).',
+      ...read, doc: 'Provider-billed cost of the Intent turns (costUsd, never estimated) and who spent it: breakdown.own vs breakdown.subagents (the agent\'s own turns vs its sub-agents; sub-agent shares are carved estimates, estimated:true), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
-        const cost = costView(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)))
-        return result({ ref: target.ref, ...cost }, { summary: ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) }), refs: { intent: target.ref } })
+        const cost = costView(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)), ctx.v2.view === 'detail')
+        return result({ ref: target.ref, ...cost }, { summary: ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) }), refs: { intent: target.ref }, untrusted: untrusted(...COST_UNTRUSTED) })
       },
     },
     chat_list: {
@@ -1839,12 +1851,73 @@ export const missionsTool = defineTool({
   },
 })
 
-function costView(cost: Row): Row {
+const usd4 = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10_000) / 10_000 : null
+/** Sub-agents listed in a summary view (detail lists them all). */
+const COST_SUBAGENTS_SUMMARY = 10
+const COST_PLAN_STEPS = 20
+
+/**
+ * Billed cost plus who spent it. `breakdown.own` / `breakdown.subagents` split the
+ * attributed Core turns (sub-agent shares are carved estimates: `estimated: true`);
+ * `bySubagent` and `byPlanStep` (the step in progress at each sub-agent's launch)
+ * list them; `metrics` are the efficiency figures. Detail adds every sub-agent and
+ * the per-turn split (reported = own + sub-agents).
+ */
+function costView(cost: Row, detail = false): Row {
+  const breakdown = cost.breakdown ? record(cost.breakdown) : null
+  const metrics = cost.metrics ? record(cost.metrics) : null
   return {
     costUsd: cost.costUsd ?? null, turns: cost.turns ?? null, ...(cost.unpricedTurns ? { unpricedTurns: cost.unpricedTurns } : {}),
     ...(Array.isArray(cost.providers) ? { providers: rows(cost.providers).map((p) => ({ provider: p.provider, costUsd: p.costUsd, turns: p.turns })) } : {}),
+    ...(breakdown ? { breakdown: costBreakdownView(breakdown, detail) } : {}),
+    ...(metrics ? { metrics: costMetricsView(metrics) } : {}),
   }
 }
+
+function costBreakdownView(breakdown: Row, detail: boolean): Row {
+  const attributed = record(breakdown.attributed)
+  const subagents = rows(breakdown.subagents)
+  const listed = detail ? subagents : subagents.slice(0, COST_SUBAGENTS_SUMMARY)
+  const steps = rows(breakdown.planSteps)
+  return {
+    attributedTurns: attributed.turns ?? 0,
+    reportedUsd: usd4(attributed.reportedUsd),
+    own: { usd: usd4(attributed.ownUsd), estimated: attributed.estimated === true },
+    subagents: { usd: usd4(attributed.subagentsUsd), estimated: true, ...(usd4(attributed.billedSubagentsUsd) ? { billedSeparatelyUsd: usd4(attributed.billedSubagentsUsd) } : {}) },
+    bySubagent: listed.map((entry) => ({
+      id: entry.subagentId, description: neutralize(clip(String(entry.description ?? ''), 160)), ...(entry.agentType ? { type: entry.agentType } : {}),
+      ...(entry.planStep ? { step: neutralize(clip(String(entry.planStep), 160)) } : {}),
+      usd: usd4(entry.costUsd), estimated: entry.estimated === true, tokens: entry.tokens ?? 0, calls: entry.calls ?? 0,
+      ...(entry.delegated ? { delegated: entry.delegated } : {}),
+      ...(entry.parentId ? { parent: entry.parentId } : {}),
+    })),
+    ...(subagents.length > listed.length ? { moreSubagents: subagents.length - listed.length } : {}),
+    byPlanStep: steps.slice(0, COST_PLAN_STEPS).map((entry) => ({
+      ...(entry.title ? { plan: neutralize(clip(String(entry.title), 120)) } : {}), step: entry.step ? neutralize(clip(String(entry.step), 160)) : null,
+      usd: usd4(entry.costUsd), estimated: entry.estimated === true, subagents: entry.subagents ?? 0,
+    })),
+    ...(detail ? {
+      turns: rows(breakdown.turns).map((turn) => ({
+        turn: turn.turnId, origin: turn.origin, status: turn.status, at: minute(turn.completedAt), minutes: Math.round(Number(turn.durationMs ?? 0) / 6_000) / 10,
+        reportedUsd: usd4(turn.reportedUsd), ownUsd: usd4(turn.ownUsd), subagentsUsd: usd4(turn.subagentsUsd), estimated: turn.estimated === true,
+        ...(turn.invocationId ? { invocation: turn.invocationId } : {}),
+      })),
+    } : {}),
+  }
+}
+
+function costMetricsView(metrics: Row): Row {
+  const compactions = record(metrics.compactions)
+  const latency = record(metrics.replyLatency)
+  return {
+    avgContextTokensPerCall: metrics.avgContextTokensPerCall ?? null, apiCalls: metrics.apiCalls ?? null,
+    compactions: { count: compactions.count ?? 0, ...(compactions.detected ? { detected: compactions.detected, estimated: true } : {}) },
+    completedPlanSteps: metrics.completedPlanSteps ?? 0, costPerCompletedStepUsd: usd4(metrics.costPerCompletedStepUsd),
+    replyLatency: { samples: latency.samples ?? 0, medianMs: latency.medianMs ?? null, p90Ms: latency.p90Ms ?? null },
+  }
+}
+
+const COST_UNTRUSTED = ['/data/breakdown/bySubagent/*/description', '/data/breakdown/bySubagent/*/step', '/data/breakdown/byPlanStep/*/plan', '/data/breakdown/byPlanStep/*/step']
 
 function runsOf(row: ProjectRow, body: Row): Row {
   const ids = Array.isArray(body.loopRunIds) ? body.loopRunIds.filter((id): id is string => typeof id === 'string') : []

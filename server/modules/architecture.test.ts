@@ -8,6 +8,8 @@ import manifest from './boundaries.json'
 // These core contracts are deliberately independent of the generated inventory:
 // regenerating runtime dependencies cannot authorize infrastructure in a core.
 const coreDependencies: Record<string, string[]> = {
+  // Cost attribution of Core turns: pure split rules on the shared integer allocation.
+  'accounting/domain/cost-attribution.ts': ['../../../util/distribute-int'],
   'subscription-usage/domain.ts': [],
   'subscription-usage/ports.ts': ['./domain'],
   'subscription-usage/application.ts': ['./domain'],

@@ -108,7 +108,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_rails` |  | 10 |
 | `specrails_runs` | yes | 27 |
 | `specrails_deliveries` | yes | 4 |
-| `specrails_missions` |  | 48 |
+| `specrails_missions` |  | 49 |
 | `specrails_insights` |  | 14 |
 | `specrails_settings` |  | 7 |
 | `specrails_providers` |  | 21 |
@@ -322,6 +322,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `attachments` | read | — | Requires `ref`. |
 | `detach` | destructive | irreversible | Requires `ref`, `options.attachmentId`. Deletes an attachment file. Always confirmed. |
 | `subagents` | read | — | Requires `ref`. Sub-agents of the mission's Core session; options.subagentId pages its activity (options.after seq, limit). |
+| `cost` | read | — | Requires `ref`. What the mission cost (every surface: its turns and its Intents' turns, provider-billed costUsd) and who spent it: breakdown.own vs breakdown.subagents (sub-agent shares are carved estimates, estimated:true; they sum with own to the billed turns), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split. An Intent alone: intent_cost. |
 | `subagents_stop` | write | — | Requires `ref`. Stops sub-agents (options.subagentIds; default all of the mission). |
 | `card_decide` | per call | per call | Requires `ref`, `cardId`, `decision`. Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); intent-draft: restated\|alternative\|explore (start Intent from it)\|delegate; spec-draft: create (persists the agent's draft; then spec-created: assign\|dismiss, and assign opens a rail-launch card); rail-launch: launch (options edit it first: rail index/ref/"new" + railName, specIds, loopId or mode, profile, repositoryIds, targetPr, baseBranch; provider/model/effort)\|dismiss; flow-offer: intent\|implement\|dismiss; workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)\|dismiss; pr-ci-offer: start\|dismiss. Delivery cards: specrails_deliveries. |
 | `limit_continue` | per call | per call | Requires `ref`. After a usage limit: continue by itself at the reset (options.at ISO; default the reset time) or cancel (options.at null). |
@@ -338,7 +339,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `intent_add_repository` | write | — | Adds a project repository to an open Intent: its own worktree on the Intent's branch; the solution then spans it (options.repository). ref: the mission or Intent (an in-app Intent agent omits it: its own). |
 | `intent_launch_order` | write | — | Sets which repositories' pull requests must merge before others: options.dependsOn = { repositoryId: [repositoryIds merged before it] }. Specrails blocks an out-of-order merge unless forced. ref: the mission or Intent (an in-app Intent agent omits it: its own). |
 | `intent_diff` | read | — | Requires `ref`. Files changed on the Intent branch (paged). |
-| `intent_cost` | read | — | Requires `ref`. Provider-billed cost of the Intent turns (never estimated). |
+| `intent_cost` | read | — | Requires `ref`. Provider-billed cost of the Intent turns (costUsd, never estimated) and who spent it: breakdown.own vs breakdown.subagents (the agent's own turns vs its sub-agents; sub-agent shares are carved estimates, estimated:true), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split. |
 | `chat_list` | read | — | Legacy project chat and Explore Spec conversations (project). |
 | `chat_get` | read | — | Requires `ref`. One chat with its messages (paged) and the Explore spec draft. |
 | `chat_create` | write | — | New chat (options.kind sidebar\|explore, provider, model, options.contextScope). |

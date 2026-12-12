@@ -226,6 +226,21 @@ export function resolvePriceEntry(providerId: string, model: string): PriceEntry
   return undefined
 }
 
+/** Anthropic's 1-hour cache-write multiplier over the base input rate. */
+export const ANTHROPIC_LONG_TTL_WRITE_MULTIPLIER = 2
+
+export interface EstimateOptions {
+  /**
+   * `longest-ttl`: price Anthropic cache writes at the 1-hour tier (2x input)
+   * instead of the modelled 5-minute tier — an upper bound. Claude Code sessions
+   * write 1-hour caches (a Core turn reporting $1.6599506 for 12 in / 1,588 out /
+   * 732,633 cache-read / 185,202 cache-write Opus 5.5 tokens matches the 2x tier
+   * exactly), so the cost attribution bounds a turn's own share with it and never
+   * charges a sub-agent for the main thread's cache writes.
+   */
+  cacheWrites?: 'default' | 'longest-ttl'
+}
+
 /**
  * Estimate cost in USD from a token usage breakdown. Returns `null` when:
  *   - the model is null/empty,
@@ -251,6 +266,7 @@ export function estimateCostUsd(
   providerId: string,
   model: string | null | undefined,
   usage: TokenUsage,
+  options: EstimateOptions = {},
 ): number | null {
   if (!model) return null
   const entry = resolvePriceEntry(providerId, model)
@@ -295,7 +311,12 @@ export function estimateCostUsd(
   const inputCost      = freshInput                        * rates.inputPer1M     / 1_000_000
   const outputCost     = (usage.tokens_out          ?? 0) * rates.outputPer1M    / 1_000_000
   const cacheReadCost  = (usage.tokens_cache_read   ?? 0) * rates.cacheReadPer1M / 1_000_000
-  const cacheWriteRate = longTier?.cacheWritePer1M ?? entry.cacheWritePer1M
+  const baseCacheWriteRate = longTier?.cacheWritePer1M ?? entry.cacheWritePer1M
+  // Anthropic bills 1-hour-TTL cache writes at 2x the input rate (5-minute: 1.25x).
+  // The usage does not say which TTL a request used, so a ceiling takes the dearer one.
+  const cacheWriteRate = options.cacheWrites === 'longest-ttl' && baseCacheWriteRate !== undefined && entry.inputIncludesCacheReads === false
+    ? Math.max(baseCacheWriteRate, rates.inputPer1M * ANTHROPIC_LONG_TTL_WRITE_MULTIPLIER)
+    : baseCacheWriteRate
   const cacheWriteCost = cacheWriteRate !== undefined
     ? (usage.tokens_cache_create ?? 0) * cacheWriteRate / 1_000_000
     : 0

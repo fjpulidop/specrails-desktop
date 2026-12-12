@@ -1,4 +1,4 @@
-import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type SessionEventEnvelope, type SessionPhase, type SubagentPhase, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
+import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type SessionEventEnvelope, type SessionPhase, type SubagentPhase, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
 
 /**
  * Surface-neutral read model of one Core session. The reducer turns committed
@@ -32,10 +32,18 @@ export type ProjectionOp =
   | { kind: 'turn.opened'; turnId: string; origin: TurnOrigin; inputIds: string[]; triggeredBy: string[]; at: string }
   | { kind: 'turn.delta'; turnId: string; channel: 'text' | 'thinking'; delta: string }
   | { kind: 'turn.tool'; turnId: string; tool: ToolActivity }
-  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; usage: Usage; startedAt: string; at: string }
+  /** `context`: the provider's context window after the turn (Core `ContextUsage`), null when not measured; `driver`: the session's. */
+  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; at: string }
   | { kind: 'input.state'; inputId: string; state: 'accepted' | 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId: string | null; reason: string | null }
-  | { kind: 'subagent.upsert'; subagent: SubagentView }
+  /** `launched`: the first `subagent.started` of this sub-agent (not a restart, not a later change). */
+  | { kind: 'subagent.upsert'; subagent: SubagentView; launched?: true }
   | { kind: 'subagent.output'; subagentId: string; channel: 'text' | 'tool'; delta: string | null; tool: ToolActivity | null; seq: number }
+  /**
+   * One usage report of a sub-agent whose spend is INCLUDED in its parent's
+   * turn cost (provider-native sub-agents): its own size, never a cost. The
+   * accounting meters these to split the parent's cost (cost attribution).
+   */
+  | { kind: 'subagent.metered'; subagentId: string; usage: Usage; seq: number; at: string }
   /** Spend of a delegated sub-agent: its own provider's, billed on top of the parent's. */
   | { kind: 'subagent.billed'; subagentId: string; driver: string; model: string; usage: Usage; seq: number; at: string }
   | { kind: 'resident.phase'; phase: SessionPhase; liveSubagents: number; processAlive: boolean }
@@ -125,7 +133,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
     case 'turn.completed': {
       const open = next.openTurn
       next.openTurn = null
-      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, usage: event.usage, startedAt: open?.startedAt ?? event.at, at: event.at })
+      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, usage: event.usage, context: event.context ?? null, driver: next.driver ?? null, startedAt: open?.startedAt ?? event.at, at: event.at })
       break
     }
     case 'subagent.started': {
@@ -151,7 +159,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
             delegated: event.delegated ?? null,
           }
       next.subagents = { ...next.subagents, [node.subagentId]: node }
-      ops.push({ kind: 'subagent.upsert', subagent: node })
+      ops.push(existing ? { kind: 'subagent.upsert', subagent: node } : { kind: 'subagent.upsert', subagent: node, launched: true })
       break
     }
     case 'subagent.phase': {
@@ -170,6 +178,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       next.subagents = { ...next.subagents, [node.subagentId]: updated }
       ops.push({ kind: 'subagent.upsert', subagent: updated })
       if (event.billing === 'separate' && node.delegated) ops.push({ kind: 'subagent.billed', subagentId: node.subagentId, driver: node.delegated.driver, model: event.usage.model ?? node.delegated.model, usage: event.usage, seq: envelope.seq, at: event.at })
+      else if (event.billing !== 'separate') ops.push({ kind: 'subagent.metered', subagentId: node.subagentId, usage: event.usage, seq: envelope.seq, at: event.at })
       break
     }
     case 'subagent.result': {

@@ -92,6 +92,7 @@
   "summary.intent_repository_added": "Dépôt ajouté à {{ref}} : il a son propre worktree sur la branche de l'Intent.",
   "summary.intent_launch_order_set": "Ordre de merge de {{ref}} enregistré : une pull request ne peut pas être mergée avant celles dont elle dépend.",
   "summary.intent_cost": "L'Intent a coûté {{usd}} USD sur {{turns}} tour(s) facturé(s).",
+  "summary.mission_cost": "La mission a coûté {{usd}} USD sur {{turns}} tour(s) facturé(s) ; environ {{subagents}} USD venaient de ses sous-agents (répartition estimée).",
   "summary.intent_diff": "{{files}} fichier(s) modifié(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} abandonné.",
   "summary.intent_get": "{{ref}} est {{state}}.",
