@@ -764,5 +764,44 @@
       "descriptionNone": "Le sue istruzioni vengono eliminate. Senza istruzioni globali, l'agente usa solo il suo comportamento di base.",
       "confirm": "Elimina e usa le globali"
     }
+  },
+  "agentHelpers": {
+    "title": "Assistenti e server MCP (avanzato)",
+    "description": "Facoltativo. Quali modelli usano gli assistenti a cui una missione delega e quali dei tuoi server MCP caricano le missioni di questo progetto. Per impostazione predefinita gli assistenti usano il modello della missione e si caricano tutti i connettori attivi.",
+    "rolesLabel": "Assistenti",
+    "rolesHint": "Il selettore del modello della missione continua a governare l'agente principale. Queste scelte valgono per le missioni di questo progetto; l'impostazione di una missione ha la precedenza.",
+    "role": {
+      "builder": "Costruttore",
+      "verifier": "Verificatore",
+      "runner": "Esecutore"
+    },
+    "enabled": "{{role}} attivo",
+    "modelLabel": "Modello di {{role}}",
+    "effortLabel": "Impegno di {{role}}",
+    "model": {
+      "default": "Predefinito (app)",
+      "inherit": "Quello della missione",
+      "balanced": "Livello più economico",
+      "fast": "Livello più veloce"
+    },
+    "effort": {
+      "default": "Impegno predefinito",
+      "inherit": "Quello della missione"
+    },
+    "mcpLabel": "Server MCP nelle missioni",
+    "mcpHint": "Carica solo i server che servono a questo progetto. Gli strumenti di Specrails si caricano sempre.",
+    "mcpMode": {
+      "app": "Usa l'elenco dei connettori dell'app",
+      "only": "Solo i server che scelgo"
+    },
+    "mcpNone": "Nessun server MCP o connettore utente trovato.",
+    "saveFailed": "Impossibile salvare le impostazioni degli assistenti",
+    "routingTitle": "Assistenti delle missioni",
+    "routingLabel": "Modelli degli assistenti",
+    "routingHint": "Gli assistenti sono gli agenti a cui una missione delega. L'agente principale usa sempre il modello scelto nella missione.",
+    "routing": {
+      "inherit": "Quello della missione (predefinito)",
+      "tiered": "Livelli più economici dello stesso provider"
+    }
   }
 }

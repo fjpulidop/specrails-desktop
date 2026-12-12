@@ -764,5 +764,44 @@
       "descriptionNone": "Its instructions are deleted. With no global instructions, the agent uses only its built-in behaviour.",
       "confirm": "Delete and use global"
     }
+  },
+  "agentHelpers": {
+    "title": "Helpers and MCP servers (advanced)",
+    "description": "Optional. Which models the helpers a mission delegates to use, and which of your MCP servers this project's missions load. By default helpers run on the mission's own model and every enabled connector loads.",
+    "rolesLabel": "Helpers",
+    "rolesHint": "The mission's model picker still governs the main agent. These choices apply to this project's missions; a mission's own setting wins.",
+    "role": {
+      "builder": "Builder",
+      "verifier": "Verifier",
+      "runner": "Runner"
+    },
+    "enabled": "{{role}} on",
+    "modelLabel": "{{role}} model",
+    "effortLabel": "{{role}} effort",
+    "model": {
+      "default": "Default (app)",
+      "inherit": "Same as the mission",
+      "balanced": "Cheaper tier",
+      "fast": "Fastest tier"
+    },
+    "effort": {
+      "default": "Default effort",
+      "inherit": "Same as the mission"
+    },
+    "mcpLabel": "MCP servers in missions",
+    "mcpHint": "Load only the servers this project needs. Specrails' own tools always load.",
+    "mcpMode": {
+      "app": "Use the app's connector list",
+      "only": "Only the servers I pick"
+    },
+    "mcpNone": "No user-level MCP servers or connectors were found.",
+    "saveFailed": "Could not save the helper settings",
+    "routingTitle": "Mission helpers",
+    "routingLabel": "Helper models",
+    "routingHint": "Helpers are the agents a mission delegates to. The main agent always uses the model you pick in the mission.",
+    "routing": {
+      "inherit": "Same as the mission (default)",
+      "tiered": "Cheaper tiers of the same provider"
+    }
   }
 }

@@ -2225,5 +2225,20 @@
     "replyTime": "返信までの時間",
     "replyTimeValue": "中央値 {{median}} · p90 {{p90}}",
     "subagentShare": "エージェントのコストのうち {{usd}}"
+  },
+  "helpers": {
+    "chip": "ヘルパー",
+    "open": "ヘルパーのモデルを表示",
+    "title": "ヘルパー",
+    "description": "このミッションが委任するエージェントです。選んだモデルとは別のモデルで動くものがあります。",
+    "role": {
+      "builder": "ビルダー",
+      "verifier": "検証役",
+      "runner": "実行役"
+    },
+    "sameAsMission": "ミッションと同じ",
+    "defaultModel": "既定のモデル",
+    "useMissionModel": "すべてにミッションのモデルを使う",
+    "saveFailed": "ヘルパーを変更できませんでした"
   }
 }

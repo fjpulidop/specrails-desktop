@@ -2,13 +2,16 @@
 // bundled into a standalone script and is never imported by the server.
 export {
   POLICY_RULES,
+  evaluateGuidance,
   evaluateToolCall,
   evaluateShell,
   isPolicyRule,
   type PolicyDecision,
   type PolicyFacts,
+  type PolicyGuidance,
   type PolicyRule,
 } from './domain/rules'
+export { findBusyWait, type BusyWait, type BusyWaitKind } from './domain/busy-wait'
 export {
   claudeFrameDenials,
   formatDenialReason,
@@ -32,6 +35,7 @@ export {
   currentPolicyHookCommand,
   ensurePolicyHookScript,
   installPolicyHookIn,
+  markInteractiveRunDirectory,
   policyHookDir,
   policyHookSupported,
   shareRunDirectories,

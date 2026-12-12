@@ -27,7 +27,10 @@ import type { AgentChatManager } from '../../../modules/missions/runtime/agent-c
 import { registerIntentHttp } from '../../../modules/intent/adapters/http'
 import { IntentTransitionError, transition, type IntentService, type IntentSession } from '../../../modules/intent'
 import { addAgentMessage, createAgentConversation, getAgentConversation, setMissionDefaultTierLevel } from '../../../modules/agents/runtime/agent-store'
-import { recordAgentInvocation } from '../../../desktop-db'
+import { getRoleRouting, recordAgentInvocation, setRoleRouting } from '../../../desktop-db'
+import { createAgentRolesRouter, createSessionRoleResolver } from '../../../modules/agent-roles'
+import { setAgentConversationRoleRouting } from '../../../modules/agents/runtime/agent-store'
+import { getAdapter } from '../../../providers/registry'
 import { createWorkspacePlanRouter } from '../../../modules/workspace-setup/adapters/http'
 import { extractWorkspacePlanBlocks } from '../../../modules/workspace-setup/domain'
 import type { WorkspaceSetup } from '../../../modules/workspace-setup/application'
@@ -218,6 +221,12 @@ beforeEach(async () => {
     message: (conversationId, messageId) => { const m = getAgentMessage(h.db, messageId); return m && m.conversation_id === conversationId ? { role: m.role, content: m.content, intents: m.intents } : null },
     planBlocks: extractWorkspacePlanBlocks,
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(h.db, messageId, { kind: 'workspace-plan', proposalIndex, status: 'accepted', at: 'now', config }).ok,
+  }))
+  // Helper roles over the real resolver (the project setting: none; the app routing: inherit unless set).
+  const roles = createSessionRoleResolver({ conversation: (cid) => getAgentConversation(h.db, cid), provider: getAdapter, routing: () => getRoleRouting(h.db), projectRoles: () => null })
+  app.use('/api/agent', createAgentRolesRouter({
+    read: (cid) => { const r = roles(cid); return r ? { resolved: r.resolved, override: r.override } : null },
+    save: (cid, override) => setAgentConversationRoleRouting(h.db, cid, override),
   }))
   app.use('/api/agent', createAgentChatRouter({ manager: fakeManager(), desktopDb: h.db }))
   const intent = Router()
@@ -463,6 +472,35 @@ describe('specrails_missions: send and wait', () => {
     const got = (await missions({ action: 'get', ref })).envelope.data
     expect(got.effort ?? null).toBeNull()
     expect(got.model ?? null).toBeNull()
+  })
+
+  it('helpers: nothing new by default; shown when they differ; the mission\'s own switch restores the mission model', async () => {
+    const id = mission({ model: 'opus', reasoningEffort: 'high' })
+    const ref = `mission:${id}`
+    // Default routing (inherit): every helper runs on the mission model, so get shows nothing new.
+    expect((await missions({ action: 'get', ref })).envelope.data.helpers).toBeUndefined()
+    const all = (await missions({ action: 'get', ref, fields: ['roles'] })).envelope.data.helpers
+    expect(all).toMatchObject({ routing: 'inherit', differs: false, supported: true })
+    expect(all.roles.map((role: Row) => [role.role, role.model])).toEqual([['builder', 'mission'], ['verifier', 'mission'], ['runner', 'mission']])
+    // Tiered routing: cheaper tiers of the SAME provider, visible on get.
+    setRoleRouting(h.db, 'tiered')
+    try {
+      const tiered = (await missions({ action: 'get', ref })).envelope.data.helpers
+      expect(tiered.differs).toBe(true)
+      expect(tiered.roles.find((role: Row) => role.role === 'runner')).toMatchObject({ model: 'haiku', source: 'app' })
+      const same = await missions({ action: 'update', ref, options: { roles: { useMissionModel: true } } })
+      expect(same.envelope.ok, JSON.stringify(same.envelope)).toBe(true)
+      expect(same.envelope.data.helpers).toMatchObject({ useMissionModel: true, differs: false, override: { useMissionModel: true } })
+      expect((await missions({ action: 'get', ref })).envelope.data.helpers).toBeUndefined()
+      const perRole = await missions({ action: 'update', ref, options: { roles: { roles: { verifier: { model: 'fast' } } } } })
+      expect(perRole.envelope.data.helpers.roles.find((role: Row) => role.role === 'verifier')).toMatchObject({ model: 'haiku', source: 'mission' })
+      const bad = await missions({ action: 'update', ref, options: { roles: { roles: { reviewer: {} } } } })
+      expect(bad.envelope.ok).toBe(false)
+      await missions({ action: 'update', ref, options: { roles: null } })
+      expect(getAgentConversation(h.db, id)?.roleRouting).toBeUndefined()
+    } finally {
+      setRoleRouting(h.db, 'inherit')
+    }
   })
 
   it('a stale preview (provider changed) refuses the old token', async () => {

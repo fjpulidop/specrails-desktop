@@ -61,6 +61,12 @@ export interface MissionConnectorsOptions {
   /** Neutral cwd for the Claude probe (no project deny-lists apply). */
   probeCwd?: () => string
   now?: () => Date
+  /**
+   * A project's "only these servers" (project setting `agentMcpServers`): the
+   * names its missions and Intent sessions may load; null = the app-wide list.
+   * Applied when a turn's plan carries `projectId`.
+   */
+  projectServers?: (projectId: string) => readonly string[] | null
 }
 
 function defaultHome(): string {
@@ -181,6 +187,12 @@ export class MissionConnectors {
 
   private now(): Date {
     return this.options.now?.() ?? new Date()
+  }
+
+  /** The project's "only these servers" list for a turn (null: the app-wide list applies). Never throws. */
+  private projectAllowList(projectId: string | null | undefined): readonly string[] | null {
+    if (!projectId || !this.options.projectServers) return null
+    try { return this.options.projectServers(projectId) } catch { return null }
   }
 
   settings(): MissionConnectorSettings {
@@ -358,12 +370,12 @@ export class MissionConnectors {
    * cached inventory, else reads the provider configs synchronously; like
    * `planFor` it never runs `claude mcp list`. Never throws.
    */
-  planForCached(provider: string, options: { reserved: readonly string[]; deferredMcpTools?: boolean }): ConnectorTurnPlan {
+  planForCached(provider: string, options: { reserved: readonly string[]; deferredMcpTools?: boolean; projectId?: string | null }): ConnectorTurnPlan {
     if (provider === 'claude' && options.deferredMcpTools !== undefined) this.claudeDeferredTools = options.deferredMcpTools
     try {
       const inventory = this.inventoryCache ?? this.detectConfigsSync()
       const detected = (inventory.byProvider as Record<string, { connectors: DetectedConnector[] } | undefined>)[provider]?.connectors ?? []
-      return connectorTurnPlan(provider, detected, this.settings(), options)
+      return connectorTurnPlan(provider, detected, this.settings(), { ...options, only: this.projectAllowList(options.projectId) })
     } catch (error) {
       console.warn(`[mission-connectors] using the provider defaults: ${(error as Error).message}`)
       return { inheritUserScope: true, servers: [], denied: [] }
@@ -375,12 +387,12 @@ export class MissionConnectors {
    * the turn already carries. Never throws: a failed read keeps the provider's
    * defaults (inherit everything) rather than blocking the turn.
    */
-  async planFor(provider: string, options: { reserved: readonly string[]; deferredMcpTools?: boolean }): Promise<ConnectorTurnPlan> {
+  async planFor(provider: string, options: { reserved: readonly string[]; deferredMcpTools?: boolean; projectId?: string | null }): Promise<ConnectorTurnPlan> {
     if (provider === 'claude' && options.deferredMcpTools !== undefined) this.claudeDeferredTools = options.deferredMcpTools
     try {
       const inventory = await this.turnInventory()
       const detected = (inventory.byProvider as Record<string, { connectors: DetectedConnector[] } | undefined>)[provider]?.connectors ?? []
-      return connectorTurnPlan(provider, detected, this.settings(), options)
+      return connectorTurnPlan(provider, detected, this.settings(), { ...options, only: this.projectAllowList(options.projectId) })
     } catch (error) {
       console.warn(`[mission-connectors] using the provider defaults: ${(error as Error).message}`)
       return { inheritUserScope: true, servers: [], denied: [] }

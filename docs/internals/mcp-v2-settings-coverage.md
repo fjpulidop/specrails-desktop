@@ -46,6 +46,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Auto-continue runs | Specrails Agents ▸ Auto-continue | `settings(set, app, {autoContinueRuns})` | rw |
 | Remembered machine installs (revoke) | Specrails Agents ▸ Machine installs | `settings(set, machine_installs, {revoke})` (also `system(machine_installs)`) | rw |
 | Mission connectors (per provider, per connector) | Specrails Agents ▸ Mission connectors | `settings(set, connectors, {provider, name, enabled})` | rw, **source** added (`<provider>/<name>`: `app` when turned off), **policy** added: turning one back on is risky |
+| Mission helper models (`inherit` / `tiered`) | Advanced ▸ Mission helpers | `settings(set, agent_roles, {roleRouting})` (no project) | rw |
 | Subscription usage | Subscription usage | `insights(quota)` | read only (nothing to change) |
 | MCP server on/off | MCP | — | GUI-only: it is the server the client talks through (off cuts the session; on cannot be asked of a server that is off) |
 | MCP tiers: write, ai-spawn, destructive | MCP ▸ Permissions | `settings(set, mcp, {write, aiSpawn, destructive})` (on: risky, in-client dialog only; reachable while a tier is off) | rw |
@@ -89,6 +90,8 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Triage engine (and the verifier and decider loop roles) | Agent runtime ▸ Triage engine | `settings(set, loop_roles, {roles})` (route `validateLoopRoleEngines`) | rw, **source** added (`project` / `default` = inherit) |
 | Allow sub-agents (project) | Sub-agents | `settings(set, subagents, {allowSubagents})` (on: risky) | rw, **source** fixed: the default is on (it read as `project` when unset) |
 | Run sub-agents with (project) | Sub-agents | `settings(set, subagents, {subagentRuntime})` | rw |
+| Helpers (builder, verifier, runner: on, model tier or id, effort) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_roles, project, {agentRoles})`; a mission's own: `missions(update, options.roles)`, effective in `missions(get)` `helpers` | rw |
+| MCP servers in missions (app list / only these) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_mcp, {agentMcpServers})`; `get` lists the detected names | rw |
 | Integration branch | Branch | `settings(set, branch, {integrationBranch})`; `get` adds the resolved branch | rw |
 | Env passthrough names | Environment | `settings(set, env, {worktreeEnvPassthrough | addNames | addScanned})`, `settings(env_scan / env_status)` | rw |
 | Copy env files into worktrees | Environment | `settings(set, env, {worktreeEnvFiles})` (on: risky) | rw |

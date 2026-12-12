@@ -1,4 +1,5 @@
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
+import { DEFAULT_ROLE_ROUTING, readRoleRouting, type RoleRouting } from './shared/agent-role-settings'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -976,6 +977,14 @@ function applyDesktopMigrations(db: DbInstance): void {
       add('plan_title', 'TEXT')
       add('plan_step', 'TEXT')
     },
+    // 48: RESERVED for this batch's delivery migration; replaced (not kept alongside) when it lands.
+    () => {},
+    // 49: a mission's own helper-role override (server/modules/agent-roles): "use the mission
+    // model for everything" and per-role choices, as JSON. NULL = no override.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('role_routing')) db.exec('ALTER TABLE agent_conversations ADD COLUMN role_routing TEXT')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1268,6 +1277,22 @@ export function getGlobalSubagentRuntime(db: DbInstance): SubagentRuntimeSetting
 export function setGlobalSubagentRuntime(db: DbInstance, value: SubagentRuntimeSetting | null): void {
   if (value === null) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(GLOBAL_SUBAGENT_RUNTIME_KEY)
   else setDesktopSetting(db, GLOBAL_SUBAGENT_RUNTIME_KEY, JSON.stringify(value))
+}
+
+/**
+ * App-wide helper-role routing (server/modules/agent-roles): `inherit` (default, today's
+ * behaviour: every helper runs on the mission's model) or `tiered` (cheaper tiers of the
+ * mission's own provider for the verifier and the runner).
+ */
+export const AGENT_ROLE_ROUTING_KEY = 'agent_role_routing'
+
+export function getRoleRouting(db: DbInstance): RoleRouting {
+  return readRoleRouting(getDesktopSetting(db, AGENT_ROLE_ROUTING_KEY))
+}
+
+export function setRoleRouting(db: DbInstance, value: RoleRouting): void {
+  if (value === DEFAULT_ROLE_ROUTING) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(AGENT_ROLE_ROUTING_KEY)
+  else setDesktopSetting(db, AGENT_ROLE_ROUTING_KEY, value)
 }
 
 /** App-global release channel for Desktop and Core updates (default `latest`). */

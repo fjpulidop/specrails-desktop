@@ -2225,5 +2225,20 @@
     "replyTime": "Tiempo de respuesta",
     "replyTimeValue": "mediana {{median}} · p90 {{p90}}",
     "subagentShare": "{{usd}} del coste del agente"
+  },
+  "helpers": {
+    "chip": "Ayudantes",
+    "open": "Ver los modelos de los ayudantes",
+    "title": "Ayudantes",
+    "description": "Agentes en los que delega esta misión. Algunos usan otro modelo distinto del que elegiste.",
+    "role": {
+      "builder": "Constructor",
+      "verifier": "Verificador",
+      "runner": "Ejecutor"
+    },
+    "sameAsMission": "El de la misión",
+    "defaultModel": "Modelo por defecto",
+    "useMissionModel": "Usar el modelo de la misión para todo",
+    "saveFailed": "No se pudieron cambiar los ayudantes"
   }
 }

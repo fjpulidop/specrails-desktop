@@ -2225,5 +2225,20 @@
     "replyTime": "Time to reply",
     "replyTimeValue": "median {{median}} · p90 {{p90}}",
     "subagentShare": "{{usd}} of the agent's cost"
+  },
+  "helpers": {
+    "chip": "Helpers",
+    "open": "Show the helpers' models",
+    "title": "Helpers",
+    "description": "Agents this mission delegates to. Some run on another model than the one you picked.",
+    "role": {
+      "builder": "Builder",
+      "verifier": "Verifier",
+      "runner": "Runner"
+    },
+    "sameAsMission": "Same as the mission",
+    "defaultModel": "Default model",
+    "useMissionModel": "Use the mission model for everything",
+    "saveFailed": "Could not change the helpers"
   }
 }

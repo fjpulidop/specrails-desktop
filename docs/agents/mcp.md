@@ -306,7 +306,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `send` | ai-spawn | — | Requires `ref`, `message`. Sends the person's message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued (options.deliveryMode queue\|steer\|interrupt). options.attachmentIds, options.queueId (idempotent retry). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply. |
 | `ask` | ai-spawn | — | Requires `ref`, `message`. Side question about the mission (nothing is written to it). options.selection (default: the last reply), options.throughMessageId. |
 | `abort` | write | — | Requires `ref`. Stops the running turn (queued messages stay). |
-| `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person's Favorite missions). The permission level stays the person's. |
+| `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person's Favorite missions), options.roles (the mission's helpers: { useMissionModel: true } runs every helper on the mission's own model; { roles: { verifier: { model: "inherit"\|"balanced"\|"fast"\|<model>, effort } } } per role; null clears). The permission level stays the person's. |
 | `archive` | write | — | Requires `ref`. Archives (refused while the mission is live). |
 | `unarchive` | write | — | Requires `ref`. |
 | `delete` | write | — | Requires `ref`. Moves to trash. Archives first; stops live work. Undo: restore, then unarchive if it was not archived before. Permanent: purge. |
@@ -538,6 +538,7 @@ Read with `specrails_system(help, topic:"<id>")` or the resource `specrails://gu
 | `settings-and-providers` | app and project settings, AI providers, profiles |
 | `integrations` | Jira, plugins, loops, code and Git reads |
 | `setup-and-projects` | adding or cloning a project, provisioning, the session default |
+| `mobile-apps` | running, testing or debugging an iOS or Android app on a simulator or device, and its Tapflow flows |
 | `system-and-support` | health, help, problems, updates, background processes |
 
 <!-- END GENERATED: mcp-v2-catalog -->

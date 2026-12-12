@@ -247,6 +247,28 @@ export interface ProviderCapabilities {
   userMcp?: boolean
 }
 
+/** A cheaper tier of a provider's catalog: `model` null = the mission's own model (only the effort is lowered). */
+export interface ProviderRoleTier {
+  model: string | null
+  effort?: ReasoningEffort
+}
+
+/** See `ProviderAdapter.sessionRoles`. */
+export interface ProviderSessionRoles {
+  /** Directory, relative to the session cwd, the provider reads agent definitions from. */
+  readonly dir: string
+  /** Definition format (rendered by the agent-roles module). */
+  readonly format: 'claude-agent-md' | 'codex-agent-toml'
+  /** Cheaper tiers of this provider; a missing tier keeps the mission model. */
+  readonly tiers: { readonly balanced?: ProviderRoleTier; readonly fast?: ProviderRoleTier }
+  /**
+   * Rank of a model of this provider (higher = stronger), so a helper is never
+   * routed UP from the mission's model. Null = unknown (the helper then keeps
+   * the mission model: nothing changes silently).
+   */
+  modelRank(model: string | null): number | null
+}
+
 export interface ProviderAdapter {
   readonly id: ProviderId
   readonly displayName: string
@@ -306,6 +328,15 @@ export interface ProviderAdapter {
 
   /** Canonical materialized path for a project custom role definition. */
   customRolePath?(root: string, roleId: string): string
+
+  /**
+   * Session helper roles (`server/modules/agent-roles`): where and how this
+   * provider loads Desktop-owned helper agents (`custom-sr-builder`, …) from a
+   * session's working directory, and which cheaper tiers of its OWN catalog a
+   * helper may use. Absent = the provider has no project-scoped helper agents;
+   * its sessions use a general sub-agent with the same brief.
+   */
+  readonly sessionRoles?: ProviderSessionRoles
 
   // Stream parsing — uniform event shape across providers. Returns null only
   // for empty input lines; unknown JSON event types resolve to { kind: 'other' }.

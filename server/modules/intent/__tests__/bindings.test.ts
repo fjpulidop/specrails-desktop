@@ -545,6 +545,25 @@ describe('missions IntentTurnContext binding', () => {
     expect(context.forConversation('conv-1')).toBeNull()
   })
 
+  it('prepares the Intent directories right before a turn (helpers, handoff note, run mark), never blocking it', async () => {
+    const prepared: Array<{ conversationId: string; projectId: string; cwd: string }> = []
+    let fail = false
+    const context = createFlowTurnContext({
+      conversationProject: () => 'proj-1',
+      flowServiceFor: () => ({ getByConversation: () => session({}), renewSession: async () => session({ coreSessionId: 'flow:flow-1:2' }) }),
+      prepareTurn: ({ conversationId, projectId, turn }) => {
+        if (fail) throw new Error('disk full')
+        prepared.push({ conversationId, projectId, cwd: turn.cwd })
+      },
+    })
+    expect(context.forConversation('conv-1')?.cwd).toBe('/wt/flow-1/ticket-7')
+    expect(prepared).toEqual([{ conversationId: 'conv-1', projectId: 'proj-1', cwd: '/wt/flow-1/ticket-7' }])
+    expect((await context.renewSession!('conv-1', 'flow-1'))?.coreSessionId).toBe('flow:flow-1:2')
+    expect(prepared).toHaveLength(2)
+    fail = true
+    expect(context.forConversation('conv-1')?.flowId).toBe('flow-1')
+  })
+
   it('offers Intent only when available, pinned and no Intent is open in the conversation', async () => {
     let available = true
     const flows = new Map<string, ReturnType<typeof session> | null>([['proj-1', null]])

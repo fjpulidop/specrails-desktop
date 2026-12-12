@@ -18,6 +18,9 @@
  *                         `cargo install`, `rustup target add`, …): every project shares it, so the
  *                         run reports a toolchain blocker with the install; the host asks the person once
  *
+ * Steering (`evaluateGuidance`, interactive sessions only; agent-facing, never
+ * audited): a foreground Bash call that busy-waits (see `./busy-wait.ts`).
+ *
  * Git rules come from `server/git-guardrails.ts` (single source of truth with
  * the app's own push path). Pure apart from the injected `facts` readers.
  */
@@ -25,6 +28,7 @@ import {
   branchDeleteTargets, isForcePush, isHardReset, pushDeletesRemoteBranch, pushDestinations,
 } from '../../../git-guardrails'
 import { joinPath, readScript, type ShellWord, type SimpleCommand } from './shell'
+import { findBusyWait, type BusyWaitKind } from './busy-wait'
 
 export const POLICY_RULES = [
   'git-force-push',
@@ -75,7 +79,28 @@ export interface PolicyFacts {
   git: (dir: string) => GitFacts
   /** Resolve symlinks of an existing prefix, keep the rest. Must not throw. */
   realpath: (p: string) => string
+  /** The session is interactive (Intent): background commands notify it, so busy-waiting is steered (see `evaluateGuidance`). */
+  interactive?: boolean
 }
+
+/**
+ * Agent-facing steering, not a deny-list rule: the call is turned back with a
+ * reason that tells the agent the better way. Never shown to the person, never
+ * spooled to the audit (no marker), and only where `facts.interactive`.
+ */
+export interface PolicyGuidance {
+  guidance: 'busy-wait'
+  /** What the agent reads instead of the tool result. */
+  reason: string
+}
+
+const BUSY_WAIT_REASON: Record<BusyWaitKind, string> = {
+  loop: 'This command waits in a foreground loop that sleeps and polls, which blocks your turn.',
+  'process-poll': 'This command sleeps while polling for processes, which blocks your turn.',
+  'long-sleep': 'This command sleeps in the foreground for a long time, which blocks your turn.',
+}
+
+const BUSY_WAIT_ADVICE = 'Run the command that does the work in the background instead (your shell tool\'s background option, or `specrails_system(background)` for a long-lived process) and continue with other steps: you are notified when it ends. Wait for a sub-agent through its own completion notice, never by polling.'
 
 const ALWAYS_PROTECTED = ['main', 'master']
 const SECRET_DIRS = ['.ssh', '.aws', '.gnupg', 'Library/Keychains']
@@ -406,6 +431,22 @@ function expandTilde(p: string, home: string): string {
   if (p === '~') return home
   if (p.startsWith('~/')) return `${home}${p.slice(1)}`
   return p
+}
+
+/**
+ * Steering for one tool call of an interactive session, or null. Evaluated
+ * after the deny list. A foreground Bash call that busy-waits is turned back;
+ * the same command with `run_in_background: true` is the recommended form and
+ * passes. Headless runs (`facts.interactive` unset) are never steered: there a
+ * foreground wait is the only way to wait.
+ */
+export function evaluateGuidance(toolName: string, toolInput: unknown, facts: Pick<PolicyFacts, 'home' | 'interactive'>): PolicyGuidance | null {
+  if (!facts.interactive || toolName.trim().toLowerCase() !== 'bash') return null
+  const input = toolInput && typeof toolInput === 'object' && !Array.isArray(toolInput) ? toolInput as Record<string, unknown> : {}
+  if (input.run_in_background === true) return null
+  const command = typeof input.command === 'string' ? input.command : ''
+  const wait = command ? findBusyWait(command, facts.home) : null
+  return wait ? { guidance: 'busy-wait', reason: `${BUSY_WAIT_REASON[wait.kind]} ${BUSY_WAIT_ADVICE}` } : null
 }
 
 /**

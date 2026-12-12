@@ -1,0 +1,71 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '../../../../test-utils'
+
+vi.mock('../../../../lib/api', () => ({ getApiBase: () => '/api/projects/p1' }))
+vi.mock('../../../../hooks/useDesktop', () => ({
+  useDesktop: () => ({ projects: [], activeProjectId: 'p1', setActiveProjectId: vi.fn() }),
+}))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
+
+import { GlobalHelperRoutingSection, ProjectAgentHelpersSection } from '../AgentHelpersSettingsSection'
+
+let calls: Array<{ url: string; init?: RequestInit }>
+function respond(settings: unknown, ok = true) {
+  calls = []
+  global.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), init })
+    if (String(url).endsWith('/mission-connectors')) return { ok: true, json: async () => ({ providers: [{ connectors: [{ name: 'docs' }, { name: 'tracker' }, { name: 'specrails', lock: 'specrails-duplicate' }] }] }) } as Response
+    if (!init?.method) return { ok: true, json: async () => settings } as Response
+    return { ok, status: ok ? 200 : 500, json: async () => ({}) } as Response
+  }) as typeof fetch
+}
+
+const patches = () => calls.filter((call) => call.init?.method === 'PATCH' || call.init?.method === 'PUT').map((call) => JSON.parse(String(call.init!.body)))
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('ProjectAgentHelpersSection', () => {
+  it('is collapsed and changes nothing by default (zero-config)', async () => {
+    respond({ agentRoles: null, agentMcpServers: { mode: 'app' } })
+    render(<ProjectAgentHelpersSection />)
+    const toggle = await screen.findByTestId('agent-helpers-toggle', { timeout: 10_000 })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('agent-helpers-roles')).toBeNull()
+    expect(patches()).toEqual([])
+  })
+
+  it('opens on its own when the project customised something, and saves a role off', async () => {
+    respond({ agentRoles: { verifier: { model: 'balanced' } }, agentMcpServers: { mode: 'app' } })
+    render(<ProjectAgentHelpersSection />)
+    await screen.findByTestId('agent-helpers-roles', { timeout: 10_000 })
+    fireEvent.click(screen.getByRole('switch', { name: 'Runner on' }))
+    await waitFor(() => expect(patches()).toEqual([{ agentRoles: { verifier: { model: 'balanced' }, runner: { enabled: false } } }]), { timeout: 10_000 })
+  })
+
+  it('narrows the MCP servers to the ones picked (Specrails\' own never listed)', async () => {
+    respond({ agentRoles: null, agentMcpServers: { mode: 'only', names: [] } })
+    render(<ProjectAgentHelpersSection />)
+    const docs = await screen.findByTestId('agent-helpers-mcp-docs', { timeout: 10_000 })
+    expect(screen.queryByTestId('agent-helpers-mcp-specrails')).toBeNull()
+    fireEvent.click(docs)
+    await waitFor(() => expect(patches()).toEqual([{ agentMcpServers: { mode: 'only', names: ['docs'] } }]), { timeout: 10_000 })
+  })
+
+  it('reverts and reports when saving fails', async () => {
+    respond({ agentRoles: { builder: { effort: 'high' } }, agentMcpServers: { mode: 'app' } }, false)
+    render(<ProjectAgentHelpersSection />)
+    const runner = await screen.findByRole('switch', { name: 'Runner on' }, { timeout: 10_000 })
+    fireEvent.click(runner)
+    await waitFor(() => expect(toast.error).toHaveBeenCalled(), { timeout: 10_000 })
+    expect(screen.getByRole('switch', { name: 'Runner on' })).toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+describe('GlobalHelperRoutingSection', () => {
+  it('reads the app routing (inherit by default)', async () => {
+    respond({ roleRouting: 'inherit' })
+    render(<GlobalHelperRoutingSection />)
+    expect(await screen.findByTestId('helper-routing-select', { timeout: 10_000 })).toHaveTextContent('Same as the mission (default)')
+  })
+})

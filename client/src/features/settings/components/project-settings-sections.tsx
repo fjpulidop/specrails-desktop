@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { SlidersHorizontal, Wallet, Activity, TerminalSquare, KeyRound, GitBranch, Bot, Network, ShieldCheck, Trash2, ScrollText, type LucideIcon } from 'lucide-react'
 import { SettingAnchor } from './SettingAnchor'
 import { ProjectSubagentsSection } from './SubagentsSettingsSection'
+import { ProjectAgentHelpersSection } from './AgentHelpersSettingsSection'
 import { ProjectAgentInstructionsSection } from './ProjectAgentInstructionsSection'
 import { TerminalSettingsSection } from './TerminalSettingsSection'
 import { RecentlyDeletedSection } from './RecentlyDeletedSection'
@@ -44,7 +45,7 @@ export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'general', icon: SlidersHorizontal, labelKey: 'projectDialog.nav.general', panes: [ProjectRepositoriesSection, ProjectPrePromptsSection] },
   { id: 'agentInstructions', icon: ScrollText, labelKey: 'projectDialog.nav.agentInstructions', panes: [ProjectAgentInstructionsSection] },
   { id: 'agentRuntime', icon: Bot, labelKey: 'projectDialog.nav.agentRuntime', panes: [AgentRuntimeSettingsSection] },
-  { id: 'subagents', icon: Network, labelKey: 'projectDialog.nav.subagents', panes: [ProjectSubagentsSection] },
+  { id: 'subagents', icon: Network, labelKey: 'projectDialog.nav.subagents', panes: [ProjectSubagentsSection, ProjectAgentHelpersSection] },
   { id: 'branch', icon: GitBranch, labelKey: 'projectDialog.nav.branch', panes: [ProjectIntegrationBranchSection] },
   { id: 'environment', icon: KeyRound, labelKey: 'projectDialog.nav.environment', panes: [ProjectWorktreeEnvSection, ProjectEnvFilesSection, ProjectAgentEnvModeSection, ProjectMobileGradlePropertiesSection] },
   { id: 'budget', icon: Wallet, labelKey: 'projectDialog.nav.budget', panes: [ProjectBudgetSection, ProjectReviewWipSection] },
@@ -66,6 +67,7 @@ export const PROJECT_PANE_ANCHORS: ReadonlyMap<ComponentType, string> = new Map<
   [ProjectAgentInstructionsSection, 'agentInstructionsProject'],
   [AgentRuntimeSettingsSection, 'verificationCommands'],
   [ProjectSubagentsSection, 'subagentsProject'],
+  [ProjectAgentHelpersSection, 'agentHelpers'],
   [ProjectIntegrationBranchSection, 'integrationBranch'],
   [ProjectWorktreeEnvSection, 'worktreeEnv'],
   [ProjectEnvFilesSection, 'envFiles'],

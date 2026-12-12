@@ -27,6 +27,27 @@ export interface IntentTurn {
   launchOrder?: string
 }
 
+/**
+ * The plan reminder every Intent turn carries (in the persona alone, agents
+ * skipped it for short changes). The persona holds the full rule; this is the
+ * per-turn nudge, kept short because it rides every message.
+ */
+export const INTENT_PLAN_REMINDER = 'Plan: more than one step → show the plan first, then mark each step in_progress before it and completed right after (task list or specrails_mission plan)'
+
+/**
+ * The Intent segment of the per-turn prefix (` | Intent: … | Plan: …`), plus
+ * the telemetry line when there is one. Only dynamic facts: the worktree(s),
+ * branch and launch order; the static rules live in the byte-stable persona.
+ * Replaces the long inline note of earlier versions (same facts, ~60% fewer
+ * characters).
+ */
+export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { telemetry?: string | null } = {}): string {
+  const where = turn.worktrees?.length
+    ? `worktrees=${turn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${turn.branch ? ` branch=${turn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${turn.launchOrder ?? 'not set'}`
+    : `worktree=${JSON.stringify(turn.cwd)}${turn.branch ? ` branch=${turn.branch}` : ''} (write only inside it)`
+  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.telemetry ? ` | ${options.telemetry}` : ''}`
+}
+
 export interface IntentTurnContext {
   /** The ACTIVE Intent of a conversation, or null (paused, ended or none):
    * the turn then runs exactly like a normal read-only mission turn. */

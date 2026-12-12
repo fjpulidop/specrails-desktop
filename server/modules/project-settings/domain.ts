@@ -1,4 +1,7 @@
 import { isValidBranchName } from '../../shared/git-branch-name'
+import { RoleSettingsValidationError, parseAgentRolesSetting, type AgentRolesSetting } from '../../shared/agent-role-settings'
+
+export type { AgentRolesSetting } from '../../shared/agent-role-settings'
 
 /**
  * Default pre-prompt used by provider-capable Freestyle rails when the project
@@ -68,6 +71,44 @@ export interface ProjectSettings {
    *  that need them can run. Off by default: agents in the run can read them.
    *  Never committed (only gitignored files are copied) and never shown. */
   worktreeEnvFiles: boolean
+  /** Session helper roles of this project (advanced; null = the app routing decides).
+   *  A mission's own override wins over it (server/modules/agent-roles). */
+  agentRoles: AgentRolesSetting | null
+  /** Which of the person's own user-level MCP servers and connectors this project's
+   *  missions and Intent sessions load: `app` (default) = the app's "Connectors in
+   *  missions" list as before; `only` = just the named ones (an empty list loads none). */
+  agentMcpServers: AgentMcpServersSetting
+}
+
+export type AgentMcpServersSetting = { mode: 'app' } | { mode: 'only'; names: string[] }
+export const DEFAULT_AGENT_MCP_SERVERS: AgentMcpServersSetting = { mode: 'app' }
+const MCP_SERVER_NAMES_MAX = 64
+const MCP_SERVER_NAME_MAX = 128
+
+/** Strict shape check: `{ mode: 'app' }` or `{ mode: 'only', names }` (names deduped and sorted). */
+export function parseAgentMcpServersSetting(value: unknown): AgentMcpServersSetting {
+  const input = value as Record<string, unknown> | null
+  if (value === null) return DEFAULT_AGENT_MCP_SERVERS
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new SettingsValidationError('agentMcpServers must be an object')
+  if (input.mode === 'app') return DEFAULT_AGENT_MCP_SERVERS
+  if (input.mode !== 'only') throw new SettingsValidationError("agentMcpServers.mode must be 'app' or 'only'")
+  if (!Array.isArray(input.names)) throw new SettingsValidationError('agentMcpServers.names must be a list of server names')
+  const names = [...new Set(input.names.map((name) => {
+    if (typeof name !== 'string' || !name.trim() || name.length > MCP_SERVER_NAME_MAX) throw new SettingsValidationError('agentMcpServers.names must be non-empty names')
+    return name.trim()
+  }))].sort()
+  if (names.length > MCP_SERVER_NAMES_MAX) throw new SettingsValidationError(`agentMcpServers.names can list at most ${MCP_SERVER_NAMES_MAX} servers`)
+  return { mode: 'only', names }
+}
+
+/** Strict helper-roles check (shared rules), mapped to the settings error. */
+export function parseProjectAgentRoles(value: unknown): AgentRolesSetting | null {
+  try {
+    return parseAgentRolesSetting(value)
+  } catch (error) {
+    if (error instanceof RoleSettingsValidationError) throw new SettingsValidationError(`agentRoles: ${error.message}`)
+    throw error
+  }
 }
 
 /** Upper bound for the review WIP limit; larger values are a typo, not a policy. */
@@ -214,6 +255,8 @@ export function parseProjectSettingsPatch(input: unknown): ProjectSettingsPatch 
     if (typeof values.reviewerFamilySuggestionDismissed !== 'boolean') throw new SettingsValidationError('reviewerFamilySuggestionDismissed must be a boolean')
     patch.reviewerFamilySuggestionDismissed = values.reviewerFamilySuggestionDismissed
   }
+  if (values.agentRoles !== undefined) patch.agentRoles = parseProjectAgentRoles(values.agentRoles)
+  if (values.agentMcpServers !== undefined) patch.agentMcpServers = parseAgentMcpServersSetting(values.agentMcpServers)
   if (values.agentAuditRetentionDays !== undefined) patch.agentAuditRetentionDays = parseAgentAuditRetentionDays(values.agentAuditRetentionDays)
   if (values.integrationBranch !== undefined) {
     const branch = values.integrationBranch

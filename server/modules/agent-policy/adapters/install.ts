@@ -12,7 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import { resolveBundledNodeExe } from '../../../path-resolver'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
-import { runDirsFile } from '../domain/run-dirs'
+import { runDirsFile, runProfileFile } from '../domain/run-dirs'
 import { isAgentPolicyHookEnabled } from '../../../feature-flags'
 import { POLICY_HOOK_SOURCE, POLICY_HOOK_VERSION } from '../hook/policy-hook-bundle.generated'
 import {
@@ -136,4 +136,22 @@ export function shareRunDirectories(projectDir: string, dirs: readonly string[],
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, JSON.stringify(others) + '\n')
   } catch { /* the hook then only knows the run's own directory */ }
+}
+
+/**
+ * Mark a run directory as driven by an interactive session (Intent), or clear
+ * the mark. The hook then steers foreground busy-waiting there (agent-facing
+ * only). Idempotent and best effort: a missing mark only means no steering.
+ */
+export function markInteractiveRunDirectory(projectDir: string, interactive: boolean, home: string = resolveSpecrailsHome()): void {
+  const file = runProfileFile(home, projectDir)
+  try {
+    if (!interactive || !path.isAbsolute(projectDir)) { fs.rmSync(file, { force: true }); return }
+    const body = '{"interactive":true}\n'
+    let current: string | null = null
+    try { current = fs.readFileSync(file, 'utf8') } catch { /* absent */ }
+    if (current === body) return
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+    fs.writeFileSync(file, body, { mode: 0o600 })
+  } catch { /* the hook then treats the directory as headless */ }
 }

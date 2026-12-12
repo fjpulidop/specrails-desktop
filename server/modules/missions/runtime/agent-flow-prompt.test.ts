@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, buildFlowSystemPrompt } from './agent-flow-prompt'
+import { FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, INTENT_HANDOFF_FILE, buildFlowSystemPrompt } from './agent-flow-prompt'
 
 describe('Intent persona prompt', () => {
   it('is static and byte-stable (no per-turn facts, same bytes on every build)', () => {
@@ -37,7 +37,6 @@ describe('Intent persona prompt', () => {
     expect(FLOW_SYSTEM_PROMPT).toContain('`specrails_system(background, op: "kill"')
     // The worktree rule stays.
     expect(FLOW_SYSTEM_PROMPT).toContain('Never edit, create or delete files outside the worktree')
-    expect(FLOW_SYSTEM_PROMPT.indexOf('## Running the app')).toBeLessThan(FLOW_SYSTEM_PROMPT.indexOf('## Choices'))
   })
 
   it('keeps the sub-agent guidance in a separate static addendum (only sent when sub-agents are allowed)', () => {
@@ -46,6 +45,65 @@ describe('Intent persona prompt', () => {
     expect(FLOW_SUBAGENTS_ADDENDUM).toContain('same worktree')
     expect(FLOW_SUBAGENTS_ADDENDUM).toContain('integrate what they return')
     expect(FLOW_SUBAGENTS_ADDENDUM).not.toMatch(/\{\{|\$\{/)
+  })
+})
+
+describe('Intent persona: lean orchestration (agent-intelligence)', () => {
+  // Measured against the persona before the rewrite (13,178 chars, 674 for the addendum).
+  it('is shorter than before, with the addendum included', () => {
+    expect(FLOW_SYSTEM_PROMPT.length).toBeLessThan(10_000)
+    expect(FLOW_SYSTEM_PROMPT.length + FLOW_SUBAGENTS_ADDENDUM.length).toBeLessThan(13_178)
+  })
+
+  it('plans, delegates and judges instead of doing worker work itself', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain('## How you work: plan, delegate, judge')
+    expect(FLOW_SYSTEM_PROMPT).toContain('hand them the execution')
+    expect(FLOW_SYSTEM_PROMPT).toContain('judge their short results and evidence instead of redoing their work')
+  })
+
+  it('never busy-waits and serialises heavy runtime commands', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain('Never busy-wait')
+    expect(FLOW_SYSTEM_PROMPT).toContain("your shell tool's background option")
+    expect(FLOW_SYSTEM_PROMPT).toContain('one at a time, never in parallel on this machine')
+    expect(FLOW_SYSTEM_PROMPT).toContain('when Specrails provides a run slot for them, use it')
+  })
+
+  it('uses one contact sheet for visual checks, only when the project renders visual output', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain('only when the project renders visual output')
+    expect(FLOW_SYSTEM_PROMPT).toContain('ONE downscaled contact sheet')
+  })
+
+  it('asks through decision cards and keeps independent work moving meanwhile', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain('Ask the user through a decision card, never only in prose')
+    expect(FLOW_SYSTEM_PROMPT).toContain('start the work that does not depend on the answer')
+  })
+
+  it('keeps a structured handoff note at every step boundary and a lean context', () => {
+    expect(INTENT_HANDOFF_FILE).toBe('.specrails/intent-handoff.md')
+    expect(FLOW_SYSTEM_PROMPT).toContain(`rewrite \`${INTENT_HANDOFF_FILE}\``)
+    expect(FLOW_SYSTEM_PROMPT).toContain('plan state, decisions, files touched, open questions')
+    expect(FLOW_SYSTEM_PROMPT).toContain('about half of your context window')
+  })
+
+  it('loads the mobile guidance on demand instead of carrying it on every request', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain('`specrails_system(help, topic: "mobile-apps")`')
+    expect(FLOW_SYSTEM_PROMPT).toContain('`mobile_test`')
+    expect(FLOW_SYSTEM_PROMPT).not.toContain('mobile_flow_save')
+  })
+
+  it('stays stack-neutral: no engine, game or project-specific path', () => {
+    const text = `${FLOW_SYSTEM_PROMPT}\n${FLOW_SUBAGENTS_ADDENDUM}`
+    expect(text).not.toMatch(/godot|unity|unreal|bot\.gd|build\/film|\bfps\b|xcodebuild|gradlew|simctl/i)
+  })
+
+  it('delegates by role with isolation for parallel writers', () => {
+    expect(FLOW_SUBAGENTS_ADDENDUM).toContain('`custom-sr-builder`')
+    expect(FLOW_SUBAGENTS_ADDENDUM).toContain('`custom-sr-verifier`')
+    expect(FLOW_SUBAGENTS_ADDENDUM).toContain('`custom-sr-runner`')
+    expect(FLOW_SUBAGENTS_ADDENDUM).toContain('Otherwise give a general sub-agent the same brief')
+    expect(FLOW_SUBAGENTS_ADDENDUM).toContain('`isolation: "worktree"`')
+    expect(FLOW_SUBAGENTS_ADDENDUM).toContain('`git apply`')
+    expect(FLOW_SUBAGENTS_ADDENDUM).toContain("re-run only a check whose evidence is missing or contradictory")
   })
 })
 

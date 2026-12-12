@@ -401,6 +401,14 @@
         "envFiles": {
           "label": "Ficheiros de ambiente nas execuções",
           "keywords": "ficheiros env, .env, dotenv, APP_KEY, segredos, ambiente, worktree"
+        },
+        "agentHelpers": {
+          "label": "Ajudantes e servidores MCP (projeto)",
+          "keywords": "ajudantes, papéis, construtor, verificador, executor, modelos, níveis, mcp, servidores, conectores, avançado, projeto"
+        },
+        "helperRouting": {
+          "label": "Modelos dos ajudantes das missões",
+          "keywords": "ajudantes, papéis, modelos, níveis, mais barato, subagentes, avançado"
         }
       }
     },

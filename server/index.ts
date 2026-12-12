@@ -22,7 +22,7 @@ import { API_VERSION, API_VERSION_HEADER, apiVersionHeader } from './api-version
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
 import { setDetectedProvidersSupplier } from './provider-selection'
-import { getGlobalAllowSubagents, getGlobalSubagentRuntime, setProjectProvidersMirror } from './desktop-db'
+import { getGlobalAllowSubagents, getGlobalSubagentRuntime, getRoleRouting, setProjectProvidersMirror } from './desktop-db'
 import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
 import { projectEnvFileSecretValues } from './worktree-env-files'
 import { resolveSubagentPolicy } from './modules/agent-sessions'
@@ -51,8 +51,10 @@ import { McpServerManager, requireMcpAuth, createMcpAdminRouter, getMcpToken } f
 import { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { MissionCoreSessions } from './modules/missions/runtime/mission-core-sessions'
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
+import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
-import { createDenialIngest, ensurePolicyHookScript, startDenialSpool } from './modules/agent-policy'
+import { createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
+import { createAgentRolesRouter, createSessionRoleResolver, materializeSessionRoles } from './modules/agent-roles'
 import { ensureBrowseTool } from './modules/browser/runtime/run-browse-tool'
 import { resolveBundledChromiumExecutable } from './chromium-resolver'
 import { createTurnContinuity, type TurnContinuity } from './modules/continuity'
@@ -61,7 +63,7 @@ import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { createFlowTurnContext } from './modules/intent/adapters/bindings'
-import { getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
+import { getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
@@ -867,7 +869,14 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // "Connectors in missions": each provider's own user-scope servers and account
   // connectors, on by default; the app-wide deny-list turns them off per turn.
   // Claude's account connectors are probed (`claude mcp list`) only when Settings asks.
-  const missionConnectors = new MissionConnectors({ db: registry.desktopDb })
+  const missionConnectors = new MissionConnectors({
+    db: registry.desktopDb,
+    // Project setting `agentMcpServers` (default `app`: the app-wide list, as before).
+    projectServers: (projectId) => {
+      const context = registry.getContext(projectId)
+      return context ? projectConnectorAllowList(getProjectSettings(context.db).agentMcpServers) : null
+    },
+  })
   agentChatManager.setConnectors(missionConnectors)
   // Core agent sessions (core-agent-sessions-host): one supervised Core host per
   // project scope; missions use it when SPECRAILS_CORE_SESSIONS allows and the
@@ -986,10 +995,36 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   // Intent mode: an active Intent turns a mission turn into an Intent session turn. Missions
   // see only this port; the Intent state lives in each project's database.
+  // Session helper roles (agent-roles): mission override > project setting > app routing,
+  // resolved inside the mission's own provider; materialised into the Intent worktree(s).
+  const sessionRoles = createSessionRoleResolver({
+    conversation: (conversationId) => getAgentConversation(registry.desktopDb, conversationId),
+    provider: (providerId) => getAdapter(providerId),
+    routing: () => getRoleRouting(registry.desktopDb),
+    projectRoles: (projectId) => {
+      const context = registry.getContext(projectId)
+      return context ? getProjectSettings(context.db).agentRoles : null
+    },
+  })
+  const preparedIntentTurns = new Map<string, { key: string; at: number }>()
   agentChatManager.setFlowTurnContext(createFlowTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     flowServiceFor: (projectId) => registry.getContext(projectId)?.flow ?? null,
     availability: () => flowAvailability(),
+    prepareTurn: ({ conversationId, turn }) => {
+      const roles = sessionRoles(conversationId)
+      const dirs = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.path) : [turn.cwd]
+      const key = JSON.stringify({ dirs, roles: roles?.resolved.roles ?? null })
+      const last = preparedIntentTurns.get(conversationId)
+      if (last && last.key === key && Date.now() - last.at < 60_000) return
+      for (const dir of dirs) {
+        const result = materializeSessionRoles({ dir, support: roles?.support ?? null, resolved: roles?.resolved ?? null, handoff: dir === turn.cwd })
+        if (result.warnings.length) console.warn(`[agent-roles] ${dir}: ${result.warnings.join('; ')}`)
+        // Intent sessions are interactive: the policy hook steers busy-waiting there (agent-facing only).
+        markInteractiveRunDirectory(dir, true)
+      }
+      preparedIntentTurns.set(conversationId, { key, at: Date.now() })
+    },
   }))
   registry.onSettingsChanged((scope) => { void missionCoreSessions.refreshSubagentPolicy(scope).catch(logRejection('mission subagent policy refresh')) })
   registry.onProjectRemoved(({ slug }) => { void sessionHosts.stop(slug).catch(logRejection('session host stop')) })
@@ -1016,6 +1051,14 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(registry.desktopDb, messageId, {
       kind: 'workspace-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config,
     }).ok,
+  }))
+  // A mission's effective helpers and its own override (before the conversation routes).
+  app.use('/api/agent', createAgentRolesRouter({
+    read: (conversationId) => {
+      const roles = sessionRoles(conversationId)
+      return roles ? { resolved: roles.resolved, override: roles.override } : null
+    },
+    save: (conversationId, override) => setAgentConversationRoleRouting(registry.desktopDb, conversationId, override),
   }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,

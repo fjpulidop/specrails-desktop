@@ -2225,5 +2225,20 @@
     "replyTime": "回复时间",
     "replyTimeValue": "中位数 {{median}} · p90 {{p90}}",
     "subagentShare": "代理成本中的 {{usd}}"
+  },
+  "helpers": {
+    "chip": "助手",
+    "open": "查看助手的模型",
+    "title": "助手",
+    "description": "此任务委派给的代理。其中一些使用的模型与你选择的不同。",
+    "role": {
+      "builder": "构建者",
+      "verifier": "验证者",
+      "runner": "执行者"
+    },
+    "sameAsMission": "与任务相同",
+    "defaultModel": "默认模型",
+    "useMissionModel": "所有工作都使用任务的模型",
+    "saveFailed": "无法更改助手"
   }
 }

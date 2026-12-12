@@ -53,6 +53,7 @@ import { AgentTierChip } from './AgentTierChip'
 import { MissionModeBadge } from './MissionModeBadge'
 import { AgentThinkingHalo } from './AgentThinkingHalo'
 import { AgentRuntimeSelector } from './AgentRuntimeSelector'
+import { AgentHelpersChip } from './AgentHelpersChip'
 import { AgentContextUsageRing } from './AgentContextUsageRing'
 import { LiveDot } from '../../../components/ui/live-dot'
 import { useAgentProviderCatalog } from './useAgentProviderCatalog'
@@ -1010,6 +1011,7 @@ export function AgentComposer({
 
           <div className="ml-auto flex min-w-0 max-w-[60%] items-center gap-1">
             {active && <AgentContextUsageRing usage={active.contextUsage} conversationId={active.id} busy={isStreaming} modeBlocked={!!conversationMode} />}
+            {active && <AgentHelpersChip conversationId={active.id} provider={provider} model={effectiveModel} effort={effort} />}
             <AgentRuntimeSelector provider={provider} providers={selectableProviders.map(value => ({ value, label: providerOptionLabel(value) }))}
               models={models} model={effectiveModel} efforts={efforts} effort={effort}
               defaultEffort={defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''}

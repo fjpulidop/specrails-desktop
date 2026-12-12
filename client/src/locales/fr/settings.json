@@ -764,5 +764,44 @@
       "descriptionNone": "Ses instructions sont supprimées. Sans instructions globales, l'agent n'utilise que son comportement de base.",
       "confirm": "Supprimer et utiliser les globales"
     }
+  },
+  "agentHelpers": {
+    "title": "Assistants et serveurs MCP (avancé)",
+    "description": "Facultatif. Les modèles utilisés par les assistants auxquels une mission délègue, et les serveurs MCP que chargent les missions de ce projet. Par défaut, les assistants utilisent le modèle de la mission et tous les connecteurs actifs sont chargés.",
+    "rolesLabel": "Assistants",
+    "rolesHint": "Le sélecteur de modèle de la mission continue de régir l'agent principal. Ces choix s'appliquent aux missions de ce projet ; le réglage d'une mission l'emporte.",
+    "role": {
+      "builder": "Constructeur",
+      "verifier": "Vérificateur",
+      "runner": "Exécutant"
+    },
+    "enabled": "{{role}} activé",
+    "modelLabel": "Modèle de {{role}}",
+    "effortLabel": "Effort de {{role}}",
+    "model": {
+      "default": "Par défaut (app)",
+      "inherit": "Celui de la mission",
+      "balanced": "Niveau moins cher",
+      "fast": "Niveau le plus rapide"
+    },
+    "effort": {
+      "default": "Effort par défaut",
+      "inherit": "Celui de la mission"
+    },
+    "mcpLabel": "Serveurs MCP dans les missions",
+    "mcpHint": "Ne charger que les serveurs utiles à ce projet. Les outils propres à Specrails sont toujours chargés.",
+    "mcpMode": {
+      "app": "Utiliser la liste de connecteurs de l'app",
+      "only": "Seulement les serveurs choisis"
+    },
+    "mcpNone": "Aucun serveur MCP ni connecteur utilisateur trouvé.",
+    "saveFailed": "Impossible d'enregistrer les réglages des assistants",
+    "routingTitle": "Assistants des missions",
+    "routingLabel": "Modèles des assistants",
+    "routingHint": "Les assistants sont les agents auxquels une mission délègue. L'agent principal utilise toujours le modèle choisi dans la mission.",
+    "routing": {
+      "inherit": "Celui de la mission (par défaut)",
+      "tiered": "Niveaux moins chers du même fournisseur"
+    }
   }
 }

@@ -777,3 +777,31 @@ describe('specrails_settings coverage of the Settings window', () => {
     expect(writes()).toEqual([{ method: 'POST', path: '/mobile/cert/rotate', body: null }])
   })
 })
+
+describe('specrails_settings helper roles and MCP servers (agent intelligence)', () => {
+  it('agent_roles: the app routing without a project (default inherit), per-role choices with one', async () => {
+    const app = await call(client, T, { action: 'get', section: 'agent_roles' })
+    expect(app.envelope.data).toMatchObject({ values: { roleRouting: 'inherit' }, source: { roleRouting: 'default' } })
+    const tiered = await call(client, T, { action: 'set', section: 'agent_roles', values: { roleRouting: 'tiered' } })
+    expect(tiered.envelope.ok).toBe(true)
+    expect(state.app.roleRouting).toBe('tiered')
+    expect((await call(client, T, { action: 'set', section: 'agent_roles', values: { roleRouting: 'cheap' } })).envelope.error.code).toBe('invalid_input')
+
+    const project = await call(client, T, { action: 'get', section: 'agent_roles', project: 'shop-api' })
+    expect(project.envelope.data).toMatchObject({ values: { agentRoles: null }, source: { agentRoles: 'default' }, roleRouting: 'tiered' })
+    const set = await call(client, T, { action: 'set', section: 'agent_roles', project: 'shop-api', values: { agentRoles: { runner: { model: 'fast' } } } })
+    expect(set.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { agentRoles: { runner: { model: 'fast' } } } })
+    expect(set.envelope.data).toMatchObject({ values: { agentRoles: { runner: { model: 'fast' } } }, source: { agentRoles: 'project' } })
+  })
+
+  it('agent_mcp: which user-level servers the project\'s missions load, with the detected names to choose from', async () => {
+    state.project.agentMcpServers = { mode: 'app' }
+    const got = await call(client, T, { action: 'get', section: 'agent_mcp', project: 'shop-api' })
+    expect(got.envelope.data).toMatchObject({ values: { agentMcpServers: { mode: 'app' } }, source: { agentMcpServers: 'default' }, available: { claude: ['linear', 'slack'] } })
+    const only = await call(client, T, { action: 'set', section: 'agent_mcp', project: 'shop-api', values: { agentMcpServers: { mode: 'only', names: ['linear'] } } })
+    expect(only.envelope.ok).toBe(true)
+    expect(state.project.agentMcpServers).toEqual({ mode: 'only', names: ['linear'] })
+    expect(only.envelope.data.source.agentMcpServers).toBe('project')
+  })
+})

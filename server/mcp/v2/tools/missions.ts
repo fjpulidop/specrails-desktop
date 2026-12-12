@@ -51,7 +51,7 @@ const excerpt = (value: unknown, max = 200) => neutralize(oneLine(typeof value =
 const minute = (iso: unknown) => typeof iso === 'string' ? iso.replace(/:\d\d(\.\d+)?Z$/, 'Z') : iso
 const enc = encodeURIComponent
 
-const MISSION_SECTIONS = ['messages', 'queue', 'cards', 'subagents', 'attachments', 'intent', 'links', 'resources', 'processes', 'plan'] as const
+const MISSION_SECTIONS = ['messages', 'queue', 'cards', 'subagents', 'attachments', 'intent', 'links', 'resources', 'processes', 'plan', 'roles'] as const
 const MESSAGE_CHARS = 2_000
 /** `message` reads one message whole, up to this. */
 const FULL_MESSAGE_CHARS = 40_000
@@ -995,6 +995,24 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   })
 }
 
+/** The mission's effective helpers, compact: per role its model and effort (null = the mission's). */
+async function missionRoles(ctx: V2CallContext, id: string): Promise<Row | null> {
+  try {
+    const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/roles`))
+    const resolved = record(body.roles)
+    return {
+      routing: resolved.routing ?? 'inherit',
+      useMissionModel: resolved.useMissionModel === true,
+      differs: resolved.differs === true,
+      supported: resolved.supported === true,
+      roles: rows(resolved.roles).map((role) => ({ role: role.id, name: role.name, enabled: role.enabled !== false, model: role.inherits ? 'mission' : role.model ?? 'default', effort: role.inherits ? 'mission' : role.effort ?? 'default', source: role.source })),
+      ...(body.roleRouting ? { override: body.roleRouting } : {}),
+    }
+  } catch {
+    return null
+  }
+}
+
 async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   if (isMobileView(args)) return mobileMission(ctx, args)
   const { id, ref } = await missionId(ctx, args)
@@ -1023,6 +1041,10 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
+  // Helpers (agent-roles): shown by default only when they run on another model than the
+  // mission (nothing new in the default `inherit` routing); `fields: ["roles"]` always.
+  const roles = await missionRoles(ctx, id)
+  if (roles && (sections.includes('roles') || roles.differs)) data.helpers = roles
   const marks = ['/data/title', '/data/lastReply/text', '/data/live']
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
@@ -1375,7 +1397,7 @@ export const missionsTool = defineTool({
       },
     },
     update: {
-      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions). The permission level stays the person\'s.',
+      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
@@ -1391,10 +1413,16 @@ export const missionsTool = defineTool({
         if (args.effort !== undefined) body.reasoningEffort = args.effort === 'default' ? null : args.effort
         if ('pin' in options) body.pinnedProjectId = options.pin === null || options.pin === 'home' ? null : ctx.v2.project({ project: options.pin }).id
         if (typeof options.favorite === 'boolean') body.favorite = options.favorite
-        if (!Object.keys(body).length) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
-        const conversation = record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
+        const rolesChange = 'roles' in options
+        if (rolesChange && ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s helper models: ask the person to change them in the app.')
+        if (!Object.keys(body).length && !rolesChange) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
+        if (rolesChange) await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/roles`, { roleRouting: options.roles ?? null })
+        const conversation = Object.keys(body).length
+          ? record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
+          : record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)).conversation)
         const live = await liveSets(ctx)
-        return result(missionItem(ctx, conversation, live), { summary: ctx.v2.t('missions.summary.updated', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/title') })
+        const helpers = rolesChange ? await missionRoles(ctx, id) : null
+        return result({ ...missionItem(ctx, conversation, live), ...(helpers ? { helpers } : {}) }, { summary: ctx.v2.t('missions.summary.updated', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/title') })
       },
     },
     archive: { ...write, doc: 'Archives (refused while the mission is live).', handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/archive', 'missions.summary.archived') },

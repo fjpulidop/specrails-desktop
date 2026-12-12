@@ -157,6 +157,9 @@
         "fs",
         "path"
       ],
+      "domain/busy-wait.ts": [
+        "./shell"
+      ],
       "domain/denial.ts": [
         "./rules"
       ],
@@ -165,6 +168,7 @@
       ],
       "domain/rules.ts": [
         "../../../git-guardrails",
+        "./busy-wait",
         "./shell"
       ],
       "domain/run-dirs.ts": [],
@@ -189,10 +193,40 @@
         "./adapters/ingest",
         "./adapters/install",
         "./adapters/spool",
+        "./domain/busy-wait",
         "./domain/denial",
         "./domain/report",
         "./domain/rules",
         "./domain/settings"
+      ]
+    }
+  },
+  "agent-roles": {
+    "publicEntries": [
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/http.ts": [
+        "../../../shared/agent-role-settings",
+        "../domain",
+        "express"
+      ],
+      "adapters/materialize.ts": [
+        "../../../worktree-overlay",
+        "../domain"
+      ],
+      "adapters/runtime.ts": [
+        "../../../shared/agent-role-settings",
+        "../domain"
+      ],
+      "domain.ts": [
+        "../../shared/agent-role-settings"
+      ],
+      "index.ts": [
+        "./adapters/http",
+        "./adapters/materialize",
+        "./adapters/runtime",
+        "./domain"
       ]
     }
   },
@@ -502,6 +536,7 @@
       "domain/subagent-policy.ts": [
         "./protocol"
       ],
+      "domain/turn-telemetry.ts": [],
       "index.ts": [
         "./application/session-event-pump",
         "./domain/availability",
@@ -510,6 +545,7 @@
         "./domain/projection",
         "./domain/protocol",
         "./domain/subagent-policy",
+        "./domain/turn-telemetry",
         "./ports"
       ],
       "ports.ts": [
@@ -605,6 +641,7 @@
       ],
       "runtime/agent-store.ts": [
         "../../../db",
+        "../../../shared/agent-role-settings",
         "../../../util/search-snippet",
         "../../missions/runtime/agent-tier",
         "./conversation-context-usage",
@@ -4104,6 +4141,7 @@
         "./ports"
       ],
       "domain.ts": [
+        "../../shared/agent-role-settings",
         "../../shared/git-branch-name"
       ],
       "index.ts": [
