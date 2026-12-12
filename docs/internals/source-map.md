@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2144 source/build files. Nearby tests are linked where names
+Includes 2161 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -223,6 +223,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [BackgroundProcessLogsModal.tsx](../../client/src/features/background/components/BackgroundProcessLogsModal.tsx) · [test](../../client/src/features/background/components/__tests__/BackgroundProcessLogsModal.test.tsx)
 - [BackgroundProcessesPanel.tsx](../../client/src/features/background/components/BackgroundProcessesPanel.tsx) · [test](../../client/src/features/background/components/__tests__/BackgroundProcessesPanel.test.tsx)
 - [DeviceActions.tsx](../../client/src/features/background/components/DeviceActions.tsx)
+- [ExecutionSlotsSection.tsx](../../client/src/features/background/components/ExecutionSlotsSection.tsx) · [test](../../client/src/features/background/components/__tests__/ExecutionSlotsSection.test.tsx)
 - [MemoryNotice.tsx](../../client/src/features/background/components/MemoryNotice.tsx)
 - [MissionResourcesPanel.tsx](../../client/src/features/background/components/MissionResourcesPanel.tsx) · [test](../../client/src/features/background/components/__tests__/MissionResourcesPanel.test.tsx)
 - [RetainedWorktreesSection.tsx](../../client/src/features/background/components/RetainedWorktreesSection.tsx) · [test](../../client/src/features/background/components/__tests__/RetainedWorktreesSection.test.tsx)
@@ -236,6 +237,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/background/hooks
 
 - [useAppResources.ts](../../client/src/features/background/hooks/useAppResources.ts)
+- [useExecutionSlots.ts](../../client/src/features/background/hooks/useExecutionSlots.ts)
 - [useMissionResourceHistory.ts](../../client/src/features/background/hooks/useMissionResourceHistory.ts) · [test](../../client/src/features/background/hooks/__tests__/useMissionResourceHistory.test.ts)
 - [useRetainedWorktrees.ts](../../client/src/features/background/hooks/useRetainedWorktrees.ts)
 - [useRunPorts.ts](../../client/src/features/background/hooks/useRunPorts.ts)
@@ -244,6 +246,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [app-resources-api.ts](../../client/src/features/background/lib/app-resources-api.ts)
 - [background-processes-api.ts](../../client/src/features/background/lib/background-processes-api.ts) · [test](../../client/src/features/background/lib/__tests__/background-processes-api.test.ts)
+- [execution-slots-api.ts](../../client/src/features/background/lib/execution-slots-api.ts)
 - [format-bytes.ts](../../client/src/features/background/lib/format-bytes.ts)
 - [mission-resource-history.ts](../../client/src/features/background/lib/mission-resource-history.ts) · [test](../../client/src/features/background/lib/__tests__/mission-resource-history.test.ts)
 - [mission-resources-api.ts](../../client/src/features/background/lib/mission-resources-api.ts)
@@ -1088,6 +1091,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [EditorSection.tsx](../../client/src/features/settings/components/EditorSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EditorSection.test.tsx)
 - [EffectsSection.tsx](../../client/src/features/settings/components/EffectsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EffectsSection.test.tsx)
 - [EnvFilesSection.tsx](../../client/src/features/settings/components/EnvFilesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EnvFilesSection.test.tsx)
+- [ExecutionSlotsSettingsSection.tsx](../../client/src/features/settings/components/ExecutionSlotsSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ExecutionSlotsSettingsSection.test.tsx)
 - [ExternalMcpServersCard.tsx](../../client/src/features/settings/components/ExternalMcpServersCard.tsx) · [test](../../client/src/features/settings/components/__tests__/ExternalMcpServersCard.test.tsx)
 - [LanguageSection.tsx](../../client/src/features/settings/components/LanguageSection.tsx) · [test](../../client/src/features/settings/components/__tests__/LanguageSection.test.tsx)
 - [MachineInstallsSection.tsx](../../client/src/features/settings/components/MachineInstallsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MachineInstallsSection.test.tsx)
@@ -1943,6 +1947,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [run-dirs.ts](../../server/modules/agent-policy/domain/run-dirs.ts)
 - [settings.ts](../../server/modules/agent-policy/domain/settings.ts)
 - [shell.ts](../../server/modules/agent-policy/domain/shell.ts)
+- [slots.ts](../../server/modules/agent-policy/domain/slots.ts)
 
 ## server/modules/agent-policy/hook
 
@@ -2327,6 +2332,26 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [index.ts](../../server/modules/execution/index.ts)
 - [ports.ts](../../server/modules/execution/ports.ts)
+
+## server/modules/execution-slots
+
+- [application.ts](../../server/modules/execution-slots/application.ts)
+- [domain.ts](../../server/modules/execution-slots/domain.ts) · [test](../../server/modules/execution-slots/__tests__/domain.test.ts)
+- [index.ts](../../server/modules/execution-slots/index.ts)
+- [ports.ts](../../server/modules/execution-slots/ports.ts)
+- [shims.ts](../../server/modules/execution-slots/shims.ts) · [test](../../server/modules/execution-slots/__tests__/shims.test.ts)
+
+## server/modules/execution-slots/adapters
+
+- [core-cli.ts](../../server/modules/execution-slots/adapters/core-cli.ts)
+- [filesystem.ts](../../server/modules/execution-slots/adapters/filesystem.ts)
+- [http.ts](../../server/modules/execution-slots/adapters/http.ts)
+
+## server/modules/execution-slots/runtime
+
+- [binding.ts](../../server/modules/execution-slots/runtime/binding.ts)
+- [composition.ts](../../server/modules/execution-slots/runtime/composition.ts)
+- [service.ts](../../server/modules/execution-slots/runtime/service.ts)
 
 ## server/modules/execution/adapters
 
@@ -2852,6 +2877,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/shared
 
 - [agent-role-settings.ts](../../server/shared/agent-role-settings.ts)
+- [execution-slots.ts](../../server/shared/execution-slots.ts)
 - [git-branch-name.ts](../../server/shared/git-branch-name.ts)
 - [run-question.ts](../../server/shared/run-question.ts) · [test](../../server/shared/run-question.test.ts)
 - [session-renewal-settings.ts](../../server/shared/session-renewal-settings.ts)
