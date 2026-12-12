@@ -193,8 +193,12 @@ When the port returns an Intent session, the turn runs in its own Core session
 write-role level, so the agent can run tests and installs headless; see
 [Intent permissions](../../../docs/internals/intent-mode.md#permissions)),
 default tools, the mission's Specrails MCP, sub-agents under the project
-policy and the static [Intent persona](runtime/agent-flow-prompt.ts), which runs
-long-lived apps through `specrails_system(background, op:"start")`. Mid-turn input is delivered as
+policy and the static [Intent persona](runtime/agent-flow-prompt.ts), a lean
+orchestrator (plan, delegate by role, judge; no busy-waiting; a handoff note at
+each step) that runs long-lived apps through `specrails_system(background, op:"start")`.
+The per-turn Intent note and telemetry line are built by `intentTurnNote`
+([flow-turn-context.ts](runtime/flow-turn-context.ts)) and `buildTurnTelemetryLine`
+(agent-sessions). Mid-turn input is delivered as
 `interrupt` ([core-session-runner.ts](runtime/core-session-runner.ts) follows
 the correction's turn and sums usage). Intent turns never use a legacy
 transport, never overwrite the mission's provider session and are recorded

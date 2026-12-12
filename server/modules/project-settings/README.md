@@ -121,3 +121,15 @@ Run `npx vitest run server/modules/project-settings` and any affected consumers.
 validated by `parseMobileGradlePropertiesSetting` (`file`: a `.properties` path inside the repository, no `..`)
 and stored as JSON in `config.mobile_gradle_properties` only when not automatic. Test in Mobile Device reads it
 when it builds an Android Gradle app; see the [tapflow module](../tapflow/README.md).
+
+`agentRoles` (default `null` = the app routing decides) holds per-role helper
+choices (`{ builder|verifier|runner: { enabled, model: inherit|balanced|fast|<model id>, effort } }`),
+validated by the shared [agent-role-settings](../../shared/agent-role-settings.ts) rules
+(`parseProjectAgentRoles`) and stored as JSON in `config.agent_roles` only when set. A
+mission's own override wins over it; resolution lives in [agent-roles](../agent-roles/README.md).
+
+`agentMcpServers` (default `{ mode: 'app' }`) is `{ mode: 'app' }` or
+`{ mode: 'only', names }`, validated by `parseAgentMcpServersSetting` and stored in
+`config.agent_mcp_servers` only when narrowed. The composition hands it to
+`MissionConnectors` (`projectServers`) so a turn whose plan carries the project id
+loads only those user-level servers and connectors.

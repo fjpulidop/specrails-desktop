@@ -355,6 +355,102 @@ Intent turn:
 When the Intent is paused or ended the port returns null and turns are normal
 read-only mission turns again.
 
+### Lean orchestration
+
+Evidence from a long Intent session (thousands of requests at ~210k tokens of
+context each, dozens of auto-compactions, the orchestrator running worker loops
+and reading hundreds of screenshots, every sub-agent inheriting the strongest
+model in one shared worktree, busy-wait commands, unrelated MCP servers loaded)
+shaped the persona and four platform capabilities. Everything is stack-neutral
+and zero-config: nothing changes for the person by default.
+
+**Persona** ([agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts)):
+13,178 → 9,524 characters (with the sub-agent addendum 13,854 → 10,767; a
+test pins the budget and the bytes). The agent plans, delegates and judges
+(no long test/capture loops of its own, no redoing a verifier's work); never
+busy-waits (background runs and completion notices); runs heavy runtime
+commands one at a time (a run slot, when Specrails provides one, is optional);
+uses ONE downscaled contact sheet for visual checks, only when the project
+renders visual output; asks through decision cards (`options`) and starts the
+independent work first; keeps `.specrails/intent-handoff.md` current at every
+plan-step boundary (plan state, decisions, files touched, open questions) so a
+renewed session resumes cleanly; delegates once its context passes about half
+of the window. Mobile and Tapflow guidance moved to the on-demand v2 guide
+topic `mobile-apps` (`specrails_system(help, topic)`). The sub-agent addendum
+delegates by role and isolates parallel writers: disjoint files, or Claude's
+`isolation: "worktree"` with the diff integrated by `git apply` (an isolated
+copy starts from the last commit, without the Intent's uncommitted work).
+
+**Turn note.** `intentTurnNote` (`flow-turn-context.ts`) carries only the
+dynamic facts and a short plan reminder (696 → 472 characters on a typical
+Intent prefix), and appends `buildTurnTelemetryLine` (agent-sessions public
+API): elapsed turn time, mission cost, context share (with "over half:
+delegate"), live sub-agents. Wiring them into the prefix is the missions turn
+builder's job (`agent-chat-manager.ts`): replace the inline `flowNote` with
+`intentTurnNote(flowTurn, { telemetry })` and drop the static pin sentence on
+Intent turns.
+
+### Helper roles
+
+[Agent roles](../../server/modules/agent-roles/README.md) materialise
+Desktop-owned helper agents into the Intent worktree(s) right before each turn
+(`IntentTurnContext` binding `prepareTurn`, composed in `server/index.ts`):
+`custom-sr-builder` (implements a brief), `custom-sr-verifier` (checks without
+editing: tests, one contact sheet for visual output; verdict and evidence
+paths), `custom-sr-runner` (runs given commands, short summary per command).
+The files are overlay-owned (`writeGeneratedOverlayFiles`), so they never
+reach the delivery or the Intent diff; the handoff note is seeded the same way
+(written once, kept by the agent).
+
+The mission picker keeps governing the main agent. Each helper resolves:
+mission switch "Use the mission model for everything" > the mission's per-role
+override > the project setting `agentRoles` (Project settings ▸ Sub-agents ▸
+Helpers and MCP servers, collapsed) > the app routing `roleRouting` (App
+settings ▸ Advanced; `inherit` by default = today's behaviour; `tiered` = the
+verifier and the runner on cheaper tiers of the SAME provider, never above the
+mission's model or effort; another provider only through "Run sub-agents
+with"). The mission shows a Helpers chip next to the model picker only when a
+helper differs from the mission selection. MCP v2: `specrails_settings`
+section `agent_roles` (app and project), `specrails_missions(update,
+options.roles)` and `get` (`helpers` when they differ; `fields: ["roles"]`
+always). `tiered` stays off by default until benchmarks confirm quality.
+
+Providers, through `ProviderAdapter.sessionRoles`: Claude reads
+`.claude/agents/<name>.md` (frontmatter `model`, `effort`, `disallowedTools`;
+Claude Code 2.1.337). Codex has native multi-agent sub-agents and standalone
+custom agents in `.codex/agents/<name>.toml` (`name`, `description`,
+`developer_instructions`, `model`, `model_reasoning_effort`; the role-file
+loader is present in codex-cli 0.171.0; Core already sets the default
+sub-agent model and effort). Not yet verified live under Core's app-server:
+Codex may load project agent files only for a trusted project, and Core's
+`features.multi_agent=false` removes sub-agents when "Allow sub-agents" is
+off. Gemini and Kimi declare no session roles: their sessions get the handoff
+note and brief a general sub-agent. A `CLAUDE_CODE_SUBAGENT_MODEL` set by
+"Run sub-agents with" (native) overrides the role files' model, as the person
+asked.
+
+**Busy-wait steering** ([agent policy](../../server/modules/agent-policy/README.md)):
+each Intent worktree is marked interactive (`markInteractiveRunDirectory`), so
+the PreToolUse hook turns back a foreground Bash call that busy-waits
+(`while`/`until` loops that sleep, process polling with sleep, `for` loops
+sleeping 5 s or more, single sleeps of 60 s or more) with agent-facing advice
+to run it in the background; `run_in_background: true` passes. No marker, no
+mission row, no audit entry: the person never sees it. Headless rails are
+never marked (a foreground wait is their only way to wait). Codex sessions do
+not get the hook yet (Claude only).
+
+**MCP servers per project**: the project setting `agentMcpServers`
+(`{ mode: 'app' }` by default, or `{ mode: 'only', names }`) narrows the
+person's own user-level servers and connectors a mission or Intent session
+loads (`connectorTurnPlan(..., { only })`, `MissionConnectors.planFor(...,
+{ projectId })`); Specrails' own server, External MCP servers and plugins are
+never removed. MCP v2: `specrails_settings` section `agent_mcp` (lists the
+detected names). Wiring: the turn's connector plan must carry the mission's
+`pinned_project_id` (`mission-core-sessions.ts` `applyConnectors`,
+`agent-chat-manager.ts` `applyConnectorSwitches`). Claude account connectors
+(`claude.ai …`) are denied through the mission cwd's deny file; Intent
+worktrees do not carry that file yet.
+
 ### Permissions
 
 An Intent session runs with the same permission level as a rail's write roles:
