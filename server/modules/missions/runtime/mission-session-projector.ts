@@ -4,11 +4,11 @@ import { recordAgentInvocation } from '../../../desktop-db'
 import type { ProviderAdapter } from '../../../providers/types'
 import { attributeSafely, meterSubagentUsage, recordBilledSubagentUsage, recordSubagentPlanStep, recordTurnCost } from '../../accounting/runtime/mission-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
-import type { LimitRetirement, ProjectionOp, ProjectionSink, SessionPhase, TurnOrigin, Usage } from '../../agent-sessions'
+import type { LimitRetirement, ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, TurnOrigin, Usage } from '../../agent-sessions'
 import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
-import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionCursor, isCoreTurnRecorded, setResidentState, upsertSubagent } from './agent-session-store'
+import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, upsertSubagent } from './agent-session-store'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
 import { currentMissionPlan, isTodoTool, normalizePlan, planFromTodoCall, publishMissionPlan, type MissionPlan } from './mission-plan'
 
@@ -129,6 +129,21 @@ export class MissionSessionProjector implements ProjectionSink {
 
   cursor(_sessionId: string): number {
     return getSessionCursor(this.deps.db, this.conversationId, this.coreSessionId)?.lastSeq ?? 0
+  }
+
+  /** The saved projected state (the pump checks its version and sequence). */
+  loadSnapshot(_sessionId: string): unknown {
+    const row = getSessionSnapshot(this.deps.db, this.conversationId, this.coreSessionId)
+    if (!row) return null
+    try {
+      return { version: row.version, state: JSON.parse(row.stateJson) as unknown }
+    } catch {
+      return null
+    }
+  }
+
+  saveSnapshot(_sessionId: string, snapshot: ProjectionSnapshot): void {
+    putSessionSnapshot(this.deps.db, this.conversationId, this.coreSessionId, { version: snapshot.version, lastSeq: snapshot.state.lastSeq, stateJson: JSON.stringify(snapshot.state) })
   }
 
   /** Persist this session's resident state and queue the conversation-wide state; true when its process just ended. */

@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}}：{{count}} 件事需要处理：{{issues}}。",
   "issue.crashes": "{{count}} 次原因不明的服务器重启",
   "issue.stalls": "{{count}} 次事件循环卡顿（最长 {{ms}} 毫秒）",
+  "issue.event_loop": "过去一小时内服务器有 {{seconds}} 秒无响应（p99 延迟 {{p99}} 毫秒）",
   "issue.core_update": "Core {{version}} 可用",
   "issue.desktop_update": "Desktop {{version}} 可用",
   "issue.resume_offers": "{{count}} 个中断的回合可继续",

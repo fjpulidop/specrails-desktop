@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { DataChannelPeer, DataChannelSocket, FrameSender, ChunkReassembler, type DataChannelLike, type WelcomeResult } from './mobile-datachannel'
 import { MobileWsBridge } from './mobile-ws'
 import type { WsMessage } from '../types'
@@ -223,10 +223,140 @@ describe('DataChannelPeer handshake extras', () => {
     new DataChannelPeer(ch, { ...deps(), onWelcome })
     ch.recv({ type: 'hello', sec: 'good', deviceName: 'iPhone', platform: 'web', instance: 'abcd1234' })
     await flush()
-    expect(ch.json().find((f) => f.type === 'welcome')?.features).toEqual(['ping', 'watch_missions'])
+    expect(ch.json().find((f) => f.type === 'welcome')?.features).toEqual(['ping', 'watch_missions', 'desktop_ping'])
     expect(onWelcome).toHaveBeenCalledWith({ deviceId: 'dev-1', instance: 'abcd1234' })
     ch.recv({ type: 'ping', t: 7 })
     await flush()
     expect(ch.json().at(-1)).toEqual({ type: 'pong', t: 7 })
+  })
+})
+
+describe('DataChannelPeer liveness (a phone that vanished without closing)', () => {
+  /** A channel whose transport acknowledges what Desktop sends only while the phone is there. */
+  class TransportChannel extends FakeChannel {
+    phoneThere = true
+    acks = 0
+    closed = 0
+    keepalives = 0
+    bufferedAmount = 0
+    override send(d: string): void { super.send(d); if (this.phoneThere) this.acks++; else this.bufferedAmount += d.length }
+    keepalive(): void { this.keepalives++; if (this.phoneThere) this.acks++; else this.bufferedAmount += 1 }
+    acked(): number { return this.acks }
+    close(): void { this.closed++; this.readyState = 'closed' }
+  }
+
+  const register = async () => ({ ok: true as const, deviceId: 'dev-1', token: 'tok-1', hubName: 'Mac', hubInstanceId: 'inst-1' })
+  const liveness = { probeEveryMs: 15_000, silentAfterMs: 60_000, drainStallMs: 30_000 }
+
+  async function paired(bridge: MobileWsBridge, ch: FakeChannel = new TransportChannel(), hello: Record<string, unknown> = {}) {
+    const peer = new DataChannelPeer(ch, { bridge, registerDevice: register, rpcDispatch: async () => ({ status: 200, json: {} }) }, liveness)
+    ch.recv({ type: 'hello', sec: 'good', deviceName: 'iPhone', platform: 'web', ...hello })
+    await vi.advanceTimersByTimeAsync(0)
+    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['queue'] })
+    return { ch: ch as TransportChannel, peer }
+  }
+
+  beforeEach(() => { vi.useFakeTimers(); vi.spyOn(console, 'log').mockImplementation(() => {}) })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+  it('nudges a quiet channel at the transport, and closes the one whose phone never acknowledges', async () => {
+    const bridge = new MobileWsBridge()
+    const { ch, peer } = await paired(bridge)
+    ch.phoneThere = false
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(ch.keepalives).toBeGreaterThan(0)
+    expect(bridge.socketCount).toBe(1)
+    // The last sign of life (the welcome's acknowledgement) was seen at the first check.
+    await vi.advanceTimersByTimeAsync(45_000)
+    expect(ch.closed).toBe(1)
+    expect(bridge.socketCount).toBe(0)
+    expect(peer.alive()).toBe(false)
+  })
+
+  it("never sends an app-level ping to a phone that did not say it answers one (today's Companion)", async () => {
+    const bridge = new MobileWsBridge()
+    const { ch } = await paired(bridge)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(ch.json().some((f) => f.type === 'ping')).toBe(false)
+    expect(ch.keepalives).toBeGreaterThan(0)
+    expect(ch.closed).toBe(0)
+    expect(bridge.socketCount).toBe(1)
+  })
+
+  it('a phone that answers pings (hello.features: pong) is asked with one, and any frame back answers it', async () => {
+    const bridge = new MobileWsBridge()
+    const ch = Object.assign(new TransportChannel(), { acked: () => null })
+    await paired(bridge, ch, { features: ['pong'] })
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(15_000)
+      ch.recv({ type: 'pong', t: i })
+    }
+    expect(ch.json().filter((f) => f.type === 'ping').length).toBeGreaterThan(0)
+    expect(ch.closed).toBe(0)
+    expect(bridge.socketCount).toBe(1)
+  })
+
+  it('keeps a channel on which nothing can be observed (no acknowledgements, no pings) until it closes', async () => {
+    const bridge = new MobileWsBridge()
+    bridge.start()
+    const { ch } = await paired(bridge, Object.assign(new TransportChannel(), { acked: () => null }))
+    ch.phoneThere = false
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(ch.closed).toBe(0)
+    expect(bridge.socketCount).toBe(1)
+    bridge.stop()
+  })
+
+  it('closes a channel whose queued data stops draining, before the silence limit', async () => {
+    const bridge = new MobileWsBridge()
+    const { ch } = await paired(bridge)
+    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['queue'] })
+    ch.phoneThere = false
+    for (let second = 0; second < 50; second++) {
+      bridge.dispatch({ type: 'queue', projectId: 'p1', jobs: [], paused: false, activeJobId: null } as unknown as WsMessage)
+      await vi.advanceTimersByTimeAsync(1_000)
+      if (ch.closed) break
+    }
+    expect(ch.closed).toBe(1)
+    expect(bridge.socketCount).toBe(0)
+  })
+
+  it("the bridge's heartbeat no longer gets a pong from a phone that is gone", async () => {
+    const bridge = new MobileWsBridge()
+    bridge.start()
+    const { ch } = await paired(bridge, Object.assign(new TransportChannel(), { close: () => {} }))
+    ch.phoneThere = false
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(bridge.socketCount).toBe(0)
+    bridge.stop()
+  })
+
+  it('verify() closes a channel left behind, and keeps one that answers', async () => {
+    const bridge = new MobileWsBridge()
+    const left = await paired(bridge)
+    const live = await paired(bridge)
+    left.ch.phoneThere = false
+    left.peer.verify(10_000)
+    live.peer.verify(10_000)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(left.ch.closed).toBe(1)
+    expect(live.ch.closed).toBe(0)
+    expect(bridge.socketCount).toBe(1)
+  })
+
+  it('broadcast work does not grow with phones that are gone', async () => {
+    let lookups = 0
+    const bridge = new MobileWsBridge({ missionProjectFor: () => { lookups++; return 'p1' } })
+    const phones = await Promise.all(Array.from({ length: 6 }, () => paired(bridge)))
+    for (const { ch } of phones) ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['missions', 'queue'] })
+    for (const { ch } of phones.slice(1)) ch.phoneThere = false
+    await vi.advanceTimersByTimeAsync(75_000)
+    expect(bridge.socketCount).toBe(1)
+    const before = phones.map(({ ch }) => ch.sent.length)
+    for (let i = 0; i < 100; i++) bridge.dispatch({ type: 'agent_tool', conversationId: 'c1', tool: 'Read' } as unknown as WsMessage)
+    const after = phones.map(({ ch }) => ch.sent.length)
+    expect(after[0]! - before[0]!).toBe(100)
+    expect(after.slice(1)).toEqual(before.slice(1)) // nothing is queued for the gone phones
+    expect(lookups).toBe(100) // one lookup per event, not per socket
   })
 })

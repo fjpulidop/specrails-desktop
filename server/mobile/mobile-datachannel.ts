@@ -27,8 +27,34 @@ const WS_CLOSED = 3
 const CHUNK_SIZE = 16000
 let _chunkGroup = 0
 
-/** Announced in `welcome`: `ping` frames, and `watch_missions` (live words only for the missions on screen). */
-const CHANNEL_FEATURES = ['ping', 'watch_missions'] as const
+/**
+ * Announced in `welcome`: `ping` frames (answered with `pong`), `watch_missions`
+ * (live words only for the missions on screen) and `desktop_ping`: a phone whose
+ * `hello.features` lists `pong` gets `{type:'ping',t}` on a quiet channel and
+ * answers `{type:'pong',t}`. Phones that do not say so are never sent one.
+ */
+const CHANNEL_FEATURES = ['ping', 'watch_missions', 'desktop_ping'] as const
+
+/** A paired channel quiet for half of this gets a nudge (checks run every third of it). */
+export const PROBE_EVERY_MS = 15_000
+/**
+ * A phone that shows no sign of life for this long is gone, and its channel is
+ * closed. WebRTC does not notice a phone that vanished without closing (killed,
+ * out of network, asleep): its channel stayed "open" for good while every
+ * mission event kept being queued for it. The phone reconnects on its own when
+ * it comes back. Only applied where a sign of life can be observed without the
+ * phone's app (transport acknowledgements) or the phone said it answers pings.
+ */
+export const SILENT_AFTER_MS = 60_000
+/** Data waiting for a channel that acknowledges none of it for this long: the peer is gone. */
+export const DRAIN_STALL_MS = 30_000
+
+export interface ChannelLivenessOptions {
+  probeEveryMs?: number
+  silentAfterMs?: number
+  drainStallMs?: number
+  now?: () => number
+}
 
 /** `data` as the frames that cross the wire: itself, or ordered `__chunk` envelopes when it exceeds the safe per-message size. */
 function framesOf(data: string): string[] {
@@ -80,6 +106,11 @@ export class FrameSender {
     this._small = []
     this._large = []
     this._backlog = 0
+  }
+
+  /** Bytes waiting in this sender (not yet handed to the channel). */
+  get backlog(): number {
+    return this._backlog
   }
 
   private _pump(): void {
@@ -155,6 +186,19 @@ export interface DataChannelLike {
   onDrain?(cb: () => void): void
   /** Close the channel and its peer connection for real. */
   close?(): void
+  /**
+   * A counter the transport moves each time the far side acknowledges what was
+   * sent (WebRTC: the SCTP cumulative ack). It proves the phone is there even
+   * when its app says nothing back. Absent or null: only frames from the phone
+   * count as a sign of life.
+   */
+  acked?(): number | null
+  /**
+   * Send something the far side's transport acknowledges and its app ignores
+   * (WebRTC: a 1-byte binary message; the Companion drops binary frames), so
+   * an idle channel still yields acknowledgements.
+   */
+  keepalive?(): void
 }
 
 /** How long a closing channel keeps open for its last frame to leave. */
@@ -162,11 +206,16 @@ const CLOSE_FLUSH_MS = 400
 
 /** Presents a DataChannel to MobileWsBridge as if it were a ws.WebSocket, so the
  *  existing fan-out (redaction, per-subscription filtering, log batching) is
- *  reused unchanged. WebRTC has no ping/pong frames, so ping() reports liveness
- *  synchronously — DTLS keepalive + onClose drive real liveness. */
+ *  reused unchanged. WebRTC has no ping/pong frames: ping() answers with what
+ *  `alive` knows (DataChannelPeer: a sign of life from the phone in the last
+ *  minute), so the bridge's heartbeat drops a channel nobody answers on. */
 export class DataChannelSocket implements SocketLike {
   private _handlers = new Map<string, Array<(...a: unknown[]) => void>>()
-  constructor(private _ch: DataChannelLike, private _sender: FrameSender = new FrameSender(_ch)) {}
+  constructor(
+    private _ch: DataChannelLike,
+    private _sender: FrameSender = new FrameSender(_ch),
+    private _alive: () => boolean = () => _ch.readyState === 'open',
+  ) {}
 
   get readyState(): number {
     return this._ch.readyState === 'open' ? WS_OPEN : WS_CLOSED
@@ -183,7 +232,7 @@ export class DataChannelSocket implements SocketLike {
   }
 
   ping(): void {
-    this._emit('pong')
+    if (this._alive()) this._emit('pong')
   }
 
   terminate(): void {
@@ -263,23 +312,54 @@ export interface DataChannelPeerDeps {
 }
 
 /** One paired companion over one DataChannel. Demultiplexes hello / rpc / control
- *  frames; everything else (push) flows out via the bridge. */
+ *  frames; everything else (push) flows out via the bridge.
+ *
+ *  Once paired it also watches that the phone is still there, without asking
+ *  anything of the phone's app: every frame from it, and every transport
+ *  acknowledgement of what Desktop sent (`acked`), is a sign of life. A quiet
+ *  channel gets a transport keepalive (or a `ping` when the phone said it
+ *  answers one). A channel with no sign of life for {@link SILENT_AFTER_MS}, or
+ *  whose queued data has not drained for {@link DRAIN_STALL_MS}, is closed and
+ *  leaves the bridge, so broadcasts never pile up for a phone that is gone. */
 export class DataChannelPeer {
   private _sock: DataChannelSocket
   private _sender: FrameSender
   private _authed = false
   private _token = ''
   private _reasm = new ChunkReassembler()
+  private _closed = false
+  private _lastSign: number
+  /** Signs of life so far (a verification compares it before and after asking). */
+  private _signs = 0
+  private _ackMark: number | null = null
+  private _probe: ReturnType<typeof setInterval> | null = null
+  private _verify: ReturnType<typeof setTimeout> | null = null
+  /** The phone said (`hello.features: ['pong']`) it answers Desktop's `ping`. */
+  private _answersPing = false
+  /** Since when queued data has not drained (null: draining, or nothing queued). */
+  private _stuckSince: number | null = null
+  private _lastBuffered = 0
+  private readonly _probeEveryMs: number
+  private readonly _silentAfterMs: number
+  private readonly _drainStallMs: number
+  private readonly _now: () => number
 
-  constructor(_ch: DataChannelLike, private _deps: DataChannelPeerDeps) {
+  constructor(private _ch: DataChannelLike, private _deps: DataChannelPeerDeps, options: ChannelLivenessOptions = {}) {
+    this._probeEveryMs = options.probeEveryMs ?? PROBE_EVERY_MS
+    this._silentAfterMs = options.silentAfterMs ?? SILENT_AFTER_MS
+    this._drainStallMs = options.drainStallMs ?? DRAIN_STALL_MS
+    this._now = options.now ?? Date.now
+    this._lastSign = this._now()
     this._sender = new FrameSender(_ch)
-    this._sock = new DataChannelSocket(_ch, this._sender)
+    this._sock = new DataChannelSocket(_ch, this._sender, () => this.alive())
     _ch.onMessage((data) => {
+      this._sign()
       const full = this._reasm.push(data)
       if (full === null) return
       void this._onMessage(full).catch(logRejection('mobile datachannel message'))
     })
     _ch.onClose(() => {
+      this._stopWatching()
       this._sender.clear()
       this._sock.closed()
     })
@@ -287,6 +367,132 @@ export class DataChannelPeer {
 
   get authed(): boolean {
     return this._authed
+  }
+
+  /**
+   * Whether the phone can be known to be there without waiting for it to talk:
+   * the transport reports acknowledgements, or the phone answers pings.
+   */
+  private _observable(): boolean {
+    return this._ackMark !== null || this._answersPing
+  }
+
+  /** The phone showed a sign of life within the last {@link SILENT_AFTER_MS} (an open channel nothing can be observed on counts as alive). */
+  alive(): boolean {
+    if (this._closed) return false
+    this._readAcks()
+    if (!this._observable()) return this._ch.readyState === 'open'
+    return this._now() - this._lastSign < this._silentAfterMs
+  }
+
+  /** How long the phone has shown no sign of life (null when nothing can be observed on this channel). */
+  silentFor(): number | null {
+    if (this._closed) return null
+    this._readAcks()
+    return this._observable() ? this._now() - this._lastSign : null
+  }
+
+  /**
+   * Nudge the phone now and close the channel unless it shows a sign of life
+   * within `withinMs`. Used when the same device says hello on another
+   * channel: this one may be what it left behind when it lost the link. A live
+   * one (a second tab on the same pairing) acknowledges at once and stays.
+   */
+  verify(withinMs: number): void {
+    if (this._closed || !this._authed) return
+    this._readAcks() // acknowledgements of earlier frames are not an answer to this question
+    if (!this._observable()) return
+    const before = this._signs
+    this._nudge()
+    if (this._verify) clearTimeout(this._verify)
+    this._verify = setTimeout(() => {
+      this._verify = null
+      this._readAcks()
+      if (this._signs === before) this._evict('it did not answer after the same device connected again')
+    }, withinMs)
+    this._verify.unref?.()
+  }
+
+  private _sign(): void {
+    this._signs++
+    this._lastSign = this._now()
+  }
+
+  /** The transport acknowledged something new since the last look: the phone is there. True when it moved. */
+  private _readAcks(): boolean {
+    const acked = this._ch.acked?.() ?? null
+    if (acked === null) return false
+    const moved = this._ackMark !== null && acked !== this._ackMark
+    if (moved) this._sign()
+    this._ackMark = acked
+    return moved
+  }
+
+  /** Give a live phone something to acknowledge: a ping it said it answers, else a transport keepalive. */
+  private _nudge(): void {
+    if (this._answersPing) {
+      this._send({ type: 'ping', t: this._now() })
+      return
+    }
+    // Without acknowledgements to read, a keepalive would prove nothing.
+    if (this._ackMark === null || (this._ch.bufferedAmount ?? 0) >= HIGH_WATER_BYTES) return
+    try {
+      this._ch.keepalive?.()
+    } catch {
+      /* the channel went away: onClose reaps it */
+    }
+  }
+
+  private _startWatching(): void {
+    if (this._probe || this._closed) return
+    this._sign()
+    this._readAcks()
+    // Looked at a few times per limit, so a limit is not overshot by a whole period.
+    this._probe = setInterval(() => this._tick(), Math.max(1_000, Math.min(this._probeEveryMs, this._drainStallMs) / 3))
+    this._probe.unref?.()
+  }
+
+  private _tick(): void {
+    if (this._closed || this._ch.readyState !== 'open') return
+    const signsBefore = this._signs
+    const acked = this._readAcks()
+    const now = this._now()
+    // Data waiting that nothing drains: the peer stopped taking it.
+    const buffered = this._ch.bufferedAmount ?? 0
+    const drained = acked || buffered < this._lastBuffered || this._signs !== signsBefore
+    this._lastBuffered = buffered
+    if (buffered + this._sender.backlog === 0 || drained) this._stuckSince = null
+    else this._stuckSince ??= now
+    if (this._stuckSince !== null && now - this._stuckSince >= this._drainStallMs) {
+      this._evict(`its queued data has not drained for ${Math.round((now - this._stuckSince) / 1000)} s`)
+      return
+    }
+    if (!this._observable()) return
+    const quiet = now - this._lastSign
+    if (quiet >= this._silentAfterMs) {
+      this._evict(`no sign of life for ${Math.round(quiet / 1000)} s`)
+      return
+    }
+    // Something to acknowledge: a live phone's stack answers it even when its app is idle.
+    if (quiet >= this._probeEveryMs / 2) this._nudge()
+  }
+
+  private _stopWatching(): void {
+    this._closed = true
+    if (this._probe) clearInterval(this._probe)
+    if (this._verify) clearTimeout(this._verify)
+    this._probe = null
+    this._verify = null
+  }
+
+  /** The phone is gone: leave the bridge now and close the channel and its peer connection. */
+  private _evict(reason: string): void {
+    if (this._closed) return
+    this._stopWatching()
+    console.log(`[webrtc] closing a companion channel: ${reason}`)
+    this._sender.clear()
+    this._sock.closed()
+    this._ch.close?.()
   }
 
   private _send(obj: unknown): void {
@@ -316,6 +522,9 @@ export class DataChannelPeer {
         }
         this._authed = true
         this._token = r.token
+        // Optional and additive: a phone that lists `pong` gets app-level pings.
+        this._answersPing = Array.isArray(msg.features) && msg.features.includes('pong')
+        this._startWatching()
         this._deps.bridge.attach(this._sock, r.deviceId)
         this._send({
           type: 'welcome',
@@ -334,6 +543,10 @@ export class DataChannelPeer {
       // The phone's health check: answered here, ahead of any large answer in flight.
       case 'ping':
         this._send({ type: 'pong', t: typeof msg.t === 'number' ? msg.t : null })
+        return
+
+      // The answer to Desktop's own ping: arriving was the point (see _sign).
+      case 'pong':
         return
 
       case 'rpc': {

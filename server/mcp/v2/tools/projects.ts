@@ -568,10 +568,11 @@ export const projectsTool = defineTool({
     },
     prerequisites: {
       tier: 'read',
-      doc: 'Machine tools (node, npm, git, gh) and provider CLIs; options.diagnostic adds PATH details.',
+      doc: 'Machine tools (node, npm, git, gh) and provider CLIs; options.diagnostic adds PATH details; options.recheck probes again now (after installing a tool) instead of the last check (at most 10 min old).',
       handler: async (ctx, args) => {
         const diagnostic = optionsOf(args).diagnostic === true
-        const status = record(await apiCall(ctx, 'GET', `/setup-prerequisites${diagnostic ? '?diagnostic=1' : ''}`))
+        const query = [diagnostic ? 'diagnostic=1' : '', optionsOf(args).recheck === true ? 'refresh=1' : ''].filter(Boolean).join('&')
+        const status = record(await apiCall(ctx, 'GET', `/setup-prerequisites${query ? `?${query}` : ''}`))
         const items = (Array.isArray(status.prerequisites) ? status.prerequisites : []).map(record).map((item) => ({
           key: item.key, kind: item.kind, label: item.label, required: item.required === true, installed: item.installed === true,
           ...(item.installed === true && item.executable === false ? { executable: false } : {}),

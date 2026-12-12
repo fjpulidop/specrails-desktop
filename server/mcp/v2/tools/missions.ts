@@ -175,8 +175,11 @@ function missionRead(body: Row): MissionRead {
   }
 }
 
+/** The running sub-agents and the newest finished are enough here (it shows the newest 25). */
+const RECENT_SUBAGENTS = '?subagents=recent'
+
 async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead> {
-  return missionRead(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)))
+  return missionRead(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}${RECENT_SUBAGENTS}`)))
 }
 
 function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], flow?: { ref: Ref; state: string; session?: IntentSession } | null): DecisionState {
@@ -1027,7 +1030,7 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref } = await missionId(ctx, args)
   const options = optionsOf(args)
   const rich = options.cards === 'all'
-  const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`))
+  const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}${RECENT_SUBAGENTS}`))
   if (args.project !== undefined && args.project !== null && record(body.conversation).pinned_project_id !== ctx.v2.project(args).id) {
     throw new V2ToolError('not_found', ctx.v2.t('missions.error.not_in_project', { mission: ref }))
   }

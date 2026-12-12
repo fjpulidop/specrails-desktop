@@ -175,7 +175,7 @@ Projects and setup: list, select the session default, add or clone, provision, r
 | `sample_create` | write | — | path (exact folder) or options.parentDir; options.sampleId; the spec language follows lang. Creates no AI work. |
 | `sample_remove` | destructive | irreversible | options.deleteFolder also deletes the sample folder. |
 | `github_search` | read | — | options.query: GitHub repositories through the GitHub CLI (options.limit ≤ 30). While the app setting Public GitHub repositories is off, only the person's account and organizations. |
-| `prerequisites` | read | — | Machine tools (node, npm, git, gh) and provider CLIs; options.diagnostic adds PATH details. |
+| `prerequisites` | read | — | Machine tools (node, npm, git, gh) and provider CLIs; options.diagnostic adds PATH details; options.recheck probes again now (after installing a tool) instead of the last check (at most 10 min old). |
 
 ### `specrails_specs`
 
@@ -489,13 +489,13 @@ health, help (topics, describe an action, validate args), triage, problem report
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `health` | read | — | One-call health: versions, unexplained restarts, event-loop stalls, pending updates, interrupted work and running work. view:detail adds every probe. |
+| `health` | read | — | One-call health: versions, unexplained restarts, event-loop lag and stalls over the last hour (eventLoop, with the top offending work), pending updates, interrupted work and running work. view:detail adds every probe. |
 | `help` | read | — | No args: the tool index and guide topics. topic: a guide topic (paged). query: search actions and topics. options.describe: "specrails_runs.get" (or a tool) → tier, confirmation, required fields and options doc. options.validate: { tool, action, args } → what is missing before you call. |
 | `triage` | read | — | Support triage for a setup or usage problem: query (the person's words), topic optional, project optional. Returns diagnostics, next steps and repair actions; never creates a spec. |
 | `report` | write | — | Builds the redacted "Report a problem" ZIP (logs, versions, settings without secrets) and saves it locally; returns its path. options.dir: an absolute folder (default: the OS temp folder). Nothing is uploaded. |
 | `crashes` | read | — | Server restarts not explained to the person yet (outcome, exit code, uptime). Acknowledge with crashes_ack. |
 | `crashes_ack` | write | — | Marks every listed restart as explained. options.throughMs (default: the newest notice). |
-| `stalls` | read | — | The event-loop stall probe: how often and how long the server was unresponsive (newest first). |
+| `stalls` | read | — | The event-loop stall probe: how often and how long the server was unresponsive (newest first), each stall with the work that caused it when known; lastHour: lag p50/p99, stalled time and the work that held the loop longest. |
 | `updates` | per call | per call | op: status (default; Desktop and Core) \| check (asks the update servers) \| apply (options.target: core\|desktop; Core options.version; Desktop options.restart: when_idle (default) \| now \| never — installs from the open app window). |
 | `continuity` | per call | per call | After a restart. op: list (default; interrupted mission turns, runs the restart paused, work running now) \| resume (sends each interrupted mission its continuation; options.ids limits it) \| settle (dismisses offers: options.ids, options.runs:true for the paused runs). Paused runs resume with specrails_runs(resume). |
 | `worktrees` | per call | per call | Settings ▸ Storage. op: list (default; retained run worktrees and safety archives) \| sizes (id or options.items) \| remove (id or options.items [{project, id, deleteBranch}]; refuses a worktree whose head moved) \| quarantine_inspect / quarantine_remove (options.items [{project, path}]). |

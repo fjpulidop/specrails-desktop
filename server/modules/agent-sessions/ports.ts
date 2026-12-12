@@ -1,4 +1,4 @@
-import type { ProjectionOp } from './domain/projection'
+import type { ProjectionOp, ProjectionSnapshot } from './domain/projection'
 import type { SessionEventEnvelope } from './domain/protocol'
 
 /** A connected Core session host for one scope (JSON-RPC over stdio). */
@@ -26,6 +26,15 @@ export interface HostProcessLauncher {
 export interface ProjectionSink {
   cursor(sessionId: string): number
   apply(sessionId: string, seq: number, ops: ProjectionOp[]): void
+  /**
+   * Optional: the projected state saved at some committed sequence. A restart
+   * then replays the journal only after it instead of from the start. Any
+   * snapshot may be returned: the pump ignores one of another version or ahead
+   * of the cursor.
+   */
+  loadSnapshot?(sessionId: string): unknown
+  /** Optional: keep the projected state (its `lastSeq` is committed). Best effort. */
+  saveSnapshot?(sessionId: string, snapshot: ProjectionSnapshot): void
 }
 
 export interface TimerHandle { cancel(): void }
@@ -34,3 +43,9 @@ export interface Clock {
   now(): number
   after(ms: number, callback: () => void): TimerHandle
 }
+
+/**
+ * Runs synchronous work, optionally measuring it (the server's event-loop
+ * probe attributes stalls to such labels). Labels name the kind of work.
+ */
+export type SyncWorkTimer = <T>(label: string, work: () => T) => T

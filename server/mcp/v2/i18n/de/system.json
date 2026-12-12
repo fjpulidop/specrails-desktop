@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}}: {{count}} Dinge erfordern Aufmerksamkeit: {{issues}}.",
   "issue.crashes": "{{count}} unerklärte Server-Neustarts",
   "issue.stalls": "{{count}} Event-Loop-Hänger (längster {{ms}} ms)",
+  "issue.event_loop": "der Server reagierte in der letzten Stunde {{seconds}} s lang nicht (p99-Latenz {{p99}} ms)",
   "issue.core_update": "Core {{version}} ist verfügbar",
   "issue.desktop_update": "Desktop {{version}} ist verfügbar",
   "issue.resume_offers": "{{count}} unterbrochene Turns zum Fortsetzen",

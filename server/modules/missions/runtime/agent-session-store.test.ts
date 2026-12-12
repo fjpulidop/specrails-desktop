@@ -8,9 +8,15 @@ import {
   conversationSessionState,
   ensureSessionCursor,
   getSessionCursor,
+  getSessionSnapshot,
   listActiveSessionCursors,
+  listRecentSubagents,
+  listSubagents,
+  putSessionSnapshot,
+  resetSessionProjection,
   setResidentState,
   settleOrphanedSessionCursors,
+  upsertSubagent,
 } from './agent-session-store'
 
 describe('settleOrphanedSessionCursors', () => {
@@ -49,5 +55,50 @@ describe('settleOrphanedSessionCursors', () => {
     expect(settleOrphanedSessionCursors(db)).toBe(1)
     expect(getSessionCursor(db, id)?.processAlive).toBe(false)
     expect(settleOrphanedSessionCursors(db)).toBe(0)
+  })
+})
+
+describe('projection snapshots', () => {
+  let db: DbInstance
+  beforeEach(() => { db = initDesktopDb(':memory:') })
+  afterEach(() => { db.close() })
+
+  it('keeps one snapshot per Core session, replaced on save, dropped by a projection reset and with the mission', () => {
+    const id = createAgentConversation(db).id
+    const flow = `flow:${id}:abc`
+    expect(getSessionSnapshot(db, id)).toBeNull()
+    putSessionSnapshot(db, id, id, { version: 1, lastSeq: 10, stateJson: '{"a":1}' })
+    putSessionSnapshot(db, id, id, { version: 1, lastSeq: 20, stateJson: '{"a":2}' })
+    putSessionSnapshot(db, id, flow, { version: 1, lastSeq: 5, stateJson: '{}' })
+    expect(getSessionSnapshot(db, id)).toEqual({ version: 1, lastSeq: 20, stateJson: '{"a":2}' })
+    resetSessionProjection(db, id, id)
+    expect(getSessionSnapshot(db, id)).toBeNull()
+    expect(getSessionSnapshot(db, id, flow)).not.toBeNull()
+    db.prepare('DELETE FROM agent_conversations WHERE id = ?').run(id)
+    expect(getSessionSnapshot(db, id, flow)).toBeNull()
+  })
+})
+
+describe('listRecentSubagents', () => {
+  let db: DbInstance
+  beforeEach(() => { db = initDesktopDb(':memory:') })
+  afterEach(() => { db.close() })
+
+  it('lists every running sub-agent and the newest finished ones, oldest first, with the total', () => {
+    const id = createAgentConversation(db).id
+    ensureSessionCursor(db, id, id, 'global')
+    for (let i = 0; i < 120; i++) {
+      upsertSubagent(db, id, {
+        subagentId: `a${i}`, parentId: null, kind: 'background', agentType: null, description: `task ${i}`,
+        phase: i === 3 || i === 118 ? 'running' : 'idle', reason: null, restarts: 0,
+        startedAt: new Date(Date.UTC(2026, 9, 7, 10, 0, i)).toISOString(), endedAt: null, usage: null, toolUses: null,
+        durationMs: null, resultSummary: null, launchedInTurnId: null, delegated: null,
+      })
+    }
+    const { subagents, total } = listRecentSubagents(db, id, 10)
+    expect(total).toBe(120)
+    expect(subagents.map((node) => node.subagentId)).toEqual(['a3', ...Array.from({ length: 10 }, (_, k) => `a${110 + k}`)])
+    // Whoever reads the newest 25 of the full list reads the same rows.
+    expect(listRecentSubagents(db, id, 50).subagents.slice(-25)).toEqual(listSubagents(db, id).slice(-25))
   })
 })

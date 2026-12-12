@@ -120,7 +120,7 @@ Example — register a project that uses both Claude and Gemini:
 | `POST` | `/desktop-updates/check` | Read the channel's updater manifest (the URL `check_app_update` uses) and return the status |
 | `POST` | `/desktop-updates/apply` | `{ version?, restart?: when_idle\|now\|never }`. Relays the install to the open window as the `desktop.update_command` WebSocket event; the window runs the app's own download, verify and restart (`useDesktopUpdateRemote`). `202`; `409` `no_update` / `version_changed` / `no_window` / `in_progress` |
 | `POST` | `/desktop-updates/report` | The window's presence and install phase (`idle`, `checking`, `downloading`, `installing`, `ready`, `waiting`, `restarting`, `error`) |
-| `GET` | `/setup-prerequisites` | Tool checks (`node`/`npm`/`npx`/`git`, optionally `uv`). Add `?diagnostic=1` to nest a `diagnostic` object: `{ pathSegments, pathSources, loginShellStatus, whichResults, nodeEnv, platform }` |
+| `GET` | `/setup-prerequisites` | Tool checks (`node`/`npm`/`npx`/`git`/`gh` and provider CLIs, optionally `uv`). The probes run asynchronously and in parallel; the last result is served at once (stale-while-revalidate: probed again in the background after 10 min, or on each read while something is missing). `?refresh=1` probes again and waits (Recheck; MCP `specrails_projects(prerequisites, options.recheck)`). Add `?diagnostic=1` to nest a `diagnostic` object: `{ pathSegments, pathSources, loginShellStatus, whichResults, nodeEnv, platform }` |
 
 ### Settings, budget, theme
 
@@ -297,6 +297,25 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 | `DELETE` | `/devices/:id` | Revoke a paired device |
 | `POST` | `/cert/rotate` | Rotate the gateway TLS identity (unpairs every device) |
 
+**Data channel liveness.** WebRTC does not notice a phone that vanished without
+closing (killed, out of network, asleep): its channel stays `open` and every
+broadcast would keep queuing for it. Once paired, Desktop watches each channel
+([`mobile-datachannel.ts`](../../server/mobile/mobile-datachannel.ts)) without
+asking anything of the phone's app: any frame from the phone and any SCTP
+acknowledgement of what Desktop sent is a sign of life. A quiet channel gets a
+1-byte **binary** keepalive (every Companion drops binary frames unread; its SCTP
+stack still acknowledges it). A channel with no sign of life for 60 s, or whose
+queued data has not drained for 30 s, is closed and leaves the broadcast fan-out.
+When a device says `hello` on a new channel, its older channel of the same app
+instance is closed at once; its other channels are closed at once when already
+silent for 15 s, and otherwise must show a sign of life within 10 s (a live second
+tab acknowledges at once and stays). Unanswered offers are dropped after 15 min,
+failed connections are closed, and a sweep closes connections that are neither
+offered nor live. Optional and additive: a phone whose `hello.features` lists
+`pong` gets `{ "type": "ping", "t": <ms> }` instead of the keepalive and answers
+`{ "type": "pong", "t": <ms> }` (`welcome.features` lists `desktop_ping`); no
+Companion needs it. The phone's own `ping` is still answered with `pong`.
+
 ### Companion allow-list (`/v1/*`)
 
 `MOBILE_ALLOWLIST` in `server/mobile/mobile-router.ts` is the gateway's whole `/v1` surface. The phone drives Specrails through MCP v2; besides it, two plain reads remain:
@@ -396,7 +415,7 @@ These routes are available when a mission ran in a Core agent session (`SPECRAIL
 | `POST` | `/agent/conversations/:id/attachments` | Upload an attachment (multipart field `file`, 25 MB max; `{ attachment }`). Accepted: images, PDF and Excel by their reported type, or any file whose content is readable text (stored as `text/plain`, so `.md`, `.sql`, `.ts`, `.yaml`, `.log` all work). Anything else returns `400` `"<file>" is not a text file and cannot be attached` and stores nothing |
 | `GET` | `/agent/conversations/trash?projectId=` | Deleted missions pinned to the project (all when omitted), newest deletion first: `{ items: [{ conversation, deletedAt, purgeAt }], retentionDays: 30 }`. Purges missions deleted more than 30 days ago first |
 | `POST` | `/agent/conversations/:id/restore` | Undo a delete; idempotent. `{ ok, conversation }`, `404` when the mission no longer exists |
-| `GET` | `/agent/conversations/:id` | Includes `session`: `{ residentPhase, processAlive, liveSubagents, subagents }`, or `null` when the mission never ran in Core. |
+| `GET` | `/agent/conversations/:id` | Includes `session`: `{ residentPhase, processAlive, liveSubagents, subagents }`, or `null` when the mission never ran in Core. `?subagents=recent` (the Desktop client and MCP send it): `subagents` lists every running sub-agent and the 50 newest others, oldest first, plus `subagentsTotal` (a long mission has thousands). |
 | `GET` | `/agent/conversations/:id/subagents` | `{ subagents, session }`. Each sub-agent has id, parent, kind, agent type, description, phase (`running`/`idle`/`failed`/`stopped`/`killed`/`interrupted`), reason, restarts, launching Core turn, timestamps, usage, tool uses, duration and result summary. Sub-agents Specrails launched on another provider carry `delegated: { driver, model }`; their usage is recorded as separate `subagent` invocations. |
 | `GET` | `/agent/conversations/:id/subagents/:subagentId/events?after=&limit=` | Paged sub-agent transcript `{ events: [{ seq, channel, delta?, tool?, createdAt }], hasMore }`. `limit` is 1–1000. |
 | `POST` | `/agent/conversations/:id/subagents/stop` | Body `{ subagentIds? }` (all when omitted). Returns `{ stopped }`; `502` when the session host is unavailable. |

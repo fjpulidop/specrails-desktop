@@ -91,7 +91,7 @@ import type { MissionCoreSessions } from './mission-core-sessions'
 import type { IntentTurn, IntentTurnContext } from './flow-turn-context'
 import { FAILURE_BRIEFING_REF_KIND } from './agent-failure-briefing'
 import { buildSessionSeedBlock, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
-import { conversationSessionState, listActiveSessionCursors, listSubagents, settleOrphanedSessionCursors } from './agent-session-store'
+import { conversationSessionState, listActiveSessionCursors, listRecentSubagents, listSubagents, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
 import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, planFromTodoCall, publishMissionPlan } from './mission-plan'
@@ -618,11 +618,16 @@ export class AgentChatManager {
     }
   }
 
-  /** Projected Core session state of one mission (null when it never ran in Core). */
-  sessionState(conversationId: string) {
+  /** Projected Core session state of one mission (null when it never ran in Core).
+   *  `subagents: 'recent'`: the running ones and the newest finished, plus `subagentsTotal`. */
+  sessionState(conversationId: string, options: { subagents?: 'all' | 'recent' } = {}) {
     // Across the mission's Core sessions: its own and, in Intent, the Intent's.
     const state = conversationSessionState(this._db, conversationId)
     if (!state) return null
+    if (options.subagents === 'recent') {
+      const recent = listRecentSubagents(this._db, conversationId)
+      return { ...state, subagents: recent.subagents, subagentsTotal: recent.total }
+    }
     return { ...state, subagents: listSubagents(this._db, conversationId) }
   }
 

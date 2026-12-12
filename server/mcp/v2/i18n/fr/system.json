@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}} : {{count}} points requièrent votre attention : {{issues}}.",
   "issue.crashes": "{{count}} redémarrages inexpliqués du serveur",
   "issue.stalls": "{{count}} blocages de la boucle d'événements (le plus long {{ms}} ms)",
+  "issue.event_loop": "le serveur n'a pas répondu pendant {{seconds}} s au cours de la dernière heure (latence p99 de {{p99}} ms)",
   "issue.core_update": "Core {{version}} est disponible",
   "issue.desktop_update": "Desktop {{version}} est disponible",
   "issue.resume_offers": "{{count}} tours interrompus à reprendre",

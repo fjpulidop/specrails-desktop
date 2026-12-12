@@ -327,4 +327,23 @@ describe('MissionSessionProjector', () => {
     expect(message).toMatchObject({ role: 'assistant', content: '', attachment_ids: ['att:/g/earth.png'], core_turn_id: 't9' })
     expect(broadcasts.find((m) => m.type === 'agent_turn_done')).toMatchObject({ messageId: message!.id, attachmentIds: ['att:/g/earth.png'] })
   })
+
+  it('saves and restores the projected state through the pump (a restart replays only what is newer)', async () => {
+    const { SessionEventPump, PROJECTION_SNAPSHOT_VERSION } = await import('../../agent-sessions')
+    feed([
+      { type: 'subagent.started', subagentId: 'a1', parentId: null, kind: 'background', description: 'Search' },
+      { type: 'subagent.phase', subagentId: 'a1', phase: 'idle' },
+    ])
+    projector.saveSnapshot(conversationId, { version: PROJECTION_SNAPSHOT_VERSION, state })
+    expect(projector.loadSnapshot(conversationId)).toEqual({ version: PROJECTION_SNAPSHOT_VERSION, state })
+    const requests: number[] = []
+    const client = {
+      async request<T>(_method: string, params?: Record<string, unknown>): Promise<T> { requests.push(Number(params?.afterSeq)); return { events: [], hasMore: false } as T },
+      onEvent: () => () => {}, onLagged: () => () => {}, onClose: () => () => {}, async close() {},
+    }
+    const pump = new SessionEventPump(conversationId, client, projector)
+    await pump.attach()
+    expect(requests).toEqual([2])
+    expect(pump.projection.subagents.a1).toMatchObject({ phase: 'idle' })
+  })
 })

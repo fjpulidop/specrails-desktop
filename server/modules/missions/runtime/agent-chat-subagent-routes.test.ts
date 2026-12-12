@@ -79,6 +79,18 @@ describe('mission sub-agent routes', () => {
     expect(response.body.session).toMatchObject({ residentPhase: 'background' })
   })
 
+  it('the conversation payload lists every sub-agent unless the reader asks for the recent ones', async () => {
+    const sessionState = vi.fn(() => ({ residentPhase: 'idle', processAlive: false, liveSubagents: 0, subagents: [] }))
+    const server = express()
+    server.use('/api/agent', createAgentChatRouter({ manager: {
+      pendingMessages: () => [], conversationLive: () => ({ isStreaming: false, streamingText: '' }), sessionState,
+    } as unknown as AgentChatManager, desktopDb: db }))
+    await request(server).get(`/api/agent/conversations/${conversationId}`)
+    expect(sessionState).toHaveBeenLastCalledWith(conversationId, { subagents: 'all' })
+    await request(server).get(`/api/agent/conversations/${conversationId}?subagents=recent`)
+    expect(sessionState).toHaveBeenLastCalledWith(conversationId, { subagents: 'recent' })
+  })
+
   it('rebuilds the session projection on request', async () => {
     const url = `/api/agent/conversations/${conversationId}/session/rebuild`
     expect((await request(app()).post(url)).body).toEqual({ lastSeq: 12, subagents: 2 })

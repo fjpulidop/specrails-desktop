@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}}: 対応が必要なものが {{count}} 件あります: {{issues}}。",
   "issue.crashes": "原因不明のサーバー再起動 {{count}} 回",
   "issue.stalls": "イベントループの停滞 {{count}} 回（最長 {{ms}} ms）",
+  "issue.event_loop": "直近1時間でサーバーが {{seconds}} 秒応答しませんでした（p99 遅延 {{p99}} ms）",
   "issue.core_update": "Core {{version}} が利用可能",
   "issue.desktop_update": "Desktop {{version}} が利用可能",
   "issue.resume_offers": "再開できる中断されたターン {{count}} 件",

@@ -31,6 +31,7 @@ Protocol: Core's `docs/agent-sessions/protocol.md`.
 
 - **No provider logic:** Desktop never interprets provider frames or branches on provider ids. It relies on the capabilities Core declares for each driver.
 - **Projection:** Core's journal is the execution source of truth. A surface's tables are a rebuildable projection: the sink writes operations and the cursor in one transaction, events apply once by `(sessionId, seq)`, and gaps are filled from `session.events`.
+- **Long sessions:** the pump owns its projection and reduces with `inPlace` (sub-agent updates write one map entry; `revert` undoes them when the commit fails, so a retry emits the same operations). Listeners must not keep the `state` they receive. An optional sink snapshot (`loadSnapshot`/`saveSnapshot`, versioned by `PROJECTION_SNAPSHOT_VERSION`) lets `attach` replay only the journal after it; anything unusable falls back to the full replay.
 - **Unknown event types** from a newer Core are skipped. Contract drift is reported by `checkSessionContract`.
 - **Degraded scope:** after repeated failures within the window, new turns in that scope use the legacy transport. A new turn re-probes a scope degraded by `journal_locked` or repeated failures (`ensureAvailable`, at most once per cooldown); `protocol_mismatch` and `driver_unavailable` wait for a manual retry.
 - **Lost lease:** `host.leaseLost` closes the client with `lease_lost` and the host restarts (usually the lease expired while the machine slept). Only a start that finds another live owner is `journal_locked`.

@@ -425,7 +425,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       messages: decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
-      session: manager.sessionState(conversation.id),
+      // Every sub-agent by default (unchanged). `?subagents=recent`: the running ones and the
+      // newest finished, plus `subagentsTotal` — a long mission has thousands, and the
+      // in-app readers (Desktop client, MCP, Companion through MCP) need only those.
+      session: manager.sessionState(conversation.id, { subagents: req.query.subagents === 'recent' ? 'recent' : 'all' }),
       // provider-quota: a continue the person scheduled at a usage-limit reset (optional manager capability).
       limitContinueAt: typeof manager.limitContinueAt === 'function' ? manager.limitContinueAt(conversation.id) : null,
       // What holds the mission's input now and the last thing the delivery supervisor healed.

@@ -94,6 +94,8 @@ import { runCompactionForAll } from './modules/accounting/runtime/telemetry-comp
 import { FrameworkManager } from './framework-manager'
 import { withFileLock } from './artifact-registry'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
+import { getSetupPrerequisitesStatus } from './setup-prerequisites'
+import { observeSyncWork, timedSync } from './util/sync-timing'
 import { resolveServerPort } from './dev-ports'
 import { apiNotFound } from './api-not-found'
 import { beginAppProcessQuiescence } from './process-admission'
@@ -121,6 +123,8 @@ const serverLogRing = createLogRing()
 captureProcessOutput(serverLogRing)
 const eventLoopProbe = createEventLoopProbe()
 eventLoopProbe.start()
+// Measured server work outside HTTP handlers (fan-out, journal replay…) reports to the probe.
+observeSyncWork((label, syncMs, endedAt) => eventLoopProbe.noteOperation(label, syncMs, endedAt))
 // Local AI engines: every OpenAI-compatible connection in
 // ~/.specrails/runtime-providers.json becomes a registered adapter BEFORE the
 // first detection cycle (kill switch SPECRAILS_LOCAL_ENGINES=false ⇒ no-op).
@@ -397,17 +401,19 @@ function authorizeUpgrade(request: http.IncomingMessage): 'ok' | 'forbidden' | '
 }
 
 function broadcast(msg: WsMessage): void {
-  const data = JSON.stringify(msg)
-  // Project-scoped messages carry a projectId; app-level messages do not.
-  const msgProjectId = (msg as { projectId?: string }).projectId
-  for (const [client, state] of clients) {
-    if (client.readyState !== WebSocket.OPEN) continue
-    // H-09: route project-scoped messages only to matching/undeclared subscribers.
-    if (!shouldDeliverToSubscriber(msgProjectId, state.subscribedProjectId)) continue
-    // H-10: drop for a back-pressured client instead of growing its buffer.
-    if (client.bufferedAmount > WS_BACKPRESSURE_LIMIT_BYTES) continue
-    client.send(data)
-  }
+  timedSync('websocket broadcast', () => {
+    const data = JSON.stringify(msg)
+    // Project-scoped messages carry a projectId; app-level messages do not.
+    const msgProjectId = (msg as { projectId?: string }).projectId
+    for (const [client, state] of clients) {
+      if (client.readyState !== WebSocket.OPEN) continue
+      // H-09: route project-scoped messages only to matching/undeclared subscribers.
+      if (!shouldDeliverToSubscriber(msgProjectId, state.subscribedProjectId)) continue
+      // H-10: drop for a back-pressured client instead of growing its buffer.
+      if (client.bufferedAmount > WS_BACKPRESSURE_LIMIT_BYTES) continue
+      client.send(data)
+    }
+  })
   // Fan a copy to the Mobile Gateway's in-process bus (no-op when no phone is
   // attached). publish() swallows mobile-side errors so the main loop is safe.
   getMobileEventBus().publish(msg)
@@ -894,6 +900,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // queued and says what it waits for. SPECRAILS_RUN_ADMISSION=off starts every run at once.
   bindRunAdmission(createDesktopRunAdmission({ announce: (message) => broadcast(message as unknown as WsMessage) }))
   const sessionHosts = new SessionHostRegistry({
+    timed: timedSync,
     onRateLimit: ({ driver, rateLimit, at }) => { reportRateLimit(driver ?? 'claude', rateLimit, 'session', at) },
     launcher: new CoreHostLauncher({
       host: { name: 'specrails-desktop', version: process.env.npm_package_version ?? 'unknown' },
@@ -1236,6 +1243,10 @@ server.listen(port, '127.0.0.1', () => {
     const augmented = diag.pathSegments.length - inheritedPathBeforeResolve
     const source = process.stdin.isTTY ? 'terminal' : 'gui'
     console.log(`[path-resolver] inherited=${inheritedPathBeforeResolve} augmented=${Math.max(0, augmented)} loginShell=${diag.loginShellStatus} source=${source}`)
+    // Probe the setup prerequisites once PATH is complete (asynchronous child
+    // processes, off the event loop), so Add Project and the install gate start
+    // from a current status instead of probing on first use.
+    void getSetupPrerequisitesStatus({ refresh: true }).catch(logRejection('setup prerequisites warm-up'))
   }).catch(logRejection('login-shell PATH augmentation'))
   // Recover provider auth env (e.g. GEMINI_API_KEY) from the user's login shell
   // so a GUI-launched server doesn't force gemini onto its macOS-Keychain OAuth

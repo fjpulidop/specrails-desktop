@@ -983,6 +983,23 @@ function applyDesktopMigrations(db: DbInstance): void {
       const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
       if (!columns.includes('role_routing')) db.exec('ALTER TABLE agent_conversations ADD COLUMN role_routing TEXT')
     },
+    // 49: projection snapshots of Core agent sessions (server/modules/agent-sessions,
+    // MissionSessionProjector): the projected state at a committed sequence, so a host
+    // (re)start replays only the journal after it. A rebuildable cache: a missing or
+    // unusable row only costs the full replay. Table-guarded for migration replay fixtures.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_session_snapshots (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          version INTEGER NOT NULL,
+          last_seq INTEGER NOT NULL,
+          state_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          PRIMARY KEY (conversation_id, core_session_id)
+        );
+      `)
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
