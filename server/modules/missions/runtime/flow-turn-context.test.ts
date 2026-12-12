@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { INTENT_PLAN_REMINDER, intentTurnNote } from './flow-turn-context'
+
+/** The Intent segment as agent-chat-manager inlined it before (same facts). */
+function previousNote(cwd: string, branch: string): string {
+  return ` | Intent: worktree=${JSON.stringify(cwd)} branch=${branch} (write only inside it) | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_mission plan)`
+}
+
+describe('intentTurnNote', () => {
+  const cwd = '/Users/dev/.specrails/projects/app/worktrees/0f3c9a2e/ticket-12'
+
+  it('keeps the dynamic facts and a short plan reminder', () => {
+    const note = intentTurnNote({ cwd, branch: 'feat/12-idea' })
+    expect(note).toBe(` | Intent: worktree=${JSON.stringify(cwd)} branch=feat/12-idea (write only inside it) | ${INTENT_PLAN_REMINDER}`)
+    expect(note).toContain('in_progress')
+    expect(note).toContain('completed')
+  })
+
+  it('is much shorter than the note it replaces', () => {
+    const before = previousNote(cwd, 'feat/12-idea').length
+    const after = intentTurnNote({ cwd, branch: 'feat/12-idea' }).length
+    expect(after).toBeLessThan(before * 0.75)
+  })
+
+  it('lists every worktree and the launch order of a multi-repository Intent', () => {
+    const note = intentTurnNote({ cwd: '/wt/a', branch: 'feat/1', worktrees: [{ name: 'api', path: '/wt/a' }, { name: 'web', path: '/wt/b' }], launchOrder: 'api → web' })
+    expect(note).toContain('worktrees=api:"/wt/a", web:"/wt/b" branch=feat/1 (all) (write only inside these; cwd is the first) | Launch order: api → web')
+  })
+
+  it('appends the telemetry line when there is one', () => {
+    expect(intentTurnNote({ cwd, branch: null }, { telemetry: 'Telemetry: context 63%' }).endsWith(' | Telemetry: context 63%')).toBe(true)
+    expect(intentTurnNote({ cwd, branch: null }, { telemetry: null })).not.toContain('Telemetry')
+  })
+})

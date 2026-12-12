@@ -31,5 +31,6 @@ export { initialProjection, liveSubagentCount, reduceEnvelope, type ProjectionOp
 export { resolveSubagentPolicy, resolveSubagentRuntime, type ConversationalSurface, type SubagentPolicy, type SubagentPolicyInput, type SubagentRuntimeChoice, type SubagentRuntimeResolution } from './domain/subagent-policy'
 export { DEFAULT_SUPERVISION, acceptsSessions, type HostStatus, type HostSupervisionPolicy } from './domain/host-state'
 export { DEFAULT_CORE_SESSIONS_FLAG, parseCoreSessionsFlag, resolveCoreSessionsAvailability, resolveFlowAvailability, type CoreSessionsAvailability, type CoreSessionsFlag, type IntentAvailability } from './domain/availability'
+export { CONTEXT_DELEGATE_PERCENT, buildTurnTelemetryLine, formatElapsed, type TurnTelemetryInput } from './domain/turn-telemetry'
 export { SessionEventPump, type PumpListener } from './application/session-event-pump'
 export type { Clock, HostProcessLauncher, ProjectionSink, SessionHostClient, TimerHandle } from './ports'
