@@ -202,7 +202,7 @@ export interface InitializeResult {
   scope: string
   runtime: Record<string, unknown>
   /** `delegation`: Core can launch sub-agents itself (session.delegate / waitSubagents). */
-  capabilities: { sessions?: number; delegation?: number; flowSessions?: number; sessionBackgroundLimits?: number }
+  capabilities: { sessions?: number; delegation?: number; flowSessions?: number; sessionBackgroundLimits?: number; sessionFreshProvider?: number }
   drivers: DriverDescriptor[]
 }
 
@@ -235,12 +235,14 @@ export interface SessionContractCheck {
   missingEventTypes: string[]
   /** Core declares the `interrupt` delivery and the `flowSessions` capability (Intent mode). Never part of `compatible`. */
   flowSessions: boolean
+  /** Core declares `sessionFreshProvider` (contract 5.24: `session.update { providerSession: 'fresh' }`). Never part of `compatible`. */
+  freshProvider: boolean
   reasons: string[]
 }
 
 /** Compare a Core contract block with what this Desktop speaks. Pure. */
 export function checkSessionContract(block: SessionContractBlock | undefined | null): SessionContractCheck {
-  if (!block) return { compatible: false, protocolVersion: null, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, reasons: ['Core does not declare agentRuntime.sessions'] }
+  if (!block) return { compatible: false, protocolVersion: null, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, freshProvider: false, reasons: ['Core does not declare agentRuntime.sessions'] }
   const common = block.protocolVersions.filter((version) => SUPPORTED_PROTOCOL_VERSIONS.includes(version))
   const declared = new Set(block.eventTypes)
   const known = new Set<string>([...KNOWN_EVENT_TYPES, ...OPTIONAL_EVENT_TYPES])
@@ -256,6 +258,7 @@ export function checkSessionContract(block: SessionContractBlock | undefined | n
     missingEventTypes,
     // Additive and tolerant: older contracts omit both fields and stay compatible.
     flowSessions: (block.capabilities ?? []).includes('flowSessions') && (block.deliveries ?? []).includes('interrupt'),
+    freshProvider: (block.capabilities ?? []).includes('sessionFreshProvider'),
     reasons,
   }
 }
@@ -263,6 +266,18 @@ export function checkSessionContract(block: SessionContractBlock | undefined | n
 /** True when this session host accepts the `limitGraceMs` / `backgroundBudgetUsd` policy limits (initialize `sessionBackgroundLimits: 1`, Core contract 5.23). */
 export function hostSupportsBackgroundLimits(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
   return (initialize?.capabilities?.sessionBackgroundLimits ?? 0) >= 1
+}
+
+/**
+ * True when this session host accepts `session.update { providerSession: 'fresh' }`
+ * (initialize `sessionFreshProvider: 1`, Core contract 5.24): Core retires the
+ * provider process at the next point where nothing runs (no turn, no live native
+ * sub-agent, no held input) and the next turn starts a fresh provider session in
+ * the SAME Core session (`session.updated` applied|deferred, then a new
+ * `session.provider-ref`). An older Core rejects the field: never send it there.
+ */
+export function hostSupportsFreshProvider(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
+  return (initialize?.capabilities?.sessionFreshProvider ?? 0) >= 1
 }
 
 /** True when this session host accepts `delivery: 'interrupt'` (initialize `flowSessions: 1`). */
