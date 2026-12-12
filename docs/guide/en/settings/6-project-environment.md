@@ -30,6 +30,12 @@ In **Environment ▸ Environment files in runs**, **Copy this project's .env fil
 
 A change applies to agents started afterwards. If a tool stops working in Minimal, add its variable's name.
 
+## Let heavy work take turns {#work-slots}
+
+When several agents build or run full test suites at once, the machine slows down for all of them. **Environment ▸ Work slots** lets that work take turns. It is off until you add a class; **Add the heavy preset** adds one slot shared by every project on this machine.
+
+For each class, list the **commands** that always take it (by executable name) and, if you like, **command lines** (`*` matches any text). Agents, rails and loops of the project then run them as `sr-slot run <class> -- <command>`: it waits while every slot is held and shows its place in line. The **App resources** panel shows who holds each slot and who waits, and can free a slot that is stuck. Work slots need a Core that supports them; until then nothing changes.
+
 ## Gradle properties for Android
 
 If you test an Android app on a device, **Environment ▸ Gradle properties for Test in Mobile Device** passes a properties file to the build:

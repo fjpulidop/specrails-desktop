@@ -30,6 +30,12 @@ In **Ambiente ▸ File di ambiente nelle esecuzioni**, **Copia i file .env di qu
 
 Una modifica si applica agli agenti avviati dopo. Se uno strumento smette di funzionare in Minimo, aggiungi il nome della sua variabile.
 
+## Far alternare il lavoro pesante {#work-slots}
+
+Quando più agenti compilano o avviano suite di test complete insieme, la macchina rallenta per tutti. **Ambiente ▸ Slot di esecuzione** fa alternare quel lavoro. È disattivato finché non aggiungi una classe; **Aggiungi il preset heavy** aggiunge uno slot condiviso da tutti i progetti di questa macchina.
+
+Per ogni classe, indica i **comandi** che la usano sempre (per nome dell'eseguibile) e, se vuoi, delle **righe di comando** (`*` corrisponde a qualsiasi testo). Agenti, rail e loop del progetto li avviano allora con `sr-slot run <classe> -- <comando>`: attende finché tutti gli slot sono occupati e mostra il suo posto in coda. Il pannello **Risorse dell'app** mostra chi occupa ogni slot e chi attende, e può liberare uno slot bloccato. Serve un Core che supporti gli slot; fino ad allora non cambia nulla.
+
 ## Proprietà Gradle per Android
 
 Se provi un’app Android su un dispositivo, **Ambiente ▸ Proprietà Gradle per Test in Mobile Device** passa un file di proprietà alla compilazione:

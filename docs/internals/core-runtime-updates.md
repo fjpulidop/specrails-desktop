@@ -122,3 +122,13 @@ they request installation repair and never invoke a removed enrichment command.
 Tests use temporary installations and fake CLI processes, including a fresh Node
 process that resolves an updated package and materializes another provider
 offline. No global CLI or user project is updated by these tests.
+
+## Capability-gated features
+
+Desktop gates each Core feature on the selected runtime's `runtime api`
+capabilities, so an older Core keeps working unchanged. Execution slots (Core
+contract 5.23, `slots: 1`) are one: without the capability Desktop writes no
+`class.json`, no `sr-slot` wrapper or shims, injects no slot environment and
+shows nothing ([execution slots](../../server/modules/execution-slots/README.md)).
+The `sr-slot` wrapper names the selected Core's CLI and Node by absolute path
+and is rewritten at startup, so a Core update takes effect on the next start.

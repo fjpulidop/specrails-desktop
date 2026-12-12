@@ -30,6 +30,12 @@ Em **Ambiente ▸ Ficheiros de ambiente nas execuções**, **Copiar os ficheiros
 
 Uma alteração aplica-se aos agentes iniciados depois. Se uma ferramenta deixar de funcionar em Mínimo, acrescente o nome da sua variável.
 
+## Fazer o trabalho pesado revezar {#work-slots}
+
+Quando vários agentes compilam ou correm conjuntos de testes completos ao mesmo tempo, a máquina fica lenta para todos. **Ambiente ▸ Slots de execução** faz esse trabalho revezar. Está desativado até adicionar uma classe; **Adicionar a predefinição heavy** adiciona um slot partilhado por todos os projetos desta máquina.
+
+Em cada classe, indique os **comandos** que a usam sempre (pelo nome do executável) e, se quiser, **linhas de comando** (`*` corresponde a qualquer texto). Os agentes, rails e loops do projeto iniciam-nos então com `sr-slot run <classe> -- <comando>`: espera enquanto todos os slots estiverem ocupados e mostra a sua posição na fila. O painel **Recursos da app** mostra quem ocupa cada slot e quem espera, e pode libertar um slot preso. É preciso um Core que suporte os slots; até lá nada muda.
+
 ## Propriedades Gradle para Android
 
 Se testa uma app Android num dispositivo, **Ambiente ▸ Propriedades Gradle para Test in Mobile Device** passa um ficheiro de propriedades à compilação:
