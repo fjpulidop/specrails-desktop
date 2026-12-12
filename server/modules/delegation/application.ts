@@ -135,7 +135,10 @@ export function createDelegationService(ports: DelegationPorts) {
         if (canApply(current, 'run_failed')) {
           step = apply(current, { type: 'run_failed', error: { code: 'preparation_failed', message: `The step could not start: ${message(error)}`, spent: launched !== null && launched.status !== 'unknown' } })
         }
-        if (created || current.worktreePath) await release({ ...step, worktreePath: created?.worktreePath ?? current.worktreePath, branch: created?.branch ?? current.branch }, true)
+        if (created || current.worktreePath) {
+          await release({ ...step, worktreePath: created?.worktreePath ?? current.worktreePath, branch: created?.branch ?? current.branch }, true)
+          save({ ...load(id), worktreePath: null, branch: null })
+        }
       }
     }).finally(() => { void pump(parent.parent) })
   }
@@ -157,7 +160,10 @@ export function createDelegationService(ports: DelegationPorts) {
   }
 
   async function settleRun(step: DelegatedStep, outcome: string, detail?: string): Promise<DelegatedStep> {
-    if (step.state === 'cancelled') { await release(step, true); return step }
+    if (step.state === 'cancelled') {
+      await release(step, true)
+      return step.worktreePath || step.branch ? save({ ...step, worktreePath: null, branch: null }) : step
+    }
     if (!RUN_STATES.has(step.state)) return step
     const status: StepRunStatus | null = step.runId ? ports.runner.status(step.runId) : null
     const parent = ports.parents.resolve(step.parent)
