@@ -98,6 +98,7 @@
   "summary.intent_launch_order_set": "Guardé el orden de merge de {{ref}}: un PR no se puede mergear antes que los PRs de los que depende.",
   "summary.intent_cost": "El Intent costó {{usd}} USD en {{turns}} turno(s) facturado(s).",
   "summary.mission_cost": "La misión costó {{usd}} USD en {{turns}} turno(s) facturado(s); unos {{subagents}} USD fueron de sus subagentes (reparto estimado).",
+  "summary.files": "Hay {{count}} archivo(s) que coinciden con «{{query}}».",
   "summary.intent_diff": "{{files}} archivo(s) cambiado(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} descartado.",
   "summary.intent_get": "{{ref}} está {{state}}.",

@@ -1664,6 +1664,23 @@ export const missionsTool = defineTool({
         })
       },
     },
+    files: {
+      ...read, maxTokens: 2_000,
+      doc: 'query: a file name, or its letters in order (fuzzy, like @file in the composer). Searches the Intent worktrees while one is active, else the project\'s repositories (limit ≤ 50). Names only; read one with specrails_integrations(code_read) and the returned repositoryId and path.',
+      handler: async (ctx, args) => {
+        // `query` is checked here, not declared required: the catalog's Needs line stays one group.
+        const query = str(args.query)
+        if (!query) throw new V2ToolError('invalid_input', 'files needs query: a file name, or a few of its letters in order.')
+        const { id, ref } = await missionId(ctx, args)
+        const limit = typeof args.limit === 'number' ? Math.min(Math.max(1, Math.floor(args.limit)), 50) : 20
+        const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/files?q=${enc(query)}&limit=${limit}`))
+        const items = rows(body.matches).map((match) => ({ path: match.path, repository: match.repositoryName, repositoryId: match.repositoryId, ...(match.worktree ? { worktree: true } : {}) }))
+        return result({ ref, scope: body.scope ?? 'project', items, ...(body.truncated ? { truncated: true } : {}) }, {
+          summary: ctx.v2.t('missions.summary.files', { count: items.length, query: excerpt(query, 60) }),
+          refs: { mission: ref }, untrusted: untrusted('/data/items/*/path', '/data/items/*/repository'),
+        })
+      },
+    },
     subagents_stop: {
       ...write, doc: 'Stops sub-agents (options.subagentIds; default all of the mission).',
       handler: async (ctx, args) => {

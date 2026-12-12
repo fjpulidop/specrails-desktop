@@ -1763,6 +1763,12 @@ export interface AgentToolMessage {
   tool: string
   /** Bounded JSON preview of the tool input (adapter `inputPreview`). */
   input?: string
+  /** The whole input as JSON (≤ 48 000 chars, long strings clipped so it stays
+   *  parseable) when it is longer than `input`: the transcript's expanded tool
+   *  row and file-edit diff. Absent from older servers and for small inputs. */
+  detail?: string
+  /** `detail` had long string fields clipped. */
+  detailTruncated?: boolean
   /** Provider tool-call id — correlates a later agent_tool_result. */
   toolId?: string
   timestamp: string
