@@ -11,6 +11,8 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bot, Check, Circle, Eye, GitBranch, ListChecks, OctagonAlert } from 'lucide-react'
 import { HoverPopover } from '../../../components/ui/hover-popover'
+import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
+import type { RunState } from '../../../components/ui/run-state/run-state'
 import { cn } from '../../../lib/utils'
 import { useDelegatedSteps, type DelegatedStepView } from '../lib/delegated-steps-api'
 
@@ -105,8 +107,9 @@ const STEP_TEXT: Record<PlanStepStatus, string> = {
 const DELEGATED_TONE: Record<string, string> = {
   integrated: 'text-accent-success', conflicts: 'text-accent-warning', failed: 'text-destructive', budget_exhausted: 'text-accent-warning', cancelled: 'text-muted-foreground',
 }
-const HELPER_DOT: Record<PlanHelperState, string> = {
-  running: 'bg-accent-primary animate-pulse motion-reduce:animate-none', done: 'bg-accent-success', failed: 'bg-destructive', blocked: 'bg-accent-warning', cancelled: 'bg-muted-foreground/50',
+/** A helper's state in the app's status vocabulary (running is the working lamp, never a pulsing colour of its own). */
+const HELPER_RUN_STATE: Record<PlanHelperState, RunState> = {
+  running: 'working', done: 'done', failed: 'failed', blocked: 'blocked', cancelled: 'stopped',
 }
 const matchKey = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
 /** Sub-agent chips shown per step before "+N". */
@@ -136,14 +139,14 @@ function HelperChips({ helpers }: { helpers: PlanStepHelper[] }) {
       {shown.map((helper) => (
         <span key={helper.id} data-testid="mission-plan-helper" data-state={helper.state}
           title={`${helper.label} · ${t(`missionPlan.helper.state.${helper.state}`)}`}
-          className="inline-flex max-w-[11rem] items-center gap-1 rounded-full border border-border/60 px-1.5 py-px text-[11px] font-normal leading-4 text-muted-foreground">
+          className="inline-flex max-w-[11rem] items-center gap-1 rounded-full border border-border/60 px-1.5 py-px text-caption font-normal leading-4 text-muted-foreground">
           <Bot className="h-3 w-3 shrink-0" aria-hidden />
           <span className="truncate">{helper.label || t('missionPlan.helper.unnamed')}</span>
-          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', HELPER_DOT[helper.state])} aria-hidden />
+          <RunStateDot state={HELPER_RUN_STATE[helper.state]} className="shrink-0" />
           <span className="sr-only">{t(`missionPlan.helper.state.${helper.state}`)}</span>
         </span>
       ))}
-      {agents.length > shown.length && <span className="text-[11px] font-normal text-muted-foreground">{t('missionPlan.helper.more', { count: agents.length - shown.length })}</span>}
+      {agents.length > shown.length && <span className="text-caption font-normal text-muted-foreground">{t('missionPlan.helper.more', { count: agents.length - shown.length })}</span>}
     </span>
   )
 }
