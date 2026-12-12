@@ -388,11 +388,13 @@ copy starts from the last commit, without the Intent's uncommitted work).
 **Turn note.** `intentTurnNote` (`flow-turn-context.ts`) carries only the
 dynamic facts and a short plan reminder (696 → 472 characters on a typical
 Intent prefix), and appends `buildTurnTelemetryLine` (agent-sessions public
-API): elapsed turn time, mission cost, context share (with "over half:
-delegate"), live sub-agents. Wiring them into the prefix is the missions turn
-builder's job (`agent-chat-manager.ts`): replace the inline `flowNote` with
-`intentTurnNote(flowTurn, { telemetry })` and drop the static pin sentence on
-Intent turns.
+API): the mission's billed cost (one indexed sum over its `agent_invocations`
+rows, `missionBilled`), the Intent session's own context share (with "over
+half: delegate") and live sub-agents. A new turn has no elapsed time yet, so
+`turnStartedAt` is left out. The missions turn builder (`agent-chat-manager.ts`)
+puts it in the user-turn prefix; the fixed pin sentence ("changing the
+execution target requires changing the conversation pin") rides mission turns
+only.
 
 ### Helper roles
 
@@ -449,11 +451,52 @@ person's own user-level servers and connectors a mission or Intent session
 loads (`connectorTurnPlan(..., { only })`, `MissionConnectors.planFor(...,
 { projectId })`); Specrails' own server, External MCP servers and plugins are
 never removed. MCP v2: `specrails_settings` section `agent_mcp` (lists the
-detected names). Wiring: the turn's connector plan must carry the mission's
-`pinned_project_id` (`mission-core-sessions.ts` `applyConnectors`,
-`agent-chat-manager.ts` `applyConnectorSwitches`). Claude account connectors
+detected names). Wiring: the turn's connector plan carries the mission's
+`pinned_project_id` in both Core prepare paths (`mission-core-sessions.ts`
+`applyConnectors`, mission and Intent) and the legacy switches
+(`agent-chat-manager.ts` `applyConnectorSwitches` → `planForCached`). Claude account connectors
 (`claude.ai …`) are denied through the mission cwd's deny file; Intent
 worktrees do not carry that file yet.
+
+### Session renewal
+
+Long Intent sessions re-read their whole context on every request, so cost
+grows with the tokens carried, not only with the window. Desktop renews the
+Intent's agent session at a plan-step boundary once its context is past a
+threshold, and the work continues from a handoff in a fresh session of the
+SAME Intent (flowId, worktree and branch unchanged). Desktop decides when and
+what the handoff carries (it owns the plan, the cards and the steps); Core
+measures the context and owns the session lifecycle. Zero-config: on for
+Intent, off for plain missions.
+
+| Step | Where |
+| --- | --- |
+| Measure | `turn.closed` carries Core's `context`; the projection records it per (conversation, Core session) in `agent_session_cursors.context_json` (desktop migration 50), and an Intent user turn records it too (`persistSession`). Each generation starts unmeasured. |
+| Boundary | `publishMissionPlan` emits `onStepCompleted` when a step moves to completed (the agent's task list or `specrails_mission plan`). |
+| Decide | `decideRenewal` (agent-sessions, pure): `none`, `pending` or `renew`. Requested at a boundary past `atPercent` of the window OR `atTokens`; a forced request ignores both. |
+| Safe point | `SessionRenewalCoordinator` (`missions/runtime/session-renewal.ts`) holds a pending renewal and re-checks it when a turn settles, when the session reports idle, on every supervisor pass and when a delegated step settles (`recheck(id, 'step-settled')`). It runs only with no live turn, no turn the agent runs on its own, no queued input and no live sub-agents. Meanwhile the `specrails_mission plan` reply tells the agent to update `.specrails/intent-handoff.md` and end its turn. |
+| Renew | `renewSessionWithSummary(id, { target: 'intent', seed, reason })` reserves the conversation, builds the `session-handoff` row (plan with statuses, next step, the files changed against the base from `IntentTurnContext.handoff`, and the agent's handoff note; a written session summary when the note was never written), checks the agent's own turn, live sub-agents and Core's `session.snapshot` once more, posts the row (dedupe `session-handoff:<old session>`) and moves the Intent to a new Core session through `_renewFlowTurn` (`IntentService.renewSession`). |
+| Continue | `buildSessionSeedBlock(..., { handoff: true })` treats the row as the summary marker: the new session receives the handoff and nothing before it. One automatic turn (`session-renewal:<new session>`, "Continued in a fresh session") picks up the next step. |
+
+Settings: `sessionRenewal { mode: off|step-boundary, atPercent: 60, atTokens:
+200000 }`, app value (App settings ▸ Advanced, `PUT /api/settings`) with a
+per-project override (Project settings ▸ Sub-agents, collapsed;
+`config.session_renewal`). Visible: the WS event `agent_session_renewal`
+(`pending` with `waitsOn`, `renewing`, `renewed`, `cancelled`, `failed`), one
+quiet "Continued in a fresh session" line in the history (expands to the
+handoff, never unread), `GET/POST /api/agent/conversations/:id/session/renewal`.
+MCP v2: `intent_get` shows `session` (context, generation, pending renewal and
+what it waits on), `specrails_missions(session_renew)` forces one (now when
+safe, else at the next safe point), `specrails_settings(section: "sessions")`.
+"Start fresh with a summary" in Intent renews the Intent's session the same
+way (no automatic turn) instead of refusing.
+
+Race: between the last check and `session.close`, Core can still start a
+background turn (a sub-agent result arriving in that instant); the turn would
+be cut by the close and its input settles through the projection. The clean
+fix is a Core `session.update { providerSession: 'fresh' }` that swaps the
+provider session atomically inside Core; Desktop would then keep one Core
+session per Intent and drop the close.
 
 ### Permissions
 

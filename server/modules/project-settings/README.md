@@ -133,3 +133,9 @@ mission's own override wins over it; resolution lives in [agent-roles](../agent-
 `config.agent_mcp_servers` only when narrowed. The composition hands it to
 `MissionConnectors` (`projectServers`) so a turn whose plan carries the project id
 loads only those user-level servers and connectors.
+
+`sessionRenewal` (default `null` = the app value decides) overrides the automatic
+session renewal of this project's Intent sessions with only the keys it changes
+(`mode: off|step-boundary`, `atPercent`, `atTokens`), validated by the shared
+[session-renewal-settings](../../shared/session-renewal-settings.ts) rules
+(`parseProjectSessionRenewal`) and stored in `config.session_renewal` only when set.
