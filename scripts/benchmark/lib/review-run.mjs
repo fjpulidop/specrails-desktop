@@ -47,7 +47,9 @@ export function reviewCase(entry, { command, provider, model = null, trial = 1, 
     const { NODE_TEST_CONTEXT: _parentRunner, ...env } = process.env
     const run = spawnSync('sh', ['-c', command], { cwd: dir, input: reviewPrompt(entry), encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, env })
     row.seconds = Math.round((Date.now() - started) / 100) / 10
-    if (run.error) return { ...row, unscored: run.error.code === 'ETIMEDOUT' ? `reviewer timed out after ${Math.round(timeoutMs / 1000)} s` : `reviewer did not start: ${run.error.message}` }
+    // EPIPE: the reviewer ran but closed its input before reading the whole
+    // prompt. Its exit status and output are still its answer.
+    if (run.error && run.error.code !== 'EPIPE') return { ...row, unscored: run.error.code === 'ETIMEDOUT' ? `reviewer timed out after ${Math.round(timeoutMs / 1000)} s` : `reviewer did not start: ${run.error.message}` }
     if (run.status !== 0) return { ...row, unscored: `reviewer exited with ${run.status}: ${String(run.stderr ?? '').trim().slice(-200)}` }
     const reply = extractReply(run.stdout)
     if (!reply) return { ...row, unscored: 'no JSON reply with a findings list' }
