@@ -67,11 +67,13 @@ its open sessions through the shims, the hook ledger and the turn note.
 
 ## What agents read
 
-- Missions and Intent: one line in the per-turn prefix, ` | Slots: heavy=any
-  heavy command; e2e=suite-runner,"run e2e *"`, and one persona line
+- Missions and Intent: one line per turn, ` | Slots: heavy=any heavy command;
+  e2e=suite-runner,"run e2e *"` (an Intent turn carries it in `intentTurnNote`'s
+  optional `slots` input, a mission turn in its prefix), and one persona line
   (`SLOT_PERSONA_LINE`) while the pinned project declares classes
-  (`AgentChatManager.setSlotTurnContext`; `intentTurnNote` takes the same line
-  as its optional `slots` input).
+  (`AgentChatManager.setSlotTurnContext`, wired in `server/index.ts`). Codex
+  missions outside Intent read the operator core from their cwd file, so they
+  get the turn line but not the persona line.
 - Rails and loops: one self-contained line appended to every role definition of
   a new run (`appendRoleContextNote` in the runtime bridge, via
   `projectRuntime.slotNote`); resumes keep the frozen config.

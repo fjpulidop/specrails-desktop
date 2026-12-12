@@ -173,10 +173,25 @@ export function createExecutionSlotsService(deps: ExecutionSlotsServiceDeps): Ex
     }
   }
 
+  let refreshQueued = false
+  /** Start (or retarget) polling once the current call is done: a project loaded late may declare the first class. */
+  function queueRefresh(): void {
+    if (refreshQueued || disposed) return
+    refreshQueued = true
+    queueMicrotask(() => { refreshQueued = false; if (!disposed) { refreshWatch(); emit() } })
+  }
+
+  /** A project not synced yet (loaded after start) gets its files once. */
+  function ensureSynced(project: SlotProject): void {
+    if (synced.has(project.id)) return
+    syncProject(project)
+    if (synced.get(project.id)?.classes.length) queueRefresh()
+  }
+
   /** Projects loaded since the last sync get theirs once. */
   function discover(): void {
     if (!available) return
-    for (const project of deps.projects()) if (!synced.has(project.id)) syncProject(project)
+    for (const project of deps.projects()) ensureSynced(project)
   }
 
   function declared(): Array<DeclaredSlotClass & { projects: string[] }> {
@@ -246,7 +261,7 @@ export function createExecutionSlotsService(deps: ExecutionSlotsServiceDeps): Ex
 
   function env(project: SlotProject | null, base: NodeJS.ProcessEnv, options: SlotEnvOptions): NodeJS.ProcessEnv {
     if (!available || !project || !isSlotScopeKey(project.slug)) return base
-    if (!synced.has(project.id)) syncProject(project)
+    ensureSynced(project)
     if (!options.always && !readClasses(project).length) return base
     return withSlotEnvironment(base, {
       slug: project.slug,
@@ -289,7 +304,7 @@ export function createExecutionSlotsService(deps: ExecutionSlotsServiceDeps): Ex
       if (!available || !projectId) return null
       const project = projectBy((candidate) => candidate.id === projectId)
       if (!project) return null
-      if (!synced.has(project.id)) syncProject(project)
+      ensureSynced(project)
       const note = slotTurnNote(readClasses(project))
       return note ? { note, persona: SLOT_PERSONA_LINE } : null
     },
@@ -297,7 +312,7 @@ export function createExecutionSlotsService(deps: ExecutionSlotsServiceDeps): Ex
       if (!available) return null
       const project = projectBy((candidate) => candidate.db === db)
       if (!project) return null
-      if (!synced.has(project.id)) syncProject(project)
+      ensureSynced(project)
       return slotRoleNote(readClasses(project))
     },
     snapshot(projectId) {

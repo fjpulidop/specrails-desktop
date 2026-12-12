@@ -156,6 +156,21 @@ describe('notes', () => {
   })
 })
 
+describe('projects loaded after start', () => {
+  it('get their files once used, and the live state starts for their classes', async () => {
+    const loaded: SlotProject[] = []
+    const slots = service({ projects: () => loaded })
+    await slots.start()
+    expect(messages.at(-1)!.classes).toEqual([])
+    loaded.push(web)
+    expect(slots.turnContext('p-web')?.note).toContain('heavy')
+    await Promise.resolve()
+    expect(exists(paths.root, 'web', 'e2e', 'class.json')).toBe(true)
+    expect(messages.at(-1)!.classes.map((entry) => entry.key)).toEqual(['machine/heavy', 'web/e2e'])
+    slots.dispose()
+  })
+})
+
 describe('live state and release', () => {
   it('reports holders and queues of the declared classes and broadcasts changes', async () => {
     const slots = service()
