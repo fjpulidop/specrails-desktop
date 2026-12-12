@@ -2333,6 +2333,8 @@
     "show": "Übergabe anzeigen",
     "hide": "Übergabe ausblenden",
     "why": "Der Kontext des Agenten war gewachsen; er hat bei einem Planschritt mit dieser Übergabe weitergemacht.",
-    "whyPercent": "Der Kontext des Agenten war zu {{percent}} % gefüllt; er hat bei einem Planschritt mit dieser Übergabe weitergemacht."
+    "whyPercent": "Der Kontext des Agenten war zu {{percent}} % gefüllt; er hat bei einem Planschritt mit dieser Übergabe weitergemacht.",
+    "resumeMarker": "Übergabe für die Fortsetzung des Intents gespeichert",
+    "resumeWhy": "Das Intent wurde pausiert; seine nächste Sitzung beginnt mit dieser Übergabe, statt die Unterhaltung erneut zu lesen."
   }
 }

@@ -48,16 +48,19 @@ describe('session renewal settings', () => {
 
   it('project override > app value > default, key by key', () => {
     const resolved = resolveSessionRenewal({ surface: 'intent', app: { atPercent: 50, atTokens: 150_000 }, project: { atTokens: 300_000 } })
-    expect(resolved).toEqual({ mode: 'step-boundary', atPercent: 50, atTokens: 300_000, source: { mode: 'default', atPercent: 'app', atTokens: 'project' } })
+    expect(resolved).toEqual({ mode: 'step-boundary', atPercent: 50, atTokens: 300_000, resumeWith: 'handoff', source: { mode: 'default', atPercent: 'app', atTokens: 'project', resumeWith: 'default' } })
+    expect(resolveSessionRenewal({ surface: 'intent', app: { resumeWith: 'history' } })).toMatchObject({ resumeWith: 'history', source: { resumeWith: 'app' } })
+    expect(resolveSessionRenewal({ surface: 'intent', app: { resumeWith: 'history' }, project: { resumeWith: 'handoff' } })).toMatchObject({ resumeWith: 'handoff', source: { resumeWith: 'project' } })
     expect(resolveSessionRenewal({ surface: 'intent', app: { mode: 'off' } }).mode).toBe('off')
     expect(resolveSessionRenewal({ surface: 'intent', app: { mode: 'off' }, project: { mode: 'step-boundary' } }).mode).toBe('step-boundary')
   })
 
   it('parses strictly and reads tolerantly', () => {
     expect(parseSessionRenewalSetting({ mode: 'off', atPercent: 70 })).toEqual({ mode: 'off', atPercent: 70 })
+    expect(parseSessionRenewalSetting({ resumeWith: 'history' })).toEqual({ resumeWith: 'history' })
     expect(parseSessionRenewalSetting(null)).toBeNull()
     expect(parseSessionRenewalSetting({})).toBeNull()
-    for (const bad of [{ mode: 'always' }, { atPercent: 5 }, { atPercent: 60.5 }, { atTokens: 1000 }, { other: 1 }, 'on', []]) {
+    for (const bad of [{ mode: 'always' }, { atPercent: 5 }, { atPercent: 60.5 }, { atTokens: 1000 }, { other: 1 }, { resumeWith: 'summary' }, 'on', []]) {
       expect(() => parseSessionRenewalSetting(bad)).toThrow(/sessionRenewal/)
     }
     expect(readSessionRenewalSetting('{"atTokens":250000}')).toEqual({ atTokens: 250_000 })

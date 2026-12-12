@@ -2333,6 +2333,8 @@
     "show": "Ver a passagem de contexto",
     "hide": "Ocultar a passagem de contexto",
     "why": "O contexto do agente tinha crescido; continuou a partir desta passagem num passo do plano.",
-    "whyPercent": "O contexto do agente estava a {{percent}}%; continuou a partir desta passagem num passo do plano."
+    "whyPercent": "O contexto do agente estava a {{percent}}%; continuou a partir desta passagem num passo do plano.",
+    "resumeMarker": "Passagem de contexto guardada para quando o Intent for retomado",
+    "resumeWhy": "O Intent foi colocado em pausa; a próxima sessão começa a partir desta passagem em vez de reler a conversa."
   }
 }

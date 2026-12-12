@@ -102,7 +102,7 @@ const obj: Check = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : 
 const objOrNull: Check = (v) => v === null ? null : obj(v)
 /** Automatic session renewal: the shared strict rules (null clears the override). */
 const renewalSetting: Check = (v) => {
-  try { return parseSessionRenewalSetting(v) } catch (error) { return fail(error instanceof Error ? error.message.replace(/^sessionRenewal\s*/, '') : 'mode, atPercent, atTokens') }
+  try { return parseSessionRenewalSetting(v) } catch (error) { return fail(error instanceof Error ? error.message.replace(/^sessionRenewal\s*/, '') : 'mode, atPercent, atTokens, resumeWith') }
 }
 const parseRenewal = (value: unknown) => { try { return parseSessionRenewalSetting(value ?? null) } catch { return null } }
 const withoutSource = ({ source: _source, ...settings }: ReturnType<typeof resolveSessionRenewal>) => settings
@@ -614,8 +614,10 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   // Automatic session renewal (advanced, zero-config). An Intent session past its context
   // threshold (atPercent of the window OR atTokens) continues in a fresh session at the next
   // plan-step boundary, from a handoff, in the same worktree; plain missions stay off.
-  // App scope: { sessionRenewal: { mode: off|step-boundary, atPercent, atTokens } } (only the keys
-  // changed; null = defaults). Project scope: the same shape over the app value (null = the app's).
+  // `resumeWith`: a paused Intent's next session starts from the handoff posted at pause
+  // (`handoff`, default) or re-reads the conversation (`history`).
+  // App scope: { sessionRenewal: { mode: off|step-boundary, atPercent, atTokens, resumeWith } } (only
+  // the keys changed; null = defaults). Project scope: the same shape over the app value (null = the app's).
   sessions: {
     scope: 'either',
     keys: { sessionRenewal: renewalSetting },

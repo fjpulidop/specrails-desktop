@@ -347,6 +347,16 @@ export interface IntentConversation {
    * left it (handed off to a rail, discarded). The client marks the agent
    * turns in between as Intent turns. Never throws; absent ⇒ no boundary lines. */
   postBoundary?(input: IntentBoundary): void
+  /**
+   * The handoff the Intent's next session starts from (setting `resumeWith:
+   * handoff`, the default): built without an AI call from the plan, the files
+   * changed, the agent's handoff note, the open questions and the last exchange.
+   * `pause`: the Intent paused (its session `coreSessionId` closed); `resume`: it
+   * resumes and no current handoff exists (after a restart, Back to Intent).
+   * Best effort, never throws; nothing posted ⇒ the resumed session re-reads the
+   * conversation history. Absent ⇒ always the history.
+   */
+  postResumeHandoff?(input: { conversationId: string; flowId: string; coreSessionId: string | null; when: 'pause' | 'resume' }): Promise<void>
 }
 
 export interface IntentBoundary {

@@ -416,11 +416,11 @@
         },
         "sessionRenewal": {
           "label": "Fresh sessions at plan steps",
-          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced"
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, pause, resume"
         },
         "projectSessionRenewal": {
           "label": "Fresh sessions at plan steps (project)",
-          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, project"
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, project, pause, resume"
         }
       }
     },

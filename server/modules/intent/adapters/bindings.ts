@@ -71,6 +71,8 @@ export interface IntentAgentHost {
   getSystemRow?(conversationId: string, dedupeKey: string): Record<string, unknown> | null
   /** Start ONE automatic, app-authored turn keyed by `turnKey` (durable dedup). Never throws. */
   startAutomaticTurn?(conversationId: string, text: string, opts: { turnKey: string; label: string }): Promise<'started' | 'skipped'>
+  /** Post the handoff a paused Intent's next session starts from (session renewal). Never throws. */
+  postResumeHandoff?(conversationId: string, input: { flowId: string; coreSessionId: string | null; when: 'pause' | 'resume' }): Promise<unknown>
 }
 
 /** The automatic turn after Back to Intent (the briefing itself rides the Intent turn). */
@@ -845,6 +847,9 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           kind: 'flow-boundary', flowId, event, reason, branch, at,
         }, `flow-boundary:${flowId}:${event}:${reason}:${at}`)
       },
+      async postResumeHandoff({ conversationId, flowId, coreSessionId, when }) {
+        await deps.agentHost()?.postResumeHandoff?.(conversationId, { flowId, coreSessionId, when })
+      },
     },
     processes: deps.processes ?? { stop: async () => {} },
     ...(deps.delegatedSteps ? { delegatedSteps: deps.delegatedSteps } : {}),
@@ -993,6 +998,8 @@ export function createFlowTurnContext(deps: {
   prepareTurn?: (input: { conversationId: string; projectId: string; turn: IntentTurn }) => void
   /** The Intent's open delegated steps (composition: the project's delegation use cases); a handoff names them. */
   delegatedSteps?: (projectId: string, flowId: string) => Array<{ ref: string; step: string; state: string }>
+  /** The Intent spec's unanswered open questions (composition: `intentOpenQuestions`); a handoff lists them. */
+  openQuestions?: (projectId: string, flowId: string) => string[]
 }): IntentTurnContext {
   const prepared = (conversationId: string, projectId: string, turn: IntentTurn | null): IntentTurn | null => {
     if (turn && deps.prepareTurn) {
@@ -1044,6 +1051,8 @@ export function createFlowTurnContext(deps: {
       const diff = service.diffSummary ? await service.diffSummary(flowId).catch(() => null) : null
       let delegatedSteps: Array<{ ref: string; step: string; state: string }> = []
       try { delegatedSteps = deps.delegatedSteps?.(projectId!, flowId) ?? [] } catch { delegatedSteps = [] }
+      let openQuestions: string[] = []
+      try { openQuestions = deps.openQuestions?.(projectId!, flowId) ?? [] } catch { openQuestions = [] }
       return {
         note,
         branch: diff?.branch ?? session.branch ?? null,
@@ -1051,6 +1060,7 @@ export function createFlowTurnContext(deps: {
         files: (diff?.files ?? []).map((file) => ({ path: file.path, status: file.status, additions: file.additions, deletions: file.deletions })),
         totals: diff?.totals ?? { files: 0, additions: 0, deletions: 0 },
         ...(delegatedSteps.length ? { delegatedSteps } : {}),
+        ...(openQuestions.length ? { openQuestions } : {}),
       }
     },
   }
@@ -1058,6 +1068,23 @@ export function createFlowTurnContext(deps: {
 
 /** A handoff note larger than this is not read (the agent keeps it short). */
 const HANDOFF_NOTE_MAX_BYTES = 256 * 1024
+
+/**
+ * The open questions of an Intent's spec nobody answered yet (its intent
+ * artifact), for a session handoff. Empty when the Intent, its spec or its
+ * intent is unknown. Never throws.
+ */
+export function intentOpenQuestions(ctx: Pick<ProjectContext, 'project'> & { flow?: Pick<IntentService, 'getFlow'> | null } | null | undefined, flowId: string): string[] {
+  try {
+    const ticketId = ctx?.flow?.getFlow(flowId).ticketId ?? null
+    if (!ctx || ticketId === null) return []
+    const ticket = readStore(ticketStorePathForProject(ctx.project)).tickets[String(ticketId)]
+    const intent = normalizeSpecIntent(ticket?.intent)
+    return intent ? intent.openQuestions.filter((item) => !item.answer).map((item) => item.question).filter((question) => question.trim()) : []
+  } catch {
+    return []
+  }
+}
 
 // ─── Settlement publication (arch section 4.6) ───────────────────────────────
 

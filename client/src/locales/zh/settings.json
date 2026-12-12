@@ -843,6 +843,13 @@
     "atTokens": "或上下文大小",
     "thousandTokens": "千 token",
     "tokensHint": "以先达到者为准。上下文窗口越大，每次请求成本越高，因此即使占比较低也会应用大小上限。",
-    "saveFailed": "无法保存新会话设置"
+    "saveFailed": "无法保存新会话设置",
+    "resumeLabel": "恢复已暂停的 Intent 时",
+    "resumeWith": {
+      "inherit": "与应用相同",
+      "handoff": "从暂停时保存的交接开始",
+      "history": "重新读取对话"
+    },
+    "resumeHint": "交接包含计划、已更改的文件、代理的笔记、未决问题和最后一轮对话。它无需调用 AI 即可生成，比对话小得多；如果代理没有写笔记，则重新读取对话。"
   }
 }

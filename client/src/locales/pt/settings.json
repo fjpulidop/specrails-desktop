@@ -843,6 +843,13 @@
     "atTokens": "ou tamanho do contexto",
     "thousandTokens": "milhares de tokens",
     "tokensHint": "O que acontecer primeiro. Uma janela de contexto grande custa mais por pedido, por isso o limite de tamanho aplica-se mesmo com uma percentagem baixa.",
-    "saveFailed": "Não foi possível guardar a definição de novas sessões"
+    "saveFailed": "Não foi possível guardar a definição de novas sessões",
+    "resumeLabel": "Quando um Intent em pausa é retomado",
+    "resumeWith": {
+      "inherit": "Igual à app",
+      "handoff": "Começar pela passagem de contexto guardada na pausa",
+      "history": "Reler a conversa"
+    },
+    "resumeHint": "A passagem de contexto reúne o plano, os ficheiros alterados, as notas do agente, as perguntas em aberto e a última troca. É criada sem chamar a IA e é muito menor do que a conversa; sem uma nota escrita, a conversa é relida."
   }
 }

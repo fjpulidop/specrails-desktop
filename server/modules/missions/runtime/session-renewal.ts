@@ -16,11 +16,21 @@
  *    Delegated steps (server/modules/delegation) are never live work of the
  *    session: Desktop runs them apart, keyed by the Intent, so a renewal never
  *    waits for them and they continue (the handoff lists the open ones).
- * 5. Renew: the mission manager reserves the conversation, checks Core's own
- *    snapshot for live work, posts the `session-handoff` row (the agent's note
- *    plus the plan and the files changed; a written summary when there is no
- *    note) and moves the Intent to a new Core session in the SAME worktree and
- *    branch; then one automatic turn continues the work from the handoff.
+ * 5. Renew: the mission manager reserves the conversation, posts the
+ *    `session-handoff` row (the agent's note plus the plan and the files
+ *    changed; a written summary when there is no note) and renews the session:
+ *    - Core contract 5.24 (`sessionFreshProvider`): `session.update
+ *      { providerSession: 'fresh' }` on the SAME Core session; Core retires the
+ *      provider process at its own next safe point (no turn, no live native
+ *      sub-agent, no held input), so a sub-agent result that starts a turn
+ *      meanwhile runs first and its output seeds the next turn (nothing lost);
+ *    - older Cores: Core's snapshot is checked for live work and the Intent
+ *      moves to a new Core session in the SAME worktree and branch.
+ *    Then one automatic turn continues the work from the handoff.
+ * 6. Resume: a paused Intent resumes from a handoff too (`resumeWith: handoff`,
+ *    the default): built without an AI call when it pauses (and when it resumes
+ *    without a current one: after a restart, Back to Intent) and seeded instead
+ *    of the conversation history (`postResumeHandoff`).
  *
  * Zero-config: nothing to set up; `sessionRenewal` (app, project) only tunes it.
  * In memory: a pending renewal does not survive a restart (Intent sessions do not either).
@@ -30,9 +40,11 @@ import type { SessionRenewalSettings, SessionRenewalSurface } from '../../../sha
 import type { AgentConversation } from '../../agents/runtime/agent-store'
 import type { ContextUsageSnapshot } from './mission-context-usage'
 import type { IntentHandoffFacts } from './flow-turn-context'
+import type { SessionResumeWith } from '../../../shared/session-renewal-settings'
 import type { DbInstance } from '../../../db'
-import { currentMissionPlan, latestMissionPlan, onStepCompleted, type MissionPlan, type PlanStepCompleted } from './mission-plan'
-import { SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, writeSessionSummary, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
+import { findAgentSystemMessages, listAgentMessages, type AgentMessage } from '../../agents/runtime/agent-store'
+import { currentMissionPlan, latestMissionPlan, onStepCompleted, type MissionPlan, type PlanStep, type PlanStepCompleted, type PlanStepStatus, type StepHelper } from './mission-plan'
+import { SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, latestSessionSummaryIndex, parseSessionHandoffRow, writeSessionSummary, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 
 /** The handoff note the Intent persona keeps current (overlay-owned, never delivered). */
 export const HANDOFF_NOTE_PATH = '.specrails/intent-handoff.md'
@@ -42,6 +54,10 @@ export const SESSION_RENEWAL_TURN_LABEL = 'Continued in a fresh session'
 const HANDOFF_MAX_CHARS = 12_000
 const NOTE_MAX_CHARS = 8_000
 const FILES_LISTED = 40
+/** The last exchange a resume handoff carries: the person's message and the agent's reply (its end, where a question sits). */
+const LAST_PERSON_CHARS = 1_200
+const LAST_AGENT_CHARS = 2_000
+const OPEN_QUESTIONS_LISTED = 10
 
 /** The renewable session of a conversation right now. */
 export interface RenewalSession {
@@ -70,7 +86,12 @@ export interface SessionRenewalResult {
   row: SessionSummaryRow | SessionHandoffRow
   fromSession: string | null
   toSession: string | null
+  /** `fresh-provider`: renewed in place (same Core session, fresh provider session, Core 5.24); `new-session` otherwise. */
+  mode?: RenewalMode
 }
+
+/** How a session was renewed: a fresh provider session in the same Core session (Core 5.24), or a new Core session. */
+export type RenewalMode = 'fresh-provider' | 'new-session'
 
 /** The mission manager's side (AgentChatManager implements it). */
 export interface SessionRenewalHost {
@@ -80,6 +101,8 @@ export interface SessionRenewalHost {
   renewalLiveWork(conversationId: string, coreSessionId: string): RenewalLiveWork
   renewSessionWithSummary(conversationId: string, request: SessionRenewalRequest): Promise<SessionRenewalResult>
   startAutomaticTurn(conversationId: string, text: string, opts: { turnKey: string; label: string }): Promise<'started' | 'skipped'>
+  /** Persist + broadcast a system row once per `dedupeKey` (null when skipped). Never throws. Absent: no resume handoffs. */
+  postSystemRow?(conversationId: string, row: Record<string, unknown> & { kind: string }, dedupeKey: string): string | null
 }
 
 export interface SessionRenewalDeps {
@@ -120,10 +143,23 @@ export interface RenewalRecord {
   fromSession: string | null
   toSession: string | null
   source: 'note' | 'summary'
+  mode: RenewalMode
 }
 
+/** How a conversation's Intent starts its next session after a pause (route and MCP `intent_get`). */
+export interface ResumeStateView {
+  with: SessionResumeWith
+  /** The handoff that next session starts from, when one is current (else one is built at resume, or the history is re-read). */
+  handoff: { messageId: string; reason: string; at: string; chars: number } | null
+}
+
+/** A paused Intent's handoff (`postResumeHandoff`): posted, or why the resumed session re-reads the history instead. */
+export type ResumeHandoffOutcome =
+  | { status: 'posted'; messageId: string; chars: number }
+  | { status: 'skipped'; reason: 'history' | 'current' | 'no-note' | 'unavailable' | 'not-saved' }
+
 export type RenewalOutcome =
-  | { status: 'renewed'; fromSession: string | null; toSession: string | null; messageId: string }
+  | { status: 'renewed'; fromSession: string | null; toSession: string | null; messageId: string; mode?: RenewalMode }
   | { status: 'pending'; waitsOn: RenewalWait[]; since: string }
   | { status: 'none'; reason: string }
   | { status: 'failed'; code: string; error: string }
@@ -147,6 +183,8 @@ export class SessionRenewalCoordinator {
   private readonly pending = new Map<string, PendingRenewal>()
   private readonly running = new Map<string, Promise<RenewalOutcome>>()
   private readonly last = new Map<string, RenewalRecord>()
+  /** Renewals in place (fresh provider sessions) per conversation and Intent: the generation counts them (lazy, from the rows). */
+  private readonly freshRenewals = new Map<string, number>()
   private readonly unsubscribe: () => void
   private disposed = false
 
@@ -176,6 +214,27 @@ export class SessionRenewalCoordinator {
 
   private nowIso(): string {
     return new Date(this.deps.now?.() ?? Date.now()).toISOString()
+  }
+
+  /**
+   * The session's generation: the host's (one per Core session of the Intent)
+   * plus the renewals done in place (fresh provider sessions keep the Core
+   * session id), counted once from the persisted rows. Never throws.
+   */
+  private generationOf(conversationId: string, session: RenewalSession): number {
+    if (session.surface !== 'intent' || !session.flowId) return session.generation
+    const key = `${conversationId}\u0000${session.flowId}`
+    let fresh = this.freshRenewals.get(key)
+    if (fresh === undefined) {
+      try { fresh = countFreshRenewals(this.deps.db, conversationId, session.flowId) } catch { fresh = 0 }
+      this.freshRenewals.set(key, fresh)
+    }
+    return session.generation + fresh
+  }
+
+  /** `resumeWith` of a conversation's Intent (default `handoff`). Never throws. */
+  resumeWith(conversationId: string): SessionResumeWith {
+    try { return this.deps.settings(conversationId, 'intent').resumeWith === 'history' ? 'history' : 'handoff' } catch { return 'handoff' }
   }
 
   /** Conversations with a pending renewal (the supervisor re-checks them). */
@@ -241,7 +300,7 @@ export class SessionRenewalCoordinator {
     return {
       surface: session.surface,
       coreSessionId: session.coreSessionId,
-      generation: session.generation,
+      generation: this.generationOf(conversationId, session),
       context: context ? { percent: context.percent, usedTokens: context.usedTokens, windowTokens: context.windowTokens, measuredAt: context.measuredAt || null } : null,
       settings: this.deps.settings(conversationId, session.surface),
       pending: pending && pending.coreSessionId === session.coreSessionId ? { reason: pending.reason, since: pending.since, waitsOn: renewalWaitsOn(live) } : null,
@@ -300,7 +359,7 @@ export class SessionRenewalCoordinator {
   private announce(conversationId: string, session: RenewalSession, detail: Record<string, unknown>): void {
     const context = this.context(conversationId, session.coreSessionId)
     this.deps.broadcast({
-      type: 'agent_session_renewal', conversationId, surface: session.surface, coreSessionId: session.coreSessionId, generation: session.generation,
+      type: 'agent_session_renewal', conversationId, surface: session.surface, coreSessionId: session.coreSessionId, generation: this.generationOf(conversationId, session),
       contextPercent: renewalContextPercent(context), ...detail, timestamp: this.nowIso(),
     })
   }
@@ -325,6 +384,8 @@ export class SessionRenewalCoordinator {
     const context = this.context(conversationId, session.coreSessionId)
     const contextPercent = renewalContextPercent(context)
     let source: 'note' | 'summary' = 'summary'
+    // Read before the renewal posts its row (the in-place count comes from the rows).
+    const generationBefore = this.generationOf(conversationId, session)
     this.announce(conversationId, session, { phase: 'renewing', reason: options.reason })
     try {
       const result = await this.deps.host.renewSessionWithSummary(conversationId, {
@@ -337,18 +398,26 @@ export class SessionRenewalCoordinator {
         },
       })
       this.pending.delete(conversationId)
-      const record: RenewalRecord = { at: this.nowIso(), reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, source }
+      const mode: RenewalMode = result.mode ?? 'new-session'
+      const generation = generationBefore + 1
+      // In place, the host's generation (its Core sessions) does not move: count it here.
+      if (mode === 'fresh-provider' && session.flowId) this.freshRenewals.set(`${conversationId}\u0000${session.flowId}`, generation - session.generation)
+      const record: RenewalRecord = { at: this.nowIso(), reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, source, mode }
       this.last.set(conversationId, record)
-      this.announce(conversationId, { ...session, coreSessionId: result.toSession ?? session.coreSessionId, generation: session.generation + 1 }, { phase: 'renewed', reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId, source })
-      console.log(`[session-renewal] ${conversationId}: ${result.fromSession ?? '?'} → ${result.toSession ?? '?'} (${options.reason}, context ${contextPercent ?? '?'}%, ${source})`)
+      this.deps.broadcast({
+        type: 'agent_session_renewal', conversationId, surface: session.surface, coreSessionId: result.toSession ?? session.coreSessionId, generation,
+        contextPercent, phase: 'renewed', reason: options.reason, fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId, source, mode, timestamp: this.nowIso(),
+      })
+      console.log(`[session-renewal] ${conversationId}: ${result.fromSession ?? '?'} → ${result.toSession ?? '?'} (${options.reason}, ${mode}, context ${contextPercent ?? '?'}%, ${source})`)
       if (options.continueAfter) {
         const next = nextStepOf(this.plan(conversationId))
         await this.deps.host.startAutomaticTurn(conversationId, continuationText(session.surface, { next, contextPercent, reason: options.reason }), {
-          turnKey: `session-renewal:${result.toSession ?? result.messageId}`,
+          // In place the Core session id stays: the marker row keys the turn (once per renewal).
+          turnKey: `session-renewal:${mode === 'fresh-provider' ? result.messageId : result.toSession ?? result.messageId}`,
           label: SESSION_RENEWAL_TURN_LABEL,
         })
       }
-      return { status: 'renewed', fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId }
+      return { status: 'renewed', fromSession: result.fromSession, toSession: result.toSession, messageId: result.messageId, mode }
     } catch (error) {
       if (error instanceof SessionRenewalError && BUSY_CODES.has(error.code) && options.reason !== 'manual') {
         // Work started meanwhile (the agent's own turn, Core still busy): keep it pending; the next re-check runs it.
@@ -366,6 +435,73 @@ export class SessionRenewalCoordinator {
       console.warn(`[session-renewal] ${conversationId}: renewal failed (${code}): ${message}`)
       this.announce(conversationId, session, { phase: 'failed', reason: options.reason, code })
       return { status: 'failed', code, error: message }
+    }
+  }
+
+  /** How the conversation's Intent starts its next session (the setting and the current handoff, if any). Never throws. */
+  resumeState(conversationId: string): ResumeStateView {
+    const resumeWith = this.resumeWith(conversationId)
+    if (resumeWith === 'history') return { with: resumeWith, handoff: null }
+    try {
+      const messages = listAgentMessages(this.deps.db, conversationId)
+      if (!handoffIsCurrent(messages)) return { with: resumeWith, handoff: null }
+      const message = messages[latestSessionSummaryIndex(messages, { handoff: true })]
+      const row = message ? parseSessionHandoffRow(message.content) : null
+      return { with: resumeWith, handoff: row && message ? { messageId: message.id, reason: row.reason, at: row.at, chars: row.handoff.length } : null }
+    } catch {
+      return { with: resumeWith, handoff: null }
+    }
+  }
+
+  /**
+   * The handoff a paused Intent resumes from (`resumeWith: handoff`, the
+   * default). Built without an AI call from the plan, the files changed (git
+   * status + diffstat against the base), the agent's handoff note, the open
+   * questions (the spec's unanswered ones and a decision the person has not
+   * answered yet) and the last exchange, and posted as a `session-handoff` row:
+   * reason `pause` when the Intent pauses, `resume` when it resumes with no
+   * current handoff (after a restart, Back to Intent, or mission turns while it
+   * was paused). The resumed session is seeded with it instead of the history.
+   *
+   * Skipped, and the resumed session re-reads the history as before, with
+   * `resumeWith: history`, when the agent never wrote its note, when the newest
+   * handoff still covers the conversation, or when anything fails. Never throws.
+   */
+  async postResumeHandoff(conversationId: string, input: { flowId: string; coreSessionId: string | null; when: 'pause' | 'resume' }): Promise<ResumeHandoffOutcome> {
+    if (this.disposed || !this.deps.host.postSystemRow) return { status: 'skipped', reason: 'unavailable' }
+    try {
+      if (this.resumeWith(conversationId) === 'history') return { status: 'skipped', reason: 'history' }
+      const messages = listAgentMessages(this.deps.db, conversationId)
+      if (handoffIsCurrent(messages)) return { status: 'skipped', reason: 'current' }
+      const facts = this.deps.handoff ? await this.deps.handoff(conversationId, input.flowId).catch(() => null) : null
+      const note = handoffNoteContent(facts?.note ?? null)
+      if (!note) return { status: 'skipped', reason: 'no-note' }
+      const handoff = composeHandoff({
+        plan: this.plan(conversationId),
+        facts,
+        note,
+        openQuestions: openQuestionsOf(facts, messages),
+        lastExchange: lastExchangeOf(messages),
+      })
+      const coversThrough = messages.at(-1)?.id ?? null
+      const row: Omit<SessionHandoffRow, 'at'> & { at: string } = {
+        kind: SESSION_HANDOFF_KIND, handoff, source: 'note', surface: 'intent', reason: input.when,
+        fromSession: input.coreSessionId, toSession: null,
+        contextPercent: input.coreSessionId ? renewalContextPercent(this.context(conversationId, input.coreSessionId)) : null,
+        coversThrough,
+        at: this.nowIso(),
+      }
+      // One per closed session (pause), one per conversation point (resume).
+      const dedupeKey = input.when === 'pause' && input.coreSessionId
+        ? `${SESSION_HANDOFF_KIND}:pause:${input.coreSessionId}`
+        : `${SESSION_HANDOFF_KIND}:${input.when}:${input.flowId}:${coversThrough ?? 'empty'}`
+      const messageId = this.deps.host.postSystemRow(conversationId, { ...row }, dedupeKey)
+      if (!messageId) return { status: 'skipped', reason: 'not-saved' }
+      console.log(`[session-renewal] ${conversationId}: ${input.when} handoff for Intent ${input.flowId} (${handoff.length} chars)`)
+      return { status: 'posted', messageId, chars: handoff.length }
+    } catch (error) {
+      console.warn(`[session-renewal] ${input.when} handoff not posted (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+      return { status: 'skipped', reason: 'unavailable' }
     }
   }
 
@@ -401,10 +537,49 @@ export function handoffNoteContent(note: string | null): string | null {
   return meaningful.length ? note.trim() : null
 }
 
-/** The first step not completed yet (in progress first), or null. */
-export function nextStepOf(plan: MissionPlan | null): string | null {
+/** A plan step as a handoff reads it: plan v2 (stable id, effective status) with its helpers when the plan carries them. */
+export type HandoffPlanStep = PlanStep & { helpers?: ReadonlyArray<StepHelper> }
+export interface HandoffPlan { title: string | null; steps: ReadonlyArray<HandoffPlanStep> }
+
+/** Plan marks in a handoff: done, in progress, helpers finished (verify it), blocked, pending. */
+export const HANDOFF_PLAN_MARKS: Readonly<Record<PlanStepStatus, string>> = Object.freeze({ completed: 'x', in_progress: '>', review: '~', blocked: '!', pending: ' ' })
+const PLAN_MARKS_LEGEND = 'Marks: [x] done, [>] in progress, [~] its helpers finished (verify it), [!] blocked, [ ] pending. A helper\'s description starts with [<step id>].'
+
+/** The step to continue with: one in progress first, then one whose helpers finished (verify it), then the first pending; null when none. */
+export function nextStepOf(plan: HandoffPlan | null): string | null {
   if (!plan) return null
-  return (plan.steps.find((step) => step.status === 'in_progress') ?? plan.steps.find((step) => step.status === 'pending'))?.content ?? null
+  return (plan.steps.find((step) => step.status === 'in_progress') ?? plan.steps.find((step) => step.status === 'review') ?? plan.steps.find((step) => step.status === 'pending'))?.content ?? null
+}
+
+const stepRef = (step: HandoffPlanStep) => `"${step.content}"${step.id ? ` (id: ${step.id})` : ''}`
+
+function helperText(helper: StepHelper): string {
+  const who = helper.kind === 'step' ? `delegated step${helper.ref ? ` ${helper.ref}` : ''}` : 'sub-agent'
+  return `${who} "${helper.label}" ${helper.state}`
+}
+
+/** One plan step (and its helpers, when any) as handoff lines. */
+function planStepLines(step: HandoffPlanStep): string[] {
+  const lines = [`- [${HANDOFF_PLAN_MARKS[step.status] ?? ' '}] ${step.content}${step.id ? ` (id: ${step.id})` : ''}`]
+  if (step.helpers?.length) lines.push(`  helpers: ${step.helpers.map(helperText).join('; ')}`)
+  return lines
+}
+
+/** The Next step section: the step to continue with, then the other steps in progress, to verify or blocked. */
+function nextStepSection(plan: HandoffPlan | null): string {
+  const steps = plan?.steps ?? []
+  const next = nextStepOf(plan)
+  const nextStep = next === null ? null : steps.find((step) => step.content === next) ?? null
+  const others = (status: PlanStepStatus) => steps.filter((step) => step.status === status && step !== nextStep)
+  const blocked = others('blocked')
+  const lead = next ?? (!steps.length ? 'See the note below.'
+    : blocked.length && blocked.length === steps.filter((step) => step.status !== 'completed').length ? 'Every open step is blocked: resolve what blocks it, or ask the person.'
+      : 'Every plan step is completed: check the result with the person.')
+  return ['## Next step', lead,
+    ...(others('in_progress').length ? [`Also in progress (in parallel): ${others('in_progress').map(stepRef).join('; ')}`] : []),
+    ...(others('review').length ? [`Helpers finished, verify: ${others('review').map(stepRef).join('; ')}`] : []),
+    ...(blocked.length ? [`Blocked: ${blocked.map(stepRef).join('; ')}`] : []),
+  ].join('\n')
 }
 
 const STATUS_MARK: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', untracked: '?' }
@@ -419,15 +594,13 @@ function clip(text: string, max: number): string {
  * changed against the Intent's base (git status + diffstat) and the agent's
  * note (decisions, open questions), or a written summary when there is none.
  */
-export function composeHandoff(input: { plan: MissionPlan | null; facts: IntentHandoffFacts | null; note?: string; summary?: string }): string {
+export function composeHandoff(input: { plan: HandoffPlan | null; facts: IntentHandoffFacts | null; note?: string; summary?: string; openQuestions?: readonly string[]; lastExchange?: LastExchange | null }): string {
   const parts: string[] = []
   const plan = input.plan
   if (plan?.steps.length) {
-    const mark: Record<string, string> = { completed: 'x', in_progress: '>', pending: ' ' }
-    parts.push(['## Plan', ...(plan.title ? [plan.title] : []), ...plan.steps.map((step) => `- [${mark[step.status] ?? ' '}] ${step.content}`)].join('\n'))
+    parts.push(['## Plan', ...(plan.title ? [plan.title] : []), PLAN_MARKS_LEGEND, ...plan.steps.flatMap(planStepLines)].join('\n'))
   }
-  const next = nextStepOf(plan)
-  parts.push(`## Next step\n${next ?? (plan?.steps.length ? 'Every plan step is completed: check the result with the person.' : 'See the note below.')}`)
+  parts.push(nextStepSection(plan))
   const facts = input.facts
   if (facts) {
     const where = [facts.branch ? `branch ${facts.branch}` : null, facts.baseSha ? `vs base ${facts.baseSha.slice(0, 10)}` : null].filter(Boolean).join(', ')
@@ -448,7 +621,91 @@ export function composeHandoff(input: { plan: MissionPlan | null; facts: IntentH
   }
   if (input.note) parts.push(`## Handoff note (the agent's own: decisions, files touched, open questions)\n${clip(input.note, NOTE_MAX_CHARS)}`)
   else if (input.summary) parts.push(`## Summary (no handoff note was written)\n${clip(input.summary, NOTE_MAX_CHARS)}`)
+  const questions = (input.openQuestions ?? []).filter((question) => question.trim())
+  if (questions.length) parts.push(['## Open questions', ...questions.slice(0, OPEN_QUESTIONS_LISTED).map((question) => `- ${oneLine(question, 300)}`)].join('\n'))
+  const exchange = input.lastExchange
+  if (exchange && (exchange.person || exchange.agent)) {
+    parts.push([
+      '## Last exchange',
+      ...(exchange.person ? [`The person: ${quoteBlock(clip(exchange.person, LAST_PERSON_CHARS))}`] : []),
+      ...(exchange.agent ? [`You (the end of your last reply${exchange.pendingDecision ? '; the person has not answered its question yet' : ''}): ${quoteBlock(tail(exchange.agent, LAST_AGENT_CHARS))}`] : []),
+    ].join('\n'))
+  }
   return clip(parts.join('\n\n'), HANDOFF_MAX_CHARS)
+}
+
+/** The person's last message and the agent's last reply after it (a resume handoff). */
+export interface LastExchange {
+  person: string | null
+  agent: string | null
+  /** The agent's last reply ends with a decision (`options` block) the person has not answered. */
+  pendingDecision: boolean
+}
+
+function oneLine(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat
+}
+
+/** The end of a text (where a reply's question and its options sit). */
+function tail(text: string, max: number): string {
+  return text.length > max ? `…[earlier part omitted]\n${text.slice(text.length - max)}` : text
+}
+
+function quoteBlock(text: string): string {
+  return `\n${text.trim().split('\n').map((line) => `> ${line}`).join('\n')}`
+}
+
+/** True when a reply ends with a fenced ```options block (a decision for the person). */
+export function endsWithDecision(text: string): boolean {
+  return /```options[^\S\n]*\n[\s\S]*?\n[^\S\n]*```\s*$/.test(text)
+}
+
+/** Conversation messages (user and agent turns), skipping app rows and input that never ran. */
+function exchangeMessages(messages: readonly AgentMessage[]): AgentMessage[] {
+  return messages.filter((message) => (message.role === 'user' || message.role === 'assistant') && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
+}
+
+/** The person's last message and the agent's reply after it (or the agent's last reply alone). */
+export function lastExchangeOf(messages: readonly AgentMessage[]): LastExchange | null {
+  const turns = exchangeMessages(messages)
+  if (!turns.length) return null
+  const lastAgent = [...turns].reverse().find((message) => message.role === 'assistant' && message.content.trim()) ?? null
+  const lastPerson = [...turns].reverse().find((message) => message.role === 'user' && message.content.trim()) ?? null
+  const agentAfterPerson = lastAgent && (!lastPerson || turns.indexOf(lastAgent) > turns.indexOf(lastPerson)) ? lastAgent : null
+  return {
+    person: lastPerson?.content.trim() ?? null,
+    agent: agentAfterPerson?.content.trim() ?? null,
+    pendingDecision: !!agentAfterPerson && endsWithDecision(agentAfterPerson.content.trim()),
+  }
+}
+
+/** The spec's unanswered open questions (from the Intent's facts) and the decision the person has not answered. */
+function openQuestionsOf(facts: IntentHandoffFacts | null, messages: readonly AgentMessage[]): string[] {
+  const questions = [...(facts?.openQuestions ?? [])]
+  const exchange = lastExchangeOf(messages)
+  if (exchange?.pendingDecision) questions.push('The person has not answered your last question yet (its options are in the last exchange below): ask it again before acting on it.')
+  return questions
+}
+
+/**
+ * The newest handoff (or summary) still covers the conversation: no person or
+ * agent message came after it (app rows do not count). A resumed session then
+ * starts from it as it is.
+ */
+export function handoffIsCurrent(messages: readonly AgentMessage[]): boolean {
+  const index = latestSessionSummaryIndex(messages, { handoff: true })
+  if (index < 0) return false
+  return exchangeMessages(messages.slice(index + 1)).length === 0
+}
+
+/** Renewals done in place (fresh provider sessions) of one Intent, from its persisted handoff rows. */
+export function countFreshRenewals(db: DbInstance, conversationId: string, flowId: string): number {
+  const prefix = `flow:${flowId}`
+  return findAgentSystemMessages(db, conversationId, (content) => content.includes('"providerSession":"fresh"'))
+    .map((message) => parseSessionHandoffRow(message.content))
+    .filter((row) => row?.providerSession === 'fresh' && !!row.fromSession && (row.fromSession === prefix || row.fromSession.startsWith(`${prefix}:`)))
+    .length
 }
 
 /** The automatic turn that continues the work in the new session. */

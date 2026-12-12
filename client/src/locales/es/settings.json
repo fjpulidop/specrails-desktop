@@ -843,6 +843,13 @@
     "atTokens": "o tamaño del contexto",
     "thousandTokens": "miles de tokens",
     "tokensHint": "Lo que ocurra antes. Una ventana de contexto grande cuesta más por petición, así que el límite de tamaño se aplica aunque el porcentaje sea bajo.",
-    "saveFailed": "No se pudo guardar el ajuste de sesiones nuevas"
+    "saveFailed": "No se pudo guardar el ajuste de sesiones nuevas",
+    "resumeLabel": "Al reanudar un Intent en pausa",
+    "resumeWith": {
+      "inherit": "Igual que la app",
+      "handoff": "Empezar desde el traspaso guardado al pausar",
+      "history": "Releer la conversación"
+    },
+    "resumeHint": "El traspaso reúne el plan, los archivos cambiados, las notas del agente, las preguntas abiertas y el último intercambio. Se crea sin llamar a la IA y es mucho más pequeño que la conversación; si el agente no escribió su nota, se relee la conversación."
   }
 }

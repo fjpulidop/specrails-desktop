@@ -73,6 +73,18 @@ normal turn changes nothing. The runner offers its input sink before any wait
 (`onInputReady`); mid-turn input waits on `ready()` until the turn runs, while
 queued chips stay editable.
 
+**Fresh provider sessions (Core contract 5.24).** A host that advertises
+`sessionFreshProvider: 1` accepts `session.update { providerSession: 'fresh' }`:
+Core retires the provider process at its next point where nothing runs and the
+next turn starts a new provider session in the SAME Core session (`applied` or
+`deferred`, then `session.updated` and a new `session.provider-ref`). Session
+renewal uses it instead of closing the session
+([Intent mode](intent-mode.md#session-renewal)); the projection clears that
+session's context measurement when Core applies it. From
+`FRESH_PROVIDER_SEED_LEVEL` the update also carries `freshSeed` (the handoff),
+which Core prepends to the fresh session's first turn whatever starts it.
+Desktop never sends either field to a host that does not advertise it.
+
 **Turns the agent starts on its own** (a `<task-notification>`, sub-agent
 results, `system` turns) count as live for routing: `isBusy` is true, a message
 sent meanwhile is queued (never a parallel Desktop turn) and a steer goes

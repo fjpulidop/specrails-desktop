@@ -843,6 +843,13 @@
     "atTokens": "ou taille du contexte",
     "thousandTokens": "milliers de tokens",
     "tokensHint": "Le premier atteint. Une grande fenêtre de contexte coûte plus cher par requête : la limite de taille s’applique même si la part est faible.",
-    "saveFailed": "Impossible d’enregistrer le réglage des nouvelles sessions"
+    "saveFailed": "Impossible d’enregistrer le réglage des nouvelles sessions",
+    "resumeLabel": "À la reprise d’un Intent en pause",
+    "resumeWith": {
+      "inherit": "Comme l’app",
+      "handoff": "Repartir du relais enregistré à la pause",
+      "history": "Relire la conversation"
+    },
+    "resumeHint": "Le relais contient le plan, les fichiers modifiés, les notes de l’agent, les questions ouvertes et le dernier échange. Il est créé sans appel à l’IA et pèse bien moins que la conversation ; sans note écrite, la conversation est relue."
   }
 }

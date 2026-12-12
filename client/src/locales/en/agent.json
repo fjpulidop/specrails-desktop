@@ -2333,6 +2333,8 @@
     "show": "Show the handoff",
     "hide": "Hide the handoff",
     "why": "The agent's context had grown; it continued from this handoff at a plan step.",
-    "whyPercent": "The agent's context was {{percent}}% full; it continued from this handoff at a plan step."
+    "whyPercent": "The agent's context was {{percent}}% full; it continued from this handoff at a plan step.",
+    "resumeMarker": "Handoff saved for when the Intent resumes",
+    "resumeWhy": "The Intent paused; its next session starts from this handoff instead of re-reading the conversation."
   }
 }

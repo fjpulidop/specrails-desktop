@@ -219,6 +219,8 @@ An Intent session renewed at a plan-step boundary leaves a `session-handoff`
 row: one quiet "Continued in a fresh session" line
 ([`AgentSessionHandoffLine`](components/AgentSessionHandoffLine.tsx)) that
 expands to the handoff the new session started from, never an unread mark.
+A paused Intent's handoff (reason `pause` / `resume`, setting `resumeWith`)
+reads "Handoff saved for when the Intent resumes" instead.
 
 ## Live turn state and rendering performance
 

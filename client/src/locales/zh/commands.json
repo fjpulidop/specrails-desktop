@@ -416,11 +416,11 @@
         },
         "sessionRenewal": {
           "label": "在计划步骤时开启新会话",
-          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级"
+          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 暂停, 恢复"
         },
         "projectSessionRenewal": {
           "label": "在计划步骤时开启新会话（项目）",
-          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 项目"
+          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 项目, 暂停, 恢复"
         }
       }
     },
