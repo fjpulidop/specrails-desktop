@@ -1,9 +1,11 @@
 import { isValidBranchName } from '../../shared/git-branch-name'
 import { RoleSettingsValidationError, parseAgentRolesSetting, type AgentRolesSetting } from '../../shared/agent-role-settings'
 import { SessionRenewalSettingsError, parseSessionRenewalSetting, type SessionRenewalOverride } from '../../shared/session-renewal-settings'
+import { ExecutionSlotsValidationError, parseExecutionSlotsSetting, type ExecutionSlotClassSetting } from '../../shared/execution-slots'
 
 export type { AgentRolesSetting } from '../../shared/agent-role-settings'
 export type { SessionRenewalOverride } from '../../shared/session-renewal-settings'
+export type { ExecutionSlotClassSetting } from '../../shared/execution-slots'
 
 /**
  * Default pre-prompt used by provider-capable Freestyle rails when the project
@@ -83,6 +85,9 @@ export interface ProjectSettings {
   /** Automatic session renewal of this project's agent sessions (advanced; null = the app value
    *  decides): only the keys it changes (mode, atPercent, atTokens). */
   sessionRenewal: SessionRenewalOverride | null
+  /** Execution slot classes of this project (advanced; [] = off, the default).
+   *  Applied only when the active Core advertises `slots`; see server/modules/execution-slots. */
+  executionSlots: ExecutionSlotClassSetting[]
 }
 
 /** Strict session-renewal check (shared rules), mapped to the settings error. */
@@ -91,6 +96,16 @@ export function parseProjectSessionRenewal(value: unknown): SessionRenewalOverri
     return parseSessionRenewalSetting(value)
   } catch (error) {
     if (error instanceof SessionRenewalSettingsError) throw new SettingsValidationError(error.message)
+    throw error
+  }
+}
+
+/** Strict execution-slot classes check (shared rules), mapped to the settings error. */
+export function parseProjectExecutionSlots(value: unknown): ExecutionSlotClassSetting[] {
+  try {
+    return parseExecutionSlotsSetting(value)
+  } catch (error) {
+    if (error instanceof ExecutionSlotsValidationError) throw new SettingsValidationError(error.message)
     throw error
   }
 }
@@ -273,6 +288,7 @@ export function parseProjectSettingsPatch(input: unknown): ProjectSettingsPatch 
   if (values.agentRoles !== undefined) patch.agentRoles = parseProjectAgentRoles(values.agentRoles)
   if (values.agentMcpServers !== undefined) patch.agentMcpServers = parseAgentMcpServersSetting(values.agentMcpServers)
   if (values.sessionRenewal !== undefined) patch.sessionRenewal = parseProjectSessionRenewal(values.sessionRenewal)
+  if (values.executionSlots !== undefined) patch.executionSlots = parseProjectExecutionSlots(values.executionSlots)
   if (values.agentAuditRetentionDays !== undefined) patch.agentAuditRetentionDays = parseAgentAuditRetentionDays(values.agentAuditRetentionDays)
   if (values.integrationBranch !== undefined) {
     const branch = values.integrationBranch
