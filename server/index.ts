@@ -932,6 +932,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
     // Agent actions audit: mission tool calls land in the pinned project's log.
     agentAudit: (projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null,
+    // Autonomous missions keep their Intent working longer after the last user turn (mission-autonomy.ts).
+    backgroundMaxMs: (conversation) => agentChatManager.autonomyBackgroundMaxMs(conversation),
     onPolicyDenial: (conversationId, denial) => agentChatManager.postPolicyDenialRow(conversationId, denial),
     connectors: (providerId, options) => missionConnectors.planFor(providerId, options),
   })
@@ -1078,7 +1080,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const power = startPowerManagement({
     desktopDb: registry.desktopDb,
     projects: () => registry.listContexts().map((context) => ({ slug: context.project.slug, db: context.db })),
-    missionTurns: () => agentChatManager.activeTurns().turns.map((turn) => turn.conversationId),
+    // Turns in flight (Desktop's or the agent's own), Core still working in the background.
+    missionTurns: () => agentChatManager.keepAwakeMissions().working,
+    // Autonomous missions with plan work left that may continue on their own (not on battery).
+    missionResumes: () => agentChatManager.keepAwakeMissions().waiting,
   })
   _power = power
   registerPowerRoutes(continuityRouter, { power: power.controller })

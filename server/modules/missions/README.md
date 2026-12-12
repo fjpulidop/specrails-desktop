@@ -195,8 +195,10 @@ write-role level, so the agent can run tests and installs headless; see
 default tools, the mission's Specrails MCP, sub-agents under the project
 policy and the static [Intent persona](runtime/agent-flow-prompt.ts), which runs
 long-lived apps through `specrails_system(background, op:"start")`. Mid-turn input is delivered as
-`interrupt` ([core-session-runner.ts](runtime/core-session-runner.ts) follows
-the correction's turn and sums usage). Intent turns never use a legacy
+`steer` (the running turn reads it at its next tool boundary; nothing is cut);
+only an input the person sent with Interrupt travels as `interrupt`
+([core-session-runner.ts](runtime/core-session-runner.ts) follows the
+correction's turn and sums usage). Intent turns never use a legacy
 transport, never overwrite the mission's provider session and are recorded
 with `surface: 'flow'`. A null port leaves mission turns unchanged.
 See [Intent mode](../../../docs/internals/intent-mode.md).
@@ -210,7 +212,50 @@ input** the server records `read` itself: at the turn's first model output
 (code 0, no error). The prompt carries no receipt instruction, so the model makes
 no extra tool call (and no extra cached-prefix request) per queued turn. A spawn
 failure, a rejected Core input or an abort before output leaves it unread.
-`received` still comes from transport acceptance (`onInitialInputAccepted`).
+`received` still comes from transport acceptance (`onInitialInputAccepted`): on
+Core, the moment Core journals the input (`input.accepted` or a successful
+`session.send`), so a message Core never got stays at `sent`.
+
+## Input delivery, the supervisor and autonomy
+
+Nothing here needs configuring; it is how a mission behaves by default.
+
+- **Never parked.** A Core turn sends its input at most 2.5 s after Core defers
+  a configuration change (sub-agents running); the system prompt is byte-stable
+  (the attachment note rides the user turn). See
+  [agent sessions](../../../docs/internals/agent-sessions.md).
+- **The agent's own turns are live.** While the agent runs a turn it started
+  itself (`mission-live.ts`), `isBusy` is true: input is queued, a steer goes
+  straight into that turn (`_deliverDetachedSteers`, receipt `received` when
+  Core journals it, `read` when Core reports it consumed), Stop interrupts it,
+  and the queue drains when it ends. `conversationLive().isStreaming` stays the
+  Desktop turn; `background` is the agent's.
+- **Steering without destruction.** Steers reach the running turn at its next
+  tool boundary; consecutive pending steers go in one delivery; only an explicit
+  Interrupt (Intent) cuts the turn. The same text, attachments and references
+  sent again within 10 s are the same message (`recentDuplicate`, the send route
+  answers `duplicate: true` with the existing `queueId`).
+- **Supervisor** ([mission-supervisor.ts](runtime/mission-supervisor.ts), pure
+  rules; `superviseNow()` applies them every 15 s): heals a Desktop turn Core
+  does not run for 60 s, delivers input nothing holds, steers waiting input into
+  the agent's own turn. A heal that changed something leaves one quiet
+  `mission-healed` system row; `supervisorState()` (mission route `supervisor`,
+  MCP v2) reports the current hold and the last heal.
+- **Autonomy that survives limits** ([mission-autonomy.ts](runtime/mission-autonomy.ts)):
+  an autonomous mission (level 3) with plan steps left continues on its own
+  after Core retires its session for a time `limit` or `stalled` (never for a
+  spending cap), at most 6 times in 24 h, with one quiet
+  `mission-auto-continue` row; its Intent gets `backgroundMaxMs` 8 h. Defaults
+  are on; per-mission overrides live in desktop_settings
+  (`mission_autonomy:<id>`, the ledger in `mission_auto_continues:<id>`) behind
+  `GET/PATCH /conversations/:id/autonomy`, the mission menu's Advanced panel and
+  MCP v2 `specrails_missions(update, options.autonomy)`.
+- **Keep awake** (`keepAwakeMissions()`, [power](../power/README.md)): work in
+  flight holds the machine awake; an autonomous mission that may still continue
+  holds it like a scheduled resume (not on battery).
+
+Verify with `npx vitest run server/modules/missions` (the Dec 12 deadlock is
+reproduced in `mission-input-delivery.test.ts`).
 
 **Mid-turn native updates** (Steer through the provider's input channel) keep the
 agent-side `specrails_mission(acknowledge_inputs)`: output streamed after the

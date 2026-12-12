@@ -46,6 +46,71 @@ describe('MissionSessionProjector', () => {
     state = initialProjection(conversationId)
   })
 
+  describe('inputs no runner follows', () => {
+    let detached: Set<string>
+    let inputStates: Array<{ inputId: string; state: string }>
+    let retirements: Array<{ reason: string | null; state: string; mission: boolean }>
+    beforeEach(() => {
+      detached = new Set()
+      inputStates = []
+      retirements = []
+      projector = new MissionSessionProjector(conversationId, {
+        db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+        detachedInput: (_session, inputId) => detached.has(inputId),
+        onInputState: (_conversation, _session, input) => inputStates.push(input),
+        onProcessRetired: (_conversation, retirement) => retirements.push(retirement),
+      })
+    })
+
+    it('projects a user turn that runs only a steered input like a background turn (reply and spend)', () => {
+      detached.add('steer-1')
+      feed([
+        { type: 'input.accepted', inputId: 'steer-1', delivery: 'steer', text: 'Hola?' },
+        { type: 'turn.started', turnId: 'u1', origin: 'user', inputIds: ['steer-1'] },
+        { type: 'turn.output', turnId: 'u1', channel: 'text', delta: 'Sí' },
+        { type: 'turn.completed', turnId: 'u1', status: 'completed', text: 'Sí', usage: usage(0.01) },
+        { type: 'input.state', inputId: 'steer-1', state: 'completed', turnId: 'u1' },
+      ])
+      expect(broadcasts.find((message) => message.type === 'agent_turn_started')).toMatchObject({ turnId: 'u1', origin: 'user' })
+      expect(listAgentMessages(db, conversationId)).toMatchObject([{ role: 'assistant', content: 'Sí', turn_origin: 'user', core_turn_id: 'u1' }])
+      expect(db.prepare('SELECT origin, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversationId)).toEqual([{ origin: 'user', total_cost_usd: 0.01 }])
+      expect(inputStates).toEqual([{ inputId: 'steer-1', state: 'accepted', turnId: null }, { inputId: 'steer-1', state: 'completed', turnId: 'u1' }])
+    })
+
+    it('records a user turn its runner released before Core completed it, once, without a second reply', () => {
+      feed([
+        { type: 'turn.started', turnId: 'u2', origin: 'user', inputIds: ['in-2'] },
+        { type: 'turn.output', turnId: 'u2', channel: 'text', delta: 'Working' },
+      ])
+      // The runner let go (healed, or a stop Core never confirmed) before Core completed the turn.
+      detached.add('in-2')
+      feed([{ type: 'turn.completed', turnId: 'u2', status: 'completed', text: 'Working… done', usage: usage(0.5) }])
+      expect(db.prepare('SELECT origin, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversationId)).toEqual([{ origin: 'user', total_cost_usd: 0.5 }])
+      expect(listAgentMessages(db, conversationId)).toMatchObject([{ content: 'Working… done', core_turn_id: 'u2' }])
+      // A user turn whose runner settled normally stays the manager's.
+      feed([
+        { type: 'turn.started', turnId: 'u3', origin: 'user', inputIds: ['in-3'] },
+        { type: 'turn.completed', turnId: 'u3', status: 'completed', text: 'mine', usage: usage(0.1) },
+      ])
+      expect(listAgentMessages(db, conversationId)).toHaveLength(1)
+    })
+
+    it('reports why Core retired the provider process', () => {
+      feed([
+        { type: 'session.process', state: 'started', generation: 1 },
+        { type: 'session.process', state: 'retired', generation: 1, reason: 'limit' },
+        { type: 'session.process', state: 'started', generation: 2 },
+        // Core 5.23 says which cap was reached.
+        { type: 'session.process', state: 'retired', generation: 2, reason: 'limit', limit: { kind: 'time', sinceLastUserTurnMs: 7_200_000, spentUsd: 3.5, limitMs: 7_200_000, turnCut: false, toolCut: false } },
+      ])
+      expect(retirements).toEqual([
+        expect.objectContaining({ state: 'retired', reason: 'limit', mission: true }),
+        expect.objectContaining({ reason: 'limit', limit: expect.objectContaining({ kind: 'time', sinceLastUserTurnMs: 7_200_000 }) }),
+      ])
+      expect(retirements[0]).not.toHaveProperty('limit')
+    })
+  })
+
   it('persists sub-agents and continuation turns, leaves user turns to the manager and advances the cursor atomically', () => {
     feed([
       { type: 'session.process', state: 'started', generation: 1 },

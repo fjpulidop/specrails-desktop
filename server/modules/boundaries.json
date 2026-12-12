@@ -3730,13 +3730,16 @@
         "./codex-rollout-reader",
         "./core-session-runner",
         "./flow-turn-context",
+        "./mission-autonomy",
         "./mission-connectors",
         "./mission-connectors-discovery",
         "./mission-context-usage",
         "./mission-core-sessions",
         "./mission-live",
         "./mission-plan",
+        "./mission-session-projector",
         "./mission-session-summary",
+        "./mission-supervisor",
         "./mission-tool-policy",
         "child_process",
         "crypto",
@@ -3761,6 +3764,7 @@
         "./agent-operator-prompt",
         "./agent-session-store",
         "./agent-tier",
+        "./mission-autonomy",
         "./mission-plan",
         "./mission-session-summary",
         "./mission-side-question",
@@ -3844,6 +3848,10 @@
       ],
       "runtime/flow-turn-context.ts": [
         "../../agent-sessions"
+      ],
+      "runtime/mission-autonomy.ts": [
+        "../../../db",
+        "../../../desktop-db"
       ],
       "runtime/mission-connectors-discovery.ts": [
         "../../../db",
@@ -3934,6 +3942,9 @@
         "crypto",
         "fs",
         "path"
+      ],
+      "runtime/mission-supervisor.ts": [
+        "./core-session-runner"
       ],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
