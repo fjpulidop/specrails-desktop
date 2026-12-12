@@ -429,7 +429,8 @@ export async function branchAgentConversation(sourceId: string, throughMessageId
 export async function getAgentConversation(
   id: string,
 ): Promise<AgentConversationSnapshot> {
-  return requestJson(`${base}/conversations/${encodeURIComponent(id)}`)
+  // Sub-agents load through GET …/subagents; the snapshot's own list stays short.
+  return requestJson(`${base}/conversations/${encodeURIComponent(id)}?subagents=recent`)
 }
 
 export async function patchAgentConversation(

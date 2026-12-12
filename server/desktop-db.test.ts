@@ -77,10 +77,10 @@ describe('desktop-db', () => {
       expect(names).toContain('idx_projects_path')
     })
 
-    it('applies migrations 1 through 48 and records them', () => {
+    it('applies migrations 1 through 49 and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(48)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 48 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(49)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 49 }, (_, i) => i + 1))
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
       expect(columns.map((c) => c.name)).toContain('context_refs')
       // 23: durable Builder snapshots
@@ -214,7 +214,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(48)
+      expect(versions).toHaveLength(49)
     })
   })
 
@@ -947,7 +947,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 48 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 49 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -966,7 +966,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 48 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 49 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -993,5 +993,26 @@ it('migration 47 adds the cost attribution tables and sub-agent meters, column-g
     connection = initDesktopDb(file)
     expect(columns().filter((name) => name === 'metered_tokens')).toHaveLength(1)
     expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 47').get()).toEqual({ version: 47 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 49 adds the projection snapshot cache, table-guarded on replay and dropped with its mission', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'session-snapshot-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    const columns = () => (connection.prepare('PRAGMA table_info(agent_session_snapshots)').all() as Array<{ name: string; pk: number }>)
+    expect(columns().map((column) => column.name)).toEqual(['conversation_id', 'core_session_id', 'version', 'last_seq', 'state_json', 'updated_at'])
+    expect(columns().filter((column) => column.pk > 0).map((column) => column.name)).toEqual(['conversation_id', 'core_session_id'])
+    connection.prepare("INSERT INTO agent_conversations (id, title) VALUES ('m1', 'Mission')").run()
+    connection.prepare("INSERT INTO agent_session_snapshots (conversation_id, core_session_id, version, last_seq, state_json) VALUES ('m1', 'm1', 1, 10, '{}')").run()
+    // Replaying the guarded migration keeps the table and its rows.
+    connection.exec('DELETE FROM schema_migrations WHERE version = 49')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 49').get()).toEqual({ version: 49 })
+    expect(connection.prepare('SELECT last_seq FROM agent_session_snapshots').all()).toEqual([{ last_seq: 10 }])
+    connection.prepare("DELETE FROM agent_conversations WHERE id = 'm1'").run()
+    expect(connection.prepare('SELECT COUNT(*) AS n FROM agent_session_snapshots').get()).toEqual({ n: 0 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })

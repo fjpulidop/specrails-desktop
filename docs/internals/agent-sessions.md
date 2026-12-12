@@ -117,7 +117,16 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
 - [`SessionEventPump`](../../server/modules/agent-sessions/application/session-event-pump.ts)
   applies each `(sessionId, seq)` once and in order; gaps and `session.lagged`
   are filled from `session.events`. On attach it rebuilds in-memory state up to
-  the sink cursor without re-applying.
+  the sink cursor without re-applying. The state is updated in place (a
+  sub-agent update writes one entry instead of copying thousands; a failed
+  commit reverts it), and a sink with `loadSnapshot`/`saveSnapshot` lets attach
+  start from the newest saved state instead of the journal's first event: saved
+  every 2,000 events, after an attach that replayed, and on detach. A snapshot of
+  another `PROJECTION_SNAPSHOT_VERSION` (bump it when the state or the reducer's
+  meaning changes), another session or ahead of the cursor is ignored and the
+  journal is replayed from the start. Missions keep it in
+  `agent_session_snapshots` (desktop migration 49; a rebuildable cache, dropped
+  by a projection rebuild and with the mission).
 - [`MissionSessionProjector`](../../server/modules/missions/runtime/mission-session-projector.ts)
   is the missions sink. It persists what happens outside user turns: sub-agents
   (`agent_subagents`) and their output (`agent_subagent_events`), resident phase

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_SUPERVISION, INITIAL_HOST_STATE, acceptsSessions, canTransition, onDemand, onFailure, onReady, onRestartDue, onRetry, onStop } from '../domain/host-state'
-import { initialProjection, liveSubagentCount, reduceEnvelope, type ProjectionOp, type ProjectionState } from '../domain/projection'
+import { PROJECTION_SNAPSHOT_VERSION, initialProjection, liveSubagentCount, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionState } from '../domain/projection'
 import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, hostSupportsFlowSessions, type SessionEvent, type Usage } from '../domain/protocol'
 import { resolveSubagentPolicy, resolveSubagentRuntime } from '../domain/subagent-policy'
 
@@ -45,6 +45,51 @@ const backgroundRun: Array<Omit<SessionEvent, 'at'>> = [
   { type: 'subagents.settled', settled: true, live: 0 },
   { type: 'session.phase', phase: 'idle' },
 ]
+
+describe('projection of a long session', () => {
+  const envelopes = backgroundRun.map((event, index) => ({ sessionId: 's1', seq: index + 1, event: { ...event, at } as SessionEvent }))
+
+  it('in place, it reaches the same state and operations as the pure reducer', () => {
+    const pure = run(backgroundRun)
+    let state = initialProjection('s1')
+    const ops: ProjectionOp[] = []
+    for (const envelope of envelopes) {
+      const result = reduceEnvelope(state, envelope, { inPlace: true })
+      if (result.status !== 'applied') throw new Error(result.status)
+      state = result.state
+      ops.push(...result.ops)
+    }
+    expect(state).toEqual(pure.state)
+    expect(ops).toEqual(pure.ops)
+  })
+
+  it('in place, a sub-agent update does not copy the map, and revert puts it back', () => {
+    const { state } = run(backgroundRun.slice(0, 7))
+    const map = state.subagents
+    const before = { ...map }
+    const result = reduceEnvelope(state, { sessionId: 's1', seq: 8, event: { type: 'subagent.phase', subagentId: 'a1', phase: 'failed', reason: 'boom', at } as SessionEvent }, { inPlace: true })
+    if (result.status !== 'applied') throw new Error(result.status)
+    expect(result.state.subagents).toBe(map)
+    expect(map.a1?.phase).toBe('failed')
+    result.revert?.()
+    expect(map).toEqual(before)
+    const fresh = reduceEnvelope(state, { sessionId: 's1', seq: 8, event: { type: 'subagent.started', subagentId: 'b1', parentId: null, kind: 'foreground', description: 'x', at } as SessionEvent }, { inPlace: true })
+    if (fresh.status !== 'applied') throw new Error(fresh.status)
+    fresh.revert?.()
+    expect('b1' in map).toBe(false)
+  })
+
+  it('a saved state stands in for the replay only when it is of this version, this session and committed', () => {
+    const { state } = run(backgroundRun)
+    const saved = JSON.parse(JSON.stringify({ version: PROJECTION_SNAPSHOT_VERSION, state }))
+    expect(restorableProjection(saved, 's1', state.lastSeq)).toEqual(state)
+    expect(restorableProjection(saved, 's1', state.lastSeq - 1)).toBeNull() // ahead of the cursor
+    expect(restorableProjection({ ...saved, version: PROJECTION_SNAPSHOT_VERSION + 1 }, 's1', 100)).toBeNull()
+    expect(restorableProjection(saved, 'other', 100)).toBeNull()
+    expect(restorableProjection({ ...saved, state: { ...state, subagents: [] } }, 's1', 100)).toBeNull()
+    expect(restorableProjection(null, 's1', 100)).toBeNull()
+  })
+})
 
 describe('surface-neutral projection', () => {
   it('turns a background run into turns, continuation turns and one re-entrant sub-agent', () => {

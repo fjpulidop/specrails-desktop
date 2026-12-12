@@ -74,8 +74,51 @@ export function initialProjection(sessionId: string, lastSeq = 0): ProjectionSta
   return { sessionId, lastSeq, phase: 'idle', processAlive: false, openTurn: null, liveSubagents: 0, subagents: {} }
 }
 
+/**
+ * Version of what a saved {@link ProjectionState} means. Bump it whenever the
+ * state's shape or the reducer's interpretation of an event changes: a snapshot
+ * of another version is ignored and the journal is replayed from the start.
+ */
+export const PROJECTION_SNAPSHOT_VERSION = 1
+
+/** A projected state saved at a committed sequence (`state.lastSeq`). */
+export interface ProjectionSnapshot {
+  version: number
+  state: ProjectionState
+}
+
+const SESSION_PHASES: ReadonlySet<string> = new Set(['idle', 'turn', 'background'])
+
+/**
+ * The snapshot's state when it can stand in for replaying the journal of
+ * `sessionId` up to `maxSeq` (a sink's cursor), else null: another version, another
+ * session, ahead of what was committed, or not a state at all.
+ */
+export function restorableProjection(snapshot: unknown, sessionId: string, maxSeq: number): ProjectionState | null {
+  if (!snapshot || typeof snapshot !== 'object') return null
+  const { version, state } = snapshot as Partial<ProjectionSnapshot>
+  if (version !== PROJECTION_SNAPSHOT_VERSION || !state || typeof state !== 'object') return null
+  if (state.sessionId !== sessionId || !Number.isSafeInteger(state.lastSeq) || state.lastSeq < 0 || state.lastSeq > maxSeq) return null
+  if (!SESSION_PHASES.has(state.phase) || typeof state.processAlive !== 'boolean' || !Number.isFinite(state.liveSubagents)) return null
+  if (!state.subagents || typeof state.subagents !== 'object' || Array.isArray(state.subagents)) return null
+  if (state.openTurn !== null && (typeof state.openTurn !== 'object' || typeof state.openTurn.turnId !== 'string')) return null
+  return state
+}
+
+export interface ReduceOptions {
+  /**
+   * The caller owns `state` and keeps only the result: sub-agent updates are
+   * written into its `subagents` map instead of copying the whole map (a long
+   * session has thousands of sub-agents and as many updates). A caller whose
+   * commit of the result fails calls the result's `revert` to put the map back
+   * as it was, so the event applies exactly as the first time on retry.
+   */
+  inPlace?: boolean
+}
+
 export type ReduceResult =
-  | { status: 'applied'; state: ProjectionState; ops: ProjectionOp[] }
+  /** `revert`: with `inPlace`, undo the writes into the previous state's sub-agent map. */
+  | { status: 'applied'; state: ProjectionState; ops: ProjectionOp[]; revert?: () => void }
   | { status: 'duplicate'; state: ProjectionState; ops: [] }
   | { status: 'gap'; state: ProjectionState; ops: []; expected: number }
 
@@ -85,7 +128,24 @@ function phaseOp(state: ProjectionState): ProjectionOp {
   return { kind: 'resident.phase', phase: state.phase, liveSubagents: state.liveSubagents, processAlive: state.processAlive }
 }
 
-export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnvelope): ReduceResult {
+/** Writes a sub-agent: a new map (pure), or into the owned map with a way back. */
+function putSubagent(state: ProjectionState, node: SubagentView, undo: Array<() => void> | null): void {
+  if (!undo) {
+    state.subagents = { ...state.subagents, [node.subagentId]: node }
+    return
+  }
+  const map = state.subagents
+  const id = node.subagentId
+  const previous = Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined
+  map[id] = node
+  undo.push(() => {
+    if (previous) map[id] = previous
+    else delete map[id]
+  })
+}
+
+export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnvelope, options: ReduceOptions = {}): ReduceResult {
+  const undo: Array<() => void> | null = options.inPlace === true ? [] : null
   if (envelope.sessionId !== state.sessionId) throw new Error(`Event for ${envelope.sessionId} applied to ${state.sessionId}`)
   if (envelope.seq <= state.lastSeq) return { status: 'duplicate', state, ops: [] }
   if (envelope.seq !== state.lastSeq + 1) return { status: 'gap', state, ops: [], expected: state.lastSeq + 1 }
@@ -161,7 +221,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
             launchedInTurnId: next.openTurn?.turnId ?? null,
             delegated: event.delegated ?? null,
           }
-      next.subagents = { ...next.subagents, [node.subagentId]: node }
+      putSubagent(next, node, undo)
       ops.push(existing ? { kind: 'subagent.upsert', subagent: node } : { kind: 'subagent.upsert', subagent: node, launched: true })
       break
     }
@@ -170,7 +230,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       if (!node) break
       const live = event.phase === 'running'
       const updated: SubagentView = { ...node, phase: event.phase, reason: event.reason ?? (live ? null : node.reason), endedAt: live ? null : event.at }
-      next.subagents = { ...next.subagents, [node.subagentId]: updated }
+      putSubagent(next, updated, undo)
       ops.push({ kind: 'subagent.upsert', subagent: updated })
       break
     }
@@ -178,7 +238,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       const node = next.subagents[event.subagentId]
       if (!node) break
       const updated: SubagentView = { ...node, usage: event.usage, toolUses: event.toolUses ?? node.toolUses, durationMs: event.durationMs ?? node.durationMs }
-      next.subagents = { ...next.subagents, [node.subagentId]: updated }
+      putSubagent(next, updated, undo)
       ops.push({ kind: 'subagent.upsert', subagent: updated })
       if (event.billing === 'separate' && node.delegated) ops.push({ kind: 'subagent.billed', subagentId: node.subagentId, driver: node.delegated.driver, model: event.usage.model ?? node.delegated.model, usage: event.usage, seq: envelope.seq, at: event.at })
       else if (event.billing !== 'separate') ops.push({ kind: 'subagent.metered', subagentId: node.subagentId, usage: event.usage, seq: envelope.seq, at: event.at })
@@ -188,7 +248,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       const node = next.subagents[event.subagentId]
       if (!node) break
       const updated: SubagentView = { ...node, resultSummary: event.summary }
-      next.subagents = { ...next.subagents, [node.subagentId]: updated }
+      putSubagent(next, updated, undo)
       ops.push({ kind: 'subagent.upsert', subagent: updated })
       break
     }
@@ -214,7 +274,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
     case 'notice.interruption':
       break
   }
-  return { status: 'applied', state: next, ops }
+  return undo?.length ? { status: 'applied', state: next, ops, revert: () => { for (const step of undo.reverse()) step() } } : { status: 'applied', state: next, ops }
 }
 
 /** Number of sub-agents the provider is still running. */

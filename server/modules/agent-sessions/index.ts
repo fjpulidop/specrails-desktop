@@ -30,7 +30,7 @@ export {
   type Usage,
 } from './domain/protocol'
 export { SessionRequestError, isSessionRequestError } from './domain/errors'
-export { initialProjection, liveSubagentCount, reduceEnvelope, type ProjectionOp, type ProjectionState, type SubagentView } from './domain/projection'
+export { PROJECTION_SNAPSHOT_VERSION, initialProjection, liveSubagentCount, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionSnapshot, type ProjectionState, type ReduceOptions, type SubagentView } from './domain/projection'
 export { resolveSubagentPolicy, resolveSubagentRuntime, type ConversationalSurface, type SubagentPolicy, type SubagentPolicyInput, type SubagentRuntimeChoice, type SubagentRuntimeResolution } from './domain/subagent-policy'
 export { DEFAULT_SUPERVISION, acceptsSessions, type HostStatus, type HostSupervisionPolicy } from './domain/host-state'
 export { DEFAULT_CORE_SESSIONS_FLAG, parseCoreSessionsFlag, resolveCoreSessionsAvailability, resolveFlowAvailability, type CoreSessionsAvailability, type CoreSessionsFlag, type IntentAvailability } from './domain/availability'
