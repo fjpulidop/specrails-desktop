@@ -502,7 +502,13 @@
       "splitFocusPane": "Ir para o painel de missão seguinte / anterior",
       "splitMaximize": "Maximizar ou restaurar o painel de missão ativo",
       "splitEqualize": "Igualar os painéis de missão",
-      "splitClose": "Fechar o painel de missão ativo"
+      "splitClose": "Fechar o painel de missão ativo",
+      "composerSend": "Editor da missão: enviar, mesmo com um menu aberto",
+      "composerInterrupt": "Editor da missão: interromper o turno em andamento (Desfazer por um instante; Esc de novo para já)",
+      "composerEditQueued": "Editor da missão: editar a última mensagem na fila (cursor no início)",
+      "composerFocus": "Ir para o editor da missão (de novo: paleta de comandos)",
+      "composerCommands": "Editor da missão: comandos (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Editor da missão: mencionar um arquivo, spec ou execução (@spec: @run: @file: restringem)"
     },
     "searchLabel": "Pesquisar atalhos e guias",
     "searchPlaceholder": "Pesquisar atalhos e guias…",

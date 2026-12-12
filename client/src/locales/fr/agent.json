@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "Référence",
-        "hint": "@ projets, specs, missions"
+        "hint": "@ fichiers, specs, exécutions · @spec: @run: @file: restreignent"
       },
       "trace": {
         "title": "Trace",
@@ -190,6 +190,10 @@
       "action": {
         "title": "Action",
         "hint": "/ commandes pour ce contexte"
+      },
+      "command": {
+        "title": "Commande",
+        "hint": "Choisissez une valeur pour la commande"
       }
     },
     "plus": {
@@ -2310,5 +2314,117 @@
     "hide": "Masquer le relais",
     "why": "Le contexte de l’agent avait grossi ; il a repris à partir de ce relais à une étape du plan.",
     "whyPercent": "Le contexte de l’agent était rempli à {{percent}} % ; il a repris à partir de ce relais à une étape du plan."
+  },
+  "toolRow": {
+    "status": {
+      "running": "En cours",
+      "done": "Terminé",
+      "failed": "Échec",
+      "noResult": "Aucun résultat signalé"
+    },
+    "mcp": "MCP",
+    "input": "Entrée",
+    "output": "Sortie",
+    "error": "Erreur",
+    "noOutput": "Aucune sortie",
+    "waitingOutput": "En attente du résultat…",
+    "noOutputReported": "Ce fournisseur n’a signalé aucun résultat pour l’appel.",
+    "inputClipped": "Les valeurs longues sont raccourcies ici ; l’agent les a reçues en entier.",
+    "earlier_one": "{{count}} appel d’outil précédent",
+    "earlier_other": "{{count}} appels d’outil précédents",
+    "summary": {
+      "tools_one": "{{count}} outil utilisé",
+      "tools_other": "{{count}} outils utilisés",
+      "files_one": "{{count}} fichier modifié",
+      "files_other": "{{count}} fichiers modifiés",
+      "failed_one": "{{count}} en échec",
+      "failed_other": "{{count}} en échec"
+    },
+    "diff": {
+      "label": "Modifications de {{path}}",
+      "newContent": "Nouveau contenu",
+      "deleted": "Supprimé",
+      "added": "Ajouté :",
+      "removed": "Retiré :",
+      "showMore_one": "Afficher {{count}} ligne de plus",
+      "showMore_other": "Afficher {{count}} lignes de plus",
+      "showLess": "Afficher moins",
+      "partial": "Une partie de la modification (les valeurs longues ont été raccourcies)."
+    }
+  },
+  "slash": {
+    "group": "Commandes",
+    "current": "actuel",
+    "close": "Fermer",
+    "panelHint": "Échap pour fermer",
+    "needsMission": "Envoyez d’abord un message : cette commande agit sur une mission commencée.",
+    "arg": {
+      "model": "<modèle>",
+      "effort": "<niveau>",
+      "message": "<message>"
+    },
+    "model": {
+      "description": "Changer le modèle de la mission (sans nom : ouvre le sélecteur)",
+      "group": "Modèles",
+      "unknown": "Aucun modèle nommé « {{model}} » pour ce fournisseur.",
+      "done": "Modèle : {{model}}"
+    },
+    "effort": {
+      "description": "Régler l’effort de réflexion de l’agent (sans niveau : ouvre le sélecteur)",
+      "group": "Effort",
+      "unknown": "« {{effort}} » n’est pas un niveau ici. Niveaux : {{levels}}.",
+      "done": "Effort : {{effort}}",
+      "unsupported": "Ce modèle n’a pas de niveaux d’effort."
+    },
+    "plan": {
+      "description": "Afficher le plan de la mission",
+      "none": "Cette mission n’a pas encore de plan."
+    },
+    "compact": {
+      "description": "Démarrer une nouvelle session à partir d’un résumé de celle-ci",
+      "running": "Rédaction du résumé pour une nouvelle session…",
+      "done": "Nouvelle session prête : le prochain message la démarre.",
+      "failed": "Impossible de démarrer une nouvelle session"
+    },
+    "interrupt": {
+      "description": "Arrêter le tour en cours (avec un message : interrompre et le dire)",
+      "idle": "Rien n’est en cours."
+    },
+    "steer": {
+      "description": "Le dire maintenant au tour en cours ; il le lit à sa prochaine étape"
+    },
+    "queue": {
+      "description": "Envoyer quand le tour en cours se termine"
+    },
+    "cost": {
+      "description": "Ce que cette mission a coûté et qui l’a dépensé",
+      "title": "Coût de la mission",
+      "loading": "Chargement du coût…",
+      "turns_one": "{{count}} tour facturé",
+      "turns_other": "{{count}} tours facturés",
+      "unpriced_one": "{{count}} tour n’a pas encore de prix signalé.",
+      "unpriced_other": "{{count}} tours n’ont pas encore de prix signalé."
+    },
+    "help": {
+      "description": "Commandes, raccourcis et mentions",
+      "title": "Aide de la zone de saisie",
+      "commands": "Commandes",
+      "keys": "Touches",
+      "mentions": "Mentions",
+      "mentionsBody": "@ un fichier, une spec, une exécution ou un projet (@spec:, @run:, @file: restreignent ; les lettres dans l’ordre suffisent, p. ex. @agcomp). # une spec ou une exécution par ID.",
+      "passthrough": "Tout autre texte commençant par / est envoyé à l’agent tel que saisi."
+    }
+  },
+  "keys": {
+    "send": "Envoyer",
+    "sendChord": "Envoyer, même avec un menu ouvert",
+    "newLine": "Nouvelle ligne",
+    "interrupt": "Interrompre le tour en cours (Annuler un instant ; Échap à nouveau : tout de suite)",
+    "editQueued": "Modifier le dernier message en file (sinon : messages précédents)",
+    "focusComposer": "Aller à la zone de saisie (à nouveau : palette de commandes)",
+    "cycleTier": "Changer le niveau d’autonomie",
+    "pickReply": "Choisir une réponse suggérée",
+    "interrupting": "Interruption du tour…",
+    "interruptingHint": "Échap à nouveau l’arrête tout de suite."
   }
 }

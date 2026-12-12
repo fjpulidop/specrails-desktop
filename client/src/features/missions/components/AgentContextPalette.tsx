@@ -13,6 +13,7 @@ import {
   Sparkles,
   X,
   Route,
+  SquareSlash,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
@@ -24,6 +25,7 @@ const modeIcon: Record<AgentPaletteMode, LucideIcon> = {
   reference: AtSign,
   trace: Hash,
   action: Sparkles,
+  command: SquareSlash,
 }
 
 const iconMap: Record<AgentContextKind | 'action', LucideIcon> = {
@@ -221,7 +223,7 @@ export function AgentContextPalette({
                   <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
                     active ? 'bg-background text-accent-primary' : 'bg-surface text-muted-foreground'
                   }`}>
-                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                    {item.command || item.commandArg ? <SquareSlash className="h-3.5 w-3.5" aria-hidden /> : <Icon className="h-3.5 w-3.5" aria-hidden />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-2">

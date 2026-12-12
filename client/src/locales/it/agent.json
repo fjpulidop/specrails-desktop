@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "Riferimento",
-        "hint": "@ progetti, spec, missioni"
+        "hint": "@ file, spec, esecuzioni · @spec: @run: @file: restringono"
       },
       "trace": {
         "title": "Traccia",
@@ -190,6 +190,10 @@
       "action": {
         "title": "Azione",
         "hint": "/ comandi per questo contesto"
+      },
+      "command": {
+        "title": "Comando",
+        "hint": "Scegli un valore per il comando"
       }
     },
     "plus": {
@@ -2310,5 +2314,117 @@
     "hide": "Nascondi il passaggio di consegne",
     "why": "Il contesto dell’agente era cresciuto; ha proseguito da questo passaggio di consegne a un passo del piano.",
     "whyPercent": "Il contesto dell’agente era pieno al {{percent}}%; ha proseguito da questo passaggio di consegne a un passo del piano."
+  },
+  "toolRow": {
+    "status": {
+      "running": "In corso",
+      "done": "Fatto",
+      "failed": "Non riuscito",
+      "noResult": "Nessun risultato segnalato"
+    },
+    "mcp": "MCP",
+    "input": "Input",
+    "output": "Output",
+    "error": "Errore",
+    "noOutput": "Nessun output",
+    "waitingOutput": "In attesa del risultato…",
+    "noOutputReported": "Questo provider non ha segnalato alcun risultato per la chiamata.",
+    "inputClipped": "Qui i valori lunghi sono accorciati; l’agente li ha ricevuti per intero.",
+    "earlier_one": "{{count}} chiamata precedente",
+    "earlier_other": "{{count}} chiamate precedenti",
+    "summary": {
+      "tools_one": "Usato {{count}} strumento",
+      "tools_other": "Usati {{count}} strumenti",
+      "files_one": "modificato {{count}} file",
+      "files_other": "modificati {{count}} file",
+      "failed_one": "{{count}} non riuscito",
+      "failed_other": "{{count}} non riusciti"
+    },
+    "diff": {
+      "label": "Modifiche a {{path}}",
+      "newContent": "Nuovo contenuto",
+      "deleted": "Eliminato",
+      "added": "Aggiunto:",
+      "removed": "Rimosso:",
+      "showMore_one": "Mostra {{count}} altra riga",
+      "showMore_other": "Mostra altre {{count}} righe",
+      "showLess": "Mostra meno",
+      "partial": "Parte della modifica (i valori lunghi sono stati accorciati)."
+    }
+  },
+  "slash": {
+    "group": "Comandi",
+    "current": "attuale",
+    "close": "Chiudi",
+    "panelHint": "Esc per chiudere",
+    "needsMission": "Invia prima un messaggio: questo comando agisce su una missione avviata.",
+    "arg": {
+      "model": "<modello>",
+      "effort": "<livello>",
+      "message": "<messaggio>"
+    },
+    "model": {
+      "description": "Cambia il modello della missione (senza nome: apre il selettore)",
+      "group": "Modelli",
+      "unknown": "Nessun modello chiamato «{{model}}» per questo provider.",
+      "done": "Modello: {{model}}"
+    },
+    "effort": {
+      "description": "Imposta quanto pensa l’agente (senza livello: apre il selettore)",
+      "group": "Impegno",
+      "unknown": "«{{effort}}» non è un livello qui. Livelli: {{levels}}.",
+      "done": "Impegno: {{effort}}",
+      "unsupported": "Questo modello non ha livelli di impegno."
+    },
+    "plan": {
+      "description": "Mostra il piano della missione",
+      "none": "Questa missione non ha ancora un piano."
+    },
+    "compact": {
+      "description": "Avvia una nuova sessione da un riassunto di questa",
+      "running": "Scrittura del riassunto per una nuova sessione…",
+      "done": "Nuova sessione pronta: il prossimo messaggio la avvia.",
+      "failed": "Impossibile avviare una nuova sessione"
+    },
+    "interrupt": {
+      "description": "Ferma il turno in corso (con un messaggio: interrompi e dillo)",
+      "idle": "Non c’è nulla in corso."
+    },
+    "steer": {
+      "description": "Dillo subito al turno in corso; lo legge al passo successivo"
+    },
+    "queue": {
+      "description": "Invia quando il turno in corso finisce"
+    },
+    "cost": {
+      "description": "Quanto è costata questa missione e chi l’ha speso",
+      "title": "Costo della missione",
+      "loading": "Caricamento del costo…",
+      "turns_one": "{{count}} turno fatturato",
+      "turns_other": "{{count}} turni fatturati",
+      "unpriced_one": "{{count}} turno non ha ancora un prezzo segnalato.",
+      "unpriced_other": "{{count}} turni non hanno ancora un prezzo segnalato."
+    },
+    "help": {
+      "description": "Comandi, scorciatoie e menzioni",
+      "title": "Aiuto del compositore",
+      "commands": "Comandi",
+      "keys": "Tasti",
+      "mentions": "Menzioni",
+      "mentionsBody": "@ un file, una spec, un’esecuzione o un progetto (@spec:, @run:, @file: restringono; bastano le lettere in ordine, es. @agcomp). # una spec o un’esecuzione per ID.",
+      "passthrough": "Qualsiasi altro testo che inizia con / viene inviato all’agente così com’è."
+    }
+  },
+  "keys": {
+    "send": "Invia",
+    "sendChord": "Invia, anche con un menu aperto",
+    "newLine": "Nuova riga",
+    "interrupt": "Interrompi il turno in corso (Annulla per un attimo; di nuovo Esc: subito)",
+    "editQueued": "Modifica l’ultimo messaggio in coda (altrimenti: messaggi precedenti)",
+    "focusComposer": "Vai al compositore (di nuovo: tavolozza comandi)",
+    "cycleTier": "Cambia il livello di autonomia",
+    "pickReply": "Scegli una risposta suggerita",
+    "interrupting": "Interruzione del turno…",
+    "interruptingHint": "Di nuovo Esc lo ferma subito."
   }
 }

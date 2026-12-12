@@ -19,6 +19,8 @@ import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { subagentRunState } from '../lib/mission-run-state'
 import { useNow } from '../../../hooks/useNow'
 import { useMissionCost } from '../lib/mission-cost'
+import { pairSubagentToolEvents } from '../lib/tool-activity'
+import { AgentToolCallRow } from './AgentToolCalls'
 
 /** Live elapsed time while running; the final duration once it ended. */
 export function useElapsed(node: AgentSubagent): string {
@@ -69,23 +71,27 @@ export function SubagentActivity({ conversationId, node, liveEvents }: { convers
     return [...(history ?? []), ...liveEvents.filter((event) => !seen.has(event.seq) && (hasMore ? false : event.seq > lastSeq))]
   }, [history, liveEvents, hasMore])
 
+  // Tool events pair into one row per call (started + completed), shown where the call started.
+  const calls = useMemo(() => new Map(pairSubagentToolEvents(events).map((call) => [call.id, call])), [events])
+  const started = useMemo(() => new Set(events.flatMap((event) => event.tool?.phase === 'started' ? [event.tool.toolUseId || `seq-${event.seq}`] : [])), [events])
+  const live = isLiveSubagent(node)
+
   if (failed) return <p className="px-3 py-2 text-xs text-destructive">{t('subagents.activityFailed')}</p>
   if (!history) return <p className="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground"><span aria-hidden className="w-16 shrink-0"><RailTrack running /></span>{t('subagents.loadingActivity')}</p>
   if (events.length === 0) return <p className="px-3 py-2 text-xs text-muted-foreground">{t('subagents.noActivity')}</p>
 
   return (
-    <div className="max-h-72 space-y-1 overflow-y-auto px-3 py-2 font-mono text-xs leading-relaxed" data-testid="agent-subagent-activity">
-      {events.map((event) => event.channel === 'tool' && event.tool ? (
-        <div key={event.seq} className={cn('flex items-start gap-1.5 text-muted-foreground', event.tool.isError && 'text-destructive')}>
-          <Terminal className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-          <span className="min-w-0 break-words">
-            <span className="font-semibold">{event.tool.name}</span>
-            {event.tool.phase === 'completed' && event.tool.output ? <span className="text-muted-foreground"> → {event.tool.output.slice(0, 300)}</span> : null}
-          </span>
-        </div>
-      ) : (
-        <p key={event.seq} className="whitespace-pre-wrap break-words font-sans text-muted-foreground">{event.delta}</p>
-      ))}
+    <div className="max-h-72 space-y-1 overflow-y-auto px-3 py-2 text-xs leading-relaxed" data-testid="agent-subagent-activity">
+      {events.map((event) => {
+        if (event.channel === 'tool' && event.tool) {
+          const key = event.tool.toolUseId || `seq-${event.seq}`
+          // A completion renders with its start; alone (an older page cut the start off) it renders itself.
+          if (event.tool.phase === 'completed' && started.has(key)) return null
+          const call = calls.get(key)
+          return call ? <AgentToolCallRow key={event.seq} call={call} live={live} /> : null
+        }
+        return <p key={event.seq} className="whitespace-pre-wrap break-words text-muted-foreground">{event.delta}</p>
+      })}
       {hasMore && (
         <button type="button" onClick={loadMore} className="text-xs font-sans text-accent-primary hover:underline">{t('subagents.moreActivity')}</button>
       )}

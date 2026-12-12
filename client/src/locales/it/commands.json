@@ -502,7 +502,13 @@
       "splitFocusPane": "Vai al riquadro missione successivo / precedente",
       "splitMaximize": "Massimizza o ripristina il riquadro missione attivo",
       "splitEqualize": "Uniforma i riquadri missione",
-      "splitClose": "Chiudi il riquadro missione attivo"
+      "splitClose": "Chiudi il riquadro missione attivo",
+      "composerSend": "Compositore della missione: invia, anche con un menu aperto",
+      "composerInterrupt": "Compositore della missione: interrompi il turno in corso (Annulla per un attimo; di nuovo Esc lo ferma subito)",
+      "composerEditQueued": "Compositore della missione: modifica l’ultimo messaggio in coda (cursore all’inizio)",
+      "composerFocus": "Vai al compositore della missione (di nuovo: tavolozza comandi)",
+      "composerCommands": "Compositore della missione: comandi (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Compositore della missione: menziona un file, una spec o un’esecuzione (@spec: @run: @file: restringono)"
     },
     "searchLabel": "Cerca scorciatoie e guide",
     "searchPlaceholder": "Cerca scorciatoie e guide…",

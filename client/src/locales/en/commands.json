@@ -502,7 +502,13 @@
       "splitFocusPane": "Focus the next / previous mission pane",
       "splitMaximize": "Maximize or restore the focused mission pane",
       "splitEqualize": "Equalize mission panes",
-      "splitClose": "Close the focused mission pane"
+      "splitClose": "Close the focused mission pane",
+      "composerSend": "Mission composer: send, even with a menu open",
+      "composerInterrupt": "Mission composer: interrupt the running turn (Undo for a moment; Esc again stops it at once)",
+      "composerEditQueued": "Mission composer: edit the last queued message (caret at the start)",
+      "composerFocus": "Focus the mission composer (press again for the command palette)",
+      "composerCommands": "Mission composer: commands (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Mission composer: mention a file, spec or run (@spec: @run: @file: narrow it)"
     },
     "searchLabel": "Search shortcuts and guides",
     "searchPlaceholder": "Search shortcuts and guides…",

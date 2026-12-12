@@ -108,7 +108,7 @@ export function applySessionMessage(state: MissionSessionsState, message: Sessio
     case 'agent_subagent_event': {
       const subagentId = message.subagentId
       if (!subagentId || typeof message.seq !== 'number' || !message.channel) return state
-      const event: AgentSubagentEvent = { seq: message.seq, channel: message.channel, delta: message.delta ?? null, tool: message.tool ?? null }
+      const event: AgentSubagentEvent = { seq: message.seq, channel: message.channel, delta: message.delta ?? null, tool: message.tool ?? null, ...(message.timestamp ? { createdAt: message.timestamp } : {}) }
       return update(state, conversationId, (view) => {
         const current = view.liveEvents[subagentId] ?? []
         if (current.some((existing) => existing.seq === event.seq)) return view

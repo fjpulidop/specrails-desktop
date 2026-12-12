@@ -502,7 +502,13 @@
       "splitFocusPane": "切换到下一个 / 上一个任务窗格",
       "splitMaximize": "最大化或恢复当前任务窗格",
       "splitEqualize": "平分任务窗格",
-      "splitClose": "关闭当前任务窗格"
+      "splitClose": "关闭当前任务窗格",
+      "composerSend": "任务输入框:发送(即使菜单已打开)",
+      "composerInterrupt": "任务输入框:中断正在运行的回合(短时间内可撤销;再按 Esc 立即停止)",
+      "composerEditQueued": "任务输入框:编辑最后一条排队消息(光标在开头时)",
+      "composerFocus": "聚焦任务输入框(再按:命令面板)",
+      "composerCommands": "任务输入框:命令(/model、/effort、/plan、/compact、/cost、/help…)",
+      "composerMentions": "任务输入框:提及文件、spec 或运行(@spec: @run: @file: 缩小范围)"
     },
     "searchLabel": "搜索快捷键和指南",
     "searchPlaceholder": "搜索快捷键和指南…",
