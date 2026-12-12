@@ -977,9 +977,7 @@ function applyDesktopMigrations(db: DbInstance): void {
       add('plan_title', 'TEXT')
       add('plan_step', 'TEXT')
     },
-    // 48: RESERVED for this batch's delivery migration; replaced (not kept alongside) when it lands.
-    () => {},
-    // 49: a mission's own helper-role override (server/modules/agent-roles): "use the mission
+    // 48: a mission's own helper-role override (server/modules/agent-roles): "use the mission
     // model for everything" and per-role choices, as JSON. NULL = no override.
     () => {
       const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)

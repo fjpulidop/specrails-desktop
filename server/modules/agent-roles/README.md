@@ -32,7 +32,7 @@ override > the project setting (`agentRoles`) > the app routing
 | Writing the files (overlay-owned, commit-excluded, never through a source link) | [adapters/materialize.ts](adapters/materialize.ts) over `writeGeneratedOverlayFiles` in [worktree-overlay.ts](../../worktree-overlay.ts) |
 | Reading a conversation's effective helpers | [adapters/runtime.ts](adapters/runtime.ts) |
 | `GET/PATCH /api/agent/conversations/:id/roles` | [adapters/http.ts](adapters/http.ts) |
-| Storage | app `desktop_settings.agent_role_routing`; project `config.agent_roles`; mission `agent_conversations.role_routing` (desktop migration 49) |
+| Storage | app `desktop_settings.agent_role_routing`; project `config.agent_roles`; mission `agent_conversations.role_routing` (desktop migration 48) |
 | Composition (resolver, router, Intent turn preparation) | [server/index.ts](../../index.ts) |
 | MCP v2 | `specrails_settings` section `agent_roles` (app: `roleRouting`; project: `agentRoles`); `specrails_missions(update, options.roles)` and `get` (`helpers`, shown when they differ; `fields: ["roles"]` always) |
 

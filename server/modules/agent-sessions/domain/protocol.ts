@@ -87,9 +87,9 @@ export interface ToolActivity {
 export type SessionEvent = { at: string } & (
   | { type: 'session.opened'; driver: string; model: string; effort?: string; resumed: boolean; providerSessionRef: string | null }
   | { type: 'session.phase'; phase: SessionPhase }
-  | { type: 'session.process'; state: 'started' | 'retired' | 'exited'; generation: number; reason?: string; exitCode?: number | null }
+  | { type: 'session.process'; state: 'started' | 'retired' | 'exited'; generation: number; reason?: string; exitCode?: number | null; limit?: LimitRetirement }
   | { type: 'session.provider-ref'; providerSessionRef: string }
-  | { type: 'session.updated'; changes: Record<string, unknown>; outcome: 'applied' | 'deferred' }
+  | { type: 'session.updated'; changes: Record<string, unknown>; outcome: SessionUpdateOutcome; reason?: string }
   | { type: 'session.closed'; reason: string }
   | { type: 'input.accepted'; inputId: string; delivery: InputDelivery; text: string }
   | { type: 'input.state'; inputId: string; state: 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId?: string; reason?: string }
@@ -110,6 +110,31 @@ export type SessionEvent = { at: string } & (
   /** Core `RateLimitInfo`; validated by the provider-quota module, opaque here. */
   | { type: 'provider.rate-limit'; rateLimit: Record<string, unknown> }
 )
+
+/**
+ * `deferred` waits for the session to be free; every deferral is followed by one
+ * terminal outcome for the pending change (Core contract 5.23): `applied`,
+ * `superseded` (`reverted` / `unchanged`: nothing left to apply) or `dropped`
+ * (`session_closed`). Older Cores only send `applied`.
+ */
+export type SessionUpdateOutcome = 'applied' | 'deferred' | 'superseded' | 'dropped'
+
+/**
+ * Why Core retired a session for a background cap (`session.process` reason
+ * `limit`, Core contract 5.23; absent on older Cores). `backgroundMaxMs` counts
+ * from the end of the last user turn and a user input resets the caps.
+ */
+export interface LimitRetirement {
+  kind: 'time' | 'budget'
+  sinceLastUserTurnMs: number | null
+  spentUsd: number | null
+  limitMs?: number
+  budgetUsd?: number
+  /** A running turn was ended (the grace ran out). */
+  turnCut: boolean
+  /** A tool call was cut. */
+  toolCut: boolean
+}
 
 export interface SessionEventEnvelope {
   sessionId: string
@@ -162,7 +187,8 @@ export interface SessionPolicyInput {
   tools?: { mode: 'default' | 'read-only' | 'none'; allow?: string[]; deny?: string[] }
   permissions?: 'bypass' | 'workspace-write' | 'read-only'
   mcp?: { servers?: McpServerSpec[]; inheritUserScope?: boolean }
-  limits?: Partial<Record<'idleMs' | 'stallMs' | 'backgroundMaxMs' | 'turnInactivityMs' | 'toolInactivityMs' | 'maxSettleHandoffs' | 'settleDebounceMs', number>>
+  /** `limitGraceMs` and `backgroundBudgetUsd` only when the host advertises `sessionBackgroundLimits` (an older Core rejects them). */
+  limits?: Partial<Record<'idleMs' | 'stallMs' | 'backgroundMaxMs' | 'limitGraceMs' | 'backgroundBudgetUsd' | 'turnInactivityMs' | 'toolInactivityMs' | 'maxSettleHandoffs' | 'settleDebounceMs', number>>
   /** Who launches sub-agents: the provider (native) or Core (delegated child sessions). */
   subagentRuntime?: SubagentRuntimeInput
 }
@@ -176,7 +202,7 @@ export interface InitializeResult {
   scope: string
   runtime: Record<string, unknown>
   /** `delegation`: Core can launch sub-agents itself (session.delegate / waitSubagents). */
-  capabilities: { sessions?: number; delegation?: number; flowSessions?: number }
+  capabilities: { sessions?: number; delegation?: number; flowSessions?: number; sessionBackgroundLimits?: number }
   drivers: DriverDescriptor[]
 }
 
@@ -232,6 +258,11 @@ export function checkSessionContract(block: SessionContractBlock | undefined | n
     flowSessions: (block.capabilities ?? []).includes('flowSessions') && (block.deliveries ?? []).includes('interrupt'),
     reasons,
   }
+}
+
+/** True when this session host accepts the `limitGraceMs` / `backgroundBudgetUsd` policy limits (initialize `sessionBackgroundLimits: 1`, Core contract 5.23). */
+export function hostSupportsBackgroundLimits(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
+  return (initialize?.capabilities?.sessionBackgroundLimits ?? 0) >= 1
 }
 
 /** True when this session host accepts `delivery: 'interrupt'` (initialize `flowSessions: 1`). */

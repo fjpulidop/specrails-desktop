@@ -28,12 +28,12 @@ export function AgentBackgroundTurn({ turn }: { turn: BackgroundTurnView }) {
 }
 
 /** Quiet label above a message the agent produced after background work. */
-export function AgentTurnOriginLabel({ origin }: { origin: 'subagent' | 'system' }) {
+export function AgentTurnOriginLabel({ origin }: { origin: 'subagent' | 'system' | 'user' }) {
   const { t } = useTranslation('agent')
   return (
     <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground" data-testid="agent-turn-origin">
       <Bot className="h-3 w-3" aria-hidden />
-      {origin === 'system' ? t('subagents.continuationSystem') : t('subagents.continuation')}
+      {origin === 'user' ? t('subagents.answeringYou') : origin === 'system' ? t('subagents.continuationSystem') : t('subagents.continuation')}
     </p>
   )
 }

@@ -61,6 +61,13 @@ describe('what keeps the machine awake', () => {
     expect(readPowerHolders({ ...sources(), powerSource: () => { throw new Error('no pmset') } })).toHaveLength(3)
   })
 
+  it('an autonomous mission that may continue on its own holds like a scheduled resume (not on battery); missions with work in flight always hold', () => {
+    const missions = { ...sources(['working']), missionResumes: () => ['autonomous'] }
+    expect(readPowerHolders({ ...missions, powerSource: () => 'ac' }).sort()).toEqual(['mission:working', 'resume:mission/autonomous'])
+    expect(readPowerHolders({ ...missions, powerSource: () => 'battery' })).toEqual(['mission:working'])
+    expect(readPowerHolders({ ...sources(), missionResumes: () => { throw new Error('not started') } })).toEqual([])
+  })
+
   it('skips a project whose database cannot be read and a mission host that is not ready', () => {
     loopRun('r1', 'running')
     const closed = initDb(':memory:'); closed.close()

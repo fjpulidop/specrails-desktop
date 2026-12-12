@@ -351,14 +351,32 @@ describe('Intent turns in missions', () => {
     expect(open).toMatchObject({ driver: provider, cwd: '/wt/f1/ticket-7', policy: { permissions: 'bypass', tools: { mode: 'default' } } })
   })
 
-  it('mid-turn input in Intent interrupts the running turn (no session.interrupt first)', async () => {
+  it('mid-turn input in Intent reaches the running turn at its next tool boundary: nothing is cut', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    flow = flowTurn()
+    host.holdTurn = true
+    void manager.sendMessage(conversation.id, 'start building')
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
+    await manager.sendMessage(conversation.id, 'also use blue', { deliveryMode: 'steer' })
+    await waitFor(() => host.requests.some((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'steer'))
+    expect(host.requests.find((request) => (request.params.input as { delivery?: string } | undefined)?.delivery === 'steer')?.params).toMatchObject({ sessionId: 'flow:f1', input: { text: expect.stringContaining('also use blue') } })
+    expect(host.requests.some((request) => request.method === 'session.interrupt' || (request.params.input as { delivery?: string } | undefined)?.delivery === 'interrupt')).toBe(false)
+    expect(doneCount()).toBe(0)
+    host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'partial and blue', usage }])
+    await waitFor(() => doneCount() === 1)
+    // The text before the steer was checkpointed ahead of the person's message; the reply continues after it.
+    expect(broadcasts.find((message) => message.type === 'agent_steered')).toMatchObject({ deliveryStatus: 'delivered', deliveryReceipt: 'received', assistantSegment: { content: 'partial' } })
+    expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'and blue' })
+  })
+
+  it('mid-turn input in Intent interrupts the running turn only when the person chose Interrupt (no session.interrupt first)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     flow = flowTurn()
     host.holdTurn = true
     void manager.sendMessage(conversation.id, 'start building')
     await waitFor(() => host.requests.some((request) => request.method === 'session.send'))
     await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
-    await manager.sendMessage(conversation.id, 'actually use blue', { deliveryMode: 'steer' })
+    await manager.sendMessage(conversation.id, 'actually use blue', { deliveryMode: 'steer', interrupt: true })
     await waitFor(() => doneCount() === 1)
     const interrupt = host.requests.find((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'interrupt')
     expect(interrupt?.params).toMatchObject({ sessionId: 'flow:f1', input: { delivery: 'interrupt', text: expect.stringContaining('actually use blue') } })

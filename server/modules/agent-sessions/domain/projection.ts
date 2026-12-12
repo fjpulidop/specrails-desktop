@@ -1,4 +1,4 @@
-import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type SessionEventEnvelope, type SessionPhase, type SubagentPhase, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
+import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type LimitRetirement, type SessionEventEnvelope, type SessionPhase, type SessionUpdateOutcome, type SubagentPhase, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
 
 /**
  * Surface-neutral read model of one Core session. The reducer turns committed
@@ -47,8 +47,10 @@ export type ProjectionOp =
   /** Spend of a delegated sub-agent: its own provider's, billed on top of the parent's. */
   | { kind: 'subagent.billed'; subagentId: string; driver: string; model: string; usage: Usage; seq: number; at: string }
   | { kind: 'resident.phase'; phase: SessionPhase; liveSubagents: number; processAlive: boolean }
+  /** Core retired (or lost) the session's provider process, and why (`limit`, `stalled`, `idle`, `config_change`, `user_stop`…). */
+  | { kind: 'process.ended'; state: 'retired' | 'exited'; reason: string | null; at: string; limit?: LimitRetirement }
   | { kind: 'provider.ref'; providerSessionRef: string }
-  | { kind: 'session.updated'; changes: Record<string, unknown>; outcome: 'applied' | 'deferred' }
+  | { kind: 'session.updated'; changes: Record<string, unknown>; outcome: SessionUpdateOutcome; reason?: string }
   | { kind: 'session.closed'; reason: string }
   /** A generated image of a turn, saved by the provider at `path` (local, absolute). */
   | { kind: 'turn.image'; turnId: string; imageId: string; path: string; mimeType: string; prompt: string | null }
@@ -99,12 +101,13 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
     case 'session.process':
       next.processAlive = event.state === 'started'
       ops.push(phaseOp(next))
+      if (event.state !== 'started') ops.push({ kind: 'process.ended', state: event.state, reason: typeof event.reason === 'string' ? event.reason : null, at: event.at, ...(event.limit && typeof event.limit === 'object' ? { limit: event.limit } : {}) })
       break
     case 'session.provider-ref':
       ops.push({ kind: 'provider.ref', providerSessionRef: event.providerSessionRef })
       break
     case 'session.updated':
-      ops.push({ kind: 'session.updated', changes: event.changes, outcome: event.outcome })
+      ops.push({ kind: 'session.updated', changes: event.changes, outcome: event.outcome, ...(event.reason ? { reason: event.reason } : {}) })
       break
     case 'session.closed':
       ops.push({ kind: 'session.closed', reason: event.reason })

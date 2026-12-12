@@ -808,3 +808,13 @@ describe('missions on Core agent sessions', () => {
     })
   })
 })
+
+describe('supportedLimits (Core contract 5.23)', () => {
+  it('sends limitGraceMs and backgroundBudgetUsd only to a host that advertises sessionBackgroundLimits', async () => {
+    const { supportedLimits } = await import('./mission-core-sessions')
+    const limits = { backgroundMaxMs: 8 * 3_600_000, limitGraceMs: 600_000, backgroundBudgetUsd: 20 }
+    expect(supportedLimits(limits, { capabilities: { sessions: 1, sessionBackgroundLimits: 1 } })).toEqual(limits)
+    expect(supportedLimits(limits, { capabilities: { sessions: 1 } })).toEqual({ backgroundMaxMs: 8 * 3_600_000 })
+    expect(supportedLimits(limits, null)).toEqual({ backgroundMaxMs: 8 * 3_600_000 })
+  })
+})

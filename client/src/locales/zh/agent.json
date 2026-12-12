@@ -1074,7 +1074,8 @@
     "count_one": "{{count}} 个代理",
     "count_other": "{{count}} 个代理",
     "finishedIn": "{{elapsed}} 内完成",
-    "delegatedHint": "由 Specrails 在 {{provider}}（{{model}}）上启动；其费用单独计算。"
+    "delegatedHint": "由 Specrails 在 {{provider}}（{{model}}）上启动；其费用单独计算。",
+    "answeringYou": "正在回复你的消息"
   },
   "sessionNotice": {
     "host_degraded": "由于多次失败，此项目的 Core 会话不可用，因此本轮使用了经典方式运行（没有后台子代理）。解决原因后请重试。",
@@ -1093,7 +1094,7 @@
   "cardPending": "正在准备卡片…",
   "interrupt": {
     "placeholder": "输入即可打断——智能体会立即调整方向",
-    "send": "打断并发送",
+    "send": "立即打断",
     "sendHint": "停止当前步骤，立即把你的消息交给智能体"
   },
   "flow": {
@@ -2240,5 +2241,48 @@
     "defaultModel": "默认模型",
     "useMissionModel": "所有工作都使用任务的模型",
     "saveFailed": "无法更改助手"
+  },
+  "steerSend": {
+    "placeholder": "补充智能体正在做的事——它会在下一步读到",
+    "send": "发送",
+    "sendHint": "智能体会在下一步读到你的消息，不会停下手头的工作"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "已送达你的消息",
+      "settled-turn": "已解除任务卡顿",
+      "released-stranded": "已释放卡住的消息",
+      "delivered-queue": "已送达等待中的消息"
+    },
+    "healedWhy": {
+      "released-input": "智能体正忙于后台工作，还没有接收你的消息，因此 Specrails 已将其发送。",
+      "settled-turn": "智能体其实已经完成，但任务仍显示为工作中。",
+      "released-stranded": "智能体会话保留了你的消息却没有开始处理。如果仍然需要，请重新发送。",
+      "delivered-queue": "没有任何任务在运行，却有消息在等待，因此 Specrails 已将其送达。"
+    },
+    "continued": "已自动继续（今天第 {{attempt}} 次，共 {{max}} 次）",
+    "continuedPlain": "已自动继续",
+    "capped": "已暂停：今天已达 {{max}} 次自动继续",
+    "cappedWhy": "发送一条消息即可继续，或在任务菜单 ▸ 高级中修改每日上限。",
+    "reason": {
+      "limit": "会话达到了后台时间上限；已从中断处继续未完成的计划。",
+      "stalled": "会话停止了推进；已从中断处继续未完成的计划。"
+    },
+    "show": "查看原因",
+    "hide": "隐藏"
+  },
+  "autonomy": {
+    "menu": "高级…",
+    "title": "高级",
+    "autoContinue": "达到上限后继续",
+    "autoContinueHint": "当会话达到上限而计划仍有未完成步骤时，任务会自动继续。",
+    "onlyAutonomous": "在任务以“自主”权限级别运行时生效。",
+    "perDay": "每天自动继续次数",
+    "hours": "后台小时数",
+    "used_one": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
+    "used_other": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
+    "reset": "恢复默认值",
+    "loadFailed": "无法加载任务设置",
+    "saveFailed": "无法保存任务设置"
   }
 }

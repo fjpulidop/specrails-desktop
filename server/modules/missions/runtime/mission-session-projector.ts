@@ -4,7 +4,7 @@ import { recordAgentInvocation } from '../../../desktop-db'
 import type { ProviderAdapter } from '../../../providers/types'
 import { attributeSafely, meterSubagentUsage, recordBilledSubagentUsage, recordSubagentPlanStep, recordTurnCost } from '../../accounting/runtime/mission-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
-import type { ProjectionOp, ProjectionSink, SessionPhase, TurnOrigin, Usage } from '../../agent-sessions'
+import type { LimitRetirement, ProjectionOp, ProjectionSink, SessionPhase, TurnOrigin, Usage } from '../../agent-sessions'
 import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
@@ -26,6 +26,28 @@ export interface MissionSessionProjectorDeps {
   importGeneratedImage?: (conversationId: string, path: string) => string | null
   /** A tool call the in-turn policy hook denied (after commit): the mission shows it as a system row. */
   onPolicyDenial?: (conversationId: string, denial: ProjectedPolicyDenial) => void
+  /**
+   * A user input Desktop sent with no turn runner following it (steered into a
+   * turn the agent started on its own). A user turn that runs only such inputs
+   * is projected here like a background turn, so its reply is never lost.
+   */
+  detachedInput?: (coreSessionId: string, inputId: string) => boolean
+  /** Core reported a user input's state (after commit); the manager keeps receipts of detached inputs. */
+  onInputState?: (conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }) => void
+  /** Core retired (or lost) the session's provider process (after commit), with its reason. */
+  onProcessRetired?: (conversationId: string, retirement: ProcessRetirement) => void
+}
+
+export interface ProcessRetirement {
+  coreSessionId: string
+  state: 'retired' | 'exited'
+  /** Core's reason (`limit`, `stalled`, `idle`, `config_change`…); null when it gave none. */
+  reason: string | null
+  at: string
+  /** The mission's own session (not an Intent session). */
+  mission: boolean
+  /** Which background cap was reached, when Core says (contract 5.23; absent on older Cores). */
+  limit?: LimitRetirement
 }
 
 export interface ProjectedPolicyDenial extends PolicyDenial {
@@ -67,7 +89,8 @@ export interface MissionSessionProjection {
 }
 
 interface BackgroundTurn {
-  origin: Exclude<TurnOrigin, 'user'>
+  /** `user`: a turn that runs only inputs Desktop steered in without a turn of its own. */
+  origin: TurnOrigin
   triggeredBy: string[]
   startedAt: string
   /** Generated images of the turn (Core `turn.image`), by image id. */
@@ -94,6 +117,8 @@ export class MissionSessionProjector implements ProjectionSink {
   private readonly turnRequests = new Map<string, { count: number; inRound: boolean }>()
   /** The plan as this session's own tool calls left it (undefined: none seen since this projector started). */
   private plan: MissionPlan | null | undefined
+  /** User turns a runner follows (by turn id): if the runner lets go before Core completes one, it is recorded here. */
+  private readonly userTurns = new Map<string, { inputIds: string[]; startedAt: string }>()
 
   constructor(private readonly conversationId: string, private readonly deps: MissionSessionProjectorDeps, projection: MissionSessionProjection = {}) {
     this.coreSessionId = projection.coreSessionId ?? conversationId
@@ -139,6 +164,8 @@ export class MissionSessionProjector implements ProjectionSink {
     let processEnded = false
     const audited: Array<{ name: string; input: unknown; role: string }> = []
     const denials: Array<ProjectedPolicyDenial & { role: string }> = []
+    const inputStates: Array<{ inputId: string; state: string; turnId: string | null }> = []
+    const retirements: ProcessRetirement[] = []
     const noteTool = (tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null; isError?: boolean }, role: string) => {
       if (tool.phase === 'started') {
         this.calls.set(tool.toolUseId, { name: tool.name, input: tool.input })
@@ -157,7 +184,12 @@ export class MissionSessionProjector implements ProjectionSink {
             break
           case 'turn.opened':
             this.turnRequests.set(op.turnId, { count: 1, inRound: false })
-            if (op.origin === 'user') break
+            // A user turn belongs to the mission manager's runner, unless it runs only inputs no runner follows.
+            if (op.origin === 'user' && !this.detached(op.inputIds)) {
+              this.userTurns.set(op.turnId, { inputIds: [...op.inputIds], startedAt: op.at })
+              if (this.userTurns.size > 64) this.userTurns.delete(this.userTurns.keys().next().value as string)
+              break
+            }
             this.background.set(op.turnId, { origin: op.origin, triggeredBy: op.triggeredBy, startedAt: op.at, images: new Map() })
             backgroundTurnStarted(conversationId, op.turnId, op.at)
             outbox.push({ type: 'agent_turn_started', conversationId, turnId: op.turnId, origin: op.origin, triggeredBy: op.triggeredBy, ...this.tag, timestamp })
@@ -190,6 +222,13 @@ export class MissionSessionProjector implements ProjectionSink {
             break
           case 'turn.closed': {
             this.recordTurnCost(op, seq)
+            const followed = this.userTurns.get(op.turnId)
+            if (followed) {
+              this.userTurns.delete(op.turnId)
+              // Its runner let go before Core completed it (healed, stop timed out): record what the runner could not.
+              if (this.detached(followed.inputIds)) this.recordReleasedTurn(op, followed.startedAt, outbox, timestamp)
+              break
+            }
             const turn = this.background.get(op.turnId)
             if (!turn) break
             this.background.delete(op.turnId)
@@ -260,9 +299,15 @@ export class MissionSessionProjector implements ProjectionSink {
             for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
             this.turnRequests.clear()
             break
-          case 'provider.ref':
           case 'input.state':
-            // User inputs and provider refs are settled by the mission manager.
+            // User inputs are settled by the mission manager (after commit).
+            inputStates.push({ inputId: op.inputId, state: op.state, turnId: op.turnId })
+            break
+          case 'process.ended':
+            retirements.push({ coreSessionId: this.coreSessionId, state: op.state, reason: op.reason, at: op.at, mission: this.missionSession, ...(op.limit ? { limit: op.limit } : {}) })
+            break
+          case 'provider.ref':
+            // Provider refs are settled by the mission manager.
             break
         }
       }
@@ -274,6 +319,12 @@ export class MissionSessionProjector implements ProjectionSink {
     // The mission's capability belongs to its own resident process only.
     if (processEnded) for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
     if (processEnded && this.missionSession) this.deps.onProcessEnded?.(conversationId)
+    for (const input of inputStates) {
+      try { this.deps.onInputState?.(conversationId, this.coreSessionId, input) } catch { /* receipts are best-effort */ }
+    }
+    for (const retirement of retirements) {
+      try { this.deps.onProcessRetired?.(conversationId, retirement) } catch { /* observers never break the projection */ }
+    }
   }
 
   /** After commit: the audit observes; it never joins the projection transaction. */
@@ -332,6 +383,26 @@ export class MissionSessionProjector implements ProjectionSink {
       completedAt: op.at,
       invocationId: this.background.has(op.turnId) ? coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId) : null,
     }))
+  }
+
+  private detached(inputIds: readonly string[]): boolean {
+    return inputIds.length > 0 && inputIds.every((id) => this.deps.detachedInput?.(this.coreSessionId, id) === true)
+  }
+
+  /** A user turn its runner released: its spend (once), and its reply when the runner stored none. */
+  private recordReleasedTurn(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, startedAt: string, outbox: Array<Record<string, unknown>>, timestamp: string): void {
+    const conversationId = this.conversationId
+    const conversation = getAgentConversation(this.deps.db, conversationId)
+    if (!conversation) return
+    const invocationId = coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId)
+    if (!this.deps.db.prepare('SELECT 1 FROM agent_invocations WHERE id = ?').get(invocationId)) {
+      this.recordInvocation(conversation, { id: invocationId, providerId: conversation.provider, model: null, usage: op.usage, status: op.status, origin: 'user', startedAt, finishedAt: op.at })
+      if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
+    }
+    const stored = this.deps.db.prepare('SELECT 1 FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ?').get(conversationId, op.turnId)
+    if (stored || !op.text.trim()) return
+    const message = addAgentMessage(this.deps.db, { conversationId, role: 'assistant', content: op.text, turnOrigin: 'user', coreTurnId: op.turnId })
+    outbox.push({ type: 'agent_turn_done', conversationId, turnId: op.turnId, origin: 'user', status: op.status, triggeredBy: [], fullText: op.text, messageId: message.id, ...this.tag, timestamp })
   }
 
   private subagentKnown(subagentId: string): boolean {

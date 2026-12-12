@@ -1466,7 +1466,7 @@ export type WsMessage =
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
-  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage | AgentAutonomyMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1667,6 +1667,20 @@ export interface AgentLimitContinueMessage {
   type: 'agent_limit_continue'
   conversationId: string
   at: string | null
+  timestamp: string
+}
+
+/** A mission's autonomy settings changed (mission-autonomy.ts): `autonomy` is the new view. */
+export interface AgentAutonomyMessage {
+  type: 'agent_autonomy'
+  conversationId: string
+  autonomy: {
+    settings: { autoContinue: boolean; maxAutoContinuesPerDay: number; backgroundMaxHours: number }
+    overrides: Record<string, unknown>
+    defaults: { autoContinue: boolean; maxAutoContinuesPerDay: number; backgroundMaxHours: number }
+    continues: string[]
+    applies: boolean
+  }
   timestamp: string
 }
 

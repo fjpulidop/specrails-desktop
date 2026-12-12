@@ -1074,7 +1074,8 @@
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
     "finishedIn": "terminés en {{elapsed}}",
-    "delegatedHint": "Lancé par Specrails sur {{provider}} ({{model}}) ; son coût est compté à part."
+    "delegatedHint": "Lancé par Specrails sur {{provider}} ({{model}}) ; son coût est compté à part.",
+    "answeringYou": "Répond à votre message"
   },
   "sessionNotice": {
     "host_degraded": "Les sessions Core sont indisponibles pour ce projet après plusieurs échecs : ce tour est passé par le transport classique (sans sous-agents en arrière-plan). Réessayez une fois la cause corrigée.",
@@ -1093,8 +1094,8 @@
   "cardPending": "Préparation d’une carte…",
   "interrupt": {
     "placeholder": "Écrivez pour interrompre : l’agent change de cap tout de suite",
-    "send": "Interrompre et envoyer",
-    "sendHint": "Arrête l’étape en cours et transmet votre message à l’agent maintenant"
+    "send": "Interrompre maintenant",
+    "sendHint": "Arrête l’étape en cours et donne immédiatement votre message à l’agent"
   },
   "flow": {
     "missing": {
@@ -2240,5 +2241,48 @@
     "defaultModel": "Modèle par défaut",
     "useMissionModel": "Utiliser le modèle de la mission partout",
     "saveFailed": "Impossible de modifier les assistants"
+  },
+  "steerSend": {
+    "placeholder": "Ajoutez à ce que fait l’agent — il le lira à sa prochaine étape",
+    "send": "Envoyer",
+    "sendHint": "L’agent lit votre message à sa prochaine étape, sans arrêter ce qu’il fait"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "Message transmis",
+      "settled-turn": "Mission débloquée",
+      "released-stranded": "Message bloqué libéré",
+      "delivered-queue": "Messages en attente transmis"
+    },
+    "healedWhy": {
+      "released-input": "L’agent était occupé par un travail en arrière-plan et n’avait pas encore pris votre message ; Specrails l’a envoyé.",
+      "settled-turn": "L’agent avait déjà terminé, mais la mission l’affichait encore au travail.",
+      "released-stranded": "La session de l’agent a retenu votre message sans le commencer. Renvoyez-le s’il compte encore.",
+      "delivered-queue": "Des messages attendaient alors que rien ne tournait ; Specrails les a transmis."
+    },
+    "continued": "A continué seul ({{attempt}} sur {{max}} aujourd’hui)",
+    "continuedPlain": "A continué seul",
+    "capped": "En pause : {{max}} reprises automatiques atteintes aujourd’hui",
+    "cappedWhy": "Envoyez un message pour continuer, ou changez la limite quotidienne dans le menu de la mission ▸ Avancé.",
+    "reason": {
+      "limit": "Sa session a atteint la limite de temps en arrière-plan ; elle a repris le plan ouvert là où elle s’était arrêtée.",
+      "stalled": "Sa session n’avançait plus ; elle a repris le plan ouvert là où elle s’était arrêtée."
+    },
+    "show": "Voir pourquoi",
+    "hide": "Masquer"
+  },
+  "autonomy": {
+    "menu": "Avancé…",
+    "title": "Avancé",
+    "autoContinue": "Continuer après les limites",
+    "autoContinueHint": "Si sa session atteint une limite avec des étapes du plan restantes, la mission continue seule.",
+    "onlyAutonomous": "S’applique quand la mission tourne au niveau de permission Autonome.",
+    "perDay": "Reprises automatiques par jour",
+    "hours": "Heures en arrière-plan",
+    "used_one": "{{count}} sur {{max}} utilisée ces dernières 24 h",
+    "used_other": "{{count}} sur {{max}} utilisées ces dernières 24 h",
+    "reset": "Rétablir les valeurs par défaut",
+    "loadFailed": "Impossible de charger les réglages de la mission",
+    "saveFailed": "Impossible d’enregistrer les réglages de la mission"
   }
 }

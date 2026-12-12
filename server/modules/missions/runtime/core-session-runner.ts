@@ -19,7 +19,47 @@ import type { AdapterEvent, NormalisedResult } from '../../../providers/types'
 /** Stop/close for a turn that runs inside a resident Core session (no child process). */
 export interface TurnHandle {
   interrupt(): Promise<void>
+  /** Where the turn is now: the mission supervisor reads it (Core runners only). */
+  probe?(): CoreTurnProbe
+  /**
+   * The supervisor found the turn held while Core runs nothing for it: deliver
+   * an input still parked behind a deferred update now, or settle a turn Core
+   * already finished (or never started). Never throws.
+   */
+  heal?(): Promise<CoreTurnHeal>
 }
+
+/**
+ * - `opening`: opening/resuming the Core session and aligning its configuration.
+ * - `awaiting-prompt`: Core deferred the new system prompt; the input waits (bounded).
+ * - `sending`: `session.send` is in flight.
+ * - `accepted`: Core journaled the input (receipt `received`); its turn has not started.
+ * - `running`: Core started the input's turn.
+ * - `settled`: the runner finished.
+ */
+export type CoreTurnStage = 'opening' | 'awaiting-prompt' | 'sending' | 'accepted' | 'running' | 'settled'
+
+export interface CoreTurnProbe {
+  stage: CoreTurnStage
+  /** Epoch ms the turn entered `stage`. */
+  stageSince: number
+  /** The Core input id of the turn's own message. */
+  inputId: string
+  turnId: string | null
+  coreSessionId: string
+}
+
+/**
+ * - `released`: a parked input was sent now.
+ * - `settled`: Core had finished (or closed) the turn; the runner settled it.
+ * - `running`: Core is running the turn (or another turn ahead of it): nothing to heal.
+ * - `waiting`: nothing reached Core yet, or Core could not be read: try again later.
+ * - `stranded`: Core holds the input without running any turn; the runner settled with an error.
+ */
+export type CoreTurnHeal = 'released' | 'settled' | 'running' | 'waiting' | 'stranded'
+
+/** How long a turn waits for Core to apply a deferred system prompt before it sends anyway. */
+export const DEFERRED_PROMPT_GRACE_MS = 2_500
 
 export interface CoreSessionTurnContext {
   /** Core session id; missions use the conversation id (one session per conversation). */
@@ -39,12 +79,25 @@ export interface CoreSessionTurnContext {
   operatorProjectId?: string | null
   /** Appended to the system prompt (e.g. how to delegate sub-agents in this mission). */
   systemPromptAddendum?: string
-  /** How mid-turn user input reaches the running turn. `interrupt` (Intent, Core
-   * flowSessions) cuts the turn and runs the input next; the runner follows the
-   * new turn and reports the summed usage of every turn it covered. */
+  /** How mid-turn user input reaches the running turn by default (`steer`: at the
+   * next tool boundary, nothing is cut). `interrupt` (Core flowSessions) cuts the
+   * turn and runs the input next; an input marked `interrupt` (the person chose
+   * Interrupt) always does. The runner follows the correction's turn and reports
+   * the summed usage of every turn it covered. */
   inputDelivery?: 'steer' | 'interrupt'
   /** How long a stop waits for Core to complete the turn before the runner settles it itself. */
   interruptGraceMs?: number
+  /** How long the input waits for a deferred system prompt before it is sent anyway (default {@link DEFERRED_PROMPT_GRACE_MS}). */
+  promptGraceMs?: number
+  /** Warnings (default console.warn). */
+  log?: (line: string) => void
+  /**
+   * The runner settled without Core's completion of its input (Core moved on,
+   * a stop went unconfirmed, the supervisor healed it). If Core still runs or
+   * later runs that input, its turn must be projected (reply and spend) by the
+   * session projection instead: nobody follows it any more.
+   */
+  onReleased?: (inputId: string) => void
   onHandle?: (handle: TurnHandle | null) => void
 }
 
@@ -79,6 +132,8 @@ export interface CoreInvocationResult extends InvocationResult {
   coreTurnId?: string
   /** A Core error a host can explain to the user (e.g. `policy_unenforceable`). */
   errorCode?: string
+  /** When Core started the turn (`turn.started` at), which may be later than the send when it queued the input. */
+  coreTurnStartedAt?: string
 }
 
 /** Sum per-turn usage deltas; null stays null only when every side is unknown. */
@@ -119,15 +174,22 @@ function toNormalised(usage: Usage | null | undefined): NormalisedResult | undef
  * steering, receipts, checkpoints and settlement work unchanged. The turn ends
  * when Core completes THIS turn; the session, its sub-agents and the provider
  * process stay alive in Core. Background activity is projected elsewhere.
+ *
+ * The input is never parked behind configuration: when Core defers a new
+ * system prompt (a turn or sub-agents are running), the runner waits at most
+ * `promptGraceMs` and then sends anyway; Core applies the prompt at its next
+ * idle point. The receipt moves to `received` once Core journals the input.
  */
 export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks: LiveSessionHooks) => Promise<CoreInvocationResult> {
   return async (hooks) => {
     const { client, sessionId } = context
     const opts = hooks.buildOpts
+    const log = context.log ?? ((line: string) => console.warn(line))
     const events: AdapterEvent[] = []
     const emit = (event: AdapterEvent) => { events.push(event); hooks.onEvent?.(event) }
     const inputId = `in_${randomUUID()}`
     let turnId: string | null = null
+    let turnStartedAt: string | null = null
     let streamed = ''
     let providerRef: string | null = null
     let initialAccepted = false
@@ -135,10 +197,18 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     // `turn` phase (or closes) without completing our turn means it is over.
     let inputStarted = false
     let interruptRequested = false
+    let sendStarted = false
     let graceTimer: ReturnType<typeof setTimeout> | null = null
     let settled = false
     let lastSeq = 0
     let pendingPrompt: { text: string; resolve: () => void } | undefined
+    let releasePrompt: (() => void) | null = null
+    let stage: CoreTurnStage = 'opening'
+    let stageSince = Date.now()
+    const setStage = (next: CoreTurnStage) => { if (stage === next || stage === 'settled') return; stage = next; stageSince = Date.now() }
+    // Mid-turn input waits for this turn to start: it belongs inside it.
+    let resolveTurnOpen!: () => void
+    const turnOpen = new Promise<void>((resolve) => { resolveTurnOpen = resolve })
     // Interrupt delivery: inputs sent to cut the running turn, and whether the
     // cut turn ended so the runner now follows the correction's turn.
     const pendingInterrupts = new Set<string>()
@@ -150,12 +220,29 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     const finish = (code: number | null, extra: { error?: string; errorCode?: string; usage?: Usage } = {}) => {
       if (settled) return
       settled = true
+      stage = 'settled'
+      stageSince = Date.now()
       if (graceTimer) { clearTimeout(graceTimer); graceTimer = null }
+      releasePrompt = null
+      resolveTurnOpen()
       context.onHandle?.(null)
       for (const unsubscribe of unsubscribers.splice(0)) unsubscribe()
       if (extra.error) emit({ kind: 'error', message: extra.error })
       const usage = toNormalised(addUsage(carriedUsage, extra.usage))
-      resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}) })
+      resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}) })
+    }
+    /** Core journaled the input: it can no longer be lost (receipt `received`). */
+    const accepted = () => {
+      if (stage === 'sending') setStage('accepted')
+      if (initialAccepted) return
+      initialAccepted = true
+      hooks.onInitialInputAccepted?.()
+    }
+    const started = (id: string | undefined) => {
+      inputStarted = true
+      if (id && !turnId) turnId = id
+      setStage('running')
+      resolveTurnOpen()
     }
 
     const apply = (envelope: SessionEventEnvelope) => {
@@ -167,6 +254,9 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           providerRef = event.providerSessionRef
           emit({ kind: 'session-started', sessionId: event.providerSessionRef })
           return
+        case 'input.accepted':
+          if (event.inputId === inputId) accepted()
+          return
         case 'input.state':
           if (pendingInterrupts.has(event.inputId)) {
             if (event.state !== 'rejected' && event.state !== 'interrupted') return
@@ -175,20 +265,19 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
             return
           }
           if (event.inputId !== inputId) return
-          if ((event.state === 'queued' || event.state === 'started') && !initialAccepted) {
-            initialAccepted = true
-            hooks.onInitialInputAccepted?.()
-          }
+          if (event.state === 'queued' || event.state === 'started') accepted()
           if (event.state === 'started' || event.state === 'completed') {
-            inputStarted = true
             // Core may fold the input into a turn this runner did not see start (e.g. a continuation).
-            if (!turnId && !awaitingCorrection && event.turnId) turnId = event.turnId
+            started(!awaitingCorrection ? event.turnId : undefined)
           }
           if ((event.state === 'rejected' || event.state === 'interrupted') && !turnId) finish(1, { error: `The agent did not start this turn (${event.reason ?? event.state}).` })
           else if (event.state === 'completed') settleOrphaned()
           return
         case 'session.updated':
-          if (event.outcome === 'applied' && pendingPrompt && event.changes.systemPrompt === pendingPrompt.text) pendingPrompt.resolve()
+          // The pending change settled: applied with our prompt, or (Core 5.23) nothing is left to
+          // apply (`superseded`) or never will be (`dropped`). An unrelated `applied` does not count.
+          if (!pendingPrompt) return
+          if ((event.outcome === 'applied' && event.changes.systemPrompt === pendingPrompt.text) || event.outcome === 'superseded' || event.outcome === 'dropped') pendingPrompt.resolve()
           return
         case 'session.phase':
           if (event.phase !== 'turn' && inputStarted) settleOrphaned()
@@ -197,7 +286,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           settleOrphaned({ closed: event.reason })
           return
         case 'turn.started':
-          if (event.inputIds.includes(inputId)) { turnId = event.turnId; inputStarted = true }
+          if (event.inputIds.includes(inputId)) { turnId = event.turnId; turnStartedAt ??= event.at; started(event.turnId) }
           else if (awaitingCorrection && event.inputIds.some((id) => pendingInterrupts.has(id))) {
             // Follow the correction's turn: its output continues this user turn.
             for (const id of event.inputIds) pendingInterrupts.delete(id)
@@ -265,16 +354,66 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
      * completion still wins, then settle instead of holding the mission busy
      * forever. A correction still on its way (Intent interrupt) keeps waiting.
      */
-    function settleOrphaned(cause: { closed?: string; stopTimedOut?: boolean } = {}) {
+    function settleOrphaned(cause: { closed?: string; stopTimedOut?: boolean; healed?: boolean } = {}) {
       if (settled) return
       void catchUp().catch(() => undefined).then(() => {
         if (settled) return
-        if (!cause.closed && !cause.stopTimedOut && pendingInterrupts.size > 0) return
+        if (!cause.closed && !cause.stopTimedOut && !cause.healed && pendingInterrupts.size > 0) return
+        // Core did not report this turn complete: whatever it still does with the input is projected.
+        try { context.onReleased?.(inputId) } catch { /* projection hand-over is best-effort */ }
         if (interruptRequested) finish(null)
         else if (cause.closed) finish(1, { error: `The agent session closed before the turn finished (${cause.closed}).` })
         else finish(0)
       })
     }
+
+    const handle: TurnHandle = {
+      interrupt: async () => {
+        if (settled) return
+        // Nothing reached Core yet: stop without sending the input.
+        if (!sendStarted) { finish(null); return }
+        interruptRequested = true
+        await client.request('session.interrupt', { sessionId }).catch(() => undefined)
+        if (settled || graceTimer) return
+        graceTimer = setTimeout(() => { graceTimer = null; settleOrphaned({ stopTimedOut: true }) }, context.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS)
+        graceTimer.unref?.()
+      },
+      probe: () => ({ stage, stageSince, inputId, turnId, coreSessionId: sessionId }),
+      heal: async () => {
+        if (settled) return 'settled'
+        if (releasePrompt) { releasePrompt(); return 'released' }
+        if (!sendStarted || stage === 'sending') return 'waiting'
+        await catchUp().catch(() => undefined)
+        if (settled) return 'settled'
+        let snapshot: CoreSnapshotView | null = null
+        try { snapshot = await client.request<CoreSnapshotView>('session.snapshot', { sessionId }) } catch { return 'waiting' }
+        if (settled) return 'settled'
+        if (!snapshot || typeof snapshot !== 'object') return 'waiting'
+        const open = snapshot.openTurn ?? null
+        const ours = !!open && (open.turnId === turnId || (Array.isArray(open.inputIds) && open.inputIds.includes(inputId)))
+        if (ours) return 'running'
+        const input = snapshot.inputs?.[inputId]
+        if (snapshot.status === 'closed') { settleOrphaned({ closed: snapshot.closedReason ?? 'closed' }); return 'settled' }
+        if (input && (input.state === 'completed' || input.state === 'rejected' || input.state === 'interrupted') || (inputStarted && !ours)) {
+          settleOrphaned({ healed: true })
+          return 'settled'
+        }
+        // Another turn runs ahead of ours (Core queues the input behind it): not stuck.
+        if (open) return 'running'
+        // Core runs no turn yet holds our input (or lost it): release the mission.
+        try { context.onReleased?.(inputId) } catch { /* projection hand-over is best-effort */ }
+        finish(1, { error: 'The agent session held this message without starting it. Specrails released the mission; send it again if it still matters.', errorCode: 'input_stranded' })
+        return 'stranded'
+      },
+    }
+    context.onHandle?.(handle)
+    // Mid-turn input is accepted from now on; it is delivered inside this turn once it runs.
+    hooks.onInputReady?.(createSteerSink(client, sessionId, {
+      ready: () => Promise.race([turnOpen.then(() => !settled), done.then(() => false)]),
+      open: () => !settled && (turnId !== null || awaitingCorrection),
+      delivery: context.inputDelivery ?? 'steer',
+      pendingInterrupts,
+    }))
 
     unsubscribers.push(
       client.onEvent((envelope) => {
@@ -296,6 +435,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       let snapshot: { lastSeq?: number; driver?: string; status?: string; phase?: string; systemPrompt?: string | null }
       try {
         snapshot = (await client.request<{ snapshot: typeof snapshot }>('session.open', { resume: { sessionId } })).snapshot
+        if (settled) return done
         // A Core session keeps the driver it was opened with: never send this
         // turn (and this provider's model) to another provider's session.
         if (snapshot?.driver && snapshot.driver !== context.driver) {
@@ -313,17 +453,31 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
         // Clearing must also override a prompt still deferred by a busy session.
         const changePrompt = systemPrompt !== undefined && (systemPrompt !== '' || !!snapshot.systemPrompt || snapshot.phase === 'background' || snapshot.phase === 'turn')
         // The snapshot shows the applied prompt and may already match while another update is pending.
+        let promptApplied = false
         const waitForPrompt = changePrompt
-          ? new Promise<void>((resolve) => { pendingPrompt = { text: systemPrompt, resolve } })
+          ? new Promise<void>((resolve) => { pendingPrompt = { text: systemPrompt, resolve: () => { promptApplied = true; resolve() } } })
           : undefined
         const update = await client.request<{ outcome?: 'applied' | 'deferred' }>('session.update', { sessionId, ...config, ...(changePrompt ? { systemPrompt } : {}) })
         if (settled) return done
         if (update?.outcome === 'deferred' && waitForPrompt) {
-          // A running sub-agent can defer the new prompt. Wait before sending
-          // user input and let Stop cancel the pending turn without stopping it.
-          context.onHandle?.({ interrupt: async () => finish(null) })
+          // A running turn or sub-agent defers the new prompt until Core is idle,
+          // which can take hours. Give it a short grace, then send the input
+          // anyway: Core applies the prompt at its next idle point.
+          setStage('awaiting-prompt')
           await catchUp()
-          await Promise.race([waitForPrompt, done])
+          if (!settled && !promptApplied) {
+            let timer: ReturnType<typeof setTimeout> | undefined
+            const outcome = await Promise.race([
+              waitForPrompt.then(() => 'applied' as const),
+              new Promise<'grace'>((resolve) => { timer = setTimeout(() => resolve('grace'), context.promptGraceMs ?? DEFERRED_PROMPT_GRACE_MS); timer.unref?.() }),
+              new Promise<'released'>((resolve) => { releasePrompt = () => resolve('released') }),
+              done.then(() => 'settled' as const),
+            ])
+            if (timer) clearTimeout(timer)
+            releasePrompt = null
+            if (settled) return done
+            if (outcome !== 'applied') log(`[agent-chat] Core deferred the system prompt of ${sessionId} (a turn or sub-agents are running); sending the input anyway (${outcome === 'released' ? 'released by the mission supervisor' : 'after the grace period'}); Core applies the prompt at its next idle point`)
+          }
           if (settled) return done
         }
         pendingPrompt = undefined
@@ -345,17 +499,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       lastSeq = Math.max(lastSeq, snapshot.lastSeq ?? 0)
       if (settled) return done
 
-      context.onHandle?.({
-        interrupt: async () => {
-          if (settled) return
-          interruptRequested = true
-          await client.request('session.interrupt', { sessionId }).catch(() => undefined)
-          if (settled || graceTimer) return
-          graceTimer = setTimeout(() => { graceTimer = null; settleOrphaned({ stopTimedOut: true }) }, context.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS)
-          graceTimer.unref?.()
-        },
-      })
-      hooks.onInputReady?.(createSteerSink(client, sessionId, () => !settled && (turnId !== null || awaitingCorrection), context.inputDelivery ?? 'steer', pendingInterrupts))
+      sendStarted = true
+      setStage('sending')
       await client.request('session.send', {
         sessionId,
         input: {
@@ -365,6 +510,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           ...(opts?.imagePaths?.length ? { attachments: opts.imagePaths.map((path) => ({ kind: 'image', path })) } : {}),
         },
       })
+      // A successful send means Core journaled `input.accepted`.
+      if (!settled) accepted()
       await catchUp()
     } catch (error) {
       finish(1, { error: error instanceof Error ? error.message : String(error), ...(error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError ? { errorCode: error.code } : isSessionRequestError(error) && error.code ? { errorCode: error.code } : {}) })
@@ -373,12 +520,28 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
   }
 }
 
-/** Native steering (or Intent interrupt) into the running turn of the resident session. */
-function createSteerSink(client: SessionHostClient, sessionId: string, turnOpen: () => boolean, delivery: 'steer' | 'interrupt', pendingInterrupts: Set<string>): LiveInputSink {
+/** The parts of Core's `session.snapshot` the supervisor heal reads (tolerant: older Cores may omit any). */
+interface CoreSnapshotView {
+  status?: string
+  phase?: string
+  closedReason?: string | null
+  openTurn?: { turnId?: string; inputIds?: string[] } | null
+  inputs?: Record<string, { state?: string } | undefined>
+}
+
+/**
+ * Native steering into the running turn of the resident session: at the next
+ * tool boundary (`steer`), or cutting the turn when the person chose Interrupt
+ * (or the session's default delivery is `interrupt`).
+ */
+function createSteerSink(client: SessionHostClient, sessionId: string, options: { ready: () => Promise<boolean>; open: () => boolean; delivery: 'steer' | 'interrupt'; pendingInterrupts: Set<string> }): LiveInputSink {
+  const { pendingInterrupts } = options
   return {
     acceptedReceipt: 'received',
+    ready: options.ready,
     async send(input, onAccepted) {
-      if (!turnOpen()) return false
+      if (!options.open()) return false
+      const delivery = input.interrupt ? 'interrupt' : options.delivery
       // Registered before the request: Core may cut the turn before it answers.
       // Never `session.interrupt` first — the delivery itself cuts the turn.
       if (delivery === 'interrupt') pendingInterrupts.add(input.id)

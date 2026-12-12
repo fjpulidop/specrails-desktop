@@ -10,8 +10,13 @@ import { binaryOnPathAsync, runProbeCommand, WHICH_TIMEOUT_MS } from './binary-p
 // Windows has no `which`; probe PATH via `where` instead.
 const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
 
-/** Paired development target; older supported contracts (5.1) remain compatible. */
-export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.22'
+/**
+ * Paired development target; older supported contracts (5.1) remain compatible.
+ * 5.23 (additive): `session.updated` terminal outcomes `superseded` / `dropped`,
+ * the `sessionBackgroundLimits` capability (`limitGraceMs`, `backgroundBudgetUsd`)
+ * and the `limit` object on `limit` retirements. A 5.22 Core keeps working.
+ */
+export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.23'
 
 // These must mirror KNOWN_VERBS in cli/specrails-desktop.ts
 const DESKTOP_KNOWN_COMMANDS = new Set([
