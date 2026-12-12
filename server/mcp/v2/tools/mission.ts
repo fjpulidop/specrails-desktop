@@ -9,7 +9,7 @@ export function missionTools(): McpToolSpec[] {
   return [{
     name: 'specrails_mission',
     title: 'Your mission',
-    description: 'First-party mission only. plan (title, steps [{id?, content, status: pending | in_progress | completed | blocked}]) shows your plan in your own mission: send every step each time; several steps may be in_progress at once; mark a step completed once verified. Start each helper\'s description with its step marker ([step N] or [<id>]) so Specrails shows it on that step. ' +
+    description: 'First-party mission only. plan (title, steps [{id?, content, status: pending | in_progress | completed | blocked}]) shows your plan in your mission: send all steps each time; several may be in_progress; complete each once verified. Prefix each helper\'s description with its step marker ([step N] or [<id>]). ' +
       'Acknowledge authenticated user updates received during the current running turn. For MCP mission_user_updates, read every block, replan, and acknowledge_updates with the exact latest revision in a separate call before invoking other tools. For native user messages carrying queueId, acknowledge_inputs with those inputIds after reading them (idempotent; the turn\'s own input is marked read automatically); this records a read receipt and does not release the MCP revision gate. Does not execute, retry or undo any action and cannot change permissions, provider or project pin. ' +
       STEP_DESCRIPTION +
       'When the mission says Specrails launches its sub-agents: subagent_start (description, instructions, optional contextTurns) delegates a task to a sub-agent on the configured provider; subagent_wait returns finished results (results you never wait for arrive later as a message); subagent_list shows them; subagent_stop stops them. These actions are refused in missions whose agent launches its own sub-agents.',
@@ -25,7 +25,7 @@ export function missionTools(): McpToolSpec[] {
       action: z.enum(['plan', 'acknowledge_updates', 'acknowledge_inputs', 'subagent_start', 'subagent_wait', 'subagent_list', 'subagent_stop', ...STEP_ACTIONS]),
       title: z.string().max(200).optional().describe('plan: a short name for the plan'),
       steps: z.array(z.object({
-        id: z.string().min(1).max(64).regex(/^[\p{L}\p{N}][\p{L}\p{N}_.:-]*$/u).optional().describe('optional stable id (Specrails derives one and keeps it when a step is reworded)'),
+        id: z.string().min(1).max(64).regex(/^[\p{L}\p{N}][\p{L}\p{N}_.:-]*$/u).optional(),
         content: z.string().min(1).max(400),
         status: z.enum(['pending', 'in_progress', 'completed', 'blocked']),
       })).max(40).optional().describe('plan: every step, in order, with its status'),

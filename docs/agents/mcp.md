@@ -294,7 +294,7 @@ Deliveries waiting for a decision first: review packet, changes, diffs, merge pr
 
 ### `specrails_missions`
 
-Missions (agent conversations): create, send, ask, queue, attachments, subagents, cards; intent_* sessions; chat_* legacy Explore chats.
+Missions: create, send, ask, queue, attachments, subagents, cards; intent_*; chat_* legacy.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
@@ -487,7 +487,7 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 
 ### `specrails_system`
 
-health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, execution slots, docs.
+health, help (topics, describe, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, execution slots, environment, docs.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|

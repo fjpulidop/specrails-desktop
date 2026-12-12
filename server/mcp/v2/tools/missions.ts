@@ -1412,7 +1412,7 @@ const simpleIntent = (path: string, key: string): V2ActionDef['handler'] => asyn
 export const missionsTool = defineTool({
   name: 'specrails_missions',
   title: 'Missions',
-  description: 'Missions (agent conversations): create, send, ask, queue, attachments, subagents, cards; intent_* sessions; chat_* legacy Explore chats.',
+  description: 'Missions: create, send, ask, queue, attachments, subagents, cards; intent_*; chat_* legacy.',
   owner: 'WP7',
   v1Aliases: [['text', 'message'], ['question', 'message']],
   fields: {
