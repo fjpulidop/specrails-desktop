@@ -388,16 +388,19 @@ delegates by role and isolates parallel writers: disjoint files, or Claude's
 copy starts from the last commit, without the Intent's uncommitted work).
 
 **Turn note.** `intentTurnNote` (`flow-turn-context.ts`) carries only the
-dynamic facts and a short plan reminder (696 → 472 characters on a typical
+Intent's own facts and a short plan reminder (696 → 472 characters on a typical
 Intent prefix; the parallel-steps reminder is 17 characters shorter, which pays
-for ` for every visible message` on the `App language` note of both surfaces), and appends `buildTurnTelemetryLine` (agent-sessions public
-API): the mission's billed cost (one indexed sum over its `agent_invocations`
-rows, `missionBilled`), the Intent session's own context share (with "over
-half: delegate") and live sub-agents. A new turn has no elapsed time yet, so
-`turnStartedAt` is left out. The missions turn builder (`agent-chat-manager.ts`)
-puts it in the user-turn prefix; the fixed pin sentence ("changing the
-execution target requires changing the conversation pin") rides mission turns
-only.
+for ` for every visible message` on the `App language` note of both surfaces), so
+the header repeats the same bytes on every turn. The telemetry line,
+`buildTurnTelemetryLine` (agent-sessions public API), is separate: the
+mission's billed cost (one indexed sum over its `agent_invocations` rows,
+`missionBilled`), the Intent session's own context share (with "over half:
+delegate") and live sub-agents, rounded (cost to the cent below $1, a tenth
+below $10, else whole dollars; context down to a multiple of 5%). A new turn has
+no elapsed time yet, so `turnStartedAt` is left out. The missions turn builder
+(`agent-chat-manager.ts`) puts it last in Desktop's part of the user turn, right
+before the person's message; the project snapshot rides only when the session
+does not hold it already ([prompt caching](prompt-caching.md)).
 
 ### Helper roles
 

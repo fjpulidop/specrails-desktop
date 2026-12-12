@@ -418,6 +418,10 @@ manual, and it is no longer repeated in every user turn, so it does not pile
 up in a resumed session's history. Only local engines, which read no file,
 still get it folded into the turn.
 
+What stays byte-identical across turns (system prompt, session policy and MCP
+server order, the turn header) and what a turn adds is measured in
+[prompt caching](prompt-caching.md).
+
 The MCP tool list shrank later: mission and Intent turns now get the v2 catalog
 (16 tools and the in-app instructions, 6,898 o200k tokens) instead of the 33 v1
 tools (13,840); see [MCP v2 › In-app sessions](mcp-v2.md#in-app-sessions).

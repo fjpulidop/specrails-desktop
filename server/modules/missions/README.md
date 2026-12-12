@@ -136,6 +136,20 @@ mission has its own tools up front, except `DEFERRED_IN_APP_V2_TOOLS`
 (`specrails_providers`), which stays deferred and keeps tool search on
 ([v2/index.ts](../../mcp/v2/index.ts)). External MCP clients never get the mark.
 
+## Prompt caching
+
+Every turn keeps what the provider caches byte-identical: the system prompt
+and addenda (static; per-turn facts ride the user turn), the session policy
+with its MCP servers in one order (`sessionPolicyFor`: Specrails first, then by
+name), and the user turn's header (changes only with the configuration).
+Desktop's part of the user turn runs from stable to volatile: header, project
+snapshot, briefing, open plan, telemetry, then the person's message. The
+snapshot is deterministic and is sent again only when the provider session may
+not hold it (`projectSnapshotForTurn`); otherwise the turn carries a one-line
+pointer. Findings, measurements and the harness
+([prompt-cache.test.ts](runtime/prompt-cache.test.ts),
+`PROMPT_CACHE_REPORT=1`): [prompt caching](../../../docs/internals/prompt-caching.md).
+
 ## Intent drafts and the commit_draft gate
 
 The operator writes the intent first (intent-mode): one fenced `intent-draft`
@@ -206,8 +220,8 @@ each step) that runs long-lived apps through `specrails_system(background, op:"s
 The per-turn Intent note and telemetry line are built by `intentTurnNote`
 ([flow-turn-context.ts](runtime/flow-turn-context.ts)) and `buildTurnTelemetryLine`
 (agent-sessions): the mission's billed cost (`missionBilled`, one indexed sum),
-the Intent session's own context and live sub-agents; the fixed pin sentence
-rides mission turns only. The connector plan carries the pinned project
+the Intent session's own context and live sub-agents, rounded, as the last line
+before the person's message (see [Prompt caching](#prompt-caching)). The connector plan carries the pinned project
 (`agentMcpServers`) on Intent and mission turns alike. Mid-turn input is delivered as
 `steer` (the running turn reads it at its next tool boundary; nothing is cut);
 only an input the person sent with Interrupt travels as `interrupt`
