@@ -79,5 +79,7 @@
   "summary.slots": "{{count}} classe(s) de slots de execução: {{held}} ocupados, {{waiting}} em espera.",
   "summary.slots_unavailable": "Os slots de execução estão desativados: o Core instalado não os suporta.",
   "summary.slots_release_force": "Slot {{slot}} de {{class}} libertado.",
-  "summary.slots_release_stale": "{{count}} entradas de slots obsoletas removidas."
+  "summary.slots_release_stale": "{{count}} entradas de slots obsoletas removidas.",
+  "summary.environment_provider": "{{provider}}: {{servers}} servidor(es) MCP, {{skills}} skill(s), {{hooks}} hook(s) ({{sessions}}).",
+  "summary.environment_none": "Nenhuma configuração do Claude Code ou do Codex nesta máquina."
 }

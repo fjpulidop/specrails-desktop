@@ -113,7 +113,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_settings` |  | 7 |
 | `specrails_providers` |  | 21 |
 | `specrails_integrations` |  | 65 |
-| `specrails_system` |  | 17 |
+| `specrails_system` |  | 18 |
 
 ### `specrails_overview`
 
@@ -506,6 +506,7 @@ health, help (topics, describe an action, validate args), triage, problem report
 | `browser` | per call | per call | The built-in browser. op: list (default; open sessions and their pages) \| open (options.url) \| navigate (id = session; options.url, or options.to back\|forward\|reload) \| close (id) \| capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence). |
 | `session_hosts` | per call | per call | Agent session hosts (the Core processes missions and Intent run in). op: list (default; scope, status, last failure) \| retry (id = scope) restarts a degraded or stopped host. |
 | `slots` | per call | per call | Execution slots: machine-wide turns of heavy work the projects declare (specrails_settings section slots). op: list (default; each class with its holders and queue; project narrows) \| release (options.mode stale: what dead processes left; force: options.class, options.slot, options.pid frees that slot, its command keeps running). |
+| `environment` | read | — | Your own Claude Code / Codex setup and what Specrails sessions honour of it, per provider: counts and names of MCP servers, skills, commands, sub-agents, plugins and hooks, the instructions file, how sessions get it (native \| carried \| off) and conflicts (what Specrails sets on purpose instead). project adds that project's own scope. Carrying is the setting specrails_settings section user_environment (carry). |
 | `docs` | read | — | The user documentation, in the reply language. No args: categories. query: search titles and headings. topic: "<category>/<slug>" reads a page (paged with cursor). |
 
 ### Prompts

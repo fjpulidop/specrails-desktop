@@ -23,7 +23,7 @@ import { defineTool, type PreviewInput, type V2CallContext } from '../core/regis
 import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
-export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs', 'delegation'] as const
+export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs', 'delegation', 'user_environment'] as const
 export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp', 'sessions', 'slots'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
@@ -589,6 +589,21 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     async write({ ctx }, values) {
       writeDelegationSettings(ctx.desktopDb, values)
     },
+  },
+  // The person's own Claude Code / Codex setup in Specrails sessions (server/modules/user-environment),
+  // zero-config: carry (default true) brings their hooks (beside the policy hook), enabled plugins,
+  // skills, sub-agents, commands and CLAUDE.md into Claude sessions, which start with the user scope
+  // off; Codex reads its own config natively. The inventory is specrails_system(action: "environment").
+  user_environment: {
+    scope: 'app',
+    keys: { carry: bool },
+    async read({ ctx }) {
+      const body = await get(ctx, '/user-environment')
+      const carry = body.carry !== false
+      const providers = Array.isArray(body.providers) ? body.providers as Values[] : []
+      return { values: { carry }, source: { carry: carry ? 'default' : 'app' }, info: { sessions: Object.fromEntries(providers.map((provider) => [String(provider.provider), provider.sessions ?? null])) } }
+    },
+    async write({ ctx }, values) { await send(ctx, 'PATCH', '/user-environment', values) },
   },
   // Session helper roles (advanced). App scope: the routing every mission starts from
   // (`inherit` = helpers run on the mission's own model, the default; `tiered` = cheaper tiers

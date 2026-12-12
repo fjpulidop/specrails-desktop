@@ -79,5 +79,7 @@
   "summary.slots": "{{count}} execution slot class(es): {{held}} held, {{waiting}} waiting.",
   "summary.slots_unavailable": "Execution slots are off: the installed Core does not support them.",
   "summary.slots_release_force": "Freed slot {{slot}} of {{class}}.",
-  "summary.slots_release_stale": "Removed {{count}} stale slot entries."
+  "summary.slots_release_stale": "Removed {{count}} stale slot entries.",
+  "summary.environment_provider": "{{provider}}: {{servers}} MCP server(s), {{skills}} skill(s), {{hooks}} hook(s) ({{sessions}}).",
+  "summary.environment_none": "No Claude Code or Codex setup found on this machine."
 }

@@ -79,5 +79,7 @@
   "summary.slots": "{{count}} clase(s) de plazas de ejecución: {{held}} ocupadas, {{waiting}} en espera.",
   "summary.slots_unavailable": "Las plazas de ejecución están desactivadas: el Core instalado no las admite.",
   "summary.slots_release_force": "Plaza {{slot}} de {{class}} liberada.",
-  "summary.slots_release_stale": "{{count}} entradas de plazas obsoletas eliminadas."
+  "summary.slots_release_stale": "{{count}} entradas de plazas obsoletas eliminadas.",
+  "summary.environment_provider": "{{provider}}: {{servers}} servidor(es) MCP, {{skills}} skill(s), {{hooks}} hook(s) ({{sessions}}).",
+  "summary.environment_none": "No hay configuración de Claude Code ni de Codex en esta máquina."
 }
