@@ -9,7 +9,7 @@ vi.mock('./agent-chat-registry', () => ({
   }),
 }))
 
-import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, normalizePlan, planFromTodoCall, planFromTodoWrite, publishMissionPlan } from './mission-plan'
+import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, normalizePlan, onStepCompleted, planFromTodoCall, planFromTodoWrite, publishMissionPlan, type PlanStepCompleted } from './mission-plan'
 
 beforeEach(() => { rows.clear() })
 
@@ -98,5 +98,28 @@ describe('mission plan', () => {
     expect(missionPlanNote('note-1')).toContain('[x] Form\n[>] Tests\n[ ] Docs')
     publishMissionPlan('note-1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'completed'), step('Docs', 'completed')] }, 'todo-tool')
     expect(missionPlanNote('note-1')).toBe('')
+  })
+
+  it('a step moving to completed is a step boundary: listeners hear each one once, after the row is saved', () => {
+    const heard: PlanStepCompleted[] = []
+    const stop = onStepCompleted((event) => { heard.push(event); expect(rows.size).toBeGreaterThan(0) })
+    const step = (content: string, status: 'pending' | 'in_progress' | 'completed') => ({ content, status })
+    try {
+      publishMissionPlan('boundary', { title: 'Board', steps: [step('Schema', 'in_progress'), step('API', 'pending')] }, 'specrails')
+      expect(heard).toEqual([])
+      publishMissionPlan('boundary', { title: null, steps: [step('Schema', 'completed'), step('API', 'in_progress')] }, 'todo-tool')
+      expect(heard.map((event) => [event.conversationId, event.step])).toEqual([['boundary', 'Schema']])
+      expect(heard[0]!.plan.steps[1]).toEqual(step('API', 'in_progress'))
+      // The same state again is not a new boundary; a throwing listener never breaks the plan.
+      const broken = onStepCompleted(() => { throw new Error('listener') })
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(publishMissionPlan('boundary', { title: null, steps: [step('Schema', 'completed'), step('API', 'in_progress')] }, 'todo-tool')).toBe(true)
+      expect(heard).toHaveLength(1)
+      expect(publishMissionPlan('boundary', { title: null, steps: [step('Schema', 'completed'), step('API', 'completed')] }, 'todo-tool')).toBe(true)
+      expect(heard.map((event) => event.step)).toEqual(['Schema', 'API'])
+      broken()
+    } finally {
+      stop()
+    }
   })
 })

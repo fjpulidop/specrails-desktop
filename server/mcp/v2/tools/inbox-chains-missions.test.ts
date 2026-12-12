@@ -66,7 +66,8 @@ describe('specrails_inbox: chains and mission cards', () => {
 
   it('act runs a mission card decision through specrails_missions(card_decide)', async () => {
     seed()
-    desktop.on('GET', '/agent/conversations/conv-1', {
+    // The mission read asks for the recent sub-agents only (`?subagents=recent`).
+    desktop.on('GET', /^\/agent\/conversations\/conv-1(\?.*)?$/, {
       conversation: { id: 'conv-1', title: 'Checkout', pinned_project_id: 'p1' },
       messages: [{ id: 'msg-1', role: 'assistant', content: 'Ready\n```rail-launch\n{"ticketIds":[12],"railIndex":0}\n```', intents: [], created_at: new Date().toISOString() }],
       pendingMessages: [], live: {},

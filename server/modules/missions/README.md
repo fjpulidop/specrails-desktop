@@ -10,12 +10,14 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/agent-chat-registry.ts](runtime/agent-chat-registry.ts)
 - [runtime/agent-chat-router.ts](runtime/agent-chat-router.ts)
 - [runtime/agent-flow-prompt.ts](runtime/agent-flow-prompt.ts)
+- [runtime/agent-session-store.ts](runtime/agent-session-store.ts): `conversationSessionState` (busiest phase, live sub-agents), read by delegated steps' safe point
 - [runtime/agent-spec-framing.ts](runtime/agent-spec-framing.ts)
 - [runtime/agent-steering.ts](runtime/agent-steering.ts)
 - [runtime/agent-tier.ts](runtime/agent-tier.ts)
 - [runtime/flow-turn-context.ts](runtime/flow-turn-context.ts)
 - [runtime/mission-core-sessions.ts](runtime/mission-core-sessions.ts)
 - [runtime/mission-run-notify.ts](runtime/mission-run-notify.ts)
+- [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
 The [boundary manifest](../boundaries.json) records dependencies for every
 production file and subpaths consumed outside this capability. The architecture
@@ -170,6 +172,10 @@ conversation when `persistSession` keeps a session, clears it when the session
 resets, and broadcasts `agent_context_usage`. Codex reads are async and
 versioned per mission, so a late read never overwrites a newer value or a reset.
 Values are reported, never estimated; a missing window hides the percentage (the composer then shows a neutral ring only to offer "Start fresh with a summary").
+Each Core session also keeps its own measurement, per (conversation, Core
+session) in `agent_session_cursors.context_json` (desktop migration 50),
+written by the projection on `turn.closed` and by an Intent user turn: an
+Intent session's context never overwrites the mission's snapshot.
 See [agent sessions](../../../docs/internals/agent-sessions.md#context-used-indicator).
 
 ## Read-only boundary
@@ -193,10 +199,19 @@ When the port returns an Intent session, the turn runs in its own Core session
 write-role level, so the agent can run tests and installs headless; see
 [Intent permissions](../../../docs/internals/intent-mode.md#permissions)),
 default tools, the mission's Specrails MCP, sub-agents under the project
-policy and the static [Intent persona](runtime/agent-flow-prompt.ts), which runs
-long-lived apps through `specrails_system(background, op:"start")`. Mid-turn input is delivered as
-`interrupt` ([core-session-runner.ts](runtime/core-session-runner.ts) follows
-the correction's turn and sums usage). Intent turns never use a legacy
+policy and the static [Intent persona](runtime/agent-flow-prompt.ts), a lean
+orchestrator (plan, delegate by role, judge; no busy-waiting; a handoff note at
+each step) that runs long-lived apps through `specrails_system(background, op:"start")`.
+The per-turn Intent note and telemetry line are built by `intentTurnNote`
+([flow-turn-context.ts](runtime/flow-turn-context.ts)) and `buildTurnTelemetryLine`
+(agent-sessions): the mission's billed cost (`missionBilled`, one indexed sum),
+the Intent session's own context and live sub-agents; the fixed pin sentence
+rides mission turns only. The connector plan carries the pinned project
+(`agentMcpServers`) on Intent and mission turns alike. Mid-turn input is delivered as
+`steer` (the running turn reads it at its next tool boundary; nothing is cut);
+only an input the person sent with Interrupt travels as `interrupt`
+([core-session-runner.ts](runtime/core-session-runner.ts) follows the
+correction's turn and sums usage). Intent turns never use a legacy
 transport, never overwrite the mission's provider session and are recorded
 with `surface: 'flow'`. A null port leaves mission turns unchanged.
 See [Intent mode](../../../docs/internals/intent-mode.md).
@@ -210,7 +225,50 @@ input** the server records `read` itself: at the turn's first model output
 (code 0, no error). The prompt carries no receipt instruction, so the model makes
 no extra tool call (and no extra cached-prefix request) per queued turn. A spawn
 failure, a rejected Core input or an abort before output leaves it unread.
-`received` still comes from transport acceptance (`onInitialInputAccepted`).
+`received` still comes from transport acceptance (`onInitialInputAccepted`): on
+Core, the moment Core journals the input (`input.accepted` or a successful
+`session.send`), so a message Core never got stays at `sent`.
+
+## Input delivery, the supervisor and autonomy
+
+Nothing here needs configuring; it is how a mission behaves by default.
+
+- **Never parked.** A Core turn sends its input at most 2.5 s after Core defers
+  a configuration change (sub-agents running); the system prompt is byte-stable
+  (the attachment note rides the user turn). See
+  [agent sessions](../../../docs/internals/agent-sessions.md).
+- **The agent's own turns are live.** While the agent runs a turn it started
+  itself (`mission-live.ts`), `isBusy` is true: input is queued, a steer goes
+  straight into that turn (`_deliverDetachedSteers`, receipt `received` when
+  Core journals it, `read` when Core reports it consumed), Stop interrupts it,
+  and the queue drains when it ends. `conversationLive().isStreaming` stays the
+  Desktop turn; `background` is the agent's.
+- **Steering without destruction.** Steers reach the running turn at its next
+  tool boundary; consecutive pending steers go in one delivery; only an explicit
+  Interrupt (Intent) cuts the turn. The same text, attachments and references
+  sent again within 10 s are the same message (`recentDuplicate`, the send route
+  answers `duplicate: true` with the existing `queueId`).
+- **Supervisor** ([mission-supervisor.ts](runtime/mission-supervisor.ts), pure
+  rules; `superviseNow()` applies them every 15 s): heals a Desktop turn Core
+  does not run for 60 s, delivers input nothing holds, steers waiting input into
+  the agent's own turn. A heal that changed something leaves one quiet
+  `mission-healed` system row; `supervisorState()` (mission route `supervisor`,
+  MCP v2) reports the current hold and the last heal.
+- **Autonomy that survives limits** ([mission-autonomy.ts](runtime/mission-autonomy.ts)):
+  an autonomous mission (level 3) with plan steps left continues on its own
+  after Core retires its session for a time `limit` or `stalled` (never for a
+  spending cap), at most 6 times in 24 h, with one quiet
+  `mission-auto-continue` row; its Intent gets `backgroundMaxMs` 8 h. Defaults
+  are on; per-mission overrides live in desktop_settings
+  (`mission_autonomy:<id>`, the ledger in `mission_auto_continues:<id>`) behind
+  `GET/PATCH /conversations/:id/autonomy`, the mission menu's Advanced panel and
+  MCP v2 `specrails_missions(update, options.autonomy)`.
+- **Keep awake** (`keepAwakeMissions()`, [power](../power/README.md)): work in
+  flight holds the machine awake; an autonomous mission that may still continue
+  holds it like a scheduled resume (not on battery).
+
+Verify with `npx vitest run server/modules/missions` (the Dec 12 deadlock is
+reproduced in `mission-input-delivery.test.ts`).
 
 **Mid-turn native updates** (Steer through the provider's input channel) keep the
 agent-side `specrails_mission(acknowledge_inputs)`: output streamed after the
@@ -339,9 +397,33 @@ moves to its next generation (`renewMissionSessionIfOpened`). The next turn is
 therefore fresh on every path, and `buildSessionSeedBlock` seeds it with the
 newest summary (marked as data) plus the bounded history of the messages after
 it, never the raw messages before it. Refused with 409 while a turn runs
-(`MISSION_BUSY`), in Intent (`MISSION_IN_INTENT`: the Intent owns its own
-session), archived, or with nothing to summarize. A failed summary changes
+(`MISSION_BUSY`), archived, or with nothing to summarize. In Intent it renews
+the Intent's own session instead (see below; no automatic turn), never the
+mission's (`MISSION_IN_INTENT` for a `mission` target). A failed summary changes
 nothing (502 with the provider's message). Stop aborts a summary in progress.
+
+## Automatic session renewal
+
+[runtime/session-renewal.ts](runtime/session-renewal.ts) renews a Core
+session at a plan-step boundary once its context passes the threshold
+(`sessionRenewal`: app value, project override; on for Intent, off for plain
+missions). `onStepCompleted` (mission-plan.ts) is the boundary,
+`decideRenewal` (agent-sessions) the pure decision, and the coordinator holds
+a pending renewal until the session is safe (no live turn, no turn the agent
+runs on its own, no queued input, no live sub-agents). The manager re-checks
+it after a turn settles, when the session reports idle (`onSessionIdle`), on
+every supervisor pass; a delegated step that settles calls
+`recheck(id, 'step-settled')`. `renewSessionWithSummary(id, { target, seed,
+reason })` carries it out: an Intent posts a `session-handoff` row (the plan,
+the next step, the files changed and the agent's `.specrails/intent-handoff.md`;
+a written summary when there is no note), re-checks Core's `session.snapshot`
+and moves to a new Core session through `_renewFlowTurn` (same worktree and
+branch); a plain mission (forced only) uses the summary path. Then one
+automatic turn `session-renewal:<new session>` continues the work.
+`buildSessionSeedBlock(messages, { handoff: true })` seeds an Intent session
+from the newest handoff; mission seeds ignore handoff rows as markers.
+Routes: `GET/POST /conversations/:id/session/renewal`; WS
+`agent_session_renewal`. Guide: [Intent mode](../../../docs/internals/intent-mode.md#session-renewal).
 
 ## Resource history cleanup
 

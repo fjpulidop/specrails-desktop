@@ -7,6 +7,7 @@
       "runtime/desktop-analytics.ts",
       "runtime/loop-economics.ts",
       "runtime/metrics.ts",
+      "runtime/mission-cost.ts",
       "runtime/pricing.ts",
       "runtime/result-event.ts",
       "runtime/spending.ts",
@@ -16,6 +17,9 @@
       "runtime/what-if.ts"
     ],
     "dependencies": {
+      "domain/cost-attribution.ts": [
+        "../../../util/distribute-int"
+      ],
       "runtime/ai-invocations.ts": [
         "../../../db",
         "./result-event"
@@ -47,6 +51,12 @@
         "../../../util/bounded-exec",
         "fs",
         "path"
+      ],
+      "runtime/mission-cost.ts": [
+        "../../../db",
+        "../domain/cost-attribution",
+        "./decision-times",
+        "./pricing"
       ],
       "runtime/pricing.ts": [
         "../../../providers/registry"
@@ -147,6 +157,9 @@
         "fs",
         "path"
       ],
+      "domain/busy-wait.ts": [
+        "./shell"
+      ],
       "domain/denial.ts": [
         "./rules"
       ],
@@ -155,11 +168,17 @@
       ],
       "domain/rules.ts": [
         "../../../git-guardrails",
-        "./shell"
+        "./busy-wait",
+        "./shell",
+        "./slots"
       ],
       "domain/run-dirs.ts": [],
       "domain/settings.ts": [],
       "domain/shell.ts": [],
+      "domain/slots.ts": [
+        "../../../shared/execution-slots",
+        "./shell"
+      ],
       "hook/main.ts": [
         "../domain/report",
         "./policy-hook",
@@ -170,6 +189,7 @@
       ],
       "hook/policy-hook-bundle.generated.ts": [],
       "hook/policy-hook.ts": [
+        "../../../shared/execution-slots",
         "../domain/denial",
         "../domain/report",
         "../domain/rules",
@@ -179,10 +199,40 @@
         "./adapters/ingest",
         "./adapters/install",
         "./adapters/spool",
+        "./domain/busy-wait",
         "./domain/denial",
         "./domain/report",
         "./domain/rules",
         "./domain/settings"
+      ]
+    }
+  },
+  "agent-roles": {
+    "publicEntries": [
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/http.ts": [
+        "../../../shared/agent-role-settings",
+        "../domain",
+        "express"
+      ],
+      "adapters/materialize.ts": [
+        "../../../worktree-overlay",
+        "../domain"
+      ],
+      "adapters/runtime.ts": [
+        "../../../shared/agent-role-settings",
+        "../domain"
+      ],
+      "domain.ts": [
+        "../../shared/agent-role-settings"
+      ],
+      "index.ts": [
+        "./adapters/http",
+        "./adapters/materialize",
+        "./adapters/runtime",
+        "./domain"
       ]
     }
   },
@@ -489,9 +539,13 @@
         "./protocol"
       ],
       "domain/protocol.ts": [],
+      "domain/renewal-policy.ts": [
+        "../../../shared/session-renewal-settings"
+      ],
       "domain/subagent-policy.ts": [
         "./protocol"
       ],
+      "domain/turn-telemetry.ts": [],
       "index.ts": [
         "./application/session-event-pump",
         "./domain/availability",
@@ -499,7 +553,9 @@
         "./domain/host-state",
         "./domain/projection",
         "./domain/protocol",
+        "./domain/renewal-policy",
         "./domain/subagent-policy",
+        "./domain/turn-telemetry",
         "./ports"
       ],
       "ports.ts": [
@@ -595,6 +651,7 @@
       ],
       "runtime/agent-store.ts": [
         "../../../db",
+        "../../../shared/agent-role-settings",
         "../../../util/search-snippet",
         "../../missions/runtime/agent-tier",
         "./conversation-context-usage",
@@ -1144,6 +1201,60 @@
         "node:child_process",
         "node:readline",
         "tree-kill"
+      ]
+    }
+  },
+  "delegation": {
+    "publicEntries": [
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/git.ts": [
+        "../../../worktree-manager",
+        "../domain",
+        "../ports",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "adapters/http.ts": [
+        "../application",
+        "../domain",
+        "express"
+      ],
+      "adapters/orchestrator-waits.ts": [],
+      "adapters/run-status.ts": [
+        "../../../db",
+        "../ports"
+      ],
+      "adapters/settings.ts": [
+        "../../../db",
+        "../domain"
+      ],
+      "adapters/sqlite.ts": [
+        "../../../db",
+        "../domain",
+        "../ports"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./adapters/git",
+        "./adapters/http",
+        "./adapters/orchestrator-waits",
+        "./adapters/run-status",
+        "./adapters/settings",
+        "./adapters/sqlite",
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain"
       ]
     }
   },
@@ -2801,6 +2912,74 @@
       "runtime/verification-sentinel.ts": []
     }
   },
+  "execution-slots": {
+    "publicEntries": [
+      "adapters/http.ts",
+      "index.ts",
+      "runtime/binding.ts",
+      "runtime/composition.ts"
+    ],
+    "dependencies": {
+      "adapters/core-cli.ts": [
+        "../domain",
+        "../ports",
+        "node:child_process"
+      ],
+      "adapters/filesystem.ts": [
+        "../../../shared/execution-slots",
+        "../domain",
+        "../ports",
+        "../shims",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "adapters/http.ts": [
+        "../domain",
+        "../runtime/binding",
+        "express"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [
+        "../../shared/execution-slots"
+      ],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain"
+      ],
+      "runtime/binding.ts": [
+        "./service"
+      ],
+      "runtime/composition.ts": [
+        "../../../core-node-runtime",
+        "../../../util/specrails-home",
+        "../../agent-runtime/runtime/agent-runtime-loader",
+        "../adapters/core-cli",
+        "../adapters/filesystem",
+        "../domain",
+        "./service",
+        "node:fs",
+        "node:path"
+      ],
+      "runtime/service.ts": [
+        "../adapters/core-cli",
+        "../adapters/filesystem",
+        "../application",
+        "../domain",
+        "../ports",
+        "../shims"
+      ],
+      "shims.ts": []
+    }
+  },
   "inbox": {
     "publicEntries": [
       "adapters/http.ts",
@@ -2880,6 +3059,7 @@
         "../../../worktree-manager",
         "../../../worktree-node-modules",
         "../../../worktree-overlay",
+        "../../accounting/runtime/mission-cost",
         "../../agent-policy",
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../agents/runtime/agent-store",
@@ -3035,6 +3215,7 @@
       "runtime/loop-definition-controls.ts",
       "runtime/loop-definition-recovery.ts",
       "runtime/loop-definition-run.ts",
+      "runtime/loop-delegated-step-recipe.ts",
       "runtime/loop-effect.ts",
       "runtime/loop-executors.ts",
       "runtime/loop-factory.ts",
@@ -3193,6 +3374,11 @@
         "./loop-constants",
         "./loop-graph",
         "./loop-host-facts"
+      ],
+      "runtime/loop-delegated-step-recipe.ts": [
+        "./loop-agents",
+        "./loop-graph",
+        "./loop-implement-recipe"
       ],
       "runtime/loop-effect.ts": [
         "./loop-graph"
@@ -3673,6 +3859,7 @@
       "runtime/agent-failure-briefing.ts",
       "runtime/agent-fence-promotion.ts",
       "runtime/agent-flow-prompt.ts",
+      "runtime/agent-session-store.ts",
       "runtime/agent-spec-framing.ts",
       "runtime/agent-steering.ts",
       "runtime/agent-tier.ts",
@@ -3682,7 +3869,8 @@
       "runtime/mission-core-sessions.ts",
       "runtime/mission-plan.ts",
       "runtime/mission-run-notify.ts",
-      "runtime/mobile-view.ts"
+      "runtime/mobile-view.ts",
+      "runtime/session-renewal.ts"
     ],
     "dependencies": {
       "runtime/agent-chat-manager.ts": [
@@ -3707,10 +3895,12 @@
         "../../../util/log-rejection",
         "../../../util/win-spawn",
         "../../../workspace-resolution",
+        "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
         "../../agent-instructions",
         "../../agent-instructions/adapters/file-store",
         "../../agent-policy",
+        "../../agent-sessions",
         "../../agents/runtime/agent-store",
         "../../audit",
         "../../conversations/runtime/explore-draft-title",
@@ -3730,14 +3920,18 @@
         "./codex-rollout-reader",
         "./core-session-runner",
         "./flow-turn-context",
+        "./mission-autonomy",
         "./mission-connectors",
         "./mission-connectors-discovery",
         "./mission-context-usage",
         "./mission-core-sessions",
         "./mission-live",
         "./mission-plan",
+        "./mission-session-projector",
         "./mission-session-summary",
+        "./mission-supervisor",
         "./mission-tool-policy",
+        "./session-renewal",
         "child_process",
         "crypto",
         "node:fs/promises",
@@ -3755,12 +3949,14 @@
         "../../../provider-selection",
         "../../../providers",
         "../../../transient-children",
+        "../../accounting/runtime/mission-cost",
         "../../agents/runtime/agent-store",
         "./agent-chat-manager",
         "./agent-input-store",
         "./agent-operator-prompt",
         "./agent-session-store",
         "./agent-tier",
+        "./mission-autonomy",
         "./mission-plan",
         "./mission-session-summary",
         "./mission-side-question",
@@ -3802,7 +3998,8 @@
       ],
       "runtime/agent-session-store.ts": [
         "../../../db",
-        "../../agent-sessions"
+        "../../agent-sessions",
+        "../../agents/runtime/conversation-context-usage"
       ],
       "runtime/agent-spec-framing.ts": [
         "../../../db",
@@ -3844,6 +4041,10 @@
       ],
       "runtime/flow-turn-context.ts": [
         "../../agent-sessions"
+      ],
+      "runtime/mission-autonomy.ts": [
+        "../../../db",
+        "../../../desktop-db"
       ],
       "runtime/mission-connectors-discovery.ts": [
         "../../../db",
@@ -3895,12 +4096,14 @@
         "../../../db",
         "../../../desktop-db",
         "../../../providers/types",
+        "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
         "../../agent-policy",
         "../../agent-sessions",
         "../../agents/runtime/agent-store",
         "../../audit",
         "./agent-session-store",
+        "./mission-context-usage",
         "./mission-live",
         "./mission-plan"
       ],
@@ -3935,6 +4138,9 @@
         "fs",
         "path"
       ],
+      "runtime/mission-supervisor.ts": [
+        "./core-session-runner"
+      ],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
         "../../../providers/runtime",
@@ -3948,6 +4154,16 @@
         "./mission-plan",
         "node:crypto",
         "node:string_decoder"
+      ],
+      "runtime/session-renewal.ts": [
+        "../../../db",
+        "../../../shared/session-renewal-settings",
+        "../../agent-sessions",
+        "../../agents/runtime/agent-store",
+        "./flow-turn-context",
+        "./mission-context-usage",
+        "./mission-plan",
+        "./mission-session-summary"
       ]
     }
   },
@@ -4083,6 +4299,7 @@
       ],
       "adapters/sqlite.ts": [
         "../../../db/types",
+        "../../../shared/execution-slots",
         "../domain",
         "../ports"
       ],
@@ -4091,7 +4308,10 @@
         "./ports"
       ],
       "domain.ts": [
-        "../../shared/git-branch-name"
+        "../../shared/agent-role-settings",
+        "../../shared/execution-slots",
+        "../../shared/git-branch-name",
+        "../../shared/session-renewal-settings"
       ],
       "index.ts": [
         "./application",

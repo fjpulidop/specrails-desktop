@@ -2,8 +2,10 @@
  * Composition of the power capability: one server-owned sleep assertion for the
  * whole process, fed by what is running across every loaded project.
  *
- * Holders (see `modules/power`): rail jobs and loop runs executing, mission turns
- * in flight (an Intent builds inside one), and resumes that are scheduled (a run
+ * Holders (see `modules/power`): rail jobs and loop runs executing, missions with
+ * work in flight (a turn, an Intent building inside one, the agent's own turn or
+ * sub-agents still running in its Core session), autonomous missions that may
+ * continue on their own, and resumes that are scheduled (a run
  * waiting for a usage-limit reset with its automatic resume on, a run held by the
  * daily budget that resumes when the day resets). Startup's own restart resume
  * takes its hold directly (`project-context-recovery.ts`).
@@ -22,8 +24,10 @@ export interface PowerActivitySources {
   desktopDb: DbInstance
   /** Every loaded project. */
   projects: () => Array<{ slug: string; db: DbInstance }>
-  /** Conversation ids of mission turns in flight. */
+  /** Conversation ids of missions with work in flight: a turn (Desktop's or the agent's own), or Core working in the background. */
   missionTurns: () => string[]
+  /** Autonomous missions with plan work left that may continue on their own (a scheduled resume: skipped on battery). */
+  missionResumes?: () => string[]
   /** On battery a scheduled resume does not hold the machine awake for hours; work that executes still does. */
   powerSource?: () => PowerSource
 }
@@ -56,6 +60,9 @@ export function readPowerHolders(sources: PowerActivitySources): string[] {
     } catch { /* a project without those tables runs nothing */ }
   }
   try { for (const id of sources.missionTurns()) keys.push(`mission:${id}`) } catch { /* no mission host yet */ }
+  if (!onBattery) {
+    try { for (const id of sources.missionResumes?.() ?? []) keys.push(`resume:mission/${id}`) } catch { /* no mission host yet */ }
+  }
   return [...new Set(keys)]
 }
 

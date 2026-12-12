@@ -15,6 +15,10 @@ describe('global refs', () => {
     expect(parseRef('run:shop-api/8f3c')).toEqual({ kind: 'run', project: 'shop-api', id: '8f3c' })
     expect(parseRef('mission:c_91')).toEqual({ kind: 'mission', id: 'c_91' })
     expect(parseRef('inbox:item-7')).toEqual({ kind: 'inbox', id: 'item-7' })
+    // A delegated plan step is project-scoped.
+    expect(formatRef('step', 'k3x', 'shop-api')).toBe('step:shop-api/k3x')
+    expect(parseRef('step:shop-api/k3x')).toEqual({ kind: 'step', project: 'shop-api', id: 'k3x' })
+    expect(() => formatRef('step', 'k3x')).toThrow(/needs a project/)
   })
 
   it('percent-encodes ids that would break the shape', () => {

@@ -27,6 +27,8 @@ export const REF_KINDS = {
   addendum: 'project',
   attachment: 'project',
   repository: 'project',
+  /** A delegated plan step (server/modules/delegation): `step:<project>/<id>`. */
+  step: 'project',
   mission: 'global',
   chat: 'global',
   inbox: 'global',

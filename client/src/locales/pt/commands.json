@@ -330,6 +330,10 @@
           "label": "Ambiente do agente",
           "keywords": "ambiente do agente, modo env, variáveis, segredos, isolado"
         },
+        "executionSlots": {
+          "label": "Slots de execução",
+          "keywords": "slots de execução, pesado, builds, testes, fila, vez, sr-slot, capacidade"
+        },
         "gradleProperties": {
           "label": "Propriedades Gradle (teste móvel)",
           "keywords": "gradle, propriedades, android, flavor, teste móvel, tapflow, build"
@@ -401,6 +405,22 @@
         "envFiles": {
           "label": "Ficheiros de ambiente nas execuções",
           "keywords": "ficheiros env, .env, dotenv, APP_KEY, segredos, ambiente, worktree"
+        },
+        "agentHelpers": {
+          "label": "Ajudantes e servidores MCP (projeto)",
+          "keywords": "ajudantes, papéis, construtor, verificador, executor, modelos, níveis, mcp, servidores, conectores, avançado, projeto"
+        },
+        "helperRouting": {
+          "label": "Modelos dos ajudantes das missões",
+          "keywords": "ajudantes, papéis, modelos, níveis, mais barato, subagentes, avançado"
+        },
+        "sessionRenewal": {
+          "label": "Novas sessões nos passos do plano",
+          "keywords": "sessão, renovar, nova, contexto, passagem, tokens, intent, avançado"
+        },
+        "projectSessionRenewal": {
+          "label": "Novas sessões nos passos do plano (projeto)",
+          "keywords": "sessão, renovar, nova, contexto, passagem, tokens, intent, avançado, projeto"
         }
       }
     },

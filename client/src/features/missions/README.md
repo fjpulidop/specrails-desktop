@@ -37,6 +37,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/AgentRunStrip.tsx](components/AgentRunStrip.tsx)
 - [components/AgentToolbarSelector.tsx](components/AgentToolbarSelector.tsx)
 - [components/AgentWorkspaceSidebar.tsx](components/AgentWorkspaceSidebar.tsx)
+- [components/CostBreakdownDetails.tsx](components/CostBreakdownDetails.tsx)
 - [components/MissionConversationMenu.tsx](components/MissionConversationMenu.tsx)
 - [components/MissionModeBadge.tsx](components/MissionModeBadge.tsx)
 - [components/MissionOpenRequests.tsx](components/MissionOpenRequests.tsx)
@@ -64,6 +65,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/agent-api.ts](lib/agent-api.ts)
 - [lib/agent-refs.ts](lib/agent-refs.ts)
 - [lib/device-windows.ts](lib/device-windows.ts)
+- [lib/mission-cost.ts](lib/mission-cost.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
@@ -189,8 +191,18 @@ arrives, the view offers a "New messages" pill that returns to the bottom; a
 mission that opened at the bottom keeps landing there through late layout.
 
 The composer editor has a stable accessible name (`composer.ariaLabel`; the
-placeholder is visual only and follows the state: no provider › interrupt ›
-queue › extension mode › reply in a mission › new-mission invitation). The
+placeholder is visual only and follows the state: no provider › steer ›
+queue › extension mode › reply in a mission › new-mission invitation). A turn
+the agent runs on its own (MissionSessions `backgroundTurn`) makes the composer
+busy like a Desktop turn (queue placeholder, Stop). In Intent a busy send steers
+into the running turn (it reads it at its next step, nothing is cut); the small
+Zap button beside Send is the explicit, secondary Interrupt. A pick of the same
+option twice within 10 s is one answer, and a send the server reports as a
+repeat (`duplicateOf`) leaves no second bubble or chip. Delivery heals and
+automatic continuations (`mission-healed`, `mission-auto-continue` rows) render
+as one quiet expandable line ([`AgentMissionHealthLine`](components/AgentMissionHealthLine.tsx))
+and never mark the mission unread; the per-mission autonomy settings live in the
+header ⋮ menu ▸ Advanced ([`MissionAutonomyPanel`](components/MissionAutonomyPanel.tsx)). The
 `@ # /` palette is the editor's listbox (`aria-controls`,
 `aria-activedescendant`) and, like the `+` menu, flips below its anchor when
 there is less than 240px above it (`useComposerPopoverPlacement`). The `+` menu
@@ -202,6 +214,11 @@ second ⇧⇥ while it is pending skips back to Observe. Alt+1…9 picks the new
 message's suggested reply while the box is empty. On-accent glyphs use
 `text-background` (`text-destructive-foreground` on Stop) so they read in every
 theme.
+
+An Intent session renewed at a plan-step boundary leaves a `session-handoff`
+row: one quiet "Continued in a fresh session" line
+([`AgentSessionHandoffLine`](components/AgentSessionHandoffLine.tsx)) that
+expands to the handoff the new session started from, never an unread mark.
 
 ## Live turn state and rendering performance
 

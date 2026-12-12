@@ -1,5 +1,6 @@
 import type { DbInstance } from '../../../db'
 import type { SessionPhase, SubagentView, ToolActivity } from '../../agent-sessions'
+import { parseContextUsageSnapshot, type ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
 
 /**
  * Desktop's projection of a mission's Core sessions (rebuildable from Core's
@@ -95,6 +96,24 @@ export function setResidentState(db: DbInstance, conversationId: string, phase: 
 }
 
 /**
+ * How full one Core session's context was after its last turn (desktop migration 50), per
+ * (conversation, Core session): an Intent session's value is its own, never the mission's,
+ * and each generation starts unmeasured. Written by the projection (`turn.closed`) and by the
+ * mission manager when an Intent user turn settles. No cursor row: nothing is written.
+ */
+export function setSessionContextUsage(db: DbInstance, conversationId: string, coreSessionId: string, snapshot: ContextUsageSnapshot | null): boolean {
+  return db.prepare("UPDATE agent_session_cursors SET context_json = ?, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?")
+    .run(snapshot ? JSON.stringify(snapshot) : null, conversationId, coreSessionId).changes > 0
+}
+
+export function getSessionContextUsage(db: DbInstance, conversationId: string, coreSessionId: string): ContextUsageSnapshot | null {
+  try {
+    const row = db.prepare('SELECT context_json FROM agent_session_cursors WHERE conversation_id = ? AND core_session_id = ?').get(conversationId, coreSessionId) as { context_json: string | null } | undefined
+    return parseContextUsageSnapshot(row?.context_json ?? null)
+  } catch { return null }
+}
+
+/**
  * Startup reconciliation: Desktop supervises the Core hosts as child processes
  * (shutdown sends `host.shutdown` and tree-kills), so when the server starts no
  * Core session can still be running. Any cursor left non-idle, with a live
@@ -117,10 +136,11 @@ export function settleOrphanedSessionCursors(db: DbInstance): number {
  * recorded (see `coreTurnInvocationId`).
  */
 export function resetSessionProjection(db: DbInstance, conversationId: string, coreSessionId: string = conversationId): void {
+  deleteSessionSnapshot(db, conversationId, coreSessionId)
   db.transaction(() => {
     db.prepare('DELETE FROM agent_subagent_events WHERE conversation_id = ? AND subagent_id IN (SELECT subagent_id FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ?)').run(conversationId, conversationId, coreSessionId)
     db.prepare('DELETE FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ?').run(conversationId, coreSessionId)
-    db.prepare("UPDATE agent_session_cursors SET last_seq = 0, resident_phase = 'idle', process_alive = 0, live_subagents = 0, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?").run(conversationId, coreSessionId)
+    db.prepare("UPDATE agent_session_cursors SET last_seq = 0, resident_phase = 'idle', process_alive = 0, live_subagents = 0, context_json = NULL, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?").run(conversationId, coreSessionId)
   })()
 }
 
@@ -200,6 +220,23 @@ export function listSubagents(db: DbInstance, conversationId: string, coreSessio
   return (rows as Record<string, unknown>[]).map(mapSubagent)
 }
 
+/** Finished sub-agents a session snapshot lists by default (the newest ones). */
+export const RECENT_FINISHED_SUBAGENTS = 50
+
+/**
+ * The sub-agents a mission's snapshot shows: every running one and the newest
+ * `recentFinished` others, oldest first (as `listSubagents`), and how many the
+ * mission has in all. A long mission has thousands; the full list is
+ * `listSubagents` (GET …/subagents).
+ */
+export function listRecentSubagents(db: DbInstance, conversationId: string, recentFinished: number = RECENT_FINISHED_SUBAGENTS): { subagents: SubagentRow[]; total: number } {
+  const rows = db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND (phase = 'running' OR rowid IN (
+      SELECT rowid FROM agent_subagents WHERE conversation_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?
+    )) ORDER BY started_at, rowid`).all(conversationId, conversationId, recentFinished) as Record<string, unknown>[]
+  const total = Number((db.prepare('SELECT COUNT(*) AS n FROM agent_subagents WHERE conversation_id = ?').get(conversationId) as { n: number }).n)
+  return { subagents: rows.map(mapSubagent), total }
+}
+
 export function pageSubagentEvents(db: DbInstance, conversationId: string, subagentId: string, afterSeq: number, limit: number): { events: SubagentEventRow[]; hasMore: boolean } {
   const rows = db.prepare('SELECT seq, channel, delta, tool_json, created_at FROM agent_subagent_events WHERE conversation_id = ? AND subagent_id = ? AND seq > ? ORDER BY seq LIMIT ?')
     .all(conversationId, subagentId, afterSeq, limit + 1) as Array<Record<string, unknown>>
@@ -252,4 +289,35 @@ export function renewMissionCoreSession(db: DbInstance, conversationId: string, 
   db.prepare(`INSERT INTO agent_core_sessions (conversation_id, generation, provider) VALUES (?, 1, ?)
     ON CONFLICT(conversation_id) DO UPDATE SET generation = generation + 1, provider = excluded.provider, updated_at = datetime('now')`).run(conversationId, provider)
   return getMissionCoreSession(db, conversationId)
+}
+
+// ─── Projection snapshots ────────────────────────────────────────────────────
+//
+// The projected state of a Core session at a committed sequence, so a host
+// (re)start replays only the journal after it instead of from the first event
+// (a long mission's journal is tens of MB). A cache, rebuildable from the
+// journal: a missing or unusable row only costs the full replay (desktop
+// migration 49).
+
+export interface SessionSnapshotRow {
+  version: number
+  lastSeq: number
+  stateJson: string
+}
+
+export function getSessionSnapshot(db: DbInstance, conversationId: string, coreSessionId: string = conversationId): SessionSnapshotRow | null {
+  const row = db.prepare('SELECT version, last_seq, state_json FROM agent_session_snapshots WHERE conversation_id = ? AND core_session_id = ?')
+    .get(conversationId, coreSessionId) as { version: number; last_seq: number; state_json: string } | undefined
+  return row ? { version: Number(row.version), lastSeq: Number(row.last_seq), stateJson: String(row.state_json) } : null
+}
+
+export function putSessionSnapshot(db: DbInstance, conversationId: string, coreSessionId: string, snapshot: SessionSnapshotRow): void {
+  db.prepare(`INSERT INTO agent_session_snapshots (conversation_id, core_session_id, version, last_seq, state_json, updated_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT (conversation_id, core_session_id) DO UPDATE SET version = excluded.version, last_seq = excluded.last_seq, state_json = excluded.state_json, updated_at = excluded.updated_at`)
+    .run(conversationId, coreSessionId, snapshot.version, snapshot.lastSeq, snapshot.stateJson)
+}
+
+export function deleteSessionSnapshot(db: DbInstance, conversationId: string, coreSessionId: string = conversationId): void {
+  db.prepare('DELETE FROM agent_session_snapshots WHERE conversation_id = ? AND core_session_id = ?').run(conversationId, coreSessionId)
 }

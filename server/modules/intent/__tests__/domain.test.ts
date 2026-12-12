@@ -121,11 +121,12 @@ describe('Intent state machine — transition table', () => {
     }
   }
 
-  it('pause stops its apps, closes the session and labels the spec paused; repeating it is a no-op', () => {
+  it('pause stops its apps and delegated steps, closes the session and labels the spec paused; repeating it is a no-op', () => {
     const paused = transition(flow(), commands.pause)
     expect(paused.session).toMatchObject({ state: 'paused', coreSessionId: null })
     expect(paused.effects).toEqual([
       { kind: 'stopProcesses' },
+      { kind: 'stopDelegatedSteps' },
       { kind: 'closeAgentSession', coreSessionId: 'flow:flow-1' },
       { kind: 'setTicketFlowState', ticketId: 7, state: 'paused' },
     ])
@@ -141,11 +142,12 @@ describe('Intent state machine — transition table', () => {
     expect(() => transition(flow({ state: 'paused', worktreePath: null }), commands.resume)).toThrow(IntentTransitionError)
   })
 
-  it('discard stops its apps before releasing only Intent resources and is forbidden after a hand-off', () => {
+  it('discard stops its apps and delegated steps before releasing only Intent resources and is forbidden after a hand-off', () => {
     const discarded = transition(flow(), commands.discard)
     expect(discarded.session.state).toBe('discarded')
     expect(discarded.effects).toEqual([
       { kind: 'stopProcesses' },
+      { kind: 'stopDelegatedSteps' },
       { kind: 'closeAgentSession', coreSessionId: 'flow:flow-1' },
       { kind: 'releaseWorktree', ticketId: 7, worktreePath: '/wt/flow-1/ticket-7', branch: 'feat/7-idea' },
       { kind: 'deletePlaceholderTicket', ticketId: 7 },

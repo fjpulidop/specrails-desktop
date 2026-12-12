@@ -35,6 +35,25 @@ describe('AgentSubagentsCard', () => {
     expect(screen.queryByText('claude:sonnet')).not.toBeInTheDocument()
   })
 
+  it('shows a finished sub-agent its estimated share of the agent\'s cost, read only once its row is opened', async () => {
+    const urls: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      urls.push(String(input))
+      const body = String(input).endsWith('/cost')
+        ? { conversationId: 'c1', costUsd: 10, turns: 1, unpricedTurns: 0, metrics: null, breakdown: { attributed: { turns: 1, reportedUsd: 10, ownUsd: 2.5, subagentsUsd: 7.5, billedSubagentsUsd: 0, estimated: true }, planSteps: [], subagents: [{ subagentId: 'done', costUsd: 7.5, estimated: true }] } }
+        : { events: [], hasMore: false }
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    render(<AgentSubagentsCard conversationId="c1" liveEvents={{}} onStop={vi.fn()} onRelaunch={vi.fn()} subagents={[
+      node({ subagentId: 'done', description: 'Bears as puppets', agentType: 'general-purpose', phase: 'idle', endedAt: new Date().toISOString(), usage: { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: 253_881, costUsd: null, costEstimated: false, model: null }, toolUses: 225 }),
+    ]} />)
+    fireEvent.click(screen.getByTestId('agent-subagents-summary'))
+    expect(urls.filter((url) => url.endsWith('/cost'))).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Show activity of Bears as puppets' }))
+    await waitFor(() => expect(screen.getByTestId('agent-subagent-meta')).toHaveTextContent("254k tokens · 225 tool calls · ≈ $7.50 of the agent's cost"))
+    expect(urls.filter((url) => url.endsWith('/api/agent/conversations/c1/cost'))).toHaveLength(1)
+  })
+
   it('renders nothing without sub-agents', () => {
     const { container } = render(<AgentSubagentsCard conversationId="c1" subagents={[]} liveEvents={{}} onStop={vi.fn()} onRelaunch={vi.fn()} />)
     expect(container).toBeEmptyDOMElement()

@@ -1,6 +1,7 @@
 import fs from 'fs'
 import { normalizeAppLanguage } from './agent-operator-prompt'
 import { listSubagents, pageSubagentEvents } from './agent-session-store'
+import { missionCost } from '../../accounting/runtime/mission-cost'
 import multer from 'multer'
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import type { DbInstance } from '../../../db'
@@ -47,6 +48,7 @@ import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, Age
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { latestMissionPlan } from './mission-plan'
+import { normalizeAutonomyPatch } from './mission-autonomy'
 
 // ─── Agent chat REST surface (/api/agent) ─────────────────────────────────────
 //
@@ -375,10 +377,29 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // "Start fresh with a summary": write a summary of the mission so far, store
   // it as the transcript marker, and let the next turn open a new provider
-  // session seeded with it. Refused while a turn runs and while in Intent.
+  // session seeded with it. Refused while a turn runs. In Intent the Intent's
+  // own session is renewed from its handoff (session-renewal.ts), same worktree.
   router.post('/conversations/:id/session/renew', async (req: Request, res: Response) => {
+    const id = String(req.params.id)
+    const renewal = manager.sessionRenewal?.() ?? null
+    if (renewal && manager.isFlowActive(id)) {
+      if (manager.isBusy(id)) { res.status(409).json({ error: 'Wait for the current turn to finish before starting a new session.', code: 'MISSION_BUSY' }); return }
+      const outcome = await renewal.renew(id, { reason: 'manual', continueAfter: false, language: summaryLanguage(req.body?.language) })
+      if (outcome.status === 'renewed') {
+        const message = getAgentMessage(desktopDb, outcome.messageId)
+        let row: unknown = null
+        try { row = message ? JSON.parse(message.content) : null } catch { row = null }
+        res.json({ messageId: outcome.messageId, summary: row, fromSession: outcome.fromSession, toSession: outcome.toSession })
+        return
+      }
+      const code = outcome.status === 'failed' ? outcome.code : 'RENEWAL_UNAVAILABLE'
+      // The provider's own message (unsupported model, usage limit) for a failed summary; the server's code otherwise.
+      const status = code === 'NOT_FOUND' ? 404 : code === 'SHUTTING_DOWN' ? 503 : code === 'SESSION_SUMMARY_FAILED' ? 502 : 409
+      res.status(status).json({ error: outcome.status === 'failed' ? outcome.error : 'Nothing to renew.', code })
+      return
+    }
     try {
-      const { messageId, row } = await manager.renewSessionWithSummary(String(req.params.id), (conversation, signal) => writeSessionSummary({
+      const { messageId, row } = await manager.renewSessionWithSummary(id, (conversation, signal) => writeSessionSummary({
         desktopDb,
         ...deps.sessionSummary,
         onRecorded: (projectId) => { if (projectId) manager.notifySpendingInvalidated?.(projectId) },
@@ -390,6 +411,26 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       const message = error instanceof Error && error.message ? error.message.slice(0, 1000) : 'The summary could not be written'
       res.status(502).json({ error: message, code: 'SESSION_SUMMARY_FAILED' })
     }
+  })
+
+  // Automatic session renewal (session-renewal.ts): the session's context, generation and
+  // what a pending renewal waits on; POST forces one (now when safe, else at the next safe point).
+  router.get('/conversations/:id/session/renewal', (req: Request, res: Response) => {
+    const id = String(req.params.id)
+    if (!getAgentConversation(desktopDb, id)) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    res.json({ renewal: manager.sessionRenewal?.()?.state(id) ?? null })
+  })
+
+  router.post('/conversations/:id/session/renewal', async (req: Request, res: Response) => {
+    const id = String(req.params.id)
+    const conversation = getAgentConversation(desktopDb, id)
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    if (conversation.archivedAt) { res.status(409).json({ error: 'Restore this archived mission before starting a new session.', code: 'MISSION_ARCHIVED' }); return }
+    const renewal = manager.sessionRenewal?.() ?? null
+    if (!renewal) { res.status(409).json({ error: 'Session renewal is not available here.', code: 'RENEWAL_UNAVAILABLE' }); return }
+    const outcome = await renewal.force(id, { continueAfter: req.body?.continue !== false })
+    if (outcome.status === 'failed') { res.status(409).json({ error: outcome.error, code: outcome.code, outcome }); return }
+    res.json({ outcome, renewal: renewal.state(id) })
   })
 
   // "Recently deleted" missions (soft-deleted, restorable for 30 days). Registered
@@ -423,10 +464,37 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       messages: decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
-      session: manager.sessionState(conversation.id),
+      // Every sub-agent by default (unchanged). `?subagents=recent`: the running ones and the
+      // newest finished, plus `subagentsTotal` — a long mission has thousands, and the
+      // in-app readers (Desktop client, MCP, Companion through MCP) need only those.
+      session: manager.sessionState(conversation.id, { subagents: req.query.subagents === 'recent' ? 'recent' : 'all' }),
       // provider-quota: a continue the person scheduled at a usage-limit reset (optional manager capability).
       limitContinueAt: typeof manager.limitContinueAt === 'function' ? manager.limitContinueAt(conversation.id) : null,
+      // What holds the mission's input now and the last thing the delivery supervisor healed.
+      ...(typeof manager.supervisorState === 'function' ? { supervisor: manager.supervisorState(conversation.id) } : {}),
+      // Autonomy that survives limits (defaults unless the mission changed them).
+      ...(typeof manager.missionAutonomy === 'function' ? { autonomy: manager.missionAutonomy(conversation.id) } : {}),
     })
+  })
+
+  // Autonomy that survives limits (mission-autonomy.ts): on by default for
+  // autonomous missions; power users change it per mission (Advanced, MCP v2).
+  router.get('/conversations/:id/autonomy', (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    res.json({ autonomy: manager.missionAutonomy(conversation.id) })
+  })
+  router.patch('/conversations/:id/autonomy', (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    const body = (req.body ?? {}) as Record<string, unknown>
+    if (body.reset === true) { res.json({ autonomy: manager.setMissionAutonomy(conversation.id, null) }); return }
+    const patch = normalizeAutonomyPatch(body)
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: 'Send autoContinue (boolean), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) or reset: true.', code: 'autonomy_invalid' })
+      return
+    }
+    res.json({ autonomy: manager.setMissionAutonomy(conversation.id, patch) })
   })
 
   // provider-quota: continue a limit-stopped mission by itself at the reset
@@ -449,6 +517,13 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
     res.json({ subagents: listSubagents(desktopDb, conversation.id), session: manager.sessionState(conversation.id) })
+  })
+
+  // Billed total, own turns vs sub-agents (estimated split), by sub-agent / plan step and the efficiency metrics.
+  router.get('/conversations/:id/cost', (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    res.json(missionCost(desktopDb, conversation.id))
   })
 
   router.get('/conversations/:id/subagents/:subagentId/events', (req: Request, res: Response) => {
@@ -587,6 +662,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     stopMission(id)
     purgeBackgroundProcessHistory({ chatId: id })
     deleteAgentConversation(desktopDb, id)
+    if (typeof manager.forgetMission === 'function') manager.forgetMission(id)
     try { deps.onPermanentlyDeleted?.(id) } catch (error) {
       console.error('[agent-chat] resource history cleanup failed; will retry on project open:', error)
     }
@@ -771,14 +847,15 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(400).json({ error: 'deliveryMode must be queue, steer or interrupt' })
       return
     }
-    // Intent mode: `interrupt` cuts the running Intent turn (Core flowSessions). In a
-    // Intent every mid-turn input travels as an interrupt, so it is admitted as a
-    // native steer and the Intent session delivers it with `delivery: 'interrupt'`.
+    // Intent mode: `interrupt` cuts the running Intent turn (Core flowSessions) — only
+    // when the person explicitly chose it. It is admitted as a steer marked
+    // `interrupt`; a plain steer reaches the running turn at its next tool boundary.
     if (body.deliveryMode === 'interrupt' && !manager.isFlowActive(conversation.id)) {
       res.status(409).json({ error: 'interrupt_requires_flow', detail: 'Only an active Intent accepts interrupt delivery' })
       return
     }
-    const deliveryMode = body.deliveryMode === 'interrupt' ? 'steer' : body.deliveryMode as 'queue' | 'steer' | undefined
+    const interrupt = body.deliveryMode === 'interrupt'
+    const deliveryMode = interrupt ? 'steer' : body.deliveryMode as 'queue' | 'steer' | undefined
     let attachmentIds: string[] = []
     const rawAtt = body.attachments
     if (rawAtt && typeof rawAtt === 'object' && Array.isArray((rawAtt as { ids?: unknown }).ids)) {
@@ -800,9 +877,26 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     // synchronous frame (the enqueue happens before sendMessage's first await),
     // so the flag the client gets always matches what actually happened.
     const queued = manager.isBusy(conversation.id)
+    // The same text sent again within seconds (a double tap, the same option
+    // picked twice) is the message already admitted: answer with its queueId.
+    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs }) : null
+    if (repeated) {
+      const original = getAgentInput(desktopDb, conversation.id, repeated)
+      const pendingOriginal = manager.pendingMessages(conversation.id).find((item) => item.queueId === repeated)
+      const message = original?.messageId
+        ? decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id).filter((item) => item.id === original.messageId))[0]
+        : undefined
+      res.status(202).json({
+        accepted: true, duplicate: true, queueId: repeated, duplicateOf: repeated,
+        queued: !!pendingOriginal,
+        ...(pendingOriginal ? { deliveryMode: pendingOriginal.deliveryMode } : {}),
+        ...(message ? { message } : {}),
+      })
+      return
+    }
     try {
       const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
-      void manager.sendMessage(conversation.id, text, { tierLevel, model, attachmentIds, queueId, contextRefs, deliveryMode, ...(surface ? { surface } : {}), ...(language ? { language } : {}) }).catch((e) =>
+      void manager.sendMessage(conversation.id, text, { tierLevel, model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
       if (tierLevel !== undefined) updateAgentConversation(desktopDb, conversation.id, { tier_level: tierLevel })

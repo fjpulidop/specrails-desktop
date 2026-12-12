@@ -9,7 +9,7 @@ import type { WsMessage } from './types'
 import { findCoreContract, detectCLISync, CLIProvider } from './core-compat'
 import { spawnAiCli } from './util/cli-prompt'
 import { spawnCli, windowsSpawnEnv } from './util/win-spawn'
-import { formatMissingSetupPrerequisites } from './setup-prerequisites'
+import { cachedSetupPrerequisitesStatus, formatMissingSetupPrerequisites } from './setup-prerequisites'
 import { CORE_PACKAGE_SPEC } from './core-package'
 import { getAdapter, hasAdapter, type AdapterEvent } from './providers'
 import { isLocalAdapterId } from './providers/registry'
@@ -956,7 +956,12 @@ export class SetupManager {
     }
     this._initCheckpoints(projectId)
 
-    const missingPrerequisites = formatMissingSetupPrerequisites()
+    // The last probed status, never a probe here (it spawns ~16 processes). The
+    // Add Project surface probed moments ago; a status that reports something
+    // missing is probed again in the background, so a retry after installing
+    // the tool passes. Unknown (never probed): the install's own errors report it.
+    const knownPrerequisites = cachedSetupPrerequisitesStatus()
+    const missingPrerequisites = knownPrerequisites ? formatMissingSetupPrerequisites(knownPrerequisites) : null
     if (missingPrerequisites) {
       this._broadcast({
         type: 'setup_error',

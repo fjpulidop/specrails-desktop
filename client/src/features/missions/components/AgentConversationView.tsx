@@ -42,6 +42,8 @@ import { AgentFlowReturnCard, parseFlowReturnBriefingRow } from './AgentFlowRetu
 import { AgentFlowDeliveredCard, parseFlowDeliveredRow } from './AgentFlowDeliveredCard'
 import { AgentSessionSummaryCard, parseSessionSummaryRow } from './AgentSessionSummaryCard'
 import { AgentFlowBoundaryLine, flowTurnMessageIds, parseFlowBoundaryRow } from './AgentFlowBoundaryLine'
+import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
+import { AgentSessionHandoffLine, parseSessionHandoffRow } from './AgentSessionHandoffLine'
 import { AgentRunFailureMarker, AgentSystemBriefing } from './AgentRunFailureMarker'
 import { AgentPrCiOfferCard, parsePrCiOfferRow } from './AgentPrCiOfferCard'
 import { AgentMobileTestOfferCard, parseMobileTestOfferRow } from './AgentMobileTestOfferCard'
@@ -79,6 +81,8 @@ const LoopPreviewModal = lazy(() =>
 // Foreign/unparseable system rows are skipped (never render raw JSON); warn
 // once per row id so a corrupt row doesn't spam on every re-render.
 const warnedSystemRows = new Set<string>()
+/** A second pick of the same option within this window is the same answer (a double tap). */
+const REPEATED_PICK_MS = 10_000
 
 /**
  * Shared inner conversation UI — banners + sticky-scroll message list + streaming
@@ -499,7 +503,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
       if (option === undefined) return
       e.preventDefault()
       e.stopPropagation()
-      void send(option, isStreaming && conversationMode?.interruptWhileBusy ? { deliveryMode: 'interrupt' } : undefined)
+      pickRef.current(option)
     }
   }
 
@@ -507,7 +511,16 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   const conversationMode = useMissionConversationMode(active?.id ?? null, refsProjectId)
   // One stable handler for every row (rows are memoised): reads the latest state.
   const pickRef = useRef<(option: string) => void>(() => {})
-  pickRef.current = (option) => void send(option, isStreaming && conversationMode?.interruptWhileBusy ? { deliveryMode: 'interrupt' } : undefined)
+  // The same option picked again within seconds is one answer (the server dedupes too).
+  const lastPickRef = useRef<{ conversationId: string | null; option: string; at: number } | null>(null)
+  pickRef.current = (option) => {
+    const now = Date.now()
+    const last = lastPickRef.current
+    if (last && last.option === option && last.conversationId === (active?.id ?? null) && now - last.at < REPEATED_PICK_MS) return
+    lastPickRef.current = { conversationId: active?.id ?? null, option, at: now }
+    // Busy in Intent: the answer reaches the running turn at its next step (nothing is cut).
+    void send(option, isStreaming && conversationMode?.interruptWhileBusy ? { deliveryMode: 'steer' } : undefined)
+  }
   const onPickOption = useCallback((option: string) => pickRef.current(option), [])
 
   const inline = variant === 'inline'
@@ -625,9 +638,15 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               // Entered / left Intent: one event line at the boundary.
               const flowBoundary = parseFlowBoundaryRow(m.content)
               if (flowBoundary) return <AgentFlowBoundaryLine key={m.id} row={flowBoundary} />
+              // Delivery healed / continued on its own: one quiet line, only when it happened.
+              const health = parseMissionHealthRow(m.content)
+              if (health) return <AgentMissionHealthLine key={m.id} row={health} />
               // A tool call the in-turn agent policy blocked.
               const policyDenial = parsePolicyDeniedRow(m.content)
               if (policyDenial) return <PolicyDeniedNotice key={m.id} denial={policyDenial} className="my-1" />
+              // Continued in a fresh session at a step boundary (automatic renewal): one quiet line.
+              const sessionHandoff = parseSessionHandoffRow(m.content)
+              if (sessionHandoff) return <AgentSessionHandoffLine key={m.id} row={sessionHandoff} />
               // Start fresh with a summary: what the new provider session knows.
               const sessionSummary = parseSessionSummaryRow(m.content)
               if (sessionSummary) return <AgentSessionSummaryCard key={m.id} row={sessionSummary} />

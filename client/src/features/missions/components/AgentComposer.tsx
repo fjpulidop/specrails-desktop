@@ -53,11 +53,13 @@ import { AgentTierChip } from './AgentTierChip'
 import { MissionModeBadge } from './MissionModeBadge'
 import { AgentThinkingHalo } from './AgentThinkingHalo'
 import { AgentRuntimeSelector } from './AgentRuntimeSelector'
+import { AgentHelpersChip } from './AgentHelpersChip'
 import { AgentContextUsageRing } from './AgentContextUsageRing'
 import { LiveDot } from '../../../components/ui/live-dot'
 import { useAgentProviderCatalog } from './useAgentProviderCatalog'
 import { AgentGitBar } from './AgentGitBar'
 import { useMissionConversationMode } from '../context/MissionExtensionsContext'
+import { useMissionSession } from '../context/MissionSessionsContext'
 import { AgentContextPalette, AgentPlusMenu } from './AgentContextPalette'
 import { AgentComposerEditor, type AgentComposerEditorHandle, type AgentInlineReference } from './AgentComposerEditor'
 import { BackgroundProcessChip, isBackgroundProcessFinished, type BackgroundProcessAccent } from '../../background/components/BackgroundProcessChip'
@@ -243,10 +245,15 @@ export function AgentComposer({
   // EMPTY compose screen) — never the app's active project.
   const gitProjectId = active ? active.pinned_project_id : draftPinnedProjectId
   const pinnedProjectId = gitProjectId
-  // Extension mode (IntentSession): a busy send interrupts the running turn and the git
-  // strip shows the worktree branch.
+  // Extension mode (IntentSession): a busy send reaches the running turn at its next tool
+  // boundary (steer, nothing is cut); Interrupt stays available as a secondary action. The
+  // git strip shows the worktree branch.
   const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
-  const interrupting = isStreaming && !!conversationMode?.interruptWhileBusy
+  // A turn the agent runs on its own (after a sub-agent finished): the mission is working too.
+  const agentSession = useMissionSession(active?.id ?? null)
+  const agentTurn = !isStreaming && !!agentSession?.backgroundTurn
+  const busy = isStreaming || agentTurn
+  const steering = busy && !!conversationMode?.interruptWhileBusy
   const composerMode = conversationMode?.composer ?? null
 
   const fileQuery = paletteTrigger?.mode === 'reference' ? paletteTrigger.query.trim() : ''
@@ -555,7 +562,7 @@ export function AgentComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingQueueId, queuedMessages, inQueueEdit])
 
-  const submit = async () => {
+  const submit = async (mode?: 'interrupt') => {
     // Text is required (server contract: 400 on empty text) — an attachment-only
     // submit must NOT clear the chips into a silently-dropped turn.
     // A send during an upload would drop the pending attachment on the floor.
@@ -588,7 +595,12 @@ export function AgentComposer({
     submittingRef.current = true
     setSubmitting(true)
     try {
-      const result = await send(textForTurn, { ...opts, queueId: requestIdentity.queueId, ...(interrupting ? { deliveryMode: 'interrupt' as const } : {}) })
+      const result = await send(textForTurn, {
+        ...opts,
+        queueId: requestIdentity.queueId,
+        ...(steering ? { deliveryMode: mode === 'interrupt' ? 'interrupt' as const : 'steer' as const } : {}),
+        ...(agentTurn ? { agentBusy: true } : {}),
+      })
       // A materialized mission owns the draft from here on: rejection restores
       // into the conversation the turn actually reached, not the sentinel slot.
       const targetKey = result.conversationId ?? draftKey
@@ -661,7 +673,7 @@ export function AgentComposer({
       e.preventDefault()
       // In queue-edit mode Enter SAVES the slot in place — it never sends.
       if (inQueueEdit) void saveQueueEdit()
-      else submit()
+      else void submit()
       return
     }
     if (e.key === 'Escape' && inQueueEdit) {
@@ -912,8 +924,8 @@ export function AgentComposer({
               // The block names its real cause: no provider, or another window owns the draft.
               providersReady === false ? t('noProvider.placeholder')
                 : blocked ? t('composer.blockedByWindow')
-                : interrupting ? t('interrupt.placeholder')
-                  : isStreaming ? t('queue.placeholder')
+                : steering ? t('steerSend.placeholder')
+                  : busy ? t('queue.placeholder')
                     : composerMode?.placeholder
                       // A mission in progress asks for a reply; only the EMPTY
                       // compose screen invites a new mission.
@@ -948,7 +960,7 @@ export function AgentComposer({
         />}
           <AgentTierChip compact level={active?.tier_level ?? draftTierLevel} onCycle={cycleTier} />
           {composerMode && (unstarted || showModeBadge) && <MissionModeBadge badge={composerMode.badge} variant="composer" testId="agent-composer-mode-chip" />}
-          {activeId && !unstarted && <MissionPlanPill messages={messages} />}
+          {activeId && !unstarted && <MissionPlanPill messages={messages} projectId={backgroundProjectId} conversationId={activeId} />}
           {activeId && !unstarted && backgroundProjectId && <MissionFlowsPill projectId={backgroundProjectId} conversationId={activeId} workingCopy={conversationMode?.attributes?.['data-flow'] ?? ''} />}
           {activeId && !unstarted && backgroundProjectId && (
             <HoverPopover
@@ -1010,6 +1022,7 @@ export function AgentComposer({
 
           <div className="ml-auto flex min-w-0 max-w-[60%] items-center gap-1">
             {active && <AgentContextUsageRing usage={active.contextUsage} conversationId={active.id} busy={isStreaming} modeBlocked={!!conversationMode} />}
+            {active && <AgentHelpersChip conversationId={active.id} provider={provider} model={effectiveModel} effort={effort} />}
             <AgentRuntimeSelector provider={provider} providers={selectableProviders.map(value => ({ value, label: providerOptionLabel(value) }))}
               models={models} model={effectiveModel} efforts={efforts} effort={effort}
               defaultEffort={defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''}
@@ -1018,7 +1031,7 @@ export function AgentComposer({
               onModel={value => { void setModel(value).catch(() => notifyError(t('errors.modelSwitchFailed'))) }}
               onEffort={value => { void setEffort(value).catch(() => notifyError(t('errors.effortSwitchFailed'))) }} />
         {/* Stop remains separate from Send/Save so typing never hides it. */}
-        {isStreaming && (
+        {busy && (
           <button type="button" onClick={() => void abort()} aria-label={t('stop')} title={t('stop')}
             className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
             <Square className="h-4 w-4" fill="currentColor" />
@@ -1035,22 +1048,37 @@ export function AgentComposer({
           >
             <Check className="h-4 w-4" />
           </button>
-        ) : interrupting ? (
+        ) : steering ? (
+          <>
+            {/* Secondary: cut the running step now (the person's explicit choice). */}
+            <button
+              type="button"
+              onClick={() => void submit('interrupt')}
+              disabled={blocked || !hasDraft || submitting}
+              aria-label={t('interrupt.send')}
+              title={t('interrupt.sendHint')}
+              data-testid="agent-composer-interrupt"
+              className="inline-flex h-7 w-7 items-center justify-center shrink-0 rounded-full border border-border/60 p-1 text-muted-foreground transition-colors hover:border-accent-highlight/60 hover:text-accent-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-highlight/50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Zap className="h-3.5 w-3.5" />
+            </button>
+            {/* Primary: the message reaches the running turn at its next step; nothing is cut. */}
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={blocked || !hasDraft || submitting}
+              aria-label={t('steerSend.send')}
+              title={t('steerSend.sendHint')}
+              data-testid="agent-composer-steer"
+              className="relative inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-accent-primary p-1.5 text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <SendHorizontal className="h-4 w-4" />
+            </button>
+          </>
+        ) : busy ? (
           <button
             type="button"
-            onClick={submit}
-            disabled={blocked || !hasDraft || submitting}
-            aria-label={t('interrupt.send')}
-            title={t('interrupt.sendHint')}
-            data-testid="agent-composer-interrupt"
-            className="relative inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-accent-highlight p-1.5 text-background transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Zap className="h-4 w-4" />
-          </button>
-        ) : isStreaming ? (
-          <button
-            type="button"
-            onClick={submit}
+            onClick={() => void submit()}
             disabled={blocked || !hasDraft || submitting}
             aria-label={t('queue.send')}
             title={t('queue.sendHint')}
@@ -1061,7 +1089,7 @@ export function AgentComposer({
         ) : (
           <button
             type="button"
-            onClick={submit}
+            onClick={() => void submit()}
             disabled={blocked || !hasDraft || submitting}
             aria-label={t('send')}
             title={t('sendHint')}

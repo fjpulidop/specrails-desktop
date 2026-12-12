@@ -30,6 +30,12 @@ Dans **Environnement ▸ Fichiers d'environnement dans les exécutions**, **Copi
 
 Un changement s'applique aux agents démarrés ensuite. Si un outil cesse de fonctionner en Minimal, ajoutez le nom de sa variable.
 
+## Faire passer le travail lourd à tour de rôle {#work-slots}
+
+Quand plusieurs agents compilent ou lancent des suites de tests complètes en même temps, la machine ralentit pour tous. **Environnement ▸ Créneaux d'exécution** fait passer ce travail à tour de rôle. C'est désactivé tant que vous n'ajoutez pas de classe ; **Ajouter le préréglage heavy** ajoute un créneau partagé par tous les projets de cette machine.
+
+Pour chaque classe, indiquez les **commandes** qui la prennent toujours (par nom d'exécutable) et, si vous voulez, des **lignes de commande** (`*` correspond à n'importe quel texte). Les agents, rails et boucles du projet les lancent alors avec `sr-slot run <classe> -- <commande>` : elle attend tant que tous les créneaux sont pris et affiche sa place dans la file. Le panneau **Ressources de l'app** montre qui tient chaque créneau et qui attend, et peut libérer un créneau bloqué. Il faut un Core qui prend en charge les créneaux ; d'ici là, rien ne change.
+
 ## Propriétés Gradle pour Android
 
 Si vous testez une application Android sur un appareil, **Environnement ▸ Propriétés Gradle pour Test in Mobile Device** transmet un fichier de propriétés à la compilation :

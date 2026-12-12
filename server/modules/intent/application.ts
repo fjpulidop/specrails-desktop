@@ -31,7 +31,7 @@ import {
   type IntentRepositoryMember,
   type IntentSession,
 } from './domain'
-import type { IntentBoundary, IntentDeliveredSummaryInput, IntentDiffSummary, IntentLaunchOptions, IntentPorts, IntentProviderCost } from './ports'
+import type { IntentBoundary, IntentCostDetails, IntentDeliveredSummaryInput, IntentDiffSummary, IntentLaunchOptions, IntentPorts, IntentProviderCost } from './ports'
 
 /**
  * Intent use cases (imperative shell around the pure state machine). Start and
@@ -45,7 +45,7 @@ const MAX_IDEA_LENGTH = 20_000
 const FLOW_ID_RE = /^[A-Za-z0-9-]{1,64}$/
 
 /** Effects whose failure must not mask the user's decision (logged, never thrown). */
-const BEST_EFFORT: ReadonlySet<IntentEffect['kind']> = new Set(['stopProcesses', 'closeAgentSession', 'setTicketFlowState', 'deletePlaceholderTicket', 'restoreTicket', 'reopenTicket'])
+const BEST_EFFORT: ReadonlySet<IntentEffect['kind']> = new Set(['stopProcesses', 'stopDelegatedSteps', 'closeAgentSession', 'setTicketFlowState', 'deletePlaceholderTicket', 'restoreTicket', 'reopenTicket'])
 
 export interface StartFlowInput {
   flowId?: string
@@ -86,6 +86,9 @@ export interface IntentCost {
   tokensIn: number
   tokensOut: number
   providers?: IntentProviderCost[]
+  /** Own turns vs sub-agents, by sub-agent and plan step (see `IntentUsage.details`). */
+  breakdown?: IntentCostDetails['breakdown']
+  metrics?: IntentCostDetails['metrics']
 }
 
 /**
@@ -152,6 +155,9 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     switch (effect.kind) {
       case 'stopProcesses':
         await ports.processes.stop({ flowId: session.id, conversationId: session.conversationId })
+        return
+      case 'stopDelegatedSteps':
+        await ports.delegatedSteps?.stop({ flowId: session.id })
         return
       case 'closeAgentSession':
         await ports.agent.close({ flowId: session.id, conversationId: session.conversationId, coreSessionId: effect.coreSessionId })
@@ -423,6 +429,10 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
       if (built && built.totals.files === 0) {
         throw new IntentConflictError('flow_nothing_to_hand_off', 'Nothing to hand off yet: no file differs from the base in the Intent\'s worktrees. Hand off turns what the Intent built into a spec and a delivery, so build the change first (ask the Intent agent to implement it), then hand off.', session.id)
       }
+    }
+    // Delegated steps would lose their work in a hand-off: they finish (or are stopped) first.
+    if (isOpenFlow(session) && ports.delegatedSteps?.open({ flowId: session.id })) {
+      throw new IntentConflictError('flow_steps_running', 'Delegated steps of this Intent are still open. Wait until they integrate, or stop them, then hand off.', session.id)
     }
     const begun = transition(session, { type: 'begin-hand-off', railIndex: input.railIndex, now: ports.clock.now() })
     // The change this Intent's earlier Intent → Spec run derived (recorded at the
@@ -1005,7 +1015,12 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
   function costSoFar(flowId: string): IntentCost {
     const session = load(flowId)
     const to = isOpenFlow(session) ? null : session.updatedAt
-    return { flowId, ...ports.usage.costSoFar({ conversationId: session.conversationId, from: session.createdAt, to }) }
+    const usage = ports.usage.costSoFar({ conversationId: session.conversationId, from: session.createdAt, to })
+    let details: IntentCostDetails | null = null
+    try {
+      details = ports.usage.details?.({ conversationId: session.conversationId, flowId, from: session.createdAt, to, billedUsd: usage.costUsd }) ?? null
+    } catch { details = null } // the breakdown is advisory: the billed cost never depends on it
+    return { flowId, ...usage, ...(details ?? {}) }
   }
 
   /**

@@ -3,6 +3,8 @@ import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/cor
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
 import { createDesktopQuotaStore } from './modules/provider-quota/runtime/composition'
 import { bindRunAdmission, createDesktopRunAdmission } from './modules/capacity/runtime/composition'
+import { createDesktopExecutionSlots } from './modules/execution-slots/runtime/composition'
+import { applyExecutionSlotEnvForScope, bindExecutionSlots } from './modules/execution-slots/runtime/binding'
 import { reportRateLimit } from './modules/provider-quota/runtime/quota-reports'
 // Note: the pkg-binary native-addon hijacks (better_sqlite3.node, node-pty, pty.node)
 // used to live here but had to move to an esbuild `banner.js` in scripts/build-sidecar.mjs
@@ -22,7 +24,10 @@ import { API_VERSION, API_VERSION_HEADER, apiVersionHeader } from './api-version
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
 import { setDetectedProvidersSupplier } from './provider-selection'
-import { getGlobalAllowSubagents, getGlobalSubagentRuntime, setProjectProvidersMirror } from './desktop-db'
+import { getGlobalAllowSubagents, getGlobalSubagentRuntime, getRoleRouting, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
+import { resolveSessionRenewal } from './shared/session-renewal-settings'
+import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
+import { openDelegatedSteps } from './project-context-delegation'
 import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
 import { projectEnvFileSecretValues } from './worktree-env-files'
 import { resolveSubagentPolicy } from './modules/agent-sessions'
@@ -51,8 +56,10 @@ import { McpServerManager, requireMcpAuth, createMcpAdminRouter, getMcpToken } f
 import { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { MissionCoreSessions } from './modules/missions/runtime/mission-core-sessions'
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
+import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
-import { createDenialIngest, ensurePolicyHookScript, startDenialSpool } from './modules/agent-policy'
+import { createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
+import { createAgentRolesRouter, createSessionRoleResolver, materializeSessionRoles } from './modules/agent-roles'
 import { ensureBrowseTool } from './modules/browser/runtime/run-browse-tool'
 import { resolveBundledChromiumExecutable } from './chromium-resolver'
 import { createTurnContinuity, type TurnContinuity } from './modules/continuity'
@@ -61,7 +68,7 @@ import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { createFlowTurnContext } from './modules/intent/adapters/bindings'
-import { getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
+import { getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
@@ -92,6 +99,8 @@ import { runCompactionForAll } from './modules/accounting/runtime/telemetry-comp
 import { FrameworkManager } from './framework-manager'
 import { withFileLock } from './artifact-registry'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
+import { getSetupPrerequisitesStatus } from './setup-prerequisites'
+import { observeSyncWork, timedSync } from './util/sync-timing'
 import { resolveServerPort } from './dev-ports'
 import { apiNotFound } from './api-not-found'
 import { beginAppProcessQuiescence } from './process-admission'
@@ -119,6 +128,8 @@ const serverLogRing = createLogRing()
 captureProcessOutput(serverLogRing)
 const eventLoopProbe = createEventLoopProbe()
 eventLoopProbe.start()
+// Measured server work outside HTTP handlers (fan-out, journal replay…) reports to the probe.
+observeSyncWork((label, syncMs, endedAt) => eventLoopProbe.noteOperation(label, syncMs, endedAt))
 // Local AI engines: every OpenAI-compatible connection in
 // ~/.specrails/runtime-providers.json becomes a registered adapter BEFORE the
 // first detection cycle (kill switch SPECRAILS_LOCAL_ENGINES=false ⇒ no-op).
@@ -395,17 +406,19 @@ function authorizeUpgrade(request: http.IncomingMessage): 'ok' | 'forbidden' | '
 }
 
 function broadcast(msg: WsMessage): void {
-  const data = JSON.stringify(msg)
-  // Project-scoped messages carry a projectId; app-level messages do not.
-  const msgProjectId = (msg as { projectId?: string }).projectId
-  for (const [client, state] of clients) {
-    if (client.readyState !== WebSocket.OPEN) continue
-    // H-09: route project-scoped messages only to matching/undeclared subscribers.
-    if (!shouldDeliverToSubscriber(msgProjectId, state.subscribedProjectId)) continue
-    // H-10: drop for a back-pressured client instead of growing its buffer.
-    if (client.bufferedAmount > WS_BACKPRESSURE_LIMIT_BYTES) continue
-    client.send(data)
-  }
+  timedSync('websocket broadcast', () => {
+    const data = JSON.stringify(msg)
+    // Project-scoped messages carry a projectId; app-level messages do not.
+    const msgProjectId = (msg as { projectId?: string }).projectId
+    for (const [client, state] of clients) {
+      if (client.readyState !== WebSocket.OPEN) continue
+      // H-09: route project-scoped messages only to matching/undeclared subscribers.
+      if (!shouldDeliverToSubscriber(msgProjectId, state.subscribedProjectId)) continue
+      // H-10: drop for a back-pressured client instead of growing its buffer.
+      if (client.bufferedAmount > WS_BACKPRESSURE_LIMIT_BYTES) continue
+      client.send(data)
+    }
+  })
   // Fan a copy to the Mobile Gateway's in-process bus (no-op when no phone is
   // attached). publish() swallows mobile-side errors so the main loop is safe.
   getMobileEventBus().publish(msg)
@@ -867,7 +880,14 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // "Connectors in missions": each provider's own user-scope servers and account
   // connectors, on by default; the app-wide deny-list turns them off per turn.
   // Claude's account connectors are probed (`claude mcp list`) only when Settings asks.
-  const missionConnectors = new MissionConnectors({ db: registry.desktopDb })
+  const missionConnectors = new MissionConnectors({
+    db: registry.desktopDb,
+    // Project setting `agentMcpServers` (default `app`: the app-wide list, as before).
+    projectServers: (projectId) => {
+      const context = registry.getContext(projectId)
+      return context ? projectConnectorAllowList(getProjectSettings(context.db).agentMcpServers) : null
+    },
+  })
   agentChatManager.setConnectors(missionConnectors)
   // Core agent sessions (core-agent-sessions-host): one supervised Core host per
   // project scope; missions use it when SPECRAILS_CORE_SESSIONS allows and the
@@ -884,7 +904,21 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Run admission (machine-wide): a rail run over this machine's capacity starts
   // queued and says what it waits for. SPECRAILS_RUN_ADMISSION=off starts every run at once.
   bindRunAdmission(createDesktopRunAdmission({ announce: (message) => broadcast(message as unknown as WsMessage) }))
+  // Execution slots (machine-wide): the classes projects declare become Core's
+  // declarations, PATH shims and a policy ledger, only when the selected Core
+  // advertises `slots`. Live holders and queues go out as `slots.state`.
+  const slotsService = createDesktopExecutionSlots({
+    projects: () => registry.listProjects().flatMap((row) => {
+      const context = registry.getContext(row.id)
+      return context ? [{ id: row.id, slug: row.slug, name: row.name, db: context.db }] : []
+    }),
+    classesOf: (project) => getProjectSettings(project.db as Parameters<typeof getProjectSettings>[0]).executionSlots,
+    broadcast: (message) => broadcast(message as unknown as WsMessage),
+  })
+  bindExecutionSlots(slotsService)
+  void slotsService.start().catch((error) => console.error('[execution-slots] start failed:', error))
   const sessionHosts = new SessionHostRegistry({
+    timed: timedSync,
     onRateLimit: ({ driver, rateLimit, at }) => { reportRateLimit(driver ?? 'claude', rateLimit, 'session', at) },
     launcher: new CoreHostLauncher({
       host: { name: 'specrails-desktop', version: process.env.npm_package_version ?? 'unknown' },
@@ -893,7 +927,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       env: (scope) => {
         const row = registry.listProjects().find(item => item.slug === scope)
         const context = row ? registry.getContext(row.id) : undefined
-        return projectAgentSourceEnv(context?.db, providerEnvAllowlist(listAdapters()))
+        // Execution slots: a host outlives settings changes, so it gets the slot environment whenever
+        // the Core supports slots (a class declared later then applies to its open sessions).
+        return applyExecutionSlotEnvForScope(scope, projectAgentSourceEnv(context?.db, providerEnvAllowlist(listAdapters())), { always: true, label: 'missions' })
       },
     }),
     clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); timer.unref?.(); return { cancel: () => clearTimeout(timer) } } },
@@ -932,10 +968,13 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
     // Agent actions audit: mission tool calls land in the pinned project's log.
     agentAudit: (projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null,
+    // Autonomous missions keep their Intent working longer after the last user turn (mission-autonomy.ts).
+    backgroundMaxMs: (conversation) => agentChatManager.autonomyBackgroundMaxMs(conversation),
     onPolicyDenial: (conversationId, denial) => agentChatManager.postPolicyDenialRow(conversationId, denial),
     connectors: (providerId, options) => missionConnectors.planFor(providerId, options),
   })
   agentChatManager.setCoreSessions(missionCoreSessions)
+  agentChatManager.setSlotTurnContext((projectId) => slotsService.turnContext(projectId))
   agentChatManager.setAgentAudit((projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null)
   // Restart continuity: turns the previous process left in flight become
   // resume offers (never replayed without the person); every new mission turn
@@ -986,10 +1025,54 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   // Intent mode: an active Intent turns a mission turn into an Intent session turn. Missions
   // see only this port; the Intent state lives in each project's database.
-  agentChatManager.setFlowTurnContext(createFlowTurnContext({
+  // Session helper roles (agent-roles): mission override > project setting > app routing,
+  // resolved inside the mission's own provider; materialised into the Intent worktree(s).
+  const sessionRoles = createSessionRoleResolver({
+    conversation: (conversationId) => getAgentConversation(registry.desktopDb, conversationId),
+    provider: (providerId) => getAdapter(providerId),
+    routing: () => getRoleRouting(registry.desktopDb),
+    projectRoles: (projectId) => {
+      const context = registry.getContext(projectId)
+      return context ? getProjectSettings(context.db).agentRoles : null
+    },
+  })
+  const preparedIntentTurns = new Map<string, { key: string; at: number }>()
+  const flowTurnContext = createFlowTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     flowServiceFor: (projectId) => registry.getContext(projectId)?.flow ?? null,
     availability: () => flowAvailability(),
+    // A session handoff names the Intent's open delegated steps: they outlive the session.
+    delegatedSteps: (projectId, flowId) => openDelegatedSteps(registry.getContext(projectId), flowId),
+    prepareTurn: ({ conversationId, turn }) => {
+      const roles = sessionRoles(conversationId)
+      const dirs = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.path) : [turn.cwd]
+      const key = JSON.stringify({ dirs, roles: roles?.resolved.roles ?? null })
+      const last = preparedIntentTurns.get(conversationId)
+      if (last && last.key === key && Date.now() - last.at < 60_000) return
+      for (const dir of dirs) {
+        const result = materializeSessionRoles({ dir, support: roles?.support ?? null, resolved: roles?.resolved ?? null, handoff: dir === turn.cwd })
+        if (result.warnings.length) console.warn(`[agent-roles] ${dir}: ${result.warnings.join('; ')}`)
+        // Intent sessions are interactive: the policy hook steers busy-waiting there (agent-facing only).
+        markInteractiveRunDirectory(dir, true)
+      }
+      preparedIntentTurns.set(conversationId, { key, at: Date.now() })
+    },
+  })
+  agentChatManager.setFlowTurnContext(flowTurnContext)
+  // Automatic session renewal at plan-step boundaries: an Intent session past its context
+  // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
+  // missions stay off. App value `sessionRenewal`, a project's override over it.
+  agentChatManager.setSessionRenewal(new SessionRenewalCoordinator({
+    db: registry.desktopDb,
+    host: agentChatManager,
+    settings: (conversationId, surface) => {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null
+      const context = projectId ? registry.getContext(projectId) : undefined
+      return resolveSessionRenewal({ surface, app: getSessionRenewal(registry.desktopDb), project: context ? getProjectSettings(context.db).sessionRenewal : null })
+    },
+    handoff: (conversationId, flowId) => flowTurnContext.handoff?.(conversationId, flowId) ?? Promise.resolve(null),
+    onSpend: (projectId) => { if (projectId) agentChatManager.notifySpendingInvalidated(projectId) },
+    broadcast: (message) => broadcast(message as unknown as WsMessage),
   }))
   registry.onSettingsChanged((scope) => { void missionCoreSessions.refreshSubagentPolicy(scope).catch(logRejection('mission subagent policy refresh')) })
   registry.onProjectRemoved(({ slug }) => { void sessionHosts.stop(slug).catch(logRejection('session host stop')) })
@@ -1016,6 +1099,14 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(registry.desktopDb, messageId, {
       kind: 'workspace-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config,
     }).ok,
+  }))
+  // A mission's effective helpers and its own override (before the conversation routes).
+  app.use('/api/agent', createAgentRolesRouter({
+    read: (conversationId) => {
+      const roles = sessionRoles(conversationId)
+      return roles ? { resolved: roles.resolved, override: roles.override } : null
+    },
+    save: (conversationId, override) => setAgentConversationRoleRouting(registry.desktopDb, conversationId, override),
   }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,
@@ -1078,7 +1169,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const power = startPowerManagement({
     desktopDb: registry.desktopDb,
     projects: () => registry.listContexts().map((context) => ({ slug: context.project.slug, db: context.db })),
-    missionTurns: () => agentChatManager.activeTurns().turns.map((turn) => turn.conversationId),
+    // Turns in flight (Desktop's or the agent's own), Core still working in the background.
+    missionTurns: () => agentChatManager.keepAwakeMissions().working,
+    // Autonomous missions with plan work left that may continue on their own (not on battery).
+    missionResumes: () => agentChatManager.keepAwakeMissions().waiting,
   })
   _power = power
   registerPowerRoutes(continuityRouter, { power: power.controller })
@@ -1188,6 +1282,10 @@ server.listen(port, '127.0.0.1', () => {
     const augmented = diag.pathSegments.length - inheritedPathBeforeResolve
     const source = process.stdin.isTTY ? 'terminal' : 'gui'
     console.log(`[path-resolver] inherited=${inheritedPathBeforeResolve} augmented=${Math.max(0, augmented)} loginShell=${diag.loginShellStatus} source=${source}`)
+    // Probe the setup prerequisites once PATH is complete (asynchronous child
+    // processes, off the event loop), so Add Project and the install gate start
+    // from a current status instead of probing on first use.
+    void getSetupPrerequisitesStatus({ refresh: true }).catch(logRejection('setup prerequisites warm-up'))
   }).catch(logRejection('login-shell PATH augmentation'))
   // Recover provider auth env (e.g. GEMINI_API_KEY) from the user's login shell
   // so a GUI-launched server doesn't force gemini onto its macOS-Keychain OAuth
@@ -1227,6 +1325,7 @@ async function shutdown(exitCode = 0): Promise<void> {
     Promise.resolve().then(() => _policyDenialSpool?.stop()),
     Promise.resolve().then(() => _quotaStore?.dispose()),
     Promise.resolve().then(() => bindRunAdmission(null)),
+    Promise.resolve().then(() => bindExecutionSlots(null)),
     Promise.resolve().then(() => _registry?.shutdown()),
     Promise.resolve().then(() => getTerminalManager().shutdown()),
     Promise.resolve().then(() => _tapflowPlugin?.shutdown()),

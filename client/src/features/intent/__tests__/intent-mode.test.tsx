@@ -471,6 +471,29 @@ describe('Intent mode in the conversation', () => {
     await waitFor(() => expect(screen.getByTestId('flow-bar-cost')).toHaveTextContent('—'))
   })
 
+  it('keeps who spent the cost behind a Details toggle in the panel\'s cost row (nothing new until asked)', async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input, init) => String(input).endsWith('/cost')
+      ? respond(200, {
+        flowId: 'f1', costUsd: 108.15, turns: 1, unpricedTurns: 0,
+        breakdown: { attributed: { turns: 1, reportedUsd: 108.15, ownUsd: 18.53, subagentsUsd: 89.62, billedSubagentsUsd: 0, estimated: true }, planSteps: [{ title: 'Las dunas', step: 'The anthill', costUsd: 89.62, estimated: true, subagents: 2 }], subagents: [{ subagentId: 'a1', parentId: null, description: 'Bears as puppets', agentType: 'general-purpose', planTitle: 'Las dunas', planStep: 'The anthill', costUsd: 89.62, estimated: true, tokens: 1, calls: 1, delegated: null }] },
+        metrics: { apiCalls: 250, avgContextTokensPerCall: 180_000, compactions: { count: 0, reported: 0, detected: 0, estimated: false }, completedPlanSteps: 0, costPerCompletedStepUsd: null, replyLatency: { samples: 1, medianMs: 3_400_000, p90Ms: 3_400_000 } },
+      })
+      : base(input, init))
+    render(<Providers><IntentStrip /></Providers>)
+    const panel = within(await openFlowPanel())
+    await waitFor(() => expect(panel.getByTestId('flow-bar-cost')).toHaveTextContent('$108.15'))
+    const toggle = panel.getByTestId('flow-bar-cost-details')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(panel.queryByTestId('cost-details')).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(panel.getByTestId('cost-details-own')).toHaveTextContent('≈ $18.53')
+    expect(panel.getByTestId('cost-details-subagent')).toHaveTextContent('Bears as puppets≈ $89.62')
+    expect(panel.getByTestId('cost-details-step')).toHaveTextContent('The anthill')
+    expect(panel.getByTestId('cost-details-metrics')).toHaveTextContent('Context per request180k tokens')
+  })
+
   it('a partial cost explains its "*" with a visible note in the panel', async () => {
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input, init) => String(input).endsWith('/cost')

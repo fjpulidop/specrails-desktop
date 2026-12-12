@@ -57,11 +57,47 @@ is a third implementation of that contract. [`MissionCoreSessions.prepareTurn`](
 selects it when the scope is available and Core lists a driver for the
 conversation's provider. The runner opens or resumes the session, sends the
 prompt as one input, maps user-turn events to `AdapterEvent`s, delivers steer
-through `session.send`, and returns Core's normalised usage. `input.state` `queued`/`started` marks the turn input `received`; the
+through `session.send`, and returns Core's normalised usage. Core journaling the input (`input.accepted`, or a successful `session.send`) marks the turn input `received`; the
 first `turn.output` (or a clean completion) lets the manager mark it `read`
 server-side, so the prompt asks for no `acknowledge_inputs` call
 ([read receipts](../../server/modules/missions/README.md#input-read-receipts)). Stop goes through a
 `TurnHandle` (`session.interrupt`); deleting a mission calls `session.close`.
+
+**Input is never parked behind configuration.** When Core answers
+`session.update` with `deferred` (a turn or sub-agents run), the runner waits
+at most `promptGraceMs` (2.5 s) for the pending change to settle (`applied`
+with its prompt, or, Core contract 5.23, `superseded` / `dropped`) and then
+sends anyway; Core applies the prompt at its next idle point. The system prompt
+is byte-stable across turns (the attachment note rides the user turn), so a
+normal turn changes nothing. The runner offers its input sink before any wait
+(`onInputReady`); mid-turn input waits on `ready()` until the turn runs, while
+queued chips stay editable.
+
+**Turns the agent starts on its own** (a `<task-notification>`, sub-agent
+results, `system` turns) count as live for routing: `isBusy` is true, a message
+sent meanwhile is queued (never a parallel Desktop turn) and a steer goes
+straight into that turn (`MissionCoreSessions.sendDetached`, `delivery:
+'steer'`). A user turn that runs only such detached inputs, or one whose runner
+let go before Core completed it, is projected like a background turn (reply and
+spend, once). When the agent's turn ends the queue drains.
+
+**Delivery supervisor** ([mission-supervisor.ts](../../server/modules/missions/runtime/mission-supervisor.ts)):
+every 15 s (`SPECRAILS_MISSION_SUPERVISOR_MS`, `0` off) it checks live missions.
+A Desktop turn Core does not run for 60 s is healed through the runner's
+`TurnHandle.heal()` (send a parked input, settle a turn Core finished, or
+release an input Core holds without running anything); queued input with
+nothing holding the mission is drained; steers waiting while the agent runs a
+turn of its own are delivered. Each heal leaves one quiet `mission-healed` row;
+the mission route and MCP v2 expose `supervisor.hold` / `lastHeal`.
+
+**Autonomy that survives limits** ([mission-autonomy.ts](../../server/modules/missions/runtime/mission-autonomy.ts)):
+when Core retires a session for `limit` (time cap; never a `budget` cap) or
+`stalled` while an autonomous mission (level 3) has plan steps left, the mission
+continues on its own with a short automatic note, at most 6 times in 24 h, and
+says so in one quiet `mission-auto-continue` row. On by default; per-mission
+overrides (Advanced, MCP v2 `update options.autonomy`). `limitGraceMs` /
+`backgroundBudgetUsd` are sent only to hosts that advertise
+`sessionBackgroundLimits` (`supportedLimits`).
 
 MCP: each turn mints a capability and rewrites the conversation's capability
 file; the bridge re-reads it per request, so a resident provider always presents
@@ -81,7 +117,16 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
 - [`SessionEventPump`](../../server/modules/agent-sessions/application/session-event-pump.ts)
   applies each `(sessionId, seq)` once and in order; gaps and `session.lagged`
   are filled from `session.events`. On attach it rebuilds in-memory state up to
-  the sink cursor without re-applying.
+  the sink cursor without re-applying. The state is updated in place (a
+  sub-agent update writes one entry instead of copying thousands; a failed
+  commit reverts it), and a sink with `loadSnapshot`/`saveSnapshot` lets attach
+  start from the newest saved state instead of the journal's first event: saved
+  every 2,000 events, after an attach that replayed, and on detach. A snapshot of
+  another `PROJECTION_SNAPSHOT_VERSION` (bump it when the state or the reducer's
+  meaning changes), another session or ahead of the cursor is ignored and the
+  journal is replayed from the start. Missions keep it in
+  `agent_session_snapshots` (desktop migration 49; a rebuildable cache, dropped
+  by a projection rebuild and with the mission).
 - [`MissionSessionProjector`](../../server/modules/missions/runtime/mission-session-projector.ts)
   is the missions sink. It persists what happens outside user turns: sub-agents
   (`agent_subagents`) and their output (`agent_subagent_events`), resident phase

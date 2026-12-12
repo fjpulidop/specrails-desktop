@@ -22,10 +22,11 @@
  *   update or a moved runtime must not stop every agent; the server rewrites
  *   the hook on the next turn or launch.
  */
-import { DENY_LIST_HINT, evaluateToolCall, type GitFacts, type PolicyDecision, type PolicyFacts } from '../domain/rules'
+import { DENY_LIST_HINT, evaluateGuidance, evaluateToolCall, type GitFacts, type PolicyDecision, type PolicyFacts, type PolicyGuidance } from '../domain/rules'
 import { formatDenialReason } from '../domain/denial'
 import type { DenialReport } from '../domain/report'
-import { runDirsFile } from '../domain/run-dirs'
+import { parseRunProfile, runDirsFile, runProfileFile } from '../domain/run-dirs'
+import { isSlotScopeKey, parseSlotLedger, slotLedgerPath } from '../../../shared/execution-slots'
 
 export interface HookFs {
   readFile(path: string): string | null
@@ -125,11 +126,19 @@ export function policyFacts(input: { cwd?: unknown }, environment: HookEnvironme
     : cwd ?? '/'
   const realpath = makeRealpath(environment.fs)
   const runDirs = readRunDirs(environment.fs, specrailsHome, projectDir)
+  const interactive = parseRunProfile(environment.fs.readFile(runProfileFile(specrailsHome, projectDir))).interactive
+  // Execution slots: the agent's environment names its project scope; the host's ledger lists the classes.
+  const slotScope = environment.env.SPECRAILS_SLOT_SCOPE?.trim()
+  const slotClasses = slotScope && isSlotScopeKey(slotScope)
+    ? parseSlotLedger(environment.fs.readFile(slotLedgerPath(specrailsHome, slotScope)))?.classes ?? []
+    : []
   return {
     home: environment.home,
     specrailsHome,
     projectDir,
     ...(runDirs.length ? { runDirs } : {}),
+    ...(interactive ? { interactive } : {}),
+    ...(slotClasses.length ? { slotClasses } : {}),
     cwd: cwd ?? projectDir,
     tempDirs: [...new Set([environment.tmpdir, '/tmp', '/private/tmp'].filter((dir) => dir && dir !== '/'))],
     git: makeGit(environment.fs),
@@ -144,6 +153,21 @@ export function denyOutput(decision: PolicyDecision, toolName: string): string {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
       permissionDecisionReason: formatDenialReason(decision.rule, decision.reason),
+    },
+  })
+}
+
+/**
+ * Steering output: the call is turned back with an agent-facing reason only.
+ * No `systemMessage` (nothing for the person) and no policy marker, so no
+ * mission row and no audit entry come from it.
+ */
+export function guidanceOutput(guidance: PolicyGuidance): string {
+  return JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: guidance.reason,
     },
   })
 }
@@ -202,7 +226,9 @@ export function runPolicyHook(stdin: string, environment: HookEnvironment): Hook
   try {
     facts = policyFacts(payload, environment)
     const decision = evaluateToolCall(toolName, payload.tool_input, facts)
-    return decision ? denied(decision, toolName, payload, facts) : none
+    if (decision) return denied(decision, toolName, payload, facts)
+    const guidance = evaluateGuidance(toolName, payload.tool_input, facts)
+    return guidance ? { output: guidanceOutput(guidance), report: null } : none
   } catch {
     let raw = ''
     try { raw = JSON.stringify(payload.tool_input ?? '') } catch { /* unserialisable */ }

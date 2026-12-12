@@ -13,7 +13,8 @@ keeps the machine awake.
 | --- | --- |
 | `work:run:<project>/<id>` | a loop run is executing |
 | `work:job:<project>/<id>` | a rail job is executing |
-| `work:mission:<conversation>` | a mission turn is in flight (an Intent builds inside one) |
+| `work:mission:<conversation>` | a mission has work in flight: a turn (an Intent builds inside one), a turn the agent started on its own, or sub-agents still running in its Core session |
+| `work:resume:mission/<conversation>` | an autonomous mission with plan steps left may continue on its own after a limit, within its background window since its last activity and its daily cap ([mission autonomy](../missions/runtime/mission-autonomy.ts)). Not on battery, like a scheduled resume |
 | `work:resume:<project>/<id>` | a resume is scheduled: a usage-limit reset with automatic resume on, or a daily-budget hold that resumes when the day resets. Not on battery (macOS reports it): a wait of hours would drain it, and the resume fires when the machine is next awake |
 | `resume:<project>/<id>` | startup is continuing a run the restart interrupted |
 | `always` | the setting is `always` |

@@ -47,6 +47,11 @@ export function createProjectIntent(deps: {
         if (unresolved.length) console.warn(`[flow] ${unresolved.length} background process(es) of Intent ${flowId} did not confirm exit`)
       },
     },
+    // Steps the Intent delegated stop with it; a hand-off waits for them (read at call time: wired after Intent).
+    delegatedSteps: {
+      async stop({ flowId }) { await ctx.delegation?.stopForParent({ kind: 'intent', flowId }) },
+      open: ({ flowId }) => ctx.delegation?.hasOpenSteps({ kind: 'intent', flowId }) ?? false,
+    },
   })
   // Order: the service is visible on the context (and to the broadcast tap)
   // before the hand-off authority is created, as in the original wiring.

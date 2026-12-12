@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}}：{{count}} 件事需要处理：{{issues}}。",
   "issue.crashes": "{{count}} 次原因不明的服务器重启",
   "issue.stalls": "{{count}} 次事件循环卡顿（最长 {{ms}} 毫秒）",
+  "issue.event_loop": "过去一小时内服务器有 {{seconds}} 秒无响应（p99 延迟 {{p99}} 毫秒）",
   "issue.core_update": "Core {{version}} 可用",
   "issue.desktop_update": "Desktop {{version}} 可用",
   "issue.resume_offers": "{{count}} 个中断的回合可继续",
@@ -72,5 +73,11 @@
   "summary.browser_navigate": "浏览器会话 {{id}} 位于 {{url}}。",
   "issue.session_hosts": "智能体会话主机已停止:{{scopes}}",
   "summary.session_host_retry": "会话主机 {{scope}}:{{status}}。",
-  "summary.session_hosts": "{{count}} 个智能体会话主机,{{down}} 个停止。"
+  "summary.session_hosts": "{{count}} 个智能体会话主机,{{down}} 个停止。",
+  "confirm.slots_release_force": "释放 {{class}} 的槽位 {{slot}}(由 pid {{pid}} 占用,{{label}});其命令会在没有槽位的情况下继续运行。",
+  "confirm.slots_release_stale": "移除 {{count}} 个进程已不存在的槽位占用者和等待者。",
+  "summary.slots": "{{count}} 个执行槽位类别:{{held}} 个占用,{{waiting}} 个等待。",
+  "summary.slots_unavailable": "执行槽位已关闭:已安装的 Core 不支持。",
+  "summary.slots_release_force": "已释放 {{class}} 的槽位 {{slot}}。",
+  "summary.slots_release_stale": "已移除 {{count}} 个过期的槽位条目。"
 }

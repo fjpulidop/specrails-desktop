@@ -23,6 +23,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/loop-command-catalog.ts](runtime/loop-command-catalog.ts)
 - [runtime/loop-constants.ts](runtime/loop-constants.ts)
 - [runtime/loop-definition-recovery.ts](runtime/loop-definition-recovery.ts)
+- [runtime/loop-delegated-step-recipe.ts](runtime/loop-delegated-step-recipe.ts): `factory:delegated-step`, one orchestrator's plan step built per step (work role-turn, the verify piece or a verifier role-turn, one fix round); never listed or launchable by hand, only [delegation](../delegation/README.md) starts it
 - [runtime/loop-effect.ts](runtime/loop-effect.ts)
 - [runtime/loop-executors.ts](runtime/loop-executors.ts)
 - [runtime/loop-factory.ts](runtime/loop-factory.ts)

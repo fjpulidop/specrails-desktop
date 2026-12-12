@@ -1,5 +1,6 @@
 {
   "error.attachment_unknown": "Não existe o anexo {{id}} nesta missão.",
+  "error.autonomy_invalid": "options.autonomy aceita autoContinue (true ou false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) ou reset: true.",
   "error.card_decided": "O cartão {{card}} não está à espera dessa decisão. Aceita: {{decisions}}.",
   "error.card_delivery": "Os cartões de entrega são decididos com specrails_deliveries.",
   "error.card_unknown": "Não existe o cartão {{card}} nesta missão. Leia os cartões da missão para ver os ids.",
@@ -19,6 +20,9 @@
   "hold.cards": "{{count}} cartão(ões) aguardam a sua decisão.",
   "hold.intent_needs_review": "O worktree do Intent já não existe; feche-o para manter o branch e a spec.",
   "hold.intent_your_turn": "O agente da Intent aguarda a sua próxima mensagem.",
+  "hold.input_waiting": "Sua mensagem chegou ao agente; ele ainda não começou a tratá-la.",
+  "hold.behind_agent_turn": "{{count}} mensagem(ns) aguardam o turno que o agente iniciou por conta própria.",
+  "hold.input_stuck": "A sessão do agente ainda não pegou sua mensagem; o Specrails está verificando.",
   "hold.limit_scheduled": "Parada pelo limite de utilização do fornecedor; continua sozinha às {{at}}.",
   "offer.abort": "Parar o turno em curso",
   "offer.ci_not_now": "Agora não",
@@ -46,6 +50,7 @@
   "offer.reading_restated": "Esta leitura é a certa",
   "offer.review_delivery": "Rever a entrega",
   "offer.send": "Enviar uma mensagem",
+  "offer.steer": "Adicionar ao turno em curso",
   "offer.unarchive": "Restaurar do arquivo",
   "preview.ask": "Faz uma pergunta paralela sobre “{{title}}”; nada é gravado na missão.",
   "preview.card_flow_offer": "Inicia uma sessão de Intent em {{mission}}: um worktree isolado e uma sessão de agente.",
@@ -92,6 +97,7 @@
   "summary.intent_repository_added": "Repositório adicionado a {{ref}}: tem o seu próprio worktree no branch da Intent.",
   "summary.intent_launch_order_set": "Ordem de merge de {{ref}} registada: um pull request não pode ser integrado antes daqueles de que depende.",
   "summary.intent_cost": "O Intent custou {{usd}} USD em {{turns}} turno(s) cobrado(s).",
+  "summary.mission_cost": "A missão custou {{usd}} USD em {{turns}} turno(s) cobrado(s); cerca de {{subagents}} USD foram dos seus subagentes (divisão estimada).",
   "summary.intent_diff": "{{files}} ficheiro(s) alterado(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} descartado.",
   "summary.intent_get": "{{ref}} está {{state}}.",
@@ -150,6 +156,7 @@
   "choice.reading_restated": "O agente continua como reformulou.",
   "choice.review_delivery": "Abre a entrega para a sua decisão.",
   "choice.send": "Envia a sua mensagem; o agente responde (IA).",
+  "choice.steer": "O agente lê no próximo passo; nada é interrompido.",
   "choice.unarchive": "A missão volta à lista.",
   "summary.created_started": "{{mission}} criada e iniciada com a mensagem da pessoa.",
   "preview.create_send": "Cria uma missão em {{project}} e envia-lhe a mensagem; o agente inicia um turno.",
@@ -193,5 +200,9 @@
   "preview.edit_profile": "perfil {{value}}",
   "preview.edit_repositories": "{{count}} repositórios",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "ramo {{branch}}"
+  "preview.edit_base": "ramo {{branch}}",
+  "preview.session_renew": "Continua «{{title}}» numa nova sessão do agente a partir de uma passagem de contexto; depois um turno automático retoma o próximo passo.",
+  "summary.session_renewed": "{{mission}} continua numa nova sessão a partir da sua passagem de contexto.",
+  "summary.session_renewal_pending": "A renovação de {{mission}} está pendente; ocorre quando isto terminar: {{waits}}.",
+  "summary.session_renewal_none": "Nada a renovar em {{mission}}."
 }

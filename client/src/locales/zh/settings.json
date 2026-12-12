@@ -695,6 +695,30 @@
     "disabled": "运行不再获得此项目的 .env 文件",
     "saveFailed": "无法保存环境文件设置"
   },
+  "executionSlots": {
+    "title": "执行槽位",
+    "description": "重任务(构建、完整测试套件、模拟器)在这台机器上轮流运行,而不是同时启动。添加类别之前保持关闭。",
+    "unavailable": "已安装的 Core 尚不支持执行槽位。此处保存的类别会在支持后生效。",
+    "usage": "智能体通过 sr-slot 启动某个类别的每个命令;当该类别的槽位全部被占用时它会等待,并显示在队列中的位置。",
+    "empty": "没有类别:每个命令都会立即启动,与以前一样。",
+    "name": "名称",
+    "capacity": "槽位数",
+    "maxWait": "最长等待(秒)",
+    "maxWaitNone": "不限",
+    "machine": "由这台机器上的所有项目共享",
+    "commands": "命令",
+    "commandsHint": "可执行文件名,用逗号分隔。此项目的智能体、轨道和循环会自动在其槽位中运行它们。",
+    "match": "命令行",
+    "matchHint": "每行一个模式;* 匹配任意文本。智能体若未使用 sr-slot 运行匹配的命令行,会被要求包装它。",
+    "remove": "移除 {{name}}",
+    "addPreset": "添加 heavy 预设",
+    "presetHint": "全机共用一个重任务槽位",
+    "addClass": "添加类别",
+    "save": "保存",
+    "saved": "执行槽位已保存",
+    "saveFailed": "无法保存执行槽位",
+    "invalid": "请检查每个类别:名称由小写字母、数字和 - 组成,槽位数 1 到 16,等待时间为整数秒或留空。"
+  },
   "missionAgent": {
     "title": "任务代理",
     "description": "任务代理如何为你工作：你自己的指令、它可以使用哪些 GitHub 仓库以及克隆到哪里。",
@@ -764,5 +788,61 @@
       "descriptionNone": "其指令将被删除。由于没有全局指令，代理将仅使用其基础行为。",
       "confirm": "删除并使用全局指令"
     }
+  },
+  "agentHelpers": {
+    "title": "助手与 MCP 服务器（高级）",
+    "description": "可选。任务委派给的助手使用哪些模型，以及本项目的任务加载哪些 MCP 服务器。默认情况下，助手使用任务自身的模型，所有已启用的连接器都会加载。",
+    "rolesLabel": "助手",
+    "rolesHint": "主代理仍由任务的模型选择器决定。这些选择适用于本项目的任务；单个任务的设置优先。",
+    "role": {
+      "builder": "构建者",
+      "verifier": "验证者",
+      "runner": "执行者"
+    },
+    "enabled": "启用{{role}}",
+    "modelLabel": "{{role}}模型",
+    "effortLabel": "{{role}}推理强度",
+    "model": {
+      "default": "默认（应用）",
+      "inherit": "与任务相同",
+      "balanced": "更便宜的档位",
+      "fast": "最快的档位"
+    },
+    "effort": {
+      "default": "默认推理强度",
+      "inherit": "与任务相同"
+    },
+    "mcpLabel": "任务中的 MCP 服务器",
+    "mcpHint": "只加载本项目需要的服务器。Specrails 自身的工具始终加载。",
+    "mcpMode": {
+      "app": "使用应用的连接器列表",
+      "only": "仅我选择的服务器"
+    },
+    "mcpNone": "未找到用户级 MCP 服务器或连接器。",
+    "saveFailed": "无法保存助手设置",
+    "routingTitle": "任务助手",
+    "routingLabel": "助手模型",
+    "routingHint": "助手是任务委派的代理。主代理始终使用你在任务中选择的模型。",
+    "routing": {
+      "inherit": "与任务相同（默认）",
+      "tiered": "同一提供商的更便宜档位"
+    }
+  },
+  "sessionRenewal": {
+    "title": "在计划步骤时开启新会话",
+    "label": "在新会话中继续 Intent 工作",
+    "hint": "较长的 Intent 会话每次请求都会重读全部上下文。超过任一阈值后的下一个计划步骤，代理会写下交接并在同一分支的新会话中继续。默认开启；普通任务不受影响。",
+    "projectHint": "可选。为此项目的 Intent 会话覆盖应用设置。",
+    "modeLabel": "何时在新会话中继续",
+    "mode": {
+      "inherit": "与应用相同",
+      "stepBoundary": "在超过阈值后的计划步骤",
+      "off": "从不"
+    },
+    "atPercent": "已用上下文",
+    "atTokens": "或上下文大小",
+    "thousandTokens": "千 token",
+    "tokensHint": "以先达到者为准。上下文窗口越大，每次请求成本越高，因此即使占比较低也会应用大小上限。",
+    "saveFailed": "无法保存新会话设置"
   }
 }

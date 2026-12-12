@@ -26,6 +26,9 @@ const CLAUDE_MODELS = [
   { value: 'haiku', label: 'Claude Haiku 5.5', small: true as const },
 ] as const
 
+/** Relative strength of the catalog's families (helpers are never routed up). */
+const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3 }
+
 /** Mirror of ChatManager.normalizeClaudeCodeModel — pinned model strings the
  *  CLI accepts collapse to the short alias. */
 function normaliseModel(model: string | null | undefined): string {
@@ -584,6 +587,14 @@ export const claudeAdapter = {
   projectMcpPath: (root: string) => path.join(root, '.mcp.json'),
   customRolePath: (root: string, roleId: string) =>
     path.join(root, '.claude', 'agents', `${roleId}.md`),
+  // Session helper agents: `.claude/agents/<name>.md` (frontmatter `model`,
+  // `effort`, `disallowedTools`; verified on Claude Code 2.1.337).
+  sessionRoles: {
+    dir: '.claude/agents',
+    format: 'claude-agent-md',
+    tiers: { balanced: { model: 'sonnet', effort: 'medium' }, fast: { model: 'haiku' } },
+    modelRank: (model) => CLAUDE_MODEL_RANK[normaliseModel(model ?? 'sonnet')] ?? null,
+  },
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectClaudeInstalled,
 } satisfies ProviderAdapter

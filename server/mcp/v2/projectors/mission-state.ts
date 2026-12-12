@@ -116,6 +116,8 @@ export function coerceFlowOffer(value: unknown): FlowOffer | null {
 
 export type CardKind = 'options' | 'intent-draft' | 'spec-draft' | 'spec-created' | 'rail-launch' | 'flow-offer' | 'workspace-plan' | 'pr_decision' | 'pr-ci-offer' | 'usage-limit'
   | 'flow-delivered' | 'flow-return-briefing' | 'flow-boundary' | 'run-failure' | 'session-summary'
+  // Quiet rows: what the delivery supervisor healed; an autonomous mission continuing on its own (or capped).
+  | 'mission-healed' | 'mission-auto-continue'
 
 /** One card of a mission, as the app renders it. `pending` cards wait for the person. */
 export interface MissionCard {
@@ -178,6 +180,10 @@ function systemCard(message: MessageLike): MissionCard | null {
       return { ...base, pending: false, data: pick(row, ['runId', 'railIndex', 'prDeliveryId', 'ticketIds', 'code', 'detail', 'stepId']) }
     case 'session-summary':
       return { ...base, pending: false, data: pick(row, ['summary', 'language']) }
+    case 'mission-healed':
+      return { ...base, pending: false, data: pick(row, ['action', 'detail']) }
+    case 'mission-auto-continue':
+      return { ...base, pending: false, data: pick(row, ['status', 'reason', 'stoppedAt', 'attempt', 'max']) }
     default:
       return null
   }
@@ -338,12 +344,24 @@ export function replyFor(card: MissionCard, decision: string): string | null {
 
 // ── Mission state ───────────────────────────────────────────────────────────
 
+/** What holds the mission's input (the delivery supervisor's view, `supervisor.hold` of the mission route). */
+export interface MissionDeliveryHoldFacts {
+  kind: 'input_waiting' | 'behind_agent_turn' | 'stuck'
+  since: string | null
+  queued?: number
+}
+
 export interface MissionFacts {
   ref: Ref
   conversationId: string
   updatedAt: string
   archived: boolean
+  /** A Desktop turn runs (or is being prepared). */
   busy: boolean
+  /** The agent runs a turn it started on its own (a sub-agent result, its CLI's continuation): input is queued or steered into it. */
+  agentTurn?: boolean
+  /** Why the input waits while the mission works (null: nothing holds it). */
+  deliveryHold?: MissionDeliveryHoldFacts | null
   queued: number
   cards: readonly MissionCard[]
   /** Scheduled continue at a usage-limit reset (manager.limitContinueAt). */
@@ -360,7 +378,9 @@ export interface MissionFacts {
  * What a mission can do now. Pending cards come first (the person's
  * decisions), then the limit continue, then the ordinary conversation moves.
  */
-export function projectMissionState(facts: MissionFacts): DecisionStateInput {
+export function projectMissionState(input: MissionFacts): DecisionStateInput {
+  // The agent's own turn is work in flight too: Stop stops it, new input queues or steers into it.
+  const facts = { ...input, busy: input.busy || input.agentTurn === true }
   const offers: OfferDraft[] = []
   const self = (action: string, extra: Row = {}) => ({ tool: TOOL, args: { action, ref: facts.ref, ...extra } })
   let recommended: string | null = null
@@ -405,14 +425,17 @@ export function projectMissionState(facts: MissionFacts): DecisionStateInput {
     if (facts.limitContinueAt) offers.push({ id: 'limit.cancel', labelKey: 'missions.offer.limit_cancel', call: self('limit_continue', { options: { at: null } }) })
     else if (facts.limit.resumeAt) offers.push({ id: 'limit.continue', labelKey: 'missions.offer.limit_continue', labelParams: { at: facts.limit.resumeAt }, call: self('limit_continue', { options: { at: facts.limit.resumeAt } }) })
   }
+  const inIntent = facts.flow?.state === 'active'
   if (facts.archived) {
     offers.push({ id: 'unarchive', labelKey: 'missions.offer.unarchive', call: self('unarchive') })
   } else {
     if (facts.busy) offers.push({ id: 'abort', labelKey: 'missions.offer.abort', call: self('abort') })
-    offers.push({ id: 'send', labelKey: facts.busy ? 'missions.offer.queue' : 'missions.offer.send', call: self('send'), needs: ['message'] })
+    // A running Intent takes new input into the running turn at its next tool boundary (nothing is cut),
+    // as the app's composer does; elsewhere a busy mission queues it.
+    if (facts.busy && inIntent) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: self('send', { options: { deliveryMode: 'steer' } }), needs: ['message'] })
+    else offers.push({ id: 'send', labelKey: facts.busy ? 'missions.offer.queue' : 'missions.offer.send', call: self('send'), needs: ['message'] })
   }
-  const inIntent = facts.flow?.state === 'active'
-  // A running Intent turn takes new input as an interrupt (the app's composer does the same).
+  // Cutting the running Intent turn stays available, only when the person asks for it.
   if (!facts.archived && facts.busy && inIntent) offers.push({ id: 'interrupt', labelKey: 'missions.offer.intent_interrupt', call: self('send', { options: { deliveryMode: 'interrupt' } }), needs: ['message'] })
   if (facts.flow) offers.push({ id: 'intent', labelKey: 'missions.offer.intent_get', call: { tool: TOOL, args: { action: 'intent_get', ref: facts.flow.ref } } })
   if (facts.flow?.session) {
@@ -427,14 +450,22 @@ export function projectMissionState(facts: MissionFacts): DecisionStateInput {
     ? { kind: 'provider_limit', reasonKey: 'missions.hold.limit_scheduled', params: { at: facts.limitContinueAt }, since: facts.limit.at, resumeAt: facts.limitContinueAt }
     : { kind: 'provider_limit', reasonKey: facts.limit.resumeAt ? 'core.hold.provider_limit_until' : 'core.hold.provider_limit', params: { at: facts.limit.resumeAt ?? '' }, since: facts.limit.at, resumeAt: facts.limit.resumeAt }
   else if (needsYou) hold = { kind: pending.some((card) => card.kind === 'pr_decision') ? 'pr_decision' : 'question', reasonKey: 'missions.hold.cards', params: { count: pending.length }, since: pending[0].at }
+  else if (facts.busy && facts.deliveryHold) hold = { kind: 'queued', code: facts.deliveryHold.kind, reasonKey: DELIVERY_HOLD_KEYS[facts.deliveryHold.kind], params: { count: facts.deliveryHold.queued ?? facts.queued }, since: facts.deliveryHold.since }
   return {
     status,
-    ...(facts.busy ? { phase: facts.queued ? `turn · ${facts.queued} queued` : 'turn' } : {}),
+    ...(facts.busy ? { phase: `${input.busy ? 'turn' : 'agent turn'}${facts.queued ? ` · ${facts.queued} queued` : ''}` } : {}),
     hold,
     offers,
     recommended,
-    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt },
+    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt, a: input.agentTurn === true, h: facts.deliveryHold?.kind ?? null },
   }
+}
+
+/** The sentence of each delivery hold (`supervisor.hold.kind` of the mission route). */
+const DELIVERY_HOLD_KEYS: Record<MissionDeliveryHoldFacts['kind'], string> = {
+  input_waiting: 'missions.hold.input_waiting',
+  behind_agent_turn: 'missions.hold.behind_agent_turn',
+  stuck: 'missions.hold.input_stuck',
 }
 
 /** The newest usage-limit row that no later assistant reply superseded. */
@@ -482,8 +513,11 @@ export function projectIntentState(session: IntentSession, refs: { intent: Ref; 
   }
   if (legal(session, { type: 'discard', now })) offers.push({ id: 'discard', labelKey: 'missions.offer.intent_discard', call: self('intent_discard') })
   if (legal(session, { type: 'close', now })) offers.push({ id: 'close', labelKey: 'missions.offer.intent_close', call: self('intent_close') })
-  if (session.state === 'active' && facts.busy) offers.push({ id: 'interrupt', labelKey: 'missions.offer.intent_interrupt', call: { tool: TOOL, args: { action: 'send', ref: refs.mission, options: { deliveryMode: 'interrupt' } } }, needs: ['message'] })
-  if (session.state === 'active' || session.state === 'paused') offers.push({ id: 'send', labelKey: facts.busy ? 'missions.offer.queue' : 'missions.offer.send', call: { tool: TOOL, args: { action: 'send', ref: refs.mission } }, needs: ['message'] })
+  const steering = session.state === 'active' && facts.busy === true
+  // A running Intent turn takes new input at its next tool boundary (nothing is cut); Interrupt only when the person asks.
+  if (steering) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: { tool: TOOL, args: { action: 'send', ref: refs.mission, options: { deliveryMode: 'steer' } } }, needs: ['message'] })
+  else if (session.state === 'active' || session.state === 'paused') offers.push({ id: 'send', labelKey: facts.busy ? 'missions.offer.queue' : 'missions.offer.send', call: { tool: TOOL, args: { action: 'send', ref: refs.mission } }, needs: ['message'] })
+  if (steering) offers.push({ id: 'interrupt', labelKey: 'missions.offer.intent_interrupt', call: { tool: TOOL, args: { action: 'send', ref: refs.mission, options: { deliveryMode: 'interrupt' } } }, needs: ['message'] })
   // An open Intent with no turn running waits for the person's next message: never "in progress".
   const idle = session.state === 'active' && session.step === null && facts.busy === false
   const status = idle ? 'waiting' : INTENT_STATUS[session.state] ?? 'waiting'

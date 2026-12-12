@@ -45,3 +45,12 @@ can retry without another download. Cloning has a five-minute timeout and no
 interactive credential prompts; it does not install dependencies or register a
 project automatically. Tests cover destination protection, transport validation,
 errors, duplicate submissions and passing the completed path back to the form.
+
+## Setup prerequisites
+
+`usePrerequisites({ enabled })` reads `GET /api/setup-prerequisites` only while the
+surface that shows it is open (`AddProjectDialog` passes its `open` prop): each read
+can make the server probe ~16 tools. The last status stays shown while a newer one
+loads. On window focus it reads again only when the status reports something missing
+(with `?refresh=1`, the person may have just installed it) or is over a minute old.
+`recheck()` always asks the server to probe again (`?refresh=1`).

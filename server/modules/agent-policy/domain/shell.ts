@@ -40,7 +40,8 @@ const WRAPPERS = new Set(['sudo', 'doas', 'command', 'builtin', 'exec', 'nohup',
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
 const MAX_NESTING = 4
 
-interface Token { kind: 'word'; word: ShellWord; raw: string }
+/** `inner`: the nested scripts (`$(…)`, backticks) this word contains, in order. */
+interface Token { kind: 'word'; word: ShellWord; raw: string; inner: string[] }
 interface OpToken { kind: 'op'; op: string }
 interface RedirToken { kind: 'redir'; op: string }
 type AnyToken = Token | OpToken | RedirToken
@@ -149,6 +150,7 @@ function lex(text: string, home: string): Lexed {
     let globAt = -1
     let first = true
     const start = i
+    const nestedBefore = nested.length
     while (i < text.length) {
       const c = text[i]!
       if (isSpace(c) || c === '\n' || c === ';' || c === '|' || c === '&' || c === '(' || c === ')' || c === '<' || c === '>') {
@@ -211,7 +213,7 @@ function lex(text: string, home: string): Lexed {
     raw = text.slice(start, i)
     // A bare fd number followed by a redirect (`2>`) is part of the redirect.
     if (/^\d+$/.test(raw) && (text[i] === '>' || text[i] === '<')) continue
-    tokens.push({ kind: 'word', word: { text: out, dynamic, globAt }, raw })
+    tokens.push({ kind: 'word', word: { text: out, dynamic, globAt }, raw, inner: nested.slice(nestedBefore) })
   }
   return { tokens, nested }
 }
@@ -251,7 +253,11 @@ export function joinPath(base: string, rel: string): string {
   return `/${out.join('/')}`
 }
 
-/** Strip assignments and transparent wrappers; detect xargs. */
+/** Strip assignments and transparent wrappers; detect xargs. The head word is reduced to its basename. */
+export function normaliseCommandWords(words: ShellWord[]): { words: ShellWord[]; viaXargs: boolean } {
+  return normalise(words)
+}
+
 function normalise(words: ShellWord[]): { words: ShellWord[]; viaXargs: boolean } {
   let rest = words
   let viaXargs = false
@@ -355,6 +361,42 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
   }
   flush()
   for (const inner of nested) commands.push(...readNested(inner, ctx.cwd, ctx, depth))
+  return commands
+}
+
+/** One simple command of a script as written: its words in order (keywords such
+ * as `while`, `do`, `done` included) and the nested scripts its words contain. */
+export interface CommandWords {
+  words: ShellWord[]
+  inner: string[]
+}
+
+/**
+ * The script's simple commands at THIS level only, in order, keywords kept:
+ * the structure a rule needs to see loops (`while …; do …; done`). Nested
+ * scripts are returned with the command that contains them, never flattened.
+ */
+export function readCommandWords(script: string, home: string): CommandWords[] {
+  const { tokens } = lex(script, home)
+  const commands: CommandWords[] = []
+  let current: CommandWords = { words: [], inner: [] }
+  let pendingRedirect = false
+  const flush = () => {
+    if (current.words.length || current.inner.length) commands.push(current)
+    current = { words: [], inner: [] }
+  }
+  for (const token of tokens) {
+    if (token.kind === 'op') {
+      pendingRedirect = false
+      if (SEPARATORS.has(token.op)) flush()
+      continue
+    }
+    if (token.kind === 'redir') { pendingRedirect = true; continue }
+    current.inner.push(...token.inner)
+    if (pendingRedirect) { pendingRedirect = false; continue }
+    current.words.push(token.word)
+  }
+  flush()
   return commands
 }
 

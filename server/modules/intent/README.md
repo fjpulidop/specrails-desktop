@@ -16,7 +16,7 @@ ports-and-adapters slice.
 | Outbound contracts (repository, tickets, worktree, agent session, background processes, rail launch, usage, notifier, clock) | [ports.ts](ports.ts) |
 | `flow_sessions` SQL (migration 74; `return_briefing` migration 78; `closed` state migration 81; `spec_origin` migration 82) and `flow_effects` (migration 75), project database | [adapters/sqlite.ts](adapters/sqlite.ts) |
 | `/api/projects/:projectId/flow/*` routes and error mapping | [adapters/http.ts](adapters/http.ts) |
-| Port implementations over delivery, specs, missions/Core, accounting, WebSocket (the background-process stop is injected by the registry); the hand-off authority (with the conversation summary), the settlement publication (derived change, spec rewrite, Jira) and its retry scheduler; the missions `IntentTurnContext` | [adapters/bindings.ts](adapters/bindings.ts) |
+| Port implementations over delivery, specs, missions/Core, accounting, WebSocket (the background-process stop is injected by the registry); the hand-off authority (with the conversation summary), the settlement publication (derived change, spec rewrite, Jira) and its retry scheduler; the missions `IntentTurnContext` (its `prepareTurn` hook materialises the helper roles, the handoff note and the interactive run mark before each turn; release clears the mark) | [adapters/bindings.ts](adapters/bindings.ts) |
 | Public imports | [index.ts](index.ts) |
 | Production wiring | [project-context-intent.ts](../../project-context-intent.ts) (per project, called by [project-registry.ts](../../project-registry.ts)), [project-router.ts](../../project-router.ts) (routes), [index.ts](../../index.ts) (missions port) |
 

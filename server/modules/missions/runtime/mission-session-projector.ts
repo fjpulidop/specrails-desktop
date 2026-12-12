@@ -2,14 +2,16 @@ import type { DbInstance } from '../../../db'
 import { attachmentManager } from '../../../attachment-manager'
 import { recordAgentInvocation } from '../../../desktop-db'
 import type { ProviderAdapter } from '../../../providers/types'
+import { attributeSafely, meterSubagentUsage, recordBilledSubagentUsage, recordSubagentPlanStep, recordTurnCost } from '../../accounting/runtime/mission-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
-import type { ProjectionOp, ProjectionSink, SessionPhase, TurnOrigin, Usage } from '../../agent-sessions'
+import type { LimitRetirement, ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, TurnOrigin, Usage } from '../../agent-sessions'
 import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
-import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionCursor, isCoreTurnRecorded, setResidentState, upsertSubagent } from './agent-session-store'
+import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
+import { contextSnapshotFromCore } from './mission-context-usage'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
-import { isTodoTool, planFromTodoCall, publishMissionPlan } from './mission-plan'
+import { currentMissionPlan, isTodoTool, normalizePlan, planFromTodoCall, publishMissionPlan, type MissionPlan } from './mission-plan'
 
 type Broadcast = (message: Record<string, unknown>) => void
 
@@ -25,6 +27,30 @@ export interface MissionSessionProjectorDeps {
   importGeneratedImage?: (conversationId: string, path: string) => string | null
   /** A tool call the in-turn policy hook denied (after commit): the mission shows it as a system row. */
   onPolicyDenial?: (conversationId: string, denial: ProjectedPolicyDenial) => void
+  /**
+   * A user input Desktop sent with no turn runner following it (steered into a
+   * turn the agent started on its own). A user turn that runs only such inputs
+   * is projected here like a background turn, so its reply is never lost.
+   */
+  detachedInput?: (coreSessionId: string, inputId: string) => boolean
+  /** Core reported a user input's state (after commit); the manager keeps receipts of detached inputs. */
+  onInputState?: (conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }) => void
+  /** Core retired (or lost) the session's provider process (after commit), with its reason. */
+  onProcessRetired?: (conversationId: string, retirement: ProcessRetirement) => void
+  /** The session reported idle with no live sub-agents (after commit): a pending renewal may run now. */
+  onSessionIdle?: (conversationId: string, coreSessionId: string) => void
+}
+
+export interface ProcessRetirement {
+  coreSessionId: string
+  state: 'retired' | 'exited'
+  /** Core's reason (`limit`, `stalled`, `idle`, `config_change`…); null when it gave none. */
+  reason: string | null
+  at: string
+  /** The mission's own session (not an Intent session). */
+  mission: boolean
+  /** Which background cap was reached, when Core says (contract 5.23; absent on older Cores). */
+  limit?: LimitRetirement
 }
 
 export interface ProjectedPolicyDenial extends PolicyDenial {
@@ -34,6 +60,25 @@ export interface ProjectedPolicyDenial extends PolicyDenial {
 
 /** Tool calls remembered per projector so a denial names what was blocked. */
 const MAX_REMEMBERED_CALLS = 256
+
+/** Specrails' own plan action (`specrails_missions(plan)`, any provider) seen as the turn's tool call. */
+const PLAN_ACTION_TOOL = /(^|__)specrails_missions?$/
+
+/** The plan a tool call publishes, if any: the provider's todo list or Specrails' plan action. */
+function planOfCall(conversationId: string, tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null }): MissionPlan | null {
+  if (isTodoTool(tool.name)) return planFromTodoCall(conversationId, { phase: tool.phase === 'started' ? 'started' : 'completed', name: tool.name, toolUseId: tool.toolUseId, input: tool.input, output: tool.output ?? null })
+  if (tool.phase !== 'started' || !PLAN_ACTION_TOOL.test(tool.name)) return null
+  let input = tool.input
+  if (typeof input === 'string') { try { input = JSON.parse(input) as unknown } catch { return null } }
+  const value = input && typeof input === 'object' ? input as Record<string, unknown> : null
+  return value?.action === 'plan' ? normalizePlan(value) : null
+}
+
+/** The step in progress of a plan (null: none in progress). */
+function stepInProgress(plan: MissionPlan | null): { title: string | null; step: string } | null {
+  const step = plan?.steps.find((entry) => entry.status === 'in_progress')
+  return step ? { title: plan!.title, step: step.content } : null
+}
 
 /** Which Core session of the conversation this projector follows. */
 export interface MissionSessionProjection {
@@ -47,7 +92,8 @@ export interface MissionSessionProjection {
 }
 
 interface BackgroundTurn {
-  origin: Exclude<TurnOrigin, 'user'>
+  /** `user`: a turn that runs only inputs Desktop steered in without a turn of its own. */
+  origin: TurnOrigin
   triggeredBy: string[]
   startedAt: string
   /** Generated images of the turn (Core `turn.image`), by image id. */
@@ -70,6 +116,12 @@ export class MissionSessionProjector implements ProjectionSink {
   private readonly missionSession: boolean
 
   private readonly calls = new Map<string, { name: string; input: unknown }>()
+  /** Main-thread provider requests per open turn (one per tool round, plus the answer). */
+  private readonly turnRequests = new Map<string, { count: number; inRound: boolean }>()
+  /** The plan as this session's own tool calls left it (undefined: none seen since this projector started). */
+  private plan: MissionPlan | null | undefined
+  /** User turns a runner follows (by turn id): if the runner lets go before Core completes one, it is recorded here. */
+  private readonly userTurns = new Map<string, { inputIds: string[]; startedAt: string }>()
 
   constructor(private readonly conversationId: string, private readonly deps: MissionSessionProjectorDeps, projection: MissionSessionProjection = {}) {
     this.coreSessionId = projection.coreSessionId ?? conversationId
@@ -80,6 +132,21 @@ export class MissionSessionProjector implements ProjectionSink {
 
   cursor(_sessionId: string): number {
     return getSessionCursor(this.deps.db, this.conversationId, this.coreSessionId)?.lastSeq ?? 0
+  }
+
+  /** The saved projected state (the pump checks its version and sequence). */
+  loadSnapshot(_sessionId: string): unknown {
+    const row = getSessionSnapshot(this.deps.db, this.conversationId, this.coreSessionId)
+    if (!row) return null
+    try {
+      return { version: row.version, state: JSON.parse(row.stateJson) as unknown }
+    } catch {
+      return null
+    }
+  }
+
+  saveSnapshot(_sessionId: string, snapshot: ProjectionSnapshot): void {
+    putSessionSnapshot(this.deps.db, this.conversationId, this.coreSessionId, { version: snapshot.version, lastSeq: snapshot.state.lastSeq, stateJson: JSON.stringify(snapshot.state) })
   }
 
   /** Persist this session's resident state and queue the conversation-wide state; true when its process just ended. */
@@ -113,8 +180,11 @@ export class MissionSessionProjector implements ProjectionSink {
     const outbox: Array<Record<string, unknown>> = []
     const timestamp = new Date().toISOString()
     let processEnded = false
+    let idle = false
     const audited: Array<{ name: string; input: unknown; role: string }> = []
     const denials: Array<ProjectedPolicyDenial & { role: string }> = []
+    const inputStates: Array<{ inputId: string; state: string; turnId: string | null }> = []
+    const retirements: ProcessRetirement[] = []
     const noteTool = (tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null; isError?: boolean }, role: string) => {
       if (tool.phase === 'started') {
         this.calls.set(tool.toolUseId, { name: tool.name, input: tool.input })
@@ -130,9 +200,16 @@ export class MissionSessionProjector implements ProjectionSink {
         switch (op.kind) {
           case 'resident.phase':
             if (this.applyResident(op.phase, op.processAlive, op.liveSubagents, outbox, timestamp)) processEnded = true
+            idle = op.phase === 'idle' && op.liveSubagents === 0
             break
           case 'turn.opened':
-            if (op.origin === 'user') break
+            this.turnRequests.set(op.turnId, { count: 1, inRound: false })
+            // A user turn belongs to the mission manager's runner, unless it runs only inputs no runner follows.
+            if (op.origin === 'user' && !this.detached(op.inputIds)) {
+              this.userTurns.set(op.turnId, { inputIds: [...op.inputIds], startedAt: op.at })
+              if (this.userTurns.size > 64) this.userTurns.delete(this.userTurns.keys().next().value as string)
+              break
+            }
             this.background.set(op.turnId, { origin: op.origin, triggeredBy: op.triggeredBy, startedAt: op.at, images: new Map() })
             backgroundTurnStarted(conversationId, op.turnId, op.at)
             outbox.push({ type: 'agent_turn_started', conversationId, turnId: op.turnId, origin: op.origin, triggeredBy: op.triggeredBy, ...this.tag, timestamp })
@@ -146,10 +223,12 @@ export class MissionSessionProjector implements ProjectionSink {
           case 'turn.tool':
             if (op.tool.phase === 'started') audited.push({ name: op.tool.name, input: op.tool.input, role: 'mission' })
             // The agent's own todo list is the mission's plan (Plan pill, MCP), live, call by call.
-            if (isTodoTool(op.tool.name)) {
-              const plan = planFromTodoCall(conversationId, { phase: op.tool.phase === 'started' ? 'started' : 'completed', name: op.tool.name, toolUseId: op.tool.toolUseId, input: op.tool.input, output: op.tool.output ?? null })
-              if (plan) publishMissionPlan(conversationId, plan, 'todo-tool')
+            {
+              const plan = planOfCall(conversationId, op.tool)
+              if (plan) this.plan = plan
+              if (plan && isTodoTool(op.tool.name)) publishMissionPlan(conversationId, plan, 'todo-tool')
             }
+            this.countRequest(op.turnId, op.tool.phase)
             noteTool(op.tool, 'mission')
             if (!this.background.has(op.turnId)) break
             if (op.tool.phase === 'started') backgroundTurnUsed(conversationId, op.turnId, op.tool.name)
@@ -162,6 +241,15 @@ export class MissionSessionProjector implements ProjectionSink {
             this.background.get(op.turnId)?.images.set(op.imageId, op.path)
             break
           case 'turn.closed': {
+            this.recordTurnCost(op, seq)
+            this.recordContext(op)
+            const followed = this.userTurns.get(op.turnId)
+            if (followed) {
+              this.userTurns.delete(op.turnId)
+              // Its runner let go before Core completed it (healed, stop timed out): record what the runner could not.
+              if (this.detached(followed.inputIds)) this.recordReleasedTurn(op, followed.startedAt, outbox, timestamp)
+              break
+            }
             const turn = this.background.get(op.turnId)
             if (!turn) break
             this.background.delete(op.turnId)
@@ -184,6 +272,10 @@ export class MissionSessionProjector implements ProjectionSink {
           }
           case 'subagent.upsert':
             upsertSubagent(this.deps.db, conversationId, op.subagent, this.coreSessionId)
+            if (op.launched) {
+              const step = stepInProgress(this.plan === undefined ? currentMissionPlan(conversationId) : this.plan)
+              attributeSafely(this.deps.db, 'plan step', () => recordSubagentPlanStep(this.deps.db, this.sessionRef(), op.subagent.subagentId, step))
+            }
             outbox.push({ type: 'agent_subagent', conversationId, subagent: op.subagent, ...this.tag, timestamp })
             break
           case 'subagent.output':
@@ -193,10 +285,17 @@ export class MissionSessionProjector implements ProjectionSink {
             appendSubagentEvent(this.deps.db, conversationId, op.subagentId, op.seq, op.channel, op.delta, op.tool)
             outbox.push({ type: 'agent_subagent_event', conversationId, subagentId: op.subagentId, seq: op.seq, channel: op.channel, ...(op.delta !== null ? { delta: op.delta } : {}), ...(op.tool ? { tool: op.tool } : {}), ...this.tag, timestamp })
             break
+          case 'subagent.metered':
+            attributeSafely(this.deps.db, 'sub-agent usage', () => meterSubagentUsage(this.deps.db, this.sessionRef(), { subagentId: op.subagentId, usage: op.usage, seq: op.seq }))
+            break
           case 'subagent.billed': {
             // A delegated sub-agent's own spend: recorded once (deterministic id), on top of the parent's.
             const conversation = getAgentConversation(this.deps.db, conversationId)
             if (!conversation) break
+            attributeSafely(this.deps.db, 'delegated sub-agent', () => recordBilledSubagentUsage(this.deps.db, this.sessionRef(), {
+              subagentId: op.subagentId, seq: op.seq, provider: op.driver, model: op.model, costUsd: op.usage.costUsd, estimated: op.usage.costEstimated, at: op.at,
+              tokens: op.usage.totalTokens ?? ((op.usage.inputTokens ?? 0) + (op.usage.outputTokens ?? 0) + (op.usage.cacheReadTokens ?? 0) + (op.usage.cacheWriteTokens ?? 0)),
+            }))
             const invocationId = this.coreSessionId === conversationId
               ? `core-subagent:${conversationId}:${op.subagentId}:${op.seq}`
               : `core-subagent:${conversationId}:${this.coreSessionId}:${op.subagentId}:${op.seq}`
@@ -219,10 +318,17 @@ export class MissionSessionProjector implements ProjectionSink {
             // revoke the one the mission's current generation presents.
             this.applyResident('idle', false, 0, outbox, timestamp)
             for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
+            this.turnRequests.clear()
+            break
+          case 'input.state':
+            // User inputs are settled by the mission manager (after commit).
+            inputStates.push({ inputId: op.inputId, state: op.state, turnId: op.turnId })
+            break
+          case 'process.ended':
+            retirements.push({ coreSessionId: this.coreSessionId, state: op.state, reason: op.reason, at: op.at, mission: this.missionSession, ...(op.limit ? { limit: op.limit } : {}) })
             break
           case 'provider.ref':
-          case 'input.state':
-            // User inputs and provider refs are settled by the mission manager.
+            // Provider refs are settled by the mission manager.
             break
         }
       }
@@ -234,6 +340,15 @@ export class MissionSessionProjector implements ProjectionSink {
     // The mission's capability belongs to its own resident process only.
     if (processEnded) for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
     if (processEnded && this.missionSession) this.deps.onProcessEnded?.(conversationId)
+    for (const input of inputStates) {
+      try { this.deps.onInputState?.(conversationId, this.coreSessionId, input) } catch { /* receipts are best-effort */ }
+    }
+    for (const retirement of retirements) {
+      try { this.deps.onProcessRetired?.(conversationId, retirement) } catch { /* observers never break the projection */ }
+    }
+    if (idle) {
+      try { this.deps.onSessionIdle?.(conversationId, this.coreSessionId) } catch { /* observers never break the projection */ }
+    }
   }
 
   /** After commit: the audit observes; it never joins the projection transaction. */
@@ -257,6 +372,83 @@ export class MissionSessionProjector implements ProjectionSink {
       } catch { /* audit is observing only */ }
       try { this.deps.onPolicyDenial?.(this.conversationId, denial) } catch { /* the transcript row is best-effort */ }
     }
+  }
+
+  private sessionRef(): { conversationId: string; coreSessionId: string } {
+    return { conversationId: this.conversationId, coreSessionId: this.coreSessionId }
+  }
+
+  /** A tool starting after the previous round finished is a new provider request of the turn. */
+  private countRequest(turnId: string, phase: string): void {
+    const requests = this.turnRequests.get(turnId)
+    if (!requests) return
+    if (phase === 'started' && !requests.inRound) { requests.count += 1; requests.inRound = true }
+    else if (phase !== 'started') requests.inRound = false
+  }
+
+  /** Every Core turn (user or background): its reported cost and the sub-agents' shares of it. */
+  private recordTurnCost(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, seq: number): void {
+    const requests = this.turnRequests.get(op.turnId)
+    this.turnRequests.delete(op.turnId)
+    const conversation = getAgentConversation(this.deps.db, this.conversationId)
+    if (!conversation) return
+    const provider = op.driver ?? conversation.provider
+    attributeSafely(this.deps.db, 'turn cost', () => recordTurnCost(this.deps.db, this.sessionRef(), {
+      turnId: op.turnId,
+      seq,
+      origin: op.origin,
+      status: op.status,
+      provider,
+      fallbackModel: provider === conversation.provider ? conversation.model : null,
+      usage: op.usage,
+      context: op.context,
+      apiCalls: requests?.count ?? null,
+      startedAt: op.startedAt,
+      completedAt: op.at,
+      invocationId: this.background.has(op.turnId) ? coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId) : null,
+    }))
+  }
+
+  /**
+   * How full this session's context is after the turn (any origin): kept per Core session, so an
+   * Intent session's measurement never mixes with the mission's and automatic renewal reads it.
+   */
+  private recordContext(op: Extract<ProjectionOp, { kind: 'turn.closed' }>): void {
+    if (!op.context) return
+    try {
+      const conversation = getAgentConversation(this.deps.db, this.conversationId)
+      const provider = op.driver ?? conversation?.provider ?? ''
+      const previous = getSessionContextUsage(this.deps.db, this.conversationId, this.coreSessionId)
+      const snapshot = contextSnapshotFromCore(op.context, {
+        provider,
+        configuredModel: provider === conversation?.provider ? conversation.model : null,
+        knownWindow: previous?.provider === provider ? previous.windowTokens : null,
+        ...(Number.isFinite(Date.parse(op.at)) ? { now: new Date(op.at) } : {}),
+      })
+      if (snapshot) setSessionContextUsage(this.deps.db, this.conversationId, this.coreSessionId, snapshot)
+    } catch (error) {
+      console.warn(`[agent-chat] session context not recorded (${this.coreSessionId}): ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  private detached(inputIds: readonly string[]): boolean {
+    return inputIds.length > 0 && inputIds.every((id) => this.deps.detachedInput?.(this.coreSessionId, id) === true)
+  }
+
+  /** A user turn its runner released: its spend (once), and its reply when the runner stored none. */
+  private recordReleasedTurn(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, startedAt: string, outbox: Array<Record<string, unknown>>, timestamp: string): void {
+    const conversationId = this.conversationId
+    const conversation = getAgentConversation(this.deps.db, conversationId)
+    if (!conversation) return
+    const invocationId = coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId)
+    if (!this.deps.db.prepare('SELECT 1 FROM agent_invocations WHERE id = ?').get(invocationId)) {
+      this.recordInvocation(conversation, { id: invocationId, providerId: conversation.provider, model: null, usage: op.usage, status: op.status, origin: 'user', startedAt, finishedAt: op.at })
+      if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
+    }
+    const stored = this.deps.db.prepare('SELECT 1 FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ?').get(conversationId, op.turnId)
+    if (stored || !op.text.trim()) return
+    const message = addAgentMessage(this.deps.db, { conversationId, role: 'assistant', content: op.text, turnOrigin: 'user', coreTurnId: op.turnId })
+    outbox.push({ type: 'agent_turn_done', conversationId, turnId: op.turnId, origin: 'user', status: op.status, triggeredBy: [], fullText: op.text, messageId: message.id, ...this.tag, timestamp })
   }
 
   private subagentKnown(subagentId: string): boolean {

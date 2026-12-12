@@ -1,0 +1,457 @@
+// Delivery of user input to a mission's Core session, end to end through the
+// real mission manager → MissionCoreSessions → session runner → projector.
+// Only Core's out-of-process host is simulated. Reproduces the Dec 12
+// deadlock: the agent started a turn on its own (a sub-agent notification),
+// background sub-agents kept running, Core deferred every update and the
+// user's message waited forever behind `session.updated applied`.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventEmitter } from 'events'
+import { Readable } from 'stream'
+
+vi.mock('child_process', () => ({ spawn: vi.fn(), execSync: vi.fn(), execFileSync: vi.fn(), execFile: vi.fn() }))
+vi.mock('tree-kill', () => ({ default: vi.fn() }))
+vi.mock('./agent-cwd-manager', () => ({
+  ensureAgentCwd: () => '/tmp/agent-cwd-test',
+  ensureAgentConversationCwd: (id: string) => `/tmp/agent-cwd-test/conversations/${id}`,
+  ensureAgentProjectCwd: (id: string) => `/tmp/agent-cwd-test/projects/${id}`,
+}))
+vi.mock('../../../agent-mcp-config', () => ({
+  prepareAgentMcp: vi.fn(() => ({ extraArgs: [], env: {} })),
+  prepareAgentMcpSpec: vi.fn(() => [{ name: 'specrails', command: 'node', args: ['bridge.js'], env: {} }]),
+  removeAgentCapabilityFile: vi.fn(),
+}))
+vi.mock('../../../attachment-manager', () => ({
+  attachmentManager: {
+    getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: ['## spec.md\nthe attached file'], imagePaths: [] })),
+    deleteAllAgent: vi.fn(async () => {}),
+    importAgentGeneratedImage: vi.fn(() => null),
+  },
+  USER_ATTACHMENT_SYSTEM_NOTE: 'ATTACHMENT-NOTE',
+}))
+
+import { spawn as mockSpawn } from 'child_process'
+import { initDesktopDb } from '../../../desktop-db'
+import type { DbInstance } from '../../../db'
+import '../../../providers'
+import { getAdapter } from '../../../providers/registry'
+import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
+import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
+import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
+import { createAgentConversation, findAgentSystemMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
+import { AgentChatManager, MISSION_AUTO_CONTINUE_KIND, MISSION_HEALED_KIND } from './agent-chat-manager'
+import { getAgentInput } from './agent-input-store'
+import { FLOW_SYSTEM_PROMPT } from './agent-flow-prompt'
+import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
+import { MissionCoreSessions } from './mission-core-sessions'
+import { backgroundTurnOf } from './mission-live'
+import { readMissionAutonomy } from './mission-autonomy'
+import { STUCK_AFTER_MS } from './mission-supervisor'
+import { setAgentChatManager } from './agent-chat-registry'
+
+const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
+type Body = Omit<SessionEvent, 'at'>
+
+/** Core's host for one scope, with the behaviour of the Dec 12 incident switchable. */
+class FakeCoreHost implements SessionHostClient {
+  initialize: InitializeResult = {
+    protocolVersion: 1, scope: 'global', runtime: {}, capabilities: { sessions: 1, flowSessions: 1 },
+    drivers: [{ id: 'claude', displayName: 'Claude Code', capabilities: { resident: true, nativeInputQueue: true, subagents: 'supported', subagentDisable: true, autonomousContinuation: true, steer: true, toolFiltering: true, interrupt: 'native', usage: { costUsd: 'session-cumulative', tokens: 'per-turn' } } }],
+  }
+  requests: Array<{ method: string; params: Record<string, unknown> }> = []
+  journals = new Map<string, SessionEventEnvelope[]>()
+  configs = new Map<string, Record<string, unknown>>()
+  /** Core defers every update and never applies it (a sub-agent keeps the session busy). */
+  deferUpdates = false
+  /** Queued inputs are journaled but never started (Core holds them). */
+  holdInputs = false
+  turn = 0
+  private events = new Set<(envelope: SessionEventEnvelope) => void>()
+
+  async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    this.requests.push({ method, params })
+    const sessionId = String((params.resume as { sessionId?: string } | undefined)?.sessionId ?? params.sessionId ?? '')
+    switch (method) {
+      case 'session.open':
+        if (params.resume) {
+          if (!this.journals.has(sessionId)) throw new SessionRequestError('Unknown session', { code: 'session_not_found', retryable: false })
+          return { sessionId, snapshot: { lastSeq: this.journals.get(sessionId)!.length, systemPrompt: this.configs.get(sessionId)?.systemPrompt, phase: this.snapshot(sessionId).phase } } as T
+        }
+        this.journals.set(sessionId, [])
+        this.configs.set(sessionId, params)
+        return { sessionId, snapshot: { lastSeq: 0 } } as T
+      case 'session.list':
+        return { sessions: [...this.configs].map(([id, config]) => ({ sessionId: id, metadata: config.metadata })) } as T
+      case 'session.update':
+        if (this.deferUpdates) {
+          this.emit(sessionId, [{ type: 'session.updated', changes: { systemPrompt: params.systemPrompt }, outcome: 'deferred' }])
+          return { outcome: 'deferred' } as T
+        }
+        this.configs.set(sessionId, { ...this.configs.get(sessionId), ...params })
+        return { outcome: 'applied' } as T
+      case 'session.events':
+        return { events: (this.journals.get(sessionId) ?? []).filter((envelope) => envelope.seq > Number(params.afterSeq)), hasMore: false } as T
+      case 'session.snapshot':
+        return this.snapshot(sessionId) as T
+      case 'session.send': {
+        const input = params.input as { inputId: string; text: string; delivery: 'queue' | 'steer' | 'interrupt' }
+        this.emit(sessionId, [{ type: 'input.accepted', inputId: input.inputId, delivery: input.delivery, text: input.text }])
+        const open = this.snapshot(sessionId).openTurn
+        if (input.delivery === 'steer' && open) {
+          // Claude `priority: next`: consumed inside the running turn at its next tool boundary.
+          setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId: input.inputId, state: 'started', turnId: open.turnId }]))
+        } else if (!this.holdInputs) {
+          const turnId = `t${++this.turn}`
+          setImmediate(() => this.emit(sessionId, [
+            { type: 'input.state', inputId: input.inputId, state: 'started' },
+            { type: 'session.phase', phase: 'turn' },
+            { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
+            { type: 'turn.output', turnId, channel: 'text', delta: `reply ${turnId}` },
+            { type: 'turn.completed', turnId, status: 'completed', text: `reply ${turnId}`, usage },
+            { type: 'input.state', inputId: input.inputId, state: 'completed', turnId },
+            { type: 'session.phase', phase: this.liveSubagents(sessionId) > 0 ? 'background' : 'idle' },
+          ]))
+        }
+        return { inputId: input.inputId, state: 'accepted' } as T
+      }
+      default:
+        return {} as T
+    }
+  }
+
+  /** What Core's snapshot says, folded from the journal. */
+  snapshot(sessionId: string) {
+    let phase = 'idle'
+    let openTurn: { turnId: string; inputIds: string[]; origin: string } | null = null
+    const inputs: Record<string, { state: string }> = {}
+    for (const { event } of this.journals.get(sessionId) ?? []) {
+      if (event.type === 'session.phase') phase = event.phase
+      if (event.type === 'turn.started') openTurn = { turnId: event.turnId, inputIds: event.inputIds, origin: event.origin }
+      if (event.type === 'turn.completed' && openTurn?.turnId === event.turnId) openTurn = null
+      if (event.type === 'input.accepted') inputs[event.inputId] = { state: 'accepted' }
+      if (event.type === 'input.state') inputs[event.inputId] = { state: event.state }
+    }
+    return { status: 'open', phase, openTurn, inputs }
+  }
+
+  liveSubagents(sessionId: string): number {
+    let live = 0
+    for (const { event } of this.journals.get(sessionId) ?? []) if (event.type === 'subagents.settled') live = event.live
+    return live
+  }
+
+  emit(sessionId: string, bodies: Body[]) {
+    const journal = this.journals.get(sessionId) ?? []
+    this.journals.set(sessionId, journal)
+    for (const body of bodies) {
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-12-12T11:51:27.000Z' } as SessionEvent }
+      journal.push(envelope)
+      for (const listener of this.events) listener(envelope)
+    }
+  }
+
+  /** The CLI starts a turn on its own (a `<task-notification>`), with a background sub-agent still running. */
+  agentTurn(sessionId: string, turnId = 'cli-1') {
+    this.emit(sessionId, [
+      { type: 'subagent.started', subagentId: 'sa-1', parentId: null, kind: 'background', description: 'Run the e2e suite' },
+      { type: 'subagents.settled', settled: false, live: 1 },
+      { type: 'session.phase', phase: 'turn' },
+      { type: 'turn.started', turnId, origin: 'subagent', inputIds: [], trigger: { subagentIds: ['sa-1'] } },
+      { type: 'turn.output', turnId, channel: 'text', delta: 'The suite is still running…' },
+    ])
+  }
+
+  endAgentTurn(sessionId: string, turnId = 'cli-1', text = 'The suite is still running… done for now.') {
+    this.emit(sessionId, [
+      { type: 'turn.completed', turnId, status: 'completed', text, usage },
+      { type: 'session.phase', phase: 'background' },
+    ])
+  }
+
+  onEvent(listener: (envelope: SessionEventEnvelope) => void) { this.events.add(listener); return () => { this.events.delete(listener) } }
+  onLagged() { return () => {} }
+  onClose() { return () => {} }
+  async close() {}
+}
+
+async function waitFor(condition: () => boolean, timeout = 3000) {
+  const start = Date.now()
+  while (!condition()) {
+    if (Date.now() - start > timeout) throw new Error('waitFor timed out')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
+describe('mission input delivery', () => {
+  let db: DbInstance
+  let host: FakeCoreHost
+  let manager: AgentChatManager
+  let broadcasts: Array<Record<string, unknown>>
+  let flow: IntentTurn | null
+  let warn: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    _resetAgentCapabilitiesForTest()
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    // The AI title is a one-shot child: it ends at once.
+    vi.mocked(mockSpawn).mockImplementation((() => {
+      const child = new EventEmitter() as EventEmitter & Record<string, unknown>
+      child.stdout = new Readable({ read() {} })
+      child.stderr = new Readable({ read() {} })
+      child.pid = 1
+      child.kill = vi.fn()
+      setImmediate(() => { (child.stdout as Readable).push(null); (child.stderr as Readable).push(null); child.emit('close', 0) })
+      return child
+    }) as never)
+    vi.spyOn(process, 'kill').mockImplementation(() => true)
+    process.env.SPECRAILS_MISSION_SUPERVISOR_MS = '0'
+    db = initDesktopDb(':memory:')
+    host = new FakeCoreHost()
+    broadcasts = []
+    flow = null
+    manager = new AgentChatManager((message) => broadcasts.push(message as unknown as Record<string, unknown>), db, 4200, null)
+    setAgentChatManager(manager)
+    const registry = new SessionHostRegistry({ launcher: { launch: async () => host }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
+    const coreSessions = new MissionCoreSessions({
+      db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+      availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
+      subagentPolicy: () => 'enabled',
+      backgroundMaxMs: (conversation) => manager.autonomyBackgroundMaxMs(conversation),
+      promptGraceMs: 30,
+    })
+    manager.setCoreSessions(coreSessions)
+    manager.setFlowTurnContext({ forConversation: () => flow })
+  })
+
+  afterEach(async () => {
+    await manager.shutdown()
+    setAgentChatManager(null)
+    delete process.env.SPECRAILS_MISSION_SUPERVISOR_MS
+    vi.restoreAllMocks()
+  })
+
+  const done = () => broadcasts.filter((message) => message.type === 'agent_done')
+  const sends = (delivery?: string) => host.requests.filter((request) => request.method === 'session.send' && (!delivery || (request.params.input as { delivery: string }).delivery === delivery))
+  const receipts = (queueId: string) => broadcasts.filter((message) => message.type === 'agent_input_receipt' && message.queueId === queueId).map((message) => message.receipt)
+  async function firstTurn(conversationId: string) {
+    await manager.sendMessage(conversationId, 'run the e2e suite in the background', { queueId: 'q-first' })
+    await waitFor(() => done().length === 1)
+    await waitFor(() => !manager.isBusy(conversationId))
+  }
+
+  it('reproduces the Dec 12 deadlock and proves delivery: agent-started turn + live sub-agents + deferred update', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    // 11:51:27 the CLI starts its own turn from a task notification; a background sub-agent keeps running.
+    host.agentTurn(conversation.id)
+    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    host.deferUpdates = true
+    // 11:52:59 the person writes. It is queued behind the agent's turn: never a parallel Desktop turn.
+    await manager.sendMessage(conversation.id, 'me recibes?', { queueId: 'q-hello' })
+    expect(manager.isBusy(conversation.id)).toBe(true)
+    expect(broadcasts.some((message) => message.type === 'agent_queued' && message.queueId === 'q-hello')).toBe(true)
+    expect(sends()).toHaveLength(1)
+    expect(manager.supervisorState(conversation.id).hold).toMatchObject({ kind: 'behind_agent_turn', queued: 1 })
+    // The agent's turn ends while the sub-agent still runs: Core defers every update and never applies it.
+    host.endAgentTurn(conversation.id)
+    await waitFor(() => sends().length === 2)
+    const send = sends()[1]!.params as { sessionId: string; input: { text: string; delivery: string } }
+    expect(send).toMatchObject({ sessionId: conversation.id, input: { delivery: 'queue', text: expect.stringContaining('me recibes?') } })
+    expect(host.requests.filter((request) => request.method === 'session.update').at(-1)).toBeDefined()
+    await waitFor(() => done().length === 2)
+    // sent → received → read, and the mission is free again.
+    expect(receipts('q-hello')).toEqual(['received', 'read'])
+    expect(getAgentInput(db, conversation.id, 'q-hello')).toMatchObject({ status: 'delivered', receipt: 'read' })
+    await waitFor(() => !manager.isBusy(conversation.id))
+    expect(warn.mock.calls.flat().join('\n')).toMatch(/deferred the system prompt[\s\S]*sending the input anyway/)
+  })
+
+  it('keeps the system prompt byte-stable: the attachment note rides the user turn', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    await manager.sendMessage(conversation.id, 'read this', { attachmentIds: ['a1'] })
+    await waitFor(() => done().length === 2)
+    const prompts = [
+      host.requests.find((request) => request.method === 'session.open' && !request.params.resume)!.params.systemPrompt,
+      ...host.requests.filter((request) => request.method === 'session.update').map((request) => request.params.systemPrompt),
+    ]
+    expect(new Set(prompts).size).toBe(1)
+    expect(String(prompts[0])).not.toContain('ATTACHMENT-NOTE')
+    expect(String((sends().at(-1)!.params.input as { text: string }).text)).toContain('ATTACHMENT-NOTE')
+  })
+
+  it('steers into the turn the agent runs on its own and marks it read once Core reports it consumed', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    host.agentTurn(conversation.id)
+    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer' })
+    await waitFor(() => sends('steer').length === 1)
+    expect(sends('steer')[0]!.params).toMatchObject({ sessionId: conversation.id, input: { text: expect.stringContaining('Hola?') } })
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_steered' && message.queueId === 'q-steer'))
+    expect(manager.pendingMessages(conversation.id)).toEqual([])
+    // Core reports the input consumed inside the agent's turn.
+    const inputId = (sends('steer')[0]!.params.input as { inputId: string }).inputId
+    host.emit(conversation.id, [{ type: 'input.state', inputId, state: 'completed', turnId: 'cli-1' }])
+    await waitFor(() => receipts('q-steer').includes('read'))
+    host.endAgentTurn(conversation.id)
+    // The agent's own reply lands once (projected), and no Desktop turn ran for the steer.
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_turn_done' && message.turnId === 'cli-1'))
+    expect(sends('queue')).toHaveLength(1)
+  })
+
+  it('projects a turn Core runs for a steer that missed the agent\'s turn, so its reply is never lost', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    host.agentTurn(conversation.id)
+    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-late', deliveryMode: 'steer' })
+    await waitFor(() => sends('steer').length === 1)
+    const inputId = (sends('steer')[0]!.params.input as { inputId: string }).inputId
+    host.emit(conversation.id, [
+      { type: 'turn.completed', turnId: 'cli-1', status: 'completed', text: 'done', usage },
+      { type: 'turn.started', turnId: 'u-9', origin: 'user', inputIds: [inputId] },
+      { type: 'turn.output', turnId: 'u-9', channel: 'text', delta: 'Sí, te recibo.' },
+      { type: 'turn.completed', turnId: 'u-9', status: 'completed', text: 'Sí, te recibo.', usage },
+    ])
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_turn_done' && message.turnId === 'u-9'))
+    expect(broadcasts.find((message) => message.type === 'agent_turn_done' && message.turnId === 'u-9')).toMatchObject({ origin: 'user', fullText: 'Sí, te recibo.' })
+  })
+
+  it('Stop with no Desktop turn stops the agent\'s own turn and drops the queue', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    host.agentTurn(conversation.id)
+    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await manager.sendMessage(conversation.id, 'later', { queueId: 'q-later' })
+    expect(manager.abort(conversation.id)).toBe(true)
+    await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
+    expect(manager.pendingMessages(conversation.id)).toEqual([])
+  })
+
+  it('makes identical text within seconds idempotent: the existing queueId, never a second input', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    host.agentTurn(conversation.id)
+    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await manager.sendMessage(conversation.id, 'Option B', { queueId: 'q-b1' })
+    expect(manager.recentDuplicate(conversation.id, 'Option B', { queueId: 'q-b2' })).toBe('q-b1')
+    await manager.sendMessage(conversation.id, 'Option B', { queueId: 'q-b2' })
+    await manager.sendMessage(conversation.id, 'Option B', { queueId: 'q-b3' })
+    expect(manager.pendingMessages(conversation.id).map((item) => item.queueId)).toEqual(['q-b1'])
+    expect(getAgentInput(db, conversation.id, 'q-b2')).toBeUndefined()
+    // Different resources are a different message; a retry of the same id is not a repeat.
+    expect(manager.recentDuplicate(conversation.id, 'Option B', { attachmentIds: ['a1'] })).toBeNull()
+    expect(manager.recentDuplicate(conversation.id, 'Option B', { queueId: 'q-b1' })).toBeNull()
+  })
+
+  describe('supervisor', () => {
+    let now: number
+    beforeEach(() => { now = Date.now(); manager.setSupervisorClock(() => now) })
+
+    it('releases a Desktop turn Core holds without running any turn, with one quiet row, and drains the queue', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      await firstTurn(conversation.id)
+      host.holdInputs = true
+      void manager.sendMessage(conversation.id, 'are you there?', { queueId: 'q-held' })
+      await waitFor(() => sends().length === 2)
+      await waitFor(() => receipts('q-held').includes('received'))
+      await manager.sendMessage(conversation.id, 'second', { queueId: 'q-next' })
+      expect(manager.supervisorState(conversation.id).hold).toMatchObject({ kind: 'input_waiting', stage: 'accepted', queued: 1 })
+      await manager.superviseNow()
+      expect(manager.supervisorState(conversation.id).hold).toMatchObject({ kind: 'stuck' })
+      now += STUCK_AFTER_MS + 1
+      host.holdInputs = false
+      await manager.superviseNow()
+      await waitFor(() => sends().length === 3)
+      expect((sends()[2]!.params.input as { text: string }).text).toContain('second')
+      expect(broadcasts.some((message) => message.type === 'agent_error' && String(message.error).includes('without starting it'))).toBe(true)
+      const rows = findAgentSystemMessages(db, conversation.id, (content) => content.includes(MISSION_HEALED_KIND))
+      expect(rows).toHaveLength(1)
+      expect(JSON.parse(rows[0]!.content)).toMatchObject({ kind: MISSION_HEALED_KIND, action: 'released-stranded' })
+      expect(manager.supervisorState(conversation.id).lastHeal).toMatchObject({ action: 'released-stranded' })
+    })
+
+    it('leaves a turn alone while Core runs it', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      await firstTurn(conversation.id)
+      host.holdInputs = true
+      void manager.sendMessage(conversation.id, 'long work', { queueId: 'q-long' })
+      await waitFor(() => sends().length === 2)
+      const inputId = (sends()[1]!.params.input as { inputId: string }).inputId
+      host.emit(conversation.id, [{ type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId: 'long', origin: 'user', inputIds: [inputId] }])
+      await waitFor(() => manager.supervisorState(conversation.id).hold === null)
+      await manager.superviseNow()
+      now += 10 * STUCK_AFTER_MS
+      await manager.superviseNow()
+      expect(manager.isBusy(conversation.id)).toBe(true)
+      expect(findAgentSystemMessages(db, conversation.id, (content) => content.includes(MISSION_HEALED_KIND))).toHaveLength(0)
+      host.emit(conversation.id, [{ type: 'turn.completed', turnId: 'long', status: 'completed', text: 'done', usage }])
+      await waitFor(() => !manager.isBusy(conversation.id))
+    })
+  })
+
+  describe('autonomy that survives limits', () => {
+    const plan = (conversationId: string) => manager.upsertSystemRow(conversationId, {
+      kind: 'mission-plan', title: 'Overnight', source: 'specrails', at: '2026-12-12T22:00:00.000Z',
+      steps: [{ content: 'Build the importer', status: 'completed' }, { content: 'Run the e2e suite', status: 'in_progress' }, { content: 'Open the PR', status: 'pending' }],
+    }, `mission-plan:${conversationId}:1`)
+    const flowTurn = (): IntentTurn => ({ flowId: 'f1', cwd: '/wt/f1', branch: 'feat/x', coreSessionId: 'flow:f1', systemPrompt: FLOW_SYSTEM_PROMPT, policy: FLOW_SESSION_BOUNDARY })
+
+    it('an autonomous Intent continues on its own after Core retires it for its limit, with a quiet row and a capped budget', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      flow = flowTurn()
+      await manager.sendMessage(conversation.id, 'finish the plan overnight')
+      await waitFor(() => done().length === 1)
+      // The autonomous Intent session gets the longer background window.
+      expect(host.requests.find((request) => request.method === 'session.open' && request.params.sessionId === 'flow:f1')!.params.policy).toMatchObject({ limits: { backgroundMaxMs: 8 * 60 * 60 * 1000 } })
+      plan(conversation.id)
+      host.emit('flow:f1', [{ type: 'session.process', state: 'retired', generation: 1, reason: 'limit' }])
+      await waitFor(() => sends().length === 2)
+      expect((sends()[1]!.params.input as { text: string }).text).toMatch(/background time limit[\s\S]*Continue the open plan/)
+      await waitFor(() => done().length === 2)
+      const row = findAgentSystemMessages(db, conversation.id, (content) => content.includes(MISSION_AUTO_CONTINUE_KIND))
+      expect(JSON.parse(row[0]!.content)).toMatchObject({ status: 'continued', reason: 'limit', attempt: 1, max: 6 })
+      expect(readMissionAutonomy(db, conversation.id).continues).toHaveLength(1)
+      // The same retirement again is a no-op; the daily cap stops further continuations.
+      host.emit('flow:f1', [{ type: 'session.process', state: 'retired', generation: 1, reason: 'limit' }])
+      manager.setMissionAutonomy(conversation.id, { maxAutoContinuesPerDay: 1 })
+      host.emit('flow:f1', [{ type: 'session.process', state: 'retired', generation: 2, reason: 'stalled' }])
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      expect(sends()).toHaveLength(2)
+      expect(findAgentSystemMessages(db, conversation.id, (content) => content.includes('"status":"capped"'))).toHaveLength(1)
+    })
+
+    it('never continues on its own when the mission is not autonomous, the setting is off, the plan is done or the retirement is normal', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 2 })
+      await manager.sendMessage(conversation.id, 'work')
+      await waitFor(() => done().length === 1)
+      plan(conversation.id)
+      host.emit(conversation.id, [{ type: 'session.process', state: 'retired', generation: 1, reason: 'limit' }])
+      updateAgentConversation(db, conversation.id, { tier_level: 3 })
+      host.emit(conversation.id, [{ type: 'session.process', state: 'retired', generation: 2, reason: 'idle' }])
+      manager.setMissionAutonomy(conversation.id, { autoContinue: false })
+      host.emit(conversation.id, [{ type: 'session.process', state: 'retired', generation: 3, reason: 'limit' }])
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      expect(sends()).toHaveLength(1)
+      expect(manager.missionAutonomy(conversation.id)).toMatchObject({ applies: true, settings: { autoContinue: false }, overrides: { autoContinue: false } })
+    })
+
+    it('keeps the machine awake while the agent works on its own, and for an autonomous mission with plan work left', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      await firstTurn(conversation.id)
+      // The projection settles to idle once Core's last events are applied.
+      await waitFor(() => !manager.keepAwakeMissions().working.includes(conversation.id))
+      host.agentTurn(conversation.id)
+      await waitFor(() => manager.keepAwakeMissions().working.includes(conversation.id))
+      host.endAgentTurn(conversation.id)
+      host.emit(conversation.id, [{ type: 'subagents.settled', settled: true, live: 0 }, { type: 'session.phase', phase: 'idle' }])
+      await waitFor(() => !manager.keepAwakeMissions().working.includes(conversation.id))
+      expect(manager.keepAwakeMissions().waiting).not.toContain(conversation.id)
+      plan(conversation.id)
+      expect(manager.keepAwakeMissions().waiting).toContain(conversation.id)
+      manager.setMissionAutonomy(conversation.id, { autoContinue: false })
+      expect(manager.keepAwakeMissions().waiting).not.toContain(conversation.id)
+    })
+  })
+})

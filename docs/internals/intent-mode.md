@@ -345,15 +345,209 @@ Intent turn:
   short, actionable labels; never otherwise), rendered as chips;
 - the conversation history is sent once, on the first turn of the Intent
   session; Core's journal keeps the rest;
-- every mid-turn input is delivered as `delivery: 'interrupt'` (the send
-  route accepts `deliveryMode: 'interrupt'` only in an active Intent). Desktop
-  never calls `session.interrupt` first. The runner follows the correction's
-  turn and records ONE invocation with the usage of both turns;
+- mid-turn input is delivered as `delivery: 'steer'`: it reaches the running
+  turn at its next tool boundary and nothing is cut. Only an input the person
+  explicitly sends with Interrupt (`deliveryMode: 'interrupt'`, accepted only in
+  an active Intent and admitted as a steer marked `interrupt`) travels as
+  `delivery: 'interrupt'`. Desktop never calls `session.interrupt` first. The
+  runner follows the correction's turn and records ONE invocation with the usage
+  of both turns. An autonomous mission's Intent session gets a longer
+  `backgroundMaxMs` (mission autonomy, default 8 h);
 - the provider session reference never overwrites the mission's
   `session_id`; usage is recorded with `surface: 'flow'`.
 
 When the Intent is paused or ended the port returns null and turns are normal
 read-only mission turns again.
+
+### Lean orchestration
+
+Evidence from a long Intent session (thousands of requests at ~210k tokens of
+context each, dozens of auto-compactions, the orchestrator running worker loops
+and reading hundreds of screenshots, every sub-agent inheriting the strongest
+model in one shared worktree, busy-wait commands, unrelated MCP servers loaded)
+shaped the persona and four platform capabilities. Everything is stack-neutral
+and zero-config: nothing changes for the person by default.
+
+**Persona** ([agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts)):
+13,178 → 9,524 characters (with the sub-agent addendum 13,854 → 10,767; a
+test pins the budget and the bytes). The agent plans, delegates and judges
+(no long test/capture loops of its own, no redoing a verifier's work); never
+busy-waits (background runs and completion notices); runs heavy runtime
+commands one at a time (a run slot, when Specrails provides one, is optional);
+uses ONE downscaled contact sheet for visual checks, only when the project
+renders visual output; asks through decision cards (`options`) and starts the
+independent work first; keeps `.specrails/intent-handoff.md` current at every
+plan-step boundary (plan state, decisions, files touched, open questions) so a
+renewed session resumes cleanly; delegates once its context passes about half
+of the window. Mobile and Tapflow guidance moved to the on-demand v2 guide
+topic `mobile-apps` (`specrails_system(help, topic)`). The sub-agent addendum
+delegates by role and isolates parallel writers: disjoint files, or Claude's
+`isolation: "worktree"` with the diff integrated by `git apply` (an isolated
+copy starts from the last commit, without the Intent's uncommitted work).
+
+**Turn note.** `intentTurnNote` (`flow-turn-context.ts`) carries only the
+dynamic facts and a short plan reminder (696 → 472 characters on a typical
+Intent prefix), and appends `buildTurnTelemetryLine` (agent-sessions public
+API): the mission's billed cost (one indexed sum over its `agent_invocations`
+rows, `missionBilled`), the Intent session's own context share (with "over
+half: delegate") and live sub-agents. A new turn has no elapsed time yet, so
+`turnStartedAt` is left out. The missions turn builder (`agent-chat-manager.ts`)
+puts it in the user-turn prefix; the fixed pin sentence ("changing the
+execution target requires changing the conversation pin") rides mission turns
+only.
+
+### Helper roles
+
+[Agent roles](../../server/modules/agent-roles/README.md) materialise
+Desktop-owned helper agents into the Intent worktree(s) right before each turn
+(`IntentTurnContext` binding `prepareTurn`, composed in `server/index.ts`):
+`custom-sr-builder` (implements a brief), `custom-sr-verifier` (checks without
+editing: tests, one contact sheet for visual output; verdict and evidence
+paths), `custom-sr-runner` (runs given commands, short summary per command).
+The files are overlay-owned (`writeGeneratedOverlayFiles`), so they never
+reach the delivery or the Intent diff; the handoff note is seeded the same way
+(written once, kept by the agent).
+
+The mission picker keeps governing the main agent. Each helper resolves:
+mission switch "Use the mission model for everything" > the mission's per-role
+override > the project setting `agentRoles` (Project settings ▸ Sub-agents ▸
+Helpers and MCP servers, collapsed) > the app routing `roleRouting` (App
+settings ▸ Advanced; `inherit` by default = today's behaviour; `tiered` = the
+verifier and the runner on cheaper tiers of the SAME provider, never above the
+mission's model or effort; another provider only through "Run sub-agents
+with"). The mission shows a Helpers chip next to the model picker only when a
+helper differs from the mission selection. MCP v2: `specrails_settings`
+section `agent_roles` (app and project), `specrails_missions(update,
+options.roles)` and `get` (`helpers` when they differ; `fields: ["roles"]`
+always). `tiered` stays off by default until benchmarks confirm quality.
+
+Providers, through `ProviderAdapter.sessionRoles`: Claude reads
+`.claude/agents/<name>.md` (frontmatter `model`, `effort`, `disallowedTools`;
+Claude Code 2.1.337). Codex has native multi-agent sub-agents and standalone
+custom agents in `.codex/agents/<name>.toml` (`name`, `description`,
+`developer_instructions`, `model`, `model_reasoning_effort`; the role-file
+loader is present in codex-cli 0.171.0; Core already sets the default
+sub-agent model and effort). Not yet verified live under Core's app-server:
+Codex may load project agent files only for a trusted project, and Core's
+`features.multi_agent=false` removes sub-agents when "Allow sub-agents" is
+off. Gemini and Kimi declare no session roles: their sessions get the handoff
+note and brief a general sub-agent. A `CLAUDE_CODE_SUBAGENT_MODEL` set by
+"Run sub-agents with" (native) overrides the role files' model, as the person
+asked.
+
+**Busy-wait steering** ([agent policy](../../server/modules/agent-policy/README.md)):
+each Intent worktree is marked interactive (`markInteractiveRunDirectory`), so
+the PreToolUse hook turns back a foreground Bash call that busy-waits
+(`while`/`until` loops that sleep, process polling with sleep, `for` loops
+sleeping 5 s or more, single sleeps of 60 s or more) with agent-facing advice
+to run it in the background; `run_in_background: true` passes. No marker, no
+mission row, no audit entry: the person never sees it. Headless rails are
+never marked (a foreground wait is their only way to wait). Codex sessions do
+not get the hook yet (Claude only).
+
+**MCP servers per project**: the project setting `agentMcpServers`
+(`{ mode: 'app' }` by default, or `{ mode: 'only', names }`) narrows the
+person's own user-level servers and connectors a mission or Intent session
+loads (`connectorTurnPlan(..., { only })`, `MissionConnectors.planFor(...,
+{ projectId })`); Specrails' own server, External MCP servers and plugins are
+never removed. MCP v2: `specrails_settings` section `agent_mcp` (lists the
+detected names). Wiring: the turn's connector plan carries the mission's
+`pinned_project_id` in both Core prepare paths (`mission-core-sessions.ts`
+`applyConnectors`, mission and Intent) and the legacy switches
+(`agent-chat-manager.ts` `applyConnectorSwitches` → `planForCached`). Claude account connectors
+(`claude.ai …`) are denied through the mission cwd's deny file; Intent
+worktrees do not carry that file yet.
+
+### Session renewal
+
+Long Intent sessions re-read their whole context on every request, so cost
+grows with the tokens carried, not only with the window. Desktop renews the
+Intent's agent session at a plan-step boundary once its context is past a
+threshold, and the work continues from a handoff in a fresh session of the
+SAME Intent (flowId, worktree and branch unchanged). Desktop decides when and
+what the handoff carries (it owns the plan, the cards and the steps); Core
+measures the context and owns the session lifecycle. Zero-config: on for
+Intent, off for plain missions.
+
+| Step | Where |
+| --- | --- |
+| Measure | `turn.closed` carries Core's `context`; the projection records it per (conversation, Core session) in `agent_session_cursors.context_json` (desktop migration 50), and an Intent user turn records it too (`persistSession`). Each generation starts unmeasured. |
+| Boundary | `publishMissionPlan` emits `onStepCompleted` when a step moves to completed (the agent's task list or `specrails_mission plan`). |
+| Decide | `decideRenewal` (agent-sessions, pure): `none`, `pending` or `renew`. Requested at a boundary past `atPercent` of the window OR `atTokens`; a forced request ignores both. |
+| Safe point | `SessionRenewalCoordinator` (`missions/runtime/session-renewal.ts`) holds a pending renewal and re-checks it when a turn settles, when the session reports idle, on every supervisor pass and when a delegated step settles (`recheck(id, 'step-settled')`). It runs only with no live turn, no turn the agent runs on its own, no queued input and no live sub-agents. Meanwhile the `specrails_mission plan` reply tells the agent to update `.specrails/intent-handoff.md` and end its turn. |
+| Renew | `renewSessionWithSummary(id, { target: 'intent', seed, reason })` reserves the conversation, builds the `session-handoff` row (plan with statuses, next step, the files changed against the base from `IntentTurnContext.handoff`, and the agent's handoff note; a written session summary when the note was never written), checks the agent's own turn, live sub-agents and Core's `session.snapshot` once more, posts the row (dedupe `session-handoff:<old session>`) and moves the Intent to a new Core session through `_renewFlowTurn` (`IntentService.renewSession`). |
+| Continue | `buildSessionSeedBlock(..., { handoff: true })` treats the row as the summary marker: the new session receives the handoff and nothing before it. One automatic turn (`session-renewal:<new session>`, "Continued in a fresh session") picks up the next step. |
+
+Settings: `sessionRenewal { mode: off|step-boundary, atPercent: 60, atTokens:
+200000 }`, app value (App settings ▸ Advanced, `PUT /api/settings`) with a
+per-project override (Project settings ▸ Sub-agents, collapsed;
+`config.session_renewal`). Visible: the WS event `agent_session_renewal`
+(`pending` with `waitsOn`, `renewing`, `renewed`, `cancelled`, `failed`), one
+quiet "Continued in a fresh session" line in the history (expands to the
+handoff, never unread), `GET/POST /api/agent/conversations/:id/session/renewal`.
+MCP v2: `intent_get` shows `session` (context, generation, pending renewal and
+what it waits on), `specrails_missions(session_renew)` forces one (now when
+safe, else at the next safe point), `specrails_settings(section: "sessions")`.
+"Start fresh with a summary" in Intent renews the Intent's session the same
+way (no automatic turn) instead of refusing.
+
+Race: between the last check and `session.close`, Core can still start a
+background turn (a sub-agent result arriving in that instant); the turn would
+be cut by the close and its input settles through the projection. The clean
+fix is a Core `session.update { providerSession: 'fresh' }` that swaps the
+provider session atomically inside Core; Desktop would then keep one Core
+session per Intent and drop the close.
+
+### Delegated steps
+
+The Intent agent can hand a step of its plan that runs apart (its own files, a
+self-contained brief) to Specrails instead of a native sub-agent:
+`specrails_mission` action `step_delegate` (`step`, `brief`, `options`: `role`,
+`files`, `verify`, `budgetUsd`, `needs`, `integrate`) answers
+`step:<project>/<id>`, and the agent waits on it with `specrails_wait` (it
+settles once integrated, in conflicts, failed, stopped or held on its budget).
+Owner: [delegation module](../../server/modules/delegation/README.md). It is
+provider-agnostic (Claude and Codex through the provider contract; for Codex the
+first way to edit in parallel), zero-config (`specrails_settings` section
+`delegation`: `maxConcurrentSteps` 3 per Intent, `defaultBudgetUsd` none = the
+project run cap, `autoIntegrate` on) and needs no Core change: each step is a
+`factory:delegated-step` loop run.
+
+- **Isolation.** The step works in its own worktree on `sr/<slug>/step-<id>`,
+  cut from a snapshot of the Intent worktree (uncommitted and untracked work
+  included, the overlay left out) taken with a temporary index: the Intent's
+  HEAD, branch and index never move. The machine and project run limits apply
+  on top of `maxConcurrentSteps`; the time a run waited for a slot is reported.
+- **Run.** The builder helper implements the brief, then the project's
+  configured checks (`verify: "configured"`) or a read-only verifier (the
+  brief's commands, else the nearest tests) check it, with one fix round. The
+  helpers run on the engines [helper roles](#helper-roles) resolve for the
+  mission; the step budget is the run's soft cap.
+- **Integration.** Into the Intent worktree with a three-way merge
+  (`git merge-tree`, else `git apply --check`), applied with `git apply` to the
+  working tree only, at a safe point: no live sub-agent and the agent idle or
+  waiting in `specrails_wait`. A conflict is never forced: the step stops in
+  `conflicts` with the files, and `step_integrate` with `theirs` or `markers`, or
+  `step_retry` on the current work, resolves it. Integration is idempotent
+  (`already_merged`).
+- **Lifecycle.** Pause and discard run the `stopDelegatedSteps` effect (best
+  effort, after `stopProcesses`); a hand-off is refused with
+  `409 flow_steps_running` while a step is open. After a restart, a step being
+  prepared fails with nothing spent, an ended run settles, a running one is
+  tracked again through loop recovery, and an interrupted integration runs
+  again.
+- **Session renewal.** Steps are not the session's live work: a renewal never
+  waits for them, they continue in the fresh session, and its handoff lists
+  the open ones with their refs. A step that settles re-checks a pending
+  renewal (`recheck(id, 'step-settled')`). The integration safe point reads the
+  current session only.
+- **Visibility.** The step's result carries the summary, the verification
+  outcome, files and diffstat, the cost per helper role, the slot wait and the
+  integration outcome. The person sees it quietly on its plan step in the Plan
+  pill and its run in Activity; `specrails_runs` lists and steers the run
+  (`delegatedStep`). The persona has one line: prefer delegated steps for edits
+  that can run apart, especially on Codex, and keep the sub-agent tool for
+  quick lookups.
 
 ### Permissions
 
@@ -1024,7 +1218,7 @@ Intent → Spec run.
 | Entry | `IntentEntryCard` explains the isolated worktree and starts `POST /flow`. In a workspace or a project with several Git repositories it shows the target repository (radio list of Git members, the agent's triage marked "Suggested by the agent") and sends `repositoryId`; `flow_repository_*` refusals read in plain words. Unavailable ⇒ disabled with the missing capabilities in plain words. A `409 repository_has_no_commits` shows a localized message and **Create initial commit** (`POST /git/initial-commit`, an empty commit); on success Start is retried. |
 | Decision record | `agent_messages.intent` kinds `flow-offer` (`accepted`/`dismissed`, `chosenMode`, `config.flowId`; a legacy `recommendedMode` is still accepted and stored, never sent by the client) and `flow-hand-off`; unique per (kind, proposalIndex). Intent kinds are accepted even with mission rail cards off. |
 | Mode signals | Recognition over recall, never color alone, no screen tint. Intent has its OWN color token, `--color-accent-intent` (globals.css, every theme, ≥4.5:1 on cards and backgrounds; `FLOW_ACCENT` in `lib/intent-accent.ts`), passed through the seam as `MissionModeBadge.accent` — running stays `accent-info`, browsing the composer history uses a dashed neutral border. The composer is the main signal (a **Intent** chip with its icon next to the tier chip — no accent line along the composer: the chip names the mode — the placeholder "Tell the agent what to change in this Intent…"; the switch fades in/out in 200 ms, instant under reduced motion), "In Intent" (the board's wording) next to the mission title, and the same icon + "In Intent" on the mission list row (`GET /flow/open` per project, kept current by `flow.state`). The same app-wide watch feeds the mission list's attention dot for Intent runs (`useRunAttention` → `useFlowRunAttention`), so it is live and clears whether or not the mission is open; the strip no longer reports Intent runs itself. One rule (`lib/intent-run-tone.ts`) gives the strip tone and the dot: active is running, paused is paused, needs-review is `info`, so no open Intent state waits for the person on its own; an Intent session → Spec run that fails or waits for review is a delivery and feeds the dot through its envelope. The history marks the boundaries with one line each — "Entered Intent · <branch>" and "Left Intent · handed off to a rail / discarded" — from server `flow-boundary` rows (`IntentConversation.postBoundary`, posted on start, hand-off, return and discard; the return is told by the Back to Intent line, so its boundary only marks turns); the agent turns between an entered and the next left boundary carry a discreet "Intent" mark next to their time (icon, color and words from the seam's `useTurnMark`; missions never hard-codes the Intent icon). While the Intent runs, the strip mark is the Intent icon in the Intent color (`MissionLiveRun.mode`). |
-| Active | The Intent is ONE entry of the mission's run strip (`useFlowLiveRuns`, key `flow:<id>` so the strip morphs in place). Its row stays short: the status mark and "Exploring · 7 files" (`flowStripHeadline`: `flow.bar.state.active` + the files count, inside the expand toggle), then `IntentStripControls` — Pause (Resume when paused; the long labels "Pause Intent" / "Resume Intent" stay in the tooltip) and **Hand off**, which is always offered and becomes the filled primary only once the branch has changed files (`publishFlowDiff` / `useFlowDiffTotals` share the measured diff with the controls; with no files the Intent → Spec run derives the spec from the conversation); a disabled control carries its reason (tooltip + `aria-describedby`: saving, another action, no spec yet). The chevron opens `IntentPanel`, the same expand pattern as any run: the copyable Intent branch, the files ± (a button that opens the changes dialog), the provider-billed cost so far or `—` (a `*` plus a visible note with the number of unpriced turns), Preview while the Intent's app runs and **Discard** set apart at the end. The diff and cost are measured ONCE per Intent (`useFlowLiveStats` in `useFlowLiveRuns`, shared by row and panel), refreshed on state changes and when a turn settles, and polled every 8 s only while the agent works and the page is visible; the returned runs are memoized. The discard confirmation lists what is lost (changed files with +/−, branch, placeholder spec). The Intent's state changes are announced through the strip's one polite live region; the strip's state word gives the mark a text equivalent and the dot pulses only while the agent works. Keyboard: Pause/Resume claims **P** and Hand off **H** (`IntentBarControl.shortcut` → `data-strip-key`, shown as "Pause Intent (P)" and `aria-keyshortcuts`); they act ONLY while the mission's run strip has focus (reach it with ⌥R), never globally, so nothing fires from the composer or another mission. The strip-level keys (⌥R, ⌥[ / ⌥], Esc) are missions' (`run-strip-keys.ts`, see [mission rail cards](mission-rail-cards.md)). Busy sends use `deliveryMode: 'interrupt'`; a 409 `interrupt_requires_flow` is resent normally. Option chips on the newest settled reply stay clickable while the agent is busy; a pick then interrupts (idle picks send normally). |
+| Active | The Intent is ONE entry of the mission's run strip (`useFlowLiveRuns`, key `flow:<id>` so the strip morphs in place). Its row stays short: the status mark and "Exploring · 7 files" (`flowStripHeadline`: `flow.bar.state.active` + the files count, inside the expand toggle), then `IntentStripControls` — Pause (Resume when paused; the long labels "Pause Intent" / "Resume Intent" stay in the tooltip) and **Hand off**, which is always offered and becomes the filled primary only once the branch has changed files (`publishFlowDiff` / `useFlowDiffTotals` share the measured diff with the controls; with no files the Intent → Spec run derives the spec from the conversation); a disabled control carries its reason (tooltip + `aria-describedby`: saving, another action, no spec yet). The chevron opens `IntentPanel`, the same expand pattern as any run: the copyable Intent branch, the files ± (a button that opens the changes dialog), the provider-billed cost so far or `—` (a `*` plus a visible note with the number of unpriced turns), Preview while the Intent's app runs and **Discard** set apart at the end. The diff and cost are measured ONCE per Intent (`useFlowLiveStats` in `useFlowLiveRuns`, shared by row and panel), refreshed on state changes and when a turn settles, and polled every 8 s only while the agent works and the page is visible; the returned runs are memoized. The discard confirmation lists what is lost (changed files with +/−, branch, placeholder spec). The Intent's state changes are announced through the strip's one polite live region; the strip's state word gives the mark a text equivalent and the dot pulses only while the agent works. Keyboard: Pause/Resume claims **P** and Hand off **H** (`IntentBarControl.shortcut` → `data-strip-key`, shown as "Pause Intent (P)" and `aria-keyshortcuts`); they act ONLY while the mission's run strip has focus (reach it with ⌥R), never globally, so nothing fires from the composer or another mission. The strip-level keys (⌥R, ⌥[ / ⌥], Esc) are missions' (`run-strip-keys.ts`, see [mission rail cards](mission-rail-cards.md)). Busy sends steer (`deliveryMode: 'steer'`: the running turn reads them at its next tool boundary); the small secondary Interrupt button sends `deliveryMode: 'interrupt'`, and a 409 `interrupt_requires_flow` is resent normally. Option chips on the newest settled reply stay clickable while the agent is busy; a pick then steers (idle picks send normally), and the same pick twice within 10 s is sent once. |
 | Preview | In the Intent's panel, while an app the agent started for this Intent (a background process tagged `flowId`, from the mission's `BackgroundProcessesContext`) announces `appUrls`, `IntentAppPreview` shows **Preview** with a live dot: it opens the local address in the system browser, like the mission's app chips (Desktop has no embedded preview for mission apps). Its menu has the network address (or says the app only listens on this computer) and **Stop app**. Hidden when nothing runs and on a paused Intent. |
 | Paused / needs-review | Paused: the same row with the paused mark and Resume as the primary; the panel adds "Paused. Your changes and the spec are kept…". Needs review (the Intent's copy of the project is missing) is INFORMATIONAL (`info` tone: an info mark, no decision bell, no primary, not urgent); its panel keeps the copyable branch, the cost so far and the changes (only when a surviving worktree still holds some), explains the state and offers only the non-destructive **Close this Intent**: `IntentCloseDialog` names what is KEPT (the branch, the spec without its label) and confirms with "Close Intent, keep branch". |
 | Hand off | Color decision (deliberate): **Hand off** ("Pasar a un rail") and **Launch** keep the shared `accent-primary` primary recipe (`RUN_STRIP_PRIMARY`), NOT the Intent color. They are the controls that LEAVE Intent for a rail, so they speak the app's launch color; the Intent color marks being in Intent (mark, chip, badges, Back to Intent). Client-only: the strip morphs into "Ready to turn into a PR" (a calm `info` tone: no bell, no attention dot) and its panel opens on its own with `IntentHandOffCard` — the rail launch card in hand-off mode reduced to ONE confirmation line ("Rail 2 will turn your 7 changed files into a reviewed PR. If it fails, your work is safe.", the rail's words follow the chosen rail, "A new rail" when none is free) with **Launch** and **Not yet**. The rail, engine, model and effort (a free empty rail and the conversation's selection, prefilled) sit collapsed under **Change how**, with the files ± and cost so far (the cost so far also ends the main line; a partial cost's `*` is said in words for screen readers and explained by a short visible note under the line); only when the conversation's provider cannot run the loop here, the engine fallback note shows right under the line (it changes what launches); the loop is fixed to `factory:flow-spec` (no selector). The region is named "Turn this Intent into a reviewed PR". **Launch** (the card's Play) calls `POST /flow/:id/hand-off`; it is declared as an outward primary; while the request runs and until the run's own entry shows, the strip is a launching skeleton (`IntentContext.launching`, then the hand-off receipt; the entry `yieldsTo` its delivery), so there is no gap. After 45 s (`HAND_OFF_SHOW_TIMEOUT_MS`) without the run the skeleton stops: "Still handing off to Rail N…" with **Refresh**, which only re-reads (the run cards and the Intent, `IntentContext.refreshFlow`): the entry stays until the delivery shows or the Intent state moves on. Refusals render inline in the panel; "Not yet" returns to the Intent, and so does Esc (`onPanelClose('escape')` of `MissionLiveRun`). A click in the conversation, the toggle or another run only folds the panel (`collapse`): the strip keeps "Ready to turn into a PR" with **Launch** as its primary (`wantsPrimary`, outward: it opens the card focused on Launch). The choices under **Change how** (rail, engine, model, effort) are kept per Intent id in `IntentContext.handOffDrafts` (`RailLaunchHandOff.draft` / `onDraftChange`) and restored when the hand-off reopens; a successful launch clears them. The offer's "Intent handed off to Rail N" record has **View run**, which opens the run in the strip through the shared focus bus. |

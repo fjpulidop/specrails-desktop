@@ -330,6 +330,10 @@
           "label": "Agent environment",
           "keywords": "agent environment, env mode, variables, secrets, isolated"
         },
+        "executionSlots": {
+          "label": "Work slots",
+          "keywords": "work slots, heavy, builds, tests, queue, take turns, sr-slot, capacity"
+        },
         "gradleProperties": {
           "label": "Gradle properties (mobile test)",
           "keywords": "gradle, properties, android, flavor, mobile test, tapflow, build, findProperty"
@@ -401,6 +405,22 @@
         "envFiles": {
           "label": "Environment files in runs",
           "keywords": "env files, .env, dotenv, APP_KEY, secrets, environment, worktree"
+        },
+        "agentHelpers": {
+          "label": "Helpers and MCP servers (project)",
+          "keywords": "helpers, roles, builder, verifier, runner, models, tiers, mcp, servers, connectors, advanced, project"
+        },
+        "helperRouting": {
+          "label": "Mission helper models",
+          "keywords": "helpers, roles, models, tiers, cheaper, routing, sub-agents, advanced"
+        },
+        "sessionRenewal": {
+          "label": "Fresh sessions at plan steps",
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced"
+        },
+        "projectSessionRenewal": {
+          "label": "Fresh sessions at plan steps (project)",
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, project"
         }
       }
     },

@@ -695,6 +695,30 @@
     "disabled": "Las ejecuciones ya no reciben los archivos .env de este proyecto",
     "saveFailed": "No se pudo guardar el ajuste de archivos de entorno"
   },
+  "executionSlots": {
+    "title": "Plazas de ejecución",
+    "description": "El trabajo pesado (compilaciones, baterías de pruebas completas, emuladores) se turna en esta máquina en vez de arrancar todo a la vez. Desactivado hasta que añadas una clase.",
+    "unavailable": "El Core instalado aún no admite plazas de ejecución. Las clases que guardes aquí se aplicarán cuando lo haga.",
+    "usage": "Los agentes lanzan cada comando de una clase a través de sr-slot, que espera mientras todas las plazas de la clase estén ocupadas y muestra su puesto en la cola.",
+    "empty": "Sin clases: todos los comandos arrancan a la vez, como hasta ahora.",
+    "name": "Nombre",
+    "capacity": "Plazas",
+    "maxWait": "Espera máxima (s)",
+    "maxWaitNone": "Sin límite",
+    "machine": "Compartida por todos los proyectos de esta máquina",
+    "commands": "Comandos",
+    "commandsHint": "Nombres de ejecutables separados por comas. Los agentes, raíles y bucles de este proyecto ejecutan cada uno en su plaza automáticamente.",
+    "match": "Líneas de comando",
+    "matchHint": "Un patrón por línea; * equivale a cualquier texto. A un agente que ejecute una línea que coincida sin sr-slot se le pide que la envuelva.",
+    "remove": "Quitar {{name}}",
+    "addPreset": "Añadir el preajuste heavy",
+    "presetHint": "Una plaza para trabajo pesado en toda la máquina",
+    "addClass": "Añadir una clase",
+    "save": "Guardar",
+    "saved": "Plazas de ejecución guardadas",
+    "saveFailed": "No se pudieron guardar las plazas de ejecución",
+    "invalid": "Revisa cada clase: un nombre con minúsculas, dígitos y -, de 1 a 16 plazas, y un número entero de segundos o nada para la espera."
+  },
   "missionAgent": {
     "title": "Agente de misiones",
     "description": "Cómo trabaja para ti el agente de misiones: tus propias instrucciones, qué repositorios de GitHub puede usar y dónde los clona.",
@@ -764,5 +788,61 @@
       "descriptionNone": "Se borran sus instrucciones. Como no hay globales, el agente usará solo su comportamiento base.",
       "confirm": "Borrar y usar las globales"
     }
+  },
+  "agentHelpers": {
+    "title": "Ayudantes y servidores MCP (avanzado)",
+    "description": "Opcional. Qué modelos usan los ayudantes en los que delega una misión y qué servidores MCP tuyos cargan las misiones de este proyecto. Por defecto los ayudantes usan el modelo de la misión y se cargan todos los conectores activos.",
+    "rolesLabel": "Ayudantes",
+    "rolesHint": "El selector de modelo de la misión sigue mandando sobre el agente principal. Esto se aplica a las misiones de este proyecto; el ajuste de cada misión tiene prioridad.",
+    "role": {
+      "builder": "Constructor",
+      "verifier": "Verificador",
+      "runner": "Ejecutor"
+    },
+    "enabled": "{{role}} activo",
+    "modelLabel": "Modelo de {{role}}",
+    "effortLabel": "Esfuerzo de {{role}}",
+    "model": {
+      "default": "Por defecto (app)",
+      "inherit": "El de la misión",
+      "balanced": "Nivel más barato",
+      "fast": "Nivel más rápido"
+    },
+    "effort": {
+      "default": "Esfuerzo por defecto",
+      "inherit": "El de la misión"
+    },
+    "mcpLabel": "Servidores MCP en las misiones",
+    "mcpHint": "Carga solo los servidores que necesita este proyecto. Las herramientas propias de Specrails siempre se cargan.",
+    "mcpMode": {
+      "app": "Usar la lista de conectores de la app",
+      "only": "Solo los servidores que elija"
+    },
+    "mcpNone": "No se encontraron servidores MCP ni conectores de usuario.",
+    "saveFailed": "No se pudieron guardar los ajustes de ayudantes",
+    "routingTitle": "Ayudantes de las misiones",
+    "routingLabel": "Modelos de los ayudantes",
+    "routingHint": "Los ayudantes son los agentes en los que delega una misión. El agente principal usa siempre el modelo que elijas en la misión.",
+    "routing": {
+      "inherit": "El de la misión (por defecto)",
+      "tiered": "Niveles más baratos del mismo proveedor"
+    }
+  },
+  "sessionRenewal": {
+    "title": "Sesiones nuevas en pasos del plan",
+    "label": "Continuar el trabajo de Intent en una sesión nueva",
+    "hint": "Las sesiones largas de Intent releen todo su contexto en cada petición. En el siguiente paso del plan, pasado cualquiera de los umbrales, el agente escribe un traspaso y continúa en una sesión nueva en la misma rama. Activado por defecto; las misiones normales no cambian.",
+    "projectHint": "Opcional. Sustituye el ajuste de la app para las sesiones de Intent de este proyecto.",
+    "modeLabel": "Cuándo continuar en una sesión nueva",
+    "mode": {
+      "inherit": "Igual que la app",
+      "stepBoundary": "En un paso del plan, pasado un umbral",
+      "off": "Nunca"
+    },
+    "atPercent": "Contexto usado",
+    "atTokens": "o tamaño del contexto",
+    "thousandTokens": "miles de tokens",
+    "tokensHint": "Lo que ocurra antes. Una ventana de contexto grande cuesta más por petición, así que el límite de tamaño se aplica aunque el porcentaje sea bajo.",
+    "saveFailed": "No se pudo guardar el ajuste de sesiones nuevas"
   }
 }

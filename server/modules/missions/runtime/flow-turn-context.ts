@@ -27,6 +27,28 @@ export interface IntentTurn {
   launchOrder?: string
 }
 
+/**
+ * The plan reminder every Intent turn carries (in the persona alone, agents
+ * skipped it for short changes). The persona holds the full rule; this is the
+ * per-turn nudge, kept short because it rides every message.
+ */
+export const INTENT_PLAN_REMINDER = 'Plan: more than one step → show the plan first, then mark each step in_progress before it and completed right after (task list or specrails_mission plan)'
+
+/**
+ * The Intent segment of the per-turn prefix (` | Intent: … | Plan: …`), plus
+ * the telemetry line when there is one. Only dynamic facts: the worktree(s),
+ * branch and launch order; the static rules live in the byte-stable persona.
+ * Replaces the long inline note of earlier versions (same facts, ~60% fewer
+ * characters).
+ */
+export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { telemetry?: string | null; slots?: string | null } = {}): string {
+  const where = turn.worktrees?.length
+    ? `worktrees=${turn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${turn.branch ? ` branch=${turn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${turn.launchOrder ?? 'not set'}`
+    : `worktree=${JSON.stringify(turn.cwd)}${turn.branch ? ` branch=${turn.branch}` : ''} (write only inside it)`
+  // `slots`: the project's execution slot classes (`Slots: …`), absent when none are declared.
+  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}${options.telemetry ? ` | ${options.telemetry}` : ''}`
+}
+
 export interface IntentTurnContext {
   /** The ACTIVE Intent of a conversation, or null (paused, ended or none):
    * the turn then runs exactly like a normal read-only mission turn. */
@@ -41,6 +63,22 @@ export interface IntentTurnContext {
   /** The Intent's Core session cannot serve this turn (closed, or another provider):
    * commit a new session id and return the turn for it (null: no active Intent). */
   renewSession?(conversationId: string, flowId: string): Promise<IntentTurn | null>
+  /** What a session renewal hands over besides the plan: the agent's handoff note and the
+   * files changed against the Intent's base. Optional; null when unknown. Never throws into a turn. */
+  handoff?(conversationId: string, flowId: string): Promise<IntentHandoffFacts | null>
+}
+
+/** An Intent's state for a session handoff (automatic renewal at a plan-step boundary). */
+export interface IntentHandoffFacts {
+  /** `.specrails/intent-handoff.md` in the Intent's working directory, as the agent left it (null: missing). */
+  note: string | null
+  branch: string | null
+  baseSha: string | null
+  /** Git status + diffstat against the base, every repository of the Intent. */
+  files: Array<{ path: string; status: string; additions: number | null; deletions: number | null }>
+  totals: { files: number; additions: number; deletions: number }
+  /** Steps the Intent delegated that are still open: Desktop runs them apart and they outlive the session. */
+  delegatedSteps?: Array<{ ref: string; step: string; state: string }>
 }
 
 /**

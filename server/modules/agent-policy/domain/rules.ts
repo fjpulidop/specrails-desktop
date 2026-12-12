@@ -18,6 +18,11 @@
  *                         `cargo install`, `rustup target add`, …): every project shares it, so the
  *                         run reports a toolchain blocker with the install; the host asks the person once
  *
+ * Steering (`evaluateGuidance`; agent-facing, never audited): a foreground
+ * Bash call that busy-waits, in interactive sessions only (see `./busy-wait.ts`),
+ * and a Bash call that runs a declared execution-slot class outside the slot
+ * wrapper, wherever the project declares classes (see `./slots.ts`).
+ *
  * Git rules come from `server/git-guardrails.ts` (single source of truth with
  * the app's own push path). Pure apart from the injected `facts` readers.
  */
@@ -25,6 +30,8 @@ import {
   branchDeleteTargets, isForcePush, isHardReset, pushDeletesRemoteBranch, pushDestinations,
 } from '../../../git-guardrails'
 import { joinPath, readScript, type ShellWord, type SimpleCommand } from './shell'
+import { findBusyWait, type BusyWaitKind } from './busy-wait'
+import { findUnwrappedSlotCommand, slotGuidanceReason, type SlotPolicyClass } from './slots'
 
 export const POLICY_RULES = [
   'git-force-push',
@@ -75,7 +82,30 @@ export interface PolicyFacts {
   git: (dir: string) => GitFacts
   /** Resolve symlinks of an existing prefix, keep the rest. Must not throw. */
   realpath: (p: string) => string
+  /** The session is interactive (Intent): background commands notify it, so busy-waiting is steered (see `evaluateGuidance`). */
+  interactive?: boolean
+  /** Execution-slot classes the session's project declares (read from the host's ledger). */
+  slotClasses?: readonly SlotPolicyClass[]
 }
+
+/**
+ * Agent-facing steering, not a deny-list rule: the call is turned back with a
+ * reason that tells the agent the better way. Never shown to the person, never
+ * spooled to the audit (no marker), and only where `facts.interactive`.
+ */
+export interface PolicyGuidance {
+  guidance: 'busy-wait' | 'execution-slot'
+  /** What the agent reads instead of the tool result. */
+  reason: string
+}
+
+const BUSY_WAIT_REASON: Record<BusyWaitKind, string> = {
+  loop: 'This command waits in a foreground loop that sleeps and polls, which blocks your turn.',
+  'process-poll': 'This command sleeps while polling for processes, which blocks your turn.',
+  'long-sleep': 'This command sleeps in the foreground for a long time, which blocks your turn.',
+}
+
+const BUSY_WAIT_ADVICE = 'Run the command that does the work in the background instead (your shell tool\'s background option, or `specrails_system(background)` for a long-lived process) and continue with other steps: you are notified when it ends. Wait for a sub-agent through its own completion notice, never by polling.'
 
 const ALWAYS_PROTECTED = ['main', 'master']
 const SECRET_DIRS = ['.ssh', '.aws', '.gnupg', 'Library/Keychains']
@@ -406,6 +436,29 @@ function expandTilde(p: string, home: string): string {
   if (p === '~') return home
   if (p.startsWith('~/')) return `${home}${p.slice(1)}`
   return p
+}
+
+/**
+ * Steering for one tool call, or null. Evaluated after the deny list.
+ * - Interactive sessions: a foreground Bash call that busy-waits is turned
+ *   back; the same command with `run_in_background: true` is the recommended
+ *   form and passes. Headless runs (`facts.interactive` unset) are never
+ *   steered for that: there a foreground wait is the only way to wait.
+ * - Any session whose project declares execution-slot classes: a Bash call
+ *   that runs one outside `sr-slot` is turned back with the wrapped form
+ *   (background or not: a background build needs its slot too).
+ */
+export function evaluateGuidance(toolName: string, toolInput: unknown, facts: Pick<PolicyFacts, 'home' | 'interactive' | 'slotClasses'>): PolicyGuidance | null {
+  if (toolName.trim().toLowerCase() !== 'bash') return null
+  const input = toolInput && typeof toolInput === 'object' && !Array.isArray(toolInput) ? toolInput as Record<string, unknown> : {}
+  const command = typeof input.command === 'string' ? input.command : ''
+  if (!command) return null
+  if (facts.interactive && input.run_in_background !== true) {
+    const wait = findBusyWait(command, facts.home)
+    if (wait) return { guidance: 'busy-wait', reason: `${BUSY_WAIT_REASON[wait.kind]} ${BUSY_WAIT_ADVICE}` }
+  }
+  const slot = facts.slotClasses?.length ? findUnwrappedSlotCommand(command, facts.slotClasses, facts.home) : null
+  return slot ? { guidance: 'execution-slot', reason: slotGuidanceReason(slot) } : null
 }
 
 /**

@@ -7,6 +7,7 @@ import { registerAgentInstructionsHttp } from './modules/agent-instructions/adap
 import { createFileAgentInstructionsStore } from './modules/agent-instructions/adapters/file-store'
 import { getMissionAgentInstructions } from './desktop-db'
 import { ensureProjectEnvFresh, getProjectAgentEnvStatus, getProjectEnvStatus, refreshProjectEnv } from './project-env'
+import { executionSlots } from './modules/execution-slots/runtime/binding'
 import { listAdapters } from './providers/registry'
 import { providerEnvAllowlist } from './providers/runtime'
 import fs from 'fs'
@@ -64,6 +65,8 @@ export function registerSettingsRoutes(deps: ProjectRoutesDeps): void {
       if (settings.allowSubagents !== previous.allowSubagents || runtimeChanged) registry.notifySettingsChanged({ projectId: String(req.params.projectId) })
       // Configured env names changed: re-warm this project's login-shell cache.
       if (JSON.stringify(settings.worktreeEnvPassthrough) !== JSON.stringify(previous.worktreeEnvPassthrough)) void refreshProjectEnv(ctx(req).db)
+      // Execution slot classes changed: rewrite Core's declarations, the shims and the policy ledger.
+      if (JSON.stringify(settings.executionSlots) !== JSON.stringify(previous.executionSlots)) void executionSlots()?.projectChanged(String(req.params.projectId))
     },
   )
 

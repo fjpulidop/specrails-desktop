@@ -6,6 +6,7 @@
 
 import { API_ORIGIN } from '../../../lib/origin'
 import type { SpecIntent } from '../../specs/lib/spec-intent'
+import type { CostBreakdown, CostMetrics } from '../../missions/lib/mission-cost'
 
 /** `closed`: a needs-review Intent the person ended keeping its branch (terminal). */
 export type IntentState = 'active' | 'paused' | 'handed_off' | 'delivered' | 'discarded' | 'closed' | 'needs-review'
@@ -102,6 +103,9 @@ export interface IntentCost {
   costUsd: number
   turns: number
   unpricedTurns: number
+  /** Who spent it (own turns vs sub-agents, estimated split) and the efficiency metrics. */
+  breakdown?: CostBreakdown
+  metrics?: CostMetrics
 }
 
 export interface IntentHandOffResult {

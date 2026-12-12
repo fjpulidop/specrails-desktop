@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}}: {{count}} cose richiedono attenzione: {{issues}}.",
   "issue.crashes": "{{count}} riavvii del server non spiegati",
   "issue.stalls": "{{count}} blocchi dell'event loop (il più lungo {{ms}} ms)",
+  "issue.event_loop": "il server non ha risposto per {{seconds}} s nell'ultima ora (latenza p99 di {{p99}} ms)",
   "issue.core_update": "Core {{version}} è disponibile",
   "issue.desktop_update": "Desktop {{version}} è disponibile",
   "issue.resume_offers": "{{count}} turni interrotti da riprendere",
@@ -72,5 +73,11 @@
   "summary.browser_navigate": "Sessione del browser {{id}} su {{url}}.",
   "issue.session_hosts": "Host delle sessioni agente non attivo: {{scopes}}",
   "summary.session_host_retry": "Host delle sessioni {{scope}}: {{status}}.",
-  "summary.session_hosts": "{{count}} host delle sessioni agente, {{down}} non attivi."
+  "summary.session_hosts": "{{count}} host delle sessioni agente, {{down}} non attivi.",
+  "confirm.slots_release_force": "Libera lo slot {{slot}} di {{class}}, occupato dal pid {{pid}} ({{label}}); il suo comando continua senza lo slot.",
+  "confirm.slots_release_stale": "Rimuove {{count}} occupante/i e attesa/e di slot il cui processo non esiste più.",
+  "summary.slots": "{{count}} classe/i di slot di esecuzione: {{held}} occupati, {{waiting}} in attesa.",
+  "summary.slots_unavailable": "Gli slot di esecuzione sono disattivati: il Core installato non li supporta.",
+  "summary.slots_release_force": "Slot {{slot}} di {{class}} liberato.",
+  "summary.slots_release_stale": "{{count}} voci di slot obsolete rimosse."
 }

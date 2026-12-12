@@ -33,6 +33,7 @@ import { createMachineInstalls } from './modules/machine-installs'
 import { createProcessInstallRunner } from './modules/machine-installs/adapters/process'
 import { createSqliteApprovalStore } from './modules/machine-installs/adapters/sqlite'
 import { applyWorktreeEnvPassthrough, resolveProjectAgentEnv, worktreeEnvPassthroughWarning } from './project-env'
+import { executionSlots } from './modules/execution-slots/runtime/binding'
 import { projectSupportsProfiles } from './project-profile-support'
 import { resolveProjectRepository } from './project-repositories'
 import type { ProjectContext } from './project-registry'
@@ -107,7 +108,8 @@ export function createProjectLoopRuntime(deps: {
     // One value-free run-log line when configured names are unresolved.
     environmentNotice: () => worktreeEnvPassthroughWarning(db, applyWorktreeEnvPassthrough(db, process.env)),
     // Phase-3 project switches Core reads from its config (capability-gated in the bridge).
-    projectRuntime: () => ({ baselineOnTouch: getProjectSettings(db).baselineOnTouch }),
+    // Execution slots: the line every role of a new run reads (null unless the Core advertises slots and the project declares classes).
+    projectRuntime: () => ({ baselineOnTouch: getProjectSettings(db).baselineOnTouch, slotNote: executionSlots()?.roleNote(db) ?? null }),
     // Named rail profiles and global per-agent defaults ride the same
     // SPECRAILS_PROFILE_PATH snapshot in both AI transports. An explicit null
     // rail selection opts out; omitted selections keep Core's default rules.

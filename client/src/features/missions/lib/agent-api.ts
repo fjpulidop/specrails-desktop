@@ -113,6 +113,8 @@ export interface AgentPendingMessage {
   contextRefs?: AgentContextReference[]
   attachmentIds?: string[]
   deliveryMode?: 'queue' | 'steer'
+  /** A steer the person sent with Interrupt (Intent): it cuts the running turn. */
+  interrupt?: boolean
   deliveryReceipt?: AgentDeliveryReceipt
   timestamp?: string
 }
@@ -129,7 +131,26 @@ export interface AgentSendResponse {
   deliveryMode?: 'queue' | 'steer' | 'interrupt'
   message?: AgentMessage
   duplicate?: boolean
+  /** The same text was sent moments ago: this is that message's queueId (nothing new was admitted). */
+  duplicateOf?: string
   removed?: boolean
+}
+
+/** Autonomy that survives limits (server mission-autonomy.ts): on by default for autonomous missions. */
+export interface MissionAutonomySettings {
+  autoContinue: boolean
+  maxAutoContinuesPerDay: number
+  backgroundMaxHours: number
+}
+
+export interface MissionAutonomyView {
+  settings: MissionAutonomySettings
+  overrides: Partial<MissionAutonomySettings>
+  defaults: MissionAutonomySettings
+  /** Automatic continuations in the last 24 h (ISO). */
+  continues: string[]
+  /** The mission is autonomous (permission level 3): only then does it continue on its own. */
+  applies: boolean
 }
 
 export interface AgentAttachment {
@@ -408,7 +429,8 @@ export async function branchAgentConversation(sourceId: string, throughMessageId
 export async function getAgentConversation(
   id: string,
 ): Promise<AgentConversationSnapshot> {
-  return requestJson(`${base}/conversations/${encodeURIComponent(id)}`)
+  // Sub-agents load through GET …/subagents; the snapshot's own list stays short.
+  return requestJson(`${base}/conversations/${encodeURIComponent(id)}?subagents=recent`)
 }
 
 export async function patchAgentConversation(
@@ -478,8 +500,9 @@ export async function sendAgentMessage(
     attachments?: { ids: string[] }
     queueId?: string
     contextRefs?: AgentContextReference[]
-    /** Intent mode: a busy send cuts the running Intent turn. */
-    deliveryMode?: 'interrupt'
+    /** A busy send: `steer` reaches the running turn at its next tool boundary;
+     *  `interrupt` (Intent only, the person's explicit choice) cuts it. */
+    deliveryMode?: 'steer' | 'interrupt'
   } = {},
 ): Promise<AgentSendResponse> {
   let body: (Partial<AgentSendResponse> & { accepted: boolean }) | null
@@ -514,7 +537,21 @@ export async function sendAgentMessage(
     }
     throw error
   }
-  return { queued: body?.queued === true, ...(body?.deliveryMode ? { deliveryMode: body.deliveryMode } : {}), ...(body?.message ? { message: body.message } : {}), ...(body?.duplicate !== undefined ? { duplicate: body.duplicate } : {}), ...(body?.removed !== undefined ? { removed: body.removed } : {}) }
+  return { queued: body?.queued === true, ...(body?.deliveryMode ? { deliveryMode: body.deliveryMode } : {}), ...(body?.message ? { message: body.message } : {}), ...(body?.duplicate !== undefined ? { duplicate: body.duplicate } : {}), ...(typeof body?.duplicateOf === 'string' && body.duplicateOf ? { duplicateOf: body.duplicateOf } : {}), ...(body?.removed !== undefined ? { removed: body.removed } : {}) }
+}
+
+/** The mission's autonomy settings (defaults unless changed). */
+export async function getMissionAutonomy(conversationId: string): Promise<MissionAutonomyView> {
+  return (await requestJson<{ autonomy: MissionAutonomyView }>(`${base}/conversations/${encodeURIComponent(conversationId)}/autonomy`)).autonomy
+}
+
+/** Change the mission's autonomy settings; `null` resets them to the defaults. */
+export async function patchMissionAutonomy(conversationId: string, patch: Partial<MissionAutonomySettings> | null): Promise<MissionAutonomyView> {
+  return (await requestJson<{ autonomy: MissionAutonomyView }>(`${base}/conversations/${encodeURIComponent(conversationId)}/autonomy`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(patch === null ? { reset: true } : patch),
+  })).autonomy
 }
 
 export async function uploadAgentAttachment(conversationId: string, file: File): Promise<AgentAttachment> {

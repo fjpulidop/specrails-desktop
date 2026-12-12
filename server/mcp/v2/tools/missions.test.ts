@@ -27,7 +27,10 @@ import type { AgentChatManager } from '../../../modules/missions/runtime/agent-c
 import { registerIntentHttp } from '../../../modules/intent/adapters/http'
 import { IntentTransitionError, transition, type IntentService, type IntentSession } from '../../../modules/intent'
 import { addAgentMessage, createAgentConversation, getAgentConversation, setMissionDefaultTierLevel } from '../../../modules/agents/runtime/agent-store'
-import { recordAgentInvocation } from '../../../desktop-db'
+import { getRoleRouting, recordAgentInvocation, setRoleRouting } from '../../../desktop-db'
+import { createAgentRolesRouter, createSessionRoleResolver } from '../../../modules/agent-roles'
+import { setAgentConversationRoleRouting } from '../../../modules/agents/runtime/agent-store'
+import { getAdapter } from '../../../providers/registry'
 import { createWorkspacePlanRouter } from '../../../modules/workspace-setup/adapters/http'
 import { extractWorkspacePlanBlocks } from '../../../modules/workspace-setup/domain'
 import type { WorkspaceSetup } from '../../../modules/workspace-setup/application'
@@ -52,14 +55,32 @@ let replyMode: 'reply' | 'silent' | 'error'
 let streaming: string
 /** A seeded Intent's opening turn reply (null: none). */
 let openingReply: string | null = null
+/** Missions whose agent runs a turn of its own (no Desktop turn). */
+let agentTurns: Set<string>
+/** The delivery supervisor's view per mission. */
+let supervisors: Map<string, Row>
+/** Autonomy overrides per mission, and the PATCH bodies the route passed on. */
+let autonomies: Map<string, Row>
+let autonomyPatches: Array<Row | null>
+/** Automatic continuations in the last 24 h per mission. */
+let autonomyContinues: Map<string, string[]>
 let railsState: Row[]
 let intentCalls: Array<{ op: string; input: Row }>
+/** Automatic session renewal: what the coordinator reports and the forces it received. */
+let renewalFake: { state: Row | null; outcome: Row; forces: Array<{ id: string; continueAfter: boolean | undefined }> }
 
 function fakeManager(): AgentChatManager {
   return {
     isBusy: (id: string) => busy.has(id),
     pendingMessages: (id: string) => queue.get(id) ?? [],
-    conversationLive: (id: string) => ({ isStreaming: busy.has(id), streamingText: busy.has(id) ? streaming : '', startedAt: busy.has(id) ? '2026-11-21T10:00:00.000Z' : undefined }),
+    conversationLive: (id: string) => ({ isStreaming: busy.has(id), streamingText: busy.has(id) ? streaming : '', startedAt: busy.has(id) ? '2026-11-21T10:00:00.000Z' : undefined, background: agentTurns.has(id) ? { turnId: 'cli-1', startedAt: '2026-11-21T10:00:00.000Z', text: 'on my own', tool: null } : null }),
+    supervisorState: (id: string) => supervisors.get(id) ?? { hold: null, lastHeal: null, autoContinue: { pending: false, reason: null } },
+    missionAutonomy: (id: string) => autonomyView(id),
+    setMissionAutonomy: (id: string, patch: Row | null) => { autonomyPatches.push(patch); autonomies.set(id, patch === null ? {} : { ...(autonomies.get(id) ?? {}), ...patch }); return autonomyView(id) },
+    recentDuplicate: (id: string, text: string, options: Row = {}) => {
+      if (options.queueId && sent.some((item) => item.id === id && item.options.queueId === options.queueId)) return null
+      return [...sent].reverse().find((item) => item.id === id && item.text === text)?.options.queueId ?? null
+    },
     sessionState: () => ({ residentPhase: 'idle', subagents: [{ subagentId: 's1', description: 'review the diff', phase: 'done', resultSummary: 'All good', conversationId: 'x', coreSessionId: 'x' }] }),
     limitContinueAt: () => null,
     scheduleLimitContinue: (_id: string, at: string | null) => ({ at }),
@@ -74,6 +95,10 @@ function fakeManager(): AgentChatManager {
     removeQueued: (id: string, queueId: string) => { const list = queue.get(id) ?? []; const before = list.length; queue.set(id, list.filter((q) => q.queueId !== queueId)); return before !== (queue.get(id) ?? []).length },
     stopSubagents: async (_id: string, ids?: string[]) => ids ?? ['s1'],
     renewSessionWithSummary: async () => ({ messageId: 'sum1', row: { summary: 'So far: built the API.' } }),
+    sessionRenewal: () => ({
+      state: () => renewalFake.state,
+      force: async (id: string, options: Row) => { renewalFake.forces.push({ id, continueAfter: options.continueAfter }); return renewalFake.outcome },
+    }),
     sendMessage: async (id: string, text: string, options: Row) => {
       sent.push({ id, text, options })
       if (busy.has(id)) { queue.set(id, [...(queue.get(id) ?? []), { queueId: options.queueId, text, deliveryMode: 'queue', timestamp: 'now' }]); return }
@@ -87,6 +112,12 @@ function fakeManager(): AgentChatManager {
       }, 5)
     },
   } as unknown as AgentChatManager
+}
+
+const AUTONOMY_DEFAULTS = { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 }
+function autonomyView(id: string): Row {
+  const overrides = autonomies.get(id) ?? {}
+  return { settings: { ...AUTONOMY_DEFAULTS, ...overrides }, overrides, defaults: AUTONOMY_DEFAULTS, continues: autonomyContinues.get(id) ?? [], applies: getAgentConversation(h.db, id)?.tier_level === 3 }
 }
 
 const flowSession = (patch: Partial<IntentSession> = {}): IntentSession => ({
@@ -129,7 +160,16 @@ function fakeIntent(): IntentService {
     returnToFlow: async ({ deliveryId }: Row) => { const flow = [...flows.values()].find((f) => f.deliveryId === deliveryId)!; const next = { ...flow, state: 'paused' as const }; flows.set(flow.id, next); return next },
     relaunchFlow: async ({ deliveryId }: Row) => ({ flow: [...flows.values()].find((f) => f.deliveryId === deliveryId)!, loopRunIds: ['lr2'], deliveryId }),
     diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 }, ...(oneRepositoryDiff ? {} : { repositories: [{ repositoryId: 'primary-p1', name: 'shop-api', totals: { files: 1, additions: 3, deletions: 1 } }, { repositoryId: 'r-web', name: 'web', totals: { files: 0, additions: 0, deletions: 0 } }] }) }),
-    costSoFar: (flowId: string) => ({ flowId, costUsd: 1.25, turns: 4, unpricedTurns: 0, providers: [] }),
+    costSoFar: (flowId: string) => ({
+      flowId, costUsd: 1.25, turns: 4, unpricedTurns: 0, providers: [],
+      breakdown: {
+        attributed: { turns: 4, reportedUsd: 1.25, ownUsd: 0.45, subagentsUsd: 0.8, billedSubagentsUsd: 0, estimated: true },
+        subagents: [{ subagentId: 'a1', description: 'Bears as puppets', agentType: 'general-purpose', planStep: 'The anthill', costUsd: 0.8, estimated: true, tokens: 120_000, calls: 7, delegated: null, parentId: null }],
+        planSteps: [{ title: 'Las dunas', step: 'The anthill', costUsd: 0.8, estimated: true, subagents: 1 }],
+        turns: [{ turnId: 't1', origin: 'user', status: 'completed', completedAt: '2026-12-11T22:34:05.027Z', durationMs: 3_400_000, reportedUsd: 1.25, ownUsd: 0.45, subagentsUsd: 0.8, estimated: true, invocationId: 'inv-1' }],
+      },
+      metrics: { apiCalls: 12, avgContextTokensPerCall: 180_000, compactions: { count: 1, reported: 0, detected: 1, estimated: true }, completedPlanSteps: 2, costPerCompletedStepUsd: 0.625, replyLatency: { samples: 3, medianMs: 60_000, p90Ms: 300_000 } },
+    }),
   } as unknown as IntentService
 }
 
@@ -198,7 +238,9 @@ function stubProjectRoutes(): Router {
 
 beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
+  renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
   busy = new Set(); queue = new Map(); sent = []; openingReply = null; routeLog = []; flows = new Map(); replyMode = 'reply'; streaming = ''; intentCalls = []
+  agentTurns = new Set(); supervisors = new Map(); autonomies = new Map(); autonomyPatches = []; autonomyContinues = new Map()
   railsState = [{ railIndex: 0, availability: 'busy', ticketIds: [3] }, { railIndex: 1, availability: 'free', ticketIds: [] }]
   h = createHarness()
   const app = express()
@@ -209,6 +251,12 @@ beforeEach(async () => {
     message: (conversationId, messageId) => { const m = getAgentMessage(h.db, messageId); return m && m.conversation_id === conversationId ? { role: m.role, content: m.content, intents: m.intents } : null },
     planBlocks: extractWorkspacePlanBlocks,
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(h.db, messageId, { kind: 'workspace-plan', proposalIndex, status: 'accepted', at: 'now', config }).ok,
+  }))
+  // Helper roles over the real resolver (the project setting: none; the app routing: inherit unless set).
+  const roles = createSessionRoleResolver({ conversation: (cid) => getAgentConversation(h.db, cid), provider: getAdapter, routing: () => getRoleRouting(h.db), projectRoles: () => null })
+  app.use('/api/agent', createAgentRolesRouter({
+    read: (cid) => { const r = roles(cid); return r ? { resolved: r.resolved, override: r.override } : null },
+    save: (cid, override) => setAgentConversationRoleRouting(h.db, cid, override),
   }))
   app.use('/api/agent', createAgentChatRouter({ manager: fakeManager(), desktopDb: h.db }))
   const intent = Router()
@@ -456,6 +504,35 @@ describe('specrails_missions: send and wait', () => {
     expect(got.model ?? null).toBeNull()
   })
 
+  it('helpers: nothing new by default; shown when they differ; the mission\'s own switch restores the mission model', async () => {
+    const id = mission({ model: 'opus', reasoningEffort: 'high' })
+    const ref = `mission:${id}`
+    // Default routing (inherit): every helper runs on the mission model, so get shows nothing new.
+    expect((await missions({ action: 'get', ref })).envelope.data.helpers).toBeUndefined()
+    const all = (await missions({ action: 'get', ref, fields: ['roles'] })).envelope.data.helpers
+    expect(all).toMatchObject({ routing: 'inherit', differs: false, supported: true })
+    expect(all.roles.map((role: Row) => [role.role, role.model])).toEqual([['builder', 'mission'], ['verifier', 'mission'], ['runner', 'mission']])
+    // Tiered routing: cheaper tiers of the SAME provider, visible on get.
+    setRoleRouting(h.db, 'tiered')
+    try {
+      const tiered = (await missions({ action: 'get', ref })).envelope.data.helpers
+      expect(tiered.differs).toBe(true)
+      expect(tiered.roles.find((role: Row) => role.role === 'runner')).toMatchObject({ model: 'haiku', source: 'app' })
+      const same = await missions({ action: 'update', ref, options: { roles: { useMissionModel: true } } })
+      expect(same.envelope.ok, JSON.stringify(same.envelope)).toBe(true)
+      expect(same.envelope.data.helpers).toMatchObject({ useMissionModel: true, differs: false, override: { useMissionModel: true } })
+      expect((await missions({ action: 'get', ref })).envelope.data.helpers).toBeUndefined()
+      const perRole = await missions({ action: 'update', ref, options: { roles: { roles: { verifier: { model: 'fast' } } } } })
+      expect(perRole.envelope.data.helpers.roles.find((role: Row) => role.role === 'verifier')).toMatchObject({ model: 'haiku', source: 'mission' })
+      const bad = await missions({ action: 'update', ref, options: { roles: { roles: { reviewer: {} } } } })
+      expect(bad.envelope.ok).toBe(false)
+      await missions({ action: 'update', ref, options: { roles: null } })
+      expect(getAgentConversation(h.db, id)?.roleRouting).toBeUndefined()
+    } finally {
+      setRoleRouting(h.db, 'inherit')
+    }
+  })
+
   it('a stale preview (provider changed) refuses the old token', async () => {
     const id = mission()
     // A costly step of its own (renew) still confirms; its token binds to the mission's engine.
@@ -637,6 +714,25 @@ describe('specrails_missions: get, cards and links', () => {
     expect(cancelled.envelope.data.at).toBeNull()
   })
 
+  it('reads what a mission cost and who spent it (own turns vs estimated sub-agent shares, by plan step, metrics)', async () => {
+    const id = mission()
+    h.db.prepare(`INSERT INTO agent_invocations (id, conversation_id, provider, surface, status, started_at, finished_at, total_cost_usd) VALUES ('i1', ?, 'claude', 'agent-chat', 'success', '2026-12-11T22:00:00.000Z', '2026-12-11T22:30:00.000Z', 10)`).run(id)
+    h.db.prepare(`INSERT INTO agent_turn_costs (conversation_id, core_session_id, turn_id, seq, origin, status, outcome, provider, model, started_at, completed_at, reported_micros, own_micros, subagent_micros, tokens_in, tokens_cache_read, tokens_cache_create, api_calls, context_tokens)
+      VALUES (?, ?, 't1', 9, 'user', 'completed', 'carved', 'claude', 'claude-opus-5-5', '2026-12-11T22:00:00.000Z', '2026-12-11T22:30:00.000Z', 10000000, 2500000, 7500000, 10, 199990, 0, 2, 150000)`).run(id, id)
+    h.db.prepare(`INSERT INTO agent_subagents (conversation_id, subagent_id, kind, agent_type, description, phase, started_at, core_session_id, metered_tokens, metered_calls, settled_tokens, settled_calls, plan_title, plan_step)
+      VALUES (?, 'a1', 'background', 'general-purpose', 'Bears as puppets', 'idle', '2026-12-11T22:01:00.000Z', ?, 900000, 9, 900000, 9, 'Las dunas', 'The anthill')`).run(id, id)
+    h.db.prepare(`INSERT INTO agent_subagent_costs (conversation_id, core_session_id, subagent_id, source, micros, estimated, tokens, calls, at) VALUES (?, ?, 'a1', 't1', 7500000, 1, 900000, 9, '2026-12-11T22:30:00.000Z')`).run(id, id)
+    const env = (await missions({ action: 'cost', ref: `mission:${id}` })).envelope
+    expect(env.data).toMatchObject({
+      costUsd: 10, turns: 1,
+      breakdown: { attributedTurns: 1, reportedUsd: 10, own: { usd: 2.5, estimated: true }, subagents: { usd: 7.5, estimated: true }, bySubagent: [{ id: 'a1', description: 'Bears as puppets', step: 'The anthill', usd: 7.5, estimated: true, tokens: 900000, calls: 9 }], byPlanStep: [{ plan: 'Las dunas', step: 'The anthill', usd: 7.5, estimated: true, subagents: 1 }] },
+      metrics: { apiCalls: 2, avgContextTokensPerCall: 100_000, compactions: { count: 0 } },
+    })
+    expect(env.summary).toMatch(/10\.00 USD over 1 billed turn\(s\); about 7\.50 USD of it was its sub-agents/)
+    expectUntrusted(env, '/data/breakdown/bySubagent/0/description')
+    expectUntrusted(env, '/data/breakdown/byPlanStep/0/step')
+  })
+
   it('lists, stops and pages sub-agents; uploads, lists and deletes attachments', async () => {
     const id = mission()
     const ref = `mission:${id}`
@@ -684,7 +780,7 @@ describe('specrails_missions: an in-app agent changes only its own mission', () 
   it('may rename a mission but never re-engine or re-pin it', async () => {
     const id = mission()
     asAgentOf(id)
-    for (const change of [{ provider: 'codex' }, { model: 'opus' }, { effort: 'high' }, { options: { pin: null } }]) {
+    for (const change of [{ provider: 'codex' }, { model: 'opus' }, { effort: 'high' }, { options: { pin: null } }, { options: { autonomy: { autoContinue: true, maxAutoContinuesPerDay: 24 } } }]) {
       expect((await missions({ action: 'update', ref: `mission:${id}`, ...change })).envelope.error.code, JSON.stringify(change)).toBe('unauthorized')
     }
     expect((await missions({ action: 'update', ref: `mission:${id}`, title: 'Renamed' })).isError).toBe(false)
@@ -760,7 +856,17 @@ describe('specrails_missions: Intent', () => {
     const diff = await missions({ action: 'intent_diff', ref: 'intent:shop-api/f2' })
     expect(diff.envelope.data.items).toEqual([{ path: 'src/app.ts', additions: 3, deletions: 1 }])
     expectUntrusted(diff.envelope, '/data/items/0/path')
-    expect((await missions({ action: 'intent_cost', ref: 'intent:shop-api/f2' })).envelope.data).toMatchObject({ costUsd: 1.25, turns: 4 })
+    const cost = await missions({ action: 'intent_cost', ref: 'intent:shop-api/f2' })
+    expect(cost.envelope.data).toMatchObject({
+      costUsd: 1.25, turns: 4,
+      breakdown: { attributedTurns: 4, own: { usd: 0.45, estimated: true }, subagents: { usd: 0.8, estimated: true }, bySubagent: [{ id: 'a1', step: 'The anthill', usd: 0.8, estimated: true, tokens: 120_000 }], byPlanStep: [{ plan: 'Las dunas', step: 'The anthill', usd: 0.8, subagents: 1 }] },
+      metrics: { avgContextTokensPerCall: 180_000, compactions: { count: 1, detected: 1, estimated: true }, costPerCompletedStepUsd: 0.625, replyLatency: { medianMs: 60_000, p90Ms: 300_000 } },
+    })
+    expect(cost.envelope.data.breakdown.turns).toBeUndefined()
+    expectUntrusted(cost.envelope, '/data/breakdown/bySubagent/0/description')
+    expect((await missions({ action: 'intent_cost', ref: 'intent:shop-api/f2', view: 'detail' })).envelope.data.breakdown.turns).toEqual([
+      { turn: 't1', origin: 'user', status: 'completed', at: '2026-12-11T22:34Z', minutes: 56.7, reportedUsd: 1.25, ownUsd: 0.45, subagentsUsd: 0.8, estimated: true, invocation: 'inv-1' },
+    ])
     flows.set('f2', { ...flows.get('f2')!, state: 'needs-review' })
     const review = await missions({ action: 'intent_get', ref: 'intent:shop-api/f2' })
     expect(review.envelope.state).toMatchObject({ status: 'needs_you', recommended: 'close' })
@@ -836,7 +942,9 @@ describe('specrails_missions: continuing an open Intent from an external client'
       apps: [{ pid: 42, appUrls: ['http://localhost:5173'] }],
     })
     expect(got.envelope.state.phase).toBe('turn')
-    expect(got.envelope.state.offers.map((o: Row) => o.id)).toEqual(['pause', 'hand_off', 'discard', 'interrupt', 'send'])
+    // A running Intent turn takes a message at its next step; Interrupt stays, after it.
+    expect(got.envelope.state.offers.map((o: Row) => o.id)).toEqual(['pause', 'hand_off', 'discard', 'send', 'interrupt'])
+    expect(got.envelope.state.offers.find((o: Row) => o.id === 'send').call.args.options).toEqual({ deliveryMode: 'steer' })
     expectUntrusted(got.envelope, '/data/turn/live')
     expectUntrusted(got.envelope, '/data/lastReply/text')
     expectUntrusted(got.envelope, '/data/apps/0/command')
@@ -1200,5 +1308,117 @@ describe('specrails_missions: the Companion\'s conversation screen (options.view
     expect(launched.envelope.ok, JSON.stringify(launched.envelope)).toBe(true)
     expect(routeLog.at(-1)).toMatchObject({ path: '/p1/rails/launch-specs', body: { railIndex: 1, baseBranch: 'release/2.0', specIds: [4] } })
     expect(getAgentMessage(h.db, (await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })).envelope.data.cards[0].id.split(':')[0])?.intents).toEqual([expect.objectContaining({ kind: 'rail-launch', proposalIndex: 0, status: 'launched', railIndex: 1 })])
+  })
+})
+
+describe('specrails_missions: input delivery, healing and autonomy', () => {
+  it('the agent\'s own turn counts as work in flight, and what holds the input is the state\'s hold', async () => {
+    const id = mission()
+    agentTurns.add(id)
+    queue.set(id, [{ queueId: 'q1', text: 'me recibes?', deliveryMode: 'queue', timestamp: '2026-11-21T10:01:00.000Z' }])
+    supervisors.set(id, { hold: { kind: 'behind_agent_turn', since: '2026-11-21T10:01:00.000Z', queued: 1 }, lastHeal: null, autoContinue: { pending: false, reason: null } })
+    const got = await missions({ action: 'get', ref: `mission:${id}` })
+    expect(got.envelope.data).toMatchObject({ agentTurn: true, status: 'background', supervisor: { hold: { kind: 'behind_agent_turn', queued: 1 } } })
+    expect(got.envelope.state).toMatchObject({ status: 'running', phase: 'agent turn · 1 queued', hold: { kind: 'queued', code: 'behind_agent_turn' } })
+    expect(got.envelope.state.hold.reason).toMatch(/1 message\(s\) wait for the turn the agent started on its own/)
+    expect(got.envelope.state.offers.map((o: Row) => o.id)).toEqual(expect.arrayContaining(['abort', 'send']))
+    expect(got.envelope.state.offers.find((o: Row) => o.id === 'send').label).toBe('Queue a message')
+    const es = await missions({ action: 'get', ref: `mission:${id}`, lang: 'es' })
+    expect(es.envelope.state.hold.reason).toMatch(/esperan al turno que el agente empezó por su cuenta/)
+  })
+
+  it('a running Intent takes a message into its turn (steer); Interrupt stays available, after it', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    busy.add(id)
+    supervisors.set(id, { hold: { kind: 'input_waiting', stage: 'accepted', since: '2026-11-21T10:00:00.000Z', queued: 0 }, lastHeal: null, autoContinue: { pending: false, reason: null } })
+    const got = await missions({ action: 'get', ref: `mission:${id}` })
+    const offers = got.envelope.state.offers as Row[]
+    const send = offers.findIndex((o) => o.id === 'send')
+    const interrupt = offers.findIndex((o) => o.id === 'interrupt')
+    expect(offers[send]).toMatchObject({ label: 'Add to the running turn', call: { args: { action: 'send', options: { deliveryMode: 'steer' } } } })
+    expect(offers[interrupt].call.args.options).toEqual({ deliveryMode: 'interrupt' })
+    expect(interrupt).toBeGreaterThan(send)
+    expect(got.envelope.state.hold).toMatchObject({ kind: 'queued', code: 'input_waiting', reason: expect.stringContaining('has not started on it yet') })
+  })
+
+  it('the same text within seconds is the message already admitted: duplicate, with its queueId', async () => {
+    const id = mission()
+    const first = await missions({ action: 'send', ref: `mission:${id}`, message: 'Option B', options: { waitMs: 0 } })
+    const again = await missions({ action: 'send', ref: `mission:${id}`, message: 'Option B', options: { waitMs: 0 } })
+    expect(again.envelope.data).toMatchObject({ duplicate: true, queueId: first.envelope.data.queueId })
+    expect(sent.filter((item) => item.text === 'Option B')).toHaveLength(1)
+  })
+
+  it('shows the last heal and the quiet healed / continued rows as settled cards', async () => {
+    const id = mission()
+    say(id, 'system', JSON.stringify({ kind: 'mission-healed', action: 'released-input', detail: 'Specrails sent it.', at: '2026-12-12T11:53:00.000Z', dedupeKey: 'h1' }))
+    say(id, 'system', JSON.stringify({ kind: 'mission-auto-continue', status: 'continued', reason: 'limit', stoppedAt: '2026-12-13T01:00:00.000Z', attempt: 1, max: 6, at: '2026-12-13T01:00:01.000Z', dedupeKey: 'a1' }))
+    supervisors.set(id, { hold: null, lastHeal: { action: 'released-input', detail: 'Specrails sent it.', at: '2026-12-12T11:53:00.000Z' }, autoContinue: { pending: false, reason: null } })
+    const got = await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })
+    expect(got.envelope.data.supervisor).toMatchObject({ lastHeal: { action: 'released-input', detail: 'Specrails sent it.' } })
+    expect(got.envelope.data.supervisor.hold).toBeUndefined()
+    const kinds = (got.envelope.data.cards as Row[]).map((card) => ({ kind: card.kind, pending: card.pending ?? false, data: card.data }))
+    expect(kinds).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'mission-healed', data: { action: 'released-input', detail: 'Specrails sent it.' } }),
+      expect.objectContaining({ kind: 'mission-auto-continue', data: { status: 'continued', reason: 'limit', stoppedAt: '2026-12-13T01:00:00.000Z', attempt: 1, max: 6 } }),
+    ]))
+    expect(got.envelope.data.pendingCards).toBeUndefined()
+  })
+
+  it('autonomy is optional: nothing to read until it continued on its own or was changed; options.autonomy changes or resets it', async () => {
+    const id = mission({ tierLevel: 3 })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.autonomy).toBeUndefined()
+    autonomyContinues.set(id, ['2026-11-21T09:00:00.000Z'])
+    const got = await missions({ action: 'get', ref: `mission:${id}` })
+    expect(got.envelope.data.autonomy).toEqual({ autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8, applies: true, continuesToday: 1 })
+
+    const changed = await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { autoContinue: false, backgroundMaxHours: 12, ignored: 'x' } } })
+    expect(changed.isError).toBe(false)
+    expect(autonomyPatches.at(-1)).toEqual({ autoContinue: false, backgroundMaxHours: 12 })
+    expect(changed.envelope.data.autonomy).toMatchObject({ autoContinue: false, backgroundMaxHours: 12, applies: true })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.autonomy).toMatchObject({ changed: ['autoContinue', 'backgroundMaxHours'] })
+
+    await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { reset: true } } })
+    expect(autonomyPatches.at(-1)).toBeNull()
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { maxAutoContinuesPerDay: 'many' } } })).envelope.error.code).toBe('invalid_input')
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: {} } })).envelope.error.code).toBe('invalid_input')
+  })
+})
+
+describe('specrails_missions: automatic session renewal (MCP parity)', () => {
+  it('intent_get shows the session context, generation and what a pending renewal waits on; session_renew forces one', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    renewalFake.state = {
+      surface: 'intent', coreSessionId: 'flow:f1:x', generation: 2,
+      context: { percent: 72, usedTokens: 144_000, windowTokens: 200_000, measuredAt: '2026-12-12T10:00:00.000Z' },
+      settings: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000 },
+      pending: { reason: 'threshold', since: '2026-12-12T10:01:30.000Z', waitsOn: ['sub-agents'] }, renewing: false, last: null,
+    }
+    const got = await missions({ action: 'intent_get', ref: `mission:${id}` })
+    expect(got.envelope.data.session).toEqual({
+      generation: 2, context: { percent: 72, usedTokens: 144_000, windowTokens: 200_000 },
+      renewal: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000, pending: { reason: 'threshold', since: '2026-12-12T10:01Z', waitsOn: ['sub-agents'] } },
+    })
+
+    renewalFake.outcome = { status: 'pending', waitsOn: ['sub-agents'], since: '2026-12-12T10:01:30.000Z' }
+    const pending = await confirmed({ action: 'session_renew', ref: `mission:${id}` })
+    expect(pending.envelope.data).toMatchObject({ status: 'pending', waitsOn: ['sub-agents'], session: { generation: 2 } })
+    expect(pending.envelope.summary).toContain('sub-agents')
+    renewalFake.outcome = { status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y', messageId: 'm1' }
+    const renewed = await confirmed({ action: 'session_renew', ref: 'intent:shop-api/f1', options: { continue: false } })
+    expect(renewed.envelope.data).toMatchObject({ ref: `mission:${id}`, status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y' })
+    expect(renewalFake.forces).toEqual([{ id, continueAfter: true }, { id, continueAfter: false }])
+  })
+
+  it('a plain mission\'s state stays out of intent_get, and a server without renewal refuses session_renew', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    renewalFake.state = { surface: 'mission', coreSessionId: id, generation: 1, context: null, settings: { mode: 'off', atPercent: 60, atTokens: 200_000 }, pending: null, renewing: false, last: null }
+    expect((await missions({ action: 'intent_get', ref: `mission:${id}` })).envelope.data.session).toBeUndefined()
+    renewalFake.outcome = { status: 'failed', code: 'NOT_IN_INTENT', error: 'no Intent' }
+    const refused = await confirmed({ action: 'session_renew', ref: `mission:${id}` })
+    expect(refused.envelope.ok).toBe(false)
   })
 })

@@ -46,6 +46,22 @@
       "none": "Non avviato da un worktree di esecuzione"
     }
   },
+  "slots": {
+    "title": "Slot di esecuzione",
+    "held": "{{held}}/{{capacity}} occupati",
+    "waiting": "{{count}} in attesa",
+    "machine": "macchina",
+    "undeclared": "non dichiarata",
+    "pending": "in assegnazione",
+    "stale": "processo terminato",
+    "release": "Libera",
+    "releaseConfirm": "Liberare lo slot {{slot}} di {{name}}? Il suo comando continua e parte il successivo in coda.",
+    "releaseYes": "Liberalo",
+    "releaseNo": "Mantieni",
+    "releaseFailed": "Impossibile liberare lo slot",
+    "cleanUp": "Pulisci",
+    "cleanUpHint": "Rimuovi ciò che hanno lasciato i processi terminati"
+  },
   "retained": {
     "title": "Worktree delle esecuzioni conservati su disco",
     "description": "Specrails conserva il worktree di un'esecuzione quando rimuoverlo potrebbe far perdere qualcosa o quando la rimozione non è riuscita. Rimuoverlo qui mantiene il suo branch, salvo tua scelta diversa.",

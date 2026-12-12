@@ -1074,7 +1074,8 @@
     "count_one": "エージェント {{count}} 件",
     "count_other": "エージェント {{count}} 件",
     "finishedIn": "{{elapsed}} で完了",
-    "delegatedHint": "Specrails が {{provider}}（{{model}}）で起動しました。コストは別に集計されます。"
+    "delegatedHint": "Specrails が {{provider}}（{{model}}）で起動しました。コストは別に集計されます。",
+    "answeringYou": "あなたのメッセージに回答中"
   },
   "sessionNotice": {
     "host_degraded": "繰り返しの失敗により、このプロジェクトでは Core セッションを利用できません。このターンは従来の方式で実行されました（バックグラウンドのサブエージェントなし）。原因を解消したら再試行してください。",
@@ -1093,7 +1094,7 @@
   "cardPending": "カードを準備しています…",
   "interrupt": {
     "placeholder": "入力して割り込み — エージェントはすぐに方向を変えます",
-    "send": "割り込んで送信",
+    "send": "今すぐ割り込む",
     "sendHint": "現在のステップを止めて、すぐにメッセージをエージェントに渡します"
   },
   "flow": {
@@ -1826,6 +1827,25 @@
       "pending": "未着手",
       "in_progress": "進行中",
       "completed": "完了"
+    },
+    "delegated": {
+      "label": "委任",
+      "other": "その他の委任ステップ",
+      "files_one": "{{count}} ファイル",
+      "files_other": "{{count}} ファイル",
+      "state": {
+        "queued": "待機中",
+        "preparing": "準備中",
+        "running": "実行中",
+        "verifying": "検証中",
+        "ready": "統合待ち",
+        "integrating": "統合中",
+        "integrated": "統合済み",
+        "conflicts": "競合",
+        "failed": "失敗",
+        "budget_exhausted": "予算上限",
+        "cancelled": "停止"
+      }
     }
   },
   "missionFlows": {
@@ -2200,5 +2220,95 @@
   "newSinceAway": {
     "short": "新着",
     "label": "離れていた間の新着"
+  },
+  "costDetails": {
+    "show": "詳細",
+    "hide": "詳細を隠す",
+    "own": "エージェント自身のターン",
+    "subagents": "サブエージェント",
+    "estimatedHint": "≈ 推定配分：プロバイダーはエージェントとサブエージェントをまとめて課金します。各サブエージェントの分は使用したトークンから推定しています。合計は課金額と一致します。",
+    "notSplit": "未配分（以前のターン）",
+    "bySubagent": "サブエージェント別",
+    "byPlanStep": "計画ステップ別（そのステップで起動したサブエージェント）",
+    "noStep": "計画ステップなし",
+    "more_one": "ほか {{count}} 件",
+    "more_other": "ほか {{count}} 件",
+    "fewer": "表示を減らす",
+    "metrics": "効率",
+    "avgContext": "リクエストあたりのコンテキスト",
+    "tokens": "{{tokens}} トークン",
+    "compactions": "圧縮",
+    "compactionsDetected": "{{count}}（検出）",
+    "perStep": "完了ステップあたりのコスト",
+    "perStepValue_one": "{{usd}} · {{count}} ステップ",
+    "perStepValue_other": "{{usd}} · {{count}} ステップ",
+    "replyTime": "返信までの時間",
+    "replyTimeValue": "中央値 {{median}} · p90 {{p90}}",
+    "subagentShare": "エージェントのコストのうち {{usd}}"
+  },
+  "helpers": {
+    "chip": "ヘルパー",
+    "open": "ヘルパーのモデルを表示",
+    "title": "ヘルパー",
+    "description": "このミッションが委任するエージェントです。選んだモデルとは別のモデルで動くものがあります。",
+    "role": {
+      "builder": "ビルダー",
+      "verifier": "検証役",
+      "runner": "実行役"
+    },
+    "sameAsMission": "ミッションと同じ",
+    "defaultModel": "既定のモデル",
+    "useMissionModel": "すべてにミッションのモデルを使う",
+    "saveFailed": "ヘルパーを変更できませんでした"
+  },
+  "steerSend": {
+    "placeholder": "エージェントの作業に追加 — 次のステップで読みます",
+    "send": "送信",
+    "sendHint": "エージェントは作業を止めずに、次のステップであなたのメッセージを読みます"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "メッセージを届けました",
+      "settled-turn": "ミッションの停滞を解消しました",
+      "released-stranded": "止まっていたメッセージを解放しました",
+      "delivered-queue": "待機中のメッセージを届けました"
+    },
+    "healedWhy": {
+      "released-input": "エージェントがバックグラウンド作業中でメッセージをまだ受け取っていなかったため、Specrails が送信しました。",
+      "settled-turn": "エージェントはすでに終了していましたが、ミッションは作業中のままでした。",
+      "released-stranded": "エージェントのセッションがメッセージを開始せずに保持していました。必要ならもう一度送信してください。",
+      "delivered-queue": "何も実行されていないのにメッセージが待機していたため、Specrails が届けました。"
+    },
+    "continued": "自動で続行しました（本日 {{max}} 回中 {{attempt}} 回目）",
+    "continuedPlain": "自動で続行しました",
+    "capped": "一時停止：本日の自動続行が {{max}} 回に達しました",
+    "cappedWhy": "メッセージを送ると続行します。1 日の上限はミッションのメニュー ▸ 詳細設定で変更できます。",
+    "reason": {
+      "limit": "セッションがバックグラウンドの時間上限に達したため、止まったところから未完了のプランを再開しました。",
+      "stalled": "セッションの進行が止まったため、止まったところから未完了のプランを再開しました。"
+    },
+    "show": "理由を表示",
+    "hide": "隠す"
+  },
+  "autonomy": {
+    "menu": "詳細設定…",
+    "title": "詳細設定",
+    "autoContinue": "上限後も作業を続ける",
+    "autoContinueHint": "プランのステップが残ったままセッションが上限に達したとき、ミッションは自動で続行します。",
+    "onlyAutonomous": "ミッションが「自律」権限レベルで動作しているときに適用されます。",
+    "perDay": "1 日あたりの自動続行回数",
+    "hours": "バックグラウンドの時間",
+    "used_one": "過去 24 時間で {{max}} 回中 {{count}} 回使用",
+    "used_other": "過去 24 時間で {{max}} 回中 {{count}} 回使用",
+    "reset": "デフォルトに戻す",
+    "loadFailed": "ミッションの設定を読み込めませんでした",
+    "saveFailed": "ミッションの設定を保存できませんでした"
+  },
+  "sessionHandoff": {
+    "marker": "新しいセッションで続行しました",
+    "show": "引き継ぎを表示",
+    "hide": "引き継ぎを隠す",
+    "why": "エージェントのコンテキストが大きくなったため、計画ステップでこの引き継ぎから続行しました。",
+    "whyPercent": "エージェントのコンテキストが {{percent}}% に達したため、計画ステップでこの引き継ぎから続行しました。"
   }
 }

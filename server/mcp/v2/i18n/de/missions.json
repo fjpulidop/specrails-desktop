@@ -1,5 +1,6 @@
 {
   "error.attachment_unknown": "Kein Anhang {{id}} in dieser Mission.",
+  "error.autonomy_invalid": "options.autonomy akzeptiert autoContinue (true oder false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) oder reset: true.",
   "error.card_decided": "Karte {{card}} wartet nicht auf diese Entscheidung. Sie akzeptiert: {{decisions}}.",
   "error.card_delivery": "Über Lieferungskarten wird mit specrails_deliveries entschieden.",
   "error.card_unknown": "Keine Karte {{card}} in dieser Mission. Lies die Karten der Mission, um ihre IDs zu erfahren.",
@@ -19,6 +20,9 @@
   "hold.cards": "{{count}} Karte(n) warten auf deine Entscheidung.",
   "hold.intent_needs_review": "Der Worktree des Intent existiert nicht mehr; schließe ihn, um Branch und Spec zu behalten.",
   "hold.intent_your_turn": "Der Intent-Agent wartet auf deine nächste Nachricht.",
+  "hold.input_waiting": "Deine Nachricht hat den Agenten erreicht; er hat noch nicht damit begonnen.",
+  "hold.behind_agent_turn": "{{count}} Nachricht(en) warten auf den Zug, den der Agent selbst begonnen hat.",
+  "hold.input_stuck": "Die Agentensitzung hat deine Nachricht noch nicht übernommen; Specrails prüft das.",
   "hold.limit_scheduled": "Am Nutzungslimit des Anbieters angehalten; es geht um {{at}} von selbst weiter.",
   "offer.abort": "Laufende Runde stoppen",
   "offer.ci_not_now": "Nicht jetzt",
@@ -46,6 +50,7 @@
   "offer.reading_restated": "Diese Lesart stimmt",
   "offer.review_delivery": "Lieferung prüfen",
   "offer.send": "Nachricht senden",
+  "offer.steer": "Zum laufenden Zug hinzufügen",
   "offer.unarchive": "Aus dem Archiv holen",
   "preview.ask": "Stellt eine Nebenfrage zu „{{title}}“; in die Mission wird nichts geschrieben.",
   "preview.card_flow_offer": "Startet eine Intent-Sitzung in {{mission}}: einen isolierten Worktree und eine Agentensitzung.",
@@ -92,6 +97,7 @@
   "summary.intent_repository_added": "Repository zu {{ref}} hinzugefügt: mit eigenem Worktree auf dem Branch der Intent.",
   "summary.intent_launch_order_set": "Merge-Reihenfolge von {{ref}} gespeichert: ein Pull Request kann nicht vor denen gemergt werden, von denen er abhängt.",
   "summary.intent_cost": "Der Intent hat {{usd}} USD über {{turns}} abgerechnete(n) Turn(s) gekostet.",
+  "summary.mission_cost": "Die Mission hat {{usd}} USD über {{turns}} abgerechnete(n) Turn(s) gekostet; etwa {{subagents}} USD davon entfielen auf ihre Sub-Agenten (geschätzte Aufteilung).",
   "summary.intent_diff": "{{files}} Datei(en) geändert, +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} verworfen.",
   "summary.intent_get": "{{ref}} ist {{state}}.",
@@ -150,6 +156,7 @@
   "choice.reading_restated": "Der Agent macht wie umformuliert weiter.",
   "choice.review_delivery": "Öffnet die Lieferung zur Entscheidung.",
   "choice.send": "Sendet deine Nachricht; der Agent antwortet (KI).",
+  "choice.steer": "Der Agent liest sie beim nächsten Schritt; nichts wird abgebrochen.",
   "choice.unarchive": "Die Mission kommt zurück in die Liste.",
   "summary.created_started": "{{mission}} erstellt und mit der Nachricht der Person gestartet.",
   "preview.create_send": "Erstellt eine Mission in {{project}} und sendet ihr die Nachricht; der Agent beginnt einen Turn.",
@@ -193,5 +200,9 @@
   "preview.edit_profile": "Profil {{value}}",
   "preview.edit_repositories": "{{count}} Repositories",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "Branch {{branch}}"
+  "preview.edit_base": "Branch {{branch}}",
+  "preview.session_renew": "Setzt „{{title}}“ in einer neuen Agentensitzung aus einer Übergabe fort; danach nimmt ein automatischer Zug den nächsten Schritt auf.",
+  "summary.session_renewed": "{{mission}} läuft in einer neuen Sitzung aus ihrer Übergabe weiter.",
+  "summary.session_renewal_pending": "Die Erneuerung von {{mission}} steht aus; sie läuft, sobald dies endet: {{waits}}.",
+  "summary.session_renewal_none": "In {{mission}} gibt es nichts zu erneuern."
 }

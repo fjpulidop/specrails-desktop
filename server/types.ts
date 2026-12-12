@@ -1466,7 +1466,8 @@ export type WsMessage =
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
-  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage
+  | AgentSessionRenewalMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage | AgentAutonomyMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1667,6 +1668,46 @@ export interface AgentLimitContinueMessage {
   type: 'agent_limit_continue'
   conversationId: string
   at: string | null
+  timestamp: string
+}
+
+/** A mission's autonomy settings changed (mission-autonomy.ts): `autonomy` is the new view. */
+export interface AgentAutonomyMessage {
+  type: 'agent_autonomy'
+  conversationId: string
+  autonomy: {
+    settings: { autoContinue: boolean; maxAutoContinuesPerDay: number; backgroundMaxHours: number }
+    overrides: Record<string, unknown>
+    defaults: { autoContinue: boolean; maxAutoContinuesPerDay: number; backgroundMaxHours: number }
+    continues: string[]
+    applies: boolean
+  }
+  timestamp: string
+}
+
+/**
+ * Automatic session renewal (server/modules/missions/runtime/session-renewal.ts): a renewal of
+ * the conversation's agent session was requested and waits on live work (`pending`, with
+ * `waitsOn`), dropped (`cancelled`), started (`renewing`), done (`renewed`: `fromSession` →
+ * `toSession`, the `session-handoff` row is `messageId`) or failed (`failed`, with `code`).
+ */
+export interface AgentSessionRenewalMessage {
+  type: 'agent_session_renewal'
+  conversationId: string
+  phase: 'pending' | 'cancelled' | 'renewing' | 'renewed' | 'failed'
+  surface?: 'intent' | 'mission'
+  coreSessionId: string
+  generation?: number
+  contextPercent?: number | null
+  reason?: string
+  waitsOn?: Array<'turn' | 'background-turn' | 'queued-input' | 'sub-agents'>
+  since?: string
+  fromSession?: string | null
+  toSession?: string | null
+  messageId?: string
+  source?: 'note' | 'summary'
+  code?: string
+  why?: string
   timestamp: string
 }
 

@@ -695,6 +695,30 @@
     "disabled": "Les exécutions ne reçoivent plus les fichiers .env de ce projet",
     "saveFailed": "Impossible d'enregistrer le réglage des fichiers d'environnement"
   },
+  "executionSlots": {
+    "title": "Créneaux d'exécution",
+    "description": "Le travail lourd (builds, suites de tests complètes, émulateurs) passe à tour de rôle sur cette machine au lieu de tout démarrer en même temps. Désactivé tant que vous n'ajoutez pas de classe.",
+    "unavailable": "Le Core installé ne prend pas encore en charge les créneaux d'exécution. Les classes enregistrées ici s'appliqueront dès qu'il le fera.",
+    "usage": "Les agents lancent chaque commande d'une classe via sr-slot, qui attend tant que tous les créneaux de la classe sont pris et affiche sa place dans la file.",
+    "empty": "Aucune classe : chaque commande démarre aussitôt, comme avant.",
+    "name": "Nom",
+    "capacity": "Créneaux",
+    "maxWait": "Attente maximale (s)",
+    "maxWaitNone": "Sans limite",
+    "machine": "Partagé par tous les projets de cette machine",
+    "commands": "Commandes",
+    "commandsHint": "Noms d'exécutables séparés par des virgules. Les agents, rails et boucles de ce projet lancent chacun dans son créneau automatiquement.",
+    "match": "Lignes de commande",
+    "matchHint": "Un motif par ligne ; * correspond à n'importe quel texte. Un agent qui lance une ligne correspondante sans sr-slot est invité à l'envelopper.",
+    "remove": "Supprimer {{name}}",
+    "addPreset": "Ajouter le préréglage heavy",
+    "presetHint": "Un créneau pour le travail lourd sur toute la machine",
+    "addClass": "Ajouter une classe",
+    "save": "Enregistrer",
+    "saved": "Créneaux d'exécution enregistrés",
+    "saveFailed": "Impossible d'enregistrer les créneaux d'exécution",
+    "invalid": "Vérifiez chaque classe : un nom en minuscules, chiffres et -, de 1 à 16 créneaux, et un nombre entier de secondes ou rien pour l'attente."
+  },
   "missionAgent": {
     "title": "Agent de mission",
     "description": "Comment l'agent de mission travaille pour vous : vos propres instructions, les dépôts GitHub qu'il peut utiliser et où il les clone.",
@@ -764,5 +788,61 @@
       "descriptionNone": "Ses instructions sont supprimées. Sans instructions globales, l'agent n'utilise que son comportement de base.",
       "confirm": "Supprimer et utiliser les globales"
     }
+  },
+  "agentHelpers": {
+    "title": "Assistants et serveurs MCP (avancé)",
+    "description": "Facultatif. Les modèles utilisés par les assistants auxquels une mission délègue, et les serveurs MCP que chargent les missions de ce projet. Par défaut, les assistants utilisent le modèle de la mission et tous les connecteurs actifs sont chargés.",
+    "rolesLabel": "Assistants",
+    "rolesHint": "Le sélecteur de modèle de la mission continue de régir l'agent principal. Ces choix s'appliquent aux missions de ce projet ; le réglage d'une mission l'emporte.",
+    "role": {
+      "builder": "Constructeur",
+      "verifier": "Vérificateur",
+      "runner": "Exécutant"
+    },
+    "enabled": "{{role}} activé",
+    "modelLabel": "Modèle de {{role}}",
+    "effortLabel": "Effort de {{role}}",
+    "model": {
+      "default": "Par défaut (app)",
+      "inherit": "Celui de la mission",
+      "balanced": "Niveau moins cher",
+      "fast": "Niveau le plus rapide"
+    },
+    "effort": {
+      "default": "Effort par défaut",
+      "inherit": "Celui de la mission"
+    },
+    "mcpLabel": "Serveurs MCP dans les missions",
+    "mcpHint": "Ne charger que les serveurs utiles à ce projet. Les outils propres à Specrails sont toujours chargés.",
+    "mcpMode": {
+      "app": "Utiliser la liste de connecteurs de l'app",
+      "only": "Seulement les serveurs choisis"
+    },
+    "mcpNone": "Aucun serveur MCP ni connecteur utilisateur trouvé.",
+    "saveFailed": "Impossible d'enregistrer les réglages des assistants",
+    "routingTitle": "Assistants des missions",
+    "routingLabel": "Modèles des assistants",
+    "routingHint": "Les assistants sont les agents auxquels une mission délègue. L'agent principal utilise toujours le modèle choisi dans la mission.",
+    "routing": {
+      "inherit": "Celui de la mission (par défaut)",
+      "tiered": "Niveaux moins chers du même fournisseur"
+    }
+  },
+  "sessionRenewal": {
+    "title": "Nouvelles sessions aux étapes du plan",
+    "label": "Poursuivre le travail Intent dans une nouvelle session",
+    "hint": "Les longues sessions Intent relisent tout leur contexte à chaque requête. À l’étape suivante du plan, une fois un seuil dépassé, l’agent écrit un relais et continue dans une nouvelle session sur la même branche. Activé par défaut ; les missions classiques ne changent pas.",
+    "projectHint": "Facultatif. Remplace le réglage de l’app pour les sessions Intent de ce projet.",
+    "modeLabel": "Quand continuer dans une nouvelle session",
+    "mode": {
+      "inherit": "Comme l’app",
+      "stepBoundary": "À une étape du plan, après un seuil",
+      "off": "Jamais"
+    },
+    "atPercent": "Contexte utilisé",
+    "atTokens": "ou taille du contexte",
+    "thousandTokens": "milliers de tokens",
+    "tokensHint": "Le premier atteint. Une grande fenêtre de contexte coûte plus cher par requête : la limite de taille s’applique même si la part est faible.",
+    "saveFailed": "Impossible d’enregistrer le réglage des nouvelles sessions"
   }
 }

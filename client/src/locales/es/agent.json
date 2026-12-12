@@ -1074,7 +1074,8 @@
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agentes",
     "finishedIn": "terminados en {{elapsed}}",
-    "delegatedHint": "Lanzado por Specrails en {{provider}} ({{model}}); su coste se cuenta aparte."
+    "delegatedHint": "Lanzado por Specrails en {{provider}} ({{model}}); su coste se cuenta aparte.",
+    "answeringYou": "Respondiendo a tu mensaje"
   },
   "sessionNotice": {
     "host_degraded": "Las sesiones de Core no están disponibles para este proyecto tras varios fallos, así que este turno usó el transporte clásico (sin sub-agentes en segundo plano). Reintenta cuando se resuelva la causa.",
@@ -1093,8 +1094,8 @@
   "cardPending": "Preparando una tarjeta…",
   "interrupt": {
     "placeholder": "Escribe para interrumpir: el agente cambia de rumbo al momento",
-    "send": "Interrumpir y enviar",
-    "sendHint": "Detiene el paso actual y le da tu mensaje al agente ahora"
+    "send": "Interrumpir ahora",
+    "sendHint": "Detiene el paso actual y entrega tu mensaje al agente de inmediato"
   },
   "flow": {
     "missing": {
@@ -1826,6 +1827,25 @@
       "pending": "pendiente",
       "in_progress": "en curso",
       "completed": "hecho"
+    },
+    "delegated": {
+      "label": "Delegado",
+      "other": "Otros pasos delegados",
+      "files_one": "{{count}} archivo",
+      "files_other": "{{count}} archivos",
+      "state": {
+        "queued": "en cola",
+        "preparing": "preparando",
+        "running": "en curso",
+        "verifying": "verificando",
+        "ready": "listo para integrar",
+        "integrating": "integrando",
+        "integrated": "integrado",
+        "conflicts": "conflictos",
+        "failed": "fallido",
+        "budget_exhausted": "presupuesto agotado",
+        "cancelled": "detenido"
+      }
     }
   },
   "missionFlows": {
@@ -2200,5 +2220,95 @@
   "newSinceAway": {
     "short": "Nuevo",
     "label": "Nuevo desde que te fuiste"
+  },
+  "costDetails": {
+    "show": "Detalles",
+    "hide": "Ocultar detalles",
+    "own": "Turnos del propio agente",
+    "subagents": "Subagentes",
+    "estimatedHint": "≈ Reparto estimado: el proveedor cobra junto al agente y a sus subagentes; la parte de cada subagente se estima por los tokens que usó. Juntas suman el coste facturado.",
+    "notSplit": "Sin repartir (turnos anteriores)",
+    "bySubagent": "Por subagente",
+    "byPlanStep": "Por paso del plan (subagentes lanzados en él)",
+    "noStep": "Sin paso del plan",
+    "more_one": "{{count}} más",
+    "more_other": "{{count}} más",
+    "fewer": "Ver menos",
+    "metrics": "Eficiencia",
+    "avgContext": "Contexto por petición",
+    "tokens": "{{tokens}} tokens",
+    "compactions": "Compactaciones",
+    "compactionsDetected": "{{count}} (detectadas)",
+    "perStep": "Coste por paso completado",
+    "perStepValue_one": "{{usd}} · {{count}} paso",
+    "perStepValue_other": "{{usd}} · {{count}} pasos",
+    "replyTime": "Tiempo de respuesta",
+    "replyTimeValue": "mediana {{median}} · p90 {{p90}}",
+    "subagentShare": "{{usd}} del coste del agente"
+  },
+  "helpers": {
+    "chip": "Ayudantes",
+    "open": "Ver los modelos de los ayudantes",
+    "title": "Ayudantes",
+    "description": "Agentes en los que delega esta misión. Algunos usan otro modelo distinto del que elegiste.",
+    "role": {
+      "builder": "Constructor",
+      "verifier": "Verificador",
+      "runner": "Ejecutor"
+    },
+    "sameAsMission": "El de la misión",
+    "defaultModel": "Modelo por defecto",
+    "useMissionModel": "Usar el modelo de la misión para todo",
+    "saveFailed": "No se pudieron cambiar los ayudantes"
+  },
+  "steerSend": {
+    "placeholder": "Añade a lo que hace el agente: lo leerá en su siguiente paso",
+    "send": "Enviar",
+    "sendHint": "El agente lee tu mensaje en su siguiente paso, sin detener lo que está haciendo"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "Mensaje entregado",
+      "settled-turn": "Misión desbloqueada",
+      "released-stranded": "Mensaje atascado liberado",
+      "delivered-queue": "Mensajes en espera entregados"
+    },
+    "healedWhy": {
+      "released-input": "El agente estaba ocupado con trabajo en segundo plano y aún no había recibido tu mensaje, así que Specrails lo envió.",
+      "settled-turn": "El agente ya había terminado, pero la misión seguía mostrándolo trabajando.",
+      "released-stranded": "La sesión del agente retuvo tu mensaje sin empezarlo. Envíalo de nuevo si todavía importa.",
+      "delivered-queue": "Había mensajes esperando sin nada en marcha, así que Specrails los entregó."
+    },
+    "continued": "Continuó por su cuenta ({{attempt}} de {{max}} hoy)",
+    "continuedPlain": "Continuó por su cuenta",
+    "capped": "En pausa: alcanzadas {{max}} continuaciones automáticas hoy",
+    "cappedWhy": "Envía un mensaje para continuar o cambia el límite diario en el menú de la misión ▸ Avanzado.",
+    "reason": {
+      "limit": "Su sesión alcanzó el límite de tiempo en segundo plano; retomó el plan abierto donde se quedó.",
+      "stalled": "Su sesión dejó de avanzar; retomó el plan abierto donde se quedó."
+    },
+    "show": "Ver por qué",
+    "hide": "Ocultar"
+  },
+  "autonomy": {
+    "menu": "Avanzado…",
+    "title": "Avanzado",
+    "autoContinue": "Seguir tras los límites",
+    "autoContinueHint": "Si su sesión llega a un límite con pasos del plan pendientes, la misión continúa por su cuenta.",
+    "onlyAutonomous": "Se aplica cuando la misión funciona con el nivel de permiso Autónomo.",
+    "perDay": "Continuaciones automáticas al día",
+    "hours": "Horas en segundo plano",
+    "used_one": "{{count}} de {{max}} usada en las últimas 24 h",
+    "used_other": "{{count}} de {{max}} usadas en las últimas 24 h",
+    "reset": "Restaurar valores por defecto",
+    "loadFailed": "No se pudieron cargar los ajustes de la misión",
+    "saveFailed": "No se pudieron guardar los ajustes de la misión"
+  },
+  "sessionHandoff": {
+    "marker": "Continuó en una sesión nueva",
+    "show": "Ver el traspaso",
+    "hide": "Ocultar el traspaso",
+    "why": "El contexto del agente había crecido; continuó desde este traspaso en un paso del plan.",
+    "whyPercent": "El contexto del agente estaba al {{percent}} %; continuó desde este traspaso en un paso del plan."
   }
 }

@@ -458,7 +458,7 @@ describe('missions on Core agent sessions', () => {
       const sessions = withConnectors(connectors)
       const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6-luna' })
       const context = await sessions.prepareTurn(conversation, getAdapter('codex'), { capability: 'cap-c', external: [], plugins: [{ name: 'serena', command: 'uvx', args: ['serena'] }] })
-      expect(connectors).toHaveBeenCalledWith('codex', { reserved: ['specrails', 'serena'], deferredMcpTools: false })
+      expect(connectors).toHaveBeenCalledWith('codex', { reserved: ['specrails', 'serena'], deferredMcpTools: false, projectId: null })
       expect(context?.policy.mcp).toEqual({ inheritUserScope: false })
       expect(context?.mcpServers.map((server) => [server.name, server.command ?? null])).toEqual([['specrails', 'node'], ['serena', 'uvx'], ['blender', null]])
       expect(context?.mcpServers[0]!.env?.SPECRAILS_MISSION_CONNECTORS_OFF).toMatch(/^[0-9a-f]{8}$/)
@@ -472,7 +472,7 @@ describe('missions on Core agent sessions', () => {
       const sessions = withConnectors(connectors)
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       const context = await sessions.prepareTurn(conversation, getAdapter('claude'), { capability: 'cap-d', external: [] })
-      expect(connectors).toHaveBeenCalledWith('claude', { reserved: ['specrails'], deferredMcpTools: true })
+      expect(connectors).toHaveBeenCalledWith('claude', { reserved: ['specrails'], deferredMcpTools: true, projectId: null })
       expect(context?.policy.mcp).toEqual({ inheritUserScope: true })
       expect(context?.mcpServers.map((server) => server.name)).toEqual(['specrails', 'tokensave'])
       expect(context?.mcpServers[0]!.env?.SPECRAILS_MISSION_CONNECTORS_OFF).toBeUndefined()
@@ -485,7 +485,7 @@ describe('missions on Core agent sessions', () => {
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       await manager.sendMessage(conversation.id, 'hello')
       await waitFor(() => doneCount() === 1)
-      expect(planForCached).toHaveBeenCalledWith('claude', { reserved: ['specrails'] })
+      expect(planForCached).toHaveBeenCalledWith('claude', { reserved: ['specrails'], projectId: null })
       expect(switches.claude).toHaveBeenCalledWith('/tmp/agent-cwd-test', ['claude.ai Gmail'])
     })
 
@@ -806,5 +806,15 @@ describe('missions on Core agent sessions', () => {
       expect(subagentMessage).toBeDefined()
       expect(subagentMessage).not.toHaveProperty('coreSessionId')
     })
+  })
+})
+
+describe('supportedLimits (Core contract 5.23)', () => {
+  it('sends limitGraceMs and backgroundBudgetUsd only to a host that advertises sessionBackgroundLimits', async () => {
+    const { supportedLimits } = await import('./mission-core-sessions')
+    const limits = { backgroundMaxMs: 8 * 3_600_000, limitGraceMs: 600_000, backgroundBudgetUsd: 20 }
+    expect(supportedLimits(limits, { capabilities: { sessions: 1, sessionBackgroundLimits: 1 } })).toEqual(limits)
+    expect(supportedLimits(limits, { capabilities: { sessions: 1 } })).toEqual({ backgroundMaxMs: 8 * 3_600_000 })
+    expect(supportedLimits(limits, null)).toEqual({ backgroundMaxMs: 8 * 3_600_000 })
   })
 })

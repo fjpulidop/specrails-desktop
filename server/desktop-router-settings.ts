@@ -6,6 +6,8 @@
  * Every value lives in `desktop_settings` (desktop.sqlite); changes that
  * running agent sessions depend on notify the registry.
  */
+import { isRoleRouting } from './shared/agent-role-settings'
+import { SessionRenewalSettingsError, parseSessionRenewalSetting, resolveSessionRenewal, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import os from 'node:os'
 import type { Router } from 'express'
 import { readDesktopVersion } from './core-compat'
@@ -13,7 +15,7 @@ import { parseSubagentRuntimeSetting } from './modules/project-settings'
 import type { ProjectRegistry } from './project-registry'
 import { getPowerController } from './modules/power'
 import { getKeepAwakeMode, getResumeRunsAfterRestart, isKeepAwakeMode, setKeepAwakeMode, setResumeRunsAfterRestart } from './modules/power/settings'
-import { AGENT_PUBLIC_GITHUB_REPOS_KEY, AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, defaultAgentCloneRoot, getAgentCloneRoot, getAgentPublicGithubRepos, getMissionAgentInstructions, normalizeAgentCloneRoot, normalizeMissionAgentInstructions, setAgentCloneRoot, setMissionAgentInstructions, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getMobileFlowsOutsideIntent, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
+import { AGENT_PUBLIC_GITHUB_REPOS_KEY, AUTO_CONTINUE_RUNS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, MOBILE_FLOWS_OUTSIDE_INTENT_KEY, defaultAgentCloneRoot, getAgentCloneRoot, getAgentPublicGithubRepos, getMissionAgentInstructions, normalizeAgentCloneRoot, normalizeMissionAgentInstructions, setAgentCloneRoot, setMissionAgentInstructions, RESUME_ON_DAILY_RESET_KEY, getAutoContinueRuns, getMobileFlowsOutsideIntent, getResumeOnDailyReset, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, getRoleRouting, setRoleRouting, getSessionRenewal, setSessionRenewal, setDesktopSetting, getUpdateChannel, setUpdateChannel } from './desktop-db'
 import { DESKTOP_CAP_KEYS, readDesktopCaps } from './modules/execution/adapters/budget-storage'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
 import { isUpdateChannel } from './update-channel'
@@ -163,6 +165,14 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       agentCloneRoot: getAgentCloneRoot(registry.desktopDb),
       agentCloneRootDefault: defaultAgentCloneRoot(),
       subagentRuntime: getGlobalSubagentRuntime(registry.desktopDb), updateChannel: getUpdateChannel(registry.desktopDb),
+      // Helper roles of missions (agent-roles): `inherit` (default) or `tiered`.
+      roleRouting: getRoleRouting(registry.desktopDb),
+      // Automatic session renewal of Intent sessions: what the person changed (null = defaults) and the result.
+      ...(() => {
+        const override = getSessionRenewal(registry.desktopDb)
+        const { source: _source, ...effective } = resolveSessionRenewal({ surface: 'intent', app: override })
+        return { sessionRenewal: override, sessionRenewalEffective: effective }
+      })(),
       // About: the real version and where this instance keeps its data (it follows SPECRAILS_REGISTRY_HOME).
       version: readDesktopVersion(),
       runningPort: registry.desktopPort,
@@ -210,6 +220,19 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       res.status(400).json({ error: 'resumeOnDailyReset must be a boolean' })
       return
     }
+    const roleRouting = (req.body ?? {}).roleRouting as unknown
+    if (roleRouting !== undefined && !isRoleRouting(roleRouting)) {
+      res.status(400).json({ error: 'roleRouting must be "inherit" or "tiered"' })
+      return
+    }
+    // `sessionRenewal`: only the keys changed over the defaults (null resets them).
+    let sessionRenewal: SessionRenewalOverride | null | undefined
+    if ((req.body ?? {}).sessionRenewal !== undefined) {
+      try { sessionRenewal = parseSessionRenewalSetting((req.body ?? {}).sessionRenewal) } catch (error) {
+        res.status(400).json({ error: error instanceof SessionRenewalSettingsError ? error.message : 'sessionRenewal is invalid' })
+        return
+      }
+    }
     if (updateChannel !== undefined && !isUpdateChannel(updateChannel)) {
       res.status(400).json({ error: 'updateChannel must be "latest" or "stable"' })
       return
@@ -253,6 +276,8 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       // Project-less missions re-read their sub-agent policy.
       if (previous !== allowSubagents) registry.notifySettingsChanged({ projectId: null })
     }
+    if (sessionRenewal !== undefined) setSessionRenewal(registry.desktopDb, sessionRenewal)
+    if (roleRouting !== undefined) setRoleRouting(registry.desktopDb, roleRouting as 'inherit' | 'tiered')
     if (subagentRuntime !== undefined) {
       const previous = JSON.stringify(getGlobalSubagentRuntime(registry.desktopDb))
       setGlobalSubagentRuntime(registry.desktopDb, subagentRuntime)

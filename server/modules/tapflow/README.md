@@ -92,8 +92,9 @@ form gets it as `coreError` in `GET /mobile-test/options`, and the server logs e
 (`[tapflow] Core runtime could not be loaded: …`). The offer on a delivery is not made in either case.
 
 A mission sees its runs: the agent of an Intent session runs the app with `specrails_integrations`
-`mobile_test` target `mission` (allowed inside its own active Intent below the usual level) on the Intent worktree (persona section in
-[agent-flow-prompt.ts](../missions/runtime/agent-flow-prompt.ts)). A run with a mission shows in its
+`mobile_test` target `mission` (allowed inside its own active Intent below the usual level) on the Intent worktree (a one-line rule in
+[agent-flow-prompt.ts](../missions/runtime/agent-flow-prompt.ts); the full guidance is the v2 guide topic
+`mobile-apps` in [guide.ts](../../mcp/v2/guide.ts), read on demand). A run with a mission shows in its
 Processes as an observed background process ([adapters/mobile-run-process.ts](adapters/mobile-run-process.ts):
 the run log, Tapflow's service log tailed during the run, the build PID, the outcome; history in the
 background process store), and in its Resources (`missionTapflowRoots`: the launched device while it runs,

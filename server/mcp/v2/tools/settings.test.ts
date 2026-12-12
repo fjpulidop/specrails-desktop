@@ -107,6 +107,7 @@ const routes: Array<[string, RegExp, Handler]> = [
     try { state.roleOverrides = validateRuntimeRoleOverrides(b.overrides, ROLE_DEFAULTS) } catch (error) { return { status: 400, body: { message: (error as Error).message } } }
     return { body: rolePromptsView() }
   }],
+  ['GET', /^\/execution-slots\?projectId=p1$/, () => ({ body: { available: state.slotsAvailable ?? true, classes: [] } })],
   ['GET', /^\/mobile\/status$/, () => ({ body: { enabled: true, running: true } })],
   ['GET', /^\/mobile\/devices$/, () => ({ body: { devices: state.devices } })],
   ['POST', /^\/mobile\/cert\/rotate$/, () => { state.devices = []; return { body: { enabled: true } } }],
@@ -775,5 +776,86 @@ describe('specrails_settings coverage of the Settings window', () => {
     const done = await call(client, T, { action: 'set', section: 'mobile', values: { rotateCert: true }, confirm: first.envelope.error.confirmToken })
     expect(done.envelope.ok).toBe(true)
     expect(writes()).toEqual([{ method: 'POST', path: '/mobile/cert/rotate', body: null }])
+  })
+})
+
+describe('specrails_settings execution slots', () => {
+  it('slots: off by default, the generic heavy preset to start from, and the route\'s own rules checked first', async () => {
+    state.project.executionSlots = []
+    const got = await call(client, T, { action: 'get', section: 'slots', project: 'shop-api' })
+    expect(got.envelope.data).toMatchObject({ values: { executionSlots: [] }, source: { executionSlots: 'default' }, available: true, presets: { heavy: { name: 'heavy', capacity: 1, scope: 'machine' } } })
+    const set = await call(client, T, { action: 'set', section: 'slots', project: 'shop-api', values: { executionSlots: [{ name: 'heavy', capacity: 1, scope: 'machine' }, { name: 'e2e', capacity: 2, commands: ['suite-runner'], match: ['run e2e *'] }] } })
+    expect(set.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { executionSlots: [{ name: 'heavy', capacity: 1, scope: 'machine' }, { name: 'e2e', capacity: 2, scope: 'project', commands: ['suite-runner'], match: ['run e2e *'] }] } })
+    expect(set.envelope.data.source.executionSlots).toBe('project')
+    const bad = await call(client, T, { action: 'set', section: 'slots', project: 'shop-api', values: { executionSlots: [{ name: 'Heavy', capacity: 40 }] } })
+    expect(bad.envelope.error.code).toBe('invalid_input')
+    expect(bad.envelope.error.message).toContain('lowercase')
+    state.slotsAvailable = false
+    expect((await call(client, T, { action: 'get', section: 'slots', project: 'shop-api' })).envelope.data.available).toBe(false)
+  })
+})
+
+describe('specrails_settings helper roles and MCP servers (agent intelligence)', () => {
+  it('agent_roles: the app routing without a project (default inherit), per-role choices with one', async () => {
+    const app = await call(client, T, { action: 'get', section: 'agent_roles' })
+    expect(app.envelope.data).toMatchObject({ values: { roleRouting: 'inherit' }, source: { roleRouting: 'default' } })
+    const tiered = await call(client, T, { action: 'set', section: 'agent_roles', values: { roleRouting: 'tiered' } })
+    expect(tiered.envelope.ok).toBe(true)
+    expect(state.app.roleRouting).toBe('tiered')
+    expect((await call(client, T, { action: 'set', section: 'agent_roles', values: { roleRouting: 'cheap' } })).envelope.error.code).toBe('invalid_input')
+
+    const project = await call(client, T, { action: 'get', section: 'agent_roles', project: 'shop-api' })
+    expect(project.envelope.data).toMatchObject({ values: { agentRoles: null }, source: { agentRoles: 'default' }, roleRouting: 'tiered' })
+    const set = await call(client, T, { action: 'set', section: 'agent_roles', project: 'shop-api', values: { agentRoles: { runner: { model: 'fast' } } } })
+    expect(set.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { agentRoles: { runner: { model: 'fast' } } } })
+    expect(set.envelope.data).toMatchObject({ values: { agentRoles: { runner: { model: 'fast' } } }, source: { agentRoles: 'project' } })
+  })
+
+  it('delegation: zero-config app settings of delegated steps, stored in the app database', async () => {
+    const got = await call(client, T, { action: 'get', section: 'delegation' })
+    expect(got.envelope.data).toMatchObject({ values: { maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true }, source: { maxConcurrentSteps: 'default', autoIntegrate: 'default' } })
+    const set = await call(client, T, { action: 'set', section: 'delegation', values: { maxConcurrentSteps: 2, autoIntegrate: false } })
+    expect(set.envelope.ok).toBe(true)
+    expect(set.envelope.data).toMatchObject({ values: { maxConcurrentSteps: 2, autoIntegrate: false }, source: { maxConcurrentSteps: 'app', autoIntegrate: 'app' } })
+    expect(JSON.parse(getDesktopSetting(h.db, 'delegation_settings') ?? '{}')).toEqual({ maxConcurrentSteps: 2, autoIntegrate: false })
+    expect((await call(client, T, { action: 'set', section: 'delegation', values: { maxConcurrentSteps: 40 } })).envelope.error.code).toBe('invalid_input')
+    expect((await call(client, T, { action: 'set', section: 'delegation', values: { maxConcurrentSteps: 3, autoIntegrate: true } })).envelope.ok).toBe(true)
+  })
+
+  it('agent_mcp: which user-level servers the project\'s missions load, with the detected names to choose from', async () => {
+    state.project.agentMcpServers = { mode: 'app' }
+    const got = await call(client, T, { action: 'get', section: 'agent_mcp', project: 'shop-api' })
+    expect(got.envelope.data).toMatchObject({ values: { agentMcpServers: { mode: 'app' } }, source: { agentMcpServers: 'default' }, available: { claude: ['linear', 'slack'] } })
+    const only = await call(client, T, { action: 'set', section: 'agent_mcp', project: 'shop-api', values: { agentMcpServers: { mode: 'only', names: ['linear'] } } })
+    expect(only.envelope.ok).toBe(true)
+    expect(state.project.agentMcpServers).toEqual({ mode: 'only', names: ['linear'] })
+    expect(only.envelope.data.source.agentMcpServers).toBe('project')
+  })
+})
+
+describe('specrails_settings sessions (automatic session renewal)', () => {
+  it('app: the defaults until changed; project: an override over the app value; bad values refused', async () => {
+    const app = await call(client, T, { action: 'get', section: 'sessions' })
+    expect(app.envelope.data).toMatchObject({ values: { sessionRenewal: null }, source: { sessionRenewal: 'default' }, effective: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000 }, missions: 'off' })
+    const set = await call(client, T, { action: 'set', section: 'sessions', values: { sessionRenewal: { atPercent: 50, atTokens: 150_000 } } })
+    expect(set.envelope.ok, JSON.stringify(set.envelope)).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PUT', path: '/settings', body: { sessionRenewal: { atPercent: 50, atTokens: 150_000 } } })
+    expect(set.envelope.data).toMatchObject({ values: { sessionRenewal: { atPercent: 50, atTokens: 150_000 } }, source: { sessionRenewal: 'app' } })
+    for (const bad of [{ mode: 'always' }, { atPercent: 3 }, { other: 1 }]) {
+      expect((await call(client, T, { action: 'set', section: 'sessions', values: { sessionRenewal: bad } })).envelope.error.code).toBe('invalid_input')
+    }
+
+    const project = await call(client, T, { action: 'get', section: 'sessions', project: 'shop-api' })
+    expect(project.envelope.data).toMatchObject({ values: { sessionRenewal: null }, source: { sessionRenewal: 'app' }, effective: { atPercent: 50, atTokens: 150_000 } })
+    const off = await call(client, T, { action: 'set', section: 'sessions', project: 'shop-api', values: { sessionRenewal: { mode: 'off' } } })
+    expect(off.envelope.ok, JSON.stringify(off.envelope)).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { sessionRenewal: { mode: 'off' } } })
+    expect(off.envelope.data).toMatchObject({ values: { sessionRenewal: { mode: 'off' } }, source: { sessionRenewal: 'project' } })
+    expect((await call(client, T, { action: 'get', section: 'sessions', project: 'shop-api' })).envelope.data).toMatchObject({ effective: { mode: 'off', atPercent: 50, atTokens: 150_000 } })
+    const cleared = await call(client, T, { action: 'set', section: 'sessions', project: 'shop-api', values: { sessionRenewal: null } })
+    expect(cleared.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { sessionRenewal: null } })
   })
 })

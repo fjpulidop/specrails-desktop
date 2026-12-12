@@ -157,6 +157,8 @@ export type IntentEffect =
   /** Stop the background processes (dev servers) the Intent started in its
    * worktree: the worktree is about to be paused, frozen, handed off or removed. */
   | { kind: 'stopProcesses' }
+  /** Stop the steps the Intent delegated (server/modules/delegation): its worktree is about to be paused or removed. */
+  | { kind: 'stopDelegatedSteps' }
   | { kind: 'closeAgentSession'; coreSessionId: string }
   /** Remove a worktree Intent created. A null path means the reservation may have
    * happened without being recorded; the adapter derives the Intent-owned path. */
@@ -348,7 +350,7 @@ export function transition(session: IntentSession | null, command: IntentCommand
     case 'pause': {
       if (session.state === 'paused' && session.step === null) return { session, effects: [] }
       if (session.state !== 'active' || session.step !== null) illegal(session, command)
-      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }]
+      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }, { kind: 'stopDelegatedSteps' }]
       if (session.coreSessionId) effects.push({ kind: 'closeAgentSession', coreSessionId: session.coreSessionId })
       if (session.ticketId !== null) effects.push({ kind: 'setTicketFlowState', ticketId: session.ticketId, state: 'paused' })
       return { session: next(session, { state: 'paused', coreSessionId: null }, now), effects }
@@ -365,7 +367,7 @@ export function transition(session: IntentSession | null, command: IntentCommand
       if (session.state === 'discarded') return { session, effects: [] }
       // The rail owns the worktree after a hand-off: discarding the delivery is the rail's decision.
       if (!isOpenFlow(session) || session.step !== null) illegal(session, command)
-      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }]
+      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }, { kind: 'stopDelegatedSteps' }]
       if (session.coreSessionId) effects.push({ kind: 'closeAgentSession', coreSessionId: session.coreSessionId })
       if (session.ticketId !== null) {
         effects.push(...companionReleases(session), { kind: 'releaseWorktree', ticketId: session.ticketId, worktreePath: session.worktreePath, branch: session.branch })

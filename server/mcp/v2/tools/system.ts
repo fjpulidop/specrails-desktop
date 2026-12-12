@@ -49,6 +49,7 @@ const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmC
   terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   machine_installs: { revoke: { tier: 'write', confirm: null } },
   session_hosts: { retry: { tier: 'write', confirm: null } },
+  slots: { release: { tier: 'destructive', confirm: 'irreversible' } },
   browser: { capture: { tier: 'write', confirm: null }, open: { tier: 'write', confirm: null }, navigate: { tier: 'write', confirm: null }, close: { tier: 'write', confirm: null } },
 }
 /** Every op an action accepts (the first one is its default). */
@@ -61,6 +62,7 @@ const OPS: Record<string, readonly string[]> = {
   terminals: ['list', 'read', 'run', 'kill'],
   browser: ['list', 'capture', 'open', 'navigate', 'close'],
   session_hosts: ['list', 'retry'],
+  slots: ['list', 'release'],
 }
 const byOp = (action: string) => ({
   tier: (args: Record<string, unknown>) => MUTATING[action]?.[op(args)]?.tier ?? 'read',
@@ -73,6 +75,13 @@ function opFor(ctx: V2CallContext, action: string, args: Row): string {
   if (value === 'list' && !ops.includes('list')) return ops[0]
   if (!ops.includes(value)) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_op', { action, op: value, ops: ops.join(', ') }))
   return value
+}
+
+/** The release request of `slots` op release (options.mode stale | force with class, slot, pid). */
+function slotReleaseBody(args: Row): Row {
+  const options = optionsOf(args)
+  if (options.mode !== 'force') return { mode: 'stale' }
+  return { mode: 'force', class: str(options.class) ?? str(args.id) ?? '', slot: num(options.slot) ?? -1, pid: num(options.pid) ?? 0 }
 }
 
 const projectBase = (ctx: V2CallContext, args: Row): { row: ProjectRow; base: string } => {
@@ -369,7 +378,15 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
   const crashes = asArray(asRecord(facts.crashes?.data).notices).length
   if (crashes) issues.push(t('system.issue.crashes', { count: crashes }))
   const stalls = asRecord(facts.stalls?.data)
-  if (Number(stalls.total) > 0 && Number(stalls.longestMs) >= 2000) issues.push(t('system.issue.stalls', { count: Number(stalls.total), ms: Math.round(Number(stalls.longestMs)) }))
+  const hour = stalls.lastHour === undefined ? null : asRecord(stalls.lastHour)
+  if (hour) {
+    // The last hour, not "ever since start": one old stall does not flag the server for good.
+    if (Number(hour.stalledMs) >= STALLED_MS_PER_HOUR || Number(hour.lagP99Ms) >= LAG_P99_MS) {
+      issues.push(t('system.issue.event_loop', { seconds: Math.round(Number(hour.stalledMs) / 1000), p99: Math.round(Number(hour.lagP99Ms)) }))
+    }
+  } else if (Number(stalls.total) > 0 && Number(stalls.longestMs) >= 2000) {
+    issues.push(t('system.issue.stalls', { count: Number(stalls.total), ms: Math.round(Number(stalls.longestMs)) }))
+  }
   const core = asRecord(facts.core?.data)
   if (core.updateAvailable === true) issues.push(t('system.issue.core_update', { version: String(core.latestVersion) }))
   const desktop = asRecord(facts.desktop?.data)
@@ -384,6 +401,22 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
   return issues
 }
 
+/** The server was unresponsive this long within the last hour: worth a look. */
+const STALLED_MS_PER_HOUR = 10_000
+/** The worst 1 % of seconds in the last hour lagged this much: the app felt it. */
+const LAG_P99_MS = 1_000
+
+/** The event loop over the last hour, compact (null from an older server). */
+function eventLoopOf(stallsData: unknown): Row | null {
+  const hour = asRecord(stallsData).lastHour
+  if (!hour || typeof hour !== 'object') return null
+  const h = asRecord(hour)
+  return {
+    lagP50Ms: h.lagP50Ms, lagP99Ms: h.lagP99Ms, lagMaxMs: h.lagMaxMs, stalls: h.stalls, stalledMs: h.stalledMs, unattributedMs: h.unattributedMs,
+    topOperations: asArray(h.topOperations).slice(0, 3),
+  }
+}
+
 /** Agent session hosts that stopped or degraded (Core sessions for missions and Intent cannot start there). */
 function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): string[] {
   return asArray(asRecord(facts.hosts?.data).hosts).map(asRecord).filter((host) => host.status === 'degraded' || host.status === 'stopped').map((host) => String(host.scope))
@@ -393,7 +426,7 @@ function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): stri
 export const systemTool = defineTool({
   name: 'specrails_system',
   title: 'System',
-  description: 'health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, docs.',
+  description: 'health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, execution slots, docs.',
   owner: 'WP11',
   fields: {
     ...WRITE_FIELDS,
@@ -405,7 +438,7 @@ export const systemTool = defineTool({
   actions: {
     health: {
       tier: 'read',
-      doc: 'One-call health: versions, unexplained restarts, event-loop stalls, pending updates, interrupted work and running work. view:detail adds every probe.',
+      doc: 'One-call health: versions, unexplained restarts, event-loop lag and stalls over the last hour (eventLoop, with the top offending work), pending updates, interrupted work and running work. view:detail adds every probe.',
       handler: async (ctx) => {
         const [meta, crashes, stalls, core, desktop, continuity, active, hosts] = await Promise.all([
           probe(() => apiCall(ctx, 'GET', '/meta')), probe(() => apiCall(ctx, 'GET', '/diagnostics/crashes')), probe(() => apiCall(ctx, 'GET', '/diagnostics/stalls')),
@@ -422,11 +455,14 @@ export const systemTool = defineTool({
           versions: { app: m.appVersion ?? null, core: m.coreVersion ?? null, api: m.apiVersion ?? null, channel: m.channel ?? null },
           activeWork: active.ok ? active.data : null,
         }
+        const eventLoop = stalls.ok ? eventLoopOf(stalls.data) : null
+        if (eventLoop) data.eventLoop = eventLoop
         if (ctx.v2.view === 'detail') data.probes = facts
         const next = issues.length ? [
           ...(asArray(asRecord(crashes.ok ? crashes.data : {}).notices).length ? [{ tool: 'specrails_system', args: { action: 'crashes' }, why: 'What restarted.' }] : []),
           ...(asArray(asRecord(continuity.ok ? continuity.data : {}).offers).length ? [{ tool: 'specrails_system', args: { action: 'continuity' }, why: 'Interrupted turns to resume.' }] : []),
           ...(downHosts(facts).length ? [{ tool: 'specrails_system', args: { action: 'session_hosts', op: 'retry', id: downHosts(facts)[0] }, why: 'Restart the agent session host.' }] : []),
+          ...(eventLoop && (Number(eventLoop.stalledMs) >= STALLED_MS_PER_HOUR || Number(eventLoop.lagP99Ms) >= LAG_P99_MS) ? [{ tool: 'specrails_system', args: { action: 'stalls' }, why: 'What held the server.' }] : []),
           ...(asRecord(core.ok ? core.data : {}).updateAvailable === true || asRecord(desktop.ok ? desktop.data : {}).available === true ? [{ tool: 'specrails_system', args: { action: 'updates' }, why: 'Updates waiting.' }] : []),
         ] : []
         if (next.length) data.next = next
@@ -522,11 +558,11 @@ export const systemTool = defineTool({
     },
     stalls: {
       tier: 'read',
-      doc: 'The event-loop stall probe: how often and how long the server was unresponsive (newest first).',
+      doc: 'The event-loop stall probe: how often and how long the server was unresponsive (newest first), each stall with the work that caused it when known; lastHour: lag p50/p99, stalled time and the work that held the loop longest.',
       handler: async (ctx, args) => {
         const out = asRecord(await apiCall(ctx, 'GET', '/diagnostics/stalls'))
         const page = pageOf(asArray(out.recent), { cursor: args.cursor, limit: args.limit, key: 'stalls', defaultLimit: 10 })
-        return result({ thresholdMs: out.thresholdMs, sampling: out.sampling, total: out.total, longestMs: out.longestMs, since: typeof out.sinceMs === 'number' ? new Date(out.sinceMs).toISOString() : null, items: page.items }, {
+        return result({ thresholdMs: out.thresholdMs, sampling: out.sampling, total: out.total, longestMs: out.longestMs, since: typeof out.sinceMs === 'number' ? new Date(out.sinceMs).toISOString() : null, ...(out.lastHour ? { lastHour: out.lastHour } : {}), items: page.items }, {
           summary: ctx.v2.t('system.summary.stalls', { count: Number(out.total ?? 0), ms: Math.round(Number(out.longestMs ?? 0)) }), page: page.page,
         })
       },
@@ -838,6 +874,38 @@ export const systemTool = defineTool({
         }
         const hosts = asArray(asRecord(await apiCall(ctx, 'GET', '/agent/session-hosts')).hosts).map(asRecord)
         return result({ items: hosts }, { summary: ctx.v2.t('system.summary.session_hosts', { count: hosts.length, down: hosts.filter((h) => h.status === 'degraded' || h.status === 'stopped').length }), untrusted: untrusted('/data/items/*/detail') })
+      },
+    },
+    slots: {
+      ...byOp('slots'),
+      doc: 'Execution slots: machine-wide turns of heavy work the projects declare (specrails_settings section slots). op: list (default; each class with its holders and queue; project narrows) | release (options.mode stale: what dead processes left; force: options.class, options.slot, options.pid frees that slot, its command keeps running).',
+      preview: async (ctx, args) => {
+        const body = slotReleaseBody(args)
+        const preview = asRecord(asRecord(await apiCall(ctx, 'POST', '/execution-slots/release', { ...body, preview: true })).preview)
+        const holder = asRecord(preview.holder)
+        const effect = body.mode === 'force'
+          ? ctx.v2.t('system.confirm.slots_release_force', { class: String(holder.class ?? body.class), slot: String(holder.slot ?? body.slot), pid: String(holder.pid ?? body.pid), label: neutralize(String(holder.label ?? '')) })
+          : ctx.v2.t('system.confirm.slots_release_stale', { count: asArray(preview.stale).length })
+        return { effect, version: shortHash(preview) }
+      },
+      handler: async (ctx, args) => {
+        if (opFor(ctx, 'slots', args) === 'release') {
+          const body = slotReleaseBody(args)
+          const out = asRecord(asRecord(await apiCall(ctx, 'POST', '/execution-slots/release', { ...body, confirmed: true })).result)
+          return result(out, body.mode === 'force'
+            ? { summary: ctx.v2.t('system.summary.slots_release_force', { class: String(out.class), slot: String(out.slot) }), untrusted: untrusted('/data/label') }
+            : { summary: ctx.v2.t('system.summary.slots_release_stale', { count: asArray(out.removed).length }), untrusted: untrusted('/data/removed/*/label') })
+        }
+        const projectId = args.project !== undefined ? ctx.v2.project(args).id : null
+        const out = asRecord(await apiCall(ctx, 'GET', `/execution-slots${projectId ? `?projectId=${enc(projectId)}` : ''}`))
+        const items = asArray(out.classes).map(asRecord)
+        const count = (list: unknown, state: string) => asArray(list).map(asRecord).filter((entry) => entry.state === state).length
+        return result({ available: out.available === true, items }, {
+          summary: out.available === true
+            ? ctx.v2.t('system.summary.slots', { count: items.length, held: items.reduce((sum, entry) => sum + count(entry.holders, 'held'), 0), waiting: items.reduce((sum, entry) => sum + count(entry.queue, 'waiting'), 0) })
+            : ctx.v2.t('system.summary.slots_unavailable'),
+          untrusted: untrusted('/data/items/*/holders/*/label', '/data/items/*/queue/*/label'),
+        })
       },
     },
     docs: {

@@ -1074,7 +1074,8 @@
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
     "finishedIn": "done in {{elapsed}}",
-    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately."
+    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately.",
+    "answeringYou": "Answering your message"
   },
   "sessionNotice": {
     "host_degraded": "Core sessions are unavailable for this project after repeated failures, so this turn ran on the classic transport (no background sub-agents). Retry once the cause is fixed.",
@@ -1093,8 +1094,8 @@
   "cardPending": "Preparing a card…",
   "interrupt": {
     "placeholder": "Type to interrupt — the agent changes course right away",
-    "send": "Interrupt and send",
-    "sendHint": "Stops the current step and gives the agent your message now"
+    "send": "Interrupt now",
+    "sendHint": "Stops the current step and gives the agent your message right away"
   },
   "flow": {
     "missing": {
@@ -1826,6 +1827,25 @@
       "pending": "pending",
       "in_progress": "in progress",
       "completed": "done"
+    },
+    "delegated": {
+      "label": "Delegated",
+      "other": "Other delegated steps",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "state": {
+        "queued": "queued",
+        "preparing": "preparing",
+        "running": "running",
+        "verifying": "verifying",
+        "ready": "ready to integrate",
+        "integrating": "integrating",
+        "integrated": "integrated",
+        "conflicts": "conflicts",
+        "failed": "failed",
+        "budget_exhausted": "spend limit reached",
+        "cancelled": "stopped"
+      }
     }
   },
   "missionFlows": {
@@ -2200,5 +2220,95 @@
   "newSinceAway": {
     "short": "New",
     "label": "New since you were away"
+  },
+  "costDetails": {
+    "show": "Details",
+    "hide": "Hide details",
+    "own": "Agent's own turns",
+    "subagents": "Sub-agents",
+    "estimatedHint": "≈ Estimated split: the provider bills the agent and its sub-agents together; each sub-agent's share is estimated from the tokens it used. Together they add up to the billed cost.",
+    "notSplit": "Not split (earlier turns)",
+    "bySubagent": "By sub-agent",
+    "byPlanStep": "By plan step (sub-agents launched in it)",
+    "noStep": "No plan step",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "fewer": "Show fewer",
+    "metrics": "Efficiency",
+    "avgContext": "Context per request",
+    "tokens": "{{tokens}} tokens",
+    "compactions": "Compactions",
+    "compactionsDetected": "{{count}} (detected)",
+    "perStep": "Cost per completed step",
+    "perStepValue_one": "{{usd}} · {{count}} step",
+    "perStepValue_other": "{{usd}} · {{count}} steps",
+    "replyTime": "Time to reply",
+    "replyTimeValue": "median {{median}} · p90 {{p90}}",
+    "subagentShare": "{{usd}} of the agent's cost"
+  },
+  "helpers": {
+    "chip": "Helpers",
+    "open": "Show the helpers' models",
+    "title": "Helpers",
+    "description": "Agents this mission delegates to. Some run on another model than the one you picked.",
+    "role": {
+      "builder": "Builder",
+      "verifier": "Verifier",
+      "runner": "Runner"
+    },
+    "sameAsMission": "Same as the mission",
+    "defaultModel": "Default model",
+    "useMissionModel": "Use the mission model for everything",
+    "saveFailed": "Could not change the helpers"
+  },
+  "steerSend": {
+    "placeholder": "Add to what the agent is doing — it reads it at its next step",
+    "send": "Send",
+    "sendHint": "The agent reads your message at its next step, without stopping what it is doing"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "Delivered your message",
+      "settled-turn": "Mission un-stuck",
+      "released-stranded": "Released a stuck message",
+      "delivered-queue": "Delivered waiting messages"
+    },
+    "healedWhy": {
+      "released-input": "The agent was busy with background work and had not taken your message yet, so Specrails sent it.",
+      "settled-turn": "The agent had already finished, but the mission still showed it working.",
+      "released-stranded": "The agent session held your message without starting it. Send it again if it still matters.",
+      "delivered-queue": "Messages were waiting with nothing running, so Specrails delivered them."
+    },
+    "continued": "Continued on its own ({{attempt}} of {{max}} today)",
+    "continuedPlain": "Continued on its own",
+    "capped": "Paused: {{max}} automatic continuations reached today",
+    "cappedWhy": "Send a message to continue, or change the daily limit in the mission menu ▸ Advanced.",
+    "reason": {
+      "limit": "Its session reached the background time limit; it picked up the open plan where it stopped.",
+      "stalled": "Its session stopped making progress; it picked up the open plan where it stopped."
+    },
+    "show": "Show why",
+    "hide": "Hide"
+  },
+  "autonomy": {
+    "menu": "Advanced…",
+    "title": "Advanced",
+    "autoContinue": "Keep going after limits",
+    "autoContinueHint": "When its session reaches a limit with plan steps left, the mission continues on its own.",
+    "onlyAutonomous": "Applies when the mission runs at the Autonomous permission level.",
+    "perDay": "Automatic continuations per day",
+    "hours": "Background hours",
+    "used_one": "{{count}} of {{max}} used in the last 24 h",
+    "used_other": "{{count}} of {{max}} used in the last 24 h",
+    "reset": "Restore defaults",
+    "loadFailed": "Could not load the mission settings",
+    "saveFailed": "Could not save the mission settings"
+  },
+  "sessionHandoff": {
+    "marker": "Continued in a fresh session",
+    "show": "Show the handoff",
+    "hide": "Hide the handoff",
+    "why": "The agent's context had grown; it continued from this handoff at a plan step.",
+    "whyPercent": "The agent's context was {{percent}}% full; it continued from this handoff at a plan step."
   }
 }

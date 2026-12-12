@@ -695,6 +695,30 @@
     "disabled": "Runs no longer get this project's .env files",
     "saveFailed": "Could not save the environment files setting"
   },
+  "executionSlots": {
+    "title": "Work slots",
+    "description": "Heavy work (builds, full test suites, emulators) takes turns on this machine instead of starting all at once. Off until you add a class.",
+    "unavailable": "The installed Core does not support work slots yet. Classes you save here apply once it does.",
+    "usage": "Agents start each command of a class through sr-slot, which waits while every slot of the class is held and shows its place in line.",
+    "empty": "No classes: every command starts at once, as before.",
+    "name": "Name",
+    "capacity": "Slots",
+    "maxWait": "Longest wait (s)",
+    "maxWaitNone": "No limit",
+    "machine": "Shared by every project on this machine",
+    "commands": "Commands",
+    "commandsHint": "Executable names separated by commas. Agents, rails and loops of this project run each through its slot automatically.",
+    "match": "Command lines",
+    "matchHint": "One pattern per line; * matches any text. An agent that runs a matching line without sr-slot is asked to wrap it.",
+    "remove": "Remove {{name}}",
+    "addPreset": "Add the heavy preset",
+    "presetHint": "One machine-wide slot for heavy work",
+    "addClass": "Add a class",
+    "save": "Save",
+    "saved": "Work slots saved",
+    "saveFailed": "Could not save the work slots",
+    "invalid": "Check each class: a name of lowercase letters, digits and -, 1 to 16 slots, and a whole number of seconds or nothing for the wait."
+  },
   "missionAgent": {
     "title": "Mission agent",
     "description": "How the mission agent works for you: your own instructions, which GitHub repositories it may use and where it clones them.",
@@ -764,5 +788,61 @@
       "descriptionNone": "Its instructions are deleted. With no global instructions, the agent uses only its built-in behaviour.",
       "confirm": "Delete and use global"
     }
+  },
+  "agentHelpers": {
+    "title": "Helpers and MCP servers (advanced)",
+    "description": "Optional. Which models the helpers a mission delegates to use, and which of your MCP servers this project's missions load. By default helpers run on the mission's own model and every enabled connector loads.",
+    "rolesLabel": "Helpers",
+    "rolesHint": "The mission's model picker still governs the main agent. These choices apply to this project's missions; a mission's own setting wins.",
+    "role": {
+      "builder": "Builder",
+      "verifier": "Verifier",
+      "runner": "Runner"
+    },
+    "enabled": "{{role}} on",
+    "modelLabel": "{{role}} model",
+    "effortLabel": "{{role}} effort",
+    "model": {
+      "default": "Default (app)",
+      "inherit": "Same as the mission",
+      "balanced": "Cheaper tier",
+      "fast": "Fastest tier"
+    },
+    "effort": {
+      "default": "Default effort",
+      "inherit": "Same as the mission"
+    },
+    "mcpLabel": "MCP servers in missions",
+    "mcpHint": "Load only the servers this project needs. Specrails' own tools always load.",
+    "mcpMode": {
+      "app": "Use the app's connector list",
+      "only": "Only the servers I pick"
+    },
+    "mcpNone": "No user-level MCP servers or connectors were found.",
+    "saveFailed": "Could not save the helper settings",
+    "routingTitle": "Mission helpers",
+    "routingLabel": "Helper models",
+    "routingHint": "Helpers are the agents a mission delegates to. The main agent always uses the model you pick in the mission.",
+    "routing": {
+      "inherit": "Same as the mission (default)",
+      "tiered": "Cheaper tiers of the same provider"
+    }
+  },
+  "sessionRenewal": {
+    "title": "Fresh sessions at plan steps",
+    "label": "Continue Intent work in a fresh session",
+    "hint": "Long Intent sessions re-read their whole context on every request. At the next plan step past either threshold, the agent writes a handoff and continues in a fresh session in the same branch. On by default; plain missions are not affected.",
+    "projectHint": "Optional. Overrides the app setting for this project's Intent sessions.",
+    "modeLabel": "When to continue in a fresh session",
+    "mode": {
+      "inherit": "Same as the app",
+      "stepBoundary": "At a plan step, past a threshold",
+      "off": "Never"
+    },
+    "atPercent": "Context used",
+    "atTokens": "or context size",
+    "thousandTokens": "thousand tokens",
+    "tokensHint": "Whichever comes first. A large context window costs more per request, so the size limit applies even when the share is low.",
+    "saveFailed": "Could not save the fresh-session setting"
   }
 }

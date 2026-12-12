@@ -120,7 +120,7 @@ Example — register a project that uses both Claude and Gemini:
 | `POST` | `/desktop-updates/check` | Read the channel's updater manifest (the URL `check_app_update` uses) and return the status |
 | `POST` | `/desktop-updates/apply` | `{ version?, restart?: when_idle\|now\|never }`. Relays the install to the open window as the `desktop.update_command` WebSocket event; the window runs the app's own download, verify and restart (`useDesktopUpdateRemote`). `202`; `409` `no_update` / `version_changed` / `no_window` / `in_progress` |
 | `POST` | `/desktop-updates/report` | The window's presence and install phase (`idle`, `checking`, `downloading`, `installing`, `ready`, `waiting`, `restarting`, `error`) |
-| `GET` | `/setup-prerequisites` | Tool checks (`node`/`npm`/`npx`/`git`, optionally `uv`). Add `?diagnostic=1` to nest a `diagnostic` object: `{ pathSegments, pathSources, loginShellStatus, whichResults, nodeEnv, platform }` |
+| `GET` | `/setup-prerequisites` | Tool checks (`node`/`npm`/`npx`/`git`/`gh` and provider CLIs, optionally `uv`). The probes run asynchronously and in parallel; the last result is served at once (stale-while-revalidate: probed again in the background after 10 min, or on each read while something is missing). `?refresh=1` probes again and waits (Recheck; MCP `specrails_projects(prerequisites, options.recheck)`). Add `?diagnostic=1` to nest a `diagnostic` object: `{ pathSegments, pathSources, loginShellStatus, whichResults, nodeEnv, platform }` |
 
 ### Settings, budget, theme
 
@@ -225,6 +225,8 @@ The call reads the last 400 log lines (24k characters) plus the job metadata and
 |---|---|---|
 | `GET` | `/live-board` | Read-only projection of every run across every registered project: `{ generatedAt, day: { from, to }, projects: [{ projectId, projectName, count }], cards, lanes, totals }`. A card: `id` (`<projectId>:<source>:<sourceId>`, or the inbox item id for an inbox item that is not a run), `projectId`, `projectName`, `kind` (`rail` \| `loop` \| `intent` \| `job`, `null` for a Jira update or a spend cap), `status` (the domain status, mapped by the client to its run-state vocabulary: `{ source: 'job', status }`, `{ source: 'loop-run', status, outcome, restartReason }`, `{ source: 'delivery', decision, statusCode, paused?, queued? }` (`queued: { waitingFor, position }` while the run waits for capacity), `{ source: 'intent', state }` or `{ source: 'attention' }`), `column` (`needs` \| `working` \| `done`; `needs` holds every inbox item, reviews included), `urgency` (0–2), `at`, `title`, `phase` (current step or phase id), `question`, `steps` (`{ done, total }` or `null`), `provider`, `model`, `startedAt`, `finishedAt`, `costUsd` (an attempt chain's card: every attempt added up, as analytics counts it), `costEstimated` (at least part is a rate-card estimate), `costEstimatedUsd` (that estimated part, `null` when none), `costTodayUsd` (a chain's: every attempt's spend today, counted once), `attempt` (a continued run: `{ number, of, costUsd, costEstimated }`, the latest attempt's place and its own cost), `railIndex`, `ticketIds`, `conversationId` (the mission that launched it), `jobId` (the run detail it opens), `deliveryId`, `attention` (the [inbox](#needs-you-inbox-app-wide) item that speaks for it, unchanged, else `null`) and, on a delivery card, `mergePreview` (`{ status, conflictFileCount, siblingConflictCount, baseAdvancedBy }`, the delivery's last [merge preview](#apiprojectsprojectidrails), or `null` before one was computed; a throttled background refresh announces changes with `rail.merge_preview`). Cards come ordered by column, then by each column's order (needs you oldest first; in progress running then queued, oldest first; done most recent first). `lanes`: one per mission, `{ conversationId, title, provider, projectIds, cardIds, todayCostUsd, urgency }`, most urgent first, the lane without a mission (`conversationId: null`) last. `totals`: `{ needsYou, inProgress, doneToday, costTodayUsd, costTodayEstimated }` (each the count of its column; paused runs count in `inProgress`) (today's spend is the `/api/state` figure). The inbox items are the `/api/inbox` projection itself, so both agree; "Done today" is the local day. Each project is read through its own database, a failing project is skipped, at most 120 cards per project; nothing is cached or stored (the merge preview is the delivery capability's own last result). Module: [`server/modules/live-board`](../../server/modules/live-board/README.md). |
 | `GET` | `/capacity` | The machine's run admission ([capacity module](../../server/modules/capacity/README.md)): `{ enabled, limits: { maxRuns, maxRunsPerProject, perProvider, cpuBusyLimit, minAvailableMemoryMb, quotaReservePercent }, active: [{ runId, projectId, provider, since }], queued: [{ runId, projectId, provider, waitingFor, since, position }], perRunPercent: { <provider>: number \| null } }`; `{ enabled: false }` with `SPECRAILS_RUN_ADMISSION=off`. A queued run's job carries `hold: { kind: 'queued', waitingFor, position }` and `loop.run_queued` announces it (`loop.run_resumed` when it starts). |
+| `GET` | `/execution-slots` | Execution slots ([module](../../server/modules/execution-slots/README.md)): `{ available, classes: [{ key, scope, name, capacity, maxWaitSec?, declared, projects, holders: [{ slot, state: held\|pending\|stale, pid?, host?, since?, label? }], queue: [{ position, state: waiting\|stale, pid, since, label? }] }] }` for the classes the loaded projects declare; `?projectId=` narrows to one project's. `{ available: false, classes: [] }` while the selected Core does not advertise `slots`. |
+| `POST` | `/execution-slots/release` | `{ mode: 'stale' }` (Core's `slot release --stale`: what dead processes left) or `{ mode: 'force', class: '<scope>/<name>', slot, pid }` (frees a slot its holder still has; the command keeps running), with `confirmed: true`. Without it: `409 { code: 'confirmation_required', preview }`; `preview: true` answers `{ preview }`. `{ ok: true, result }`; 404 when the holder or class is gone, 409 `changed` when the slot changed hands, 503 without slot support. |
 
 ### Fix PR CI on a pull request (app-wide)
 
@@ -296,6 +298,25 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 | `PATCH` | `/devices/:id` | `{ allowedProjects: string[] \| null }`: limit the device to some projects, or `null` (or `[]`) for every project. Missions and MCP decisions from the phone need every project. Broadcasts `mobile.device_updated`. MCP: `specrails_integrations(mobile, op: scope)` |
 | `DELETE` | `/devices/:id` | Revoke a paired device |
 | `POST` | `/cert/rotate` | Rotate the gateway TLS identity (unpairs every device) |
+
+**Data channel liveness.** WebRTC does not notice a phone that vanished without
+closing (killed, out of network, asleep): its channel stays `open` and every
+broadcast would keep queuing for it. Once paired, Desktop watches each channel
+([`mobile-datachannel.ts`](../../server/mobile/mobile-datachannel.ts)) without
+asking anything of the phone's app: any frame from the phone and any SCTP
+acknowledgement of what Desktop sent is a sign of life. A quiet channel gets a
+1-byte **binary** keepalive (every Companion drops binary frames unread; its SCTP
+stack still acknowledges it). A channel with no sign of life for 60 s, or whose
+queued data has not drained for 30 s, is closed and leaves the broadcast fan-out.
+When a device says `hello` on a new channel, its older channel of the same app
+instance is closed at once; its other channels are closed at once when already
+silent for 15 s, and otherwise must show a sign of life within 10 s (a live second
+tab acknowledges at once and stays). Unanswered offers are dropped after 15 min,
+failed connections are closed, and a sweep closes connections that are neither
+offered nor live. Optional and additive: a phone whose `hello.features` lists
+`pong` gets `{ "type": "ping", "t": <ms> }` instead of the keepalive and answers
+`{ "type": "pong", "t": <ms> }` (`welcome.features` lists `desktop_ping`); no
+Companion needs it. The phone's own `ping` is still answered with `pong`.
 
 ### Companion allow-list (`/v1/*`)
 
@@ -396,7 +417,7 @@ These routes are available when a mission ran in a Core agent session (`SPECRAIL
 | `POST` | `/agent/conversations/:id/attachments` | Upload an attachment (multipart field `file`, 25 MB max; `{ attachment }`). Accepted: images, PDF and Excel by their reported type, or any file whose content is readable text (stored as `text/plain`, so `.md`, `.sql`, `.ts`, `.yaml`, `.log` all work). Anything else returns `400` `"<file>" is not a text file and cannot be attached` and stores nothing |
 | `GET` | `/agent/conversations/trash?projectId=` | Deleted missions pinned to the project (all when omitted), newest deletion first: `{ items: [{ conversation, deletedAt, purgeAt }], retentionDays: 30 }`. Purges missions deleted more than 30 days ago first |
 | `POST` | `/agent/conversations/:id/restore` | Undo a delete; idempotent. `{ ok, conversation }`, `404` when the mission no longer exists |
-| `GET` | `/agent/conversations/:id` | Includes `session`: `{ residentPhase, processAlive, liveSubagents, subagents }`, or `null` when the mission never ran in Core. |
+| `GET` | `/agent/conversations/:id` | Includes `session`: `{ residentPhase, processAlive, liveSubagents, subagents }`, or `null` when the mission never ran in Core. `?subagents=recent` (the Desktop client and MCP send it): `subagents` lists every running sub-agent and the 50 newest others, oldest first, plus `subagentsTotal` (a long mission has thousands). |
 | `GET` | `/agent/conversations/:id/subagents` | `{ subagents, session }`. Each sub-agent has id, parent, kind, agent type, description, phase (`running`/`idle`/`failed`/`stopped`/`killed`/`interrupted`), reason, restarts, launching Core turn, timestamps, usage, tool uses, duration and result summary. Sub-agents Specrails launched on another provider carry `delegated: { driver, model }`; their usage is recorded as separate `subagent` invocations. |
 | `GET` | `/agent/conversations/:id/subagents/:subagentId/events?after=&limit=` | Paged sub-agent transcript `{ events: [{ seq, channel, delta?, tool?, createdAt }], hasMore }`. `limit` is 1–1000. |
 | `POST` | `/agent/conversations/:id/subagents/stop` | Body `{ subagentIds? }` (all when omitted). Returns `{ stopped }`; `502` when the session host is unavailable. |
@@ -1017,6 +1038,12 @@ Every project-scoped message includes a `projectId` field. App-level messages ha
 | `job.turn_done` | project | Interactive job: a turn finished streaming, carrying the running sum of real token/cost totals |
 | `job.finalized` | project | Interactive job finalized (or crashed): final authoritative totals + terminal status |
 | `job.interactive` | project | Loop runs: the accepting-turns signal (`acceptingTurns: true` when an ai-step's resident session goes live, `false` when it settles) — flips the composer between live and the between-steps waiting state without polling |
+
+### Execution slots
+
+| Type | Scope | Notes |
+|------|-------|-------|
+| `slots.state` | app | `{ available, classes, timestamp }`, the same classes as `GET /api/execution-slots`; sent when holders or queues change (polled every 2 s while classes are declared, woken by Core's bell files) and after a release |
 
 ### Budget & cost
 

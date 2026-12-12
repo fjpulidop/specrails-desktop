@@ -545,6 +545,39 @@ describe('missions IntentTurnContext binding', () => {
     expect(context.forConversation('conv-1')).toBeNull()
   })
 
+  it('prepares the Intent directories right before a turn (helpers, handoff note, run mark), never blocking it', async () => {
+    const prepared: Array<{ conversationId: string; projectId: string; cwd: string }> = []
+    let fail = false
+    const context = createFlowTurnContext({
+      conversationProject: () => 'proj-1',
+      flowServiceFor: () => ({ getByConversation: () => session({}), renewSession: async () => session({ coreSessionId: 'flow:flow-1:2' }) }),
+      prepareTurn: ({ conversationId, projectId, turn }) => {
+        if (fail) throw new Error('disk full')
+        prepared.push({ conversationId, projectId, cwd: turn.cwd })
+      },
+    })
+    expect(context.forConversation('conv-1')?.cwd).toBe('/wt/flow-1/ticket-7')
+    expect(prepared).toEqual([{ conversationId: 'conv-1', projectId: 'proj-1', cwd: '/wt/flow-1/ticket-7' }])
+    expect((await context.renewSession!('conv-1', 'flow-1'))?.coreSessionId).toBe('flow:flow-1:2')
+    expect(prepared).toHaveLength(2)
+    fail = true
+    expect(context.forConversation('conv-1')?.flowId).toBe('flow-1')
+  })
+
+  it('a session handoff names the Intent\'s open delegated steps (they outlive the session)', async () => {
+    const delegatedSteps = vi.fn((_projectId: string, _flowId: string) => [{ ref: 'step:proj/k3', step: 'Add the export', state: 'running' }])
+    const context = createFlowTurnContext({
+      conversationProject: () => 'proj-1',
+      flowServiceFor: () => ({ getByConversation: () => session({ worktreePath: fs.mkdtempSync(path.join(os.tmpdir(), 'sr-handoff-')) }) }),
+      delegatedSteps,
+    })
+    const facts = await context.handoff!('conv-1', 'flow-1')
+    expect(delegatedSteps).toHaveBeenCalledWith('proj-1', 'flow-1')
+    expect(facts?.delegatedSteps).toEqual([{ ref: 'step:proj/k3', step: 'Add the export', state: 'running' }])
+    const none = createFlowTurnContext({ conversationProject: () => 'proj-1', flowServiceFor: () => ({ getByConversation: () => session({ worktreePath: fs.mkdtempSync(path.join(os.tmpdir(), 'sr-handoff-')) }) }), delegatedSteps: () => { throw new Error('store closed') } })
+    expect((await none.handoff!('conv-1', 'flow-1'))?.delegatedSteps).toBeUndefined()
+  })
+
   it('offers Intent only when available, pinned and no Intent is open in the conversation', async () => {
     let available = true
     const flows = new Map<string, ReturnType<typeof session> | null>([['proj-1', null]])

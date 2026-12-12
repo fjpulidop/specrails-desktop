@@ -129,18 +129,33 @@ beforeEach(() => {
 })
 
 describe('missions extension seam (IntentSession mode)', () => {
-  it('applies the extension surface attributes, renders the dock and interrupts a busy turn', async () => {
+  it('applies the extension surface attributes, renders the dock and steers a busy send into the running turn', async () => {
     const { container } = renderPanel(FLOW_MODE)
     const box = await startBusyTurn()
     expect(container.ownerDocument.querySelector('[data-mission-surface][data-flow="active"]')).not.toBeNull()
     expect(screen.getByTestId('test-dock')).toHaveTextContent('c-new')
-    expect(box).toHaveAttribute('data-placeholder', expect.stringContaining('interrupt'))
+    // Steering just works: the normal Send reaches the agent at its next step (nothing is cut).
+    expect(box).toHaveAttribute('data-placeholder', expect.stringContaining('next step'))
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: true, deliveryMode: 'steer' })
+    inputEditor(box, 'also make it blue')
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
+    await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[1][2]).toMatchObject({ deliveryMode: 'steer' })
+    // Steers are never parked as a queued chip.
+    expect(queued.every((item) => item.deliveryMode === 'steer')).toBe(true)
+    expect(screen.getByTestId('agent-composer-steer')).toHaveAccessibleName('Send')
+  })
+
+  it('keeps Interrupt as a secondary, explicit choice that cuts the running turn', async () => {
+    renderPanel(FLOW_MODE)
+    const box = await startBusyTurn()
     vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: true, deliveryMode: 'interrupt' })
-    inputEditor(box, 'actually make it blue')
-    await act(async () => { fireEvent.click(screen.getByTestId('agent-composer-interrupt')) })
+    inputEditor(box, 'stop, make it blue')
+    const interrupt = screen.getByTestId('agent-composer-interrupt')
+    expect(interrupt).toHaveAccessibleName('Interrupt now')
+    await act(async () => { fireEvent.click(interrupt) })
     await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(2))
     expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[1][2]).toMatchObject({ deliveryMode: 'interrupt' })
-    // Interrupt inputs are steers: never parked as a queued chip.
     expect(queued.every((item) => item.deliveryMode === 'steer')).toBe(true)
   })
 
@@ -369,19 +384,23 @@ describe('missions extension seam (IntentSession mode)', () => {
       expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[0][2]).not.toHaveProperty('deliveryMode')
     })
 
-    it('keeps the chips while the Intent agent is busy and a pick interrupts the running turn', async () => {
+    it('keeps the chips while the Intent agent is busy; a pick steers into the running turn, once', async () => {
       await openWithOptions(FLOW_MODE)
       // A busy continuation turn (no newer settled message yet): the server streams.
       act(() => { wsHandler?.({ type: 'agent_stream', conversationId: 'c1', delta: 'Working on it' }) })
       await waitFor(() => expect(streaming).toBe(true))
       vi.mocked(agentApi.sendAgentMessage).mockClear()
-      vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: true, deliveryMode: 'interrupt' })
+      vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: true, deliveryMode: 'steer' })
       const chip = screen.queryByRole('button', { name: 'Solid trail' })
       expect(chip).not.toBeNull()
       await act(async () => { fireEvent.click(chip!) })
       await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1))
       expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[0][1]).toBe('Solid trail')
-      expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[0][2]).toMatchObject({ deliveryMode: 'interrupt' })
+      expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[0][2]).toMatchObject({ deliveryMode: 'steer' })
+      // A second tap on the same option within seconds is the same answer.
+      const again = screen.queryByRole('button', { name: 'Solid trail' })
+      if (again) await act(async () => { fireEvent.click(again) })
+      expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1)
     })
 
     it('outside Intent a busy turn still suppresses the chips', async () => {

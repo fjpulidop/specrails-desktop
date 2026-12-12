@@ -456,6 +456,26 @@ describe('pause, resume and discard', () => {
   })
 })
 
+describe('delegated steps of an Intent', () => {
+  it('pause and discard stop them (best effort); a hand-off waits while any is open', async () => {
+    const delegatedSteps = { stop: vi.fn(async (_input: { flowId: string }) => {}), open: vi.fn((_input: { flowId: string }) => true) }
+    const { service, worktrees, rails } = setup({ delegatedSteps })
+    await service.startFlow(startInput)
+    await expect(service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).rejects.toMatchObject({ code: 'flow_steps_running' })
+    expect(worktrees.freeze).not.toHaveBeenCalled()
+    expect(rails.launch).not.toHaveBeenCalled()
+    delegatedSteps.stop.mockRejectedValueOnce(new Error('step store busy'))
+    await expect(service.pauseFlow('flow-1')).resolves.toMatchObject({ state: 'paused' })
+    expect(delegatedSteps.stop).toHaveBeenCalledWith({ flowId: 'flow-1' })
+    await service.discardFlow('flow-1')
+    expect(delegatedSteps.stop).toHaveBeenCalledTimes(2)
+    // No open step: the hand-off goes ahead.
+    const next = setup({ delegatedSteps: { stop: vi.fn(async () => {}), open: vi.fn(() => false) } })
+    await next.service.startFlow(startInput)
+    await expect(next.service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).resolves.toMatchObject({ flow: { state: 'handed_off' } })
+  })
+})
+
 describe('handOffFlow', () => {
   it('closes the session, freezes HEAD and lets the rail adopt the worktree', async () => {
     const { service, agent, worktrees, rails, notifier } = setup()
@@ -562,6 +582,17 @@ describe('reconcile', () => {
 })
 
 describe('read models', () => {
+  it('adds the cost breakdown when the usage port offers it, and never fails the billed cost on it', async () => {
+    const ctx = setup()
+    const flow = await ctx.service.startFlow(startInput)
+    const details = vi.fn(() => ({ breakdown: { attributed: { subagentsUsd: 0.8 } }, metrics: { apiCalls: 3 } }))
+    Object.assign(ctx.usage, { details })
+    expect(ctx.service.costSoFar(flow.id)).toMatchObject({ costUsd: 1.25, breakdown: { attributed: { subagentsUsd: 0.8 } }, metrics: { apiCalls: 3 } })
+    expect(details).toHaveBeenCalledWith({ conversationId: 'conv-1', flowId: flow.id, from: flow.createdAt, to: null, billedUsd: 1.25 })
+    details.mockImplementation(() => { throw new Error('locked') })
+    expect(ctx.service.costSoFar(flow.id)).toEqual({ flowId: flow.id, costUsd: 1.25, turns: 3, unpricedTurns: 1, tokensIn: 100, tokensOut: 50 })
+  })
+
   it('exposes the conversation Intent, the diff and the real cost window', async () => {
     const ctx = setup()
     expect(ctx.service.getByConversation('conv-1')).toBeNull()

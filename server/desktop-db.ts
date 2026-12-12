@@ -1,4 +1,6 @@
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
+import { DEFAULT_ROLE_ROUTING, readRoleRouting, type RoleRouting } from './shared/agent-role-settings'
+import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -911,6 +913,102 @@ function applyDesktopMigrations(db: DbInstance): void {
       const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
       if (!columns.includes('favorited_at')) db.exec('ALTER TABLE agent_conversations ADD COLUMN favorited_at TEXT')
     },
+    // 47: cost attribution of Core session turns (server/modules/accounting/domain/cost-attribution.ts).
+    // A provider-native sub-agent's spend is folded into whichever parent turn settles next, so
+    // `agent_invocations` (the provider-reported ledger, unchanged) cannot say what a turn or a helper
+    // cost. `agent_turn_costs` keeps each Core turn's reported cost and its split (own share +
+    // estimated sub-agent shares, integer micro-dollars that sum exactly to the reported figure);
+    // `agent_subagent_costs` the shares per sub-agent (carved estimates, or a delegated sub-agent's
+    // own billed usage). Sub-agents meter their usage reports (`metered_*`) until a priced turn
+    // settles them (`settled_*`), and record the plan step in progress when they were launched.
+    // Rebuildable from the Core journal like the rest of the projection. Column-guarded.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_turn_costs (
+          conversation_id     TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id     TEXT NOT NULL,
+          turn_id             TEXT NOT NULL,
+          seq                 INTEGER NOT NULL,
+          origin              TEXT NOT NULL,
+          status              TEXT NOT NULL,
+          outcome             TEXT NOT NULL,
+          provider            TEXT,
+          model               TEXT,
+          started_at          TEXT NOT NULL,
+          completed_at        TEXT NOT NULL,
+          reported_micros     INTEGER,
+          cost_estimated      INTEGER NOT NULL DEFAULT 0,
+          own_micros          INTEGER,
+          subagent_micros     INTEGER NOT NULL DEFAULT 0,
+          own_ceiling_micros  INTEGER,
+          tokens_in           INTEGER,
+          tokens_out          INTEGER,
+          tokens_cache_read   INTEGER,
+          tokens_cache_create INTEGER,
+          api_calls           INTEGER,
+          context_tokens      INTEGER,
+          context_window      INTEGER,
+          compacted           INTEGER,
+          invocation_id       TEXT,
+          PRIMARY KEY (conversation_id, core_session_id, turn_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_turn_costs_completed ON agent_turn_costs(conversation_id, completed_at);
+        CREATE TABLE IF NOT EXISTS agent_subagent_costs (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          subagent_id     TEXT NOT NULL,
+          source          TEXT NOT NULL,
+          micros          INTEGER,
+          estimated       INTEGER NOT NULL,
+          tokens          INTEGER,
+          calls           INTEGER,
+          provider        TEXT,
+          model           TEXT,
+          at              TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id, subagent_id, source)
+        );
+      `)
+      const columns = (db.prepare('PRAGMA table_info(agent_subagents)').all() as { name: string }[]).map((c) => c.name)
+      const add = (name: string, type: string) => { if (!columns.includes(name)) db.exec(`ALTER TABLE agent_subagents ADD COLUMN ${name} ${type}`) }
+      add('metered_tokens', 'INTEGER NOT NULL DEFAULT 0')
+      add('metered_calls', 'INTEGER NOT NULL DEFAULT 0')
+      add('settled_tokens', 'INTEGER NOT NULL DEFAULT 0')
+      add('settled_calls', 'INTEGER NOT NULL DEFAULT 0')
+      add('meter_seq', 'INTEGER')
+      add('plan_title', 'TEXT')
+      add('plan_step', 'TEXT')
+    },
+    // 48: a mission's own helper-role override (server/modules/agent-roles): "use the mission
+    // model for everything" and per-role choices, as JSON. NULL = no override.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('role_routing')) db.exec('ALTER TABLE agent_conversations ADD COLUMN role_routing TEXT')
+    },
+    // 49: projection snapshots of Core agent sessions (server/modules/agent-sessions,
+    // MissionSessionProjector): the projected state at a committed sequence, so a host
+    // (re)start replays only the journal after it. A rebuildable cache: a missing or
+    // unusable row only costs the full replay. Table-guarded for migration replay fixtures.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_session_snapshots (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          version INTEGER NOT NULL,
+          last_seq INTEGER NOT NULL,
+          state_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          PRIMARY KEY (conversation_id, core_session_id)
+        );
+      `)
+    },
+    // 50: how full each Core session's context was after its last turn (automatic session
+    // renewal, server/modules/missions/runtime/session-renewal.ts), per (conversation, Core
+    // session): an Intent session's value is its own and survives the next generation. JSON
+    // `ContextUsageSnapshot`; NULL = not measured. Rebuilt with the projection. Column-guarded.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('context_json')) db.exec('ALTER TABLE agent_session_cursors ADD COLUMN context_json TEXT')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1203,6 +1301,38 @@ export function getGlobalSubagentRuntime(db: DbInstance): SubagentRuntimeSetting
 export function setGlobalSubagentRuntime(db: DbInstance, value: SubagentRuntimeSetting | null): void {
   if (value === null) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(GLOBAL_SUBAGENT_RUNTIME_KEY)
   else setDesktopSetting(db, GLOBAL_SUBAGENT_RUNTIME_KEY, JSON.stringify(value))
+}
+
+/**
+ * App-wide helper-role routing (server/modules/agent-roles): `inherit` (default, today's
+ * behaviour: every helper runs on the mission's model) or `tiered` (cheaper tiers of the
+ * mission's own provider for the verifier and the runner).
+ */
+export const AGENT_ROLE_ROUTING_KEY = 'agent_role_routing'
+
+export function getRoleRouting(db: DbInstance): RoleRouting {
+  return readRoleRouting(getDesktopSetting(db, AGENT_ROLE_ROUTING_KEY))
+}
+
+export function setRoleRouting(db: DbInstance, value: RoleRouting): void {
+  if (value === DEFAULT_ROLE_ROUTING) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(AGENT_ROLE_ROUTING_KEY)
+  else setDesktopSetting(db, AGENT_ROLE_ROUTING_KEY, value)
+}
+
+/**
+ * App-wide automatic session renewal (server/modules/agent-sessions/domain/renewal-policy.ts):
+ * only what the person changed over the defaults (Intent: renew at a plan-step boundary past
+ * 60% of the window or 200k tokens). No row = the defaults. A project can override it.
+ */
+export const SESSION_RENEWAL_KEY = 'session_renewal'
+
+export function getSessionRenewal(db: DbInstance): SessionRenewalOverride | null {
+  return readSessionRenewalSetting(getDesktopSetting(db, SESSION_RENEWAL_KEY))
+}
+
+export function setSessionRenewal(db: DbInstance, value: SessionRenewalOverride | null): void {
+  if (!value || Object.keys(value).length === 0) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(SESSION_RENEWAL_KEY)
+  else setDesktopSetting(db, SESSION_RENEWAL_KEY, JSON.stringify(value))
 }
 
 /** App-global release channel for Desktop and Core updates (default `latest`). */

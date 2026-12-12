@@ -121,3 +121,29 @@ Run `npx vitest run server/modules/project-settings` and any affected consumers.
 validated by `parseMobileGradlePropertiesSetting` (`file`: a `.properties` path inside the repository, no `..`)
 and stored as JSON in `config.mobile_gradle_properties` only when not automatic. Test in Mobile Device reads it
 when it builds an Android Gradle app; see the [tapflow module](../tapflow/README.md).
+
+`agentRoles` (default `null` = the app routing decides) holds per-role helper
+choices (`{ builder|verifier|runner: { enabled, model: inherit|balanced|fast|<model id>, effort } }`),
+validated by the shared [agent-role-settings](../../shared/agent-role-settings.ts) rules
+(`parseProjectAgentRoles`) and stored as JSON in `config.agent_roles` only when set. A
+mission's own override wins over it; resolution lives in [agent-roles](../agent-roles/README.md).
+
+`agentMcpServers` (default `{ mode: 'app' }`) is `{ mode: 'app' }` or
+`{ mode: 'only', names }`, validated by `parseAgentMcpServersSetting` and stored in
+`config.agent_mcp_servers` only when narrowed. The composition hands it to
+`MissionConnectors` (`projectServers`) so a turn whose plan carries the project id
+loads only those user-level servers and connectors.
+
+`sessionRenewal` (default `null` = the app value decides) overrides the automatic
+session renewal of this project's Intent sessions with only the keys it changes
+(`mode: off|step-boundary`, `atPercent`, `atTokens`), validated by the shared
+[session-renewal-settings](../../shared/session-renewal-settings.ts) rules
+(`parseProjectSessionRenewal`) and stored in `config.session_renewal` only when set.
+
+`executionSlots` (default `[]` = off) is a list of execution slot classes
+(`{ name, capacity 1-16, scope: project|machine, commands?, match?, maxWaitSec? }`),
+validated by the shared rules in [execution-slots](../../shared/execution-slots.ts)
+(`parseProjectExecutionSlots`) and stored as JSON in `config.execution_slots` only
+when non-empty; a stored list that no longer parses reads as `[]`. The settings
+observer hands a change to the [execution-slots](../execution-slots/README.md)
+service, which rewrites Core's declarations, the shims and the policy ledger.

@@ -127,6 +127,38 @@ describe('health', () => {
     expect(envelope.summary).toContain('stalls could not be read')
     expect(envelope.data.next.map((n: any) => n.args.action)).toEqual(['crashes', 'continuity', 'updates'])
   })
+
+  const lastHour = (over: Record<string, unknown> = {}) => ({
+    windowMs: 3_600_000, samples: 3_600, lagP50Ms: 2, lagP99Ms: 40, lagMaxMs: 900, stalls: 3, stalledMs: 1_500, unattributedMs: 0,
+    topOperations: [{ label: 'agent session replay', count: 2, totalMs: 1_200, maxMs: 700 }, { label: 'GET /api/x', count: 1, totalMs: 300, maxMs: 300 }], ...over,
+  })
+
+  it('shows the last hour of the event loop, and an old stall alone does not flag the server', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: false, sinceMs: 1, total: 9, longestMs: 4_000, recent: [], lastHour: lastHour() } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(true)
+    expect(envelope.data.eventLoop).toMatchObject({ lagP50Ms: 2, lagP99Ms: 40, stalledMs: 1_500, topOperations: [{ label: 'agent session replay' }, { label: 'GET /api/x' }] })
+  })
+
+  it('flags an hour the server spent unresponsive and points at the stalls', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: true, sinceMs: 1, total: 40, longestMs: 4_000, recent: [], lastHour: lastHour({ stalledMs: 42_000, lagP99Ms: 2_300 }) } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(false)
+    expect(envelope.summary).toContain('the server was unresponsive for 42 s in the last hour (p99 lag 2300 ms)')
+    expect(envelope.data.next).toEqual(expect.arrayContaining([expect.objectContaining({ args: { action: 'stalls' } })]))
+    const stalls = await sys({ action: 'stalls' })
+    expect(stalls.envelope.data.lastHour).toMatchObject({ stalledMs: 42_000, topOperations: expect.any(Array) })
+  })
+
+  it('an older server without the last hour keeps the since-start rule', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: false, sinceMs: 1, total: 2, longestMs: 2_500, recent: [] } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.summary).toContain('2 event-loop stalls (longest 2500 ms)')
+    expect(envelope.data.eventLoop).toBeUndefined()
+  })
 })
 
 describe('help', () => {
