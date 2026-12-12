@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.10.1](https://github.com/fjpulidop/specrails-desktop/compare/v3.10.0...v3.10.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ci:** refresh the source map and keep the clone tests off GitHub ([883d25f](https://github.com/fjpulidop/specrails-desktop/commit/883d25fa8f8e236606005b098d9d5304753ffcb6))
+* **missions:** each split pane shows its own mission's processes ([#947](https://github.com/fjpulidop/specrails-desktop/issues/947)) ([883d25f](https://github.com/fjpulidop/specrails-desktop/commit/883d25fa8f8e236606005b098d9d5304753ffcb6))
+* **release:** Windows release jobs without unzip; deterministic reviewer EPIPE ([#953](https://github.com/fjpulidop/specrails-desktop/issues/953)) ([883d25f](https://github.com/fjpulidop/specrails-desktop/commit/883d25fa8f8e236606005b098d9d5304753ffcb6))
+
 ## [3.10.0](https://github.com/fjpulidop/specrails-desktop/compare/v3.9.0...v3.10.0) (2026-12-11)
 
 
