@@ -4,7 +4,7 @@ Specrails a deux modes pour un même projet. Mission, où vous commencez, est un
 
 ## Mission ou Tableau
 
-Passez de l'un à l'autre avec **Mission** et **Tableau** en haut de la barre latérale gauche. Rien n'est perdu : une spec créée dans une mission figure sur le Tableau, et une exécution lancée depuis le Tableau apparaît dans le panneau latéral de la mission.
+Passez de l'un à l'autre avec **Mission** et **Tableau** en haut de la barre latérale gauche. Rien n'est perdu : une spec créée dans une mission figure sur le Tableau, et une exécution lancée depuis le Tableau apparaît dans le panneau latéral de la mission. Sur une nouvelle installation, le sélecteur apparaît avec votre première spec ou votre premier rail ; voir [ce qui apparaît, et quand](9-glossary.md#interface-level).
 
 | | Mission | Tableau |
 | --- | --- | --- |

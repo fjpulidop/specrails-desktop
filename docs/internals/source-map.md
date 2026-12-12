@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2175 source/build files. Nearby tests are linked where names
+Includes 2185 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -35,6 +35,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [ArcSidebar.tsx](../../client/src/components/ArcSidebar.tsx) · [test](../../client/src/components/__tests__/ArcSidebar.test.tsx)
 - [CommandPalette.tsx](../../client/src/components/CommandPalette.tsx) · [test](../../client/src/components/__tests__/CommandPalette.test.tsx)
+- [ConceptHint.tsx](../../client/src/components/ConceptHint.tsx)
 - [DesktopUpdateChip.tsx](../../client/src/components/DesktopUpdateChip.tsx)
 - [HelpHint.tsx](../../client/src/components/HelpHint.tsx) · [test](../../client/src/components/__tests__/HelpHint.test.tsx)
 - [InitialCommitButton.tsx](../../client/src/components/InitialCommitButton.tsx)
@@ -120,6 +121,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/context
 
+- [InterfaceLevelContext.tsx](../../client/src/context/InterfaceLevelContext.tsx) · [test](../../client/src/context/__tests__/InterfaceLevelContext.test.tsx)
 - [SidebarPinContext.tsx](../../client/src/context/SidebarPinContext.tsx) · [test](../../client/src/context/__tests__/SidebarPinContext.test.tsx)
 - [UiModeContext.tsx](../../client/src/context/UiModeContext.tsx) · [test](../../client/src/context/__tests__/UiModeContext.test.tsx)
 
@@ -1094,6 +1096,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [EnvFilesSection.tsx](../../client/src/features/settings/components/EnvFilesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EnvFilesSection.test.tsx)
 - [ExecutionSlotsSettingsSection.tsx](../../client/src/features/settings/components/ExecutionSlotsSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ExecutionSlotsSettingsSection.test.tsx)
 - [ExternalMcpServersCard.tsx](../../client/src/features/settings/components/ExternalMcpServersCard.tsx) · [test](../../client/src/features/settings/components/__tests__/ExternalMcpServersCard.test.tsx)
+- [InterfaceLevelSection.tsx](../../client/src/features/settings/components/InterfaceLevelSection.tsx)
 - [LanguageSection.tsx](../../client/src/features/settings/components/LanguageSection.tsx) · [test](../../client/src/features/settings/components/__tests__/LanguageSection.test.tsx)
 - [MachineInstallsSection.tsx](../../client/src/features/settings/components/MachineInstallsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MachineInstallsSection.test.tsx)
 - [McpConnectCard.tsx](../../client/src/features/settings/components/McpConnectCard.tsx) · [test](../../client/src/features/settings/components/__tests__/McpConnectCard.test.tsx)
@@ -1372,6 +1375,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [i18n.ts](../../client/src/lib/i18n.ts) · [test](../../client/src/lib/__tests__/i18n.test.ts)
 - [inbox-events.ts](../../client/src/lib/inbox-events.ts)
 - [initial-commit.ts](../../client/src/lib/initial-commit.ts)
+- [interface-level.ts](../../client/src/lib/interface-level.ts)
 - [json-tolerant.ts](../../client/src/lib/json-tolerant.ts) · [test](../../client/src/lib/__tests__/json-tolerant.test.ts)
 - [keyboard-label.ts](../../client/src/lib/keyboard-label.ts) · [test](../../client/src/lib/__tests__/keyboard-label.test.ts)
 - [launch-forecast.ts](../../client/src/lib/launch-forecast.ts) · [test](../../client/src/lib/__tests__/launch-forecast.test.ts)
@@ -2334,6 +2338,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [event-loop-probe.ts](../../server/modules/diagnostics/runtime/event-loop-probe.ts) · [test](../../server/modules/diagnostics/runtime/event-loop-probe.test.ts)
 - [log-ring.ts](../../server/modules/diagnostics/runtime/log-ring.ts) · [test](../../server/modules/diagnostics/runtime/log-ring.test.ts)
+
+## server/modules/disclosure
+
+- [application.ts](../../server/modules/disclosure/application.ts)
+- [domain.ts](../../server/modules/disclosure/domain.ts)
+- [index.ts](../../server/modules/disclosure/index.ts)
+- [ports.ts](../../server/modules/disclosure/ports.ts)
+
+## server/modules/disclosure/adapters
+
+- [http.ts](../../server/modules/disclosure/adapters/http.ts)
+- [usage.ts](../../server/modules/disclosure/adapters/usage.ts)
 
 ## server/modules/events-journal
 

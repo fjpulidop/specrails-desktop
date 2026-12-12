@@ -4,7 +4,7 @@ Specrails hat zwei Modi für dasselbe Projekt. Mission, wo du anfängst, ist ein
 
 ## Mission oder Board
 
-Wechsle mit **Mission** und **Board** oben in der linken Seitenleiste. Nichts geht verloren: Eine Spec, die in einer Mission entsteht, liegt auf dem Board, und ein Lauf, den du auf dem Board startest, steht im Seitenpanel der Mission.
+Wechsle mit **Mission** und **Board** oben in der linken Seitenleiste. Nichts geht verloren: Eine Spec, die in einer Mission entsteht, liegt auf dem Board, und ein Lauf, den du auf dem Board startest, steht im Seitenpanel der Mission. In einer neuen Installation erscheint der Umschalter mit deiner ersten Spec oder Rail; siehe [was wann erscheint](9-glossary.md#interface-level).
 
 | | Mission | Board |
 | --- | --- | --- |

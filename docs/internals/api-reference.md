@@ -283,6 +283,13 @@ See [server recovery and problem reports](server-recovery-and-diagnostics.md).
 
 The first run itself is the ordinary rail launch: the client assigns the first sample spec to a free rail (`PUT /rails/:n/tickets`) and calls `POST /rails/:n/launch` with `{ loopId, aiEngine, model, runCapUsd }` from the preset.
 
+### Interface level (progressive disclosure)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| `GET` | `/interface` | `{ level: 'auto' \| 'full', levelSource: 'default' \| 'app', baseline: 'new' \| 'existing', effective: 'guided' \| 'full', concepts: { board, specs, rails, intent, loops }, reasons: { <concept>: 'full' \| 'usage' \| 'first-use' \| null }, revealed: string[], hintsSeen: string[], usage }`. The first call writes the install's `baseline` once (any registered project or mission: `existing`, which resolves to full and marks every hint seen). `usage` (totals of specs, rails, Intents, jobs, loop runs, own loops) is read under the guided level, or with `?usage=1`; `null` otherwise. A failed usage read shows everything. |
+| `PATCH` | `/interface` | Body `{ level?, reveal?, revealed?, seeHints?, hintsSeen? }`: `reveal` / `seeHints` add, `revealed` / `hintsSeen` replace (`hintsSeen: []` shows every hint again). Unknown fields or values: `400 validation_failed { field }` before any write. Answers the fresh state (`?usage=1` as above) and broadcasts `desktop.interface { state }`. MCP: `specrails_settings` section `interface`. Module: [`server/modules/disclosure`](../../server/modules/disclosure/README.md). |
+
 ### Mobile Gateway admin (`/api/mobile/*`)
 
 Loopback-only admin surface for the Mobile Gateway (the gateway itself is a separate HTTPS listener that tunnels the web companion's RPC over WebRTC). The wire contract the phone consumes intentionally keeps the legacy `hub.*` names — see the frozen mobile wire-compat note in `CLAUDE.md`.
