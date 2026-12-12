@@ -131,6 +131,20 @@ export interface OverlayManifest {
 /** Claude's local settings: an overlay-managed copy when the policy hook is managed. */
 export const MANAGED_LOCAL_SETTINGS = '.claude/settings.local.json'
 
+/**
+ * Desktop-generated files (session helper agents, the Intent handoff note):
+ * written INTO a worktree by `writeGeneratedOverlayFiles`, not linked from a
+ * source root. Their paths are Desktop-reserved (`custom-sr-*` in a provider's
+ * agents directory), so the path itself authenticates them: they stay
+ * commit-excluded across every later overlay pass, whatever their content.
+ */
+const GENERATED_PATH = /^\.(?:claude|codex|gemini|kimi-code)\/agents\/custom-sr-[a-z0-9-]+\.(?:md|toml)$/
+export const GENERATED_HANDOFF_PATH = '.specrails/intent-handoff.md'
+
+export function isDesktopGeneratedPath(rel: string): boolean {
+  return GENERATED_PATH.test(rel) || rel === GENERATED_HANDOFF_PATH
+}
+
 function readJsonObject(file: string): Record<string, unknown> | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown
@@ -428,6 +442,16 @@ export function captureOverlayCleanupEvidence(
     if (rel === OVERLAY_MANIFEST) {
       if (!includeManifest) continue
       const fingerprint = fingerprintOverlayCleanupPath(destination)
+      if (fingerprint) {
+        evidence.push({ path: rel, ...fingerprint })
+        seen.add(rel)
+      }
+      continue
+    }
+    if (isDesktopGeneratedPath(rel)) {
+      // A regular file only: never a link a checkout or an agent put there.
+      const stat = lstatSafe(destination)
+      const fingerprint = stat?.isFile() && !stat.isSymbolicLink() ? fingerprintOverlayCleanupPath(destination) : null
       if (fingerprint) {
         evidence.push({ path: rel, ...fingerprint })
         seen.add(rel)
@@ -957,4 +981,144 @@ export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverl
   }
   const cleanupEvidence = captureOverlayCleanupEvidence(input, all, true)
   return { createdPaths: cleanupEvidence.map((entry) => entry.path), cleanupEvidence, warnings }
+}
+
+export interface GeneratedOverlayFile {
+  /** Worktree-relative POSIX path; must be a Desktop-generated path. */
+  rel: string
+  content: string
+  /** `create`: write only when absent (the agent keeps it current, e.g. the handoff note). Default `replace`. */
+  mode?: 'replace' | 'create'
+}
+
+export interface GeneratedOverlayResult {
+  written: string[]
+  removed: string[]
+  warnings: string[]
+}
+
+/**
+ * Turn an overlay-owned whole-directory link on the way to a generated file
+ * into a real directory of per-child links, so the file lands in the worktree
+ * and never in the linked source (a workspace or, for an in-repo project, the
+ * person's checkout). A link the overlay does not own is never touched.
+ */
+function ensureLocalDirectory(worktreePath: string, relDir: string, manifest: OverlayManifest, warnings: string[]): boolean {
+  const parts = relDir.split('/').filter(Boolean)
+  for (let index = 1; index <= parts.length; index++) {
+    const rel = parts.slice(0, index).join('/')
+    const abs = path.join(worktreePath, ...parts.slice(0, index))
+    const stat = lstatSafe(abs)
+    if (!stat) {
+      try { fs.mkdirSync(abs) } catch (err) { warnings.push(`failed to create ${rel}: ${errMsg(err)}`); return false }
+      continue
+    }
+    if (stat.isSymbolicLink()) {
+      const record = manifest.records[rel]
+      if (!manifest.paths.includes(rel) || record?.kind !== 'symlink') {
+        warnings.push(`${rel} is a link the overlay does not own; generated files are not written through it`)
+        return false
+      }
+      let names: string[]
+      try { names = fs.readdirSync(record.target) } catch (err) { warnings.push(`failed to read ${rel}: ${errMsg(err)}`); return false }
+      try {
+        fs.unlinkSync(abs)
+        fs.mkdirSync(abs)
+      } catch (err) {
+        warnings.push(`failed to localize ${rel}: ${errMsg(err)}`)
+        return false
+      }
+      manifest.paths = manifest.paths.filter((entry) => entry !== rel)
+      delete manifest.records[rel]
+      for (const name of names) {
+        const childRel = `${rel}/${name}`
+        const childTarget = path.join(record.target, name)
+        try {
+          fs.symlinkSync(childTarget, path.join(abs, name))
+          manifest.paths.push(childRel)
+          manifest.records[childRel] = { kind: 'symlink', target: childTarget }
+        } catch (err) {
+          warnings.push(`failed to link ${childRel}: ${errMsg(err)}`)
+        }
+      }
+      continue
+    }
+    if (!stat.isDirectory()) {
+      warnings.push(`${rel} is not a directory; generated files are not written there`)
+      return false
+    }
+    if (manifest.records[rel]?.kind === 'directory') {
+      // A copied source directory (link fallback): a file added inside would
+      // break its source digest and the overlay's ownership of the copy.
+      warnings.push(`${rel} is a copied overlay directory; generated files are not written there`)
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Write Desktop-generated files into a worktree as overlay-owned entries
+ * (recorded in the overlay manifest: excluded from every commit and from the
+ * Intent diff) and remove the ones no longer wanted. A path the checkout owns
+ * is never overwritten; a removed file the agent changed is left (still
+ * excluded). Idempotent; never throws.
+ */
+export function writeGeneratedOverlayFiles(worktreePath: string, files: readonly GeneratedOverlayFile[], remove: readonly string[] = []): GeneratedOverlayResult {
+  const result: GeneratedOverlayResult = { written: [], removed: [], warnings: [] }
+  if (!isDir(worktreePath)) {
+    result.warnings.push(`worktree dir missing: ${worktreePath}`)
+    return result
+  }
+  const manifestPath = path.join(worktreePath, OVERLAY_MANIFEST)
+  const manifest: OverlayManifest = readOverlayManifest(manifestPath) ?? { version: OVERLAY_MANIFEST_VERSION, paths: [], records: {} }
+  let changed = false
+  for (const file of files) {
+    const rel = safeRelativePath(file.rel)
+    if (!rel || !isDesktopGeneratedPath(rel)) { result.warnings.push(`not a Desktop-generated path: ${file.rel}`); continue }
+    const dest = path.join(worktreePath, ...rel.split('/'))
+    const owned = manifest.paths.includes(rel)
+    const stat = lstatSafe(dest)
+    if (stat && !owned) { result.warnings.push(`${rel} belongs to the checkout; left as is`); continue }
+    if (stat && (stat.isSymbolicLink() || !stat.isFile())) { result.warnings.push(`${rel} is not a regular file; left as is`); continue }
+    if (stat && file.mode === 'create') continue
+    try {
+      if (stat && fs.readFileSync(dest, 'utf8') === file.content) continue
+      if (!ensureLocalDirectory(worktreePath, path.posix.dirname(rel), manifest, result.warnings)) { changed = true; continue }
+      fs.writeFileSync(dest, file.content)
+      if (!owned) manifest.paths.push(rel)
+      const record = overlayManifestRecordFor(dest, rel)
+      if (record) manifest.records[rel] = record
+      result.written.push(rel)
+      changed = true
+    } catch (err) {
+      result.warnings.push(`failed to write ${rel}: ${errMsg(err)}`)
+    }
+  }
+  for (const candidate of remove) {
+    const rel = safeRelativePath(candidate)
+    if (!rel || !isDesktopGeneratedPath(rel) || !manifest.paths.includes(rel)) continue
+    const dest = path.join(worktreePath, ...rel.split('/'))
+    const record = manifest.records[rel]
+    const stat = lstatSafe(dest)
+    if (stat && !(record && matchesOverlayManifestRecord(dest, rel, record))) continue
+    try {
+      if (stat) fs.unlinkSync(dest)
+      manifest.paths = manifest.paths.filter((entry) => entry !== rel)
+      delete manifest.records[rel]
+      result.removed.push(rel)
+      changed = true
+    } catch (err) {
+      result.warnings.push(`failed to remove ${rel}: ${errMsg(err)}`)
+    }
+  }
+  if (changed) {
+    try {
+      const next: OverlayManifest = { version: OVERLAY_MANIFEST_VERSION, paths: [...new Set(manifest.paths)], records: manifest.records }
+      fs.writeFileSync(manifestPath, JSON.stringify(next, null, 2))
+    } catch (err) {
+      result.warnings.push(`failed to write overlay manifest: ${errMsg(err)}`)
+    }
+  }
+  return result
 }

@@ -417,11 +417,14 @@ export function connectorTurnPlan(
   provider: string,
   detected: readonly DetectedConnector[],
   settings: MissionConnectorSettings,
-  options: { reserved: readonly string[]; deferredMcpTools?: boolean },
+  options: { reserved: readonly string[]; deferredMcpTools?: boolean; only?: readonly string[] | null },
 ): ConnectorTurnPlan {
   if (!isConnectorProvider(provider)) return { inheritUserScope: true, servers: [], denied: [] }
   const reserved = new Set(options.reserved)
-  const disabled = new Set(settings.disabled[provider])
+  // A project's "only these servers" (agentMcpServers): everything else of the
+  // person's own is off for this turn, on top of the app-wide deny-list.
+  const only = options.only ? new Set(options.only) : null
+  const disabled = new Set([...settings.disabled[provider], ...(only ? detected.filter((connector) => !only.has(connector.name)).map((connector) => connector.name) : [])])
   const off = (connector: DetectedConnector) => isSpecrailsDuplicate(connector) || !connector.enabledInProvider || disabled.has(connector.name)
   const candidates = detected.filter((connector) => !reserved.has(connector.name))
   if (provider === 'codex') {
@@ -462,6 +465,11 @@ export function connectorsMarker(denied: readonly string[]): string | null {
 }
 
 /** `-c` overrides that switch Codex servers off on a legacy (non-Core) turn. Names Codex cannot address bare are skipped. */
+/** The project's choice as `connectorTurnPlan`'s `only` (null = the app-wide list applies). */
+export function projectConnectorAllowList(setting: { mode: 'app' } | { mode: 'only'; names: readonly string[] } | null | undefined): readonly string[] | null {
+  return setting?.mode === 'only' ? setting.names : null
+}
+
 export function codexDisableOverrides(denied: readonly string[]): string[] {
   return denied.filter((name) => /^[A-Za-z0-9_-]+$/.test(name)).flatMap((name) => ['-c', `mcp_servers.${name}.enabled=false`])
 }

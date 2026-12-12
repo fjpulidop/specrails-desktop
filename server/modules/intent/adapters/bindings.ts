@@ -41,7 +41,7 @@ import { RepositoryHasNoCommitsError, isolatedRepositoryTarget, prepareIsolatedW
 import { IntentHandOffNotReadyError, type IntentHandOffAuthority } from '../../delivery/runtime/flow-worktree-handoff'
 import { getRail } from '../../delivery/runtime/rails-store'
 import { buildFlowSystemPrompt } from '../../missions/runtime/agent-flow-prompt'
-import { shareRunDirectories } from '../../agent-policy'
+import { markInteractiveRunDirectory, shareRunDirectories } from '../../agent-policy'
 import { FAILURE_BRIEFING_REF_KIND } from '../../missions/runtime/agent-failure-briefing'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
 import { isFlowHeldTicket, mutateStore, readStore, type Ticket, type TicketStatus } from '../../specs/runtime/ticket-store'
@@ -478,6 +478,8 @@ export function createFlowWorktrees(
           const head = await git.run(['rev-parse', '--abbrev-ref', 'HEAD'], target)
           branch = head.code === 0 && head.stdout.trim() !== 'HEAD' ? head.stdout.trim() : null
         }
+        // The interactive run mark (agent policy) goes with the worktree.
+        markInteractiveRunDirectory(target, false)
         if (mounted) {
           await reapWorktreeLeftovers({ worktreePaths: [target], reason: 'intent-worktree-removed' })
           await removeWorktree(git, { repoDir: repo, worktreePath: target, branch: branch ?? '', deleteBranch: Boolean(branch), force: true })
@@ -976,7 +978,21 @@ export function createFlowTurnContext(deps: {
   flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession' | 'worktreesOf'>> | null
   /** Core capability gate (flowSessions + deriveChange); absent ⇒ never offerable. */
   availability?: () => Promise<{ available: boolean }>
+  /**
+   * Prepare the Intent's directories right before its turn: the session helper
+   * agents, the handoff note and the interactive run mark (composition: agent
+   * roles + agent policy). Best effort; never blocks the turn.
+   */
+  prepareTurn?: (input: { conversationId: string; projectId: string; turn: IntentTurn }) => void
 }): IntentTurnContext {
+  const prepared = (conversationId: string, projectId: string, turn: IntentTurn | null): IntentTurn | null => {
+    if (turn && deps.prepareTurn) {
+      try { deps.prepareTurn({ conversationId, projectId, turn }) } catch (error) {
+        console.warn(`[flow] could not prepare the Intent turn of ${conversationId}: ${(error as Error).message}`)
+      }
+    }
+    return turn
+  }
   return {
     async offerable(conversationId) {
       const projectId = deps.conversationProject(conversationId)
@@ -991,13 +1007,13 @@ export function createFlowTurnContext(deps: {
       const projectId = deps.conversationProject(conversationId)
       if (!projectId) return null
       const service = deps.flowServiceFor(projectId)
-      return toFlowTurn(service?.getByConversation(conversationId) ?? null, service)
+      return prepared(conversationId, projectId, toFlowTurn(service?.getByConversation(conversationId) ?? null, service))
     },
     async renewSession(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)
       const service = projectId ? deps.flowServiceFor(projectId) : null
       if (!service?.renewSession) return null
-      return toFlowTurn(await service.renewSession(flowId), service)
+      return prepared(conversationId, projectId!, toFlowTurn(await service.renewSession(flowId), service))
     },
     async briefingDelivered(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)

@@ -21,7 +21,7 @@ import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
 export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
-export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models'] as const
+export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
 /**
@@ -123,6 +123,7 @@ const PROJECT_DEFAULTS: Values = {
   pipelineTelemetryEnabled: true, orchestratorModel: 'sonnet', prePrompt: '', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: [],
   allowSubagents: true, subagentRuntime: null, reviewerFamilySuggestionDismissed: false, reviewWipLimit: null, agentEnvMode: 'inherit',
   agentAuditRetentionDays: 30, jiraPostClarifications: false, baselineOnTouch: false, worktreeEnvFiles: false,
+  agentRoles: null, agentMcpServers: { mode: 'app' },
 }
 
 function projectSettingsSection(keys: Record<string, Check>, extra: Partial<SectionDef> & { info?: (io: IO, settings: Values) => Promise<Values> } = {}): SectionDef {
@@ -561,6 +562,41 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     risks: (v) => [...(v.worktreeEnvFiles === true ? ['env_files_on'] : []), ...(v.agentEnvMode === 'inherit' ? ['env_inherit'] : [])],
   },
   telemetry: projectSettingsSection({ pipelineTelemetryEnabled: bool, agentAuditRetentionDays: intIn(1, 3650) }),
+  // Session helper roles (advanced). App scope: the routing every mission starts from
+  // (`inherit` = helpers run on the mission's own model, the default; `tiered` = cheaper tiers
+  // of the mission's own provider for the verifier and the runner). Project scope: per-role
+  // choices ({ builder|verifier|runner: { enabled, model: inherit|balanced|fast|<model id>, effort } }).
+  // A mission's own override (specrails_missions update options.roles) wins over both.
+  agent_roles: {
+    scope: 'either',
+    keys: async (io): Promise<Record<string, Check>> => io.base ? { agentRoles: objOrNull } : { roleRouting: oneOf('inherit', 'tiered') },
+    async read(io): Promise<SectionRead> {
+      const app = await get(io.ctx, '/settings')
+      const roleRouting = app.roleRouting === 'tiered' ? 'tiered' : 'inherit'
+      if (!io.base) return { values: { roleRouting }, source: { roleRouting: roleRouting === 'inherit' ? 'default' : 'app' } satisfies Record<string, Source> }
+      const settings = await get(io.ctx, `${io.base}/settings`)
+      const agentRoles = settings.agentRoles && typeof settings.agentRoles === 'object' ? settings.agentRoles : null
+      return { values: { agentRoles }, source: { agentRoles: agentRoles ? 'project' : 'default' }, info: { roleRouting, roles: ['builder', 'verifier', 'runner'] } }
+    },
+    async write(io, values) {
+      if (io.base) await send(io.ctx, 'PATCH', `${io.base}/settings`, { agentRoles: values.agentRoles })
+      else await send(io.ctx, 'PUT', '/settings', { roleRouting: values.roleRouting })
+    },
+  },
+  // Which of the person's own user-level MCP servers and connectors this project's missions
+  // and Intent sessions load: { mode: 'app' } (default: the app's Connectors in missions list)
+  // or { mode: 'only', names: [...] } (an empty list loads none). Specrails' own server stays.
+  agent_mcp: projectSettingsSection({ agentMcpServers: obj }, {
+    info: async (io) => {
+      const inventory = await get(io.ctx, '/mission-connectors').catch(() => ({}) as Values)
+      const available: Record<string, string[]> = {}
+      for (const provider of Array.isArray(inventory.providers) ? inventory.providers as Values[] : []) {
+        const names = (Array.isArray(provider.connectors) ? provider.connectors as Values[] : []).filter((row) => row.lock !== 'specrails-duplicate').map((row) => String(row.name))
+        if (names.length) available[String(provider.provider)] = names.slice(0, 50)
+      }
+      return { available }
+    },
+  }),
   budget: {
     scope: 'either',
     keys: async (io): Promise<Record<string, Check>> => io.base

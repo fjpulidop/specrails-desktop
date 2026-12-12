@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2120 source/build files. Nearby tests are linked where names
+Includes 2128 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1923,6 +1923,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/agent-policy/domain
 
+- [busy-wait.ts](../../server/modules/agent-policy/domain/busy-wait.ts)
 - [denial.ts](../../server/modules/agent-policy/domain/denial.ts)
 - [report.ts](../../server/modules/agent-policy/domain/report.ts)
 - [rules.ts](../../server/modules/agent-policy/domain/rules.ts)
@@ -1935,6 +1936,17 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [main.ts](../../server/modules/agent-policy/hook/main.ts)
 - [policy-hook-bundle.generated.ts](../../server/modules/agent-policy/hook/policy-hook-bundle.generated.ts)
 - [policy-hook.ts](../../server/modules/agent-policy/hook/policy-hook.ts)
+
+## server/modules/agent-roles
+
+- [domain.ts](../../server/modules/agent-roles/domain.ts) · [test](../../server/modules/agent-roles/__tests__/domain.test.ts)
+- [index.ts](../../server/modules/agent-roles/index.ts)
+
+## server/modules/agent-roles/adapters
+
+- [http.ts](../../server/modules/agent-roles/adapters/http.ts)
+- [materialize.ts](../../server/modules/agent-roles/adapters/materialize.ts)
+- [runtime.ts](../../server/modules/agent-roles/adapters/runtime.ts)
 
 ## server/modules/agent-runtime/runtime
 
@@ -1994,6 +2006,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [projection.ts](../../server/modules/agent-sessions/domain/projection.ts)
 - [protocol.ts](../../server/modules/agent-sessions/domain/protocol.ts)
 - [subagent-policy.ts](../../server/modules/agent-sessions/domain/subagent-policy.ts)
+- [turn-telemetry.ts](../../server/modules/agent-sessions/domain/turn-telemetry.ts)
 
 ## server/modules/agent-sessions/runtime
 
@@ -2506,7 +2519,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [claude-transcript-reader.ts](../../server/modules/missions/runtime/claude-transcript-reader.ts)
 - [codex-rollout-reader.ts](../../server/modules/missions/runtime/codex-rollout-reader.ts)
 - [core-session-runner.ts](../../server/modules/missions/runtime/core-session-runner.ts) · [test](../../server/modules/missions/runtime/core-session-runner.test.ts)
-- [flow-turn-context.ts](../../server/modules/missions/runtime/flow-turn-context.ts)
+- [flow-turn-context.ts](../../server/modules/missions/runtime/flow-turn-context.ts) · [test](../../server/modules/missions/runtime/flow-turn-context.test.ts)
 - [mission-connectors-discovery.ts](../../server/modules/missions/runtime/mission-connectors-discovery.ts) · [test](../../server/modules/missions/runtime/mission-connectors-discovery.test.ts)
 - [mission-connectors.ts](../../server/modules/missions/runtime/mission-connectors.ts) · [test](../../server/modules/missions/runtime/mission-connectors.test.ts)
 - [mission-context-usage.ts](../../server/modules/missions/runtime/mission-context-usage.ts) · [test](../../server/modules/missions/runtime/mission-context-usage.test.ts)
@@ -2821,6 +2834,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/shared
 
+- [agent-role-settings.ts](../../server/shared/agent-role-settings.ts)
 - [git-branch-name.ts](../../server/shared/git-branch-name.ts)
 - [run-question.ts](../../server/shared/run-question.ts) · [test](../../server/shared/run-question.test.ts)
 

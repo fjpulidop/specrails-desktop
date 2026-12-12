@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { normalizeLevel, type AgentTierLevel } from '../../missions/runtime/agent-tier'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from './conversation-context-usage'
+import { parseMissionRoleRouting, readStoredJson, type MissionRoleRouting } from '../../../shared/agent-role-settings'
 import {
   FALLBACK_SCAN_ROWS, MARK_END, MARK_START, TRIGRAM_MIN_CHARS,
   foldSearchText, ftsPhrase, parseMarkedSnippet, windowMarked, type SearchSnippet,
@@ -43,6 +44,8 @@ export interface AgentConversation {
   favorite: boolean
   /** Latest "context used" snapshot of the provider session (migration 40); absent = not measured. */
   contextUsage?: ContextUsageSnapshot
+  /** The mission's own helper-role override (migration 47); absent = none. */
+  roleRouting?: MissionRoleRouting
   /** `mcp`: created by an external MCP client (or its session's log); absent = made in the app (migration 42). */
   origin?: 'mcp'
   /** The MCP client's name (e.g. "claude-code") when `origin` is `mcp`. */
@@ -254,15 +257,27 @@ interface AgentConversationRaw {
   context_usage?: string | null
   origin?: string | null
   origin_client?: string | null
+  role_routing?: string | null
   created_at: string
   updated_at: string
 }
 
 function mapConversation(row: AgentConversationRaw | undefined): AgentConversation | undefined {
   if (!row) return undefined
-  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, ...fields } = row
+  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing, ...fields } = row
   const contextUsage = parseContextUsageSnapshot(context_usage)
-  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), tier_level: normalizeLevel(row.tier_level) }
+  const roleRouting = readStoredJson(role_routing, parseMissionRoleRouting)
+  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(roleRouting ? { roleRouting } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), tier_level: normalizeLevel(row.tier_level) }
+}
+
+/**
+ * Replace the mission's helper-role override (null clears it). Not mission
+ * activity: `updated_at` stays. Returns false when the conversation is unknown.
+ */
+export function setAgentConversationRoleRouting(db: DbInstance, id: string, value: MissionRoleRouting | null): boolean {
+  if (!db.prepare('SELECT 1 FROM agent_conversations WHERE id = ?').get(id)) return false
+  db.prepare('UPDATE agent_conversations SET role_routing = ? WHERE id = ?').run(value ? JSON.stringify(value) : null, id)
+  return true
 }
 
 /**

@@ -821,6 +821,19 @@ describe('desktop-router', () => {
       expect(getDesktopSetting(desktopDb, 'port')).toBe('9090')
     })
 
+    it('helper-role routing: inherit by default (no row), tiered on request, anything else refused', async () => {
+      const { app } = createApp()
+      expect((await request(app).get('/api/settings')).body.roleRouting).toBe('inherit')
+      expect((await request(app).put('/api/settings').send({ roleRouting: 'tiered' })).status).toBe(200)
+      expect(getDesktopSetting(desktopDb, 'agent_role_routing')).toBe('tiered')
+      expect((await request(app).get('/api/settings')).body.roleRouting).toBe('tiered')
+      const bad = await request(app).put('/api/settings').send({ roleRouting: 'cheapest', port: 9191 })
+      expect(bad.status).toBe(400)
+      expect(getDesktopSetting(desktopDb, 'port')).not.toBe('9191')
+      await request(app).put('/api/settings').send({ roleRouting: 'inherit' })
+      expect(getDesktopSetting(desktopDb, 'agent_role_routing')).toBeUndefined()
+    })
+
     it('returns ok even with empty body', async () => {
       const { app } = createApp()
       const res = await request(app).put('/api/settings').send({})

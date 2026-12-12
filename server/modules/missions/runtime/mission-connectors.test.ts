@@ -9,6 +9,7 @@ import {
   codexDisableOverrides,
   connectorRows,
   connectorTurnPlan,
+  projectConnectorAllowList,
   connectorsMarker,
   emptyConnectorSettings,
   geminiExcluded,
@@ -200,6 +201,37 @@ describe('connectorTurnPlan', () => {
     const json = { mcpServers: { a: { command: 'a' }, b: { command: 'b' }, specrails: { command: 'node' } }, mcp: { excluded: ['b'] } }
     const gemini = parseJsonMcpServers('gemini', json, { excluded: geminiExcluded(json) })
     expect(connectorTurnPlan('gemini', gemini, settings({ gemini: ['a'] }), { reserved: [] }).denied).toEqual(['a', 'b', 'specrails'])
+  })
+
+  describe('a project\'s "only these servers" (agentMcpServers)', () => {
+    it('Codex: lists only the allowed names and disables every other user server', () => {
+      const plan = connectorTurnPlan('codex', codex, settings(), { reserved: ['specrails'], only: ['my server'] })
+      expect(plan.servers).toEqual([{ name: 'my server' }])
+      expect(plan.denied).toEqual(['computer-use', 'node_repl', 'openaiDeveloperDocs'])
+    })
+
+    it('Claude: injects only allowed user servers and denies every other connector, never a reserved one', () => {
+      const plan = connectorTurnPlan('claude', claude, settings(), { reserved: ['specrails', 'remote'], deferredMcpTools: true, only: ['tokensave', 'claude.ai Google Drive'] })
+      expect(plan.servers.map((server) => server.name)).toEqual(['tokensave'])
+      expect(plan.denied).toContain('legacy')
+      expect(plan.denied).not.toContain('tokensave')
+      expect(plan.denied).not.toContain('claude.ai Google Drive')
+      expect(plan.denied).not.toContain('remote')
+      expect(plan.denied).not.toContain('specrails')
+    })
+
+    it('an empty list loads none of the person\'s servers; the app-wide deny-list still applies on top', () => {
+      expect(connectorTurnPlan('codex', codex, settings(), { reserved: ['specrails'], only: [] }).servers).toEqual([])
+      const both = connectorTurnPlan('codex', codex, settings({ codex: ['my server'] }), { reserved: ['specrails'], only: ['my server'] })
+      expect(both.servers).toEqual([])
+    })
+
+    it('null keeps today\'s behaviour, and the project setting maps to the allow-list', () => {
+      expect(connectorTurnPlan('codex', codex, settings(), { reserved: ['specrails'], only: null })).toEqual(connectorTurnPlan('codex', codex, settings(), { reserved: ['specrails'] }))
+      expect(projectConnectorAllowList({ mode: 'app' })).toBeNull()
+      expect(projectConnectorAllowList(null)).toBeNull()
+      expect(projectConnectorAllowList({ mode: 'only', names: ['a'] })).toEqual(['a'])
+    })
   })
 
   it('other providers inherit everything', () => {

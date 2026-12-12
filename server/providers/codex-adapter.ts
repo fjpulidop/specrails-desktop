@@ -436,6 +436,19 @@ export const codexAdapter = {
         ],
   customRolePath: (root: string, roleId: string) =>
     path.join(root, '.codex', 'skills', 'rails', roleId, 'SKILL.md'),
+  // Session helper agents: standalone `.codex/agents/<name>.toml` files
+  // (`name`, `description`, `developer_instructions`; optional `model`,
+  // `model_reasoning_effort`), the custom agents Codex's multi-agent tool
+  // spawns by role (role-file loader present in codex-cli 0.171.0).
+  sessionRoles: {
+    dir: '.codex/agents',
+    format: 'codex-agent-toml',
+    tiers: { balanced: { model: null, effort: 'medium' }, fast: { model: 'gpt-6-luna', effort: 'low' } },
+    modelRank: (model) => {
+      const entry = (CODEX_MODELS as readonly { value: string; small?: boolean }[]).find((candidate) => candidate.value === (model ?? 'gpt-6.2-sol'))
+      return entry ? (entry.small ? 1 : 2) : null
+    },
+  },
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectCodexInstalled,
 } satisfies ProviderAdapter
