@@ -73,5 +73,11 @@
   "summary.browser_navigate": "Session de navigateur {{id}} sur {{url}}.",
   "issue.session_hosts": "Hôte de sessions d'agent arrêté : {{scopes}}",
   "summary.session_host_retry": "Hôte de sessions {{scope}} : {{status}}.",
-  "summary.session_hosts": "{{count}} hôte(s) de sessions d'agent, {{down}} arrêté(s)."
+  "summary.session_hosts": "{{count}} hôte(s) de sessions d'agent, {{down}} arrêté(s).",
+  "confirm.slots_release_force": "Libère le créneau {{slot}} de {{class}}, tenu par le pid {{pid}} ({{label}}) ; sa commande continue sans le créneau.",
+  "confirm.slots_release_stale": "Supprime {{count}} détenteur(s) et attente(s) de créneaux dont le processus a disparu.",
+  "summary.slots": "{{count}} classe(s) de créneaux d'exécution : {{held}} tenus, {{waiting}} en attente.",
+  "summary.slots_unavailable": "Les créneaux d'exécution sont désactivés : le Core installé ne les prend pas en charge.",
+  "summary.slots_release_force": "Créneau {{slot}} de {{class}} libéré.",
+  "summary.slots_release_stale": "{{count}} entrées de créneaux obsolètes supprimées."
 }

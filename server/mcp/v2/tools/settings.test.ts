@@ -107,6 +107,7 @@ const routes: Array<[string, RegExp, Handler]> = [
     try { state.roleOverrides = validateRuntimeRoleOverrides(b.overrides, ROLE_DEFAULTS) } catch (error) { return { status: 400, body: { message: (error as Error).message } } }
     return { body: rolePromptsView() }
   }],
+  ['GET', /^\/execution-slots\?projectId=p1$/, () => ({ body: { available: state.slotsAvailable ?? true, classes: [] } })],
   ['GET', /^\/mobile\/status$/, () => ({ body: { enabled: true, running: true } })],
   ['GET', /^\/mobile\/devices$/, () => ({ body: { devices: state.devices } })],
   ['POST', /^\/mobile\/cert\/rotate$/, () => { state.devices = []; return { body: { enabled: true } } }],
@@ -775,6 +776,23 @@ describe('specrails_settings coverage of the Settings window', () => {
     const done = await call(client, T, { action: 'set', section: 'mobile', values: { rotateCert: true }, confirm: first.envelope.error.confirmToken })
     expect(done.envelope.ok).toBe(true)
     expect(writes()).toEqual([{ method: 'POST', path: '/mobile/cert/rotate', body: null }])
+  })
+})
+
+describe('specrails_settings execution slots', () => {
+  it('slots: off by default, the generic heavy preset to start from, and the route\'s own rules checked first', async () => {
+    state.project.executionSlots = []
+    const got = await call(client, T, { action: 'get', section: 'slots', project: 'shop-api' })
+    expect(got.envelope.data).toMatchObject({ values: { executionSlots: [] }, source: { executionSlots: 'default' }, available: true, presets: { heavy: { name: 'heavy', capacity: 1, scope: 'machine' } } })
+    const set = await call(client, T, { action: 'set', section: 'slots', project: 'shop-api', values: { executionSlots: [{ name: 'heavy', capacity: 1, scope: 'machine' }, { name: 'e2e', capacity: 2, commands: ['suite-runner'], match: ['run e2e *'] }] } })
+    expect(set.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { executionSlots: [{ name: 'heavy', capacity: 1, scope: 'machine' }, { name: 'e2e', capacity: 2, scope: 'project', commands: ['suite-runner'], match: ['run e2e *'] }] } })
+    expect(set.envelope.data.source.executionSlots).toBe('project')
+    const bad = await call(client, T, { action: 'set', section: 'slots', project: 'shop-api', values: { executionSlots: [{ name: 'Heavy', capacity: 40 }] } })
+    expect(bad.envelope.error.code).toBe('invalid_input')
+    expect(bad.envelope.error.message).toContain('lowercase')
+    state.slotsAvailable = false
+    expect((await call(client, T, { action: 'get', section: 'slots', project: 'shop-api' })).envelope.data.available).toBe(false)
   })
 })
 

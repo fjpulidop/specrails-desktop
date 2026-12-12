@@ -49,6 +49,7 @@ const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmC
   terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   machine_installs: { revoke: { tier: 'write', confirm: null } },
   session_hosts: { retry: { tier: 'write', confirm: null } },
+  slots: { release: { tier: 'destructive', confirm: 'irreversible' } },
   browser: { capture: { tier: 'write', confirm: null }, open: { tier: 'write', confirm: null }, navigate: { tier: 'write', confirm: null }, close: { tier: 'write', confirm: null } },
 }
 /** Every op an action accepts (the first one is its default). */
@@ -61,6 +62,7 @@ const OPS: Record<string, readonly string[]> = {
   terminals: ['list', 'read', 'run', 'kill'],
   browser: ['list', 'capture', 'open', 'navigate', 'close'],
   session_hosts: ['list', 'retry'],
+  slots: ['list', 'release'],
 }
 const byOp = (action: string) => ({
   tier: (args: Record<string, unknown>) => MUTATING[action]?.[op(args)]?.tier ?? 'read',
@@ -73,6 +75,13 @@ function opFor(ctx: V2CallContext, action: string, args: Row): string {
   if (value === 'list' && !ops.includes('list')) return ops[0]
   if (!ops.includes(value)) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_op', { action, op: value, ops: ops.join(', ') }))
   return value
+}
+
+/** The release request of `slots` op release (options.mode stale | force with class, slot, pid). */
+function slotReleaseBody(args: Row): Row {
+  const options = optionsOf(args)
+  if (options.mode !== 'force') return { mode: 'stale' }
+  return { mode: 'force', class: str(options.class) ?? str(args.id) ?? '', slot: num(options.slot) ?? -1, pid: num(options.pid) ?? 0 }
 }
 
 const projectBase = (ctx: V2CallContext, args: Row): { row: ProjectRow; base: string } => {
@@ -417,7 +426,7 @@ function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): stri
 export const systemTool = defineTool({
   name: 'specrails_system',
   title: 'System',
-  description: 'health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, docs.',
+  description: 'health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, execution slots, docs.',
   owner: 'WP11',
   fields: {
     ...WRITE_FIELDS,
@@ -865,6 +874,38 @@ export const systemTool = defineTool({
         }
         const hosts = asArray(asRecord(await apiCall(ctx, 'GET', '/agent/session-hosts')).hosts).map(asRecord)
         return result({ items: hosts }, { summary: ctx.v2.t('system.summary.session_hosts', { count: hosts.length, down: hosts.filter((h) => h.status === 'degraded' || h.status === 'stopped').length }), untrusted: untrusted('/data/items/*/detail') })
+      },
+    },
+    slots: {
+      ...byOp('slots'),
+      doc: 'Execution slots: machine-wide turns of heavy work the projects declare (specrails_settings section slots). op: list (default; each class with its holders and queue; project narrows) | release (options.mode stale: what dead processes left; force: options.class, options.slot, options.pid frees that slot, its command keeps running).',
+      preview: async (ctx, args) => {
+        const body = slotReleaseBody(args)
+        const preview = asRecord(asRecord(await apiCall(ctx, 'POST', '/execution-slots/release', { ...body, preview: true })).preview)
+        const holder = asRecord(preview.holder)
+        const effect = body.mode === 'force'
+          ? ctx.v2.t('system.confirm.slots_release_force', { class: String(holder.class ?? body.class), slot: String(holder.slot ?? body.slot), pid: String(holder.pid ?? body.pid), label: neutralize(String(holder.label ?? '')) })
+          : ctx.v2.t('system.confirm.slots_release_stale', { count: asArray(preview.stale).length })
+        return { effect, version: shortHash(preview) }
+      },
+      handler: async (ctx, args) => {
+        if (opFor(ctx, 'slots', args) === 'release') {
+          const body = slotReleaseBody(args)
+          const out = asRecord(asRecord(await apiCall(ctx, 'POST', '/execution-slots/release', { ...body, confirmed: true })).result)
+          return result(out, body.mode === 'force'
+            ? { summary: ctx.v2.t('system.summary.slots_release_force', { class: String(out.class), slot: String(out.slot) }), untrusted: untrusted('/data/label') }
+            : { summary: ctx.v2.t('system.summary.slots_release_stale', { count: asArray(out.removed).length }), untrusted: untrusted('/data/removed/*/label') })
+        }
+        const projectId = args.project !== undefined ? ctx.v2.project(args).id : null
+        const out = asRecord(await apiCall(ctx, 'GET', `/execution-slots${projectId ? `?projectId=${enc(projectId)}` : ''}`))
+        const items = asArray(out.classes).map(asRecord)
+        const count = (list: unknown, state: string) => asArray(list).map(asRecord).filter((entry) => entry.state === state).length
+        return result({ available: out.available === true, items }, {
+          summary: out.available === true
+            ? ctx.v2.t('system.summary.slots', { count: items.length, held: items.reduce((sum, entry) => sum + count(entry.holders, 'held'), 0), waiting: items.reduce((sum, entry) => sum + count(entry.queue, 'waiting'), 0) })
+            : ctx.v2.t('system.summary.slots_unavailable'),
+          untrusted: untrusted('/data/items/*/holders/*/label', '/data/items/*/queue/*/label'),
+        })
       },
     },
     docs: {

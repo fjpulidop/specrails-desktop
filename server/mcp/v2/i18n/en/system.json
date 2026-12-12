@@ -73,5 +73,11 @@
   "summary.browser_navigate": "Browser session {{id}} at {{url}}.",
   "issue.session_hosts": "Agent session host down: {{scopes}}",
   "summary.session_host_retry": "Session host {{scope}}: {{status}}.",
-  "summary.session_hosts": "{{count}} agent session host(s), {{down}} down."
+  "summary.session_hosts": "{{count}} agent session host(s), {{down}} down.",
+  "confirm.slots_release_force": "Frees slot {{slot}} of {{class}}, held by pid {{pid}} ({{label}}); its command keeps running without the slot.",
+  "confirm.slots_release_stale": "Removes {{count}} slot holder(s) and waiter(s) whose process is gone.",
+  "summary.slots": "{{count}} execution slot class(es): {{held}} held, {{waiting}} waiting.",
+  "summary.slots_unavailable": "Execution slots are off: the installed Core does not support them.",
+  "summary.slots_release_force": "Freed slot {{slot}} of {{class}}.",
+  "summary.slots_release_stale": "Removed {{count}} stale slot entries."
 }

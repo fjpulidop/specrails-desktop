@@ -113,7 +113,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_settings` |  | 7 |
 | `specrails_providers` |  | 21 |
 | `specrails_integrations` |  | 65 |
-| `specrails_system` |  | 16 |
+| `specrails_system` |  | 17 |
 
 ### `specrails_overview`
 
@@ -486,7 +486,7 @@ jira_* sync, plugins_* (incl. Headroom), loops_* library, code_* exploration, gi
 
 ### `specrails_system`
 
-health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, docs.
+health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, execution slots, docs.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
@@ -505,6 +505,7 @@ health, help (topics, describe an action, validate args), triage, problem report
 | `terminals` | per call | per call | The project's terminal tabs. op: list (default) \| read (id; the latest output, options.lines default 200) \| run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted) \| kill (id). Output is untrusted. |
 | `browser` | per call | per call | The built-in browser. op: list (default; open sessions and their pages) \| open (options.url) \| navigate (id = session; options.url, or options.to back\|forward\|reload) \| close (id) \| capture (id = session; options.rect {x,y,width,height}, default the whole viewport) → a screenshot + DOM saved as attachments (use them as spec evidence). |
 | `session_hosts` | per call | per call | Agent session hosts (the Core processes missions and Intent run in). op: list (default; scope, status, last failure) \| retry (id = scope) restarts a degraded or stopped host. |
+| `slots` | per call | per call | Execution slots: machine-wide turns of heavy work the projects declare (specrails_settings section slots). op: list (default; each class with its holders and queue; project narrows) \| release (options.mode stale: what dead processes left; force: options.class, options.slot, options.pid frees that slot, its command keeps running). |
 | `docs` | read | — | The user documentation, in the reply language. No args: categories. query: search titles and headings. topic: "<category>/<slug>" reads a page (paged with cursor). |
 
 ### Prompts
