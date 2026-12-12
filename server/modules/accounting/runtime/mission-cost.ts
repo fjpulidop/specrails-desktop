@@ -1,5 +1,6 @@
 import type { DbInstance } from '../../../db'
 import { attributeTurnCost, countCompactions, fromMicros, replyLatencies, toMicros, type MeteredWindow } from '../domain/cost-attribution'
+import { ensureCostBackfillSchema, rebuildProgress, type CostRebuildProgress } from './cost-backfill-store'
 import { quantile } from './decision-times'
 import { estimateCostUsd } from './pricing'
 
@@ -31,20 +32,146 @@ export interface SessionRef {
   coreSessionId: string
 }
 
+/** A plan step: the step in progress when a sub-agent was launched. */
+export interface PlanStepRef {
+  title: string | null
+  step: string
+}
+
+/** One `agent_turn_costs` row of a session (desktop migration 47). */
+export interface TurnCostRecord {
+  turnId: string
+  seq: number
+  origin: string
+  status: string
+  outcome: string
+  provider: string | null
+  model: string | null
+  startedAt: string
+  completedAt: string
+  reportedMicros: number | null
+  costEstimated: 0 | 1
+  ownMicros: number | null
+  subagentMicros: number
+  ownCeilingMicros: number | null
+  tokensIn: number | null
+  tokensOut: number | null
+  tokensCacheRead: number | null
+  tokensCacheCreate: number | null
+  apiCalls: number | null
+  contextTokens: number | null
+  contextWindow: number | null
+  compacted: 0 | 1 | null
+  invocationId: string | null
+}
+
+/** One `agent_subagent_costs` row of a session: a carved share (source = turn id) or billed usage (`billed:<seq>`). */
+export interface SubagentCostRecord {
+  subagentId: string
+  source: string
+  micros: number | null
+  estimated: 0 | 1
+  tokens: number | null
+  calls: number | null
+  provider: string | null
+  model: string | null
+  at: string
+}
+
+/**
+ * Where one Core session's attribution is written. The live projection writes
+ * SQLite ({@link sqliteCostLedger}); the journal rebuild replays the same events
+ * into memory first (`cost-backfill.ts`) and commits the result. Both run the
+ * same rules below, so a rebuild derives exactly what live projection writes.
+ * Semantics follow the SQL: meters advance once per journal seq, a plan step is
+ * kept once set, a share or billed row is written once.
+ */
+export interface CostLedger {
+  /** The turn's recorded cost when the turn is already recorded (undefined: not recorded). */
+  recordedTurn(turnId: string): { reportedMicros: number | null } | undefined
+  /** Usage metered since the last priced turn, per sub-agent, by launch time then id. */
+  openWindows(): MeteredWindow[]
+  /** The open windows are inside a priced turn's figure: advance the settled meters. */
+  settleWindows(): void
+  insertTurn(row: TurnCostRecord): void
+  /** Insert-or-ignore by (sub-agent, source). */
+  insertShare(row: SubagentCostRecord): void
+  /** Add one usage report, unless this sub-agent already metered `seq` or a later one. */
+  meter(subagentId: string, tokens: number, seq: number): void
+  /** Only when the sub-agent has no step yet. */
+  setPlanStep(subagentId: string, step: PlanStepRef): void
+}
+
+/** The size of one usage report: Core's total, else the sum of its parts. */
+export function usageSize(usage: SessionUsage): number {
+  return usage.totalTokens ?? ((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0))
+}
+
+/** The live ledger: the session's rows in the desktop DB. */
+export function sqliteCostLedger(db: DbInstance, ref: SessionRef): CostLedger {
+  const { conversationId, coreSessionId } = ref
+  return {
+    recordedTurn: (turnId) => {
+      const row = db.prepare('SELECT reported_micros FROM agent_turn_costs WHERE conversation_id = ? AND core_session_id = ? AND turn_id = ?')
+        .get(conversationId, coreSessionId, turnId) as { reported_micros: number | null } | undefined
+      return row ? { reportedMicros: row.reported_micros } : undefined
+    },
+    openWindows: () => db.prepare(`SELECT subagent_id AS subagentId, metered_tokens - settled_tokens AS tokens, metered_calls - settled_calls AS calls
+      FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ? AND metered_calls > settled_calls ORDER BY started_at, subagent_id`)
+      .all(conversationId, coreSessionId) as MeteredWindow[],
+    settleWindows: () => {
+      db.prepare('UPDATE agent_subagents SET settled_tokens = metered_tokens, settled_calls = metered_calls WHERE conversation_id = ? AND core_session_id = ? AND metered_calls > settled_calls')
+        .run(conversationId, coreSessionId)
+    },
+    insertTurn: (row) => insertTurnCostRow(db, ref, row, 'INSERT'),
+    insertShare: (row) => insertSubagentCostRow(db, ref, row),
+    meter: (subagentId, tokens, seq) => {
+      db.prepare(`UPDATE agent_subagents SET metered_tokens = metered_tokens + ?, metered_calls = metered_calls + 1, meter_seq = ?
+        WHERE conversation_id = ? AND subagent_id = ? AND core_session_id = ? AND (meter_seq IS NULL OR meter_seq < ?)`)
+        .run(tokens, seq, conversationId, subagentId, coreSessionId, seq)
+    },
+    setPlanStep: (subagentId, step) => {
+      db.prepare('UPDATE agent_subagents SET plan_title = ?, plan_step = ? WHERE conversation_id = ? AND subagent_id = ? AND core_session_id = ? AND plan_step IS NULL')
+        .run(step.title, step.step, conversationId, subagentId, coreSessionId)
+    },
+  }
+}
+
+/**
+ * Write a turn row: `INSERT` live (once per turn), `INSERT OR IGNORE` a rebuild
+ * filling a turn nobody recorded, `INSERT OR REPLACE` a rebuild re-deriving a
+ * turn that closed while it ran.
+ */
+export function insertTurnCostRow(db: DbInstance, ref: SessionRef, row: TurnCostRecord, verb: 'INSERT' | 'INSERT OR IGNORE' | 'INSERT OR REPLACE'): number {
+  return db.prepare(`${verb} INTO agent_turn_costs (conversation_id, core_session_id, turn_id, seq, origin, status, outcome, provider, model, started_at, completed_at,
+      reported_micros, cost_estimated, own_micros, subagent_micros, own_ceiling_micros, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create,
+      api_calls, context_tokens, context_window, compacted, invocation_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    ref.conversationId, ref.coreSessionId, row.turnId, row.seq, row.origin, row.status, row.outcome, row.provider, row.model,
+    row.startedAt, row.completedAt, row.reportedMicros, row.costEstimated, row.ownMicros, row.subagentMicros,
+    row.ownCeilingMicros, row.tokensIn, row.tokensOut, row.tokensCacheRead, row.tokensCacheCreate,
+    row.apiCalls, row.contextTokens, row.contextWindow, row.compacted, row.invocationId,
+  ).changes
+}
+
+export function insertSubagentCostRow(db: DbInstance, ref: SessionRef, row: SubagentCostRecord): void {
+  db.prepare(`INSERT OR IGNORE INTO agent_subagent_costs (conversation_id, core_session_id, subagent_id, source, micros, estimated, tokens, calls, provider, model, at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(ref.conversationId, ref.coreSessionId, row.subagentId, row.source, row.micros, row.estimated, row.tokens, row.calls, row.provider, row.model, row.at)
+}
+
 /** A provider-native sub-agent reported its usage: meter it once per journal seq. */
+export function meterUsage(ledger: CostLedger, report: { subagentId: string; usage: SessionUsage; seq: number }): void {
+  ledger.meter(report.subagentId, Math.max(0, Math.round(usageSize(report.usage))), report.seq)
+}
+
 export function meterSubagentUsage(db: DbInstance, ref: SessionRef, report: { subagentId: string; usage: SessionUsage; seq: number }): void {
-  const usage = report.usage
-  const size = usage.totalTokens ?? ((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0))
-  db.prepare(`UPDATE agent_subagents SET metered_tokens = metered_tokens + ?, metered_calls = metered_calls + 1, meter_seq = ?
-    WHERE conversation_id = ? AND subagent_id = ? AND core_session_id = ? AND (meter_seq IS NULL OR meter_seq < ?)`)
-    .run(Math.max(0, Math.round(size)), report.seq, ref.conversationId, report.subagentId, ref.coreSessionId, report.seq)
+  meterUsage(sqliteCostLedger(db, ref), report)
 }
 
 /** The plan step in progress when a sub-agent was launched (first launch only). */
-export function recordSubagentPlanStep(db: DbInstance, ref: SessionRef, subagentId: string, step: { title: string | null; step: string } | null): void {
-  if (!step) return
-  db.prepare('UPDATE agent_subagents SET plan_title = ?, plan_step = ? WHERE conversation_id = ? AND subagent_id = ? AND core_session_id = ? AND plan_step IS NULL')
-    .run(step.title, step.step, ref.conversationId, subagentId, ref.coreSessionId)
+export function recordSubagentPlanStep(db: DbInstance, ref: SessionRef, subagentId: string, step: PlanStepRef | null): void {
+  if (step) sqliteCostLedger(db, ref).setPlanStep(subagentId, step)
 }
 
 export interface ClosedTurn {
@@ -72,18 +199,17 @@ export interface ClosedTurn {
  * replayed turn only advances the meters again (they are rebuilt with it).
  */
 export function recordTurnCost(db: DbInstance, ref: SessionRef, turn: ClosedTurn): void {
-  const existing = db.prepare('SELECT reported_micros FROM agent_turn_costs WHERE conversation_id = ? AND core_session_id = ? AND turn_id = ?')
-    .get(ref.conversationId, ref.coreSessionId, turn.turnId) as { reported_micros: number | null } | undefined
-  const windows = db.prepare(`SELECT subagent_id AS subagentId, metered_tokens - settled_tokens AS tokens, metered_calls - settled_calls AS calls
-    FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ? AND metered_calls > settled_calls ORDER BY started_at, subagent_id`)
-    .all(ref.conversationId, ref.coreSessionId) as MeteredWindow[]
-  const settle = () => db.prepare('UPDATE agent_subagents SET settled_tokens = metered_tokens, settled_calls = metered_calls WHERE conversation_id = ? AND core_session_id = ? AND metered_calls > settled_calls')
-    .run(ref.conversationId, ref.coreSessionId)
+  recordTurnCostIn(sqliteCostLedger(db, ref), turn)
+}
+
+export function recordTurnCostIn(ledger: CostLedger, turn: ClosedTurn): void {
+  const existing = ledger.recordedTurn(turn.turnId)
   if (existing) {
     // A replay: the shares are already recorded; only an unpriced turn leaves the window open.
-    if (existing.reported_micros !== null) settle()
+    if (existing.reportedMicros !== null) ledger.settleWindows()
     return
   }
+  const windows = ledger.openWindows()
   const usage = turn.usage
   const model = usage.model ?? turn.fallbackModel
   const tokens = {
@@ -95,29 +221,32 @@ export function recordTurnCost(db: DbInstance, ref: SessionRef, turn: ClosedTurn
   const ownCeilingUsd = turn.provider ? estimateCostUsd(turn.provider, model, tokens, { cacheWrites: 'longest-ttl' }) : null
   const attribution = attributeTurnCost({ reportedCostUsd: usage.costUsd, costEstimated: usage.costEstimated, ownCeilingUsd, windows })
   const carved = attribution.shares.reduce((sum, share) => sum + share.micros, 0)
-  db.prepare(`INSERT INTO agent_turn_costs (conversation_id, core_session_id, turn_id, seq, origin, status, outcome, provider, model, started_at, completed_at,
-      reported_micros, cost_estimated, own_micros, subagent_micros, own_ceiling_micros, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create,
-      api_calls, context_tokens, context_window, compacted, invocation_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    ref.conversationId, ref.coreSessionId, turn.turnId, turn.seq, turn.origin, turn.status, attribution.outcome, turn.provider, model,
-    turn.startedAt, turn.completedAt, attribution.reportedMicros, usage.costEstimated ? 1 : 0, attribution.ownMicros, carved,
-    ownCeilingUsd === null ? null : toMicros(ownCeilingUsd), usage.inputTokens, usage.outputTokens, usage.cacheReadTokens, usage.cacheWriteTokens,
-    turn.apiCalls, turn.context?.usedTokens ?? null, turn.context?.windowTokens ?? null,
-    turn.context?.compacted === undefined || turn.context === null ? null : turn.context.compacted ? 1 : 0, turn.invocationId,
-  )
-  const share = db.prepare(`INSERT OR IGNORE INTO agent_subagent_costs (conversation_id, core_session_id, subagent_id, source, micros, estimated, tokens, calls, provider, model, at)
-    VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`)
+  ledger.insertTurn({
+    turnId: turn.turnId, seq: turn.seq, origin: turn.origin, status: turn.status, outcome: attribution.outcome, provider: turn.provider, model,
+    startedAt: turn.startedAt, completedAt: turn.completedAt, reportedMicros: attribution.reportedMicros, costEstimated: usage.costEstimated ? 1 : 0,
+    ownMicros: attribution.ownMicros, subagentMicros: carved, ownCeilingMicros: ownCeilingUsd === null ? null : toMicros(ownCeilingUsd),
+    tokensIn: usage.inputTokens, tokensOut: usage.outputTokens, tokensCacheRead: usage.cacheReadTokens, tokensCacheCreate: usage.cacheWriteTokens,
+    apiCalls: turn.apiCalls, contextTokens: turn.context?.usedTokens ?? null, contextWindow: turn.context?.windowTokens ?? null,
+    compacted: turn.context?.compacted === undefined || turn.context === null ? null : turn.context.compacted ? 1 : 0, invocationId: turn.invocationId,
+  })
   for (const entry of attribution.shares) {
-    share.run(ref.conversationId, ref.coreSessionId, entry.subagentId, turn.turnId, entry.micros, entry.tokens, entry.calls, turn.provider, model, turn.completedAt)
+    ledger.insertShare({ subagentId: entry.subagentId, source: turn.turnId, micros: entry.micros, estimated: 1, tokens: entry.tokens, calls: entry.calls, provider: turn.provider, model, at: turn.completedAt })
   }
-  if (attribution.settlesWindow) settle()
+  if (attribution.settlesWindow) ledger.settleWindows()
 }
 
+export interface BilledSubagentUsage { subagentId: string; seq: number; provider: string; model: string | null; costUsd: number | null; estimated: boolean; tokens: number | null; at: string }
+
 /** A delegated sub-agent's own provider-billed usage (billed on top of its parent's turns). */
-export function recordBilledSubagentUsage(db: DbInstance, ref: SessionRef, billed: { subagentId: string; seq: number; provider: string; model: string | null; costUsd: number | null; estimated: boolean; tokens: number | null; at: string }): void {
-  db.prepare(`INSERT OR IGNORE INTO agent_subagent_costs (conversation_id, core_session_id, subagent_id, source, micros, estimated, tokens, calls, provider, model, at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
-    .run(ref.conversationId, ref.coreSessionId, billed.subagentId, `billed:${billed.seq}`, billed.costUsd === null ? null : toMicros(billed.costUsd), billed.estimated ? 1 : 0, billed.tokens, billed.provider, billed.model, billed.at)
+export function recordBilledSubagentUsage(db: DbInstance, ref: SessionRef, billed: BilledSubagentUsage): void {
+  recordBilledIn(sqliteCostLedger(db, ref), billed)
+}
+
+export function recordBilledIn(ledger: CostLedger, billed: BilledSubagentUsage): void {
+  ledger.insertShare({
+    subagentId: billed.subagentId, source: `billed:${billed.seq}`, micros: billed.costUsd === null ? null : toMicros(billed.costUsd), estimated: billed.estimated ? 1 : 0,
+    tokens: billed.tokens, calls: 1, provider: billed.provider, model: billed.model, at: billed.at,
+  })
 }
 
 /**
@@ -188,6 +317,8 @@ export interface TurnCost {
   /** `ownUsd` is an estimate (a share was carved out, or the cost itself was estimated). */
   estimated: boolean
   invocationId: string | null
+  /** Reconstructed from the session journal after the fact (its request count is an estimate). */
+  rebuilt?: true
 }
 
 export interface CostMetrics {
@@ -200,12 +331,45 @@ export interface CostMetrics {
   /** Billed cost / completed plan steps; null without a completed step. */
   costPerCompletedStepUsd: number | null
   replyLatency: { samples: number; medianMs: number | null; p90Ms: number | null }
+  /** `apiCalls` and `avgContextTokensPerCall` count turns rebuilt from the journal: their requests were reconstructed. */
+  estimated: boolean
+  /** Of the counted turns, those rebuilt from the journal. */
+  rebuiltTurns: number
+}
+
+/**
+ * How much of the scope's billed spend the attribution accounts for.
+ * `complete`: the attributed Core turns (and the delegated sub-agents' own
+ * billing) reconcile with the provider-billed Core turns of the ledger;
+ * `rebuilding`: they do not yet and a rebuild of the scope is queued or
+ * running; `partial`: they do not (turns of a Desktop older than attribution
+ * not rebuilt yet, or turns with no Core journal to rebuild from).
+ */
+export type AttributionStatus = 'complete' | 'partial' | 'rebuilding'
+
+export interface CostAttribution {
+  status: AttributionStatus
+  /** Provider-billed cost of the scope's Core turns (the ledger). */
+  billedUsd: number
+  /** What the attribution accounts for: reported turn costs + delegated sub-agents' billing. */
+  attributedUsd: number
+  /** Billed spend no attributed turn holds (never negative). */
+  unattributedUsd: number
+  /** Core-reported turn cost the ledger does not hold (a turn whose ledger row was never recorded); never negative. */
+  unledgeredUsd: number
+  /** Turns whose attribution was rebuilt from the journal. */
+  rebuiltTurns: number
+  /** Core sessions of the scope not checked against their journal yet (a rebuild checks them). */
+  uncheckedSessions: number
+  /** The rebuild of this mission while one is queued or running. */
+  rebuild: CostRebuildProgress | null
 }
 
 export interface CostBreakdown {
   breakdown: {
-    /** Totals of the attributed turns (Core session turns recorded since cost attribution). */
+    /** Totals of the attributed turns (Core session turns recorded live, or rebuilt from the journal). */
     attributed: { turns: number; reportedUsd: number; ownUsd: number; subagentsUsd: number; billedSubagentsUsd: number; estimated: boolean }
+    attribution: CostAttribution
     subagents: SubagentCost[]
     planSteps: PlanStepCost[]
     /** Newest last, at most 200. */
@@ -236,6 +400,7 @@ interface TurnRow {
   reported_micros: number | null; cost_estimated: number; own_micros: number | null; subagent_micros: number
   tokens_in: number | null; tokens_cache_read: number | null; tokens_cache_create: number | null
   api_calls: number | null; context_tokens: number | null; compacted: number | null; invocation_id: string | null; outcome: string
+  rebuilt: number
 }
 
 interface LedgerRow { id: string; total_cost_usd: number | null; finished_at: string | null }
@@ -292,10 +457,14 @@ function latency(db: DbInstance, scope: CostScope): CostMetrics['replyLatency'] 
  * ledger, used for the cost per completed plan step. Index-backed reads only.
  */
 export function costBreakdown(db: DbInstance, scope: CostScope, billedUsd: number): CostBreakdown {
-  const sessions = sessionClause(scope)
-  const turnRows = db.prepare(`SELECT turn_id, core_session_id, origin, status, started_at, completed_at, reported_micros, cost_estimated, own_micros, subagent_micros,
-      tokens_in, tokens_cache_read, tokens_cache_create, api_calls, context_tokens, compacted, invocation_id, outcome
-    FROM agent_turn_costs WHERE conversation_id = ?${sessions.sql} ORDER BY completed_at, seq`).all(scope.conversationId, ...sessions.args) as TurnRow[]
+  ensureCostBackfillSchema(db)
+  const sessions = sessionClause(scope, 't.core_session_id')
+  const turnRows = db.prepare(`SELECT t.turn_id, t.core_session_id, t.origin, t.status, t.started_at, t.completed_at, t.reported_micros, t.cost_estimated, t.own_micros, t.subagent_micros,
+      t.tokens_in, t.tokens_cache_read, t.tokens_cache_create, t.api_calls, t.context_tokens, t.compacted, t.invocation_id, t.outcome,
+      (r.turn_id IS NOT NULL) AS rebuilt
+    FROM agent_turn_costs t
+    LEFT JOIN agent_turn_cost_rebuilds r ON r.conversation_id = t.conversation_id AND r.core_session_id = t.core_session_id AND r.turn_id = t.turn_id
+    WHERE t.conversation_id = ?${sessions.sql} ORDER BY t.completed_at, t.seq`).all(scope.conversationId, ...sessions.args) as TurnRow[]
 
   const ledger = db.prepare('SELECT id, total_cost_usd, finished_at FROM agent_invocations WHERE conversation_id = ? AND total_cost_usd_estimated = 0').all(scope.conversationId) as LedgerRow[]
   const links = linkInvocations(turnRows, ledger)
@@ -356,6 +525,7 @@ export function costBreakdown(db: DbInstance, scope: CostScope, billedUsd: numbe
     subagentsUsd: fromMicros(row.subagent_micros),
     estimated: row.cost_estimated === 1 || row.subagent_micros > 0,
     invocationId: links.get(turnKey(row)) ?? null,
+    ...(row.rebuilt ? { rebuilt: true as const } : {}),
   }))
 
   const reportedMicros = turnRows.reduce((sum, row) => sum + (row.reported_micros ?? 0), 0)
@@ -369,6 +539,7 @@ export function costBreakdown(db: DbInstance, scope: CostScope, billedUsd: numbe
   const contextTokens = counted.reduce((sum, row) => sum + (row.tokens_in ?? 0) + (row.tokens_cache_read ?? 0) + (row.tokens_cache_create ?? 0), 0)
   const compactions = countCompactions(turnRows.map((row) => ({ coreSessionId: row.core_session_id, contextTokens: row.context_tokens, compacted: row.compacted === null ? null : row.compacted === 1 })))
   const completed = completedPlanSteps(db, scope)
+  const rebuiltCounted = counted.filter((row) => row.rebuilt).length
 
   return {
     breakdown: {
@@ -380,6 +551,12 @@ export function costBreakdown(db: DbInstance, scope: CostScope, billedUsd: numbe
         billedSubagentsUsd: fromMicros(billedSubagentsMicros),
         estimated: carvedMicros > 0 || turnRows.some((row) => row.cost_estimated === 1),
       },
+      attribution: attributionOf(db, scope, {
+        billedUsd: scope.flowId ? billedUsd : coreTurnsBilled(db, scope.conversationId),
+        attributedMicros: turnRows.reduce((sum, row) => sum + (row.cost_estimated === 0 ? row.reported_micros ?? 0 : 0), 0) + billedSubagentsMicros,
+        rows: turnRows.length + subagentRows.length,
+        rebuiltTurns: turnRows.filter((row) => row.rebuilt).length,
+      }),
       subagents,
       planSteps,
       turns: turns.slice(-MAX_TURNS),
@@ -391,7 +568,45 @@ export function costBreakdown(db: DbInstance, scope: CostScope, billedUsd: numbe
       completedPlanSteps: completed,
       costPerCompletedStepUsd: completed > 0 && billedUsd > 0 ? billedUsd / completed : null,
       replyLatency: latency(db, scope),
+      estimated: rebuiltCounted > 0,
+      rebuiltTurns: rebuiltCounted,
     },
+  }
+}
+
+/** Ledger surfaces of Core session turns (a mission's own turns, its Intents' turns). */
+const CORE_TURN_SURFACES = ['agent-chat', 'flow']
+
+/** Provider-billed cost of a mission's Core turns (not its side questions or summaries). */
+function coreTurnsBilled(db: DbInstance, conversationId: string): number {
+  const row = db.prepare(`SELECT COALESCE(SUM(total_cost_usd), 0) AS usd FROM agent_invocations
+    WHERE conversation_id = ? AND total_cost_usd_estimated = 0 AND total_cost_usd IS NOT NULL AND surface IN (${CORE_TURN_SURFACES.map(() => '?').join(', ')})`)
+    .get(conversationId, ...CORE_TURN_SURFACES) as { usd: number }
+  return row.usd
+}
+
+/** Reconciliation tolerance: a micro-dollar of rounding per row, at least a tenth of a cent. */
+const reconciles = (unattributedMicros: number, rows: number): boolean => unattributedMicros <= Math.max(1_000, rows)
+
+function attributionOf(db: DbInstance, scope: CostScope, totals: { billedUsd: number; attributedMicros: number; rows: number; rebuiltTurns: number }): CostAttribution {
+  const sessions = sessionClause(scope, 'c.core_session_id')
+  const unchecked = (db.prepare(`SELECT COUNT(*) AS n FROM agent_session_cursors c
+    LEFT JOIN agent_cost_backfill b ON b.conversation_id = c.conversation_id AND b.core_session_id = c.core_session_id
+    WHERE c.conversation_id = ? AND c.last_seq > 0 AND (b.state IS NULL OR b.state = 'failed')${sessions.sql}`)
+    .get(scope.conversationId, ...sessions.args) as { n: number }).n
+  const unattributedMicros = Math.max(0, toMicros(totals.billedUsd) - totals.attributedMicros)
+  const unledgeredMicros = Math.max(0, totals.attributedMicros - toMicros(totals.billedUsd))
+  const rebuild = rebuildProgress(db, scope.conversationId)
+  const status: AttributionStatus = reconciles(unattributedMicros, totals.rows) ? 'complete' : rebuild ? 'rebuilding' : 'partial'
+  return {
+    status,
+    billedUsd: totals.billedUsd,
+    attributedUsd: fromMicros(totals.attributedMicros),
+    unattributedUsd: status === 'complete' ? 0 : fromMicros(unattributedMicros),
+    unledgeredUsd: reconciles(unledgeredMicros, totals.rows) ? 0 : fromMicros(unledgeredMicros),
+    rebuiltTurns: totals.rebuiltTurns,
+    uncheckedSessions: unchecked,
+    rebuild,
   }
 }
 

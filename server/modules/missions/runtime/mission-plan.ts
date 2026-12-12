@@ -80,14 +80,18 @@ interface TaskListState {
   lastId: number
 }
 
-const taskLists = new Map<string, TaskListState>()
+/** Claude's task lists by conversation. */
+export type TaskLists = Map<string, TaskListState>
+const taskLists: TaskLists = new Map()
+/** A fold of its own, apart from the live mission plans (the cost rebuild replays a journal through one). */
+export const newTaskLists = (): TaskLists => new Map()
 const TASK_STATUS: Record<string, PlanStepStatus | 'deleted'> = { pending: 'pending', in_progress: 'in_progress', completed: 'completed', deleted: 'deleted' }
 
-function taskListOf(conversationId: string): TaskListState {
-  let state = taskLists.get(conversationId)
+function taskListOf(conversationId: string, lists: TaskLists): TaskListState {
+  let state = lists.get(conversationId)
   if (!state) {
     state = { tasks: [], applied: new Set(), creating: new Map(), lastId: 0 }
-    taskLists.set(conversationId, state)
+    lists.set(conversationId, state)
   }
   return state
 }
@@ -102,10 +106,10 @@ const taskPlan = (state: TaskListState): MissionPlan | null => normalizePlan({ s
  * tools edit one task at a time: a create after a finished list starts a new
  * plan, an update moves a task's status (or removes it when deleted).
  */
-export function planFromTodoCall(conversationId: string, call: { phase: 'started' | 'completed'; name: string; toolUseId?: string | null; input?: unknown; output?: string | null }): MissionPlan | null {
+export function planFromTodoCall(conversationId: string, call: { phase: 'started' | 'completed'; name: string; toolUseId?: string | null; input?: unknown; output?: string | null }, lists: TaskLists = taskLists): MissionPlan | null {
   if (call.name === 'TodoWrite' || call.name === 'update_plan') return call.phase === 'started' ? planFromTodoWrite(call.input) : null
   if (call.name !== 'TaskCreate' && call.name !== 'TaskUpdate') return null
-  const state = taskListOf(conversationId)
+  const state = taskListOf(conversationId, lists)
   const callKey = call.toolUseId ? `${call.phase}:${call.toolUseId}` : null
   if (callKey && state.applied.has(callKey)) return null
 

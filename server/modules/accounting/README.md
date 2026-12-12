@@ -8,12 +8,14 @@ subdirectories, where present, enforce inward dependency rules.
 
 - [runtime/ai-invocations.ts](runtime/ai-invocations.ts)
 - [runtime/codex-otel-bridge.ts](runtime/codex-otel-bridge.ts)
+- [runtime/cost-backfill.ts](runtime/cost-backfill.ts)
 - [runtime/decision-times.ts](runtime/decision-times.ts)
 - [runtime/desktop-analytics.ts](runtime/desktop-analytics.ts)
 - [runtime/metrics.ts](runtime/metrics.ts)
 - [runtime/mission-cost.ts](runtime/mission-cost.ts)
 - [runtime/pricing.ts](runtime/pricing.ts)
 - [runtime/result-event.ts](runtime/result-event.ts)
+- [runtime/session-cost.ts](runtime/session-cost.ts)
 - [runtime/spend-categories.ts](runtime/spend-categories.ts)
 - [runtime/spending.ts](runtime/spending.ts)
 - [runtime/telemetry-compactor.ts](runtime/telemetry-compactor.ts)
@@ -138,18 +140,23 @@ no residual keep everything on the turn. Shares are estimates (`estimated`);
 the turn total stays provider-reported. A delegated sub-agent (`billing:
 'separate'`) keeps its own billed rows and is never part of a carve-out.
 
-[runtime/mission-cost.ts](runtime/mission-cost.ts) is called by the missions
-projection inside its transaction (a failure rolls back only its savepoint,
-never the projection): `meterSubagentUsage` per `subagent.metered` op (once
-per journal seq), `recordTurnCost` per closed Core turn (user and background;
-idempotent per turn, so a journal replay re-derives the same rows),
-`recordSubagentPlanStep` at launch (the step in progress from the session's
-own plan calls — `specrails_missions(plan)` or the todo tools), and
-`recordBilledSubagentUsage`. Desktop migration 47 keeps the split beside the
-ledger: `agent_turn_costs`, `agent_subagent_costs` and the meters on
-`agent_subagents`. `agent_invocations` is never rewritten (HIGH-3 ledger);
-ledger rows of user turns carry random ids, so the read model links a turn to
-the row reporting the same cost nearest in time.
+[runtime/session-cost.ts](runtime/session-cost.ts) (`SessionCostProjection`)
+is the accounting side of one Core session's projection, op by op: request
+counting per open turn, `turn.closed` → the turn's cost and its shares,
+`subagent.metered` (once per journal seq), the plan step at a sub-agent's
+launch (the step in progress from the session's own plan calls —
+`specrails_missions(plan)` or the todo tools), `subagent.billed`. The missions
+projector feeds it live inside its transaction (a failure rolls back only its
+savepoint, never the projection); the journal rebuild below feeds it the same
+operations. It writes through a `CostLedger` port
+([runtime/mission-cost.ts](runtime/mission-cost.ts)): `sqliteCostLedger` live,
+a memory ledger with the same SQL semantics during a rebuild, so both derive
+the same rows (`recordTurnCostIn` is idempotent per turn: a replay re-derives
+the same rows). Desktop migration 47 keeps the split beside the ledger:
+`agent_turn_costs`, `agent_subagent_costs` and the meters on `agent_subagents`.
+`agent_invocations` is never rewritten (HIGH-3 ledger); ledger rows of user
+turns carry random ids, so the read model links a turn to the row reporting the
+same cost nearest in time.
 
 `costBreakdown` / `missionCost` (index-backed reads) back
 `GET /api/agent/conversations/:id/cost`, the Intent cost route (`IntentUsage.details`)
@@ -163,7 +170,67 @@ per turn (Core timing), and the efficiency metrics:
 | `compactions` | Core's `context.compacted`; without it, a context that shrank by >40% between consecutive turns of a session (`detected`, estimated) |
 | `costPerCompletedStepUsd` | billed cost of the scope / completed steps of its plans |
 | `replyLatency` | user message → first reply of a user turn (median, p90); background replies are not answers |
+| `estimated`, `rebuiltTurns` | `apiCalls` / `avgContextTokensPerCall` count turns rebuilt from the journal (their request rounds were reconstructed after the fact) |
+
+`breakdown.attribution` says how much of the billed cost the split covers:
+`complete` when the attributed Core turns plus the delegated sub-agents' own
+billing reconcile with the provider-billed `agent-chat` / `flow` ledger rows of
+the scope (net, a micro-dollar of rounding per row, at least $0.001),
+`rebuilding` while they do not and a rebuild of the mission is queued or
+running, `partial` otherwise, with `unattributedUsd`, `uncheckedSessions`
+(sessions never checked against their journal: a rebuild may add to the split)
+and `unledgeredUsd` (Core-reported turn cost the ledger never recorded).
 
 The client shows them only on demand: the Intent panel's cost row ("Details")
 and a finished sub-agent's expanded row.
+
+## Rebuilding attribution from the Core journals
+
+Attribution exists only for turns the live projection attributed. Turns an
+older Desktop projected have rows in the ledger and sub-agents, but no split.
+[runtime/cost-backfill.ts](runtime/cost-backfill.ts) rebuilds them from Core's
+session journals (`<home>/.specrails/sessions/<scope>/sessions.sqlite`, opened
+read-only; the scope is the cursor's, validated like Core's scope keys):
+
+- **Same rules.** Per session, the accounting events up to the projection
+  cursor (`session.opened`, `session.closed`, `turn.*` except output,
+  `subagent.started`, `subagent.usage`; the others change none of the inputs)
+  go through `reduceEnvelope` and the same `SessionCostProjection`, over a
+  memory ledger preloaded with the session's sub-agents (their launch order) and
+  the turns already recorded (kept, like any replay). Missions supply the plan
+  rules and the turn ledger ids (`missionCostRebuildHooks`): a rebuilt session
+  folds its own plan calls in a task list of its own (before its first plan
+  call there is no step; live projection asks the mission's current plan).
+  Background turns carry their deterministic ledger id; a user turn only when
+  that row exists.
+- **Commit.** Turns closed before the rebuild began are written with their
+  shares and a flag (`agent_turn_cost_rebuilds`), insert-or-ignore, in
+  batches; plan steps only where unset. Then, in one synchronous transaction
+  after checking the cursor (replaying what live projection applied meanwhile),
+  the turns that closed during the rebuild are replaced (live projection derived
+  them from meters missing the older usage), the meters are set to what a replay
+  from the first event leaves and the session's marker becomes `done`.
+- **Progress marker.** `agent_cost_backfill` (one row per checked session:
+  `done` with `checked_seq`, `no-journal`, `failed` with the error) and the
+  flags are this module's own tables, created on first use (no desktop
+  migration). A restart resumes with the sessions not checked yet; an
+  interrupted rebuild (flags without a `done` marker) is finished. A projection
+  reset during a rebuild sends the session to the back of the queue.
+- **Slices.** Units are bounded (journal seq spans that halve after a slow unit
+  and double after a fast one, at most 128 events; writes of at most 100 rows);
+  a slice runs units for 6 ms, then yields. Background slices are 40 ms apart and
+  start 10 s after the startup warm-up (`startCostBackfill`, `server/index.ts`);
+  requested work runs back to back, ahead of the background. `stats` reports
+  wall and CPU time per slice (p50/p95/max) and per phase.
+- **Triggers.** Startup: every projected session not checked yet (or failed),
+  most recently updated missions first. On demand:
+  `POST /api/agent/conversations/:id/cost/rebuild` (`waitMs` ≤ 30 s) and MCP v2
+  `specrails_missions(cost | intent_cost, options.rebuild:true)` (tier `write`:
+  local, no provider call, no confirmation), which answer with the progress.
+
+Measured on a copy of a real mission (7 sessions, ~49k journal events, 70
+turns rebuilt, 1,236 sub-agent rows) on a loaded machine: 0.58 s of work in 85
+slices; wall time per slice p50 6.5 ms, p95 8.6 ms, max 17 ms; CPU time p95
+7 ms, max 9 ms. The split reconciles per turn (own + shares = reported) and
+with the ledger (one turn the ledger never recorded shows as `unledgeredUsd`).
 
