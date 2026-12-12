@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}}: {{count}} cose richiedono attenzione: {{issues}}.",
   "issue.crashes": "{{count}} riavvii del server non spiegati",
   "issue.stalls": "{{count}} blocchi dell'event loop (il più lungo {{ms}} ms)",
+  "issue.event_loop": "il server non ha risposto per {{seconds}} s nell'ultima ora (latenza p99 di {{p99}} ms)",
   "issue.core_update": "Core {{version}} è disponibile",
   "issue.desktop_update": "Desktop {{version}} è disponibile",
   "issue.resume_offers": "{{count}} turni interrotti da riprendere",

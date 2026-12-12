@@ -1,6 +1,7 @@
 import type { WsMessage } from '../types'
 import { getMobileEventBus } from './mobile-event-bus'
 import { redact } from './mobile-redact'
+import { timedSync } from '../util/sync-timing'
 
 // The gateway's WS fan-out. Subscribes ONCE to the in-process event bus and
 // pushes a mobile-shaped, redacted, per-subscription-filtered stream to each
@@ -190,7 +191,7 @@ export class MobileWsBridge {
 
   start(): void {
     if (this._unsub) return
-    this._unsub = getMobileEventBus().onMessage((msg) => this.dispatch(msg))
+    this._unsub = getMobileEventBus().onMessage((msg) => timedSync('companion fan-out', () => this.dispatch(msg)))
     this._flush = setInterval(() => this.flushLogs(), LOG_FLUSH_MS)
     this._hb = setInterval(() => this.heartbeat(), HEARTBEAT_MS)
     // Don't keep the event loop alive purely for these timers.

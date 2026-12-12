@@ -1,6 +1,6 @@
 import { PROJECTION_SNAPSHOT_VERSION, initialProjection, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionState } from '../domain/projection'
 import type { SessionEventEnvelope } from '../domain/protocol'
-import type { ProjectionSink, SessionHostClient } from '../ports'
+import type { ProjectionSink, SessionHostClient, SyncWorkTimer } from '../ports'
 
 const PAGE = 500
 /** Events applied since the last snapshot before the state is saved again. */
@@ -37,6 +37,8 @@ export class SessionEventPump {
     private readonly client: SessionHostClient,
     private readonly sink: ProjectionSink,
     private readonly listener: PumpListener = () => {},
+    /** Measures each page replayed and each live event committed (event-loop attribution). */
+    private readonly timed: SyncWorkTimer = (_label, work) => work(),
   ) {
     this.state = initialProjection(sessionId)
   }
@@ -67,7 +69,7 @@ export class SessionEventPump {
       const result = reduceEnvelope(this.state, envelope, { inPlace: true })
       if (result.status === 'duplicate') return
       if (result.status === 'gap') { await this.fetchFrom(this.state.lastSeq); return }
-      this.commit(envelope.seq, result)
+      this.timed('agent session event', () => this.commit(envelope.seq, result))
     })
   }
 
@@ -110,15 +112,18 @@ export class SessionEventPump {
       if (this.detached) return
       if (rebuildUntil > 0 && cursor >= rebuildUntil) return
       const page = await this.client.request<{ events: SessionEventEnvelope[]; hasMore: boolean }>('session.events', { sessionId: this.sessionId, afterSeq: cursor, limit: PAGE })
-      for (const envelope of page.events) {
-        const result = reduceEnvelope(this.state, envelope, { inPlace: true })
-        if (result.status !== 'applied') continue
-        if (envelope.seq <= rebuildUntil) this.state = result.state
-        else this.commit(envelope.seq, result)
-        cursor = envelope.seq
-        if (rebuildUntil > 0 && cursor >= rebuildUntil) return
-      }
-      if (!page.hasMore || page.events.length === 0) return
+      const reached = this.timed('agent session replay', () => {
+        for (const envelope of page.events) {
+          const result = reduceEnvelope(this.state, envelope, { inPlace: true })
+          if (result.status !== 'applied') continue
+          if (envelope.seq <= rebuildUntil) this.state = result.state
+          else this.commit(envelope.seq, result)
+          cursor = envelope.seq
+          if (rebuildUntil > 0 && cursor >= rebuildUntil) return true
+        }
+        return false
+      })
+      if (reached || !page.hasMore || page.events.length === 0) return
     }
   }
 

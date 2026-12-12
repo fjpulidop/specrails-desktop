@@ -43,3 +43,9 @@ export interface Clock {
   now(): number
   after(ms: number, callback: () => void): TimerHandle
 }
+
+/**
+ * Runs synchronous work, optionally measuring it (the server's event-loop
+ * probe attributes stalls to such labels). Labels name the kind of work.
+ */
+export type SyncWorkTimer = <T>(label: string, work: () => T) => T

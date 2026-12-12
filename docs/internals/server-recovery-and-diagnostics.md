@@ -77,11 +77,22 @@ an exact maximum, and disarms it after 10 quiet ticks: an idle server pays one
 timer per second. A delay of 200 ms or more is recorded (newest 50, plus total
 and longest) and logged as `[event-loop] stall of N ms during <operation>` at
 most every 10 s. `operationTiming()` measures each HTTP request's synchronous
-handler time (two `performance.now()` calls) and names the request when it
-caused the stall; ids, hashes and query strings are removed from the label.
-Stalls from timers or sockets show no operation. The operation name stays in
-the log and the problem report; the App resources popover only says how long the
-app took to respond.
+handler time (two `performance.now()` calls); ids, hashes and query strings are
+removed from the label. Work outside HTTP handlers reports the same way through
+`timedSync(label, fn)` (`server/util/sync-timing.ts`, observer installed by
+`server/index.ts`): `websocket broadcast`, `companion fan-out`, `agent session
+replay` (one journal page) and `agent session event`. A stall is named after the
+longest such run (≥ 50 ms) inside its window only when that run explains at least
+half of it (`attributedMs`); otherwise it stays unattributed instead of blaming
+whatever ran nearby. Every run of 50 ms or more also feeds per-minute totals:
+`snapshot().lastHour` gives lag p50/p99/max of the one-second samples, stalls,
+stalled and unattributed time, and the five labels that held the loop longest
+(`GET /api/diagnostics/stalls`, `stalls.json` in the problem report, MCP
+`specrails_system(stalls)`). `specrails_system(health)` returns it as
+`eventLoop` and flags the server when it was unresponsive for 10 s or more in the
+last hour or the p99 lag reached 1 s (servers without `lastHour` keep the
+since-start rule). The operation name stays in the log and the problem report;
+the App resources popover only says how long the app took to respond.
 
 ## Problem report
 

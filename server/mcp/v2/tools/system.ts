@@ -369,7 +369,15 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
   const crashes = asArray(asRecord(facts.crashes?.data).notices).length
   if (crashes) issues.push(t('system.issue.crashes', { count: crashes }))
   const stalls = asRecord(facts.stalls?.data)
-  if (Number(stalls.total) > 0 && Number(stalls.longestMs) >= 2000) issues.push(t('system.issue.stalls', { count: Number(stalls.total), ms: Math.round(Number(stalls.longestMs)) }))
+  const hour = stalls.lastHour === undefined ? null : asRecord(stalls.lastHour)
+  if (hour) {
+    // The last hour, not "ever since start": one old stall does not flag the server for good.
+    if (Number(hour.stalledMs) >= STALLED_MS_PER_HOUR || Number(hour.lagP99Ms) >= LAG_P99_MS) {
+      issues.push(t('system.issue.event_loop', { seconds: Math.round(Number(hour.stalledMs) / 1000), p99: Math.round(Number(hour.lagP99Ms)) }))
+    }
+  } else if (Number(stalls.total) > 0 && Number(stalls.longestMs) >= 2000) {
+    issues.push(t('system.issue.stalls', { count: Number(stalls.total), ms: Math.round(Number(stalls.longestMs)) }))
+  }
   const core = asRecord(facts.core?.data)
   if (core.updateAvailable === true) issues.push(t('system.issue.core_update', { version: String(core.latestVersion) }))
   const desktop = asRecord(facts.desktop?.data)
@@ -382,6 +390,22 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
   const down = downHosts(facts)
   if (down.length) issues.push(t('system.issue.session_hosts', { scopes: down.join(', ') }))
   return issues
+}
+
+/** The server was unresponsive this long within the last hour: worth a look. */
+const STALLED_MS_PER_HOUR = 10_000
+/** The worst 1 % of seconds in the last hour lagged this much: the app felt it. */
+const LAG_P99_MS = 1_000
+
+/** The event loop over the last hour, compact (null from an older server). */
+function eventLoopOf(stallsData: unknown): Row | null {
+  const hour = asRecord(stallsData).lastHour
+  if (!hour || typeof hour !== 'object') return null
+  const h = asRecord(hour)
+  return {
+    lagP50Ms: h.lagP50Ms, lagP99Ms: h.lagP99Ms, lagMaxMs: h.lagMaxMs, stalls: h.stalls, stalledMs: h.stalledMs, unattributedMs: h.unattributedMs,
+    topOperations: asArray(h.topOperations).slice(0, 3),
+  }
 }
 
 /** Agent session hosts that stopped or degraded (Core sessions for missions and Intent cannot start there). */
@@ -405,7 +429,7 @@ export const systemTool = defineTool({
   actions: {
     health: {
       tier: 'read',
-      doc: 'One-call health: versions, unexplained restarts, event-loop stalls, pending updates, interrupted work and running work. view:detail adds every probe.',
+      doc: 'One-call health: versions, unexplained restarts, event-loop lag and stalls over the last hour (eventLoop, with the top offending work), pending updates, interrupted work and running work. view:detail adds every probe.',
       handler: async (ctx) => {
         const [meta, crashes, stalls, core, desktop, continuity, active, hosts] = await Promise.all([
           probe(() => apiCall(ctx, 'GET', '/meta')), probe(() => apiCall(ctx, 'GET', '/diagnostics/crashes')), probe(() => apiCall(ctx, 'GET', '/diagnostics/stalls')),
@@ -422,11 +446,14 @@ export const systemTool = defineTool({
           versions: { app: m.appVersion ?? null, core: m.coreVersion ?? null, api: m.apiVersion ?? null, channel: m.channel ?? null },
           activeWork: active.ok ? active.data : null,
         }
+        const eventLoop = stalls.ok ? eventLoopOf(stalls.data) : null
+        if (eventLoop) data.eventLoop = eventLoop
         if (ctx.v2.view === 'detail') data.probes = facts
         const next = issues.length ? [
           ...(asArray(asRecord(crashes.ok ? crashes.data : {}).notices).length ? [{ tool: 'specrails_system', args: { action: 'crashes' }, why: 'What restarted.' }] : []),
           ...(asArray(asRecord(continuity.ok ? continuity.data : {}).offers).length ? [{ tool: 'specrails_system', args: { action: 'continuity' }, why: 'Interrupted turns to resume.' }] : []),
           ...(downHosts(facts).length ? [{ tool: 'specrails_system', args: { action: 'session_hosts', op: 'retry', id: downHosts(facts)[0] }, why: 'Restart the agent session host.' }] : []),
+          ...(eventLoop && (Number(eventLoop.stalledMs) >= STALLED_MS_PER_HOUR || Number(eventLoop.lagP99Ms) >= LAG_P99_MS) ? [{ tool: 'specrails_system', args: { action: 'stalls' }, why: 'What held the server.' }] : []),
           ...(asRecord(core.ok ? core.data : {}).updateAvailable === true || asRecord(desktop.ok ? desktop.data : {}).available === true ? [{ tool: 'specrails_system', args: { action: 'updates' }, why: 'Updates waiting.' }] : []),
         ] : []
         if (next.length) data.next = next
@@ -522,11 +549,11 @@ export const systemTool = defineTool({
     },
     stalls: {
       tier: 'read',
-      doc: 'The event-loop stall probe: how often and how long the server was unresponsive (newest first).',
+      doc: 'The event-loop stall probe: how often and how long the server was unresponsive (newest first), each stall with the work that caused it when known; lastHour: lag p50/p99, stalled time and the work that held the loop longest.',
       handler: async (ctx, args) => {
         const out = asRecord(await apiCall(ctx, 'GET', '/diagnostics/stalls'))
         const page = pageOf(asArray(out.recent), { cursor: args.cursor, limit: args.limit, key: 'stalls', defaultLimit: 10 })
-        return result({ thresholdMs: out.thresholdMs, sampling: out.sampling, total: out.total, longestMs: out.longestMs, since: typeof out.sinceMs === 'number' ? new Date(out.sinceMs).toISOString() : null, items: page.items }, {
+        return result({ thresholdMs: out.thresholdMs, sampling: out.sampling, total: out.total, longestMs: out.longestMs, since: typeof out.sinceMs === 'number' ? new Date(out.sinceMs).toISOString() : null, ...(out.lastHour ? { lastHour: out.lastHour } : {}), items: page.items }, {
           summary: ctx.v2.t('system.summary.stalls', { count: Number(out.total ?? 0), ms: Math.round(Number(out.longestMs ?? 0)) }), page: page.page,
         })
       },

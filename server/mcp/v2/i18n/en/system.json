@@ -3,6 +3,7 @@
   "summary.health_issues": "Specrails {{version}}: {{count}} things need attention: {{issues}}.",
   "issue.crashes": "{{count}} unexplained server restarts",
   "issue.stalls": "{{count}} event-loop stalls (longest {{ms}} ms)",
+  "issue.event_loop": "the server was unresponsive for {{seconds}} s in the last hour (p99 lag {{p99}} ms)",
   "issue.core_update": "Core {{version}} is available",
   "issue.desktop_update": "Desktop {{version}} is available",
   "issue.resume_offers": "{{count}} interrupted turns to resume",

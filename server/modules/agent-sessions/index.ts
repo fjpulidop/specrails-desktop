@@ -36,4 +36,4 @@ export { DEFAULT_SUPERVISION, acceptsSessions, type HostStatus, type HostSupervi
 export { DEFAULT_CORE_SESSIONS_FLAG, parseCoreSessionsFlag, resolveCoreSessionsAvailability, resolveFlowAvailability, type CoreSessionsAvailability, type CoreSessionsFlag, type IntentAvailability } from './domain/availability'
 export { CONTEXT_DELEGATE_PERCENT, buildTurnTelemetryLine, formatElapsed, type TurnTelemetryInput } from './domain/turn-telemetry'
 export { SessionEventPump, type PumpListener } from './application/session-event-pump'
-export type { Clock, HostProcessLauncher, ProjectionSink, SessionHostClient, TimerHandle } from './ports'
+export type { Clock, HostProcessLauncher, ProjectionSink, SessionHostClient, SyncWorkTimer, TimerHandle } from './ports'
