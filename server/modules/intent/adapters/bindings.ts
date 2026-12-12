@@ -54,7 +54,7 @@ import {
   FLOW_SPEC_LOOP_ID, describeLaunchOrder, launchDependencies, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
   type DerivedChangeText, type IntentRunFailure, type IntentSession, type IntentSpecSnapshot, type IntentTranscriptMessage,
 } from '../domain'
-import type { Clock, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
+import type { Clock, IntentDelegatedSteps, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
 import type { IntentService } from '../application'
 import { clipOnLineBoundary } from '../../../util/diff-prompt-budget'
 
@@ -615,6 +615,7 @@ export interface IntentBindingDeps {
   /** Stops the Intent's background processes (bound to the process registry at
    * composition). Absent ⇒ the Intent never started any. */
   processes?: IntentProcesses
+  delegatedSteps?: IntentDelegatedSteps
   clock?: Clock
   git?: GitRunner
   /** How a provider's turns are paid on this machine (subscription plan vs
@@ -846,6 +847,7 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
       },
     },
     processes: deps.processes ?? { stop: async () => {} },
+    ...(deps.delegatedSteps ? { delegatedSteps: deps.delegatedSteps } : {}),
     effects: deps.effects,
     publication: createFlowPublication(ctx, { git: deps.git }),
     usage: {

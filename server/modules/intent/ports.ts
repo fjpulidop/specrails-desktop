@@ -162,6 +162,14 @@ export interface IntentProcesses {
   stop(input: { flowId: string; conversationId: string }): Promise<void>
 }
 
+/** The steps an Intent delegated (server/modules/delegation), seen from the Intent. */
+export interface IntentDelegatedSteps {
+  /** Stop every open step of this Intent (best effort). */
+  stop(input: { flowId: string }): Promise<void>
+  /** Steps still open (queued, running, verifying, ready, integrating, on a budget hold). */
+  open(input: { flowId: string }): boolean
+}
+
 export interface IntentLaunchOptions {
   loopId?: string
   aiEngine?: string
@@ -363,6 +371,8 @@ export interface IntentPorts {
   worktrees: WorktreeReservation
   agent: IntentAgentSession
   processes: IntentProcesses
+  /** Absent ⇒ no delegated steps in this composition. */
+  delegatedSteps?: IntentDelegatedSteps
   rails: IntentRailLauncher
   effects: IntentEffectsStore
   publication: IntentPublication

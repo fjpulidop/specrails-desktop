@@ -103,6 +103,11 @@ const coreDependencies: Record<string, string[]> = {
   'continuity/ports.ts': ['./domain'],
   'continuity/application.ts': ['./domain', './ports'],
   'continuity/index.ts': ['./application', './domain', './ports'],
+  // Delegated plan steps: pure state machine and scheduling; use cases depend only on their own ports.
+  'delegation/domain.ts': [],
+  'delegation/ports.ts': ['./domain'],
+  'delegation/application.ts': ['./domain', './ports'],
+  'delegation/index.ts': ['./domain', './application', './ports', './adapters/sqlite', './adapters/git', './adapters/run-status', './adapters/settings', './adapters/orchestrator-waits', './adapters/http'],
   // Intent: pure state machine; use cases depend only on their own ports.
   'intent/domain.ts': [],
   'intent/ports.ts': ['./domain'],

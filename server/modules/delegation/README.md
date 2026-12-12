@@ -1,0 +1,95 @@
+# delegation
+
+Delegated plan steps: an orchestrator (an Intent session today; a run later)
+hands one self-contained step of its plan to Specrails, which runs it as an
+isolated loop run in its own worktree, verifies it and integrates the result back
+into the orchestrator's working tree. Feature guide:
+[Intent mode](../../../docs/internals/intent-mode.md#delegated-steps).
+
+```
+queued → preparing → running ⇄ verifying → ready → integrating → integrated
+terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
+```
+
+1. **Snapshot S** of the parent without touching its HEAD, branch or index: a
+   temporary `GIT_INDEX_FILE` (a copy of its index), `add -A`, the hand-off
+   freeze's never-commit set reset to HEAD (`resolveOverlaySources` +
+   `applyWorktreeOverlay` + `linkNodeModulesIntoWorktree`, plus the private
+   `PR_NEVER_STAGE_PATHSPEC_ROOTS`), `write-tree`, `commit-tree -p HEAD`.
+2. **Step worktree** on `sr/<slug>/step-<id>` at S: `prepareIsolatedWorktree`
+   with `baseCommit` (no fetch, no prepared checkout; overlay, warm dependency
+   links and env files as for a rail).
+3. **Run** `factory:delegated-step`
+   ([recipe](../loops/runtime/loop-delegated-step-recipe.ts)): the work
+   role-turn (builder, or a read-only verifier/runner), then the `verify` piece
+   (`verify: "configured"`) or a read-only verifier role-turn (the brief's own
+   commands, else the nearest tests), one fix round, end. Role engines come from
+   [agent-roles](../agent-roles/README.md) (the mission's provider; a role that
+   inherits runs on the mission's model and effort). `runCapUsd` is the step's
+   budget.
+4. **Result R**: the step worktree snapshotted the same way and the step branch
+   moved to it; the worktree is removed, the branch kept until integration.
+5. **Integration**: a fresh snapshot P of the parent, then
+   `git merge-tree --write-tree --merge-base=S P R` (Git ≥ 2.40; otherwise
+   `git apply --check` of S → R). A clean merge applies P → merged tree with
+   `git apply` (working tree only, index untouched) at a **safe point**: no live
+   sub-agent of the mission and the orchestrator idle or blocked in
+   `specrails_wait` (an explicit `step_integrate` is its own safe point unless a
+   sub-agent runs). Anything else is `conflicts` with the files; nothing is
+   forced. `theirs` takes the step's side of overlapping hunks; `markers` leaves
+   conflict markers. Applying again answers `already_merged` (idempotent).
+
+## Where to change behavior
+
+| Change | Owner |
+| --- | --- |
+| States, transitions, input validation, scheduling (`maxConcurrentSteps`, `needs`), views, settled/attention | [domain.ts](domain.ts) (pure) |
+| Ports (store, parents, Git, worktrees, runner, safe point, events) | [ports.ts](ports.ts) |
+| Use cases: delegate, pump, settle a run, integrate, retry, stop, stop for a parent, observe run broadcasts, restart reconcile | [application.ts](application.ts) |
+| `delegated_steps` (project migration 108) | [adapters/sqlite.ts](adapters/sqlite.ts) |
+| Snapshot, result commit, merge-tree / apply integration | [adapters/git.ts](adapters/git.ts) |
+| Run status, end reason, cost per role (Core `role-context` events by node) | [adapters/run-status.ts](adapters/run-status.ts) |
+| App settings (`desktop_settings.delegation_settings`: `maxConcurrentSteps` 3, `defaultBudgetUsd` null, `autoIntegrate` true) | [adapters/settings.ts](adapters/settings.ts) |
+| Orchestrators blocked in `specrails_wait` (safe point) | [adapters/orchestrator-waits.ts](adapters/orchestrator-waits.ts), entered by [v2/tools/wait.ts](../../mcp/v2/tools/wait.ts) |
+| `GET /delegated-steps`, `GET /delegated-steps/:id`, `POST …/integrate | retry | stop` | [adapters/http.ts](adapters/http.ts) |
+| Composition (Intent parents, loop launch, safe point, bus listeners, teardown) | [server/project-context-delegation.ts](../../project-context-delegation.ts); reconcile after startup recovery in [project-registry.ts](../../project-registry.ts) |
+| Intent: `stopDelegatedSteps` on pause/discard, `flow_steps_running` on hand-off | [intent](../intent/README.md) port `delegatedSteps` |
+
+## MCP v2
+
+- First-party `specrails_mission`: `step_delegate` (ai-spawn; `step`, `brief`,
+  `options`: `role`, `files`, `verify`, `budgetUsd`, `needs`, `integrate`)
+  answers `step:<project>/<id>`; `step_get` (no `ref`: the mission's steps),
+  `step_integrate` (`options.strategy`: auto | theirs | markers), `step_retry`
+  (`options.budgetUsd` continues a budget hold), `step_stop`
+  ([mission-steps.ts](../../mcp/v2/tools/mission-steps.ts)). Integrate and stop
+  are admitted inside the agent's own active Intent.
+- Ref kind `step` ([core/refs.ts](../../mcp/v2/core/refs.ts)); the
+  `delegation.step` broadcast is a journal row (`step.state`) that settles once
+  integrated or when the orchestrator must act (conflicts, failed, budget hold,
+  stopped, a manual-integration step ready), so `specrails_wait` blocks on it;
+  a wake carries the step's outcome.
+- `specrails_runs` lists and steers the step's loop run (`delegatedStep` on
+  `get` and `list`); `specrails_settings(section: "delegation")`.
+
+## Failures
+
+Preparation fails: nothing spent (`spent: false`). The run fails: its end
+reason, the run's recovery diagnosis, `step_retry` (a fresh attempt on a fresh
+snapshot). Verification keeps failing: the branch keeps the work. Budget: the run
+holds, the step is `budget_exhausted`; `step_retry` with a larger budget resumes
+the same run. Restart: a step being prepared fails (nothing spent), a run that
+ended settles, a running one is tracked again (loop recovery continues it), an
+interrupted integration runs again.
+
+## Verify a change
+
+```bash
+npx vitest run server/modules/delegation server/modules/loops/runtime/loop-delegated-step-recipe.test.ts
+npx vitest run server/mcp/v2/tools/mission-steps.test.ts server/mcp/v2/tools/wait.test.ts server/modules/events-journal server/modules/intent
+npm run typecheck && npm run audit:architecture
+```
+
+## Reviewed public entry points
+
+- [index.ts](index.ts)

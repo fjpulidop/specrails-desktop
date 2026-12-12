@@ -498,6 +498,52 @@ fix is a Core `session.update { providerSession: 'fresh' }` that swaps the
 provider session atomically inside Core; Desktop would then keep one Core
 session per Intent and drop the close.
 
+### Delegated steps
+
+The Intent agent can hand a step of its plan that runs apart (its own files, a
+self-contained brief) to Specrails instead of a native sub-agent:
+`specrails_mission` action `step_delegate` (`step`, `brief`, `options`: `role`,
+`files`, `verify`, `budgetUsd`, `needs`, `integrate`) answers
+`step:<project>/<id>`, and the agent waits on it with `specrails_wait` (it
+settles once integrated, in conflicts, failed, stopped or held on its budget).
+Owner: [delegation module](../../server/modules/delegation/README.md). It is
+provider-agnostic (Claude and Codex through the provider contract; for Codex the
+first way to edit in parallel), zero-config (`specrails_settings` section
+`delegation`: `maxConcurrentSteps` 3 per Intent, `defaultBudgetUsd` none = the
+project run cap, `autoIntegrate` on) and needs no Core change: each step is a
+`factory:delegated-step` loop run.
+
+- **Isolation.** The step works in its own worktree on `sr/<slug>/step-<id>`,
+  cut from a snapshot of the Intent worktree (uncommitted and untracked work
+  included, the overlay left out) taken with a temporary index: the Intent's
+  HEAD, branch and index never move. The machine and project run limits apply
+  on top of `maxConcurrentSteps`; the time a run waited for a slot is reported.
+- **Run.** The builder helper implements the brief, then the project's
+  configured checks (`verify: "configured"`) or a read-only verifier (the
+  brief's commands, else the nearest tests) check it, with one fix round. The
+  helpers run on the engines [helper roles](#helper-roles) resolve for the
+  mission; the step budget is the run's soft cap.
+- **Integration.** Into the Intent worktree with a three-way merge
+  (`git merge-tree`, else `git apply --check`), applied with `git apply` to the
+  working tree only, at a safe point: no live sub-agent and the agent idle or
+  waiting in `specrails_wait`. A conflict is never forced: the step stops in
+  `conflicts` with the files, and `step_integrate` with `theirs` or `markers`, or
+  `step_retry` on the current work, resolves it. Integration is idempotent
+  (`already_merged`).
+- **Lifecycle.** Pause and discard run the `stopDelegatedSteps` effect (best
+  effort, after `stopProcesses`); a hand-off is refused with
+  `409 flow_steps_running` while a step is open. After a restart, a step being
+  prepared fails with nothing spent, an ended run settles, a running one is
+  tracked again through loop recovery, and an interrupted integration runs
+  again.
+- **Visibility.** The step's result carries the summary, the verification
+  outcome, files and diffstat, the cost per helper role, the slot wait and the
+  integration outcome. The person sees it quietly on its plan step in the Plan
+  pill and its run in Activity; `specrails_runs` lists and steers the run
+  (`delegatedStep`). The persona has one line: prefer delegated steps for edits
+  that can run apart, especially on Codex, and keep the sub-agent tool for
+  quick lookups.
+
 ### Permissions
 
 An Intent session runs with the same permission level as a rail's write roles:
