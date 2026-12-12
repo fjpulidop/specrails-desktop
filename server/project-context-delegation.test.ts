@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity } from './project-context-delegation'
+
+const planCalls = vi.hoisted(() => [] as Array<{ conversationId: string; step: unknown }>)
+vi.mock('./modules/missions/runtime/mission-plan', async (load) => ({
+  ...(await load<typeof import('./modules/missions/runtime/mission-plan')>()),
+  delegatedStepChanged: (conversationId: string, step: unknown) => { planCalls.push({ conversationId, step }); if (conversationId === 'boom') throw new Error('plan') },
+}))
+
+import { notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity } from './project-context-delegation'
 import type { DelegatedStep } from './modules/delegation'
 
 const activity = (live: { turn?: boolean; backgroundTurn?: boolean; liveSubagents?: number }, session: string | null = 'flow:f1:g2'): OrchestratorActivity => ({
@@ -46,5 +53,14 @@ describe('delegated steps and the orchestrator\'s session', () => {
     expect(openDelegatedSteps(ctx, 'f1')).toEqual([{ ref: 'step:shop/a', step: 'Step a', state: 'running' }, { ref: 'step:shop/c', step: 'Step c', state: 'budget_exhausted' }])
     expect(list).toHaveBeenCalledWith({ parent: { kind: 'intent', flowId: 'f1' } })
     expect(openDelegatedSteps(undefined, 'f1')).toEqual([])
+  })
+
+  it('a step\'s state change reaches its mission\'s plan (Specrails overlay) with its ref; no mission, nothing; never throws', () => {
+    planCalls.length = 0
+    notifyPlanOfStep({ id: 'd1', conversationId: 'c1', planStep: '[step 2] Postures', state: 'running' }, 'app', '2026-12-12T10:00:00Z')
+    expect(planCalls).toEqual([{ conversationId: 'c1', step: { id: 'd1', step: '[step 2] Postures', state: 'running', at: '2026-12-12T10:00:00Z', ref: 'step:app/d1' } }])
+    notifyPlanOfStep({ id: 'd2', conversationId: null, planStep: 'x', state: 'running' }, 'app')
+    expect(planCalls).toHaveLength(1)
+    expect(() => notifyPlanOfStep({ id: 'd3', conversationId: 'boom', planStep: 'x', state: 'failed' }, 'app')).not.toThrow()
   })
 })

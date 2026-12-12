@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { PARKED_PROMPT_MS, STUCK_AFTER_MS, superviseMission, type SupervisorFacts } from './mission-supervisor'
+import {
+  PARKED_PROMPT_MS, PLAN_HELPER_GRACE_MS, PLAN_NUDGE_EVERY_MS, PLAN_REVIEW_OVERDUE_MS, PLAN_STALE_MS, STUCK_AFTER_MS, decidePlanNudge, planIsStale, planNudgeText, superviseMission,
+  type PlanNudgeFacts, type PlanNudgeStepFacts, type SupervisorFacts,
+} from './mission-supervisor'
 import type { CoreTurnProbe } from './core-session-runner'
 
 const now = 1_000_000
@@ -38,5 +41,52 @@ describe('superviseMission', () => {
     expect(superviseMission(facts({ pending: { total: 2, steersWaiting: 1 }, agentTurn: true })).action).toEqual({ kind: 'deliver-steers' })
     expect(superviseMission(facts({ pending: { total: 2, steersWaiting: 0 }, agentTurn: true })).action).toBeNull()
     expect(superviseMission(facts({ pending: { total: 2, steersWaiting: 0 }, reserved: true })).action).toBeNull()
+  })
+})
+
+describe('decidePlanNudge (stale-plan reminder)', () => {
+  const minute = 60_000
+  const step = (over: Partial<PlanNudgeStepFacts> & Pick<PlanNudgeStepFacts, 'id' | 'position'>): PlanNudgeStepFacts => ({ content: `Step ${over.position}`, status: 'pending', agentStatus: 'pending', live: 0, liveSince: null, doneAt: null, ...over })
+  const plan = (over: Partial<NonNullable<PlanNudgeFacts['plan']>> = {}): NonNullable<PlanNudgeFacts['plan']> => ({
+    agentAt: now - 17 * minute, toolCalls: 12,
+    steps: [step({ id: 's1', position: 1, status: 'in_progress', agentStatus: 'in_progress', content: 'Postures' }), step({ id: 's2', position: 2, content: 'Minecart' }), step({ id: 's3', position: 3, status: 'completed', agentStatus: 'completed' })],
+    ...over,
+  })
+  const nudge = (over: Partial<PlanNudgeFacts> = {}): PlanNudgeFacts => ({ now, enabled: true, staleMs: PLAN_STALE_MS, plan: plan(), lastNudgeAt: null, turnRunning: true, ...over })
+
+  it('fires when the plan has not changed for planStaleMs while the agent works, naming the steps to update', () => {
+    const decision = decidePlanNudge(nudge())
+    expect(decision).toMatchObject({ kind: 'nudge', stale: true, reasons: ['stale'], steps: [{ id: 's1', position: 1, ask: 'update' }] })
+    const text = planNudgeText(decision as Extract<typeof decision, { kind: 'nudge' }>, 17)
+    expect(text).toContain('has not changed for 17 min')
+    expect(text).toContain('step 1 "Postures"')
+    expect(text).toContain('Not a new task')
+    expect(text.length).toBeLessThan(400)
+  })
+
+  it('fires when a helper runs on a step the agent still has as pending, or a step waits in review past 5 min', () => {
+    const fresh = { agentAt: now - minute, toolCalls: 3 }
+    const helperOnPending = decidePlanNudge(nudge({ plan: plan({ ...fresh, steps: [step({ id: 's2', position: 2, status: 'in_progress', live: 1, liveSince: now - PLAN_HELPER_GRACE_MS })] }) }))
+    expect(helperOnPending).toMatchObject({ kind: 'nudge', stale: false, reasons: ['helper-on-pending'], steps: [{ id: 's2', ask: 'in_progress' }] })
+    // Inside the grace: the agent is probably about to update it.
+    expect(decidePlanNudge(nudge({ plan: plan({ ...fresh, steps: [step({ id: 's2', position: 2, status: 'in_progress', live: 1, liveSince: now - 10_000 })] }) })).kind).toBe('none')
+    const review = decidePlanNudge(nudge({ plan: plan({ ...fresh, steps: [step({ id: 's4', position: 4, status: 'review', agentStatus: 'in_progress', doneAt: now - PLAN_REVIEW_OVERDUE_MS })] }) }))
+    expect(review).toMatchObject({ kind: 'nudge', reasons: ['review-overdue'], steps: [{ id: 's4', ask: 'verify' }] })
+    expect(planNudgeText(review as Extract<typeof review, { kind: 'nudge' }>, 1)).toContain('does not match the work in progress')
+  })
+
+  it('holds a second reminder inside 15 minutes, and while no turn runs to deliver into', () => {
+    expect(decidePlanNudge(nudge({ lastNudgeAt: now - PLAN_NUDGE_EVERY_MS + 1 }))).toMatchObject({ kind: 'hold', waitsOn: 'cap', until: now + 1 })
+    expect(decidePlanNudge(nudge({ lastNudgeAt: now - PLAN_NUDGE_EVERY_MS })).kind).toBe('nudge')
+    expect(decidePlanNudge(nudge({ turnRunning: false }))).toMatchObject({ kind: 'hold', waitsOn: 'turn' })
+  })
+
+  it('never fires when idle (no tool calls, no live helpers), without a plan, once finished, or when turned off', () => {
+    expect(decidePlanNudge(nudge({ plan: plan({ toolCalls: 0 }) }))).toEqual({ kind: 'none', stale: false })
+    expect(planIsStale({ now, staleMs: PLAN_STALE_MS, plan: plan({ toolCalls: 0 }) })).toBe(false)
+    expect(decidePlanNudge(nudge({ plan: null }))).toEqual({ kind: 'none', stale: false })
+    expect(decidePlanNudge(nudge({ plan: plan({ steps: [step({ id: 's1', position: 1, status: 'completed', agentStatus: 'completed' })] }) })).kind).toBe('none')
+    expect(decidePlanNudge(nudge({ enabled: false }))).toEqual({ kind: 'none', stale: true })
+    expect(decidePlanNudge(nudge({ staleMs: 30 * minute })).kind).toBe('none')
   })
 })

@@ -4,7 +4,9 @@
  * session for its background time limit or because nothing moved (`limit`,
  * `stalled`), up to a daily cap. On by default with safe caps: nothing to
  * configure. Power users can change it per mission (mission menu ▸ Advanced,
- * MCP v2 `specrails_missions(update, options.autonomy)`).
+ * MCP v2 `specrails_missions(update, options.autonomy)`). The same Advanced
+ * settings tune the stale-plan reminder of every mission (`planNudge`,
+ * `planStaleMinutes`; mission-plan-nudge.ts).
  *
  * Stored in desktop_settings (no migration): `mission_autonomy:<id>` holds the
  * mission's overrides, `mission_auto_continues:<id>` the times it continued on
@@ -20,18 +22,25 @@ export interface MissionAutonomySettings {
   maxAutoContinuesPerDay: number
   /** How long an autonomous Intent may keep working in the background after the last user turn. */
   backgroundMaxHours: number
+  /** Remind the agent (at a tool boundary) when its plan drifts from the work in progress (every mission). */
+  planNudge: boolean
+  /** The plan counts as stale after this many minutes without a change while work goes on. */
+  planStaleMinutes: number
 }
 
 export const MISSION_AUTONOMY_DEFAULTS: Readonly<MissionAutonomySettings> = Object.freeze({
   autoContinue: true,
   maxAutoContinuesPerDay: 6,
   backgroundMaxHours: 8,
+  planNudge: true,
+  planStaleMinutes: 10,
 })
 
 export const MISSION_AUTONOMY_BOUNDS = Object.freeze({
   maxAutoContinuesPerDay: [0, 24] as const,
   // Core accepts up to 7 days.
   backgroundMaxHours: [1, 168] as const,
+  planStaleMinutes: [2, 240] as const,
 })
 
 /** Core retirement reasons a mission continues after. Others (idle, config_change, user_stop…) are normal. */
@@ -61,10 +70,13 @@ export function normalizeAutonomyPatch(input: unknown): Partial<MissionAutonomyS
   const raw = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {}
   const maxAutoContinuesPerDay = clampInt(raw.maxAutoContinuesPerDay, MISSION_AUTONOMY_BOUNDS.maxAutoContinuesPerDay)
   const backgroundMaxHours = clampInt(raw.backgroundMaxHours, MISSION_AUTONOMY_BOUNDS.backgroundMaxHours)
+  const planStaleMinutes = clampInt(raw.planStaleMinutes, MISSION_AUTONOMY_BOUNDS.planStaleMinutes)
   return {
     ...(typeof raw.autoContinue === 'boolean' ? { autoContinue: raw.autoContinue } : {}),
     ...(maxAutoContinuesPerDay !== undefined ? { maxAutoContinuesPerDay } : {}),
     ...(backgroundMaxHours !== undefined ? { backgroundMaxHours } : {}),
+    ...(typeof raw.planNudge === 'boolean' ? { planNudge: raw.planNudge } : {}),
+    ...(planStaleMinutes !== undefined ? { planStaleMinutes } : {}),
   }
 }
 

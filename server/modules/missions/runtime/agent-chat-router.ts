@@ -47,7 +47,7 @@ import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroun
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
-import { latestMissionPlan } from './mission-plan'
+import { missionPlanView } from './mission-plan'
 import { normalizeAutonomyPatch } from './mission-autonomy'
 
 // ─── Agent chat REST surface (/api/agent) ─────────────────────────────────────
@@ -450,7 +450,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   router.get('/conversations/:id/plan', (req: Request, res: Response) => {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
-    res.json({ plan: latestMissionPlan(desktopDb, conversation.id) })
+    // The effective plan (the agent's steps with the Specrails overlay: helpers per step), and whether it is stale.
+    const plan = missionPlanView(desktopDb, conversation.id)
+    const nudge = typeof manager.supervisorState === 'function' ? manager.supervisorState(conversation.id).plan : null
+    res.json({ plan: plan ? { ...plan, stale: nudge?.stale === true } : null })
   })
 
   router.get('/conversations/:id', (req: Request, res: Response) => {
@@ -491,7 +494,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     if (body.reset === true) { res.json({ autonomy: manager.setMissionAutonomy(conversation.id, null) }); return }
     const patch = normalizeAutonomyPatch(body)
     if (Object.keys(patch).length === 0) {
-      res.status(400).json({ error: 'Send autoContinue (boolean), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) or reset: true.', code: 'autonomy_invalid' })
+      res.status(400).json({ error: 'Send autoContinue (boolean), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (boolean), planStaleMinutes (2–240) or reset: true.', code: 'autonomy_invalid' })
       return
     }
     res.json({ autonomy: manager.setMissionAutonomy(conversation.id, patch) })
