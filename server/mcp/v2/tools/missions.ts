@@ -1564,6 +1564,25 @@ export const missionsTool = defineTool({
         return result({ ref, messageId: body.messageId, summary: neutralize(clip(String(summary.summary ?? summary.content ?? ''), 1_500)) }, { summary: ctx.v2.t('missions.summary.renewed', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/summary') })
       },
     },
+    session_renew: {
+      ...spend, doc: 'Forces an automatic session renewal (Intent: a fresh agent session in the same worktree and branch, seeded with a handoff of the plan, decisions, files and next step; a plain mission: from a summary), then one automatic turn continues the work (options.continue false: none). Runs now when nothing is live, else at the next safe point (data.waitsOn: turn, background-turn, queued-input, sub-agents). intent_get shows the session context and generation.',
+      preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.session_renew'),
+      handler: async (ctx, args) => {
+        const { id, ref } = await missionId(ctx, args)
+        const body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/session/renewal`, { ...(optionsOf(args).continue === false ? { continue: false } : {}) }))
+        const outcome = record(body.outcome)
+        const renewal = body.renewal ? sessionView(record(body.renewal)) : null
+        const status = String(outcome.status ?? 'none')
+        const summaryKey = status === 'renewed' ? 'missions.summary.session_renewed' : status === 'pending' ? 'missions.summary.session_renewal_pending' : 'missions.summary.session_renewal_none'
+        return result({
+          ref, status,
+          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null } : {}),
+          ...(status === 'pending' ? { waitsOn: Array.isArray(outcome.waitsOn) ? outcome.waitsOn : [], since: minute(outcome.since) } : {}),
+          ...(status === 'none' ? { reason: outcome.reason ?? null } : {}),
+          ...(renewal ? { session: renewal } : {}),
+        }, { summary: ctx.v2.t(summaryKey, { mission: ref, waits: Array.isArray(outcome.waitsOn) ? outcome.waitsOn.join(', ') : '' }), refs: { mission: ref } })
+      },
+    },
     queue_edit: {
       tier: 'write', required: ['ref', 'options.queueId', 'message'], doc: 'Edits a queued message (refused once dispatched).',
       handler: async (ctx, args) => {
@@ -1778,6 +1797,11 @@ export const missionsTool = defineTool({
         const target = await intentTarget(ctx, args)
         const progress = target.flow.state === 'active' || target.flow.state === 'paused' ? await intentProgress(ctx, target) : null
         const extra: Row = { ...(progress?.data ?? {}) }
+        // Its agent session: context used, generation and what a pending renewal waits on.
+        if (target.flow.state === 'active' && target.flow.conversationId) {
+          const renewal = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(target.flow.conversationId)}/session/renewal`).catch(() => null)).renewal
+          if (renewal && record(renewal).surface === 'intent') extra.session = sessionView(record(renewal))
+        }
         if (ctx.v2.view === 'detail') {
           const [diff, cost] = await Promise.all([
             apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/diff`).catch(() => null),
@@ -1956,6 +1980,24 @@ export const missionsTool = defineTool({
     },
   },
 })
+
+/** An agent session as `intent_get` and `session_renew` show it: context, generation, renewal. */
+function sessionView(renewal: Row): Row {
+  const context = renewal.context ? record(renewal.context) : null
+  const pending = renewal.pending ? record(renewal.pending) : null
+  const settings = record(renewal.settings)
+  const last = renewal.last ? record(renewal.last) : null
+  return {
+    generation: renewal.generation ?? 1,
+    context: context ? { percent: context.percent ?? null, usedTokens: context.usedTokens ?? null, windowTokens: context.windowTokens ?? null } : null,
+    renewal: {
+      mode: settings.mode ?? null, atPercent: settings.atPercent ?? null, atTokens: settings.atTokens ?? null,
+      ...(pending ? { pending: { reason: pending.reason, since: minute(pending.since), waitsOn: Array.isArray(pending.waitsOn) ? pending.waitsOn : [] } } : {}),
+      ...(renewal.renewing === true ? { renewing: true } : {}),
+      ...(last ? { last: { at: minute(last.at), reason: last.reason, source: last.source } } : {}),
+    },
+  }
+}
 
 const usd4 = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10_000) / 10_000 : null
 /** Sub-agents listed in a summary view (detail lists them all). */

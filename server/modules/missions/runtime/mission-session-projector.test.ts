@@ -12,7 +12,7 @@ import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { initialProjection, reduceEnvelope, type ProjectionState, type SessionEvent } from '../../agent-sessions'
 import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
-import { ensureSessionCursor, getSessionCursor, listSubagents, pageSubagentEvents } from './agent-session-store'
+import { ensureSessionCursor, getSessionContextUsage, getSessionCursor, listSubagents, pageSubagentEvents, resetSessionProjection } from './agent-session-store'
 import { MissionSessionProjector } from './mission-session-projector'
 
 const at = (second: number) => `2026-10-07T10:00:${String(second).padStart(2, '0')}.000Z`
@@ -44,6 +44,44 @@ describe('MissionSessionProjector', () => {
     ended = []
     projector = new MissionSessionProjector(conversationId, { db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter, onProcessEnded: (id) => ended.push(id) })
     state = initialProjection(conversationId)
+  })
+
+  describe('context per Core session (automatic session renewal)', () => {
+    it('records each session\'s own context after a turn closes, keeps the window, and reports idle', () => {
+      ensureSessionCursor(db, conversationId, 'flow:f1', 'global')
+      const idle: string[] = []
+      projector = new MissionSessionProjector(conversationId, { db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter, onSessionIdle: (_conversation, sessionId) => idle.push(sessionId) }, { coreSessionId: 'flow:f1', surface: 'flow' })
+      let flowState = initialProjection('flow:f1')
+      const feedFlow = (events: Array<Omit<SessionEvent, 'at'>>) => {
+        for (const event of events) {
+          const seq = flowState.lastSeq + 1
+          const result = reduceEnvelope(flowState, { sessionId: 'flow:f1', seq, event: { ...event, at: at(seq) } as SessionEvent })
+          if (result.status !== 'applied') throw new Error(result.status)
+          projector.apply('flow:f1', seq, result.ops)
+          flowState = result.state
+        }
+      }
+      feedFlow([
+        { type: 'session.phase', phase: 'turn' },
+        { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['i1'] },
+        { type: 'turn.completed', turnId: 't1', status: 'completed', text: 'built', usage: usage(0.1), context: { usedTokens: 130_000, windowTokens: 200_000, model: 'haiku' } },
+      ] as Array<Omit<SessionEvent, 'at'>>)
+      expect(getSessionContextUsage(db, conversationId, 'flow:f1')).toMatchObject({ provider: 'claude', usedTokens: 130_000, windowTokens: 200_000, percent: 65 })
+      // The mission's own session is a different record: untouched.
+      expect(getSessionContextUsage(db, conversationId, conversationId)).toBeNull()
+      // A later measurement without a window keeps the one this session already reported.
+      feedFlow([
+        { type: 'turn.started', turnId: 't2', origin: 'subagent', inputIds: [], triggeredBy: ['s1'] },
+        { type: 'turn.completed', turnId: 't2', status: 'completed', text: 'more', usage: usage(0.1), context: { usedTokens: 150_000, windowTokens: null, model: 'haiku' } },
+      ] as Array<Omit<SessionEvent, 'at'>>)
+      expect(getSessionContextUsage(db, conversationId, 'flow:f1')).toMatchObject({ usedTokens: 150_000, windowTokens: 200_000, percent: 75 })
+      expect(idle).toEqual([])
+      feedFlow([{ type: 'session.phase', phase: 'idle' }] as Array<Omit<SessionEvent, 'at'>>)
+      expect(idle).toEqual(['flow:f1'])
+      // A rebuild drops it with the rest of the projection (the journal replay restores it).
+      resetSessionProjection(db, conversationId, 'flow:f1')
+      expect(getSessionContextUsage(db, conversationId, 'flow:f1')).toBeNull()
+    })
   })
 
   describe('inputs no runner follows', () => {

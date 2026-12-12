@@ -22,7 +22,9 @@ import { API_VERSION, API_VERSION_HEADER, apiVersionHeader } from './api-version
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
 import { setDetectedProvidersSupplier } from './provider-selection'
-import { getGlobalAllowSubagents, getGlobalSubagentRuntime, getRoleRouting, setProjectProvidersMirror } from './desktop-db'
+import { getGlobalAllowSubagents, getGlobalSubagentRuntime, getRoleRouting, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
+import { resolveSessionRenewal } from './shared/session-renewal-settings'
+import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
 import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
 import { projectEnvFileSecretValues } from './worktree-env-files'
 import { resolveSubagentPolicy } from './modules/agent-sessions'
@@ -1016,7 +1018,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
   })
   const preparedIntentTurns = new Map<string, { key: string; at: number }>()
-  agentChatManager.setFlowTurnContext(createFlowTurnContext({
+  const flowTurnContext = createFlowTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     flowServiceFor: (projectId) => registry.getContext(projectId)?.flow ?? null,
     availability: () => flowAvailability(),
@@ -1034,6 +1036,22 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       }
       preparedIntentTurns.set(conversationId, { key, at: Date.now() })
     },
+  })
+  agentChatManager.setFlowTurnContext(flowTurnContext)
+  // Automatic session renewal at plan-step boundaries: an Intent session past its context
+  // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
+  // missions stay off. App value `sessionRenewal`, a project's override over it.
+  agentChatManager.setSessionRenewal(new SessionRenewalCoordinator({
+    db: registry.desktopDb,
+    host: agentChatManager,
+    settings: (conversationId, surface) => {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null
+      const context = projectId ? registry.getContext(projectId) : undefined
+      return resolveSessionRenewal({ surface, app: getSessionRenewal(registry.desktopDb), project: context ? getProjectSettings(context.db).sessionRenewal : null })
+    },
+    handoff: (conversationId, flowId) => flowTurnContext.handoff?.(conversationId, flowId) ?? Promise.resolve(null),
+    onSpend: (projectId) => { if (projectId) agentChatManager.notifySpendingInvalidated(projectId) },
+    broadcast: (message) => broadcast(message as unknown as WsMessage),
   }))
   registry.onSettingsChanged((scope) => { void missionCoreSessions.refreshSubagentPolicy(scope).catch(logRejection('mission subagent policy refresh')) })
   registry.onProjectRemoved(({ slug }) => { void sessionHosts.stop(slug).catch(logRejection('session host stop')) })

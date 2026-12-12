@@ -13,6 +13,7 @@ import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/in
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
 import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
+import { SESSION_RENEWAL_DEFAULTS, parseSessionRenewalSetting, resolveSessionRenewal } from '../../../shared/session-renewal-settings'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -21,7 +22,7 @@ import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
 export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
-export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp'] as const
+export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp', 'sessions'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
 /**
@@ -97,6 +98,12 @@ const oneOf = (...allowed: string[]): Check => (v) => typeof v === 'string' && a
 const text = (max: number): Check => (v) => typeof v === 'string' && v.length <= max ? v : fail(`text up to ${max} characters`)
 const obj: Check = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : fail('an object')
 const objOrNull: Check = (v) => v === null ? null : obj(v)
+/** Automatic session renewal: the shared strict rules (null clears the override). */
+const renewalSetting: Check = (v) => {
+  try { return parseSessionRenewalSetting(v) } catch (error) { return fail(error instanceof Error ? error.message.replace(/^sessionRenewal\s*/, '') : 'mode, atPercent, atTokens') }
+}
+const parseRenewal = (value: unknown) => { try { return parseSessionRenewalSetting(value ?? null) } catch { return null } }
+const withoutSource = ({ source: _source, ...settings }: ReturnType<typeof resolveSessionRenewal>) => settings
 const names: Check = (v) => Array.isArray(v) && v.every((n) => typeof n === 'string') ? v : fail('a list of variable names')
 /** "Ask before spending": the GUI's range (PATCH /mcp-admin/preferences rounds to cents). */
 const confirmUsd: Check = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000 ? v : fail('a USD amount from 0 to 1000')
@@ -123,7 +130,7 @@ const PROJECT_DEFAULTS: Values = {
   pipelineTelemetryEnabled: true, orchestratorModel: 'sonnet', prePrompt: '', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: [],
   allowSubagents: true, subagentRuntime: null, reviewerFamilySuggestionDismissed: false, reviewWipLimit: null, agentEnvMode: 'inherit',
   agentAuditRetentionDays: 30, jiraPostClarifications: false, baselineOnTouch: false, worktreeEnvFiles: false,
-  agentRoles: null, agentMcpServers: { mode: 'app' },
+  agentRoles: null, agentMcpServers: { mode: 'app' }, sessionRenewal: null,
 }
 
 function projectSettingsSection(keys: Record<string, Check>, extra: Partial<SectionDef> & { info?: (io: IO, settings: Values) => Promise<Values> } = {}): SectionDef {
@@ -581,6 +588,31 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     async write(io, values) {
       if (io.base) await send(io.ctx, 'PATCH', `${io.base}/settings`, { agentRoles: values.agentRoles })
       else await send(io.ctx, 'PUT', '/settings', { roleRouting: values.roleRouting })
+    },
+  },
+  // Automatic session renewal (advanced, zero-config). An Intent session past its context
+  // threshold (atPercent of the window OR atTokens) continues in a fresh session at the next
+  // plan-step boundary, from a handoff, in the same worktree; plain missions stay off.
+  // App scope: { sessionRenewal: { mode: off|step-boundary, atPercent, atTokens } } (only the keys
+  // changed; null = defaults). Project scope: the same shape over the app value (null = the app's).
+  sessions: {
+    scope: 'either',
+    keys: { sessionRenewal: renewalSetting },
+    async read(io): Promise<SectionRead> {
+      const app = await get(io.ctx, '/settings')
+      const appValue = parseRenewal(app.sessionRenewal)
+      if (!io.base) {
+        const effective = resolveSessionRenewal({ surface: 'intent', app: appValue })
+        return { values: { sessionRenewal: appValue }, source: { sessionRenewal: appValue ? 'app' : 'default' } satisfies Record<string, Source>, info: { effective: withoutSource(effective), defaults: SESSION_RENEWAL_DEFAULTS, missions: 'off' } }
+      }
+      const settings = await get(io.ctx, `${io.base}/settings`)
+      const projectValue = parseRenewal(settings.sessionRenewal)
+      const effective = resolveSessionRenewal({ surface: 'intent', app: appValue, project: projectValue })
+      return { values: { sessionRenewal: projectValue }, source: { sessionRenewal: projectValue ? 'project' : appValue ? 'app' : 'default' }, info: { effective: withoutSource(effective), app: appValue, defaults: SESSION_RENEWAL_DEFAULTS, missions: 'off' } }
+    },
+    async write(io, values) {
+      if (io.base) await send(io.ctx, 'PATCH', `${io.base}/settings`, { sessionRenewal: values.sessionRenewal })
+      else await send(io.ctx, 'PUT', '/settings', { sessionRenewal: values.sessionRenewal })
     },
   },
   // Which of the person's own user-level MCP servers and connectors this project's missions

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2139 source/build files. Nearby tests are linked where names
+Includes 2144 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -753,6 +753,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentRunHistoryLines.tsx](../../client/src/features/missions/components/AgentRunHistoryLines.tsx)
 - [AgentRunStrip.tsx](../../client/src/features/missions/components/AgentRunStrip.tsx)
 - [AgentRuntimeSelector.tsx](../../client/src/features/missions/components/AgentRuntimeSelector.tsx)
+- [AgentSessionHandoffLine.tsx](../../client/src/features/missions/components/AgentSessionHandoffLine.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentSessionHandoffLine.test.tsx)
 - [AgentSessionIndicators.tsx](../../client/src/features/missions/components/AgentSessionIndicators.tsx)
 - [AgentSessionSummaryCard.tsx](../../client/src/features/missions/components/AgentSessionSummaryCard.tsx)
 - [AgentSpecCreatedCard.tsx](../../client/src/features/missions/components/AgentSpecCreatedCard.tsx)
@@ -1112,6 +1113,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [RuntimeRecovery.tsx](../../client/src/features/settings/components/RuntimeRecovery.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeRecovery.test.tsx)
 - [RuntimeRetention.tsx](../../client/src/features/settings/components/RuntimeRetention.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeRetention.test.tsx)
 - [RuntimeSteering.tsx](../../client/src/features/settings/components/RuntimeSteering.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeSteering.test.tsx)
+- [SessionRenewalSettingsSection.tsx](../../client/src/features/settings/components/SessionRenewalSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/SessionRenewalSettingsSection.test.tsx)
 - [SettingAnchor.tsx](../../client/src/features/settings/components/SettingAnchor.tsx)
 - [SettingsCard.tsx](../../client/src/features/settings/components/SettingsCard.tsx)
 - [SettingsSelect.tsx](../../client/src/features/settings/components/SettingsSelect.tsx)
@@ -2016,6 +2018,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [host-state.ts](../../server/modules/agent-sessions/domain/host-state.ts)
 - [projection.ts](../../server/modules/agent-sessions/domain/projection.ts)
 - [protocol.ts](../../server/modules/agent-sessions/domain/protocol.ts)
+- [renewal-policy.ts](../../server/modules/agent-sessions/domain/renewal-policy.ts)
 - [subagent-policy.ts](../../server/modules/agent-sessions/domain/subagent-policy.ts)
 - [turn-telemetry.ts](../../server/modules/agent-sessions/domain/turn-telemetry.ts)
 
@@ -2545,6 +2548,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-supervisor.ts](../../server/modules/missions/runtime/mission-supervisor.ts) · [test](../../server/modules/missions/runtime/mission-supervisor.test.ts)
 - [mission-tool-policy.ts](../../server/modules/missions/runtime/mission-tool-policy.ts) · [test](../../server/modules/missions/runtime/mission-tool-policy.test.ts)
 - [mobile-view.ts](../../server/modules/missions/runtime/mobile-view.ts) · [test](../../server/modules/missions/runtime/mobile-view.test.ts)
+- [session-renewal.ts](../../server/modules/missions/runtime/session-renewal.ts) · [test](../../server/modules/missions/runtime/session-renewal.test.ts)
 
 ## server/modules/onboarding
 
@@ -2850,6 +2854,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-role-settings.ts](../../server/shared/agent-role-settings.ts)
 - [git-branch-name.ts](../../server/shared/git-branch-name.ts)
 - [run-question.ts](../../server/shared/run-question.ts) · [test](../../server/shared/run-question.test.ts)
+- [session-renewal-settings.ts](../../server/shared/session-renewal-settings.ts)
 
 ## server/shell-integration
 

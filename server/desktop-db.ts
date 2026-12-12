@@ -1,5 +1,6 @@
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { DEFAULT_ROLE_ROUTING, readRoleRouting, type RoleRouting } from './shared/agent-role-settings'
+import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -1000,6 +1001,14 @@ function applyDesktopMigrations(db: DbInstance): void {
         );
       `)
     },
+    // 50: how full each Core session's context was after its last turn (automatic session
+    // renewal, server/modules/missions/runtime/session-renewal.ts), per (conversation, Core
+    // session): an Intent session's value is its own and survives the next generation. JSON
+    // `ContextUsageSnapshot`; NULL = not measured. Rebuilt with the projection. Column-guarded.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('context_json')) db.exec('ALTER TABLE agent_session_cursors ADD COLUMN context_json TEXT')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1308,6 +1317,22 @@ export function getRoleRouting(db: DbInstance): RoleRouting {
 export function setRoleRouting(db: DbInstance, value: RoleRouting): void {
   if (value === DEFAULT_ROLE_ROUTING) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(AGENT_ROLE_ROUTING_KEY)
   else setDesktopSetting(db, AGENT_ROLE_ROUTING_KEY, value)
+}
+
+/**
+ * App-wide automatic session renewal (server/modules/agent-sessions/domain/renewal-policy.ts):
+ * only what the person changed over the defaults (Intent: renew at a plan-step boundary past
+ * 60% of the window or 200k tokens). No row = the defaults. A project can override it.
+ */
+export const SESSION_RENEWAL_KEY = 'session_renewal'
+
+export function getSessionRenewal(db: DbInstance): SessionRenewalOverride | null {
+  return readSessionRenewalSetting(getDesktopSetting(db, SESSION_RENEWAL_KEY))
+}
+
+export function setSessionRenewal(db: DbInstance, value: SessionRenewalOverride | null): void {
+  if (!value || Object.keys(value).length === 0) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(SESSION_RENEWAL_KEY)
+  else setDesktopSetting(db, SESSION_RENEWAL_KEY, JSON.stringify(value))
 }
 
 /** App-global release channel for Desktop and Core updates (default `latest`). */

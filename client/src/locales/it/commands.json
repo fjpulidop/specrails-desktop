@@ -409,6 +409,14 @@
         "helperRouting": {
           "label": "Modelli degli assistenti delle missioni",
           "keywords": "assistenti, ruoli, modelli, livelli, economico, sub-agenti, avanzato"
+        },
+        "sessionRenewal": {
+          "label": "Nuove sessioni ai passi del piano",
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate"
+        },
+        "projectSessionRenewal": {
+          "label": "Nuove sessioni ai passi del piano (progetto)",
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, progetto"
         }
       }
     },

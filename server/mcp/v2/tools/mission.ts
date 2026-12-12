@@ -80,7 +80,7 @@ async function delegationAction(ctx: McpToolContext, args: Record<string, unknow
  * The calling mission's own plan, shown in the mission (the conversation comes
  * from the agent's capability).
  */
-export function publishOwnMissionPlan(ctx: McpToolContext, args: Record<string, unknown>): { data: { ok: true; steps: number; completed: number }; summary: string } {
+export function publishOwnMissionPlan(ctx: McpToolContext, args: Record<string, unknown>): { data: { ok: true; steps: number; completed: number; renewalPending?: true }; summary: string } {
   if (!ctx.firstPartyAgent || !ctx.originConversationId) throw new Error('plan is for an in-app agent: it shows the plan in its own mission.')
   const plan = normalizePlan({ title: args.title, steps: args.steps })
   if (!plan) throw new Error('plan needs steps: [{ content, status: pending | in_progress | completed }].')
@@ -98,5 +98,8 @@ export function publishOwnMissionPlan(ctx: McpToolContext, args: Record<string, 
   const nextHint = next
     ? ` Next: mark "${next.content}" ${next.status === 'in_progress' ? 'completed the moment it is done' : 'in_progress right before its first tool call, and completed the moment it is done'}; mark the last step completed before your final reply.`
     : ''
+  // A session renewal pending at this step boundary: the agent writes its handoff and ends the turn instead.
+  const renewal = getAgentChatManager()?.sessionRenewal?.()?.pendingNote(ctx.originConversationId) ?? null
+  if (renewal) return { data: { ok: true, steps: plan.steps.length, completed: doneCount, renewalPending: true }, summary: `Plan shown in the mission: ${doneCount}/${plan.steps.length} done. ${renewal}` }
   return { data: { ok: true, steps: plan.steps.length, completed: doneCount }, summary: `Plan shown in the mission: ${doneCount}/${plan.steps.length} done.${pace}${nextHint}` }
 }

@@ -200,5 +200,9 @@
   "preview.edit_profile": "profile {{value}}",
   "preview.edit_repositories": "{{count}} repositories",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "branch {{branch}}"
+  "preview.edit_base": "branch {{branch}}",
+  "preview.session_renew": "Continues “{{title}}” in a fresh agent session from a handoff, then one automatic turn picks up the next step.",
+  "summary.session_renewed": "{{mission}} continues in a fresh session from its handoff.",
+  "summary.session_renewal_pending": "Renewal of {{mission}} is pending; it runs once this settles: {{waits}}.",
+  "summary.session_renewal_none": "Nothing to renew in {{mission}}."
 }

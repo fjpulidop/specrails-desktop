@@ -200,5 +200,9 @@
   "preview.edit_profile": "profilo {{value}}",
   "preview.edit_repositories": "{{count}} repository",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "ramo {{branch}}"
+  "preview.edit_base": "ramo {{branch}}",
+  "preview.session_renew": "Prosegue «{{title}}» in una nuova sessione dell’agente da un passaggio di consegne, poi un turno automatico riprende il passo successivo.",
+  "summary.session_renewed": "{{mission}} prosegue in una nuova sessione dal suo passaggio di consegne.",
+  "summary.session_renewal_pending": "Il rinnovo di {{mission}} è in attesa; avverrà quando termina: {{waits}}.",
+  "summary.session_renewal_none": "Niente da rinnovare in {{mission}}."
 }

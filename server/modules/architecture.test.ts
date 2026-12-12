@@ -33,7 +33,7 @@ const coreDependencies: Record<string, string[]> = {
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
-  'project-settings/domain.ts': ['../../shared/git-branch-name', '../../shared/agent-role-settings'],
+  'project-settings/domain.ts': ['../../shared/git-branch-name', '../../shared/agent-role-settings', '../../shared/session-renewal-settings'],
   'project-settings/ports.ts': ['./domain'],
   'project-settings/application.ts': ['./domain', './ports'],
   'project-settings/index.ts': ['./domain', './ports', './application'],
@@ -63,11 +63,13 @@ const coreDependencies: Record<string, string[]> = {
   'agent-sessions/domain/availability.ts': [],
   'agent-sessions/domain/subagent-policy.ts': ['./protocol'],
   'agent-sessions/domain/turn-telemetry.ts': [],
+  // Automatic session renewal: the pure decision over the shared settings shape.
+  'agent-sessions/domain/renewal-policy.ts': ['../../../shared/session-renewal-settings'],
   'agent-roles/domain.ts': ['../../shared/agent-role-settings'],
   'agent-roles/index.ts': ['./domain', './adapters/materialize', './adapters/http', './adapters/runtime'],
   'agent-sessions/ports.ts': ['./domain/projection', './domain/protocol'],
   'agent-sessions/application/session-event-pump.ts': ['../domain/projection', '../domain/protocol', '../ports'],
-  'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/host-state', './application/session-event-pump', './ports', './domain/availability', './domain/turn-telemetry'],
+  'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/host-state', './application/session-event-pump', './ports', './domain/availability', './domain/turn-telemetry', './domain/renewal-policy'],
   'conversations/domain/recovery-context.ts': [],
   'conversations/domain/draft-stream.ts': [],
   'conversations/index.ts': ['./domain/recovery-context', './domain/draft-stream'],

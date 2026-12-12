@@ -803,5 +803,22 @@
       "inherit": "Same as the mission (default)",
       "tiered": "Cheaper tiers of the same provider"
     }
+  },
+  "sessionRenewal": {
+    "title": "Fresh sessions at plan steps",
+    "label": "Continue Intent work in a fresh session",
+    "hint": "Long Intent sessions re-read their whole context on every request. At the next plan step past either threshold, the agent writes a handoff and continues in a fresh session in the same branch. On by default; plain missions are not affected.",
+    "projectHint": "Optional. Overrides the app setting for this project's Intent sessions.",
+    "modeLabel": "When to continue in a fresh session",
+    "mode": {
+      "inherit": "Same as the app",
+      "stepBoundary": "At a plan step, past a threshold",
+      "off": "Never"
+    },
+    "atPercent": "Context used",
+    "atTokens": "or context size",
+    "thousandTokens": "thousand tokens",
+    "tokensHint": "Whichever comes first. A large context window costs more per request, so the size limit applies even when the share is low.",
+    "saveFailed": "Could not save the fresh-session setting"
   }
 }

@@ -409,6 +409,14 @@
         "helperRouting": {
           "label": "Modelle der Missionshelfer",
           "keywords": "helfer, rollen, modelle, stufen, günstiger, sub-agenten, erweitert"
+        },
+        "sessionRenewal": {
+          "label": "Neue Sitzungen bei Planschritten",
+          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert"
+        },
+        "projectSessionRenewal": {
+          "label": "Neue Sitzungen bei Planschritten (Projekt)",
+          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, Projekt"
         }
       }
     },

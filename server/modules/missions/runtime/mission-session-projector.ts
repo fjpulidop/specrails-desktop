@@ -8,7 +8,8 @@ import type { LimitRetirement, ProjectionOp, ProjectionSink, ProjectionSnapshot,
 import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
-import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, upsertSubagent } from './agent-session-store'
+import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
+import { contextSnapshotFromCore } from './mission-context-usage'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
 import { currentMissionPlan, isTodoTool, normalizePlan, planFromTodoCall, publishMissionPlan, type MissionPlan } from './mission-plan'
 
@@ -36,6 +37,8 @@ export interface MissionSessionProjectorDeps {
   onInputState?: (conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }) => void
   /** Core retired (or lost) the session's provider process (after commit), with its reason. */
   onProcessRetired?: (conversationId: string, retirement: ProcessRetirement) => void
+  /** The session reported idle with no live sub-agents (after commit): a pending renewal may run now. */
+  onSessionIdle?: (conversationId: string, coreSessionId: string) => void
 }
 
 export interface ProcessRetirement {
@@ -177,6 +180,7 @@ export class MissionSessionProjector implements ProjectionSink {
     const outbox: Array<Record<string, unknown>> = []
     const timestamp = new Date().toISOString()
     let processEnded = false
+    let idle = false
     const audited: Array<{ name: string; input: unknown; role: string }> = []
     const denials: Array<ProjectedPolicyDenial & { role: string }> = []
     const inputStates: Array<{ inputId: string; state: string; turnId: string | null }> = []
@@ -196,6 +200,7 @@ export class MissionSessionProjector implements ProjectionSink {
         switch (op.kind) {
           case 'resident.phase':
             if (this.applyResident(op.phase, op.processAlive, op.liveSubagents, outbox, timestamp)) processEnded = true
+            idle = op.phase === 'idle' && op.liveSubagents === 0
             break
           case 'turn.opened':
             this.turnRequests.set(op.turnId, { count: 1, inRound: false })
@@ -237,6 +242,7 @@ export class MissionSessionProjector implements ProjectionSink {
             break
           case 'turn.closed': {
             this.recordTurnCost(op, seq)
+            this.recordContext(op)
             const followed = this.userTurns.get(op.turnId)
             if (followed) {
               this.userTurns.delete(op.turnId)
@@ -340,6 +346,9 @@ export class MissionSessionProjector implements ProjectionSink {
     for (const retirement of retirements) {
       try { this.deps.onProcessRetired?.(conversationId, retirement) } catch { /* observers never break the projection */ }
     }
+    if (idle) {
+      try { this.deps.onSessionIdle?.(conversationId, this.coreSessionId) } catch { /* observers never break the projection */ }
+    }
   }
 
   /** After commit: the audit observes; it never joins the projection transaction. */
@@ -398,6 +407,28 @@ export class MissionSessionProjector implements ProjectionSink {
       completedAt: op.at,
       invocationId: this.background.has(op.turnId) ? coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId) : null,
     }))
+  }
+
+  /**
+   * How full this session's context is after the turn (any origin): kept per Core session, so an
+   * Intent session's measurement never mixes with the mission's and automatic renewal reads it.
+   */
+  private recordContext(op: Extract<ProjectionOp, { kind: 'turn.closed' }>): void {
+    if (!op.context) return
+    try {
+      const conversation = getAgentConversation(this.deps.db, this.conversationId)
+      const provider = op.driver ?? conversation?.provider ?? ''
+      const previous = getSessionContextUsage(this.deps.db, this.conversationId, this.coreSessionId)
+      const snapshot = contextSnapshotFromCore(op.context, {
+        provider,
+        configuredModel: provider === conversation?.provider ? conversation.model : null,
+        knownWindow: previous?.provider === provider ? previous.windowTokens : null,
+        ...(Number.isFinite(Date.parse(op.at)) ? { now: new Date(op.at) } : {}),
+      })
+      if (snapshot) setSessionContextUsage(this.deps.db, this.conversationId, this.coreSessionId, snapshot)
+    } catch (error) {
+      console.warn(`[agent-chat] session context not recorded (${this.coreSessionId}): ${error instanceof Error ? error.message : String(error)}`)
+    }
   }
 
   private detached(inputIds: readonly string[]): boolean {

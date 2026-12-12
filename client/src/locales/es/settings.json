@@ -803,5 +803,22 @@
       "inherit": "El de la misión (por defecto)",
       "tiered": "Niveles más baratos del mismo proveedor"
     }
+  },
+  "sessionRenewal": {
+    "title": "Sesiones nuevas en pasos del plan",
+    "label": "Continuar el trabajo de Intent en una sesión nueva",
+    "hint": "Las sesiones largas de Intent releen todo su contexto en cada petición. En el siguiente paso del plan, pasado cualquiera de los umbrales, el agente escribe un traspaso y continúa en una sesión nueva en la misma rama. Activado por defecto; las misiones normales no cambian.",
+    "projectHint": "Opcional. Sustituye el ajuste de la app para las sesiones de Intent de este proyecto.",
+    "modeLabel": "Cuándo continuar en una sesión nueva",
+    "mode": {
+      "inherit": "Igual que la app",
+      "stepBoundary": "En un paso del plan, pasado un umbral",
+      "off": "Nunca"
+    },
+    "atPercent": "Contexto usado",
+    "atTokens": "o tamaño del contexto",
+    "thousandTokens": "miles de tokens",
+    "tokensHint": "Lo que ocurra antes. Una ventana de contexto grande cuesta más por petición, así que el límite de tamaño se aplica aunque el porcentaje sea bajo.",
+    "saveFailed": "No se pudo guardar el ajuste de sesiones nuevas"
   }
 }

@@ -200,5 +200,9 @@
   "preview.edit_profile": "profil {{value}}",
   "preview.edit_repositories": "{{count}} dépôts",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "branche {{branch}}"
+  "preview.edit_base": "branche {{branch}}",
+  "preview.session_renew": "Poursuit « {{title}} » dans une nouvelle session d’agent à partir d’un relais, puis un tour automatique reprend l’étape suivante.",
+  "summary.session_renewed": "{{mission}} se poursuit dans une nouvelle session à partir de son relais.",
+  "summary.session_renewal_pending": "Le renouvellement de {{mission}} est en attente ; il aura lieu une fois ceci terminé : {{waits}}.",
+  "summary.session_renewal_none": "Rien à renouveler dans {{mission}}."
 }

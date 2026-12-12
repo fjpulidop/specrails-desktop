@@ -215,6 +215,11 @@ message's suggested reply while the box is empty. On-accent glyphs use
 `text-background` (`text-destructive-foreground` on Stop) so they read in every
 theme.
 
+An Intent session renewed at a plan-step boundary leaves a `session-handoff`
+row: one quiet "Continued in a fresh session" line
+([`AgentSessionHandoffLine`](components/AgentSessionHandoffLine.tsx)) that
+expands to the handoff the new session started from, never an unread mark.
+
 ## Live turn state and rendering performance
 
 A streamed token must never re-render anything but the text it extends. The rules:

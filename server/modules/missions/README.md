@@ -16,6 +16,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/flow-turn-context.ts](runtime/flow-turn-context.ts)
 - [runtime/mission-core-sessions.ts](runtime/mission-core-sessions.ts)
 - [runtime/mission-run-notify.ts](runtime/mission-run-notify.ts)
+- [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
 The [boundary manifest](../boundaries.json) records dependencies for every
 production file and subpaths consumed outside this capability. The architecture
@@ -170,6 +171,10 @@ conversation when `persistSession` keeps a session, clears it when the session
 resets, and broadcasts `agent_context_usage`. Codex reads are async and
 versioned per mission, so a late read never overwrites a newer value or a reset.
 Values are reported, never estimated; a missing window hides the percentage (the composer then shows a neutral ring only to offer "Start fresh with a summary").
+Each Core session also keeps its own measurement, per (conversation, Core
+session) in `agent_session_cursors.context_json` (desktop migration 50),
+written by the projection on `turn.closed` and by an Intent user turn: an
+Intent session's context never overwrites the mission's snapshot.
 See [agent sessions](../../../docs/internals/agent-sessions.md#context-used-indicator).
 
 ## Read-only boundary
@@ -198,7 +203,10 @@ orchestrator (plan, delegate by role, judge; no busy-waiting; a handoff note at
 each step) that runs long-lived apps through `specrails_system(background, op:"start")`.
 The per-turn Intent note and telemetry line are built by `intentTurnNote`
 ([flow-turn-context.ts](runtime/flow-turn-context.ts)) and `buildTurnTelemetryLine`
-(agent-sessions). Mid-turn input is delivered as
+(agent-sessions): the mission's billed cost (`missionBilled`, one indexed sum),
+the Intent session's own context and live sub-agents; the fixed pin sentence
+rides mission turns only. The connector plan carries the pinned project
+(`agentMcpServers`) on Intent and mission turns alike. Mid-turn input is delivered as
 `steer` (the running turn reads it at its next tool boundary; nothing is cut);
 only an input the person sent with Interrupt travels as `interrupt`
 ([core-session-runner.ts](runtime/core-session-runner.ts) follows the
@@ -388,9 +396,33 @@ moves to its next generation (`renewMissionSessionIfOpened`). The next turn is
 therefore fresh on every path, and `buildSessionSeedBlock` seeds it with the
 newest summary (marked as data) plus the bounded history of the messages after
 it, never the raw messages before it. Refused with 409 while a turn runs
-(`MISSION_BUSY`), in Intent (`MISSION_IN_INTENT`: the Intent owns its own
-session), archived, or with nothing to summarize. A failed summary changes
+(`MISSION_BUSY`), archived, or with nothing to summarize. In Intent it renews
+the Intent's own session instead (see below; no automatic turn), never the
+mission's (`MISSION_IN_INTENT` for a `mission` target). A failed summary changes
 nothing (502 with the provider's message). Stop aborts a summary in progress.
+
+## Automatic session renewal
+
+[runtime/session-renewal.ts](runtime/session-renewal.ts) renews a Core
+session at a plan-step boundary once its context passes the threshold
+(`sessionRenewal`: app value, project override; on for Intent, off for plain
+missions). `onStepCompleted` (mission-plan.ts) is the boundary,
+`decideRenewal` (agent-sessions) the pure decision, and the coordinator holds
+a pending renewal until the session is safe (no live turn, no turn the agent
+runs on its own, no queued input, no live sub-agents). The manager re-checks
+it after a turn settles, when the session reports idle (`onSessionIdle`), on
+every supervisor pass; a delegated step that settles calls
+`recheck(id, 'step-settled')`. `renewSessionWithSummary(id, { target, seed,
+reason })` carries it out: an Intent posts a `session-handoff` row (the plan,
+the next step, the files changed and the agent's `.specrails/intent-handoff.md`;
+a written summary when there is no note), re-checks Core's `session.snapshot`
+and moves to a new Core session through `_renewFlowTurn` (same worktree and
+branch); a plain mission (forced only) uses the summary path. Then one
+automatic turn `session-renewal:<new session>` continues the work.
+`buildSessionSeedBlock(messages, { handoff: true })` seeds an Intent session
+from the newest handoff; mission seeds ignore handoff rows as markers.
+Routes: `GET/POST /conversations/:id/session/renewal`; WS
+`agent_session_renewal`. Guide: [Intent mode](../../../docs/internals/intent-mode.md#session-renewal).
 
 ## Resource history cleanup
 

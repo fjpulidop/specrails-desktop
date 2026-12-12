@@ -108,7 +108,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_rails` |  | 10 |
 | `specrails_runs` | yes | 27 |
 | `specrails_deliveries` | yes | 4 |
-| `specrails_missions` |  | 49 |
+| `specrails_missions` |  | 50 |
 | `specrails_insights` |  | 14 |
 | `specrails_settings` |  | 7 |
 | `specrails_providers` |  | 21 |
@@ -315,6 +315,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `purge` | destructive | irreversible | Requires `ref`. Deletes a mission permanently (history, attachments, process history). Always confirmed. |
 | `branch` | write | — | Requires `ref`. New mission from this one: options.mode fork (history up to options.throughMessageId, default the last message) or empty. |
 | `renew` | ai-spawn | costly | Requires `ref`. Starts fresh with a summary: writes a summary of the mission (AI) and the next turn opens a new provider session from it. Refused while busy or in Intent. |
+| `session_renew` | ai-spawn | costly | Requires `ref`. Forces an automatic session renewal (Intent: a fresh agent session in the same worktree and branch, seeded with a handoff of the plan, decisions, files and next step; a plain mission: from a summary), then one automatic turn continues the work (options.continue false: none). Runs now when nothing is live, else at the next safe point (data.waitsOn: turn, background-turn, queued-input, sub-agents). intent_get shows the session context and generation. |
 | `queue_edit` | write | — | Requires `ref`, `options.queueId`, `message`. Edits a queued message (refused once dispatched). |
 | `queue_steer` | write | — | Requires `ref`, `options.queueId`. Injects a queued message into the running turn now. |
 | `queue_remove` | write | — | Requires `ref`, `options.queueId`. Drops a queued message. |

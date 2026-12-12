@@ -35,5 +35,17 @@ export { resolveSubagentPolicy, resolveSubagentRuntime, type ConversationalSurfa
 export { DEFAULT_SUPERVISION, acceptsSessions, type HostStatus, type HostSupervisionPolicy } from './domain/host-state'
 export { DEFAULT_CORE_SESSIONS_FLAG, parseCoreSessionsFlag, resolveCoreSessionsAvailability, resolveFlowAvailability, type CoreSessionsAvailability, type CoreSessionsFlag, type IntentAvailability } from './domain/availability'
 export { CONTEXT_DELEGATE_PERCENT, buildTurnTelemetryLine, formatElapsed, type TurnTelemetryInput } from './domain/turn-telemetry'
+export {
+  decideRenewal,
+  renewalContextPercent,
+  renewalThresholdReached,
+  renewalWaitsOn,
+  type RenewalContext,
+  type RenewalDecision,
+  type RenewalInput,
+  type RenewalLiveWork,
+  type RenewalTrigger,
+  type RenewalWait,
+} from './domain/renewal-policy'
 export { SessionEventPump, type PumpListener } from './application/session-event-pump'
 export type { Clock, HostProcessLauncher, ProjectionSink, SessionHostClient, SyncWorkTimer, TimerHandle } from './ports'

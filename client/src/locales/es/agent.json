@@ -2284,5 +2284,12 @@
     "reset": "Restaurar valores por defecto",
     "loadFailed": "No se pudieron cargar los ajustes de la misión",
     "saveFailed": "No se pudieron guardar los ajustes de la misión"
+  },
+  "sessionHandoff": {
+    "marker": "Continuó en una sesión nueva",
+    "show": "Ver el traspaso",
+    "hide": "Ocultar el traspaso",
+    "why": "El contexto del agente había crecido; continuó desde este traspaso en un paso del plan.",
+    "whyPercent": "El contexto del agente estaba al {{percent}} %; continuó desde este traspaso en un paso del plan."
   }
 }

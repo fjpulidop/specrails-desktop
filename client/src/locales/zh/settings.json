@@ -803,5 +803,22 @@
       "inherit": "与任务相同（默认）",
       "tiered": "同一提供商的更便宜档位"
     }
+  },
+  "sessionRenewal": {
+    "title": "在计划步骤时开启新会话",
+    "label": "在新会话中继续 Intent 工作",
+    "hint": "较长的 Intent 会话每次请求都会重读全部上下文。超过任一阈值后的下一个计划步骤，代理会写下交接并在同一分支的新会话中继续。默认开启；普通任务不受影响。",
+    "projectHint": "可选。为此项目的 Intent 会话覆盖应用设置。",
+    "modeLabel": "何时在新会话中继续",
+    "mode": {
+      "inherit": "与应用相同",
+      "stepBoundary": "在超过阈值后的计划步骤",
+      "off": "从不"
+    },
+    "atPercent": "已用上下文",
+    "atTokens": "或上下文大小",
+    "thousandTokens": "千 token",
+    "tokensHint": "以先达到者为准。上下文窗口越大，每次请求成本越高，因此即使占比较低也会应用大小上限。",
+    "saveFailed": "无法保存新会话设置"
   }
 }

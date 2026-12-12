@@ -45,7 +45,7 @@ export interface MissionCoreSessionsDeps {
    * "Connectors in missions": which of the provider's own user-scope servers
    * and account connectors this turn loads. Absent = inherit them all.
    */
-  connectors?: (providerId: string, options: { reserved: readonly string[]; deferredMcpTools: boolean }) => Promise<ConnectorTurnPlan>
+  connectors?: (providerId: string, options: { reserved: readonly string[]; deferredMcpTools: boolean; projectId: string | null }) => Promise<ConnectorTurnPlan>
   /**
    * Autonomy of a conversation's Intent session: how long Core may keep it
    * working in the background after the last user turn. Null = Core's default.
@@ -59,6 +59,8 @@ export interface MissionCoreSessionsDeps {
 export interface MissionSessionObserver {
   onInputState?(conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }): void
   onProcessRetired?(conversationId: string, retirement: ProcessRetirement): void
+  /** A session of the conversation reported idle with no live sub-agents. */
+  onSessionIdle?(conversationId: string, coreSessionId: string): void
 }
 
 export const GLOBAL_SCOPE = 'global'
@@ -215,7 +217,7 @@ export class MissionCoreSessions {
     // Missions are read-only (mission-read-only-policy): the adapter declares how its
     // Core driver enforces that while MCP tools stay callable. User-scope MCP stays inherited.
     const delegation = client.initialize?.capabilities?.delegation === 1
-    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers)
+    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers, conversation.pinned_project_id ?? null)
     const policy: SessionPolicyInput = {
       subagents: this.subagentPolicy(conversation),
       ...missionSessionBoundary(adapter, drivers.find((driver) => driver.id === adapter.id)),
@@ -294,7 +296,8 @@ export class MissionCoreSessions {
     const drivers = client.initialize?.drivers ?? []
     const delegation = client.initialize?.capabilities?.delegation === 1
     const subagents = this.subagentPolicy(conversation)
-    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers)
+    // The project's own MCP server choice (agentMcpServers) applies to its Intent sessions too.
+    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers, conversation.pinned_project_id ?? null)
     // An autonomous mission keeps its Intent working longer after the last user turn (Core's default is 2 h).
     const backgroundMaxMs = this.backgroundMaxMs(conversation)
     const policy: SessionPolicyInput = {
@@ -380,6 +383,26 @@ export class MissionCoreSessions {
     return this.renewMissionSession(conversation, conversation.provider, reason)
   }
 
+  /**
+   * Core's own view of a session right before Desktop closes it for a renewal
+   * (`session.snapshot`): live while a turn is open or the session is not idle.
+   * Null when Core cannot say (older Core, unknown session): the caller relies
+   * on its projection. Never throws.
+   */
+  async liveWork(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string): Promise<{ live: boolean; phase: string | null } | null> {
+    if (!this.tracked.has(coreSessionId)) return null
+    try {
+      const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+      const snapshot = await client.request<{ status?: string; phase?: string; openTurn?: unknown } | null>('session.snapshot', { sessionId: coreSessionId })
+      if (!snapshot || typeof snapshot !== 'object') return null
+      if (snapshot.status === 'closed') return { live: false, phase: 'closed' }
+      const phase = typeof snapshot.phase === 'string' ? snapshot.phase : null
+      return { live: !!snapshot.openTurn || (phase !== null && phase !== 'idle'), phase }
+    } catch {
+      return null
+    }
+  }
+
   /** Close an Intent session's Core session (pause, discard, hand-off, renewal). Core keeps
    * its journal for the projection; the session never takes another turn. Never throws. */
   async closeFlowSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string, reason: string): Promise<void> {
@@ -432,12 +455,12 @@ export class MissionCoreSessions {
    * restarts at the next turn and reads the provider-native switch (Claude's
    * deny file). Returns `policy.mcp.inheritUserScope`. Never throws.
    */
-  private async applyConnectors(providerId: string, drivers: DriverDescriptor[], mcpServers: AgentMcpServerSpec[]): Promise<boolean> {
+  private async applyConnectors(providerId: string, drivers: DriverDescriptor[], mcpServers: AgentMcpServerSpec[], projectId: string | null): Promise<boolean> {
     if (!this.deps.connectors) return true
     const deferredMcpTools = drivers.find((driver) => driver.id === providerId)?.capabilities?.deferredMcpTools === true
     let plan: ConnectorTurnPlan
     try {
-      plan = await this.deps.connectors(providerId, { reserved: mcpServers.map((server) => server.name), deferredMcpTools })
+      plan = await this.deps.connectors(providerId, { reserved: mcpServers.map((server) => server.name), deferredMcpTools, projectId })
     } catch (error) {
       console.warn(`[agent-chat] connectors in missions unavailable; inheriting the provider's own: ${(error as Error).message}`)
       return true
@@ -643,6 +666,7 @@ export class MissionCoreSessions {
       detachedInput: (coreSessionId, inputId) => this.detachedInput(coreSessionId, inputId),
       onInputState: (owner, coreSessionId, input) => this.observer?.onInputState?.(owner, coreSessionId, input),
       onProcessRetired: (owner, retirement) => this.observer?.onProcessRetired?.(owner, retirement),
+      onSessionIdle: (owner, coreSessionId) => this.observer?.onSessionIdle?.(owner, coreSessionId),
     }, sessionId === conversationId ? {} : isMissionCoreSessionId(conversationId, sessionId) ? { coreSessionId: sessionId, mission: true } : { coreSessionId: sessionId, surface: 'flow' })
     try {
       await this.deps.registry.track(scope, sessionId, projector, () => {})

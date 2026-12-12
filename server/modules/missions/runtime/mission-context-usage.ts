@@ -101,7 +101,18 @@ export function coreContextUsage(
 ): ContextUsageSnapshot | null {
   let raw: Record<string, unknown> | null = null
   for (const ev of events) if (ev.kind === 'other' && ev.type === 'core-context-usage') raw = ev.raw
-  if (!raw) return null
+  return raw ? contextSnapshotFromCore(raw, options) : null
+}
+
+/**
+ * One Core `ContextUsage` (a `turn.closed` / `turn.completed` measurement) as a
+ * snapshot, with the same window fallbacks as {@link coreContextUsage}. Null
+ * when it measured nothing.
+ */
+export function contextSnapshotFromCore(
+  raw: Record<string, unknown> | { usedTokens?: number | null; windowTokens?: number | null; model?: string | null; compacted?: boolean },
+  options: { provider: string; configuredModel?: string | null; knownWindow?: number | null; now?: Date },
+): ContextUsageSnapshot | null {
   const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
   const usedTokens = count(raw.usedTokens)
   const compacted = raw.compacted === true

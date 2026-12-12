@@ -834,6 +834,21 @@ describe('desktop-router', () => {
       expect(getDesktopSetting(desktopDb, 'agent_role_routing')).toBeUndefined()
     })
 
+    it('automatic session renewal: the defaults until changed, only the changed keys stored, bad values refused', async () => {
+      const { app } = createApp()
+      const initial = (await request(app).get('/api/settings')).body
+      expect(initial.sessionRenewal).toBeNull()
+      expect(initial.sessionRenewalEffective).toEqual({ mode: 'step-boundary', atPercent: 60, atTokens: 200_000 })
+      expect((await request(app).put('/api/settings').send({ sessionRenewal: { atTokens: 150_000 } })).status).toBe(200)
+      expect(getDesktopSetting(desktopDb, 'session_renewal')).toBe('{"atTokens":150000}')
+      expect((await request(app).get('/api/settings')).body).toMatchObject({ sessionRenewal: { atTokens: 150_000 }, sessionRenewalEffective: { mode: 'step-boundary', atPercent: 60, atTokens: 150_000 } })
+      const bad = await request(app).put('/api/settings').send({ sessionRenewal: { atPercent: 101 }, port: 9191 })
+      expect(bad.status).toBe(400)
+      expect(getDesktopSetting(desktopDb, 'port')).not.toBe('9191')
+      await request(app).put('/api/settings').send({ sessionRenewal: null })
+      expect(getDesktopSetting(desktopDb, 'session_renewal')).toBeUndefined()
+    })
+
     it('returns ok even with empty body', async () => {
       const { app } = createApp()
       const res = await request(app).put('/api/settings').send({})

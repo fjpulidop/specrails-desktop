@@ -47,6 +47,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Remembered machine installs (revoke) | Specrails Agents ▸ Machine installs | `settings(set, machine_installs, {revoke})` (also `system(machine_installs)`) | rw |
 | Mission connectors (per provider, per connector) | Specrails Agents ▸ Mission connectors | `settings(set, connectors, {provider, name, enabled})` | rw, **source** added (`<provider>/<name>`: `app` when turned off), **policy** added: turning one back on is risky |
 | Mission helper models (`inherit` / `tiered`) | Advanced ▸ Mission helpers | `settings(set, agent_roles, {roleRouting})` (no project) | rw |
+| Fresh sessions at plan steps (automatic session renewal: mode, share, size) | Advanced ▸ Fresh sessions at plan steps | `settings(set, sessions, {sessionRenewal})` (no project; `null` = defaults); `get` adds `effective` | rw |
 | Subscription usage | Subscription usage | `insights(quota)` | read only (nothing to change) |
 | MCP server on/off | MCP | — | GUI-only: it is the server the client talks through (off cuts the session; on cannot be asked of a server that is off) |
 | MCP tiers: write, ai-spawn, destructive | MCP ▸ Permissions | `settings(set, mcp, {write, aiSpawn, destructive})` (on: risky, in-client dialog only; reachable while a tier is off) | rw |
@@ -92,6 +93,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Run sub-agents with (project) | Sub-agents | `settings(set, subagents, {subagentRuntime})` | rw |
 | Helpers (builder, verifier, runner: on, model tier or id, effort) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_roles, project, {agentRoles})`; a mission's own: `missions(update, options.roles)`, effective in `missions(get)` `helpers` | rw |
 | MCP servers in missions (app list / only these) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_mcp, {agentMcpServers})`; `get` lists the detected names | rw |
+| Fresh sessions at plan steps (project override) | Sub-agents ▸ Fresh sessions at plan steps | `settings(set, sessions, project, {sessionRenewal})` (`null` = the app's); `get` adds `effective` | rw |
 | Integration branch | Branch | `settings(set, branch, {integrationBranch})`; `get` adds the resolved branch | rw |
 | Env passthrough names | Environment | `settings(set, env, {worktreeEnvPassthrough | addNames | addScanned})`, `settings(env_scan / env_status)` | rw |
 | Copy env files into worktrees | Environment | `settings(set, env, {worktreeEnvFiles})` (on: risky) | rw |

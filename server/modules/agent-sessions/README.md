@@ -20,6 +20,8 @@ Protocol: Core's `docs/agent-sessions/protocol.md`.
 | Typed protocol errors | [domain/errors.ts](domain/errors.ts) |
 | Core events → surface-neutral projection operations (dedupe, gaps) | [domain/projection.ts](domain/projection.ts) |
 | Host supervision policy (start, backoff, degrade, retry, stop) | [domain/host-state.ts](domain/host-state.ts) |
+| Turn telemetry line (cost, context share, live sub-agents) | [domain/turn-telemetry.ts](domain/turn-telemetry.ts) |
+| Automatic session renewal decision (`decideRenewal`: none, pending, renew; thresholds and safe point) | [domain/renewal-policy.ts](domain/renewal-policy.ts), settings shape in [shared/session-renewal-settings.ts](../../shared/session-renewal-settings.ts) |
 | Apply events exactly once to a surface sink; rebuild and replay | [application/session-event-pump.ts](application/session-event-pump.ts) |
 | Ports (host client, launcher, projection sink, clock) | [ports.ts](ports.ts) |
 | JSON-RPC over stdio | [adapters/rpc-client.ts](adapters/rpc-client.ts) |
@@ -37,6 +39,7 @@ Protocol: Core's `docs/agent-sessions/protocol.md`.
 - **Lost lease:** `host.leaseLost` closes the client with `lease_lost` and the host restarts (usually the lease expired while the machine slept). Only a start that finds another live owner is `journal_locked`.
 - **Intent sessions (additive):** Core contract 5.3 adds `session.send` delivery `interrupt`, per-driver `capabilities.interrupt` and the `flowSessions` capability. `checkSessionContract` reports `flowSessions` without affecting `compatible`; `hostSupportsFlowSessions` reads `initialize`; `resolveFlowAvailability` (runtime: `flowAvailability`) offers Intent only with `flowSessions` and `deriveChange`. Desktop never calls `session.interrupt` before an interrupt delivery.
 - **Own process group:** the host is spawned `detached` (`spawnCoreHostProcess`), so a signal to Desktop's group never reaches it. Desktop stops it with `host.shutdown` and then a tree-kill. It is recorded while it runs, so a host that outlived a crashed server is killed at the next boot (`server/util/core-child-process.ts`).
+- **Session renewal (Desktop decides, Core executes):** Desktop decides when a surface's session is renewed (`decideRenewal`, pure; the missions coordinator applies it at plan-step boundaries) and what the handoff carries; Core measures the context (`turn.closed.context`) and owns the lifecycle (`session.close`, a new session id). Desktop checks `session.snapshot` for live work right before closing. A later Core `session.update { providerSession: 'fresh' }` would make the swap atomic.
 - **One host per scope:** a project's sessions live in Core's `~/.specrails/sessions/<scope>/`. Desktop never starts a second host for a scope.
 
 ## Verify

@@ -803,5 +803,22 @@
       "inherit": "Wie die Mission (Standard)",
       "tiered": "Günstigere Stufen desselben Anbieters"
     }
+  },
+  "sessionRenewal": {
+    "title": "Neue Sitzungen bei Planschritten",
+    "label": "Intent-Arbeit in einer neuen Sitzung fortsetzen",
+    "hint": "Lange Intent-Sitzungen lesen bei jeder Anfrage ihren ganzen Kontext erneut. Beim nächsten Planschritt nach einer der Schwellen schreibt der Agent eine Übergabe und arbeitet in einer neuen Sitzung im selben Branch weiter. Standardmäßig an; normale Missionen bleiben unverändert.",
+    "projectHint": "Optional. Ersetzt die App-Einstellung für die Intent-Sitzungen dieses Projekts.",
+    "modeLabel": "Wann in einer neuen Sitzung fortsetzen",
+    "mode": {
+      "inherit": "Wie in der App",
+      "stepBoundary": "Bei einem Planschritt, nach einer Schwelle",
+      "off": "Nie"
+    },
+    "atPercent": "Genutzter Kontext",
+    "atTokens": "oder Kontextgröße",
+    "thousandTokens": "Tausend Tokens",
+    "tokensHint": "Was zuerst eintritt. Ein großes Kontextfenster kostet pro Anfrage mehr, daher gilt die Größengrenze auch bei niedrigem Anteil.",
+    "saveFailed": "Die Einstellung für neue Sitzungen konnte nicht gespeichert werden"
   }
 }

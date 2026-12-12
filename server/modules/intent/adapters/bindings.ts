@@ -18,7 +18,7 @@ import {
   PR_NEVER_STAGE_PATHSPEC_ROOTS, commitWorktreeAndVerify, defaultGitRunner, listWorktrees, removeWorktree, worktreePath as ticketWorktreePath,
   type GitRunner,
 } from '../../../worktree-manager'
-import { OVERLAY_MANIFEST, applyWorktreeOverlay } from '../../../worktree-overlay'
+import { GENERATED_HANDOFF_PATH, OVERLAY_MANIFEST, applyWorktreeOverlay } from '../../../worktree-overlay'
 import { linkNodeModulesIntoWorktree } from '../../../worktree-node-modules'
 import { reapWorktreeLeftovers } from '../../terminals/runtime/worktree-process-reaper'
 import type { WsMessage } from '../../../types'
@@ -980,7 +980,7 @@ function toFlowTurn(session: IntentSession | null, service?: Partial<Pick<Intent
  */
 export function createFlowTurnContext(deps: {
   conversationProject: (conversationId: string) => string | null
-  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession' | 'worktreesOf'>> | null
+  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession' | 'worktreesOf' | 'diffSummary'>> | null
   /** Core capability gate (flowSessions + deriveChange); absent ⇒ never offerable. */
   availability?: () => Promise<{ available: boolean }>
   /**
@@ -1025,8 +1025,32 @@ export function createFlowTurnContext(deps: {
       if (!projectId) return
       await deps.flowServiceFor(projectId)?.briefingDelivered?.(flowId)
     },
+    // Session renewal at a step boundary: the agent's handoff note and what the Intent changed (every repository).
+    async handoff(conversationId, flowId) {
+      const projectId = deps.conversationProject(conversationId)
+      const service = projectId ? deps.flowServiceFor(projectId) : null
+      const session = service?.getByConversation(conversationId) ?? null
+      if (!service || !session || session.id !== flowId || !session.worktreePath) return null
+      let note: string | null = null
+      try {
+        const file = path.join(session.worktreePath, GENERATED_HANDOFF_PATH)
+        const stat = fs.statSync(file)
+        if (stat.isFile() && stat.size <= HANDOFF_NOTE_MAX_BYTES) note = fs.readFileSync(file, 'utf8')
+      } catch { /* no note yet */ }
+      const diff = service.diffSummary ? await service.diffSummary(flowId).catch(() => null) : null
+      return {
+        note,
+        branch: diff?.branch ?? session.branch ?? null,
+        baseSha: diff?.baseSha ?? session.baseSha ?? null,
+        files: (diff?.files ?? []).map((file) => ({ path: file.path, status: file.status, additions: file.additions, deletions: file.deletions })),
+        totals: diff?.totals ?? { files: 0, additions: 0, deletions: 0 },
+      }
+    },
   }
 }
+
+/** A handoff note larger than this is not read (the agent keeps it short). */
+const HANDOFF_NOTE_MAX_BYTES = 256 * 1024
 
 // ─── Settlement publication (arch section 4.6) ───────────────────────────────
 

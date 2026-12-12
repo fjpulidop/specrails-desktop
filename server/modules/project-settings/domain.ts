@@ -1,7 +1,9 @@
 import { isValidBranchName } from '../../shared/git-branch-name'
 import { RoleSettingsValidationError, parseAgentRolesSetting, type AgentRolesSetting } from '../../shared/agent-role-settings'
+import { SessionRenewalSettingsError, parseSessionRenewalSetting, type SessionRenewalOverride } from '../../shared/session-renewal-settings'
 
 export type { AgentRolesSetting } from '../../shared/agent-role-settings'
+export type { SessionRenewalOverride } from '../../shared/session-renewal-settings'
 
 /**
  * Default pre-prompt used by provider-capable Freestyle rails when the project
@@ -78,6 +80,19 @@ export interface ProjectSettings {
    *  missions and Intent sessions load: `app` (default) = the app's "Connectors in
    *  missions" list as before; `only` = just the named ones (an empty list loads none). */
   agentMcpServers: AgentMcpServersSetting
+  /** Automatic session renewal of this project's agent sessions (advanced; null = the app value
+   *  decides): only the keys it changes (mode, atPercent, atTokens). */
+  sessionRenewal: SessionRenewalOverride | null
+}
+
+/** Strict session-renewal check (shared rules), mapped to the settings error. */
+export function parseProjectSessionRenewal(value: unknown): SessionRenewalOverride | null {
+  try {
+    return parseSessionRenewalSetting(value)
+  } catch (error) {
+    if (error instanceof SessionRenewalSettingsError) throw new SettingsValidationError(error.message)
+    throw error
+  }
 }
 
 export type AgentMcpServersSetting = { mode: 'app' } | { mode: 'only'; names: string[] }
@@ -257,6 +272,7 @@ export function parseProjectSettingsPatch(input: unknown): ProjectSettingsPatch 
   }
   if (values.agentRoles !== undefined) patch.agentRoles = parseProjectAgentRoles(values.agentRoles)
   if (values.agentMcpServers !== undefined) patch.agentMcpServers = parseAgentMcpServersSetting(values.agentMcpServers)
+  if (values.sessionRenewal !== undefined) patch.sessionRenewal = parseProjectSessionRenewal(values.sessionRenewal)
   if (values.agentAuditRetentionDays !== undefined) patch.agentAuditRetentionDays = parseAgentAuditRetentionDays(values.agentAuditRetentionDays)
   if (values.integrationBranch !== undefined) {
     const branch = values.integrationBranch
