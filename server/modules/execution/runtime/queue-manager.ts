@@ -2048,6 +2048,7 @@ export class QueueManager {
       desktopPort: this._desktopPort,
       profileName: plan.profileName,
       profileSnapshotPath: plan.profileSnapshotPath,
+      slotLabel: job.command,
     })
     // Awaited only when plugin verification actually runs: an ineligible spawn
     // stays synchronous with its slot reservation (no extra microtask).

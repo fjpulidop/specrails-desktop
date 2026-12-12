@@ -31,4 +31,10 @@ describe('intentTurnNote', () => {
     expect(intentTurnNote({ cwd, branch: null }, { telemetry: 'Telemetry: context 63%' }).endsWith(' | Telemetry: context 63%')).toBe(true)
     expect(intentTurnNote({ cwd, branch: null }, { telemetry: null })).not.toContain('Telemetry')
   })
+
+  it('lists the execution slot classes when the project declares some (zero characters otherwise)', () => {
+    const note = intentTurnNote({ cwd, branch: null }, { slots: 'Slots: heavy=any heavy command', telemetry: 'Telemetry: context 63%' })
+    expect(note).toContain(' | Slots: heavy=any heavy command | Telemetry: context 63%')
+    expect(intentTurnNote({ cwd, branch: null }, { slots: null })).toBe(intentTurnNote({ cwd, branch: null }))
+  })
 })

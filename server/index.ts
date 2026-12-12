@@ -3,6 +3,8 @@ import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/cor
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
 import { createDesktopQuotaStore } from './modules/provider-quota/runtime/composition'
 import { bindRunAdmission, createDesktopRunAdmission } from './modules/capacity/runtime/composition'
+import { createDesktopExecutionSlots } from './modules/execution-slots/runtime/composition'
+import { applyExecutionSlotEnvForScope, bindExecutionSlots } from './modules/execution-slots/runtime/binding'
 import { reportRateLimit } from './modules/provider-quota/runtime/quota-reports'
 // Note: the pkg-binary native-addon hijacks (better_sqlite3.node, node-pty, pty.node)
 // used to live here but had to move to an esbuild `banner.js` in scripts/build-sidecar.mjs
@@ -901,6 +903,19 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Run admission (machine-wide): a rail run over this machine's capacity starts
   // queued and says what it waits for. SPECRAILS_RUN_ADMISSION=off starts every run at once.
   bindRunAdmission(createDesktopRunAdmission({ announce: (message) => broadcast(message as unknown as WsMessage) }))
+  // Execution slots (machine-wide): the classes projects declare become Core's
+  // declarations, PATH shims and a policy ledger, only when the selected Core
+  // advertises `slots`. Live holders and queues go out as `slots.state`.
+  const slotsService = createDesktopExecutionSlots({
+    projects: () => registry.listProjects().flatMap((row) => {
+      const context = registry.getContext(row.id)
+      return context ? [{ id: row.id, slug: row.slug, name: row.name, db: context.db }] : []
+    }),
+    classesOf: (project) => getProjectSettings(project.db as Parameters<typeof getProjectSettings>[0]).executionSlots,
+    broadcast: (message) => broadcast(message as unknown as WsMessage),
+  })
+  bindExecutionSlots(slotsService)
+  void slotsService.start().catch((error) => console.error('[execution-slots] start failed:', error))
   const sessionHosts = new SessionHostRegistry({
     timed: timedSync,
     onRateLimit: ({ driver, rateLimit, at }) => { reportRateLimit(driver ?? 'claude', rateLimit, 'session', at) },
@@ -911,7 +926,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       env: (scope) => {
         const row = registry.listProjects().find(item => item.slug === scope)
         const context = row ? registry.getContext(row.id) : undefined
-        return projectAgentSourceEnv(context?.db, providerEnvAllowlist(listAdapters()))
+        // Execution slots: a host outlives settings changes, so it gets the slot environment whenever
+        // the Core supports slots (a class declared later then applies to its open sessions).
+        return applyExecutionSlotEnvForScope(scope, projectAgentSourceEnv(context?.db, providerEnvAllowlist(listAdapters())), { always: true, label: 'missions' })
       },
     }),
     clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); timer.unref?.(); return { cancel: () => clearTimeout(timer) } } },
@@ -956,6 +973,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     connectors: (providerId, options) => missionConnectors.planFor(providerId, options),
   })
   agentChatManager.setCoreSessions(missionCoreSessions)
+  agentChatManager.setSlotTurnContext((projectId) => slotsService.turnContext(projectId))
   agentChatManager.setAgentAudit((projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null)
   // Restart continuity: turns the previous process left in flight become
   // resume offers (never replayed without the person); every new mission turn
@@ -1304,6 +1322,7 @@ async function shutdown(exitCode = 0): Promise<void> {
     Promise.resolve().then(() => _policyDenialSpool?.stop()),
     Promise.resolve().then(() => _quotaStore?.dispose()),
     Promise.resolve().then(() => bindRunAdmission(null)),
+    Promise.resolve().then(() => bindExecutionSlots(null)),
     Promise.resolve().then(() => _registry?.shutdown()),
     Promise.resolve().then(() => getTerminalManager().shutdown()),
     Promise.resolve().then(() => _tapflowPlugin?.shutdown()),

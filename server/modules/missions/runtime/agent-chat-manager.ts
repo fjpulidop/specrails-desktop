@@ -211,6 +211,8 @@ export class AgentChatManager {
   private _codexRolloutReader: (sessionId: string) => Promise<string | null> = (sessionId) => readCodexRolloutTail(sessionId)
   /** "Connectors in missions" (app-wide); null = every provider connector is inherited. */
   private _connectors: Pick<MissionConnectors, 'planForCached'> | null = null
+  /** Execution slots of the pinned project (null: none declared, or a Core without slots). */
+  private _slotTurnContext: ((projectId: string | null) => { note: string; persona: string } | null) | null = null
   /** Claude transcript paths found per provider session (bounded by this manager's missions). */
   private readonly _claudeTranscriptPaths = new Map<string, string>()
   private _claudeTranscriptReader: (sessionId: string, cwd: string | null) => Promise<string | null> =
@@ -309,6 +311,11 @@ export class AgentChatManager {
       console.warn(`[agent-chat] connectors in missions not applied for ${adapterId}: ${(error as Error).message}`)
     }
     return []
+  }
+
+  /** Composition-time wiring of execution slots: the classes line of a turn and the persona line. */
+  setSlotTurnContext(resolve: ((projectId: string | null) => { note: string; persona: string } | null) | null): void {
+    this._slotTurnContext = resolve
   }
 
   /** Composition-time wiring of the agent actions audit (per pinned project). */
@@ -1341,9 +1348,11 @@ export class AgentChatManager {
     const localProtocolNote = isLocalAdapterId(adapter.id)
       ? ' | Protocol: fenced protocol blocks MUST be tagged exactly intent-draft, spec-draft or options (never json); never ask the user to type #noframe'
       : ''
+    // Execution slots of the pinned project (Intent and missions): one short line, absent when none are declared.
+    const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
-      // Only the dynamic Intent facts, the plan reminder and the turn telemetry (the rules live in the persona).
-      ? intentTurnNote(flowTurn, { telemetry: this._intentTelemetry(conversation, flowTurn) })
+      // Only the dynamic Intent facts, the plan reminder, the slot classes and the turn telemetry (the rules live in the persona).
+      ? intentTurnNote(flowTurn, { telemetry: this._intentTelemetry(conversation, flowTurn), slots: slotTurn?.note ?? null })
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
@@ -1358,7 +1367,9 @@ export class AgentChatManager {
       : " | Public GitHub repos: off (find and propose only repositories of the person's GitHub account and organizations, or private ones)"
     // The intent card follows the app's language; spec content stays English.
     const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
-    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${repoAccessNote}${languageNote}${surfaceNote}`
+    // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
+    const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
+    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}`
     // The pin sentence is for mission turns: an Intent session works in its worktree and never re-targets.
     const contextPrefix = conversation.pinned_project_id
       ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}${flowTurn ? '' : '. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.'}]`
@@ -1384,7 +1395,8 @@ export class AgentChatManager {
     const preferences = instructionsBlock(instructions.text, instructionsSource)
     const operatorCore = buildOperatorSystemPrompt()
     const operatorPrompt = operatorCore + preferences
-    const basePrompt = flowTurn ? flowTurn.systemPrompt + preferences : operatorPrompt
+    // The persona says once how to use the classes the turn note lists (only while the project declares some).
+    const basePrompt = (flowTurn ? flowTurn.systemPrompt + preferences : operatorPrompt) + (slotTurn ? `\n\n${slotTurn.persona}` : '')
     const fileBasedMission = !flowTurn && providerLoadsOperatorCore(adapter.id)
     const systemPrompt = basePrompt
     const effectivePrompt = (useResume: boolean, coreSession: boolean): string => {
