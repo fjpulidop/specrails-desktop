@@ -211,13 +211,13 @@ describe('Intent turns in missions', () => {
     await waitFor(() => doneCount() === 1)
     const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
     // Mission surface: the turn note and the operator core.
-    expect(sent()[0]).toContain(' | App language: Spanish (es) unless the person writes in another')
+    expect(sent()[0]).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
     expect(String(opens()[0]!.params.systemPrompt)).toContain("- All you write: the user's language;")
     // Intent surface: the turn note and the persona.
     flow = flowTurn()
     await manager.sendMessage(conversation.id, 'construye el tablero')
     await waitFor(() => doneCount() === 2)
-    expect(sent().at(-1)).toContain(' | App language: Spanish (es) unless the person writes in another')
+    expect(sent().at(-1)).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
     expect(String(opens().at(-1)!.params.systemPrompt)).toContain("Narrate briefly in the person's language (every visible message, short progress notes too)")
   })
 

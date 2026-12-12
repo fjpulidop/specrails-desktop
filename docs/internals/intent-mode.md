@@ -389,8 +389,8 @@ copy starts from the last commit, without the Intent's uncommitted work).
 
 **Turn note.** `intentTurnNote` (`flow-turn-context.ts`) carries only the
 Intent's own facts and a short plan reminder (696 → 472 characters on a typical
-Intent prefix; the parallel-steps reminder is 17 characters shorter, which pays
-for ` unless the person writes in another` on the `App language` note of both surfaces), so
+Intent prefix; the `App language` note of both surfaces adds that replies follow
+the language of the person's message, the App language only when unclear), so
 the header repeats the same bytes on every turn. The telemetry line,
 `buildTurnTelemetryLine` (agent-sessions public API), is separate: the
 mission's billed cost (one indexed sum over its `agent_invocations` rows,
