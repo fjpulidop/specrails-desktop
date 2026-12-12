@@ -155,7 +155,7 @@ export function writeTours(state: ToursState): void {
 let running = false
 const listeners = new Set<() => void>()
 
-/** A tour card is on screen: the sample project's guide waits its turn. */
+/** A tour card is on screen (or about to be): the sample project's guide and the concept hints wait their turn. */
 export const tourRunning = {
   get: (): boolean => running,
   set(value: boolean): void {

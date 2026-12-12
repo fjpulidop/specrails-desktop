@@ -165,6 +165,16 @@ describe('GuidedTour', () => {
     expect(screen.getByRole('button', { name: 'Sample' })).toBeInTheDocument()
   })
 
+  it('counts as running while it is about to start, so nothing shows under its first card', () => {
+    const { unmount, rerender } = render(tour('mission'))
+    expect(screen.queryByTestId('guided-tour')).not.toBeInTheDocument()
+    expect(tourRunning.get()).toBe(true)
+    // Nothing to tour here: nothing waits for it.
+    rerender(tour(null))
+    expect(tourRunning.get()).toBe(false)
+    unmount()
+  })
+
   it('tells the sample guide to wait while it is on screen', () => {
     cleanLaunch()
     const { unmount } = render(tour('mission'))
