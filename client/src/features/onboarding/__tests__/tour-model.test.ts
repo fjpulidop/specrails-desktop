@@ -15,8 +15,12 @@ describe('tours', () => {
 
   it('skips steps whose target is not on screen, both ways', () => {
     const onScreen = (step: { id: string }) => step.id === 'modes'
-    expect(nextStep('mission', 0, 1, onScreen)).toBe(TOURS.mission.length - 1)
-    expect(nextStep('mission', TOURS.mission.length - 1, -1, onScreen)).toBe(0)
+    // The differentiators stop stands in the centre (no target): it is always offered.
+    const beyond = TOURS.mission.findIndex((step) => step.id === 'beyond')
+    expect(beyond).toBe(1)
+    expect(nextStep('mission', 0, 1, onScreen)).toBe(beyond)
+    expect(nextStep('mission', beyond, 1, onScreen)).toBe(TOURS.mission.length - 1)
+    expect(nextStep('mission', TOURS.mission.length - 1, -1, onScreen)).toBe(beyond)
     expect(nextStep('mission', TOURS.mission.length - 1, 1, onScreen)).toBeNull()
   })
 

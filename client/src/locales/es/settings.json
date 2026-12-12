@@ -851,5 +851,19 @@
       "history": "Releer la conversación"
     },
     "resumeHint": "El traspaso reúne el plan, los archivos cambiados, las notas del agente, las preguntas abiertas y el último intercambio. Se crea sin llamar a la IA y es mucho más pequeño que la conversación; si el agente no escribió su nota, se relee la conversación."
+  },
+  "interfaceLevel": {
+    "title": "Interfaz",
+    "description": "Una instalación nueva empieza como un chat, como en Claude Code o Codex. El Tablero, las specs, los rails, Intent y los loops aparecen cuando resultan útiles y no se ocultan una vez que los usas.",
+    "auto": "Adaptarse a lo que uso",
+    "autoHint": "Los conceptos aparecen cuando son útiles",
+    "full": "Mostrar todo",
+    "fullHint": "Todas las áreas desde el principio",
+    "existing": "Esta instalación ya estaba en uso, así que conserva la interfaz completa.",
+    "tipsTitle": "Consejos para quien viene de Claude Code o Codex",
+    "resetHints": "Volver a mostrar los consejos",
+    "resetHintsDone": "Los consejos volverán a aparecer la próxima vez que te encuentres con cada concepto.",
+    "failed": "No se pudo guardar el ajuste de interfaz.",
+    "loadFailed": "No se pudo leer el ajuste de interfaz."
   }
 }

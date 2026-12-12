@@ -32,6 +32,9 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Density | Appearance ▸ Density | — | GUI-only: kept in the window's own storage (`localStorage`), which the server cannot reach |
 | Reduce motion | Appearance ▸ Motion | — | GUI-only: window storage |
 | Replay the platform tour | Appearance ▸ Onboarding | — | GUI-only: an in-window walkthrough, not a setting |
+| Interface (adapt to what I use / show everything) | Appearance ▸ Interface; sidebar *Show everything* | `settings(set, interface, {level})` (`auto` \| `full`; `info`: effective level, baseline, concepts, reasons, usage) | **added** |
+| First-use flags (Board, Loops… opened once) | set by opening a surface | `settings(set, interface, {revealed})` (usage still reveals) | **added** |
+| "Coming from Claude Code / Codex" hints already shown | Appearance ▸ Interface ▸ Show the tips again; a hint's × | `settings(set, interface, {hintsSeen})` (`[]` shows them again) | **added** |
 | Agent thinking halo | Effects | — | GUI-only: window storage |
 | Editor to open files in | Code ▸ Editor | — | GUI-only: window storage |
 | Summary language | Code ▸ Code Explorer | `settings(set, code, {language})` | rw |

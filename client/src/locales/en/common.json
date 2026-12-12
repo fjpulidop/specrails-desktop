@@ -291,7 +291,15 @@
       "attention": "Notifications",
       "liveBoard": "the live board",
       "serverRecovery": "If the local server stops",
-      "retainedWorktrees": "run worktrees kept on disk"
+      "retainedWorktrees": "run worktrees kept on disk",
+      "glossary": "the glossary",
+      "glossaryMission": "missions",
+      "glossaryIntent": "Intent",
+      "glossarySpec": "specs",
+      "glossaryRail": "rails",
+      "glossaryLoop": "loops",
+      "glossaryBoard": "the Board",
+      "interfaceLevel": "what appears when"
     }
   },
   "forecast": {

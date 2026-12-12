@@ -11,6 +11,7 @@ export interface PhaseDefinition {
 
 import type { ProjectRow } from './desktop-db'
 import type { AttentionPrefs } from './modules/inbox/attention-prefs'
+import type { DisclosureBroadcast } from './modules/disclosure'
 import type { RunQuestion } from './shared/run-question'
 export type { ProjectRow }
 
@@ -1431,6 +1432,8 @@ export type WsMessage =
   | ChatCommandProposalMessage | ChatTitleUpdateMessage
   | SpecDraftUpdateMessage
   | DesktopProjectsMessage | DesktopProjectAddedMessage | DesktopProjectRemovedMessage | DesktopProjectRecoveredMessage | DesktopAttentionPrefsMessage
+  /** The interface level or its first-use flags changed (Settings, MCP, a first use); every window re-reads it. */
+  | DisclosureBroadcast
   | SetupLogMessage | SetupCheckpointMessage | SetupChatMessage
   | SetupInstallDoneMessage | SetupCompleteMessage | SetupErrorMessage
   | SetupTurnDoneMessage

@@ -148,6 +148,28 @@
         "title": "Te damos la bienvenida",
         "body": "Dile a un agente qué quieres construir, poneos de acuerdo y revisa el resultado antes de integrarlo. Este recorrido corto te enseña dónde está todo."
       },
+      "beyond": {
+        "title": "Lo que Specrails añade a tu CLI",
+        "body": "El chat funciona como Claude Code o Codex. Alrededor, Specrails añade:",
+        "items": {
+          "parallel": {
+            "title": "Trabajo aislado y en paralelo",
+            "body": "Cada cambio avanza en su propio worktree: varios a la vez y tu rama intacta."
+          },
+          "overnight": {
+            "title": "Autonomía de noche",
+            "body": "Los rails siguen construyendo y comprobando mientras duermes, dentro de los límites que fijes."
+          },
+          "phone": {
+            "title": "En tu móvil",
+            "body": "Sigue el trabajo y responde preguntas desde Companion."
+          },
+          "delivery": {
+            "title": "Entregado como PR",
+            "body": "El trabajo termina en una pull request revisada o en un merge local, nunca en un push por sorpresa."
+          }
+        }
+      },
       "composer": {
         "title": "Empieza pidiendo",
         "body": "Esto es Misión, donde trabajas conversando. Escribe lo que quieres con tus palabras: el agente lee tu proyecto y hace el trabajo en esta conversación."
@@ -170,7 +192,8 @@
       },
       "panel": {
         "title": "El trabajo, de cerca",
-        "body": "Este panel lateral muestra los trabajos, las specs, los costes, el navegador, el terminal y los archivos del proyecto sin salir de la misión."
+        "body": "Este panel lateral muestra los trabajos, las specs, los costes, el navegador, el terminal y los archivos del proyecto sin salir de la misión.",
+        "bodyGuided": "Este panel lateral muestra los costes, el navegador, el terminal y los archivos del proyecto sin salir de la misión. Las specs y los Trabajos se añaden cuando los tengas."
       },
       "loops": {
         "title": "Loops y plugins",
@@ -218,6 +241,19 @@
         "title": "El agente también está aquí",
         "body": "Pregúntale lo que quieras sin salir del Tablero. ¡Eso es todo!"
       }
+    }
+  },
+  "concepts": {
+    "label": "Si vienes de Claude Code o Codex",
+    "from": "¿Vienes de Claude Code o Codex?",
+    "glossary": "Glosario",
+    "dismiss": "Ocultar este consejo",
+    "hint": {
+      "mission": "Una misión es tu chat: la misma conversación que en tu CLI, con tu repositorio y todo su historial.",
+      "intent": "Un Intent es una sesión de Claude Code o Codex en su propio worktree que Specrails puede verificar y entregar.",
+      "spec": "Una spec es el prompt que pegarías, por escrito y con criterios de aceptación que un rail construye y comprueba.",
+      "rail": "Un rail es un pipeline reutilizable que construye y entrega una spec, en su propio worktree y en paralelo con otros.",
+      "loop": "Un loop es la receta que sigue un rail, paso a paso: planificar, construir, comprobar, revisar. Como una sesión guionizada que reutilizas."
     }
   }
 }

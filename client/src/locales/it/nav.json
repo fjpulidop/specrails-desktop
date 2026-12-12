@@ -64,7 +64,11 @@
       "tooltip": "Mostra solo le missioni attive",
       "empty": "Nessuna missione attiva"
     },
-    "liveBoard": "Bacheca live"
+    "liveBoard": "Bacheca live",
+    "showEverything": "Mostra tutto",
+    "showEverythingHint": "Mostra subito Board, Loop, spec e job, anche prima di usarli",
+    "showEverythingDone": "Ora è tutto visibile. Impostazioni ▸ Aspetto ▸ Interfaccia ripristina la vista adattiva.",
+    "showEverythingFailed": "Impossibile mostrare tutto. Riprova."
   },
   "globalSurfaceModal": {
     "loopsDescription": "Loops è aperto nella finestra Mission.",

@@ -30,6 +30,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   app('language', 'appearance'),
   app('density', 'appearance'),
   app('reduceMotion', 'appearance'),
+  app('interfaceLevel', 'appearance'),
   app('effects', 'effects'),
   app('editor', 'code'),
   app('codeSection', 'code'),

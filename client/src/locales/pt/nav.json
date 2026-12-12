@@ -64,7 +64,11 @@
       "tooltip": "Mostrar apenas missões ativas",
       "empty": "Nenhuma missão ativa"
     },
-    "liveBoard": "Quadro ao vivo"
+    "liveBoard": "Quadro ao vivo",
+    "showEverything": "Mostrar tudo",
+    "showEverythingHint": "Mostrar já o Quadro, os Loops, as specs e os jobs, mesmo antes de os usar",
+    "showEverythingDone": "Está tudo visível. Definições ▸ Aparência ▸ Interface repõe a vista adaptável.",
+    "showEverythingFailed": "Não foi possível mostrar tudo. Tente novamente."
   },
   "globalSurfaceModal": {
     "loopsDescription": "Loops está aberto na janela de Mission.",

@@ -23,6 +23,8 @@ Installa e accedi ad almeno un provider supportato con la sua CLI, come Claude C
 
 Non c’è nessun account da creare. Specrails si apre in Mission e un breve tour guidato ti accompagna con piccole schede. La prima ti fa scegliere la lingua e l’aspetto chiaro o scuro; **Salta** lo chiude in qualsiasi momento. Quando aggiungi un progetto, Desktop usa Core per preparare i file del flusso di lavoro: non c’è un pacchetto Core separato da installare né un comando da eseguire, e Core non include un abbonamento a un modello.
 
+Se arrivi da Claude Code o Codex, si comincia allo stesso modo: una chat con il tuo repository. La seconda scheda dice cosa aggiunge Specrails intorno (lavoro isolato in parallelo, lavoro che avanza di notte, il tuo telefono, consegna come pull request); **Avanti** prosegue. Board, spec, rail, Intent e loop compaiono quando diventano utili, ciascuno con una nota di una riga la prima volta che lo incontri. Vedi il [glossario](9-glossary.md), oppure scegli **Mostra tutto** in fondo alla barra laterale per vederli subito.
+
 Se la configurazione segnala un runtime mancante o un aggiornamento in sospeso, risolvi quello stato in Desktop prima di avviare implementazioni. **Impostazioni ▸ Aggiornamenti ▸ Specrails Core** mostra la versione di Core in uso e offre **Completa aggiornamento** dopo un aggiornamento interrotto; non provare a installare Core a mano. Conserva l’errore segnalato: una vista vuota non dimostra che i tuoi progetti siano stati eliminati.
 
 Poi: [prova il progetto di esempio](3-try-the-sample-project.md) o [aggiungi il tuo progetto](4-adding-your-first-project.md).

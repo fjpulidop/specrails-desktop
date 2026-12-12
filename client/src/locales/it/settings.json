@@ -851,5 +851,19 @@
       "history": "Rileggere la conversazione"
     },
     "resumeHint": "Il passaggio di consegne contiene il piano, i file modificati, le note dell’agente, le domande aperte e l’ultimo scambio. Viene creato senza chiamare l’IA ed è molto più piccolo della conversazione; senza una nota scritta si rilegge la conversazione."
+  },
+  "interfaceLevel": {
+    "title": "Interfaccia",
+    "description": "Una nuova installazione inizia come una chat, come in Claude Code o Codex. Board, spec, rail, Intent e loop compaiono quando diventano utili e non spariscono più dopo che li usi.",
+    "auto": "Adatta a ciò che uso",
+    "autoHint": "I concetti compaiono quando servono",
+    "full": "Mostra tutto",
+    "fullHint": "Tutte le aree fin dall'inizio",
+    "existing": "Questa installazione era già in uso, quindi mantiene l'interfaccia completa.",
+    "tipsTitle": "Suggerimenti per chi arriva da Claude Code o Codex",
+    "resetHints": "Mostra di nuovo i suggerimenti",
+    "resetHintsDone": "I suggerimenti ricompariranno la prossima volta che incontri ogni concetto.",
+    "failed": "Impossibile salvare l'impostazione dell'interfaccia.",
+    "loadFailed": "Impossibile leggere l'impostazione dell'interfaccia."
   }
 }

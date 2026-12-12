@@ -291,7 +291,15 @@
       "attention": "Benachrichtigungen",
       "liveBoard": "das Live-Board",
       "serverRecovery": "Wenn der lokale Server stoppt",
-      "retainedWorktrees": "auf der Festplatte behaltene Run-Worktrees"
+      "retainedWorktrees": "auf der Festplatte behaltene Run-Worktrees",
+      "glossary": "das Glossar",
+      "glossaryMission": "Missionen",
+      "glossaryIntent": "Intent",
+      "glossarySpec": "Specs",
+      "glossaryRail": "Rails",
+      "glossaryLoop": "Loops",
+      "glossaryBoard": "das Board",
+      "interfaceLevel": "was wann erscheint"
     }
   },
   "forecast": {

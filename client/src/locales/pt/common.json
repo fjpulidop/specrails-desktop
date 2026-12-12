@@ -291,7 +291,15 @@
       "attention": "Notificações",
       "liveBoard": "o quadro ao vivo",
       "serverRecovery": "Se o servidor local parar",
-      "retainedWorktrees": "os worktrees de execuções mantidos no disco"
+      "retainedWorktrees": "os worktrees de execuções mantidos no disco",
+      "glossary": "o glossário",
+      "glossaryMission": "as missões",
+      "glossaryIntent": "o Intent",
+      "glossarySpec": "as specs",
+      "glossaryRail": "os rails",
+      "glossaryLoop": "os loops",
+      "glossaryBoard": "o Quadro",
+      "interfaceLevel": "o que aparece, e quando"
     }
   },
   "forecast": {

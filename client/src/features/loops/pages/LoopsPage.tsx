@@ -7,6 +7,8 @@ import { LoopMigrationPanel } from '../components/LoopMigrationPanel'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '../../../components/ui/page-header'
+import { ConceptHint } from '../../../components/ConceptHint'
+import { useInterfaceLevel } from '../../../context/InterfaceLevelContext'
 import { Workflow, Plus, Pencil, Trash2, Copy, Upload, Download, Sparkles, Eye, Play, FileDown, FileUp, RotateCcw, MoreHorizontal, GitPullRequest, Smartphone } from 'lucide-react'
 import { RunOnPrDialog } from '../components/RunOnPrDialog'
 import { RunOnDeviceDialog } from '../components/RunOnDeviceDialog'
@@ -61,6 +63,9 @@ export interface LoopsPageProps {
 export default function LoopsPage({ onOpenBuilder, onWindowOpened, inDialog = false }: LoopsPageProps = {}) {
   const { t } = useTranslation('loops')
   const navigate = useNavigate()
+  // Opening Loops is a first use: the sidebar keeps showing it from now on.
+  const { reveal } = useInterfaceLevel()
+  useEffect(() => { reveal('loops') }, [reveal])
   // Template / built-in name+description are authored in English on the server;
   // localize them via the `catalog.<id>` i18n entries, falling back to the
   // server string for ids without a translation (e.g. future templates). The
@@ -349,6 +354,8 @@ export default function LoopsPage({ onOpenBuilder, onWindowOpened, inDialog = fa
             </button>
           </>}
         />
+        {/* First contact with loops: their CLI equivalence, once. */}
+        <ConceptHint id="loop" className="mb-6 max-w-3xl" />
 
         {loading ? (
           <div role="status" aria-busy="true" aria-label={t('common:states.loading')} className="space-y-3" data-testid="loops-loading">

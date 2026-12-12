@@ -851,5 +851,19 @@
       "history": "Die Unterhaltung erneut lesen"
     },
     "resumeHint": "Die Übergabe enthält den Plan, die geänderten Dateien, die Notizen des Agenten, offene Fragen und den letzten Austausch. Sie entsteht ohne KI-Aufruf und ist viel kleiner als die Unterhaltung; ohne geschriebene Notiz wird die Unterhaltung erneut gelesen."
+  },
+  "interfaceLevel": {
+    "title": "Oberfläche",
+    "description": "Eine neue Installation beginnt als Chat, wie in Claude Code oder Codex. Board, Specs, Rails, Intent und Loops erscheinen, sobald sie nützlich werden, und verschwinden nicht mehr, wenn du sie nutzt.",
+    "auto": "An meine Nutzung anpassen",
+    "autoHint": "Begriffe erscheinen, wenn sie nützlich sind",
+    "full": "Alles anzeigen",
+    "fullHint": "Alle Bereiche von Anfang an",
+    "existing": "Diese Installation wurde schon genutzt und behält die vollständige Oberfläche.",
+    "tipsTitle": "Tipps für Umsteiger von Claude Code oder Codex",
+    "resetHints": "Tipps wieder anzeigen",
+    "resetHintsDone": "Die Tipps erscheinen wieder, wenn du einem Begriff das nächste Mal begegnest.",
+    "failed": "Die Oberflächen-Einstellung konnte nicht gespeichert werden.",
+    "loadFailed": "Die Oberflächen-Einstellung konnte nicht gelesen werden."
   }
 }

@@ -152,6 +152,11 @@ const coreDependencies: Record<string, string[]> = {
   'onboarding/domain.ts': [],
   'onboarding/ports.ts': ['./domain'],
   'onboarding/application.ts': ['./domain', './ports'],
+  // Progressive disclosure (interface level): pure visibility rules; the use cases depend only on their own ports.
+  'disclosure/domain.ts': [],
+  'disclosure/ports.ts': ['./domain'],
+  'disclosure/application.ts': ['./domain', './ports'],
+  'disclosure/index.ts': ['./domain', './application', './ports'],
   // Diagnostics: crash-marker, stall and problem-report rules; use cases depend only on their own ports.
   'diagnostics/domain.ts': [],
   'diagnostics/ports.ts': ['./domain'],

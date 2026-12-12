@@ -4,7 +4,7 @@ Specrails ha due modalità per lo stesso progetto. Mission, dove inizi, è una c
 
 ## Mission o Board
 
-Passa dall’una all’altra con **Missione** e **Board**, in alto nella barra laterale sinistra. Non si perde nulla: una spec creata in una missione è sul Board, e un’esecuzione avviata dal Board è nel pannello laterale della missione.
+Passa dall’una all’altra con **Missione** e **Board**, in alto nella barra laterale sinistra. Non si perde nulla: una spec creata in una missione è sul Board, e un’esecuzione avviata dal Board è nel pannello laterale della missione. In una nuova installazione il selettore compare con la tua prima spec o il tuo primo rail; vedi [cosa appare, e quando](9-glossary.md#interface-level).
 
 | | Mission | Board |
 | --- | --- | --- |

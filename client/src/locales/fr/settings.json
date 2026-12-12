@@ -851,5 +851,19 @@
       "history": "Relire la conversation"
     },
     "resumeHint": "Le relais contient le plan, les fichiers modifiés, les notes de l’agent, les questions ouvertes et le dernier échange. Il est créé sans appel à l’IA et pèse bien moins que la conversation ; sans note écrite, la conversation est relue."
+  },
+  "interfaceLevel": {
+    "title": "Interface",
+    "description": "Une nouvelle installation commence comme un chat, comme dans Claude Code ou Codex. Le Tableau, les specs, les rails, Intent et les loops apparaissent quand ils deviennent utiles et ne disparaissent plus une fois utilisés.",
+    "auto": "S'adapter à mon usage",
+    "autoHint": "Les notions apparaissent quand elles servent",
+    "full": "Tout afficher",
+    "fullHint": "Toutes les zones dès le départ",
+    "existing": "Cette installation était déjà utilisée : elle garde l'interface complète.",
+    "tipsTitle": "Conseils pour qui vient de Claude Code ou de Codex",
+    "resetHints": "Réafficher les conseils",
+    "resetHintsDone": "Les conseils réapparaîtront la prochaine fois que vous rencontrerez chaque notion.",
+    "failed": "Impossible d'enregistrer le réglage d'interface.",
+    "loadFailed": "Impossible de lire le réglage d'interface."
   }
 }

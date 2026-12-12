@@ -378,6 +378,10 @@
           "label": "Reduzir movimento",
           "keywords": "reduzir movimento, animação, acessibilidade, vestibular, calma, transições, motion"
         },
+        "interfaceLevel": {
+          "label": "Interface",
+          "keywords": "interface, mostrar tudo, simples, principiante, progressivo, conceitos, dicas, Claude Code, Codex, glossário"
+        },
         "retainedWorktrees": {
           "label": "Worktrees de execuções no disco",
           "keywords": "armazenamento, disco, worktrees, limpar, limpeza, espaço, retidos, branches, remover"

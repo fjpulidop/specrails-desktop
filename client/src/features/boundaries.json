@@ -369,7 +369,8 @@
     "publicEntries": [
       "components/GuidedTour.tsx",
       "components/SampleGuide.tsx",
-      "components/SampleProjectEntry.tsx"
+      "components/SampleProjectEntry.tsx",
+      "lib/tour-model.ts"
     ],
     "dependencies": [
       "jobs",

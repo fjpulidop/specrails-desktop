@@ -851,5 +851,19 @@
       "history": "重新读取对话"
     },
     "resumeHint": "交接包含计划、已更改的文件、代理的笔记、未决问题和最后一轮对话。它无需调用 AI 即可生成，比对话小得多；如果代理没有写笔记，则重新读取对话。"
+  },
+  "interfaceLevel": {
+    "title": "界面",
+    "description": "新安装从聊天开始，就像在 Claude Code 或 Codex 里一样。看板、规格、轨道、Intent 和循环会在有用时出现，一旦用过就不会再隐藏。",
+    "auto": "根据我的使用调整",
+    "autoHint": "概念在有用时出现",
+    "full": "显示全部",
+    "fullHint": "从一开始显示所有区域",
+    "existing": "此安装此前已在使用，因此保留完整界面。",
+    "tipsTitle": "给从 Claude Code 或 Codex 过来的人的提示",
+    "resetHints": "再次显示提示",
+    "resetHintsDone": "下次遇到每个概念时，提示会再次出现。",
+    "failed": "无法保存界面设置。",
+    "loadFailed": "无法读取界面设置。"
   }
 }

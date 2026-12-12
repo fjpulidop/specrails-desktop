@@ -25,7 +25,7 @@ interface ChoiceProps<T extends string> {
   testId: string
 }
 
-function ChoiceGroup<T extends string>({ name, legend, value, options, onChange, testId }: ChoiceProps<T>) {
+export function ChoiceGroup<T extends string>({ name, legend, value, options, onChange, testId }: ChoiceProps<T>) {
   const base = useId()
   return (
     <div role="radiogroup" aria-label={legend} className="grid gap-2 sm:grid-cols-3" data-testid={testId}>

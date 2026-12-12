@@ -291,7 +291,15 @@
       "attention": "Notificaciones",
       "liveBoard": "el tablero en vivo",
       "serverRecovery": "Si el servidor local se detiene",
-      "retainedWorktrees": "los worktrees de ejecuciones guardados en disco"
+      "retainedWorktrees": "los worktrees de ejecuciones guardados en disco",
+      "glossary": "el glosario",
+      "glossaryMission": "las misiones",
+      "glossaryIntent": "Intent",
+      "glossarySpec": "las specs",
+      "glossaryRail": "los rails",
+      "glossaryLoop": "los loops",
+      "glossaryBoard": "el Tablero",
+      "interfaceLevel": "qué aparece y cuándo"
     }
   },
   "forecast": {
