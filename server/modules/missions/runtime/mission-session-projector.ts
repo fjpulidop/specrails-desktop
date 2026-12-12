@@ -258,6 +258,7 @@ export class MissionSessionProjector implements ProjectionSink {
             // revoke the one the mission's current generation presents.
             this.applyResident('idle', false, 0, outbox, timestamp)
             for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
+            this.turnRequests.clear()
             break
           case 'provider.ref':
           case 'input.state':

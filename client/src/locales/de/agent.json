@@ -2200,5 +2200,30 @@
   "newSinceAway": {
     "short": "Neu",
     "label": "Neu, seit du weg warst"
+  },
+  "costDetails": {
+    "show": "Details",
+    "hide": "Details ausblenden",
+    "own": "Eigene Turns des Agenten",
+    "subagents": "Sub-Agenten",
+    "estimatedHint": "≈ Geschätzte Aufteilung: Der Anbieter rechnet den Agenten und seine Sub-Agenten zusammen ab; der Anteil jedes Sub-Agenten wird aus seinen Tokens geschätzt. Zusammen ergeben sie die abgerechneten Kosten.",
+    "notSplit": "Nicht aufgeteilt (frühere Turns)",
+    "bySubagent": "Nach Sub-Agent",
+    "byPlanStep": "Nach Planschritt (darin gestartete Sub-Agenten)",
+    "noStep": "Kein Planschritt",
+    "more_one": "{{count}} weiterer",
+    "more_other": "{{count}} weitere",
+    "fewer": "Weniger anzeigen",
+    "metrics": "Effizienz",
+    "avgContext": "Kontext pro Anfrage",
+    "tokens": "{{tokens}} Tokens",
+    "compactions": "Komprimierungen",
+    "compactionsDetected": "{{count}} (erkannt)",
+    "perStep": "Kosten pro erledigtem Schritt",
+    "perStepValue_one": "{{usd}} · {{count}} Schritt",
+    "perStepValue_other": "{{usd}} · {{count}} Schritte",
+    "replyTime": "Antwortzeit",
+    "replyTimeValue": "Median {{median}} · p90 {{p90}}",
+    "subagentShare": "{{usd}} der Kosten des Agenten"
   }
 }

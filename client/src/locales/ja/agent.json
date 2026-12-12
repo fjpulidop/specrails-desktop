@@ -2200,5 +2200,30 @@
   "newSinceAway": {
     "short": "新着",
     "label": "離れていた間の新着"
+  },
+  "costDetails": {
+    "show": "詳細",
+    "hide": "詳細を隠す",
+    "own": "エージェント自身のターン",
+    "subagents": "サブエージェント",
+    "estimatedHint": "≈ 推定配分：プロバイダーはエージェントとサブエージェントをまとめて課金します。各サブエージェントの分は使用したトークンから推定しています。合計は課金額と一致します。",
+    "notSplit": "未配分（以前のターン）",
+    "bySubagent": "サブエージェント別",
+    "byPlanStep": "計画ステップ別（そのステップで起動したサブエージェント）",
+    "noStep": "計画ステップなし",
+    "more_one": "ほか {{count}} 件",
+    "more_other": "ほか {{count}} 件",
+    "fewer": "表示を減らす",
+    "metrics": "効率",
+    "avgContext": "リクエストあたりのコンテキスト",
+    "tokens": "{{tokens}} トークン",
+    "compactions": "圧縮",
+    "compactionsDetected": "{{count}}（検出）",
+    "perStep": "完了ステップあたりのコスト",
+    "perStepValue_one": "{{usd}} · {{count}} ステップ",
+    "perStepValue_other": "{{usd}} · {{count}} ステップ",
+    "replyTime": "返信までの時間",
+    "replyTimeValue": "中央値 {{median}} · p90 {{p90}}",
+    "subagentShare": "エージェントのコストのうち {{usd}}"
   }
 }

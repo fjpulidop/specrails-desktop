@@ -18,6 +18,7 @@ import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { subagentRunState } from '../lib/mission-run-state'
 import { useNow } from '../../../hooks/useNow'
+import { useMissionCost } from '../lib/mission-cost'
 
 /** Live elapsed time while running; the final duration once it ended. */
 export function useElapsed(node: AgentSubagent): string {
@@ -109,6 +110,10 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
   const phaseLabel = t(`subagents.phase.${node.phase}`)
   const reason = node.reason ? t(`subagents.reason.${node.reason}`, { defaultValue: node.reason }) : null
   const tokens = node.usage?.totalTokens ?? ((node.usage?.inputTokens ?? 0) + (node.usage?.outputTokens ?? 0) || null)
+  // Its share of the mission's cost (the provider bills it inside the agent's turns): read only once opened.
+  const reportedCost = node.usage?.costUsd ?? null
+  const missionCost = useMissionCost(conversationId, open && !live && !shell && reportedCost === null)
+  const share = missionCost?.breakdown?.subagents?.find((entry) => entry.subagentId === node.subagentId && entry.costUsd !== null) ?? null
 
   return (
     <li className={cn('border-t border-border/20 first:border-t-0', depth > 0 && 'bg-background/30')} data-testid="agent-subagent-row" data-phase={node.phase}>
@@ -156,7 +161,7 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
             transition={{ duration: 0.18, ease: 'easeOut' }}
             className="overflow-hidden border-t border-border/20 bg-background/40"
           >
-            {(reason || tokens !== null) && (
+            {(reason || tokens !== null || share) && (
               <p className="border-b border-border/20 px-3 py-1.5 font-mono text-xs text-muted-foreground" data-testid="agent-subagent-meta">
                 {[
                   reason && `${phaseLabel} · ${reason}`,
@@ -164,6 +169,7 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
                   !live && tokens !== null && t('subagents.tokens', { tokens: formatTokens(tokens) }),
                   !live && node.toolUses ? t('subagents.toolUses', { count: node.toolUses }) : null,
                   !live && node.usage?.costUsd != null ? `${node.usage.costEstimated ? '≈ ' : ''}${formatUsd(node.usage.costUsd)}` : null,
+                  !live && reportedCost === null && share ? t('costDetails.subagentShare', { usd: `${share.estimated ? '≈ ' : ''}${formatUsd(share.costUsd!)}` }) : null,
                 ].filter(Boolean).join(' · ')}
               </p>
             )}
