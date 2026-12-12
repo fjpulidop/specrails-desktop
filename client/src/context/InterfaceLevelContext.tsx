@@ -54,6 +54,9 @@ export function InterfaceLevelProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state)
   const freshRef = useRef(fresh)
   const claimed = useRef(new Set<ConceptHintId>())
+  // First uses before the server answered wait for it (a surface opened during startup still counts).
+  const queued = useRef(new Set<DisclosureConcept>())
+  const revealRef = useRef<(concept: DisclosureConcept) => void>(() => {})
 
   const apply = useCallback((next: InterfaceState | null, fromServer = false) => {
     if (!next) return
@@ -63,7 +66,12 @@ export function InterfaceLevelProvider({ children }: { children: ReactNode }) {
     if (!fromServer) return
     // Hints shown again elsewhere (Settings, MCP) may be claimed again in this session.
     for (const id of claimed.current) if (!next.hintsSeen.includes(id)) claimed.current.delete(id)
-    if (!freshRef.current) { freshRef.current = true; setFresh(true) }
+    if (freshRef.current) return
+    freshRef.current = true
+    setFresh(true)
+    const waiting = [...queued.current]
+    queued.current.clear()
+    for (const concept of waiting) revealRef.current(concept)
   }, [])
 
   const refresh = useCallback(async () => {
@@ -91,6 +99,7 @@ export function InterfaceLevelProvider({ children }: { children: ReactNode }) {
 
   const revealing = useRef(new Set<DisclosureConcept>())
   const reveal = useCallback((concept: DisclosureConcept) => {
+    if (!freshRef.current) { queued.current.add(concept); return }
     const current = stateRef.current
     if (!current || current.effective === 'full' || current.revealed.includes(concept) || revealing.current.has(concept)) return
     revealing.current.add(concept)
@@ -100,6 +109,7 @@ export function InterfaceLevelProvider({ children }: { children: ReactNode }) {
       .catch(() => { /* shown for this session; the next first use records it */ })
       .finally(() => revealing.current.delete(concept))
   }, [apply])
+  revealRef.current = reveal
 
   const claimHint = useCallback((id: ConceptHintId) => {
     const current = stateRef.current

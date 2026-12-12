@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '../../test-utils'
 import userEvent from '@testing-library/user-event'
@@ -75,6 +75,23 @@ describe('InterfaceLevelProvider', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
     render(<InterfaceLevelProvider><Probe /></InterfaceLevelProvider>)
     expect(screen.getByTestId('probe')).toHaveTextContent('board,specs|guided')
+  })
+
+  it('records a first use made before the server answered once it does', async () => {
+    const server = interfaceServer(NEW_USER)
+    let answer: () => void = () => {}
+    const gate = new Promise<void>((resolve) => { answer = resolve })
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => { if (!init?.method) await gate; return server.fetch(url, init) }))
+    function OpenLoops() {
+      const { reveal } = useInterfaceLevel()
+      useEffect(() => { reveal('loops') }, [reveal])
+      return null
+    }
+    render(<InterfaceLevelProvider><OpenLoops /><Probe /></InterfaceLevelProvider>)
+    expect(server.patches).toEqual([])
+    answer()
+    await waitFor(() => expect(server.patches).toEqual([{ reveal: ['loops'] }]))
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('loops|guided'))
   })
 
   it('applies a change made elsewhere (Settings, MCP) from the desktop.interface broadcast', async () => {
