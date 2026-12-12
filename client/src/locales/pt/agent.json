@@ -2249,6 +2249,8 @@
     "subagents": "Subagentes",
     "estimatedHint": "≈ Divisão estimada: o provedor cobra o agente e os seus subagentes juntos; a parte de cada subagente é estimada pelos tokens que usou. Juntas somam o custo cobrado.",
     "notSplit": "Não dividido (turnos anteriores)",
+    "estimating": "A estimar a divisão…",
+    "partial": "Divisão parcial: alguns turnos anteriores não têm histórico de sessão para dividir.",
     "bySubagent": "Por subagente",
     "byPlanStep": "Por passo do plano (subagentes lançados nele)",
     "noStep": "Sem passo do plano",

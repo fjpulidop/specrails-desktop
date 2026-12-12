@@ -26,8 +26,10 @@ export function CostBreakdownDetails({ costUsd, breakdown, metrics }: {
   const { t } = useTranslation('agent')
   const [allSubagents, setAllSubagents] = useState(false)
   const attributed = breakdown?.attributed
-  // Turns recorded before cost attribution existed (or by an older transport) stay unsplit.
-  const unsplit = attributed && costUsd !== null ? costUsd - attributed.reportedUsd : 0
+  const attribution = breakdown?.attribution
+  // Turns recorded before cost attribution existed (or by an older transport) stay unsplit until rebuilt;
+  // an older server leaves it to the difference with the billed total.
+  const unsplit = attribution ? (attribution.status === 'complete' ? 0 : attribution.unattributedUsd) : attributed && costUsd !== null ? costUsd - attributed.reportedUsd : 0
   const priced = (breakdown?.subagents ?? []).filter((entry) => entry.costUsd !== null)
   const subagents = allSubagents ? priced : priced.slice(0, VISIBLE)
   const steps = (breakdown?.planSteps ?? []).slice(0, VISIBLE)
@@ -58,6 +60,11 @@ export function CostBreakdownDetails({ costUsd, breakdown, metrics }: {
           )}
           {attributed.subagentsUsd > 0 && <p className="text-caption leading-4" data-testid="cost-details-hint">{t('costDetails.estimatedHint')}</p>}
         </>
+      )}
+      {attribution && attribution.status !== 'complete' && (
+        <p className="text-caption italic leading-4" role="status" data-testid="cost-details-attribution">
+          {attribution.status === 'rebuilding' ? t('costDetails.estimating') : t('costDetails.partial')}
+        </p>
       )}
       {priced.length > 0 && (
         <section aria-label={t('costDetails.bySubagent')}>

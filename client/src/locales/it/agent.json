@@ -2249,6 +2249,8 @@
     "subagents": "Sub-agenti",
     "estimatedHint": "≈ Ripartizione stimata: il provider fattura insieme l'agente e i suoi sub-agenti; la quota di ogni sub-agente è stimata dai token usati. Insieme danno il costo fatturato.",
     "notSplit": "Non ripartito (turni precedenti)",
+    "estimating": "Stima della ripartizione in corso…",
+    "partial": "Ripartizione parziale: alcuni turni precedenti non hanno una cronologia di sessione da ripartire.",
     "bySubagent": "Per sub-agente",
     "byPlanStep": "Per passo del piano (sub-agenti avviati in esso)",
     "noStep": "Nessun passo del piano",
