@@ -8,6 +8,9 @@ import { formatBytes } from '../lib/format-bytes'
 import { useAppResources } from '../hooks/useAppResources'
 import { useRunPorts } from '../hooks/useRunPorts'
 import { RunPortsSection } from './RunPortsSection'
+import { ExecutionSlotsSection } from './ExecutionSlotsSection'
+import { useExecutionSlots } from '../hooks/useExecutionSlots'
+import type { SlotsSnapshot } from '../lib/execution-slots-api'
 import type { RunPortsSnapshot } from '../lib/run-ports-api'
 import type { AppResourceCategory, AppResourceCategoryId, AppResourceItem, AppResourcesSnapshot } from '../lib/app-resources-api'
 import type { ResourceSample } from '../lib/mission-resources-api'
@@ -95,7 +98,7 @@ function CategoryRow({ category }: { category: AppResourceCategory }) {
 }
 
 /** The popover body: totals, memory split by category and expandable per-category rows. */
-export function AppResourcesPanel({ snapshot, error, open = false, ports = null }: { snapshot: AppResourcesSnapshot | null; error: string | null; open?: boolean; ports?: RunPortsSnapshot | null }) {
+export function AppResourcesPanel({ snapshot, error, open = false, ports = null, slots = null, onSlotsChanged }: { snapshot: AppResourcesSnapshot | null; error: string | null; open?: boolean; ports?: RunPortsSnapshot | null; slots?: SlotsSnapshot | null; onSlotsChanged?: () => void }) {
   const { t } = useTranslation('resources')
   const totals = snapshot?.totals
   const memory = totals?.memoryBytes ?? 0
@@ -145,6 +148,7 @@ export function AppResourcesPanel({ snapshot, error, open = false, ports = null 
     </>}
     <ServerResponsiveness active={open} />
     <RunPortsSection snapshot={ports} />
+    <ExecutionSlotsSection snapshot={slots} onChanged={onSlotsChanged} />
     <button type="button" data-testid="app-resources-retained" onClick={() => openAppSettings('storage', 'retainedWorktrees')}
       className="flex w-full items-center gap-2 rounded-control px-1 py-1 text-left text-caption text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">
       <HardDrive className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -204,6 +208,7 @@ export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
   const [open, setOpen] = useState(false)
   const { snapshot, error } = useAppResources(open)
   const { snapshot: ports } = useRunPorts(open)
+  const { snapshot: slots, refresh: refreshSlots } = useExecutionSlots(open)
   const count = snapshot?.supported && !error ? workProcessCount(snapshot) : null
   return <><DevicesIndicator devices={runningDevices(snapshot)} /><HoverPopover label={t('title')} description={t('subtitle')} testId="app-resources-popover" width={384} onOpenChange={setOpen}
     trigger={<button type="button" data-testid="app-resources-trigger"
@@ -212,7 +217,7 @@ export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
       <Activity className="h-4 w-4 shrink-0" aria-hidden />
       {count !== null && <span aria-hidden data-testid="app-resources-count" className={STATUS_COUNT}>{count}</span>}
     </button>}>
-    <AppResourcesPanel snapshot={snapshot} error={error} open={open} ports={ports} />
+    <AppResourcesPanel snapshot={snapshot} error={error} open={open} ports={ports} slots={slots} onSlotsChanged={() => void refreshSlots()} />
     {extra}
   </HoverPopover></>
 }

@@ -330,6 +330,10 @@
           "label": "Ambiente do agente",
           "keywords": "ambiente do agente, modo env, variáveis, segredos, isolado"
         },
+        "executionSlots": {
+          "label": "Slots de execução",
+          "keywords": "slots de execução, pesado, builds, testes, fila, vez, sr-slot, capacidade"
+        },
         "gradleProperties": {
           "label": "Propriedades Gradle (teste móvel)",
           "keywords": "gradle, propriedades, android, flavor, teste móvel, tapflow, build"
