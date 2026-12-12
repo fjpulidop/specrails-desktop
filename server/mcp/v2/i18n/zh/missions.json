@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "此任务中没有附件 {{id}}。",
-  "error.autonomy_invalid": "options.autonomy 接受 autoContinue（true 或 false）、maxAutoContinuesPerDay（0–24）、backgroundMaxHours（1–168）或 reset: true。",
+  "error.autonomy_invalid": "options.autonomy 接受 autoContinue（true 或 false）、maxAutoContinuesPerDay（0–24）、backgroundMaxHours（1–168）、planNudge（true 或 false）、planStaleMinutes（2–240）或 reset: true。",
   "error.card_decided": "卡片 {{card}} 并未在等待该决定。它接受：{{decisions}}。",
   "error.card_delivery": "交付卡片通过 specrails_deliveries 决定。",
   "error.card_unknown": "此任务中没有卡片 {{card}}。请读取任务的卡片以获取其 id。",

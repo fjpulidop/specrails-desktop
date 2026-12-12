@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "このミッションに添付ファイル {{id}} はありません。",
-  "error.autonomy_invalid": "options.autonomy には autoContinue（true または false）、maxAutoContinuesPerDay（0–24）、backgroundMaxHours（1–168）、または reset: true を指定します。",
+  "error.autonomy_invalid": "options.autonomy には autoContinue（true または false）、maxAutoContinuesPerDay（0–24）、backgroundMaxHours（1–168）、planNudge（true または false）、planStaleMinutes（2–240）、または reset: true を指定します。",
   "error.card_decided": "カード {{card}} はその判断を待っていません。受け付けるのは: {{decisions}}。",
   "error.card_delivery": "デリバリーのカードは specrails_deliveries で判断します。",
   "error.card_unknown": "このミッションにカード {{card}} はありません。ミッションのカードを読んで id を確認してください。",

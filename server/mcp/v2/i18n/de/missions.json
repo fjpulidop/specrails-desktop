@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "Kein Anhang {{id}} in dieser Mission.",
-  "error.autonomy_invalid": "options.autonomy akzeptiert autoContinue (true oder false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) oder reset: true.",
+  "error.autonomy_invalid": "options.autonomy akzeptiert autoContinue (true oder false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (true oder false), planStaleMinutes (2–240) oder reset: true.",
   "error.card_decided": "Karte {{card}} wartet nicht auf diese Entscheidung. Sie akzeptiert: {{decisions}}.",
   "error.card_delivery": "Über Lieferungskarten wird mit specrails_deliveries entschieden.",
   "error.card_unknown": "Keine Karte {{card}} in dieser Mission. Lies die Karten der Mission, um ihre IDs zu erfahren.",

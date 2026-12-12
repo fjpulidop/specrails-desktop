@@ -22,6 +22,7 @@ import { FLOW_SPEC_LOOP_ID, type IntentSession } from '../../../modules/intent'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
+import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
 import {
   coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
   type MessageLike, type MissionCard, type MissionDeliveryHoldFacts,
@@ -134,13 +135,69 @@ function supervisorView(read: MissionRead): Row | null {
   const hold = record(supervisor.hold)
   const heal = record(supervisor.lastHeal)
   const auto = record(supervisor.autoContinue)
+  const plan = planNudgeView(supervisor.plan)
   const view: Row = {
     ...(hold.kind ? { hold: { kind: hold.kind, ...(hold.stage ? { stage: hold.stage } : {}), since: minute(hold.since), ...(typeof hold.queued === 'number' && hold.queued ? { queued: hold.queued } : {}) } } : {}),
     ...(heal.action ? { lastHeal: { action: heal.action, at: minute(heal.at), ...(heal.detail ? { detail: clip(String(heal.detail), 300) } : {}) } } : {}),
     ...(auto.pending === true ? { autoContinuePending: { reason: auto.reason ?? null } } : {}),
+    ...(plan ? { plan } : {}),
   }
   return Object.keys(view).length ? view : null
 }
+
+/**
+ * The stale-plan reminder as the supervisor view shows it: the plan is stale,
+ * a reminder waits (for its 15-minute cap or for a running turn), the last one
+ * sent (steps by number). Null when there is nothing to say.
+ */
+function planNudgeView(value: unknown): Row | null {
+  const nudge = record(value)
+  const hold = record(nudge.hold)
+  const last = record(nudge.last)
+  const view: Row = {
+    ...(nudge.stale === true ? { stale: true } : {}),
+    ...(hold.waitsOn ? { reminderHeld: { waitsOn: hold.waitsOn, reasons: hold.reasons, steps: hold.steps, ...(hold.until ? { until: minute(hold.until) } : {}) } } : {}),
+    ...(last.at ? { lastReminder: { at: minute(last.at), reasons: last.reasons, steps: last.steps } } : {}),
+  }
+  return Object.keys(view).length ? view : null
+}
+
+/**
+ * The mission's effective plan as MCP shows it: the agent's steps with the
+ * Specrails overlay (each step's effective status, the agent's own when it
+ * differs, the helpers linked to it), who changed it last (`source`) and
+ * whether it is stale. `full` lists every step; otherwise the finished ones
+ * are only counted.
+ */
+function planView(value: unknown, options: { stale: boolean; full: boolean }): Row | null {
+  const plan = parseMissionPlanRow({ kind: 'mission-plan', v: 2, ...record(value) })
+  if (!plan) return null
+  const done = plan.steps.filter((step) => step.status === 'completed').length
+  const steps = plan.steps.flatMap((step, index) => options.full || step.status !== 'completed' ? [{
+    id: step.id, n: index + 1, step: excerpt(step.content, 240), status: step.status,
+    ...(step.agentStatus ? { agentStatus: step.agentStatus } : {}),
+    ...(step.helpers?.length ? { helpers: step.helpers.map((helper) => ({ kind: helper.kind, id: helper.id, state: helper.state, ...(helper.label ? { label: excerpt(helper.label, 60) } : {}), ...(helper.ref ? { ref: helper.ref } : {}) })) } : {}),
+  }] : [])
+  return {
+    ...(plan.title ? { title: plan.title } : {}), done, total: plan.steps.length, source: plan.source,
+    ...(options.stale ? { stale: true } : {}), steps, at: plan.at, ...(plan.agentAt ? { agentAt: plan.agentAt } : {}),
+  }
+}
+
+/** The latest plan row in the mission's messages (the open plan rides `get` and `intent_get`), or null when finished or absent. */
+function openPlanOf(read: MissionRead): Row | null {
+  for (let index = read.messages.length - 1; index >= 0; index--) {
+    const message = read.messages[index]!
+    if (message.role !== 'system' || !message.content.includes('"mission-plan"')) continue
+    const plan = parseMissionPlanRow(message.content)
+    if (!plan) continue
+    if (plan.steps.every((step) => step.status === 'completed')) return null
+    return planView(plan, { stale: record(record(read.supervisor).plan).stale === true, full: false })
+  }
+  return null
+}
+
+const PLAN_MARKS = ['/data/plan/title', '/data/plan/steps/*/step', '/data/plan/steps/*/helpers/*/label'] as const
 
 /**
  * The compact autonomy view `get` returns, only when there is something to say:
@@ -197,7 +254,8 @@ function autonomyPatch(ctx: V2CallContext, value: unknown): Row {
   if (raw.reset === true) return { reset: true }
   const patch: Row = {}
   if (typeof raw.autoContinue === 'boolean') patch.autoContinue = raw.autoContinue
-  for (const key of ['maxAutoContinuesPerDay', 'backgroundMaxHours'] as const) {
+  if (typeof raw.planNudge === 'boolean') patch.planNudge = raw.planNudge
+  for (const key of ['maxAutoContinuesPerDay', 'backgroundMaxHours', 'planStaleMinutes'] as const) {
     if (raw[key] === undefined) continue
     if (typeof raw[key] !== 'number' || !Number.isFinite(raw[key])) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.autonomy_invalid'))
     patch[key] = raw[key]
@@ -498,6 +556,9 @@ async function intentProgress(ctx: V2CallContext, target: IntentTarget): Promise
     if (last) { data.lastReply = { id: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, 800)) }; marks.push('/data/lastReply/text') }
     const pending = projectCards(read.messages, { busy, provider: String(read.conversation.provider ?? 'claude') }).filter((card) => card.pending)
     if (pending.length) data.pendingCards = pending.map(brief)
+    // The effective plan while open: steps in progress, in review or blocked, their helpers, the stale flag.
+    const plan = openPlanOf(read)
+    if (plan) { data.plan = plan; marks.push(...PLAN_MARKS) }
   }
   try {
     const processes = rows(record(await apiCall(ctx, 'GET', `/projects/${enc(target.row.id)}/background-processes?chatId=${enc(target.flow.conversationId)}`)).processes)
@@ -1098,6 +1159,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const agentTurn = agentTurnOf(read)
   const supervisor = supervisorView(read)
   const autonomy = autonomyView(read)
+  const openPlan = sections.includes('plan') ? null : openPlanOf(read)
   const pendingCards = cards.filter((card) => card.pending)
   const lastReply = [...read.messages].reverse().find((message) => message.role === 'assistant')
   const data: Row = {
@@ -1113,13 +1175,14 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
     ...(supervisor ? { supervisor } : {}),
     ...(autonomy ? { autonomy } : {}),
+    ...(openPlan ? { plan: openPlan } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
   // Helpers (agent-roles): shown by default only when they run on another model than the
   // mission (nothing new in the default `inherit` routing); `fields: ["roles"]` always.
   const roles = await missionRoles(ctx, id)
   if (roles && (sections.includes('roles') || roles.differs)) data.helpers = roles
-  const marks = ['/data/title', '/data/lastReply/text', '/data/live']
+  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(openPlan ? PLAN_MARKS : [])]
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
     const paged = pageMessages(args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
@@ -1152,11 +1215,10 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     marks.push('/data/processes/*/command')
   }
   if (sections.includes('plan')) {
-    // The agent's plan of work and each step's status (the mission's Plan pill).
+    // The effective plan (the mission's Plan pill): every step, its helpers, the source and the stale flag.
     const plan = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/plan`)).plan)
-    const steps = rows(plan.steps)
-    data.plan = steps.length ? { ...(plan.title ? { title: plan.title } : {}), done: steps.filter((step) => step.status === 'completed').length, total: steps.length, steps: steps.map((step) => ({ step: step.content, status: step.status })), at: plan.at } : null
-    marks.push('/data/plan/title', '/data/plan/steps/*/step')
+    data.plan = planView(plan, { stale: plan.stale === true, full: true })
+    marks.push(...PLAN_MARKS)
   }
   const summary = ctx.v2.t(busy || agentTurn ? 'missions.summary.get_running' : 'missions.summary.get', {
     title: excerpt(conversation.title, 80) || ref, status: state.label, count: read.messages.length, cards: pendingCards.length,
@@ -1394,7 +1456,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
+    get: { ...read, doc: 'One mission: state, last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',
@@ -1471,7 +1533,7 @@ export const missionsTool = defineTool({
       },
     },
     update: {
-      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168 } or { reset: true } (an autonomous mission continues on its own after a limit; on by default). The permission level stays the person\'s.',
+      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
@@ -1792,7 +1854,7 @@ export const missionsTool = defineTool({
       },
     },
     intent_get: {
-      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards and preview apps (appUrls). view detail adds diff totals and cost.',
+      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards, preview apps (appUrls) and the open plan (steps in progress, in review or blocked with their helpers, source, stale). view detail adds diff totals and cost.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
         const progress = target.flow.state === 'active' || target.flow.state === 'paused' ? await intentProgress(ctx, target) : null
