@@ -5,7 +5,7 @@ import type { DbInstance } from '../../../db'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 import { initialProjection, reduceEnvelope, type ProjectionOp, type ProjectionState, type SessionEvent, type ToolActivity } from '../../agent-sessions'
 import type { MeteredWindow } from '../domain/cost-attribution'
-import { ensureCostBackfillSchema, readBackfillMarker, registerRebuildProgress, writeBackfillMarker, type CostRebuildProgress } from './cost-backfill-store'
+import { readBackfillMarker, registerRebuildProgress, writeBackfillMarker, type CostRebuildProgress } from './cost-backfill-store'
 import { insertSubagentCostRow, insertTurnCostRow, type CostLedger, type PlanStepRef, type SessionRef, type SubagentCostRecord, type TurnCostRecord } from './mission-cost'
 import { SessionCostProjection, type ConversationModel } from './session-cost'
 
@@ -76,7 +76,7 @@ export function openSessionJournal(file: string): SessionJournal | null {
   }
 }
 
-/** The plan step in progress as a session's own plan calls leave it (missions provide it). */
+/** The plan step a sub-agent launched now works on, from the session's own plan calls (missions' plan rules). */
 export interface PlanStepTracker {
   observe(tool: ToolActivity): void
   step(subagent: { description: string }): PlanStepRef | null
@@ -583,7 +583,6 @@ export class CostBackfill {
   private readonly phases: SliceStats['phases'] = {}
 
   constructor(readonly db: DbInstance, private deps: CostBackfillDeps = {}) {
-    ensureCostBackfillSchema(db)
     registerRebuildProgress(db, (conversationId) => this.progress(conversationId))
   }
 

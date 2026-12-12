@@ -216,8 +216,8 @@ read-only; the scope is the cursor's, validated like Core's scope keys):
   from the first event leaves and the session's marker becomes `done`.
 - **Progress marker.** `agent_cost_backfill` (one row per checked session:
   `done` with `checked_seq`, `no-journal`, `failed` with the error) and the
-  flags are this module's own tables, created on first use (no desktop
-  migration). A restart resumes with the sessions not checked yet; an
+  flags (`agent_turn_cost_rebuilds`) are desktop migration 51. A restart
+  resumes with the sessions not checked yet; an
   interrupted rebuild (flags without a `done` marker) is finished. A projection
   reset during a rebuild sends the session to the back of the queue.
 - **Slices.** Units are bounded (journal seq spans that halve after a slow unit

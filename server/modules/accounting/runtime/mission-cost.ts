@@ -1,6 +1,6 @@
 import type { DbInstance } from '../../../db'
 import { attributeTurnCost, countCompactions, fromMicros, replyLatencies, toMicros, type MeteredWindow } from '../domain/cost-attribution'
-import { ensureCostBackfillSchema, rebuildProgress, type CostRebuildProgress } from './cost-backfill-store'
+import { rebuildProgress, type CostRebuildProgress } from './cost-backfill-store'
 import { quantile } from './decision-times'
 import { estimateCostUsd } from './pricing'
 
@@ -457,7 +457,6 @@ function latency(db: DbInstance, scope: CostScope): CostMetrics['replyLatency'] 
  * ledger, used for the cost per completed plan step. Index-backed reads only.
  */
 export function costBreakdown(db: DbInstance, scope: CostScope, billedUsd: number): CostBreakdown {
-  ensureCostBackfillSchema(db)
   const sessions = sessionClause(scope, 't.core_session_id')
   const turnRows = db.prepare(`SELECT t.turn_id, t.core_session_id, t.origin, t.status, t.started_at, t.completed_at, t.reported_micros, t.cost_estimated, t.own_micros, t.subagent_micros,
       t.tokens_in, t.tokens_cache_read, t.tokens_cache_create, t.api_calls, t.context_tokens, t.compacted, t.invocation_id, t.outcome,
