@@ -312,6 +312,20 @@ test('extractReply finds the reply in prose, a code fence or a CLI envelope', ()
   assert.equal(extractReply('{"approved": true}'), null)
 })
 
+test('a reviewer that does not read its whole prompt is judged on its answer, never reported as not started', () => {
+  const work = scratch('review-unread-')
+  try {
+    // Far larger than any pipe buffer: a reviewer that never reads it always closes the pipe under the write (EPIPE).
+    const repo = createCandidateRepo(path.join(work, 'repo'), { base: { 'big.txt': 'a\n' }, change: { 'big.txt': 'b\n'.repeat(100_000) }, message: 'Grow big.txt' })
+    const entry = { id: 'big', title: 'Grow big.txt', request: 'Make big.txt big.', repo: repo.dir, baseSha: repo.baseSha, headSha: repo.headSha }
+    assert.ok(Buffer.byteLength(reviewPrompt(entry)) > 256 * 1024)
+    assert.match(reviewCase(entry, { command: 'exit 0', provider: 'fake' }).unscored, /no JSON reply/)
+    assert.match(reviewCase(entry, { command: 'echo overloaded >&2; exit 7', provider: 'fake' }).unscored, /reviewer exited with 7: overloaded/)
+    const answered = reviewCase(entry, { command: `echo '{"approved": true, "findings": []}'`, provider: 'fake' })
+    assert.deepEqual([answered.unscored, answered.approved, answered.findings], [undefined, true, []])
+  } finally { fs.rmSync(work, { recursive: true, force: true }) }
+})
+
 test('a corpus is reviewed by a command and scored; a worse reviewer fails the floor', () => {
   const work = scratch('review-e2e-')
   try {
