@@ -19,6 +19,7 @@ import { waitMsOf } from '../core/bus'
 import { defineTool, type PreviewInput, type V2CallContext } from '../core/registry'
 import { formatRef, parseRef, type Ref, type Target } from '../core/refs'
 import { statusFromJob, type CanonicalStatus } from '../core/status-map'
+import { delegatedStepOfRun } from '../../../modules/delegation'
 import { approxTokens } from '../core/size-guard'
 import { neutralize, untrusted } from '../core/untrusted'
 import { choicesFromState, type Choice, type ChoicePoint } from '../core/choices'
@@ -388,6 +389,13 @@ export function grantOf(response: Row): Row | null {
   const grant = rec(response.grant), counter = str(grant.counter)
   if (!counter) return null
   return { counter: oneLine(counter, 80), rounds: num(grant.rounds) ?? 1, limit: num(grant.limit), by: grant.by === 'person' ? 'person' : String(grant.by ?? 'person').slice(0, 20) }
+}
+
+/** The delegated plan step a run carries out (server/modules/delegation): its ref, or nothing. */
+function delegatedStepRef(ctx: V2CallContext, project: ProjectRow, runId: string): Row {
+  const db = ctx.registry.getContext?.(project.id)?.db
+  const step = db ? delegatedStepOfRun(db, runId) : null
+  return step ? { delegatedStep: formatRef('step', step.id, project.slug) } : {}
 }
 
 /** The lean run shape (summary view). */
@@ -1206,6 +1214,7 @@ export const runsTool = defineTool({
             ...(typeof job.duration_ms === 'number' ? { durationMs: job.duration_ms } : {}),
             ...(typeof job.ticketId === 'number' ? { spec: formatRef('spec', job.ticketId, project!.slug) } : {}),
             ...(job.attempt ? { attempt: rec(job.attempt).number } : {}),
+            ...(isLoop(job) ? delegatedStepRef(ctx, project!, String(job.id)) : {}),
           }]
         })
         const total = num(listed.total)
@@ -1219,7 +1228,7 @@ export const runsTool = defineTool({
     },
     get: {
       tier: 'read', required: ['ref'],
-      doc: 'effort: the level the roles really got (absent = provider default), from Core\'s record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global|project|loop, mode append|replace, hash). failure: kind, step + Core\'s typed stop when it gave one: code, actor (engine|host|person|provider), retryable, attempt, classifiedBy. lineage: budgets spent over every attempt of the work (counter, spent, limit, granted). evidence: flags, level (qualified|stacked|unverified), statement when the result rests on a relaxation. view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) A run an app restart left paused (state.hold.kind restart): state.hold.code says why Specrails did not continue it by itself (disabled | interrupted_write: a step was changing files | repeated_interruption | resume_cap | status_unavailable | resume_failed) and restartResume {attempts, limit, last, reason?} how often it already did; fields:[events] gives each automatic resume its attempt, limit and note.',
+      doc: 'effort: the level the roles really got (absent = provider default), from Core\'s record of each role call once there is one. effortRequested + effortOutcome when that is not simply the requested level: default-preferred (a Settings default sent as a preference, no call yet), default-not-forwarded (+ effortReason: not sent), provider-default (requested, provider default applied: support not confirmed), unverified (applied, not re-confirmed mid-run), mixed; effortByRole then gives requested/applied/outcome/reason per role, from its worst call (applied null = provider default; calls + callsNotConfirmed when only some calls were not confirmed). After a provider switch they describe the calls since it. browserTool: unavailable when the run had no browser tool (visual checks went to the person). roleOverrides: roles not on the built-in definition (source global|project|loop, mode append|replace, hash). failure: kind, step + Core\'s typed stop when it gave one: code, actor (engine|host|person|provider), retryable, attempt, classifiedBy. lineage: budgets spent over every attempt of the work (counter, spent, limit, granted). evidence: flags, level (qualified|stacked|unverified), statement when the result rests on a relaxation. delegatedStep: the step:<project>/<id> a delegated plan step\'s run carries out (steer it like any run). view detail + roleDefinitions (every role) + fields: steps, graph, logs (options.step: a step or all; options.lines, cursor), narrated, verification (only when named), cost, attempts, events, transcript (only when named: the whole log for a client that renders it: full text and step payloads, newest ~240 KB, cursor for earlier) A run an app restart left paused (state.hold.kind restart): state.hold.code says why Specrails did not continue it by itself (disabled | interrupted_write: a step was changing files | repeated_interruption | resume_cap | status_unavailable | resume_failed) and restartResume {attempts, limit, last, reason?} how often it already did; fields:[events] gives each automatic resume its attempt, limit and note.',
       handler: async (ctx, args) => {
         // `verification` reads Core's runtime state and evidence (two Core processes): only when named.
         const fields = resolveFields(args, RUN_FIELDS).filter((field) => (field !== 'verification' && field !== 'transcript') || Array.isArray(args.fields))
@@ -1228,6 +1237,7 @@ export const runsTool = defineTool({
         // The command it ran and its turns (a loop's live on its close, not the row).
         const data: Row = {
           ...runSummary(run),
+          ...delegatedStepRef(ctx, run.project, run.target.id),
           ...(str(run.job.command) ? { command: oneLine(neutralize(String(run.job.command)), 300) } : {}),
           ...(num(run.job.num_turns) !== null ? { numTurns: run.job.num_turns } : {}),
           // Every role's definition source and hash in the detail view; the summary names only the overridden ones.

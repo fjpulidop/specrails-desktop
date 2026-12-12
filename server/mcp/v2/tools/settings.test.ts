@@ -795,6 +795,17 @@ describe('specrails_settings helper roles and MCP servers (agent intelligence)',
     expect(set.envelope.data).toMatchObject({ values: { agentRoles: { runner: { model: 'fast' } } }, source: { agentRoles: 'project' } })
   })
 
+  it('delegation: zero-config app settings of delegated steps, stored in the app database', async () => {
+    const got = await call(client, T, { action: 'get', section: 'delegation' })
+    expect(got.envelope.data).toMatchObject({ values: { maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true }, source: { maxConcurrentSteps: 'default', autoIntegrate: 'default' } })
+    const set = await call(client, T, { action: 'set', section: 'delegation', values: { maxConcurrentSteps: 2, autoIntegrate: false } })
+    expect(set.envelope.ok).toBe(true)
+    expect(set.envelope.data).toMatchObject({ values: { maxConcurrentSteps: 2, autoIntegrate: false }, source: { maxConcurrentSteps: 'app', autoIntegrate: 'app' } })
+    expect(JSON.parse(getDesktopSetting(h.db, 'delegation_settings') ?? '{}')).toEqual({ maxConcurrentSteps: 2, autoIntegrate: false })
+    expect((await call(client, T, { action: 'set', section: 'delegation', values: { maxConcurrentSteps: 40 } })).envelope.error.code).toBe('invalid_input')
+    expect((await call(client, T, { action: 'set', section: 'delegation', values: { maxConcurrentSteps: 3, autoIntegrate: true } })).envelope.ok).toBe(true)
+  })
+
   it('agent_mcp: which user-level servers the project\'s missions load, with the detected names to choose from', async () => {
     state.project.agentMcpServers = { mode: 'app' }
     const got = await call(client, T, { action: 'get', section: 'agent_mcp', project: 'shop-api' })

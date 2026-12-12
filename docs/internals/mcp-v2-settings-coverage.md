@@ -48,6 +48,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Mission connectors (per provider, per connector) | Specrails Agents ▸ Mission connectors | `settings(set, connectors, {provider, name, enabled})` | rw, **source** added (`<provider>/<name>`: `app` when turned off), **policy** added: turning one back on is risky |
 | Mission helper models (`inherit` / `tiered`) | Advanced ▸ Mission helpers | `settings(set, agent_roles, {roleRouting})` (no project) | rw |
 | Fresh sessions at plan steps (automatic session renewal: mode, share, size) | Advanced ▸ Fresh sessions at plan steps | `settings(set, sessions, {sessionRenewal})` (no project; `null` = defaults); `get` adds `effective` | rw |
+| Delegated steps (steps per Intent at once, default step budget, automatic integration) | — (zero-config, no window) | `settings(set, delegation, {maxConcurrentSteps, defaultBudgetUsd, autoIntegrate})` (a higher default budget confirms like a cap) | rw, **source** per key |
 | Subscription usage | Subscription usage | `insights(quota)` | read only (nothing to change) |
 | MCP server on/off | MCP | — | GUI-only: it is the server the client talks through (off cuts the session; on cannot be asked of a server that is off) |
 | MCP tiers: write, ai-spawn, destructive | MCP ▸ Permissions | `settings(set, mcp, {write, aiSpawn, destructive})` (on: risky, in-client dialog only; reachable while a tier is off) | rw |

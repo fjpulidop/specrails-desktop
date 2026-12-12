@@ -10,7 +10,8 @@ import { translator, type Translate } from '../core/lang'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { formatRef, parseRef, resolveProjectSelector, type RefKind } from '../core/refs'
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
-import { statusFromChain, statusFromDelivery, statusFromRunHold, statusFromSpec, statusFromWord, type CanonicalStatus } from '../core/status-map'
+import { statusFromChain, statusFromDelivery, statusFromRunHold, statusFromSpec, statusFromStep, statusFromWord, type CanonicalStatus } from '../core/status-map'
+import { enterOrchestratorWait } from '../../../modules/delegation'
 import { neutralize, untrusted } from '../core/untrusted'
 import { F } from '../core/views'
 import { settleInterruptedClones } from '../core/clone-jobs'
@@ -87,6 +88,7 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'status' | 'ho
     case 'chain': return statusFromChain(event.status)
     case 'spec': return event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
     case 'intent': return statusFromWord(event.status === 'needs-review' ? 'review' : event.status)
+    case 'step': return statusFromStep(event.status, event.attention)
     case 'project': return event.status === 'cap_reached' ? 'blocked' : statusFromWord(event.status === 'installed' ? 'completed' : event.status)
     default: return statusFromWord(event.status)
   }
@@ -134,6 +136,8 @@ export function nextOf(event: Pick<JournalEvent, 'refKind' | 'hold' | 'attention
     case 'blueprint': return { tool: 'specrails_blueprint', args: { action: 'get', ref } }
     case 'milestone': return { tool: 'specrails_blueprint', args: { action: 'milestones', ref } }
     case 'clone': return { tool: 'specrails_projects', args: { action: 'get', ref } }
+    // A delegated step: the orchestrator's own mission tool reads (and acts on) it.
+    case 'step': return { tool: 'specrails_mission', args: { action: 'step_get', ref } }
   }
 }
 
@@ -328,6 +332,13 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
       if (outcome) { item.data = { ...item.data, delivery: outcome.ref, deliveryStatus: outcome.decision }; item.next = { tool: 'specrails_deliveries', args: { action: 'get', ref: outcome.ref } } }
       else delete item.next
     }
+    // A delegated step wakes with its outcome: integration, files, verification or the error.
+    for (const item of items) {
+      const parsed = parseRef(item.ref)
+      if (parsed?.kind !== 'step') continue
+      const outcome = stepOutcome(ctx, parsed.project ?? null, parsed.id, slugs)
+      if (outcome) item.data = { ...item.data, ...outcome }
+    }
     // A delivery that woke after a conflict recovery carries how it ended (verified, or the files it could not
     // resolve): without it an agent saw "ready for review" and started the same recovery again.
     for (const item of items) {
@@ -369,14 +380,15 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
     }
   }
 
-  // 2. Block on the journal.
+  // 2. Block on the journal. An in-app orchestrator blocked here writes nothing: a safe point for its delegated steps.
   const afterSeq = since ?? journal.bounds().head
+  const leaveWait = ctx.firstPartyAgent && ctx.originConversationId ? enterOrchestratorWait(ctx.originConversationId) : null
   const outcome = await journal.waitFor({
     afterSeq, filter, limit, timeoutMs,
     signal: ctx.signal,
     onProgress: (elapsed: number) => ctx.v2.progress(elapsed, timeoutMs),
     ...(ctx.onMissionInput ? { interrupt: (wake: () => void) => ctx.onMissionInput!(wake) } : {}),
-  })
+  }).finally(() => leaveWait?.())
   const { items, lastSeq, cut } = collapse(outcome.events, slugs, t, WAKE_ITEMS_BUDGET)
   const cursorSeq = cut && lastSeq !== null ? lastSeq : outcome.cursorSeq
   return reply(items, cursorSeq, { timedOut: outcome.reason === 'timeout' && !items.length, more: cut || outcome.more, reason: outcome.reason, waitedMs: outcome.waitedMs })
@@ -391,6 +403,24 @@ function runOutcome(ctx: V2CallContext, projectSlug: string | null, runId: strin
     const row = db.prepare('SELECT id, decision FROM rail_pr_deliveries WHERE run_ids LIKE ? ORDER BY created_at DESC LIMIT 1').get(`%${JSON.stringify(runId)}%`) as { id: string; decision: string } | undefined
     return row ? { ref: formatRef('delivery', row.id, projectSlug), decision: row.decision } : null
   } catch { return null }
+}
+
+/** A delegated step's outcome for a wake item (bounded), read through its project's delegation use cases. */
+function stepOutcome(ctx: V2CallContext, projectSlug: string | null, stepId: string, slugs: Map<string, string>): Record<string, unknown> | null {
+  const projectId = [...slugs.entries()].find(([, slug]) => slug === projectSlug)?.[0]
+  const delegation = projectId ? ctx.registry.getContext(projectId)?.delegation : undefined
+  const step = delegation?.find(stepId)
+  if (!step || !delegation) return null
+  const view = delegation.view(step)
+  return {
+    state: view.state,
+    ...(view.result.verification ? { verification: view.result.verification } : {}),
+    ...(view.result.diffstat ? { diffstat: view.result.diffstat } : {}),
+    ...(view.integration ? { integration: view.integration.outcome, ...(view.integration.conflicts?.length ? { conflicts: view.integration.conflicts.slice(0, 20) } : {}), ...(view.integration.waitingFor ? { waitingFor: view.integration.waitingFor } : {}) } : {}),
+    ...(view.integration?.files.length ? { files: view.integration.files.slice(0, 20) } : {}),
+    ...(view.error ? { error: view.error.code } : {}),
+    ...(view.branch ? { branch: view.branch } : {}),
+  }
 }
 
 /** Whether a delivery has an operation running now (read from its project store). */

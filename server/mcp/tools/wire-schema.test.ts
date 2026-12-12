@@ -13,8 +13,9 @@ import { actionsNamedBy, fieldDescription, fieldsForAction, wireInputObject, wir
 
 // The compact tools/list catalog every mission turn resends (docs/mcp.md, "Catalog size").
 
-/** What Claude sends to the model per tool: name, description, input_schema. */
-const MODEL_PAYLOAD_BUDGET = 60_000
+/** What Claude sends to the model per tool: name, description, input_schema.
+ *  60.5 KB since delegated steps (+5 `specrails_mission` actions, 4 fields): the catalog had 2 chars left. */
+const MODEL_PAYLOAD_BUDGET = 60_500
 const MODEL_PER_TOOL_MAX = 6_500
 const TOOLS_LIST_BUDGET = 80_000
 const TOOL_DESCRIPTION_MAX = 750
