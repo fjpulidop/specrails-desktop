@@ -211,6 +211,8 @@ export class AgentChatManager {
   private _codexRolloutReader: (sessionId: string) => Promise<string | null> = (sessionId) => readCodexRolloutTail(sessionId)
   /** "Connectors in missions" (app-wide); null = every provider connector is inherited. */
   private _connectors: Pick<MissionConnectors, 'planForCached'> | null = null
+  /** Carries the person's own provider setup into the app-owned mission cwd (user-environment). */
+  private _userEnvironment: ((providerId: string, cwd: string) => void) | null = null
   /** Execution slots of the pinned project (null: none declared, or a Core without slots). */
   private _slotTurnContext: ((projectId: string | null) => { note: string; persona: string } | null) | null = null
   /** Claude transcript paths found per provider session (bounded by this manager's missions). */
@@ -282,6 +284,11 @@ export class AgentChatManager {
   }
 
   /** Composition-time wiring of "Connectors in missions". */
+  /** Composition-time wiring of the person's own setup in mission turns (server/modules/user-environment). */
+  setUserEnvironment(carry: ((providerId: string, cwd: string) => void) | null): void {
+    this._userEnvironment = carry
+  }
+
   setConnectors(connectors: Pick<MissionConnectors, 'planForCached'> | null): void {
     this._connectors = connectors
   }
@@ -1493,6 +1500,9 @@ export class AgentChatManager {
         // cwd's local settings at process start, next to the connector deny-list.
         // Intent turns run in their worktree, which the worktree overlay covers.
         if (adapter.id === 'claude' && !flowTurn) installPolicyHookIn(cwd)
+        // The person's own setup (hooks beside the policy hook, plugins, skills,
+        // sub-agents, commands, CLAUDE.md), for providers that do not read it natively.
+        if (!flowTurn) this._userEnvironment?.(adapter.id, cwd)
         if (coreContext && !flowTurn) this.applyConnectorSwitches(adapter.id, cwd, reservedMcp, false, conversation.pinned_project_id ?? null)
         if (!coreContext) try {
           const wiring = prepareAgentMcp({

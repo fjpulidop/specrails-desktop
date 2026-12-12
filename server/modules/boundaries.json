@@ -1665,6 +1665,7 @@
         "../../../worktree-overlay",
         "../../agent-policy",
         "../../code/runtime/file-provenance",
+        "../../user-environment",
         "./pr-naming",
         "./worktree-preparation-pool",
         "path"
@@ -5257,6 +5258,47 @@
         "../domain/worktree-leftovers",
         "./resource-sampler",
         "node:child_process"
+      ]
+    }
+  },
+  "user-environment": {
+    "publicEntries": [
+      "domain.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/carry.ts": [
+        "../../../providers/types",
+        "../../../worktree-overlay",
+        "../../agent-policy",
+        "../domain",
+        "./detect",
+        "fs",
+        "path"
+      ],
+      "adapters/detect.ts": [
+        "../../../providers/types",
+        "../domain",
+        "fs",
+        "os",
+        "path"
+      ],
+      "adapters/http.ts": [
+        "../domain",
+        "express"
+      ],
+      "adapters/settings.ts": [
+        "../../../db",
+        "../../../desktop-db",
+        "../domain"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./adapters/carry",
+        "./adapters/detect",
+        "./adapters/http",
+        "./adapters/settings",
+        "./domain"
       ]
     }
   },
