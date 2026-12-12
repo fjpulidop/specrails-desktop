@@ -2859,7 +2859,12 @@
     }
   },
   "execution-slots": {
-    "publicEntries": [],
+    "publicEntries": [
+      "adapters/http.ts",
+      "index.ts",
+      "runtime/binding.ts",
+      "runtime/composition.ts"
+    ],
     "dependencies": {
       "adapters/core-cli.ts": [
         "../domain",
