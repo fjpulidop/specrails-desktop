@@ -44,7 +44,7 @@ export interface AgentConversation {
   favorite: boolean
   /** Latest "context used" snapshot of the provider session (migration 40); absent = not measured. */
   contextUsage?: ContextUsageSnapshot
-  /** The mission's own helper-role override (migration 47); absent = none. */
+  /** The mission's own helper-role override (migration 49); absent = none. */
   roleRouting?: MissionRoleRouting
   /** `mcp`: created by an external MCP client (or its session's log); absent = made in the app (migration 42). */
   origin?: 'mcp'

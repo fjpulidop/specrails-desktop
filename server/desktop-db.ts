@@ -912,7 +912,12 @@ function applyDesktopMigrations(db: DbInstance): void {
       const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
       if (!columns.includes('favorited_at')) db.exec('ALTER TABLE agent_conversations ADD COLUMN favorited_at TEXT')
     },
-    // 47: a mission's own helper-role override (server/modules/agent-roles): "use the mission
+    // 47, 48: RESERVED for the parallel accounting (47) and delivery (48) migrations of this
+    // batch. Placeholders only so this branch numbers its own migration 49: at integration
+    // they are REPLACED by those migrations, never kept next to them.
+    () => {},
+    () => {},
+    // 49: a mission's own helper-role override (server/modules/agent-roles): "use the mission
     // model for everything" and per-role choices, as JSON. NULL = no override.
     () => {
       const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
