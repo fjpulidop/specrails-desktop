@@ -2606,6 +2606,40 @@
       "runtime/log-ring.ts": []
     }
   },
+  "disclosure": {
+    "publicEntries": [
+      "adapters/http.ts",
+      "adapters/usage.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/http.ts": [
+        "../application",
+        "../domain",
+        "../ports",
+        "express"
+      ],
+      "adapters/usage.ts": [
+        "../../../db",
+        "../../specs/runtime/ticket-store",
+        "../domain",
+        "../ports"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain"
+      ]
+    }
+  },
   "events-journal": {
     "publicEntries": [
       "index.ts"
