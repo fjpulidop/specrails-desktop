@@ -19,7 +19,13 @@ import path from 'path'
 // the suite deterministic on any host. Mirrors setup-manager.test.ts's mock.
 vi.mock('./setup-prerequisites', () => ({
   formatMissingSetupPrerequisites: vi.fn().mockReturnValue(null),
-  getSetupPrerequisitesStatus: vi.fn().mockReturnValue({
+  getSetupPrerequisitesStatus: vi.fn().mockResolvedValue({
+    ok: true,
+    platform: 'linux',
+    prerequisites: [],
+    missingRequired: [],
+  }),
+  cachedSetupPrerequisitesStatus: vi.fn().mockReturnValue({
     ok: true,
     platform: 'linux',
     prerequisites: [],

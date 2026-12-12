@@ -41,7 +41,13 @@ vi.mock('./core-compat', () => ({
 // the missing-prereq guard.
 vi.mock('./setup-prerequisites', () => ({
   formatMissingSetupPrerequisites: vi.fn().mockReturnValue(null),
-  getSetupPrerequisitesStatus: vi.fn().mockReturnValue({
+  getSetupPrerequisitesStatus: vi.fn().mockResolvedValue({
+    ok: true,
+    platform: 'darwin',
+    prerequisites: [],
+    missingRequired: [],
+  }),
+  cachedSetupPrerequisitesStatus: vi.fn().mockReturnValue({
     ok: true,
     platform: 'darwin',
     prerequisites: [],
@@ -354,6 +360,7 @@ describe('SetupManager', () => {
 
     it('fails before spawn when Git is missing from PATH', async () => {
       const prereqs = await import('./setup-prerequisites')
+      vi.mocked(prereqs.cachedSetupPrerequisitesStatus).mockReturnValueOnce({ ok: false, platform: 'darwin', prerequisites: [], missingRequired: [] })
       vi.mocked(prereqs.formatMissingSetupPrerequisites).mockReturnValueOnce(
         '- Git (git) is not on PATH. Install Git and restart Specrails.',
       )

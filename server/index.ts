@@ -94,6 +94,7 @@ import { runCompactionForAll } from './modules/accounting/runtime/telemetry-comp
 import { FrameworkManager } from './framework-manager'
 import { withFileLock } from './artifact-registry'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
+import { getSetupPrerequisitesStatus } from './setup-prerequisites'
 import { resolveServerPort } from './dev-ports'
 import { apiNotFound } from './api-not-found'
 import { beginAppProcessQuiescence } from './process-admission'
@@ -1236,6 +1237,10 @@ server.listen(port, '127.0.0.1', () => {
     const augmented = diag.pathSegments.length - inheritedPathBeforeResolve
     const source = process.stdin.isTTY ? 'terminal' : 'gui'
     console.log(`[path-resolver] inherited=${inheritedPathBeforeResolve} augmented=${Math.max(0, augmented)} loginShell=${diag.loginShellStatus} source=${source}`)
+    // Probe the setup prerequisites once PATH is complete (asynchronous child
+    // processes, off the event loop), so Add Project and the install gate start
+    // from a current status instead of probing on first use.
+    void getSetupPrerequisitesStatus({ refresh: true }).catch(logRejection('setup prerequisites warm-up'))
   }).catch(logRejection('login-shell PATH augmentation'))
   // Recover provider auth env (e.g. GEMINI_API_KEY) from the user's login shell
   // so a GUI-launched server doesn't force gemini onto its macOS-Keychain OAuth

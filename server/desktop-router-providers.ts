@@ -242,8 +242,16 @@ export function registerProviderRoutes(router: Router, deps: {
     res.json({ ...gated, tiers, providerIssues, launchDescriptors, labels })
   })
 
-  router.get('/setup-prerequisites', (req, res) => {
-    const status = getSetupPrerequisitesStatus()
+  // `?refresh=1` probes again and waits (the person's Recheck); otherwise the
+  // last status is served at once and refreshed in the background when old.
+  router.get('/setup-prerequisites', async (req, res) => {
+    let status: Awaited<ReturnType<typeof getSetupPrerequisitesStatus>>
+    try {
+      status = await getSetupPrerequisitesStatus({ refresh: req.query.refresh === '1' })
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Prerequisite check failed' })
+      return
+    }
     if (req.query.diagnostic === '1') {
       const diag = getPathDiagnostic()
       const whichResults: Record<string, string | null> = {}

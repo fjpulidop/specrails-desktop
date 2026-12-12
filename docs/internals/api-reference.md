@@ -120,7 +120,7 @@ Example — register a project that uses both Claude and Gemini:
 | `POST` | `/desktop-updates/check` | Read the channel's updater manifest (the URL `check_app_update` uses) and return the status |
 | `POST` | `/desktop-updates/apply` | `{ version?, restart?: when_idle\|now\|never }`. Relays the install to the open window as the `desktop.update_command` WebSocket event; the window runs the app's own download, verify and restart (`useDesktopUpdateRemote`). `202`; `409` `no_update` / `version_changed` / `no_window` / `in_progress` |
 | `POST` | `/desktop-updates/report` | The window's presence and install phase (`idle`, `checking`, `downloading`, `installing`, `ready`, `waiting`, `restarting`, `error`) |
-| `GET` | `/setup-prerequisites` | Tool checks (`node`/`npm`/`npx`/`git`, optionally `uv`). Add `?diagnostic=1` to nest a `diagnostic` object: `{ pathSegments, pathSources, loginShellStatus, whichResults, nodeEnv, platform }` |
+| `GET` | `/setup-prerequisites` | Tool checks (`node`/`npm`/`npx`/`git`/`gh` and provider CLIs, optionally `uv`). The probes run asynchronously and in parallel; the last result is served at once (stale-while-revalidate: probed again in the background after 10 min, or on each read while something is missing). `?refresh=1` probes again and waits (Recheck; MCP `specrails_projects(prerequisites, options.recheck)`). Add `?diagnostic=1` to nest a `diagnostic` object: `{ pathSegments, pathSources, loginShellStatus, whichResults, nodeEnv, platform }` |
 
 ### Settings, budget, theme
 

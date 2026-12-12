@@ -57,7 +57,7 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
 
   const { t } = useTranslation('setup')
   const { addProject } = useDesktop()
-  const { status: prereqStatus, isLoading: prereqLoading, error: prereqError, recheck: prereqRecheck } = usePrerequisites()
+  const { status: prereqStatus, isLoading: prereqLoading, error: prereqError, recheck: prereqRecheck } = usePrerequisites({ enabled: open })
 
   const missingToolsLabel = useMemo(() => {
     if (!prereqStatus || prereqStatus.ok) return null
