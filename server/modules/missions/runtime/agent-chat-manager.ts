@@ -45,8 +45,11 @@ import { attachmentManager, USER_ATTACHMENT_SYSTEM_NOTE } from '../../../attachm
 import {
   buildAgentProjectContextBlock,
   buildResolvedAgentContextBlock,
+  projectSnapshotForTurn,
+  rememberProjectSnapshot,
   type AgentContextReference,
   type AgentContextRegistry,
+  type ProjectSnapshotMemory,
 } from './agent-context-resolver'
 import {
   getAgentMessage,
@@ -186,6 +189,8 @@ export class AgentChatManager {
   private readonly _awaitingFreshProvider = new Set<string>()
   /** Intent Core sessions Core seeds itself (`freshSeed`) after a deferral: the next Desktop turn adds what came after the seed (its last message id). */
   private readonly _freshCatchUp = new Map<string, string | null>()
+  /** The project snapshot each conversation's provider session last received (a turn repeats it only when it changed; docs/internals/prompt-caching.md). */
+  private readonly _projectSnapshots = new Map<string, ProjectSnapshotMemory>()
   private readonly _nativeInputNotifiers = new Map<string, () => void>()
   /** Conversations with a turn in-flight but not yet spawned. Closes the TOCTOU
    *  window the attachment-extraction await opens between the busy guard and
@@ -458,6 +463,19 @@ export class AgentChatManager {
         contextWindowTokens: context?.windowTokens ?? null,
         liveSubagents: conversationSessionState(this._db, conversation.id)?.liveSubagents ?? null,
       })
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * How full a provider session's context was after its last measured turn: a Core
+   * session's own record, else the conversation's (legacy transports). Null when unmeasured.
+   */
+  private _sessionContextFor(conversationId: string, coreSessionId: string | null): { usedTokens: number | null; compacted?: boolean } | null {
+    try {
+      const snapshot = coreSessionId ? getSessionContextUsage(this._db, conversationId, coreSessionId) : getAgentConversation(this._db, conversationId)?.contextUsage ?? null
+      return snapshot ? { usedTokens: snapshot.usedTokens, ...(snapshot.compacted ? { compacted: true } : {}) } : null
     } catch {
       return null
     }
@@ -1423,8 +1441,8 @@ export class AgentChatManager {
     // Execution slots of the pinned project (Intent and missions): one short line, absent when none are declared.
     const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
-      // Only the dynamic Intent facts, the plan reminder, the slot classes and the turn telemetry (the rules live in the persona).
-      ? intentTurnNote(flowTurn, { telemetry: this._intentTelemetry(conversation, flowTurn), slots: slotTurn?.note ?? null })
+      // Only the Intent's own facts, the plan reminder and the slot classes (the rules live in the persona).
+      ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null })
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
@@ -1442,9 +1460,13 @@ export class AgentChatManager {
     // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
     const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
     const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}`
-    // The pin sentence is for mission turns: an Intent session works in its worktree and never re-targets.
+    // Prompt caching (docs/internals/prompt-caching.md): Desktop's part of the turn runs from
+    // what holds for the whole session to what changes every turn: this header (changes only
+    // with the configuration; the pin rule is the operator core's, never repeated here), the
+    // project snapshot (only when it changed), the open plan, then the telemetry line, right
+    // before the person's own message.
     const contextPrefix = conversation.pinned_project_id
-      ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}${flowTurn ? '' : '. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.'}]`
+      ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}]`
       : `[No project pinned (Home) | ${turnSettings}]`
     const projectSnapshot = buildAgentProjectContextBlock({
       desktopDb: this._db,
@@ -1455,11 +1477,14 @@ export class AgentChatManager {
     // read once the provider produces output for it (see `turnInputRead`), so
     // the prefix carries no receipt instruction (one model request less per turn).
     // Back to Intent: the review the Intent agent must address rides this user turn once.
-    const flowBriefing = flowTurn?.briefing ? `${flowTurn.briefing}\n\n` : ''
+    const flowBriefing = flowTurn?.briefing ?? ''
     // The plan still open from earlier turns: the agent resumes it as the person sees it.
     const openPlan = missionPlanNote(conversationId)
-    const planBlock = openPlan ? `${openPlan}\n\n` : ''
-    const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${planBlock}${userWithAttachments}`
+    // Intent: the mission's cost, the session's context and live sub-agents (rounded; the only volatile line).
+    const telemetry = flowTurn ? this._intentTelemetry(conversation, flowTurn) : null
+    // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.
+    let snapshotTurn: { session: string | null; core: boolean; unchanged: boolean; usedTokens: number | null } = { session: null, core: false, unchanged: false, usedTokens: null }
+    const promptFor = (snapshot: string): string => [contextPrefix, snapshot, flowBriefing, openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
     // The person's instructions ride after the core (mission) and after the Intent persona; read per
     // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
     const instructions = this._agentInstructions(conversation.pinned_project_id)
@@ -1471,11 +1496,19 @@ export class AgentChatManager {
     const basePrompt = (flowTurn ? flowTurn.systemPrompt + preferences : operatorPrompt) + (slotTurn ? `\n\n${slotTurn.persona}` : '')
     const fileBasedMission = !flowTurn && providerLoadsOperatorCore(adapter.id)
     const systemPrompt = basePrompt
-    const effectivePrompt = (useResume: boolean, coreSession: boolean): string => {
+    const effectivePrompt = (useResume: boolean, coreSession: boolean, session: string | null): string => {
       // An Intent session receives the conversation history once (its own Core
       // session journals the rest); a mission turn includes it when fresh.
       const withHistory = flowTurn ? !this._briefedFlowSessions.has(flowTurn.coreSessionId) : !useResume
-      const freshPrompt = withHistory && historyBlock ? `${contextPrefix}\n\n${historyBlock}\n\n${prompt}` : catchUpBlock ? `${catchUpBlock}\n\n${prompt}` : prompt
+      // A session that starts (or restarts from a seed) here gets the whole snapshot; one that
+      // resumes and still holds it gets a pointer (projectSnapshotForTurn decides, conservatively).
+      const seeded = (withHistory && !!historyBlock) || !!catchUpBlock || (flowTurn ? this._awaitingFreshProvider.has(flowTurn.coreSessionId) : false)
+      const context = session ? this._sessionContextFor(conversationId, coreSession ? session : null) : null
+      const decided = projectSnapshotForTurn(projectSnapshot, this._projectSnapshots.get(conversationId), { session, fresh: seeded || (!flowTurn && !useResume), context })
+      snapshotTurn = { session, core: coreSession, unchanged: decided.unchanged, usedTokens: context?.usedTokens ?? null }
+      const prompt = promptFor(decided.text)
+      // The header heads the turn proper (after "## Current turn"), once.
+      const freshPrompt = withHistory && historyBlock ? `${historyBlock}\n\n${prompt}` : catchUpBlock ? `${catchUpBlock}\n\n${prompt}` : prompt
       if ((coreSession && flowTurn) || adapter.capabilities.systemPromptArg) return freshPrompt
       // Codex, Gemini and Kimi read the operator core from their cwd
       // instructions file once per session; repeating it in every turn would
@@ -1495,6 +1528,7 @@ export class AgentChatManager {
     const spawnPolicy = flowTurn ? {} : missionSpawnPolicy(adapter, this._coreSessions?.subagentPolicy(conversation) ?? 'enabled')
     let currentCapability: string | null = null
     let currentInvocationId: string | undefined
+    let snapshotKept = false
     try {
       // Gemini discovers MCP registration from project files under cwd. A
       // shared cwd would let two concurrent conversations race on `.mcp.json`
@@ -1600,7 +1634,7 @@ export class AgentChatManager {
 
         const buildOpts = {
           // A new mission session generation is seeded with the conversation history.
-          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext)),
+          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext), coreContext ? coreContext.sessionId : useResume && !flowTurn ? conversation.session_id ?? null : null),
           systemPrompt: coreContext && fileBasedMission
             ? (preferences ? operatorPrompt : '')
             : (coreContext && flowTurn) || adapter.capabilities.systemPromptArg ? systemPrompt : undefined,
@@ -2177,8 +2211,15 @@ export class AgentChatManager {
       // Images the provider generated in this turn (Core `turn.image`) attach to the reply.
       // A Core turn the session projection already recorded (the agent's own
       // turn this runner followed): never a second reply or a second bill.
+      // A settled turn: its provider session now holds this turn's snapshot (or still holds the one it
+      // pointed to). The Core session, or the provider session a legacy transport resumes next.
+      const keepSnapshot = (): void => {
+        const memory = rememberProjectSnapshot(this._projectSnapshots.get(conversationId), { session: snapshotTurn.core ? snapshotTurn.session : r.sessionId, snapshot: projectSnapshot, unchanged: snapshotTurn.unchanged, usedTokens: snapshotTurn.usedTokens })
+        if (memory) { this._projectSnapshots.set(conversationId, memory); snapshotKept = true }
+      }
       const projected = r.coreTurnId ? this._projectedTurnMessage(conversationId, r.coreTurnId) : null
       if (projected) {
+        keepSnapshot()
         persistSession(r.sessionId, r)
         this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, messageId: projected, ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
         return
@@ -2186,6 +2227,7 @@ export class AgentChatManager {
       const attachmentIds = this._importTurnImages(conversationId, r.events)
       if (r.text || r.checkpointed || attachmentIds.length) {
         const message = r.text || attachmentIds.length ? addAgentMessage(this._db, { conversationId, role: 'assistant', content: r.text, attachmentIds, ...(r.coreTurnId ? { coreTurnId: r.coreTurnId, turnOrigin: 'user' as const } : {}) }) : undefined
+        keepSnapshot()
         persistSession(r.sessionId, r)
         // The Core turn id anchors this turn's sub-agents under the reply in every client.
         this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, ...(message ? { messageId: message.id } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
@@ -2206,6 +2248,8 @@ export class AgentChatManager {
       this._emitError(conversationId, reason)
       record(r, 'failed')
     } finally {
+      // A turn that did not settle cleanly may or may not have reached the session: the next one carries the whole snapshot.
+      if (!snapshotKept) this._projectSnapshots.delete(conversationId)
       this._steeringCapabilities.delete(conversationId)
       if (currentCapability && !this._coreSessions?.retains(conversationId, currentCapability)) revokeAgentCapability(currentCapability)
       if (currentInvocationId) removeAgentCapabilityFile(conversationId, currentInvocationId)
@@ -3048,6 +3092,7 @@ export class AgentChatManager {
     this._suspects.delete(conversationId)
     this._pendingAutoContinue.delete(conversationId)
     this._planNudge.forget(conversationId)
+    this._projectSnapshots.delete(conversationId)
     forgetMissionPlan(conversationId)
   }
 
