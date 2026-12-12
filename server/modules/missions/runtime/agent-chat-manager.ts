@@ -31,6 +31,7 @@ import { resolveAgentInstructions } from '../../agent-instructions'
 import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
 import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
+import { toolInputDetail } from './mission-tool-detail'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -624,6 +625,13 @@ export class AgentChatManager {
   /** True while the conversation runs in Intent (mid-turn input interrupts). */
   isFlowActive(conversationId: string): boolean {
     return this._flowTurn(conversationId) !== null
+  }
+
+  /** The Intent's worktrees while one is active (`@file` searches them), else null. */
+  intentWorktrees(conversationId: string): Array<{ name: string; path: string }> | null {
+    const turn = this._flowTurn(conversationId)
+    if (!turn) return null
+    return turn.worktrees?.length ? turn.worktrees.map((tree) => ({ name: tree.name, path: tree.path })) : [{ name: path.basename(turn.cwd), path: turn.cwd }]
   }
 
   /** Throws when this conversation's provider cannot run an Intent session now. */
@@ -1941,7 +1949,8 @@ export class AgentChatManager {
                 if (ev.toolUseId) legacyToolCalls.set(ev.toolUseId, { name: ev.name, input: ev.inputPreview })
                 // The agent's own todo list is the mission's plan (a preview cut short is skipped;
                 // a Core turn's full input reaches the session projector, same call applied once).
-                if (isTodoTool(ev.name)) {
+                // Core turns: the session projector publishes it (it reads every Core tool call).
+                if (isTodoTool(ev.name) && !coreContext) {
                   const plan = planFromTodoCall(conversationId, { phase: 'started', name: ev.name, toolUseId: ev.toolUseId ?? null, input: ev.input ?? ev.inputPreview })
                   if (plan) publishMissionPlan(conversationId, plan, 'todo-tool')
                 }
@@ -1955,11 +1964,14 @@ export class AgentChatManager {
                 }
                 if (this._isTurnLive(conversationId)) {
                   this._liveTool.set(conversationId, ev.name)
+                  // The whole input (bounded) for the transcript's tool row and diff.
+                  const detail = toolInputDetail(ev.input, ev.inputPreview)
                   this._broadcast({
                     type: 'agent_tool',
                     conversationId,
                     tool: ev.name,
                     ...(ev.inputPreview ? { input: ev.inputPreview } : {}),
+                    ...(detail ? { detail: detail.detail, ...(detail.truncated ? { detailTruncated: true } : {}) } : {}),
                     ...(ev.toolUseId ? { toolId: ev.toolUseId } : {}),
                     timestamp: timestamp(),
                   })

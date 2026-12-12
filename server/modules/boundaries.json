@@ -3991,6 +3991,7 @@
         "./mission-session-projector",
         "./mission-session-summary",
         "./mission-supervisor",
+        "./mission-tool-detail",
         "./mission-tool-policy",
         "./session-renewal",
         "child_process",
@@ -4006,7 +4007,9 @@
       "runtime/agent-chat-router.ts": [
         "../../../attachment-manager",
         "../../../db",
+        "../../../desktop-db",
         "../../../feature-flags",
+        "../../../project-repositories",
         "../../../provider-selection",
         "../../../providers",
         "../../../transient-children",
@@ -4019,6 +4022,7 @@
         "./agent-session-store",
         "./agent-tier",
         "./mission-autonomy",
+        "./mission-file-search",
         "./mission-plan",
         "./mission-session-projector",
         "./mission-session-summary",
@@ -4141,6 +4145,10 @@
         "./mission-session-projector",
         "./mission-tool-policy"
       ],
+      "runtime/mission-file-search.ts": [
+        "../../code/runtime/code-explorer-router",
+        "node:path"
+      ],
       "runtime/mission-live.ts": [],
       "runtime/mission-plan-model.ts": [],
       "runtime/mission-plan-nudge.ts": [
@@ -4212,6 +4220,7 @@
       "runtime/mission-supervisor.ts": [
         "./core-session-runner"
       ],
+      "runtime/mission-tool-detail.ts": [],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
         "../../../providers/runtime",

@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "参照",
-        "hint": "@ プロジェクト、仕様、ミッション"
+        "hint": "@ ファイル、spec、実行 · @spec: @run: @file: で絞り込み"
       },
       "trace": {
         "title": "トレース",
@@ -190,6 +190,10 @@
       "action": {
         "title": "アクション",
         "hint": "/ このコンテキストのコマンド"
+      },
+      "command": {
+        "title": "コマンド",
+        "hint": "コマンドの値を選ぶ"
       }
     },
     "plus": {
@@ -2338,5 +2342,117 @@
     "whyPercent": "エージェントのコンテキストが {{percent}}% に達したため、計画ステップでこの引き継ぎから続行しました。",
     "resumeMarker": "Intent 再開用の引き継ぎを保存しました",
     "resumeWhy": "Intent は一時停止しました。次のセッションは会話を読み直す代わりに、この引き継ぎから始まります。"
+  },
+  "toolRow": {
+    "status": {
+      "running": "実行中",
+      "done": "完了",
+      "failed": "失敗",
+      "noResult": "結果の報告なし"
+    },
+    "mcp": "MCP",
+    "input": "入力",
+    "output": "出力",
+    "error": "エラー",
+    "noOutput": "出力なし",
+    "waitingOutput": "結果を待っています…",
+    "noOutputReported": "このプロバイダーは呼び出しの結果を報告しませんでした。",
+    "inputClipped": "長い値はここでは短縮表示です。エージェントには全体が渡っています。",
+    "earlier_one": "それ以前のツール呼び出し {{count}} 件",
+    "earlier_other": "それ以前のツール呼び出し {{count}} 件",
+    "summary": {
+      "tools_one": "ツールを {{count}} 回使用",
+      "tools_other": "ツールを {{count}} 回使用",
+      "files_one": "{{count}} ファイルを編集",
+      "files_other": "{{count}} ファイルを編集",
+      "failed_one": "{{count}} 件失敗",
+      "failed_other": "{{count}} 件失敗"
+    },
+    "diff": {
+      "label": "{{path}} の変更",
+      "newContent": "新しい内容",
+      "deleted": "削除",
+      "added": "追加:",
+      "removed": "削除:",
+      "showMore_one": "あと {{count}} 行を表示",
+      "showMore_other": "あと {{count}} 行を表示",
+      "showLess": "折りたたむ",
+      "partial": "変更の一部です(長い値は短縮されています)。"
+    }
+  },
+  "slash": {
+    "group": "コマンド",
+    "current": "現在",
+    "close": "閉じる",
+    "panelHint": "Esc で閉じる",
+    "needsMission": "まずメッセージを送ってください。このコマンドは開始済みのミッションで使えます。",
+    "arg": {
+      "model": "<モデル>",
+      "effort": "<レベル>",
+      "message": "<メッセージ>"
+    },
+    "model": {
+      "description": "ミッションのモデルを切り替える(名前なし: 選択メニューを開く)",
+      "group": "モデル",
+      "unknown": "このプロバイダーに「{{model}}」というモデルはありません。",
+      "done": "モデル: {{model}}"
+    },
+    "effort": {
+      "description": "エージェントの思考量を設定する(レベルなし: 選択メニューを開く)",
+      "group": "推論量",
+      "unknown": "「{{effort}}」はここで使えるレベルではありません。レベル: {{levels}}。",
+      "done": "推論量: {{effort}}",
+      "unsupported": "このモデルには推論量のレベルがありません。"
+    },
+    "plan": {
+      "description": "ミッションの計画を表示",
+      "none": "このミッションにはまだ計画がありません。"
+    },
+    "compact": {
+      "description": "このセッションの要約から新しいセッションを始める",
+      "running": "新しいセッション用の要約を書いています…",
+      "done": "新しいセッションの準備ができました。次のメッセージで始まります。",
+      "failed": "新しいセッションを始められませんでした"
+    },
+    "interrupt": {
+      "description": "実行中のターンを止める(メッセージ付き: 中断してそれを伝える)",
+      "idle": "実行中のものはありません。"
+    },
+    "steer": {
+      "description": "実行中のターンに今すぐ伝える(次のステップで読まれます)"
+    },
+    "queue": {
+      "description": "実行中のターンが終わったら送る"
+    },
+    "cost": {
+      "description": "このミッションのコストと、その内訳",
+      "title": "ミッションのコスト",
+      "loading": "コストを読み込んでいます…",
+      "turns_one": "課金されたターン {{count}} 件",
+      "turns_other": "課金されたターン {{count}} 件",
+      "unpriced_one": "{{count}} 件のターンはまだ料金が報告されていません。",
+      "unpriced_other": "{{count}} 件のターンはまだ料金が報告されていません。"
+    },
+    "help": {
+      "description": "コマンド、ショートカット、メンション",
+      "title": "入力欄のヘルプ",
+      "commands": "コマンド",
+      "keys": "キー",
+      "mentions": "メンション",
+      "mentionsBody": "@ でファイル、spec、実行、プロジェクトを指定(@spec:、@run:、@file: で絞り込み。文字が順に並んでいれば一致します。例: @agcomp)。# で ID から spec や実行を指定。",
+      "passthrough": "/ で始まるその他のテキストは、入力どおりエージェントに送られます。"
+    }
+  },
+  "keys": {
+    "send": "送信",
+    "sendChord": "メニューが開いていても送信",
+    "newLine": "改行",
+    "interrupt": "実行中のターンを中断(少しの間は取り消し可能。もう一度 Esc で即時)",
+    "editQueued": "最後にキューに入れたメッセージを編集(なければ以前のメッセージ)",
+    "focusComposer": "入力欄へ移動(もう一度: コマンドパレット)",
+    "cycleTier": "自律レベルを切り替える",
+    "pickReply": "提案された返信を選ぶ",
+    "interrupting": "ターンを中断しています…",
+    "interruptingHint": "もう一度 Esc ですぐに止めます。"
   }
 }

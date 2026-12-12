@@ -183,6 +183,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
               id: `t${nextToolSeq()}`,
               tool: msg.tool ?? 'tool',
               ...(msg.input ? { input: msg.input } : {}),
+              ...(msg.detail ? { detail: msg.detail, ...(msg.detailTruncated ? { detailTruncated: true } : {}) } : {}),
               ...(msg.toolId ? { toolId: msg.toolId } : {}),
               ...(msg.timestamp ? { at: msg.timestamp } : {}),
             },
@@ -204,6 +205,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
             ...tools[idx],
             output: msg.output ?? '',
             ...(msg.isError ? { isError: true } : {}),
+            ...(msg.timestamp ? { doneAt: msg.timestamp } : {}),
           }
           return { ...p, liveTools: tools }
         })
@@ -216,6 +218,8 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         localTurnStartedAtRef.current.delete(convId)
         markUnread(convId)
         const full = msg.fullText ?? ''
+        // The turn's tool calls stay above the reply they led to (this session).
+        if (msg.messageId) liveStore.anchorTools(msg.messageId, liveStore.get(convId)?.liveTools ?? [])
         if (msg.messageId && (full || msg.attachmentIds?.length)) {
           // `coreTurnId` anchors the sub-agents this turn launched under this reply.
           appendTranscript([{ id: msg.messageId, conversation_id: convId, role: 'assistant', content: full, created_at: msg.timestamp ?? new Date().toISOString(),
@@ -286,7 +290,11 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         inputMessageIdsRef.current.set(`${convId}:q:${msg.queueId}`, msg.messageId)
         const receipt = latestReceipt(msg.delivery_receipt ?? msg.deliveryReceipt, inputReceiptsRef.current.get(`${convId}:q:${msg.queueId}`))
         const rows: AgentMessage[] = []
-        if (msg.assistantSegment) rows.push({ ...msg.assistantSegment, conversation_id: convId, role: 'assistant' })
+        if (msg.assistantSegment) {
+          rows.push({ ...msg.assistantSegment, conversation_id: convId, role: 'assistant' })
+          // The calls so far led to the persisted segment; later ones stay live.
+          liveStore.anchorTools(msg.assistantSegment.id, liveStore.get(convId)?.liveTools ?? [])
+        }
         rows.push(withReceipt({ id: msg.messageId, conversation_id: convId, role: 'user', content: msg.text ?? '', context_refs: msg.contextRefs ?? [], attachment_ids: msg.attachmentIds ?? [], delivery_status: msg.deliveryStatus ?? 'delivered', ...(receipt ? { delivery_receipt: receipt } : {}), created_at: msg.timestamp ?? new Date().toISOString() }))
         appendTranscript(rows)
         // Settling input delivery (including an unconfirmed native write) does

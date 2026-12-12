@@ -207,5 +207,6 @@
   "preview.session_renew": "「{{title}}」を引き継ぎから新しいエージェントセッションで続け、自動ターンが次のステップを再開します。",
   "summary.session_renewed": "{{mission}} は引き継ぎから新しいセッションで続行します。",
   "summary.session_renewal_pending": "{{mission}} の更新は保留中です。次が終わると実行されます: {{waits}}。",
-  "summary.session_renewal_none": "{{mission}} に更新するものはありません。"
+  "summary.session_renewal_none": "{{mission}} に更新するものはありません。",
+  "summary.files": "「{{query}}」に一致するファイルが {{count}} 件あります。"
 }

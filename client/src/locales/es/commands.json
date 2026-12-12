@@ -506,7 +506,13 @@
       "splitFocusPane": "Ir al panel de misión siguiente / anterior",
       "splitMaximize": "Maximizar o restaurar el panel de misión activo",
       "splitEqualize": "Igualar los paneles de misión",
-      "splitClose": "Cerrar el panel de misión activo"
+      "splitClose": "Cerrar el panel de misión activo",
+      "composerSend": "Compositor de misión: enviar, aunque haya un menú abierto",
+      "composerInterrupt": "Compositor de misión: interrumpir el turno en curso (Deshacer unos instantes; Esc otra vez lo detiene ya)",
+      "composerEditQueued": "Compositor de misión: editar el último mensaje en cola (cursor al principio)",
+      "composerFocus": "Ir al compositor de la misión (otra vez: paleta de comandos)",
+      "composerCommands": "Compositor de misión: comandos (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Compositor de misión: mencionar un archivo, spec o ejecución (@spec: @ejecución: @archivo: lo acotan)"
     },
     "searchLabel": "Buscar atajos y guías",
     "searchPlaceholder": "Buscar atajos y guías…",

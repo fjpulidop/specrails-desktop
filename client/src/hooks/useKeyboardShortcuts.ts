@@ -77,6 +77,13 @@ export const SHORTCUTS: Shortcut[] = [
       { keys: '⌘⇧↵', descriptionKey: 'shortcuts.items.splitMaximize', category: 'missions' },
       { keys: '⌥⌘=', descriptionKey: 'shortcuts.items.splitEqualize', category: 'missions' },
       { keys: '⌥⌘W', descriptionKey: 'shortcuts.items.splitClose', category: 'missions' },
+      // Mission composer (missions/lib/composer-keys.ts, slash-commands.ts); ⌘ is Ctrl off macOS.
+      { keys: '⌘K', descriptionKey: 'shortcuts.items.composerFocus', category: 'missions' },
+      { keys: '⌘↵', descriptionKey: 'shortcuts.items.composerSend', category: 'missions' },
+      { keys: 'Esc', descriptionKey: 'shortcuts.items.composerInterrupt', category: 'missions' },
+      { keys: '↑', descriptionKey: 'shortcuts.items.composerEditQueued', category: 'missions' },
+      { keys: '/', descriptionKey: 'shortcuts.items.composerCommands', category: 'missions' },
+      { keys: '@', descriptionKey: 'shortcuts.items.composerMentions', category: 'missions' },
     ] satisfies Shortcut[])
     : []),
 ]

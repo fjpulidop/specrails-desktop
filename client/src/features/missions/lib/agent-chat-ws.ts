@@ -47,6 +47,9 @@ export interface WsAgentMsg {
   provider?: string
   tool?: string
   input?: string
+  /** The whole tool input as JSON when longer than `input` (newer servers). */
+  detail?: string
+  detailTruncated?: boolean
   toolId?: string
   output?: string
   isError?: boolean

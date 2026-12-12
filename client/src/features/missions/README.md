@@ -284,10 +284,24 @@ A streamed token must never re-render anything but the text it extends. The rule
   scroll offset); a revalidation keeps the optimistic `local-u-` / `err-` rows the
   server has not echoed (`retainOptimisticRows`) and drops them once the persisted copy
   arrives. `lib/auth.ts` read-sharing is invalidated on every WS event.
+- **Very long missions are virtualised.** Past `VIRTUALIZE_AFTER_ROWS` (250) rows the
+  settled transcript renders through
+  [`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx)
+  (`@tanstack/react-virtual`): only rows near the viewport mount, each is measured as it
+  mounts (cards, markdown, images), a row growing above the viewport keeps the reading
+  position, and the list stays pinned to the bottom while the person is there. The same
+  `renderRow` draws both lists; silent bookkeeping rows take no slot. Once a mission
+  crosses the line it stays virtualised for that view (no windowing/backfill there), and
+  the log gets `aria-live="off"` (rows mounting on scroll are not news; the polite status
+  still says the turn boundaries). Shorter missions keep the windowed first paint and
+  `content-visibility`. Limits: the browser's find-in-page and a text selection only see
+  mounted rows; a card focus that targets an unmounted row does nothing.
+  Measured with the synthetic 5 000-row fixture
+  ([`transcript-virtualization.perf.test.tsx`](components/__tests__/transcript-virtualization.perf.test.tsx)):
+  12 rows mounted instead of 5 000, 6 markdown parses on open instead of 2 500, settled in
+  ~1.5–2.6 s instead of ~42 s, longest main-thread block ~0.4–0.7 s instead of ~34 s.
 - **Not adopted, on measurement:** a Web Worker for markdown (parse is ~20 % of a
-  streaming frame after chunking; AST transfer would cost more than it saves) and list
-  virtualisation of the transcript (rows are heterogeneous cards with sub-agent
-  anchors; windowing + `content-visibility` covers the open cost) and keeping the
+  streaming frame after chunking; AST transfer would cost more than it saves) and keeping the
   mission surface mounted behind `<Activity>` while the Board shows (measured slower on
   both switches: the hidden tree still renders). Revisit if a profile shows parse or
   layout dominating again.
@@ -455,6 +469,75 @@ A fork shows its source title and renders inherited assistant/system cards in
 disabled fieldsets. Inherited proposals and deliveries never join the new
 mission's active run strip, and inherited option shortcuts cannot send replies.
 Uploaded files and text drafts from the original composer are never adopted.
+
+## Tool activity in the transcript
+
+The turn in flight shows its tool calls as compact rows above the streamed text
+([`AgentToolCalls`](components/AgentToolCalls.tsx), model in
+[`lib/tool-activity.ts`](lib/tool-activity.ts)): status (the run-state glyph with its
+name), the tool's name (`MCP` tag for MCP tools), its short arguments (the file, the
+command, the pattern, `action ref`), and the duration (live while it runs, from the
+`agent_tool_result` timestamp once done). A finished call shows its result's first line
+(`⎿ …`), like a terminal. The row toggles the whole input (pretty JSON) and output. File
+edits (Edit, MultiEdit, Write, `apply_patch`, Codex file changes) show an inline unified
+diff with word marks inside rewritten lines, folded past `DIFF_COLLAPSED_LINES` (12)
+lines; the whole input comes from `agent_tool.detail` (the server's bounded, parseable
+JSON; the preview alone is cut at 200–1000 characters). Past `LIVE_VISIBLE_CALLS` (8)
+calls the older ones fold into "N earlier tool calls". The activity chip and the run log
+modal are unchanged.
+
+When the turn settles (`agent_done`), its calls are anchored to the reply in the live
+store (`anchorTools`, at most `MAX_SETTLED_TURNS` replies) and the reply shows one quiet
+line above it ("Used 7 tools · edited 2 files +12 −3 · 34s") that opens the rows. A
+steered segment keeps the calls that led to it. Anchors are this session's: a reloaded
+mission shows its replies without them (tool calls are not persisted per message).
+Sub-agent activity renders its tool events through the same rows (started and completed
+events paired by tool-use id).
+
+## Keyboard, slash commands and mentions
+
+The composer answers like a terminal agent's prompt; the chords live in
+[`lib/composer-keys.ts`](lib/composer-keys.ts) and the cheatsheet lists them
+(Missions):
+
+- **Enter** sends, **⇧↵** adds a line, **⌘↵ / Ctrl+Enter** sends even with a menu open.
+- **Esc** interrupts the running turn with a short Undo toast (`INTERRUPT_GRACE_MS`,
+  1.5 s); a second Esc stops it at once. The stop is the Stop button's (`abort`) of the
+  mission Esc was pressed in. Esc first closes the palette, the queue edit or a command
+  panel.
+- **↑** with the caret at the start edits the last queued message (unchanged).
+- **⌘K / Ctrl+K** anywhere in the focused Mission-mode pane focuses its composer
+  (`focusShortcut`, the inline dock only); pressed in the composer, a dialog, a terminal or
+  a code editor it keeps its meaning, so ⌘K twice opens the command palette.
+
+Slash commands ([`lib/slash-commands.ts`](lib/slash-commands.ts)) run an existing
+capability instead of becoming a message; each has an MCP v2 twin. Typing `/` at the
+start of the draft lists them first in the `/` palette (name prefix, then contains);
+`/model ` and `/effort ` complete the mission's models and levels in the palette.
+
+| Command | Does | MCP v2 |
+| --- | --- | --- |
+| `/model [name]` | switches the model (no name: opens the runtime picker) | `specrails_missions(update, model)` |
+| `/effort [level]` | sets the effort (no level: opens the picker) | `specrails_missions(update, effort)` |
+| `/plan` | opens the Plan pill (else "no plan yet") | `specrails_missions(get, fields:["plan"])` |
+| `/compact`, `/fresh` | "Start fresh with a summary" (`POST …/session/renew`) | `specrails_missions(renew)` |
+| `/interrupt [message]` | stops the turn now; with a message: Intent interrupt delivery, else stop then send | `specrails_missions(abort)` / `send deliveryMode:"interrupt"` |
+| `/steer message`, `/queue message` | the delivery of a busy send | `specrails_missions(send, deliveryMode)` |
+| `/cost` | prints the cost panel above the composer | `specrails_missions(cost)` |
+| `/help` | prints commands, keys and mention syntax | `specrails_system(help)` |
+
+`/help` and `/cost` print into [`ComposerCommandPanel`](components/ComposerCommandPanel.tsx)
+(never a message, Esc or × closes it). Anything else starting with `/` (a provider's own
+command, the `/` actions' text, a path) is sent exactly as typed, and so is a known name
+with an argument it does not take (`/plan now`).
+
+`@` mentions keep inserting the existing `contextRefs` chips. `@spec:`, `@run:` (jobs and
+traces) and `@file:` narrow the palette to one kind (Spanish also reads `@ejecución:` and
+`@archivo:`, the words its glossary uses); local items match letters in order
+after the direct matches ([`lib/fuzzy-match.ts`](lib/fuzzy-match.ts); IDs and `#` traces
+stay exact). `@file` asks the mission's own search (`GET /api/agent/conversations/:id/files`,
+fuzzy, the Intent worktrees while one is active, else the project's repositories) and
+falls back to the code explorer's project discovery for a new mission or an older server.
 
 ## Start fresh with a summary
 

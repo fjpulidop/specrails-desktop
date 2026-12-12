@@ -21,3 +21,11 @@ Passa il mouse sulla conferma per la spiegazione. Una risposta successiva del mo
 Usa **Ferma** quando vuoi che l’agente smetta di lavorare.
 
 Per limitare ciò che l’agente può fare da solo, cambia il suo [livello di permesso](1-first-mission.md#permission-levels).
+
+## Tastiera e comandi
+
+**Esc** interrompe il turno in corso: un avviso offre **Annulla** per un attimo, e un secondo **Esc** lo ferma subito. **⌘↵** (Ctrl+Invio su Windows e Linux) invia anche con un menu aperto, e **⌘K** (Ctrl+K) riporta il cursore nel compositore.
+
+Digita **/** all’inizio del compositore per i comandi: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` e `/help`. Qualsiasi altro testo che inizia con **/** viene inviato all’agente così come l’hai scritto. Digita **@** per menzionare un file, una spec o un’esecuzione: `@spec:`, `@run:` e `@file:` restringono l’elenco, e basta che le lettere siano in ordine (`@agcomp` trova `AgentComposer.tsx`).
+
+Mentre l’agente lavora, ogni chiamata a uno strumento compare come una riga con la sua durata; selezionala per vedere l’input e l’output completi. Le modifiche ai file mostrano le differenze in linea.

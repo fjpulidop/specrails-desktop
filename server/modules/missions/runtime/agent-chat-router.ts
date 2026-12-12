@@ -15,7 +15,7 @@ import {
 } from '../../../providers'
 import { defaultMachineProvider } from '../../../provider-selection'
 import { normalizeLevel } from './agent-tier'
-import { isMissionRailCardsEnabled } from '../../../feature-flags'
+import { isCodeExplorerEnabled, isMissionRailCardsEnabled } from '../../../feature-flags'
 import { attachmentManager } from '../../../attachment-manager'
 import {
   archiveAgentConversation,
@@ -51,6 +51,9 @@ import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type S
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
 import { normalizeAutonomyPatch } from './mission-autonomy'
+import { createMissionFileSearch, type MissionFileRoot } from './mission-file-search'
+import { getProject } from '../../../desktop-db'
+import { getProjectRepositories } from '../../../project-repositories'
 
 // ─── Agent chat REST surface (/api/agent) ─────────────────────────────────────
 //
@@ -67,6 +70,23 @@ export interface AgentRouterDeps {
   sideQuestion?: Pick<SideQuestionDeps, 'createGenerator' | 'cwd'>
   /** Test seam for "Start fresh with a summary" (defaults to the shared one-shot generator). */
   sessionSummary?: Pick<SessionSummaryDeps, 'createGenerator' | 'cwd'>
+  /** Test seam for `@file` (defaults to the code explorer's bounded listing). */
+  fileSearch?: ReturnType<typeof createMissionFileSearch>
+}
+
+/** Where `@file` looks: the Intent's worktrees while one is active, else the pinned project's repositories. */
+function missionFileRoots(manager: AgentChatManager, desktopDb: DbInstance, conversation: { id: string; pinned_project_id: string | null }): MissionFileRoot[] {
+  const project = conversation.pinned_project_id ? getProject(desktopDb, conversation.pinned_project_id) : undefined
+  const repositories = project ? getProjectRepositories(project) : []
+  const worktrees = manager.intentWorktrees?.(conversation.id) ?? null
+  if (worktrees?.length) {
+    const primary = repositories.find((repository) => repository.isPrimary) ?? repositories[0]
+    return worktrees.map((tree) => {
+      const repository = repositories.find((item) => item.name === tree.name) ?? primary
+      return { repositoryId: repository?.id ?? tree.name, repositoryName: repository?.name ?? tree.name, path: tree.path, worktree: true }
+    })
+  }
+  return repositories.filter((repository) => repository.available !== false).map((repository) => ({ repositoryId: repository.id, repositoryName: repository.name, path: repository.path, worktree: false }))
 }
 
 export function isAgentChatEnabled(): boolean {
@@ -157,6 +177,7 @@ export const MISSION_OPENING_REF_KIND = 'mission-opening'
 export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   const { manager, desktopDb } = deps
   const router = Router()
+  const searchMissionFiles = deps.fileSearch ?? createMissionFileSearch()
 
   // Feature gate: 404 the whole surface when disabled.
   router.use((_req, res, next) => {
@@ -520,6 +541,27 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   })
 
   // ── Sub-agents of a mission's Core agent session (core-agent-sessions-host) ──
+  // `@file` in the composer (and specrails_missions files): fuzzy file names in the
+  // mission's working copy. Read-only; never file contents.
+  router.get('/conversations/:id/files', async (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+    if (!q || q.length > 200 || /[\r\n]/.test(q)) { res.status(400).json({ error: 'q is required (at most 200 characters, one line)', code: 'INVALID_QUERY' }); return }
+    const requested = Number.parseInt(typeof req.query.limit === 'string' ? req.query.limit : '', 10)
+    const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, requested)) : 20
+    if (!isCodeExplorerEnabled()) { res.json({ scope: 'unavailable', matches: [], truncated: false }); return }
+    const roots = missionFileRoots(manager, desktopDb, conversation)
+    if (roots.length === 0) { res.json({ scope: 'none', matches: [], truncated: false }); return }
+    const found = await searchMissionFiles(roots, q, limit)
+    res.json({
+      scope: roots[0].worktree ? 'worktree' : 'project',
+      matches: found.matches.map(({ score: _score, ...match }) => match),
+      truncated: found.truncated,
+      ...(found.unavailable.length ? { unavailable: found.unavailable } : {}),
+    })
+  })
+
   router.get('/conversations/:id/subagents', (req: Request, res: Response) => {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }

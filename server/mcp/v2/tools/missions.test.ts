@@ -27,7 +27,7 @@ import type { AgentChatManager } from '../../../modules/missions/runtime/agent-c
 import { registerIntentHttp } from '../../../modules/intent/adapters/http'
 import { IntentTransitionError, transition, type IntentService, type IntentSession } from '../../../modules/intent'
 import { addAgentMessage, createAgentConversation, getAgentConversation, setMissionDefaultTierLevel } from '../../../modules/agents/runtime/agent-store'
-import { getRoleRouting, recordAgentInvocation, setRoleRouting } from '../../../desktop-db'
+import { addProject, getRoleRouting, recordAgentInvocation, setRoleRouting } from '../../../desktop-db'
 import { createAgentRolesRouter, createSessionRoleResolver } from '../../../modules/agent-roles'
 import { setAgentConversationRoleRouting } from '../../../modules/agents/runtime/agent-store'
 import { getAdapter } from '../../../providers/registry'
@@ -888,6 +888,22 @@ describe('specrails_missions: get, cards and links', () => {
     } finally {
       stopCostBackfill(h.db)
     }
+  })
+
+  it('finds files by name in the mission\'s project, fuzzily (what @file offers)', async () => {
+    const dir = fs.mkdtempSync(path.join(testHome, 'files-'))
+    fs.mkdirSync(path.join(dir, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'src', 'AgentComposer.tsx'), 'x')
+    fs.writeFileSync(path.join(dir, 'README.md'), 'x')
+    addProject(h.db, { id: 'p-files', slug: 'files', name: 'Files', path: dir, db_path: ':memory:' } as never)
+    const id = mission({ pinnedProjectId: 'p-files' })
+    const env = (await missions({ action: 'files', ref: `mission:${id}`, query: 'agcomp' })).envelope
+    expect(env.data).toMatchObject({ scope: 'project', items: [{ path: 'src/AgentComposer.tsx', repository: 'Files', repositoryId: 'primary-p-files' }] })
+    expect(env.summary).toBe('Found 1 file(s) matching “agcomp”.')
+    expectUntrusted(env, '/data/items/0/path')
+    const home = (await missions({ action: 'files', ref: `mission:${mission({ pinnedProjectId: null })}`, query: 'x' })).envelope
+    expect(home.data).toMatchObject({ scope: 'none', items: [] })
+    expect((await missions({ action: 'files', ref: `mission:${id}` })).envelope.error?.code).toBe('invalid_input')
   })
 
   it('lists, stops and pages sub-agents; uploads, lists and deletes attachments', async () => {

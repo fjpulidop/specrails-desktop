@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "Referenz",
-        "hint": "@ Projekte, Specs, Missionen"
+        "hint": "@ Dateien, Specs, Läufe · @spec: @run: @file: grenzen ein"
       },
       "trace": {
         "title": "Trace",
@@ -190,6 +190,10 @@
       "action": {
         "title": "Aktion",
         "hint": "/ Befehle für diesen Kontext"
+      },
+      "command": {
+        "title": "Befehl",
+        "hint": "Wähle einen Wert für den Befehl"
       }
     },
     "plus": {
@@ -2338,5 +2342,117 @@
     "whyPercent": "Der Kontext des Agenten war zu {{percent}} % gefüllt; er hat bei einem Planschritt mit dieser Übergabe weitergemacht.",
     "resumeMarker": "Übergabe für die Fortsetzung des Intents gespeichert",
     "resumeWhy": "Das Intent wurde pausiert; seine nächste Sitzung beginnt mit dieser Übergabe, statt die Unterhaltung erneut zu lesen."
+  },
+  "toolRow": {
+    "status": {
+      "running": "Läuft",
+      "done": "Fertig",
+      "failed": "Fehlgeschlagen",
+      "noResult": "Kein Ergebnis gemeldet"
+    },
+    "mcp": "MCP",
+    "input": "Eingabe",
+    "output": "Ausgabe",
+    "error": "Fehler",
+    "noOutput": "Keine Ausgabe",
+    "waitingOutput": "Warte auf das Ergebnis…",
+    "noOutputReported": "Dieser Anbieter hat kein Ergebnis für den Aufruf gemeldet.",
+    "inputClipped": "Lange Werte sind hier gekürzt; der Agent hat sie vollständig erhalten.",
+    "earlier_one": "{{count}} früherer Tool-Aufruf",
+    "earlier_other": "{{count}} frühere Tool-Aufrufe",
+    "summary": {
+      "tools_one": "{{count}} Tool verwendet",
+      "tools_other": "{{count}} Tools verwendet",
+      "files_one": "{{count}} Datei bearbeitet",
+      "files_other": "{{count}} Dateien bearbeitet",
+      "failed_one": "{{count}} fehlgeschlagen",
+      "failed_other": "{{count}} fehlgeschlagen"
+    },
+    "diff": {
+      "label": "Änderungen an {{path}}",
+      "newContent": "Neuer Inhalt",
+      "deleted": "Gelöscht",
+      "added": "Hinzugefügt:",
+      "removed": "Entfernt:",
+      "showMore_one": "{{count}} weitere Zeile anzeigen",
+      "showMore_other": "{{count}} weitere Zeilen anzeigen",
+      "showLess": "Weniger anzeigen",
+      "partial": "Teil der Änderung (lange Werte wurden gekürzt)."
+    }
+  },
+  "slash": {
+    "group": "Befehle",
+    "current": "aktuell",
+    "close": "Schließen",
+    "panelHint": "Esc zum Schließen",
+    "needsMission": "Sende zuerst eine Nachricht: Dieser Befehl wirkt auf eine begonnene Mission.",
+    "arg": {
+      "model": "<Modell>",
+      "effort": "<Stufe>",
+      "message": "<Nachricht>"
+    },
+    "model": {
+      "description": "Modell der Mission wechseln (ohne Namen: Auswahl öffnen)",
+      "group": "Modelle",
+      "unknown": "Kein Modell namens „{{model}}“ für diesen Anbieter.",
+      "done": "Modell: {{model}}"
+    },
+    "effort": {
+      "description": "Festlegen, wie gründlich der Agent denkt (ohne Stufe: Auswahl öffnen)",
+      "group": "Aufwand",
+      "unknown": "„{{effort}}“ ist hier keine Stufe. Stufen: {{levels}}.",
+      "done": "Aufwand: {{effort}}",
+      "unsupported": "Dieses Modell hat keine Aufwandsstufen."
+    },
+    "plan": {
+      "description": "Plan der Mission anzeigen",
+      "none": "Diese Mission hat noch keinen Plan."
+    },
+    "compact": {
+      "description": "Eine frische Sitzung aus einer Zusammenfassung dieser starten",
+      "running": "Zusammenfassung für eine frische Sitzung wird geschrieben…",
+      "done": "Frische Sitzung bereit: Die nächste Nachricht startet sie.",
+      "failed": "Frische Sitzung konnte nicht gestartet werden"
+    },
+    "interrupt": {
+      "description": "Laufenden Zug stoppen (mit Nachricht: unterbrechen und sie sagen)",
+      "idle": "Es läuft nichts."
+    },
+    "steer": {
+      "description": "Dem laufenden Zug jetzt sagen; er liest es beim nächsten Schritt"
+    },
+    "queue": {
+      "description": "Senden, wenn der laufende Zug fertig ist"
+    },
+    "cost": {
+      "description": "Was diese Mission gekostet hat und wer es ausgegeben hat",
+      "title": "Kosten der Mission",
+      "loading": "Kosten werden geladen…",
+      "turns_one": "{{count}} abgerechneter Zug",
+      "turns_other": "{{count}} abgerechnete Züge",
+      "unpriced_one": "Für {{count}} Zug wurde noch kein Preis gemeldet.",
+      "unpriced_other": "Für {{count}} Züge wurde noch kein Preis gemeldet."
+    },
+    "help": {
+      "description": "Befehle, Tastenkürzel und Erwähnungen",
+      "title": "Hilfe zum Eingabefeld",
+      "commands": "Befehle",
+      "keys": "Tasten",
+      "mentions": "Erwähnungen",
+      "mentionsBody": "@ eine Datei, Spec, einen Lauf oder ein Projekt (@spec:, @run:, @file: grenzen ein; Buchstaben in Reihenfolge genügen, z. B. @agcomp). # eine Spec oder einen Lauf per ID.",
+      "passthrough": "Jeder andere Text, der mit / beginnt, geht unverändert an den Agenten."
+    }
+  },
+  "keys": {
+    "send": "Senden",
+    "sendChord": "Senden, auch bei offenem Menü",
+    "newLine": "Neue Zeile",
+    "interrupt": "Laufenden Zug unterbrechen (kurz rückgängig machbar; erneut Esc: sofort)",
+    "editQueued": "Letzte Nachricht in der Warteschlange bearbeiten (sonst: frühere Nachrichten)",
+    "focusComposer": "Zum Eingabefeld (erneut: Befehlspalette)",
+    "cycleTier": "Autonomiestufe wechseln",
+    "pickReply": "Vorgeschlagene Antwort wählen",
+    "interrupting": "Zug wird unterbrochen…",
+    "interruptingHint": "Erneut Esc stoppt ihn sofort."
   }
 }

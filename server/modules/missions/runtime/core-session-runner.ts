@@ -313,7 +313,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           return
         case 'turn.tool':
           if (event.turnId !== turnId) return
-          if (event.phase === 'started') emit({ kind: 'tool-use', name: event.name, toolUseId: event.toolUseId, inputPreview: event.input === undefined ? '' : JSON.stringify(event.input).slice(0, 1000) })
+          // `input`: the whole input, for the transcript's tool row and diff (bounded at the broadcast).
+          if (event.phase === 'started') emit({ kind: 'tool-use', name: event.name, toolUseId: event.toolUseId, inputPreview: event.input === undefined ? '' : JSON.stringify(event.input).slice(0, 1000), ...(event.input !== undefined ? { input: event.input } : {}) })
           else emit({ kind: 'tool-result', toolUseId: event.toolUseId, outputPreview: (event.output ?? '').slice(0, 4000), ...(event.isError ? { isError: true } : {}) })
           return
         case 'turn.image':

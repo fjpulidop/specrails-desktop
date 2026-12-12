@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "Reference",
-        "hint": "@ projects, specs, missions"
+        "hint": "@ files, specs, runs · @spec: @run: @file: narrow it"
       },
       "trace": {
         "title": "Trace",
@@ -190,6 +190,10 @@
       "action": {
         "title": "Action",
         "hint": "/ commands for this context"
+      },
+      "command": {
+        "title": "Command",
+        "hint": "Choose a value for the command"
       }
     },
     "plus": {
@@ -2338,5 +2342,117 @@
     "whyPercent": "The agent's context was {{percent}}% full; it continued from this handoff at a plan step.",
     "resumeMarker": "Handoff saved for when the Intent resumes",
     "resumeWhy": "The Intent paused; its next session starts from this handoff instead of re-reading the conversation."
+  },
+  "toolRow": {
+    "status": {
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "noResult": "No result reported"
+    },
+    "mcp": "MCP",
+    "input": "Input",
+    "output": "Output",
+    "error": "Error",
+    "noOutput": "No output",
+    "waitingOutput": "Waiting for the result…",
+    "noOutputReported": "This provider reported no result for the call.",
+    "inputClipped": "Long values are shortened here; the agent received them whole.",
+    "earlier_one": "{{count}} earlier tool call",
+    "earlier_other": "{{count}} earlier tool calls",
+    "summary": {
+      "tools_one": "Used {{count}} tool",
+      "tools_other": "Used {{count}} tools",
+      "files_one": "edited {{count}} file",
+      "files_other": "edited {{count}} files",
+      "failed_one": "{{count}} failed",
+      "failed_other": "{{count}} failed"
+    },
+    "diff": {
+      "label": "Changes to {{path}}",
+      "newContent": "New content",
+      "deleted": "Deleted",
+      "added": "Added:",
+      "removed": "Removed:",
+      "showMore_one": "Show {{count}} more line",
+      "showMore_other": "Show {{count}} more lines",
+      "showLess": "Show less",
+      "partial": "Part of the change (long values were shortened)."
+    }
+  },
+  "slash": {
+    "group": "Commands",
+    "current": "current",
+    "close": "Close",
+    "panelHint": "Esc to close",
+    "needsMission": "Send a first message: this command works on a started mission.",
+    "arg": {
+      "model": "<model>",
+      "effort": "<level>",
+      "message": "<message>"
+    },
+    "model": {
+      "description": "Switch the mission's model (no name: open the picker)",
+      "group": "Models",
+      "unknown": "No model called “{{model}}” for this provider.",
+      "done": "Model: {{model}}"
+    },
+    "effort": {
+      "description": "Set how hard the agent thinks (no level: open the picker)",
+      "group": "Effort",
+      "unknown": "“{{effort}}” is not a level here. Levels: {{levels}}.",
+      "done": "Effort: {{effort}}",
+      "unsupported": "This model has no effort levels."
+    },
+    "plan": {
+      "description": "Show the mission's plan",
+      "none": "This mission has no plan yet."
+    },
+    "compact": {
+      "description": "Start a fresh session from a summary of this one",
+      "running": "Writing the summary for a fresh session…",
+      "done": "Fresh session ready: the next message starts it.",
+      "failed": "Couldn't start a fresh session"
+    },
+    "interrupt": {
+      "description": "Stop the running turn (with a message: interrupt and say it)",
+      "idle": "Nothing is running."
+    },
+    "steer": {
+      "description": "Tell the running turn now; it reads it at its next step"
+    },
+    "queue": {
+      "description": "Send after the running turn finishes"
+    },
+    "cost": {
+      "description": "What this mission cost and who spent it",
+      "title": "Mission cost",
+      "loading": "Loading the cost…",
+      "turns_one": "{{count}} billed turn",
+      "turns_other": "{{count}} billed turns",
+      "unpriced_one": "{{count}} turn has no price reported yet.",
+      "unpriced_other": "{{count}} turns have no price reported yet."
+    },
+    "help": {
+      "description": "Commands, shortcuts and mentions",
+      "title": "Composer help",
+      "commands": "Commands",
+      "keys": "Keys",
+      "mentions": "Mentions",
+      "mentionsBody": "@ a file, spec, run or project (@spec:, @run:, @file: narrow it; letters in order match, e.g. @agcomp). # a spec or run by ID.",
+      "passthrough": "Any other text starting with / is sent to the agent as you typed it."
+    }
+  },
+  "keys": {
+    "send": "Send",
+    "sendChord": "Send, even with a menu open",
+    "newLine": "New line",
+    "interrupt": "Interrupt the running turn (Undo for a moment; Esc again: now)",
+    "editQueued": "Edit the last queued message (else: previous messages)",
+    "focusComposer": "Focus the composer (again: command palette)",
+    "cycleTier": "Change the autonomy level",
+    "pickReply": "Pick a suggested reply",
+    "interrupting": "Interrupting the turn…",
+    "interruptingHint": "Esc again stops it now."
   }
 }
