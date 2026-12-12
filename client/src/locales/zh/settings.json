@@ -844,5 +844,61 @@
     "thousandTokens": "千 token",
     "tokensHint": "以先达到者为准。上下文窗口越大，每次请求成本越高，因此即使占比较低也会应用大小上限。",
     "saveFailed": "无法保存新会话设置"
+  },
+  "userEnvironment": {
+    "line": "正在使用{{parts}}",
+    "provider": "你的 {{provider}} 配置:{{items}}",
+    "notCarried": "你的 {{provider}} 配置未带入",
+    "details": "详情",
+    "hide": "隐藏详情",
+    "more": "另有 {{count}} 个",
+    "project": "本项目自有:{{items}}",
+    "conflictsTitle": "Specrails 有意设定",
+    "carryLabel": "将我的 Claude Code 配置带入 Specrails 会话",
+    "carryHint": "任务和 Intent 会话会获得你的钩子(与 Specrails 的安全钩子并存)、插件、技能、子代理、命令和 CLAUDE.md。Rail 和循环保留 Specrails 自己的配置。",
+    "saveFailed": "无法保存该设置",
+    "count": {
+      "mcpServers_one": "{{count}} 个 MCP 服务器",
+      "mcpServers_other": "{{count}} 个 MCP 服务器",
+      "skills_one": "{{count}} 个技能",
+      "skills_other": "{{count}} 个技能",
+      "commands_one": "{{count}} 个命令",
+      "commands_other": "{{count}} 个命令",
+      "agents_one": "{{count}} 个子代理",
+      "agents_other": "{{count}} 个子代理",
+      "plugins_one": "{{count}} 个插件",
+      "plugins_other": "{{count}} 个插件",
+      "hooks_one": "{{count}} 个钩子",
+      "hooks_other": "{{count}} 个钩子"
+    },
+    "kinds": {
+      "instructions": "指令",
+      "mcpServers": "MCP 服务器",
+      "skills": "技能",
+      "commands": "命令",
+      "agents": "子代理",
+      "plugins": "插件",
+      "hooks": "钩子"
+    },
+    "sessions": {
+      "carried": "已带入任务和 Intent 会话。",
+      "native": "每个 Specrails 会话都会原生读取。",
+      "off": "未带入:已关闭。"
+    },
+    "conflict": {
+      "model": "模型 {{yours}}:会话使用在 Specrails 中选择的模型。",
+      "effort": "推理强度 {{yours}}:会话使用在 Specrails 中选择的强度。",
+      "permission_mode": "权限模式 {{yours}}:Specrails 按场景设定自己的模式(任务只读,在 Intent 和运行的工作树中完全访问,并叠加其安全钩子)。",
+      "permission_rules": "{{yours}} 条权限规则未带入:一次询问会卡住无人值守的会话。",
+      "output_style": "输出风格 {{yours}}:会话使用 Specrails 自己的系统提示。",
+      "approval_policy": "审批策略 {{yours}}:会话以 never 运行,由 Specrails 自己的检查决定。",
+      "sandbox_mode": "沙箱 {{yours}}:Specrails 按场景选择沙箱。",
+      "env_not_carried": "设置中的 {{yours}} 个 env 变量不会复制到会话文件夹(其值可能是密钥)。",
+      "hooks_disabled": "你的设置关闭了所有钩子,因此不会带入任何钩子。",
+      "specrails_mcp_duplicate": "{{yours}} 是 Specrails 自己的 MCP 服务器:会话使用它们自己的。",
+      "mcp_off_in_specrails": "在 Specrails 中已关闭(连接器或本项目的服务器):{{yours}}。",
+      "local_mcp_not_loaded": "仅添加到本项目的服务器(claude mcp add)不会加载:{{yours}}。",
+      "carry_off": "带入你的配置已关闭。"
+    }
   }
 }

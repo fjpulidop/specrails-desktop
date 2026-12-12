@@ -844,5 +844,61 @@
     "thousandTokens": "milliers de tokens",
     "tokensHint": "Le premier atteint. Une grande fenêtre de contexte coûte plus cher par requête : la limite de taille s’applique même si la part est faible.",
     "saveFailed": "Impossible d’enregistrer le réglage des nouvelles sessions"
+  },
+  "userEnvironment": {
+    "line": "Utilise {{parts}}",
+    "provider": "votre configuration {{provider}} : {{items}}",
+    "notCarried": "votre configuration {{provider}} n'est pas reprise",
+    "details": "Détails",
+    "hide": "Masquer les détails",
+    "more": "+{{count}} de plus",
+    "project": "Propre à ce projet : {{items}}",
+    "conflictsTitle": "Specrails impose volontairement",
+    "carryLabel": "Reprendre ma configuration Claude Code dans les sessions Specrails",
+    "carryHint": "Les missions et les sessions Intent reçoivent vos hooks (à côté du hook de sécurité de Specrails), plugins, compétences, sous-agents, commandes et CLAUDE.md. Les rails et les boucles gardent la configuration de Specrails.",
+    "saveFailed": "Impossible d'enregistrer le réglage",
+    "count": {
+      "mcpServers_one": "{{count}} serveur MCP",
+      "mcpServers_other": "{{count}} serveurs MCP",
+      "skills_one": "{{count}} compétence",
+      "skills_other": "{{count}} compétences",
+      "commands_one": "{{count}} commande",
+      "commands_other": "{{count}} commandes",
+      "agents_one": "{{count}} sous-agent",
+      "agents_other": "{{count}} sous-agents",
+      "plugins_one": "{{count}} extension",
+      "plugins_other": "{{count}} extensions",
+      "hooks_one": "{{count}} hook",
+      "hooks_other": "{{count}} hooks"
+    },
+    "kinds": {
+      "instructions": "Instructions",
+      "mcpServers": "Serveurs MCP",
+      "skills": "Compétences",
+      "commands": "Commandes",
+      "agents": "Sous-agents",
+      "plugins": "Extensions",
+      "hooks": "Hooks"
+    },
+    "sessions": {
+      "carried": "Reprise dans les missions et les sessions Intent.",
+      "native": "Lue nativement par chaque session Specrails.",
+      "off": "Non reprise : désactivée."
+    },
+    "conflict": {
+      "model": "Modèle {{yours}} : les sessions utilisent le modèle choisi dans Specrails.",
+      "effort": "Effort {{yours}} : les sessions utilisent l'effort choisi dans Specrails.",
+      "permission_mode": "Mode d'autorisation {{yours}} : Specrails fixe le sien selon la surface (missions en lecture seule, accès complet dans les worktrees Intent et d'exécution, avec son hook de sécurité).",
+      "permission_rules": "{{yours}} règles d'autorisation ne sont pas reprises : une demande bloquerait une session sans surveillance.",
+      "output_style": "Style de sortie {{yours}} : les sessions utilisent le prompt système de Specrails.",
+      "approval_policy": "Politique d'approbation {{yours}} : les sessions tournent avec never ; les contrôles de Specrails décident.",
+      "sandbox_mode": "Bac à sable {{yours}} : Specrails choisit le bac à sable selon la surface.",
+      "env_not_carried": "{{yours}} variables env des réglages ne sont pas copiées dans les dossiers de session (leurs valeurs peuvent être secrètes).",
+      "hooks_disabled": "Vos réglages désactivent tous les hooks : aucun n'est repris.",
+      "specrails_mcp_duplicate": "{{yours}} est le serveur MCP de Specrails : les sessions utilisent le leur.",
+      "mcp_off_in_specrails": "Désactivés dans Specrails (Connecteurs ou serveurs de ce projet) : {{yours}}.",
+      "local_mcp_not_loaded": "Les serveurs ajoutés à ce seul projet (claude mcp add) ne sont pas chargés : {{yours}}.",
+      "carry_off": "La reprise de votre configuration est désactivée."
+    }
   }
 }
