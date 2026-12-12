@@ -1,6 +1,6 @@
 import { RTCPeerConnection, type RTCDataChannel } from 'werift'
 import { safeEqual } from '../auth'
-import { DataChannelPeer, PROBE_EVERY_MS, type ChannelLivenessOptions, type DataChannelLike, type DataChannelPeerDeps, type WelcomeResult } from './mobile-datachannel'
+import { DataChannelPeer, PROBE_EVERY_MS, VERIFY_ON_RECONNECT_MS, settleReplacedChannels, type ChannelLivenessOptions, type DataChannelLike, type DataChannelPeerDeps, type WelcomeResult } from './mobile-datachannel'
 import { logRejection } from '../util/log-rejection'
 
 // werift runtime glue: the desktop is the WebRTC *offerer*. It creates a peer +
@@ -28,12 +28,6 @@ export interface MobileWebrtcGatewayDeps {
 const RECHECK_MS = 15_000
 /** How long a peer may stay without a path, silent, before it is closed. */
 const LOST_AFTER_MS = 60_000
-/**
- * When a device says hello again, its other connections must show a sign of
- * life within this long or be closed: a phone that lost its link reconnects on
- * a new one and leaves the old one behind, still "open" for WebRTC.
- */
-const VERIFY_ON_RECONNECT_MS = 10_000
 /** How often idle peer connections nobody uses any more are looked for. */
 const SWEEP_EVERY_MS = 60_000
 /** An offer nobody answered for this long is dropped (a new pairing makes a new one). */
@@ -234,24 +228,21 @@ export class MobileWebrtcGateway {
    * `pc` now speaks for `owner`: an older connection of the same running app
    * (it reconnected before the old one was known to be dead) is closed, so it
    * neither lingers nor keeps receiving every event. The device's other
-   * connections (an app that does not name its instance, which is every
-   * Companion before instances, or a second tab on the same pairing) are
-   * closed at once when they have been silent for a while, and otherwise must
-   * show a sign of life within {@link VERIFY_ON_RECONNECT_MS}: their transport
-   * acknowledges at once when they are there, so a live second tab stays.
+   * connections must show they are used: one whose app sent nothing for
+   * {@link PROBE_EVERY_MS} has to send an app frame within
+   * {@link VERIFY_ON_RECONNECT_MS} (transport acknowledgements do not count: a
+   * phone back from the background still acknowledges on the connection it
+   * left behind). See `settleReplacedChannels`.
    */
   private _claim(pc: RTCPeerConnection, peer: ActivePeer, deviceId: string, owner: string | null): void {
     peer.owner = owner
     peer.deviceId = deviceId
-    const silentAfter = (this._deps.liveness?.probeEveryMs ?? PROBE_EVERY_MS)
-    for (const [other, info] of [...this._active]) {
-      if (other === pc) continue
-      if (owner && info.owner === owner) { this._retire(other, info); continue }
-      if (info.deviceId !== deviceId) continue
-      const silent = info.channel?.silentFor() ?? null
-      if (silent !== null && silent >= silentAfter) this._retire(other, info)
-      else info.channel?.verify(this._deps.liveness?.verifyWithinMs ?? VERIFY_ON_RECONNECT_MS)
-    }
+    const pcs = new Map<ActivePeer, RTCPeerConnection>()
+    for (const [other, info] of this._active) if (other !== pc) pcs.set(info, other)
+    settleReplacedChannels(peer, [...pcs.keys()], (info) => { const other = pcs.get(info); if (other) this._retire(other, info) }, {
+      inUseWithinMs: this._deps.liveness?.probeEveryMs ?? PROBE_EVERY_MS,
+      withinMs: this._deps.liveness?.verifyWithinMs ?? VERIFY_ON_RECONNECT_MS,
+    })
   }
 
   /** Close one connection for good and forget it. */

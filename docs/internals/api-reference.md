@@ -309,9 +309,16 @@ acknowledgement of what Desktop sent is a sign of life. A quiet channel gets a
 stack still acknowledges it). A channel with no sign of life for 60 s, or whose
 queued data has not drained for 30 s, is closed and leaves the broadcast fan-out.
 When a device says `hello` on a new channel, its older channel of the same app
-instance is closed at once; its other channels are closed at once when already
-silent for 15 s, and otherwise must show a sign of life within 10 s (a live second
-tab acknowledges at once and stays). Unanswered offers are dropped after 15 min,
+instance is closed at once. Its other channels must show they are used, because a
+phone back from the background opens a new connection and leaves the old one
+behind, still acknowledging at the SCTP level: a channel whose app sent a frame in
+the last 15 s keeps the plain check (any sign of life within 10 s, an
+acknowledgement included); a channel silent for 15 s is closed at once; any other
+must send an **application frame** within 10 s (a phone that answers pings is sent
+one), since acknowledgements and keepalives prove nothing there. A second tab in
+use keeps working; an idle one that gets closed reconnects when used. The log
+names the reason (`replaced by a newer connection from the same device`), and
+channels of other devices are never touched. Unanswered offers are dropped after 15 min,
 failed connections are closed, and a sweep closes connections that are neither
 offered nor live. Optional and additive: a phone whose `hello.features` lists
 `pong` gets `{ "type": "ping", "t": <ms> }` instead of the keepalive and answers

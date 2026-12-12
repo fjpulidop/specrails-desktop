@@ -171,6 +171,22 @@ describe('phone transport, on real peers', () => {
     expect(tab.closed).toBe(false)
   }, 45_000)
 
+  it('a phone back from the background: the connection it left behind still acknowledges, and is closed unless its app speaks', async () => {
+    // The app-frame window is 4 s here; the transport keeps acknowledging the keepalives throughout.
+    const { gateway, bridge } = desktop(0, { probeEveryMs: 4_000, silentAfterMs: 600_000, verifyWithinMs: 1_000 })
+    const left = await connect(gateway) // its stack acknowledges, its app sends nothing more
+    const tab = await connect(gateway) // a second copy someone is about to use
+    await new Promise((resolve) => setTimeout(resolve, 4_500))
+    await connect(gateway) // the phone is back, on a new connection
+    tab.send({ type: 'ping', t: 9 })
+    await until(() => bridge.socketCount === 2 && gateway.activeCount === 2, 10_000)
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    expect(gateway.activeCount).toBe(2)
+    expect(tab.closed).toBe(false)
+    expect(tab.frames.some((f) => f.frame.type === 'pong' && f.frame.t === 9)).toBe(true)
+    expect(left.frames.some((f) => f.frame.type === 'pong')).toBe(false)
+  }, 45_000)
+
   it('closes offers nobody answered and connections nobody uses', async () => {
     const { gateway } = desktop()
     await gateway.createOffer('unused', 'room-unanswered')
