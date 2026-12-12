@@ -533,6 +533,9 @@
         "./protocol"
       ],
       "domain/protocol.ts": [],
+      "domain/renewal-policy.ts": [
+        "../../../shared/session-renewal-settings"
+      ],
       "domain/subagent-policy.ts": [
         "./protocol"
       ],
@@ -544,6 +547,7 @@
         "./domain/host-state",
         "./domain/projection",
         "./domain/protocol",
+        "./domain/renewal-policy",
         "./domain/subagent-policy",
         "./domain/turn-telemetry",
         "./ports"
@@ -3730,7 +3734,8 @@
       "runtime/mission-core-sessions.ts",
       "runtime/mission-plan.ts",
       "runtime/mission-run-notify.ts",
-      "runtime/mobile-view.ts"
+      "runtime/mobile-view.ts",
+      "runtime/session-renewal.ts"
     ],
     "dependencies": {
       "runtime/agent-chat-manager.ts": [
@@ -3755,10 +3760,12 @@
         "../../../util/log-rejection",
         "../../../util/win-spawn",
         "../../../workspace-resolution",
+        "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
         "../../agent-instructions",
         "../../agent-instructions/adapters/file-store",
         "../../agent-policy",
+        "../../agent-sessions",
         "../../agents/runtime/agent-store",
         "../../audit",
         "../../conversations/runtime/explore-draft-title",
@@ -3789,6 +3796,7 @@
         "./mission-session-summary",
         "./mission-supervisor",
         "./mission-tool-policy",
+        "./session-renewal",
         "child_process",
         "crypto",
         "node:fs/promises",
@@ -3855,7 +3863,8 @@
       ],
       "runtime/agent-session-store.ts": [
         "../../../db",
-        "../../agent-sessions"
+        "../../agent-sessions",
+        "../../agents/runtime/conversation-context-usage"
       ],
       "runtime/agent-spec-framing.ts": [
         "../../../db",
@@ -3959,6 +3968,7 @@
         "../../agents/runtime/agent-store",
         "../../audit",
         "./agent-session-store",
+        "./mission-context-usage",
         "./mission-live",
         "./mission-plan"
       ],
@@ -4009,6 +4019,16 @@
         "./mission-plan",
         "node:crypto",
         "node:string_decoder"
+      ],
+      "runtime/session-renewal.ts": [
+        "../../../db",
+        "../../../shared/session-renewal-settings",
+        "../../agent-sessions",
+        "../../agents/runtime/agent-store",
+        "./flow-turn-context",
+        "./mission-context-usage",
+        "./mission-plan",
+        "./mission-session-summary"
       ]
     }
   },
@@ -4153,7 +4173,8 @@
       ],
       "domain.ts": [
         "../../shared/agent-role-settings",
-        "../../shared/git-branch-name"
+        "../../shared/git-branch-name",
+        "../../shared/session-renewal-settings"
       ],
       "index.ts": [
         "./application",

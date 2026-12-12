@@ -1,5 +1,6 @@
 import type { DbInstance } from '../../../db'
 import type { SessionPhase, SubagentView, ToolActivity } from '../../agent-sessions'
+import { parseContextUsageSnapshot, type ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
 
 /**
  * Desktop's projection of a mission's Core sessions (rebuildable from Core's
@@ -95,6 +96,24 @@ export function setResidentState(db: DbInstance, conversationId: string, phase: 
 }
 
 /**
+ * How full one Core session's context was after its last turn (desktop migration 50), per
+ * (conversation, Core session): an Intent session's value is its own, never the mission's,
+ * and each generation starts unmeasured. Written by the projection (`turn.closed`) and by the
+ * mission manager when an Intent user turn settles. No cursor row: nothing is written.
+ */
+export function setSessionContextUsage(db: DbInstance, conversationId: string, coreSessionId: string, snapshot: ContextUsageSnapshot | null): boolean {
+  return db.prepare("UPDATE agent_session_cursors SET context_json = ?, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?")
+    .run(snapshot ? JSON.stringify(snapshot) : null, conversationId, coreSessionId).changes > 0
+}
+
+export function getSessionContextUsage(db: DbInstance, conversationId: string, coreSessionId: string): ContextUsageSnapshot | null {
+  try {
+    const row = db.prepare('SELECT context_json FROM agent_session_cursors WHERE conversation_id = ? AND core_session_id = ?').get(conversationId, coreSessionId) as { context_json: string | null } | undefined
+    return parseContextUsageSnapshot(row?.context_json ?? null)
+  } catch { return null }
+}
+
+/**
  * Startup reconciliation: Desktop supervises the Core hosts as child processes
  * (shutdown sends `host.shutdown` and tree-kills), so when the server starts no
  * Core session can still be running. Any cursor left non-idle, with a live
@@ -121,7 +140,7 @@ export function resetSessionProjection(db: DbInstance, conversationId: string, c
   db.transaction(() => {
     db.prepare('DELETE FROM agent_subagent_events WHERE conversation_id = ? AND subagent_id IN (SELECT subagent_id FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ?)').run(conversationId, conversationId, coreSessionId)
     db.prepare('DELETE FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ?').run(conversationId, coreSessionId)
-    db.prepare("UPDATE agent_session_cursors SET last_seq = 0, resident_phase = 'idle', process_alive = 0, live_subagents = 0, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?").run(conversationId, coreSessionId)
+    db.prepare("UPDATE agent_session_cursors SET last_seq = 0, resident_phase = 'idle', process_alive = 0, live_subagents = 0, context_json = NULL, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?").run(conversationId, coreSessionId)
   })()
 }
 

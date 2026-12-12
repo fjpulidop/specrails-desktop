@@ -162,6 +162,29 @@ const sharesWork = (a: MissionPlan, b: MissionPlan) => {
 const current = new Map<string, { key: string; plan: MissionPlan }>()
 let sequence = 0
 
+/** A plan step that just moved to completed: a step boundary (automatic session renewal listens). */
+export interface PlanStepCompleted {
+  conversationId: string
+  /** The step that was completed (its text). */
+  step: string
+  /** The plan as published, with every step's status. */
+  plan: MissionPlan
+}
+
+const stepListeners = new Set<(event: PlanStepCompleted) => void>()
+
+/** Called (synchronously, after the plan row is saved) for each step that moves to completed. Returns the unsubscribe. */
+export function onStepCompleted(listener: (event: PlanStepCompleted) => void): () => void {
+  stepListeners.add(listener)
+  return () => { stepListeners.delete(listener) }
+}
+
+/** Steps completed in `next` that were not completed in `previous` (by text, case-insensitive). */
+export function newlyCompletedSteps(previous: MissionPlan | null | undefined, next: MissionPlan): PlanStep[] {
+  const before = new Set((previous?.steps ?? []).filter((step) => step.status === 'completed').map((step) => step.content.toLowerCase()))
+  return next.steps.filter((step) => step.status === 'completed' && !before.has(step.content.toLowerCase()))
+}
+
 /**
  * Publishes the mission's plan. The same work (a step in common, not finished) updates its row in place;
  * a new list of work opens a new row, so the history keeps each plan. Never throws: the plan is advisory.
@@ -176,6 +199,15 @@ export function publishMissionPlan(conversationId: string, plan: MissionPlan, so
     const id = chat.upsertSystemRow(conversationId, { ...row }, key)
     if (id === null) return false
     current.set(conversationId, { key, plan: { title: row.title, steps: plan.steps } })
+    // A step boundary: listeners run after the row is saved and never break the plan.
+    if (stepListeners.size) {
+      const published = { title: row.title, steps: plan.steps }
+      for (const step of newlyCompletedSteps(previous?.plan, plan)) {
+        for (const listener of [...stepListeners]) {
+          try { listener({ conversationId, step: step.content, plan: published }) } catch (err) { console.warn('[mission-plan] step listener failed:', err) }
+        }
+      }
+    }
     return true
   } catch (err) {
     console.error('[mission-plan] could not publish the plan:', err)

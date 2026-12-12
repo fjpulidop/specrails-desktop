@@ -62,6 +62,20 @@ export interface IntentTurnContext {
   /** The Intent's Core session cannot serve this turn (closed, or another provider):
    * commit a new session id and return the turn for it (null: no active Intent). */
   renewSession?(conversationId: string, flowId: string): Promise<IntentTurn | null>
+  /** What a session renewal hands over besides the plan: the agent's handoff note and the
+   * files changed against the Intent's base. Optional; null when unknown. Never throws into a turn. */
+  handoff?(conversationId: string, flowId: string): Promise<IntentHandoffFacts | null>
+}
+
+/** An Intent's state for a session handoff (automatic renewal at a plan-step boundary). */
+export interface IntentHandoffFacts {
+  /** `.specrails/intent-handoff.md` in the Intent's working directory, as the agent left it (null: missing). */
+  note: string | null
+  branch: string | null
+  baseSha: string | null
+  /** Git status + diffstat against the base, every repository of the Intent. */
+  files: Array<{ path: string; status: string; additions: number | null; deletions: number | null }>
+  totals: { files: number; additions: number; deletions: number }
 }
 
 /**

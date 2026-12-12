@@ -88,10 +88,13 @@ import { registerAgentSteering, notifyAgentSteering, acknowledgeNativeAgentSteer
 import { createCoreSessionRunner, type CoreInvocationResult, type CoreTurnHeal } from './core-session-runner'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import type { MissionCoreSessions } from './mission-core-sessions'
-import type { IntentTurn, IntentTurnContext } from './flow-turn-context'
+import { intentTurnNote, type IntentTurn, type IntentTurnContext } from './flow-turn-context'
+import { buildTurnTelemetryLine, type RenewalLiveWork } from '../../agent-sessions'
+import { missionBilled } from '../../accounting/runtime/mission-cost'
+import type { RenewalSession, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
 import { FAILURE_BRIEFING_REF_KIND } from './agent-failure-briefing'
-import { buildSessionSeedBlock, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
-import { conversationSessionState, listActiveSessionCursors, listRecentSubagents, listSubagents, settleOrphanedSessionCursors } from './agent-session-store'
+import { buildSessionSeedBlock, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
+import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
 import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, planFromTodoCall, publishMissionPlan } from './mission-plan'
@@ -268,6 +271,11 @@ export class AgentChatManager {
         if (this._disposed) return
         setImmediate(() => this._onProcessRetired(conversationId, retirement))
       },
+      // The session settled (no turn, no sub-agents): a pending renewal may run now.
+      onSessionIdle: (conversationId) => {
+        if (this._disposed) return
+        setImmediate(() => this._renewalRecheck(conversationId, 'idle'))
+      },
     })
   }
 
@@ -284,11 +292,12 @@ export class AgentChatManager {
    * which Specrails never writes into, so only their Core policy applies.
    * Returns extra legacy argv. Never throws: a failure keeps the provider default.
    */
-  private applyConnectorSwitches(adapterId: string, cwd: string, reserved: readonly string[], legacy: boolean): string[] {
+  private applyConnectorSwitches(adapterId: string, cwd: string, reserved: readonly string[], legacy: boolean, projectId: string | null): string[] {
     // Synchronous: nothing may sit between a turn's start and its spawn.
     if (!this._connectors) return []
     try {
-      const plan = this._connectors.planForCached(adapterId, { reserved })
+      // The pinned project's own server choice (agentMcpServers) narrows the app list.
+      const plan = this._connectors.planForCached(adapterId, { reserved, projectId })
       if (adapterId === 'claude') writeClaudeConnectorDenyFile(cwd, plan.denied)
       if (!legacy) return []
       if (adapterId === 'codex') return codexDisableOverrides(plan.denied)
@@ -387,6 +396,98 @@ export class AgentChatManager {
   private _clearContextUsage(conversationId: string): void {
     this._nextContextUsageVersion(conversationId)
     this._storeContextUsage(conversationId, null)
+  }
+
+  /**
+   * An Intent user turn settled: record its Core session's context (Core's own
+   * measurement) per (conversation, Core session). Never throws into a turn.
+   */
+  private _recordSessionContext(conversationId: string, coreSessionId: string, adapter: ProviderAdapter, model: string, events: readonly AdapterEvent[]): void {
+    try {
+      const previous = getSessionContextUsage(this._db, conversationId, coreSessionId)
+      const snapshot = coreContextUsage(events, { provider: adapter.id, configuredModel: model, knownWindow: previous?.provider === adapter.id ? previous.windowTokens : null })
+      if (snapshot) setSessionContextUsage(this._db, conversationId, coreSessionId, snapshot)
+    } catch (error) {
+      console.warn(`[agent-chat] Intent session context not recorded (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  /**
+   * The telemetry line of an Intent turn (agent-sessions `buildTurnTelemetryLine`):
+   * the mission's billed cost (one indexed sum over its ledger rows), the Intent
+   * session's own context and its live sub-agents. A new turn has no elapsed time
+   * yet, so `turnStartedAt` is left out (the helper's contract). Never throws.
+   */
+  private _intentTelemetry(conversation: AgentConversation, flowTurn: IntentTurn): string | null {
+    try {
+      const context = getSessionContextUsage(this._db, conversation.id, flowTurn.coreSessionId)
+      return buildTurnTelemetryLine({
+        now: Date.now(),
+        turnStartedAt: null,
+        missionCostUsd: missionBilled(this._db, conversation.id).costUsd,
+        contextPercent: context?.percent ?? null,
+        contextTokens: context?.usedTokens ?? null,
+        contextWindowTokens: context?.windowTokens ?? null,
+        liveSubagents: conversationSessionState(this._db, conversation.id)?.liveSubagents ?? null,
+      })
+    } catch {
+      return null
+    }
+  }
+
+  // ─── Automatic session renewal (session-renewal.ts) ────────────────────────
+
+  /** Composition-time wiring of automatic session renewal (null: off). */
+  setSessionRenewal(coordinator: SessionRenewalCoordinator | null): void {
+    this._renewal = coordinator
+  }
+
+  /** The renewal coordinator (routes and the MCP read and force through it), or null. */
+  sessionRenewal(): SessionRenewalCoordinator | null {
+    return this._disposed ? null : this._renewal
+  }
+
+  private _renewal: SessionRenewalCoordinator | null = null
+
+  /** Re-check a pending renewal once the mission settled (never throws). */
+  private _renewalRecheck(conversationId: string, why: 'turn-settled' | 'idle' | 'supervisor'): void {
+    if (this._disposed || !this._renewal) return
+    try { this._renewal.recheck(conversationId, why) } catch { /* renewal is best-effort */ }
+  }
+
+  /**
+   * The renewable session of a conversation: its Intent's Core session while in
+   * Intent, else the mission's own (current generation). Null when unknown.
+   */
+  renewalSession(conversationId: string): RenewalSession | null {
+    if (this._disposed || !getAgentConversation(this._db, conversationId)) return null
+    const flowTurn = this._flowTurn(conversationId)
+    if (flowTurn) {
+      const prefix = `flow:${flowTurn.flowId}`
+      const generations = listSessionCursors(this._db, conversationId).filter((cursor) => cursor.coreSessionId === prefix || cursor.coreSessionId.startsWith(`${prefix}:`))
+      const known = generations.some((cursor) => cursor.coreSessionId === flowTurn.coreSessionId)
+      return { surface: 'intent', coreSessionId: flowTurn.coreSessionId, flowId: flowTurn.flowId, generation: Math.max(1, generations.length + (known ? 0 : 1)) }
+    }
+    const generation = getMissionCoreSession(this._db, conversationId).generation
+    return { surface: 'mission', coreSessionId: missionCoreSessionId(conversationId, generation), flowId: null, generation: generation + 1 }
+  }
+
+  /** The measured context of one Core session of a conversation (its own record, per generation). */
+  renewalContext(conversationId: string, coreSessionId: string) {
+    return getSessionContextUsage(this._db, conversationId, coreSessionId)
+  }
+
+  /** What still runs in a conversation's session (a renewal waits for none of it). */
+  renewalLiveWork(conversationId: string, coreSessionId: string): RenewalLiveWork {
+    const cursor = getSessionCursor(this._db, conversationId, coreSessionId)
+    const liveSubagents = cursor?.liveSubagents ?? 0
+    return {
+      turn: this._desktopBusy(conversationId),
+      // A turn the agent started itself, or a session Core still reports busy with no sub-agent left.
+      backgroundTurn: this._isAgentTurnLive(conversationId) || (!!cursor && cursor.residentPhase !== 'idle' && liveSubagents === 0 && !this._desktopBusy(conversationId)),
+      queuedInputs: this._queue.get(conversationId)?.length ?? 0,
+      liveSubagents,
+    }
   }
 
   /** Composition-time wiring of Intent mode (the Intent module binds the port). */
@@ -913,7 +1014,10 @@ export class AgentChatManager {
   private _onAgentTurnEnded(conversationId: string): void {
     if (this._disposed || this._desktopBusy(conversationId) || this._isAgentTurnLive(conversationId)) return
     if (this._queue.get(conversationId)?.length) this._resumeQueue(conversationId)
-    else this._startPendingAutoContinue(conversationId)
+    else {
+      this._startPendingAutoContinue(conversationId)
+      this._renewalRecheck(conversationId, 'turn-settled')
+    }
   }
 
   /** Run what is queued now that nothing holds the mission (the drain a Desktop turn would have run). */
@@ -926,6 +1030,7 @@ export class AgentChatManager {
       this._streamingText.delete(conversationId)
       this._announceLive(conversationId, false)
       if (!this._disposed) this._startPendingAutoContinue(conversationId)
+      this._renewalRecheck(conversationId, 'turn-settled')
     }).catch(logRejection('mission queued turn drain'))
   }
 
@@ -945,6 +1050,7 @@ export class AgentChatManager {
       this._streamingText.delete(conversationId)
       this._announceLive(conversationId, false)
       if (!this._disposed) this._startPendingAutoContinue(conversationId)
+      this._renewalRecheck(conversationId, 'turn-settled')
     }
   }
 
@@ -991,55 +1097,89 @@ export class AgentChatManager {
   }
 
   /**
-   * "Start fresh with a summary": write a summary of the mission so far, store
-   * it as a `session-summary` system row (the marker in the transcript), clear
-   * the provider session and its context snapshot, and move a Core mission to
-   * its next generation. The next turn opens a new provider session seeded with
-   * the summary (buildSessionSeedBlock). The conversation is reserved while the
-   * summary is written: input sent meanwhile queues and runs afterwards in the
-   * new session. Nothing changes when the summary fails.
+   * Renew a conversation's agent session with a marker row the next session is
+   * seeded with (buildSessionSeedBlock), never the raw history before it.
+   *
+   * - `mission` ("Start fresh with a summary", or a forced renewal): the
+   *   summary row; the provider session and its context snapshot are cleared
+   *   and a mission that ran in Core moves to its next generation.
+   * - `intent` (automatic renewal at a step boundary, forced, or the same
+   *   "Start fresh"): the seed is a `session-handoff` row (or a summary) and the
+   *   Intent moves to a new Core session (`_renewFlowTurn`) in the SAME
+   *   worktree and branch; the mission's own session is untouched.
+   *
+   * The conversation is reserved meanwhile (input queues and runs afterwards
+   * in the new session). Right before the Intent session is closed, the agent's
+   * own turn, live sub-agents and Core's snapshot are checked again: live work
+   * refuses with `SESSION_LIVE` and nothing changes. A failed seed changes nothing.
+   * The function form is the original mission summary call (kept for callers).
    */
   async renewSessionWithSummary(
     conversationId: string,
-    summarize: (conversation: AgentConversation, signal: AbortSignal) => Promise<SessionSummaryResult>,
-  ): Promise<{ messageId: string; row: SessionSummaryRow }> {
+    requestOrSummarize: SessionRenewalRequest | ((conversation: AgentConversation, signal: AbortSignal) => Promise<SessionSummaryResult>),
+  ): Promise<SessionRenewalResult> {
     if (this._disposed) throw new SessionRenewalError(503, 'SHUTTING_DOWN', 'Specrails is shutting down.')
     const conversation = getAgentConversation(this._db, conversationId)
     if (!conversation || conversation.deleted_at) throw new SessionRenewalError(404, 'NOT_FOUND', 'Unknown conversation')
     if (conversation.archivedAt) throw new SessionRenewalError(409, 'MISSION_ARCHIVED', 'Restore this archived mission before starting a new session.')
     if (this.isBusy(conversationId)) throw new SessionRenewalError(409, 'MISSION_BUSY', 'Wait for the current turn to finish before starting a new session.')
-    // An Intent owns its own Core session in the worktree; its context is not the mission's.
-    if (this._flowTurn(conversationId)) throw new SessionRenewalError(409, 'MISSION_IN_INTENT', 'This mission is in Intent, which runs in its own session. Leave Intent before starting a new session.')
+    const flowTurn = this._flowTurn(conversationId)
+    const request: SessionRenewalRequest = typeof requestOrSummarize === 'function'
+      ? {
+          target: flowTurn ? 'intent' : 'mission',
+          reason: 'manual',
+          seed: async (c, signal) => ({ kind: SESSION_SUMMARY_KIND, ...(await requestOrSummarize(c, signal)) }),
+        }
+      : requestOrSummarize
+    // An Intent owns its own Core session in the worktree: it is renewed through the Intent, never the mission's.
+    if (request.target === 'mission' && flowTurn) throw new SessionRenewalError(409, 'MISSION_IN_INTENT', 'This mission is in Intent, which runs in its own session.')
+    if (request.target === 'intent' && !flowTurn) throw new SessionRenewalError(409, 'NOT_IN_INTENT', 'This mission has no active Intent session to renew.')
+    if (request.target === 'intent' && (!this._coreSessions || !this._flowTurns?.renewSession)) throw new SessionRenewalError(409, 'RENEWAL_UNAVAILABLE', 'Intent sessions cannot be renewed here.')
+    const fromSession = flowTurn ? flowTurn.coreSessionId : missionCoreSessionId(conversationId, getMissionCoreSession(this._db, conversationId).generation)
     this._reserved.add(conversationId)
     const controller = new AbortController()
     this._summaryAborts.set(conversationId, controller)
     try {
-      const outcome = await this._awaitWhileLive(summarize(conversation, controller.signal))
+      const outcome = await this._awaitWhileLive(request.seed(conversation, controller.signal, { fromSession }))
       if (outcome.disposed) throw new SessionRenewalError(503, 'SHUTTING_DOWN', 'Specrails is shutting down.')
       if (controller.signal.aborted || this._abortedTurns.has(conversationId)) throw new SessionRenewalError(409, 'RENEWAL_CANCELLED', 'The new session was cancelled.')
       const fresh = getAgentConversation(this._db, conversationId)
       if (!fresh || fresh.deleted_at) throw new SessionRenewalError(404, 'NOT_FOUND', 'Unknown conversation')
-      const result = outcome.value
-      const row: SessionSummaryRow = {
-        kind: SESSION_SUMMARY_KIND,
-        summary: result.summary,
-        provider: result.provider,
-        model: result.model,
-        includedMessages: result.includedMessages,
-        totalMessages: result.totalMessages,
-        at: new Date().toISOString(),
+      const at = new Date().toISOString()
+      const row = { ...outcome.value, at } as SessionSummaryRow | SessionHandoffRow
+      const current = request.target === 'intent' ? this._flowTurn(conversationId) : null
+      if (request.target === 'intent') {
+        // The Intent ended or moved on while the seed was written.
+        if (!current || current.coreSessionId !== flowTurn!.coreSessionId) throw new SessionRenewalError(409, 'NOT_IN_INTENT', 'The Intent session changed; nothing was renewed.')
+        // Race: the agent may have started a turn of its own (sub-agent results) meanwhile.
+        const live = this.renewalLiveWork(conversationId, current.coreSessionId)
+        const core = await this._coreSessions!.liveWork(fresh, current.coreSessionId)
+        if (live.backgroundTurn || live.liveSubagents > 0 || core?.live) throw new SessionRenewalError(409, 'SESSION_LIVE', 'The agent session is still working; it is renewed once it settles.')
       }
-      const messageId = this.postSystemRow(conversationId, { ...row }, `${SESSION_SUMMARY_KIND}:${randomUUID()}`)
-      if (!messageId) throw new SessionRenewalError(500, 'NOT_SAVED', 'The summary could not be saved; the session was not renewed.')
-      // Same reset as a failed or stale session: the next turn starts fresh.
-      updateAgentConversation(this._db, conversationId, { session_id: null })
-      this._clearContextUsage(conversationId)
-      if (this._coreSessions) {
-        try { await this._coreSessions.renewMissionSessionIfOpened(fresh, 'session_summary') }
-        catch (error) { console.warn(`[agent-chat] Core session renewal failed (${conversationId}):`, error) }
+      // The marker of a renewed Intent session is keyed by that session: renewing it twice posts nothing twice.
+      const dedupeKey = row.kind === SESSION_HANDOFF_KIND && fromSession ? `${SESSION_HANDOFF_KIND}:${fromSession}` : `${row.kind}:${randomUUID()}`
+      const messageId = this.postSystemRow(conversationId, { ...row }, dedupeKey)
+      if (!messageId) throw new SessionRenewalError(409, 'NOT_SAVED', 'The handoff could not be saved (or this session was already renewed); the session was not renewed.')
+      let toSession: string | null = null
+      if (request.target === 'intent') {
+        const renewed = await this._renewFlowTurn(fresh, current!, `session_renewal:${request.reason}`)
+        if (!renewed) {
+          // Nothing was renewed: the marker must not seed a later session of the same Intent.
+          try { deleteAgentMessagesByIds(this._db, [messageId]) } catch { /* best effort */ }
+          throw new SessionRenewalError(409, 'RENEWAL_FAILED', 'The Intent could not open a new session; nothing was renewed.')
+        }
+        toSession = renewed.coreSessionId
+      } else {
+        // Same reset as a failed or stale session: the next turn starts fresh.
+        updateAgentConversation(this._db, conversationId, { session_id: null })
+        this._clearContextUsage(conversationId)
+        if (this._coreSessions) {
+          try { toSession = await this._coreSessions.renewMissionSessionIfOpened(fresh, 'session_summary') }
+          catch (error) { console.warn(`[agent-chat] Core session renewal failed (${conversationId}):`, error) }
+        }
       }
-      console.log(`[agent-chat] mission ${conversationId} renewed its provider session with a summary (${row.summary.length} chars)`)
-      return { messageId, row }
+      console.log(`[agent-chat] ${request.target} session of ${conversationId} renewed (${request.reason}) with a ${row.kind} row`)
+      return { messageId, row, fromSession, toSession }
     } finally {
       this._summaryAborts.delete(conversationId)
       this._abortedTurns.delete(conversationId)
@@ -1164,8 +1304,9 @@ export class AgentChatManager {
     const currentMessageId = options.queueId ? getAgentInput(this._db, conversationId, options.queueId)?.messageId : null
     // A fresh session is seeded with the bounded history, or after "Start fresh
     // with a summary" with that summary plus the messages that followed it.
+    // An Intent session renewed at a step boundary starts from its handoff row instead.
     const historyBlock = buildSessionSeedBlock(decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
-      .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'))
+      .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'), { handoff: !!flowTurn })
     const message = options.queueId
       ? deliverAgentInput(this._db, conversationId, options.queueId, 'sent')
       : addAgentMessage(this._db, { conversationId, role: 'user', content: userText, attachmentIds, contextRefs: options.contextRefs })
@@ -1201,10 +1342,8 @@ export class AgentChatManager {
       ? ' | Protocol: fenced protocol blocks MUST be tagged exactly intent-draft, spec-draft or options (never json); never ask the user to type #noframe'
       : ''
     const flowNote = flowTurn
-      // The plan reminder rides every Intent turn: in the persona alone, agents skipped it for short changes.
-      ? ` | Intent: ${flowTurn.worktrees?.length
-        ? `worktrees=${flowTurn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${flowTurn.branch ? ` branch=${flowTurn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${flowTurn.launchOrder ?? 'not set'} (set it with specrails_missions intent_launch_order, options.dependsOn)`
-        : `worktree=${JSON.stringify(flowTurn.cwd)}${flowTurn.branch ? ` branch=${flowTurn.branch}` : ''} (write only inside it)`} | Plan: if this turn's work has more than one step, show your plan before the first change; mark each step in_progress right before starting it and completed as soon as it is done, one at a time, never all at the end (your task/todo list, or specrails_mission plan)`
+      // Only the dynamic Intent facts, the plan reminder and the turn telemetry (the rules live in the persona).
+      ? intentTurnNote(flowTurn, { telemetry: this._intentTelemetry(conversation, flowTurn) })
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
@@ -1220,8 +1359,9 @@ export class AgentChatManager {
     // The intent card follows the app's language; spec content stays English.
     const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
     const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${repoAccessNote}${languageNote}${surfaceNote}`
+    // The pin sentence is for mission turns: an Intent session works in its worktree and never re-targets.
     const contextPrefix = conversation.pinned_project_id
-      ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.]`
+      ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}${flowTurn ? '' : '. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.'}]`
       : `[No project pinned (Home) | ${turnSettings}]`
     const projectSnapshot = buildAgentProjectContextBlock({
       desktopDb: this._db,
@@ -1341,7 +1481,7 @@ export class AgentChatManager {
         // cwd's local settings at process start, next to the connector deny-list.
         // Intent turns run in their worktree, which the worktree overlay covers.
         if (adapter.id === 'claude' && !flowTurn) installPolicyHookIn(cwd)
-        if (coreContext && !flowTurn) this.applyConnectorSwitches(adapter.id, cwd, reservedMcp, false)
+        if (coreContext && !flowTurn) this.applyConnectorSwitches(adapter.id, cwd, reservedMcp, false, conversation.pinned_project_id ?? null)
         if (!coreContext) try {
           const wiring = prepareAgentMcp({
             adapterId: adapter.id, conversationId, invocationId, cwd,
@@ -1351,7 +1491,7 @@ export class AgentChatManager {
           })
           mcpArgs = wiring.extraArgs
           mcpEnv = wiring.env
-          if (!flowTurn) mcpArgs.push(...this.applyConnectorSwitches(adapter.id, cwd, reservedMcp, true))
+          if (!flowTurn) mcpArgs.push(...this.applyConnectorSwitches(adapter.id, cwd, reservedMcp, true, conversation.pinned_project_id ?? null))
           const project = conversation.pinned_project_id ? this._registry?.getProjectRow?.(conversation.pinned_project_id) : null
           if (adapter.id === 'codex' && project) {
             const execution = resolveProjectExecution(project)
@@ -1782,8 +1922,13 @@ export class AgentChatManager {
       // is still the one this turn actually ran on (a foreign session id must not
       // pollute the new provider's freshly-reset state).
       const persistSession = (sessionId: string | null, measured?: { events: readonly AdapterEvent[] }): void => {
-        // An Intent session turn's provider session belongs to the Intent's Core session, never the mission's.
-        if (this._disposed || flowTurn) return
+        if (this._disposed) return
+        // An Intent session turn's provider session belongs to the Intent's Core session, never the mission's:
+        // its context is recorded per (conversation, Core session), so each generation keeps its own.
+        if (flowTurn) {
+          if (measured) this._recordSessionContext(conversationId, flowTurn.coreSessionId, adapter, model, measured.events)
+          return
+        }
         const fresh = getAgentConversation(this._db, conversationId)
         if (fresh && fresh.provider === conversation.provider) {
           updateAgentConversation(this._db, conversationId, { session_id: sessionId })
@@ -2567,6 +2712,8 @@ export class AgentChatManager {
     if (this._supervisorTimer) clearInterval(this._supervisorTimer)
     this._supervisorTimer = null
     this._unsubscribeAgentTurns()
+    this._renewal?.dispose()
+    this._renewal = null
     this._pendingAutoContinue.clear()
     recoverPendingAgentInputs(this._db)
     for (const capability of this._steeringCapabilities.values()) revokeAgentCapability(capability)
@@ -2670,7 +2817,7 @@ export class AgentChatManager {
     if (this._disposed) return Promise.resolve()
     if (this._supervising) return this._supervising
     this._supervising = (async () => {
-      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...this._pendingAutoContinue.keys()])
+      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...this._pendingAutoContinue.keys(), ...(this._renewal?.pendingIds() ?? [])])
       for (const conversationId of ids) {
         if (this._disposed) return
         try { await this._superviseOne(conversationId) }
@@ -2697,7 +2844,10 @@ export class AgentChatManager {
     if (decision.suspectSince === null) this._suspects.delete(conversationId)
     else this._suspects.set(conversationId, decision.suspectSince)
     if (decision.action) await this._applySupervision(conversationId, decision.action, handle ?? null)
-    else if (!this.isBusy(conversationId)) this._startPendingAutoContinue(conversationId)
+    else if (!this.isBusy(conversationId)) {
+      this._startPendingAutoContinue(conversationId)
+      this._renewalRecheck(conversationId, 'supervisor')
+    }
   }
 
   private async _applySupervision(conversationId: string, action: SupervisorAction, handle: ReturnType<MissionCoreSessions['handle']> | null): Promise<void> {

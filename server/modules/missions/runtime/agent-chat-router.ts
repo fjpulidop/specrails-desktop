@@ -377,10 +377,29 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // "Start fresh with a summary": write a summary of the mission so far, store
   // it as the transcript marker, and let the next turn open a new provider
-  // session seeded with it. Refused while a turn runs and while in Intent.
+  // session seeded with it. Refused while a turn runs. In Intent the Intent's
+  // own session is renewed from its handoff (session-renewal.ts), same worktree.
   router.post('/conversations/:id/session/renew', async (req: Request, res: Response) => {
+    const id = String(req.params.id)
+    const renewal = manager.sessionRenewal?.() ?? null
+    if (renewal && manager.isFlowActive(id)) {
+      if (manager.isBusy(id)) { res.status(409).json({ error: 'Wait for the current turn to finish before starting a new session.', code: 'MISSION_BUSY' }); return }
+      const outcome = await renewal.renew(id, { reason: 'manual', continueAfter: false, language: summaryLanguage(req.body?.language) })
+      if (outcome.status === 'renewed') {
+        const message = getAgentMessage(desktopDb, outcome.messageId)
+        let row: unknown = null
+        try { row = message ? JSON.parse(message.content) : null } catch { row = null }
+        res.json({ messageId: outcome.messageId, summary: row, fromSession: outcome.fromSession, toSession: outcome.toSession })
+        return
+      }
+      const code = outcome.status === 'failed' ? outcome.code : 'RENEWAL_UNAVAILABLE'
+      // The provider's own message (unsupported model, usage limit) for a failed summary; the server's code otherwise.
+      const status = code === 'NOT_FOUND' ? 404 : code === 'SHUTTING_DOWN' ? 503 : code === 'SESSION_SUMMARY_FAILED' ? 502 : 409
+      res.status(status).json({ error: outcome.status === 'failed' ? outcome.error : 'Nothing to renew.', code })
+      return
+    }
     try {
-      const { messageId, row } = await manager.renewSessionWithSummary(String(req.params.id), (conversation, signal) => writeSessionSummary({
+      const { messageId, row } = await manager.renewSessionWithSummary(id, (conversation, signal) => writeSessionSummary({
         desktopDb,
         ...deps.sessionSummary,
         onRecorded: (projectId) => { if (projectId) manager.notifySpendingInvalidated?.(projectId) },
@@ -392,6 +411,26 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       const message = error instanceof Error && error.message ? error.message.slice(0, 1000) : 'The summary could not be written'
       res.status(502).json({ error: message, code: 'SESSION_SUMMARY_FAILED' })
     }
+  })
+
+  // Automatic session renewal (session-renewal.ts): the session's context, generation and
+  // what a pending renewal waits on; POST forces one (now when safe, else at the next safe point).
+  router.get('/conversations/:id/session/renewal', (req: Request, res: Response) => {
+    const id = String(req.params.id)
+    if (!getAgentConversation(desktopDb, id)) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    res.json({ renewal: manager.sessionRenewal?.()?.state(id) ?? null })
+  })
+
+  router.post('/conversations/:id/session/renewal', async (req: Request, res: Response) => {
+    const id = String(req.params.id)
+    const conversation = getAgentConversation(desktopDb, id)
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    if (conversation.archivedAt) { res.status(409).json({ error: 'Restore this archived mission before starting a new session.', code: 'MISSION_ARCHIVED' }); return }
+    const renewal = manager.sessionRenewal?.() ?? null
+    if (!renewal) { res.status(409).json({ error: 'Session renewal is not available here.', code: 'RENEWAL_UNAVAILABLE' }); return }
+    const outcome = await renewal.force(id, { continueAfter: req.body?.continue !== false })
+    if (outcome.status === 'failed') { res.status(409).json({ error: outcome.error, code: outcome.code, outcome }); return }
+    res.json({ outcome, renewal: renewal.state(id) })
   })
 
   // "Recently deleted" missions (soft-deleted, restorable for 30 days). Registered
