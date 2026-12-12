@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2120 source/build files. Nearby tests are linked where names
+Includes 2124 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -761,6 +761,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentToolbarSelector.tsx](../../client/src/features/missions/components/AgentToolbarSelector.tsx)
 - [AgentWorkspacePlanCard.tsx](../../client/src/features/missions/components/AgentWorkspacePlanCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentWorkspacePlanCard.test.tsx)
 - [AgentWorkspaceSidebar.tsx](../../client/src/features/missions/components/AgentWorkspaceSidebar.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentWorkspaceSidebar.test.tsx)
+- [CostBreakdownDetails.tsx](../../client/src/features/missions/components/CostBreakdownDetails.tsx)
 - [MissionAskDialog.tsx](../../client/src/features/missions/components/MissionAskDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionAskDialog.test.tsx)
 - [MissionConversationMenu.tsx](../../client/src/features/missions/components/MissionConversationMenu.tsx)
 - [MissionFlowsPill.tsx](../../client/src/features/missions/components/MissionFlowsPill.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionFlowsPill.test.tsx)
@@ -890,6 +891,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [attachment-display.ts](../../client/src/features/missions/lib/attachment-display.ts)
 - [device-windows.ts](../../client/src/features/missions/lib/device-windows.ts)
 - [live-store.ts](../../client/src/features/missions/lib/live-store.ts) · [test](../../client/src/features/missions/lib/__tests__/live-store.test.ts)
+- [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
 - [mission-run-state.ts](../../client/src/features/missions/lib/mission-run-state.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-run-state.test.ts)
 - [mission-search.ts](../../client/src/features/missions/lib/mission-search.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-search.test.ts)
 - [mission-sessions.ts](../../client/src/features/missions/lib/mission-sessions.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-sessions.test.ts)
@@ -1884,6 +1886,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-webrtc.ts](../../server/mobile/mobile-webrtc.ts) · [test](../../server/mobile/mobile-webrtc.test.ts)
 - [mobile-ws.ts](../../server/mobile/mobile-ws.ts) · [test](../../server/mobile/mobile-ws.test.ts)
 
+## server/modules/accounting/domain
+
+- [cost-attribution.ts](../../server/modules/accounting/domain/cost-attribution.ts) · [test](../../server/modules/accounting/domain/cost-attribution.test.ts)
+
 ## server/modules/accounting/runtime
 
 - [ai-invocations.ts](../../server/modules/accounting/runtime/ai-invocations.ts) · [test](../../server/modules/accounting/runtime/ai-invocations.test.ts)
@@ -1892,6 +1898,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [desktop-analytics.ts](../../server/modules/accounting/runtime/desktop-analytics.ts) · [test](../../server/modules/accounting/runtime/desktop-analytics.test.ts)
 - [loop-economics.ts](../../server/modules/accounting/runtime/loop-economics.ts) · [test](../../server/modules/accounting/runtime/loop-economics.test.ts)
 - [metrics.ts](../../server/modules/accounting/runtime/metrics.ts) · [test](../../server/modules/accounting/runtime/metrics.test.ts)
+- [mission-cost.ts](../../server/modules/accounting/runtime/mission-cost.ts) · [test](../../server/modules/accounting/runtime/mission-cost.test.ts)
 - [pricing.ts](../../server/modules/accounting/runtime/pricing.ts) · [test](../../server/modules/accounting/runtime/pricing.test.ts)
 - [result-event.ts](../../server/modules/accounting/runtime/result-event.ts) · [test](../../server/modules/accounting/runtime/result-event.test.ts)
 - [spend-categories.ts](../../server/modules/accounting/runtime/spend-categories.ts) · [test](../../server/modules/accounting/runtime/spend-categories.test.ts)

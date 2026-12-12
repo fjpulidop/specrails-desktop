@@ -234,7 +234,14 @@ export interface IntentProviderCost {
   plan: string | null
 }
 
-/** Real (provider-reported) usage of an Intent session's turns. Never estimates. */
+/** The accounting's cost breakdown and metrics of an Intent (shapes owned by accounting). */
+export interface IntentCostDetails {
+  breakdown: Record<string, unknown>
+  metrics: Record<string, unknown>
+}
+
+/** Real (provider-reported) usage of an Intent session's turns. Never estimates
+ *  (the optional `details` split says which of its parts are estimates). */
 export interface IntentUsage {
   costSoFar(input: { conversationId: string; from: string; to: string | null }): {
     costUsd: number
@@ -247,6 +254,12 @@ export interface IntentUsage {
      * here — `billing()` resolves it. */
     providers?: IntentProviderCost[]
   }
+  /**
+   * Who spent the Intent's cost (own turns vs sub-agents, by sub-agent and by
+   * plan step, estimated shares flagged) and its efficiency metrics. Absent ⇒
+   * the cost carries no breakdown. `billedUsd` is `costSoFar`'s total.
+   */
+  details?(input: { conversationId: string; flowId: string; from: string; to: string | null; billedUsd: number }): IntentCostDetails | null
   /** How a provider's turns are paid on this machine (may wait briefly for a
    * first subscription read). Absent ⇒ unknown. Never rejects. */
   billing?(provider: string): Promise<{ billing: IntentProviderBilling; plan: string | null }>

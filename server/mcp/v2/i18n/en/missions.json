@@ -92,6 +92,7 @@
   "summary.intent_repository_added": "Added the repository to {{ref}}: it has its own worktree on the Intent's branch.",
   "summary.intent_launch_order_set": "Recorded the merge order of {{ref}}: a pull request can't merge before the ones it depends on.",
   "summary.intent_cost": "The Intent cost {{usd}} USD over {{turns}} billed turn(s).",
+  "summary.mission_cost": "The mission cost {{usd}} USD over {{turns}} billed turn(s); about {{subagents}} USD of it was its sub-agents (estimated split).",
   "summary.intent_diff": "{{files}} file(s) changed, +{{add}} −{{del}}.",
   "summary.intent_discarded": "Discarded {{ref}}.",
   "summary.intent_get": "{{ref}} is {{state}}.",

@@ -7,6 +7,7 @@
       "runtime/desktop-analytics.ts",
       "runtime/loop-economics.ts",
       "runtime/metrics.ts",
+      "runtime/mission-cost.ts",
       "runtime/pricing.ts",
       "runtime/result-event.ts",
       "runtime/spending.ts",
@@ -16,6 +17,9 @@
       "runtime/what-if.ts"
     ],
     "dependencies": {
+      "domain/cost-attribution.ts": [
+        "../../../util/distribute-int"
+      ],
       "runtime/ai-invocations.ts": [
         "../../../db",
         "./result-event"
@@ -47,6 +51,12 @@
         "../../../util/bounded-exec",
         "fs",
         "path"
+      ],
+      "runtime/mission-cost.ts": [
+        "../../../db",
+        "../domain/cost-attribution",
+        "./decision-times",
+        "./pricing"
       ],
       "runtime/pricing.ts": [
         "../../../providers/registry"
@@ -2880,6 +2890,7 @@
         "../../../worktree-manager",
         "../../../worktree-node-modules",
         "../../../worktree-overlay",
+        "../../accounting/runtime/mission-cost",
         "../../agent-policy",
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../agents/runtime/agent-store",
@@ -3755,6 +3766,7 @@
         "../../../provider-selection",
         "../../../providers",
         "../../../transient-children",
+        "../../accounting/runtime/mission-cost",
         "../../agents/runtime/agent-store",
         "./agent-chat-manager",
         "./agent-input-store",
@@ -3895,6 +3907,7 @@
         "../../../db",
         "../../../desktop-db",
         "../../../providers/types",
+        "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
         "../../agent-policy",
         "../../agent-sessions",

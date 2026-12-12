@@ -11,6 +11,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/decision-times.ts](runtime/decision-times.ts)
 - [runtime/desktop-analytics.ts](runtime/desktop-analytics.ts)
 - [runtime/metrics.ts](runtime/metrics.ts)
+- [runtime/mission-cost.ts](runtime/mission-cost.ts)
 - [runtime/pricing.ts](runtime/pricing.ts)
 - [runtime/result-event.ts](runtime/result-event.ts)
 - [runtime/spend-categories.ts](runtime/spend-categories.ts)
@@ -112,3 +113,57 @@ so totals never change. Core's deterministic completion check
 re-attributes history only where it is provable (one v1 invocation in the run,
 one provider per attempt, figures that reconcile) and drops the old $0
 verification rows; everything else stays as recorded.
+
+## Who spent a Core turn's cost (sub-agents, plan steps)
+
+A provider-native sub-agent (Claude's Task agents) runs inside its parent's
+provider process: Core reports each turn's cost as the delta of the session's
+cumulative figure since the previous priced turn, while the turn's tokens are
+the main thread's own. Background sub-agents therefore landed on whichever turn
+settled next (a 0-second continuation turn reporting $23 for 74k cache-read
+tokens) — the ground-truth sub-agent gap of the [cost audit](../../../COST-ACCOUNTING-AUDIT.md),
+now made visible instead of folded into one turn.
+
+[domain/cost-attribution.ts](domain/cost-attribution.ts) (pure) splits a
+reported turn cost: the turn keeps what its own tokens can cost on the rate card
+— priced with the dearer 1-hour cache-write tier (`estimateCostUsd(...,
+{ cacheWrites: 'longest-ttl' })`, Claude Code writes 1-hour caches), so a
+sub-agent is never charged for the main thread — and the residual is carved out
+to the sub-agents that reported usage in the turn's accrual window, by the
+tokens they reported. Integer micro-dollars from the shared
+[`distributeIntByWeight`](../../util/distribute-int.ts): own + shares always sum
+exactly to the reported figure. A turn with no reported cost leaves its window
+open for the next priced turn; an estimated turn cost, an unpriceable model or
+no residual keep everything on the turn. Shares are estimates (`estimated`);
+the turn total stays provider-reported. A delegated sub-agent (`billing:
+'separate'`) keeps its own billed rows and is never part of a carve-out.
+
+[runtime/mission-cost.ts](runtime/mission-cost.ts) is called by the missions
+projection inside its transaction (a failure rolls back only its savepoint,
+never the projection): `meterSubagentUsage` per `subagent.metered` op (once
+per journal seq), `recordTurnCost` per closed Core turn (user and background;
+idempotent per turn, so a journal replay re-derives the same rows),
+`recordSubagentPlanStep` at launch (the step in progress from the session's
+own plan calls — `specrails_missions(plan)` or the todo tools), and
+`recordBilledSubagentUsage`. Desktop migration 47 keeps the split beside the
+ledger: `agent_turn_costs`, `agent_subagent_costs` and the meters on
+`agent_subagents`. `agent_invocations` is never rewritten (HIGH-3 ledger);
+ledger rows of user turns carry random ids, so the read model links a turn to
+the row reporting the same cost nearest in time.
+
+`costBreakdown` / `missionCost` (index-backed reads) back
+`GET /api/agent/conversations/:id/cost`, the Intent cost route (`IntentUsage.details`)
+and MCP v2 `specrails_missions(cost)` / `intent_cost`: own vs sub-agents, by
+sub-agent, by plan step (the step in progress when each sub-agent was launched),
+per turn (Core timing), and the efficiency metrics:
+
+| Metric | Definition |
+| --- | --- |
+| `avgContextTokensPerCall` | (input + cache read + cache write) / main-thread requests, over turns observed from their start (requests = tool rounds + the answer) |
+| `compactions` | Core's `context.compacted`; without it, a context that shrank by >40% between consecutive turns of a session (`detected`, estimated) |
+| `costPerCompletedStepUsd` | billed cost of the scope / completed steps of its plans |
+| `replyLatency` | user message → first reply of a user turn (median, p90); background replies are not answers |
+
+The client shows them only on demand: the Intent panel's cost row ("Details")
+and a finished sub-agent's expanded row.
+

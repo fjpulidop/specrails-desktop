@@ -129,7 +129,16 @@ function fakeIntent(): IntentService {
     returnToFlow: async ({ deliveryId }: Row) => { const flow = [...flows.values()].find((f) => f.deliveryId === deliveryId)!; const next = { ...flow, state: 'paused' as const }; flows.set(flow.id, next); return next },
     relaunchFlow: async ({ deliveryId }: Row) => ({ flow: [...flows.values()].find((f) => f.deliveryId === deliveryId)!, loopRunIds: ['lr2'], deliveryId }),
     diffSummary: async () => ({ branch: 'intent/f1', baseSha: 'a', headSha: 'b', files: [{ path: 'src/app.ts', additions: 3, deletions: 1 }], totals: { files: 1, additions: 3, deletions: 1 }, ...(oneRepositoryDiff ? {} : { repositories: [{ repositoryId: 'primary-p1', name: 'shop-api', totals: { files: 1, additions: 3, deletions: 1 } }, { repositoryId: 'r-web', name: 'web', totals: { files: 0, additions: 0, deletions: 0 } }] }) }),
-    costSoFar: (flowId: string) => ({ flowId, costUsd: 1.25, turns: 4, unpricedTurns: 0, providers: [] }),
+    costSoFar: (flowId: string) => ({
+      flowId, costUsd: 1.25, turns: 4, unpricedTurns: 0, providers: [],
+      breakdown: {
+        attributed: { turns: 4, reportedUsd: 1.25, ownUsd: 0.45, subagentsUsd: 0.8, billedSubagentsUsd: 0, estimated: true },
+        subagents: [{ subagentId: 'a1', description: 'Bears as puppets', agentType: 'general-purpose', planStep: 'The anthill', costUsd: 0.8, estimated: true, tokens: 120_000, calls: 7, delegated: null, parentId: null }],
+        planSteps: [{ title: 'Las dunas', step: 'The anthill', costUsd: 0.8, estimated: true, subagents: 1 }],
+        turns: [{ turnId: 't1', origin: 'user', status: 'completed', completedAt: '2026-12-11T22:34:05.027Z', durationMs: 3_400_000, reportedUsd: 1.25, ownUsd: 0.45, subagentsUsd: 0.8, estimated: true, invocationId: 'inv-1' }],
+      },
+      metrics: { apiCalls: 12, avgContextTokensPerCall: 180_000, compactions: { count: 1, reported: 0, detected: 1, estimated: true }, completedPlanSteps: 2, costPerCompletedStepUsd: 0.625, replyLatency: { samples: 3, medianMs: 60_000, p90Ms: 300_000 } },
+    }),
   } as unknown as IntentService
 }
 
@@ -637,6 +646,25 @@ describe('specrails_missions: get, cards and links', () => {
     expect(cancelled.envelope.data.at).toBeNull()
   })
 
+  it('reads what a mission cost and who spent it (own turns vs estimated sub-agent shares, by plan step, metrics)', async () => {
+    const id = mission()
+    h.db.prepare(`INSERT INTO agent_invocations (id, conversation_id, provider, surface, status, started_at, finished_at, total_cost_usd) VALUES ('i1', ?, 'claude', 'agent-chat', 'success', '2026-12-11T22:00:00.000Z', '2026-12-11T22:30:00.000Z', 10)`).run(id)
+    h.db.prepare(`INSERT INTO agent_turn_costs (conversation_id, core_session_id, turn_id, seq, origin, status, outcome, provider, model, started_at, completed_at, reported_micros, own_micros, subagent_micros, tokens_in, tokens_cache_read, tokens_cache_create, api_calls, context_tokens)
+      VALUES (?, ?, 't1', 9, 'user', 'completed', 'carved', 'claude', 'claude-opus-5-5', '2026-12-11T22:00:00.000Z', '2026-12-11T22:30:00.000Z', 10000000, 2500000, 7500000, 10, 199990, 0, 2, 150000)`).run(id, id)
+    h.db.prepare(`INSERT INTO agent_subagents (conversation_id, subagent_id, kind, agent_type, description, phase, started_at, core_session_id, metered_tokens, metered_calls, settled_tokens, settled_calls, plan_title, plan_step)
+      VALUES (?, 'a1', 'background', 'general-purpose', 'Bears as puppets', 'idle', '2026-12-11T22:01:00.000Z', ?, 900000, 9, 900000, 9, 'Las dunas', 'The anthill')`).run(id, id)
+    h.db.prepare(`INSERT INTO agent_subagent_costs (conversation_id, core_session_id, subagent_id, source, micros, estimated, tokens, calls, at) VALUES (?, ?, 'a1', 't1', 7500000, 1, 900000, 9, '2026-12-11T22:30:00.000Z')`).run(id, id)
+    const env = (await missions({ action: 'cost', ref: `mission:${id}` })).envelope
+    expect(env.data).toMatchObject({
+      costUsd: 10, turns: 1,
+      breakdown: { attributedTurns: 1, reportedUsd: 10, own: { usd: 2.5, estimated: true }, subagents: { usd: 7.5, estimated: true }, bySubagent: [{ id: 'a1', description: 'Bears as puppets', step: 'The anthill', usd: 7.5, estimated: true, tokens: 900000, calls: 9 }], byPlanStep: [{ plan: 'Las dunas', step: 'The anthill', usd: 7.5, estimated: true, subagents: 1 }] },
+      metrics: { apiCalls: 2, avgContextTokensPerCall: 100_000, compactions: { count: 0 } },
+    })
+    expect(env.summary).toMatch(/10\.00 USD over 1 billed turn\(s\); about 7\.50 USD of it was its sub-agents/)
+    expectUntrusted(env, '/data/breakdown/bySubagent/0/description')
+    expectUntrusted(env, '/data/breakdown/byPlanStep/0/step')
+  })
+
   it('lists, stops and pages sub-agents; uploads, lists and deletes attachments', async () => {
     const id = mission()
     const ref = `mission:${id}`
@@ -760,7 +788,17 @@ describe('specrails_missions: Intent', () => {
     const diff = await missions({ action: 'intent_diff', ref: 'intent:shop-api/f2' })
     expect(diff.envelope.data.items).toEqual([{ path: 'src/app.ts', additions: 3, deletions: 1 }])
     expectUntrusted(diff.envelope, '/data/items/0/path')
-    expect((await missions({ action: 'intent_cost', ref: 'intent:shop-api/f2' })).envelope.data).toMatchObject({ costUsd: 1.25, turns: 4 })
+    const cost = await missions({ action: 'intent_cost', ref: 'intent:shop-api/f2' })
+    expect(cost.envelope.data).toMatchObject({
+      costUsd: 1.25, turns: 4,
+      breakdown: { attributedTurns: 4, own: { usd: 0.45, estimated: true }, subagents: { usd: 0.8, estimated: true }, bySubagent: [{ id: 'a1', step: 'The anthill', usd: 0.8, estimated: true, tokens: 120_000 }], byPlanStep: [{ plan: 'Las dunas', step: 'The anthill', usd: 0.8, subagents: 1 }] },
+      metrics: { avgContextTokensPerCall: 180_000, compactions: { count: 1, detected: 1, estimated: true }, costPerCompletedStepUsd: 0.625, replyLatency: { medianMs: 60_000, p90Ms: 300_000 } },
+    })
+    expect(cost.envelope.data.breakdown.turns).toBeUndefined()
+    expectUntrusted(cost.envelope, '/data/breakdown/bySubagent/0/description')
+    expect((await missions({ action: 'intent_cost', ref: 'intent:shop-api/f2', view: 'detail' })).envelope.data.breakdown.turns).toEqual([
+      { turn: 't1', origin: 'user', status: 'completed', at: '2026-12-11T22:34Z', minutes: 56.7, reportedUsd: 1.25, ownUsd: 0.45, subagentsUsd: 0.8, estimated: true, invocation: 'inv-1' },
+    ])
     flows.set('f2', { ...flows.get('f2')!, state: 'needs-review' })
     const review = await missions({ action: 'intent_get', ref: 'intent:shop-api/f2' })
     expect(review.envelope.state).toMatchObject({ status: 'needs_you', recommended: 'close' })

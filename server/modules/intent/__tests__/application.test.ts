@@ -562,6 +562,17 @@ describe('reconcile', () => {
 })
 
 describe('read models', () => {
+  it('adds the cost breakdown when the usage port offers it, and never fails the billed cost on it', async () => {
+    const ctx = setup()
+    const flow = await ctx.service.startFlow(startInput)
+    const details = vi.fn(() => ({ breakdown: { attributed: { subagentsUsd: 0.8 } }, metrics: { apiCalls: 3 } }))
+    Object.assign(ctx.usage, { details })
+    expect(ctx.service.costSoFar(flow.id)).toMatchObject({ costUsd: 1.25, breakdown: { attributed: { subagentsUsd: 0.8 } }, metrics: { apiCalls: 3 } })
+    expect(details).toHaveBeenCalledWith({ conversationId: 'conv-1', flowId: flow.id, from: flow.createdAt, to: null, billedUsd: 1.25 })
+    details.mockImplementation(() => { throw new Error('locked') })
+    expect(ctx.service.costSoFar(flow.id)).toEqual({ flowId: flow.id, costUsd: 1.25, turns: 3, unpricedTurns: 1, tokensIn: 100, tokensOut: 50 })
+  })
+
   it('exposes the conversation Intent, the diff and the real cost window', async () => {
     const ctx = setup()
     expect(ctx.service.getByConversation('conv-1')).toBeNull()

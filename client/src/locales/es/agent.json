@@ -2200,5 +2200,30 @@
   "newSinceAway": {
     "short": "Nuevo",
     "label": "Nuevo desde que te fuiste"
+  },
+  "costDetails": {
+    "show": "Detalles",
+    "hide": "Ocultar detalles",
+    "own": "Turnos del propio agente",
+    "subagents": "Subagentes",
+    "estimatedHint": "≈ Reparto estimado: el proveedor cobra junto al agente y a sus subagentes; la parte de cada subagente se estima por los tokens que usó. Juntas suman el coste facturado.",
+    "notSplit": "Sin repartir (turnos anteriores)",
+    "bySubagent": "Por subagente",
+    "byPlanStep": "Por paso del plan (subagentes lanzados en él)",
+    "noStep": "Sin paso del plan",
+    "more_one": "{{count}} más",
+    "more_other": "{{count}} más",
+    "fewer": "Ver menos",
+    "metrics": "Eficiencia",
+    "avgContext": "Contexto por petición",
+    "tokens": "{{tokens}} tokens",
+    "compactions": "Compactaciones",
+    "compactionsDetected": "{{count}} (detectadas)",
+    "perStep": "Coste por paso completado",
+    "perStepValue_one": "{{usd}} · {{count}} paso",
+    "perStepValue_other": "{{usd}} · {{count}} pasos",
+    "replyTime": "Tiempo de respuesta",
+    "replyTimeValue": "mediana {{median}} · p90 {{p90}}",
+    "subagentShare": "{{usd}} del coste del agente"
   }
 }

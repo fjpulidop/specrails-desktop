@@ -335,3 +335,16 @@ describe('Opus 5.5 pricing', () => {
     expect(estimateCostUsd('claude', model, { tokens_in: 1_000_000, tokens_out: 1_000_000 })).toBe(30)
   })
 })
+
+describe('estimateCostUsd — longest-TTL cache-write ceiling (cost attribution)', () => {
+  const turn = { tokens_in: 12, tokens_out: 1588, tokens_cache_read: 732633, tokens_cache_create: 185202 }
+  it('prices Anthropic cache writes at the 1-hour tier (2x input), matching a Core turn Claude Code reported', () => {
+    // Reported by the claude CLI for this Opus 5.5 turn: $1.6599506.
+    expect(estimateCostUsd('claude', 'claude-opus-5-5', turn, { cacheWrites: 'longest-ttl' })).toBeCloseTo(1.6599506, 7)
+    expect(estimateCostUsd('claude', 'claude-opus-5-5', turn)).toBeCloseTo(1.1043446, 7)
+  })
+  it('leaves providers without a cache-write tier unchanged', () => {
+    const usage = { tokens_in: 1000, tokens_out: 100, tokens_cache_read: 400, tokens_cache_create: 50 }
+    expect(estimateCostUsd('codex', 'gpt-6.1-sol', usage, { cacheWrites: 'longest-ttl' })).toBe(estimateCostUsd('codex', 'gpt-6.1-sol', usage))
+  })
+})

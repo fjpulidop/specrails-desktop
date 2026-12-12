@@ -31,7 +31,7 @@ import {
   type IntentRepositoryMember,
   type IntentSession,
 } from './domain'
-import type { IntentBoundary, IntentDeliveredSummaryInput, IntentDiffSummary, IntentLaunchOptions, IntentPorts, IntentProviderCost } from './ports'
+import type { IntentBoundary, IntentCostDetails, IntentDeliveredSummaryInput, IntentDiffSummary, IntentLaunchOptions, IntentPorts, IntentProviderCost } from './ports'
 
 /**
  * Intent use cases (imperative shell around the pure state machine). Start and
@@ -86,6 +86,9 @@ export interface IntentCost {
   tokensIn: number
   tokensOut: number
   providers?: IntentProviderCost[]
+  /** Own turns vs sub-agents, by sub-agent and plan step (see `IntentUsage.details`). */
+  breakdown?: IntentCostDetails['breakdown']
+  metrics?: IntentCostDetails['metrics']
 }
 
 /**
@@ -1005,7 +1008,12 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
   function costSoFar(flowId: string): IntentCost {
     const session = load(flowId)
     const to = isOpenFlow(session) ? null : session.updatedAt
-    return { flowId, ...ports.usage.costSoFar({ conversationId: session.conversationId, from: session.createdAt, to }) }
+    const usage = ports.usage.costSoFar({ conversationId: session.conversationId, from: session.createdAt, to })
+    let details: IntentCostDetails | null = null
+    try {
+      details = ports.usage.details?.({ conversationId: session.conversationId, flowId, from: session.createdAt, to, billedUsd: usage.costUsd }) ?? null
+    } catch { details = null } // the breakdown is advisory: the billed cost never depends on it
+    return { flowId, ...usage, ...(details ?? {}) }
   }
 
   /**

@@ -20,9 +20,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Check, Copy, FileDiff, GitBranch, Loader2, LogOut, Pause, Play, Trash2, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, Copy, FileDiff, GitBranch, Loader2, LogOut, Pause, Play, Trash2, type LucideIcon } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { RUN_STRIP_PRIMARY } from '../../missions/components/AgentRunStrip'
+import { CostBreakdownDetails } from '../../missions/components/CostBreakdownDetails'
+import { hasCostDetails } from '../../missions/lib/mission-cost'
 import { useFlowContext } from '../context/IntentContext'
 import { useRegisterPaletteSurface, type PaletteFlowControl } from '../../../lib/palette-bridge'
 import { flowApi, type IntentSession, type IntentCost, type IntentDiff, type IntentRepositoryOption } from '../lib/intent-api'
@@ -249,6 +251,7 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
   const [changesOpen, setChangesOpen] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
+  const [costOpen, setCostOpen] = useState(false)
   const settling = flow.step !== null
   const paused = flow.state === 'paused'
   const needsReview = flow.state === 'needs-review'
@@ -343,7 +346,27 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
             * {t('flow.bar.costPartial', { count: cost?.unpricedTurns ?? 0 })}
           </span>
         )}
+        {/* Who spent it and how efficiently: only when asked for (zero clutter). */}
+        {hasCostDetails(cost?.breakdown, cost?.metrics) && (
+          <button
+            type="button"
+            data-agent-interactive
+            data-testid="flow-bar-cost-details"
+            aria-expanded={costOpen}
+            aria-controls={`flow-bar-${flow.id}-cost-details`}
+            onClick={() => setCostOpen((open) => !open)}
+            className="ml-auto inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50"
+          >
+            <ChevronRight className={cn('h-3 w-3 transition-transform', costOpen && 'rotate-90')} aria-hidden />
+            {costOpen ? t('costDetails.hide') : t('costDetails.show')}
+          </button>
+        )}
       </div>
+      {costOpen && hasCostDetails(cost?.breakdown, cost?.metrics) && (
+        <div id={`flow-bar-${flow.id}-cost-details`} className="pl-[5.5rem]">
+          <CostBreakdownDetails costUsd={cost?.costUsd ?? null} breakdown={cost?.breakdown} metrics={cost?.metrics} />
+        </div>
+      )}
       {(paused || needsReview) && (
         <p className="text-label leading-4 text-muted-foreground" data-testid="flow-bar-note">
           {needsReview ? t('flow.bar.needsReview') : t('flow.bar.pausedNote')}

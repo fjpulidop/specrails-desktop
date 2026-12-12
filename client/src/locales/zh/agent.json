@@ -2200,5 +2200,30 @@
   "newSinceAway": {
     "short": "新消息",
     "label": "你离开后的新消息"
+  },
+  "costDetails": {
+    "show": "详情",
+    "hide": "隐藏详情",
+    "own": "代理自身的回合",
+    "subagents": "子代理",
+    "estimatedHint": "≈ 估算分摊：提供商将代理与其子代理合并计费；每个子代理的份额按其使用的 token 估算。两者合计等于计费成本。",
+    "notSplit": "未分摊（较早的回合）",
+    "bySubagent": "按子代理",
+    "byPlanStep": "按计划步骤（该步骤中启动的子代理）",
+    "noStep": "无计划步骤",
+    "more_one": "另外 {{count}} 个",
+    "more_other": "另外 {{count}} 个",
+    "fewer": "收起",
+    "metrics": "效率",
+    "avgContext": "每次请求的上下文",
+    "tokens": "{{tokens}} token",
+    "compactions": "压缩",
+    "compactionsDetected": "{{count}}（检测到）",
+    "perStep": "每个完成步骤的成本",
+    "perStepValue_one": "{{usd}} · {{count}} 步",
+    "perStepValue_other": "{{usd}} · {{count}} 步",
+    "replyTime": "回复时间",
+    "replyTimeValue": "中位数 {{median}} · p90 {{p90}}",
+    "subagentShare": "代理成本中的 {{usd}}"
   }
 }

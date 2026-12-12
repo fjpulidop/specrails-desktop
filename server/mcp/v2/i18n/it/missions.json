@@ -92,6 +92,7 @@
   "summary.intent_repository_added": "Repository aggiunto a {{ref}}: ha il suo worktree sul branch dell'Intent.",
   "summary.intent_launch_order_set": "Ordine di merge di {{ref}} salvato: una pull request non può essere unita prima di quelle da cui dipende.",
   "summary.intent_cost": "L'Intent è costato {{usd}} USD in {{turns}} turno/i fatturati.",
+  "summary.mission_cost": "La missione è costata {{usd}} USD in {{turns}} turno/i fatturati; circa {{subagents}} USD erano dei suoi sub-agenti (ripartizione stimata).",
   "summary.intent_diff": "{{files}} file modificati, +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} scartato.",
   "summary.intent_get": "{{ref}} è {{state}}.",
