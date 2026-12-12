@@ -805,3 +805,28 @@ describe('specrails_settings helper roles and MCP servers (agent intelligence)',
     expect(only.envelope.data.source.agentMcpServers).toBe('project')
   })
 })
+
+describe('specrails_settings sessions (automatic session renewal)', () => {
+  it('app: the defaults until changed; project: an override over the app value; bad values refused', async () => {
+    const app = await call(client, T, { action: 'get', section: 'sessions' })
+    expect(app.envelope.data).toMatchObject({ values: { sessionRenewal: null }, source: { sessionRenewal: 'default' }, effective: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000 }, missions: 'off' })
+    const set = await call(client, T, { action: 'set', section: 'sessions', values: { sessionRenewal: { atPercent: 50, atTokens: 150_000 } } })
+    expect(set.envelope.ok, JSON.stringify(set.envelope)).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PUT', path: '/settings', body: { sessionRenewal: { atPercent: 50, atTokens: 150_000 } } })
+    expect(set.envelope.data).toMatchObject({ values: { sessionRenewal: { atPercent: 50, atTokens: 150_000 } }, source: { sessionRenewal: 'app' } })
+    for (const bad of [{ mode: 'always' }, { atPercent: 3 }, { other: 1 }]) {
+      expect((await call(client, T, { action: 'set', section: 'sessions', values: { sessionRenewal: bad } })).envelope.error.code).toBe('invalid_input')
+    }
+
+    const project = await call(client, T, { action: 'get', section: 'sessions', project: 'shop-api' })
+    expect(project.envelope.data).toMatchObject({ values: { sessionRenewal: null }, source: { sessionRenewal: 'app' }, effective: { atPercent: 50, atTokens: 150_000 } })
+    const off = await call(client, T, { action: 'set', section: 'sessions', project: 'shop-api', values: { sessionRenewal: { mode: 'off' } } })
+    expect(off.envelope.ok, JSON.stringify(off.envelope)).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { sessionRenewal: { mode: 'off' } } })
+    expect(off.envelope.data).toMatchObject({ values: { sessionRenewal: { mode: 'off' } }, source: { sessionRenewal: 'project' } })
+    expect((await call(client, T, { action: 'get', section: 'sessions', project: 'shop-api' })).envelope.data).toMatchObject({ effective: { mode: 'off', atPercent: 50, atTokens: 150_000 } })
+    const cleared = await call(client, T, { action: 'set', section: 'sessions', project: 'shop-api', values: { sessionRenewal: null } })
+    expect(cleared.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { sessionRenewal: null } })
+  })
+})

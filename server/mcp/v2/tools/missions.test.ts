@@ -66,6 +66,8 @@ let autonomyPatches: Array<Row | null>
 let autonomyContinues: Map<string, string[]>
 let railsState: Row[]
 let intentCalls: Array<{ op: string; input: Row }>
+/** Automatic session renewal: what the coordinator reports and the forces it received. */
+let renewalFake: { state: Row | null; outcome: Row; forces: Array<{ id: string; continueAfter: boolean | undefined }> }
 
 function fakeManager(): AgentChatManager {
   return {
@@ -93,6 +95,10 @@ function fakeManager(): AgentChatManager {
     removeQueued: (id: string, queueId: string) => { const list = queue.get(id) ?? []; const before = list.length; queue.set(id, list.filter((q) => q.queueId !== queueId)); return before !== (queue.get(id) ?? []).length },
     stopSubagents: async (_id: string, ids?: string[]) => ids ?? ['s1'],
     renewSessionWithSummary: async () => ({ messageId: 'sum1', row: { summary: 'So far: built the API.' } }),
+    sessionRenewal: () => ({
+      state: () => renewalFake.state,
+      force: async (id: string, options: Row) => { renewalFake.forces.push({ id, continueAfter: options.continueAfter }); return renewalFake.outcome },
+    }),
     sendMessage: async (id: string, text: string, options: Row) => {
       sent.push({ id, text, options })
       if (busy.has(id)) { queue.set(id, [...(queue.get(id) ?? []), { queueId: options.queueId, text, deliveryMode: 'queue', timestamp: 'now' }]); return }
@@ -232,6 +238,7 @@ function stubProjectRoutes(): Router {
 
 beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
+  renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
   busy = new Set(); queue = new Map(); sent = []; openingReply = null; routeLog = []; flows = new Map(); replyMode = 'reply'; streaming = ''; intentCalls = []
   agentTurns = new Set(); supervisors = new Map(); autonomies = new Map(); autonomyPatches = []; autonomyContinues = new Map()
   railsState = [{ railIndex: 0, availability: 'busy', ticketIds: [3] }, { railIndex: 1, availability: 'free', ticketIds: [] }]
@@ -1376,5 +1383,42 @@ describe('specrails_missions: input delivery, healing and autonomy', () => {
     expect(autonomyPatches.at(-1)).toBeNull()
     expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { maxAutoContinuesPerDay: 'many' } } })).envelope.error.code).toBe('invalid_input')
     expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: {} } })).envelope.error.code).toBe('invalid_input')
+  })
+})
+
+describe('specrails_missions: automatic session renewal (MCP parity)', () => {
+  it('intent_get shows the session context, generation and what a pending renewal waits on; session_renew forces one', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    renewalFake.state = {
+      surface: 'intent', coreSessionId: 'flow:f1:x', generation: 2,
+      context: { percent: 72, usedTokens: 144_000, windowTokens: 200_000, measuredAt: '2026-12-12T10:00:00.000Z' },
+      settings: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000 },
+      pending: { reason: 'threshold', since: '2026-12-12T10:01:30.000Z', waitsOn: ['sub-agents'] }, renewing: false, last: null,
+    }
+    const got = await missions({ action: 'intent_get', ref: `mission:${id}` })
+    expect(got.envelope.data.session).toEqual({
+      generation: 2, context: { percent: 72, usedTokens: 144_000, windowTokens: 200_000 },
+      renewal: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000, pending: { reason: 'threshold', since: '2026-12-12T10:01Z', waitsOn: ['sub-agents'] } },
+    })
+
+    renewalFake.outcome = { status: 'pending', waitsOn: ['sub-agents'], since: '2026-12-12T10:01:30.000Z' }
+    const pending = await confirmed({ action: 'session_renew', ref: `mission:${id}` })
+    expect(pending.envelope.data).toMatchObject({ status: 'pending', waitsOn: ['sub-agents'], session: { generation: 2 } })
+    expect(pending.envelope.summary).toContain('sub-agents')
+    renewalFake.outcome = { status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y', messageId: 'm1' }
+    const renewed = await confirmed({ action: 'session_renew', ref: 'intent:shop-api/f1', options: { continue: false } })
+    expect(renewed.envelope.data).toMatchObject({ ref: `mission:${id}`, status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y' })
+    expect(renewalFake.forces).toEqual([{ id, continueAfter: true }, { id, continueAfter: false }])
+  })
+
+  it('a plain mission\'s state stays out of intent_get, and a server without renewal refuses session_renew', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    renewalFake.state = { surface: 'mission', coreSessionId: id, generation: 1, context: null, settings: { mode: 'off', atPercent: 60, atTokens: 200_000 }, pending: null, renewing: false, last: null }
+    expect((await missions({ action: 'intent_get', ref: `mission:${id}` })).envelope.data.session).toBeUndefined()
+    renewalFake.outcome = { status: 'failed', code: 'NOT_IN_INTENT', error: 'no Intent' }
+    const refused = await confirmed({ action: 'session_renew', ref: `mission:${id}` })
+    expect(refused.envelope.ok).toBe(false)
   })
 })

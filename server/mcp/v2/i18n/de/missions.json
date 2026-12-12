@@ -200,5 +200,9 @@
   "preview.edit_profile": "Profil {{value}}",
   "preview.edit_repositories": "{{count}} Repositories",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "Branch {{branch}}"
+  "preview.edit_base": "Branch {{branch}}",
+  "preview.session_renew": "Setzt „{{title}}“ in einer neuen Agentensitzung aus einer Übergabe fort; danach nimmt ein automatischer Zug den nächsten Schritt auf.",
+  "summary.session_renewed": "{{mission}} läuft in einer neuen Sitzung aus ihrer Übergabe weiter.",
+  "summary.session_renewal_pending": "Die Erneuerung von {{mission}} steht aus; sie läuft, sobald dies endet: {{waits}}.",
+  "summary.session_renewal_none": "In {{mission}} gibt es nichts zu erneuern."
 }

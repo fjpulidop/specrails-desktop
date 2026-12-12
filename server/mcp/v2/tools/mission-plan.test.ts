@@ -8,6 +8,11 @@ vi.mock('../../../modules/missions/runtime/mission-plan', async (load) => ({
   publishMissionPlan: (conversationId: string, plan: unknown, source: string) => { published.push({ conversationId, plan, source }); return true },
 }))
 
+const renewal = vi.hoisted(() => ({ note: null as string | null }))
+vi.mock('../../../modules/missions/runtime/agent-chat-registry', () => ({
+  getAgentChatManager: () => ({ sessionRenewal: () => ({ pendingNote: () => renewal.note }) }),
+}))
+
 import { missionTools } from './mission'
 import type { McpToolContext } from '../../tools/types'
 
@@ -39,5 +44,19 @@ describe('specrails_mission plan (in-app agents)', () => {
     expect(one).toContain('mark \\"Fix\\" completed the moment it is done; mark the last step completed before your final reply')
     const fresh = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'pending' }] }))
     expect(fresh).toContain('mark \\"Fix\\" in_progress right before its first tool call')
+  })
+
+  it('while a session renewal is pending, the plan reply tells the agent to write its handoff and end the turn', async () => {
+    open.plan = null
+    renewal.note = 'Specrails continues this Intent in a fresh session at this step boundary (context 72%): update .specrails/intent-handoff.md now (plan state, decisions, files touched, open questions, next step) and end your turn; do not start the next step.'
+    try {
+      const out = JSON.stringify(await spec.handler(ctx(), { action: 'plan', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'pending' }] }))
+      expect(out).toContain('update .specrails/intent-handoff.md now')
+      expect(out).toContain('end your turn')
+      expect(out).not.toContain('Next: mark')
+      expect(out).toContain('renewalPending')
+    } finally {
+      renewal.note = null
+    }
   })
 })

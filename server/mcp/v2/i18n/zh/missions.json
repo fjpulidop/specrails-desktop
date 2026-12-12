@@ -200,5 +200,9 @@
   "preview.edit_profile": "配置 {{value}}",
   "preview.edit_repositories": "{{count}} 个仓库",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "分支 {{branch}}"
+  "preview.edit_base": "分支 {{branch}}",
+  "preview.session_renew": "根据交接在新的代理会话中继续“{{title}}”，随后一个自动轮次接着进行下一步。",
+  "summary.session_renewed": "{{mission}} 根据交接在新会话中继续。",
+  "summary.session_renewal_pending": "{{mission}} 的会话更新待定；以下结束后执行：{{waits}}。",
+  "summary.session_renewal_none": "{{mission}} 没有可更新的会话。"
 }

@@ -200,5 +200,9 @@
   "preview.edit_profile": "perfil {{value}}",
   "preview.edit_repositories": "{{count}} repositórios",
   "preview.edit_target_pr": "PR #{{number}}",
-  "preview.edit_base": "ramo {{branch}}"
+  "preview.edit_base": "ramo {{branch}}",
+  "preview.session_renew": "Continua «{{title}}» numa nova sessão do agente a partir de uma passagem de contexto; depois um turno automático retoma o próximo passo.",
+  "summary.session_renewed": "{{mission}} continua numa nova sessão a partir da sua passagem de contexto.",
+  "summary.session_renewal_pending": "A renovação de {{mission}} está pendente; ocorre quando isto terminar: {{waits}}.",
+  "summary.session_renewal_none": "Nada a renovar em {{mission}}."
 }
