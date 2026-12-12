@@ -19,6 +19,8 @@ export {
   parseProjectAgentRoles,
   parseProjectSessionRenewal,
   type SessionRenewalOverride,
+  parseProjectExecutionSlots,
+  type ExecutionSlotClassSetting,
   type AgentMcpServersSetting,
   type AgentRolesSetting,
   type AgentEnvMode,

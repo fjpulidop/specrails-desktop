@@ -46,6 +46,22 @@
       "none": "Pas lancé depuis un worktree d'exécution"
     }
   },
+  "slots": {
+    "title": "Créneaux d'exécution",
+    "held": "{{held}}/{{capacity}} pris",
+    "waiting": "{{count}} en attente",
+    "machine": "machine",
+    "undeclared": "non déclarée",
+    "pending": "en cours de prise",
+    "stale": "processus terminé",
+    "release": "Libérer",
+    "releaseConfirm": "Libérer le créneau {{slot}} de {{name}} ? Sa commande continue et le suivant dans la file démarre.",
+    "releaseYes": "Le libérer",
+    "releaseNo": "Garder",
+    "releaseFailed": "Impossible de libérer le créneau",
+    "cleanUp": "Nettoyer",
+    "cleanUpHint": "Retirer ce que des processus terminés ont laissé"
+  },
   "retained": {
     "title": "Worktrees d'exécution conservés sur le disque",
     "description": "Specrails conserve le worktree d'une exécution quand le supprimer pourrait perdre quelque chose, ou quand sa suppression a échoué. Le retirer ici conserve sa branche, sauf si vous choisissez autrement.",

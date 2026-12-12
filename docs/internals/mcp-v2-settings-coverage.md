@@ -98,6 +98,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Env passthrough names | Environment | `settings(set, env, {worktreeEnvPassthrough | addNames | addScanned})`, `settings(env_scan / env_status)` | rw |
 | Copy env files into worktrees | Environment | `settings(set, env, {worktreeEnvFiles})` (on: risky) | rw |
 | Agent environment (inherit / minimal) | Environment | `settings(set, env, {agentEnvMode})` (inherit: risky) | rw |
+| Work slots (execution slot classes; `heavy` preset) | Environment ▸ Work slots | `settings(set, slots, {executionSlots})`; `get` adds `available` (the Core supports slots) and `presets.heavy`; live holders and release: `system(slots)` | rw |
 | Project caps (daily, weekly, monthly, run) | Budget (read-only there) / Analytics ▸ Budget | `settings(set, budget, project, {…})` (raise above the threshold or removal: costly) | rw |
 | Per-run cost alert (project) | Budget | `settings(set, budget, project, {jobCostThresholdUsd})` | rw |
 | Review WIP limit | Budget ▸ Review limit | `settings(set, budget, project, {reviewWipLimit})` | rw |

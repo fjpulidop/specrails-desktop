@@ -253,7 +253,11 @@ export function joinPath(base: string, rel: string): string {
   return `/${out.join('/')}`
 }
 
-/** Strip assignments and transparent wrappers; detect xargs. */
+/** Strip assignments and transparent wrappers; detect xargs. The head word is reduced to its basename. */
+export function normaliseCommandWords(words: ShellWord[]): { words: ShellWord[]; viaXargs: boolean } {
+  return normalise(words)
+}
+
 function normalise(words: ShellWord[]): { words: ShellWord[]; viaXargs: boolean } {
   let rest = words
   let viaXargs = false

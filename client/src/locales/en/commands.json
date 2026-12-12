@@ -330,6 +330,10 @@
           "label": "Agent environment",
           "keywords": "agent environment, env mode, variables, secrets, isolated"
         },
+        "executionSlots": {
+          "label": "Work slots",
+          "keywords": "work slots, heavy, builds, tests, queue, take turns, sr-slot, capacity"
+        },
         "gradleProperties": {
           "label": "Gradle properties (mobile test)",
           "keywords": "gradle, properties, android, flavor, mobile test, tapflow, build, findProperty"

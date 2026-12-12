@@ -30,6 +30,12 @@ En **Entorno ▸ Archivos de entorno en las ejecuciones**, **Copiar los archivos
 
 Un cambio se aplica a los agentes que se inicien después. Si una herramienta deja de funcionar en Mínimo, añade el nombre de su variable.
 
+## Turna el trabajo pesado {#work-slots}
+
+Cuando varios agentes compilan o lanzan baterías de pruebas completas a la vez, la máquina se ralentiza para todos. **Entorno ▸ Plazas de ejecución** hace que ese trabajo se turne. Está desactivado hasta que añades una clase; **Añadir el preajuste heavy** añade una plaza compartida por todos los proyectos de esta máquina.
+
+En cada clase, indica los **comandos** que siempre la usan (por nombre del ejecutable) y, si quieres, **líneas de comando** (`*` equivale a cualquier texto). Los agentes, raíles y bucles del proyecto los lanzan con `sr-slot run <clase> -- <comando>`: espera mientras todas las plazas estén ocupadas y muestra su puesto en la cola. El panel **Recursos de la app** muestra quién ocupa cada plaza y quién espera, y puede liberar una plaza atascada. Las plazas necesitan un Core que las admita; mientras tanto no cambia nada.
+
 ## Propiedades de Gradle para Android
 
 Si pruebas una app de Android en un dispositivo, **Entorno ▸ Propiedades de Gradle para Test in Mobile Device** pasa un archivo de propiedades a la compilación:

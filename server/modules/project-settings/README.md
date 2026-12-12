@@ -139,3 +139,11 @@ session renewal of this project's Intent sessions with only the keys it changes
 (`mode: off|step-boundary`, `atPercent`, `atTokens`), validated by the shared
 [session-renewal-settings](../../shared/session-renewal-settings.ts) rules
 (`parseProjectSessionRenewal`) and stored in `config.session_renewal` only when set.
+
+`executionSlots` (default `[]` = off) is a list of execution slot classes
+(`{ name, capacity 1-16, scope: project|machine, commands?, match?, maxWaitSec? }`),
+validated by the shared rules in [execution-slots](../../shared/execution-slots.ts)
+(`parseProjectExecutionSlots`) and stored as JSON in `config.execution_slots` only
+when non-empty; a stored list that no longer parses reads as `[]`. The settings
+observer hands a change to the [execution-slots](../execution-slots/README.md)
+service, which rewrites Core's declarations, the shims and the policy ledger.

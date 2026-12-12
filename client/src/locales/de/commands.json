@@ -330,6 +330,10 @@
           "label": "Agent-Umgebung",
           "keywords": "agent-umgebung, env-modus, variablen, geheimnisse, isoliert"
         },
+        "executionSlots": {
+          "label": "Ausführungsslots",
+          "keywords": "Ausführungsslots, schwer, Builds, Tests, Warteschlange, abwechselnd, sr-slot, Kapazität"
+        },
         "gradleProperties": {
           "label": "Gradle-Properties (Mobiltest)",
           "keywords": "gradle, properties, android, flavor, mobiltest, tapflow, build"

@@ -255,7 +255,7 @@ export function createLoopExecutors(
     environmentNotice?: () => string | null
     /** Project-level Core runtime switches read at launch (feedback-2026-10
      *  phase 3). The bridge forwards each one only when Core announces it. */
-    projectRuntime?: () => { baselineOnTouch?: boolean }
+    projectRuntime?: () => { baselineOnTouch?: boolean; slotNote?: string | null }
   } = {},
 ): LoopExecutors {
   // Core-hosted work may launch any configured role provider, so it receives

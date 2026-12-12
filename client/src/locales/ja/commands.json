@@ -330,6 +330,10 @@
           "label": "エージェント環境",
           "keywords": "エージェント環境, env モード, 変数, シークレット, 分離"
         },
+        "executionSlots": {
+          "label": "実行スロット",
+          "keywords": "実行スロット, 重い処理, ビルド, テスト, キュー, 順番, sr-slot, 容量"
+        },
         "gradleProperties": {
           "label": "Gradle プロパティ（モバイルテスト）",
           "keywords": "gradle, プロパティ, android, フレーバー, モバイルテスト, tapflow, ビルド"

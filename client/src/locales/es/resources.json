@@ -46,6 +46,22 @@
       "none": "No se inició desde un worktree de ejecución"
     }
   },
+  "slots": {
+    "title": "Plazas de ejecución",
+    "held": "{{held}}/{{capacity}} ocupadas",
+    "waiting": "{{count}} en espera",
+    "machine": "máquina",
+    "undeclared": "sin declarar",
+    "pending": "ocupándose",
+    "stale": "proceso terminado",
+    "release": "Liberar",
+    "releaseConfirm": "¿Liberar la plaza {{slot}} de {{name}}? Su comando sigue en marcha y arranca el siguiente de la cola.",
+    "releaseYes": "Liberarla",
+    "releaseNo": "Mantener",
+    "releaseFailed": "No se pudo liberar la plaza",
+    "cleanUp": "Limpiar",
+    "cleanUpHint": "Quitar lo que dejaron procesos ya terminados"
+  },
   "retained": {
     "title": "Worktrees de ejecuciones guardados en disco",
     "description": "Specrails conserva el worktree de una ejecución cuando borrarlo podría perder algo o cuando falló su borrado. Al quitarlo aquí se conserva su rama, salvo que elijas lo contrario.",

@@ -14,6 +14,7 @@ import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/term
 import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
 import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
 import { SESSION_RENEWAL_DEFAULTS, parseSessionRenewalSetting, resolveSessionRenewal } from '../../../shared/session-renewal-settings'
+import { HEAVY_SLOT_PRESET, parseExecutionSlotsSetting } from '../../../modules/execution-slots'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -22,7 +23,7 @@ import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
 export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
-export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp', 'sessions'] as const
+export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp', 'sessions', 'slots'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
 /**
@@ -113,6 +114,11 @@ const boolsOf = (allowed: readonly string[]): Check => (v) => {
   return bad.length ? fail(`an object of true/false for ${allowed.join(', ')}`) : value
 }
 
+/** Execution slot classes: the settings route's own rules, checked here first so a bad list never reports success. */
+const slotClasses: Check = (v) => {
+  try { return parseExecutionSlotsSetting(v) } catch (error) { return fail(`a list of slot classes [{name, capacity 1-16, scope project|machine, commands?, match?, maxWaitSec?}] (${(error as Error).message})`) }
+}
+
 const rec = (v: unknown): Values => v && typeof v === 'object' && !Array.isArray(v) ? v as Values : {}
 const num = (v: unknown): number | null => typeof v === 'number' && Number.isFinite(v) ? v : null
 const get = (ctx: V2CallContext, path: string) => apiCall(ctx, 'GET', path) as Promise<Values>
@@ -130,7 +136,7 @@ const PROJECT_DEFAULTS: Values = {
   pipelineTelemetryEnabled: true, orchestratorModel: 'sonnet', prePrompt: '', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: [],
   allowSubagents: true, subagentRuntime: null, reviewerFamilySuggestionDismissed: false, reviewWipLimit: null, agentEnvMode: 'inherit',
   agentAuditRetentionDays: 30, jiraPostClarifications: false, baselineOnTouch: false, worktreeEnvFiles: false,
-  agentRoles: null, agentMcpServers: { mode: 'app' }, sessionRenewal: null,
+  agentRoles: null, agentMcpServers: { mode: 'app' }, sessionRenewal: null, executionSlots: [],
 }
 
 function projectSettingsSection(keys: Record<string, Check>, extra: Partial<SectionDef> & { info?: (io: IO, settings: Values) => Promise<Values> } = {}): SectionDef {
@@ -627,6 +633,14 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
         if (names.length) available[String(provider.provider)] = names.slice(0, 50)
       }
       return { available }
+    },
+  }),
+  // Execution slots (advanced; [] = off): classes of heavy work that take turns machine-wide.
+  // Applied only while the active Core advertises slots (`info.available`); live state: specrails_system(slots).
+  slots: projectSettingsSection({ executionSlots: slotClasses }, {
+    info: async (io) => {
+      const status = await get(io.ctx, `/execution-slots?projectId=${encodeURIComponent(io.project?.id ?? '')}`).catch(() => ({}) as Values)
+      return { available: status.available === true, presets: { heavy: HEAVY_SLOT_PRESET } }
     },
   }),
   budget: {

@@ -11,6 +11,7 @@ credential-touching tool calls inside agent turns (Claude runs with
 | --- | --- |
 | Deny rules (non-git) and run-directory reasoning | [domain/rules.ts](domain/rules.ts) |
 | Busy-wait steering (agent-facing, interactive sessions only) | [domain/busy-wait.ts](domain/busy-wait.ts), `evaluateGuidance` in [domain/rules.ts](domain/rules.ts) |
+| Execution-slot steering (agent-facing, any session whose project declares classes) | [domain/slots.ts](domain/slots.ts); the ledger the hook reads is written by [execution-slots](../execution-slots/README.md) |
 | Run directories and the interactive run profile the hook reads | [domain/run-dirs.ts](domain/run-dirs.ts); `shareRunDirectories`, `markInteractiveRunDirectory` in [adapters/install.ts](adapters/install.ts) |
 | Git rules (shared with the app's push path) | [../../git-guardrails.ts](../../git-guardrails.ts) |
 | Shell reading (separators, `cd`, wrappers, nested scripts, heredocs) | [domain/shell.ts](domain/shell.ts) |
@@ -39,6 +40,20 @@ sleep of 60 s or more) is turned back with advice to run it in the background
 and loops bounded by `timeout ≤ 60s` pass. The answer has no `systemMessage`
 and no policy marker: no mission row, no audit entry. Headless rails and loops
 are never marked. Stack-neutral: no tool or engine name is special.
+
+## Execution-slot steering
+
+When the agent's environment names a project scope (`SPECRAILS_SLOT_SCOPE`,
+set only while the Core advertises execution slots) and that project's ledger
+(`~/.specrails/bin/projects/<slug>/.slot-classes.json`) declares classes, a Bash
+call that runs one of a class's `commands` (by basename, wherever it sits in the
+script: after `cd`, wrappers, assignments, inside `sh -c`, `eval` or a command
+substitution) or a command line its `match` globs cover, outside `sr-slot`,
+`"$SPECRAILS_SLOT"` or `specrails-core slot`, is turned back with the wrapped
+form (`sr-slot run <class> -- <command as written>`). Background calls too: a
+background build needs its slot. Same channel as busy-wait steering: no
+`systemMessage`, no marker, no audit entry. The deny list is evaluated first.
+Stack-neutral: the project's own declaration is the only list of commands.
 
 ## Invariants
 

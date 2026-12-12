@@ -41,11 +41,12 @@ export const INTENT_PLAN_REMINDER = 'Plan: more than one step → show the plan 
  * Replaces the long inline note of earlier versions (same facts, ~60% fewer
  * characters).
  */
-export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { telemetry?: string | null } = {}): string {
+export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { telemetry?: string | null; slots?: string | null } = {}): string {
   const where = turn.worktrees?.length
     ? `worktrees=${turn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${turn.branch ? ` branch=${turn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${turn.launchOrder ?? 'not set'}`
     : `worktree=${JSON.stringify(turn.cwd)}${turn.branch ? ` branch=${turn.branch}` : ''} (write only inside it)`
-  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.telemetry ? ` | ${options.telemetry}` : ''}`
+  // `slots`: the project's execution slot classes (`Slots: …`), absent when none are declared.
+  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}${options.telemetry ? ` | ${options.telemetry}` : ''}`
 }
 
 export interface IntentTurnContext {

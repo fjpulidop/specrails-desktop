@@ -193,7 +193,7 @@ value. Each one is checked by the budget test.
 | `specrails_settings` | WP9 | | get, set (by `section`), env_scan, env_status, webhook_test |
 | `specrails_providers` | WP9 | | list, models, test, runtime_*, profiles_*, catalog_* |
 | `specrails_integrations` | WP10 | | jira_*, plugins_*, loops_*, code_*, git_* |
-| `specrails_system` | WP11 | | health, help, triage, report, crashes, crashes_ack, stalls, updates, continuity, worktrees, machine_installs, background, terminals, browser, docs (sub-ops in `op`) |
+| `specrails_system` | WP11 | | health, help, triage, report, crashes, crashes_ack, stalls, updates, continuity, worktrees, machine_installs, background, terminals, browser, session_hosts, slots, docs (sub-ops in `op`) |
 
 ## Writing a tool action
 
@@ -259,6 +259,7 @@ Rules:
 | `integrations(mobile enable)` | write, risky | Opens a LAN listener; `disable` undoes it. `revoke` is destructive, irreversible (the device must pair again) |
 | `integrations(webhooks create)`, `update` with a `url` | write, external | The URL receives the app's events (settings' rule, kept at the canonical owner) |
 | `system(terminals run)`, `system(updates apply)` | destructive, irreversible | WP11: runs a command / installs an update |
+| `system(slots release)` | destructive, irreversible | Frees an execution slot (force: its holder keeps running without it) or has Core reclaim what dead processes left (stale); the preview names the holder or the count |
 | `system(continuity resume)`, `blueprint(chain_resume)` | ai-spawn, costly | Unknown or launch forecast; `chain_resume` is free for `complete`, `follow_run`, `answer_run` |
 
 ### Handler context (`ctx.v2`)

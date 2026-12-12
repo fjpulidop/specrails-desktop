@@ -73,5 +73,11 @@
   "summary.browser_navigate": "Sesión de navegador {{id}} en {{url}}.",
   "issue.session_hosts": "Host de sesiones de agente caído: {{scopes}}",
   "summary.session_host_retry": "Host de sesiones {{scope}}: {{status}}.",
-  "summary.session_hosts": "{{count}} host(s) de sesiones de agente, {{down}} caído(s)."
+  "summary.session_hosts": "{{count}} host(s) de sesiones de agente, {{down}} caído(s).",
+  "confirm.slots_release_force": "Libera la plaza {{slot}} de {{class}}, ocupada por el pid {{pid}} ({{label}}); su comando sigue en marcha sin la plaza.",
+  "confirm.slots_release_stale": "Elimina {{count}} ocupante(s) y espera(s) de plazas cuyo proceso ya no existe.",
+  "summary.slots": "{{count}} clase(s) de plazas de ejecución: {{held}} ocupadas, {{waiting}} en espera.",
+  "summary.slots_unavailable": "Las plazas de ejecución están desactivadas: el Core instalado no las admite.",
+  "summary.slots_release_force": "Plaza {{slot}} de {{class}} liberada.",
+  "summary.slots_release_stale": "{{count}} entradas de plazas obsoletas eliminadas."
 }

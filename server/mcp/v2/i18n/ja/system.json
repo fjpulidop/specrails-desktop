@@ -73,5 +73,11 @@
   "summary.browser_navigate": "ブラウザセッション {{id}}: {{url}}。",
   "issue.session_hosts": "エージェントのセッションホストが停止中: {{scopes}}",
   "summary.session_host_retry": "セッションホスト {{scope}}: {{status}}。",
-  "summary.session_hosts": "エージェントのセッションホスト {{count}} 件、停止 {{down}} 件。"
+  "summary.session_hosts": "エージェントのセッションホスト {{count}} 件、停止 {{down}} 件。",
+  "confirm.slots_release_force": "{{class}} のスロット {{slot}}(pid {{pid}}、{{label}})を解放します。そのコマンドはスロットなしで実行を続けます。",
+  "confirm.slots_release_stale": "プロセスが終了したスロットの保持者と待機者 {{count}} 件を削除します。",
+  "summary.slots": "実行スロットのクラス {{count}} 件:使用中 {{held}}、待機中 {{waiting}}。",
+  "summary.slots_unavailable": "実行スロットはオフです:インストールされた Core が対応していません。",
+  "summary.slots_release_force": "{{class}} のスロット {{slot}} を解放しました。",
+  "summary.slots_release_stale": "古いスロットのエントリ {{count}} 件を削除しました。"
 }

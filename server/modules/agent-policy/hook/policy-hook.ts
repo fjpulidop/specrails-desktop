@@ -26,6 +26,7 @@ import { DENY_LIST_HINT, evaluateGuidance, evaluateToolCall, type GitFacts, type
 import { formatDenialReason } from '../domain/denial'
 import type { DenialReport } from '../domain/report'
 import { parseRunProfile, runDirsFile, runProfileFile } from '../domain/run-dirs'
+import { isSlotScopeKey, parseSlotLedger, slotLedgerPath } from '../../../shared/execution-slots'
 
 export interface HookFs {
   readFile(path: string): string | null
@@ -126,12 +127,18 @@ export function policyFacts(input: { cwd?: unknown }, environment: HookEnvironme
   const realpath = makeRealpath(environment.fs)
   const runDirs = readRunDirs(environment.fs, specrailsHome, projectDir)
   const interactive = parseRunProfile(environment.fs.readFile(runProfileFile(specrailsHome, projectDir))).interactive
+  // Execution slots: the agent's environment names its project scope; the host's ledger lists the classes.
+  const slotScope = environment.env.SPECRAILS_SLOT_SCOPE?.trim()
+  const slotClasses = slotScope && isSlotScopeKey(slotScope)
+    ? parseSlotLedger(environment.fs.readFile(slotLedgerPath(specrailsHome, slotScope)))?.classes ?? []
+    : []
   return {
     home: environment.home,
     specrailsHome,
     projectDir,
     ...(runDirs.length ? { runDirs } : {}),
     ...(interactive ? { interactive } : {}),
+    ...(slotClasses.length ? { slotClasses } : {}),
     cwd: cwd ?? projectDir,
     tempDirs: [...new Set([environment.tmpdir, '/tmp', '/private/tmp'].filter((dir) => dir && dir !== '/'))],
     git: makeGit(environment.fs),
