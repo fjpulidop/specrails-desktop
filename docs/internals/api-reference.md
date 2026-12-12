@@ -297,6 +297,25 @@ Loopback-only admin surface for the Mobile Gateway (the gateway itself is a sepa
 | `DELETE` | `/devices/:id` | Revoke a paired device |
 | `POST` | `/cert/rotate` | Rotate the gateway TLS identity (unpairs every device) |
 
+**Data channel liveness.** WebRTC does not notice a phone that vanished without
+closing (killed, out of network, asleep): its channel stays `open` and every
+broadcast would keep queuing for it. Once paired, Desktop watches each channel
+([`mobile-datachannel.ts`](../../server/mobile/mobile-datachannel.ts)) without
+asking anything of the phone's app: any frame from the phone and any SCTP
+acknowledgement of what Desktop sent is a sign of life. A quiet channel gets a
+1-byte **binary** keepalive (every Companion drops binary frames unread; its SCTP
+stack still acknowledges it). A channel with no sign of life for 60 s, or whose
+queued data has not drained for 30 s, is closed and leaves the broadcast fan-out.
+When a device says `hello` on a new channel, its older channel of the same app
+instance is closed at once; its other channels are closed at once when already
+silent for 15 s, and otherwise must show a sign of life within 10 s (a live second
+tab acknowledges at once and stays). Unanswered offers are dropped after 15 min,
+failed connections are closed, and a sweep closes connections that are neither
+offered nor live. Optional and additive: a phone whose `hello.features` lists
+`pong` gets `{ "type": "ping", "t": <ms> }` instead of the keepalive and answers
+`{ "type": "pong", "t": <ms> }` (`welcome.features` lists `desktop_ping`); no
+Companion needs it. The phone's own `ping` is still answered with `pong`.
+
 ### Companion allow-list (`/v1/*`)
 
 `MOBILE_ALLOWLIST` in `server/mobile/mobile-router.ts` is the gateway's whole `/v1` surface. The phone drives Specrails through MCP v2; besides it, two plain reads remain:

@@ -287,19 +287,27 @@ export class MobileWsBridge {
     }
   }
 
-  /** Fan a single bus message out to matching sockets. */
+  /**
+   * Fan a single bus message out to matching sockets. What does not depend on
+   * the socket (the device's grant, the mission's project, the redacted and
+   * serialized frame) is worked out once per message, not once per socket.
+   */
   dispatch(msg: WsMessage): void {
     if (INBOX_NUDGE_TYPES.has(msg.type)) this.nudgeInbox(msg)
     const topic = topicFor(msg.type)
-    if (!topic) return
-    for (const s of this._socks) {
-      const allowed = this._allowedProjectsFor(s.deviceId)
-      if (topic === 'missions') {
-        if (allowed !== null || !s.topics.has('missions')) continue
-        const value = msg as unknown as Record<string, unknown>
-        const process = value.process as { chatId?: string } | undefined
-        const cid = typeof value.conversationId === 'string' ? value.conversationId : process?.chatId
-        const projectId = cid ? this._missionProjectFor(cid) : null
+    if (!topic || this._socks.size === 0) return
+    const allowedFor = this.grantsFor()
+    // The frame every socket that takes this message gets, built on first use.
+    let frame: string | null = null
+    const shared = (build: () => unknown): string => (frame ??= JSON.stringify(build()))
+    if (topic === 'missions') {
+      const value = msg as unknown as Record<string, unknown>
+      const process = value.process as { chatId?: string } | undefined
+      const cid = typeof value.conversationId === 'string' ? value.conversationId : process?.chatId
+      let projectId: string | null | undefined
+      for (const s of this._socks) {
+        if (allowedFor(s.deviceId) !== null || !s.topics.has('missions')) continue
+        if (projectId === undefined) projectId = cid ? this._missionProjectFor(cid) : null
         if (!projectId || !s.projects.has(projectId)) continue
         // The snapshot is authoritative. Events are bounded invalidation hints;
         // never stream tool inputs/results or arbitrary provider payloads.
@@ -309,16 +317,23 @@ export class MobileWsBridge {
         }
         // What was said before this event reaches the phone before it.
         if (cid) this.flushDelta(s, cid)
-        this.send(s, redact({ type: 'mission.updated', projectId, conversationId: cid, event: msg.type, timestamp: value.timestamp,
-          ...(msg.type === 'agent_tool' ? { tool: String(value.tool ?? '').slice(0, 100) } : {}) }))
-        continue
+        const mission = projectId
+        this.sendText(s, shared(() => redact({ type: 'mission.updated', projectId: mission, conversationId: cid, event: msg.type, timestamp: value.timestamp,
+          ...(msg.type === 'agent_tool' ? { tool: String(value.tool ?? '').slice(0, 100) } : {}) })))
       }
+      return
+    }
+    for (const s of this._socks) {
+      const allowed = allowedFor(s.deviceId)
       if (topic === 'hub') {
         // App-level (project registry): always forward, but translate to the
         // legacy mobile wire types and redact (the projects payload carries `path`).
-        if (msg.type === 'desktop.projects') this.send(s, redact(toMobileWire({ ...msg, projects: allowed === null ? msg.projects : msg.projects.filter(project => allowed.has(project.id)) })))
-        else if (msg.type === 'desktop.project_added') { if (allowed === null || allowed.has(msg.project.id)) this.send(s, redact(toMobileWire(msg))) }
-        else if (msg.type === 'desktop.project_removed' && (allowed === null || allowed.has(msg.projectId))) this.send(s, redact(toMobileWire(msg)))
+        // An unrestricted device gets the shared frame; a restricted one its own.
+        if (msg.type === 'desktop.projects') {
+          if (allowed === null) this.sendText(s, shared(() => redact(toMobileWire(msg))))
+          else this.send(s, redact(toMobileWire({ ...msg, projects: msg.projects.filter(project => allowed.has(project.id)) })))
+        } else if (msg.type === 'desktop.project_added') { if (allowed === null || allowed.has(msg.project.id)) this.sendText(s, shared(() => redact(toMobileWire(msg)))) }
+        else if (msg.type === 'desktop.project_removed' && (allowed === null || allowed.has(msg.projectId))) this.sendText(s, shared(() => redact(toMobileWire(msg))))
         continue
       }
       // App-level desktop budget alert: deliver to subscribers holding the
@@ -327,7 +342,7 @@ export class MobileWsBridge {
       // topic gate like every other delivery — a device that never subscribed to
       // `alerts` (topics init empty) must NOT receive these frames (BUG-MOBILE-05).
       if (topic === 'alerts' && msg.type === 'desktop_daily_budget_exceeded') {
-        if (allowed === null && s.topics.has('alerts')) this.send(s, redact(toMobileWire(msg)))
+        if (allowed === null && s.topics.has('alerts')) this.sendText(s, shared(() => redact(toMobileWire(msg))))
         continue
       }
 
@@ -342,14 +357,23 @@ export class MobileWsBridge {
         if (msg.type === 'log') {
           this.bufferLog(s, s.watchedJob.jobId, (msg as { line: string }).line)
         } else if (msg.type === 'event') {
-          this.send(s, { type: 'job_event', projectId, jobId, eventType: (msg as { event_type: string }).event_type })
+          this.sendText(s, shared(() => ({ type: 'job_event', projectId, jobId, eventType: (msg as { event_type: string }).event_type })))
         }
         continue
       }
 
       if (s.topics.has(topic)) {
-        this.send(s, redact(toMobileWire(msg)))
+        this.sendText(s, shared(() => redact(toMobileWire(msg))))
       }
+    }
+  }
+
+  /** A device's grant, read once per message however many sockets the device has. */
+  private grantsFor(): (deviceId: string) => Set<string> | null {
+    const grants = new Map<string, Set<string> | null>()
+    return (deviceId) => {
+      if (!grants.has(deviceId)) grants.set(deviceId, this._allowedProjectsFor(deviceId))
+      return grants.get(deviceId) ?? null
     }
   }
 
@@ -357,11 +381,13 @@ export class MobileWsBridge {
   private nudgeInbox(msg: WsMessage): void {
     const projectId = (msg as { projectId?: string }).projectId
     if (!projectId) return
+    const allowedFor = this.grantsFor()
+    let frame: string | null = null
     for (const s of this._socks) {
       if (!s.topics.has('inbox') || !s.projects.has(projectId)) continue
-      const allowed = this._allowedProjectsFor(s.deviceId)
+      const allowed = allowedFor(s.deviceId)
       if (allowed !== null && !allowed.has(projectId)) continue
-      this.send(s, { type: 'inbox.changed', projectId, reason: msg.type })
+      this.sendText(s, frame ??= JSON.stringify({ type: 'inbox.changed', projectId, reason: msg.type }))
     }
   }
 
@@ -424,6 +450,11 @@ export class MobileWsBridge {
 
   private send(s: SockState, obj: unknown): void {
     if (s.ws.readyState !== OPEN) return
-    try { s.ws.send(JSON.stringify(obj)) } catch { /* ignore */ }
+    this.sendText(s, JSON.stringify(obj))
+  }
+
+  private sendText(s: SockState, text: string): void {
+    if (s.ws.readyState !== OPEN) return
+    try { s.ws.send(text) } catch { /* ignore */ }
   }
 }
