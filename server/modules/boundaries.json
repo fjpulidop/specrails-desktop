@@ -2992,11 +2992,13 @@
         "../../../util/event-loop-slices",
         "../application",
         "../ports",
+        "./mission-source",
         "./project-source",
         "express"
       ],
       "adapters/mission-source.ts": [
         "../../../db",
+        "../../../util/event-loop-slices",
         "../domain"
       ],
       "adapters/project-source.ts": [

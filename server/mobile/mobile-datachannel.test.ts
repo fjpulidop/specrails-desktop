@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { DataChannelPeer, DataChannelSocket, FrameSender, ChunkReassembler, type DataChannelLike, type WelcomeResult } from './mobile-datachannel'
+import { DataChannelPeer, DataChannelSocket, FrameSender, ChunkReassembler, settleReplacedChannels, type DataChannelLike, type DeviceConnection, type WelcomeResult } from './mobile-datachannel'
 import { MobileWsBridge } from './mobile-ws'
 import type { WsMessage } from '../types'
 
@@ -342,6 +342,113 @@ describe('DataChannelPeer liveness (a phone that vanished without closing)', () 
     expect(left.ch.closed).toBe(1)
     expect(live.ch.closed).toBe(0)
     expect(bridge.socketCount).toBe(1)
+  })
+
+  describe('a same-device hello (a phone back from the background opens a new connection)', () => {
+    const connection = (peer: DataChannelPeer, deviceId = 'dev-1', owner: string | null = null): DeviceConnection => ({ deviceId, owner, channel: peer })
+    const replacedLines = () => vi.mocked(console.log).mock.calls.map((call) => call.join(' ')).filter((line) => line.includes('replaced by a newer connection from the same device'))
+
+    /** Says hello for the device on `fresh`, over every connection listed; returns what was retired at once. */
+    function hello(fresh: DeviceConnection, all: DeviceConnection[]): DeviceConnection[] {
+      const retired: DeviceConnection[] = []
+      settleReplacedChannels(fresh, all, (c) => retired.push(c), { inUseWithinMs: 15_000, withinMs: 10_000 })
+      return retired
+    }
+
+    it('closes an old channel that only acknowledges (no app frame) after 10 s', async () => {
+      const bridge = new MobileWsBridge()
+      const old = await paired(bridge)
+      // Its app went quiet; its transport still acknowledges every keepalive.
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(old.peer.silentFor()).toBeLessThan(15_000)
+      expect(old.peer.appQuietFor()).toBeGreaterThanOrEqual(15_000)
+      const fresh = await paired(bridge)
+      const all = [connection(old.peer), connection(fresh.peer)]
+      expect(hello(all[1]!, all)).toEqual([])
+      await vi.advanceTimersByTimeAsync(9_900)
+      expect(old.ch.closed).toBe(0)
+      expect(bridge.socketCount).toBe(2)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(old.ch.closed).toBe(1)
+      expect(fresh.ch.closed).toBe(0)
+      expect(bridge.socketCount).toBe(1)
+      expect(old.ch.keepalives).toBeGreaterThan(0) // it kept acknowledging the whole time
+      expect(replacedLines()).toEqual([expect.stringContaining('no app frame within 10 s')])
+    })
+
+    it('keeps an old channel whose app sends a frame within 10 s', async () => {
+      const bridge = new MobileWsBridge()
+      const old = await paired(bridge)
+      await vi.advanceTimersByTimeAsync(20_000)
+      const fresh = await paired(bridge)
+      const all = [connection(old.peer), connection(fresh.peer)]
+      hello(all[1]!, all)
+      await vi.advanceTimersByTimeAsync(6_000)
+      old.ch.recv({ type: 'rpc', id: 'r1', method: 'GET', path: '/v1/x' }) // someone uses that tab
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(old.ch.closed).toBe(0)
+      expect(bridge.socketCount).toBe(2)
+      expect(replacedLines()).toEqual([])
+    })
+
+    it('asks a phone that answers pings with one, and its pong keeps the channel', async () => {
+      const bridge = new MobileWsBridge()
+      const old = await paired(bridge, new TransportChannel(), { features: ['pong'] })
+      await vi.advanceTimersByTimeAsync(20_000)
+      const pingsBefore = old.ch.json().filter((f) => f.type === 'ping').length
+      const fresh = await paired(bridge)
+      const all = [connection(old.peer), connection(fresh.peer)]
+      hello(all[1]!, all)
+      const ping = old.ch.json().filter((f) => f.type === 'ping')
+      expect(ping.length).toBe(pingsBefore + 1)
+      old.ch.recv({ type: 'pong', t: ping.at(-1)!.t })
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(old.ch.closed).toBe(0)
+    })
+
+    it('never affects channels of other devices', async () => {
+      const bridge = new MobileWsBridge()
+      const idle = await paired(bridge)
+      const gone = await paired(bridge)
+      gone.ch.phoneThere = false
+      await vi.advanceTimersByTimeAsync(20_000)
+      const fresh = await paired(bridge)
+      const all = [connection(idle.peer, 'dev-2'), connection(gone.peer, 'dev-3'), connection(fresh.peer, 'dev-1')]
+      expect(hello(all[2]!, all)).toEqual([])
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect(idle.ch.closed).toBe(0)
+      expect(gone.ch.closed).toBe(0)
+      expect(bridge.socketCount).toBe(3)
+      expect(replacedLines()).toEqual([])
+    })
+
+    it('keeps today\'s check for a channel used in the last 15 s: any sign of life within 10 s keeps it', async () => {
+      const bridge = new MobileWsBridge()
+      const tab = await paired(bridge)
+      const left = await paired(bridge)
+      left.ch.phoneThere = false
+      await vi.advanceTimersByTimeAsync(5_000)
+      const fresh = await paired(bridge)
+      const all = [connection(tab.peer), connection(left.peer), connection(fresh.peer)]
+      expect(hello(all[2]!, all)).toEqual([])
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(tab.ch.closed).toBe(0) // only its transport answered, and that is enough while it is used
+      expect(left.ch.closed).toBe(1)
+      expect(replacedLines()).toEqual([expect.stringContaining('no sign of life within 10 s')])
+    })
+
+    it('closes at once a channel silent for 15 s, and an older connection of the same app instance', async () => {
+      const bridge = new MobileWsBridge()
+      const silent = await paired(bridge)
+      silent.ch.phoneThere = false
+      await vi.advanceTimersByTimeAsync(20_000)
+      const sameApp = await paired(bridge)
+      const fresh = await paired(bridge)
+      const all = [connection(silent.peer), connection(sameApp.peer, 'dev-1', 'dev-1:phone-0001'), connection(fresh.peer, 'dev-1', 'dev-1:phone-0001')]
+      expect(hello(all[2]!, all)).toEqual([all[0], all[1]])
+      expect(silent.ch.closed).toBe(1)
+      expect(replacedLines()).toEqual([expect.stringContaining('no sign of life for 15 s'), expect.stringContaining('the same app instance')])
+    })
   })
 
   it('broadcast work does not grow with phones that are gone', async () => {

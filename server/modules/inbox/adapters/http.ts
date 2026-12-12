@@ -3,6 +3,7 @@ import type { ProjectRegistry } from '../../../project-registry'
 import { collectInbox } from '../application'
 import type { ProjectInboxSource } from '../ports'
 import { createProjectInboxSource } from './project-source'
+import { sharedMissionCards } from './mission-source'
 import { mapInSlices, replay, settle } from '../../../util/event-loop-slices'
 
 /**
@@ -11,13 +12,18 @@ import { mapInSlices, replay, settle } from '../../../util/event-loop-slices'
  * you" column and this inbox always agree.
  */
 export function createInboxSources(registry: Pick<ProjectRegistry, 'listContexts'> & { desktopDb?: ProjectRegistry['desktopDb'] }, now?: () => number): ProjectInboxSource[] {
+  const contexts = registry.listContexts()
+  // Mission cards live in the app database: one read serves every project of this request (reading it
+  // once per project scanned the same messages again for each), and each source gets only its own cards.
+  const missionCards = registry.desktopDb
+    ? sharedMissionCards(registry.desktopDb, contexts.map((ctx) => ({ id: ctx.project.id, name: ctx.project.name })))
+    : null
   // An app-wide cap belongs to no project: the first project speaks for it so it appears once.
-  return registry.listContexts().map((ctx, index) => createProjectInboxSource({
+  return contexts.map((ctx, index) => createProjectInboxSource({
     project: { id: ctx.project.id, name: ctx.project.name },
     db: ctx.db,
     caps: () => (ctx.budgetCaps?.() ?? []).filter((cap) => cap.scope === 'project' || index === 0),
-    // Mission cards live in the app database; the source reads only this project's.
-    ...(registry.desktopDb ? { desktopDb: registry.desktopDb } : {}),
+    ...(missionCards ? { missionCards: (nowMs: number) => missionCards(ctx.project.id, nowMs) } : {}),
   }, now))
 }
 
