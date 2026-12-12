@@ -2476,7 +2476,7 @@ const MIGRATIONS: Migration[] = [
     `)
   },
 
-  // Migration 110 (109 is a sibling change of the same batch; versions follow array position):
+  // Migration 109 (versions follow array position):
   // a run's last event time (`MAX(timestamp)` per job: the hold's `since` in readRunHolds, held time,
   // the run ledger) becomes one index seek instead of a walk over every event of the run, which grew
   // with the run (63k events: ~8,400 pages). Guarded: only where the events table has both columns.

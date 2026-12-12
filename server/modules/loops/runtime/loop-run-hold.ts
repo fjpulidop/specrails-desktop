@@ -185,7 +185,7 @@ interface HoldRow { id: string; status: string; restart_reason: string | null; r
 
 /**
  * The hold facts of `count` runs. The last event time is one seek of
- * `idx_events_job_timestamp (job_id, timestamp)` (project migration 110),
+ * `idx_events_job_timestamp (job_id, timestamp)` (project migration 109),
  * whatever the number of events a run wrote.
  */
 export function runHoldsSql(count: number): string {
