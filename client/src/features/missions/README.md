@@ -189,8 +189,18 @@ arrives, the view offers a "New messages" pill that returns to the bottom; a
 mission that opened at the bottom keeps landing there through late layout.
 
 The composer editor has a stable accessible name (`composer.ariaLabel`; the
-placeholder is visual only and follows the state: no provider › interrupt ›
-queue › extension mode › reply in a mission › new-mission invitation). The
+placeholder is visual only and follows the state: no provider › steer ›
+queue › extension mode › reply in a mission › new-mission invitation). A turn
+the agent runs on its own (MissionSessions `backgroundTurn`) makes the composer
+busy like a Desktop turn (queue placeholder, Stop). In Intent a busy send steers
+into the running turn (it reads it at its next step, nothing is cut); the small
+Zap button beside Send is the explicit, secondary Interrupt. A pick of the same
+option twice within 10 s is one answer, and a send the server reports as a
+repeat (`duplicateOf`) leaves no second bubble or chip. Delivery heals and
+automatic continuations (`mission-healed`, `mission-auto-continue` rows) render
+as one quiet expandable line ([`AgentMissionHealthLine`](components/AgentMissionHealthLine.tsx))
+and never mark the mission unread; the per-mission autonomy settings live in the
+header ⋮ menu ▸ Advanced ([`MissionAutonomyPanel`](components/MissionAutonomyPanel.tsx)). The
 `@ # /` palette is the editor's listbox (`aria-controls`,
 `aria-activedescendant`) and, like the `+` menu, flips below its anchor when
 there is less than 240px above it (`useComposerPopoverPlacement`). The `+` menu

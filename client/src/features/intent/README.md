@@ -35,7 +35,8 @@ in place, `start(…, intent)` so the placeholder spec carries the intent, then 
 quiet "This mission is in Intent" line), the
 conversation mode (`useFlowConversationMode`: while an Intent session is open the
 composer's **Intent** chip and placeholder, "In Intent" by the
-mission title, no git strip; only an active Intent interrupts sends), the
+mission title, no git strip; only an active Intent steers busy sends into the
+running turn and offers Interrupt), the
 Intent's runs in the mission's run strip (`useLiveRuns` → [`IntentLiveRuns`](components/IntentLiveRuns.tsx)),
 the words for the steps of Intent → Spec (`describeRun` → `describeFlowRun`),
 the mission list's "In Intent" mark (`useConversationMarks` →

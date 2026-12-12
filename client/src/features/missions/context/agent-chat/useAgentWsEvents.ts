@@ -341,7 +341,8 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         // A session renewal marker is the person's own action — never an unread mark either,
         // nor a plan step moving (the Plan pill shows it; it is not a message to read).
         const rowKind = (msg as { kind?: unknown }).kind
-        if (rowKind !== 'pr-ci-offer' && rowKind !== 'session-summary' && rowKind !== 'mission-plan') markUnread(convId)
+        // Delivery heals and automatic continuations are quiet bookkeeping lines, never an unread mark.
+        if (rowKind !== 'pr-ci-offer' && rowKind !== 'session-summary' && rowKind !== 'mission-plan' && rowKind !== 'mission-healed' && rowKind !== 'mission-auto-continue') markUnread(convId)
         if (isActive) {
           const { type: _t, conversationId: _c, messageId, timestamp, ...row } = msg as unknown as { type: string; conversationId: string; messageId: string; timestamp: string } & Record<string, unknown>
           if (typeof messageId === 'string') {

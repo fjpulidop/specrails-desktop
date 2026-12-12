@@ -1074,7 +1074,8 @@
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
     "finishedIn": "done in {{elapsed}}",
-    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately."
+    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately.",
+    "answeringYou": "Answering your message"
   },
   "sessionNotice": {
     "host_degraded": "Core sessions are unavailable for this project after repeated failures, so this turn ran on the classic transport (no background sub-agents). Retry once the cause is fixed.",
@@ -1092,9 +1093,8 @@
   },
   "cardPending": "Preparing a card…",
   "interrupt": {
-    "placeholder": "Type to interrupt — the agent changes course right away",
-    "send": "Interrupt and send",
-    "sendHint": "Stops the current step and gives the agent your message now"
+    "send": "Interrupt now",
+    "sendHint": "Stops the current step and gives the agent your message right away"
   },
   "flow": {
     "missing": {
@@ -2200,5 +2200,48 @@
   "newSinceAway": {
     "short": "New",
     "label": "New since you were away"
+  },
+  "steerSend": {
+    "placeholder": "Add to what the agent is doing — it reads it at its next step",
+    "send": "Send",
+    "sendHint": "The agent reads your message at its next step, without stopping what it is doing"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "Delivered your message",
+      "settled-turn": "Mission un-stuck",
+      "released-stranded": "Released a stuck message",
+      "delivered-queue": "Delivered waiting messages"
+    },
+    "healedWhy": {
+      "released-input": "The agent was busy with background work and had not taken your message yet, so Specrails sent it.",
+      "settled-turn": "The agent had already finished, but the mission still showed it working.",
+      "released-stranded": "The agent session held your message without starting it. Send it again if it still matters.",
+      "delivered-queue": "Messages were waiting with nothing running, so Specrails delivered them."
+    },
+    "continued": "Continued on its own ({{attempt}} of {{max}} today)",
+    "continuedPlain": "Continued on its own",
+    "capped": "Paused: {{max}} automatic continuations reached today",
+    "cappedWhy": "Send a message to continue, or change the daily limit in the mission menu ▸ Advanced.",
+    "reason": {
+      "limit": "Its session reached the background time limit; it picked up the open plan where it stopped.",
+      "stalled": "Its session stopped making progress; it picked up the open plan where it stopped."
+    },
+    "show": "Show why",
+    "hide": "Hide"
+  },
+  "autonomy": {
+    "menu": "Advanced…",
+    "title": "Advanced",
+    "autoContinue": "Keep going after limits",
+    "autoContinueHint": "When its session reaches a limit with plan steps left, the mission continues on its own.",
+    "onlyAutonomous": "Applies when the mission runs at the Autonomous permission level.",
+    "perDay": "Automatic continuations per day",
+    "hours": "Background hours",
+    "used_one": "{{count}} of {{max}} used in the last 24 h",
+    "used_other": "{{count}} of {{max}} used in the last 24 h",
+    "reset": "Restore defaults",
+    "loadFailed": "Could not load the mission settings",
+    "saveFailed": "Could not save the mission settings"
   }
 }

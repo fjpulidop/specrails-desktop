@@ -85,7 +85,8 @@ export interface MissionConversationMode {
   gitBranch?: { branch: string; label: string } | null
   /** The extension shows the branch itself (the Intent bar): no git strip at all. */
   hideGitStrip?: boolean
-  /** While a turn runs, a send interrupts it instead of queueing. */
+  /** While a turn runs, a send reaches it at its next step (steer) instead of
+   *  queueing, and the composer offers Interrupt as a secondary, explicit cut. */
   interruptWhileBusy?: boolean
   /** The composer works in the extension's mode: a chip next to the tier chip
    * and the mode's own placeholder. */

@@ -56,8 +56,19 @@ describe('applySessionMessage', () => {
     expect(applySessionMessage(state, { type: 'agent_subagent_event', conversationId: 'c1', subagentId: 'sa-1', channel: 'text' })).toBe(state)
   })
 
-  it('streams a background turn and clears it when done; user turns are not tracked', () => {
-    expect(applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', turnId: 'u1', origin: 'user' })).toBe(empty)
+  it('tracks a turn Core runs for a message steered in while the agent worked on its own (origin user)', () => {
+    // Desktop's own user turns never broadcast agent_turn_started; this one has no Desktop turn behind it.
+    let state = applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', turnId: 'u1', origin: 'user' })
+    expect(state.get('c1')!.backgroundTurn).toEqual({ turnId: 'u1', origin: 'user', triggeredBy: [], text: '' })
+    state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'u1', delta: 'Sí' })
+    expect(state.get('c1')!.backgroundTurn?.text).toBe('Sí')
+    state = applySessionMessage(state, { type: 'agent_turn_done', conversationId: 'c1', turnId: 'u1' })
+    expect(state.get('c1')!.backgroundTurn).toBeNull()
+    expect(applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', turnId: 'x', origin: 'other' as never })).toBe(empty)
+  })
+
+  it('streams a background turn and clears it when done; turns without an id are not tracked', () => {
+    expect(applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', origin: 'subagent' })).toBe(empty)
     let state = applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', turnId: 'bg', origin: 'subagent', triggeredBy: ['sa-1'] })
     state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'bg', delta: 'Hel' })
     state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'other', delta: 'x' })

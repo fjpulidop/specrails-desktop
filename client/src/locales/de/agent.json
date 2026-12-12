@@ -1074,7 +1074,8 @@
     "count_one": "{{count}} Agent",
     "count_other": "{{count}} Agenten",
     "finishedIn": "fertig in {{elapsed}}",
-    "delegatedHint": "Von Specrails auf {{provider}} ({{model}}) gestartet; seine Kosten werden separat gezählt."
+    "delegatedHint": "Von Specrails auf {{provider}} ({{model}}) gestartet; seine Kosten werden separat gezählt.",
+    "answeringYou": "Antwortet auf deine Nachricht"
   },
   "sessionNotice": {
     "host_degraded": "Core-Sitzungen sind für dieses Projekt nach wiederholten Fehlern nicht verfügbar, daher lief dieser Zug über den klassischen Transport (keine Sub-Agenten im Hintergrund). Versuche es erneut, sobald die Ursache behoben ist.",
@@ -1092,9 +1093,8 @@
   },
   "cardPending": "Karte wird vorbereitet…",
   "interrupt": {
-    "placeholder": "Tippen zum Unterbrechen – der Agent ändert sofort den Kurs",
-    "send": "Unterbrechen und senden",
-    "sendHint": "Stoppt den aktuellen Schritt und gibt dem Agenten jetzt deine Nachricht"
+    "send": "Jetzt unterbrechen",
+    "sendHint": "Stoppt den aktuellen Schritt und gibt dem Agenten sofort deine Nachricht"
   },
   "flow": {
     "missing": {
@@ -2200,5 +2200,48 @@
   "newSinceAway": {
     "short": "Neu",
     "label": "Neu, seit du weg warst"
+  },
+  "steerSend": {
+    "placeholder": "Ergänze, woran der Agent arbeitet – er liest es beim nächsten Schritt",
+    "send": "Senden",
+    "sendHint": "Der Agent liest deine Nachricht beim nächsten Schritt, ohne seine Arbeit zu unterbrechen"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "Nachricht zugestellt",
+      "settled-turn": "Mission wieder frei",
+      "released-stranded": "Hängende Nachricht freigegeben",
+      "delivered-queue": "Wartende Nachrichten zugestellt"
+    },
+    "healedWhy": {
+      "released-input": "Der Agent war mit Hintergrundarbeit beschäftigt und hatte deine Nachricht noch nicht übernommen, also hat Specrails sie gesendet.",
+      "settled-turn": "Der Agent war schon fertig, aber die Mission zeigte ihn noch als arbeitend an.",
+      "released-stranded": "Die Agentensitzung hielt deine Nachricht fest, ohne sie zu beginnen. Sende sie erneut, wenn sie noch wichtig ist.",
+      "delivered-queue": "Nachrichten warteten, während nichts lief, also hat Specrails sie zugestellt."
+    },
+    "continued": "Selbstständig fortgesetzt ({{attempt}} von {{max}} heute)",
+    "continuedPlain": "Selbstständig fortgesetzt",
+    "capped": "Pausiert: {{max}} automatische Fortsetzungen heute erreicht",
+    "cappedWhy": "Sende eine Nachricht, um fortzufahren, oder ändere das Tageslimit im Missionsmenü ▸ Erweitert.",
+    "reason": {
+      "limit": "Ihre Sitzung hat das Zeitlimit im Hintergrund erreicht; sie hat den offenen Plan dort fortgesetzt, wo sie aufgehört hatte.",
+      "stalled": "Ihre Sitzung kam nicht mehr voran; sie hat den offenen Plan dort fortgesetzt, wo sie aufgehört hatte."
+    },
+    "show": "Warum anzeigen",
+    "hide": "Ausblenden"
+  },
+  "autonomy": {
+    "menu": "Erweitert…",
+    "title": "Erweitert",
+    "autoContinue": "Nach Limits weitermachen",
+    "autoContinueHint": "Erreicht die Sitzung ein Limit, während Planschritte offen sind, setzt die Mission selbstständig fort.",
+    "onlyAutonomous": "Gilt, wenn die Mission mit der Berechtigungsstufe Autonom läuft.",
+    "perDay": "Automatische Fortsetzungen pro Tag",
+    "hours": "Stunden im Hintergrund",
+    "used_one": "{{count}} von {{max}} in den letzten 24 h genutzt",
+    "used_other": "{{count}} von {{max}} in den letzten 24 h genutzt",
+    "reset": "Standardwerte wiederherstellen",
+    "loadFailed": "Die Missionseinstellungen konnten nicht geladen werden",
+    "saveFailed": "Die Missionseinstellungen konnten nicht gespeichert werden"
   }
 }

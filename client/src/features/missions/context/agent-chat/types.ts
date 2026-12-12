@@ -15,6 +15,15 @@ import type { BuilderSession } from '../../../builder/hooks/useBuilderSession'
 import type { MissionAttentionKind } from '../../components/mission-run-strip'
 
 export type AgentVisibility = 'hidden' | 'open' | 'minimized'
+
+export interface AgentSendOptions {
+  attachmentIds?: string[]
+  contextRefs?: AgentContextReference[]
+  queueId?: string
+  deliveryMode?: 'steer' | 'interrupt'
+  /** The agent runs a turn of its own: the send waits as a chip (or steers into it), never a new turn bubble. */
+  agentBusy?: boolean
+}
 export type PrDecisionSnapshotApplication = 'accepted' | 'stale' | 'untracked'
 
 export interface AgentChatContextValue {
@@ -62,8 +71,10 @@ export interface AgentChatContextValue {
   /** null = not yet checked; false = no AI provider CLI is installed. */
   providersReady: boolean | null
 
-  /** `deliveryMode: 'interrupt'` (IntentSession mode only) cuts the running turn instead of queueing. */
-  send: (text: string, opts?: { attachmentIds?: string[]; contextRefs?: AgentContextReference[]; queueId?: string; deliveryMode?: 'interrupt' }) => Promise<{ accepted: boolean; conversationId?: string }>
+  /** While a turn runs: `deliveryMode: 'steer'` reaches it at its next tool boundary (nothing is cut);
+   *  `'interrupt'` (IntentSession mode only, the person's explicit choice) cuts it. Without one a busy
+   *  send queues. `agentBusy`: the agent runs a turn of its own (the server queues or steers into it). */
+  send: (text: string, opts?: AgentSendOptions) => Promise<{ accepted: boolean; conversationId?: string }>
   abort: () => Promise<void>
   /** Edit a still-queued message in place (composer ↑/↓ queue navigation).
    *  `'conflict'` = already dispatched — the caller keeps the text as a draft. */
