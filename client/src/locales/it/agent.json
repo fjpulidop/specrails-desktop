@@ -1826,6 +1826,8 @@
     "status": {
       "pending": "da fare",
       "in_progress": "in corso",
+      "review": "da verificare",
+      "blocked": "bloccato",
       "completed": "fatto"
     },
     "delegated": {
@@ -1844,6 +1846,25 @@
         "conflicts": "conflitti",
         "failed": "non riuscito",
         "budget_exhausted": "budget raggiunto",
+        "cancelled": "fermato"
+      }
+    },
+    "stepNote": {
+      "review": "I suoi aiutanti hanno finito: l'agente lo verifica dopo.",
+      "blocked": "Bloccato: serve l'attenzione dell'agente."
+    },
+    "reviewCount_one": "{{count}} passo da verificare",
+    "reviewCount_other": "{{count}} passi da verificare",
+    "blockedCount_one": "{{count}} bloccato",
+    "blockedCount_other": "{{count}} bloccati",
+    "helper": {
+      "unnamed": "Aiutante",
+      "more": "+{{count}}",
+      "state": {
+        "running": "al lavoro",
+        "done": "finito",
+        "failed": "fallito",
+        "blocked": "bloccato",
         "cancelled": "fermato"
       }
     }
@@ -2300,6 +2321,9 @@
     "hours": "Ore in background",
     "used_one": "{{count}} di {{max}} usata nelle ultime 24 h",
     "used_other": "{{count}} di {{max}} usate nelle ultime 24 h",
+    "planNudge": "Mantieni il piano aggiornato",
+    "planNudgeHint": "Quando il piano non riflette più il lavoro in corso, Specrails lo ricorda all'agente al passo successivo. In ogni missione.",
+    "planStaleMinutes": "Piano obsoleto dopo (minuti)",
     "reset": "Ripristina i valori predefiniti",
     "loadFailed": "Impossibile caricare le impostazioni della missione",
     "saveFailed": "Impossibile salvare le impostazioni della missione"

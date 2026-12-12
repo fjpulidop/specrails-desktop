@@ -1826,6 +1826,8 @@
     "status": {
       "pending": "待办",
       "in_progress": "进行中",
+      "review": "待检查",
+      "blocked": "受阻",
       "completed": "已完成"
     },
     "delegated": {
@@ -1844,6 +1846,25 @@
         "conflicts": "冲突",
         "failed": "失败",
         "budget_exhausted": "已达预算",
+        "cancelled": "已停止"
+      }
+    },
+    "stepNote": {
+      "review": "它的助手已完成：智能体接下来会检查。",
+      "blocked": "受阻：需要智能体处理。"
+    },
+    "reviewCount_one": "{{count}} 个步骤待检查",
+    "reviewCount_other": "{{count}} 个步骤待检查",
+    "blockedCount_one": "{{count}} 个受阻",
+    "blockedCount_other": "{{count}} 个受阻",
+    "helper": {
+      "unnamed": "助手",
+      "more": "+{{count}}",
+      "state": {
+        "running": "工作中",
+        "done": "已完成",
+        "failed": "失败",
+        "blocked": "卡住",
         "cancelled": "已停止"
       }
     }
@@ -2300,6 +2321,9 @@
     "hours": "后台小时数",
     "used_one": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
     "used_other": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
+    "planNudge": "保持计划为最新",
+    "planNudgeHint": "当计划与进行中的工作不再一致时，Specrails 会在下一步提醒智能体。适用于所有任务。",
+    "planStaleMinutes": "计划多久未更新视为过时（分钟）",
     "reset": "恢复默认值",
     "loadFailed": "无法加载任务设置",
     "saveFailed": "无法保存任务设置"

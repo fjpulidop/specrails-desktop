@@ -1826,6 +1826,8 @@
     "status": {
       "pending": "offen",
       "in_progress": "läuft",
+      "review": "zu prüfen",
+      "blocked": "blockiert",
       "completed": "erledigt"
     },
     "delegated": {
@@ -1844,6 +1846,25 @@
         "conflicts": "Konflikte",
         "failed": "fehlgeschlagen",
         "budget_exhausted": "Budget erreicht",
+        "cancelled": "gestoppt"
+      }
+    },
+    "stepNote": {
+      "review": "Seine Helfer sind fertig: Der Agent prüft ihn als Nächstes.",
+      "blocked": "Blockiert: Der Agent muss sich darum kümmern."
+    },
+    "reviewCount_one": "{{count}} Schritt zu prüfen",
+    "reviewCount_other": "{{count}} Schritte zu prüfen",
+    "blockedCount_one": "{{count}} blockiert",
+    "blockedCount_other": "{{count}} blockiert",
+    "helper": {
+      "unnamed": "Helfer",
+      "more": "+{{count}}",
+      "state": {
+        "running": "arbeitet",
+        "done": "fertig",
+        "failed": "fehlgeschlagen",
+        "blocked": "hängt",
         "cancelled": "gestoppt"
       }
     }
@@ -2300,6 +2321,9 @@
     "hours": "Stunden im Hintergrund",
     "used_one": "{{count}} von {{max}} in den letzten 24 h genutzt",
     "used_other": "{{count}} von {{max}} in den letzten 24 h genutzt",
+    "planNudge": "Plan aktuell halten",
+    "planNudgeHint": "Passt der Plan nicht mehr zur laufenden Arbeit, erinnert Specrails den Agenten bei seinem nächsten Schritt. Für jede Mission.",
+    "planStaleMinutes": "Plan gilt als veraltet nach (Minuten)",
     "reset": "Standardwerte wiederherstellen",
     "loadFailed": "Die Missionseinstellungen konnten nicht geladen werden",
     "saveFailed": "Die Missionseinstellungen konnten nicht gespeichert werden"

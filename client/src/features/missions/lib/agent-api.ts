@@ -141,6 +141,10 @@ export interface MissionAutonomySettings {
   autoContinue: boolean
   maxAutoContinuesPerDay: number
   backgroundMaxHours: number
+  /** Remind the agent when its plan drifts from the work in progress (every mission; on by default). Absent on an older server. */
+  planNudge?: boolean
+  /** Minutes without a plan change, while work goes on, before the plan counts as stale (default 10). */
+  planStaleMinutes?: number
 }
 
 export interface MissionAutonomyView {
