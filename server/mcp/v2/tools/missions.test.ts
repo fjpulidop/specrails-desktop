@@ -36,6 +36,11 @@ import { extractWorkspacePlanBlocks } from '../../../modules/workspace-setup/dom
 import type { WorkspaceSetup } from '../../../modules/workspace-setup/application'
 import { getAgentMessage, setAgentMessageIntent } from '../../../modules/agents/runtime/agent-store'
 import { coerceRailLaunch, openLimit, parseOptions, projectCards, projectIntentState } from '../projectors/mission-state'
+import { initialProjection, reduceEnvelope, type ProjectionState } from '../../../modules/agent-sessions'
+import { ensureSessionCursor } from '../../../modules/missions/runtime/agent-session-store'
+import { MissionSessionProjector } from '../../../modules/missions/runtime/mission-session-projector'
+import { stopCostBackfill } from '../../../modules/accounting/runtime/cost-backfill'
+import { FLOW, fixture, stamped, writeCoreJournal } from '../../../modules/accounting/runtime/__fixtures__/dunes-session'
 
 // End to end: the MCP tool → loopback HTTP → the real /api/agent router and the
 // real Intent HTTP adapter (with a fake manager / Intent service), plus stub
@@ -842,6 +847,46 @@ describe('specrails_missions: get, cards and links', () => {
     expect(env.summary).toMatch(/10\.00 USD over 1 billed turn\(s\); about 7\.50 USD of it was its sub-agents/)
     expectUntrusted(env, '/data/breakdown/bySubagent/0/description')
     expectUntrusted(env, '/data/breakdown/byPlanStep/0/step')
+  })
+
+  it('rebuilds the cost split of turns recorded before cost attribution from the Core journal (options.rebuild)', async () => {
+    const id = mission()
+    // What an older Desktop projected: the sub-agents, the ledger and the cursor, no attribution.
+    ensureSessionCursor(h.db, id, FLOW, 'dunes')
+    const projector = new MissionSessionProjector(id, { db: h.db, broadcast: () => undefined, adapterFor: getAdapter }, { coreSessionId: FLOW, surface: 'flow' })
+    let state: ProjectionState = initialProjection(FLOW)
+    fixture.forEach((event, index) => {
+      const result = reduceEnvelope(state, { sessionId: FLOW, seq: index + 1, event: stamped(event, index + 1) })
+      if (result.status !== 'applied') throw new Error(result.status)
+      projector.apply(FLOW, index + 1, result.ops)
+      state = result.state
+    })
+    h.db.exec(`DELETE FROM agent_turn_costs; DELETE FROM agent_subagent_costs;
+      UPDATE agent_subagents SET metered_tokens = 0, metered_calls = 0, settled_tokens = 0, settled_calls = 0, meter_seq = NULL, plan_title = NULL, plan_step = NULL`)
+    writeCoreJournal(testHome, 'dunes', [{ sessionId: FLOW, conversationId: id, events: fixture }])
+    try {
+      const partial = (await missions({ action: 'cost', ref: `mission:${id}` })).envelope
+      expect(partial.data.attribution).toMatchObject({ status: 'partial', uncheckedSessions: 1 })
+      expect(partial.data.attribution.unattributedUsd).toBeGreaterThan(0)
+      expect(partial.summary).toContain('options.rebuild:true')
+
+      const rebuilt = (await missions({ action: 'cost', ref: `mission:${id}`, options: { rebuild: true }, view: 'detail' })).envelope
+      expect(rebuilt.isError ?? false).toBe(false)
+      expect(rebuilt.data.attribution).toMatchObject({ status: 'complete', rebuiltTurns: 5, rebuild: { state: 'idle', sessions: 1, done: 1, rebuiltTurns: 5 } })
+      expect(rebuilt.data.breakdown).toMatchObject({ attributedTurns: 5, subagents: { estimated: true }, own: { estimated: true } })
+      expect(rebuilt.data.breakdown.reportedUsd).toBeCloseTo(rebuilt.data.breakdown.own.usd + rebuilt.data.breakdown.subagents.usd, 3)
+      expect(rebuilt.data.breakdown.bySubagent.map((entry: Row) => entry.id).sort()).toEqual(['g-bat', 'g-bears', 'g-beetle', 'g-codex'])
+      expect(rebuilt.data.breakdown.turns.every((turn: Row) => turn.rebuilt === true)).toBe(true)
+      expect(rebuilt.data.metrics).toMatchObject({ apiCalls: 8, estimated: true, rebuiltTurns: 4 })
+      expect(rebuilt.summary).not.toContain('options.rebuild')
+
+      // Idempotent: asking again changes nothing and reports an empty pass.
+      const again = (await missions({ action: 'cost', ref: `mission:${id}`, options: { rebuild: true } })).envelope
+      expect(again.data.attribution).toMatchObject({ status: 'complete', rebuiltTurns: 5, rebuild: { state: 'idle', rebuiltTurns: 0 } })
+      expect(again.data.breakdown.reportedUsd).toBe(rebuilt.data.breakdown.reportedUsd)
+    } finally {
+      stopCostBackfill(h.db)
+    }
   })
 
   it('lists, stops and pages sub-agents; uploads, lists and deletes attachments', async () => {
