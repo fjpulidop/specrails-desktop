@@ -211,14 +211,14 @@ describe('Intent turns in missions', () => {
     await waitFor(() => doneCount() === 1)
     const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
     // Mission surface: the turn note and the operator core.
-    expect(sent()[0]).toContain(' | App language: Spanish (es) for every visible message')
-    expect(String(opens()[0]!.params.systemPrompt)).toContain('- All you write: the App language;')
+    expect(sent()[0]).toContain(' | App language: Spanish (es) unless the person writes in another')
+    expect(String(opens()[0]!.params.systemPrompt)).toContain("- All you write: the user's language;")
     // Intent surface: the turn note and the persona.
     flow = flowTurn()
     await manager.sendMessage(conversation.id, 'construye el tablero')
     await waitFor(() => doneCount() === 2)
-    expect(sent().at(-1)).toContain(' | App language: Spanish (es) for every visible message')
-    expect(String(opens().at(-1)!.params.systemPrompt)).toContain('Narrate briefly in the App language (every visible message, short progress notes too)')
+    expect(sent().at(-1)).toContain(' | App language: Spanish (es) unless the person writes in another')
+    expect(String(opens().at(-1)!.params.systemPrompt)).toContain("Narrate briefly in the person's language (every visible message, short progress notes too)")
   })
 
   it('a null port leaves the mission turn exactly as before (own session, read-only boundary, agent-chat surface)', async () => {
@@ -251,7 +251,7 @@ describe('Intent turns in missions', () => {
     const conflictRule = "- When two instructions you were given contradict each other (the repository's files, the person's instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it."
     expect(prompt).toContain(conflictRule)
     // The lean-orchestration persona (agent-intelligence, the delegated-steps line, parallel plan steps and the App-language rule), byte-pinned: a change to it is deliberate.
-    expect(createHash('sha256').update(prompt).digest('hex')).toBe('8ccdf46ad33f03388c0545695b53587bb8a86c207591a294f500b9eb1101120f')
+    expect(createHash('sha256').update(prompt).digest('hex')).toBe('d808666943ae96cd2f4092ab6ca9a08ecfb8fb4aea8bcfce23197101586cb75b')
     expect(open.providerSessionRef).toBeUndefined()
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)

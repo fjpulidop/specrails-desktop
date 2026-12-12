@@ -98,7 +98,7 @@ describe('Intent persona: lean orchestration (agent-intelligence)', () => {
   })
 
   it('writes every visible message, short progress notes too, in the App language', () => {
-    expect(FLOW_SYSTEM_PROMPT).toContain('Narrate briefly in the App language (every visible message, short progress notes too)')
+    expect(FLOW_SYSTEM_PROMPT).toContain("Narrate briefly in the person's language (every visible message, short progress notes too)")
   })
 
   it('keeps a structured handoff note at every step boundary and a lean context', () => {
