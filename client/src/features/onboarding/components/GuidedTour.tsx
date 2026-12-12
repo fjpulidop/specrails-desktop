@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, GitPullRequest, Layers, Moon, Smartphone, X, type LucideIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { SegmentedControl } from '../../../components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
@@ -27,6 +27,10 @@ interface GuidedTourProps {
   /** The mode on screen, or null while something else is (a global page, the Board without a project). */
   surface: TourId | null
   hasProjects: boolean
+  /** The Board is part of this person's interface (progressive disclosure): the tour may end by offering it. */
+  boardShown?: boolean
+  /** The guided interface level: some surfaces appear later, and the copy says so. */
+  guided?: boolean
   onAddProject: () => void
   onOpenBoard: () => void
   /** "Replay tour" was asked for: bring a mode's main page on screen. */
@@ -40,7 +44,7 @@ interface GuidedTourProps {
  * once per mode (Mission at the first clean launch, the Board the first time it is
  * opened) and remembers where the viewer was.
  */
-export function GuidedTour({ surface, hasProjects, onAddProject, onOpenBoard, onReplay }: GuidedTourProps) {
+export function GuidedTour({ surface, hasProjects, boardShown = true, guided = false, onAddProject, onOpenBoard, onReplay }: GuidedTourProps) {
   const [tours, setTours] = useState(readTours)
   // A launch with a crash to explain or work to resume leaves the tour for the next one.
   const startup = useStartupQueue()
@@ -80,6 +84,8 @@ export function GuidedTour({ surface, hasProjects, onAddProject, onOpenBoard, on
       id={active}
       step={tours[active].step}
       hasProjects={hasProjects}
+      boardShown={boardShown}
+      guided={guided}
       onStep={(step) => update(active, { step })}
       onEnd={() => update(active, { done: true })}
       onAddProject={onAddProject}
@@ -88,10 +94,12 @@ export function GuidedTour({ surface, hasProjects, onAddProject, onOpenBoard, on
   )
 }
 
-function TourCard({ id, step, hasProjects, onStep, onEnd, onAddProject, onOpenBoard }: {
+function TourCard({ id, step, hasProjects, boardShown, guided, onStep, onEnd, onAddProject, onOpenBoard }: {
   id: TourId
   step: number
   hasProjects: boolean
+  boardShown: boolean
+  guided: boolean
   onStep: (step: number) => void
   onEnd: () => void
   onAddProject: () => void
@@ -132,8 +140,10 @@ function TourCard({ id, step, hasProjects, onStep, onEnd, onAddProject, onOpenBo
   const onScreen = (candidate: typeof current): boolean => findAnchor(candidate) !== null
   const forward = nextStep(id, step, 1, onScreen)
   const back = nextStep(id, step, -1, onScreen)
-  const toBoard = forward === null && id === 'mission' && hasProjects
+  const toBoard = forward === null && id === 'mission' && hasProjects && boardShown
   const key = `tour.${id}.${current.id}`
+  // Guided: the side panel shows its jobs and specs only once there are some.
+  const bodyKey = guided && id === 'mission' && current.id === 'panel' ? `${key}.bodyGuided` : `${key}.body`
 
   return (
     <>
@@ -167,9 +177,10 @@ function TourCard({ id, step, hasProjects, onStep, onEnd, onAddProject, onOpenBo
           </Button>
         </header>
 
-        <p className="text-body text-muted-foreground" aria-live="polite">{t(`${key}.body`, { search: keyboardLabel('⌘K') })}</p>
+        <p className="text-body text-muted-foreground" aria-live="polite">{t(bodyKey, { search: keyboardLabel('⌘K') })}</p>
 
         {current.id === 'welcome' && <WelcomePreferences />}
+        {current.id === 'beyond' && <Differentiators />}
         {current.id === 'projects' && !hasProjects && (
           <div className="flex flex-wrap items-start gap-2">
             <Button size="sm" onClick={onAddProject} data-testid="tour-add-project">{t('tour.addProject')}</Button>
@@ -202,6 +213,31 @@ function TourCard({ id, step, hasProjects, onStep, onEnd, onAddProject, onOpenBo
         </footer>
       </section>
     </>
+  )
+}
+
+const DIFFERENTIATORS: ReadonlyArray<{ id: 'parallel' | 'overnight' | 'phone' | 'delivery'; Icon: LucideIcon }> = [
+  { id: 'parallel', Icon: Layers },
+  { id: 'overnight', Icon: Moon },
+  { id: 'phone', Icon: Smartphone },
+  { id: 'delivery', Icon: GitPullRequest },
+]
+
+/** What Specrails adds around the chat a CLI user already knows: four short lines, nothing to do. */
+function Differentiators() {
+  const { t } = useTranslation('onboarding')
+  return (
+    <ul className="space-y-2" data-testid="tour-differentiators">
+      {DIFFERENTIATORS.map(({ id, Icon }) => (
+        <li key={id} className="flex items-start gap-2.5">
+          <Icon className="mt-0.5 size-3.5 shrink-0 text-accent-primary" aria-hidden />
+          <span className="min-w-0 space-y-0.5">
+            <span className="block text-label text-foreground">{t(`tour.mission.beyond.items.${id}.title`)}</span>
+            <span className="block text-xs text-muted-foreground">{t(`tour.mission.beyond.items.${id}.body`)}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

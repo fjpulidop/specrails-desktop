@@ -64,7 +64,11 @@
       "tooltip": "Mostrar solo misiones activas",
       "empty": "No hay misiones activas"
     },
-    "liveBoard": "Tablero en vivo"
+    "liveBoard": "Tablero en vivo",
+    "showEverything": "Mostrar todo",
+    "showEverythingHint": "Muestra ya el Tablero, los Loops, las specs y los Trabajos, aunque aún no los uses",
+    "showEverythingDone": "Se muestra todo. Ajustes ▸ Apariencia ▸ Interfaz recupera la vista adaptable.",
+    "showEverythingFailed": "No se pudo mostrar todo. Inténtalo de nuevo."
   },
   "globalSurfaceModal": {
     "loopsDescription": "Loops está abierto en una ventana de la misión.",

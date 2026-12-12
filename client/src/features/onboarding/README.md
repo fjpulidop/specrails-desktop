@@ -15,6 +15,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/GuidedTour.tsx](components/GuidedTour.tsx)
 - [components/SampleGuide.tsx](components/SampleGuide.tsx)
 - [components/SampleProjectEntry.tsx](components/SampleProjectEntry.tsx)
+- [lib/tour-model.ts](lib/tour-model.ts)
 
 ## Feature dependencies
 
@@ -68,6 +69,11 @@ where its card goes are in [tour-model](lib/tour-model.ts).
 - **One tour per mode.** Mission is the mode everyone starts in: its tour runs at the first clean
   launch (`lib/startup-queue.ts`) and also covers what both modes share. The Board's runs the first
   time the Board is on screen, and explains only the Board.
+- **What Specrails adds** (`beyond`, the stop after the welcome): one centred card with the four
+  differentiators for a CLI user (isolated parallel work, overnight autonomy, the phone, delivery as a
+  PR). Nothing to do there; Next, Back, Skip and Escape work as on every stop.
+- Under the guided interface level the Mission tour ends with Done instead of *Open the Board* until
+  the Board is shown, and the side-panel stop says jobs and specs join later (`boardShown`, `guided`).
 - **It never gets in the way**: no scrim, the app stays usable, the card steps aside while a dialog
   is open, and *Skip*, the close button or Escape end it for good.
 - A step whose target is not on screen is skipped. Progress is per viewer (`localStorage`); whoever
@@ -75,6 +81,59 @@ where its card goes are in [tour-model](lib/tour-model.ts).
 - **Replay**: Docs, the command palette or Settings -> Appearance, through
   `lib/onboarding-events.ts` (`replayTour()`). It restarts both tours.
 - The sample project's guide is Board-only and waits while a tour card is on screen.
+
+## Progressive disclosure
+
+A newcomer starts as a chat, as in Claude Code or Codex; the Board, specs, rails, Intent and loops
+appear when they become useful. The rule and its storage are server-side
+([server/modules/disclosure](../../../../server/modules/disclosure/README.md)); the client reads it
+through [`context/InterfaceLevelContext.tsx`](../../context/InterfaceLevelContext.tsx) (main window and
+loop window; elsewhere a no-op that shows everything) and the pure model
+[`lib/interface-level.ts`](../../lib/interface-level.ts).
+
+| Concept | Surfaces it gates | Shows when |
+| --- | --- | --- |
+| board | the Mission/Board switch (sidebar), the tour's *Open the Board* | specs or rails show, the Board was opened, or it is on screen |
+| specs | the Specs tool of the mission side panel | a spec exists in any project, or the Specs pane was opened |
+| rails | the Jobs tool of the mission side panel | a spec sits on a rail or a job exists, or the Jobs pane was opened (`?job=`) |
+| loops | Loops in the sidebar (and the tour's Loops stop) | a loop of the person's own exists or a loop ran, or Loops was opened (palette, `?overlay=loops`, `/loops`) |
+| intent | nothing (it has no chrome before an Intent exists) | an Intent exists, or the agent offered one (`IntentExploreAction`, `IntentOfferCard` set the flag) |
+
+- **Never hide what is in use**: usage in any project shows a concept everywhere; opening a surface
+  sets a first-use flag (`reveal`, in `App.tsx`, `LoopsPage`, the Intent offers); what is on screen
+  stays (an open pane, the Board mode, the Loops route). Unknown (loading, unreadable, older server)
+  shows everything. An install that was in use before the rule shipped resolves to full.
+- **Setting**: `interfaceLevel` `auto` | `full`, Settings ▸ Appearance ▸ Interface
+  (`settings/components/InterfaceLevelSection.tsx`, anchor `interfaceLevel`), the quiet *Show
+  everything* link at the bottom of the sidebar while something is hidden, and MCP
+  `specrails_settings` section `interface` (`level`, `revealed`, `hintsSeen`).
+- **Refresh**: the provider re-reads (debounced) on usage events (`ticket_created`, `rail.updated`,
+  `job_started`, `flow.state`, `loop.run_started`, project added/removed…) only while something is
+  hidden, and applies the `desktop.interface` broadcast. The last answer is cached in `localStorage`
+  for the next first paint.
+
+### "Coming from Claude Code / Codex" hints
+
+[`components/ConceptHint.tsx`](../../components/ConceptHint.tsx): one line that maps a concept to the
+CLI, a Glossary link (`HELP_TOPICS.glossary*`, the guide's `getting-started/9-glossary.md`) and a close
+button. Each hint shows **once**: the first instance to mount claims it and records it as seen
+(`PATCH /api/interface {seeHints}`), the note stays until closed or unmounted, and it waits while a tour
+card is on screen. An existing install starts with every hint seen; *Show the tips again* (Settings)
+clears the list.
+
+| Hint | First contact |
+| --- | --- |
+| mission | the new-mission screen (`AgentModeSurface`) |
+| intent | the Intent entry confirmation (`IntentEntryCard`, every door into Intent) |
+| spec | the mission Specs pane, the Board's specs column |
+| rail | the Intent hand-off card, the Board's rails column |
+| loop | the Loops page (modal, route or window) |
+
+Tests: server rules with the three fixtures (new user, user with specs, existing heavy user) in
+`server/modules/disclosure/__tests__`, the MCP section in `server/mcp/v2/tools/settings.test.ts`, the
+client fixtures in `src/__tests__/fixtures/interface-states.ts` used by
+`context/__tests__/InterfaceLevelContext.test.tsx` (hints shown once, reset, tour wait),
+`components/__tests__/ArcSidebarDisclosure.test.tsx` and `AgentWorkspaceSidebar.test.tsx`.
 
 ## Invariants
 

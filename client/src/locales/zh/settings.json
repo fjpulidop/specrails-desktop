@@ -844,5 +844,19 @@
     "thousandTokens": "千 token",
     "tokensHint": "以先达到者为准。上下文窗口越大，每次请求成本越高，因此即使占比较低也会应用大小上限。",
     "saveFailed": "无法保存新会话设置"
+  },
+  "interfaceLevel": {
+    "title": "界面",
+    "description": "新安装从聊天开始，就像在 Claude Code 或 Codex 里一样。看板、规格、轨道、Intent 和循环会在有用时出现，一旦用过就不会再隐藏。",
+    "auto": "根据我的使用调整",
+    "autoHint": "概念在有用时出现",
+    "full": "显示全部",
+    "fullHint": "从一开始显示所有区域",
+    "existing": "此安装此前已在使用，因此保留完整界面。",
+    "tipsTitle": "给从 Claude Code 或 Codex 过来的人的提示",
+    "resetHints": "再次显示提示",
+    "resetHintsDone": "下次遇到每个概念时，提示会再次出现。",
+    "failed": "无法保存界面设置。",
+    "loadFailed": "无法读取界面设置。"
   }
 }

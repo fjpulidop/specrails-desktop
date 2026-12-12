@@ -28,6 +28,7 @@ import { useFlowContext, type IntentHandOffDraft, type IntentHandOffReceipt } fr
 import { IntentApiError, type IntentSession } from '../lib/intent-api'
 import { flowErrorMessage } from '../lib/intent-failure'
 import { FLOW_SPEC_LOOP_ID } from '../lib/intent-offer'
+import { ConceptHint } from '../../../components/ConceptHint'
 import { flowHandOffEngine } from '../lib/intent-engine'
 import { useProviderDetection } from '../../providers/hooks/useProviderDetection'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
@@ -167,6 +168,8 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
 
   return (
     <div data-testid="flow-hand-off-card">
+      {/* Often the first rail a person meets: its CLI equivalence, once. */}
+      <ConceptHint id="rail" className="mb-2" />
       <AgentRailLaunchCard
         key={cardKey}
         proposal={proposal}

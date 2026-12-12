@@ -9,7 +9,7 @@ import { resetStartupQueueForTests, startupQueue } from '../../../lib/startup-qu
 
 vi.mock('../components/SampleProjectEntry', () => ({ SampleProjectEntry: () => <button type="button">Sample</button> }))
 
-const props = { hasProjects: true, onAddProject: vi.fn(), onOpenBoard: vi.fn(), onReplay: vi.fn() }
+const props: { hasProjects: boolean; boardShown?: boolean; guided?: boolean; onAddProject: () => void; onOpenBoard: () => void; onReplay: () => void } = { hasProjects: true, onAddProject: vi.fn(), onOpenBoard: vi.fn(), onReplay: vi.fn() }
 const tour = (surface: TourId | null, over: Partial<typeof props> = {}) => <GuidedTour surface={surface} {...props} {...over} />
 const step = () => screen.getByTestId('guided-tour').dataset.step
 
@@ -44,6 +44,8 @@ describe('GuidedTour', () => {
     render(tour('mission'))
     expect(step()).toBe('welcome')
     await user.click(screen.getByRole('button', { name: 'Show me around' }))
+    expect(step()).toBe('beyond')
+    await user.click(screen.getByTestId('tour-next'))
     expect(step()).toBe('composer')
     expect(screen.getByTestId('tour-highlight')).toBeInTheDocument()
     // Everything in between is off screen here: it goes straight to the last step.
@@ -61,6 +63,7 @@ describe('GuidedTour', () => {
     cleanLaunch()
     const { rerender } = render(tour('mission'))
     await user.click(screen.getByTestId('tour-next'))
+    await user.click(screen.getByTestId('tour-next'))
     rerender(tour('board'))
     expect(screen.getByTestId('guided-tour')).toHaveAttribute('data-tour-id', 'board')
     expect(step()).toBe('specs')
@@ -68,6 +71,40 @@ describe('GuidedTour', () => {
     expect(screen.queryByTestId('guided-tour')).not.toBeInTheDocument()
     rerender(tour('mission'))
     expect(step()).toBe('composer')
+  })
+
+  it('shows what Specrails adds to a CLI in one optional stop that never blocks', async () => {
+    const user = userEvent.setup()
+    show(COMPOSER)
+    cleanLaunch()
+    render(tour('mission'))
+    await user.click(screen.getByTestId('tour-next'))
+    expect(step()).toBe('beyond')
+    expect(screen.getByRole('heading', { name: 'What Specrails adds to your CLI' })).toBeInTheDocument()
+    const items = screen.getByTestId('tour-differentiators')
+    for (const name of ['Isolated, parallel work', 'Overnight autonomy', 'On your phone', 'Delivered as a PR']) expect(items).toHaveTextContent(name)
+    // Nothing to do here: Next moves on, Back returns, and Skip ends the tour.
+    expect(screen.getByTestId('tour-back')).toBeInTheDocument()
+    await user.click(screen.getByTestId('tour-skip'))
+    expect(screen.queryByTestId('guided-tour')).not.toBeInTheDocument()
+    expect(readTours().mission.done).toBe(true)
+  })
+
+  it('ends without offering the Board while the guided interface has not shown it yet', async () => {
+    const user = userEvent.setup()
+    show(COMPOSER, '<div data-testid="workspace-sidebar-panel"></div>')
+    cleanLaunch()
+    render(tour('mission', { boardShown: false, guided: true }))
+    await user.click(screen.getByTestId('tour-next'))
+    await user.click(screen.getByTestId('tour-next'))
+    expect(step()).toBe('composer')
+    await user.click(screen.getByTestId('tour-next'))
+    expect(step()).toBe('panel')
+    // Guided: the panel's jobs and specs come later, and the copy says so.
+    expect(screen.getByTestId('guided-tour')).toHaveTextContent('Specs and jobs join it once you have them.')
+    expect(screen.queryByTestId('tour-open-board')).not.toBeInTheDocument()
+    await user.click(screen.getByTestId('tour-done'))
+    expect(props.onOpenBoard).not.toHaveBeenCalled()
   })
 
   it('is skipped by its close button or Escape, for good', async () => {
@@ -120,6 +157,7 @@ describe('GuidedTour', () => {
     show('<div data-tour="sidebar-projects"></div>')
     cleanLaunch()
     render(tour('mission', { hasProjects: false }))
+    await user.click(screen.getByTestId('tour-next'))
     await user.click(screen.getByTestId('tour-next'))
     expect(step()).toBe('projects')
     await user.click(screen.getByTestId('tour-add-project'))

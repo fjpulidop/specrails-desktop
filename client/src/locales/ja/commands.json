@@ -378,6 +378,10 @@
           "label": "視覚効果を減らす",
           "keywords": "視覚効果を減らす, アニメーション, アクセシビリティ, 前庭, 落ち着き, トランジション, motion"
         },
+        "interfaceLevel": {
+          "label": "インターフェース",
+          "keywords": "インターフェース, すべて表示, シンプル, 初心者, 段階的, 概念, ヒント, Claude Code, Codex, 用語集"
+        },
         "retainedWorktrees": {
           "label": "ディスクに残っている実行用ワークツリー",
           "keywords": "ストレージ, ディスク, ワークツリー, worktree, クリーンアップ, 容量, ブランチ, 削除"

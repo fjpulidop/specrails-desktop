@@ -21,6 +21,8 @@ const tour = (id: string): string => `[data-tour="${id}"]`
 export const TOURS: Record<TourId, readonly TourStep[]> = {
   mission: [
     { id: 'welcome', anchors: [] },
+    // What Specrails adds to the person's CLI (isolated parallel work, overnight, phone, PR): one optional stop.
+    { id: 'beyond', anchors: [] },
     { id: 'composer', anchors: [testId('agent-composer-box')] },
     { id: 'level', anchors: [tour('agent-level')] },
     { id: 'engine', anchors: [testId('agent-composer-controls')] },

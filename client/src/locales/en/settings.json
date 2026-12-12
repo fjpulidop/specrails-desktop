@@ -844,5 +844,19 @@
     "thousandTokens": "thousand tokens",
     "tokensHint": "Whichever comes first. A large context window costs more per request, so the size limit applies even when the share is low.",
     "saveFailed": "Could not save the fresh-session setting"
+  },
+  "interfaceLevel": {
+    "title": "Interface",
+    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, specs, rails, Intent and loops appear when they become useful, and never hide once you use them.",
+    "auto": "Adapt to what I use",
+    "autoHint": "Concepts appear when they are useful",
+    "full": "Show everything",
+    "fullHint": "Every surface from the start",
+    "existing": "This install was already in use, so it keeps the full interface.",
+    "tipsTitle": "Tips for people coming from Claude Code or Codex",
+    "resetHints": "Show the tips again",
+    "resetHintsDone": "The tips will show again the next time you meet each concept.",
+    "failed": "Could not save the interface setting.",
+    "loadFailed": "Could not read the interface setting."
   }
 }

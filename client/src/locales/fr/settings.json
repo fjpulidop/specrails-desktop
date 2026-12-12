@@ -844,5 +844,19 @@
     "thousandTokens": "milliers de tokens",
     "tokensHint": "Le premier atteint. Une grande fenêtre de contexte coûte plus cher par requête : la limite de taille s’applique même si la part est faible.",
     "saveFailed": "Impossible d’enregistrer le réglage des nouvelles sessions"
+  },
+  "interfaceLevel": {
+    "title": "Interface",
+    "description": "Une nouvelle installation commence comme un chat, comme dans Claude Code ou Codex. Le Tableau, les specs, les rails, Intent et les loops apparaissent quand ils deviennent utiles et ne disparaissent plus une fois utilisés.",
+    "auto": "S'adapter à mon usage",
+    "autoHint": "Les notions apparaissent quand elles servent",
+    "full": "Tout afficher",
+    "fullHint": "Toutes les zones dès le départ",
+    "existing": "Cette installation était déjà utilisée : elle garde l'interface complète.",
+    "tipsTitle": "Conseils pour qui vient de Claude Code ou de Codex",
+    "resetHints": "Réafficher les conseils",
+    "resetHintsDone": "Les conseils réapparaîtront la prochaine fois que vous rencontrerez chaque notion.",
+    "failed": "Impossible d'enregistrer le réglage d'interface.",
+    "loadFailed": "Impossible de lire le réglage d'interface."
   }
 }

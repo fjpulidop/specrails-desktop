@@ -64,7 +64,11 @@
       "tooltip": "実行中のミッションのみ表示",
       "empty": "実行中のミッションはありません"
     },
-    "liveBoard": "ライブボード"
+    "liveBoard": "ライブボード",
+    "showEverything": "すべて表示",
+    "showEverythingHint": "まだ使っていなくても、ボード、Loops、スペック、ジョブを今すぐ表示します",
+    "showEverythingDone": "すべて表示しました。設定 ▸ 外観 ▸ インターフェース で、使い方に合わせた表示に戻せます。",
+    "showEverythingFailed": "すべてを表示できませんでした。もう一度お試しください。"
   },
   "globalSurfaceModal": {
     "loopsDescription": "Loops は Mission のウィンドウで開いています。",

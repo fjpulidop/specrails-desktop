@@ -14,6 +14,7 @@ import { Starfield } from '../../settings/components/theme-effects/Starfield'
 import { AgentConversationView } from './AgentConversationView'
 import { AgentConversationHeader } from './AgentConversationHeader'
 import { MissionHome } from './MissionHome'
+import { ConceptHint } from '../../../components/ConceptHint'
 import { BuilderConversation } from '../../builder/components/project-builder/BuilderConversation'
 
 const AgentModeCodePane = lazy(() =>
@@ -110,6 +111,8 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
               data-agent-empty-composer
             >
               <MissionHome draftKey={NEW_MISSION_DRAFT_KEY} />
+              {/* First contact with a mission: it is the chat of the person's CLI. */}
+              <ConceptHint id="mission" className="mx-auto mt-4 max-w-[640px]" />
             </motion.div>
             </div>
           </div>

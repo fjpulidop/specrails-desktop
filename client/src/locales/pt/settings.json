@@ -844,5 +844,19 @@
     "thousandTokens": "milhares de tokens",
     "tokensHint": "O que acontecer primeiro. Uma janela de contexto grande custa mais por pedido, por isso o limite de tamanho aplica-se mesmo com uma percentagem baixa.",
     "saveFailed": "Não foi possível guardar a definição de novas sessões"
+  },
+  "interfaceLevel": {
+    "title": "Interface",
+    "description": "Uma instalação nova começa como um chat, como no Claude Code ou no Codex. O Quadro, as specs, os rails, o Intent e os loops aparecem quando passam a ser úteis e não voltam a desaparecer depois de os usar.",
+    "auto": "Adaptar ao que uso",
+    "autoHint": "Os conceitos aparecem quando são úteis",
+    "full": "Mostrar tudo",
+    "fullHint": "Todas as áreas desde o início",
+    "existing": "Esta instalação já estava em uso, por isso mantém a interface completa.",
+    "tipsTitle": "Dicas para quem vem do Claude Code ou do Codex",
+    "resetHints": "Mostrar as dicas outra vez",
+    "resetHintsDone": "As dicas voltam a aparecer da próxima vez que encontrar cada conceito.",
+    "failed": "Não foi possível guardar a definição de interface.",
+    "loadFailed": "Não foi possível ler a definição de interface."
   }
 }

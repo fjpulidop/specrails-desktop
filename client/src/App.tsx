@@ -78,6 +78,7 @@ import { ProjectRightSidebar } from './components/ProjectRightSidebar'
 import { AddProjectDialog } from './features/projects/components/AddProjectDialog'
 import { SidebarPinProvider, useSidebarPin } from './context/SidebarPinContext'
 import { UiModeProvider } from './context/UiModeContext'
+import { InterfaceLevelProvider, useInterfaceLevel } from './context/InterfaceLevelContext'
 import { readStoredUiMode } from './lib/ui-mode-storage'
 import { CommandPalette } from './components/CommandPalette'
 import { SharedWebSocketProvider } from './hooks/useSharedWebSocket'
@@ -466,6 +467,16 @@ function DesktopApp() {
     if (uiMode === 'agent' && jobParam.value && !workspaceRef.current.jobsPaneOpen) workspaceRef.current.openJobsPane()
   }, [uiMode, jobParam.value])
 
+  // Progressive disclosure: opening a surface is a first use, so it keeps showing from then on.
+  const disclosure = useInterfaceLevel()
+  const { reveal } = disclosure
+  useEffect(() => { if (uiMode === 'kanban') reveal('board') }, [uiMode, reveal])
+  useEffect(() => { if (workspace.specsPaneOpen) reveal('specs') }, [workspace.specsPaneOpen, reveal])
+  useEffect(() => { if (workspace.jobsPaneOpen) reveal('rails') }, [workspace.jobsPaneOpen, reveal])
+  useEffect(() => {
+    if (loopsOpen || overlay.value === 'loops' || location.pathname.startsWith('/loops')) reveal('loops')
+  }, [loopsOpen, overlay.value, location.pathname, reveal])
+
   // Selected mission ⇄ ?mission=<id>.
   useMissionPlaceSync()
   // Remember which page each project was on
@@ -776,6 +787,8 @@ function DesktopApp() {
       <GuidedTour
         surface={uiMode === 'agent' ? (onGlobalRoute ? null : 'mission') : location.pathname === '/' && activeProject ? 'board' : null}
         hasProjects={projects.length > 0}
+        boardShown={uiMode === 'kanban' || disclosure.isVisible('board')}
+        guided={disclosure.state?.effective === 'guided'}
         onAddProject={() => setAddDialogOpen(true)}
         onOpenBoard={() => setUiMode('kanban')}
         onReplay={() => {
@@ -1081,7 +1094,10 @@ function AppRoutes() {
       <DesktopProvider isolated><UiModeProvider initialMode="agent" persist={false}>
         <div className="h-screen flex flex-col overflow-hidden">
           <TitleBar showSidebarToggles={false} />
-          <Suspense fallback={null}>{isPluginWindowRoute() ? <div className="flex-1 min-h-0"><PluginsPage /></div> : <LoopWindowSurface />}</Suspense>
+          {/* The loop window shows the loop hint and records Loops as used, like the main window. */}
+          <InterfaceLevelProvider>
+            <Suspense fallback={null}>{isPluginWindowRoute() ? <div className="flex-1 min-h-0"><PluginsPage /></div> : <LoopWindowSurface />}</Suspense>
+          </InterfaceLevelProvider>
           <ThemedToaster />
         </div>
       </UiModeProvider></DesktopProvider>
@@ -1145,7 +1161,7 @@ function AppRoutes() {
                           <WebViewModalProvider>
                             <MissionWindowBindings />
                             <MissionWindowError />
-                            {secondary ? <MissionWindowSurface /> : <LiveBoardProvider><DesktopApp /></LiveBoardProvider>}
+                            {secondary ? <MissionWindowSurface /> : <InterfaceLevelProvider><LiveBoardProvider><DesktopApp /></LiveBoardProvider></InterfaceLevelProvider>}
                             {!secondary && <MissionOpenRequests />}
                             <AgentBrowserCaptureHost />
                             <LiveAnnouncer />
