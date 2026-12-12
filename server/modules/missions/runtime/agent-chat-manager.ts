@@ -1486,7 +1486,8 @@ export class AgentChatManager {
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
     // Outside Intent the plan comes from specrails_mission plan: agents marked the first step and then all at once.
-    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one, then work one step at a time: never batch tool calls of different steps in one message; mark each step in_progress before its calls and completed right after; mark the last step completed before your final reply'
+    // Plan v2 rules (as in the tool description): independent steps may run at once, each marked as it starts and ends.
+    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one; mark each step in_progress as it starts (independent steps may run at once) and completed once verified; mark the last step completed before your final reply'
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
