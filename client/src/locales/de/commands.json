@@ -401,6 +401,14 @@
         "envFiles": {
           "label": "Umgebungsdateien in Läufen",
           "keywords": "env-Dateien, .env, dotenv, APP_KEY, Geheimnisse, Umgebung, Worktree"
+        },
+        "agentHelpers": {
+          "label": "Helfer und MCP-Server (Projekt)",
+          "keywords": "helfer, rollen, builder, prüfer, ausführer, modelle, stufen, mcp, server, connectors, erweitert, projekt"
+        },
+        "helperRouting": {
+          "label": "Modelle der Missionshelfer",
+          "keywords": "helfer, rollen, modelle, stufen, günstiger, sub-agenten, erweitert"
         }
       }
     },

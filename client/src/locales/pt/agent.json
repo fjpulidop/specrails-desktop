@@ -2200,5 +2200,20 @@
   "newSinceAway": {
     "short": "Novo",
     "label": "Novo desde que saiu"
+  },
+  "helpers": {
+    "chip": "Ajudantes",
+    "open": "Ver os modelos dos ajudantes",
+    "title": "Ajudantes",
+    "description": "Agentes para os quais esta missão delega. Alguns usam um modelo diferente do escolhido.",
+    "role": {
+      "builder": "Construtor",
+      "verifier": "Verificador",
+      "runner": "Executor"
+    },
+    "sameAsMission": "O da missão",
+    "defaultModel": "Modelo padrão",
+    "useMissionModel": "Usar o modelo da missão para tudo",
+    "saveFailed": "Não foi possível alterar os ajudantes"
   }
 }

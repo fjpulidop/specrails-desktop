@@ -764,5 +764,44 @@
       "descriptionNone": "As suas instruções são apagadas. Sem instruções globais, o agente usa apenas o seu comportamento base.",
       "confirm": "Apagar e usar as globais"
     }
+  },
+  "agentHelpers": {
+    "title": "Ajudantes e servidores MCP (avançado)",
+    "description": "Opcional. Quais modelos usam os ajudantes para os quais uma missão delega e quais dos seus servidores MCP as missões deste projeto carregam. Por padrão, os ajudantes usam o modelo da missão e todos os conectores ativos são carregados.",
+    "rolesLabel": "Ajudantes",
+    "rolesHint": "O seletor de modelo da missão continua a governar o agente principal. Estas escolhas valem para as missões deste projeto; a configuração de cada missão tem prioridade.",
+    "role": {
+      "builder": "Construtor",
+      "verifier": "Verificador",
+      "runner": "Executor"
+    },
+    "enabled": "{{role}} ativo",
+    "modelLabel": "Modelo de {{role}}",
+    "effortLabel": "Esforço de {{role}}",
+    "model": {
+      "default": "Padrão (app)",
+      "inherit": "O da missão",
+      "balanced": "Nível mais barato",
+      "fast": "Nível mais rápido"
+    },
+    "effort": {
+      "default": "Esforço padrão",
+      "inherit": "O da missão"
+    },
+    "mcpLabel": "Servidores MCP nas missões",
+    "mcpHint": "Carregue só os servidores de que este projeto precisa. As ferramentas do Specrails são sempre carregadas.",
+    "mcpMode": {
+      "app": "Usar a lista de conectores do app",
+      "only": "Só os servidores que eu escolher"
+    },
+    "mcpNone": "Nenhum servidor MCP ou conector de usuário encontrado.",
+    "saveFailed": "Não foi possível salvar as configurações dos ajudantes",
+    "routingTitle": "Ajudantes das missões",
+    "routingLabel": "Modelos dos ajudantes",
+    "routingHint": "Ajudantes são os agentes para os quais uma missão delega. O agente principal usa sempre o modelo escolhido na missão.",
+    "routing": {
+      "inherit": "O da missão (padrão)",
+      "tiered": "Níveis mais baratos do mesmo provedor"
+    }
   }
 }

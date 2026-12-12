@@ -4,6 +4,7 @@ import { MobileFlowsSection } from '../components/MobileFlowsSection'
 import { MissionAgentSection } from '../components/MissionAgentSection'
 import { MachineInstallsSection } from '../components/MachineInstallsSection'
 import { GlobalSubagentsSection } from '../components/SubagentsSettingsSection'
+import { GlobalHelperRoutingSection } from '../components/AgentHelpersSettingsSection'
 import { openBudgetPanel, type AppSettingsSection } from '../../../lib/app-settings-events'
 import { SubscriptionUsagePanel } from '../../subscription-usage/components/SubscriptionUsagePanel'
 import { RetainedWorktreesSection } from '../../background/components/RetainedWorktreesSection'
@@ -541,6 +542,10 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                     className="h-7 text-xs font-mono"
                   />
                 </div>
+              </SettingsCard>
+
+              <SettingsCard title={t('agentHelpers.routingTitle')} data-setting-id="helperRouting">
+                <GlobalHelperRoutingSection />
               </SettingsCard>
 
               {/* One save bar for the pane, matching Settings ▸ AI providers. */}

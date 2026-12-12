@@ -764,5 +764,44 @@
       "descriptionNone": "其指令将被删除。由于没有全局指令，代理将仅使用其基础行为。",
       "confirm": "删除并使用全局指令"
     }
+  },
+  "agentHelpers": {
+    "title": "助手与 MCP 服务器（高级）",
+    "description": "可选。任务委派给的助手使用哪些模型，以及本项目的任务加载哪些 MCP 服务器。默认情况下，助手使用任务自身的模型，所有已启用的连接器都会加载。",
+    "rolesLabel": "助手",
+    "rolesHint": "主代理仍由任务的模型选择器决定。这些选择适用于本项目的任务；单个任务的设置优先。",
+    "role": {
+      "builder": "构建者",
+      "verifier": "验证者",
+      "runner": "执行者"
+    },
+    "enabled": "启用{{role}}",
+    "modelLabel": "{{role}}模型",
+    "effortLabel": "{{role}}推理强度",
+    "model": {
+      "default": "默认（应用）",
+      "inherit": "与任务相同",
+      "balanced": "更便宜的档位",
+      "fast": "最快的档位"
+    },
+    "effort": {
+      "default": "默认推理强度",
+      "inherit": "与任务相同"
+    },
+    "mcpLabel": "任务中的 MCP 服务器",
+    "mcpHint": "只加载本项目需要的服务器。Specrails 自身的工具始终加载。",
+    "mcpMode": {
+      "app": "使用应用的连接器列表",
+      "only": "仅我选择的服务器"
+    },
+    "mcpNone": "未找到用户级 MCP 服务器或连接器。",
+    "saveFailed": "无法保存助手设置",
+    "routingTitle": "任务助手",
+    "routingLabel": "助手模型",
+    "routingHint": "助手是任务委派的代理。主代理始终使用你在任务中选择的模型。",
+    "routing": {
+      "inherit": "与任务相同（默认）",
+      "tiered": "同一提供商的更便宜档位"
+    }
   }
 }

@@ -2200,5 +2200,20 @@
   "newSinceAway": {
     "short": "Nuovo",
     "label": "Nuovo da quando eri via"
+  },
+  "helpers": {
+    "chip": "Assistenti",
+    "open": "Mostra i modelli degli assistenti",
+    "title": "Assistenti",
+    "description": "Agenti a cui questa missione delega. Alcuni usano un modello diverso da quello scelto.",
+    "role": {
+      "builder": "Costruttore",
+      "verifier": "Verificatore",
+      "runner": "Esecutore"
+    },
+    "sameAsMission": "Quello della missione",
+    "defaultModel": "Modello predefinito",
+    "useMissionModel": "Usa il modello della missione per tutto",
+    "saveFailed": "Impossibile modificare gli assistenti"
   }
 }

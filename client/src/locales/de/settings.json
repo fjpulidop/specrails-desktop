@@ -764,5 +764,44 @@
       "descriptionNone": "Seine Anweisungen werden gelöscht. Ohne globale Anweisungen nutzt der Agent nur sein Grundverhalten.",
       "confirm": "Löschen und globale verwenden"
     }
+  },
+  "agentHelpers": {
+    "title": "Helfer und MCP-Server (erweitert)",
+    "description": "Optional. Welche Modelle die Helfer nutzen, an die eine Mission delegiert, und welche deiner MCP-Server die Missionen dieses Projekts laden. Standardmäßig nutzen Helfer das Modell der Mission und alle aktiven Connectors werden geladen.",
+    "rolesLabel": "Helfer",
+    "rolesHint": "Die Modellauswahl der Mission steuert weiterhin den Hauptagenten. Diese Auswahl gilt für die Missionen dieses Projekts; die Einstellung einer Mission hat Vorrang.",
+    "role": {
+      "builder": "Builder",
+      "verifier": "Prüfer",
+      "runner": "Ausführer"
+    },
+    "enabled": "{{role}} an",
+    "modelLabel": "Modell für {{role}}",
+    "effortLabel": "Aufwand für {{role}}",
+    "model": {
+      "default": "Standard (App)",
+      "inherit": "Wie die Mission",
+      "balanced": "Günstigere Stufe",
+      "fast": "Schnellste Stufe"
+    },
+    "effort": {
+      "default": "Standardaufwand",
+      "inherit": "Wie die Mission"
+    },
+    "mcpLabel": "MCP-Server in Missionen",
+    "mcpHint": "Nur die Server laden, die dieses Projekt braucht. Die eigenen Werkzeuge von Specrails werden immer geladen.",
+    "mcpMode": {
+      "app": "Connector-Liste der App verwenden",
+      "only": "Nur die Server, die ich wähle"
+    },
+    "mcpNone": "Keine MCP-Server oder Connectors auf Benutzerebene gefunden.",
+    "saveFailed": "Die Helfer-Einstellungen konnten nicht gespeichert werden",
+    "routingTitle": "Helfer der Missionen",
+    "routingLabel": "Modelle der Helfer",
+    "routingHint": "Helfer sind die Agenten, an die eine Mission delegiert. Der Hauptagent nutzt immer das Modell, das du in der Mission wählst.",
+    "routing": {
+      "inherit": "Wie die Mission (Standard)",
+      "tiered": "Günstigere Stufen desselben Anbieters"
+    }
   }
 }

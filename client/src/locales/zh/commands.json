@@ -401,6 +401,14 @@
         "envFiles": {
           "label": "运行中的环境文件",
           "keywords": "env 文件, .env, dotenv, APP_KEY, 密钥, 环境, 工作树"
+        },
+        "agentHelpers": {
+          "label": "助手与 MCP 服务器（项目）",
+          "keywords": "助手, 角色, 构建者, 验证者, 执行者, 模型, 档位, mcp, 服务器, 连接器, 高级, 项目"
+        },
+        "helperRouting": {
+          "label": "任务助手的模型",
+          "keywords": "助手, 角色, 模型, 档位, 更便宜, 子代理, 高级"
         }
       }
     },
