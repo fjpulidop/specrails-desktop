@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { initDb, createJob, appendEvent, type DbInstance } from '../../../db'
 import { createLoopRun, pauseLoopRun } from './loop-runs-store'
 import { saveLimitPause } from './loop-limit-pauses'
-import { deriveRunHold, readRunHold, readRunHolds, type RunHoldFacts } from './loop-run-hold'
+import { deriveRunHold, readRunHold, readRunHolds, runHoldsSql, type RunHoldFacts } from './loop-run-hold'
 import { RESTART_AUTO_RESUME_LIMIT, saveRestartAutoResume, saveRestartResumeWait } from './loop-restart-resume'
 
 const facts = (over: Partial<RunHoldFacts> = {}): RunHoldFacts => ({
@@ -85,6 +85,25 @@ describe('readRunHolds', () => {
     db.prepare("UPDATE events SET timestamp = '2026-11-19 14:51:45' WHERE job_id = 'r1'").run()
     db.prepare("UPDATE loop_runs SET status='paused', restart_reason='restart', runtime_status_json=? WHERE id='r1'").run(JSON.stringify(RESTART_CHECKPOINT))
     expect(readRunHold(db, 'r1')).toEqual({ kind: 'restart', step: 'developer', since: '2026-11-19T14:51:45.000Z' })
+  })
+
+  it('reads the last event of a run with many events by one index seek, the same as a full read', () => {
+    run('long'); run('other')
+    const insert = db.prepare('INSERT INTO events (job_id, seq, event_type, source, payload, timestamp) VALUES (?, ?, ?, ?, ?, ?)')
+    const base = Date.parse('2026-11-19T10:00:00.000Z')
+    db.transaction(() => {
+      for (let seq = 0; seq < 20_000; seq++) {
+        // Explicit activity times arrive out of order; both stored formats (SQLite UTC and ISO) occur.
+        const at = new Date(base + ((seq * 7_919) % 20_000) * 1_000).toISOString()
+        insert.run('long', seq, 'log', 'stdout', '{}', seq % 2 ? at : at.replace('T', ' ').slice(0, 19))
+        insert.run('other', seq, 'log', 'stdout', '{}', '2026-11-20 09:00:00')
+      }
+    })()
+    db.prepare("UPDATE loop_runs SET status='paused', restart_reason='user_paused' WHERE id='long'").run()
+    const fullRead = (db.prepare("SELECT MAX(timestamp) AS at FROM events NOT INDEXED WHERE job_id = 'long'").get() as { at: string }).at
+    expect(readRunHold(db, 'long')).toMatchObject({ kind: 'paused', byYou: true, since: new Date(`${fullRead.replace(' ', 'T')}${fullRead.includes('T') ? '' : 'Z'}`).toISOString() })
+    const plan = (db.prepare(`EXPLAIN QUERY PLAN ${runHoldsSql(1)}`).all('long') as Array<{ detail: string }>).map((row) => row.detail)
+    expect(plan).toContain('SEARCH e USING COVERING INDEX idx_events_job_timestamp (job_id=?)')
   })
 
   it('reads the recorded reason and the automatic resumes into the restart hold, and only there', () => {
