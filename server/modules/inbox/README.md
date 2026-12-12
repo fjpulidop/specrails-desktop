@@ -12,7 +12,7 @@ every item is projected from state other capabilities already persist, one proje
 | Per-project source port | [ports.ts](ports.ts) |
 | Collect across projects, isolate failures, cap per project | [application.ts](application.ts) |
 | SQL/store reads for one project (deliveries, loop runs, Jira outbox, reached spend caps, paused milestone chains) | [adapters/project-source.ts](adapters/project-source.ts) |
-| The project's mission cards that wait for the person, read from the app database | [adapters/mission-source.ts](adapters/mission-source.ts) |
+| The mission cards that wait for the person, read from the app database once per request for every project (`readMissionCards`, `sharedMissionCards`) | [adapters/mission-source.ts](adapters/mission-source.ts) |
 | `GET /api/inbox`; `createInboxSources` (one source per project, also projected by the [live board](../live-board/README.md) so both agree) | [adapters/http.ts](adapters/http.ts), registered by [desktop-router.ts](../../desktop-router.ts) |
 | Attention notification prefs (defaults, tolerant read, validated PATCH) | [attention-prefs.ts](attention-prefs.ts) (pure); `GET/PATCH /api/attention-prefs` in [desktop-router-settings.ts](../../desktop-router-settings.ts) |
 
@@ -43,8 +43,21 @@ every item is projected from state other capabilities already persist, one proje
   undecided ```rail-launch or ```flow-offer of a mission pinned to the project with no message from the person after it,
   or a `pr-ci-offer` row about one of the project's deliveries still `offered` (newest copy per delivery). Archived and
   deleted missions and cards older than 7 days never count; a PR decision card is left to its delivery's review item.
-  Mission cards are read from the app database (`createInboxSources` passes `registry.desktopDb`), filtered to the
-  source's own project.
+  Mission cards are read from the app database: `createInboxSources` makes ONE read for every project of the request
+  (two statements, however many projects) and hands each source only its own project's cards.
 - `version` changes whenever the underlying state changes, which re-arms a dismissed item.
+
+## Cost
+
+`GET /api/inbox` (and the live board, which projects the same sources) reads each project a slice at a time
+(`readInboxSourcesInSlices`). Keep every read bounded by an index and by the item windows, never by history:
+
+- Mission cards walk the live missions as the outer loop (`CROSS JOIN`), so each mission's messages are an index range
+  of `idx_agent_messages_conv (conversation_id, created_at)` inside the 7-day window. Reading them once per project,
+  with a plan that scanned `agent_messages`, read ~37,000 pages (~146 MB) of the app database per request on a real
+  120 MB database with 9 projects; the shared indexed read touches ~330.
+- A run's delivery link (`representedRuns`) is read only when the project has a finished run to list.
+- [inbox-scale.test.ts](__tests__/inbox-scale.test.ts) holds the projection of a large synthetic app database to two
+  mission statements and a synchronous-time budget.
 
 Run `npx vitest run server/modules/inbox`.
