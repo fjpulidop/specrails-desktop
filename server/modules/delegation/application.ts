@@ -9,7 +9,7 @@
  * what `specrails_wait` blocks on).
  */
 import {
-  DelegationError, OPEN_STEP_STATES, canApply, needsStatus, normalizeStepInput, parentId, phaseOfNode, stepView, stepsToStart, transition,
+  DelegationError, OPEN_STEP_STATES, TERMINAL_STEP_STATES, canApply, needsStatus, normalizeStepInput, parentId, phaseOfNode, stepView, stepsToStart, transition,
   type DelegateStepInput, type DelegatedStep, type IntegrationOutcome, type IntegrationStrategy, type ParentRef, type StepError, type StepEvent,
   type StepResult, type StepView,
 } from './domain'
@@ -57,7 +57,14 @@ export function createDelegationService(ports: DelegationPorts) {
     return step
   }
 
-  const apply = (step: DelegatedStep, event: StepEvent) => save(transition(step, event, ports.clock.now()))
+  const apply = (step: DelegatedStep, event: StepEvent): DelegatedStep => {
+    const next = save(transition(step, event, ports.clock.now()))
+    // Settled now (not again on a later save in the same state): e.g. a pending session renewal re-checks.
+    if (!TERMINAL_STEP_STATES.has(step.state) && TERMINAL_STEP_STATES.has(next.state)) {
+      try { ports.events.settled?.(next) } catch (error) { warn(`settled ${next.id}: ${message(error)}`) }
+    }
+    return next
+  }
 
   async function release(step: DelegatedStep, deleteBranch: boolean): Promise<void> {
     if (!step.worktreePath && !(deleteBranch && step.branch)) return

@@ -27,6 +27,8 @@ describe('delegated steps: run and integrate', () => {
     expect(h.ports.git.integrate).toHaveBeenCalledWith(expect.objectContaining({ parentWorktree: '/intent', baseSha: 'base-1', resultSha: step.resultSha }))
     expect(h.events.map((event) => event.state)).toEqual(expect.arrayContaining(['queued', 'preparing', 'running', 'verifying', 'ready', 'integrating', 'integrated']))
     expect(h.service.view(step)).toMatchObject({ settled: true, attention: null })
+    // Settled once (the session renewal re-checks on it), not on the save that follows in the same state.
+    expect(h.settled).toEqual([{ id: queued.id, state: 'integrated' }])
   })
 
   it('runs at most maxConcurrentSteps of one parent at once and starts the next when one settles', async () => {
@@ -169,6 +171,7 @@ describe('delegated steps: parent lifecycle and restart', () => {
     expect(h.service.get(queued.id).state).toBe('cancelled')
     expect(h.ports.runner.stop).toHaveBeenCalledWith(h.service.get(running.id).runId)
     expect(h.service.hasOpenSteps(PARENT)).toBe(false)
+    expect(h.settled.map((entry) => entry.state)).toEqual(['cancelled', 'cancelled'])
     // The cancelled run settles later as stopped: its worktree goes then.
     await h.service.onRunSettled(h.service.get(running.id).runId!, 'stopped')
     expect(h.ports.worktrees.release).toHaveBeenCalledWith(expect.objectContaining({ deleteBranch: true }))

@@ -38,6 +38,7 @@ export function delegationHarness(options: { db?: Db; settings?: Partial<Delegat
   const integrations: Array<Omit<IntegrationOutcome, 'at' | 'strategy' | 'requested'>> = []
   let safe: { safe: true } | { safe: false; waitingFor: 'subagents' | 'orchestrator' } = { safe: true }
   const events: Array<{ id: string; state: string }> = []
+  const settled: Array<{ id: string; state: string }> = []
   const ports: DelegationPorts = {
     store: createSqliteDelegatedStepStore(db),
     parents: { resolve: (ref) => ref.kind === 'intent' && ref.flowId === 'f1' ? parent : null },
@@ -58,7 +59,7 @@ export function delegationHarness(options: { db?: Db; settings?: Partial<Delegat
       resumeBudget: vi.fn(() => 'resumed' as const),
     },
     safePoint: { check: () => safe },
-    events: { changed: (step) => { events.push({ id: step.id, state: step.state }) } },
+    events: { changed: (step) => { events.push({ id: step.id, state: step.state }) }, settled: (step) => { settled.push({ id: step.id, state: step.state }) } },
     settings: () => ({ ...DELEGATION_DEFAULTS, ...options.settings }),
     clock: { now: () => `2026-12-12T10:00:${String(++tick % 60).padStart(2, '0')}.000Z`, ms: () => tick * 1000 },
     ids: () => `id${++id}`,
@@ -69,6 +70,6 @@ export function delegationHarness(options: { db?: Db; settings?: Partial<Delegat
     statuses.set(runId, { status: 'completed', outcome, endNode: outcome === 'success' ? 'done' : 'verification-failed', summary: 'Built it', costUsd: 0.42, costByRole: { builder: 0.3, verifier: 0.12 }, budgetHeld: false, ...status })
     return service.onRunSettled(runId, outcome)
   }
-  return { db, ports, service, parent, statuses, launched, integrations, events, finish, setSafe: (value: typeof safe) => { safe = value } }
+  return { db, ports, service, parent, statuses, launched, integrations, events, settled, finish, setSafe: (value: typeof safe) => { safe = value } }
 }
 

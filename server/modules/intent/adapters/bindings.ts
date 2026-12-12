@@ -991,6 +991,8 @@ export function createFlowTurnContext(deps: {
    * roles + agent policy). Best effort; never blocks the turn.
    */
   prepareTurn?: (input: { conversationId: string; projectId: string; turn: IntentTurn }) => void
+  /** The Intent's open delegated steps (composition: the project's delegation use cases); a handoff names them. */
+  delegatedSteps?: (projectId: string, flowId: string) => Array<{ ref: string; step: string; state: string }>
 }): IntentTurnContext {
   const prepared = (conversationId: string, projectId: string, turn: IntentTurn | null): IntentTurn | null => {
     if (turn && deps.prepareTurn) {
@@ -1040,12 +1042,15 @@ export function createFlowTurnContext(deps: {
         if (stat.isFile() && stat.size <= HANDOFF_NOTE_MAX_BYTES) note = fs.readFileSync(file, 'utf8')
       } catch { /* no note yet */ }
       const diff = service.diffSummary ? await service.diffSummary(flowId).catch(() => null) : null
+      let delegatedSteps: Array<{ ref: string; step: string; state: string }> = []
+      try { delegatedSteps = deps.delegatedSteps?.(projectId!, flowId) ?? [] } catch { delegatedSteps = [] }
       return {
         note,
         branch: diff?.branch ?? session.branch ?? null,
         baseSha: diff?.baseSha ?? session.baseSha ?? null,
         files: (diff?.files ?? []).map((file) => ({ path: file.path, status: file.status, additions: file.additions, deletions: file.deletions })),
         totals: diff?.totals ?? { files: 0, additions: 0, deletions: 0 },
+        ...(delegatedSteps.length ? { delegatedSteps } : {}),
       }
     },
   }

@@ -55,6 +55,18 @@ terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
 | Composition (Intent parents, loop launch, safe point, bus listeners, teardown) | [server/project-context-delegation.ts](../../project-context-delegation.ts); reconcile after startup recovery in [project-registry.ts](../../project-registry.ts) |
 | Intent: `stopDelegatedSteps` on pause/discard, `flow_steps_running` on hand-off | [intent](../intent/README.md) port `delegatedSteps` |
 
+## Session renewal
+
+Steps are Desktop's runs keyed by the Intent, never live work of its agent
+session: a session renewal ([session-renewal.ts](../missions/runtime/session-renewal.ts))
+never waits for them, they continue across it, and the handoff lists the open
+ones (`IntentHandoffFacts.delegatedSteps`, from `openDelegatedSteps`) so the new
+session waits on their refs. A step reaching a terminal state calls the
+coordinator's `recheck(conversationId, 'step-settled')` (`events.settled`). The
+integration safe point reads the mission's CURRENT session
+(`renewalSession` / `renewalLiveWork`), so a session a renewal closed never holds
+a step back.
+
 ## MCP v2
 
 - First-party `specrails_mission`: `step_delegate` (ai-spawn; `step`, `brief`,

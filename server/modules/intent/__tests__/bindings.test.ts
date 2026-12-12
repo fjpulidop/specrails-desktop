@@ -564,6 +564,20 @@ describe('missions IntentTurnContext binding', () => {
     expect(context.forConversation('conv-1')?.flowId).toBe('flow-1')
   })
 
+  it('a session handoff names the Intent\'s open delegated steps (they outlive the session)', async () => {
+    const delegatedSteps = vi.fn((_projectId: string, _flowId: string) => [{ ref: 'step:proj/k3', step: 'Add the export', state: 'running' }])
+    const context = createFlowTurnContext({
+      conversationProject: () => 'proj-1',
+      flowServiceFor: () => ({ getByConversation: () => session({ worktreePath: fs.mkdtempSync(path.join(os.tmpdir(), 'sr-handoff-')) }) }),
+      delegatedSteps,
+    })
+    const facts = await context.handoff!('conv-1', 'flow-1')
+    expect(delegatedSteps).toHaveBeenCalledWith('proj-1', 'flow-1')
+    expect(facts?.delegatedSteps).toEqual([{ ref: 'step:proj/k3', step: 'Add the export', state: 'running' }])
+    const none = createFlowTurnContext({ conversationProject: () => 'proj-1', flowServiceFor: () => ({ getByConversation: () => session({ worktreePath: fs.mkdtempSync(path.join(os.tmpdir(), 'sr-handoff-')) }) }), delegatedSteps: () => { throw new Error('store closed') } })
+    expect((await none.handoff!('conv-1', 'flow-1'))?.delegatedSteps).toBeUndefined()
+  })
+
   it('offers Intent only when available, pinned and no Intent is open in the conversation', async () => {
     let available = true
     const flows = new Map<string, ReturnType<typeof session> | null>([['proj-1', null]])

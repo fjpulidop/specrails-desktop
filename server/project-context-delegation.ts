@@ -19,7 +19,7 @@ import { getMobileEventBus } from './mobile/mobile-event-bus'
 import { AGENT_ROLES, createSessionRoleResolver, type ResolvedAgentRole } from './modules/agent-roles'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import {
-  createDelegationService, createSqliteDelegatedStepStore, createStepGit, isOrchestratorWaiting, onOrchestratorWait, readDelegationSettings, readStepRunStatus,
+  OPEN_STEP_STATES, createDelegationService, createSqliteDelegatedStepStore, createStepGit, isOrchestratorWaiting, onOrchestratorWait, readDelegationSettings, readStepRunStatus,
   stepView, type DelegatedStep, type DelegationService, type ParentRef, type ParentWorkspace,
 } from './modules/delegation'
 import { isolatedRepositoryTarget, prepareIsolatedWorktree, resolveOverlaySources } from './modules/delivery/runtime/isolated-worktree'
@@ -28,6 +28,7 @@ import { loadConstantMap } from './modules/loops/runtime/loop-constants'
 import { DELEGATED_STEP_LOOP_ID, delegatedStepGraph, supportsDelegatedSteps, type DelegatedRoleEngine } from './modules/loops/runtime/loop-delegated-step-recipe'
 import { getLoopRun } from './modules/loops/runtime/loop-runs-store'
 import { conversationSessionState } from './modules/missions/runtime/agent-session-store'
+import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { reapWorktreeLeftovers } from './modules/terminals/runtime/worktree-process-reaper'
 import type { ProjectContext } from './project-registry'
 import { getAdapter } from './providers'
@@ -43,6 +44,46 @@ import { linkNodeModulesIntoWorktree } from './worktree-node-modules'
 const canonical = (value: string) => { try { return fs.realpathSync(value) } catch { return path.resolve(value) } }
 const isInside = (child: string, root: string) => { const relative = path.relative(canonical(root), canonical(child)); return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative) }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+/** What a mission's sessions are doing now, as the session-renewal host reads it (current session only). */
+export interface OrchestratorActivity {
+  /** The conversation's renewable session (its Intent's while in Intent), or null. */
+  renewalSession(conversationId: string): { coreSessionId: string } | null
+  renewalLiveWork(conversationId: string, coreSessionId: string): { turn: boolean; backgroundTurn: boolean; liveSubagents: number }
+}
+
+/**
+ * The integration safe point of an orchestrator: no live sub-agent, and the
+ * orchestrator idle, blocked in `specrails_wait`, or itself asking (its own tool
+ * call). Read on its CURRENT session: a session a renewal closed never holds a
+ * step back, and the steps themselves never count as the session's work.
+ */
+export function orchestratorSafePoint(conversationId: string, requested: boolean, activity: OrchestratorActivity | null, fallback: () => { residentPhase: string; liveSubagents: number } | null, waiting: (id: string) => boolean): { safe: true } | { safe: false; waitingFor: 'subagents' | 'orchestrator' } {
+  const current = activity?.renewalSession(conversationId) ?? null
+  if (activity && current) {
+    const live = activity.renewalLiveWork(conversationId, current.coreSessionId)
+    if (live.liveSubagents > 0) return { safe: false, waitingFor: 'subagents' }
+    return requested || waiting(conversationId) || (!live.turn && !live.backgroundTurn) ? { safe: true } : { safe: false, waitingFor: 'orchestrator' }
+  }
+  const state = fallback()
+  if (state && state.liveSubagents > 0) return { safe: false, waitingFor: 'subagents' }
+  return requested || !state || state.residentPhase === 'idle' || waiting(conversationId) ? { safe: true } : { safe: false, waitingFor: 'orchestrator' }
+}
+
+/** A delegated step settled: a pending session renewal of its mission may run now (`recheck(id, 'step-settled')`). */
+export function recheckRenewalOnSettled(step: Pick<DelegatedStep, 'conversationId'>, renewal: { recheck(conversationId: string, why: 'step-settled'): void } | null | undefined): void {
+  if (!step.conversationId || !renewal) return
+  try { renewal.recheck(step.conversationId, 'step-settled') } catch { /* renewal is best effort */ }
+}
+
+/** An Intent's open delegated steps, for a session handoff (they outlive the session). */
+export function openDelegatedSteps(ctx: Pick<ProjectContext, 'project' | 'delegation'> | undefined, flowId: string): Array<{ ref: string; step: string; state: string }> {
+  const service = ctx?.delegation
+  if (!service) return []
+  return service.list({ parent: { kind: 'intent', flowId } })
+    .filter((step) => OPEN_STEP_STATES.has(step.state))
+    .map((step) => ({ ref: `step:${ctx!.project.slug}/${step.id}`, step: step.planStep, state: step.state }))
+}
 
 function engineOf(role: ResolvedAgentRole | undefined, provider: string): DelegatedRoleEngine {
   if (!role || role.inherits) return { provider: 'inherit' }
@@ -181,11 +222,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           return !run || run.status !== 'running' || ctx.loopRunManager.isPaused(parent.parent.runId) ? { safe: true } : { safe: false, waitingFor: 'orchestrator' }
         }
         const conversationId = parent.conversationId
-        const state = conversationId ? conversationSessionState(desktopDb, conversationId) : null
-        if (state && state.liveSubagents > 0) return { safe: false, waitingFor: 'subagents' }
-        // The orchestrator asking for it is in its own tool call: it writes nothing meanwhile.
-        if (requested || !state || state.residentPhase === 'idle' || (conversationId && isOrchestratorWaiting(conversationId))) return { safe: true }
-        return { safe: false, waitingFor: 'orchestrator' }
+        if (!conversationId) return { safe: true }
+        return orchestratorSafePoint(conversationId, requested, getAgentChatManager(), () => conversationSessionState(desktopDb, conversationId), isOrchestratorWaiting)
       },
     },
     events: {
@@ -197,6 +235,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           step: view, timestamp: new Date().toISOString(),
         } as unknown as WsMessage)
       },
+      // Live work of the session settled from the renewal's point of view: re-check a pending renewal.
+      settled: (step) => recheckRenewalOnSettled(step, getAgentChatManager()?.sessionRenewal()),
     },
     settings: () => readDelegationSettings(desktopDb),
     clock: { now: () => new Date().toISOString(), ms: () => Date.now() },

@@ -536,6 +536,11 @@ project run cap, `autoIntegrate` on) and needs no Core change: each step is a
   prepared fails with nothing spent, an ended run settles, a running one is
   tracked again through loop recovery, and an interrupted integration runs
   again.
+- **Session renewal.** Steps are not the session's live work: a renewal never
+  waits for them, they continue in the fresh session, and its handoff lists
+  the open ones with their refs. A step that settles re-checks a pending
+  renewal (`recheck(id, 'step-settled')`). The integration safe point reads the
+  current session only.
 - **Visibility.** The step's result carries the summary, the verification
   outcome, files and diffstat, the cost per helper role, the slot wait and the
   integration outcome. The person sees it quietly on its plan step in the Plan

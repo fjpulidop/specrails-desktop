@@ -96,6 +96,8 @@ export interface SafePoint {
 
 export interface StepEvents {
   changed(step: DelegatedStep, siblings: readonly DelegatedStep[]): void
+  /** The step just reached a terminal state (integrated, conflicts, failed, budget_exhausted, cancelled), once per transition. */
+  settled?(step: DelegatedStep): void
 }
 
 export interface DelegationPorts {

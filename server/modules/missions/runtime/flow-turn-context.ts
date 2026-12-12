@@ -76,6 +76,8 @@ export interface IntentHandoffFacts {
   /** Git status + diffstat against the base, every repository of the Intent. */
   files: Array<{ path: string; status: string; additions: number | null; deletions: number | null }>
   totals: { files: number; additions: number; deletions: number }
+  /** Steps the Intent delegated that are still open: Desktop runs them apart and they outlive the session. */
+  delegatedSteps?: Array<{ ref: string; step: string; state: string }>
 }
 
 /**
