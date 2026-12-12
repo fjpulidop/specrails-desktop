@@ -141,6 +141,20 @@ test('Windows release jobs extract runtime zips with the System32 bsdtar, never 
     assert(extracting.every(index => index > located), `${name} must locate the extractor before using it`)
   }
 })
+test('Windows release jobs run the Git self-extractor from the runner temp and never delete it while Windows may hold it', async () => {
+  const fs = await import('node:fs')
+  const { load } = await import('js-yaml')
+  const workflow = load(fs.readFileSync(new URL('../.github/workflows/desktop-release.yml', import.meta.url), 'utf8'))
+  for (const name of ['build-windows', 'build-windows-arm64']) {
+    const portable = workflow.jobs[name].steps.filter(step => /^Download and verify Git for Windows portable/.test(step.name ?? ''))
+    assert.equal(portable.length, 1, `${name} has one Git for Windows portable step`)
+    const script = portable[0].run
+    assert.match(script, /ARCHIVE_PATH="\$\(cygpath -u "\$\{RUNNER_TEMP\}"\)\//, `${name} keeps the self-extractor out of the checkout`)
+    assert.doesNotMatch(script, /\brm\b[^\n]*ARCHIVE/, `${name} must not delete the self-extractor it just ran`)
+    assert.match(script, /-o"\$\(cygpath -w "\$\{PWD\}\/src-tauri\/runtimes\/git"\)"/, `${name} extracts into the checkout by absolute path`)
+    assert.match(script, /test -f src-tauri\/runtimes\/git\/cmd\/git\.exe/)
+  }
+})
 test('stable promotion requires a published, soaked, CI-green release and never silently moves stable backwards', async () => {
   const { assertStablePromotion, STABLE_SOAK_DAYS } = await import('./release-policy.mjs')
   const day = 86_400_000
