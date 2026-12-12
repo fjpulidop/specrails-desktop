@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.10.0](https://github.com/fjpulidop/specrails-desktop/compare/v3.9.0...v3.10.0) (2026-12-11)
+
+
+### Features
+
+* **companion:** the phone hears, sees and decides everything a mission does ([#943](https://github.com/fjpulidop/specrails-desktop/issues/943)) ([67b9288](https://github.com/fjpulidop/specrails-desktop/commit/67b9288f0baf7b45545bb84fcbcc7128d14164e4))
+
 ## [3.9.0](https://github.com/fjpulidop/specrails-desktop/compare/v3.8.0...v3.9.0) (2026-12-10)
 
 
