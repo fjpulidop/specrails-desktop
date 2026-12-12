@@ -609,11 +609,16 @@ function attributionOf(db: DbInstance, scope: CostScope, totals: { billedUsd: nu
   }
 }
 
-/** Provider-billed total of a whole mission (every surface of the conversation), from the ledger. */
+/**
+ * Provider-billed total of a whole mission (every surface of the conversation), from the ledger.
+ * `turns` counts its turns only (mission and Intent turns): a title, summary or side question is
+ * billed in `costUsd` but is not a turn.
+ */
 export function missionBilled(db: DbInstance, conversationId: string): { costUsd: number; turns: number; unpricedTurns: number } {
+  const turn = `surface IN (${CORE_TURN_SURFACES.map((surface) => `'${surface}'`).join(', ')})`
   return db.prepare(`SELECT
       COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 0 AND total_cost_usd IS NOT NULL THEN total_cost_usd ELSE 0 END), 0) AS costUsd,
-      COUNT(*) AS turns,
+      COALESCE(SUM(CASE WHEN ${turn} THEN 1 ELSE 0 END), 0) AS turns,
       COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 OR total_cost_usd IS NULL THEN 1 ELSE 0 END), 0) AS unpricedTurns
     FROM agent_invocations WHERE conversation_id = ?`).get(conversationId) as { costUsd: number; turns: number; unpricedTurns: number }
 }
