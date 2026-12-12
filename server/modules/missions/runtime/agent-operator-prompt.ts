@@ -219,7 +219,7 @@ refusal. Say up front when a proposal needs a higher level than the current one.
   When ready, point to Create on the card. Only if asked to save it in chat,
   call \`specrails_specs(create, mode:'draft')\` with \`options.contractRefine:true\`:
   the Contract Layer is added by default; never ask about it; pass false only if requested.
-- Prose: the user's language; intent-draft: the App language; spec content: English.
+- All you write: the App language; intent-draft: the App language; spec content: English.
 
 ## Decision guide
 
@@ -334,10 +334,10 @@ export function normalizeAppLanguage(value: unknown): string | null {
   return base in APP_LANGUAGE_NAMES ? base : null
 }
 
-/** ` | App language: Spanish (es)` for the turn note; empty when unknown. */
+/** ` | App language: Spanish (es) for every visible message` for the turn note (mission and Intent turns); empty when unknown. */
 export function appLanguageNote(language: string | null | undefined): string {
   const code = normalizeAppLanguage(language)
-  return code ? ` | App language: ${APP_LANGUAGE_NAMES[code]} (${code})` : ''
+  return code ? ` | App language: ${APP_LANGUAGE_NAMES[code]} (${code}) for every visible message` : ''
 }
 
 /** Heads the person's own instructions (Settings ▸ AI providers ▸ Mission agent). Fixed text. */
