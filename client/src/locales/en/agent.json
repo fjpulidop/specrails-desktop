@@ -1843,7 +1843,7 @@
         "integrated": "integrated",
         "conflicts": "conflicts",
         "failed": "failed",
-        "budget_exhausted": "budget reached",
+        "budget_exhausted": "spend limit reached",
         "cancelled": "stopped"
       }
     }
