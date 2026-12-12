@@ -27,6 +27,7 @@ import { setDetectedProvidersSupplier } from './provider-selection'
 import { getGlobalAllowSubagents, getGlobalSubagentRuntime, getRoleRouting, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
 import { resolveSessionRenewal } from './shared/session-renewal-settings'
 import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
+import { openDelegatedSteps } from './project-context-delegation'
 import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
 import { projectEnvFileSecretValues } from './worktree-env-files'
 import { resolveSubagentPolicy } from './modules/agent-sessions'
@@ -1040,6 +1041,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     flowServiceFor: (projectId) => registry.getContext(projectId)?.flow ?? null,
     availability: () => flowAvailability(),
+    // A session handoff names the Intent's open delegated steps: they outlive the session.
+    delegatedSteps: (projectId, flowId) => openDelegatedSteps(registry.getContext(projectId), flowId),
     prepareTurn: ({ conversationId, turn }) => {
       const roles = sessionRoles(conversationId)
       const dirs = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.path) : [turn.cwd]

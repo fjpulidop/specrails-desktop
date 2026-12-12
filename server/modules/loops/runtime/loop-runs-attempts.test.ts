@@ -85,7 +85,8 @@ describe('lineage of an attempt', () => {
     db.prepare("UPDATE loop_runs SET fork_of = 'deleted-run' WHERE id = 'orphan-fork'").run()
     // A database from before the migration: no lineage recorded on any row.
     db.prepare('UPDATE loop_runs SET lineage_id = NULL, attempt_number = NULL').run()
-    db.prepare('DELETE FROM schema_migrations WHERE version = (SELECT MAX(version) FROM schema_migrations)').run()
+    // Migration 107 records the lineage (later migrations stay applied).
+    db.prepare('DELETE FROM schema_migrations WHERE version = 107').run()
     applyMigrations(db)
     expect(['root', 'fork-1', 'fork-2', 'relaunch', 'orphan-fork'].map(lineage)).toEqual([['root', 1], ['root', 2], ['root', 3], ['relaunch', 1], ['orphan-fork', 1]])
     expect(db.prepare("SELECT run_id, lineage_id, attempt_number, active_measured FROM loop_run_attempts WHERE run_id = 'fork-2'").get()).toEqual({ run_id: 'fork-2', lineage_id: 'root', attempt_number: 3, active_measured: 0 })

@@ -116,6 +116,26 @@ describe('specrails_runs reads', () => {
     expect(calls.at(-1)?.path).toContain('offset=2')
   })
 
+  it('names the delegated plan step a loop run carries out, on list and get', async () => {
+    const db = initDb(':memory:')
+    const context = harnessRef.ctx.registry.getContext('p1') as unknown as { db?: DbInstance }
+    const before = context.db
+    context.db = db
+    try {
+      db.prepare(`INSERT INTO delegated_steps (id, parent_kind, parent_id, conversation_id, plan_step, brief, state, run_id, created_at, updated_at)
+        VALUES ('k3', 'intent', 'f1', 'c1', 'Add the export', 'brief', 'running', 'r1', '2026-12-12T10:00:00Z', '2026-12-12T10:00:00Z')`).run()
+      routes.set(`GET ${P}/jobs`, { body: { total: 2, jobs: [{ ...JOBS.working, id: 'r1', command: 'loop:factory:delegated-step' }, { ...JOBS.failed, id: 'r2' }] } })
+      const listed = await runs({ action: 'list' })
+      expect(listed.envelope.data.items[0]).toMatchObject({ ref: RUN, delegatedStep: 'step:shop-api/k3' })
+      expect(listed.envelope.data.items[1].delegatedStep).toBeUndefined()
+      useJob({ ...JOBS.working, command: 'loop:factory:delegated-step' })
+      expect((await runs({ action: 'get', ref: RUN })).envelope.data).toMatchObject({ delegatedStep: 'step:shop-api/k3' })
+    } finally {
+      context.db = before
+      db.close()
+    }
+  })
+
   it('narrows by v2 status and needsYou, searches the logs, and lists app-wide without a project', async () => {
     routes.set(`GET ${P}/jobs`, { body: { total: 2, jobs: [JOBS.question, { ...JOBS.working, id: 'r3' }] } })
     const needs = await runs({ action: 'list', filter: { needsYou: true, status: ['needs_you'] } })

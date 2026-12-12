@@ -77,6 +77,25 @@ export function statusFromRunHold(status: JobStatus | string, hold: string | nul
   return statusFromJob(status, hold && (RUN_HOLD_KINDS as readonly string[]).includes(hold) ? { kind: hold as RunHoldKind } : null)
 }
 
+/**
+ * A delegated plan step (server/modules/delegation): working while it prepares,
+ * runs, verifies or integrates; `ready_for_review` when the orchestrator decides
+ * (conflicts, or a manual integration); held on its budget reads as paused.
+ */
+export function statusFromStep(state: string, attention?: string | null): CanonicalStatus {
+  switch (state) {
+    case 'queued': return 'queued'
+    case 'preparing': case 'running': case 'verifying': case 'integrating': return 'running'
+    case 'ready': return attention === 'review' ? 'ready_for_review' : 'waiting'
+    case 'integrated': return 'integrated'
+    case 'conflicts': return 'ready_for_review'
+    case 'failed': return 'failed'
+    case 'budget_exhausted': return 'paused'
+    case 'cancelled': return 'cancelled'
+    default: return statusFromWord(state)
+  }
+}
+
 /** A PR delivery decision (delivery/domain/state.ts). */
 export function statusFromDelivery(decision: PrDecision | string): CanonicalStatus {
   switch (decision) {

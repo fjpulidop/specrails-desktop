@@ -180,6 +180,22 @@ describe('prepareIsolatedWorktree', () => {
     expect(suffixed.branch).toBe(`${taken}-2`)
   })
 
+  it('cuts the branch from an exact base commit without fetching (a delegated step)', async () => {
+    // `rev-parse --verify --quiet <sha>^{commit}` answers the commit itself, as Git does.
+    const { git, calls } = gitRecorder((args) => args[0] === 'rev-parse' && args[2] === '--quiet' && args[3]?.endsWith('^{commit}') ? { code: 0, stdout: `${args[3].slice(0, -9)}\n`, stderr: '' } : undefined)
+    const io = { ...baseIo(), git }
+    const result = await prepareIsolatedWorktree({ ctx: ctx(), ticketId: 7, provider: 'claude', runId: 'step-1', baseCommit: BASE_SHA, branch: 'sr/p/step-1' }, io)
+    expect(calls.some((args) => args[0] === 'fetch')).toBe(false)
+    expect(io.create).toHaveBeenCalledWith(git, expect.objectContaining({ baseRef: BASE_SHA, branch: 'sr/p/step-1', fresh: true, worktreesRoot: path.join(isolatedWorktreesRoot('p'), 'step-1') }))
+    expect(io.create).toHaveBeenCalledWith(git, expect.not.objectContaining({ claimPrepared: expect.anything() }))
+    expect(result).toMatchObject({ baseRef: BASE_SHA, baseSha: BASE_SHA, branch: 'sr/p/step-1', overlayExcludes: ['.claude', 'node_modules'] })
+
+    const missing = gitRecorder((args) => args[0] === 'rev-parse' && args[3]?.endsWith('^{commit}') ? { code: 1, stdout: '', stderr: '' } : undefined)
+    const missingIo = { ...baseIo(), git: missing.git }
+    await expect(prepareIsolatedWorktree({ ctx: ctx(), ticketId: 7, provider: 'claude', baseCommit: 'c'.repeat(40), branch: 'sr/p/step-2' }, missingIo)).rejects.toThrow(/does not exist/)
+    expect(missingIo.create).not.toHaveBeenCalled()
+  })
+
   it('reports a degraded fetch and fails closed when the worktree cannot be created', async () => {
     const { git } = gitRecorder((args) => args[0] === 'fetch' ? { code: 1, stdout: '', stderr: 'offline' } : undefined)
     const onDegraded = vi.fn()

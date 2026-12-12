@@ -357,7 +357,7 @@ Claude does not).
 | Whole `tools/list` JSON | ~124 KB | ~76 KB |
 | Fresh mission "Hola" turn (Claude Haiku, input tokens) | ~43.0k | ~33.4k |
 
-`wire-schema.test.ts` holds the budget (≤ 60 KB model payload, ≤ 6.5 KB per
+`wire-schema.test.ts` holds the budget (≤ 60.5 KB model payload since the delegated-step actions, ≤ 6.5 KB per
 tool, ≤ 80 KB `tools/list`) and checks that every shortened description is
 returned verbatim by `specrails_describe`.
 

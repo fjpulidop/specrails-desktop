@@ -1827,6 +1827,25 @@
       "pending": "待办",
       "in_progress": "进行中",
       "completed": "已完成"
+    },
+    "delegated": {
+      "label": "已委派",
+      "other": "其他委派步骤",
+      "files_one": "{{count}} 个文件",
+      "files_other": "{{count}} 个文件",
+      "state": {
+        "queued": "排队中",
+        "preparing": "准备中",
+        "running": "运行中",
+        "verifying": "验证中",
+        "ready": "待集成",
+        "integrating": "集成中",
+        "integrated": "已集成",
+        "conflicts": "冲突",
+        "failed": "失败",
+        "budget_exhausted": "已达预算",
+        "cancelled": "已停止"
+      }
     }
   },
   "missionFlows": {

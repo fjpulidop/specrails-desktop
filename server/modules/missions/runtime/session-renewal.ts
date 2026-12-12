@@ -13,6 +13,9 @@
  *    pass; it runs only with no live turn, no turn the agent runs on its own,
  *    no queued input and no live sub-agents. Meanwhile the plan reply tells
  *    the agent to write its handoff and end the turn (`pendingNote`).
+ *    Delegated steps (server/modules/delegation) are never live work of the
+ *    session: Desktop runs them apart, keyed by the Intent, so a renewal never
+ *    waits for them and they continue (the handoff lists the open ones).
  * 5. Renew: the mission manager reserves the conversation, checks Core's own
  *    snapshot for live work, posts the `session-handoff` row (the agent's note
  *    plus the plan and the files changed; a written summary when there is no
@@ -435,6 +438,13 @@ export function composeHandoff(input: { plan: MissionPlan | null; facts: IntentH
     const more = facts.files.length > FILES_LISTED ? [`… and ${facts.files.length - FILES_LISTED} more`] : []
     const totals = `${facts.totals.files} files, +${facts.totals.additions} -${facts.totals.deletions}`
     parts.push([`## Files changed${where ? ` (${where})` : ''}: ${totals}`, ...(lines.length ? lines : ['No file differs from the base yet.']), ...more].join('\n'))
+  }
+  // Delegated steps are Desktop's runs, not the session's: they keep running across the renewal.
+  const steps = facts?.delegatedSteps ?? []
+  if (steps.length) {
+    parts.push(['## Delegated steps still open (Specrails runs them apart; they continue in this session)',
+      ...steps.slice(0, 20).map((step) => `- ${step.ref} "${step.step}": ${step.state.replace('_', ' ')}`),
+      'Wait on them with specrails_wait (refs above); read one with specrails_mission step_get.'].join('\n'))
   }
   if (input.note) parts.push(`## Handoff note (the agent's own: decisions, files touched, open questions)\n${clip(input.note, NOTE_MAX_CHARS)}`)
   else if (input.summary) parts.push(`## Summary (no handoff note was written)\n${clip(input.summary, NOTE_MAX_CHARS)}`)

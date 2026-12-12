@@ -49,6 +49,17 @@ describe('classifyMessage', () => {
       .toMatchObject({ refId: 'r9', hold: 'provider_limit', data: { resumeAt: 'z' } })
   })
 
+  it('records delegated steps, settled once integrated or when the orchestrator must act', () => {
+    const step = (state: string, extra: Record<string, unknown> = {}) => classifyMessage({ type: 'delegation.step', projectId: 'p1', stepId: 's1', step: { id: 's1', step: 'Add the export', state, settled: false, attention: null, ...extra } })[0]
+    expect(step('running')).toMatchObject({ refKind: 'step', refId: 's1', kind: 'step.state', status: 'running', settled: false, attention: null, title: 'Add the export' })
+    expect(step('ready', { integration: { outcome: 'deferred', waitingFor: 'subagents' } })).toMatchObject({ status: 'ready', hold: 'safe_point', settled: false })
+    expect(step('integrated', { settled: true })).toMatchObject({ status: 'integrated', settled: true, attention: null })
+    expect(step('conflicts', { settled: true, attention: 'review', integration: { outcome: 'conflicts', conflicts: ['src/a.ts'] } })).toMatchObject({ settled: true, attention: 'review', detail: 'conflicts: src/a.ts' })
+    expect(step('failed', { settled: true, attention: 'failed', error: { code: 'run_failed', message: 'Checks failed' } })).toMatchObject({ attention: 'failed', detail: 'Checks failed' })
+    expect(step('budget_exhausted', { settled: true, attention: 'budget' })).toMatchObject({ attention: 'budget', settled: true })
+    expect(classifyMessage({ type: 'delegation.step', projectId: 'p1', step: {} })).toEqual([])
+  })
+
   it('only takes active jobs from the queue snapshot', () => {
     const drafts = classifyMessage({ type: 'queue', projectId: 'p1', activeJobId: null, paused: false, timestamp: 't', jobs: [{ id: 'a', status: 'queued' }, { id: 'b', status: 'running' }, { id: 'c', status: 'completed' }] })
     expect(drafts.map((d) => [d.refId, d.status, d.hold])).toEqual([['a', 'queued', 'queued'], ['b', 'running', null]])

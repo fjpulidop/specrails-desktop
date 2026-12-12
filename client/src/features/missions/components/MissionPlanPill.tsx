@@ -6,9 +6,10 @@
 
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Circle, ListChecks } from 'lucide-react'
+import { Check, Circle, GitBranch, ListChecks } from 'lucide-react'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { cn } from '../../../lib/utils'
+import { useDelegatedSteps, type DelegatedStepView } from '../lib/delegated-steps-api'
 
 export type PlanStepStatus = 'pending' | 'in_progress' | 'completed'
 export interface MissionPlanView { title: string | null; steps: Array<{ content: string; status: PlanStepStatus }>; at: string | null }
@@ -71,10 +72,37 @@ function StepIcon({ status }: { status: PlanStepStatus }) {
   return <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground [stroke-dasharray:3_3]" aria-hidden />
 }
 
-export function MissionPlanPill({ messages }: { messages: ReadonlyArray<{ role: string; content: string }> }) {
+const DELEGATED_TONE: Record<string, string> = {
+  integrated: 'text-accent-success', conflicts: 'text-accent-warning', failed: 'text-destructive', budget_exhausted: 'text-accent-warning', cancelled: 'text-muted-foreground',
+}
+const matchKey = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** A delegated step, quietly: who runs it (Specrails, apart) and where it is. */
+function DelegatedLine({ step }: { step: DelegatedStepView }) {
+  const { t } = useTranslation('agent')
+  const files = step.integration?.conflicts?.length ?? step.result.diffstat?.files ?? 0
+  return (
+    <span className={cn('mt-0.5 flex items-center gap-1 text-xs', DELEGATED_TONE[step.state] ?? 'text-muted-foreground')} data-testid="mission-plan-delegated" data-state={step.state}>
+      <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
+      {t('missionPlan.delegated.label')} · {t(`missionPlan.delegated.state.${step.state}`)}
+      {files > 0 && (step.state === 'integrated' || step.state === 'conflicts' || step.state === 'ready') ? ` · ${t('missionPlan.delegated.files', { count: files })}` : ''}
+    </span>
+  )
+}
+
+/** `projectId` / `conversationId`: the mission's delegated steps show on their plan step (absent: none read). */
+export function MissionPlanPill({ messages, projectId, conversationId }: { messages: ReadonlyArray<{ role: string; content: string }>; projectId?: string | null; conversationId?: string | null }) {
   const { t } = useTranslation('agent')
   const plan = useMemo(() => latestPlan(messages), [messages])
+  const delegated = useDelegatedSteps(projectId, conversationId)
+  const byStep = useMemo(() => {
+    const map = new Map<string, DelegatedStepView>()
+    for (const step of delegated) map.set(matchKey(step.step), step) // the latest attempt of a step wins
+    return map
+  }, [delegated])
   if (!plan) return null
+  const planKeys = new Set(plan.steps.map((step) => matchKey(step.content)))
+  const unplanned = delegated.filter((step) => !planKeys.has(matchKey(step.step)))
   const done = plan.steps.filter((step) => step.status === 'completed').length
   const total = plan.steps.length
   const current = plan.steps.find((step) => step.status === 'in_progress')
@@ -119,10 +147,19 @@ export function MissionPlanPill({ messages }: { messages: ReadonlyArray<{ role: 
                   : step.status === 'in_progress' ? 'font-medium text-foreground' : 'text-muted-foreground')}>
                 {step.content}
                 <span className="sr-only"> · {t(`missionPlan.status.${step.status}`)}</span>
+                {byStep.get(matchKey(step.content)) && <DelegatedLine step={byStep.get(matchKey(step.content))!} />}
               </span>
             </li>
           ))}
         </ol>
+        {unplanned.length > 0 && (
+          <div className="flex flex-col gap-1 border-t border-border/60 pt-2" data-testid="mission-plan-delegated-other">
+            <p className="text-xs text-muted-foreground">{t('missionPlan.delegated.other')}</p>
+            {unplanned.map((step) => (
+              <div key={step.id} className="text-sm text-muted-foreground">{step.step}<DelegatedLine step={step} /></div>
+            ))}
+          </div>
+        )}
         {current && done < total && <p className="text-xs text-muted-foreground">{t('missionPlan.now', { step: current.content })}</p>}
         {done === total && <p className="text-xs text-accent-success">{t('missionPlan.allDone')}</p>}
       </div>

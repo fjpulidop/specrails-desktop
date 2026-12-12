@@ -1827,6 +1827,25 @@
       "pending": "未着手",
       "in_progress": "進行中",
       "completed": "完了"
+    },
+    "delegated": {
+      "label": "委任",
+      "other": "その他の委任ステップ",
+      "files_one": "{{count}} ファイル",
+      "files_other": "{{count}} ファイル",
+      "state": {
+        "queued": "待機中",
+        "preparing": "準備中",
+        "running": "実行中",
+        "verifying": "検証中",
+        "ready": "統合待ち",
+        "integrating": "統合中",
+        "integrated": "統合済み",
+        "conflicts": "競合",
+        "failed": "失敗",
+        "budget_exhausted": "予算上限",
+        "cancelled": "停止"
+      }
     }
   },
   "missionFlows": {

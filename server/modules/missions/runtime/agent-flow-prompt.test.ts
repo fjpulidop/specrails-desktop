@@ -61,6 +61,14 @@ describe('Intent persona: lean orchestration (agent-intelligence)', () => {
     expect(FLOW_SYSTEM_PROMPT).toContain('judge their short results and evidence instead of redoing their work')
   })
 
+  it('prefers delegated steps for edits that run apart, in one short line', () => {
+    const lines = FLOW_SYSTEM_PROMPT.split('\n').filter((line) => line.includes('step_delegate'))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('especially on Codex')
+    expect(lines[0]).toContain('Keep your sub-agent tool for quick lookups')
+    expect(lines[0]!.length).toBeLessThan(320)
+  })
+
   it('never busy-waits and serialises heavy runtime commands', () => {
     expect(FLOW_SYSTEM_PROMPT).toContain('Never busy-wait')
     expect(FLOW_SYSTEM_PROMPT).toContain("your shell tool's background option")

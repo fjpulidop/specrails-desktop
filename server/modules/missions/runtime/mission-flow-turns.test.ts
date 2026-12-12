@@ -233,8 +233,8 @@ describe('Intent turns in missions', () => {
     const prompt = String(open.systemPrompt)
     const conflictRule = "- When two instructions you were given contradict each other (the repository's files, the person's instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it."
     expect(prompt).toContain(conflictRule)
-    // The lean-orchestration persona (agent-intelligence), byte-pinned: a change to it is deliberate.
-    expect(createHash('sha256').update(prompt).digest('hex')).toBe('582006930359339bb58aa70855ec9cb4f82b15e2eac6648542ea964f2adc08e0')
+    // The lean-orchestration persona (agent-intelligence, plus the delegated-steps line), byte-pinned: a change to it is deliberate.
+    expect(createHash('sha256').update(prompt).digest('hex')).toBe('7b2548783eb6eb21ed3be8989bbd7d96e0a764d851b2b5cf72e001d730b4fdbc')
     expect(open.providerSessionRef).toBeUndefined()
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)

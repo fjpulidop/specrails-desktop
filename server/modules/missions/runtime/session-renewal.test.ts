@@ -107,6 +107,29 @@ describe('SessionRenewalCoordinator', () => {
     expect(coordinator.pendingNote(conversation.id)).toBeNull()
   })
 
+  it('a delegated step that settles re-checks a pending renewal (step-settled), and open steps never hold it back', async () => {
+    // The orchestrator's turn is live: pending.
+    live = { ...idle, turn: true }
+    coordinator.onStepCompleted({ conversationId: conversation.id })
+    expect(coordinator.state(conversation.id)?.pending?.waitsOn).toEqual(['turn'])
+    // The turn ended; two steps the Intent delegated still run: Desktop owns them, not the session.
+    live = { ...idle }
+    handoff = { ...facts, delegatedSteps: [{ ref: 'step:shop/k3', step: 'Add the export', state: 'running' }, { ref: 'step:shop/k4', step: 'Docs', state: 'queued' }] }
+    coordinator.recheck(conversation.id, 'step-settled')
+    await flush()
+    await flush()
+    expect(renew).toHaveBeenCalledTimes(1)
+    const row = seeds[0] as { handoff: string }
+    expect(row.handoff).toContain('## Delegated steps still open (Specrails runs them apart; they continue in this session)')
+    expect(row.handoff).toContain('- step:shop/k3 "Add the export": running')
+    expect(row.handoff).toContain('specrails_wait')
+    expect(coordinator.state(conversation.id)).toMatchObject({ generation: 2, pending: null })
+    // A re-check with nothing pending is a no-op.
+    coordinator.recheck(conversation.id, 'step-settled')
+    await flush()
+    expect(renew).toHaveBeenCalledTimes(1)
+  })
+
   it('renews at once at a safe boundary; nothing below the threshold, with the mode off or without a session', async () => {
     context = snapshot(50_000, 200_000)
     coordinator.onStepCompleted({ conversationId: conversation.id })

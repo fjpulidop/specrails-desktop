@@ -10,6 +10,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/agent-chat-registry.ts](runtime/agent-chat-registry.ts)
 - [runtime/agent-chat-router.ts](runtime/agent-chat-router.ts)
 - [runtime/agent-flow-prompt.ts](runtime/agent-flow-prompt.ts)
+- [runtime/agent-session-store.ts](runtime/agent-session-store.ts): `conversationSessionState` (busiest phase, live sub-agents), read by delegated steps' safe point
 - [runtime/agent-spec-framing.ts](runtime/agent-spec-framing.ts)
 - [runtime/agent-steering.ts](runtime/agent-steering.ts)
 - [runtime/agent-tier.ts](runtime/agent-tier.ts)

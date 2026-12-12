@@ -54,7 +54,7 @@ import {
   FLOW_SPEC_LOOP_ID, describeLaunchOrder, launchDependencies, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
   type DerivedChangeText, type IntentRunFailure, type IntentSession, type IntentSpecSnapshot, type IntentTranscriptMessage,
 } from '../domain'
-import type { Clock, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
+import type { Clock, IntentDelegatedSteps, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
 import type { IntentService } from '../application'
 import { clipOnLineBoundary } from '../../../util/diff-prompt-budget'
 
@@ -615,6 +615,7 @@ export interface IntentBindingDeps {
   /** Stops the Intent's background processes (bound to the process registry at
    * composition). Absent ⇒ the Intent never started any. */
   processes?: IntentProcesses
+  delegatedSteps?: IntentDelegatedSteps
   clock?: Clock
   git?: GitRunner
   /** How a provider's turns are paid on this machine (subscription plan vs
@@ -846,6 +847,7 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
       },
     },
     processes: deps.processes ?? { stop: async () => {} },
+    ...(deps.delegatedSteps ? { delegatedSteps: deps.delegatedSteps } : {}),
     effects: deps.effects,
     publication: createFlowPublication(ctx, { git: deps.git }),
     usage: {
@@ -989,6 +991,8 @@ export function createFlowTurnContext(deps: {
    * roles + agent policy). Best effort; never blocks the turn.
    */
   prepareTurn?: (input: { conversationId: string; projectId: string; turn: IntentTurn }) => void
+  /** The Intent's open delegated steps (composition: the project's delegation use cases); a handoff names them. */
+  delegatedSteps?: (projectId: string, flowId: string) => Array<{ ref: string; step: string; state: string }>
 }): IntentTurnContext {
   const prepared = (conversationId: string, projectId: string, turn: IntentTurn | null): IntentTurn | null => {
     if (turn && deps.prepareTurn) {
@@ -1038,12 +1042,15 @@ export function createFlowTurnContext(deps: {
         if (stat.isFile() && stat.size <= HANDOFF_NOTE_MAX_BYTES) note = fs.readFileSync(file, 'utf8')
       } catch { /* no note yet */ }
       const diff = service.diffSummary ? await service.diffSummary(flowId).catch(() => null) : null
+      let delegatedSteps: Array<{ ref: string; step: string; state: string }> = []
+      try { delegatedSteps = deps.delegatedSteps?.(projectId!, flowId) ?? [] } catch { delegatedSteps = [] }
       return {
         note,
         branch: diff?.branch ?? session.branch ?? null,
         baseSha: diff?.baseSha ?? session.baseSha ?? null,
         files: (diff?.files ?? []).map((file) => ({ path: file.path, status: file.status, additions: file.additions, deletions: file.deletions })),
         totals: diff?.totals ?? { files: 0, additions: 0, deletions: 0 },
+        ...(delegatedSteps.length ? { delegatedSteps } : {}),
       }
     },
   }

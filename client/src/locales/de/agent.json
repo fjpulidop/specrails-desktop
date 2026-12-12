@@ -1827,6 +1827,25 @@
       "pending": "offen",
       "in_progress": "läuft",
       "completed": "erledigt"
+    },
+    "delegated": {
+      "label": "Delegiert",
+      "other": "Weitere delegierte Schritte",
+      "files_one": "{{count}} Datei",
+      "files_other": "{{count}} Dateien",
+      "state": {
+        "queued": "in der Warteschlange",
+        "preparing": "wird vorbereitet",
+        "running": "läuft",
+        "verifying": "wird geprüft",
+        "ready": "bereit zum Integrieren",
+        "integrating": "wird integriert",
+        "integrated": "integriert",
+        "conflicts": "Konflikte",
+        "failed": "fehlgeschlagen",
+        "budget_exhausted": "Budget erreicht",
+        "cancelled": "gestoppt"
+      }
     }
   },
   "missionFlows": {

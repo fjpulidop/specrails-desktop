@@ -78,6 +78,8 @@ import { createAutoContinuation } from './project-context-auto-continue'
 import { continueDefinitionRun } from './project-router-loop-runs'
 import { createProjectBudgetGates } from './project-context-budget'
 import { createProjectIntent } from './project-context-intent'
+import { createProjectDelegation } from './project-context-delegation'
+import type { DelegationService } from './modules/delegation'
 import { createLoopRunFinishedHandler, recoverOrphanLoopRuns } from './project-context-loop-outcome'
 import { createProjectLoopRuntime, createRunClarificationsPublisher } from './project-context-loops'
 import { createProjectAuthoringManagers, createProjectBrowserCapture, createProjectFileSummaryManager, startProjectTicketWatcher } from './project-context-managers'
@@ -177,6 +179,10 @@ export interface ProjectContext {
   trashPurge?: { stop(): void }
   /** Background merge watch: settles PRs merged or closed on GitHub (delivery). */
   prMergeWatch?: { stop(): void }
+  /** Delegated plan steps (server/modules/delegation); absent in bare test contexts. */
+  delegation?: DelegationService
+  /** Stops delegation's bus and wait listeners (teardown). */
+  delegationWatch?: { stop(): void }
 }
 
 // PR-decision rehydration lives with startup recovery; re-exported for existing consumers.
@@ -568,6 +574,7 @@ export class ProjectRegistry {
       try { ctx.specTriage?.dispose() } catch { /* ignore */ }
       try { ctx.trashPurge?.stop() } catch { /* ignore */ }
       try { ctx.prMergeWatch?.stop() } catch { /* ignore */ }
+      try { ctx.delegationWatch?.stop() } catch { /* ignore */ }
       // Drop the app-managed Explore Spec cwd (CLAUDE.md + symlink to project)
       try { removeExploreCwd(ctx.project.slug) } catch { /* ignore — non-fatal */ }
       // Drop this project's per-project phase-tracking scope (avoid a leak).
@@ -797,6 +804,7 @@ export class ProjectRegistry {
       try { ctx.specTriage?.dispose() } catch { /* ignore */ }
       try { ctx.trashPurge?.stop() } catch { /* ignore */ }
       try { ctx.prMergeWatch?.stop() } catch { /* ignore */ }
+      try { ctx.delegationWatch?.stop() } catch { /* ignore */ }
       try { stopProjectEnvWarmup(ctx.db) } catch { /* ignore */ }
       try { ctx.agentAudit?.dispose() } catch { /* ignore */ }
       ctx.ticketWatcher.close().catch(() => { /* ignore */ })
@@ -945,6 +953,8 @@ export class ProjectRegistry {
     // Intent mode: use cases bound to THIS project's connection; the mission host
     // is app-global and late-bound (agent chat starts after the registry).
     createProjectIntent({ ctx, db, desktopDb, internalApi, providerBilling: () => this._providerBilling, readFlowTicket: tickets.readFlowTicket, taps })
+    // Delegated plan steps: an orchestrator's step run in its own worktree and integrated back.
+    createProjectDelegation({ ctx, db, desktopDb })
 
     this._contexts.set(project.id, ctx)
     // A failed run whose cause is known and fixable continues once by itself (Settings can turn it off).
@@ -959,6 +969,10 @@ export class ProjectRegistry {
       ctx, project, db, broadcast: boundBroadcast, jiraSyncManager, orphanLoopRuns,
       isCurrent: () => this._contexts.get(project.id) === ctx,
       recoverOrphanLoopRuns: (definitionStates) => this._recoverOrphanLoopRuns(project, db, railLoopRuns, onLoopRunFinished, orphanLoopRuns, definitionStates),
+    }).then(async () => {
+      // After loop recovery: delegated steps settle, track or re-integrate their runs (idempotent).
+      if (this._contexts.get(project.id) !== ctx) return
+      try { await ctx.delegation?.reconcile() } catch (err) { console.error(`[delegation] reconcile failed for ${project.slug}:`, err) }
     })
     // Startup recovery always runs; a background warm-up bounds how many run at once.
     if (opts.background) this._recoveryGate.enqueue(project.id, recover)

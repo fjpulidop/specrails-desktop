@@ -40,6 +40,31 @@ const asked = (loopRunId: string, text = 'Which database?', projectId = 'p1', in
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
 describe('specrails_wait(until)', () => {
+  it('blocks on a delegated step and wakes when it integrates (no polling)', async () => {
+    const { client, publish } = await setup()
+    const stepMsg = (state: string, settled: boolean, extra: Record<string, unknown> = {}) => ({ type: 'delegation.step', projectId: 'p1', stepId: 'k3', step: { id: 'k3', step: 'Add the export', state, settled, attention: null, ...extra } })
+    publish(stepMsg('running', false))
+    await tick()
+    const pending = wait(client, { action: 'until', refs: ['step:shop-api/k3'], timeoutMs: 10_000 })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    publish(stepMsg('ready', false))
+    publish(stepMsg('integrating', false))
+    const sent = Date.now()
+    publish(stepMsg('integrated', true))
+    const { envelope } = await pending
+    expect(Date.now() - sent).toBeLessThan(500)
+    expect(envelope.data.fired).toEqual([expect.objectContaining({
+      ref: 'step:shop-api/k3', status: 'integrated', what: 'step.state',
+      next: { tool: 'specrails_mission', args: { action: 'step_get', ref: 'step:shop-api/k3' } },
+    })])
+    expect(envelope.data.pending).toBeUndefined()
+    // Conflicts settle too, and need the orchestrator.
+    publish(stepMsg('conflicts', true, { attention: 'review' }))
+    await tick()
+    const conflict = await wait(client, { action: 'until', refs: ['step:shop-api/k3'] })
+    expect(conflict.envelope.data.fired).toEqual([expect.objectContaining({ status: 'ready_for_review', needs: 'review' })])
+  })
+
   it('returns at once for refs that already settled, with the next call and nothing pending', async () => {
     const { client, publish } = await setup()
     publish(started('j1'))

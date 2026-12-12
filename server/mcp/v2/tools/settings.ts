@@ -15,6 +15,7 @@ import { defaultBootScope } from '../../../modules/conversations/runtime/context
 import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
 import { SESSION_RENEWAL_DEFAULTS, parseSessionRenewalSetting, resolveSessionRenewal } from '../../../shared/session-renewal-settings'
 import { HEAVY_SLOT_PRESET, parseExecutionSlotsSetting } from '../../../modules/execution-slots'
+import { delegationSettingsSources, readDelegationSettings, writeDelegationSettings } from '../../../modules/delegation'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -22,7 +23,7 @@ import { defineTool, type PreviewInput, type V2CallContext } from '../core/regis
 import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
-export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
+export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs', 'delegation'] as const
 export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp', 'sessions', 'slots'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
@@ -575,6 +576,20 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     risks: (v) => [...(v.worktreeEnvFiles === true ? ['env_files_on'] : []), ...(v.agentEnvMode === 'inherit' ? ['env_inherit'] : [])],
   },
   telemetry: projectSettingsSection({ pipelineTelemetryEnabled: bool, agentAuditRetentionDays: intIn(1, 3650) }),
+  // Delegated plan steps (server/modules/delegation), app-wide and zero-config: how many steps of one
+  // parent run at once (the machine and project limits still apply), the budget of a step that names
+  // none (null = the project's run cap) and whether a ready step integrates by itself at a safe point.
+  delegation: {
+    scope: 'app',
+    keys: { maxConcurrentSteps: intIn(1, 8), defaultBudgetUsd: (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000) ? v : fail('a USD amount above 0 and at most 1000, or null'), autoIntegrate: bool },
+    caps: ['defaultBudgetUsd'],
+    async read({ ctx }) {
+      return { values: { ...readDelegationSettings(ctx.desktopDb) }, source: delegationSettingsSources(ctx.desktopDb) }
+    },
+    async write({ ctx }, values) {
+      writeDelegationSettings(ctx.desktopDb, values)
+    },
+  },
   // Session helper roles (advanced). App scope: the routing every mission starts from
   // (`inherit` = helpers run on the mission's own model, the default; `tiered` = cheaper tiers
   // of the mission's own provider for the verifier and the runner). Project scope: per-role
