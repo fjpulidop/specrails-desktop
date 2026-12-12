@@ -1009,6 +1009,32 @@ function applyDesktopMigrations(db: DbInstance): void {
       const columns = (db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map(column => column.name)
       if (!columns.includes('context_json')) db.exec('ALTER TABLE agent_session_cursors ADD COLUMN context_json TEXT')
     },
+    // 51: the cost attribution rebuild from the Core journals (server/modules/accounting/runtime/cost-backfill.ts).
+    // `agent_cost_backfill` is its progress marker, one row per checked Core session: `done` (every turn closed up to
+    // `checked_seq` has its attribution; later turns are attributed live), `no-journal`, or `failed` (retried at the next
+    // start). `agent_turn_cost_rebuilds` flags the turns whose attribution was rebuilt after the fact (their request
+    // counts are estimates); written with the turn's row, so an interrupted rebuild is recognised. Table-guarded.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_cost_backfill (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          state           TEXT NOT NULL CHECK (state IN ('done', 'no-journal', 'failed')),
+          checked_seq     INTEGER NOT NULL DEFAULT 0,
+          rebuilt_turns   INTEGER NOT NULL DEFAULT 0,
+          error           TEXT,
+          updated_at      TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id)
+        );
+        CREATE TABLE IF NOT EXISTS agent_turn_cost_rebuilds (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          turn_id         TEXT NOT NULL,
+          rebuilt_at      TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id, turn_id)
+        );
+      `)
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

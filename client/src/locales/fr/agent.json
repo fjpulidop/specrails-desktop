@@ -2249,6 +2249,8 @@
     "subagents": "Sous-agents",
     "estimatedHint": "≈ Répartition estimée : le fournisseur facture l'agent et ses sous-agents ensemble ; la part de chaque sous-agent est estimée d'après les tokens utilisés. Ensemble, elles font le coût facturé.",
     "notSplit": "Non réparti (tours antérieurs)",
+    "estimating": "Estimation de la répartition…",
+    "partial": "Répartition partielle : certains tours antérieurs n'ont pas d'historique de session à répartir.",
     "bySubagent": "Par sous-agent",
     "byPlanStep": "Par étape du plan (sous-agents lancés pendant l'étape)",
     "noStep": "Aucune étape du plan",

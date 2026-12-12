@@ -31,8 +31,26 @@ export interface CostPlanStep {
   subagents: number
 }
 
+/**
+ * How much of the billed cost the split covers (the server's
+ * `breakdown.attribution`): `rebuilding` while turns recorded before cost
+ * attribution are being split from their session history, `partial` when some
+ * billed cost has no split. Absent from older servers.
+ */
+export interface CostAttribution {
+  status: 'complete' | 'partial' | 'rebuilding'
+  billedUsd: number
+  attributedUsd: number
+  unattributedUsd: number
+  unledgeredUsd: number
+  rebuiltTurns: number
+  uncheckedSessions: number
+  rebuild: { state: string; sessions: number; done: number; rebuiltTurns: number } | null
+}
+
 export interface CostBreakdown {
   attributed: { turns: number; reportedUsd: number; ownUsd: number; subagentsUsd: number; billedSubagentsUsd: number; estimated: boolean }
+  attribution?: CostAttribution
   subagents: CostSubagent[]
   planSteps: CostPlanStep[]
 }

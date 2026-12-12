@@ -2,16 +2,18 @@ import type { DbInstance } from '../../../db'
 import { attachmentManager } from '../../../attachment-manager'
 import { recordAgentInvocation } from '../../../desktop-db'
 import type { ProviderAdapter } from '../../../providers/types'
-import { attributeSafely, meterSubagentUsage, recordBilledSubagentUsage, recordSubagentPlanStep, recordTurnCost } from '../../accounting/runtime/mission-cost'
+import { attributeSafely, sqliteCostLedger } from '../../accounting/runtime/mission-cost'
+import { SessionCostProjection } from '../../accounting/runtime/session-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
-import type { LimitRetirement, ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, TurnOrigin, Usage } from '../../agent-sessions'
+import type { LimitRetirement, ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, ToolActivity, TurnOrigin, Usage } from '../../agent-sessions'
 import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
 import { contextSnapshotFromCore } from './mission-context-usage'
+import { continuePlanIds, launchLink, type PlanStep } from './mission-plan-model'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
-import { currentMissionPlan, isTodoTool, normalizePlan, notePlanActivity, planFromTodoCall, publishMissionPlan, subagentChanged, type MissionPlan } from './mission-plan'
+import { currentMissionPlan, isTodoTool, newTaskLists, normalizePlan, notePlanActivity, planFromTodoCall, publishMissionPlan, subagentChanged, type MissionPlan, type TaskLists } from './mission-plan'
 
 type Broadcast = (message: Record<string, unknown>) => void
 
@@ -76,8 +78,8 @@ const MAX_REMEMBERED_CALLS = 256
 const PLAN_ACTION_TOOL = /(^|__)specrails_missions?$/
 
 /** The plan a tool call publishes, if any: the provider's todo list or Specrails' plan action. */
-function planOfCall(conversationId: string, tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null }): MissionPlan | null {
-  if (isTodoTool(tool.name)) return planFromTodoCall(conversationId, { phase: tool.phase === 'started' ? 'started' : 'completed', name: tool.name, toolUseId: tool.toolUseId, input: tool.input, output: tool.output ?? null })
+function planOfCall(conversationId: string, tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null }, lists?: TaskLists): MissionPlan | null {
+  if (isTodoTool(tool.name)) return planFromTodoCall(conversationId, { phase: tool.phase === 'started' ? 'started' : 'completed', name: tool.name, toolUseId: tool.toolUseId, input: tool.input, output: tool.output ?? null }, lists)
   if (tool.phase !== 'started' || !PLAN_ACTION_TOOL.test(tool.name)) return null
   let input = tool.input
   if (typeof input === 'string') { try { input = JSON.parse(input) as unknown } catch { return null } }
@@ -90,6 +92,41 @@ function stepInProgress(plan: MissionPlan | null): { title: string | null; step:
   const step = plan?.steps.find((entry) => entry.status === 'in_progress')
   return step ? { title: plan!.title, step: step.content } : null
 }
+
+/**
+ * The plan step a sub-agent launched in one session works on, as that
+ * session's own plan calls leave the plan, folded apart from the live mission
+ * plan: the cost rebuild replays a session's journal through it
+ * (`accounting/runtime/cost-backfill.ts`). Plan v2's rules link it, as live
+ * projection does: ids continued like a published plan's, the step the
+ * sub-agent's marker names, else the single step in progress (`launchLink`),
+ * else the first step in progress. Before the session's first plan call there
+ * is no step (live projection asks the mission's current plan instead).
+ */
+export function sessionPlanSteps(conversationId: string): { observe(tool: ToolActivity): void; step(subagent: { description: string }): { title: string | null; step: string } | null } {
+  const lists = newTaskLists()
+  let plan: MissionPlan | null = null
+  let ids: { steps: Array<PlanStep & { id: string }>; counter: number } = { steps: [], counter: 0 }
+  // A published plan keeps its title through updates of the same work (`publishMissionPlan`).
+  let title: string | null = null
+  return {
+    observe(tool) {
+      const next = planOfCall(conversationId, tool, lists)
+      if (!next) return
+      plan = next
+      const continued = continuePlanIds(ids, next)
+      title = next.title ?? (continued.sameWork ? title : null)
+      ids = continued
+    },
+    step(subagent) {
+      const link = launchLink(ids.steps, subagent.description)
+      return link ? { title, step: link.step.content } : stepInProgress(plan)
+    },
+  }
+}
+
+/** What the cost rebuild takes from missions (injected: accounting does not depend on missions). */
+export const missionCostRebuildHooks = { planSteps: sessionPlanSteps, turnInvocationId: coreTurnInvocationId }
 
 /** Which Core session of the conversation this projector follows. */
 export interface MissionSessionProjection {
@@ -127,8 +164,8 @@ export class MissionSessionProjector implements ProjectionSink {
   private readonly missionSession: boolean
 
   private readonly calls = new Map<string, { name: string; input: unknown }>()
-  /** Main-thread provider requests per open turn (one per tool round, plus the answer). */
-  private readonly turnRequests = new Map<string, { count: number; inRound: boolean }>()
+  /** What each turn cost and who spent it (accounting; the journal rebuild runs the same). */
+  private readonly cost: SessionCostProjection
   /** The plan as this session's own tool calls left it (undefined: none seen since this projector started). */
   private plan: MissionPlan | null | undefined
   /** User turns a runner follows (by turn id): if the runner lets go before Core completes one, it is recorded here. */
@@ -139,6 +176,7 @@ export class MissionSessionProjector implements ProjectionSink {
     this.surface = projection.surface ?? 'agent-chat'
     this.missionSession = this.coreSessionId === conversationId || projection.mission === true
     this.tag = this.missionSession ? {} : { coreSessionId: this.coreSessionId }
+    this.cost = new SessionCostProjection(sqliteCostLedger(deps.db, this.sessionRef()), (label, write) => attributeSafely(deps.db, label, write))
   }
 
   cursor(_sessionId: string): number {
@@ -215,7 +253,7 @@ export class MissionSessionProjector implements ProjectionSink {
             idle = op.phase === 'idle' && op.liveSubagents === 0
             break
           case 'turn.opened':
-            this.turnRequests.set(op.turnId, { count: 1, inRound: false })
+            this.cost.turnOpened(op.turnId)
             // A user turn belongs to the mission manager's runner, unless it runs only inputs no runner follows.
             if (op.origin === 'user' && !this.detached(op.inputIds)) {
               this.userTurns.set(op.turnId, { inputIds: [...op.inputIds], startedAt: op.at })
@@ -242,7 +280,7 @@ export class MissionSessionProjector implements ProjectionSink {
               // Any other call is activity the stale-plan nudge weighs.
               else if (op.tool.phase === 'started' && !isTodoTool(op.tool.name) && !PLAN_ACTION_TOOL.test(op.tool.name)) notePlanActivity(conversationId)
             }
-            this.countRequest(op.turnId, op.tool.phase)
+            this.cost.toolSeen(op.turnId, op.tool.phase)
             noteTool(op.tool, 'mission')
             if (!this.background.has(op.turnId)) break
             if (op.tool.phase === 'started') backgroundTurnUsed(conversationId, op.turnId, op.tool.name)
@@ -289,8 +327,7 @@ export class MissionSessionProjector implements ProjectionSink {
             // The plan links the helper to the step its description names (Specrails overlay).
             const linked = subagentChanged(conversationId, { id: op.subagent.subagentId, description: op.subagent.description, phase: op.subagent.phase, startedAt: op.subagent.startedAt, endedAt: op.subagent.endedAt })
             if (op.launched) {
-              const step = linked ?? stepInProgress(this.plan === undefined ? currentMissionPlan(conversationId) : this.plan)
-              attributeSafely(this.deps.db, 'plan step', () => recordSubagentPlanStep(this.deps.db, this.sessionRef(), op.subagent.subagentId, step))
+              this.cost.subagentLaunched(op.subagent.subagentId, linked ?? stepInProgress(this.plan === undefined ? currentMissionPlan(conversationId) : this.plan))
             }
             outbox.push({ type: 'agent_subagent', conversationId, subagent: op.subagent, ...this.tag, timestamp })
             break
@@ -303,16 +340,13 @@ export class MissionSessionProjector implements ProjectionSink {
             outbox.push({ type: 'agent_subagent_event', conversationId, subagentId: op.subagentId, seq: op.seq, channel: op.channel, ...(op.delta !== null ? { delta: op.delta } : {}), ...(op.tool ? { tool: op.tool } : {}), ...this.tag, timestamp })
             break
           case 'subagent.metered':
-            attributeSafely(this.deps.db, 'sub-agent usage', () => meterSubagentUsage(this.deps.db, this.sessionRef(), { subagentId: op.subagentId, usage: op.usage, seq: op.seq }))
+            this.cost.subagentMetered(op)
             break
           case 'subagent.billed': {
             // A delegated sub-agent's own spend: recorded once (deterministic id), on top of the parent's.
             const conversation = getAgentConversation(this.deps.db, conversationId)
             if (!conversation) break
-            attributeSafely(this.deps.db, 'delegated sub-agent', () => recordBilledSubagentUsage(this.deps.db, this.sessionRef(), {
-              subagentId: op.subagentId, seq: op.seq, provider: op.driver, model: op.model, costUsd: op.usage.costUsd, estimated: op.usage.costEstimated, at: op.at,
-              tokens: op.usage.totalTokens ?? ((op.usage.inputTokens ?? 0) + (op.usage.outputTokens ?? 0) + (op.usage.cacheReadTokens ?? 0) + (op.usage.cacheWriteTokens ?? 0)),
-            }))
+            this.cost.subagentBilled(op)
             const invocationId = this.coreSessionId === conversationId
               ? `core-subagent:${conversationId}:${op.subagentId}:${op.seq}`
               : `core-subagent:${conversationId}:${this.coreSessionId}:${op.subagentId}:${op.seq}`
@@ -340,7 +374,7 @@ export class MissionSessionProjector implements ProjectionSink {
             // revoke the one the mission's current generation presents.
             this.applyResident('idle', false, 0, outbox, timestamp)
             for (const turnId of this.background.keys()) backgroundTurnEnded(conversationId, turnId)
-            this.turnRequests.clear()
+            this.cost.sessionClosed()
             break
           case 'input.state':
             // User inputs are settled by the mission manager (after commit).
@@ -403,35 +437,11 @@ export class MissionSessionProjector implements ProjectionSink {
     return { conversationId: this.conversationId, coreSessionId: this.coreSessionId }
   }
 
-  /** A tool starting after the previous round finished is a new provider request of the turn. */
-  private countRequest(turnId: string, phase: string): void {
-    const requests = this.turnRequests.get(turnId)
-    if (!requests) return
-    if (phase === 'started' && !requests.inRound) { requests.count += 1; requests.inRound = true }
-    else if (phase !== 'started') requests.inRound = false
-  }
-
   /** Every Core turn (user or background): its reported cost and the sub-agents' shares of it. */
   private recordTurnCost(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, seq: number): void {
-    const requests = this.turnRequests.get(op.turnId)
-    this.turnRequests.delete(op.turnId)
     const conversation = getAgentConversation(this.deps.db, this.conversationId)
-    if (!conversation) return
-    const provider = op.driver ?? conversation.provider
-    attributeSafely(this.deps.db, 'turn cost', () => recordTurnCost(this.deps.db, this.sessionRef(), {
-      turnId: op.turnId,
-      seq,
-      origin: op.origin,
-      status: op.status,
-      provider,
-      fallbackModel: provider === conversation.provider ? conversation.model : null,
-      usage: op.usage,
-      context: op.context,
-      apiCalls: requests?.count ?? null,
-      startedAt: op.startedAt,
-      completedAt: op.at,
-      invocationId: this.background.has(op.turnId) ? coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId) : null,
-    }))
+    this.cost.turnClosed(op, seq, conversation ? { provider: conversation.provider, model: conversation.model } : null,
+      conversation && this.background.has(op.turnId) ? coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId) : null)
   }
 
   /**

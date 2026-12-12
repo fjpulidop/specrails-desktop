@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto'
 import { z } from 'zod'
 import { defineTool, type PreviewInput, type V2ActionDef, type V2CallContext } from '../core/registry'
 import { F, WRITE_FIELDS, optionsOf, resolveFields } from '../core/views'
+import { waitMsOf as boundedWaitMs } from '../core/bus'
 import { V2ToolError, isV2Result, oneLine, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef, type Ref } from '../core/refs'
@@ -1388,6 +1389,9 @@ const ownIntentTierException = (ctx: V2CallContext): boolean => {
 
 const read: V2ActionDef = { tier: 'read', required: ['ref'] }
 const write: V2ActionDef = { tier: 'write', required: ['ref'] }
+/** Reading a cost is `read`; rebuilding its split from the journals writes derived rows (local, no provider call). */
+const costTier = (args: Row): 'read' | 'write' => optionsOf(args).rebuild === true ? 'write' : 'read'
+const COST_REBUILD_WAIT_MS = 20_000
 const spend: V2ActionDef = { tier: 'ai-spawn', confirm: 'costly', required: ['ref'] }
 /**
  * Talking to a mission (a message, a side question, answering its option): a turn, like typing in the
@@ -1716,13 +1720,17 @@ export const missionsTool = defineTool({
       },
     },
     cost: {
-      ...read, doc: 'What the mission cost (every surface: its turns and its Intents\' turns, provider-billed costUsd) and who spent it: breakdown.own vs breakdown.subagents (sub-agent shares are carved estimates, estimated:true; they sum with own to the billed turns), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split. An Intent alone: intent_cost.',
+      tier: costTier, required: ['ref'], doc: 'What the mission cost (every surface: its turns and its Intents\' turns, provider-billed costUsd) and who spent it: breakdown.own vs breakdown.subagents (sub-agent shares are carved estimates, estimated:true; they sum with own to the billed turns), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms; estimated:true when request counts were rebuilt). attribution: complete | partial | rebuilding (how much of the billed cost the split covers; turns recorded before cost attribution have none until rebuilt). options.rebuild:true rebuilds the missing split from the Core session journals (local, no provider call; waits options.waitMs, default 20000) and reports its progress. view detail: every sub-agent and the per-turn split. An Intent alone: intent_cost.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
-        const cost = costView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/cost`)), ctx.v2.view === 'detail')
+        const options = optionsOf(args)
+        const raw = options.rebuild === true
+          ? record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/cost/rebuild`, { waitMs: boundedWaitMs(options, COST_REBUILD_WAIT_MS, 30_000) }))
+          : record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/cost`))
+        const cost = costView(raw, ctx.v2.view === 'detail')
         const breakdown = record(cost.breakdown)
         return result({ ref, ...cost }, {
-          summary: ctx.v2.t('missions.summary.mission_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0), subagents: Number(record(breakdown.subagents).usd ?? 0).toFixed(2) }),
+          summary: `${ctx.v2.t('missions.summary.mission_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0), subagents: Number(record(breakdown.subagents).usd ?? 0).toFixed(2) })}${attributionNote(ctx, cost.attribution)}`,
           refs: { mission: ref }, untrusted: untrusted(...COST_UNTRUSTED),
         })
       },
@@ -1976,11 +1984,15 @@ export const missionsTool = defineTool({
       },
     },
     intent_cost: {
-      ...read, doc: 'Provider-billed cost of the Intent turns (costUsd, never estimated) and who spent it: breakdown.own vs breakdown.subagents (the agent\'s own turns vs its sub-agents; sub-agent shares are carved estimates, estimated:true), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split.',
+      tier: costTier, required: ['ref'], doc: 'Provider-billed cost of the Intent turns (costUsd, never estimated) and who spent it: breakdown.own vs breakdown.subagents (the agent\'s own turns vs its sub-agents; sub-agent shares are carved estimates, estimated:true), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). attribution: complete | partial | rebuilding. options.rebuild:true rebuilds the missing split of its mission from the Core session journals (local; waits options.waitMs, default 20000). view detail: every sub-agent and the per-turn split.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
-        const cost = costView(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)), ctx.v2.view === 'detail')
-        return result({ ref: target.ref, ...cost }, { summary: ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) }), refs: { intent: target.ref }, untrusted: untrusted(...COST_UNTRUSTED) })
+        const options = optionsOf(args)
+        const rebuild = options.rebuild === true && target.flow.conversationId
+          ? record(await apiCall(ctx, 'POST', `${AGENT}/${enc(target.flow.conversationId)}/cost/rebuild`, { waitMs: boundedWaitMs(options, COST_REBUILD_WAIT_MS, 30_000) })).rebuild
+          : undefined
+        const cost = costView({ ...record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)), ...(rebuild ? { rebuild } : {}) }, ctx.v2.view === 'detail')
+        return result({ ref: target.ref, ...cost }, { summary: `${ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) })}${attributionNote(ctx, cost.attribution)}`, refs: { intent: target.ref }, untrusted: untrusted(...COST_UNTRUSTED) })
       },
     },
     chat_list: {
@@ -2089,12 +2101,45 @@ const COST_PLAN_STEPS = 20
 function costView(cost: Row, detail = false): Row {
   const breakdown = cost.breakdown ? record(cost.breakdown) : null
   const metrics = cost.metrics ? record(cost.metrics) : null
+  const attribution = breakdown?.attribution ? attributionView(record(breakdown.attribution), cost.rebuild ? record(cost.rebuild) : null) : null
   return {
     costUsd: cost.costUsd ?? null, turns: cost.turns ?? null, ...(cost.unpricedTurns ? { unpricedTurns: cost.unpricedTurns } : {}),
     ...(Array.isArray(cost.providers) ? { providers: rows(cost.providers).map((p) => ({ provider: p.provider, costUsd: p.costUsd, turns: p.turns })) } : {}),
+    ...(attribution ? { attribution } : {}),
     ...(breakdown ? { breakdown: costBreakdownView(breakdown, detail) } : {}),
     ...(metrics ? { metrics: costMetricsView(metrics) } : {}),
   }
+}
+
+/**
+ * How much of the billed cost the split covers: `complete`, `partial` (turns
+ * recorded before cost attribution, not rebuilt yet or with no journal) or
+ * `rebuilding`; `unledgeredUsd` is Core-reported turn cost the ledger never
+ * recorded; `rebuild` is the progress of a rebuild (the one this call asked
+ * for, or one under way).
+ */
+function attributionView(attribution: Row, requested: Row | null): Row {
+  const rebuild = requested ?? (attribution.rebuild ? record(attribution.rebuild) : null)
+  return {
+    status: attribution.status,
+    ...(attribution.status !== 'complete' ? { unattributedUsd: usd4(attribution.unattributedUsd), billedUsd: usd4(attribution.billedUsd) } : {}),
+    ...(Number(attribution.unledgeredUsd) > 0 ? { unledgeredUsd: usd4(attribution.unledgeredUsd) } : {}),
+    ...(Number(attribution.rebuiltTurns) > 0 ? { rebuiltTurns: attribution.rebuiltTurns } : {}),
+    ...(Number(attribution.uncheckedSessions) > 0 ? { uncheckedSessions: attribution.uncheckedSessions } : {}),
+    ...(rebuild ? { rebuild: { state: rebuild.state, sessions: rebuild.sessions ?? 0, done: rebuild.done ?? 0, rebuiltTurns: rebuild.rebuiltTurns ?? 0 } } : {}),
+  }
+}
+
+/** The summary's note when the split does not cover the whole billed cost. */
+function attributionNote(ctx: V2CallContext, attribution: unknown): string {
+  const view = attribution ? record(attribution) : null
+  if (!view || view.status === 'complete') return ''
+  const usd = Number(view.unattributedUsd ?? 0).toFixed(2)
+  if (view.status === 'rebuilding') {
+    const rebuild = record(view.rebuild)
+    return ` ${ctx.v2.t('missions.summary.cost_rebuilding', { done: Number(rebuild.done ?? 0), sessions: Number(rebuild.sessions ?? 0) })}`
+  }
+  return ` ${ctx.v2.t(Number(view.uncheckedSessions ?? 0) > 0 ? 'missions.summary.cost_partial' : 'missions.summary.cost_partial_final', { usd })}`
 }
 
 function costBreakdownView(breakdown: Row, detail: boolean): Row {
@@ -2124,6 +2169,7 @@ function costBreakdownView(breakdown: Row, detail: boolean): Row {
         turn: turn.turnId, origin: turn.origin, status: turn.status, at: minute(turn.completedAt), minutes: Math.round(Number(turn.durationMs ?? 0) / 6_000) / 10,
         reportedUsd: usd4(turn.reportedUsd), ownUsd: usd4(turn.ownUsd), subagentsUsd: usd4(turn.subagentsUsd), estimated: turn.estimated === true,
         ...(turn.invocationId ? { invocation: turn.invocationId } : {}),
+        ...(turn.rebuilt === true ? { rebuilt: true } : {}),
       })),
     } : {}),
   }
@@ -2134,6 +2180,7 @@ function costMetricsView(metrics: Row): Row {
   const latency = record(metrics.replyLatency)
   return {
     avgContextTokensPerCall: metrics.avgContextTokensPerCall ?? null, apiCalls: metrics.apiCalls ?? null,
+    ...(metrics.estimated === true ? { estimated: true, rebuiltTurns: metrics.rebuiltTurns ?? 0 } : {}),
     compactions: { count: compactions.count ?? 0, ...(compactions.detected ? { detected: compactions.detected, estimated: true } : {}) },
     completedPlanSteps: metrics.completedPlanSteps ?? 0, costPerCompletedStepUsd: usd4(metrics.costPerCompletedStepUsd),
     replyLatency: { samples: latency.samples ?? 0, medianMs: latency.medianMs ?? null, p90Ms: latency.p90Ms ?? null },

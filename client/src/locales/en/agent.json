@@ -2249,6 +2249,8 @@
     "subagents": "Sub-agents",
     "estimatedHint": "≈ Estimated split: the provider bills the agent and its sub-agents together; each sub-agent's share is estimated from the tokens it used. Together they add up to the billed cost.",
     "notSplit": "Not split (earlier turns)",
+    "estimating": "Estimating the split…",
+    "partial": "Partial split: some earlier turns have no session history to split.",
     "bySubagent": "By sub-agent",
     "byPlanStep": "By plan step (sub-agents launched in it)",
     "noStep": "No plan step",

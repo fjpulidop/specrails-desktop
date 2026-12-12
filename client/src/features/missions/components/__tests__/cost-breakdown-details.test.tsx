@@ -52,6 +52,19 @@ describe('CostBreakdownDetails', () => {
     expect(screen.getByTestId('cost-details-metrics')).toHaveTextContent('Context per request—Compactions0Cost per completed step—Time to reply—')
   })
 
+  it('says quietly when the split is being estimated or covers only part of the cost', () => {
+    const attribution = { billedUsd: 660, attributedUsd: 643.57, unattributedUsd: 16.43, unledgeredUsd: 0, rebuiltTurns: 45, uncheckedSessions: 0, rebuild: null }
+    const { rerender } = render(<CostBreakdownDetails costUsd={660} breakdown={{ ...breakdown, attribution: { ...attribution, status: 'rebuilding', rebuild: { state: 'running', sessions: 7, done: 3, rebuiltTurns: 20 } } }} metrics={null} />)
+    expect(screen.getByTestId('cost-details-attribution')).toHaveTextContent('Estimating the split…')
+    expect(screen.getByTestId('cost-details-unsplit')).toHaveTextContent('$16.43')
+    rerender(<CostBreakdownDetails costUsd={660} breakdown={{ ...breakdown, attribution: { ...attribution, status: 'partial' } }} metrics={null} />)
+    expect(screen.getByTestId('cost-details-attribution')).toHaveTextContent('Partial split: some earlier turns have no session history to split.')
+    // Complete: no note and nothing unsplit, even when the turns report more than the ledger billed.
+    rerender(<CostBreakdownDetails costUsd={600} breakdown={{ ...breakdown, attribution: { ...attribution, status: 'complete', unattributedUsd: 0, unledgeredUsd: 43.57 } }} metrics={null} />)
+    expect(screen.queryByTestId('cost-details-attribution')).toBeNull()
+    expect(screen.queryByTestId('cost-details-unsplit')).toBeNull()
+  })
+
   it('has nothing to say without attributed turns or measurements', () => {
     const empty: CostBreakdown = { attributed: { turns: 0, reportedUsd: 0, ownUsd: 0, subagentsUsd: 0, billedSubagentsUsd: 0, estimated: false }, subagents: [], planSteps: [] }
     expect(hasCostDetails(empty, { ...metrics, apiCalls: null, completedPlanSteps: 0, replyLatency: { samples: 0, medianMs: null, p90Ms: null } })).toBe(false)

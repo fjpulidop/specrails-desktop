@@ -2249,6 +2249,8 @@
     "subagents": "Sub-Agenten",
     "estimatedHint": "≈ Geschätzte Aufteilung: Der Anbieter rechnet den Agenten und seine Sub-Agenten zusammen ab; der Anteil jedes Sub-Agenten wird aus seinen Tokens geschätzt. Zusammen ergeben sie die abgerechneten Kosten.",
     "notSplit": "Nicht aufgeteilt (frühere Turns)",
+    "estimating": "Aufteilung wird geschätzt…",
+    "partial": "Teilweise aufgeteilt: Für einige frühere Turns gibt es keinen Sitzungsverlauf zum Aufteilen.",
     "bySubagent": "Nach Sub-Agent",
     "byPlanStep": "Nach Planschritt (darin gestartete Sub-Agenten)",
     "noStep": "Kein Planschritt",

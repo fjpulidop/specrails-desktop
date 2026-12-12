@@ -96,6 +96,8 @@ import { HEADROOM_RELAY_PATH, HeadroomManager } from './headroom-manager'
 import { createGlobalPluginsRouter } from './global-plugins-router'
 import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { runCompactionForAll } from './modules/accounting/runtime/telemetry-compactor'
+import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
+import { missionCostRebuildHooks } from './modules/missions/runtime/mission-session-projector'
 import { FrameworkManager } from './framework-manager'
 import { withFileLock } from './artifact-registry'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
@@ -786,6 +788,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   registry.whenWarm().then(() => runCompactionForAll(registry)).catch((err) => {
     console.error('[telemetry-compactor] startup compaction error:', err)
   })
+
+  // Cost attribution of Core turns an older Desktop projected: rebuilt from the session journals, in the
+  // background (slices of a few ms, lowest priority) after the warm-up (server/modules/accounting).
+  void registry.whenWarm().then(() => { startCostBackfill(registry.desktopDb, missionCostRebuildHooks) }).catch(logRejection('cost attribution rebuild'))
 
   // ─── App-level provider detection (global-core-zero-friction) ───────────────
   // Providers are a machine property: one detection snapshot feeds

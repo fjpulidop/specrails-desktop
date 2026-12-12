@@ -2249,6 +2249,8 @@
     "subagents": "Subagentes",
     "estimatedHint": "≈ Reparto estimado: el proveedor cobra junto al agente y a sus subagentes; la parte de cada subagente se estima por los tokens que usó. Juntas suman el coste facturado.",
     "notSplit": "Sin repartir (turnos anteriores)",
+    "estimating": "Estimando el reparto…",
+    "partial": "Reparto parcial: algunos turnos anteriores no tienen historial de sesión que repartir.",
     "bySubagent": "Por subagente",
     "byPlanStep": "Por paso del plan (subagentes lanzados en él)",
     "noStep": "Sin paso del plan",

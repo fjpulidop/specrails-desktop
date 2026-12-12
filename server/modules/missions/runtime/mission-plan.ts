@@ -20,7 +20,7 @@ import type { DbInstance } from '../../../db'
 import { findAgentSystemMessages } from '../../agents/runtime/agent-store'
 import { getAgentChatManager } from './agent-chat-registry'
 import {
-  PLAN_STEP_STATUSES, assignStepIds, effectiveSteps, helperLabel, normalizePlan, parseStepMarker, planDone, planNote, planStatus,
+  PLAN_STEP_STATUSES, continuePlanIds, effectiveSteps, helperLabel, launchLink, normalizePlan, parseStepMarker, planDone, planNote, planStatus,
   resolveMarker, resolveStepRef, stepId, type EffectiveStep, type HelperLink, type HelperState, type MissionPlan, type PlanStep,
   type PlanStepStatus, type StepHelper,
 } from './mission-plan-model'
@@ -80,14 +80,18 @@ interface TaskListState {
   lastId: number
 }
 
-const taskLists = new Map<string, TaskListState>()
+/** Claude's task lists by conversation. */
+export type TaskLists = Map<string, TaskListState>
+const taskLists: TaskLists = new Map()
+/** A fold of its own, apart from the live mission plans (the cost rebuild replays a journal through one). */
+export const newTaskLists = (): TaskLists => new Map()
 const TASK_STATUS: Record<string, PlanStepStatus | 'deleted'> = { pending: 'pending', in_progress: 'in_progress', completed: 'completed', deleted: 'deleted' }
 
-function taskListOf(conversationId: string): TaskListState {
-  let state = taskLists.get(conversationId)
+function taskListOf(conversationId: string, lists: TaskLists): TaskListState {
+  let state = lists.get(conversationId)
   if (!state) {
     state = { tasks: [], applied: new Set(), creating: new Map(), lastId: 0 }
-    taskLists.set(conversationId, state)
+    lists.set(conversationId, state)
   }
   return state
 }
@@ -102,10 +106,10 @@ const taskPlan = (state: TaskListState): MissionPlan | null => normalizePlan({ s
  * tools edit one task at a time: a create after a finished list starts a new
  * plan, an update moves a task's status (or removes it when deleted).
  */
-export function planFromTodoCall(conversationId: string, call: { phase: 'started' | 'completed'; name: string; toolUseId?: string | null; input?: unknown; output?: string | null }): MissionPlan | null {
+export function planFromTodoCall(conversationId: string, call: { phase: 'started' | 'completed'; name: string; toolUseId?: string | null; input?: unknown; output?: string | null }, lists: TaskLists = taskLists): MissionPlan | null {
   if (call.name === 'TodoWrite' || call.name === 'update_plan') return call.phase === 'started' ? planFromTodoWrite(call.input) : null
   if (call.name !== 'TaskCreate' && call.name !== 'TaskUpdate') return null
-  const state = taskListOf(conversationId)
+  const state = taskListOf(conversationId, lists)
   const callKey = call.toolUseId ? `${call.phase}:${call.toolUseId}` : null
   if (callKey && state.applied.has(callKey)) return null
 
@@ -343,10 +347,8 @@ export function publishMissionPlan(conversationId: string, plan: MissionPlan, so
     if (!getAgentChatManager()) return false
     const state = stateOf(conversationId)
     const before = state.key && state.steps.length ? { title: state.title, steps: effective(state) } : null
-    const open = !!state.key && state.steps.length > 0 && !planDone(state.steps)
-    const assigned = assignStepIds(open ? state.steps : [], plan.steps, open ? state.counter : 0)
-    const priorIds = new Set(open ? state.steps.map((step) => step.id) : [])
-    const sameWork = open && assigned.ids.some((id) => priorIds.has(id))
+    const next = continuePlanIds({ steps: state.key ? state.steps : [], counter: state.counter }, plan)
+    const sameWork = next.sameWork
     if (!sameWork) {
       // A new list of work: a new row; helpers still running are linked again by their markers.
       state.key = `${MISSION_PLAN_KIND}:${conversationId}:${Date.now()}:${++sequence}`
@@ -357,9 +359,8 @@ export function publishMissionPlan(conversationId: string, plan: MissionPlan, so
         else state.helpers.delete(key)
       }
     }
-    const ids = sameWork ? assigned.ids : assignStepIds([], plan.steps, 0).ids
-    state.steps = plan.steps.map((step, index) => ({ id: ids[index]!, content: step.content, status: step.status === 'review' ? 'in_progress' : step.status }))
-    state.counter = sameWork ? assigned.counter : Math.max(0, ...ids.map((id) => Number(/^s(\d+)$/.exec(id)?.[1] ?? 0)))
+    state.steps = next.steps
+    state.counter = next.counter
     state.title = plan.title ?? state.title
     state.source = source
     state.agentAt = Date.now()
@@ -439,10 +440,8 @@ export function subagentChanged(conversationId: string, subagent: { id: string; 
         kind: 'subagent', id: subagent.id, stepId: UNLINKED, label: helperLabel(subagent.description), state: 'running', via: 'marker',
         startedAt: subagent.startedAt ?? new Date().toISOString(), endedAt: null, target: subagent.description,
       }
-      const link = linkTarget(state, helper)
-      const inProgress = state.steps.filter((step) => step.status === 'in_progress')
-      if (link) { helper.stepId = link.stepId; helper.via = link.via }
-      else if (!parseStepMarker(subagent.description) && inProgress.length === 1) { helper.stepId = inProgress[0]!.id; helper.via = 'in-progress' }
+      const link = launchLink(state.steps, subagent.description)
+      if (link) { helper.stepId = link.step.id; helper.via = link.via }
       state.helpers.set(key, helper)
     }
     const next = SUBAGENT_STATE[subagent.phase] ?? 'running'

@@ -2,6 +2,8 @@ import fs from 'fs'
 import { normalizeAppLanguage } from './agent-operator-prompt'
 import { listSubagents, pageSubagentEvents } from './agent-session-store'
 import { missionCost } from '../../accounting/runtime/mission-cost'
+import { costBackfillFor } from '../../accounting/runtime/cost-backfill'
+import { missionCostRebuildHooks } from './mission-session-projector'
 import multer from 'multer'
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import type { DbInstance } from '../../../db'
@@ -529,6 +531,18 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
     res.json(missionCost(desktopDb, conversation.id))
+  })
+
+  // Rebuild the attribution its turns lack from the Core journals (turns an older Desktop projected), first in line.
+  // `waitMs` (≤ 30 s) waits for it; the answer is the cost view with the rebuild's progress.
+  router.post('/conversations/:id/cost/rebuild', async (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    const backfill = costBackfillFor(desktopDb, missionCostRebuildHooks)
+    let rebuild = backfill.request(conversation.id)
+    const waitMs = Math.min(30_000, Math.max(0, Number((req.body ?? {}).waitMs ?? req.query.waitMs ?? 0) || 0))
+    if (waitMs > 0 && rebuild.state !== 'idle') rebuild = (await backfill.whenSettled(conversation.id, waitMs)) ?? rebuild
+    res.json({ ...missionCost(desktopDb, conversation.id), rebuild })
   })
 
   router.get('/conversations/:id/subagents/:subagentId/events', (req: Request, res: Response) => {
