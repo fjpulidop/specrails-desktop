@@ -185,10 +185,12 @@ export class AgentChatManager {
   private _flowTurns: IntentTurnContext | null = null
   /** Intent Core sessions that already received the conversation history. */
   private readonly _briefedFlowSessions = new Set<string>()
-  /** Intent Core sessions renewed in place whose fresh provider session Core deferred: every turn carries the seed until it applies (hosts without `freshSeed`). */
-  private readonly _awaitingFreshProvider = new Set<string>()
-  /** Intent Core sessions Core seeds itself (`freshSeed`) after a deferral: the next Desktop turn adds what came after the seed (its last message id). */
-  private readonly _freshCatchUp = new Map<string, string | null>()
+  /**
+   * Intent Core sessions Core seeds itself (`freshSeed`): the next Desktop turn adds what the old
+   * provider session said after the seed was written (`from`, exclusive) and before Core applied the
+   * request (`until`, inclusive; undefined while it is pending).
+   */
+  private readonly _freshCatchUp = new Map<string, { from: string | null; until?: string | null }>()
   /** The project snapshot each conversation's provider session last received (a turn repeats it only when it changed; docs/internals/prompt-caching.md). */
   private readonly _projectSnapshots = new Map<string, ProjectSnapshotMemory>()
   private readonly _nativeInputNotifiers = new Map<string, () => void>()
@@ -297,14 +299,20 @@ export class AgentChatManager {
         if (this._disposed) return
         setImmediate(() => this._renewalRecheck(conversationId, 'idle'))
       },
-      // A renewal in place that Core deferred has settled: once applied, the next turn is the fresh session's first.
-      onFreshProvider: (_conversationId, coreSessionId, outcome) => {
-        if (this._awaitingFreshProvider.delete(coreSessionId)) {
-          if (outcome === 'applied') this._briefedFlowSessions.delete(coreSessionId)
-          return
-        }
-        // Seeded by Core but never applied: its seed reaches no turn, so Desktop seeds its next turn itself.
+      // A renewal in place that Core deferred has its terminal outcome (renewal waits for it).
+      onFreshProvider: (conversationId, coreSessionId, outcome) => {
+        const catchUp = this._freshCatchUp.get(coreSessionId)
+        // Applied: what the old session said ends here (the fresh session's own turns follow).
+        if (outcome === 'applied' && catchUp && catchUp.until === undefined) catchUp.until = this._lastMessageId(conversationId)
+        // Never applied (superseded, dropped): Core's seed may reach no turn, so Desktop seeds its next turn itself.
         if (outcome !== 'applied' && this._freshCatchUp.delete(coreSessionId)) this._briefedFlowSessions.delete(coreSessionId)
+        if (this._disposed) return
+        try { this._renewal?.freshOutcome(conversationId, coreSessionId, outcome) } catch { /* renewal is best-effort */ }
+      },
+      // Core prefixed the seed to the fresh session's first input: kept for diagnostics.
+      onSeedDelivered: (conversationId, coreSessionId, seed) => {
+        if (this._disposed) return
+        try { this._renewal?.seedDelivered(conversationId, coreSessionId, seed) } catch { /* diagnostics only */ }
       },
     })
   }
@@ -501,6 +509,11 @@ export class AgentChatManager {
   }
 
   private _renewal: SessionRenewalCoordinator | null = null
+
+  /** The id of the conversation's newest message, or null. */
+  private _lastMessageId(conversationId: string): string | null {
+    try { return listAgentMessages(this._db, conversationId).at(-1)?.id ?? null } catch { return null }
+  }
 
   /**
    * An Intent paused (or resumes without a current handoff): post the handoff its
@@ -1235,9 +1248,12 @@ export class AgentChatManager {
       const messageId = this.postSystemRow(conversationId, { ...row }, dedupeKey)
       if (!messageId) throw new SessionRenewalError(409, 'NOT_SAVED', 'The handoff could not be saved (or this session was already renewed); the session was not renewed.')
       let toSession: string | null = null
+      let freshApplied = true
       if (request.target === 'intent' && inPlace) {
         const sessionId = current!.coreSessionId
-        // The seed of the fresh session: this handoff and what came after the point it covers.
+        // The seed of the fresh session: this handoff and what came after the point it covers
+        // (everything Core journaled so far is projected first: a turn that just ended is in it).
+        await this._coreSessions!.settleProjection(sessionId)
         const seedMessages = decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
           .filter((message) => message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
         const update = await this._coreSessions!.freshProviderSession(fresh, sessionId, { seed: buildSessionSeedBlock(seedMessages, { handoff: true }) })
@@ -1246,19 +1262,26 @@ export class AgentChatManager {
           throw new SessionRenewalError(409, 'RENEWAL_FAILED', 'Core could not start a fresh provider session; nothing was renewed.')
         }
         if (update.seeded) {
-          // Core prepends the seed to the fresh session's first turn, whoever starts it (a sub-agent
-          // result included): Desktop's turns carry none. Deferred, the turn the provider was running
-          // ends in the old session after the seed was written: the next Desktop turn adds it.
+          // Core prefixes the seed to the fresh session's first input, whoever starts it (a sub-agent
+          // result included): Desktop's turns carry none. A turn that ended in the old session after
+          // the seed was written (Core deferred the request until it ended, or it ended in between)
+          // reaches the fresh session with the next Desktop turn.
           this._briefedFlowSessions.add(sessionId)
-          this._awaitingFreshProvider.delete(sessionId)
-          if (update.outcome === 'deferred') this._freshCatchUp.set(sessionId, seedMessages.at(-1)?.id ?? null)
-          else this._freshCatchUp.delete(sessionId)
+          const from = seedMessages.at(-1)?.id ?? null
+          if (update.outcome === 'deferred') this._freshCatchUp.set(sessionId, { from })
+          else {
+            await this._coreSessions!.settleProjection(sessionId)
+            const until = this._lastMessageId(conversationId)
+            if (until && until !== from) this._freshCatchUp.set(sessionId, { from, until })
+            else this._freshCatchUp.delete(sessionId)
+          }
         } else {
-          // A host without `freshSeed`: the next Desktop turn of this Core session carries the seed;
-          // while Core defers the fresh provider session (a turn it started meanwhile), every turn does.
+          // No seed to give Core (defensive): the next Desktop turn carries it. Core holds every send
+          // while the request is pending, so that turn is the fresh session's first.
           this._briefedFlowSessions.delete(sessionId)
-          if (update.outcome === 'deferred') this._awaitingFreshProvider.add(sessionId)
+          this._freshCatchUp.delete(sessionId)
         }
+        freshApplied = update.outcome === 'applied'
         toSession = sessionId
       } else if (request.target === 'intent') {
         const renewed = await this._renewFlowTurn(fresh, current!, `session_renewal:${request.reason}`)
@@ -1278,7 +1301,7 @@ export class AgentChatManager {
         }
       }
       console.log(`[agent-chat] ${request.target} session of ${conversationId} renewed (${request.reason}${inPlace ? ', fresh provider session' : ''}) with a ${row.kind} row`)
-      return { messageId, row, fromSession, toSession, mode: inPlace ? 'fresh-provider' : 'new-session' }
+      return { messageId, row, fromSession, toSession, mode: inPlace ? 'fresh-provider' : 'new-session', ...(inPlace ? { applied: freshApplied } : {}) }
     } finally {
       this._summaryAborts.delete(conversationId)
       this._abortedTurns.delete(conversationId)
@@ -1408,8 +1431,9 @@ export class AgentChatManager {
     const historyBlock = buildSessionSeedBlock(decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
       .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'), { handoff: !!flowTurn, resumeHandoff: !flowTurn || this._renewal?.resumeWith(conversationId) !== 'history' })
     // Core seeded this session itself after a deferral: what the old session added after the seed.
-    const catchUpBlock = flowTurn && this._freshCatchUp.has(flowTurn.coreSessionId)
-      ? buildSeedCatchUpBlock(listAgentMessages(this._db, conversationId).filter((message) => message.id !== currentMessageId), this._freshCatchUp.get(flowTurn.coreSessionId) ?? null)
+    const catchUp = flowTurn ? this._freshCatchUp.get(flowTurn.coreSessionId) : undefined
+    const catchUpBlock = catchUp
+      ? buildSeedCatchUpBlock(listAgentMessages(this._db, conversationId).filter((message) => message.id !== currentMessageId), catchUp.from, catchUp.until)
       : ''
     const message = options.queueId
       ? deliverAgentInput(this._db, conversationId, options.queueId, 'sent')
@@ -1509,7 +1533,9 @@ export class AgentChatManager {
       const withHistory = flowTurn ? !this._briefedFlowSessions.has(flowTurn.coreSessionId) : !useResume
       // A session that starts (or restarts from a seed) here gets the whole snapshot; one that
       // resumes and still holds it gets a pointer (projectSnapshotForTurn decides, conservatively).
-      const seeded = (withHistory && !!historyBlock) || !!catchUpBlock || (flowTurn ? this._awaitingFreshProvider.has(flowTurn.coreSessionId) : false)
+      // A renewal in place (Core `freshSeed`) counts as fresh until its catch-up is consumed; once Core
+      // applies it the measured context is cleared too, so the snapshot goes in full either way.
+      const seeded = (withHistory && !!historyBlock) || !!catchUpBlock || (flowTurn ? this._freshCatchUp.has(flowTurn.coreSessionId) : false)
       const context = session ? this._sessionContextFor(conversationId, coreSession ? session : null) : null
       const decided = projectSnapshotForTurn(projectSnapshot, this._projectSnapshots.get(conversationId), { session, fresh: seeded || (!flowTurn && !useResume), context })
       snapshotTurn = { session, core: coreSession, unchanged: decided.unchanged, usedTokens: context?.usedTokens ?? null }
@@ -2211,7 +2237,7 @@ export class AgentChatManager {
         return
       }
 
-      if (flowTurn && !this._awaitingFreshProvider.has(flowTurn.coreSessionId)) this._briefedFlowSessions.add(flowTurn.coreSessionId)
+      if (flowTurn) this._briefedFlowSessions.add(flowTurn.coreSessionId)
       // The fresh session's first Desktop turn carried what it needed (even nothing): later turns add none.
       if (flowTurn) this._freshCatchUp.delete(flowTurn.coreSessionId)
       if (flowTurn?.briefing && this._flowTurns?.briefingDelivered) {

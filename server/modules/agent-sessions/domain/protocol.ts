@@ -38,8 +38,9 @@ export const KNOWN_EVENT_TYPES = Object.freeze([
  * requiring them: Cores released before they existed stay compatible.
  * `turn.image` — an image the provider generated (Codex `imageGeneration`).
  * `provider.rate-limit` — the provider account's usage-limit state (contract 5.14).
+ * `notice.seed` — a fresh provider session's `freshSeed` was prefixed to this input (contract 5.24).
  */
-export const OPTIONAL_EVENT_TYPES = Object.freeze(['turn.image', 'provider.rate-limit'] as const)
+export const OPTIONAL_EVENT_TYPES = Object.freeze(['turn.image', 'provider.rate-limit', 'notice.seed'] as const)
 
 export type SessionPhase = 'idle' | 'turn' | 'background'
 /**
@@ -106,6 +107,7 @@ export type SessionEvent = { at: string } & (
   | { type: 'subagents.settled'; settled: boolean; live: number }
   | { type: 'output.truncated'; scope: { turnId: string } | { subagentId: string }; droppedEvents: number; droppedBytes: number }
   | { type: 'notice.interruption'; subagentIds: string[]; inputIds: string[] }
+  | { type: 'notice.seed'; inputId: string; chars: number }
   | { type: 'provider.diagnostic'; level: 'info' | 'warning'; code: string; message: string }
   /** Core `RateLimitInfo`; validated by the provider-quota module, opaque here. */
   | { type: 'provider.rate-limit'; rateLimit: Record<string, unknown> }
@@ -269,29 +271,20 @@ export function hostSupportsBackgroundLimits(initialize: Pick<InitializeResult, 
 }
 
 /**
- * True when this session host accepts `session.update { providerSession: 'fresh' }`
- * (initialize `sessionFreshProvider: 1`, Core contract 5.24): Core retires the
- * provider process at the next point where nothing runs (no turn, no live native
- * sub-agent, no held input) and the next turn starts a fresh provider session in
- * the SAME Core session (`session.updated` applied|deferred, then a new
- * `session.provider-ref`). An older Core rejects the field: never send it there.
+ * True when this session host accepts `session.update { providerSession: 'fresh',
+ * freshSeed? }` (initialize `sessionFreshProvider: 1`, Core contract 5.24): Core
+ * retires the provider process at the first point where nothing would be cut and
+ * the next turn starts a fresh provider session in the SAME Core session
+ * (`session.updated` applied, or deferred then one terminal outcome; the process
+ * retires with `fresh_session`; a new `session.provider-ref`). `freshSeed` is
+ * prefixed to the first input of the fresh session whatever starts it (`notice.seed`)
+ * and survives a host restart; sends wait for the fresh session while it is
+ * pending. An older Core rejects both fields: never send them there.
  */
 export function hostSupportsFreshProvider(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
   return (initialize?.capabilities?.sessionFreshProvider ?? 0) >= 1
 }
 
-/**
- * The `sessionFreshProvider` level from which `session.update` also accepts
- * `freshSeed`: Core prepends it to the first turn of the fresh provider session,
- * whatever starts that turn (a sub-agent result included), and keeps it across a
- * host restart. The one place to change if Core ships seeds at level 1.
- */
-export const FRESH_PROVIDER_SEED_LEVEL = 2
-
-/** True when this host accepts `freshSeed` with `providerSession: 'fresh'` (see FRESH_PROVIDER_SEED_LEVEL). */
-export function hostSupportsFreshSeed(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
-  return (initialize?.capabilities?.sessionFreshProvider ?? 0) >= FRESH_PROVIDER_SEED_LEVEL
-}
 
 /** True when this session host accepts `delivery: 'interrupt'` (initialize `flowSessions: 1`). */
 export function hostSupportsFlowSessions(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
