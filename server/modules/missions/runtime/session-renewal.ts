@@ -43,7 +43,7 @@ import type { IntentHandoffFacts } from './flow-turn-context'
 import type { SessionResumeWith } from '../../../shared/session-renewal-settings'
 import type { DbInstance } from '../../../db'
 import { findAgentSystemMessages, listAgentMessages, type AgentMessage } from '../../agents/runtime/agent-store'
-import { currentMissionPlan, latestMissionPlan, onStepCompleted, type MissionPlan, type PlanStepCompleted } from './mission-plan'
+import { currentMissionPlan, latestMissionPlan, onStepCompleted, type MissionPlan, type PlanStep, type PlanStepCompleted, type PlanStepStatus, type StepHelper } from './mission-plan'
 import { SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, latestSessionSummaryIndex, parseSessionHandoffRow, writeSessionSummary, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 
 /** The handoff note the Intent persona keeps current (overlay-owned, never delivered). */
@@ -537,10 +537,49 @@ export function handoffNoteContent(note: string | null): string | null {
   return meaningful.length ? note.trim() : null
 }
 
-/** The first step not completed yet (in progress first), or null. */
-export function nextStepOf(plan: MissionPlan | null): string | null {
+/** A plan step as a handoff reads it: plan v2 (stable id, effective status) with its helpers when the plan carries them. */
+export type HandoffPlanStep = PlanStep & { helpers?: ReadonlyArray<StepHelper> }
+export interface HandoffPlan { title: string | null; steps: ReadonlyArray<HandoffPlanStep> }
+
+/** Plan marks in a handoff: done, in progress, helpers finished (verify it), blocked, pending. */
+export const HANDOFF_PLAN_MARKS: Readonly<Record<PlanStepStatus, string>> = Object.freeze({ completed: 'x', in_progress: '>', review: '~', blocked: '!', pending: ' ' })
+const PLAN_MARKS_LEGEND = 'Marks: [x] done, [>] in progress, [~] its helpers finished (verify it), [!] blocked, [ ] pending. A helper\'s description starts with [<step id>].'
+
+/** The step to continue with: one in progress first, then one whose helpers finished (verify it), then the first pending; null when none. */
+export function nextStepOf(plan: HandoffPlan | null): string | null {
   if (!plan) return null
-  return (plan.steps.find((step) => step.status === 'in_progress') ?? plan.steps.find((step) => step.status === 'pending'))?.content ?? null
+  return (plan.steps.find((step) => step.status === 'in_progress') ?? plan.steps.find((step) => step.status === 'review') ?? plan.steps.find((step) => step.status === 'pending'))?.content ?? null
+}
+
+const stepRef = (step: HandoffPlanStep) => `"${step.content}"${step.id ? ` (id: ${step.id})` : ''}`
+
+function helperText(helper: StepHelper): string {
+  const who = helper.kind === 'step' ? `delegated step${helper.ref ? ` ${helper.ref}` : ''}` : 'sub-agent'
+  return `${who} "${helper.label}" ${helper.state}`
+}
+
+/** One plan step (and its helpers, when any) as handoff lines. */
+function planStepLines(step: HandoffPlanStep): string[] {
+  const lines = [`- [${HANDOFF_PLAN_MARKS[step.status] ?? ' '}] ${step.content}${step.id ? ` (id: ${step.id})` : ''}`]
+  if (step.helpers?.length) lines.push(`  helpers: ${step.helpers.map(helperText).join('; ')}`)
+  return lines
+}
+
+/** The Next step section: the step to continue with, then the other steps in progress, to verify or blocked. */
+function nextStepSection(plan: HandoffPlan | null): string {
+  const steps = plan?.steps ?? []
+  const next = nextStepOf(plan)
+  const nextStep = next === null ? null : steps.find((step) => step.content === next) ?? null
+  const others = (status: PlanStepStatus) => steps.filter((step) => step.status === status && step !== nextStep)
+  const blocked = others('blocked')
+  const lead = next ?? (!steps.length ? 'See the note below.'
+    : blocked.length && blocked.length === steps.filter((step) => step.status !== 'completed').length ? 'Every open step is blocked: resolve what blocks it, or ask the person.'
+      : 'Every plan step is completed: check the result with the person.')
+  return ['## Next step', lead,
+    ...(others('in_progress').length ? [`Also in progress (in parallel): ${others('in_progress').map(stepRef).join('; ')}`] : []),
+    ...(others('review').length ? [`Helpers finished, verify: ${others('review').map(stepRef).join('; ')}`] : []),
+    ...(blocked.length ? [`Blocked: ${blocked.map(stepRef).join('; ')}`] : []),
+  ].join('\n')
 }
 
 const STATUS_MARK: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', untracked: '?' }
@@ -555,15 +594,13 @@ function clip(text: string, max: number): string {
  * changed against the Intent's base (git status + diffstat) and the agent's
  * note (decisions, open questions), or a written summary when there is none.
  */
-export function composeHandoff(input: { plan: MissionPlan | null; facts: IntentHandoffFacts | null; note?: string; summary?: string; openQuestions?: readonly string[]; lastExchange?: LastExchange | null }): string {
+export function composeHandoff(input: { plan: HandoffPlan | null; facts: IntentHandoffFacts | null; note?: string; summary?: string; openQuestions?: readonly string[]; lastExchange?: LastExchange | null }): string {
   const parts: string[] = []
   const plan = input.plan
   if (plan?.steps.length) {
-    const mark: Record<string, string> = { completed: 'x', in_progress: '>', pending: ' ' }
-    parts.push(['## Plan', ...(plan.title ? [plan.title] : []), ...plan.steps.map((step) => `- [${mark[step.status] ?? ' '}] ${step.content}`)].join('\n'))
+    parts.push(['## Plan', ...(plan.title ? [plan.title] : []), PLAN_MARKS_LEGEND, ...plan.steps.flatMap(planStepLines)].join('\n'))
   }
-  const next = nextStepOf(plan)
-  parts.push(`## Next step\n${next ?? (plan?.steps.length ? 'Every plan step is completed: check the result with the person.' : 'See the note below.')}`)
+  parts.push(nextStepSection(plan))
   const facts = input.facts
   if (facts) {
     const where = [facts.branch ? `branch ${facts.branch}` : null, facts.baseSha ? `vs base ${facts.baseSha.slice(0, 10)}` : null].filter(Boolean).join(', ')

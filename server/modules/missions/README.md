@@ -454,8 +454,9 @@ runs on its own, no queued input, no live sub-agents). The manager re-checks
 it after a turn settles, when the session reports idle (`onSessionIdle`), on
 every supervisor pass; a delegated step that settles calls
 `recheck(id, 'step-settled')`. `renewSessionWithSummary(id, { target, seed,
-reason })` carries it out: an Intent posts a `session-handoff` row (the plan,
-the next step, the files changed and the agent's `.specrails/intent-handoff.md`;
+reason })` carries it out: an Intent posts a `session-handoff` row (the plan v2
+with step ids, effective statuses (`[~]` review, `[!]` blocked) and helpers per
+step, the next step and the other open ones, the files changed and the agent's `.specrails/intent-handoff.md`;
 a written summary when there is no note; `coversThrough` = the newest message
 when it started) and renews the session. With Core 5.24
 (`sessionFreshProvider`) it renews in place: `MissionCoreSessions.freshProviderSession`

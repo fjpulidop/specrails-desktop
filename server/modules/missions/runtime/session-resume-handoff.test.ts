@@ -164,7 +164,7 @@ describe('resume handoff (a paused Intent)', () => {
     await coordinator.postResumeHandoff(conversation.id, { flowId: 'f1', coreSessionId: 'flow:f1', when: 'pause' })
     const handoff = buildSessionSeedBlock(listAgentMessages(db, conversation.id), { handoff: true })
     // Measured on this fixture: history 16,387 characters (~4.1k tokens: the 12 newest messages,
-    // capped at 17k, mostly code the agent already wrote), handoff 2,925 (~0.7k tokens): -82%.
+    // capped at 17k, mostly code the agent already wrote), handoff 3,072 (~0.8k tokens): -81%.
     expect(history).toContain('## Persisted conversation history (fresh provider session)')
     expect(history.length).toBeGreaterThan(15_000)
     expect(handoff.length).toBeLessThan(3_500)
@@ -226,6 +226,35 @@ describe('resume handoff (a paused Intent)', () => {
     expect(seed).not.toContain('ALSO-COVERED')
     expect(seed.indexOf('SUBAGENT-RESULT')).toBeLessThan(seed.indexOf('AFTER'))
     expect(parseSessionHandoffRow(listAgentMessages(db, conversation.id).at(-2)!.content)).toMatchObject({ coversThrough: covered.id, providerSession: 'fresh' })
+  })
+
+  it('renders plan v2: stable ids, several steps in progress, review and blocked marks, and each step\'s helpers', () => {
+    const plan = {
+      title: 'Board v2',
+      steps: [
+        { id: 'schema', content: 'Board schema', status: 'completed' as const },
+        { id: 'api', content: 'REST API', status: 'in_progress' as const, helpers: [{ kind: 'subagent' as const, id: 'sa1', label: 'route tests', state: 'running' as const }] },
+        { id: 'dnd', content: 'Drag and drop', status: 'in_progress' as const },
+        { id: 's4', content: 'Keyboard reordering', status: 'review' as const, helpers: [{ kind: 'step' as const, id: 'k3', label: 'Keyboard reordering', state: 'done' as const, ref: 'step:shop/k3' }] },
+        { id: 's5', content: 'Export to CSV', status: 'blocked' as const, helpers: [{ kind: 'step' as const, id: 'k4', label: 'CSV export', state: 'blocked' as const, ref: 'step:shop/k4' }] },
+        { id: 's6', content: 'Empty states', status: 'pending' as const },
+      ],
+    }
+    const text = composeHandoff({ plan, facts: null, note: 'n' })
+    expect(text).toContain('Marks: [x] done, [>] in progress, [~] its helpers finished (verify it), [!] blocked, [ ] pending.')
+    expect(text).toContain('- [x] Board schema (id: schema)')
+    expect(text).toContain('- [>] REST API (id: api)\n  helpers: sub-agent "route tests" running')
+    expect(text).toContain('- [>] Drag and drop (id: dnd)')
+    expect(text).toContain('- [~] Keyboard reordering (id: s4)\n  helpers: delegated step step:shop/k3 "Keyboard reordering" done')
+    expect(text).toContain('- [!] Export to CSV (id: s5)\n  helpers: delegated step step:shop/k4 "CSV export" blocked')
+    expect(text).toContain('- [ ] Empty states (id: s6)')
+    // The next step, then what else runs in parallel, waits for verification or is blocked.
+    expect(text).toContain('## Next step\nREST API\nAlso in progress (in parallel): "Drag and drop" (id: dnd)\nHelpers finished, verify: "Keyboard reordering" (id: s4)\nBlocked: "Export to CSV" (id: s5)')
+    // A step to verify comes before a pending one; only blocked steps left says so.
+    expect(composeHandoff({ plan: { title: null, steps: [{ id: 'a', content: 'A', status: 'pending' }, { id: 'b', content: 'B', status: 'review' }] }, facts: null })).toContain('## Next step\nB')
+    expect(composeHandoff({ plan: { title: null, steps: [{ id: 'a', content: 'A', status: 'completed' }, { id: 'b', content: 'B', status: 'blocked' }] }, facts: null })).toContain('## Next step\nEvery open step is blocked')
+    // A first-format plan (no ids, no helpers) reads as before.
+    expect(composeHandoff({ plan: { title: null, steps: [{ content: 'Old', status: 'completed' }] }, facts: null })).toContain('- [x] Old\n')
   })
 
   it('reads the last exchange and a decision the person has not answered', () => {
