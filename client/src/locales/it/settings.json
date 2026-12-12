@@ -843,6 +843,13 @@
     "atTokens": "o dimensione del contesto",
     "thousandTokens": "migliaia di token",
     "tokensHint": "Quella che arriva prima. Una finestra di contesto ampia costa di più per richiesta, quindi il limite di dimensione vale anche con una quota bassa.",
-    "saveFailed": "Impossibile salvare l’impostazione delle nuove sessioni"
+    "saveFailed": "Impossibile salvare l’impostazione delle nuove sessioni",
+    "resumeLabel": "Quando un Intent in pausa riprende",
+    "resumeWith": {
+      "inherit": "Come nell’app",
+      "handoff": "Partire dal passaggio di consegne salvato alla pausa",
+      "history": "Rileggere la conversazione"
+    },
+    "resumeHint": "Il passaggio di consegne contiene il piano, i file modificati, le note dell’agente, le domande aperte e l’ultimo scambio. Viene creato senza chiamare l’IA ed è molto più piccolo della conversazione; senza una nota scritta si rilegge la conversazione."
   }
 }

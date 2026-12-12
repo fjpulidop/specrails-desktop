@@ -2333,6 +2333,8 @@
     "show": "Voir le relais",
     "hide": "Masquer le relais",
     "why": "Le contexte de l’agent avait grossi ; il a repris à partir de ce relais à une étape du plan.",
-    "whyPercent": "Le contexte de l’agent était rempli à {{percent}} % ; il a repris à partir de ce relais à une étape du plan."
+    "whyPercent": "Le contexte de l’agent était rempli à {{percent}} % ; il a repris à partir de ce relais à une étape du plan.",
+    "resumeMarker": "Relais enregistré pour la reprise de l’Intent",
+    "resumeWhy": "L’Intent a été mis en pause ; sa prochaine session repart de ce relais au lieu de relire la conversation."
   }
 }

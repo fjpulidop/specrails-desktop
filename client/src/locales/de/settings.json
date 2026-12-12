@@ -843,6 +843,13 @@
     "atTokens": "oder Kontextgröße",
     "thousandTokens": "Tausend Tokens",
     "tokensHint": "Was zuerst eintritt. Ein großes Kontextfenster kostet pro Anfrage mehr, daher gilt die Größengrenze auch bei niedrigem Anteil.",
-    "saveFailed": "Die Einstellung für neue Sitzungen konnte nicht gespeichert werden"
+    "saveFailed": "Die Einstellung für neue Sitzungen konnte nicht gespeichert werden",
+    "resumeLabel": "Wenn ein pausiertes Intent fortgesetzt wird",
+    "resumeWith": {
+      "inherit": "Wie in der App",
+      "handoff": "Mit der beim Pausieren gespeicherten Übergabe beginnen",
+      "history": "Die Unterhaltung erneut lesen"
+    },
+    "resumeHint": "Die Übergabe enthält den Plan, die geänderten Dateien, die Notizen des Agenten, offene Fragen und den letzten Austausch. Sie entsteht ohne KI-Aufruf und ist viel kleiner als die Unterhaltung; ohne geschriebene Notiz wird die Unterhaltung erneut gelesen."
   }
 }

@@ -416,11 +416,11 @@
         },
         "sessionRenewal": {
           "label": "Nuove sessioni ai passi del piano",
-          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate"
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, pausa, riprendere"
         },
         "projectSessionRenewal": {
           "label": "Nuove sessioni ai passi del piano (progetto)",
-          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, progetto"
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, progetto, pausa, riprendere"
         }
       }
     },

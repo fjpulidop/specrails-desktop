@@ -843,6 +843,13 @@
     "atTokens": "or context size",
     "thousandTokens": "thousand tokens",
     "tokensHint": "Whichever comes first. A large context window costs more per request, so the size limit applies even when the share is low.",
-    "saveFailed": "Could not save the fresh-session setting"
+    "saveFailed": "Could not save the fresh-session setting",
+    "resumeLabel": "When a paused Intent resumes",
+    "resumeWith": {
+      "inherit": "Same as the app",
+      "handoff": "Start from the handoff saved at pause",
+      "history": "Re-read the conversation"
+    },
+    "resumeHint": "The handoff holds the plan, the files changed, the agent’s notes, open questions and the last exchange. It is built without an AI call and is much smaller than the conversation; without a written note the conversation is re-read."
   }
 }

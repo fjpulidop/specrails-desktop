@@ -416,11 +416,11 @@
         },
         "sessionRenewal": {
           "label": "Nouvelles sessions aux étapes du plan",
-          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé"
+          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé, pause, reprise"
         },
         "projectSessionRenewal": {
           "label": "Nouvelles sessions aux étapes du plan (projet)",
-          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé, projet"
+          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé, projet, pause, reprise"
         }
       }
     },

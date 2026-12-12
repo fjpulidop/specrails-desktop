@@ -2333,6 +2333,8 @@
     "show": "Ver el traspaso",
     "hide": "Ocultar el traspaso",
     "why": "El contexto del agente había crecido; continuó desde este traspaso en un paso del plan.",
-    "whyPercent": "El contexto del agente estaba al {{percent}} %; continuó desde este traspaso en un paso del plan."
+    "whyPercent": "El contexto del agente estaba al {{percent}} %; continuó desde este traspaso en un paso del plan.",
+    "resumeMarker": "Traspaso guardado para cuando se reanude el Intent",
+    "resumeWhy": "El Intent se pausó; su próxima sesión empieza desde este traspaso en lugar de releer la conversación."
   }
 }

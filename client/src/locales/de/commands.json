@@ -416,11 +416,11 @@
         },
         "sessionRenewal": {
           "label": "Neue Sitzungen bei Planschritten",
-          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert"
+          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, pause, fortsetzen"
         },
         "projectSessionRenewal": {
           "label": "Neue Sitzungen bei Planschritten (Projekt)",
-          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, Projekt"
+          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, Projekt, pause, fortsetzen"
         }
       }
     },

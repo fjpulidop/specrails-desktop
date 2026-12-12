@@ -2333,6 +2333,8 @@
     "show": "Mostra il passaggio di consegne",
     "hide": "Nascondi il passaggio di consegne",
     "why": "Il contesto dell’agente era cresciuto; ha proseguito da questo passaggio di consegne a un passo del piano.",
-    "whyPercent": "Il contesto dell’agente era pieno al {{percent}}%; ha proseguito da questo passaggio di consegne a un passo del piano."
+    "whyPercent": "Il contesto dell’agente era pieno al {{percent}}%; ha proseguito da questo passaggio di consegne a un passo del piano.",
+    "resumeMarker": "Passaggio di consegne salvato per la ripresa dell’Intent",
+    "resumeWhy": "L’Intent è in pausa; la sua prossima sessione parte da questo passaggio di consegne invece di rileggere la conversazione."
   }
 }
