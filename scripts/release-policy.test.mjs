@@ -125,6 +125,22 @@ test('the actual workflow has no public publication path from validation, even w
     assert.equal(runInNewContext(job.if, context, { timeout: 100 }), false)
   }
 })
+test('Windows release jobs extract runtime zips with the System32 bsdtar, never an unzip the runner image may drop', async () => {
+  const fs = await import('node:fs')
+  const { load } = await import('js-yaml')
+  const workflow = load(fs.readFileSync(new URL('../.github/workflows/desktop-release.yml', import.meta.url), 'utf8'))
+  const windowsJobs = Object.entries(workflow.jobs).filter(([, job]) => /windows/.test(String(job['runs-on'])))
+  assert.deepEqual(windowsJobs.map(([name]) => name).sort(), ['build-windows', 'build-windows-arm64'])
+  for (const [name, job] of windowsJobs) {
+    const scripts = job.steps.map(step => step.run ?? '')
+    assert(!scripts.some(script => /\bunzip\b/.test(script)), `${name} must not call unzip`)
+    const located = scripts.findIndex(script => script.includes('System32/tar.exe') && script.includes('GITHUB_ENV'))
+    const extracting = scripts.map((script, index) => script.includes('"${WIN_TAR}" -xf') ? index : -1).filter(index => index >= 0)
+    assert(located >= 0, `${name} must locate the System32 bsdtar`)
+    assert.equal(extracting.length, 3, `${name} extracts Node, gh and uv`)
+    assert(extracting.every(index => index > located), `${name} must locate the extractor before using it`)
+  }
+})
 test('stable promotion requires a published, soaked, CI-green release and never silently moves stable backwards', async () => {
   const { assertStablePromotion, STABLE_SOAK_DAYS } = await import('./release-policy.mjs')
   const day = 86_400_000
