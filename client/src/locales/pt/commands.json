@@ -409,6 +409,14 @@
         "helperRouting": {
           "label": "Modelos dos ajudantes das missões",
           "keywords": "ajudantes, papéis, modelos, níveis, mais barato, subagentes, avançado"
+        },
+        "sessionRenewal": {
+          "label": "Novas sessões nos passos do plano",
+          "keywords": "sessão, renovar, nova, contexto, passagem, tokens, intent, avançado"
+        },
+        "projectSessionRenewal": {
+          "label": "Novas sessões nos passos do plano (projeto)",
+          "keywords": "sessão, renovar, nova, contexto, passagem, tokens, intent, avançado, projeto"
         }
       }
     },

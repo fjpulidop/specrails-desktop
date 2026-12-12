@@ -2284,5 +2284,12 @@
     "reset": "Restaurar padrões",
     "loadFailed": "Não foi possível carregar as configurações da missão",
     "saveFailed": "Não foi possível salvar as configurações da missão"
+  },
+  "sessionHandoff": {
+    "marker": "Continuou numa nova sessão",
+    "show": "Ver a passagem de contexto",
+    "hide": "Ocultar a passagem de contexto",
+    "why": "O contexto do agente tinha crescido; continuou a partir desta passagem num passo do plano.",
+    "whyPercent": "O contexto do agente estava a {{percent}}%; continuou a partir desta passagem num passo do plano."
   }
 }

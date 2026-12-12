@@ -2284,5 +2284,12 @@
     "reset": "Restore defaults",
     "loadFailed": "Could not load the mission settings",
     "saveFailed": "Could not save the mission settings"
+  },
+  "sessionHandoff": {
+    "marker": "Continued in a fresh session",
+    "show": "Show the handoff",
+    "hide": "Hide the handoff",
+    "why": "The agent's context had grown; it continued from this handoff at a plan step.",
+    "whyPercent": "The agent's context was {{percent}}% full; it continued from this handoff at a plan step."
   }
 }

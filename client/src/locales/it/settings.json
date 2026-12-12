@@ -803,5 +803,22 @@
       "inherit": "Quello della missione (predefinito)",
       "tiered": "Livelli più economici dello stesso provider"
     }
+  },
+  "sessionRenewal": {
+    "title": "Nuove sessioni ai passi del piano",
+    "label": "Prosegui il lavoro Intent in una nuova sessione",
+    "hint": "Le sessioni Intent lunghe rileggono tutto il contesto a ogni richiesta. Al passo successivo del piano, superata una delle soglie, l’agente scrive un passaggio di consegne e prosegue in una nuova sessione sullo stesso branch. Attivo per impostazione predefinita; le missioni normali non cambiano.",
+    "projectHint": "Facoltativo. Sostituisce l’impostazione dell’app per le sessioni Intent di questo progetto.",
+    "modeLabel": "Quando proseguire in una nuova sessione",
+    "mode": {
+      "inherit": "Come l’app",
+      "stepBoundary": "A un passo del piano, oltre una soglia",
+      "off": "Mai"
+    },
+    "atPercent": "Contesto usato",
+    "atTokens": "o dimensione del contesto",
+    "thousandTokens": "migliaia di token",
+    "tokensHint": "Quella che arriva prima. Una finestra di contesto ampia costa di più per richiesta, quindi il limite di dimensione vale anche con una quota bassa.",
+    "saveFailed": "Impossibile salvare l’impostazione delle nuove sessioni"
   }
 }

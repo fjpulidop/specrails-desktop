@@ -43,6 +43,7 @@ import { AgentFlowDeliveredCard, parseFlowDeliveredRow } from './AgentFlowDelive
 import { AgentSessionSummaryCard, parseSessionSummaryRow } from './AgentSessionSummaryCard'
 import { AgentFlowBoundaryLine, flowTurnMessageIds, parseFlowBoundaryRow } from './AgentFlowBoundaryLine'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
+import { AgentSessionHandoffLine, parseSessionHandoffRow } from './AgentSessionHandoffLine'
 import { AgentRunFailureMarker, AgentSystemBriefing } from './AgentRunFailureMarker'
 import { AgentPrCiOfferCard, parsePrCiOfferRow } from './AgentPrCiOfferCard'
 import { AgentMobileTestOfferCard, parseMobileTestOfferRow } from './AgentMobileTestOfferCard'
@@ -643,6 +644,9 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               // A tool call the in-turn agent policy blocked.
               const policyDenial = parsePolicyDeniedRow(m.content)
               if (policyDenial) return <PolicyDeniedNotice key={m.id} denial={policyDenial} className="my-1" />
+              // Continued in a fresh session at a step boundary (automatic renewal): one quiet line.
+              const sessionHandoff = parseSessionHandoffRow(m.content)
+              if (sessionHandoff) return <AgentSessionHandoffLine key={m.id} row={sessionHandoff} />
               // Start fresh with a summary: what the new provider session knows.
               const sessionSummary = parseSessionSummaryRow(m.content)
               if (sessionSummary) return <AgentSessionSummaryCard key={m.id} row={sessionSummary} />

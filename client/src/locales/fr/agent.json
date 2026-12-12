@@ -2284,5 +2284,12 @@
     "reset": "Rétablir les valeurs par défaut",
     "loadFailed": "Impossible de charger les réglages de la mission",
     "saveFailed": "Impossible d’enregistrer les réglages de la mission"
+  },
+  "sessionHandoff": {
+    "marker": "Poursuivi dans une nouvelle session",
+    "show": "Voir le relais",
+    "hide": "Masquer le relais",
+    "why": "Le contexte de l’agent avait grossi ; il a repris à partir de ce relais à une étape du plan.",
+    "whyPercent": "Le contexte de l’agent était rempli à {{percent}} % ; il a repris à partir de ce relais à une étape du plan."
   }
 }

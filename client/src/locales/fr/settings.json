@@ -803,5 +803,22 @@
       "inherit": "Celui de la mission (par défaut)",
       "tiered": "Niveaux moins chers du même fournisseur"
     }
+  },
+  "sessionRenewal": {
+    "title": "Nouvelles sessions aux étapes du plan",
+    "label": "Poursuivre le travail Intent dans une nouvelle session",
+    "hint": "Les longues sessions Intent relisent tout leur contexte à chaque requête. À l’étape suivante du plan, une fois un seuil dépassé, l’agent écrit un relais et continue dans une nouvelle session sur la même branche. Activé par défaut ; les missions classiques ne changent pas.",
+    "projectHint": "Facultatif. Remplace le réglage de l’app pour les sessions Intent de ce projet.",
+    "modeLabel": "Quand continuer dans une nouvelle session",
+    "mode": {
+      "inherit": "Comme l’app",
+      "stepBoundary": "À une étape du plan, après un seuil",
+      "off": "Jamais"
+    },
+    "atPercent": "Contexte utilisé",
+    "atTokens": "ou taille du contexte",
+    "thousandTokens": "milliers de tokens",
+    "tokensHint": "Le premier atteint. Une grande fenêtre de contexte coûte plus cher par requête : la limite de taille s’applique même si la part est faible.",
+    "saveFailed": "Impossible d’enregistrer le réglage des nouvelles sessions"
   }
 }

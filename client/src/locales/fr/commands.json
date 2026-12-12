@@ -409,6 +409,14 @@
         "helperRouting": {
           "label": "Modèles des assistants de mission",
           "keywords": "assistants, rôles, modèles, niveaux, moins cher, sous-agents, avancé"
+        },
+        "sessionRenewal": {
+          "label": "Nouvelles sessions aux étapes du plan",
+          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé"
+        },
+        "projectSessionRenewal": {
+          "label": "Nouvelles sessions aux étapes du plan (projet)",
+          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé, projet"
         }
       }
     },

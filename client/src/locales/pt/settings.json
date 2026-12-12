@@ -803,5 +803,22 @@
       "inherit": "O da missão (padrão)",
       "tiered": "Níveis mais baratos do mesmo provedor"
     }
+  },
+  "sessionRenewal": {
+    "title": "Novas sessões nos passos do plano",
+    "label": "Continuar o trabalho de Intent numa nova sessão",
+    "hint": "As sessões longas de Intent releem todo o contexto em cada pedido. No passo seguinte do plano, ultrapassado um dos limites, o agente escreve uma passagem de contexto e continua numa nova sessão no mesmo branch. Ativado por omissão; as missões normais não mudam.",
+    "projectHint": "Opcional. Substitui a definição da app para as sessões de Intent deste projeto.",
+    "modeLabel": "Quando continuar numa nova sessão",
+    "mode": {
+      "inherit": "Igual à app",
+      "stepBoundary": "Num passo do plano, passado um limite",
+      "off": "Nunca"
+    },
+    "atPercent": "Contexto usado",
+    "atTokens": "ou tamanho do contexto",
+    "thousandTokens": "milhares de tokens",
+    "tokensHint": "O que acontecer primeiro. Uma janela de contexto grande custa mais por pedido, por isso o limite de tamanho aplica-se mesmo com uma percentagem baixa.",
+    "saveFailed": "Não foi possível guardar a definição de novas sessões"
   }
 }

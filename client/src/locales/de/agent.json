@@ -2284,5 +2284,12 @@
     "reset": "Standardwerte wiederherstellen",
     "loadFailed": "Die Missionseinstellungen konnten nicht geladen werden",
     "saveFailed": "Die Missionseinstellungen konnten nicht gespeichert werden"
+  },
+  "sessionHandoff": {
+    "marker": "In einer neuen Sitzung fortgesetzt",
+    "show": "Übergabe anzeigen",
+    "hide": "Übergabe ausblenden",
+    "why": "Der Kontext des Agenten war gewachsen; er hat bei einem Planschritt mit dieser Übergabe weitergemacht.",
+    "whyPercent": "Der Kontext des Agenten war zu {{percent}} % gefüllt; er hat bei einem Planschritt mit dieser Übergabe weitergemacht."
   }
 }

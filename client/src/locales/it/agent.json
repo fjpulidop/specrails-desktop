@@ -2284,5 +2284,12 @@
     "reset": "Ripristina i valori predefiniti",
     "loadFailed": "Impossibile caricare le impostazioni della missione",
     "saveFailed": "Impossibile salvare le impostazioni della missione"
+  },
+  "sessionHandoff": {
+    "marker": "Proseguito in una nuova sessione",
+    "show": "Mostra il passaggio di consegne",
+    "hide": "Nascondi il passaggio di consegne",
+    "why": "Il contesto dell’agente era cresciuto; ha proseguito da questo passaggio di consegne a un passo del piano.",
+    "whyPercent": "Il contesto dell’agente era pieno al {{percent}}%; ha proseguito da questo passaggio di consegne a un passo del piano."
   }
 }

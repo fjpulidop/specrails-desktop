@@ -409,6 +409,14 @@
         "helperRouting": {
           "label": "任务助手的模型",
           "keywords": "助手, 角色, 模型, 档位, 更便宜, 子代理, 高级"
+        },
+        "sessionRenewal": {
+          "label": "在计划步骤时开启新会话",
+          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级"
+        },
+        "projectSessionRenewal": {
+          "label": "在计划步骤时开启新会话（项目）",
+          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 项目"
         }
       }
     },
