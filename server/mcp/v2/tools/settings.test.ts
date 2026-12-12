@@ -13,6 +13,7 @@ import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { matchesPointer } from '../core/untrusted'
 import { V2_TOOLS } from './index'
 import { settingsTool } from './settings'
+import { parseDisclosurePatch, readDisclosure, updateDisclosure, type DisclosureDeps } from '../../../modules/disclosure'
 import express from 'express'
 import request from 'supertest'
 import { registerAgentInstructionsHttp } from '../../../modules/agent-instructions/adapters/http'
@@ -185,6 +186,51 @@ describe('specrails_settings keep awake and restart resume', () => {
     expect(bad.envelope.ok).toBe(false)
     const badFlag = await call(client, T, { action: 'set', section: 'app', values: { resumeRunsAfterRestart: 'yes' } })
     expect(badFlag.envelope.ok).toBe(false)
+  })
+})
+
+describe('specrails_settings interface (progressive disclosure parity)', () => {
+  it('reads the level with what shows and why, and sets it, the first-use flags and the hints without a confirmation', async () => {
+    // The real use cases behind the fake route: what MCP reads is what the window applies.
+    const store = new Map<string, string>()
+    const deps: DisclosureDeps = {
+      settings: { get: (key) => store.get(key), set: (key, value) => { store.set(key, value) } },
+      usage: { install: () => ({ projects: 0, missions: 0 }), usage: () => ({ projects: [{ projectId: 'p1', specs: 0, rails: 0, intents: 0, jobs: 0, loopRuns: 0 }], customLoops: 0 }) },
+    }
+    routes.push(['GET', /^\/interface\?usage=1$/, () => ({ body: readDisclosure(deps, { withUsage: true }) })])
+    routes.push(['PATCH', /^\/interface$/, (b) => {
+      try { return { body: updateDisclosure(deps, parseDisclosurePatch(b)) } } catch (error) { return { status: 400, body: { error: 'validation_failed', message: (error as Error).message } } }
+    }])
+    try {
+      const read = await call(client, T, { action: 'get', section: 'interface' })
+      expect(read.envelope.data).toMatchObject({
+        section: 'interface', scope: 'app',
+        values: { level: 'auto', revealed: [], hintsSeen: [] },
+        source: { level: 'default' },
+        effective: 'guided', baseline: 'new',
+        concepts: { board: false, specs: false, rails: false, intent: false, loops: false },
+        usage: { projects: 1, specs: 0 },
+        writable: ['level', 'revealed', 'hintsSeen'],
+      })
+
+      const full = await call(client, T, { action: 'set', section: 'interface', values: { level: 'full' } })
+      expect(full.envelope.ok).toBe(true)
+      expect(writes()).toContainEqual({ method: 'PATCH', path: '/interface', body: { level: 'full' } })
+      const after = await call(client, T, { action: 'get', section: 'interface' })
+      expect(after.envelope.data).toMatchObject({ values: { level: 'full' }, source: { level: 'app' }, effective: 'full', concepts: { board: true, loops: true } })
+
+      await call(client, T, { action: 'set', section: 'interface', values: { level: 'auto', revealed: ['loops'], hintsSeen: ['mission', 'intent'] } })
+      const flags = await call(client, T, { action: 'get', section: 'interface' })
+      expect(flags.envelope.data).toMatchObject({ values: { level: 'auto', revealed: ['loops'], hintsSeen: ['mission', 'intent'] }, concepts: { loops: true, board: false }, reasons: { loops: 'first-use' } })
+      // [] shows every hint again.
+      await call(client, T, { action: 'set', section: 'interface', values: { hintsSeen: [] } })
+      expect((await call(client, T, { action: 'get', section: 'interface' })).envelope.data.values.hintsSeen).toEqual([])
+
+      const before = writes().length
+      expect((await call(client, T, { action: 'set', section: 'interface', values: { level: 'expert' } })).envelope.ok).toBe(false)
+      expect((await call(client, T, { action: 'set', section: 'interface', values: { revealed: ['plugins'] } })).envelope.ok).toBe(false)
+      expect(writes()).toHaveLength(before)
+    } finally { routes.splice(-2) }
   })
 })
 
