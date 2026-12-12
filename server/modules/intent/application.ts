@@ -120,6 +120,18 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     return session
   }
 
+  /**
+   * The handoff the Intent's next session starts from (best effort: never fails
+   * the transition; nothing posted ⇒ that session re-reads the history).
+   */
+  async function resumeHandoff(session: IntentSession, when: 'pause' | 'resume', coreSessionId: string | null): Promise<void> {
+    try {
+      await ports.conversation?.postResumeHandoff?.({ conversationId: session.conversationId, flowId: session.id, coreSessionId, when })
+    } catch (error) {
+      log.warn(`[flow] ${when} handoff not posted for ${session.id}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
   /** One history boundary of Intent mode (best effort: never fails the transition). */
   function boundary(session: IntentSession, event: IntentBoundary['event'], reason: IntentBoundary['reason']): void {
     try {
@@ -338,6 +350,8 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
       const paused = commit(result.session)
       await settle(session, result.effects)
       boundary(paused, 'paused', 'paused')
+      // Inside the Intent's serialization: a resume cannot start before its handoff is posted.
+      await resumeHandoff(paused, 'pause', session.coreSessionId)
       return paused
     })
   }
@@ -352,6 +366,9 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
     if (!session.worktreePath || !ports.worktrees.exists(session.worktreePath)) {
       throw new IntentConflictError('flow_worktree_missing', 'The Intent worktree no longer exists; review it before continuing', flowId)
     }
+    // The new session starts from a handoff (`resumeWith: handoff`): the one posted at pause,
+    // else one built now (after a restart or Back to Intent no pause posted one).
+    await resumeHandoff(session, 'resume', null)
     // Pause, hand-off and restart closed the previous Core session: resuming
     // (also after Back to Intent) always opens a new one.
     const opened = await ports.agent.open({ flowId, conversationId: session.conversationId, worktreePath: session.worktreePath, renew: true })

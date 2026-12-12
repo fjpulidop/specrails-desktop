@@ -136,7 +136,8 @@ loads only those user-level servers and connectors.
 
 `sessionRenewal` (default `null` = the app value decides) overrides the automatic
 session renewal of this project's Intent sessions with only the keys it changes
-(`mode: off|step-boundary`, `atPercent`, `atTokens`), validated by the shared
+(`mode: off|step-boundary`, `atPercent`, `atTokens`, `resumeWith: handoff|history`:
+how a paused Intent's next session starts), validated by the shared
 [session-renewal-settings](../../shared/session-renewal-settings.ts) rules
 (`parseProjectSessionRenewal`) and stored in `config.session_renewal` only when set.
 

@@ -1627,7 +1627,7 @@ export const missionsTool = defineTool({
       },
     },
     session_renew: {
-      ...spend, doc: 'Forces an automatic session renewal (Intent: a fresh agent session in the same worktree and branch, seeded with a handoff of the plan, decisions, files and next step; a plain mission: from a summary), then one automatic turn continues the work (options.continue false: none). Runs now when nothing is live, else at the next safe point (data.waitsOn: turn, background-turn, queued-input, sub-agents). intent_get shows the session context and generation.',
+      ...spend, doc: 'Forces an automatic session renewal (Intent: a fresh agent session in the same worktree and branch, seeded with a handoff of the plan, decisions, files and next step; a plain mission: from a summary), then one automatic turn continues the work (options.continue false: none). Runs now when nothing is live, else at the next safe point (data.waitsOn: turn, background-turn, queued-input, sub-agents). intent_get shows the session context and generation (a paused Intent: how it resumes, data.resume).',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.session_renew'),
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
@@ -1638,7 +1638,8 @@ export const missionsTool = defineTool({
         const summaryKey = status === 'renewed' ? 'missions.summary.session_renewed' : status === 'pending' ? 'missions.summary.session_renewal_pending' : 'missions.summary.session_renewal_none'
         return result({
           ref, status,
-          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null } : {}),
+          // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
+          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null, ...(outcome.mode ? { inPlace: outcome.mode === 'fresh-provider' } : {}) } : {}),
           ...(status === 'pending' ? { waitsOn: Array.isArray(outcome.waitsOn) ? outcome.waitsOn : [], since: minute(outcome.since) } : {}),
           ...(status === 'none' ? { reason: outcome.reason ?? null } : {}),
           ...(renewal ? { session: renewal } : {}),
@@ -1859,10 +1860,12 @@ export const missionsTool = defineTool({
         const target = await intentTarget(ctx, args)
         const progress = target.flow.state === 'active' || target.flow.state === 'paused' ? await intentProgress(ctx, target) : null
         const extra: Row = { ...(progress?.data ?? {}) }
-        // Its agent session: context used, generation and what a pending renewal waits on.
-        if (target.flow.state === 'active' && target.flow.conversationId) {
-          const renewal = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(target.flow.conversationId)}/session/renewal`).catch(() => null)).renewal
-          if (renewal && record(renewal).surface === 'intent') extra.session = sessionView(record(renewal))
+        // Its agent session: context used, generation and what a pending renewal waits on;
+        // paused, how its next session starts (`resumeWith`, the handoff posted at pause).
+        if ((target.flow.state === 'active' || target.flow.state === 'paused') && target.flow.conversationId) {
+          const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(target.flow.conversationId)}/session/renewal`).catch(() => null))
+          if (target.flow.state === 'active' && body.renewal && record(body.renewal).surface === 'intent') extra.session = sessionView(record(body.renewal))
+          if (target.flow.state === 'paused' && body.resume) extra.resume = resumeView(record(body.resume))
         }
         if (ctx.v2.view === 'detail') {
           const [diff, cost] = await Promise.all([
@@ -2053,11 +2056,21 @@ function sessionView(renewal: Row): Row {
     generation: renewal.generation ?? 1,
     context: context ? { percent: context.percent ?? null, usedTokens: context.usedTokens ?? null, windowTokens: context.windowTokens ?? null } : null,
     renewal: {
-      mode: settings.mode ?? null, atPercent: settings.atPercent ?? null, atTokens: settings.atTokens ?? null,
+      mode: settings.mode ?? null, atPercent: settings.atPercent ?? null, atTokens: settings.atTokens ?? null, ...(settings.resumeWith ? { resumeWith: settings.resumeWith } : {}),
       ...(pending ? { pending: { reason: pending.reason, since: minute(pending.since), waitsOn: Array.isArray(pending.waitsOn) ? pending.waitsOn : [] } } : {}),
       ...(renewal.renewing === true ? { renewing: true } : {}),
-      ...(last ? { last: { at: minute(last.at), reason: last.reason, source: last.source } } : {}),
+      // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
+      ...(last ? { last: { at: minute(last.at), reason: last.reason, source: last.source, ...(last.mode ? { inPlace: last.mode === 'fresh-provider' } : {}) } } : {}),
     },
+  }
+}
+
+/** A paused Intent's next session (`intent_get`): from the handoff posted at pause, or by re-reading the history. */
+function resumeView(resume: Row): Row {
+  const handoff = resume.handoff ? record(resume.handoff) : null
+  return {
+    with: resume.with === 'history' ? 'history' : 'handoff',
+    ...(handoff ? { handoff: { at: minute(handoff.at), reason: handoff.reason ?? null, chars: typeof handoff.chars === 'number' ? handoff.chars : null } } : {}),
   }
 }
 

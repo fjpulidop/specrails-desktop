@@ -858,4 +858,17 @@ describe('specrails_settings sessions (automatic session renewal)', () => {
     expect(cleared.envelope.ok).toBe(true)
     expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { sessionRenewal: null } })
   })
+
+  it('resumeWith: a paused Intent resumes from its handoff by default; history on request (app and project), strictly validated', async () => {
+    expect((await call(client, T, { action: 'get', section: 'sessions' })).envelope.data).toMatchObject({ effective: { resumeWith: 'handoff' }, defaults: { resumeWith: 'handoff' } })
+    const app = await call(client, T, { action: 'set', section: 'sessions', values: { sessionRenewal: { resumeWith: 'history' } } })
+    expect(app.envelope.ok, JSON.stringify(app.envelope)).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PUT', path: '/settings', body: { sessionRenewal: { resumeWith: 'history' } } })
+    expect((await call(client, T, { action: 'get', section: 'sessions' })).envelope.data).toMatchObject({ values: { sessionRenewal: { resumeWith: 'history' } }, effective: { resumeWith: 'history' } })
+    const project = await call(client, T, { action: 'set', section: 'sessions', project: 'shop-api', values: { sessionRenewal: { resumeWith: 'handoff' } } })
+    expect(project.envelope.ok, JSON.stringify(project.envelope)).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', path: '/projects/p1/settings', body: { sessionRenewal: { resumeWith: 'handoff' } } })
+    expect((await call(client, T, { action: 'get', section: 'sessions', project: 'shop-api' })).envelope.data).toMatchObject({ effective: { resumeWith: 'handoff' }, app: { resumeWith: 'history' } })
+    expect((await call(client, T, { action: 'set', section: 'sessions', values: { sessionRenewal: { resumeWith: 'summary' } } })).envelope.error.code).toBe('invalid_input')
+  })
 })

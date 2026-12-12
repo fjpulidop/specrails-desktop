@@ -415,10 +415,12 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // Automatic session renewal (session-renewal.ts): the session's context, generation and
   // what a pending renewal waits on; POST forces one (now when safe, else at the next safe point).
+  // `resume`: how the Intent's next session starts after a pause (`resumeWith`, the current handoff).
   router.get('/conversations/:id/session/renewal', (req: Request, res: Response) => {
     const id = String(req.params.id)
     if (!getAgentConversation(desktopDb, id)) { res.status(404).json({ error: 'Unknown conversation' }); return }
-    res.json({ renewal: manager.sessionRenewal?.()?.state(id) ?? null })
+    const renewal = manager.sessionRenewal?.() ?? null
+    res.json({ renewal: renewal?.state(id) ?? null, resume: renewal?.resumeState?.(id) ?? null })
   })
 
   router.post('/conversations/:id/session/renewal', async (req: Request, res: Response) => {

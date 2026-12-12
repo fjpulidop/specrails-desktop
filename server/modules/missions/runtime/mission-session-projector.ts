@@ -39,6 +39,17 @@ export interface MissionSessionProjectorDeps {
   onProcessRetired?: (conversationId: string, retirement: ProcessRetirement) => void
   /** The session reported idle with no live sub-agents (after commit): a pending renewal may run now. */
   onSessionIdle?: (conversationId: string, coreSessionId: string) => void
+  /**
+   * Core settled a `session.update { providerSession: 'fresh' }` (session renewal in
+   * place, contract 5.24; after commit): `applied` = the next turn starts a fresh
+   * provider session; `superseded` / `dropped` = it never will.
+   */
+  onFreshProvider?: (conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped') => void
+}
+
+/** A `session.updated` that renewed the provider session (`changes.providerSession: 'fresh'`). */
+function isFreshProviderChange(changes: Record<string, unknown> | null | undefined): boolean {
+  return !!changes && typeof changes === 'object' && changes.providerSession === 'fresh'
 }
 
 export interface ProcessRetirement {
@@ -185,6 +196,7 @@ export class MissionSessionProjector implements ProjectionSink {
     const denials: Array<ProjectedPolicyDenial & { role: string }> = []
     const inputStates: Array<{ inputId: string; state: string; turnId: string | null }> = []
     const retirements: ProcessRetirement[] = []
+    let freshProvider: 'applied' | 'superseded' | 'dropped' | null = null
     const noteTool = (tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null; isError?: boolean }, role: string) => {
       if (tool.phase === 'started') {
         this.calls.set(tool.toolUseId, { name: tool.name, input: tool.input })
@@ -312,6 +324,11 @@ export class MissionSessionProjector implements ProjectionSink {
           }
           case 'session.updated':
             outbox.push({ type: 'agent_session_updated', conversationId, outcome: op.outcome, changes: op.changes, ...this.tag, timestamp })
+            if (op.outcome !== 'deferred' && isFreshProviderChange(op.changes)) {
+              freshProvider = op.outcome
+              // Renewed in place: the old provider session's context is gone; the next turn measures the fresh one.
+              if (op.outcome === 'applied') setSessionContextUsage(this.deps.db, conversationId, this.coreSessionId, null)
+            }
             break
           case 'notice':
             outbox.push({ type: 'agent_session_notice', conversationId, level: op.level, code: op.code, message: op.message, ...this.tag, timestamp })
@@ -350,6 +367,9 @@ export class MissionSessionProjector implements ProjectionSink {
     }
     for (const retirement of retirements) {
       try { this.deps.onProcessRetired?.(conversationId, retirement) } catch { /* observers never break the projection */ }
+    }
+    if (freshProvider) {
+      try { this.deps.onFreshProvider?.(conversationId, this.coreSessionId, freshProvider) } catch { /* observers never break the projection */ }
     }
     if (idle) {
       try { this.deps.onSessionIdle?.(conversationId, this.coreSessionId) } catch { /* observers never break the projection */ }

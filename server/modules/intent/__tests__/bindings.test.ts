@@ -18,7 +18,7 @@ import { buildSpecAddendum, readSpecAddenda, ticketStorePathForProject, type Spe
 import { IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, type IntentSession } from '..'
 import { createFlowService } from '../application'
 import { registerIntentHttp } from '../adapters/http'
-import { FLOW_FAILURE_RETURN_TURN_TEXT, FLOW_RETURN_TURN_TEXT, changeNameFromArchive, railOfTicket, createFlowHandOffAuthority, deliveryFailureOf, isCrashedFlowDelivery, createFlowPorts, createFlowPublication, createFlowTickets, createFlowTurnContext, createFlowWorktrees, flowAcceptedScope, flowConversationSummary, readDerivedChange } from '../adapters/bindings'
+import { FLOW_FAILURE_RETURN_TURN_TEXT, FLOW_RETURN_TURN_TEXT, changeNameFromArchive, railOfTicket, createFlowHandOffAuthority, deliveryFailureOf, isCrashedFlowDelivery, createFlowPorts, createFlowPublication, createFlowTickets, createFlowTurnContext, createFlowWorktrees, flowAcceptedScope, flowConversationSummary, intentOpenQuestions, readDerivedChange } from '../adapters/bindings'
 import { ACCEPTED_SCOPE_HEADING } from '../domain'
 import { addAgentMessage } from '../../agents/runtime/agent-store'
 import { defaultGitRunner } from '../../../worktree-manager'
@@ -576,6 +576,22 @@ describe('missions IntentTurnContext binding', () => {
     expect(facts?.delegatedSteps).toEqual([{ ref: 'step:proj/k3', step: 'Add the export', state: 'running' }])
     const none = createFlowTurnContext({ conversationProject: () => 'proj-1', flowServiceFor: () => ({ getByConversation: () => session({ worktreePath: fs.mkdtempSync(path.join(os.tmpdir(), 'sr-handoff-')) }) }), delegatedSteps: () => { throw new Error('store closed') } })
     expect((await none.handoff!('conv-1', 'flow-1'))?.delegatedSteps).toBeUndefined()
+  })
+
+  it('a session handoff lists the open questions of the Intent\'s spec nobody answered (intentOpenQuestions)', async () => {
+    const ctx = context()
+    const id = seedSpec(ctx, { intent: { problem: 'Boards are hard to scan', outcome: 'A kanban board', successSignals: [], affects: [], constraints: [], openQuestions: [{ question: 'Due dates in v1?' }, { question: 'Page size?', answer: '50' }] } } as Partial<Ticket>)
+    const flowOf = (ticketId: number | null) => ({ flow: { getFlow: () => session({ ticketId }) }, project: ctx.project })
+    expect(intentOpenQuestions(flowOf(id), 'flow-1')).toEqual(['Due dates in v1?'])
+    expect(intentOpenQuestions(flowOf(null), 'flow-1')).toEqual([])
+    expect(intentOpenQuestions({ flow: { getFlow: () => { throw new Error('unknown Intent') } }, project: ctx.project }, 'flow-1')).toEqual([])
+    expect(intentOpenQuestions(undefined, 'flow-1')).toEqual([])
+    const turnContext = createFlowTurnContext({
+      conversationProject: () => 'proj-1',
+      flowServiceFor: () => ({ getByConversation: () => session({ worktreePath: fs.mkdtempSync(path.join(os.tmpdir(), 'sr-handoff-')) }) }),
+      openQuestions: (_projectId, flowId) => intentOpenQuestions(flowOf(id), flowId),
+    })
+    expect((await turnContext.handoff!('conv-1', 'flow-1'))?.openQuestions).toEqual(['Due dates in v1?'])
   })
 
   it('offers Intent only when available, pinned and no Intent is open in the conversation', async () => {

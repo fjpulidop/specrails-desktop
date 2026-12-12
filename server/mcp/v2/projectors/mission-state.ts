@@ -115,7 +115,7 @@ export function coerceFlowOffer(value: unknown): FlowOffer | null {
 // ── Cards ───────────────────────────────────────────────────────────────────
 
 export type CardKind = 'options' | 'intent-draft' | 'spec-draft' | 'spec-created' | 'rail-launch' | 'flow-offer' | 'workspace-plan' | 'pr_decision' | 'pr-ci-offer' | 'usage-limit'
-  | 'flow-delivered' | 'flow-return-briefing' | 'flow-boundary' | 'run-failure' | 'session-summary'
+  | 'flow-delivered' | 'flow-return-briefing' | 'flow-boundary' | 'run-failure' | 'session-summary' | 'session-handoff'
   // Quiet rows: what the delivery supervisor healed; an autonomous mission continuing on its own (or capped).
   | 'mission-healed' | 'mission-auto-continue'
 
@@ -180,6 +180,9 @@ function systemCard(message: MessageLike): MissionCard | null {
       return { ...base, pending: false, data: pick(row, ['runId', 'railIndex', 'prDeliveryId', 'ticketIds', 'code', 'detail', 'stepId']) }
     case 'session-summary':
       return { ...base, pending: false, data: pick(row, ['summary', 'language']) }
+    // A renewed (or paused) Intent session's handoff: what its next session starts from.
+    case 'session-handoff':
+      return { ...base, pending: false, data: pick(row, ['reason', 'source', 'contextPercent', 'providerSession', 'handoff']) }
     case 'mission-healed':
       return { ...base, pending: false, data: pick(row, ['action', 'detail']) }
     case 'mission-auto-continue':

@@ -79,6 +79,8 @@ export interface IntentHandoffFacts {
   totals: { files: number; additions: number; deletions: number }
   /** Steps the Intent delegated that are still open: Desktop runs them apart and they outlive the session. */
   delegatedSteps?: Array<{ ref: string; step: string; state: string }>
+  /** The Intent spec's open questions nobody answered yet (its intent artifact); absent when none. */
+  openQuestions?: string[]
 }
 
 /**

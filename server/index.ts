@@ -67,7 +67,7 @@ import { createFileContinuityStore } from './modules/continuity/adapters/file-st
 import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
-import { createFlowTurnContext } from './modules/intent/adapters/bindings'
+import { createFlowTurnContext, intentOpenQuestions } from './modules/intent/adapters/bindings'
 import { getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
@@ -1043,6 +1043,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     availability: () => flowAvailability(),
     // A session handoff names the Intent's open delegated steps: they outlive the session.
     delegatedSteps: (projectId, flowId) => openDelegatedSteps(registry.getContext(projectId), flowId),
+    // ...and the open questions of its spec nobody answered yet.
+    openQuestions: (projectId, flowId) => intentOpenQuestions(registry.getContext(projectId), flowId),
     prepareTurn: ({ conversationId, turn }) => {
       const roles = sessionRoles(conversationId)
       const dirs = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.path) : [turn.cwd]

@@ -456,13 +456,28 @@ every supervisor pass; a delegated step that settles calls
 `recheck(id, 'step-settled')`. `renewSessionWithSummary(id, { target, seed,
 reason })` carries it out: an Intent posts a `session-handoff` row (the plan,
 the next step, the files changed and the agent's `.specrails/intent-handoff.md`;
-a written summary when there is no note), re-checks Core's `session.snapshot`
-and moves to a new Core session through `_renewFlowTurn` (same worktree and
-branch); a plain mission (forced only) uses the summary path. Then one
-automatic turn `session-renewal:<new session>` continues the work.
-`buildSessionSeedBlock(messages, { handoff: true })` seeds an Intent session
-from the newest handoff; mission seeds ignore handoff rows as markers.
-Routes: `GET/POST /conversations/:id/session/renewal`; WS
+a written summary when there is no note; `coversThrough` = the newest message
+when it started) and renews the session. With Core 5.24
+(`sessionFreshProvider`) it renews in place: `MissionCoreSessions.freshProviderSession`
+sends `session.update { providerSession: 'fresh' }` to the same Core session and
+Core applies it at its own safe point (`applied` or `deferred`, then
+`session.updated`, observed through `onFreshProvider`); until it applies,
+every Desktop turn of that session carries the seed (`_awaitingFreshProvider`).
+Older Cores: Core's `session.snapshot` is re-checked and the Intent moves to a
+new Core session through `_renewFlowTurn` (same worktree and branch). A plain
+mission (forced only) uses the summary path. Then one automatic turn
+continues the work. `buildSessionSeedBlock(messages, { handoff: true })` seeds an
+Intent session from the newest handoff and the messages after `coversThrough`;
+mission seeds ignore handoff rows as markers.
+
+A paused Intent resumes from a handoff too (`sessionRenewal.resumeWith`,
+default `handoff`): `postResumeHandoff` (the manager's `IntentAgentHost`
+method, called by the Intent module at pause and before a resume opens its
+session) posts a `session-handoff` row with reason `pause` / `resume`, built
+without an AI call (plan, files, note, open questions, last exchange), unless
+the note was never written, the newest handoff is still current or the setting
+is `history` (`resumeHandoff: false` then skips those rows as markers).
+Routes: `GET/POST /conversations/:id/session/renewal` (GET adds `resume`); WS
 `agent_session_renewal`. Guide: [Intent mode](../../../docs/internals/intent-mode.md#session-renewal).
 
 ## Resource history cleanup
