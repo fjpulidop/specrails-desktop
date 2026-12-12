@@ -304,6 +304,40 @@ export function effectiveSteps(steps: ReadonlyArray<PlanStep & { id: string }>, 
 
 export const planDone = (steps: ReadonlyArray<{ status: PlanStepStatus }>) => steps.length > 0 && steps.every((step) => step.status === 'completed')
 
+/**
+ * The agent's new plan with ids continued from the open plan `previous`: the
+ * same work keeps its ids; a new list of work (no id in common, or after the
+ * previous was finished) starts over. `review` is the overlay's, never the
+ * agent's: it reads as in progress.
+ */
+export function continuePlanIds(previous: { steps: ReadonlyArray<PlanStep & { id: string }>; counter: number }, plan: MissionPlan): { steps: Array<PlanStep & { id: string }>; counter: number; sameWork: boolean } {
+  const open = previous.steps.length > 0 && !planDone(previous.steps)
+  const assigned = assignStepIds(open ? previous.steps : [], plan.steps, open ? previous.counter : 0)
+  const priorIds = new Set(open ? previous.steps.map((step) => step.id) : [])
+  const sameWork = open && assigned.ids.some((id) => priorIds.has(id))
+  const ids = sameWork ? assigned.ids : assignStepIds([], plan.steps, 0).ids
+  return {
+    steps: plan.steps.map((step, index) => ({ id: ids[index]!, content: step.content, status: step.status === 'review' ? 'in_progress' : step.status })),
+    counter: sameWork ? assigned.counter : Math.max(0, ...ids.map((id) => Number(/^s(\d+)$/.exec(id)?.[1] ?? 0))),
+    sameWork,
+  }
+}
+
+/**
+ * The step a sub-agent launched now works on: the step its description's
+ * marker names (an unresolved marker links nothing); without a marker, the
+ * single step in progress; otherwise none.
+ */
+export function launchLink(steps: ReadonlyArray<PlanStep>, description: string): { step: PlanStep & { id: string }; via: 'marker' | 'in-progress' } | null {
+  const marker = parseStepMarker(description)
+  if (marker) {
+    const step = steps.length ? resolveMarker(steps, marker) : null
+    return step?.id ? { step: step as PlanStep & { id: string }, via: 'marker' } : null
+  }
+  const inProgress = steps.filter((step) => step.status === 'in_progress')
+  return inProgress.length === 1 && inProgress[0]!.id ? { step: inProgress[0] as PlanStep & { id: string }, via: 'in-progress' } : null
+}
+
 // ─── The turn note ───────────────────────────────────────────────────────────
 
 const MARK: Record<PlanStepStatus, string> = { completed: 'x', in_progress: '>', review: '?', blocked: '!', pending: ' ' }

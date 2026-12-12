@@ -20,7 +20,7 @@ import type { DbInstance } from '../../../db'
 import { findAgentSystemMessages } from '../../agents/runtime/agent-store'
 import { getAgentChatManager } from './agent-chat-registry'
 import {
-  PLAN_STEP_STATUSES, assignStepIds, effectiveSteps, helperLabel, normalizePlan, parseStepMarker, planDone, planNote, planStatus,
+  PLAN_STEP_STATUSES, continuePlanIds, effectiveSteps, helperLabel, launchLink, normalizePlan, parseStepMarker, planDone, planNote, planStatus,
   resolveMarker, resolveStepRef, stepId, type EffectiveStep, type HelperLink, type HelperState, type MissionPlan, type PlanStep,
   type PlanStepStatus, type StepHelper,
 } from './mission-plan-model'
@@ -347,10 +347,8 @@ export function publishMissionPlan(conversationId: string, plan: MissionPlan, so
     if (!getAgentChatManager()) return false
     const state = stateOf(conversationId)
     const before = state.key && state.steps.length ? { title: state.title, steps: effective(state) } : null
-    const open = !!state.key && state.steps.length > 0 && !planDone(state.steps)
-    const assigned = assignStepIds(open ? state.steps : [], plan.steps, open ? state.counter : 0)
-    const priorIds = new Set(open ? state.steps.map((step) => step.id) : [])
-    const sameWork = open && assigned.ids.some((id) => priorIds.has(id))
+    const next = continuePlanIds({ steps: state.key ? state.steps : [], counter: state.counter }, plan)
+    const sameWork = next.sameWork
     if (!sameWork) {
       // A new list of work: a new row; helpers still running are linked again by their markers.
       state.key = `${MISSION_PLAN_KIND}:${conversationId}:${Date.now()}:${++sequence}`
@@ -361,9 +359,8 @@ export function publishMissionPlan(conversationId: string, plan: MissionPlan, so
         else state.helpers.delete(key)
       }
     }
-    const ids = sameWork ? assigned.ids : assignStepIds([], plan.steps, 0).ids
-    state.steps = plan.steps.map((step, index) => ({ id: ids[index]!, content: step.content, status: step.status === 'review' ? 'in_progress' : step.status }))
-    state.counter = sameWork ? assigned.counter : Math.max(0, ...ids.map((id) => Number(/^s(\d+)$/.exec(id)?.[1] ?? 0)))
+    state.steps = next.steps
+    state.counter = next.counter
     state.title = plan.title ?? state.title
     state.source = source
     state.agentAt = Date.now()
@@ -443,10 +440,8 @@ export function subagentChanged(conversationId: string, subagent: { id: string; 
         kind: 'subagent', id: subagent.id, stepId: UNLINKED, label: helperLabel(subagent.description), state: 'running', via: 'marker',
         startedAt: subagent.startedAt ?? new Date().toISOString(), endedAt: null, target: subagent.description,
       }
-      const link = linkTarget(state, helper)
-      const inProgress = state.steps.filter((step) => step.status === 'in_progress')
-      if (link) { helper.stepId = link.stepId; helper.via = link.via }
-      else if (!parseStepMarker(subagent.description) && inProgress.length === 1) { helper.stepId = inProgress[0]!.id; helper.via = 'in-progress' }
+      const link = launchLink(state.steps, subagent.description)
+      if (link) { helper.stepId = link.step.id; helper.via = link.via }
       state.helpers.set(key, helper)
     }
     const next = SUBAGENT_STATE[subagent.phase] ?? 'running'

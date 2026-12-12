@@ -11,6 +11,7 @@ import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
 import { contextSnapshotFromCore } from './mission-context-usage'
+import { continuePlanIds, launchLink, type PlanStep } from './mission-plan-model'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
 import { currentMissionPlan, isTodoTool, newTaskLists, normalizePlan, notePlanActivity, planFromTodoCall, publishMissionPlan, subagentChanged, type MissionPlan, type TaskLists } from './mission-plan'
 
@@ -82,18 +83,34 @@ function stepInProgress(plan: MissionPlan | null): { title: string | null; step:
 }
 
 /**
- * The plan step in progress as one session's own plan calls leave it, folded
- * apart from the live mission plan: the cost rebuild replays a session's
- * journal through it (`accounting/runtime/cost-backfill.ts`). Before the
- * session's first plan call there is no step (live projection asks the
- * mission's current plan instead).
+ * The plan step a sub-agent launched in one session works on, as that
+ * session's own plan calls leave the plan, folded apart from the live mission
+ * plan: the cost rebuild replays a session's journal through it
+ * (`accounting/runtime/cost-backfill.ts`). Plan v2's rules link it, as live
+ * projection does: ids continued like a published plan's, the step the
+ * sub-agent's marker names, else the single step in progress (`launchLink`),
+ * else the first step in progress. Before the session's first plan call there
+ * is no step (live projection asks the mission's current plan instead).
  */
-export function sessionPlanSteps(conversationId: string): { observe(tool: ToolActivity): void; step(): { title: string | null; step: string } | null } {
+export function sessionPlanSteps(conversationId: string): { observe(tool: ToolActivity): void; step(subagent: { description: string }): { title: string | null; step: string } | null } {
   const lists = newTaskLists()
   let plan: MissionPlan | null = null
+  let ids: { steps: Array<PlanStep & { id: string }>; counter: number } = { steps: [], counter: 0 }
+  // A published plan keeps its title through updates of the same work (`publishMissionPlan`).
+  let title: string | null = null
   return {
-    observe(tool) { plan = planOfCall(conversationId, tool, lists) ?? plan },
-    step: () => stepInProgress(plan),
+    observe(tool) {
+      const next = planOfCall(conversationId, tool, lists)
+      if (!next) return
+      plan = next
+      const continued = continuePlanIds(ids, next)
+      title = next.title ?? (continued.sameWork ? title : null)
+      ids = continued
+    },
+    step(subagent) {
+      const link = launchLink(ids.steps, subagent.description)
+      return link ? { title, step: link.step.content } : stepInProgress(plan)
+    },
   }
 }
 

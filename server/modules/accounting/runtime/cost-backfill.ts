@@ -79,7 +79,7 @@ export function openSessionJournal(file: string): SessionJournal | null {
 /** The plan step in progress as a session's own plan calls leave it (missions provide it). */
 export interface PlanStepTracker {
   observe(tool: ToolActivity): void
-  step(): PlanStepRef | null
+  step(subagent: { description: string }): PlanStepRef | null
 }
 
 const NO_PLAN: PlanStepTracker = { observe: () => undefined, step: () => null }
@@ -391,7 +391,7 @@ class SessionRebuild {
         this.cost.turnClosed(op, seq, this.conversation, this.invocationId(op.turnId, op.origin))
         break
       case 'subagent.upsert':
-        if (op.launched) this.cost.subagentLaunched(op.subagent.subagentId, this.plan.step())
+        if (op.launched) this.cost.subagentLaunched(op.subagent.subagentId, this.plan.step(op.subagent))
         break
       case 'subagent.metered':
         this.cost.subagentMetered(op)

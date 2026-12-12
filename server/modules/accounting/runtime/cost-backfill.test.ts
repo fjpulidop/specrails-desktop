@@ -14,7 +14,7 @@ import { MissionSessionProjector, missionCostRebuildHooks } from '../../missions
 import { CostBackfill, openSessionJournal, type CostBackfillDeps, type SessionJournal } from './cost-backfill'
 import { readBackfillMarker } from './cost-backfill-store'
 import { costBreakdown, missionCost } from './mission-cost'
-import { FLOW, REPORTED, fixture, stamped, tick, writeCoreJournal, type Ev } from './__fixtures__/dunes-session'
+import { FLOW, REPORTED, fixture, stamped, tick, tool, usage, writeCoreJournal, type Ev } from './__fixtures__/dunes-session'
 
 /**
  * The rebuild of cost attribution from Core's journal: a session an older
@@ -246,6 +246,43 @@ describe('cost attribution rebuild from the Core journal', () => {
     expect(stats.maxSliceMs).toBeLessThan(16)
     expect(stats.over20Ms).toBe(0)
     expect(attribution(old)).toEqual(attribution(live))
+  })
+
+  it('links each rebuilt sub-agent to its plan step with plan v2\'s rules (marker, single step in progress, else the first in progress)', () => {
+    const steps = (a: string, b: string, c: string) => [{ content: 'Dunes playable', status: a }, { content: 'The anthill', status: b }, { content: 'The beetle', status: c }]
+    const say = (turnId: string, id: string, list: Array<{ content: string; status: string }>): Ev[] => [
+      tool(turnId, id, 'mcp__specrails__specrails_mission', 'started', { action: 'plan', title: 'Las dunas', steps: list }),
+      tool(turnId, id, 'mcp__specrails__specrails_mission', 'completed'),
+    ]
+    const launch = (subagentId: string, description: string): Ev => ({ type: 'subagent.started', subagentId, parentId: null, kind: 'background', agentType: 'general-purpose', description })
+    const events: Ev[] = [
+      { type: 'session.opened', driver: 'claude', model: 'opus', resumed: false, providerSessionRef: null },
+      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['in-1'] },
+      ...say('t1', 'p1', steps('in_progress', 'pending', 'pending')),
+      launch('a-plain', 'Map the forest'),
+      launch('a-marked', '[step 3] Beetle boss'),
+      launch('a-unknown', '[step 9] Nowhere'),
+      ...say('t1', 'p2', steps('in_progress', 'in_progress', 'pending')),
+      launch('a-parallel', 'Ant tunnels'),
+      tick('a-plain', 1000), tick('a-marked', 2000), tick('a-parallel', 3000),
+      { type: 'turn.completed', turnId: 't1', status: 'completed', text: 'ok', usage: usage(10, 1000, 200_000, 10_000, 9.5) },
+    ]
+    const old = mission()
+    project(old, events)
+    stripAttribution(old)
+    writeCoreJournal(home, SCOPE, [{ sessionId: FLOW, conversationId: old.conversationId, events }])
+    const run = manual(old)
+    run.service.start()
+    run.drain()
+    expect(old.db.prepare('SELECT subagent_id, plan_step FROM agent_subagents ORDER BY subagent_id').all()).toEqual([
+      { subagent_id: 'a-marked', plan_step: 'The beetle' },
+      // Two steps in progress, or a marker naming no step: no link, so the first step in progress stands in (as live projection does).
+      { subagent_id: 'a-parallel', plan_step: 'Dunes playable' },
+      { subagent_id: 'a-plain', plan_step: 'Dunes playable' },
+      { subagent_id: 'a-unknown', plan_step: 'Dunes playable' },
+    ])
+    const view = missionCost(old.db, old.conversationId)
+    expect(view.breakdown.planSteps.map((entry) => entry.step).sort()).toEqual(['Dunes playable', 'The beetle'])
   })
 
   it('marks a session whose journal is gone, and the view says the rest cannot be split', () => {

@@ -199,8 +199,12 @@ read-only; the scope is the cursor's, validated like Core's scope keys):
   memory ledger preloaded with the session's sub-agents (their launch order) and
   the turns already recorded (kept, like any replay). Missions supply the plan
   rules and the turn ledger ids (`missionCostRebuildHooks`): a rebuilt session
-  folds its own plan calls in a task list of its own (before its first plan
-  call there is no step; live projection asks the mission's current plan).
+  folds its own plan calls apart from the live plan, continues step ids like a
+  published plan and links each launched sub-agent with plan v2's rule
+  (`launchLink`: the step its marker names, else the single step in progress),
+  else the first step in progress, as live projection does. Before the
+  session's first plan call there is no step (live projection asks the
+  mission's current plan).
   Background turns carry their deterministic ledger id; a user turn only when
   that row exists.
 - **Commit.** Turns closed before the rebuild began are written with their

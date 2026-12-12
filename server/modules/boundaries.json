@@ -4140,7 +4140,8 @@
         "./agent-session-store",
         "./mission-context-usage",
         "./mission-live",
-        "./mission-plan"
+        "./mission-plan",
+        "./mission-plan-model"
       ],
       "runtime/mission-session-summary.ts": [
         "../../../db",
