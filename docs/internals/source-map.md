@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2144 source/build files. Nearby tests are linked where names
+Includes 2158 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -893,6 +893,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-refs.ts](../../client/src/features/missions/lib/agent-refs.ts) · [test](../../client/src/features/missions/lib/__tests__/agent-refs.test.ts)
 - [agent-spec-drag.ts](../../client/src/features/missions/lib/agent-spec-drag.ts) · [test](../../client/src/features/missions/lib/__tests__/agent-spec-drag.test.ts)
 - [attachment-display.ts](../../client/src/features/missions/lib/attachment-display.ts)
+- [delegated-steps-api.ts](../../client/src/features/missions/lib/delegated-steps-api.ts)
 - [device-windows.ts](../../client/src/features/missions/lib/device-windows.ts)
 - [live-store.ts](../../client/src/features/missions/lib/live-store.ts) · [test](../../client/src/features/missions/lib/__tests__/live-store.test.ts)
 - [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
@@ -1664,6 +1665,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-context-auto-continue.ts](../../server/project-context-auto-continue.ts) · [test](../../server/project-context-auto-continue.test.ts)
 - [project-context-broadcast.ts](../../server/project-context-broadcast.ts)
 - [project-context-budget.ts](../../server/project-context-budget.ts)
+- [project-context-delegation.ts](../../server/project-context-delegation.ts) · [test](../../server/project-context-delegation.test.ts)
 - [project-context-intent.ts](../../server/project-context-intent.ts)
 - [project-context-job-outcome.ts](../../server/project-context-job-outcome.ts)
 - [project-context-loop-outcome.ts](../../server/project-context-loop-outcome.ts)
@@ -1859,6 +1861,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mcp/v2/tools/index.ts)
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
+- [mission-steps.ts](../../server/mcp/v2/tools/mission-steps.ts) · [test](../../server/mcp/v2/tools/mission-steps.test.ts)
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
 - [overview.ts](../../server/mcp/v2/tools/overview.ts) · [test](../../server/mcp/v2/tools/overview.test.ts)
@@ -2148,6 +2151,22 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [explore-draft-title.ts](../../server/modules/conversations/runtime/explore-draft-title.ts) · [test](../../server/modules/conversations/runtime/explore-draft-title.test.ts)
 - [explore-smash.ts](../../server/modules/conversations/runtime/explore-smash.ts) · [test](../../server/modules/conversations/runtime/explore-smash.test.ts)
 - [explore-stdin-session.ts](../../server/modules/conversations/runtime/explore-stdin-session.ts) · [test](../../server/modules/conversations/runtime/explore-stdin-session.test.ts)
+
+## server/modules/delegation
+
+- [application.ts](../../server/modules/delegation/application.ts) · [test](../../server/modules/delegation/__tests__/application.test.ts)
+- [domain.ts](../../server/modules/delegation/domain.ts) · [test](../../server/modules/delegation/__tests__/domain.test.ts)
+- [index.ts](../../server/modules/delegation/index.ts)
+- [ports.ts](../../server/modules/delegation/ports.ts)
+
+## server/modules/delegation/adapters
+
+- [git.ts](../../server/modules/delegation/adapters/git.ts)
+- [http.ts](../../server/modules/delegation/adapters/http.ts)
+- [orchestrator-waits.ts](../../server/modules/delegation/adapters/orchestrator-waits.ts)
+- [run-status.ts](../../server/modules/delegation/adapters/run-status.ts)
+- [settings.ts](../../server/modules/delegation/adapters/settings.ts)
+- [sqlite.ts](../../server/modules/delegation/adapters/sqlite.ts)
 
 ## server/modules/delivery
 
@@ -2454,6 +2473,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-definition-recovery.ts](../../server/modules/loops/runtime/loop-definition-recovery.ts) · [test](../../server/modules/loops/runtime/loop-definition-recovery.test.ts)
 - [loop-definition-run.ts](../../server/modules/loops/runtime/loop-definition-run.ts) · [test](../../server/modules/loops/runtime/loop-definition-run.test.ts)
 - [loop-definition.ts](../../server/modules/loops/runtime/loop-definition.ts) · [test](../../server/modules/loops/runtime/loop-definition.test.ts)
+- [loop-delegated-step-recipe.ts](../../server/modules/loops/runtime/loop-delegated-step-recipe.ts) · [test](../../server/modules/loops/runtime/loop-delegated-step-recipe.test.ts)
 - [loop-effect.ts](../../server/modules/loops/runtime/loop-effect.ts) · [test](../../server/modules/loops/runtime/loop-effect.test.ts)
 - [loop-executors.ts](../../server/modules/loops/runtime/loop-executors.ts) · [test](../../server/modules/loops/runtime/loop-executors.test.ts)
 - [loop-experiments.ts](../../server/modules/loops/runtime/loop-experiments.ts) · [test](../../server/modules/loops/runtime/loop-experiments.test.ts)
