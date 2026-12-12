@@ -52,6 +52,15 @@ let replyMode: 'reply' | 'silent' | 'error'
 let streaming: string
 /** A seeded Intent's opening turn reply (null: none). */
 let openingReply: string | null = null
+/** Missions whose agent runs a turn of its own (no Desktop turn). */
+let agentTurns: Set<string>
+/** The delivery supervisor's view per mission. */
+let supervisors: Map<string, Row>
+/** Autonomy overrides per mission, and the PATCH bodies the route passed on. */
+let autonomies: Map<string, Row>
+let autonomyPatches: Array<Row | null>
+/** Automatic continuations in the last 24 h per mission. */
+let autonomyContinues: Map<string, string[]>
 let railsState: Row[]
 let intentCalls: Array<{ op: string; input: Row }>
 
@@ -59,7 +68,14 @@ function fakeManager(): AgentChatManager {
   return {
     isBusy: (id: string) => busy.has(id),
     pendingMessages: (id: string) => queue.get(id) ?? [],
-    conversationLive: (id: string) => ({ isStreaming: busy.has(id), streamingText: busy.has(id) ? streaming : '', startedAt: busy.has(id) ? '2026-11-21T10:00:00.000Z' : undefined }),
+    conversationLive: (id: string) => ({ isStreaming: busy.has(id), streamingText: busy.has(id) ? streaming : '', startedAt: busy.has(id) ? '2026-11-21T10:00:00.000Z' : undefined, background: agentTurns.has(id) ? { turnId: 'cli-1', startedAt: '2026-11-21T10:00:00.000Z', text: 'on my own', tool: null } : null }),
+    supervisorState: (id: string) => supervisors.get(id) ?? { hold: null, lastHeal: null, autoContinue: { pending: false, reason: null } },
+    missionAutonomy: (id: string) => autonomyView(id),
+    setMissionAutonomy: (id: string, patch: Row | null) => { autonomyPatches.push(patch); autonomies.set(id, patch === null ? {} : { ...(autonomies.get(id) ?? {}), ...patch }); return autonomyView(id) },
+    recentDuplicate: (id: string, text: string, options: Row = {}) => {
+      if (options.queueId && sent.some((item) => item.id === id && item.options.queueId === options.queueId)) return null
+      return [...sent].reverse().find((item) => item.id === id && item.text === text)?.options.queueId ?? null
+    },
     sessionState: () => ({ residentPhase: 'idle', subagents: [{ subagentId: 's1', description: 'review the diff', phase: 'done', resultSummary: 'All good', conversationId: 'x', coreSessionId: 'x' }] }),
     limitContinueAt: () => null,
     scheduleLimitContinue: (_id: string, at: string | null) => ({ at }),
@@ -87,6 +103,12 @@ function fakeManager(): AgentChatManager {
       }, 5)
     },
   } as unknown as AgentChatManager
+}
+
+const AUTONOMY_DEFAULTS = { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 }
+function autonomyView(id: string): Row {
+  const overrides = autonomies.get(id) ?? {}
+  return { settings: { ...AUTONOMY_DEFAULTS, ...overrides }, overrides, defaults: AUTONOMY_DEFAULTS, continues: autonomyContinues.get(id) ?? [], applies: getAgentConversation(h.db, id)?.tier_level === 3 }
 }
 
 const flowSession = (patch: Partial<IntentSession> = {}): IntentSession => ({
@@ -199,6 +221,7 @@ function stubProjectRoutes(): Router {
 beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
   busy = new Set(); queue = new Map(); sent = []; openingReply = null; routeLog = []; flows = new Map(); replyMode = 'reply'; streaming = ''; intentCalls = []
+  agentTurns = new Set(); supervisors = new Map(); autonomies = new Map(); autonomyPatches = []; autonomyContinues = new Map()
   railsState = [{ railIndex: 0, availability: 'busy', ticketIds: [3] }, { railIndex: 1, availability: 'free', ticketIds: [] }]
   h = createHarness()
   const app = express()
@@ -684,7 +707,7 @@ describe('specrails_missions: an in-app agent changes only its own mission', () 
   it('may rename a mission but never re-engine or re-pin it', async () => {
     const id = mission()
     asAgentOf(id)
-    for (const change of [{ provider: 'codex' }, { model: 'opus' }, { effort: 'high' }, { options: { pin: null } }]) {
+    for (const change of [{ provider: 'codex' }, { model: 'opus' }, { effort: 'high' }, { options: { pin: null } }, { options: { autonomy: { autoContinue: true, maxAutoContinuesPerDay: 24 } } }]) {
       expect((await missions({ action: 'update', ref: `mission:${id}`, ...change })).envelope.error.code, JSON.stringify(change)).toBe('unauthorized')
     }
     expect((await missions({ action: 'update', ref: `mission:${id}`, title: 'Renamed' })).isError).toBe(false)
@@ -836,7 +859,9 @@ describe('specrails_missions: continuing an open Intent from an external client'
       apps: [{ pid: 42, appUrls: ['http://localhost:5173'] }],
     })
     expect(got.envelope.state.phase).toBe('turn')
-    expect(got.envelope.state.offers.map((o: Row) => o.id)).toEqual(['pause', 'hand_off', 'discard', 'interrupt', 'send'])
+    // A running Intent turn takes a message at its next step; Interrupt stays, after it.
+    expect(got.envelope.state.offers.map((o: Row) => o.id)).toEqual(['pause', 'hand_off', 'discard', 'send', 'interrupt'])
+    expect(got.envelope.state.offers.find((o: Row) => o.id === 'send').call.args.options).toEqual({ deliveryMode: 'steer' })
     expectUntrusted(got.envelope, '/data/turn/live')
     expectUntrusted(got.envelope, '/data/lastReply/text')
     expectUntrusted(got.envelope, '/data/apps/0/command')
@@ -1200,5 +1225,80 @@ describe('specrails_missions: the Companion\'s conversation screen (options.view
     expect(launched.envelope.ok, JSON.stringify(launched.envelope)).toBe(true)
     expect(routeLog.at(-1)).toMatchObject({ path: '/p1/rails/launch-specs', body: { railIndex: 1, baseBranch: 'release/2.0', specIds: [4] } })
     expect(getAgentMessage(h.db, (await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })).envelope.data.cards[0].id.split(':')[0])?.intents).toEqual([expect.objectContaining({ kind: 'rail-launch', proposalIndex: 0, status: 'launched', railIndex: 1 })])
+  })
+})
+
+describe('specrails_missions: input delivery, healing and autonomy', () => {
+  it('the agent\'s own turn counts as work in flight, and what holds the input is the state\'s hold', async () => {
+    const id = mission()
+    agentTurns.add(id)
+    queue.set(id, [{ queueId: 'q1', text: 'me recibes?', deliveryMode: 'queue', timestamp: '2026-11-21T10:01:00.000Z' }])
+    supervisors.set(id, { hold: { kind: 'behind_agent_turn', since: '2026-11-21T10:01:00.000Z', queued: 1 }, lastHeal: null, autoContinue: { pending: false, reason: null } })
+    const got = await missions({ action: 'get', ref: `mission:${id}` })
+    expect(got.envelope.data).toMatchObject({ agentTurn: true, status: 'background', supervisor: { hold: { kind: 'behind_agent_turn', queued: 1 } } })
+    expect(got.envelope.state).toMatchObject({ status: 'running', phase: 'agent turn · 1 queued', hold: { kind: 'queued', code: 'behind_agent_turn' } })
+    expect(got.envelope.state.hold.reason).toMatch(/1 message\(s\) wait for the turn the agent started on its own/)
+    expect(got.envelope.state.offers.map((o: Row) => o.id)).toEqual(expect.arrayContaining(['abort', 'send']))
+    expect(got.envelope.state.offers.find((o: Row) => o.id === 'send').label).toBe('Queue a message')
+    const es = await missions({ action: 'get', ref: `mission:${id}`, lang: 'es' })
+    expect(es.envelope.state.hold.reason).toMatch(/esperan al turno que el agente empezó por su cuenta/)
+  })
+
+  it('a running Intent takes a message into its turn (steer); Interrupt stays available, after it', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    busy.add(id)
+    supervisors.set(id, { hold: { kind: 'input_waiting', stage: 'accepted', since: '2026-11-21T10:00:00.000Z', queued: 0 }, lastHeal: null, autoContinue: { pending: false, reason: null } })
+    const got = await missions({ action: 'get', ref: `mission:${id}` })
+    const offers = got.envelope.state.offers as Row[]
+    const send = offers.findIndex((o) => o.id === 'send')
+    const interrupt = offers.findIndex((o) => o.id === 'interrupt')
+    expect(offers[send]).toMatchObject({ label: 'Add to the running turn', call: { args: { action: 'send', options: { deliveryMode: 'steer' } } } })
+    expect(offers[interrupt].call.args.options).toEqual({ deliveryMode: 'interrupt' })
+    expect(interrupt).toBeGreaterThan(send)
+    expect(got.envelope.state.hold).toMatchObject({ kind: 'queued', code: 'input_waiting', reason: expect.stringContaining('has not started on it yet') })
+  })
+
+  it('the same text within seconds is the message already admitted: duplicate, with its queueId', async () => {
+    const id = mission()
+    const first = await missions({ action: 'send', ref: `mission:${id}`, message: 'Option B', options: { waitMs: 0 } })
+    const again = await missions({ action: 'send', ref: `mission:${id}`, message: 'Option B', options: { waitMs: 0 } })
+    expect(again.envelope.data).toMatchObject({ duplicate: true, queueId: first.envelope.data.queueId })
+    expect(sent.filter((item) => item.text === 'Option B')).toHaveLength(1)
+  })
+
+  it('shows the last heal and the quiet healed / continued rows as settled cards', async () => {
+    const id = mission()
+    say(id, 'system', JSON.stringify({ kind: 'mission-healed', action: 'released-input', detail: 'Specrails sent it.', at: '2026-12-12T11:53:00.000Z', dedupeKey: 'h1' }))
+    say(id, 'system', JSON.stringify({ kind: 'mission-auto-continue', status: 'continued', reason: 'limit', stoppedAt: '2026-12-13T01:00:00.000Z', attempt: 1, max: 6, at: '2026-12-13T01:00:01.000Z', dedupeKey: 'a1' }))
+    supervisors.set(id, { hold: null, lastHeal: { action: 'released-input', detail: 'Specrails sent it.', at: '2026-12-12T11:53:00.000Z' }, autoContinue: { pending: false, reason: null } })
+    const got = await missions({ action: 'get', ref: `mission:${id}`, fields: ['cards'] })
+    expect(got.envelope.data.supervisor).toMatchObject({ lastHeal: { action: 'released-input', detail: 'Specrails sent it.' } })
+    expect(got.envelope.data.supervisor.hold).toBeUndefined()
+    const kinds = (got.envelope.data.cards as Row[]).map((card) => ({ kind: card.kind, pending: card.pending ?? false, data: card.data }))
+    expect(kinds).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'mission-healed', data: { action: 'released-input', detail: 'Specrails sent it.' } }),
+      expect.objectContaining({ kind: 'mission-auto-continue', data: { status: 'continued', reason: 'limit', stoppedAt: '2026-12-13T01:00:00.000Z', attempt: 1, max: 6 } }),
+    ]))
+    expect(got.envelope.data.pendingCards).toBeUndefined()
+  })
+
+  it('autonomy is optional: nothing to read until it continued on its own or was changed; options.autonomy changes or resets it', async () => {
+    const id = mission({ tierLevel: 3 })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.autonomy).toBeUndefined()
+    autonomyContinues.set(id, ['2026-11-21T09:00:00.000Z'])
+    const got = await missions({ action: 'get', ref: `mission:${id}` })
+    expect(got.envelope.data.autonomy).toEqual({ autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8, applies: true, continuesToday: 1 })
+
+    const changed = await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { autoContinue: false, backgroundMaxHours: 12, ignored: 'x' } } })
+    expect(changed.isError).toBe(false)
+    expect(autonomyPatches.at(-1)).toEqual({ autoContinue: false, backgroundMaxHours: 12 })
+    expect(changed.envelope.data.autonomy).toMatchObject({ autoContinue: false, backgroundMaxHours: 12, applies: true })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.autonomy).toMatchObject({ changed: ['autoContinue', 'backgroundMaxHours'] })
+
+    await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { reset: true } } })
+    expect(autonomyPatches.at(-1)).toBeNull()
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { maxAutoContinuesPerDay: 'many' } } })).envelope.error.code).toBe('invalid_input')
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: {} } })).envelope.error.code).toBe('invalid_input')
   })
 })

@@ -24,7 +24,7 @@ import type { WsMessage } from '../../../types'
 import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
 import {
   coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
-  type MessageLike, type MissionCard,
+  type MessageLike, type MissionCard, type MissionDeliveryHoldFacts,
 } from '../projectors/mission-state'
 
 /**
@@ -109,7 +109,53 @@ function projectOfPin(ctx: V2CallContext, pin: unknown): ProjectRow | null {
   return ctx.v2.projects().find((row) => row.id === pin) ?? null
 }
 
-interface MissionRead { conversation: Row; messages: MessageLike[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null }
+interface MissionRead {
+  conversation: Row; messages: MessageLike[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null
+  /** The delivery supervisor's view (what holds the input, the last heal); absent on an older server. */
+  supervisor: Row | null
+  /** Autonomy that survives limits (defaults unless the mission changed them); absent on an older server. */
+  autonomy: Row | null
+}
+
+/** The agent runs a turn it started on its own (no Desktop turn): `live.background` of the mission route. */
+const agentTurnOf = (read: MissionRead) => read.live.isStreaming !== true && !!read.live.background && typeof read.live.background === 'object'
+
+/** The supervisor's hold as the state's facts (null when nothing holds the input). */
+function deliveryHoldOf(read: MissionRead): MissionDeliveryHoldFacts | null {
+  const hold = record(read.supervisor?.hold)
+  const kind = hold.kind
+  if (kind !== 'input_waiting' && kind !== 'behind_agent_turn' && kind !== 'stuck') return null
+  return { kind, since: str(hold.since), ...(typeof hold.queued === 'number' ? { queued: hold.queued } : {}) }
+}
+
+/** The compact supervisor view `get` returns (null when nothing holds the input and nothing was healed). */
+function supervisorView(read: MissionRead): Row | null {
+  const supervisor = record(read.supervisor)
+  const hold = record(supervisor.hold)
+  const heal = record(supervisor.lastHeal)
+  const auto = record(supervisor.autoContinue)
+  const view: Row = {
+    ...(hold.kind ? { hold: { kind: hold.kind, ...(hold.stage ? { stage: hold.stage } : {}), since: minute(hold.since), ...(typeof hold.queued === 'number' && hold.queued ? { queued: hold.queued } : {}) } } : {}),
+    ...(heal.action ? { lastHeal: { action: heal.action, at: minute(heal.at), ...(heal.detail ? { detail: clip(String(heal.detail), 300) } : {}) } } : {}),
+    ...(auto.pending === true ? { autoContinuePending: { reason: auto.reason ?? null } } : {}),
+  }
+  return Object.keys(view).length ? view : null
+}
+
+/**
+ * The compact autonomy view `get` returns, only when there is something to say:
+ * the mission's settings were changed, or it continued on its own in the last
+ * 24 h. The defaults need no configuration and cost no tokens.
+ */
+function autonomyView(read: MissionRead): Row | null {
+  const autonomy = record(read.autonomy)
+  const settings = record(autonomy.settings)
+  if (!Object.keys(settings).length) return null
+  const overrides = record(autonomy.overrides)
+  const continues = Array.isArray(autonomy.continues) ? autonomy.continues : []
+  if (!Object.keys(overrides).length && !continues.length) return null
+  return { ...settings, applies: autonomy.applies === true, continuesToday: continues.length, ...(Object.keys(overrides).length ? { changed: Object.keys(overrides) } : {}) }
+}
 
 /** The mission's route body as this tool reads it. */
 function missionRead(body: Row): MissionRead {
@@ -124,6 +170,8 @@ function missionRead(body: Row): MissionRead {
     live: record(body.live),
     session: body.session ? record(body.session) : null,
     limitContinueAt: str(body.limitContinueAt),
+    supervisor: body.supervisor ? record(body.supervisor) : null,
+    autonomy: body.autonomy ? record(body.autonomy) : null,
   }
 }
 
@@ -135,9 +183,24 @@ function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: 
   const row = projectOfPin(ctx, read.conversation.pinned_project_id)
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
-    busy: read.live.isStreaming === true, queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
+    busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
     limit: openLimit(read.messages), projectSlug: row?.slug ?? null, flow: flow ?? null,
   }))
+}
+
+/** `options.autonomy` of `update`: the PATCH body of the mission's autonomy (validated here, clamped by the server). */
+function autonomyPatch(ctx: V2CallContext, value: unknown): Row {
+  const raw = record(value)
+  if (raw.reset === true) return { reset: true }
+  const patch: Row = {}
+  if (typeof raw.autoContinue === 'boolean') patch.autoContinue = raw.autoContinue
+  for (const key of ['maxAutoContinuesPerDay', 'backgroundMaxHours'] as const) {
+    if (raw[key] === undefined) continue
+    if (typeof raw[key] !== 'number' || !Number.isFinite(raw[key])) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.autonomy_invalid'))
+    patch[key] = raw[key]
+  }
+  if (!Object.keys(patch).length) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.autonomy_invalid'))
+  return patch
 }
 
 /** The lean row every mission listing returns. */
@@ -273,6 +336,8 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
   const unsubscribe = options.waitMs > 0 && ctx.eventBus?.onMessage ? ctx.eventBus.onMessage(handle) : null
   try {
     response = await start()
+    // The same text within seconds is the message already admitted: follow that one.
+    if (typeof response.duplicateOf === 'string') options.queueId = response.duplicateOf
     started = response.queued !== true
     for (const msg of early.splice(0)) handle(msg)
     if (!unsubscribe || options.waitsFor?.() === false) return { response, settled: { status: 'pending' } }
@@ -873,7 +938,7 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
     // The session language (or the app's): the mission writes its intent card in it.
     language: ctx.v2.lang,
   })), { waitMs: waitMsOf(args), queueId, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] })
-  return turnResult(ctx, id, ref, response, settled, { queueId })
+  return turnResult(ctx, id, ref, response, settled, { queueId: str(response.duplicateOf) ?? queueId })
 }
 
 /**
@@ -1009,10 +1074,14 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const flowRef = flow && row ? intentRef(row, flow.id) : null
   const state = missionState(ctx, id, read, cards, flow && flowRef ? { ref: flowRef, state: flow.state, session: flow } : null)
   const live = new Set(busy ? [id] : [])
+  const agentTurn = agentTurnOf(read)
+  const supervisor = supervisorView(read)
+  const autonomy = autonomyView(read)
   const pendingCards = cards.filter((card) => card.pending)
   const lastReply = [...read.messages].reverse().find((message) => message.role === 'assistant')
   const data: Row = {
-    ...missionItem(ctx, conversation, { running: live, background: new Set() }),
+    ...missionItem(ctx, conversation, { running: live, background: new Set(agentTurn ? [id] : []) }),
+    ...(agentTurn ? { agentTurn: true } : {}),
     ...(busy && read.live.startedAt ? { turnStarted: read.live.startedAt } : {}),
     ...(busy && liveTail(read.live) ? { live: liveTail(read.live) } : {}),
     ...(read.pending.length ? { queued: read.pending.length } : {}),
@@ -1021,6 +1090,8 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(pendingCards.length ? { pendingCards: pendingCards.map(brief) } : {}),
     ...(flow && flowRef ? { intent: { ref: flowRef, state: flow.state } } : {}),
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
+    ...(supervisor ? { supervisor } : {}),
+    ...(autonomy ? { autonomy } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
   const marks = ['/data/title', '/data/lastReply/text', '/data/live']
@@ -1062,7 +1133,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     data.plan = steps.length ? { ...(plan.title ? { title: plan.title } : {}), done: steps.filter((step) => step.status === 'completed').length, total: steps.length, steps: steps.map((step) => ({ step: step.content, status: step.status })), at: plan.at } : null
     marks.push('/data/plan/title', '/data/plan/steps/*/step')
   }
-  const summary = ctx.v2.t(busy ? 'missions.summary.get_running' : 'missions.summary.get', {
+  const summary = ctx.v2.t(busy || agentTurn ? 'missions.summary.get_running' : 'missions.summary.get', {
     title: excerpt(conversation.title, 80) || ref, status: state.label, count: read.messages.length, cards: pendingCards.length,
   })
   return result(data, { summary, refs: { mission: ref, ...(row ? { project: formatRef('project', row.slug) } : {}), ...(flowRef ? { intent: flowRef } : {}) }, state, ...(page ? { page } : {}), untrusted: untrusted(...marks) })
@@ -1338,7 +1409,7 @@ export const missionsTool = defineTool({
     },
     send: {
       ...converse, required: ['ref', 'message'],
-      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued (options.deliveryMode queue|steer|interrupt). options.attachmentIds, options.queueId (idempotent retry). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
+      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued; options.deliveryMode steer reaches the running turn at its next tool step, interrupt (Intent, only when the person asks) cuts it. options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.send'),
       handler: (ctx, args) => sendMessage(ctx, args),
     },
@@ -1375,14 +1446,15 @@ export const missionsTool = defineTool({
       },
     },
     update: {
-      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions). The permission level stays the person\'s.',
+      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168 } or { reset: true } (an autonomous mission continues on its own after a limit; on by default). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
-        // A mission's engine and pin are the person's: an in-app agent may rename, never re-engine or re-pin.
-        if (ctx.firstPartyAgent && (args.provider !== undefined || args.model !== undefined || args.effort !== undefined || 'pin' in options)) {
-          throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s provider, model, effort or project pin: ask the person to change it in the app.')
+        // A mission's engine, pin and autonomy are the person's: an in-app agent may rename, never re-engine, re-pin or extend its own autonomy.
+        if (ctx.firstPartyAgent && (args.provider !== undefined || args.model !== undefined || args.effort !== undefined || 'pin' in options || 'autonomy' in options)) {
+          throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s provider, model, effort, project pin or autonomy: ask the person to change it in the app.')
         }
+        const autonomy = 'autonomy' in options ? autonomyPatch(ctx, options.autonomy) : null
         const body: Row = {}
         if (args.title !== undefined) body.title = args.title
         if (args.provider !== undefined) body.provider = args.provider
@@ -1391,10 +1463,15 @@ export const missionsTool = defineTool({
         if (args.effort !== undefined) body.reasoningEffort = args.effort === 'default' ? null : args.effort
         if ('pin' in options) body.pinnedProjectId = options.pin === null || options.pin === 'home' ? null : ctx.v2.project({ project: options.pin }).id
         if (typeof options.favorite === 'boolean') body.favorite = options.favorite
-        if (!Object.keys(body).length) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
-        const conversation = record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
+        if (!Object.keys(body).length && !autonomy) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
+        const conversation = Object.keys(body).length
+          ? record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
+          : record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)).conversation)
+        const updatedAutonomy = autonomy ? record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/autonomy`, autonomy)).autonomy) : null
         const live = await liveSets(ctx)
-        return result(missionItem(ctx, conversation, live), { summary: ctx.v2.t('missions.summary.updated', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/title') })
+        const item = missionItem(ctx, conversation, live)
+        const autonomyData = updatedAutonomy ? { ...record(updatedAutonomy.settings), applies: updatedAutonomy.applies === true } : null
+        return result({ ...item, ...(autonomyData ? { autonomy: autonomyData } : {}) }, { summary: ctx.v2.t('missions.summary.updated', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/title') })
       },
     },
     archive: { ...write, doc: 'Archives (refused while the mission is live).', handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/archive', 'missions.summary.archived') },
