@@ -404,6 +404,11 @@ describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
     })
   })
 
+  it('tells the tag step to correct tags that cite a requirement that does not exist, with the Core that traces them', () => {
+    expect(String(run({}, { ...PHASE1, deriveAdopt: 1 }).params.tag![0]!.prompt)).toContain('cites a requirement that does not exist')
+    expect(String(run({}).params.tag![0]!.prompt)).not.toContain('cites a requirement that does not exist')
+  })
+
   it('asks Core to adopt a change derived before only when Core can', () => {
     expect(run({}, { ...PHASE1, deriveAdopt: 1 }).params.derive![0]).toMatchObject({ adopt: true })
     expect(run({}).params.derive![0]).not.toHaveProperty('adopt')

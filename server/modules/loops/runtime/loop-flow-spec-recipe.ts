@@ -443,6 +443,11 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
       `Tag the existing tests of OpenSpec change ${change} with the requirements they demonstrate.`,
       `Read the delta specs under openspec/changes/${change}/specs/. For every ADDED or MODIFIED requirement, find the tests in this worktree that demonstrate it and add its id to their titles as \`[spec:<capability>/<requirement-slug>]\` (or a \`// spec: <capability>/<requirement-slug>\` comment, \`# spec:\` in Python and shell, on the line before the test).`,
       'The slug is the requirement name after `### Requirement:`, lowercased, accents removed, every run of other characters one dash. A test already carrying the right tag stays as it is.',
+      // The session often tags as it writes, before the requirement ids exist, and guesses them. The host trace
+      // counts such a tag in a changed file as a gap, so the round after a correction ran this whole step again.
+      // Sent with the Core generation whose trace reads those tags in any language (`deriveAdopt`): an older Core
+      // receives the prompt it always received.
+      ...(adopt ? ['A tag in a test file of this change that cites a requirement that does not exist (a guessed capability or slug) is wrong: change it to the id of the ADDED or MODIFIED requirement its test demonstrates, or remove it when the test demonstrates none of them. Leave the tags of unchanged test files alone.'] : []),
       'Then, for every ADDED or MODIFIED requirement no existing test demonstrates, add one focused test that asserts its observable behaviour (its scenarios), tagged with its id, in a test file that already differs from the base (part of this change), reusing that file\'s harness and helpers. Run every test file you touched, in full.',
       ...(testEvidence
         ? [`Then bring openspec/changes/${change}/tasks.md and design.md up to date with the tests: wherever they say a behaviour has no automated test or name the evidence for a task, cite the tests you tagged or added, and add every test file you changed to the files the change touches. Change nothing else there.`]
