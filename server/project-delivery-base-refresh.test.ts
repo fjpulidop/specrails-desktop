@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import { baseRefreshCount, refreshDeliveryOnBase, resolverRoute } from './projec
 import { initDb, type DbInstance } from './db'
 import { createPrDelivery } from './modules/delivery/runtime/rail-pr-store'
 import type { ProjectContext } from './project-registry'
+import { fingerprintOverlayCleanupPath } from './worktree-overlay'
 
 describe('base refresh resolver route', () => {
   it('runs the conflict resolver on the delivery run\'s own provider and model', () => {
@@ -117,6 +118,36 @@ describe('updating a delivery whose run carried its receipt across the archive',
     // The candidate holds the base, and the delivery is free again for the fork to take.
     expect(git(repo.worktree, 'merge-base', '--is-ancestor', base, 'HEAD')).toBe('')
     expect(getPrDelivery(c.db, row.id)?.operation).toBeNull()
+  })
+
+  it('updates a delivery whose worktree holds only what the app placed there, and still refuses real uncommitted work', async () => {
+    const repo = repository('a'), row = createPrDelivery(c.db, launch('factory:flow-spec'))
+    // The person's skills, a helper agent and the Intent hand-off note: untracked in the worktree by design.
+    mkdirSync(path.join(repo.worktree, '.claude/agents'), { recursive: true })
+    mkdirSync(path.join(repo.worktree, '.specrails'), { recursive: true })
+    writeFileSync(path.join(repo.worktree, '.claude/agents/custom-helper.md'), 'helper\n')
+    writeFileSync(path.join(repo.worktree, '.specrails/intent-handoff.md'), 'plan\n')
+    symlinkSync(path.join(directory, 'skills'), path.join(repo.worktree, '.claude/skills'))
+    const placed = ['.claude/agents/custom-helper.md', '.specrails/intent-handoff.md', '.claude/skills']
+    const overlayCleanupEvidence = placed.map((file) => ({ path: file, ...fingerprintOverlayCleanupPath(path.join(repo.worktree, file))! }))
+    transitionDecision(c.db, row.id, 'building', 'on_review', { runIds: ['r1'], branches: [{ ticketId: 1, branch, succeeded: true, finalSha: repo.delivered, overlayCleanupEvidence }], deliverySha: repo.delivered })
+    settle(row, repo); loopRun('factory:flow-spec')
+    const base = commit(repo.source, 'other.txt', 'other\n')
+
+    // A placed file the session changed afterwards is not the recorded overlay any more: it counts.
+    writeFileSync(path.join(repo.worktree, '.specrails/intent-handoff.md'), 'plan, edited\n')
+    expect(await refreshDeliveryOnBase(c, row.id, io())).toMatchObject({ status: 409, body: { error: 'refresh_worktree_changed', detail: expect.stringContaining('uncommitted changes') } })
+    writeFileSync(path.join(repo.worktree, '.specrails/intent-handoff.md'), 'plan\n')
+    // So does any file the app did not place.
+    writeFileSync(path.join(repo.worktree, 'notes.txt'), 'mine\n')
+    expect(await refreshDeliveryOnBase(c, row.id, io())).toMatchObject({ status: 409, body: { error: 'refresh_worktree_changed' } })
+    rmSync(path.join(repo.worktree, 'notes.txt'))
+
+    expect(await refreshDeliveryOnBase(c, row.id, io())).toMatchObject({ status: 202, body: { ok: true } })
+    expect(git(repo.worktree, 'merge-base', '--is-ancestor', base, 'HEAD')).toBe('')
+    // Nothing the app placed was removed or committed by the merge.
+    for (const file of placed) expect(existsSync(path.join(repo.worktree, file)) || lstatSync(path.join(repo.worktree, file)).isSymbolicLink(), file).toBe(true)
+    expect(git(repo.worktree, 'ls-files', '.claude', '.specrails')).toBe('')
   })
 
   it('refuses, touching nothing, a run whose verification was never reached', async () => {
