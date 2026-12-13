@@ -4,6 +4,7 @@ import { HoverPopover } from '../../../components/ui/hover-popover'
 import { formatUsd } from '../../../lib/format-usd'
 import { cn } from '../../../lib/utils'
 import type { AgentContextUsage } from '../lib/agent-api'
+import { providerLabel } from '../../providers/lib/provider-capabilities'
 import { formatCompactTokens } from '../lib/format-tokens'
 import { agentShares, getMissionUsage, hasUsage, planOf, type AgentUsageEntry, type MissionUsage, type UsageContext, type UsageContextLevel, type UsageTokens } from '../lib/mission-usage'
 import { SessionRenewAction, type RenewState } from './AgentSessionRenewAction'
@@ -207,7 +208,7 @@ export function AgentUsageList({ usage, expanded = false, onShowAll, onShowFewer
         {agentShares(usage).map(({ entry, share }) => <span key={entry.id} className={cn('h-full', ROLE_COLOR[entry.role])} style={{ width: `${share * 100}%` }} />)}
       </div>
       <ul className="max-h-64 space-y-1 overflow-y-auto pr-1" data-testid="agent-usage-agents">
-        {usage.agents.map((entry) => <AgentUsageRow key={entry.id} entry={entry} />)}
+        {usage.agents.map((entry) => <AgentUsageRow key={entry.id} entry={entry} all={usage.agents} />)}
       </ul>
       {!expanded && more > 0 && onShowAll && (
         <button type="button" className="text-caption text-accent-primary hover:underline" onClick={onShowAll} data-testid="agent-usage-show-all">
@@ -225,7 +226,18 @@ export function AgentUsageList({ usage, expanded = false, onShowAll, onShowFewer
   )
 }
 
-function agentName(t: (key: string, options?: Record<string, unknown>) => string, entry: AgentUsageEntry): string {
+/** The same agent worked on several providers (a mission moved from Claude to Codex): each row names its provider. */
+function sharesAgent(entry: AgentUsageEntry, all: readonly AgentUsageEntry[]): boolean {
+  return (entry.role === 'main' || entry.role === 'intent')
+    && all.some((other) => other !== entry && other.role === entry.role && other.flowId === entry.flowId)
+}
+
+function agentName(t: (key: string, options?: Record<string, unknown>) => string, entry: AgentUsageEntry, all: readonly AgentUsageEntry[] = []): string {
+  const name = baseAgentName(t, entry)
+  return sharesAgent(entry, all) ? `${name} · ${providerLabel(entry.provider)}` : name
+}
+
+function baseAgentName(t: (key: string, options?: Record<string, unknown>) => string, entry: AgentUsageEntry): string {
   switch (entry.role) {
     case 'main': return t('usage.agent.main')
     case 'intent': return t('usage.agent.intent')
@@ -235,11 +247,12 @@ function agentName(t: (key: string, options?: Record<string, unknown>) => string
   }
 }
 
-function AgentUsageRow({ entry }: { entry: AgentUsageEntry }) {
+function AgentUsageRow({ entry, all }: { entry: AgentUsageEntry; all: readonly AgentUsageEntry[] }) {
   const { t } = useTranslation('agent')
   const live = entry.state === 'running' || entry.state === 'background'
   const details = [
-    entry.model,
+    // The model names the provider; without one, the provider itself (a sub-agent whose model was not reported).
+    entry.model ?? (entry.provider && entry.role !== 'unitemized' && entry.role !== 'others' ? providerLabel(entry.provider) : null),
     entry.role === 'delegated' && entry.provider ? t('usage.delegatedTo', { provider: entry.provider }) : null,
     entry.costUsd !== null ? `${entry.costEstimated ? '≈ ' : ''}${formatUsd(entry.costUsd)}` : null,
   ].filter(Boolean).join(' · ')
@@ -247,8 +260,8 @@ function AgentUsageRow({ entry }: { entry: AgentUsageEntry }) {
     <li className="space-y-0.5" data-testid="agent-usage-row" data-role={entry.role} data-agent={entry.id}>
       <div className="flex min-w-0 items-center gap-2 text-label">
         <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', ROLE_COLOR[entry.role], live && 'motion-safe:animate-pulse')} />
-        <span className="min-w-0 truncate text-foreground" title={entry.role === 'unitemized' ? t('usage.unitemizedHint') : entry.planStep ? `${agentName(t, entry)} — ${entry.planStep}` : agentName(t, entry)}>
-          {agentName(t, entry)}
+        <span className="min-w-0 truncate text-foreground" title={entry.role === 'unitemized' ? t('usage.unitemizedHint') : entry.planStep ? `${agentName(t, entry, all)} — ${entry.planStep}` : agentName(t, entry, all)}>
+          {agentName(t, entry, all)}
           {entry.role === 'unitemized' && <span className="sr-only">. {t('usage.unitemizedHint')}</span>}
           {entry.role !== 'unitemized' && entry.planStep && <span className="sr-only"> — {entry.planStep}</span>}
         </span>

@@ -305,6 +305,75 @@ describe('consumption by agent', () => {
     })
   })
 
+  describe('several providers (a mission moved from Claude to Codex)', () => {
+    const codexUsage = (input: number, cached: number, output: number): Usage => ({ ...none, inputTokens: input, cacheReadTokens: cached, outputTokens: output, totalTokens: input + output, model: 'gpt-6.3-astra' })
+    const snapshotOf = (coreSessionId: string, driver: string) => db.prepare(`INSERT INTO agent_session_snapshots (conversation_id, core_session_id, version, last_seq, state_json, updated_at) VALUES (?, ?, 1, 1, ?, datetime('now'))`)
+      .run(conversationId, coreSessionId, JSON.stringify({ driver }))
+
+    beforeEach(() => {
+      // The mission is on Codex now; its Intent ran on Claude first (session g1), then on Codex (g2).
+      conversationId = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.3-astra' }).id
+      ensureSessionCursor(db, conversationId, conversationId, 'mission')
+      ensureSessionCursor(db, conversationId, 'flow:f1:g1', 'mission')
+      ensureSessionCursor(db, conversationId, 'flow:f1:g2', 'mission')
+      feed('flow:f1:g1', [
+        { type: 'session.opened', driver: 'claude', model: 'opus', resumed: false, providerSessionRef: null },
+        { type: 'turn.started', turnId: 'c1', origin: 'user', inputIds: ['in-1'] },
+        { type: 'subagent.started', subagentId: 'old-claude', parentId: null, kind: 'background', agentType: 'general-purpose', description: 'Rhino boss' },
+        { type: 'subagent.usage', subagentId: 'old-claude', usage: { ...none, totalTokens: 9_000 } },
+        { type: 'subagent.phase', subagentId: 'old-claude', phase: 'idle' },
+        { type: 'turn.completed', turnId: 'c1', status: 'completed', text: 'ok', usage: { ...claudeUsage(100, 50_000, 5_000_000, 200_000, 250), model: 'claude-opus-5-5' }, context: { usedTokens: 60_920, windowTokens: 1_000_000, model: 'claude-opus-5-5' } },
+      ], 'flow')
+      feed('flow:f1:g2', [
+        { type: 'session.opened', driver: 'codex', model: 'gpt-6.3-astra', resumed: false, providerSessionRef: null },
+        { type: 'turn.started', turnId: 'x1', origin: 'user', inputIds: ['in-2'] },
+        { type: 'turn.completed', turnId: 'x1', status: 'completed', text: 'ok', usage: codexUsage(40_000, 30_000, 900), context: { usedTokens: 110_000, windowTokens: 1_000_000, model: 'gpt-6.3-astra' } },
+      ], 'flow')
+      snapshotOf('flow:f1:g1', 'claude')
+      snapshotOf('flow:f1:g2', 'codex')
+    })
+
+    it('gives each provider its own row: Claude\'s work stays Claude\'s after the switch to Codex', () => {
+      const usage = missionUsage(db, { conversationId }, { limit: null })
+      const intents = usage.agents.filter((entry) => entry.role === 'intent')
+      expect(intents.map((entry) => [entry.id, entry.provider, entry.model])).toEqual([
+        ['intent:f1', 'codex', 'gpt-6.3-astra'],
+        ['intent:f1:claude', 'claude', 'claude-opus-5-5'],
+      ])
+      expect(intents[0]).toMatchObject({ tokens: counts(10_000, 30_000, null, 900), costUsd: null, context: { usedTokens: 110_000 } })
+      expect(intents[1]).toMatchObject({ tokens: counts(100, 5_000_000, 50_000, 200_000), context: { usedTokens: 60_920 } })
+      // Claude's $250 turn stays Claude's: the agent's own share plus its Claude sub-agent's carved share.
+      const subagent = usage.agents.find((entry) => entry.id === 'old-claude')!
+      expect(intents[1]!.costUsd! + subagent.costUsd!).toBeCloseTo(250, 6)
+      expect(subagent).toMatchObject({ provider: 'claude', costEstimated: true })
+      // The window that matters now is the provider working now.
+      expect(usage.mainContext).toMatchObject({ usedTokens: 110_000 })
+    })
+
+    it('names a sub-agent\'s provider from its session, not from the mission\'s provider now', () => {
+      const old = missionUsage(db, { conversationId }, { limit: null }).agents.find((entry) => entry.id === 'old-claude')
+      expect(old).toMatchObject({ provider: 'claude', role: 'subagent' })
+    })
+
+    it('reads a session\'s provider from the projection even before it records a turn', () => {
+      ensureSessionCursor(db, conversationId, 'flow:f1:g0', 'mission')
+      feed('flow:f1:g0', [
+        { type: 'session.opened', driver: 'claude', model: 'opus', resumed: false, providerSessionRef: null },
+        { type: 'turn.started', turnId: 'z1', origin: 'user', inputIds: ['in-3'] },
+        { type: 'subagent.started', subagentId: 'no-turn', parentId: null, kind: 'background', agentType: 'general-purpose', description: 'Lion forms' },
+      ], 'flow')
+      snapshotOf('flow:f1:g0', 'claude')
+      expect(missionUsage(db, { conversationId }, { limit: null }).agents.find((entry) => entry.id === 'no-turn')?.provider).toBe('claude')
+    })
+
+    it('never shows the conversation\'s snapshot of another provider as the mission agent\'s window', () => {
+      setAgentConversationContextUsage(db, conversationId, { provider: 'claude', model: 'claude-opus-5-5', usedTokens: 256_163, windowTokens: 1_000_000, percent: 26, source: 'response', measuredAt: '2026-12-11T15:12:06.000Z' })
+      const main = missionUsage(db, { conversationId }).agents.find((entry) => entry.role === 'main')
+      expect(main?.provider).toBe('codex')
+      expect(main?.context).toBeNull()
+    })
+  })
+
   it('names the Intent of a Core session and the providers that count cache inside input', () => {
     expect(flowOfSession('flow:abc')).toBe('abc')
     expect(flowOfSession('flow:abc:2')).toBe('abc')

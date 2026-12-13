@@ -269,58 +269,88 @@ export function missionUsage(db: DbInstance, scope: CostScope, options: MissionU
 
   const notes = new Set<UsageCoverageNote>()
   const agents: AgentUsageEntry[] = []
-  const sessionProvider = new Map<string, string | null>()
-  for (const row of [...turnRows].sort((a, b) => a.last_completed.localeCompare(b.last_completed))) sessionProvider.set(row.core_session_id, row.provider)
+  // Which provider runs each Core session: the projection keeps the session's driver (a session never
+  // changes provider: switching opens a new one); else its turns name it; else the mission's.
+  const sessionDriver = new Map<string, string>()
+  const snapshotSessions = sessionClause(scope, 'core_session_id')
+  for (const row of db.prepare(`SELECT core_session_id, json_extract(state_json, '$.driver') AS driver FROM agent_session_snapshots WHERE conversation_id = ?${snapshotSessions.sql}`)
+    .all(conversationId, ...snapshotSessions.args) as Array<{ core_session_id: string; driver: unknown }>) {
+    if (typeof row.driver === 'string' && row.driver) sessionDriver.set(row.core_session_id, row.driver)
+  }
+  for (const row of [...turnRows].sort((a, b) => a.last_completed.localeCompare(b.last_completed))) {
+    if (row.provider && !sessionDriver.has(row.core_session_id)) sessionDriver.set(row.core_session_id, row.provider)
+  }
+  const providerOfSession = (coreSessionId: string): string | null => sessionDriver.get(coreSessionId) ?? conversation?.provider ?? null
+  const stamp = (value: string) => Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`) || 0
 
+  // One row per agent and provider: a mission (or an Intent) that moved from Claude to Codex shows what each
+  // did, never Claude's work under Codex's name.
   const activityAt = new Map<string, number>()
   for (const [key, { rows, cursors: groupCursors }] of groups) {
-    const latest = [...rows].sort((a, b) => b.last_completed.localeCompare(a.last_completed))[0]
-    let tokens = mainTokensOf(rows)
-    let provider = latest?.provider ?? conversation?.provider ?? null
-    let model = latest?.model ?? (key === 'main' ? conversation?.model ?? null : null)
-    if (key === 'main' && !flowId && rows.length === 0) {
-      // A mission with no Core turn recorded (an older transport): the provider ledger's own turns.
-      const ledger = db.prepare(`SELECT provider, model, SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out, SUM(tokens_cache_read) AS tokens_cache_read, SUM(tokens_cache_create) AS tokens_cache_create
-        FROM agent_invocations WHERE conversation_id = ? AND surface = 'agent-chat' GROUP BY provider, model`).all(conversationId) as Array<{ provider: string | null; model: string | null; tokens_in: number | null; tokens_out: number | null; tokens_cache_read: number | null; tokens_cache_create: number | null }>
-      tokens = addTokens(...ledger.map((row) => normalizeTokens({ inputTokens: row.tokens_in, cacheReadTokens: row.tokens_cache_read, cacheWriteTokens: row.tokens_cache_create, outputTokens: row.tokens_out }, inputIncludesCacheReads(row.provider ?? provider, row.model ?? model))))
-      if (hasTokens(tokens)) notes.add('ledger-only')
-      provider = ledger[0]?.provider ?? provider
-      model = ledger[0]?.model ?? model
+    const byProvider = new Map<string, { rows: TurnGroupRow[]; cursors: CursorRow[] }>()
+    const part = (provider: string | null) => {
+      const name = provider ?? ''
+      let entry = byProvider.get(name)
+      if (!entry) { entry = { rows: [], cursors: [] }; byProvider.set(name, entry) }
+      return entry
     }
-    const latestCursor = [...groupCursors].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]
-    // The Core session that runs now holds the window (a renewed one starts unmeasured). The mission's
-    // own agent falls back to the conversation's snapshot: a session measured before per-session
-    // snapshots, or a transport without Core sessions, has only that one.
-    const sessionContext = latestCursor ? contextView(parseJson(latestCursor.context_json), fallbackWindow) : null
-    const context = sessionContext ?? (key === 'main' && !flowId ? contextView(missionSnapshot, fallbackWindow) : null)
-    // When this agent last worked: its newest turn. A session's own stamp also moves on upkeep (a
-    // restart settles cursors), so it counts only for an agent with no recorded turn (SQLite stamps are UTC).
-    const activity = rows.length
-      ? Math.max(...rows.map((row) => Date.parse(row.last_completed) || 0))
-      : Math.max(0, ...groupCursors.map((cursor) => Date.parse(cursor.updated_at.includes('T') ? cursor.updated_at : `${cursor.updated_at.replace(' ', 'T')}Z`) || 0))
-    activityAt.set(key, activity)
-    const ownMicros = rows.reduce<number | null>((sum, row) => (row.own_micros === null ? sum : (sum ?? 0) + row.own_micros), null)
-    agents.push({
-      id: key,
-      role: key === 'main' ? 'main' : 'intent',
-      coreSessionId: latestCursor?.core_session_id ?? latest?.core_session_id ?? null,
-      parentId: null,
-      flowId: key === 'main' ? flowId : key.slice('intent:'.length),
-      description: null,
-      agentType: null,
-      planStep: null,
-      provider,
-      model: context?.model ?? model,
-      state: mainState(groupCursors),
-      tokens,
-      processedTokens: processedTokens(tokens),
-      itemized: hasTokens(tokens) ? 'full' : 'none',
-      costUsd: ownMicros === null ? null : fromMicros(ownMicros),
-      costEstimated: rows.some((row) => row.estimated === 1),
-      context,
-      toolUses: null,
-      durationMs: null,
-      startedAt: null,
+    for (const row of rows) part(row.provider ?? providerOfSession(row.core_session_id)).rows.push(row)
+    for (const cursor of groupCursors) part(providerOfSession(cursor.core_session_id)).cursors.push(cursor)
+    if (byProvider.size === 0) part(conversation?.provider ?? null)
+    // When each part last worked: its newest turn. A session's own stamp also moves on upkeep (a restart
+    // settles cursors), so it counts only for a part with no recorded turn.
+    const parts = [...byProvider.entries()].map(([provider, entry]) => ({
+      provider: provider || null,
+      ...entry,
+      activity: entry.rows.length ? Math.max(...entry.rows.map((row) => Date.parse(row.last_completed) || 0)) : Math.max(0, ...entry.cursors.map((cursor) => stamp(cursor.updated_at))),
+    })).sort((a, b) => b.activity - a.activity)
+    parts.forEach((partEntry, index) => {
+      // The part that worked last keeps the agent's own id; earlier providers' parts are `<id>:<provider>`.
+      const id = index === 0 ? key : `${key}:${partEntry.provider ?? 'unknown'}`
+      const latest = [...partEntry.rows].sort((a, b) => b.last_completed.localeCompare(a.last_completed))[0]
+      let tokens = mainTokensOf(partEntry.rows)
+      let provider = partEntry.provider
+      let model = latest?.model ?? (key === 'main' && provider === conversation?.provider ? conversation?.model ?? null : null)
+      if (key === 'main' && !flowId && rows.length === 0 && index === 0) {
+        // A mission with no Core turn recorded (an older transport): the provider ledger's own turns.
+        const ledger = db.prepare(`SELECT provider, model, SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out, SUM(tokens_cache_read) AS tokens_cache_read, SUM(tokens_cache_create) AS tokens_cache_create
+          FROM agent_invocations WHERE conversation_id = ? AND surface = 'agent-chat' GROUP BY provider, model`).all(conversationId) as Array<{ provider: string | null; model: string | null; tokens_in: number | null; tokens_out: number | null; tokens_cache_read: number | null; tokens_cache_create: number | null }>
+        tokens = addTokens(...ledger.map((row) => normalizeTokens({ inputTokens: row.tokens_in, cacheReadTokens: row.tokens_cache_read, cacheWriteTokens: row.tokens_cache_create, outputTokens: row.tokens_out }, inputIncludesCacheReads(row.provider ?? provider, row.model ?? model))))
+        if (hasTokens(tokens)) notes.add('ledger-only')
+        provider = ledger[0]?.provider ?? provider
+        model = ledger[0]?.model ?? model
+      }
+      const latestCursor = [...partEntry.cursors].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]
+      // This part's Core session holds its window (a renewed one starts unmeasured). The mission's own
+      // agent falls back to the conversation's snapshot, when it was measured on the same provider: a
+      // session measured before per-session snapshots, or a transport without Core sessions, has only that.
+      const snapshotProvider = (missionSnapshot as { provider?: unknown } | null)?.provider
+      const sessionContext = latestCursor ? contextView(parseJson(latestCursor.context_json), fallbackWindow) : null
+      const context = sessionContext ?? (key === 'main' && !flowId && (!snapshotProvider || snapshotProvider === provider) ? contextView(missionSnapshot, fallbackWindow) : null)
+      activityAt.set(id, partEntry.activity)
+      const ownMicros = partEntry.rows.reduce<number | null>((sum, row) => (row.own_micros === null ? sum : (sum ?? 0) + row.own_micros), null)
+      agents.push({
+        id,
+        role: key === 'main' ? 'main' : 'intent',
+        coreSessionId: latestCursor?.core_session_id ?? latest?.core_session_id ?? null,
+        parentId: null,
+        flowId: key === 'main' ? flowId : key.slice('intent:'.length),
+        description: null,
+        agentType: null,
+        planStep: null,
+        provider,
+        model: context?.model ?? model,
+        state: mainState(partEntry.cursors),
+        tokens,
+        processedTokens: processedTokens(tokens),
+        itemized: hasTokens(tokens) ? 'full' : 'none',
+        costUsd: ownMicros === null ? null : fromMicros(ownMicros),
+        costEstimated: partEntry.rows.some((row) => row.estimated === 1),
+        context,
+        toolUses: null,
+        durationMs: null,
+        startedAt: null,
+      })
     })
   }
 
@@ -330,8 +360,8 @@ export function missionUsage(db: DbInstance, scope: CostScope, options: MissionU
   for (const row of subagentRows) {
     const coreSessionId = row.core_session_id ?? conversationId
     const delegated = row.delegated_driver !== null
-    const sessionDriver = sessionProvider.get(coreSessionId) ?? conversation?.provider ?? null
-    const provider = delegated ? row.delegated_driver : sessionDriver
+    // A native sub-agent runs on its session's provider; a delegated one on its own.
+    const provider = delegated ? row.delegated_driver : providerOfSession(coreSessionId)
     const consumed = parseTokenCounts(parseJson(row.consumed_json))
     const usage = parseJson(row.usage_json) as { inputTokens?: number | null; cacheReadTokens?: number | null; cacheWriteTokens?: number | null; outputTokens?: number | null; model?: string | null } | null
     const rawContext = parseJson(row.context_json)
