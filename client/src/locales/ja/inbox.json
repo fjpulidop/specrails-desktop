@@ -115,7 +115,8 @@
   "missionCard": {
     "railLaunch": "起動の提案",
     "flowOffer": "Intent か実装か？",
-    "prCiOffer": "失敗している CI を修正しますか？"
+    "prCiOffer": "失敗している CI を修正しますか？",
+    "networkWait": "接続が切れました · 対応が必要"
   },
   "card": {
     "pr": "PR #{{number}}"

@@ -3282,7 +3282,9 @@ export class AgentChatManager {
       console.warn(`[agent-chat] network wait not saved (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
     }
     this._turnSnapshotVersion += 1
-    this._broadcast({ type: 'agent_network_wait', conversationId, wait: this.networkWait(conversationId), timestamp: new Date().toISOString() })
+    let projectId: string | null = null
+    try { projectId = getAgentConversation(this._db, conversationId)?.pinned_project_id ?? null } catch { projectId = null }
+    this._broadcast({ type: 'agent_network_wait', conversationId, projectId, wait: this.networkWait(conversationId), timestamp: new Date().toISOString() })
     if (state) this._scheduleNetworkProbe(conversationId)
   }
 

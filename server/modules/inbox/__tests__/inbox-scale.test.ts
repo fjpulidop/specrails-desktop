@@ -54,7 +54,7 @@ beforeAll(() => {
 const sources = () => createInboxSources({ listContexts: () => contexts, desktopDb: desktop } as never, () => NOW)
 
 describe('inbox at scale (a large app database, many projects)', () => {
-  it('reads every project\'s mission cards with two statements, whatever the number of projects', () => {
+  it('reads every project\'s mission cards with three statements (proposals, CI offers, network waits), whatever the number of projects', () => {
     const prepare = desktop.prepare.bind(desktop)
     let runs = 0
     desktop.prepare = ((sql: string) => {
@@ -63,7 +63,7 @@ describe('inbox at scale (a large app database, many projects)', () => {
     }) as typeof desktop.prepare
     try {
       const snapshot = collectInbox(sources(), () => new Date(NOW))
-      expect(runs).toBe(2)
+      expect(runs).toBe(3)
       expect(snapshot.items).toHaveLength(PROJECTS.length * 2)
     } finally {
       desktop.prepare = prepare

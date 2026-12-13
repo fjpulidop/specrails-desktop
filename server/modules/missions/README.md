@@ -297,6 +297,12 @@ Nothing here needs configuring; it is how a mission behaves by default.
   and controlled with `POST /conversations/:id/network-wait {action: resume | pause | wait |
   cancel}` or MCP v2 `specrails_missions(network_wait, options.op)`; `supervisorState()`
   reports it as `networkWait` and the MCP state as hold `network`. Stop also ends it.
+  The phone (MCP `get` with `options.view: "mobile"`, [mobile-view.ts](runtime/mobile-view.ts))
+  gets the rows (`mission-network-wait`, plus `mission-auto-continue` and `mission-healed`)
+  when it asks for every card, the live wait as `networkWait`, and the automatic turn tagged
+  `network` (`continued` after a limit). A wait that stopped and needs the person
+  (mode `manual`) is an inbox `mission` item with card `network-wait` (missions pinned to a
+  project; [inbox](../inbox/README.md)); every change nudges the phone's inbox topic.
 - **Keep awake** (`keepAwakeMissions()`, [power](../power/README.md)): work in
   flight holds the machine awake; an autonomous mission that may still continue
   holds it like a scheduled resume (not on battery).

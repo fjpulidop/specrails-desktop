@@ -102,6 +102,26 @@ describe('inbox: mission cards', () => {
     expect(items.find((item) => item.card?.kind === 'flow-offer')?.detail).toBe('Rework the cart')
   })
 
+  it('lists a mission that stopped waiting for its provider\'s network, never one that still waits by itself', () => {
+    conversation('conv-net', 'p1', { title: 'Overnight importer' })
+    conversation('conv-auto', 'p1')
+    conversation('conv-home', null)
+    const wait = (id: string, mode: string, resumes = 1) => desktop.prepare('INSERT INTO desktop_settings (key, value) VALUES (?, ?)').run(`mission_network_wait:${id}`, JSON.stringify({
+      key: `network:${id}:1`, since: iso(-600_000), deadline: iso(1_200_000), provider: 'claude', reason: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)",
+      mode, paused: false, probes: 3, nextProbeAt: null, resumes, message: 'private message',
+    }))
+    wait('conv-net', 'manual')
+    wait('conv-auto', 'auto', 0)
+    wait('conv-home', 'manual')
+    const items = source().collect().filter((item) => item.card?.kind === 'network-wait')
+    expect(items).toEqual([expect.objectContaining({
+      id: 'p1:mission:network:conv-net:1:network-wait:0', kind: 'mission', action: 'open-mission', conversationId: 'conv-net', title: 'Overnight importer',
+      detail: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)", at: iso(-600_000), version: 'network:conv-net:1'.replace(/^/, 'network-wait:') + ':1',
+      card: { id: 'network:conv-net:1:network-wait:0', kind: 'network-wait', provider: 'claude' },
+    })])
+    expect(JSON.stringify(items)).not.toContain('private message')
+  })
+
   it('drops decided cards, cards the person moved past, old cards, archived and other projects\' missions', () => {
     conversation('decided', 'p1')
     message('decided', 'assistant', railLaunch([1]), -300_000, [{ kind: 'rail-launch', proposalIndex: 0, status: 'launched', at: iso(-200_000) }])
