@@ -12,7 +12,8 @@
  *     [--measure <runId>] [--provider <id>] [--model <id>] [--effort <level>] [--tag <label>] [--max-quota <percent>]
  *
  * Case file: { name, sourceRepo, baseSha, headSha, idea, sourceMission?, forkThroughMessage?,
- *   provider?, model?, effort? }. With sourceMission the real conversation up to the hand-off is
+ *   provider?, model?, effort?, prepare? }. `prepare` is a shell command run in the Intent worktree
+ * after the code is placed and before the hand-off (untracked setup the real session had). With sourceMission the real conversation up to the hand-off is
  * forked; without it (a synthetic case) the Intent starts from the idea alone. Flags override the
  * case's engine; --tag labels the variant being measured. Results: <registry>/.specrails/bench/results/.
  * Exits 3 without launching when the provider's usage is at or above --max-quota (default 70 %).
@@ -261,6 +262,13 @@ async function main() {
     git(['fetch', '--quiet', spec.sourceRepo, spec.headSha], flow.worktree_path)
     git(['reset', '--quiet', '--hard', spec.headSha], flow.worktree_path)
     log(`intent ${intent} on ${flow.branch} @ ${spec.headSha.slice(0, 7)}`)
+    // 3b. What the real session left in its worktree outside git and the checks need (a dependency
+    // install, an imported asset cache): a fresh worktree has none of it, and a hand-off measured
+    // without it measures the missing setup, not the run.
+    if (spec.prepare) {
+      log(`prepare: ${spec.prepare}`)
+      execFileSync('/bin/sh', ['-c', spec.prepare], { cwd: flow.worktree_path, stdio: ['ignore', 'ignore', 'inherit'], timeout: 20 * 60_000 })
+    }
 
     // 4. Hand off to a rail: the Intent → Spec run being measured.
     const handed = await call('specrails_missions', { action: 'intent_hand_off', ref: intent })
