@@ -96,6 +96,11 @@ export const PRICING: Record<string, PriceEntry> = {
     inputPer1M: 1.00, outputPer1M: 5.00, cacheReadPer1M: 0.05, lastReviewedAt: '2026-11-01',
     longContext: { thresholdTokens: 272_000, inputPer1M: 2.00, outputPer1M: 7.50, cacheReadPer1M: 0.10 },
   },
+  // GPT-6.3 Astra replaces 6.2 Astra (2026-12-13); its rates are assumed equal until reviewed.
+  'codex:gpt-6.3-astra': {
+    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-12-13',
+    longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },
+  },
   'codex:gpt-6.2-astra': {
     inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-11-01',
     longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },

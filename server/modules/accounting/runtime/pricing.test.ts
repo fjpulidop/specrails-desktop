@@ -135,6 +135,9 @@ describe('estimateCostUsd', () => {
       ['gpt-6.1-sol', 2.0, 10.0],
       ['gpt-6.1-terra', 1.0, 5.0],
       ['gpt-6-astra', 10.0, 50.0],
+      // 6.2 and 6.3 Astra keep Astra's rates until reviewed.
+      ['gpt-6.2-astra', 10.0, 50.0],
+      ['gpt-6.3-astra', 10.0, 50.0],
       ['gpt-6-sol', 2.0, 10.0],
       ['gpt-6-luna', 0.1, 0.5],
     ]
