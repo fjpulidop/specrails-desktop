@@ -69,6 +69,7 @@ import { claudeContextUsage, claudeContextUsageFromTranscript, coreContextUsage,
 import { readCodexRolloutTail } from './codex-rollout-reader'
 import { readClaudeTranscriptTail } from './claude-transcript-reader'
 import { classifyProviderLimit } from '../../../provider-limit'
+import { isProviderNetworkFailure } from '../../../provider-outage'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, quotaView, reportProviderRefusal, scheduleLimitResume } from '../../provider-quota/runtime/quota-reports'
 import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, getProject, setDesktopSetting } from '../../../desktop-db'
@@ -83,6 +84,8 @@ import {
   editPendingAgentInput,
   cancelPendingAgentInputs,
   recoverPendingAgentInputs,
+  conversationsWithPendingInputs,
+  listPendingAgentInputs,
   decorateAgentInputMessages,
   getAgentInput,
   setAgentInputReceipt,
@@ -101,6 +104,7 @@ import { buildSeedCatchUpBlock, buildSessionSeedBlock, SESSION_HANDOFF_KIND, SES
 import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
+import { MISSION_NETWORK_WAIT_KIND, NETWORK_BLIND_RETRY_MS, NETWORK_WAIT_WINDOW_MS, listNetworkWaits, networkResumeNote, networkWaitMode, networkWaitView, nextProbeDelay, openNetworkWait, probeProviderApi, writeNetworkWait, type NetworkWaitState, type NetworkWaitView, type ProbeResult } from './mission-network-wait'
 import { currentMissionPlan, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
 import { MissionPlanNudger, type PlanNudgeState } from './mission-plan-nudge'
 import { STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
@@ -252,6 +256,13 @@ export class AgentChatManager {
   private readonly _detachedAgain = new Set<string>()
   /** Automatic continuations waiting for the mission to be free (a Core retirement during a turn). */
   private readonly _pendingAutoContinue = new Map<string, ProcessRetirement>()
+  /** Missions waiting for their provider's network (mission-network-wait.ts): their queue is held. */
+  private readonly _networkWaits = new Map<string, NetworkWaitState>()
+  private readonly _networkTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** The outage a resume continued: a resume that fails the same way keeps its window. Cleared by a turn that succeeds. */
+  private readonly _networkResumed = new Map<string, NetworkWaitState>()
+  /** Reachability probe of a provider API (a test seam). */
+  private _probeNetwork: (origin: string | null) => Promise<ProbeResult> = probeProviderApi
   private readonly _unsubscribeAgentTurns: () => void
   /** The supervisor's clock (a test seam). */
   private _now: () => number = () => Date.now()
@@ -268,16 +279,31 @@ export class AgentChatManager {
     this._db = db
     this._port = port
     this._registry = registry ?? null
-    // A sidecar restart must retain unsent input without replaying operations.
-    recoverPendingAgentInputs(db)
+    // A sidecar restart must retain unsent input without replaying operations, except
+    // input held while its mission waits for the provider's network: it never reached
+    // the provider, and goes when the mission continues (mission-network-wait.ts).
+    let waits: ReturnType<typeof listNetworkWaits> = []
+    try { waits = listNetworkWaits(db) } catch { waits = [] }
+    const waiting = new Set(waits.map((wait) => wait.conversationId))
+    for (const conversationId of conversationsWithPendingInputs(db)) if (!waiting.has(conversationId)) recoverPendingAgentInputs(db, conversationId)
     // No Core host outlives the server that supervised it: a session still
     // projected as running is stale and would block archiving its mission.
     settleOrphanedSessionCursors(db)
     // A turn the agent ran on its own ended: input it held can move (after the projection commits).
-    this._unsubscribeAgentTurns = onBackgroundTurnEnded((conversationId) => {
+    this._unsubscribeAgentTurns = onBackgroundTurnEnded((conversationId, outcome) => {
       if (this._disposed) return
+      // A turn the agent ran on its own lost the provider's network: hold its queue before it moves.
+      if (outcome?.status === 'failed') this._maybeWaitForNetwork(conversationId, { reason: outcome.error ?? '', failure: outcome.failure, message: null })
+      else if (outcome?.status === 'completed') this._networkResumed.delete(conversationId)
       setImmediate(() => this._onAgentTurnEnded(conversationId))
     })
+    // A wait that outlived the app resumes (its next probe runs soon), with the messages it held.
+    for (const { conversationId, state } of waits) {
+      this._networkWaits.set(conversationId, state)
+      const held = listPendingAgentInputs(db, conversationId)
+      if (held.length) this._queue.set(conversationId, held.map((input) => ({ queueId: input.queueId, text: input.text, options: { ...input.options, queueId: input.queueId }, timestamp: input.createdAt })))
+      this._scheduleNetworkProbe(conversationId)
+    }
     const interval = Number.parseInt(process.env.SPECRAILS_MISSION_SUPERVISOR_MS ?? '', 10)
     const every = Number.isFinite(interval) ? interval : SUPERVISOR_INTERVAL_MS
     if (every > 0) {
@@ -954,7 +980,9 @@ export class AgentChatManager {
     })
     if (!created) return Promise.resolve()
     options = { ...options, queueId: input.queueId }
-    if (this.isBusy(conversationId)) {
+    // Waiting for the provider's network: held until the mission continues (a turn now would fail the same way).
+    const networkHeld = this._networkWaits.has(conversationId)
+    if (this.isBusy(conversationId) || networkHeld) {
       const pending = this._queue.get(conversationId) ?? []
       const queueId = input.queueId
       const item: QueuedTurn = { queueId, text: userText, options, timestamp: input.createdAt }
@@ -975,7 +1003,7 @@ export class AgentChatManager {
         position: pending.length,
         timestamp: new Date().toISOString(),
       })
-      if (options.deliveryMode === 'steer') {
+      if (options.deliveryMode === 'steer' && !networkHeld) {
         this._nativeInputNotifiers.get(conversationId)?.()
         // No Desktop turn: the agent runs one of its own. Steer into it.
         if (!this._desktopBusy(conversationId)) void this._deliverDetachedSteers(conversationId)
@@ -1095,7 +1123,7 @@ export class AgentChatManager {
 
   /** The agent's own turn ended: queued input moves (steers that missed it run in a Desktop turn). */
   private _onAgentTurnEnded(conversationId: string): void {
-    if (this._disposed || this._desktopBusy(conversationId) || this._isAgentTurnLive(conversationId)) return
+    if (this._disposed || this._desktopBusy(conversationId) || this._isAgentTurnLive(conversationId) || this._networkWaits.has(conversationId)) return
     if (this._queue.get(conversationId)?.length) this._resumeQueue(conversationId)
     else {
       this._startPendingAutoContinue(conversationId)
@@ -1105,7 +1133,7 @@ export class AgentChatManager {
 
   /** Run what is queued now that nothing holds the mission (the drain a Desktop turn would have run). */
   private _resumeQueue(conversationId: string): void {
-    if (this._disposed || this._desktopBusy(conversationId) || !this._queue.get(conversationId)?.length) return
+    if (this._disposed || this._desktopBusy(conversationId) || !this._queue.get(conversationId)?.length || this._networkWaits.has(conversationId)) return
     this._reserved.add(conversationId)
     void this._drainQueuedTurns(conversationId).finally(() => {
       this._reserved.delete(conversationId)
@@ -1142,6 +1170,8 @@ export class AgentChatManager {
   private async _drainQueuedTurns(conversationId: string): Promise<void> {
     for (;;) {
       if (this._disposed) break
+      // The last turn lost the provider's network: what is queued waits for it (mission-network-wait.ts).
+      if (this._networkWaits.has(conversationId)) break
       const pending = this._queue.get(conversationId)
       const next = pending?.shift()
       if (!next) break
@@ -1606,6 +1636,8 @@ export class AgentChatManager {
         coreTurnId?: string
         /** Core error code the client can explain (e.g. `policy_unenforceable`). */
         errorCode?: string
+        /** Core's typed cause of a failed turn (contract 5.25): the provider's service or network failed. */
+        failure?: { kind: 'provider_unavailable'; network: boolean }
       }
 
       let cwd: string
@@ -2079,7 +2111,7 @@ export class AgentChatManager {
         }
         const coreResult = result as CoreInvocationResult
         // A Core turn is billed from when Core started it (it may have queued the input behind another turn).
-        return { disposed: false, text, fullText: streamed.trim(), checkpointed, sessionId: capturedSessionId, error: capturedError, code: result.code, spawnFailed: result.spawnFailed, stderrTail: result.stderrTail, events: result.events, startedAt: coreResult.coreTurnStartedAt && Number.isFinite(Date.parse(coreResult.coreTurnStartedAt)) ? coreResult.coreTurnStartedAt : startedAt, ...(coreResult.usage ? { usage: coreResult.usage } : {}), ...(coreResult.coreTurnId ? { coreTurnId: coreResult.coreTurnId } : {}), ...(coreResult.errorCode ? { errorCode: coreResult.errorCode } : {}) }
+        return { disposed: false, text, fullText: streamed.trim(), checkpointed, sessionId: capturedSessionId, error: capturedError, code: result.code, spawnFailed: result.spawnFailed, stderrTail: result.stderrTail, events: result.events, startedAt: coreResult.coreTurnStartedAt && Number.isFinite(Date.parse(coreResult.coreTurnStartedAt)) ? coreResult.coreTurnStartedAt : startedAt, ...(coreResult.usage ? { usage: coreResult.usage } : {}), ...(coreResult.coreTurnId ? { coreTurnId: coreResult.coreTurnId } : {}), ...(coreResult.errorCode ? { errorCode: coreResult.errorCode } : {}), ...(coreResult.failure ? { failure: coreResult.failure } : {}) }
       }
 
       // Conversation CONFIG (provider/model/tier) is owned by the PATCH route —
@@ -2245,6 +2277,9 @@ export class AgentChatManager {
         if (limit || quotaView(adapter.id)?.level === 'rejected') {
           this._postUsageLimit(conversationId, adapter.id, limit?.message ?? reason, limit?.resetsAt ?? null)
           this._emitError(conversationId, reason, { code: 'provider_limit', provider: adapter.id })
+        } else if (this._maybeWaitForNetwork(conversationId, { reason, failure: r.failure, message: isAutomaticTurn(options) ? null : userText })) {
+          // The provider could not be reached: the mission waits for it and continues (mission-network-wait.ts).
+          this._emitError(conversationId, reason, { code: 'provider_unavailable', provider: adapter.id })
         } else this._emitError(conversationId, reason, r.errorCode ? { code: r.errorCode, provider: adapter.id } : undefined)
         record(r, 'failed')
         return
@@ -2281,6 +2316,8 @@ export class AgentChatManager {
         // The Core turn id anchors this turn's sub-agents under the reply in every client.
         this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, ...(message ? { messageId: message.id } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
         record(r, 'success')
+        // The outage a resume continued is over.
+        this._networkResumed.delete(conversationId)
         // AI title after the FIRST completed turn (industry standard — ChatGPT /
         // Claude.ai), on the conversation's own provider. The deterministic title
         // set at send stays the instant fallback; this upgrades it a moment later.
@@ -2823,6 +2860,8 @@ export class AgentChatManager {
     if (this._disposed) return false
     this._clearQueue(conversationId)
     this._pendingAutoContinue.delete(conversationId)
+    // Stop also ends a wait for the network (its held messages went with the queue).
+    this._cancelNetworkWait(conversationId, 'stop')
     const desktopTurn = this._desktopBusy(conversationId)
     if (desktopTurn) this._abortedTurns.add(conversationId)
     this._summaryAborts.get(conversationId)?.abort()
@@ -2895,6 +2934,9 @@ export class AgentChatManager {
     this._renewal?.dispose()
     this._renewal = null
     this._pendingAutoContinue.clear()
+    // Stored waits resume at the next start; only their timers end here.
+    for (const timer of this._networkTimers.values()) clearTimeout(timer)
+    this._networkTimers.clear()
     recoverPendingAgentInputs(this._db)
     for (const capability of this._steeringCapabilities.values()) revokeAgentCapability(capability)
     this._steeringCapabilities.clear()
@@ -3008,6 +3050,8 @@ export class AgentChatManager {
   }
 
   private async _superviseOne(conversationId: string): Promise<void> {
+    // Waiting for the provider's network: its held queue is not stuck, and nothing should start.
+    if (this._networkWaits.has(conversationId)) return
     const handle = this._coreSessions?.handle(conversationId)
     const desktopTurn = this._isTurnLive(conversationId)
     const probe = handle?.probe?.() ?? null
@@ -3070,7 +3114,7 @@ export class AgentChatManager {
    * What holds the mission's input now and the last thing the supervisor healed
    * (MCP v2 mission state, the mission route). Null fields when nothing holds.
    */
-  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; autoContinue: { pending: boolean; reason: string | null }; plan: PlanNudgeState | null } {
+  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; autoContinue: { pending: boolean; reason: string | null }; plan: PlanNudgeState | null; networkWait: NetworkWaitView | null } {
     const probe = this._coreSessions?.handle(conversationId)?.probe?.() ?? null
     const pending = this._queue.get(conversationId) ?? []
     const oldest = pending.reduce<string | null>((min, item) => !min || item.timestamp < min ? item.timestamp : min, null)
@@ -3083,7 +3127,7 @@ export class AgentChatManager {
       hold = { kind: 'behind_agent_turn', since: oldest, queued: pending.length }
     }
     const retirement = this._pendingAutoContinue.get(conversationId)
-    return { hold, lastHeal: this._heals.get(conversationId) ?? null, autoContinue: { pending: !!retirement, reason: retirement?.reason ?? null }, plan: this._planNudge.state(conversationId) }
+    return { hold, lastHeal: this._heals.get(conversationId) ?? null, autoContinue: { pending: !!retirement, reason: retirement?.reason ?? null }, plan: this._planNudge.state(conversationId), networkWait: this.networkWait(conversationId) }
   }
 
   // ─── Mission plan (mission-plan.ts, mission-plan-nudge.ts) ────────────────
@@ -3138,6 +3182,12 @@ export class AgentChatManager {
   /** A deleted mission forgets its autonomy rows. */
   forgetMission(conversationId: string): void {
     forgetMissionAutonomy(this._db, conversationId)
+    const networkTimer = this._networkTimers.get(conversationId)
+    if (networkTimer) clearTimeout(networkTimer)
+    this._networkTimers.delete(conversationId)
+    this._networkWaits.delete(conversationId)
+    this._networkResumed.delete(conversationId)
+    try { writeNetworkWait(this._db, conversationId, null) } catch { /* best-effort */ }
     this._heals.delete(conversationId)
     this._suspects.delete(conversationId)
     this._pendingAutoContinue.delete(conversationId)
@@ -3176,7 +3226,7 @@ export class AgentChatManager {
   /** Start the automatic continuation once nothing holds the mission (re-checked: the plan may be done by now). */
   private _startPendingAutoContinue(conversationId: string): void {
     const retirement = this._pendingAutoContinue.get(conversationId)
-    if (!retirement || this._disposed || this.isBusy(conversationId)) return
+    if (!retirement || this._disposed || this.isBusy(conversationId) || this._networkWaits.has(conversationId)) return
     this._pendingAutoContinue.delete(conversationId)
     const conversation = getAgentConversation(this._db, conversationId)
     if (!conversation || conversation.deleted_at) return
@@ -3194,6 +3244,152 @@ export class AgentChatManager {
     })
   }
 
+  // ─── Waiting for the provider's network (mission-network-wait.ts) ─────────────
+
+  /**
+   * A failed turn whose provider could not be reached opens (or continues) the
+   * mission's network wait: its queue is held, the provider is probed with a
+   * backoff and the mission continues when it answers. Returns whether it did.
+   */
+  private _maybeWaitForNetwork(conversationId: string, failed: { reason: string; failure: unknown; message: string | null }): boolean {
+    if (this._disposed || !isProviderNetworkFailure(failed.failure, failed.reason)) return false
+    const conversation = getAgentConversation(this._db, conversationId)
+    if (!conversation || conversation.deleted_at || conversation.archivedAt) return false
+    const autonomy = readMissionAutonomy(this._db, conversationId)
+    const now = this._now()
+    const previous = this._networkWaits.get(conversationId) ?? this._networkResumed.get(conversationId) ?? null
+    const state = openNetworkWait({
+      previous, now, provider: conversation.provider, reason: failed.reason || 'the provider could not be reached',
+      mode: networkWaitMode({ tierLevel: conversation.tier_level, autoContinue: autonomy.settings.autoContinue }),
+      message: failed.message, newKey: `network:${conversationId}:${now}`,
+    })
+    this._networkResumed.delete(conversationId)
+    if (!previous || previous.key !== state.key) {
+      this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'lost', key: state.key, provider: state.provider, reason: state.reason, since: state.since, at: state.since }, `${MISSION_NETWORK_WAIT_KIND}:lost:${state.key}`)
+    }
+    console.warn(`[agent-chat] mission ${conversationId}: ${state.provider} could not be reached (${state.reason}); waiting for the network (${state.mode})`)
+    this._setNetworkWait(conversationId, state)
+    return true
+  }
+
+  private _setNetworkWait(conversationId: string, state: NetworkWaitState | null): void {
+    const timer = this._networkTimers.get(conversationId)
+    if (timer) clearTimeout(timer)
+    this._networkTimers.delete(conversationId)
+    if (state) this._networkWaits.set(conversationId, state)
+    else this._networkWaits.delete(conversationId)
+    try { writeNetworkWait(this._db, conversationId, state) } catch (error) {
+      console.warn(`[agent-chat] network wait not saved (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+    }
+    this._turnSnapshotVersion += 1
+    this._broadcast({ type: 'agent_network_wait', conversationId, wait: this.networkWait(conversationId), timestamp: new Date().toISOString() })
+    if (state) this._scheduleNetworkProbe(conversationId)
+  }
+
+  private _scheduleNetworkProbe(conversationId: string): void {
+    const state = this._networkWaits.get(conversationId)
+    const previous = this._networkTimers.get(conversationId)
+    if (previous) clearTimeout(previous)
+    this._networkTimers.delete(conversationId)
+    if (this._disposed || !state || state.paused || state.mode === 'manual' || !state.nextProbeAt) return
+    const delay = Math.max(0, Date.parse(state.nextProbeAt) - this._now())
+    const timer = setTimeout(() => { void this.probeNetworkNow(conversationId) }, delay)
+    timer.unref?.()
+    this._networkTimers.set(conversationId, timer)
+  }
+
+  /** One probe of the waiting mission's provider (its timer runs it; tests call it). */
+  async probeNetworkNow(conversationId: string): Promise<'resumed' | 'waiting' | 'expired' | 'idle'> {
+    const state = this._networkWaits.get(conversationId)
+    if (this._disposed || !state || state.paused || state.mode === 'manual') return 'idle'
+    let origin: string | null = null
+    try { origin = getAdapter(state.provider).apiOrigin?.(process.env) ?? null } catch { origin = null }
+    const result = await this._probeNetwork(origin)
+    // The person may have acted while the probe ran.
+    if (this._networkWaits.get(conversationId) !== state) return 'idle'
+    const now = this._now()
+    if (result === 'up' || (result === 'unknown' && now - Date.parse(state.since) >= NETWORK_BLIND_RETRY_MS)) {
+      this._resumeAfterNetwork(conversationId, 'network')
+      return 'resumed'
+    }
+    const probes = state.probes + 1
+    if (now >= Date.parse(state.deadline)) {
+      this._setNetworkWait(conversationId, { ...state, probes, mode: 'manual', nextProbeAt: null })
+      this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'expired', key: state.key, provider: state.provider, minutes: Math.round(NETWORK_WAIT_WINDOW_MS / 60_000), at: new Date(now).toISOString() }, `${MISSION_NETWORK_WAIT_KIND}:expired:${state.key}`)
+      return 'expired'
+    }
+    const delay = result === 'unknown' ? Math.max(1_000, Date.parse(state.since) + NETWORK_BLIND_RETRY_MS - now) : nextProbeDelay(probes)
+    this._setNetworkWait(conversationId, { ...state, probes, nextProbeAt: new Date(now + delay).toISOString() })
+    return 'waiting'
+  }
+
+  /** The provider answers again (or the person said so): the mission continues with a short automatic note. */
+  private _resumeAfterNetwork(conversationId: string, by: 'network' | 'person'): boolean {
+    const state = this._networkWaits.get(conversationId)
+    if (!state) return false
+    this._setNetworkWait(conversationId, null)
+    const at = new Date(this._now()).toISOString()
+    const resumed: NetworkWaitState = { ...state, resumes: state.resumes + 1, paused: false }
+    this._networkResumed.set(conversationId, resumed)
+    this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'resumed', key: state.key, provider: state.provider, by, attempt: resumed.resumes, at }, `${MISSION_NETWORK_WAIT_KIND}:resumed:${state.key}:${resumed.resumes}`)
+    console.log(`[agent-chat] mission ${conversationId}: ${by === 'network' ? `${state.provider} is reachable again` : 'the person resumed it'}; it continues (${this._queue.get(conversationId)?.length ?? 0} held message(s) follow)`)
+    // The resume runs first; the messages held meanwhile follow it in order (the normal queue drain).
+    void this.startAutomaticTurn(conversationId, networkResumeNote(state, at), { turnKey: `${state.key}:resume:${resumed.resumes}`, label: 'Continued after the connection came back' })
+    return true
+  }
+
+  /** The mission's network wait as the route, the MCP state and the card show it (null: not waiting). */
+  networkWait(conversationId: string): NetworkWaitView | null {
+    const state = this._networkWaits.get(conversationId)
+    return state ? networkWaitView(state, this._queue.get(conversationId)?.length ?? 0) : null
+  }
+
+  /**
+   * The person's moves on a network wait: `resume` now (also after the window ran
+   * out), `pause` it, `wait` again (a paused or expired wait gets a new window),
+   * `cancel` it (the held messages are delivered now). Null when nothing waits.
+   */
+  controlNetworkWait(conversationId: string, action: 'resume' | 'pause' | 'wait' | 'cancel'): { ok: boolean; wait: NetworkWaitView | null } {
+    const state = this._networkWaits.get(conversationId)
+    if (this._disposed || !state) return { ok: false, wait: null }
+    const now = this._now()
+    switch (action) {
+      case 'resume':
+        this._resumeAfterNetwork(conversationId, 'person')
+        break
+      case 'pause':
+        this._setNetworkWait(conversationId, { ...state, paused: true, nextProbeAt: null })
+        break
+      case 'wait': {
+        const expired = state.mode === 'manual' || now >= Date.parse(state.deadline)
+        this._setNetworkWait(conversationId, {
+          ...state, paused: false, probes: 0, nextProbeAt: new Date(now + nextProbeDelay(0)).toISOString(),
+          ...(expired ? { mode: state.mode === 'manual' ? 'retry_once' as const : state.mode, deadline: new Date(now + NETWORK_WAIT_WINDOW_MS).toISOString(), resumes: 0 } : {}),
+        })
+        break
+      }
+      case 'cancel':
+        this._cancelNetworkWait(conversationId, 'person')
+        break
+    }
+    return { ok: true, wait: this.networkWait(conversationId) }
+  }
+
+  /** Stop waiting; the held messages are delivered now (the person cancelled), or discarded with the queue (Stop). */
+  private _cancelNetworkWait(conversationId: string, by: 'person' | 'stop'): void {
+    const state = this._networkWaits.get(conversationId)
+    this._networkResumed.delete(conversationId)
+    if (!state) return
+    this._setNetworkWait(conversationId, null)
+    this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'cancelled', key: state.key, provider: state.provider, by, at: new Date(this._now()).toISOString() }, `${MISSION_NETWORK_WAIT_KIND}:cancelled:${state.key}`)
+    if (by === 'person') this._resumeQueue(conversationId)
+  }
+
+  /** Test seam: the reachability probe of provider APIs. */
+  setNetworkProbe(probe: (origin: string | null) => Promise<ProbeResult>): void {
+    this._probeNetwork = probe
+  }
+
   /**
    * Missions that keep the machine awake (power holders). `working`: a turn in
    * flight (Desktop's or the agent's own), Core still working in the background
@@ -3204,7 +3400,7 @@ export class AgentChatManager {
    */
   keepAwakeMissions(): { working: string[]; waiting: string[] } {
     if (this._disposed) return { working: [], waiting: [] }
-    const working = new Set<string>([...this._turnStartedAt.keys(), ...this._reserved, ...this._pendingAutoContinue.keys()])
+    const working = new Set<string>([...this._turnStartedAt.keys(), ...this._reserved, ...this._pendingAutoContinue.keys(), ...[...this._networkWaits].filter(([, wait]) => !wait.paused && wait.mode !== 'manual').map(([id]) => id)])
     try { for (const cursor of listActiveSessionCursors(this._db)) working.add(cursor.conversationId) } catch { /* no session rows */ }
     const waiting: string[] = []
     try {
@@ -3282,4 +3478,9 @@ export function sanitizeAgentTitle(raw: string): string {
   const head = stripped.slice(0, MAX_AI_TITLE_LEN)
   const lastSpace = head.lastIndexOf(' ')
   return (lastSpace > 20 ? head.slice(0, lastSpace) : head).trim() + '…'
+}
+
+/** A turn Specrails authored on its own (an automatic briefing, a continuation): never the person's message. */
+function isAutomaticTurn(options: AgentTurnOptions): boolean {
+  return (options.contextRefs ?? []).some((ref) => (ref as { metadata?: { automatic?: unknown } }).metadata?.automatic === true)
 }

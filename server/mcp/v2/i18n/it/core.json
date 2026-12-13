@@ -50,6 +50,7 @@
   "hold.pr_decision": "La consegna attende la tua decisione.",
   "hold.quota": "In attesa della quota del provider.",
   "hold.capacity": "In attesa di capacità libera su questa macchina.",
+  "hold.network": "In attesa della rete del provider.",
   "hold.chain": "La catena della milestone è in pausa.",
   "hold.chain.chunk_failed": "La catena della milestone si è messa in pausa perché una spec è fallita; non riprova mai da sola.",
   "hold.chain.user_paused": "Hai messo in pausa la catena della milestone.",

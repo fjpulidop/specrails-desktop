@@ -26,7 +26,7 @@ import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileM
 import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
 import {
   coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
-  type MessageLike, type MissionCard, type MissionDeliveryHoldFacts,
+  type MessageLike, type MissionCard, type MissionDeliveryHoldFacts, type MissionFacts,
 } from '../projectors/mission-state'
 
 /**
@@ -130,6 +130,14 @@ function deliveryHoldOf(read: MissionRead): MissionDeliveryHoldFacts | null {
   return { kind, since: str(hold.since), ...(typeof hold.queued === 'number' ? { queued: hold.queued } : {}) }
 }
 
+/** The mission's wait for its provider's network as the state's facts (null: it does not wait). */
+function networkWaitOf(read: MissionRead): MissionFacts['networkWait'] {
+  const wait = record(read.supervisor?.networkWait)
+  if (!wait.key || typeof wait.since !== 'string' || typeof wait.deadline !== 'string') return null
+  const mode = wait.mode === 'auto' || wait.mode === 'retry_once' || wait.mode === 'manual' ? wait.mode : 'manual'
+  return { mode, paused: wait.paused === true, since: wait.since, deadline: wait.deadline, nextProbeAt: str(wait.nextProbeAt), provider: String(wait.provider ?? ''), queued: typeof wait.queued === 'number' ? wait.queued : 0 }
+}
+
 /** The compact supervisor view `get` returns (null when nothing holds the input and nothing was healed). */
 function supervisorView(read: MissionRead): Row | null {
   const supervisor = record(read.supervisor)
@@ -142,6 +150,7 @@ function supervisorView(read: MissionRead): Row | null {
     ...(heal.action ? { lastHeal: { action: heal.action, at: minute(heal.at), ...(heal.detail ? { detail: clip(String(heal.detail), 300) } : {}) } } : {}),
     ...(auto.pending === true ? { autoContinuePending: { reason: auto.reason ?? null } } : {}),
     ...(plan ? { plan } : {}),
+    ...(networkWaitOf(read) ? { networkWait: (() => { const wait = record(supervisor.networkWait); return { mode: wait.mode, ...(wait.paused === true ? { paused: true } : {}), since: minute(wait.since), until: minute(wait.deadline), ...(wait.nextProbeAt ? { nextProbe: minute(wait.nextProbeAt) } : {}), provider: wait.provider, ...(typeof wait.reason === 'string' ? { reason: clip(wait.reason, 200) } : {}), ...(typeof wait.queued === 'number' && wait.queued ? { queued: wait.queued } : {}) } })() } : {}),
   }
   return Object.keys(view).length ? view : null
 }
@@ -244,7 +253,7 @@ function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: 
   const row = projectOfPin(ctx, read.conversation.pinned_project_id)
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
-    busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
+    busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), networkWait: networkWaitOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
     limit: openLimit(read.messages), projectSlug: row?.slug ?? null, flow: flow ?? null,
   }))
 }
@@ -1044,7 +1053,7 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   const summary = settled.status === 'replied'
     ? ctx.v2.t(extra.keys?.replied ?? 'missions.summary.replied', { mission: ref, reply: excerpt(settled.text, 200), ...extra.vars })
     : settled.status === 'failed' ? ctx.v2.t('missions.summary.turn_failed', { mission: ref, error: excerpt(settled.error, 160) })
-      : ctx.v2.t(response.queued ? 'missions.summary.queued' : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
+      : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
   return result(data, { summary, refs: { mission: ref }, ...(state ? { state } : {}), untrusted: untrusted('/data/reply/text', '/data/error') })
 }
 
@@ -1422,8 +1431,8 @@ export const missionsTool = defineTool({
     query: z.string(),
     title: z.string(),
     provider: z.string(),
-    model: z.string().describe('update: "default" = the provider\'s default'),
-    effort: z.string().describe('update: "default" = the provider\'s default'),
+    model: z.string().describe('update: "default" (also effort) = the provider\'s default'),
+    effort: z.string(),
     cardId: z.string().describe('card_decide'),
     decision: z.string().describe('card_decide: the card option'),
     filter: F.filter.describe('list: project, archived, pinned'),
@@ -1534,6 +1543,26 @@ export const missionsTool = defineTool({
         refuseSelf(ctx, id)
         const res = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`))
         return result({ ref, aborted: res.aborted === true }, { summary: ctx.v2.t(res.aborted ? 'missions.summary.aborted' : 'missions.summary.idle', { mission: ref }), refs: { mission: ref } })
+      },
+    },
+    network_wait: {
+      // Continuing now starts a turn (the one the outage cut, plus held messages); the rest only changes the wait.
+      tier: (args) => optionsOf(args).op === 'resume' ? 'ai-spawn' : 'write',
+      confirm: null,
+      required: ['ref'],
+      doc: 'Provider unreachable (hold network): options.op resume|pause|wait|cancel.',
+      handler: async (ctx, args) => {
+        const { id, ref } = await missionId(ctx, args)
+        refuseSelf(ctx, id)
+        const op = optionsOf(args).op
+        if (op !== 'resume' && op !== 'pause' && op !== 'wait' && op !== 'cancel') throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.network_op'))
+        let body: Row
+        try { body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/network-wait`, { action: op })) }
+        catch (error) {
+          if (error instanceof Error && /NOT_WAITING|not waiting/.test(error.message)) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.not_waiting'))
+          throw error
+        }
+        return result({ ref, op, wait: body.wait ?? null }, { summary: ctx.v2.t(`missions.summary.network_${op}`), refs: { mission: ref } })
       },
     },
     update: {

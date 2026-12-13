@@ -251,7 +251,16 @@
     "stableFallback": "specrails-core aún no tiene versión estable, así que Core sigue Última por ahora.",
     "updateFailed": "No se pudo actualizar Core",
     "checkFailed": "No se pudo buscar actualizaciones",
-    "loadError": "No se pudo actualizar el estado de Core."
+    "loadError": "No se pudo actualizar el estado de Core.",
+    "autoLabel": "Actualizar Core automáticamente",
+    "autoOnHint": "Instala el Core más nuevo que admite este Desktop cuando no hay nada en marcha.",
+    "autoOffHint": "Core se queda en su versión hasta que lo actualices aquí.",
+    "autoWaiting": "Core {{version}} se instalará cuando no haya nada en marcha.",
+    "autoDeveloperCore": "Las actualizaciones automáticas están desactivadas mientras Desktop usa un Core de desarrollo.",
+    "needsNewerDesktop": "Core {{version}} necesita un Specrails Desktop más nuevo. Actualiza Desktop para tenerlo.",
+    "autoOn": "Core se actualiza automáticamente",
+    "autoOff": "Actualizaciones automáticas de Core desactivadas",
+    "autoSaveFailed": "No se pudo guardar el ajuste de actualización de Core"
   },
   "updateChannel": {
     "heading": "Canal de actualización",

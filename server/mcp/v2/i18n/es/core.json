@@ -50,6 +50,7 @@
   "hold.pr_decision": "La entrega espera tu decisión.",
   "hold.quota": "Esperando cuota del proveedor.",
   "hold.capacity": "Esperando capacidad libre en esta máquina.",
+  "hold.network": "Esperando la red del proveedor.",
   "hold.chain": "La cadena del hito está en pausa.",
   "hold.chain.chunk_failed": "La cadena del hito se pausó porque falló una spec; nunca reintenta por su cuenta.",
   "hold.chain.user_paused": "Pausaste la cadena del hito.",

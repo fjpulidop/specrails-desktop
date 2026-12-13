@@ -33,7 +33,7 @@ export type ProjectionOp =
   | { kind: 'turn.delta'; turnId: string; channel: 'text' | 'thinking'; delta: string }
   | { kind: 'turn.tool'; turnId: string; tool: ToolActivity }
   /** `context`: the provider's context window after the turn (Core `ContextUsage`), null when not measured; `driver`: the session's. */
-  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; at: string }
+  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; failure: { kind: 'provider_unavailable'; network: boolean } | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; at: string }
   | { kind: 'input.state'; inputId: string; state: 'accepted' | 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId: string | null; reason: string | null }
   /** `launched`: the first `subagent.started` of this sub-agent (not a restart, not a later change). */
   | { kind: 'subagent.upsert'; subagent: SubagentView; launched?: true }
@@ -198,7 +198,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
     case 'turn.completed': {
       const open = next.openTurn
       next.openTurn = null
-      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, usage: event.usage, context: event.context ?? null, driver: next.driver ?? null, startedAt: open?.startedAt ?? event.at, at: event.at })
+      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, failure: event.failure ?? null, usage: event.usage, context: event.context ?? null, driver: next.driver ?? null, startedAt: open?.startedAt ?? event.at, at: event.at })
       break
     }
     case 'subagent.started': {

@@ -9,6 +9,7 @@
  * tied to a certain signal is `unknown` with low confidence.
  */
 import { classifyProviderLimit } from '../../provider-limit'
+import { PROVIDER_UNAVAILABLE } from '../../provider-outage'
 import { remainingAreHumanChecks } from './continuation'
 
 export const FAILURE_KINDS = ['tests_failed', 'provider_limit', 'provider_unavailable', 'environment', 'port_in_use', 'blocked', 'timeout', 'tool_inactivity', 'crash', 'incomplete_tasks', 'spec_invalid', 'workflow_protocol', 'unknown'] as const
@@ -465,9 +466,11 @@ const HOST_PRECONDITION = /Verification cannot run in this environment/i
 // Core's fixed sentence for a role that ended without its required OpenSpec steps; a Core
 // before contract 5.16 sends it with no classification (or `unknown`).
 const WORKFLOW_PROTOCOL = /Required OpenSpec role workflow was not executed: (\S+) must execute \S+ \(missing ([^)]*)\)/
-// A provider CLI's own sentence for a brief outage of its service (Core's PROVIDER_UNAVAILABLE_TEXT,
-// contract 5.17). A Core before 5.17 classifies it `crash`; it is a certain signal either way.
-export const PROVIDER_UNAVAILABLE = /\bworkspace routing discovery (?:failed|timed out|cancelled)\b|\bstream disconnected before completion\b|\berror sending request for url\b|\bexceeded retry limit, last status: 5\d\d\b|\b(?:500 Internal Server Error|502 Bad Gateway|503 Service Unavailable|504 Gateway Time-?out)\b|\boverloaded_error\b|\bAPI Error: 5\d\d\b|\bConnection (?:reset|closed) by (?:peer|remote)\b|\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b/i
+// A provider CLI's own sentence for a brief outage of its service or of the network to it
+// (Core's PROVIDER_UNAVAILABLE_TEXT, contract 5.17; an unreachable API since 5.25, see
+// server/provider-outage.ts). A Core before 5.17 (5.25 for an unreachable API) classifies
+// it `crash`; it is a certain signal either way.
+export { PROVIDER_UNAVAILABLE }
 const PROVIDER_EXECUTION = /\b(claude|codex|gemini|kimi) execution failed\b/i
 // LAST RESORT (text), for a Core that sends no stop code (before contract 5.21). Core's fixed
 // sentences for a role turn that went silent and for a reply that kept failing its schema.

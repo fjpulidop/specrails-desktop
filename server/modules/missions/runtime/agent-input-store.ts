@@ -251,6 +251,11 @@ export function cancelPendingAgentInputs(db: DbInstance, conversationId: string)
   return settlePending(db, 'cancelled', conversationId)
 }
 
+/** Conversations with input still pending (startup recovery). */
+export function conversationsWithPendingInputs(db: DbInstance): string[] {
+  return (db.prepare("SELECT DISTINCT conversation_id AS id FROM agent_inputs WHERE status = 'pending'").all() as Array<{ id: string }>).map((row) => row.id)
+}
+
 /** Startup preserves unsent messages for review; it never silently replays them. */
 export function recoverPendingAgentInputs(db: DbInstance, conversationId?: string): AgentInputSettlement[] {
   return settlePending(db, 'interrupted', conversationId)

@@ -5,6 +5,8 @@
   "issue.stalls": "{{count}} 次事件循环卡顿（最长 {{ms}} 毫秒）",
   "issue.event_loop": "过去一小时内服务器有 {{seconds}} 秒无响应（p99 延迟 {{p99}} 毫秒）",
   "issue.core_update": "Core {{version}} 可用",
+  "issue.core_needs_desktop": "Core {{version}} 需要更新版本的 Specrails Desktop",
+  "issue.core_auto_failed": "Core 自动更新失败：{{error}}",
   "issue.desktop_update": "Desktop {{version}} 可用",
   "issue.resume_offers": "{{count}} 个中断的回合可继续",
   "issue.interrupted_runs": "{{count}} 次运行因重启而暂停",

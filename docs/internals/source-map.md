@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2207 source/build files. Nearby tests are linked where names
+Includes 2212 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -779,6 +779,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionHome.tsx](../../client/src/features/missions/components/MissionHome.tsx)
 - [MissionHomeHeader.tsx](../../client/src/features/missions/components/MissionHomeHeader.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionHomeHeader.test.tsx)
 - [MissionModeBadge.tsx](../../client/src/features/missions/components/MissionModeBadge.tsx)
+- [MissionNetworkWaitCard.tsx](../../client/src/features/missions/components/MissionNetworkWaitCard.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionNetworkWaitCard.test.tsx)
 - [MissionOpenRequests.tsx](../../client/src/features/missions/components/MissionOpenRequests.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionOpenRequests.test.tsx)
 - [MissionOpeningCard.tsx](../../client/src/features/missions/components/MissionOpeningCard.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionOpeningCard.test.tsx)
 - [MissionPaneLayoutMenu.tsx](../../client/src/features/missions/components/MissionPaneLayoutMenu.tsx)
@@ -926,6 +927,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-flows-api.ts](../../client/src/features/missions/lib/mobile-flows-api.ts)
 - [mobile-live-reload.ts](../../client/src/features/missions/lib/mobile-live-reload.ts)
 - [mobile-signing.ts](../../client/src/features/missions/lib/mobile-signing.ts)
+- [network-wait.ts](../../client/src/features/missions/lib/network-wait.ts)
 - [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
 - [run-command.ts](../../client/src/features/missions/lib/run-command.ts) · [test](../../client/src/features/missions/lib/__tests__/run-command.test.ts)
@@ -1502,6 +1504,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [paired-core-shards.mjs](../../scripts/paired-core-shards.mjs) · [test](../../scripts/paired-core-shards.test.mjs)
 - [patch-node-pty.mjs](../../scripts/patch-node-pty.mjs) · [test](../../scripts/patch-node-pty.test.mjs)
 - [release-policy.mjs](../../scripts/release-policy.mjs) · [test](../../scripts/release-policy.test.mjs)
+- [resolve-compatible-core.mjs](../../scripts/resolve-compatible-core.mjs) · [test](../../scripts/resolve-compatible-core.test.mjs)
 - [reuse-green-ci.mjs](../../scripts/reuse-green-ci.mjs) · [test](../../scripts/reuse-green-ci.test.mjs)
 - [run-native-smoke.ps1](../../scripts/run-native-smoke.ps1)
 - [sign-chromium-macos.mjs](../../scripts/sign-chromium-macos.mjs) · [test](../../scripts/sign-chromium-macos.test.mjs)
@@ -1656,6 +1659,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [process-fault-handlers.ts](../../server/process-fault-handlers.ts) · [test](../../server/process-fault-handlers.test.ts)
 - [provider-detection.ts](../../server/provider-detection.ts) · [test](../../server/provider-detection.test.ts)
 - [provider-limit.ts](../../server/provider-limit.ts) · [test](../../server/provider-limit.test.ts)
+- [provider-outage.ts](../../server/provider-outage.ts) · [test](../../server/provider-outage.test.ts)
 - [provider-selection.ts](../../server/provider-selection.ts) · [test](../../server/provider-selection.test.ts)
 - [repo-lock.ts](../../server/repo-lock.ts) · [test](../../server/repo-lock.test.ts)
 - [repo-map.ts](../../server/repo-map.ts) · [test](../../server/repo-map.test.ts)
@@ -2620,6 +2624,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-core-sessions.ts](../../server/modules/missions/runtime/mission-core-sessions.ts) · [test](../../server/modules/missions/runtime/mission-core-sessions.test.ts)
 - [mission-file-search.ts](../../server/modules/missions/runtime/mission-file-search.ts) · [test](../../server/modules/missions/runtime/mission-file-search.test.ts)
 - [mission-live.ts](../../server/modules/missions/runtime/mission-live.ts) · [test](../../server/modules/missions/runtime/mission-live.test.ts)
+- [mission-network-wait.ts](../../server/modules/missions/runtime/mission-network-wait.ts)
 - [mission-plan-model.ts](../../server/modules/missions/runtime/mission-plan-model.ts) · [test](../../server/modules/missions/runtime/mission-plan-model.test.ts)
 - [mission-plan-nudge.ts](../../server/modules/missions/runtime/mission-plan-nudge.ts) · [test](../../server/modules/missions/runtime/mission-plan-nudge.test.ts)
 - [mission-plan.ts](../../server/modules/missions/runtime/mission-plan.ts) · [test](../../server/modules/missions/runtime/mission-plan.test.ts)

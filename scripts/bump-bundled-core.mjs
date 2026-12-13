@@ -7,7 +7,7 @@
 //   - .github/workflows/ci.yml and mcp-eval.yml: the paired Core checkout, pinned
 //     to that version's release commit (before a release it may name a staging one);
 //   - docs/internals/core-runtime-updates.md: the documented pins.
-// When the new version keeps the locked version's dependencies, engines and bin,
+// When the new version keeps the locked version's dependencies, node/npm engines and bin,
 // only the specrails-core entry of the lock changes (a small, reviewable diff).
 // Otherwise the script stops: regenerate the whole lock deliberately (see the
 // comment in scripts/assemble-bundled-core.mjs) and run it again.
@@ -32,9 +32,14 @@ export const FILES = {
   docs: 'docs/internals/core-runtime-updates.md',
 }
 
+/** The engines npm enforces; others (such as the Desktop level a Core needs) leave the lock as it is. */
+function installEngines(engines) {
+  return { node: engines?.node ?? null, npm: engines?.npm ?? null }
+}
+
 /** The fields of a published version that decide whether the rest of the lock still holds. */
 function shape(meta) {
-  return JSON.stringify([meta.dependencies ?? {}, meta.optionalDependencies ?? {}, meta.peerDependencies ?? {}, meta.engines ?? {}, meta.bin ?? {}])
+  return JSON.stringify([meta.dependencies ?? {}, meta.optionalDependencies ?? {}, meta.peerDependencies ?? {}, installEngines(meta.engines), meta.bin ?? {}])
 }
 
 /**
@@ -55,6 +60,7 @@ export function bumpLock(text, current, next) {
   entry.version = next.version
   entry.resolved = next.dist.tarball
   entry.integrity = next.dist.integrity
+  if (next.engines) entry.engines = next.engines
   return `${JSON.stringify(lock, null, 2)}\n`
 }
 

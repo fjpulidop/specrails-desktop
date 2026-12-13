@@ -278,6 +278,25 @@ Nothing here needs configuring; it is how a mission behaves by default.
   (`mission_autonomy:<id>`, the ledger in `mission_auto_continues:<id>`) behind
   `GET/PATCH /conversations/:id/autonomy`, the mission menu's Advanced panel and
   MCP v2 `specrails_missions(update, options.autonomy)`.
+- **Waiting for the network** ([mission-network-wait.ts](runtime/mission-network-wait.ts)):
+  a turn the provider CLI ended because it could not reach its API (Core 5.25
+  `turn.completed.failure` `{kind: provider_unavailable, network: true}`, or the same
+  rule on the CLI's words for older Cores, [provider-outage.ts](../../provider-outage.ts))
+  is not over. The mission waits: it probes the provider's API (`ProviderAdapter.apiOrigin`:
+  DNS and a TCP connect, nothing sent) after 5, 10, 20, 40 s and then every minute for up to
+  30 min, holds the person's queued messages (`sendMessage`, the drain and the supervisor
+  leave them alone) and, when the API answers, continues with a short automatic note (check
+  what the turn already did before repeating anything), then delivers the held messages in
+  order. An autonomous mission (level 3, `autoContinue` on) continues by itself and keeps
+  waiting if the resume loses the network again; any other mission retries the interrupted
+  turn once (it is work the person already asked for), and a second loss, or the end of the
+  window, waits for the person. Resumes never count toward `maxAutoContinuesPerDay`: that
+  cap bounds work an autonomous mission adds on its own, and a resume adds none. The wait is
+  stored in desktop_settings (`mission_network_wait:<id>`), restored at start, shown as one
+  `mission-network-wait` card (`lost`) plus quiet rows (`resumed`, `expired`, `cancelled`),
+  and controlled with `POST /conversations/:id/network-wait {action: resume | pause | wait |
+  cancel}` or MCP v2 `specrails_missions(network_wait, options.op)`; `supervisorState()`
+  reports it as `networkWait` and the MCP state as hold `network`. Stop also ends it.
 - **Keep awake** (`keepAwakeMissions()`, [power](../power/README.md)): work in
   flight holds the machine awake; an autonomous mission that may still continue
   holds it like a scheduled resume (not on battery).

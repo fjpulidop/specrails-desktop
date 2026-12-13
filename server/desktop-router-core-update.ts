@@ -5,15 +5,31 @@
 import type { Router } from 'express'
 import type { ProjectRegistry } from './project-registry'
 import type { WsMessage } from './types'
-import { getUpdateChannel } from './desktop-db'
-import { CoreUpdateManager } from './core-update-manager'
+import { getCoreAutoUpdate, getUpdateChannel } from './desktop-db'
+import { CoreUpdateManager, type CoreAutoUpdateInactive } from './core-update-manager'
+import { getBundledCoreRoot } from './bundled-core'
 import { API_VERSION } from './api-version'
 import { appUpdaterManifestUrl } from './update-channel'
 import { reseedStaleWorkspaces } from './framework-reseed'
 import { checkCoreCompat } from './core-compat'
 import { logRejection } from './util/log-rejection'
 
-export function registerCoreUpdateRoutes(router: Router, deps: { registry: ProjectRegistry; broadcast: (msg: WsMessage) => void }): void {
+/**
+ * Why automatic Core updates do not run in this process, or null when they do:
+ * only a packaged Desktop (one that ships a bundled Core) keeps Core up to date on
+ * its own, and never when a developer points Desktop at their own Core.
+ */
+export function coreAutoUpdateInactiveReason(env: NodeJS.ProcessEnv = process.env): CoreAutoUpdateInactive | null {
+  if (env.SPECRAILS_CORE_BIN || env.SPECRAILS_CORE_RUNTIME_PATH) return 'developer-core'
+  return getBundledCoreRoot() ? null : 'not-packaged'
+}
+
+export function registerCoreUpdateRoutes(router: Router, deps: {
+  registry: ProjectRegistry
+  broadcast: (msg: WsMessage) => void
+  /** Present in the running app (not in route tests): what is running right now. */
+  autoUpdate?: { busy: () => boolean }
+}): void {
   const { registry, broadcast } = deps
   // ─── specrails-core update channel (app-global) ─────────────────────────────
   // Detect + apply a specrails-core framework update independently of the desktop
@@ -31,6 +47,11 @@ export function registerCoreUpdateRoutes(router: Router, deps: { registry: Proje
       path: context.project.path,
     })), version),
   })
+  // Keep Core on the newest version this Desktop can run, switching when nothing runs.
+  const autoEnabled = () => getCoreAutoUpdate(registry.desktopDb)
+  const inactive = coreAutoUpdateInactiveReason()
+  if (deps.autoUpdate && !inactive) coreUpdate.startAutoUpdates({ enabled: autoEnabled, busy: deps.autoUpdate.busy })
+  else coreUpdate.setAutoUpdateInactive(inactive ?? 'not-packaged', autoEnabled)
 
   // GET /api/meta — versions a client needs to negotiate with this server.
   // Additive-only shape; see docs/internals/api-reference.md (versioning policy).

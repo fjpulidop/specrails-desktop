@@ -19,8 +19,12 @@ const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
  * (`session.update { providerSession: 'fresh' }`, used by session renewal only
  * when the host advertises it). A 5.23 Core keeps working: renewal then closes
  * the session and opens a new one, as before.
+ * 5.25 (additive): `turn.completed.failure` ({kind: 'provider_unavailable',
+ * network}) and an unreachable provider API classified provider_unavailable. A
+ * 5.24 Core keeps working: Desktop reads the CLI's words with the same rule
+ * (server/provider-outage.ts).
  */
-export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.24'
+export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.25'
 
 // These must mirror KNOWN_VERBS in cli/specrails-desktop.ts
 const DESKTOP_KNOWN_COMMANDS = new Set([

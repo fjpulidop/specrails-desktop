@@ -1413,6 +1413,7 @@
     "next": "Der Intent-Agent beginnt jetzt damit; du kannst ihn jederzeit lenken oder stoppen.",
     "automaticTurn": "Automatischer Zug · Zurück zum Intent",
     "openingTurn": "Automatischer Zug · Intent betreten",
+    "networkTurn": "Automatischer Zug · Verbindung zurück",
     "titleFailure": "Warum die Übergabe angehalten hat"
   },
   "turnErrors": {
@@ -2315,7 +2316,36 @@
       "stalled": "Ihre Sitzung kam nicht mehr voran; sie hat den offenen Plan dort fortgesetzt, wo sie aufgehört hatte."
     },
     "show": "Warum anzeigen",
-    "hide": "Ausblenden"
+    "hide": "Ausblenden",
+    "network": {
+      "resumed": "Verbindung zurück · weitergemacht",
+      "resumedByPerson": "Nach dem Verbindungsabbruch fortgesetzt",
+      "expired": "Warten auf das Netz nach {{minutes}} Min. beendet",
+      "cancelled": "Warten auf das Netz beendet",
+      "stopped": "Beim Warten auf das Netz gestoppt",
+      "why": {
+        "resumed": "Der Anbieter war wieder erreichbar, also lief die Mission dort weiter, wo die Verbindung sie unterbrochen hatte, und prüfte zuerst, was schon erledigt war. Zwischendurch gesendete Nachrichten folgten.",
+        "expired": "Der Anbieter blieb während des ganzen Wartens unerreichbar. Versuche es über die Karte erneut, sobald das Netz zurück ist.",
+        "cancelled": "Das Warten wurde abgebrochen; zurückgehaltene Nachrichten wurden zugestellt."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Verbindung zu {{provider}} unterbrochen",
+    "lostAt": "Verbindung zu {{provider}} um {{time}} unterbrochen",
+    "body": {
+      "auto": "Die Mission läuft von selbst weiter, sobald das Netz zurück ist. Nächste Prüfung: {{time}}.",
+      "retryOnce": "Sie versucht es einmal erneut, sobald das Netz zurück ist. Nächste Prüfung: {{time}}.",
+      "paused": "Das Warten ist pausiert: Nichts läuft weiter, bis du es erneut versuchst oder wieder wartest.",
+      "manual": "Das Warten ist beendet. Versuche es erneut, sobald das Netz zurück ist."
+    },
+    "held_one": "{{count}} Nachricht zurückgehalten, bis es weitergeht",
+    "held_other": "{{count}} Nachrichten zurückgehalten, bis es weitergeht",
+    "resume": "Jetzt erneut versuchen",
+    "pause": "Pausieren",
+    "waitAgain": "Erneut warten",
+    "cancel": "Nicht mehr warten",
+    "failed": "Das Warten konnte nicht geändert werden"
   },
   "autonomy": {
     "menu": "Erweitert…",

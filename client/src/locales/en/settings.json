@@ -251,7 +251,16 @@
     "stableFallback": "specrails-core has no stable release yet, so Core follows Latest for now.",
     "updateFailed": "Core update failed",
     "checkFailed": "Update check failed",
-    "loadError": "Could not refresh Core status."
+    "loadError": "Could not refresh Core status.",
+    "autoLabel": "Update Core automatically",
+    "autoOnHint": "Installs the newest Core this Desktop supports when nothing is running.",
+    "autoOffHint": "Core stays on its version until you update it here.",
+    "autoWaiting": "Core {{version}} installs when nothing is running.",
+    "autoDeveloperCore": "Automatic updates are off while Desktop runs a developer Core.",
+    "needsNewerDesktop": "Core {{version}} needs a newer Specrails Desktop. Update Desktop to get it.",
+    "autoOn": "Core updates automatically",
+    "autoOff": "Automatic Core updates are off",
+    "autoSaveFailed": "Could not save the Core update setting"
   },
   "updateChannel": {
     "heading": "Update channel",

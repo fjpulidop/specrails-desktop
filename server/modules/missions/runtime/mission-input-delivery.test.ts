@@ -39,6 +39,8 @@ import { SessionRequestError, type InitializeResult, type SessionEvent, type Ses
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import { createAgentConversation, findAgentSystemMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager, MISSION_AUTO_CONTINUE_KIND, MISSION_HEALED_KIND } from './agent-chat-manager'
+import { MISSION_NETWORK_WAIT_KIND, listNetworkWaits } from './mission-network-wait'
+import { projectMissionState } from '../../../mcp/v2/projectors/mission-state'
 import { getAgentInput } from './agent-input-store'
 import { FLOW_SYSTEM_PROMPT } from './agent-flow-prompt'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
@@ -64,6 +66,8 @@ class FakeCoreHost implements SessionHostClient {
   deferUpdates = false
   /** Queued inputs are journaled but never started (Core holds them). */
   holdInputs = false
+  /** Every turn fails with these words (the provider CLI's last sentence) and, from a 5.25 Core, its typed failure. */
+  failWith: { text: string; failure?: { kind: 'provider_unavailable'; network: boolean } } | null = null
   turn = 0
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
 
@@ -99,6 +103,17 @@ class FakeCoreHost implements SessionHostClient {
         if (input.delivery === 'steer' && open) {
           // Claude `priority: next`: consumed inside the running turn at its next tool boundary.
           setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId: input.inputId, state: 'started', turnId: open.turnId }]))
+        } else if (!this.holdInputs && this.failWith) {
+          const turnId = `t${++this.turn}`
+          const failed = this.failWith
+          setImmediate(() => this.emit(sessionId, [
+            { type: 'input.state', inputId: input.inputId, state: 'started' },
+            { type: 'session.phase', phase: 'turn' },
+            { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
+            { type: 'turn.completed', turnId, status: 'failed', text: failed.text, error: failed.text, ...(failed.failure ? { failure: failed.failure } : {}), usage },
+            { type: 'input.state', inputId: input.inputId, state: 'completed', turnId },
+            { type: 'session.phase', phase: 'idle' },
+          ] as Body[]))
         } else if (!this.holdInputs) {
           const turnId = `t${++this.turn}`
           setImmediate(() => this.emit(sessionId, [
@@ -452,6 +467,124 @@ describe('mission input delivery', () => {
       expect(manager.keepAwakeMissions().waiting).toContain(conversation.id)
       manager.setMissionAutonomy(conversation.id, { autoContinue: false })
       expect(manager.keepAwakeMissions().waiting).not.toContain(conversation.id)
+    })
+  })
+  describe('waiting for the provider\'s network', () => {
+    // 2026-12-13: the Mac lost its network for 8 minutes; Claude Code gave up with these words.
+    const UNREACHABLE = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"
+    const network = { kind: 'provider_unavailable' as const, network: true }
+    const rows = (conversationId: string, status: string) => findAgentSystemMessages(db, conversationId, (content) => content.includes(MISSION_NETWORK_WAIT_KIND) && content.includes(`"status":"${status}"`))
+    const text = (index: number) => (sends()[index]!.params.input as { text: string }).text
+    let reachable: 'up' | 'down' | 'unknown'
+    beforeEach(() => {
+      reachable = 'down'
+      manager.setNetworkProbe(async () => reachable)
+    })
+
+    it('waits instead of failing, holds the queue, and an autonomous mission continues by itself when the API answers', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'build the importer', { queueId: 'q-build' })
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      expect(manager.networkWait(conversation.id)).toMatchObject({ mode: 'auto', paused: false, provider: 'claude', reason: UNREACHABLE, queued: 0 })
+      expect(rows(conversation.id, 'lost')).toHaveLength(1)
+      expect(broadcasts.some((message) => message.type === 'agent_network_wait' && message.conversationId === conversation.id)).toBe(true)
+      expect(listNetworkWaits(db).map((wait) => wait.conversationId)).toEqual([conversation.id])
+
+      // The person writes meanwhile: held, never spent on a turn that would fail the same way.
+      await manager.sendMessage(conversation.id, 'me recibes?', { queueId: 'q-hello' })
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      expect(sends()).toHaveLength(1)
+      expect(broadcasts.some((message) => message.type === 'agent_queued' && message.queueId === 'q-hello')).toBe(true)
+      expect(manager.networkWait(conversation.id)!.queued).toBe(1)
+
+      // MCP: the mission waits (hold network) and offers continue now, pause and stop waiting.
+      const supervisor = manager.supervisorState(conversation.id)
+      expect(supervisor.networkWait).toMatchObject({ mode: 'auto', queued: 1 })
+      const state = projectMissionState({
+        ref: { kind: 'mission', id: conversation.id } as never, conversationId: conversation.id, updatedAt: '', archived: false, busy: false, queued: 1, cards: [], limitContinueAt: null, limit: null, projectSlug: null,
+        networkWait: { ...supervisor.networkWait!, nextProbeAt: supervisor.networkWait!.nextProbeAt },
+      })
+      expect(state.status).toBe('waiting')
+      expect(state.hold).toMatchObject({ kind: 'network', reasonKey: 'missions.hold.network_wait' })
+      expect(state.offers.map((offer) => offer.id)).toEqual(expect.arrayContaining(['network.resume', 'network.pause', 'network.cancel']))
+
+      // Still unreachable: it keeps waiting with a backoff.
+      expect(await manager.probeNetworkNow(conversation.id)).toBe('waiting')
+      expect(manager.networkWait(conversation.id)!.probes).toBe(1)
+
+      // The network is back: the interrupted turn continues with a note, then the held message.
+      host.failWith = null
+      reachable = 'up'
+      expect(await manager.probeNetworkNow(conversation.id)).toBe('resumed')
+      await waitFor(() => sends().length === 3)
+      expect(text(1)).toMatch(/could not be reached[\s\S]*The connection is back[\s\S]*build the importer[\s\S]*Before repeating anything, check what you already did/)
+      expect(text(2)).toContain('me recibes?')
+      expect(manager.networkWait(conversation.id)).toBeNull()
+      expect(rows(conversation.id, 'resumed')).toHaveLength(1)
+      expect(listNetworkWaits(db)).toEqual([])
+      // A resume is not an automatic continuation: the daily cap is untouched.
+      expect(readMissionAutonomy(db, conversation.id).continues).toHaveLength(0)
+    })
+
+    it('a mission that is not autonomous retries once when the network is back; a second loss is the person\'s', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 2 })
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'refactor the parser')
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      expect(manager.networkWait(conversation.id)!.mode).toBe('retry_once')
+      // The probe says the API answers, but the turn fails again on the network.
+      reachable = 'up'
+      expect(await manager.probeNetworkNow(conversation.id)).toBe('resumed')
+      await waitFor(() => sends().length === 2 && manager.networkWait(conversation.id) !== null)
+      expect(manager.networkWait(conversation.id)).toMatchObject({ mode: 'manual', nextProbeAt: null, resumes: 1 })
+      // The same outage: one card, no second "lost" row.
+      expect(rows(conversation.id, 'lost')).toHaveLength(1)
+      expect(await manager.probeNetworkNow(conversation.id)).toBe('idle')
+      const state = projectMissionState({ ref: { kind: 'mission', id: conversation.id } as never, conversationId: conversation.id, updatedAt: '', archived: false, busy: false, queued: 0, cards: [], limitContinueAt: null, limit: null, projectSlug: null, networkWait: manager.supervisorState(conversation.id).networkWait })
+      expect(state).toMatchObject({ status: 'blocked', recommended: 'network.resume', hold: { kind: 'network', reasonKey: 'missions.hold.network_lost' } })
+      // The person stops waiting.
+      expect(manager.controlNetworkWait(conversation.id, 'cancel')).toEqual({ ok: true, wait: null })
+      expect(rows(conversation.id, 'cancelled')).toHaveLength(1)
+    })
+
+    it('reads an older Core\'s untyped failure by the CLI\'s words, and pauses or waits again on request', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      host.failWith = { text: 'API Error: Connection error.' }
+      await manager.sendMessage(conversation.id, 'continue')
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      expect(manager.controlNetworkWait(conversation.id, 'pause').wait).toMatchObject({ paused: true, nextProbeAt: null })
+      expect(await manager.probeNetworkNow(conversation.id)).toBe('idle')
+      expect(manager.controlNetworkWait(conversation.id, 'wait').wait).toMatchObject({ paused: false, nextProbeAt: expect.any(String) })
+      // Stop ends the wait too.
+      manager.abort(conversation.id)
+      expect(manager.networkWait(conversation.id)).toBeNull()
+      expect(rows(conversation.id, 'cancelled')).toHaveLength(1)
+    })
+
+    it('never waits for a failure that is not the provider\'s network: the queue moves as before', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      host.failWith = { text: 'Error: connect ECONNREFUSED 127.0.0.1:4173' }
+      await manager.sendMessage(conversation.id, 'run the e2e suite', { queueId: 'q-e2e' })
+      await manager.sendMessage(conversation.id, 'and then report', { queueId: 'q-report' })
+      await waitFor(() => sends().length === 2)
+      expect(manager.networkWait(conversation.id)).toBeNull()
+      expect(rows(conversation.id, 'lost')).toHaveLength(0)
+    })
+
+    it('a wait outlives the app: a new manager restores it and continues when the API answers', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'ship it')
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      await manager.sendMessage(conversation.id, 'and add a test', { queueId: 'q-held' })
+      // A restart marks unsent input as interrupted, except input a network wait holds: it never reached the provider.
+      const restarted = new AgentChatManager(() => {}, db, 4200, null)
+      try {
+        expect(restarted.networkWait(conversation.id)).toMatchObject({ mode: 'auto', provider: 'claude', queued: 1 })
+        expect(restarted.pendingMessages(conversation.id)).toMatchObject([{ queueId: 'q-held', text: 'and add a test' }])
+        expect(getAgentInput(db, conversation.id, 'q-held')).toMatchObject({ status: 'pending' })
+      } finally { await restarted.shutdown() }
     })
   })
 })

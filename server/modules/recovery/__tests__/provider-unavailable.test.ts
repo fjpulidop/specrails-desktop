@@ -35,3 +35,33 @@ describe('provider outage (contract 5.17)', () => {
     expect(autoContinueVerdict({ enabled: true, outcome: 'failed', diagnosis, previous: diagnosis, chainAlreadyContinued: false })).toEqual({ continue: false, reason: 'repeated_failure' })
   })
 })
+
+describe('an unreachable provider API (Core contract 5.25)', () => {
+  // 2026-12-13: the Mac lost its network for 8 minutes; Claude Code retried 10 times, then gave up with these words.
+  const UNREACHABLE = "claude execution failed (exit 1). API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"
+
+  it.each([
+    UNREACHABLE,
+    'claude execution failed (exit 1). API Error: Connection error.',
+    'claude execution failed (exit 1). API Error: Request timed out.',
+    'claude execution failed (exit 1). API Error: connect ECONNREFUSED 160.79.104.10:443',
+    'gemini execution failed (exit 1). [API Error: exception TypeError: fetch failed sending request]',
+    'kimi execution failed (exit 1). openai.APIConnectionError: Connection error.',
+  ])('reads %j from a Core that called it a crash as provider_unavailable, which waits and continues', (errorText) => {
+    const diagnosis = deriveFailureDiagnosis({ outcome: 'failed', stepId: 'developer', errorText, core: { kind: 'crash', confidence: 'high', phase: 'developer', resumablePhase: 'developer', detail: errorText } })
+    expect(diagnosis).toMatchObject({ kind: 'provider_unavailable', resumablePhase: 'developer' })
+    expect(autoContinueVerdict({ enabled: true, outcome: 'failed', diagnosis, chainAlreadyContinued: false })).toEqual({ continue: true, reason: 'provider_unavailable', delayMs: PROVIDER_OUTAGE_WAIT_MS })
+  })
+
+  it.each([
+    // A local dev server the verification starts (Core verification-flake.ts).
+    'Verification failed: npm run e2e — Error: connect ECONNREFUSED 127.0.0.1:4173',
+    'claude execution failed (exit 1). Error: connect ECONNREFUSED 127.0.0.1:4173',
+    // The package registry from the verification environment (Core compact/environment.ts).
+    'npm error code ENOTFOUND\nnpm error network request to https://registry.npmjs.org/left-pad failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org',
+    'codex execution failed (exit 1). npm error code ENOTFOUND registry.npmjs.org',
+  ])('never reads %j as the provider being unreachable', (errorText) => {
+    expect(deriveFailureDiagnosis({ outcome: 'failed', errorText }).kind).not.toBe('provider_unavailable')
+  })
+})
+

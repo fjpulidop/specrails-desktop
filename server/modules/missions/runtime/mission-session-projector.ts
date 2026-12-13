@@ -308,7 +308,7 @@ export class MissionSessionProjector implements ProjectionSink {
             const turn = this.background.get(op.turnId)
             if (!turn) break
             this.background.delete(op.turnId)
-            backgroundTurnEnded(conversationId, op.turnId)
+            backgroundTurnEnded(conversationId, op.turnId, { status: op.status, error: op.error, failure: op.failure })
             const conversation = getAgentConversation(this.deps.db, conversationId)
             if (!conversation) break
             // A journal replay (projection rebuild) must not record a turn twice.

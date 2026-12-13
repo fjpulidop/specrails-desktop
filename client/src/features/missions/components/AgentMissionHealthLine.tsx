@@ -7,7 +7,7 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PauseCircle, RotateCw, Wrench } from 'lucide-react'
+import { CircleSlash, PauseCircle, RotateCw, Wifi, WifiOff, Wrench } from 'lucide-react'
 import { AgentRunEventLine } from './AgentRunEventLine'
 
 const HEAL_ACTIONS = ['released-input', 'settled-turn', 'released-stranded', 'delivered-queue'] as const
@@ -28,7 +28,17 @@ export interface MissionAutoContinueRow {
   at: string | null
 }
 
-export type MissionHealthRow = MissionHealedRow | MissionAutoContinueRow
+/** The mission waited for its provider's network and that wait ended (the `lost` row is a card). */
+export interface MissionNetworkRow {
+  kind: 'mission-network-wait'
+  status: 'resumed' | 'expired' | 'cancelled'
+  /** resumed: `network` (it came back) or `person`; cancelled: `person` or `stop`. */
+  by: string | null
+  minutes: number | null
+  at: string | null
+}
+
+export type MissionHealthRow = MissionHealedRow | MissionAutoContinueRow | MissionNetworkRow
 
 const int = (value: unknown): number | null => typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 const str = (value: unknown): string | null => typeof value === 'string' && value ? value : null
@@ -42,6 +52,10 @@ export function parseMissionHealthRow(content: string): MissionHealthRow | null 
   if (o.kind === 'mission-healed') {
     if (typeof o.action !== 'string' || !(HEAL_ACTIONS as readonly string[]).includes(o.action)) return null
     return { kind: 'mission-healed', action: o.action as HealAction, at: str(o.at) }
+  }
+  if (o.kind === 'mission-network-wait') {
+    if (o.status !== 'resumed' && o.status !== 'expired' && o.status !== 'cancelled') return null
+    return { kind: 'mission-network-wait', status: o.status, by: str(o.by), minutes: int(o.minutes), at: str(o.at) }
   }
   if (o.kind === 'mission-auto-continue') {
     if (o.status !== 'continued' && o.status !== 'capped') return null
@@ -60,6 +74,7 @@ export function parseMissionHealthRow(content: string): MissionHealthRow | null 
 export function AgentMissionHealthLine({ row }: { row: MissionHealthRow }) {
   const { t } = useTranslation('agent')
   const [open, setOpen] = useState(false)
+  if (row.kind === 'mission-network-wait') return <MissionNetworkLine row={row} />
   const healed = row.kind === 'mission-healed'
   const label = healed
     ? t(`missionHealth.healed.${row.action}`)
@@ -78,6 +93,33 @@ export function AgentMissionHealthLine({ row }: { row: MissionHealthRow }) {
         tone="neutral"
         testId="agent-mission-health-line"
         attributes={{ 'data-event': healed ? row.action : row.status }}
+        onActivate={() => setOpen((value) => !value)}
+        expanded={open}
+        actionLabel={open ? t('missionHealth.hide') : t('missionHealth.show')}
+      >
+        {label}
+      </AgentRunEventLine>
+      {open && <p data-testid="agent-mission-health-detail" className="px-8 pb-1 text-caption text-muted-foreground">{why}</p>}
+    </div>
+  )
+}
+
+function MissionNetworkLine({ row }: { row: MissionNetworkRow }) {
+  const { t } = useTranslation('agent')
+  const [open, setOpen] = useState(false)
+  const label = row.status === 'resumed'
+    ? t(row.by === 'person' ? 'missionHealth.network.resumedByPerson' : 'missionHealth.network.resumed')
+    : row.status === 'expired'
+      ? t('missionHealth.network.expired', { minutes: row.minutes ?? 30 })
+      : t(row.by === 'stop' ? 'missionHealth.network.stopped' : 'missionHealth.network.cancelled')
+  const why = t(`missionHealth.network.why.${row.status}`)
+  return (
+    <div data-testid="agent-mission-health" data-kind={row.kind} className="my-0.5">
+      <AgentRunEventLine
+        icon={row.status === 'resumed' ? Wifi : row.status === 'expired' ? WifiOff : CircleSlash}
+        tone="neutral"
+        testId="agent-mission-health-line"
+        attributes={{ 'data-event': `network-${row.status}` }}
         onActivate={() => setOpen((value) => !value)}
         expanded={open}
         actionLabel={open ? t('missionHealth.hide') : t('missionHealth.show')}

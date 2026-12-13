@@ -45,7 +45,7 @@ describe('mission autonomy routes', () => {
     expect(broadcasts.at(-1)).toMatchObject({ type: 'agent_autonomy', conversationId: conversation.id, autonomy: { settings: { backgroundMaxHours: 12 } } })
     const mission = await request(app()).get(`/api/agent/conversations/${conversation.id}`)
     expect(mission.body.autonomy).toMatchObject({ settings: { backgroundMaxHours: 12 } })
-    expect(mission.body.supervisor).toEqual({ hold: null, lastHeal: null, autoContinue: { pending: false, reason: null }, plan: null })
+    expect(mission.body.supervisor).toEqual({ hold: null, lastHeal: null, autoContinue: { pending: false, reason: null }, plan: null, networkWait: null })
     const reset = await request(app()).patch(`/api/agent/conversations/${conversation.id}/autonomy`).send({ reset: true })
     expect(reset.body.autonomy.overrides).toEqual({})
   })

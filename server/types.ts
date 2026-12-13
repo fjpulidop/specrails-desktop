@@ -1470,7 +1470,7 @@ export type WsMessage =
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
   | AgentSessionRenewalMessage
-  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage | AgentAutonomyMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentAutonomyMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1671,6 +1671,30 @@ export interface AgentLimitContinueMessage {
   type: 'agent_limit_continue'
   conversationId: string
   at: string | null
+  timestamp: string
+}
+
+/**
+ * A mission waits for its provider's network, or stopped waiting (`wait` null):
+ * mission-network-wait.ts. `wait` is the same view as the mission route's
+ * `supervisor.networkWait`.
+ */
+export interface AgentNetworkWaitMessage {
+  type: 'agent_network_wait'
+  conversationId: string
+  wait: {
+    key: string
+    since: string
+    deadline: string
+    provider: string
+    reason: string
+    mode: 'auto' | 'retry_once' | 'manual'
+    paused: boolean
+    nextProbeAt: string | null
+    probes: number
+    resumes: number
+    queued: number
+  } | null
   timestamp: string
 }
 

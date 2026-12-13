@@ -5,6 +5,8 @@
   "issue.stalls": "{{count}} event-loop stalls (longest {{ms}} ms)",
   "issue.event_loop": "the server was unresponsive for {{seconds}} s in the last hour (p99 lag {{p99}} ms)",
   "issue.core_update": "Core {{version}} is available",
+  "issue.core_needs_desktop": "Core {{version}} needs a newer Specrails Desktop",
+  "issue.core_auto_failed": "Automatic Core update failed: {{error}}",
   "issue.desktop_update": "Desktop {{version}} is available",
   "issue.resume_offers": "{{count}} interrupted turns to resume",
   "issue.interrupted_runs": "{{count}} runs paused by the restart",

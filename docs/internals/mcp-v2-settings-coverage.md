@@ -76,6 +76,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Per-run cost alert (app) | Advanced ▸ Budget alerts | `settings(set, budget, {costAlertThresholdUsd})` | rw |
 | Webhooks (add, edit, enable, delete, test) | Webhooks | `settings(set, webhooks, …)` → `integrations(webhooks)` (URL: external; delete: irreversible) | rw |
 | Update channel | Updates | `settings(set, app, {updateChannel})` | rw |
+| Update Core automatically | Updates ▸ Specrails Core | `settings(set, app, {coreAutoUpdate})`; state in `system(updates).core.auto` | rw |
 | App / Core update | Updates | `system(updates)` (apply: irreversible) | action |
 | Report a problem | About | `system(report)` | action |
 | Settings window size and position | the window | — | GUI-only: window geometry in window storage |

@@ -480,6 +480,15 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
       const id = str(msg.conversationId)
       return id ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error) })] : []
     }
+    case 'agent_network_wait': {
+      // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.
+      const id = str(msg.conversationId)
+      const wait = msg.wait && typeof msg.wait === 'object' ? msg.wait as Record<string, unknown> : null
+      if (!id) return []
+      if (!wait) return [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'idle', settled: true })]
+      const asksPerson = wait.mode === 'manual' || wait.paused === true
+      return [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: asksPerson ? 'paused' : 'waiting', hold: 'network', attention: asksPerson ? 'blocked' : null, settled: true, detail: clip(str(wait.reason)) })]
+    }
     case 'agent_limit_continue': {
       const id = str(msg.conversationId)
       return id ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'paused', hold: 'provider_limit', attention: 'blocked', settled: true, data: boundData({ resumeAt: str(msg.at) ?? undefined }) })] : []

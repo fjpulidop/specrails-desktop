@@ -251,7 +251,16 @@
     "stableFallback": "specrails-core にはまだ安定版がないため、Core は当面最新に従います。",
     "updateFailed": "Core の更新に失敗しました",
     "checkFailed": "アップデートの確認に失敗しました",
-    "loadError": "Core の状態を更新できませんでした。"
+    "loadError": "Core の状態を更新できませんでした。",
+    "autoLabel": "Core を自動更新",
+    "autoOnHint": "何も実行していないときに、この Desktop が対応する最新の Core をインストールします。",
+    "autoOffHint": "ここで更新するまで Core は現在のバージョンのままです。",
+    "autoWaiting": "Core {{version}} は何も実行していないときにインストールされます。",
+    "autoDeveloperCore": "Desktop が開発用の Core を使っている間、自動更新はオフです。",
+    "needsNewerDesktop": "Core {{version}} には新しい Specrails Desktop が必要です。入手するには Desktop を更新してください。",
+    "autoOn": "Core は自動で更新されます",
+    "autoOff": "Core の自動更新はオフです",
+    "autoSaveFailed": "Core の更新設定を保存できませんでした"
   },
   "updateChannel": {
     "heading": "アップデートチャネル",

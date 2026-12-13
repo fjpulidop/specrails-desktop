@@ -108,7 +108,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_rails` |  | 10 |
 | `specrails_runs` | yes | 27 |
 | `specrails_deliveries` | yes | 4 |
-| `specrails_missions` |  | 51 |
+| `specrails_missions` |  | 52 |
 | `specrails_insights` |  | 14 |
 | `specrails_settings` |  | 7 |
 | `specrails_providers` |  | 21 |
@@ -306,6 +306,7 @@ Missions: create, send, ask, queue, attachments, subagents, cards; intent_*; cha
 | `send` | ai-spawn | — | Requires `ref`, `message`. Sends the person's message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued; options.deliveryMode steer reaches the running turn at its next tool step, interrupt (Intent, only when the person asks) cuts it. options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply. |
 | `ask` | ai-spawn | — | Requires `ref`, `message`. Side question about the mission (nothing is written to it). options.selection (default: the last reply), options.throughMessageId. |
 | `abort` | write | — | Requires `ref`. Stops the running turn (queued messages stay). |
+| `network_wait` | per call | — | Requires `ref`. Provider unreachable (hold network): options.op resume\|pause\|wait\|cancel. |
 | `update` | write | — | Requires `ref`. Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person's Favorite missions), options.roles (the mission's helpers: { useMissionModel: true } runs every helper on the mission's own model; { roles: { verifier: { model: "inherit"\|"balanced"\|"fast"\|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person's. |
 | `archive` | write | — | Requires `ref`. Archives (refused while the mission is live). |
 | `unarchive` | write | — | Requires `ref`. |

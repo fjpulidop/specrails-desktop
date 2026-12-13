@@ -1413,6 +1413,7 @@
     "next": "The Intent agent starts on this now; you can steer or stop it at any time.",
     "automaticTurn": "Automatic turn · Back to Intent",
     "openingTurn": "Automatic turn · Entered Intent",
+    "networkTurn": "Automatic turn · Connection back",
     "titleFailure": "Why the hand-off stopped"
   },
   "turnErrors": {
@@ -2315,7 +2316,36 @@
       "stalled": "Its session stopped making progress; it picked up the open plan where it stopped."
     },
     "show": "Show why",
-    "hide": "Hide"
+    "hide": "Hide",
+    "network": {
+      "resumed": "Connection back · continued",
+      "resumedByPerson": "Continued after the connection was lost",
+      "expired": "Stopped waiting for the network after {{minutes}} min",
+      "cancelled": "Stopped waiting for the network",
+      "stopped": "Stopped while waiting for the network",
+      "why": {
+        "resumed": "The provider could be reached again, so the mission continued where the lost connection cut it, checking what was already done first. Messages sent meanwhile followed.",
+        "expired": "The provider stayed unreachable for the whole wait. Retry from the card when the network is back.",
+        "cancelled": "Waiting was cancelled; messages held meanwhile were delivered."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Connection to {{provider}} lost",
+    "lostAt": "Connection to {{provider}} lost at {{time}}",
+    "body": {
+      "auto": "The mission continues by itself when the network is back. Next check {{time}}.",
+      "retryOnce": "It retries once when the network is back. Next check {{time}}.",
+      "paused": "Waiting is paused: nothing continues until you retry or wait again.",
+      "manual": "Waiting ended. Retry when the network is back."
+    },
+    "held_one": "{{count}} message held until it continues",
+    "held_other": "{{count}} messages held until it continues",
+    "resume": "Retry now",
+    "pause": "Pause",
+    "waitAgain": "Wait again",
+    "cancel": "Stop waiting",
+    "failed": "Could not change the wait"
   },
   "autonomy": {
     "menu": "Advanced…",

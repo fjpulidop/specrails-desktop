@@ -386,6 +386,8 @@ export const codexAdapter = {
   binary: 'codex',
   // Config/auth home and API-key auth.
   envAllowlist: ['CODEX_*', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_ORG_ID', 'OPENAI_ORGANIZATION', 'OPENAI_PROJECT'],
+  // A ChatGPT sign-in talks to chatgpt.com; an API key to the OpenAI API.
+  apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.OPENAI_BASE_URL?.trim() || (env.OPENAI_API_KEY ? 'https://api.openai.com' : 'https://chatgpt.com'),
   minCliVersion: CODEX_MIN_VERSION,
   projectDirName: '.codex',
   instructionsFilename: 'AGENTS.md',

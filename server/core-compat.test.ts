@@ -184,7 +184,7 @@ describe('checkCoreCompat', () => {
   })
 
   it('keeps schema 5.1 engine metadata informational and preserves the Desktop command surface', async () => {
-    expect(EXPECTED_CORE_CONTRACT_SCHEMA_VERSION).toBe('5.24')
+    expect(EXPECTED_CORE_CONTRACT_SCHEMA_VERSION).toBe('5.25')
     setupContractInTmpDir({ ...COMPATIBLE_CONTRACT, schemaVersion: '5.1', coreVersion: '6.0.1',
       agentRuntime: { engine: { version: 2, nodeKindsVersion: 0 }, nodeKinds: [], builtins: [{ id: 'specrails-implementation', version: '7', deprecated: false }] },
     }, tmpDir)
@@ -210,6 +210,8 @@ describe('checkCoreCompat', () => {
     }]))
     const sessions = (capabilities: string[], extra: string[] = []) => ({ version: 1, protocolVersions: [1], capability: 'sessions', cliOperation: 'host', eventTypes: [...KNOWN_EVENT_TYPES, ...extra], capabilities, deliveries: ['queue', 'steer', 'interrupt'] })
     const base = { coreVersion: '6.16.0', lifecycle: { mode: 'deterministic', requiresEnrich: false }, providers, checkpoints: { base_install: 'Installed', command_generation: 'Verified' } }
+    setupContractInTmpDir({ ...base, schemaVersion: '5.25', agentRuntime: { sessions: sessions(['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits', 'sessionFreshProvider'], ['notice.seed']) } }, tmpDir)
+    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.25', sessions: { compatible: true, flowSessions: true, freshProvider: true, unknownEventTypes: [] } })
     setupContractInTmpDir({ ...base, schemaVersion: '5.24', agentRuntime: { sessions: sessions(['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits', 'sessionFreshProvider'], ['notice.seed']) } }, tmpDir)
     expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.24', sessions: { compatible: true, flowSessions: true, freshProvider: true, unknownEventTypes: [] } })
     setupContractInTmpDir({ ...base, coreVersion: '6.15.0', schemaVersion: '5.23', agentRuntime: { sessions: sessions(['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits']) } }, tmpDir)
