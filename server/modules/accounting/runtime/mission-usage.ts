@@ -109,7 +109,7 @@ export interface MissionUsage {
     costEstimated: boolean
     unpricedTurns: number
   }
-  /** The mission's (or the Intent's) own agent window: the warning colour and "Start fresh". */
+  /** The window of the agent working most recently (an Intent's while it runs, else the mission's own): the warning colour and "Start fresh". */
   mainContext: AgentContextView | null
   agents: AgentUsageEntry[]
   counts: { subagents: number; running: number; listed: number }
@@ -272,6 +272,7 @@ export function missionUsage(db: DbInstance, scope: CostScope, options: MissionU
   const sessionProvider = new Map<string, string | null>()
   for (const row of [...turnRows].sort((a, b) => a.last_completed.localeCompare(b.last_completed))) sessionProvider.set(row.core_session_id, row.provider)
 
+  const activityAt = new Map<string, number>()
   for (const [key, { rows, cursors: groupCursors }] of groups) {
     const latest = [...rows].sort((a, b) => b.last_completed.localeCompare(a.last_completed))[0]
     let tokens = mainTokensOf(rows)
@@ -287,11 +288,17 @@ export function missionUsage(db: DbInstance, scope: CostScope, options: MissionU
       model = ledger[0]?.model ?? model
     }
     const latestCursor = [...groupCursors].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]
-    // As the composer's ring read it: the Core session that runs now (a renewed one starts
-    // unmeasured), else the conversation's own snapshot (a transport without Core sessions).
-    const context = latestCursor
-      ? contextView(parseJson(latestCursor.context_json), fallbackWindow)
-      : key === 'main' && !flowId ? contextView(missionSnapshot, fallbackWindow) : null
+    // The Core session that runs now holds the window (a renewed one starts unmeasured). The mission's
+    // own agent falls back to the conversation's snapshot: a session measured before per-session
+    // snapshots, or a transport without Core sessions, has only that one.
+    const sessionContext = latestCursor ? contextView(parseJson(latestCursor.context_json), fallbackWindow) : null
+    const context = sessionContext ?? (key === 'main' && !flowId ? contextView(missionSnapshot, fallbackWindow) : null)
+    // When this agent last worked: its newest turn. A session's own stamp also moves on upkeep (a
+    // restart settles cursors), so it counts only for an agent with no recorded turn (SQLite stamps are UTC).
+    const activity = rows.length
+      ? Math.max(...rows.map((row) => Date.parse(row.last_completed) || 0))
+      : Math.max(0, ...groupCursors.map((cursor) => Date.parse(cursor.updated_at.includes('T') ? cursor.updated_at : `${cursor.updated_at.replace(' ', 'T')}Z`) || 0))
+    activityAt.set(key, activity)
     const ownMicros = rows.reduce<number | null>((sum, row) => (row.own_micros === null ? sum : (sum ?? 0) + row.own_micros), null)
     agents.push({
       id: key,
@@ -405,7 +412,10 @@ export function missionUsage(db: DbInstance, scope: CostScope, options: MissionU
 
   const totalTokens = addTokens(...agents.map((entry) => entry.tokens), ...subagents.map((entry) => entry.tokens), unitemized)
   const cost = costTotals(db, scope, options.billedUsd)
-  const main = agents.find((entry) => entry.role === 'main') ?? null
+  // The window that matters now is the agent working most recently: an Intent's while the mission runs
+  // one, the mission's own otherwise.
+  const main = [...agents].filter((entry) => entry.context).sort((a, b) => (activityAt.get(b.id) ?? 0) - (activityAt.get(a.id) ?? 0))[0]
+    ?? agents.find((entry) => entry.role === 'main') ?? null
   const lookup = options.billing ?? registeredBilling
   const working = new Set<string>()
   for (const entry of [...agents, ...subagents]) if (entry.provider && ((entry.processedTokens ?? 0) > 0 || (entry.costUsd ?? 0) > 0)) working.add(entry.provider)
