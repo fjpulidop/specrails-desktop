@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RTCPeerConnection, type RTCDataChannel } from 'werift'
 import { CODE_KEY, MobileCodePairing, PAIR_CODE_ALPHABET, newPairCode, newPairNonce, pairCheck, pairCommit, pairRoom, proveReconnect, reconnectProof, sdpFingerprint, verifiedPairCheck, type PairCodeState } from './mobile-pair-code'
@@ -512,7 +513,9 @@ describe('pairing by code, on real peers', () => {
 
 // ── Reconnecting: Desktop proves who it is ─────────────────────────────────
 
-const TOKEN_HASH = 'd95ff5c68705bb7d8290bb9a08765e88ab46ef657df0cf036a04c7418c776c52' // sha256('device-token-0001')
+// What Desktop stores of a made-up device token. Computed here: written out, the
+// secret scan reads a 64-character hex constant as a key.
+const TOKEN_HASH = createHash('sha256').update('device-token-0001').digest('hex')
 
 describe('reconnect: Desktop proves who it is before the phone sends its token', () => {
   // FROZEN vector: Companion's test (reconnect_proof_test.dart) pins the same value.
