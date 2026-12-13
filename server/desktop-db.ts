@@ -1009,6 +1009,32 @@ function applyDesktopMigrations(db: DbInstance): void {
       const columns = (db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map(column => column.name)
       if (!columns.includes('context_json')) db.exec('ALTER TABLE agent_session_cursors ADD COLUMN context_json TEXT')
     },
+    // 51: the cost attribution rebuild from the Core journals (server/modules/accounting/runtime/cost-backfill.ts).
+    // `agent_cost_backfill` is its progress marker, one row per checked Core session: `done` (every turn closed up to
+    // `checked_seq` has its attribution; later turns are attributed live), `no-journal`, or `failed` (retried at the next
+    // start). `agent_turn_cost_rebuilds` flags the turns whose attribution was rebuilt after the fact (their request
+    // counts are estimates); written with the turn's row, so an interrupted rebuild is recognised. Table-guarded.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_cost_backfill (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          state           TEXT NOT NULL CHECK (state IN ('done', 'no-journal', 'failed')),
+          checked_seq     INTEGER NOT NULL DEFAULT 0,
+          rebuilt_turns   INTEGER NOT NULL DEFAULT 0,
+          error           TEXT,
+          updated_at      TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id)
+        );
+        CREATE TABLE IF NOT EXISTS agent_turn_cost_rebuilds (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          turn_id         TEXT NOT NULL,
+          rebuilt_at      TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id, turn_id)
+        );
+      `)
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1377,8 +1403,10 @@ export function clearProjectSetupSession(db: DbInstance, projectId: string): voi
 export type AgentInvocationStatus = 'success' | 'failed' | 'aborted'
 /** `agent-chat` = a mission turn; `flow` = an Intent session turn (its own Core session in the Intent worktree);
  *  `side-question` = an "Ask about this" side question about a mission selection (counted under Missions);
- *  `session-summary` = the summary written when a mission starts a fresh provider session (counted under Missions). */
-export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary'
+ *  `session-summary` = the summary written when a mission starts a fresh provider session (counted under Missions);
+ *  `mission-title` = the short AI call that names a new mission (counted under Missions; not a turn, so cost
+ *  attribution and per-turn forecasts leave it out). Older ledgers recorded it as `agent-chat`. */
+export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary' | 'mission-title'
 
 /** One agent-chat turn's billable accounting. App-global — `project_id` is the
  *  pinned project id when the turn ran project-scoped, else NULL (Home). Cost is

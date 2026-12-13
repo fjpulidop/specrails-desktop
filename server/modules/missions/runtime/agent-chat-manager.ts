@@ -31,6 +31,7 @@ import { resolveAgentInstructions } from '../../agent-instructions'
 import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
 import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
+import { toolInputDetail } from './mission-tool-detail'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -45,8 +46,11 @@ import { attachmentManager, USER_ATTACHMENT_SYSTEM_NOTE } from '../../../attachm
 import {
   buildAgentProjectContextBlock,
   buildResolvedAgentContextBlock,
+  projectSnapshotForTurn,
+  rememberProjectSnapshot,
   type AgentContextReference,
   type AgentContextRegistry,
+  type ProjectSnapshotMemory,
 } from './agent-context-resolver'
 import {
   getAgentMessage,
@@ -91,13 +95,14 @@ import type { MissionCoreSessions } from './mission-core-sessions'
 import { intentTurnNote, type IntentTurn, type IntentTurnContext } from './flow-turn-context'
 import { buildTurnTelemetryLine, type RenewalLiveWork } from '../../agent-sessions'
 import { missionBilled } from '../../accounting/runtime/mission-cost'
-import type { RenewalSession, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
+import type { RenewalSession, ResumeHandoffOutcome, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
 import { FAILURE_BRIEFING_REF_KIND } from './agent-failure-briefing'
-import { buildSessionSeedBlock, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
+import { buildSeedCatchUpBlock, buildSessionSeedBlock, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
-import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, planFromTodoCall, publishMissionPlan } from './mission-plan'
+import { currentMissionPlan, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
+import { MissionPlanNudger, type PlanNudgeState } from './mission-plan-nudge'
 import { STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
 import { autoContinueDecision, autoContinueNote, autonomyBackgroundMaxMs, forgetMissionAutonomy, readMissionAutonomy, recordAutoContinue, writeMissionAutonomy, type MissionAutonomySettings, type MissionAutonomyView } from './mission-autonomy'
 import type { ProcessRetirement } from './mission-session-projector'
@@ -181,6 +186,14 @@ export class AgentChatManager {
   private _flowTurns: IntentTurnContext | null = null
   /** Intent Core sessions that already received the conversation history. */
   private readonly _briefedFlowSessions = new Set<string>()
+  /**
+   * Intent Core sessions Core seeds itself (`freshSeed`): the next Desktop turn adds what the old
+   * provider session said after the seed was written (`from`, exclusive) and before Core applied the
+   * request (`until`, inclusive; undefined while it is pending).
+   */
+  private readonly _freshCatchUp = new Map<string, { from: string | null; until?: string | null }>()
+  /** The project snapshot each conversation's provider session last received (a turn repeats it only when it changed; docs/internals/prompt-caching.md). */
+  private readonly _projectSnapshots = new Map<string, ProjectSnapshotMemory>()
   private readonly _nativeInputNotifiers = new Map<string, () => void>()
   /** Conversations with a turn in-flight but not yet spawned. Closes the TOCTOU
    *  window the attachment-extraction await opens between the busy guard and
@@ -211,6 +224,8 @@ export class AgentChatManager {
   private _codexRolloutReader: (sessionId: string) => Promise<string | null> = (sessionId) => readCodexRolloutTail(sessionId)
   /** "Connectors in missions" (app-wide); null = every provider connector is inherited. */
   private _connectors: Pick<MissionConnectors, 'planForCached'> | null = null
+  /** Carries the person's own provider setup into the app-owned mission cwd (user-environment). */
+  private _userEnvironment: ((providerId: string, cwd: string) => void) | null = null
   /** Execution slots of the pinned project (null: none declared, or a Core without slots). */
   private _slotTurnContext: ((projectId: string | null) => { note: string; persona: string } | null) | null = null
   /** Claude transcript paths found per provider session (bounded by this manager's missions). */
@@ -240,6 +255,13 @@ export class AgentChatManager {
   private readonly _unsubscribeAgentTurns: () => void
   /** The supervisor's clock (a test seam). */
   private _now: () => number = () => Date.now()
+  /** Stale-plan reminder (mission-plan-nudge.ts): checked on each supervisor pass, steered at a tool boundary. */
+  private readonly _planNudge = new MissionPlanNudger({
+    now: () => this._now(),
+    settings: (conversationId) => readMissionAutonomy(this._db, conversationId).settings,
+    turnRunning: (conversationId) => this._isTurnLive(conversationId) || this._isAgentTurnLive(conversationId),
+    steer: (conversationId, text) => this._steerPlanNote(conversationId, text),
+  })
 
   constructor(broadcast: (msg: WsMessage) => void, db: DbInstance, port: number, registry?: AgentContextRegistry | null) {
     this._broadcast = broadcast
@@ -278,10 +300,30 @@ export class AgentChatManager {
         if (this._disposed) return
         setImmediate(() => this._renewalRecheck(conversationId, 'idle'))
       },
+      // A renewal in place that Core deferred has its terminal outcome (renewal waits for it).
+      onFreshProvider: (conversationId, coreSessionId, outcome) => {
+        const catchUp = this._freshCatchUp.get(coreSessionId)
+        // Applied: what the old session said ends here (the fresh session's own turns follow).
+        if (outcome === 'applied' && catchUp && catchUp.until === undefined) catchUp.until = this._lastMessageId(conversationId)
+        // Never applied (superseded, dropped): Core's seed may reach no turn, so Desktop seeds its next turn itself.
+        if (outcome !== 'applied' && this._freshCatchUp.delete(coreSessionId)) this._briefedFlowSessions.delete(coreSessionId)
+        if (this._disposed) return
+        try { this._renewal?.freshOutcome(conversationId, coreSessionId, outcome) } catch { /* renewal is best-effort */ }
+      },
+      // Core prefixed the seed to the fresh session's first input: kept for diagnostics.
+      onSeedDelivered: (conversationId, coreSessionId, seed) => {
+        if (this._disposed) return
+        try { this._renewal?.seedDelivered(conversationId, coreSessionId, seed) } catch { /* diagnostics only */ }
+      },
     })
   }
 
   /** Composition-time wiring of "Connectors in missions". */
+  /** Composition-time wiring of the person's own setup in mission turns (server/modules/user-environment). */
+  setUserEnvironment(carry: ((providerId: string, cwd: string) => void) | null): void {
+    this._userEnvironment = carry
+  }
+
   setConnectors(connectors: Pick<MissionConnectors, 'planForCached'> | null): void {
     this._connectors = connectors
   }
@@ -442,6 +484,19 @@ export class AgentChatManager {
     }
   }
 
+  /**
+   * How full a provider session's context was after its last measured turn: a Core
+   * session's own record, else the conversation's (legacy transports). Null when unmeasured.
+   */
+  private _sessionContextFor(conversationId: string, coreSessionId: string | null): { usedTokens: number | null; compacted?: boolean } | null {
+    try {
+      const snapshot = coreSessionId ? getSessionContextUsage(this._db, conversationId, coreSessionId) : getAgentConversation(this._db, conversationId)?.contextUsage ?? null
+      return snapshot ? { usedTokens: snapshot.usedTokens, ...(snapshot.compacted ? { compacted: true } : {}) } : null
+    } catch {
+      return null
+    }
+  }
+
   // ─── Automatic session renewal (session-renewal.ts) ────────────────────────
 
   /** Composition-time wiring of automatic session renewal (null: off). */
@@ -455,6 +510,20 @@ export class AgentChatManager {
   }
 
   private _renewal: SessionRenewalCoordinator | null = null
+
+  /** The id of the conversation's newest message, or null. */
+  private _lastMessageId(conversationId: string): string | null {
+    try { return listAgentMessages(this._db, conversationId).at(-1)?.id ?? null } catch { return null }
+  }
+
+  /**
+   * An Intent paused (or resumes without a current handoff): post the handoff its
+   * next session starts from (session-renewal `postResumeHandoff`). Never throws.
+   */
+  async postResumeHandoff(conversationId: string, input: { flowId: string; coreSessionId: string | null; when: 'pause' | 'resume' }): Promise<ResumeHandoffOutcome> {
+    if (this._disposed || !this._renewal) return { status: 'skipped', reason: 'unavailable' }
+    return this._renewal.postResumeHandoff(conversationId, input)
+  }
 
   /** Re-check a pending renewal once the mission settled (never throws). */
   private _renewalRecheck(conversationId: string, why: 'turn-settled' | 'idle' | 'supervisor'): void {
@@ -556,6 +625,13 @@ export class AgentChatManager {
   /** True while the conversation runs in Intent (mid-turn input interrupts). */
   isFlowActive(conversationId: string): boolean {
     return this._flowTurn(conversationId) !== null
+  }
+
+  /** The Intent's worktrees while one is active (`@file` searches them), else null. */
+  intentWorktrees(conversationId: string): Array<{ name: string; path: string }> | null {
+    const turn = this._flowTurn(conversationId)
+    if (!turn) return null
+    return turn.worktrees?.length ? turn.worktrees.map((tree) => ({ name: tree.name, path: tree.path })) : [{ name: path.basename(turn.cwd), path: turn.cwd }]
   }
 
   /** Throws when this conversation's provider cannot run an Intent session now. */
@@ -1146,6 +1222,9 @@ export class AgentChatManager {
     this._reserved.add(conversationId)
     const controller = new AbortController()
     this._summaryAborts.set(conversationId, controller)
+    // What the handoff accounts for: anything projected after this point (a sub-agent
+    // result while the seed is written) seeds the next session too (`coversThrough`).
+    const coversThrough = listAgentMessages(this._db, conversationId).at(-1)?.id ?? null
     try {
       const outcome = await this._awaitWhileLive(request.seed(conversation, controller.signal, { fromSession }))
       if (outcome.disposed) throw new SessionRenewalError(503, 'SHUTTING_DOWN', 'Specrails is shutting down.')
@@ -1153,22 +1232,66 @@ export class AgentChatManager {
       const fresh = getAgentConversation(this._db, conversationId)
       if (!fresh || fresh.deleted_at) throw new SessionRenewalError(404, 'NOT_FOUND', 'Unknown conversation')
       const at = new Date().toISOString()
-      const row = { ...outcome.value, at } as SessionSummaryRow | SessionHandoffRow
+      let row = { ...outcome.value, at } as SessionSummaryRow | SessionHandoffRow
       const current = request.target === 'intent' ? this._flowTurn(conversationId) : null
+      // Core 5.24 renews the provider session in place, at its own safe point (`sessionFreshProvider`).
+      let inPlace = false
       if (request.target === 'intent') {
         // The Intent ended or moved on while the seed was written.
         if (!current || current.coreSessionId !== flowTurn!.coreSessionId) throw new SessionRenewalError(409, 'NOT_IN_INTENT', 'The Intent session changed; nothing was renewed.')
-        // Race: the agent may have started a turn of its own (sub-agent results) meanwhile.
-        const live = this.renewalLiveWork(conversationId, current.coreSessionId)
-        const core = await this._coreSessions!.liveWork(fresh, current.coreSessionId)
-        if (live.backgroundTurn || live.liveSubagents > 0 || core?.live) throw new SessionRenewalError(409, 'SESSION_LIVE', 'The agent session is still working; it is renewed once it settles.')
+        inPlace = await this._coreSessions!.supportsFreshProvider(fresh, current.coreSessionId)
+        if (!inPlace) {
+          // Race: the agent may have started a turn of its own (sub-agent results) meanwhile.
+          const live = this.renewalLiveWork(conversationId, current.coreSessionId)
+          const core = await this._coreSessions!.liveWork(fresh, current.coreSessionId)
+          if (live.backgroundTurn || live.liveSubagents > 0 || core?.live) throw new SessionRenewalError(409, 'SESSION_LIVE', 'The agent session is still working; it is renewed once it settles.')
+        }
       }
-      // The marker of a renewed Intent session is keyed by that session: renewing it twice posts nothing twice.
-      const dedupeKey = row.kind === SESSION_HANDOFF_KIND && fromSession ? `${SESSION_HANDOFF_KIND}:${fromSession}` : `${row.kind}:${randomUUID()}`
+      if (row.kind === SESSION_HANDOFF_KIND) row = { ...row, coversThrough, ...(inPlace ? { providerSession: 'fresh' as const, toSession: fromSession } : {}) }
+      // The marker of a renewed Intent session is keyed by that session (renewing it twice posts
+      // nothing twice); in place, by the conversation point it covers (the session id stays).
+      const dedupeKey = row.kind === SESSION_HANDOFF_KIND && fromSession
+        ? inPlace ? `${SESSION_HANDOFF_KIND}:${fromSession}@${coversThrough ?? at}` : `${SESSION_HANDOFF_KIND}:${fromSession}`
+        : `${row.kind}:${randomUUID()}`
       const messageId = this.postSystemRow(conversationId, { ...row }, dedupeKey)
       if (!messageId) throw new SessionRenewalError(409, 'NOT_SAVED', 'The handoff could not be saved (or this session was already renewed); the session was not renewed.')
       let toSession: string | null = null
-      if (request.target === 'intent') {
+      let freshApplied = true
+      if (request.target === 'intent' && inPlace) {
+        const sessionId = current!.coreSessionId
+        // The seed of the fresh session: this handoff and what came after the point it covers
+        // (everything Core journaled so far is projected first: a turn that just ended is in it).
+        await this._coreSessions!.settleProjection(sessionId)
+        const seedMessages = decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
+          .filter((message) => message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
+        const update = await this._coreSessions!.freshProviderSession(fresh, sessionId, { seed: buildSessionSeedBlock(seedMessages, { handoff: true }) })
+        if (!update) {
+          try { deleteAgentMessagesByIds(this._db, [messageId]) } catch { /* best effort */ }
+          throw new SessionRenewalError(409, 'RENEWAL_FAILED', 'Core could not start a fresh provider session; nothing was renewed.')
+        }
+        if (update.seeded) {
+          // Core prefixes the seed to the fresh session's first input, whoever starts it (a sub-agent
+          // result included): Desktop's turns carry none. A turn that ended in the old session after
+          // the seed was written (Core deferred the request until it ended, or it ended in between)
+          // reaches the fresh session with the next Desktop turn.
+          this._briefedFlowSessions.add(sessionId)
+          const from = seedMessages.at(-1)?.id ?? null
+          if (update.outcome === 'deferred') this._freshCatchUp.set(sessionId, { from })
+          else {
+            await this._coreSessions!.settleProjection(sessionId)
+            const until = this._lastMessageId(conversationId)
+            if (until && until !== from) this._freshCatchUp.set(sessionId, { from, until })
+            else this._freshCatchUp.delete(sessionId)
+          }
+        } else {
+          // No seed to give Core (defensive): the next Desktop turn carries it. Core holds every send
+          // while the request is pending, so that turn is the fresh session's first.
+          this._briefedFlowSessions.delete(sessionId)
+          this._freshCatchUp.delete(sessionId)
+        }
+        freshApplied = update.outcome === 'applied'
+        toSession = sessionId
+      } else if (request.target === 'intent') {
         const renewed = await this._renewFlowTurn(fresh, current!, `session_renewal:${request.reason}`)
         if (!renewed) {
           // Nothing was renewed: the marker must not seed a later session of the same Intent.
@@ -1185,8 +1308,8 @@ export class AgentChatManager {
           catch (error) { console.warn(`[agent-chat] Core session renewal failed (${conversationId}):`, error) }
         }
       }
-      console.log(`[agent-chat] ${request.target} session of ${conversationId} renewed (${request.reason}) with a ${row.kind} row`)
-      return { messageId, row, fromSession, toSession }
+      console.log(`[agent-chat] ${request.target} session of ${conversationId} renewed (${request.reason}${inPlace ? ', fresh provider session' : ''}) with a ${row.kind} row`)
+      return { messageId, row, fromSession, toSession, mode: inPlace ? 'fresh-provider' : 'new-session', ...(inPlace ? { applied: freshApplied } : {}) }
     } finally {
       this._summaryAborts.delete(conversationId)
       this._abortedTurns.delete(conversationId)
@@ -1311,9 +1434,15 @@ export class AgentChatManager {
     const currentMessageId = options.queueId ? getAgentInput(this._db, conversationId, options.queueId)?.messageId : null
     // A fresh session is seeded with the bounded history, or after "Start fresh
     // with a summary" with that summary plus the messages that followed it.
-    // An Intent session renewed at a step boundary starts from its handoff row instead.
+    // An Intent session renewed at a step boundary starts from its handoff row instead,
+    // and so does a resumed one from its pause handoff (unless `resumeWith: history`).
     const historyBlock = buildSessionSeedBlock(decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
-      .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'), { handoff: !!flowTurn })
+      .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'), { handoff: !!flowTurn, resumeHandoff: !flowTurn || this._renewal?.resumeWith(conversationId) !== 'history' })
+    // Core seeded this session itself after a deferral: what the old session added after the seed.
+    const catchUp = flowTurn ? this._freshCatchUp.get(flowTurn.coreSessionId) : undefined
+    const catchUpBlock = catchUp
+      ? buildSeedCatchUpBlock(listAgentMessages(this._db, conversationId).filter((message) => message.id !== currentMessageId), catchUp.from, catchUp.until)
+      : ''
     const message = options.queueId
       ? deliverAgentInput(this._db, conversationId, options.queueId, 'sent')
       : addAgentMessage(this._db, { conversationId, role: 'user', content: userText, attachmentIds, contextRefs: options.contextRefs })
@@ -1351,13 +1480,14 @@ export class AgentChatManager {
     // Execution slots of the pinned project (Intent and missions): one short line, absent when none are declared.
     const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
-      // Only the dynamic Intent facts, the plan reminder, the slot classes and the turn telemetry (the rules live in the persona).
-      ? intentTurnNote(flowTurn, { telemetry: this._intentTelemetry(conversation, flowTurn), slots: slotTurn?.note ?? null })
+      // Only the Intent's own facts, the plan reminder and the slot classes (the rules live in the persona).
+      ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null })
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
     // Outside Intent the plan comes from specrails_mission plan: agents marked the first step and then all at once.
-    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one, then work one step at a time: never batch tool calls of different steps in one message; mark each step in_progress before its calls and completed right after; mark the last step completed before your final reply'
+    // Plan v2 rules (as in the tool description): independent steps may run at once, each marked as it starts and ends.
+    const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one; mark each step in_progress as it starts (independent steps may run at once) and completed once verified; mark the last step completed before your final reply'
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
@@ -1370,9 +1500,13 @@ export class AgentChatManager {
     // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
     const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
     const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}`
-    // The pin sentence is for mission turns: an Intent session works in its worktree and never re-targets.
+    // Prompt caching (docs/internals/prompt-caching.md): Desktop's part of the turn runs from
+    // what holds for the whole session to what changes every turn: this header (changes only
+    // with the configuration; the pin rule is the operator core's, never repeated here), the
+    // project snapshot (only when it changed), the open plan, then the telemetry line, right
+    // before the person's own message.
     const contextPrefix = conversation.pinned_project_id
-      ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}${flowTurn ? '' : '. Use this project for project-scoped tools; changing the execution target requires changing the conversation pin.'}]`
+      ? `[Active project: projectId="${conversation.pinned_project_id}" | ${turnSettings}]`
       : `[No project pinned (Home) | ${turnSettings}]`
     const projectSnapshot = buildAgentProjectContextBlock({
       desktopDb: this._db,
@@ -1383,11 +1517,14 @@ export class AgentChatManager {
     // read once the provider produces output for it (see `turnInputRead`), so
     // the prefix carries no receipt instruction (one model request less per turn).
     // Back to Intent: the review the Intent agent must address rides this user turn once.
-    const flowBriefing = flowTurn?.briefing ? `${flowTurn.briefing}\n\n` : ''
+    const flowBriefing = flowTurn?.briefing ?? ''
     // The plan still open from earlier turns: the agent resumes it as the person sees it.
     const openPlan = missionPlanNote(conversationId)
-    const planBlock = openPlan ? `${openPlan}\n\n` : ''
-    const prompt = `${contextPrefix}\n\n${projectSnapshot}\n\n${flowBriefing}${planBlock}${userWithAttachments}`
+    // Intent: the mission's cost, the session's context and live sub-agents (rounded; the only volatile line).
+    const telemetry = flowTurn ? this._intentTelemetry(conversation, flowTurn) : null
+    // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.
+    let snapshotTurn: { session: string | null; core: boolean; unchanged: boolean; usedTokens: number | null } = { session: null, core: false, unchanged: false, usedTokens: null }
+    const promptFor = (snapshot: string): string => [contextPrefix, snapshot, flowBriefing, openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
     // The person's instructions ride after the core (mission) and after the Intent persona; read per
     // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
     const instructions = this._agentInstructions(conversation.pinned_project_id)
@@ -1399,11 +1536,21 @@ export class AgentChatManager {
     const basePrompt = (flowTurn ? flowTurn.systemPrompt + preferences : operatorPrompt) + (slotTurn ? `\n\n${slotTurn.persona}` : '')
     const fileBasedMission = !flowTurn && providerLoadsOperatorCore(adapter.id)
     const systemPrompt = basePrompt
-    const effectivePrompt = (useResume: boolean, coreSession: boolean): string => {
+    const effectivePrompt = (useResume: boolean, coreSession: boolean, session: string | null): string => {
       // An Intent session receives the conversation history once (its own Core
       // session journals the rest); a mission turn includes it when fresh.
       const withHistory = flowTurn ? !this._briefedFlowSessions.has(flowTurn.coreSessionId) : !useResume
-      const freshPrompt = withHistory && historyBlock ? `${contextPrefix}\n\n${historyBlock}\n\n${prompt}` : prompt
+      // A session that starts (or restarts from a seed) here gets the whole snapshot; one that
+      // resumes and still holds it gets a pointer (projectSnapshotForTurn decides, conservatively).
+      // A renewal in place (Core `freshSeed`) counts as fresh until its catch-up is consumed; once Core
+      // applies it the measured context is cleared too, so the snapshot goes in full either way.
+      const seeded = (withHistory && !!historyBlock) || !!catchUpBlock || (flowTurn ? this._freshCatchUp.has(flowTurn.coreSessionId) : false)
+      const context = session ? this._sessionContextFor(conversationId, coreSession ? session : null) : null
+      const decided = projectSnapshotForTurn(projectSnapshot, this._projectSnapshots.get(conversationId), { session, fresh: seeded || (!flowTurn && !useResume), context })
+      snapshotTurn = { session, core: coreSession, unchanged: decided.unchanged, usedTokens: context?.usedTokens ?? null }
+      const prompt = promptFor(decided.text)
+      // The header heads the turn proper (after "## Current turn"), once.
+      const freshPrompt = withHistory && historyBlock ? `${historyBlock}\n\n${prompt}` : catchUpBlock ? `${catchUpBlock}\n\n${prompt}` : prompt
       if ((coreSession && flowTurn) || adapter.capabilities.systemPromptArg) return freshPrompt
       // Codex, Gemini and Kimi read the operator core from their cwd
       // instructions file once per session; repeating it in every turn would
@@ -1423,6 +1570,7 @@ export class AgentChatManager {
     const spawnPolicy = flowTurn ? {} : missionSpawnPolicy(adapter, this._coreSessions?.subagentPolicy(conversation) ?? 'enabled')
     let currentCapability: string | null = null
     let currentInvocationId: string | undefined
+    let snapshotKept = false
     try {
       // Gemini discovers MCP registration from project files under cwd. A
       // shared cwd would let two concurrent conversations race on `.mcp.json`
@@ -1493,6 +1641,9 @@ export class AgentChatManager {
         // cwd's local settings at process start, next to the connector deny-list.
         // Intent turns run in their worktree, which the worktree overlay covers.
         if (adapter.id === 'claude' && !flowTurn) installPolicyHookIn(cwd)
+        // The person's own setup (hooks beside the policy hook, plugins, skills,
+        // sub-agents, commands, CLAUDE.md), for providers that do not read it natively.
+        if (!flowTurn) this._userEnvironment?.(adapter.id, cwd)
         if (coreContext && !flowTurn) this.applyConnectorSwitches(adapter.id, cwd, reservedMcp, false, conversation.pinned_project_id ?? null)
         if (!coreContext) try {
           const wiring = prepareAgentMcp({
@@ -1528,7 +1679,7 @@ export class AgentChatManager {
 
         const buildOpts = {
           // A new mission session generation is seeded with the conversation history.
-          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext)),
+          prompt: effectivePrompt(useResume && !coreContext?.freshSession, Boolean(coreContext), coreContext ? coreContext.sessionId : useResume && !flowTurn ? conversation.session_id ?? null : null),
           systemPrompt: coreContext && fileBasedMission
             ? (preferences ? operatorPrompt : '')
             : (coreContext && flowTurn) || adapter.capabilities.systemPromptArg ? systemPrompt : undefined,
@@ -1799,7 +1950,8 @@ export class AgentChatManager {
                 if (ev.toolUseId) legacyToolCalls.set(ev.toolUseId, { name: ev.name, input: ev.inputPreview })
                 // The agent's own todo list is the mission's plan (a preview cut short is skipped;
                 // a Core turn's full input reaches the session projector, same call applied once).
-                if (isTodoTool(ev.name)) {
+                // Core turns: the session projector publishes it (it reads every Core tool call).
+                if (isTodoTool(ev.name) && !coreContext) {
                   const plan = planFromTodoCall(conversationId, { phase: 'started', name: ev.name, toolUseId: ev.toolUseId ?? null, input: ev.input ?? ev.inputPreview })
                   if (plan) publishMissionPlan(conversationId, plan, 'todo-tool')
                 }
@@ -1813,11 +1965,14 @@ export class AgentChatManager {
                 }
                 if (this._isTurnLive(conversationId)) {
                   this._liveTool.set(conversationId, ev.name)
+                  // The whole input (bounded) for the transcript's tool row and diff.
+                  const detail = toolInputDetail(ev.input, ev.inputPreview)
                   this._broadcast({
                     type: 'agent_tool',
                     conversationId,
                     tool: ev.name,
                     ...(ev.inputPreview ? { input: ev.inputPreview } : {}),
+                    ...(detail ? { detail: detail.detail, ...(detail.truncated ? { detailTruncated: true } : {}) } : {}),
                     ...(ev.toolUseId ? { toolId: ev.toolUseId } : {}),
                     timestamp: timestamp(),
                   })
@@ -2096,6 +2251,8 @@ export class AgentChatManager {
       }
 
       if (flowTurn) this._briefedFlowSessions.add(flowTurn.coreSessionId)
+      // The fresh session's first Desktop turn carried what it needed (even nothing): later turns add none.
+      if (flowTurn) this._freshCatchUp.delete(flowTurn.coreSessionId)
       if (flowTurn?.briefing && this._flowTurns?.briefingDelivered) {
         void this._flowTurns.briefingDelivered(conversationId, flowTurn.flowId).catch((error: unknown) =>
           console.warn(`[agent-chat] Intent return briefing not cleared (${conversationId}): ${error instanceof Error ? error.message : String(error)}`))
@@ -2103,8 +2260,15 @@ export class AgentChatManager {
       // Images the provider generated in this turn (Core `turn.image`) attach to the reply.
       // A Core turn the session projection already recorded (the agent's own
       // turn this runner followed): never a second reply or a second bill.
+      // A settled turn: its provider session now holds this turn's snapshot (or still holds the one it
+      // pointed to). The Core session, or the provider session a legacy transport resumes next.
+      const keepSnapshot = (): void => {
+        const memory = rememberProjectSnapshot(this._projectSnapshots.get(conversationId), { session: snapshotTurn.core ? snapshotTurn.session : r.sessionId, snapshot: projectSnapshot, unchanged: snapshotTurn.unchanged, usedTokens: snapshotTurn.usedTokens })
+        if (memory) { this._projectSnapshots.set(conversationId, memory); snapshotKept = true }
+      }
       const projected = r.coreTurnId ? this._projectedTurnMessage(conversationId, r.coreTurnId) : null
       if (projected) {
+        keepSnapshot()
         persistSession(r.sessionId, r)
         this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, messageId: projected, ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
         return
@@ -2112,6 +2276,7 @@ export class AgentChatManager {
       const attachmentIds = this._importTurnImages(conversationId, r.events)
       if (r.text || r.checkpointed || attachmentIds.length) {
         const message = r.text || attachmentIds.length ? addAgentMessage(this._db, { conversationId, role: 'assistant', content: r.text, attachmentIds, ...(r.coreTurnId ? { coreTurnId: r.coreTurnId, turnOrigin: 'user' as const } : {}) }) : undefined
+        keepSnapshot()
         persistSession(r.sessionId, r)
         // The Core turn id anchors this turn's sub-agents under the reply in every client.
         this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, ...(message ? { messageId: message.id } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
@@ -2132,6 +2297,8 @@ export class AgentChatManager {
       this._emitError(conversationId, reason)
       record(r, 'failed')
     } finally {
+      // A turn that did not settle cleanly may or may not have reached the session: the next one carries the whole snapshot.
+      if (!snapshotKept) this._projectSnapshots.delete(conversationId)
       this._steeringCapabilities.delete(conversationId)
       if (currentCapability && !this._coreSessions?.retains(conversationId, currentCapability)) revokeAgentCapability(currentCapability)
       if (currentInvocationId) removeAgentCapabilityFile(conversationId, currentInvocationId)
@@ -2301,8 +2468,9 @@ export class AgentChatManager {
         const fresh = getAgentConversation(this._db, conversationId)
         if (!fresh) return // deleted mid-generation — FK-safe: skip record + update
         // Cost accounting parity with ChatManager LOW-1: the title spawn is a
-        // real billable invocation — record one agent_invocations row.
-        this._recordTurn(fresh, adapter, model, { events, startedAt, sessionId: null }, code === 0 ? 'success' : 'failed')
+        // real billable invocation — record one agent_invocations row, as its own
+        // surface (not a turn: cost attribution and turn forecasts leave it out).
+        this._recordTurn(fresh, adapter, model, { events, startedAt, sessionId: null }, code === 0 ? 'success' : 'failed', 'mission-title')
         if (code !== 0) return
         const title = sanitizeAgentTitle(raw)
         if (!title || title === fresh.title) return
@@ -2829,7 +2997,7 @@ export class AgentChatManager {
     if (this._disposed) return Promise.resolve()
     if (this._supervising) return this._supervising
     this._supervising = (async () => {
-      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...this._pendingAutoContinue.keys(), ...(this._renewal?.pendingIds() ?? [])])
+      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...this._pendingAutoContinue.keys(), ...(this._renewal?.pendingIds() ?? []), ...this._planNudge.ids()])
       for (const conversationId of ids) {
         if (this._disposed) return
         try { await this._superviseOne(conversationId) }
@@ -2860,6 +3028,7 @@ export class AgentChatManager {
       this._startPendingAutoContinue(conversationId)
       this._renewalRecheck(conversationId, 'supervisor')
     }
+    await this._planNudge.check(conversationId)
   }
 
   private async _applySupervision(conversationId: string, action: SupervisorAction, handle: ReturnType<MissionCoreSessions['handle']> | null): Promise<void> {
@@ -2901,7 +3070,7 @@ export class AgentChatManager {
    * What holds the mission's input now and the last thing the supervisor healed
    * (MCP v2 mission state, the mission route). Null fields when nothing holds.
    */
-  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; autoContinue: { pending: boolean; reason: string | null } } {
+  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; autoContinue: { pending: boolean; reason: string | null }; plan: PlanNudgeState | null } {
     const probe = this._coreSessions?.handle(conversationId)?.probe?.() ?? null
     const pending = this._queue.get(conversationId) ?? []
     const oldest = pending.reduce<string | null>((min, item) => !min || item.timestamp < min ? item.timestamp : min, null)
@@ -2914,7 +3083,32 @@ export class AgentChatManager {
       hold = { kind: 'behind_agent_turn', since: oldest, queued: pending.length }
     }
     const retirement = this._pendingAutoContinue.get(conversationId)
-    return { hold, lastHeal: this._heals.get(conversationId) ?? null, autoContinue: { pending: !!retirement, reason: retirement?.reason ?? null } }
+    return { hold, lastHeal: this._heals.get(conversationId) ?? null, autoContinue: { pending: !!retirement, reason: retirement?.reason ?? null }, plan: this._planNudge.state(conversationId) }
+  }
+
+  // ─── Mission plan (mission-plan.ts, mission-plan-nudge.ts) ────────────────
+
+  /** The mission's latest plan row: mission-plan.ts resumes an unfinished plan from it after a restart. */
+  latestPlanRow(conversationId: string): MissionPlanRow | null {
+    const rows = findAgentSystemMessages(this._db, conversationId, (content) => content.includes('"kind":"mission-plan"'))
+    for (let index = rows.length - 1; index >= 0; index--) {
+      const row = parseMissionPlanRow(rows[index]!.content)
+      if (row) return row
+    }
+    return null
+  }
+
+  /** The stale-plan reminder, steered into the running turn at its next tool boundary (never an interrupt, never a user message). */
+  private async _steerPlanNote(conversationId: string, text: string): Promise<boolean> {
+    const conversation = getAgentConversation(this._db, conversationId)
+    if (this._disposed || !this._coreSessions || !conversation || conversation.archivedAt) return false
+    try {
+      await this._coreSessions.sendDetached(conversation, { inputId: `in_plan_note_${randomUUID()}`, text })
+      return true
+    } catch (error) {
+      console.warn(`[agent-chat] could not steer the plan reminder (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+      return false
+    }
   }
 
   // ─── Autonomy that survives limits (mission-autonomy.ts) ──────────────────
@@ -2947,6 +3141,9 @@ export class AgentChatManager {
     this._heals.delete(conversationId)
     this._suspects.delete(conversationId)
     this._pendingAutoContinue.delete(conversationId)
+    this._planNudge.forget(conversationId)
+    this._projectSnapshots.delete(conversationId)
+    forgetMissionPlan(conversationId)
   }
 
   /** Whether the latest plan of the mission still has work left. */

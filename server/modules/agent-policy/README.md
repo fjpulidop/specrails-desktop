@@ -60,7 +60,9 @@ Stack-neutral: the project's own declaration is the only list of commands.
 - Never write into a person's checkout; only the app-owned mission cwd and
   isolated worktrees (as an overlay-owned copy, never through a link).
 - Only touch hook entries whose command names `specrails-policy-hook`; every
-  other settings key (the connectors' `deniedMcpServers`) is kept.
+  other settings key (the connectors' `deniedMcpServers`, the person's own hooks
+  and plugins that [user-environment](../user-environment/README.md) chains
+  beside ours) is kept.
 - The hook never answers `allow`; it fails open except for deny-list shapes.
 - Steering is agent-facing only: never a marker, a spooled report or a
   `systemMessage`.

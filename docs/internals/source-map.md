@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2175 source/build files. Nearby tests are linked where names
+Includes 2207 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -35,6 +35,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [ArcSidebar.tsx](../../client/src/components/ArcSidebar.tsx) · [test](../../client/src/components/__tests__/ArcSidebar.test.tsx)
 - [CommandPalette.tsx](../../client/src/components/CommandPalette.tsx) · [test](../../client/src/components/__tests__/CommandPalette.test.tsx)
+- [ConceptHint.tsx](../../client/src/components/ConceptHint.tsx)
 - [DesktopUpdateChip.tsx](../../client/src/components/DesktopUpdateChip.tsx)
 - [HelpHint.tsx](../../client/src/components/HelpHint.tsx) · [test](../../client/src/components/__tests__/HelpHint.test.tsx)
 - [InitialCommitButton.tsx](../../client/src/components/InitialCommitButton.tsx)
@@ -120,6 +121,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/context
 
+- [InterfaceLevelContext.tsx](../../client/src/context/InterfaceLevelContext.tsx) · [test](../../client/src/context/__tests__/InterfaceLevelContext.test.tsx)
 - [SidebarPinContext.tsx](../../client/src/context/SidebarPinContext.tsx) · [test](../../client/src/context/__tests__/SidebarPinContext.test.tsx)
 - [UiModeContext.tsx](../../client/src/context/UiModeContext.tsx) · [test](../../client/src/context/__tests__/UiModeContext.test.tsx)
 
@@ -764,9 +766,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentSubagentsCard.tsx](../../client/src/features/missions/components/AgentSubagentsCard.tsx)
 - [AgentThinkingHalo.tsx](../../client/src/features/missions/components/AgentThinkingHalo.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentThinkingHalo.test.tsx)
 - [AgentTierChip.tsx](../../client/src/features/missions/components/AgentTierChip.tsx)
+- [AgentToolCalls.tsx](../../client/src/features/missions/components/AgentToolCalls.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentToolCalls.test.tsx)
 - [AgentToolbarSelector.tsx](../../client/src/features/missions/components/AgentToolbarSelector.tsx)
 - [AgentWorkspacePlanCard.tsx](../../client/src/features/missions/components/AgentWorkspacePlanCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentWorkspacePlanCard.test.tsx)
 - [AgentWorkspaceSidebar.tsx](../../client/src/features/missions/components/AgentWorkspaceSidebar.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentWorkspaceSidebar.test.tsx)
+- [ComposerCommandPanel.tsx](../../client/src/features/missions/components/ComposerCommandPanel.tsx)
 - [CostBreakdownDetails.tsx](../../client/src/features/missions/components/CostBreakdownDetails.tsx)
 - [MissionAskDialog.tsx](../../client/src/features/missions/components/MissionAskDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionAskDialog.test.tsx)
 - [MissionAutonomyPanel.tsx](../../client/src/features/missions/components/MissionAutonomyPanel.tsx)
@@ -783,6 +787,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionSplitDivider.tsx](../../client/src/features/missions/components/MissionSplitDivider.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSplitDivider.test.tsx)
 - [MissionSplitLayout.tsx](../../client/src/features/missions/components/MissionSplitLayout.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSplitLayout.test.tsx)
 - [MissionTabControls.tsx](../../client/src/features/missions/components/MissionTabControls.tsx)
+- [MissionVirtualTranscript.tsx](../../client/src/features/missions/components/MissionVirtualTranscript.tsx)
 - [MissionWindowAction.tsx](../../client/src/features/missions/components/MissionWindowAction.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionWindowAction.test.tsx)
 - [MissionWindowBindings.tsx](../../client/src/features/missions/components/MissionWindowBindings.tsx) · [test](../../client/src/features/missions/components/MissionWindowBindings.test.tsx)
 - [MissionWindowSurface.tsx](../../client/src/features/missions/components/MissionWindowSurface.tsx)
@@ -896,8 +901,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-refs.ts](../../client/src/features/missions/lib/agent-refs.ts) · [test](../../client/src/features/missions/lib/__tests__/agent-refs.test.ts)
 - [agent-spec-drag.ts](../../client/src/features/missions/lib/agent-spec-drag.ts) · [test](../../client/src/features/missions/lib/__tests__/agent-spec-drag.test.ts)
 - [attachment-display.ts](../../client/src/features/missions/lib/attachment-display.ts)
+- [composer-keys.ts](../../client/src/features/missions/lib/composer-keys.ts)
 - [delegated-steps-api.ts](../../client/src/features/missions/lib/delegated-steps-api.ts)
 - [device-windows.ts](../../client/src/features/missions/lib/device-windows.ts)
+- [fuzzy-match.ts](../../client/src/features/missions/lib/fuzzy-match.ts)
 - [live-store.ts](../../client/src/features/missions/lib/live-store.ts) · [test](../../client/src/features/missions/lib/__tests__/live-store.test.ts)
 - [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
 - [mission-run-state.ts](../../client/src/features/missions/lib/mission-run-state.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-run-state.test.ts)
@@ -922,9 +929,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
 - [run-command.ts](../../client/src/features/missions/lib/run-command.ts) · [test](../../client/src/features/missions/lib/__tests__/run-command.test.ts)
+- [slash-commands.ts](../../client/src/features/missions/lib/slash-commands.ts) · [test](../../client/src/features/missions/lib/__tests__/slash-commands.test.ts)
 - [spec-activity.ts](../../client/src/features/missions/lib/spec-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/spec-activity.test.ts)
 - [stream-markdown-blocks.ts](../../client/src/features/missions/lib/stream-markdown-blocks.ts) · [test](../../client/src/features/missions/lib/__tests__/stream-markdown-blocks.test.ts)
 - [subagent-result.ts](../../client/src/features/missions/lib/subagent-result.ts) · [test](../../client/src/features/missions/lib/__tests__/subagent-result.test.ts)
+- [tool-activity.ts](../../client/src/features/missions/lib/tool-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/tool-activity.test.ts)
 - [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts)
 - [workspace-plan.ts](../../client/src/features/missions/lib/workspace-plan.ts)
 
@@ -1094,6 +1103,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [EnvFilesSection.tsx](../../client/src/features/settings/components/EnvFilesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EnvFilesSection.test.tsx)
 - [ExecutionSlotsSettingsSection.tsx](../../client/src/features/settings/components/ExecutionSlotsSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ExecutionSlotsSettingsSection.test.tsx)
 - [ExternalMcpServersCard.tsx](../../client/src/features/settings/components/ExternalMcpServersCard.tsx) · [test](../../client/src/features/settings/components/__tests__/ExternalMcpServersCard.test.tsx)
+- [InterfaceLevelSection.tsx](../../client/src/features/settings/components/InterfaceLevelSection.tsx)
 - [LanguageSection.tsx](../../client/src/features/settings/components/LanguageSection.tsx) · [test](../../client/src/features/settings/components/__tests__/LanguageSection.test.tsx)
 - [MachineInstallsSection.tsx](../../client/src/features/settings/components/MachineInstallsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MachineInstallsSection.test.tsx)
 - [McpConnectCard.tsx](../../client/src/features/settings/components/McpConnectCard.tsx) · [test](../../client/src/features/settings/components/__tests__/McpConnectCard.test.tsx)
@@ -1316,6 +1326,14 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [terminal-notifications.ts](../../client/src/features/terminals/lib/terminal-notifications.ts)
 - [xterm-runtime.ts](../../client/src/features/terminals/lib/xterm-runtime.ts)
 
+## client/src/features/user-environment/components
+
+- [UserEnvironmentSummary.tsx](../../client/src/features/user-environment/components/UserEnvironmentSummary.tsx)
+
+## client/src/features/user-environment/lib
+
+- [user-environment-api.ts](../../client/src/features/user-environment/lib/user-environment-api.ts)
+
 ## client/src/hooks
 
 - [useAttentionPrefs.ts](../../client/src/hooks/useAttentionPrefs.ts)
@@ -1372,6 +1390,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [i18n.ts](../../client/src/lib/i18n.ts) · [test](../../client/src/lib/__tests__/i18n.test.ts)
 - [inbox-events.ts](../../client/src/lib/inbox-events.ts)
 - [initial-commit.ts](../../client/src/lib/initial-commit.ts)
+- [interface-level.ts](../../client/src/lib/interface-level.ts)
 - [json-tolerant.ts](../../client/src/lib/json-tolerant.ts) · [test](../../client/src/lib/__tests__/json-tolerant.test.ts)
 - [keyboard-label.ts](../../client/src/lib/keyboard-label.ts) · [test](../../client/src/lib/__tests__/keyboard-label.test.ts)
 - [launch-forecast.ts](../../client/src/lib/launch-forecast.ts) · [test](../../client/src/lib/__tests__/launch-forecast.test.ts)
@@ -1907,6 +1926,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [ai-invocations.ts](../../server/modules/accounting/runtime/ai-invocations.ts) · [test](../../server/modules/accounting/runtime/ai-invocations.test.ts)
 - [codex-otel-bridge.ts](../../server/modules/accounting/runtime/codex-otel-bridge.ts) · [test](../../server/modules/accounting/runtime/codex-otel-bridge.test.ts)
+- [cost-backfill-store.ts](../../server/modules/accounting/runtime/cost-backfill-store.ts)
+- [cost-backfill.ts](../../server/modules/accounting/runtime/cost-backfill.ts) · [test](../../server/modules/accounting/runtime/cost-backfill.test.ts)
 - [decision-times.ts](../../server/modules/accounting/runtime/decision-times.ts) · [test](../../server/modules/accounting/runtime/decision-times.test.ts)
 - [desktop-analytics.ts](../../server/modules/accounting/runtime/desktop-analytics.ts) · [test](../../server/modules/accounting/runtime/desktop-analytics.test.ts)
 - [loop-economics.ts](../../server/modules/accounting/runtime/loop-economics.ts) · [test](../../server/modules/accounting/runtime/loop-economics.test.ts)
@@ -1914,6 +1935,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-cost.ts](../../server/modules/accounting/runtime/mission-cost.ts) · [test](../../server/modules/accounting/runtime/mission-cost.test.ts)
 - [pricing.ts](../../server/modules/accounting/runtime/pricing.ts) · [test](../../server/modules/accounting/runtime/pricing.test.ts)
 - [result-event.ts](../../server/modules/accounting/runtime/result-event.ts) · [test](../../server/modules/accounting/runtime/result-event.test.ts)
+- [session-cost.ts](../../server/modules/accounting/runtime/session-cost.ts)
 - [spend-categories.ts](../../server/modules/accounting/runtime/spend-categories.ts) · [test](../../server/modules/accounting/runtime/spend-categories.test.ts)
 - [spending.ts](../../server/modules/accounting/runtime/spending.ts) · [test](../../server/modules/accounting/runtime/spending.test.ts)
 - [telemetry-compactor.ts](../../server/modules/accounting/runtime/telemetry-compactor.ts)
@@ -2335,6 +2357,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [event-loop-probe.ts](../../server/modules/diagnostics/runtime/event-loop-probe.ts) · [test](../../server/modules/diagnostics/runtime/event-loop-probe.test.ts)
 - [log-ring.ts](../../server/modules/diagnostics/runtime/log-ring.ts) · [test](../../server/modules/diagnostics/runtime/log-ring.test.ts)
 
+## server/modules/disclosure
+
+- [application.ts](../../server/modules/disclosure/application.ts)
+- [domain.ts](../../server/modules/disclosure/domain.ts)
+- [index.ts](../../server/modules/disclosure/index.ts)
+- [ports.ts](../../server/modules/disclosure/ports.ts)
+
+## server/modules/disclosure/adapters
+
+- [http.ts](../../server/modules/disclosure/adapters/http.ts)
+- [usage.ts](../../server/modules/disclosure/adapters/usage.ts)
+
 ## server/modules/events-journal
 
 - [application.ts](../../server/modules/events-journal/application.ts)
@@ -2584,13 +2618,17 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-connectors.ts](../../server/modules/missions/runtime/mission-connectors.ts) · [test](../../server/modules/missions/runtime/mission-connectors.test.ts)
 - [mission-context-usage.ts](../../server/modules/missions/runtime/mission-context-usage.ts) · [test](../../server/modules/missions/runtime/mission-context-usage.test.ts)
 - [mission-core-sessions.ts](../../server/modules/missions/runtime/mission-core-sessions.ts) · [test](../../server/modules/missions/runtime/mission-core-sessions.test.ts)
+- [mission-file-search.ts](../../server/modules/missions/runtime/mission-file-search.ts) · [test](../../server/modules/missions/runtime/mission-file-search.test.ts)
 - [mission-live.ts](../../server/modules/missions/runtime/mission-live.ts) · [test](../../server/modules/missions/runtime/mission-live.test.ts)
+- [mission-plan-model.ts](../../server/modules/missions/runtime/mission-plan-model.ts) · [test](../../server/modules/missions/runtime/mission-plan-model.test.ts)
+- [mission-plan-nudge.ts](../../server/modules/missions/runtime/mission-plan-nudge.ts) · [test](../../server/modules/missions/runtime/mission-plan-nudge.test.ts)
 - [mission-plan.ts](../../server/modules/missions/runtime/mission-plan.ts) · [test](../../server/modules/missions/runtime/mission-plan.test.ts)
 - [mission-run-notify.ts](../../server/modules/missions/runtime/mission-run-notify.ts) · [test](../../server/modules/missions/runtime/mission-run-notify.test.ts)
 - [mission-session-projector.ts](../../server/modules/missions/runtime/mission-session-projector.ts) · [test](../../server/modules/missions/runtime/mission-session-projector.test.ts)
 - [mission-session-summary.ts](../../server/modules/missions/runtime/mission-session-summary.ts) · [test](../../server/modules/missions/runtime/mission-session-summary.test.ts)
 - [mission-side-question.ts](../../server/modules/missions/runtime/mission-side-question.ts) · [test](../../server/modules/missions/runtime/mission-side-question.test.ts)
 - [mission-supervisor.ts](../../server/modules/missions/runtime/mission-supervisor.ts) · [test](../../server/modules/missions/runtime/mission-supervisor.test.ts)
+- [mission-tool-detail.ts](../../server/modules/missions/runtime/mission-tool-detail.ts)
 - [mission-tool-policy.ts](../../server/modules/missions/runtime/mission-tool-policy.ts) · [test](../../server/modules/missions/runtime/mission-tool-policy.test.ts)
 - [mobile-view.ts](../../server/modules/missions/runtime/mobile-view.ts) · [test](../../server/modules/missions/runtime/mobile-view.test.ts)
 - [session-renewal.ts](../../server/modules/missions/runtime/session-renewal.ts) · [test](../../server/modules/missions/runtime/session-renewal.test.ts)
@@ -2834,6 +2872,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [terminal-settings.ts](../../server/modules/terminals/runtime/terminal-settings.ts) · [test](../../server/modules/terminals/runtime/terminal-settings.test.ts)
 - [worktree-container-reaper.ts](../../server/modules/terminals/runtime/worktree-container-reaper.ts) · [test](../../server/modules/terminals/runtime/worktree-container-reaper.test.ts)
 - [worktree-process-reaper.ts](../../server/modules/terminals/runtime/worktree-process-reaper.ts) · [test](../../server/modules/terminals/runtime/worktree-process-reaper.test.ts)
+
+## server/modules/user-environment
+
+- [domain.ts](../../server/modules/user-environment/domain.ts) · [test](../../server/modules/user-environment/__tests__/domain.test.ts)
+- [index.ts](../../server/modules/user-environment/index.ts)
+
+## server/modules/user-environment/adapters
+
+- [carry.ts](../../server/modules/user-environment/adapters/carry.ts)
+- [detect.ts](../../server/modules/user-environment/adapters/detect.ts)
+- [http.ts](../../server/modules/user-environment/adapters/http.ts)
+- [settings.ts](../../server/modules/user-environment/adapters/settings.ts)
 
 ## server/modules/workspace-setup
 

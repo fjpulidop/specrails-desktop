@@ -291,7 +291,15 @@
       "attention": "通知",
       "liveBoard": "ライブボード",
       "serverRecovery": "ローカルサーバーが停止したとき",
-      "retainedWorktrees": "ディスクに残っている実行用ワークツリー"
+      "retainedWorktrees": "ディスクに残っている実行用ワークツリー",
+      "glossary": "用語集",
+      "glossaryMission": "ミッション",
+      "glossaryIntent": "Intent",
+      "glossarySpec": "スペック",
+      "glossaryRail": "レール",
+      "glossaryLoop": "ループ",
+      "glossaryBoard": "ボード",
+      "interfaceLevel": "いつ何が表示されるか"
     }
   },
   "forecast": {

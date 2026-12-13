@@ -73,6 +73,18 @@ normal turn changes nothing. The runner offers its input sink before any wait
 (`onInputReady`); mid-turn input waits on `ready()` until the turn runs, while
 queued chips stay editable.
 
+**Fresh provider sessions (Core contract 5.24).** A host that advertises
+`sessionFreshProvider: 1` accepts `session.update { providerSession: 'fresh',
+freshSeed }`: Core retires the provider process at the first point where
+nothing would be cut (`fresh_session`) and the next turn starts a new provider
+session in the SAME Core session, its first input prefixed with the seed
+(`notice.seed`). `applied`, or `deferred` then exactly one terminal
+`session.updated` (`applied`, `superseded`, `dropped`); sends wait for the fresh
+session meanwhile. Session renewal uses it instead of closing the session and
+waits for that terminal outcome ([Intent mode](intent-mode.md#session-renewal));
+the projection clears the session's context measurement when Core applies it.
+Desktop never sends either field to a host that does not advertise it.
+
 **Turns the agent starts on its own** (a `<task-notification>`, sub-agent
 results, `system` turns) count as live for routing: `isBusy` is true, a message
 sent meanwhile is queued (never a parallel Desktop turn) and a steer goes
@@ -405,6 +417,10 @@ Gemini and Kimi read the core from their cwd instructions file (`AGENTS.md`,
 manual, and it is no longer repeated in every user turn, so it does not pile
 up in a resumed session's history. Only local engines, which read no file,
 still get it folded into the turn.
+
+What stays byte-identical across turns (system prompt, session policy and MCP
+server order, the turn header) and what a turn adds is measured in
+[prompt caching](prompt-caching.md).
 
 The MCP tool list shrank later: mission and Intent turns now get the v2 catalog
 (16 tools and the in-app instructions, 6,898 o200k tokens) instead of the 33 v1

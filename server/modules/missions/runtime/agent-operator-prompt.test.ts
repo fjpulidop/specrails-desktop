@@ -491,7 +491,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // Unadorned operator prompt after the move to the v2 tools (rail cards off).
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('75389e2d02b6f2bf3e1d5b97558b554993caeb961403772cd2641e9a8e6a66f7')
+      expect(digest).toBe('326c455210aaa1b05166dceeb87dcbde8d7feedab4b73c5a628ceca0479468e8')
     }
   })
 

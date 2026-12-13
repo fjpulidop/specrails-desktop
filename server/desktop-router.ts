@@ -31,6 +31,9 @@ import { registerProjectRepositoryRoutes, registerProjectRoutes, registerSampleP
 import { createNewlyDetectedAssembler, registerProviderRoutes } from './desktop-router-providers'
 import { registerRuntimeProviderRoutes } from './desktop-router-runtime-providers'
 import { registerAppSettingsRoutes } from './desktop-router-settings'
+import { registerDisclosureRoutes } from './modules/disclosure/adapters/http'
+import { createRegistryUsageSource } from './modules/disclosure/adapters/usage'
+import { getDesktopSetting, setDesktopSetting } from './desktop-db'
 import { registerMachineInstallRoutes } from './modules/machine-installs/adapters/http'
 import { createSqliteApprovalStore } from './modules/machine-installs/adapters/sqlite'
 import type { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
@@ -97,6 +100,12 @@ export function createDesktopRouter(
   registerProviderRoutes(router, { broadcast, assembleNewlyDetected })
   registerAnalyticsRoutes(router, { registry })
   registerAppSettingsRoutes(router, { registry, broadcast, missionConnectors: options.missionConnectors })
+  // Interface level (modules/disclosure): which Specrails concepts a newcomer sees first.
+  registerDisclosureRoutes(router, {
+    settings: { get: (key) => getDesktopSetting(registry.desktopDb, key), set: (key, value) => setDesktopSetting(registry.desktopDb, key, value) },
+    usage: createRegistryUsageSource({ desktopDb: registry.desktopDb, contexts: () => registry.listContexts() }),
+    broadcast,
+  })
   // Settings ▸ remembered machine-wide installs (modules/machine-installs): list and revoke.
   registerMachineInstallRoutes(router, createSqliteApprovalStore(registry.desktopDb))
   registerAgentRegistryRoutes(router, { registry })

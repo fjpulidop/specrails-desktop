@@ -291,7 +291,15 @@
       "attention": "通知",
       "liveBoard": "实时看板",
       "serverRecovery": "如果本地服务器停止运行",
-      "retainedWorktrees": "磁盘上保留的运行工作树"
+      "retainedWorktrees": "磁盘上保留的运行工作树",
+      "glossary": "术语表",
+      "glossaryMission": "任务",
+      "glossaryIntent": "Intent",
+      "glossarySpec": "规格",
+      "glossaryRail": "轨道",
+      "glossaryLoop": "循环",
+      "glossaryBoard": "看板",
+      "interfaceLevel": "什么时候出现什么"
     }
   },
   "forecast": {

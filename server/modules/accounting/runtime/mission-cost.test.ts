@@ -4,71 +4,14 @@ import { initDesktopDb, recordAgentInvocation } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
-import { initialProjection, reduceEnvelope, type ProjectionState, type SessionEvent, type Usage } from '../../agent-sessions'
+import { initialProjection, reduceEnvelope, type ProjectionState, type SessionEvent } from '../../agent-sessions'
 import { createAgentConversation } from '../../agents/runtime/agent-store'
 import { ensureSessionCursor, resetSessionProjection } from '../../missions/runtime/agent-session-store'
 import { MissionSessionProjector } from '../../missions/runtime/mission-session-projector'
 import { toMicros } from '../domain/cost-attribution'
 import { costBreakdown, missionCost } from './mission-cost'
+import { FLOW, REPORTED, fixture, type Ev } from './__fixtures__/dunes-session'
 import { estimateCostUsd } from './pricing'
-
-/**
- * A scaled-down Intent session shaped like mission ce702085 (Dec 11-12): a
- * user turn with no sub-agents, a user turn whose reported cost ($108.15) holds
- * four background Opus sub-agents, a 0-second continuation turn reporting $23.16
- * for 74,745 cache-read tokens, a stopped turn the provider never priced and the
- * next turn that carries its window. Token and cost figures are the real ones.
- */
-const FLOW = 'flow:f-dunes'
-type Ev = Omit<SessionEvent, 'at'>
-const usage = (inputTokens: number, outputTokens: number, cacheReadTokens: number, cacheWriteTokens: number, costUsd: number): Usage =>
-  ({ inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, totalTokens: null, costUsd, costEstimated: false, model: 'claude-opus-5-5' })
-const none: Usage = { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: null, costEstimated: false, model: null }
-const tick = (subagentId: string, totalTokens: number): Ev => ({ type: 'subagent.usage', subagentId, usage: { ...none, totalTokens }, toolUses: 1 })
-const tool = (turnId: string, toolUseId: string, name: string, phase: 'started' | 'completed', input?: unknown): Ev => ({ type: 'turn.tool', turnId, toolUseId, name, phase, ...(input ? { input } : {}) })
-const plan = (turnId: string, id: string, statuses: [string, string]): Ev[] => [
-  tool(turnId, id, 'mcp__specrails__specrails_mission', 'started', { action: 'plan', title: 'Las dunas', steps: [{ content: 'Dunes playable', status: statuses[0] }, { content: 'The anthill', status: statuses[1] }] }),
-  tool(turnId, id, 'mcp__specrails__specrails_mission', 'completed'),
-]
-const agent = (subagentId: string, description: string): Ev => ({ type: 'subagent.started', subagentId, parentId: null, kind: 'background', agentType: 'general-purpose', description })
-
-const REPORTED = { tA: 1.6599505999999984, tB: 108.14750279999998, tC: 23.158222199999955, tE: 23.158399400000405 }
-
-const fixture: Ev[] = [
-  { type: 'session.opened', driver: 'claude', model: 'opus', resumed: false, providerSessionRef: null },
-  { type: 'session.process', state: 'started', generation: 1 },
-  // A: one request, no sub-agents. The 2x (1-hour) cache-write tier explains it exactly.
-  { type: 'turn.started', turnId: 'tA', origin: 'user', inputIds: ['in-a'] },
-  ...plan('tA', 'p1', ['in_progress', 'pending']),
-  { type: 'turn.completed', turnId: 'tA', status: 'completed', text: 'Ready', usage: usage(12, 1588, 732633, 185202, REPORTED.tA), context: { usedTokens: 185204, windowTokens: 1_000_000, model: 'claude-opus-5-5' } },
-  // B: launches sub-agents in two plan steps; a shell helper reports no usage.
-  { type: 'turn.started', turnId: 'tB', origin: 'user', inputIds: ['in-b'] },
-  tool('tB', 'b1', 'Bash', 'started'), tool('tB', 'b1', 'Bash', 'completed'),
-  tool('tB', 'b2', 'Agent', 'started'), tool('tB', 'b3', 'Agent', 'started'), tool('tB', 'b2', 'Agent', 'completed'), tool('tB', 'b3', 'Agent', 'completed'),
-  agent('g-beetle', 'Beetle boss, twin, exit'),
-  agent('g-bears', 'Bears as puppets'),
-  { type: 'subagent.started', subagentId: 'sh-1', parentId: null, kind: 'foreground', agentType: 'shell', description: 'godot --import' },
-  tick('g-beetle', 40_993), tick('g-beetle', 49_516), tick('g-bears', 51_023), tick('g-beetle', 94_525),
-  ...plan('tB', 'p2', ['completed', 'in_progress']),
-  agent('g-bat', 'Bat enemy and fusion'),
-  { type: 'subagent.started', subagentId: 'g-codex', parentId: null, kind: 'background', agentType: 'general-purpose', description: 'Sound design', delegated: { driver: 'codex', model: 'gpt-6.1-sol' } },
-  tick('g-bat', 121_672), tick('g-bears', 133_231), tick('g-beetle', 156_014), tick('g-bat', 213_059),
-  { type: 'subagent.usage', subagentId: 'g-codex', usage: { ...none, inputTokens: 9000, outputTokens: 800, costUsd: 0.42 }, billing: 'separate' },
-  { type: 'turn.completed', turnId: 'tB', status: 'interrupted', text: 'Underway', usage: usage(470, 246880, 46155010, 544342, REPORTED.tB), context: { usedTokens: 179526, windowTokens: 1_000_000, model: 'claude-opus-5-5' } },
-  // C: a continuation turn of 100 output tokens that settles the sub-agents' spend since B.
-  tick('g-beetle', 272_946), tick('g-bears', 120_332), tick('g-bat', 203_278),
-  { type: 'turn.started', turnId: 'tC', origin: 'subagent', inputIds: [], trigger: { subagentIds: ['g-beetle'] } },
-  { type: 'turn.completed', turnId: 'tC', status: 'completed', text: 'Beetle done', usage: usage(4, 100, 74745, 1323, REPORTED.tC), context: { usedTokens: 76072, windowTokens: 1_000_000, model: 'claude-opus-5-5' } },
-  { type: 'subagent.phase', subagentId: 'g-beetle', phase: 'idle' },
-  // D: stopped before the provider priced it: its window stays open.
-  { type: 'turn.started', turnId: 'tD', origin: 'subagent', inputIds: [], trigger: { subagentIds: ['g-bat'] } },
-  tick('g-bat', 251_775), tick('g-bears', 295_701),
-  { type: 'turn.completed', turnId: 'tD', status: 'stopped', text: '', usage: none },
-  // E: a fresh process; its reported delta also holds D's window.
-  tick('g-bears', 166_316),
-  { type: 'turn.started', turnId: 'tE', origin: 'user', inputIds: ['in-e'] },
-  { type: 'turn.completed', turnId: 'tE', status: 'completed', text: 'Back', usage: usage(4, 1828, 0, 253137, REPORTED.tE), context: { usedTokens: 253141, windowTokens: 1_000_000, model: 'claude-opus-5-5' } },
-]
 
 const ceiling = (i: number, o: number, cr: number, cw: number) => estimateCostUsd('claude', 'claude-opus-5-5', { tokens_in: i, tokens_out: o, tokens_cache_read: cr, tokens_cache_create: cw }, { cacheWrites: 'longest-ttl' })!
 
@@ -160,6 +103,15 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
     expect(tB.ownUsd! + tB.subagentsUsd).toBeCloseTo(REPORTED.tB, 6)
     expect(view.breakdown.turns.find((turn) => turn.turnId === 'tC')!.invocationId).toMatch(/^core-turn:.*:tC$/)
     expect(view.breakdown.turns.find((turn) => turn.turnId === 'tD')).toMatchObject({ reportedUsd: null, ownUsd: null, subagentsUsd: 0 })
+  })
+
+  it('counts the call that names a new mission in its cost, never as a turn awaiting attribution', () => {
+    const before = missionCost(db, conversationId)
+    const at = new Date(Date.UTC(2026, 11, 11, 22, 0, 0)).toISOString()
+    recordAgentInvocation(db, { id: 'title-1', conversation_id: conversationId, provider: 'claude', surface: 'mission-title', status: 'success', started_at: at, finished_at: at, total_cost_usd: 0.0072, model: 'sonnet' })
+    const after = missionCost(db, conversationId)
+    expect(after.costUsd).toBeCloseTo(before.costUsd + 0.0072, 9)
+    expect(after.breakdown.attribution).toEqual(before.breakdown.attribution)
   })
 
   it('replays the journal into the same rows (projection rebuild)', () => {

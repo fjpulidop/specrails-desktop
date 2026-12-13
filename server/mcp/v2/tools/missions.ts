@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto'
 import { z } from 'zod'
 import { defineTool, type PreviewInput, type V2ActionDef, type V2CallContext } from '../core/registry'
 import { F, WRITE_FIELDS, optionsOf, resolveFields } from '../core/views'
+import { waitMsOf as boundedWaitMs } from '../core/bus'
 import { V2ToolError, isV2Result, oneLine, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef, type Ref } from '../core/refs'
@@ -22,6 +23,7 @@ import { FLOW_SPEC_LOOP_ID, type IntentSession } from '../../../modules/intent'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
+import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
 import {
   coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
   type MessageLike, type MissionCard, type MissionDeliveryHoldFacts,
@@ -134,13 +136,69 @@ function supervisorView(read: MissionRead): Row | null {
   const hold = record(supervisor.hold)
   const heal = record(supervisor.lastHeal)
   const auto = record(supervisor.autoContinue)
+  const plan = planNudgeView(supervisor.plan)
   const view: Row = {
     ...(hold.kind ? { hold: { kind: hold.kind, ...(hold.stage ? { stage: hold.stage } : {}), since: minute(hold.since), ...(typeof hold.queued === 'number' && hold.queued ? { queued: hold.queued } : {}) } } : {}),
     ...(heal.action ? { lastHeal: { action: heal.action, at: minute(heal.at), ...(heal.detail ? { detail: clip(String(heal.detail), 300) } : {}) } } : {}),
     ...(auto.pending === true ? { autoContinuePending: { reason: auto.reason ?? null } } : {}),
+    ...(plan ? { plan } : {}),
   }
   return Object.keys(view).length ? view : null
 }
+
+/**
+ * The stale-plan reminder as the supervisor view shows it: the plan is stale,
+ * a reminder waits (for its 15-minute cap or for a running turn), the last one
+ * sent (steps by number). Null when there is nothing to say.
+ */
+function planNudgeView(value: unknown): Row | null {
+  const nudge = record(value)
+  const hold = record(nudge.hold)
+  const last = record(nudge.last)
+  const view: Row = {
+    ...(nudge.stale === true ? { stale: true } : {}),
+    ...(hold.waitsOn ? { reminderHeld: { waitsOn: hold.waitsOn, reasons: hold.reasons, steps: hold.steps, ...(hold.until ? { until: minute(hold.until) } : {}) } } : {}),
+    ...(last.at ? { lastReminder: { at: minute(last.at), reasons: last.reasons, steps: last.steps } } : {}),
+  }
+  return Object.keys(view).length ? view : null
+}
+
+/**
+ * The mission's effective plan as MCP shows it: the agent's steps with the
+ * Specrails overlay (each step's effective status, the agent's own when it
+ * differs, the helpers linked to it), who changed it last (`source`) and
+ * whether it is stale. `full` lists every step; otherwise the finished ones
+ * are only counted.
+ */
+function planView(value: unknown, options: { stale: boolean; full: boolean }): Row | null {
+  const plan = parseMissionPlanRow({ kind: 'mission-plan', v: 2, ...record(value) })
+  if (!plan) return null
+  const done = plan.steps.filter((step) => step.status === 'completed').length
+  const steps = plan.steps.flatMap((step, index) => options.full || step.status !== 'completed' ? [{
+    id: step.id, n: index + 1, step: excerpt(step.content, 240), status: step.status,
+    ...(step.agentStatus ? { agentStatus: step.agentStatus } : {}),
+    ...(step.helpers?.length ? { helpers: step.helpers.map((helper) => ({ kind: helper.kind, id: helper.id, state: helper.state, ...(helper.label ? { label: excerpt(helper.label, 60) } : {}), ...(helper.ref ? { ref: helper.ref } : {}) })) } : {}),
+  }] : [])
+  return {
+    ...(plan.title ? { title: plan.title } : {}), done, total: plan.steps.length, source: plan.source,
+    ...(options.stale ? { stale: true } : {}), steps, at: plan.at, ...(plan.agentAt ? { agentAt: plan.agentAt } : {}),
+  }
+}
+
+/** The latest plan row in the mission's messages (the open plan rides `get` and `intent_get`), or null when finished or absent. */
+function openPlanOf(read: MissionRead): Row | null {
+  for (let index = read.messages.length - 1; index >= 0; index--) {
+    const message = read.messages[index]!
+    if (message.role !== 'system' || !message.content.includes('"mission-plan"')) continue
+    const plan = parseMissionPlanRow(message.content)
+    if (!plan) continue
+    if (plan.steps.every((step) => step.status === 'completed')) return null
+    return planView(plan, { stale: record(record(read.supervisor).plan).stale === true, full: false })
+  }
+  return null
+}
+
+const PLAN_MARKS = ['/data/plan/title', '/data/plan/steps/*/step', '/data/plan/steps/*/helpers/*/label'] as const
 
 /**
  * The compact autonomy view `get` returns, only when there is something to say:
@@ -197,7 +255,8 @@ function autonomyPatch(ctx: V2CallContext, value: unknown): Row {
   if (raw.reset === true) return { reset: true }
   const patch: Row = {}
   if (typeof raw.autoContinue === 'boolean') patch.autoContinue = raw.autoContinue
-  for (const key of ['maxAutoContinuesPerDay', 'backgroundMaxHours'] as const) {
+  if (typeof raw.planNudge === 'boolean') patch.planNudge = raw.planNudge
+  for (const key of ['maxAutoContinuesPerDay', 'backgroundMaxHours', 'planStaleMinutes'] as const) {
     if (raw[key] === undefined) continue
     if (typeof raw[key] !== 'number' || !Number.isFinite(raw[key])) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.autonomy_invalid'))
     patch[key] = raw[key]
@@ -498,6 +557,9 @@ async function intentProgress(ctx: V2CallContext, target: IntentTarget): Promise
     if (last) { data.lastReply = { id: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, 800)) }; marks.push('/data/lastReply/text') }
     const pending = projectCards(read.messages, { busy, provider: String(read.conversation.provider ?? 'claude') }).filter((card) => card.pending)
     if (pending.length) data.pendingCards = pending.map(brief)
+    // The effective plan while open: steps in progress, in review or blocked, their helpers, the stale flag.
+    const plan = openPlanOf(read)
+    if (plan) { data.plan = plan; marks.push(...PLAN_MARKS) }
   }
   try {
     const processes = rows(record(await apiCall(ctx, 'GET', `/projects/${enc(target.row.id)}/background-processes?chatId=${enc(target.flow.conversationId)}`)).processes)
@@ -1098,6 +1160,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const agentTurn = agentTurnOf(read)
   const supervisor = supervisorView(read)
   const autonomy = autonomyView(read)
+  const openPlan = sections.includes('plan') ? null : openPlanOf(read)
   const pendingCards = cards.filter((card) => card.pending)
   const lastReply = [...read.messages].reverse().find((message) => message.role === 'assistant')
   const data: Row = {
@@ -1113,13 +1176,14 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
     ...(supervisor ? { supervisor } : {}),
     ...(autonomy ? { autonomy } : {}),
+    ...(openPlan ? { plan: openPlan } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
   // Helpers (agent-roles): shown by default only when they run on another model than the
   // mission (nothing new in the default `inherit` routing); `fields: ["roles"]` always.
   const roles = await missionRoles(ctx, id)
   if (roles && (sections.includes('roles') || roles.differs)) data.helpers = roles
-  const marks = ['/data/title', '/data/lastReply/text', '/data/live']
+  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(openPlan ? PLAN_MARKS : [])]
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
     const paged = pageMessages(args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
@@ -1152,11 +1216,10 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     marks.push('/data/processes/*/command')
   }
   if (sections.includes('plan')) {
-    // The agent's plan of work and each step's status (the mission's Plan pill).
+    // The effective plan (the mission's Plan pill): every step, its helpers, the source and the stale flag.
     const plan = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/plan`)).plan)
-    const steps = rows(plan.steps)
-    data.plan = steps.length ? { ...(plan.title ? { title: plan.title } : {}), done: steps.filter((step) => step.status === 'completed').length, total: steps.length, steps: steps.map((step) => ({ step: step.content, status: step.status })), at: plan.at } : null
-    marks.push('/data/plan/title', '/data/plan/steps/*/step')
+    data.plan = planView(plan, { stale: plan.stale === true, full: true })
+    marks.push(...PLAN_MARKS)
   }
   const summary = ctx.v2.t(busy || agentTurn ? 'missions.summary.get_running' : 'missions.summary.get', {
     title: excerpt(conversation.title, 80) || ref, status: state.label, count: read.messages.length, cards: pendingCards.length,
@@ -1326,6 +1389,9 @@ const ownIntentTierException = (ctx: V2CallContext): boolean => {
 
 const read: V2ActionDef = { tier: 'read', required: ['ref'] }
 const write: V2ActionDef = { tier: 'write', required: ['ref'] }
+/** Reading a cost is `read`; rebuilding its split from the journals writes derived rows (local, no provider call). */
+const costTier = (args: Row): 'read' | 'write' => optionsOf(args).rebuild === true ? 'write' : 'read'
+const COST_REBUILD_WAIT_MS = 20_000
 const spend: V2ActionDef = { tier: 'ai-spawn', confirm: 'costly', required: ['ref'] }
 /**
  * Talking to a mission (a message, a side question, answering its option): a turn, like typing in the
@@ -1346,7 +1412,7 @@ const simpleIntent = (path: string, key: string): V2ActionDef['handler'] => asyn
 export const missionsTool = defineTool({
   name: 'specrails_missions',
   title: 'Missions',
-  description: 'Missions (agent conversations): create, send, ask, queue, attachments, subagents, cards; intent_* sessions; chat_* legacy Explore chats.',
+  description: 'Missions: create, send, ask, queue, attachments, subagents, cards; intent_*; chat_* legacy.',
   owner: 'WP7',
   v1Aliases: [['text', 'message'], ['question', 'message']],
   fields: {
@@ -1394,7 +1460,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
+    get: { ...read, doc: 'One mission: state, last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',
@@ -1471,7 +1537,7 @@ export const missionsTool = defineTool({
       },
     },
     update: {
-      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168 } or { reset: true } (an autonomous mission continues on its own after a limit; on by default). The permission level stays the person\'s.',
+      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
@@ -1565,7 +1631,7 @@ export const missionsTool = defineTool({
       },
     },
     session_renew: {
-      ...spend, doc: 'Forces an automatic session renewal (Intent: a fresh agent session in the same worktree and branch, seeded with a handoff of the plan, decisions, files and next step; a plain mission: from a summary), then one automatic turn continues the work (options.continue false: none). Runs now when nothing is live, else at the next safe point (data.waitsOn: turn, background-turn, queued-input, sub-agents). intent_get shows the session context and generation.',
+      ...spend, doc: 'Forces an automatic session renewal (Intent: a fresh agent session in the same worktree and branch, seeded with a handoff of the plan, decisions, files and next step; a plain mission: from a summary), then one automatic turn continues the work (options.continue false: none). Runs now when nothing is live, else at the next safe point (data.waitsOn: turn, background-turn, queued-input, sub-agents). intent_get shows the session context and generation (a paused Intent: how it resumes, data.resume).',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.session_renew'),
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
@@ -1576,7 +1642,8 @@ export const missionsTool = defineTool({
         const summaryKey = status === 'renewed' ? 'missions.summary.session_renewed' : status === 'pending' ? 'missions.summary.session_renewal_pending' : 'missions.summary.session_renewal_none'
         return result({
           ref, status,
-          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null } : {}),
+          // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
+          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null, ...(outcome.mode ? { inPlace: outcome.mode === 'fresh-provider' } : {}), ...(outcome.applied === false ? { applying: true } : {}) } : {}),
           ...(status === 'pending' ? { waitsOn: Array.isArray(outcome.waitsOn) ? outcome.waitsOn : [], since: minute(outcome.since) } : {}),
           ...(status === 'none' ? { reason: outcome.reason ?? null } : {}),
           ...(renewal ? { session: renewal } : {}),
@@ -1653,14 +1720,35 @@ export const missionsTool = defineTool({
       },
     },
     cost: {
-      ...read, doc: 'What the mission cost (every surface: its turns and its Intents\' turns, provider-billed costUsd) and who spent it: breakdown.own vs breakdown.subagents (sub-agent shares are carved estimates, estimated:true; they sum with own to the billed turns), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split. An Intent alone: intent_cost.',
+      tier: costTier, required: ['ref'], doc: 'What the mission cost (every surface: its turns and its Intents\' turns, provider-billed costUsd) and who spent it: breakdown.own vs breakdown.subagents (sub-agent shares are carved estimates, estimated:true; they sum with own to the billed turns), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms; estimated:true when request counts were rebuilt). attribution: complete | partial | rebuilding (how much of the billed cost the split covers; turns recorded before cost attribution have none until rebuilt). options.rebuild:true rebuilds the missing split from the Core session journals (local, no provider call; waits options.waitMs, default 20000) and reports its progress. view detail: every sub-agent and the per-turn split. An Intent alone: intent_cost.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
-        const cost = costView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/cost`)), ctx.v2.view === 'detail')
+        const options = optionsOf(args)
+        const raw = options.rebuild === true
+          ? record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/cost/rebuild`, { waitMs: boundedWaitMs(options, COST_REBUILD_WAIT_MS, 30_000) }))
+          : record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/cost`))
+        const cost = costView(raw, ctx.v2.view === 'detail')
         const breakdown = record(cost.breakdown)
         return result({ ref, ...cost }, {
-          summary: ctx.v2.t('missions.summary.mission_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0), subagents: Number(record(breakdown.subagents).usd ?? 0).toFixed(2) }),
+          summary: `${ctx.v2.t('missions.summary.mission_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0), subagents: Number(record(breakdown.subagents).usd ?? 0).toFixed(2) })}${attributionNote(ctx, cost.attribution)}`,
           refs: { mission: ref }, untrusted: untrusted(...COST_UNTRUSTED),
+        })
+      },
+    },
+    files: {
+      ...read, maxTokens: 2_000,
+      doc: 'query: a file name, or its letters in order (fuzzy, like @file in the composer). Searches the Intent worktrees while one is active, else the project\'s repositories (limit ≤ 50). Names only; read one with specrails_integrations(code_read) and the returned repositoryId and path.',
+      handler: async (ctx, args) => {
+        // `query` is checked here, not declared required: the catalog's Needs line stays one group.
+        const query = str(args.query)
+        if (!query) throw new V2ToolError('invalid_input', 'files needs query: a file name, or a few of its letters in order.')
+        const { id, ref } = await missionId(ctx, args)
+        const limit = typeof args.limit === 'number' ? Math.min(Math.max(1, Math.floor(args.limit)), 50) : 20
+        const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/files?q=${enc(query)}&limit=${limit}`))
+        const items = rows(body.matches).map((match) => ({ path: match.path, repository: match.repositoryName, repositoryId: match.repositoryId, ...(match.worktree ? { worktree: true } : {}) }))
+        return result({ ref, scope: body.scope ?? 'project', items, ...(body.truncated ? { truncated: true } : {}) }, {
+          summary: ctx.v2.t('missions.summary.files', { count: items.length, query: excerpt(query, 60) }),
+          refs: { mission: ref }, untrusted: untrusted('/data/items/*/path', '/data/items/*/repository'),
         })
       },
     },
@@ -1792,15 +1880,17 @@ export const missionsTool = defineTool({
       },
     },
     intent_get: {
-      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards and preview apps (appUrls). view detail adds diff totals and cost.',
+      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards, preview apps (appUrls) and the open plan (steps in progress, in review or blocked with their helpers, source, stale). view detail adds diff totals and cost.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
         const progress = target.flow.state === 'active' || target.flow.state === 'paused' ? await intentProgress(ctx, target) : null
         const extra: Row = { ...(progress?.data ?? {}) }
-        // Its agent session: context used, generation and what a pending renewal waits on.
-        if (target.flow.state === 'active' && target.flow.conversationId) {
-          const renewal = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(target.flow.conversationId)}/session/renewal`).catch(() => null)).renewal
-          if (renewal && record(renewal).surface === 'intent') extra.session = sessionView(record(renewal))
+        // Its agent session: context used, generation and what a pending renewal waits on;
+        // paused, how its next session starts (`resumeWith`, the handoff posted at pause).
+        if ((target.flow.state === 'active' || target.flow.state === 'paused') && target.flow.conversationId) {
+          const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(target.flow.conversationId)}/session/renewal`).catch(() => null))
+          if (target.flow.state === 'active' && body.renewal && record(body.renewal).surface === 'intent') extra.session = sessionView(record(body.renewal))
+          if (target.flow.state === 'paused' && body.resume) extra.resume = resumeView(record(body.resume))
         }
         if (ctx.v2.view === 'detail') {
           const [diff, cost] = await Promise.all([
@@ -1911,11 +2001,15 @@ export const missionsTool = defineTool({
       },
     },
     intent_cost: {
-      ...read, doc: 'Provider-billed cost of the Intent turns (costUsd, never estimated) and who spent it: breakdown.own vs breakdown.subagents (the agent\'s own turns vs its sub-agents; sub-agent shares are carved estimates, estimated:true), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). view detail: every sub-agent and the per-turn split.',
+      tier: costTier, required: ['ref'], doc: 'Provider-billed cost of the Intent turns (costUsd, never estimated) and who spent it: breakdown.own vs breakdown.subagents (the agent\'s own turns vs its sub-agents; sub-agent shares are carved estimates, estimated:true), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). attribution: complete | partial | rebuilding. options.rebuild:true rebuilds the missing split of its mission from the Core session journals (local; waits options.waitMs, default 20000). view detail: every sub-agent and the per-turn split.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
-        const cost = costView(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)), ctx.v2.view === 'detail')
-        return result({ ref: target.ref, ...cost }, { summary: ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) }), refs: { intent: target.ref }, untrusted: untrusted(...COST_UNTRUSTED) })
+        const options = optionsOf(args)
+        const rebuild = options.rebuild === true && target.flow.conversationId
+          ? record(await apiCall(ctx, 'POST', `${AGENT}/${enc(target.flow.conversationId)}/cost/rebuild`, { waitMs: boundedWaitMs(options, COST_REBUILD_WAIT_MS, 30_000) })).rebuild
+          : undefined
+        const cost = costView({ ...record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)), ...(rebuild ? { rebuild } : {}) }, ctx.v2.view === 'detail')
+        return result({ ref: target.ref, ...cost }, { summary: `${ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) })}${attributionNote(ctx, cost.attribution)}`, refs: { intent: target.ref }, untrusted: untrusted(...COST_UNTRUSTED) })
       },
     },
     chat_list: {
@@ -1991,11 +2085,26 @@ function sessionView(renewal: Row): Row {
     generation: renewal.generation ?? 1,
     context: context ? { percent: context.percent ?? null, usedTokens: context.usedTokens ?? null, windowTokens: context.windowTokens ?? null } : null,
     renewal: {
-      mode: settings.mode ?? null, atPercent: settings.atPercent ?? null, atTokens: settings.atTokens ?? null,
+      mode: settings.mode ?? null, atPercent: settings.atPercent ?? null, atTokens: settings.atTokens ?? null, ...(settings.resumeWith ? { resumeWith: settings.resumeWith } : {}),
       ...(pending ? { pending: { reason: pending.reason, since: minute(pending.since), waitsOn: Array.isArray(pending.waitsOn) ? pending.waitsOn : [] } } : {}),
       ...(renewal.renewing === true ? { renewing: true } : {}),
-      ...(last ? { last: { at: minute(last.at), reason: last.reason, source: last.source } } : {}),
+      // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
+      // In place, Core's terminal outcome (`pending` until it applies) and the seed it delivered (characters).
+      ...(last ? { last: {
+        at: minute(last.at), reason: last.reason, source: last.source, ...(last.mode ? { inPlace: last.mode === 'fresh-provider' } : {}),
+        ...(last.mode === 'fresh-provider' ? { outcome: last.outcome ?? 'pending' } : {}),
+        ...(last.seed && typeof record(last.seed).chars === 'number' ? { seedChars: record(last.seed).chars } : {}),
+      } } : {}),
     },
+  }
+}
+
+/** A paused Intent's next session (`intent_get`): from the handoff posted at pause, or by re-reading the history. */
+function resumeView(resume: Row): Row {
+  const handoff = resume.handoff ? record(resume.handoff) : null
+  return {
+    with: resume.with === 'history' ? 'history' : 'handoff',
+    ...(handoff ? { handoff: { at: minute(handoff.at), reason: handoff.reason ?? null, chars: typeof handoff.chars === 'number' ? handoff.chars : null } } : {}),
   }
 }
 
@@ -2014,12 +2123,45 @@ const COST_PLAN_STEPS = 20
 function costView(cost: Row, detail = false): Row {
   const breakdown = cost.breakdown ? record(cost.breakdown) : null
   const metrics = cost.metrics ? record(cost.metrics) : null
+  const attribution = breakdown?.attribution ? attributionView(record(breakdown.attribution), cost.rebuild ? record(cost.rebuild) : null) : null
   return {
     costUsd: cost.costUsd ?? null, turns: cost.turns ?? null, ...(cost.unpricedTurns ? { unpricedTurns: cost.unpricedTurns } : {}),
     ...(Array.isArray(cost.providers) ? { providers: rows(cost.providers).map((p) => ({ provider: p.provider, costUsd: p.costUsd, turns: p.turns })) } : {}),
+    ...(attribution ? { attribution } : {}),
     ...(breakdown ? { breakdown: costBreakdownView(breakdown, detail) } : {}),
     ...(metrics ? { metrics: costMetricsView(metrics) } : {}),
   }
+}
+
+/**
+ * How much of the billed cost the split covers: `complete`, `partial` (turns
+ * recorded before cost attribution, not rebuilt yet or with no journal) or
+ * `rebuilding`; `unledgeredUsd` is Core-reported turn cost the ledger never
+ * recorded; `rebuild` is the progress of a rebuild (the one this call asked
+ * for, or one under way).
+ */
+function attributionView(attribution: Row, requested: Row | null): Row {
+  const rebuild = requested ?? (attribution.rebuild ? record(attribution.rebuild) : null)
+  return {
+    status: attribution.status,
+    ...(attribution.status !== 'complete' ? { unattributedUsd: usd4(attribution.unattributedUsd), billedUsd: usd4(attribution.billedUsd) } : {}),
+    ...(Number(attribution.unledgeredUsd) > 0 ? { unledgeredUsd: usd4(attribution.unledgeredUsd) } : {}),
+    ...(Number(attribution.rebuiltTurns) > 0 ? { rebuiltTurns: attribution.rebuiltTurns } : {}),
+    ...(Number(attribution.uncheckedSessions) > 0 ? { uncheckedSessions: attribution.uncheckedSessions } : {}),
+    ...(rebuild ? { rebuild: { state: rebuild.state, sessions: rebuild.sessions ?? 0, done: rebuild.done ?? 0, rebuiltTurns: rebuild.rebuiltTurns ?? 0 } } : {}),
+  }
+}
+
+/** The summary's note when the split does not cover the whole billed cost. */
+function attributionNote(ctx: V2CallContext, attribution: unknown): string {
+  const view = attribution ? record(attribution) : null
+  if (!view || view.status === 'complete') return ''
+  const usd = Number(view.unattributedUsd ?? 0).toFixed(2)
+  if (view.status === 'rebuilding') {
+    const rebuild = record(view.rebuild)
+    return ` ${ctx.v2.t('missions.summary.cost_rebuilding', { done: Number(rebuild.done ?? 0), sessions: Number(rebuild.sessions ?? 0) })}`
+  }
+  return ` ${ctx.v2.t(Number(view.uncheckedSessions ?? 0) > 0 ? 'missions.summary.cost_partial' : 'missions.summary.cost_partial_final', { usd })}`
 }
 
 function costBreakdownView(breakdown: Row, detail: boolean): Row {
@@ -2049,6 +2191,7 @@ function costBreakdownView(breakdown: Row, detail: boolean): Row {
         turn: turn.turnId, origin: turn.origin, status: turn.status, at: minute(turn.completedAt), minutes: Math.round(Number(turn.durationMs ?? 0) / 6_000) / 10,
         reportedUsd: usd4(turn.reportedUsd), ownUsd: usd4(turn.ownUsd), subagentsUsd: usd4(turn.subagentsUsd), estimated: turn.estimated === true,
         ...(turn.invocationId ? { invocation: turn.invocationId } : {}),
+        ...(turn.rebuilt === true ? { rebuilt: true } : {}),
       })),
     } : {}),
   }
@@ -2059,6 +2202,7 @@ function costMetricsView(metrics: Row): Row {
   const latency = record(metrics.replyLatency)
   return {
     avgContextTokensPerCall: metrics.avgContextTokensPerCall ?? null, apiCalls: metrics.apiCalls ?? null,
+    ...(metrics.estimated === true ? { estimated: true, rebuiltTurns: metrics.rebuiltTurns ?? 0 } : {}),
     compactions: { count: compactions.count ?? 0, ...(compactions.detected ? { detected: compactions.detected, estimated: true } : {}) },
     completedPlanSteps: metrics.completedPlanSteps ?? 0, costPerCompletedStepUsd: usd4(metrics.costPerCompletedStepUsd),
     replyLatency: { samples: latency.samples ?? 0, medianMs: latency.medianMs ?? null, p90Ms: latency.p90Ms ?? null },

@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "引用",
-        "hint": "@ 项目、规格、任务"
+        "hint": "@ 文件、spec、运行 · @spec: @run: @file: 缩小范围"
       },
       "trace": {
         "title": "追踪",
@@ -190,6 +190,10 @@
       "action": {
         "title": "操作",
         "hint": "/ 此上下文的命令"
+      },
+      "command": {
+        "title": "命令",
+        "hint": "为命令选择一个值"
       }
     },
     "plus": {
@@ -1826,6 +1830,8 @@
     "status": {
       "pending": "待办",
       "in_progress": "进行中",
+      "review": "待检查",
+      "blocked": "受阻",
       "completed": "已完成"
     },
     "delegated": {
@@ -1844,6 +1850,25 @@
         "conflicts": "冲突",
         "failed": "失败",
         "budget_exhausted": "已达预算",
+        "cancelled": "已停止"
+      }
+    },
+    "stepNote": {
+      "review": "它的助手已完成：智能体接下来会检查。",
+      "blocked": "受阻：需要智能体处理。"
+    },
+    "reviewCount_one": "{{count}} 个步骤待检查",
+    "reviewCount_other": "{{count}} 个步骤待检查",
+    "blockedCount_one": "{{count}} 个受阻",
+    "blockedCount_other": "{{count}} 个受阻",
+    "helper": {
+      "unnamed": "助手",
+      "more": "+{{count}}",
+      "state": {
+        "running": "工作中",
+        "done": "已完成",
+        "failed": "失败",
+        "blocked": "卡住",
         "cancelled": "已停止"
       }
     }
@@ -2228,6 +2253,8 @@
     "subagents": "子代理",
     "estimatedHint": "≈ 估算分摊：提供商将代理与其子代理合并计费；每个子代理的份额按其使用的 token 估算。两者合计等于计费成本。",
     "notSplit": "未分摊（较早的回合）",
+    "estimating": "正在估算分摊…",
+    "partial": "部分分摊：部分较早的回合没有可供分摊的会话记录。",
     "bySubagent": "按子代理",
     "byPlanStep": "按计划步骤（该步骤中启动的子代理）",
     "noStep": "无计划步骤",
@@ -2300,6 +2327,9 @@
     "hours": "后台小时数",
     "used_one": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
     "used_other": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
+    "planNudge": "保持计划为最新",
+    "planNudgeHint": "当计划与进行中的工作不再一致时，Specrails 会在下一步提醒智能体。适用于所有任务。",
+    "planStaleMinutes": "计划多久未更新视为过时（分钟）",
     "reset": "恢复默认值",
     "loadFailed": "无法加载任务设置",
     "saveFailed": "无法保存任务设置"
@@ -2309,6 +2339,120 @@
     "show": "显示交接",
     "hide": "隐藏交接",
     "why": "代理的上下文已变大；它在一个计划步骤处从此交接继续。",
-    "whyPercent": "代理的上下文已用到 {{percent}}%；它在一个计划步骤处从此交接继续。"
+    "whyPercent": "代理的上下文已用到 {{percent}}%；它在一个计划步骤处从此交接继续。",
+    "resumeMarker": "已保存交接，供 Intent 恢复时使用",
+    "resumeWhy": "Intent 已暂停；它的下一个会话将从此交接开始，而不是重新读取对话。"
+  },
+  "toolRow": {
+    "status": {
+      "running": "运行中",
+      "done": "完成",
+      "failed": "失败",
+      "noResult": "未报告结果"
+    },
+    "mcp": "MCP",
+    "input": "输入",
+    "output": "输出",
+    "error": "错误",
+    "noOutput": "无输出",
+    "waitingOutput": "正在等待结果…",
+    "noOutputReported": "该提供方没有报告这次调用的结果。",
+    "inputClipped": "此处较长的值已缩短;智能体收到的是完整内容。",
+    "earlier_one": "更早的 {{count}} 次工具调用",
+    "earlier_other": "更早的 {{count}} 次工具调用",
+    "summary": {
+      "tools_one": "使用了 {{count}} 次工具",
+      "tools_other": "使用了 {{count}} 次工具",
+      "files_one": "编辑了 {{count}} 个文件",
+      "files_other": "编辑了 {{count}} 个文件",
+      "failed_one": "{{count}} 次失败",
+      "failed_other": "{{count}} 次失败"
+    },
+    "diff": {
+      "label": "{{path}} 的更改",
+      "newContent": "新内容",
+      "deleted": "已删除",
+      "added": "新增:",
+      "removed": "移除:",
+      "showMore_one": "再显示 {{count}} 行",
+      "showMore_other": "再显示 {{count}} 行",
+      "showLess": "收起",
+      "partial": "仅为部分更改(较长的值已缩短)。"
+    }
+  },
+  "slash": {
+    "group": "命令",
+    "current": "当前",
+    "close": "关闭",
+    "panelHint": "按 Esc 关闭",
+    "needsMission": "请先发送一条消息:此命令作用于已开始的任务。",
+    "arg": {
+      "model": "<模型>",
+      "effort": "<级别>",
+      "message": "<消息>"
+    },
+    "model": {
+      "description": "切换任务的模型(不带名称:打开选择器)",
+      "group": "模型",
+      "unknown": "该提供方没有名为“{{model}}”的模型。",
+      "done": "模型:{{model}}"
+    },
+    "effort": {
+      "description": "设置智能体的思考强度(不带级别:打开选择器)",
+      "group": "思考强度",
+      "unknown": "“{{effort}}”不是这里可用的级别。可用级别:{{levels}}。",
+      "done": "思考强度:{{effort}}",
+      "unsupported": "该模型没有思考强度级别。"
+    },
+    "plan": {
+      "description": "查看任务计划",
+      "none": "该任务还没有计划。"
+    },
+    "compact": {
+      "description": "根据本会话的摘要开始一个新会话",
+      "running": "正在为新会话撰写摘要…",
+      "done": "新会话已就绪:下一条消息将开始它。",
+      "failed": "无法开始新会话"
+    },
+    "interrupt": {
+      "description": "停止正在运行的回合(带消息:中断并告诉它)",
+      "idle": "当前没有正在运行的内容。"
+    },
+    "steer": {
+      "description": "现在告诉正在运行的回合;它会在下一步读取"
+    },
+    "queue": {
+      "description": "在当前回合结束后发送"
+    },
+    "cost": {
+      "description": "该任务的花费以及由谁花费",
+      "title": "任务费用",
+      "loading": "正在加载费用…",
+      "turns_one": "{{count}} 个计费回合",
+      "turns_other": "{{count}} 个计费回合",
+      "unpriced_one": "{{count}} 个回合尚未报告价格。",
+      "unpriced_other": "{{count}} 个回合尚未报告价格。"
+    },
+    "help": {
+      "description": "命令、快捷键和提及",
+      "title": "输入框帮助",
+      "commands": "命令",
+      "keys": "按键",
+      "mentions": "提及",
+      "mentionsBody": "@ 一个文件、spec、运行或项目(@spec:、@run:、@file: 可缩小范围;按顺序输入字母即可匹配,例如 @agcomp)。# 按 ID 引用 spec 或运行。",
+      "passthrough": "其他以 / 开头的文本会按原样发送给智能体。"
+    }
+  },
+  "keys": {
+    "send": "发送",
+    "sendChord": "发送(即使菜单已打开)",
+    "newLine": "换行",
+    "interrupt": "中断正在运行的回合(短时间内可撤销;再按 Esc:立即)",
+    "editQueued": "编辑最后一条排队消息(否则:之前的消息)",
+    "focusComposer": "聚焦输入框(再按:命令面板)",
+    "cycleTier": "切换自主级别",
+    "pickReply": "选择建议回复",
+    "interrupting": "正在中断回合…",
+    "interruptingHint": "再按 Esc 立即停止。"
   }
 }

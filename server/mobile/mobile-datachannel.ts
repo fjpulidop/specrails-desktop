@@ -48,6 +48,16 @@ export const PROBE_EVERY_MS = 15_000
 export const SILENT_AFTER_MS = 60_000
 /** Data waiting for a channel that acknowledges none of it for this long: the peer is gone. */
 export const DRAIN_STALL_MS = 30_000
+/**
+ * When a device says hello on a new channel, each of its older channels must
+ * show life within this long or be closed: a phone back from the background
+ * opens a new connection and leaves the old one behind (see
+ * {@link settleReplacedChannels}).
+ */
+export const VERIFY_ON_RECONNECT_MS = 10_000
+
+/** What the log says when a same-device hello closes an older channel. */
+const REPLACED = 'replaced by a newer connection from the same device'
 
 export interface ChannelLivenessOptions {
   probeEveryMs?: number
@@ -311,6 +321,9 @@ export interface DataChannelPeerDeps {
   }) => Promise<{ status: number; json: unknown }>
 }
 
+/** What a same-device hello did to an older channel: kept, asked to show life, or closed. */
+export type ReplacementOutcome = 'kept' | 'verifying' | 'closed'
+
 /** One paired companion over one DataChannel. Demultiplexes hello / rpc / control
  *  frames; everything else (push) flows out via the bridge.
  *
@@ -332,8 +345,13 @@ export class DataChannelPeer {
   /** Signs of life so far (a verification compares it before and after asking). */
   private _signs = 0
   private _ackMark: number | null = null
+  /** Frames the phone's app sent (a transport acknowledgement or a keepalive's is not one). */
+  private _appFrames = 0
+  private _lastAppFrame: number | null = null
   private _probe: ReturnType<typeof setInterval> | null = null
   private _verify: ReturnType<typeof setTimeout> | null = null
+  /** The pending verification only takes an app frame (see {@link replaced}). */
+  private _verifyNeedsAppFrame = false
   /** The phone said (`hello.features: ['pong']`) it answers Desktop's `ping`. */
   private _answersPing = false
   /** Since when queued data has not drained (null: draining, or nothing queued). */
@@ -353,6 +371,9 @@ export class DataChannelPeer {
     this._sender = new FrameSender(_ch)
     this._sock = new DataChannelSocket(_ch, this._sender, () => this.alive())
     _ch.onMessage((data) => {
+      // Everything that arrives was sent by the phone's app.
+      this._appFrames++
+      this._lastAppFrame = this._now()
       this._sign()
       const full = this._reasm.push(data)
       if (full === null) return
@@ -404,11 +425,63 @@ export class DataChannelPeer {
     if (!this._observable()) return
     const before = this._signs
     this._nudge()
+    this._await(withinMs, false, () => {
+      this._readAcks()
+      if (this._signs === before) this._evict(`${REPLACED} (no sign of life within ${Math.round(withinMs / 1000)} s)`)
+    })
+  }
+
+  /** How long ago the phone's app last sent a frame (null: never, or the channel is closed). */
+  appQuietFor(): number | null {
+    if (this._closed || this._lastAppFrame === null) return null
+    return this._now() - this._lastAppFrame
+  }
+
+  /**
+   * The same device said hello on another channel: this one may be what a
+   * phone back from the background left behind. Its transport may still
+   * acknowledge everything (the phone's network stack is alive), so an
+   * acknowledgement proves nothing here:
+   *
+   * - used (an app frame within `inUseWithinMs`): {@link verify}, any sign of
+   *   life within `withinMs` keeps it (a second tab someone is using);
+   * - silent for `inUseWithinMs` (no acknowledgement either): closed now;
+   * - otherwise it must send an app frame within `withinMs` (a phone that
+   *   answers pings is asked with one) or it is closed. An idle tab closed this
+   *   way reconnects when it is used.
+   */
+  replaced(options: { inUseWithinMs?: number; withinMs?: number } = {}): ReplacementOutcome {
+    if (this._closed || !this._authed) return 'kept'
+    const inUseWithinMs = options.inUseWithinMs ?? PROBE_EVERY_MS
+    const withinMs = options.withinMs ?? VERIFY_ON_RECONNECT_MS
+    const appQuiet = this.appQuietFor()
+    if (appQuiet !== null && appQuiet < inUseWithinMs) {
+      this.verify(withinMs)
+      return this._verify ? 'verifying' : 'kept'
+    }
+    const silent = this.silentFor()
+    if (silent !== null && silent >= inUseWithinMs) {
+      this._evict(`${REPLACED} (no sign of life for ${Math.round(silent / 1000)} s)`)
+      return 'closed'
+    }
+    // An earlier hello already asked: its deadline stands.
+    if (this._verify && this._verifyNeedsAppFrame) return 'verifying'
+    const before = this._appFrames
+    if (this._answersPing) this._send({ type: 'ping', t: this._now() })
+    this._await(withinMs, true, () => {
+      if (this._appFrames === before) this._evict(`${REPLACED} (no app frame within ${Math.round(withinMs / 1000)} s)`)
+    })
+    return 'verifying'
+  }
+
+  /** Run `check` after `withinMs` (one pending verification per channel: the newest replaces it). */
+  private _await(withinMs: number, needsAppFrame: boolean, check: () => void): void {
     if (this._verify) clearTimeout(this._verify)
+    this._verifyNeedsAppFrame = needsAppFrame
     this._verify = setTimeout(() => {
       this._verify = null
-      this._readAcks()
-      if (this._signs === before) this._evict('it did not answer after the same device connected again')
+      this._verifyNeedsAppFrame = false
+      check()
     }, withinMs)
     this._verify.unref?.()
   }
@@ -567,5 +640,39 @@ export class DataChannelPeer {
         // subscribe / watch_job / unwatch_job — reuse the bridge's inbound logic.
         if (this._authed) this._sock.deliver(data)
     }
+  }
+}
+
+/** A welcomed connection, as the gateway tracks it. */
+export interface DeviceConnection {
+  /** `<deviceId>:<app instance>` (null: an app that does not name its instance). */
+  owner: string | null
+  deviceId: string | null
+  channel: DataChannelPeer | null
+}
+
+/**
+ * `fresh` just said hello. An older connection of the same running app
+ * (`owner`) is closed now: the app moved to the new one. The device's other
+ * connections (an app that does not name its instance, which is every
+ * Companion so far, or a second tab on the same pairing) go through
+ * {@link DataChannelPeer.replaced}. Connections of other devices are never
+ * touched. `retire` is the gateway's own teardown (idempotent).
+ */
+export function settleReplacedChannels<C extends DeviceConnection>(
+  fresh: C,
+  connections: Iterable<C>,
+  retire: (connection: C) => void,
+  options: { inUseWithinMs?: number; withinMs?: number } = {},
+): void {
+  for (const other of connections) {
+    if (other === fresh) continue
+    if (fresh.owner && other.owner === fresh.owner) {
+      console.log(`[webrtc] closing a companion channel: ${REPLACED} (the same app instance)`)
+      retire(other)
+      continue
+    }
+    if (!fresh.deviceId || other.deviceId !== fresh.deviceId) continue
+    if (other.channel?.replaced(options) === 'closed') retire(other)
   }
 }

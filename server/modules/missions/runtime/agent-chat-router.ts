@@ -2,6 +2,8 @@ import fs from 'fs'
 import { normalizeAppLanguage } from './agent-operator-prompt'
 import { listSubagents, pageSubagentEvents } from './agent-session-store'
 import { missionCost } from '../../accounting/runtime/mission-cost'
+import { costBackfillFor } from '../../accounting/runtime/cost-backfill'
+import { missionCostRebuildHooks } from './mission-session-projector'
 import multer from 'multer'
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import type { DbInstance } from '../../../db'
@@ -13,7 +15,7 @@ import {
 } from '../../../providers'
 import { defaultMachineProvider } from '../../../provider-selection'
 import { normalizeLevel } from './agent-tier'
-import { isMissionRailCardsEnabled } from '../../../feature-flags'
+import { isCodeExplorerEnabled, isMissionRailCardsEnabled } from '../../../feature-flags'
 import { attachmentManager } from '../../../attachment-manager'
 import {
   archiveAgentConversation,
@@ -47,8 +49,11 @@ import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroun
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
-import { latestMissionPlan } from './mission-plan'
+import { missionPlanView } from './mission-plan'
 import { normalizeAutonomyPatch } from './mission-autonomy'
+import { createMissionFileSearch, type MissionFileRoot } from './mission-file-search'
+import { getProject } from '../../../desktop-db'
+import { getProjectRepositories } from '../../../project-repositories'
 
 // ─── Agent chat REST surface (/api/agent) ─────────────────────────────────────
 //
@@ -65,6 +70,23 @@ export interface AgentRouterDeps {
   sideQuestion?: Pick<SideQuestionDeps, 'createGenerator' | 'cwd'>
   /** Test seam for "Start fresh with a summary" (defaults to the shared one-shot generator). */
   sessionSummary?: Pick<SessionSummaryDeps, 'createGenerator' | 'cwd'>
+  /** Test seam for `@file` (defaults to the code explorer's bounded listing). */
+  fileSearch?: ReturnType<typeof createMissionFileSearch>
+}
+
+/** Where `@file` looks: the Intent's worktrees while one is active, else the pinned project's repositories. */
+function missionFileRoots(manager: AgentChatManager, desktopDb: DbInstance, conversation: { id: string; pinned_project_id: string | null }): MissionFileRoot[] {
+  const project = conversation.pinned_project_id ? getProject(desktopDb, conversation.pinned_project_id) : undefined
+  const repositories = project ? getProjectRepositories(project) : []
+  const worktrees = manager.intentWorktrees?.(conversation.id) ?? null
+  if (worktrees?.length) {
+    const primary = repositories.find((repository) => repository.isPrimary) ?? repositories[0]
+    return worktrees.map((tree) => {
+      const repository = repositories.find((item) => item.name === tree.name) ?? primary
+      return { repositoryId: repository?.id ?? tree.name, repositoryName: repository?.name ?? tree.name, path: tree.path, worktree: true }
+    })
+  }
+  return repositories.filter((repository) => repository.available !== false).map((repository) => ({ repositoryId: repository.id, repositoryName: repository.name, path: repository.path, worktree: false }))
 }
 
 export function isAgentChatEnabled(): boolean {
@@ -155,6 +177,7 @@ export const MISSION_OPENING_REF_KIND = 'mission-opening'
 export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   const { manager, desktopDb } = deps
   const router = Router()
+  const searchMissionFiles = deps.fileSearch ?? createMissionFileSearch()
 
   // Feature gate: 404 the whole surface when disabled.
   router.use((_req, res, next) => {
@@ -415,10 +438,12 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // Automatic session renewal (session-renewal.ts): the session's context, generation and
   // what a pending renewal waits on; POST forces one (now when safe, else at the next safe point).
+  // `resume`: how the Intent's next session starts after a pause (`resumeWith`, the current handoff).
   router.get('/conversations/:id/session/renewal', (req: Request, res: Response) => {
     const id = String(req.params.id)
     if (!getAgentConversation(desktopDb, id)) { res.status(404).json({ error: 'Unknown conversation' }); return }
-    res.json({ renewal: manager.sessionRenewal?.()?.state(id) ?? null })
+    const renewal = manager.sessionRenewal?.() ?? null
+    res.json({ renewal: renewal?.state(id) ?? null, resume: renewal?.resumeState?.(id) ?? null })
   })
 
   router.post('/conversations/:id/session/renewal', async (req: Request, res: Response) => {
@@ -450,7 +475,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   router.get('/conversations/:id/plan', (req: Request, res: Response) => {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
-    res.json({ plan: latestMissionPlan(desktopDb, conversation.id) })
+    // The effective plan (the agent's steps with the Specrails overlay: helpers per step), and whether it is stale.
+    const plan = missionPlanView(desktopDb, conversation.id)
+    const nudge = typeof manager.supervisorState === 'function' ? manager.supervisorState(conversation.id).plan : null
+    res.json({ plan: plan ? { ...plan, stale: nudge?.stale === true } : null })
   })
 
   router.get('/conversations/:id', (req: Request, res: Response) => {
@@ -491,7 +519,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     if (body.reset === true) { res.json({ autonomy: manager.setMissionAutonomy(conversation.id, null) }); return }
     const patch = normalizeAutonomyPatch(body)
     if (Object.keys(patch).length === 0) {
-      res.status(400).json({ error: 'Send autoContinue (boolean), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) or reset: true.', code: 'autonomy_invalid' })
+      res.status(400).json({ error: 'Send autoContinue (boolean), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (boolean), planStaleMinutes (2–240) or reset: true.', code: 'autonomy_invalid' })
       return
     }
     res.json({ autonomy: manager.setMissionAutonomy(conversation.id, patch) })
@@ -513,6 +541,27 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   })
 
   // ── Sub-agents of a mission's Core agent session (core-agent-sessions-host) ──
+  // `@file` in the composer (and specrails_missions files): fuzzy file names in the
+  // mission's working copy. Read-only; never file contents.
+  router.get('/conversations/:id/files', async (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+    if (!q || q.length > 200 || /[\r\n]/.test(q)) { res.status(400).json({ error: 'q is required (at most 200 characters, one line)', code: 'INVALID_QUERY' }); return }
+    const requested = Number.parseInt(typeof req.query.limit === 'string' ? req.query.limit : '', 10)
+    const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, requested)) : 20
+    if (!isCodeExplorerEnabled()) { res.json({ scope: 'unavailable', matches: [], truncated: false }); return }
+    const roots = missionFileRoots(manager, desktopDb, conversation)
+    if (roots.length === 0) { res.json({ scope: 'none', matches: [], truncated: false }); return }
+    const found = await searchMissionFiles(roots, q, limit)
+    res.json({
+      scope: roots[0].worktree ? 'worktree' : 'project',
+      matches: found.matches.map(({ score: _score, ...match }) => match),
+      truncated: found.truncated,
+      ...(found.unavailable.length ? { unavailable: found.unavailable } : {}),
+    })
+  })
+
   router.get('/conversations/:id/subagents', (req: Request, res: Response) => {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
@@ -524,6 +573,18 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
     res.json(missionCost(desktopDb, conversation.id))
+  })
+
+  // Rebuild the attribution its turns lack from the Core journals (turns an older Desktop projected), first in line.
+  // `waitMs` (≤ 30 s) waits for it; the answer is the cost view with the rebuild's progress.
+  router.post('/conversations/:id/cost/rebuild', async (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    const backfill = costBackfillFor(desktopDb, missionCostRebuildHooks)
+    let rebuild = backfill.request(conversation.id)
+    const waitMs = Math.min(30_000, Math.max(0, Number((req.body ?? {}).waitMs ?? req.query.waitMs ?? 0) || 0))
+    if (waitMs > 0 && rebuild.state !== 'idle') rebuild = (await backfill.whenSettled(conversation.id, waitMs)) ?? rebuild
+    res.json({ ...missionCost(desktopDb, conversation.id), rebuild })
   })
 
   router.get('/conversations/:id/subagents/:subagentId/events', (req: Request, res: Response) => {

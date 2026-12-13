@@ -9,6 +9,7 @@ import { shortHash } from '../core/canonical'
 import { CONFIRM_ABOVE_USD_KEY, CONFIRM_IN_CLIENT_KEY, readConfirmInClient, readConfirmThreshold } from '../core/confirm'
 import { CHOICES_IN_CLIENT_KEY, readChoicesInClient } from '../core/choices'
 import { MCP_V2_KEY, isMcpV2Enabled } from '../flag'
+import { CONCEPT_HINTS, DISCLOSURE_CONCEPTS } from '../../../modules/disclosure'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
@@ -23,7 +24,7 @@ import { defineTool, type PreviewInput, type V2CallContext } from '../core/regis
 import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
-export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs', 'delegation'] as const
+export const APP_SECTIONS = ['app', 'appearance', 'interface', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs', 'delegation', 'user_environment'] as const
 export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp', 'sessions', 'slots'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
@@ -102,10 +103,12 @@ const obj: Check = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : 
 const objOrNull: Check = (v) => v === null ? null : obj(v)
 /** Automatic session renewal: the shared strict rules (null clears the override). */
 const renewalSetting: Check = (v) => {
-  try { return parseSessionRenewalSetting(v) } catch (error) { return fail(error instanceof Error ? error.message.replace(/^sessionRenewal\s*/, '') : 'mode, atPercent, atTokens') }
+  try { return parseSessionRenewalSetting(v) } catch (error) { return fail(error instanceof Error ? error.message.replace(/^sessionRenewal\s*/, '') : 'mode, atPercent, atTokens, resumeWith') }
 }
 const parseRenewal = (value: unknown) => { try { return parseSessionRenewalSetting(value ?? null) } catch { return null } }
 const withoutSource = ({ source: _source, ...settings }: ReturnType<typeof resolveSessionRenewal>) => settings
+/** A list drawn from a fixed vocabulary (duplicates allowed, order free). */
+const listOf = (allowed: readonly string[]): Check => (v) => Array.isArray(v) && v.every((item) => typeof item === 'string' && allowed.includes(item)) ? v : fail(`a list of: ${allowed.join(', ')}`)
 const names: Check = (v) => Array.isArray(v) && v.every((n) => typeof n === 'string') ? v : fail('a list of variable names')
 /** "Ask before spending": the GUI's range (PATCH /mcp-admin/preferences rounds to cents). */
 const confirmUsd: Check = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000 ? v : fail('a USD amount from 0 to 1000')
@@ -406,6 +409,26 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     },
     async write({ ctx }, values) { await send(ctx, 'PATCH', '/theme', values) },
   },
+  /**
+   * Progressive disclosure (Settings ▸ Appearance ▸ Interface): `level` auto (concepts appear
+   * with use) or full (everything); `revealed` the first-use flags; `hintsSeen` the
+   * "coming from Claude Code / Codex" hints already shown ([] shows them again).
+   * `info` says what the person sees now and why. UI only: never confirmed.
+   */
+  interface: {
+    scope: 'app',
+    keys: { level: oneOf('auto', 'full'), revealed: listOf(DISCLOSURE_CONCEPTS), hintsSeen: listOf(CONCEPT_HINTS) },
+    async read({ ctx }) {
+      const body = await get(ctx, '/interface?usage=1')
+      const values = { level: body.level ?? 'auto', revealed: Array.isArray(body.revealed) ? body.revealed : [], hintsSeen: Array.isArray(body.hintsSeen) ? body.hintsSeen : [] }
+      return {
+        values,
+        source: { level: body.levelSource === 'app' ? 'app' : 'default', revealed: values.revealed.length ? 'app' : 'default', hintsSeen: values.hintsSeen.length ? 'app' : 'default' },
+        info: { effective: body.effective ?? null, baseline: body.baseline ?? null, concepts: body.concepts ?? null, reasons: body.reasons ?? null, usage: body.usage ?? null },
+      }
+    },
+    async write({ ctx }, values) { await send(ctx, 'PATCH', '/interface', values) },
+  },
   language: {
     scope: 'app',
     keys: { language: text(8) },
@@ -590,6 +613,21 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       writeDelegationSettings(ctx.desktopDb, values)
     },
   },
+  // The person's own Claude Code / Codex setup in Specrails sessions (server/modules/user-environment),
+  // zero-config: carry (default true) brings their hooks (beside the policy hook), enabled plugins,
+  // skills, sub-agents, commands and CLAUDE.md into Claude sessions, which start with the user scope
+  // off; Codex reads its own config natively. The inventory is specrails_system(action: "environment").
+  user_environment: {
+    scope: 'app',
+    keys: { carry: bool },
+    async read({ ctx }) {
+      const body = await get(ctx, '/user-environment')
+      const carry = body.carry !== false
+      const providers = Array.isArray(body.providers) ? body.providers as Values[] : []
+      return { values: { carry }, source: { carry: carry ? 'default' : 'app' }, info: { sessions: Object.fromEntries(providers.map((provider) => [String(provider.provider), provider.sessions ?? null])) } }
+    },
+    async write({ ctx }, values) { await send(ctx, 'PATCH', '/user-environment', values) },
+  },
   // Session helper roles (advanced). App scope: the routing every mission starts from
   // (`inherit` = helpers run on the mission's own model, the default; `tiered` = cheaper tiers
   // of the mission's own provider for the verifier and the runner). Project scope: per-role
@@ -614,8 +652,10 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   // Automatic session renewal (advanced, zero-config). An Intent session past its context
   // threshold (atPercent of the window OR atTokens) continues in a fresh session at the next
   // plan-step boundary, from a handoff, in the same worktree; plain missions stay off.
-  // App scope: { sessionRenewal: { mode: off|step-boundary, atPercent, atTokens } } (only the keys
-  // changed; null = defaults). Project scope: the same shape over the app value (null = the app's).
+  // `resumeWith`: a paused Intent's next session starts from the handoff posted at pause
+  // (`handoff`, default) or re-reads the conversation (`history`).
+  // App scope: { sessionRenewal: { mode: off|step-boundary, atPercent, atTokens, resumeWith } } (only
+  // the keys changed; null = defaults). Project scope: the same shape over the app value (null = the app's).
   sessions: {
     scope: 'either',
     keys: { sessionRenewal: renewalSetting },

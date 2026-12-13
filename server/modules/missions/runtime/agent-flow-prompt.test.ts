@@ -86,6 +86,21 @@ describe('Intent persona: lean orchestration (agent-intelligence)', () => {
     expect(FLOW_SYSTEM_PROMPT).toContain('start the work that does not depend on the answer')
   })
 
+  it('plans parallel work: several steps in progress, a step marker on every helper, completed only once verified (no one-at-a-time rule)', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain('Several steps may be in progress at once')
+    expect(FLOW_SYSTEM_PROMPT).toContain('`completed` only once verified')
+    expect(FLOW_SYSTEM_PROMPT).toContain('keep the plan current before new work')
+    expect(FLOW_SYSTEM_PROMPT).toContain('with its step marker, e.g. `[step 3]`')
+    expect(FLOW_SYSTEM_PROMPT).toContain('`blocked`')
+    expect(FLOW_SYSTEM_PROMPT).not.toContain('one at a time;')
+    // Before: 9,790 characters. The parallel-plan rules cost one line; the language rule replaced the narration line.
+    expect(FLOW_SYSTEM_PROMPT.length - 9_790).toBeLessThan(250)
+  })
+
+  it('writes every visible message, short progress notes too, in the App language', () => {
+    expect(FLOW_SYSTEM_PROMPT).toContain("Narrate briefly in the person's language (every visible message, short progress notes too)")
+  })
+
   it('keeps a structured handoff note at every step boundary and a lean context', () => {
     expect(INTENT_HANDOFF_FILE).toBe('.specrails/intent-handoff.md')
     expect(FLOW_SYSTEM_PROMPT).toContain(`rewrite \`${INTENT_HANDOFF_FILE}\``)

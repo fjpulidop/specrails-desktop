@@ -11,15 +11,18 @@ describe('mission autonomy', () => {
   let db: DbInstance
   beforeEach(() => { db = initDesktopDb(':memory:') })
 
-  it('works with nothing configured: on, 6 per day, 8 h of background', () => {
+  it('works with nothing configured: on, 6 per day, 8 h of background, the plan reminder on at 10 min', () => {
     expect(readMissionAutonomy(db, 'c1')).toEqual({ settings: MISSION_AUTONOMY_DEFAULTS, overrides: {}, defaults: MISSION_AUTONOMY_DEFAULTS, continues: [] })
-    expect(MISSION_AUTONOMY_DEFAULTS).toEqual({ autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 })
+    expect(MISSION_AUTONOMY_DEFAULTS).toEqual({ autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8, planNudge: true, planStaleMinutes: 10 })
   })
 
   it('keeps only real overrides, clamps values and resets to the defaults', () => {
     expect(normalizeAutonomyPatch({ autoContinue: 'yes', maxAutoContinuesPerDay: 99, backgroundMaxHours: 0.2, other: 1 })).toEqual({ maxAutoContinuesPerDay: 24, backgroundMaxHours: 1 })
     expect(writeMissionAutonomy(db, 'c1', { autoContinue: false, backgroundMaxHours: 8 }).overrides).toEqual({ autoContinue: false })
-    expect(writeMissionAutonomy(db, 'c1', { maxAutoContinuesPerDay: 2 }).settings).toEqual({ autoContinue: false, maxAutoContinuesPerDay: 2, backgroundMaxHours: 8 })
+    expect(writeMissionAutonomy(db, 'c1', { maxAutoContinuesPerDay: 2 }).settings).toEqual({ autoContinue: false, maxAutoContinuesPerDay: 2, backgroundMaxHours: 8, planNudge: true, planStaleMinutes: 10 })
+    // The stale-plan reminder: off, or another window (clamped to 2–240 minutes).
+    expect(normalizeAutonomyPatch({ planNudge: 'no', planStaleMinutes: 1 })).toEqual({ planStaleMinutes: 2 })
+    expect(writeMissionAutonomy(db, 'c1', { planNudge: false, planStaleMinutes: 500 }).overrides).toEqual({ autoContinue: false, maxAutoContinuesPerDay: 2, planNudge: false, planStaleMinutes: 240 })
     expect(writeMissionAutonomy(db, 'c1', null).overrides).toEqual({})
   })
 

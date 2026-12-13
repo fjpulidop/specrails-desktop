@@ -72,3 +72,102 @@ export function superviseMission(facts: SupervisorFacts): SupervisorDecision {
   // Nothing holds the mission, yet input waits: its drain was lost. Deliver it.
   return { action: { kind: 'drain' }, suspectSince: null }
 }
+
+// ─── The stale-plan nudge ────────────────────────────────────────────────────
+// A plan the person reads must say what the agent is doing. While the agent
+// works (tool calls, live helpers) with unfinished steps, the supervisor
+// reminds it, at the next tool boundary of a running turn (never an interrupt),
+// to update the steps that drifted: at most once per PLAN_NUDGE_EVERY_MS.
+
+/** The plan has not changed for this long while work went on (default; a mission may tune it). */
+export const PLAN_STALE_MS = 10 * 60_000
+/** At most one reminder per mission in this window. */
+export const PLAN_NUDGE_EVERY_MS = 15 * 60_000
+/** A step's helpers all finished this long ago and it still waits for the agent to verify it. */
+export const PLAN_REVIEW_OVERDUE_MS = 5 * 60_000
+/** A helper runs this long on a step the agent still has as pending. */
+export const PLAN_HELPER_GRACE_MS = 2 * 60_000
+
+export interface PlanNudgeStepFacts {
+  id: string
+  position: number
+  content: string
+  /** The effective status (overlay applied) and the agent's own. */
+  status: string
+  agentStatus: string
+  /** Live helpers on the step, since when (epoch ms), and when the last one finished (null while any runs). */
+  live: number
+  liveSince: number | null
+  doneAt: number | null
+}
+
+export interface PlanNudgeFacts {
+  now: number
+  /** The reminder is on for this mission (default). */
+  enabled: boolean
+  staleMs: number
+  /** The open plan (null: none, or finished). */
+  plan: { agentAt: number; toolCalls: number; steps: PlanNudgeStepFacts[] } | null
+  lastNudgeAt: number | null
+  /** A turn runs (Desktop's or the agent's own): a steer reaches it at its next tool boundary. */
+  turnRunning: boolean
+}
+
+export type PlanNudgeReason = 'stale' | 'helper-on-pending' | 'review-overdue'
+export interface PlanNudgeStep { id: string; position: number; content: string; ask: 'in_progress' | 'verify' | 'update' }
+
+export type PlanNudgeDecision =
+  | { kind: 'none'; stale: boolean }
+  | { kind: 'hold'; stale: boolean; reasons: PlanNudgeReason[]; steps: PlanNudgeStep[]; waitsOn: 'cap' | 'turn'; until: number | null }
+  | { kind: 'nudge'; stale: boolean; reasons: PlanNudgeReason[]; steps: PlanNudgeStep[] }
+
+/** Whether the plan is stale: unfinished, work going on, no change from the agent for `staleMs`. Pure. */
+export function planIsStale(facts: Pick<PlanNudgeFacts, 'now' | 'plan' | 'staleMs'>): boolean {
+  const plan = facts.plan
+  if (!plan || !plan.steps.some((step) => step.status !== 'completed')) return false
+  const active = plan.toolCalls > 0 || plan.steps.some((step) => step.live > 0)
+  return active && facts.now - plan.agentAt >= facts.staleMs
+}
+
+/** Whether (and about which steps) to remind the agent to update its plan now. Pure. */
+export function decidePlanNudge(facts: PlanNudgeFacts): PlanNudgeDecision {
+  const stale = planIsStale(facts)
+  const plan = facts.plan
+  if (!facts.enabled || !plan) return { kind: 'none', stale }
+  const active = plan.toolCalls > 0 || plan.steps.some((step) => step.live > 0)
+  if (!active) return { kind: 'none', stale }
+  const reasons: PlanNudgeReason[] = []
+  const steps: PlanNudgeStep[] = []
+  const name = (step: PlanNudgeStepFacts, ask: PlanNudgeStep['ask']) => { if (!steps.some((item) => item.id === step.id)) steps.push({ id: step.id, position: step.position, content: step.content, ask }) }
+  const helperOnPending = plan.steps.filter((step) => step.agentStatus === 'pending' && step.live > 0 && step.liveSince !== null && facts.now - step.liveSince >= PLAN_HELPER_GRACE_MS)
+  if (helperOnPending.length) { reasons.push('helper-on-pending'); helperOnPending.forEach((step) => name(step, 'in_progress')) }
+  const overdue = plan.steps.filter((step) => step.status === 'review' && step.doneAt !== null && facts.now - step.doneAt >= PLAN_REVIEW_OVERDUE_MS)
+  if (overdue.length) { reasons.push('review-overdue'); overdue.forEach((step) => name(step, 'verify')) }
+  if (stale) {
+    reasons.unshift('stale')
+    for (const step of plan.steps) {
+      if (step.status === 'review') name(step, 'verify')
+      else if (step.status === 'in_progress' || step.agentStatus === 'in_progress') name(step, 'update')
+    }
+  }
+  if (!reasons.length) return { kind: 'none', stale }
+  steps.sort((a, b) => a.position - b.position)
+  if (facts.lastNudgeAt !== null && facts.now - facts.lastNudgeAt < PLAN_NUDGE_EVERY_MS) {
+    return { kind: 'hold', stale, reasons, steps, waitsOn: 'cap', until: facts.lastNudgeAt + PLAN_NUDGE_EVERY_MS }
+  }
+  if (!facts.turnRunning) return { kind: 'hold', stale, reasons, steps, waitsOn: 'turn', until: null }
+  return { kind: 'nudge', stale, reasons, steps }
+}
+
+const ASK: Record<PlanNudgeStep['ask'], string> = {
+  in_progress: 'has helpers running: mark it in_progress',
+  verify: 'its helpers finished: verify it, then mark it completed (or say what is left)',
+  update: 'still in progress? update its status',
+}
+
+/** The short reminder steered into the running turn (agent-facing; the person never reads it). */
+export function planNudgeText(decision: Extract<PlanNudgeDecision, { kind: 'nudge' }>, minutesSinceChange: number): string {
+  const steps = decision.steps.slice(0, 6).map((step) => `step ${step.position} "${step.content.length > 60 ? `${step.content.slice(0, 59)}…` : step.content}" ${ASK[step.ask]}`)
+  const why = decision.stale ? `your plan has not changed for ${minutesSinceChange} min while work went on` : 'your plan does not match the work in progress'
+  return `[Specrails plan reminder] ${why}. Update it with your plan tool at this point, then continue${steps.length ? `: ${steps.join('; ')}` : ''}. Not a new task; keep your current work.`
+}

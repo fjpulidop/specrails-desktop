@@ -426,7 +426,7 @@ function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): stri
 export const systemTool = defineTool({
   name: 'specrails_system',
   title: 'System',
-  description: 'health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, execution slots, docs.',
+  description: 'health, help (topics, describe, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, execution slots, environment, docs.',
   owner: 'WP11',
   fields: {
     ...WRITE_FIELDS,
@@ -905,6 +905,26 @@ export const systemTool = defineTool({
             ? ctx.v2.t('system.summary.slots', { count: items.length, held: items.reduce((sum, entry) => sum + count(entry.holders, 'held'), 0), waiting: items.reduce((sum, entry) => sum + count(entry.queue, 'waiting'), 0) })
             : ctx.v2.t('system.summary.slots_unavailable'),
           untrusted: untrusted('/data/items/*/holders/*/label', '/data/items/*/queue/*/label'),
+        })
+      },
+    },
+    environment: {
+      tier: 'read',
+      doc: 'Your own Claude Code / Codex setup and what Specrails sessions honour of it, per provider: counts and names of MCP servers, skills, commands, sub-agents, plugins and hooks, the instructions file, how sessions get it (native | carried | off) and conflicts (what Specrails sets on purpose instead). project adds that project\'s own scope. Carrying is the setting specrails_settings section user_environment (carry).',
+      handler: async (ctx, args) => {
+        const projectId = args.project !== undefined ? ctx.v2.project(args).id : null
+        const out = asRecord(await apiCall(ctx, 'GET', `/user-environment${projectId ? `?projectId=${enc(projectId)}` : ''}`))
+        const providers = asArray(out.providers).map(asRecord)
+        const count = (scope: unknown, key: string) => Number(asRecord(asRecord(scope)[key]).count ?? 0)
+        const parts = providers.filter((provider) => provider.detected === true).map((provider) => ctx.v2.t('system.summary.environment_provider', {
+          provider: String(provider.displayName ?? provider.provider),
+          servers: count(provider.user, 'mcpServers'), skills: count(provider.user, 'skills'),
+          hooks: Number(asRecord(asRecord(provider.user).hooks).count ?? 0), sessions: String(provider.sessions),
+        }))
+        return result({ carry: out.carry !== false, items: providers }, {
+          summary: parts.length ? parts.join(' ') : ctx.v2.t('system.summary.environment_none'),
+          // Names come from the person's own files (server, skill, agent, plugin names).
+          untrusted: untrusted('/data/items/*/user', '/data/items/*/project', '/data/items/*/conflicts/*/yours', '/data/items/*/defaults'),
         })
       },
     },

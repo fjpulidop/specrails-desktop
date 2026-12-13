@@ -1222,6 +1222,39 @@ describe('Intent mode boundaries (history lines)', () => {
     expect(conversation.postBoundary).toHaveBeenCalledTimes(3)
   })
 
+  it('a pause posts the handoff its next session starts from (after the session closed, inside the Intent\'s serialization); a resume asks for one before opening the new session', async () => {
+    const order: string[] = []
+    const conversation = {
+      ...conversationPort(),
+      postBoundary: vi.fn((input: { event: string }) => { order.push(`boundary:${input.event}`) }),
+      postResumeHandoff: vi.fn(async (input: { when: string }) => { order.push(`handoff:${input.when}`) }),
+    }
+    const ctx = setup({ conversation })
+    ctx.agent.close.mockImplementation(async () => { order.push('close') })
+    ctx.agent.open.mockImplementation(async (input: { flowId: string; renew?: boolean }) => { order.push('open'); return { coreSessionId: input.renew ? `flow:${input.flowId}:r1` : `flow:${input.flowId}` } })
+    const flow = await ctx.service.startFlow(startInput)
+    order.length = 0
+    await ctx.service.pauseFlow(flow.id)
+    expect(conversation.postResumeHandoff).toHaveBeenLastCalledWith({ conversationId: 'conv-1', flowId: flow.id, coreSessionId: 'flow:flow-1', when: 'pause' })
+    expect(order).toEqual(['close', 'boundary:paused', 'handoff:pause'])
+    // An idempotent repeat posts nothing.
+    await ctx.service.pauseFlow(flow.id)
+    expect(conversation.postResumeHandoff).toHaveBeenCalledTimes(1)
+    order.length = 0
+    const resumed = await ctx.service.resumeFlow(flow.id)
+    // Same Intent, worktree and branch; a new session that starts from the handoff.
+    expect(resumed).toMatchObject({ id: flow.id, worktreePath: flow.worktreePath, branch: flow.branch, coreSessionId: 'flow:flow-1:r1' })
+    expect(conversation.postResumeHandoff).toHaveBeenLastCalledWith({ conversationId: 'conv-1', flowId: flow.id, coreSessionId: null, when: 'resume' })
+    expect(order).toEqual(['handoff:resume', 'open', 'boundary:resumed'])
+
+    // A failing port never fails the pause or the resume (the session then re-reads the history).
+    const failing = setup({ conversation: { ...conversationPort(), postResumeHandoff: vi.fn(async () => { throw new Error('git gone') }) } })
+    const other = await failing.service.startFlow(startInput)
+    await expect(failing.service.pauseFlow(other.id)).resolves.toMatchObject({ state: 'paused' })
+    await expect(failing.service.resumeFlow(other.id)).resolves.toMatchObject({ state: 'active' })
+    expect(failing.warn).toHaveBeenCalledWith(expect.stringContaining('handoff not posted'))
+  })
+
   it('a failed start or hand-off posts no boundary, and a throwing port never fails the transition', async () => {
     const conversation = conversationPort()
     const ctx = setup({ conversation })

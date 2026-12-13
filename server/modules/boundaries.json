@@ -3,6 +3,7 @@
     "publicEntries": [
       "runtime/ai-invocations.ts",
       "runtime/codex-otel-bridge.ts",
+      "runtime/cost-backfill.ts",
       "runtime/decision-times.ts",
       "runtime/desktop-analytics.ts",
       "runtime/loop-economics.ts",
@@ -10,6 +11,7 @@
       "runtime/mission-cost.ts",
       "runtime/pricing.ts",
       "runtime/result-event.ts",
+      "runtime/session-cost.ts",
       "runtime/spending.ts",
       "runtime/telemetry-compactor.ts",
       "runtime/telemetry-export.ts",
@@ -27,6 +29,21 @@
       "runtime/codex-otel-bridge.ts": [
         "../../../providers/types",
         "crypto"
+      ],
+      "runtime/cost-backfill-store.ts": [
+        "../../../db"
+      ],
+      "runtime/cost-backfill.ts": [
+        "../../../db",
+        "../../../util/specrails-home",
+        "../../agent-sessions",
+        "../domain/cost-attribution",
+        "./cost-backfill-store",
+        "./mission-cost",
+        "./session-cost",
+        "better-sqlite3",
+        "fs",
+        "path"
       ],
       "runtime/decision-times.ts": [
         "../../../db",
@@ -55,6 +72,7 @@
       "runtime/mission-cost.ts": [
         "../../../db",
         "../domain/cost-attribution",
+        "./cost-backfill-store",
         "./decision-times",
         "./pricing"
       ],
@@ -65,6 +83,10 @@
         "../../../providers/local-adapter",
         "../../../providers/types",
         "./pricing"
+      ],
+      "runtime/session-cost.ts": [
+        "../../agent-sessions",
+        "./mission-cost"
       ],
       "runtime/spend-categories.ts": [
         "./ai-invocations"
@@ -1665,6 +1687,7 @@
         "../../../worktree-overlay",
         "../../agent-policy",
         "../../code/runtime/file-provenance",
+        "../../user-environment",
         "./pr-naming",
         "./worktree-preparation-pool",
         "path"
@@ -2606,6 +2629,40 @@
       "runtime/log-ring.ts": []
     }
   },
+  "disclosure": {
+    "publicEntries": [
+      "adapters/http.ts",
+      "adapters/usage.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/http.ts": [
+        "../application",
+        "../domain",
+        "../ports",
+        "express"
+      ],
+      "adapters/usage.ts": [
+        "../../../db",
+        "../../specs/runtime/ticket-store",
+        "../domain",
+        "../ports"
+      ],
+      "application.ts": [
+        "./domain",
+        "./ports"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./application",
+        "./domain",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain"
+      ]
+    }
+  },
   "events-journal": {
     "publicEntries": [
       "index.ts"
@@ -2992,11 +3049,13 @@
         "../../../util/event-loop-slices",
         "../application",
         "../ports",
+        "./mission-source",
         "./project-source",
         "express"
       ],
       "adapters/mission-source.ts": [
         "../../../db",
+        "../../../util/event-loop-slices",
         "../domain"
       ],
       "adapters/project-source.ts": [
@@ -3869,6 +3928,7 @@
       "runtime/mission-core-sessions.ts",
       "runtime/mission-plan.ts",
       "runtime/mission-run-notify.ts",
+      "runtime/mission-session-projector.ts",
       "runtime/mobile-view.ts",
       "runtime/session-renewal.ts"
     ],
@@ -3927,9 +3987,11 @@
         "./mission-core-sessions",
         "./mission-live",
         "./mission-plan",
+        "./mission-plan-nudge",
         "./mission-session-projector",
         "./mission-session-summary",
         "./mission-supervisor",
+        "./mission-tool-detail",
         "./mission-tool-policy",
         "./session-renewal",
         "child_process",
@@ -3945,10 +4007,13 @@
       "runtime/agent-chat-router.ts": [
         "../../../attachment-manager",
         "../../../db",
+        "../../../desktop-db",
         "../../../feature-flags",
+        "../../../project-repositories",
         "../../../provider-selection",
         "../../../providers",
         "../../../transient-children",
+        "../../accounting/runtime/cost-backfill",
         "../../accounting/runtime/mission-cost",
         "../../agents/runtime/agent-store",
         "./agent-chat-manager",
@@ -3957,7 +4022,9 @@
         "./agent-session-store",
         "./agent-tier",
         "./mission-autonomy",
+        "./mission-file-search",
         "./mission-plan",
+        "./mission-session-projector",
         "./mission-session-summary",
         "./mission-side-question",
         "express",
@@ -4078,11 +4145,21 @@
         "./mission-session-projector",
         "./mission-tool-policy"
       ],
+      "runtime/mission-file-search.ts": [
+        "../../code/runtime/code-explorer-router",
+        "node:path"
+      ],
       "runtime/mission-live.ts": [],
+      "runtime/mission-plan-model.ts": [],
+      "runtime/mission-plan-nudge.ts": [
+        "./mission-plan",
+        "./mission-supervisor"
+      ],
       "runtime/mission-plan.ts": [
         "../../../db",
         "../../agents/runtime/agent-store",
-        "./agent-chat-registry"
+        "./agent-chat-registry",
+        "./mission-plan-model"
       ],
       "runtime/mission-run-notify.ts": [
         "../../../feature-flags",
@@ -4098,6 +4175,7 @@
         "../../../providers/types",
         "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
+        "../../accounting/runtime/session-cost",
         "../../agent-policy",
         "../../agent-sessions",
         "../../agents/runtime/agent-store",
@@ -4105,7 +4183,8 @@
         "./agent-session-store",
         "./mission-context-usage",
         "./mission-live",
-        "./mission-plan"
+        "./mission-plan",
+        "./mission-plan-model"
       ],
       "runtime/mission-session-summary.ts": [
         "../../../db",
@@ -4141,6 +4220,7 @@
       "runtime/mission-supervisor.ts": [
         "./core-session-runner"
       ],
+      "runtime/mission-tool-detail.ts": [],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
         "../../../providers/runtime",
@@ -5257,6 +5337,47 @@
         "../domain/worktree-leftovers",
         "./resource-sampler",
         "node:child_process"
+      ]
+    }
+  },
+  "user-environment": {
+    "publicEntries": [
+      "domain.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/carry.ts": [
+        "../../../providers/types",
+        "../../../worktree-overlay",
+        "../../agent-policy",
+        "../domain",
+        "./detect",
+        "fs",
+        "path"
+      ],
+      "adapters/detect.ts": [
+        "../../../providers/types",
+        "../domain",
+        "fs",
+        "os",
+        "path"
+      ],
+      "adapters/http.ts": [
+        "../domain",
+        "express"
+      ],
+      "adapters/settings.ts": [
+        "../../../db",
+        "../../../desktop-db",
+        "../domain"
+      ],
+      "domain.ts": [],
+      "index.ts": [
+        "./adapters/carry",
+        "./adapters/detect",
+        "./adapters/http",
+        "./adapters/settings",
+        "./domain"
       ]
     }
   },

@@ -20,4 +20,13 @@ describe('AgentSessionHandoffLine', () => {
     expect(screen.getByTestId('agent-session-handoff-detail')).toHaveTextContent('72% full')
     expect(screen.getByTestId('agent-session-handoff-detail')).toHaveTextContent('Use SQLite')
   })
+
+  it('a paused Intent\'s handoff says its next session starts from it', () => {
+    const paused = JSON.stringify({ kind: 'session-handoff', handoff: '## Last exchange\nThe person: pause here', source: 'note', surface: 'intent', reason: 'pause', fromSession: 'flow:f1', toSession: null, contextPercent: 40, at: '2026-12-12T10:00:00.000Z' })
+    render(<AgentSessionHandoffLine row={parseSessionHandoffRow(paused)!} />)
+    expect(screen.getByTestId('agent-session-handoff-line')).toHaveTextContent('Handoff saved for when the Intent resumes')
+    fireEvent.click(screen.getByTestId('agent-session-handoff-line'))
+    expect(screen.getByTestId('agent-session-handoff-detail')).toHaveTextContent('instead of re-reading the conversation')
+    expect(screen.getByTestId('agent-session-handoff-detail')).not.toHaveTextContent('40% full')
+  })
 })

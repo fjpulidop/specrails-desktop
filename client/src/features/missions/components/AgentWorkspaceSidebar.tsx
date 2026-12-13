@@ -8,6 +8,7 @@ import { useResizableSidebar } from '../../../hooks/useResizableSidebar'
 import { SidebarResizeGrip } from '../../../components/SidebarResizeGrip'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip'
 import { useSidebarPin } from '../../../context/SidebarPinContext'
+import { useInterfaceLevel } from '../../../context/InterfaceLevelContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
@@ -43,21 +44,25 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
   })
   const noProject = !activeProjectId
   const terminalOpen = !!activeProjectId && terminals.getState(activeProjectId).visibility !== 'hidden'
+  // Progressive disclosure: Jobs and Specs join the panel once there are some (or while open).
+  const { isVisible } = useInterfaceLevel()
+  const showJobs = isVisible('rails') || workspace.jobsPaneOpen
+  const showSpecs = isVisible('specs') || workspace.specsPaneOpen
   const tools: Array<{ key: string; icon: typeof Globe; label: string; onClick: () => void; disabled: boolean; disabledTitle: string; active: boolean }> = [
     // Jobs sits ABOVE Browser: the executions the agent launches are the first
     // thing the user reaches for from Agent Mode.
-    {
+    ...(showJobs ? [{
       key: 'jobs', icon: Briefcase, label: t('workspace.jobs'),
       onClick: () => workspace.toggleJobsPane(),
       disabled: noProject, disabledTitle: t('workspace.requiresProject'),
       active: workspace.jobsPaneOpen,
-    },
-    {
+    }] : []),
+    ...(showSpecs ? [{
       key: 'specs', icon: ListChecks, label: t('workspace.specs'),
       onClick: () => workspace.toggleSpecsPane(),
       disabled: noProject, disabledTitle: t('workspace.requiresProject'),
       active: workspace.specsPaneOpen,
-    },
+    }] : []),
     {
       key: 'analytics', icon: BarChart3, label: t('workspace.analytics'),
       onClick: () => workspace.toggleAnalyticsPane(),

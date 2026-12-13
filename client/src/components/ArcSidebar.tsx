@@ -25,6 +25,8 @@ import { useDesktop } from '../hooks/useDesktop'
 import type { DesktopProject } from '../hooks/useDesktop'
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { useUiMode } from '../context/UiModeContext'
+import { useInterfaceLevel } from '../context/InterfaceLevelContext'
+import { hasHiddenConcepts } from '../lib/interface-level'
 import { useAgentChat } from '../features/missions/context/AgentChatContext'
 import { useStreamingConversationIds } from '../features/missions/hooks/useAgentLive'
 import { useMissionConversationMarks } from '../features/missions/context/MissionExtensionsContext'
@@ -927,6 +929,20 @@ export function ArcSidebar({
   const onGlobalRoute = onLoopsRoute || onPluginsRoute || location.pathname.startsWith('/docs')
   const { leftMode, setLeftMode } = useSidebarPin()
   const { uiMode, requestedMode, toggleUiMode } = useUiMode()
+  // Progressive disclosure: the Board switch and Loops appear once they are useful (or on screen).
+  const disclosure = useInterfaceLevel()
+  const showModeSwitch = disclosure.isVisible('board') || uiMode === 'kanban' || requestedMode === 'kanban'
+  const showLoops = disclosure.isVisible('loops') || onLoopsRoute
+  const somethingHidden = hasHiddenConcepts(disclosure.state)
+  const [showingEverything, setShowingEverything] = useState(false)
+  const showEverything = () => {
+    if (showingEverything) return
+    setShowingEverything(true)
+    disclosure.setLevel('full')
+      .then(() => announce(t('arcSidebar.showEverythingDone')))
+      .catch(() => notifyError(t('arcSidebar.showEverythingFailed'), { retry: showEverything }))
+      .finally(() => setShowingEverything(false))
+  }
   const agentChat = useAgentChat()
   // A mission is live while a turn streams or its agents work in the background.
   const { backgroundConversationIds } = useMissionSessions()
@@ -1239,7 +1255,7 @@ export function ArcSidebar({
               }}
             />
           )}
-          {expanded ? (
+          {!showModeSwitch ? null : expanded ? (
             <div
               role="radiogroup"
               aria-label={tAgent('modeSwitch.label')}
@@ -1307,9 +1323,10 @@ export function ArcSidebar({
       {/* Loops + Plugins — global tools, above the project list */}
       {FEATURE_LOOPS_SECTION && (
         <>
-          <nav data-tour="sidebar-tools" aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
+          {/* The tour's Loops stop points here only while Loops is shown. */}
+          <nav data-tour={showLoops ? 'sidebar-tools' : undefined} aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
             {expanded && <div className={SECTION_LABEL} aria-hidden>{t('arcSidebar.sectionTools')}</div>}
-            <button
+            {showLoops && <button
               type="button"
               onClick={onOpenLoops}
               className={rowClass(onLoopsRoute)}
@@ -1320,11 +1337,11 @@ export function ArcSidebar({
               {onLoopsRoute && <NavRailIndicator />}
               <Workflow className={cn('w-4 h-4 flex-shrink-0', onLoopsRoute && 'text-accent-primary')} />
               {expanded && <span className="text-xs whitespace-nowrap">{t('arcSidebar.loops')}</span>}
-            </button>
+            </button>}
             <button
               type="button"
               onClick={onOpenPlugins}
-              className={cn('mt-0.5', rowClass(onPluginsRoute))}
+              className={cn(showLoops && 'mt-0.5', rowClass(onPluginsRoute))}
               aria-label={t('arcSidebar.plugins')}
               aria-current={onPluginsRoute ? 'page' : undefined}
               title={!expanded ? t('arcSidebar.plugins') : undefined}
@@ -1478,6 +1495,22 @@ export function ArcSidebar({
           {expanded && <span className="text-xs whitespace-nowrap">{t('projects.addProject')}</span>}
         </button>
       </nav>
+
+      {/* Progressive disclosure: a quiet way to see every surface now (Settings ▸ Appearance ▸ Interface). */}
+      {expanded && somethingHidden && (
+        <div className="shrink-0 px-3.5 pb-2 pt-1">
+          <button
+            type="button"
+            onClick={showEverything}
+            disabled={showingEverything}
+            title={t('arcSidebar.showEverythingHint')}
+            data-testid="show-everything"
+            className="rounded-control text-caption text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          >
+            {t('arcSidebar.showEverything')}
+          </button>
+        </div>
+      )}
     </div>
     </aside>
   )

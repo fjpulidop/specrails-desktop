@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "Riferimento",
-        "hint": "@ progetti, spec, missioni"
+        "hint": "@ file, spec, esecuzioni · @spec: @run: @file: restringono"
       },
       "trace": {
         "title": "Traccia",
@@ -190,6 +190,10 @@
       "action": {
         "title": "Azione",
         "hint": "/ comandi per questo contesto"
+      },
+      "command": {
+        "title": "Comando",
+        "hint": "Scegli un valore per il comando"
       }
     },
     "plus": {
@@ -1826,6 +1830,8 @@
     "status": {
       "pending": "da fare",
       "in_progress": "in corso",
+      "review": "da verificare",
+      "blocked": "bloccato",
       "completed": "fatto"
     },
     "delegated": {
@@ -1844,6 +1850,25 @@
         "conflicts": "conflitti",
         "failed": "non riuscito",
         "budget_exhausted": "budget raggiunto",
+        "cancelled": "fermato"
+      }
+    },
+    "stepNote": {
+      "review": "I suoi aiutanti hanno finito: l'agente lo verifica dopo.",
+      "blocked": "Bloccato: serve l'attenzione dell'agente."
+    },
+    "reviewCount_one": "{{count}} passo da verificare",
+    "reviewCount_other": "{{count}} passi da verificare",
+    "blockedCount_one": "{{count}} bloccato",
+    "blockedCount_other": "{{count}} bloccati",
+    "helper": {
+      "unnamed": "Aiutante",
+      "more": "+{{count}}",
+      "state": {
+        "running": "al lavoro",
+        "done": "finito",
+        "failed": "fallito",
+        "blocked": "bloccato",
         "cancelled": "fermato"
       }
     }
@@ -2228,6 +2253,8 @@
     "subagents": "Sub-agenti",
     "estimatedHint": "≈ Ripartizione stimata: il provider fattura insieme l'agente e i suoi sub-agenti; la quota di ogni sub-agente è stimata dai token usati. Insieme danno il costo fatturato.",
     "notSplit": "Non ripartito (turni precedenti)",
+    "estimating": "Stima della ripartizione in corso…",
+    "partial": "Ripartizione parziale: alcuni turni precedenti non hanno una cronologia di sessione da ripartire.",
     "bySubagent": "Per sub-agente",
     "byPlanStep": "Per passo del piano (sub-agenti avviati in esso)",
     "noStep": "Nessun passo del piano",
@@ -2300,6 +2327,9 @@
     "hours": "Ore in background",
     "used_one": "{{count}} di {{max}} usata nelle ultime 24 h",
     "used_other": "{{count}} di {{max}} usate nelle ultime 24 h",
+    "planNudge": "Mantieni il piano aggiornato",
+    "planNudgeHint": "Quando il piano non riflette più il lavoro in corso, Specrails lo ricorda all'agente al passo successivo. In ogni missione.",
+    "planStaleMinutes": "Piano obsoleto dopo (minuti)",
     "reset": "Ripristina i valori predefiniti",
     "loadFailed": "Impossibile caricare le impostazioni della missione",
     "saveFailed": "Impossibile salvare le impostazioni della missione"
@@ -2309,6 +2339,120 @@
     "show": "Mostra il passaggio di consegne",
     "hide": "Nascondi il passaggio di consegne",
     "why": "Il contesto dell’agente era cresciuto; ha proseguito da questo passaggio di consegne a un passo del piano.",
-    "whyPercent": "Il contesto dell’agente era pieno al {{percent}}%; ha proseguito da questo passaggio di consegne a un passo del piano."
+    "whyPercent": "Il contesto dell’agente era pieno al {{percent}}%; ha proseguito da questo passaggio di consegne a un passo del piano.",
+    "resumeMarker": "Passaggio di consegne salvato per la ripresa dell’Intent",
+    "resumeWhy": "L’Intent è in pausa; la sua prossima sessione parte da questo passaggio di consegne invece di rileggere la conversazione."
+  },
+  "toolRow": {
+    "status": {
+      "running": "In corso",
+      "done": "Fatto",
+      "failed": "Non riuscito",
+      "noResult": "Nessun risultato segnalato"
+    },
+    "mcp": "MCP",
+    "input": "Input",
+    "output": "Output",
+    "error": "Errore",
+    "noOutput": "Nessun output",
+    "waitingOutput": "In attesa del risultato…",
+    "noOutputReported": "Questo provider non ha segnalato alcun risultato per la chiamata.",
+    "inputClipped": "Qui i valori lunghi sono accorciati; l’agente li ha ricevuti per intero.",
+    "earlier_one": "{{count}} chiamata precedente",
+    "earlier_other": "{{count}} chiamate precedenti",
+    "summary": {
+      "tools_one": "Usato {{count}} strumento",
+      "tools_other": "Usati {{count}} strumenti",
+      "files_one": "modificato {{count}} file",
+      "files_other": "modificati {{count}} file",
+      "failed_one": "{{count}} non riuscito",
+      "failed_other": "{{count}} non riusciti"
+    },
+    "diff": {
+      "label": "Modifiche a {{path}}",
+      "newContent": "Nuovo contenuto",
+      "deleted": "Eliminato",
+      "added": "Aggiunto:",
+      "removed": "Rimosso:",
+      "showMore_one": "Mostra {{count}} altra riga",
+      "showMore_other": "Mostra altre {{count}} righe",
+      "showLess": "Mostra meno",
+      "partial": "Parte della modifica (i valori lunghi sono stati accorciati)."
+    }
+  },
+  "slash": {
+    "group": "Comandi",
+    "current": "attuale",
+    "close": "Chiudi",
+    "panelHint": "Esc per chiudere",
+    "needsMission": "Invia prima un messaggio: questo comando agisce su una missione avviata.",
+    "arg": {
+      "model": "<modello>",
+      "effort": "<livello>",
+      "message": "<messaggio>"
+    },
+    "model": {
+      "description": "Cambia il modello della missione (senza nome: apre il selettore)",
+      "group": "Modelli",
+      "unknown": "Nessun modello chiamato «{{model}}» per questo provider.",
+      "done": "Modello: {{model}}"
+    },
+    "effort": {
+      "description": "Imposta quanto pensa l’agente (senza livello: apre il selettore)",
+      "group": "Impegno",
+      "unknown": "«{{effort}}» non è un livello qui. Livelli: {{levels}}.",
+      "done": "Impegno: {{effort}}",
+      "unsupported": "Questo modello non ha livelli di impegno."
+    },
+    "plan": {
+      "description": "Mostra il piano della missione",
+      "none": "Questa missione non ha ancora un piano."
+    },
+    "compact": {
+      "description": "Avvia una nuova sessione da un riassunto di questa",
+      "running": "Scrittura del riassunto per una nuova sessione…",
+      "done": "Nuova sessione pronta: il prossimo messaggio la avvia.",
+      "failed": "Impossibile avviare una nuova sessione"
+    },
+    "interrupt": {
+      "description": "Ferma il turno in corso (con un messaggio: interrompi e dillo)",
+      "idle": "Non c’è nulla in corso."
+    },
+    "steer": {
+      "description": "Dillo subito al turno in corso; lo legge al passo successivo"
+    },
+    "queue": {
+      "description": "Invia quando il turno in corso finisce"
+    },
+    "cost": {
+      "description": "Quanto è costata questa missione e chi l’ha speso",
+      "title": "Costo della missione",
+      "loading": "Caricamento del costo…",
+      "turns_one": "{{count}} turno fatturato",
+      "turns_other": "{{count}} turni fatturati",
+      "unpriced_one": "{{count}} turno non ha ancora un prezzo segnalato.",
+      "unpriced_other": "{{count}} turni non hanno ancora un prezzo segnalato."
+    },
+    "help": {
+      "description": "Comandi, scorciatoie e menzioni",
+      "title": "Aiuto del compositore",
+      "commands": "Comandi",
+      "keys": "Tasti",
+      "mentions": "Menzioni",
+      "mentionsBody": "@ un file, una spec, un’esecuzione o un progetto (@spec:, @run:, @file: restringono; bastano le lettere in ordine, es. @agcomp). # una spec o un’esecuzione per ID.",
+      "passthrough": "Qualsiasi altro testo che inizia con / viene inviato all’agente così com’è."
+    }
+  },
+  "keys": {
+    "send": "Invia",
+    "sendChord": "Invia, anche con un menu aperto",
+    "newLine": "Nuova riga",
+    "interrupt": "Interrompi il turno in corso (Annulla per un attimo; di nuovo Esc: subito)",
+    "editQueued": "Modifica l’ultimo messaggio in coda (altrimenti: messaggi precedenti)",
+    "focusComposer": "Vai al compositore (di nuovo: tavolozza comandi)",
+    "cycleTier": "Cambia il livello di autonomia",
+    "pickReply": "Scegli una risposta suggerita",
+    "interrupting": "Interruzione del turno…",
+    "interruptingHint": "Di nuovo Esc lo ferma subito."
   }
 }

@@ -843,6 +843,83 @@
     "atTokens": "oder Kontextgröße",
     "thousandTokens": "Tausend Tokens",
     "tokensHint": "Was zuerst eintritt. Ein großes Kontextfenster kostet pro Anfrage mehr, daher gilt die Größengrenze auch bei niedrigem Anteil.",
-    "saveFailed": "Die Einstellung für neue Sitzungen konnte nicht gespeichert werden"
+    "saveFailed": "Die Einstellung für neue Sitzungen konnte nicht gespeichert werden",
+    "resumeLabel": "Wenn ein pausiertes Intent fortgesetzt wird",
+    "resumeWith": {
+      "inherit": "Wie in der App",
+      "handoff": "Mit der beim Pausieren gespeicherten Übergabe beginnen",
+      "history": "Die Unterhaltung erneut lesen"
+    },
+    "resumeHint": "Die Übergabe enthält den Plan, die geänderten Dateien, die Notizen des Agenten, offene Fragen und den letzten Austausch. Sie entsteht ohne KI-Aufruf und ist viel kleiner als die Unterhaltung; ohne geschriebene Notiz wird die Unterhaltung erneut gelesen."
+  },
+  "interfaceLevel": {
+    "title": "Oberfläche",
+    "description": "Eine neue Installation beginnt als Chat, wie in Claude Code oder Codex. Board, Specs, Rails, Intent und Loops erscheinen, sobald sie nützlich werden, und verschwinden nicht mehr, wenn du sie nutzt.",
+    "auto": "An meine Nutzung anpassen",
+    "autoHint": "Begriffe erscheinen, wenn sie nützlich sind",
+    "full": "Alles anzeigen",
+    "fullHint": "Alle Bereiche von Anfang an",
+    "existing": "Diese Installation wurde schon genutzt und behält die vollständige Oberfläche.",
+    "tipsTitle": "Tipps für Umsteiger von Claude Code oder Codex",
+    "resetHints": "Tipps wieder anzeigen",
+    "resetHintsDone": "Die Tipps erscheinen wieder, wenn du einem Begriff das nächste Mal begegnest.",
+    "failed": "Die Oberflächen-Einstellung konnte nicht gespeichert werden.",
+    "loadFailed": "Die Oberflächen-Einstellung konnte nicht gelesen werden."
+  },
+  "userEnvironment": {
+    "line": "Verwendet {{parts}}",
+    "provider": "deine {{provider}}-Konfiguration: {{items}}",
+    "notCarried": "deine {{provider}}-Konfiguration wird nicht übernommen",
+    "details": "Details",
+    "hide": "Details ausblenden",
+    "more": "+{{count}} weitere",
+    "project": "Eigenes dieses Projekts: {{items}}",
+    "conflictsTitle": "Specrails legt bewusst fest",
+    "carryLabel": "Meine Claude-Code-Konfiguration in Specrails-Sitzungen übernehmen",
+    "carryHint": "Missionen und Intent-Sitzungen erhalten deine Hooks (neben dem Sicherheits-Hook von Specrails), Plugins, Skills, Sub-Agenten, Befehle und CLAUDE.md. Rails und Loops behalten die eigene Konfiguration von Specrails.",
+    "saveFailed": "Einstellung konnte nicht gespeichert werden",
+    "count": {
+      "mcpServers_one": "{{count}} MCP-Server",
+      "mcpServers_other": "{{count}} MCP-Server",
+      "skills_one": "{{count}} Skill",
+      "skills_other": "{{count}} Skills",
+      "commands_one": "{{count}} Befehl",
+      "commands_other": "{{count}} Befehle",
+      "agents_one": "{{count}} Sub-Agent",
+      "agents_other": "{{count}} Sub-Agenten",
+      "plugins_one": "{{count}} Plugin",
+      "plugins_other": "{{count}} Plugins",
+      "hooks_one": "{{count}} Hook",
+      "hooks_other": "{{count}} Hooks"
+    },
+    "kinds": {
+      "instructions": "Anweisungen",
+      "mcpServers": "MCP-Server",
+      "skills": "Skills",
+      "commands": "Befehle",
+      "agents": "Sub-Agenten",
+      "plugins": "Plugins",
+      "hooks": "Hooks"
+    },
+    "sessions": {
+      "carried": "In Missionen und Intent-Sitzungen übernommen.",
+      "native": "Jede Specrails-Sitzung liest sie selbst.",
+      "off": "Nicht übernommen: ausgeschaltet."
+    },
+    "conflict": {
+      "model": "Modell {{yours}}: Sitzungen nutzen das in Specrails gewählte Modell.",
+      "effort": "Aufwand {{yours}}: Sitzungen nutzen den in Specrails gewählten Aufwand.",
+      "permission_mode": "Berechtigungsmodus {{yours}}: Specrails setzt je Bereich einen eigenen (Missionen nur lesend, voller Zugriff in Intent- und Lauf-Worktrees, sein Sicherheits-Hook obendrauf).",
+      "permission_rules": "{{yours}} Berechtigungsregeln werden nicht übernommen: eine Rückfrage würde eine unbeaufsichtigte Sitzung blockieren.",
+      "output_style": "Ausgabestil {{yours}}: Sitzungen nutzen den eigenen System-Prompt von Specrails.",
+      "approval_policy": "Freigaberichtlinie {{yours}}: Sitzungen laufen mit never; die Prüfungen von Specrails entscheiden.",
+      "sandbox_mode": "Sandbox {{yours}}: Specrails wählt die Sandbox je Bereich.",
+      "env_not_carried": "{{yours}} env-Variablen der Einstellungen werden nicht in Sitzungsordner kopiert (ihre Werte können geheim sein).",
+      "hooks_disabled": "Deine Einstellungen schalten alle Hooks aus, daher wird keiner übernommen.",
+      "specrails_mcp_duplicate": "{{yours}} ist der eigene MCP-Server von Specrails: Sitzungen nutzen ihren eigenen.",
+      "mcp_off_in_specrails": "In Specrails ausgeschaltet (Connectoren oder Server dieses Projekts): {{yours}}.",
+      "local_mcp_not_loaded": "Nur diesem Projekt hinzugefügte Server (claude mcp add) werden nicht geladen: {{yours}}.",
+      "carry_off": "Das Übernehmen deiner Konfiguration ist ausgeschaltet."
+    }
   }
 }

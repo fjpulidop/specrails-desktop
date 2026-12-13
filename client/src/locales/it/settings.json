@@ -843,6 +843,83 @@
     "atTokens": "o dimensione del contesto",
     "thousandTokens": "migliaia di token",
     "tokensHint": "Quella che arriva prima. Una finestra di contesto ampia costa di più per richiesta, quindi il limite di dimensione vale anche con una quota bassa.",
-    "saveFailed": "Impossibile salvare l’impostazione delle nuove sessioni"
+    "saveFailed": "Impossibile salvare l’impostazione delle nuove sessioni",
+    "resumeLabel": "Quando un Intent in pausa riprende",
+    "resumeWith": {
+      "inherit": "Come nell’app",
+      "handoff": "Partire dal passaggio di consegne salvato alla pausa",
+      "history": "Rileggere la conversazione"
+    },
+    "resumeHint": "Il passaggio di consegne contiene il piano, i file modificati, le note dell’agente, le domande aperte e l’ultimo scambio. Viene creato senza chiamare l’IA ed è molto più piccolo della conversazione; senza una nota scritta si rilegge la conversazione."
+  },
+  "interfaceLevel": {
+    "title": "Interfaccia",
+    "description": "Una nuova installazione inizia come una chat, come in Claude Code o Codex. Board, spec, rail, Intent e loop compaiono quando diventano utili e non spariscono più dopo che li usi.",
+    "auto": "Adatta a ciò che uso",
+    "autoHint": "I concetti compaiono quando servono",
+    "full": "Mostra tutto",
+    "fullHint": "Tutte le aree fin dall'inizio",
+    "existing": "Questa installazione era già in uso, quindi mantiene l'interfaccia completa.",
+    "tipsTitle": "Suggerimenti per chi arriva da Claude Code o Codex",
+    "resetHints": "Mostra di nuovo i suggerimenti",
+    "resetHintsDone": "I suggerimenti ricompariranno la prossima volta che incontri ogni concetto.",
+    "failed": "Impossibile salvare l'impostazione dell'interfaccia.",
+    "loadFailed": "Impossibile leggere l'impostazione dell'interfaccia."
+  },
+  "userEnvironment": {
+    "line": "In uso {{parts}}",
+    "provider": "la tua configurazione di {{provider}}: {{items}}",
+    "notCarried": "la tua configurazione di {{provider}} non viene applicata",
+    "details": "Dettagli",
+    "hide": "Nascondi dettagli",
+    "more": "+{{count}} altri",
+    "project": "Proprio di questo progetto: {{items}}",
+    "conflictsTitle": "Specrails imposta di proposito",
+    "carryLabel": "Porta la mia configurazione di Claude Code nelle sessioni di Specrails",
+    "carryHint": "Le missioni e le sessioni Intent ricevono i tuoi hook (accanto all'hook di sicurezza di Specrails), plugin, skill, sotto-agenti, comandi e CLAUDE.md. Rail e loop mantengono la configurazione di Specrails.",
+    "saveFailed": "Impossibile salvare l'impostazione",
+    "count": {
+      "mcpServers_one": "{{count}} server MCP",
+      "mcpServers_other": "{{count}} server MCP",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skill",
+      "commands_one": "{{count}} comando",
+      "commands_other": "{{count}} comandi",
+      "agents_one": "{{count}} sotto-agente",
+      "agents_other": "{{count}} sotto-agenti",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugin",
+      "hooks_one": "{{count}} hook",
+      "hooks_other": "{{count}} hook"
+    },
+    "kinds": {
+      "instructions": "Istruzioni",
+      "mcpServers": "Server MCP",
+      "skills": "Skill",
+      "commands": "Comandi",
+      "agents": "Sotto-agenti",
+      "plugins": "Plugin",
+      "hooks": "Hook"
+    },
+    "sessions": {
+      "carried": "Portata nelle missioni e nelle sessioni Intent.",
+      "native": "Letta in modo nativo da ogni sessione di Specrails.",
+      "off": "Non portata: disattivata."
+    },
+    "conflict": {
+      "model": "Modello {{yours}}: le sessioni usano il modello scelto in Specrails.",
+      "effort": "Impegno {{yours}}: le sessioni usano l'impegno scelto in Specrails.",
+      "permission_mode": "Modalità permessi {{yours}}: Specrails imposta la propria per superficie (missioni in sola lettura, accesso completo nei worktree di Intent e di esecuzione, con il suo hook di sicurezza sopra).",
+      "permission_rules": "{{yours}} regole di permesso non vengono portate: una richiesta bloccherebbe una sessione non presidiata.",
+      "output_style": "Stile di output {{yours}}: le sessioni usano il prompt di sistema di Specrails.",
+      "approval_policy": "Criterio di approvazione {{yours}}: le sessioni girano con never; decidono i controlli di Specrails.",
+      "sandbox_mode": "Sandbox {{yours}}: Specrails sceglie la sandbox per superficie.",
+      "env_not_carried": "{{yours}} variabili env delle impostazioni non vengono copiate nelle cartelle di sessione (i valori possono essere segreti).",
+      "hooks_disabled": "Le tue impostazioni disattivano tutti gli hook, quindi nessuno viene portato.",
+      "specrails_mcp_duplicate": "{{yours}} è il server MCP di Specrails: le sessioni usano il proprio.",
+      "mcp_off_in_specrails": "Disattivati in Specrails (Connettori o server di questo progetto): {{yours}}.",
+      "local_mcp_not_loaded": "I server aggiunti solo a questo progetto (claude mcp add) non vengono caricati: {{yours}}.",
+      "carry_off": "Portare la tua configurazione è disattivato."
+    }
   }
 }

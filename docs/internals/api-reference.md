@@ -283,6 +283,13 @@ See [server recovery and problem reports](server-recovery-and-diagnostics.md).
 
 The first run itself is the ordinary rail launch: the client assigns the first sample spec to a free rail (`PUT /rails/:n/tickets`) and calls `POST /rails/:n/launch` with `{ loopId, aiEngine, model, runCapUsd }` from the preset.
 
+### Interface level (progressive disclosure)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| `GET` | `/interface` | `{ level: 'auto' \| 'full', levelSource: 'default' \| 'app', baseline: 'new' \| 'existing', effective: 'guided' \| 'full', concepts: { board, specs, rails, intent, loops }, reasons: { <concept>: 'full' \| 'usage' \| 'first-use' \| null }, revealed: string[], hintsSeen: string[], usage }`. The first call writes the install's `baseline` once (any registered project or mission: `existing`, which resolves to full and marks every hint seen). `usage` (totals of specs, rails, Intents, jobs, loop runs, own loops) is read under the guided level, or with `?usage=1`; `null` otherwise. A failed usage read shows everything. |
+| `PATCH` | `/interface` | Body `{ level?, reveal?, revealed?, seeHints?, hintsSeen? }`: `reveal` / `seeHints` add, `revealed` / `hintsSeen` replace (`hintsSeen: []` shows every hint again). Unknown fields or values: `400 validation_failed { field }` before any write. Answers the fresh state (`?usage=1` as above) and broadcasts `desktop.interface { state }`. MCP: `specrails_settings` section `interface`. Module: [`server/modules/disclosure`](../../server/modules/disclosure/README.md). |
+
 ### Mobile Gateway admin (`/api/mobile/*`)
 
 Loopback-only admin surface for the Mobile Gateway (the gateway itself is a separate HTTPS listener that tunnels the web companion's RPC over WebRTC). The wire contract the phone consumes intentionally keeps the legacy `hub.*` names — see the frozen mobile wire-compat note in `CLAUDE.md`.
@@ -309,9 +316,16 @@ acknowledgement of what Desktop sent is a sign of life. A quiet channel gets a
 stack still acknowledges it). A channel with no sign of life for 60 s, or whose
 queued data has not drained for 30 s, is closed and leaves the broadcast fan-out.
 When a device says `hello` on a new channel, its older channel of the same app
-instance is closed at once; its other channels are closed at once when already
-silent for 15 s, and otherwise must show a sign of life within 10 s (a live second
-tab acknowledges at once and stays). Unanswered offers are dropped after 15 min,
+instance is closed at once. Its other channels must show they are used, because a
+phone back from the background opens a new connection and leaves the old one
+behind, still acknowledging at the SCTP level: a channel whose app sent a frame in
+the last 15 s keeps the plain check (any sign of life within 10 s, an
+acknowledgement included); a channel silent for 15 s is closed at once; any other
+must send an **application frame** within 10 s (a phone that answers pings is sent
+one), since acknowledgements and keepalives prove nothing there. A second tab in
+use keeps working; an idle one that gets closed reconnects when used. The log
+names the reason (`replaced by a newer connection from the same device`), and
+channels of other devices are never touched. Unanswered offers are dropped after 15 min,
 failed connections are closed, and a sweep closes connections that are neither
 offered nor live. Optional and additive: a phone whose `hello.features` lists
 `pong` gets `{ "type": "ping", "t": <ms> }` instead of the keepalive and answers
@@ -418,9 +432,12 @@ These routes are available when a mission ran in a Core agent session (`SPECRAIL
 | `GET` | `/agent/conversations/trash?projectId=` | Deleted missions pinned to the project (all when omitted), newest deletion first: `{ items: [{ conversation, deletedAt, purgeAt }], retentionDays: 30 }`. Purges missions deleted more than 30 days ago first |
 | `POST` | `/agent/conversations/:id/restore` | Undo a delete; idempotent. `{ ok, conversation }`, `404` when the mission no longer exists |
 | `GET` | `/agent/conversations/:id` | Includes `session`: `{ residentPhase, processAlive, liveSubagents, subagents }`, or `null` when the mission never ran in Core. `?subagents=recent` (the Desktop client and MCP send it): `subagents` lists every running sub-agent and the 50 newest others, oldest first, plus `subagentsTotal` (a long mission has thousands). |
+| `GET` | `/agent/conversations/:id/cost` | Billed total (`costUsd`, `turns`, `unpricedTurns`) plus `breakdown` (own vs sub-agents, by sub-agent, by plan step, per turn) and `metrics`. `breakdown.attribution`: `{ status: 'complete' \| 'partial' \| 'rebuilding', billedUsd, attributedUsd, unattributedUsd, unledgeredUsd, rebuiltTurns, uncheckedSessions, rebuild }` — how much of the Core turns' billed cost the split covers (see the [accounting module](../../server/modules/accounting/README.md#rebuilding-attribution-from-the-core-journals)). |
+| `POST` | `/agent/conversations/:id/cost/rebuild` | Body `{ waitMs? }` (≤ 30000). Checks every Core session of the mission against its journal and rebuilds the attribution its turns lack, before background work; waits up to `waitMs`. Returns the cost view plus `rebuild: { state, sessions, done, rebuiltTurns }` (`idle` once finished). Local and idempotent: no provider call; turns already attributed keep their rows. 404 unknown mission. |
 | `GET` | `/agent/conversations/:id/subagents` | `{ subagents, session }`. Each sub-agent has id, parent, kind, agent type, description, phase (`running`/`idle`/`failed`/`stopped`/`killed`/`interrupted`), reason, restarts, launching Core turn, timestamps, usage, tool uses, duration and result summary. Sub-agents Specrails launched on another provider carry `delegated: { driver, model }`; their usage is recorded as separate `subagent` invocations. |
 | `GET` | `/agent/conversations/:id/subagents/:subagentId/events?after=&limit=` | Paged sub-agent transcript `{ events: [{ seq, channel, delta?, tool?, createdAt }], hasMore }`. `limit` is 1–1000. |
 | `POST` | `/agent/conversations/:id/subagents/stop` | Body `{ subagentIds? }` (all when omitted). Returns `{ stopped }`; `502` when the session host is unavailable. |
+| `GET` | `/agent/conversations/:id/files?q=&limit=` | `@file` in the composer (and `specrails_missions(files)`): fuzzy file names (letters in order; word starts, runs and the file name score higher) in the mission's working copy: its Intent worktrees while one is active (`scope: 'worktree'`), else the pinned project's repositories (`'project'`). Same listing rules as the code explorer (deny-list, `.gitignore`, bounded scan, one listing per root reused for 15 s). Returns `{ scope, matches: [{ repositoryId, repositoryName, path, worktree }], truncated, unavailable? }`; `scope: 'none'` without a project, `'unavailable'` with the code explorer off. `q` ≤ 200 chars, one line (`400 INVALID_QUERY`); `limit` 1–50, default 20. Names only, never contents. |
 | `POST` | `/agent/conversations/:id/session/rebuild` | Operator repair: replays the mission's Core journal into its sub-agent rows, events, resident state and cursor. Turns already recorded as messages/invocations are not duplicated; the replay is silent, then clients receive `agent_resident_state` and one `agent_subagent` per row. Returns `{ lastSeq, subagents }`; `409` while a turn runs or when the mission has no Core session; `502` when the host is unavailable. |
 | `GET`/`POST` | `/agent/conversations/:id/limit-continue` | provider-quota: a mission turn refused on the usage limit leaves a `usage-limit` system row `{ kind, provider, resumeAt, message, at }` (broadcast `agent_system_row`) and an `agent_error` with `code: 'provider_limit'`. Missions never continue on their own: `POST { at: ISO }` schedules ONE ordinary continue turn at the reset (persisted in `desktop_settings`, re-armed after a restart, never during sleep or a dark wake), `{ at: null }` cancels; both return `{ at }` and broadcast `agent_limit_continue` `{ conversationId, at }`. `GET` returns `{ at }` (also in `GET /agent/conversations/:id` as `limitContinueAt`). |
 | `POST` | `/agent/conversations/:id/session/renew` | "Start fresh with a summary". Writes a summary of the mission (one turn, no tools, the mission's provider/model/effort; one `agent_invocations` row with `surface: 'session-summary'`), stores it as a `session-summary` system row (broadcast `agent_system_row`), clears the provider session and the context snapshot (`agent_context_usage` null) and moves a Core mission to its next generation. Returns `{ messageId, summary }`. 409 `MISSION_BUSY` (turn running), `MISSION_IN_INTENT`, `MISSION_ARCHIVED`, `NOTHING_TO_SUMMARIZE`; 502 `SESSION_SUMMARY_FAILED` with the provider's message (nothing changed). |
@@ -447,6 +464,8 @@ WebSocket events for these missions:
 - `agent_sessions_host` (app-level, no `projectId`): `{ scope, status, detail, code }` on every host status change.
 
 Background turns also stream `agent_stream`, `agent_tool` and `agent_tool_result` with a `turnId`.
+
+`agent_tool` carries `input` (the adapter's preview, 200–1000 characters) and, when the whole input is longer, `detail`: the input as JSON, at most 48 000 characters, with long string fields clipped one by one (`… [N more characters]`, `detailTruncated: true`) so it stays parseable. The transcript's tool rows expand to it and file edits (Edit, MultiEdit, Write, `apply_patch`) diff from it. `agent_tool_result.timestamp` minus `agent_tool.timestamp` is the row's duration. Older servers send no `detail`; clients fall back to the preview.
 
 `agent_session_notice` with code `subagents.delegation_unsupported` or `subagents.driver_unavailable` (and `provider`) says a "Run sub-agents with" choice cannot be honoured, so the mission stays native. In delegated missions the agent uses the `specrails_mission` MCP actions `subagent_start`, `subagent_wait`, `subagent_list` and `subagent_stop`.
 

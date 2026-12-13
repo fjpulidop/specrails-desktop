@@ -12,6 +12,7 @@ import { useTickets } from '../../specs/hooks/useTickets'
 import { SpecsBoard } from '../../specs/components/SpecsBoard'
 import { JiraDiscardProvider } from '../../integrations/context/JiraDiscardContext'
 import { RailsBoard } from '../../rails/components/RailsBoard'
+import { ConceptHint } from '../../../components/ConceptHint'
 import { useRailMetrics } from '../../rails/context/RailMetricsContext'
 import { useRailPrDecisions } from '../../delivery/context/RailPrDecisionContext'
 import { DashboardSplitter } from '../components/DashboardSplitter'
@@ -141,6 +142,8 @@ export default function DashboardPage() {
             ? { width: `${leftWidth}px`, flex: '0 0 auto' }
             : { flex: '1 1 0%' }}
         >
+          {/* First contact with specs and rails on the Board: their CLI equivalences, once each. */}
+          <ConceptHint id="spec" className="mx-3 mt-3 shrink-0" />
           <SpecsBoard
             tickets={specTickets}
             allTickets={tickets}
@@ -184,6 +187,7 @@ export default function DashboardPage() {
             `DashboardSplitter` (a centered 1px rule inside its 6px hit area);
             adding a `border-l` here would duplicate the line. */}
         <div className="relative z-10 flex-1 min-w-0 flex flex-col overflow-hidden">
+          <ConceptHint id="rail" className="mx-3 mt-3 shrink-0" />
           <RailsBoard
             rails={rails}
             ticketMap={ticketMap}

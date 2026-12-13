@@ -26,7 +26,7 @@ vi.mock('../../../attachment-manager', () => ({
 }))
 
 import { spawn as mockSpawn } from 'child_process'
-import { addProject, initDesktopDb, recordAgentInvocation, setMissionAgentInstructions, sumFlowInvocations } from '../../../desktop-db'
+import { addProject, initDesktopDb, recordAgentInvocation, setDesktopSetting, setMissionAgentInstructions, sumFlowInvocations } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
@@ -204,6 +204,23 @@ describe('Intent turns in missions', () => {
   const flowTurn = (): IntentTurn => ({ flowId: 'f1', cwd: '/wt/f1/ticket-7', branch: 'feat/7-idea', coreSessionId: 'flow:f1', systemPrompt: FLOW_SYSTEM_PROMPT, policy: FLOW_SESSION_BOUNDARY })
   const opens = () => host.requests.filter((request) => request.method === 'session.open' && !request.params.resume)
 
+  it('every visible message follows the app language: the line rides both surfaces (mission turn and Intent turn) and both personas', async () => {
+    setDesktopSetting(db, 'ui_language', 'es')
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await manager.sendMessage(conversation.id, 'hola')
+    await waitFor(() => doneCount() === 1)
+    const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
+    // Mission surface: the turn note and the operator core.
+    expect(sent()[0]).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
+    expect(String(opens()[0]!.params.systemPrompt)).toContain("- All you write: the user's language;")
+    // Intent surface: the turn note and the persona.
+    flow = flowTurn()
+    await manager.sendMessage(conversation.id, 'construye el tablero')
+    await waitFor(() => doneCount() === 2)
+    expect(sent().at(-1)).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
+    expect(String(opens().at(-1)!.params.systemPrompt)).toContain("Narrate briefly in the person's language (every visible message, short progress notes too)")
+  })
+
   it('a null port leaves the mission turn exactly as before (own session, read-only boundary, agent-chat surface)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await manager.sendMessage(conversation.id, 'hello')
@@ -233,8 +250,8 @@ describe('Intent turns in missions', () => {
     const prompt = String(open.systemPrompt)
     const conflictRule = "- When two instructions you were given contradict each other (the repository's files, the person's instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it."
     expect(prompt).toContain(conflictRule)
-    // The lean-orchestration persona (agent-intelligence, plus the delegated-steps line), byte-pinned: a change to it is deliberate.
-    expect(createHash('sha256').update(prompt).digest('hex')).toBe('7b2548783eb6eb21ed3be8989bbd7d96e0a764d851b2b5cf72e001d730b4fdbc')
+    // The lean-orchestration persona (agent-intelligence, the delegated-steps line, parallel plan steps and the App-language rule), byte-pinned: a change to it is deliberate.
+    expect(createHash('sha256').update(prompt).digest('hex')).toBe('d808666943ae96cd2f4092ab6ca9a08ecfb8fb4aea8bcfce23197101586cb75b')
     expect(open.providerSessionRef).toBeUndefined()
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
@@ -593,16 +610,19 @@ describe('Intent turns in missions', () => {
       const open = opens()[0]!.params
       expect(open.policy).toMatchObject({ mcp: { inheritUserScope: false, servers: expect.arrayContaining([expect.objectContaining({ name: 'db-tools' })]) } })
       const text = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
-      expect(text).toContain('| Telemetry: mission $41.20 | context 63% (126k/200k) over half: delegate')
-      expect(text).toContain(`| ${INTENT_PLAN_REMINDER} | Telemetry:`)
+      // Rounded, and last before the person's message: the header keeps the same bytes every turn (prompt caching).
+      expect(text).toContain('\n\nTelemetry: mission $41 | context 60% of 200k over half: delegate\n\nbuild the board')
+      expect(text).toContain(`| ${INTENT_PLAN_REMINDER}`)
+      expect(text.slice(0, text.indexOf(']\n\n'))).not.toContain('Telemetry')
       expect(text).not.toContain('changing the execution target requires changing the conversation pin')
-      // A plain mission turn of the same project carries neither.
+      // A plain mission turn of the same project carries no telemetry; the pin rule is the operator core's (its system prompt), never repeated per turn.
       flow = null
       await manager.sendMessage(conversation.id, 'and now?')
       await waitFor(() => doneCount() === 2)
       const mission = String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
       expect(mission).not.toContain('Telemetry:')
-      expect(mission).toContain('changing the execution target requires changing the conversation pin')
+      expect(mission).not.toContain('changing the execution target requires changing the conversation pin')
+      expect(String(opens().at(-1)!.params.systemPrompt)).toContain('cannot change a mission pin')
       expect(connectors).toHaveBeenLastCalledWith('claude', expect.objectContaining({ projectId: 'p1' }))
     })
   })
@@ -638,7 +658,7 @@ describe('Intent turns in missions', () => {
       void manager.sendMessage(conversation.id, 'now the API')
       await waitFor(() => host.requests.filter((request) => request.method === 'session.send').length === 2)
       await waitFor(() => manager.isBusy(conversation.id))
-      expect(publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'in_progress' }] }, 'specrails')).toBe(true)
+      expect(publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'in_progress' }] }, 'agent')).toBe(true)
       const renewal = manager.sessionRenewal()!
       expect(renewal.state(conversation.id)).toMatchObject({ surface: 'intent', coreSessionId: 'flow:f1', generation: 1, pending: { reason: 'threshold', waitsOn: ['turn'] }, context: { percent: 75 } })
       expect(renewal.pendingNote(conversation.id)).toContain('.specrails/intent-handoff.md')
@@ -671,7 +691,7 @@ describe('Intent turns in missions', () => {
       expect(renewal.state(conversation.id)).toMatchObject({ coreSessionId: 'flow:f1:g1', generation: 2, pending: null })
 
       // Idempotent: the same boundary again in the fresh session (unmeasured) asks for nothing.
-      publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'completed' }] }, 'specrails')
+      publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'completed' }] }, 'agent')
       await new Promise((resolve) => setImmediate(resolve))
       expect(renewSession).toHaveBeenCalledTimes(1)
     })

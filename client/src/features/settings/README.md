@@ -46,6 +46,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [providers](../providers/README.md)
 - [specs](../specs/README.md)
 - [subscription-usage](../subscription-usage/README.md)
+- [user-environment](../user-environment/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
 independent or that this is a hexagonal frontend. Pure models should not gain

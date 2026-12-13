@@ -18,6 +18,7 @@ import { EffectsSection } from '../components/EffectsSection'
 import { AppearanceSection } from '../components/AppearanceSection'
 import { LanguageSection } from '../components/LanguageSection'
 import { AccessibilitySettings } from '../components/AccessibilitySection'
+import { InterfaceLevelSection } from '../components/InterfaceLevelSection'
 import { CodeSectionSettings } from '../components/CodeSectionSettings'
 import { EditorSection } from '../components/EditorSection'
 import { ProviderConnectionsCard } from '../components/provider-connections'
@@ -425,6 +426,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
               <SettingAnchor id="theme"><AppearanceSection /></SettingAnchor>
               <SettingAnchor id="language"><LanguageSection /></SettingAnchor>
               <AccessibilitySettings />
+              <SettingAnchor id="interfaceLevel"><InterfaceLevelSection /></SettingAnchor>
               {onOpenOnboarding && (
                 <SettingsCard title={t('desktop.onboardingHeading')}>
                   <div className="flex items-center justify-between gap-3">

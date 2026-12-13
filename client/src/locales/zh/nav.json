@@ -64,7 +64,11 @@
       "tooltip": "仅显示进行中的任务",
       "empty": "没有进行中的任务"
     },
-    "liveBoard": "实时看板"
+    "liveBoard": "实时看板",
+    "showEverything": "显示全部",
+    "showEverythingHint": "现在就显示看板、Loops、规格和作业，即使还没用过",
+    "showEverythingDone": "已显示全部。设置 ▸ 外观 ▸ 界面 可以恢复自适应视图。",
+    "showEverythingFailed": "无法显示全部，请重试。"
   },
   "globalSurfaceModal": {
     "loopsDescription": "Loops 已在 Mission 窗口中打开。",

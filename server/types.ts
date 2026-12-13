@@ -11,6 +11,7 @@ export interface PhaseDefinition {
 
 import type { ProjectRow } from './desktop-db'
 import type { AttentionPrefs } from './modules/inbox/attention-prefs'
+import type { DisclosureBroadcast } from './modules/disclosure'
 import type { RunQuestion } from './shared/run-question'
 export type { ProjectRow }
 
@@ -1431,6 +1432,8 @@ export type WsMessage =
   | ChatCommandProposalMessage | ChatTitleUpdateMessage
   | SpecDraftUpdateMessage
   | DesktopProjectsMessage | DesktopProjectAddedMessage | DesktopProjectRemovedMessage | DesktopProjectRecoveredMessage | DesktopAttentionPrefsMessage
+  /** The interface level or its first-use flags changed (Settings, MCP, a first use); every window re-reads it. */
+  | DisclosureBroadcast
   | SetupLogMessage | SetupCheckpointMessage | SetupChatMessage
   | SetupInstallDoneMessage | SetupCompleteMessage | SetupErrorMessage
   | SetupTurnDoneMessage
@@ -1763,6 +1766,12 @@ export interface AgentToolMessage {
   tool: string
   /** Bounded JSON preview of the tool input (adapter `inputPreview`). */
   input?: string
+  /** The whole input as JSON (≤ 48 000 chars, long strings clipped so it stays
+   *  parseable) when it is longer than `input`: the transcript's expanded tool
+   *  row and file-edit diff. Absent from older servers and for small inputs. */
+  detail?: string
+  /** `detail` had long string fields clipped. */
+  detailTruncated?: boolean
   /** Provider tool-call id — correlates a later agent_tool_result. */
   toolId?: string
   timestamp: string

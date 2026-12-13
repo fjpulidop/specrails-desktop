@@ -21,3 +21,11 @@ Pasa el cursor sobre el acuse para ver su explicación. Que el modelo responda d
 Usa **Detener** cuando quieras que el agente deje de trabajar.
 
 Para limitar lo que el agente puede hacer por sí solo, cambia su [nivel de permiso](1-first-mission.md#permission-levels).
+
+## Teclado y comandos
+
+**Esc** interrumpe el turno en curso: un aviso ofrece **Deshacer** durante un instante, y un segundo **Esc** lo detiene al momento. **⌘↵** (Ctrl+Enter en Windows y Linux) envía aunque haya un menú abierto, y **⌘K** (Ctrl+K) devuelve el cursor al compositor.
+
+Escribe **/** al principio del compositor para ver los comandos: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` y `/help`. Cualquier otro texto que empiece por **/** se envía al agente tal como lo escribiste. Escribe **@** para mencionar un archivo, una spec o una ejecución: `@spec:`, `@ejecución:` y `@archivo:` acotan la lista, y basta con que las letras vayan en orden (`@agcomp` encuentra `AgentComposer.tsx`).
+
+Mientras el agente trabaja, cada llamada a una herramienta aparece como una fila con su duración; selecciónala para ver la entrada y la salida completas. Las ediciones de archivos muestran sus cambios en línea.

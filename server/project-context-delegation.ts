@@ -29,6 +29,7 @@ import { DELEGATED_STEP_LOOP_ID, delegatedStepGraph, supportsDelegatedSteps, typ
 import { getLoopRun } from './modules/loops/runtime/loop-runs-store'
 import { conversationSessionState } from './modules/missions/runtime/agent-session-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
+import { delegatedStepChanged } from './modules/missions/runtime/mission-plan'
 import { reapWorktreeLeftovers } from './modules/terminals/runtime/worktree-process-reaper'
 import type { ProjectContext } from './project-registry'
 import { getAdapter } from './providers'
@@ -74,6 +75,16 @@ export function orchestratorSafePoint(conversationId: string, requested: boolean
 export function recheckRenewalOnSettled(step: Pick<DelegatedStep, 'conversationId'>, renewal: { recheck(conversationId: string, why: 'step-settled'): void } | null | undefined): void {
   if (!step.conversationId || !renewal) return
   try { renewal.recheck(step.conversationId, 'step-settled') } catch { /* renewal is best effort */ }
+}
+
+/**
+ * A delegated step changed state: its mission's plan shows it on the step it
+ * names (Specrails overlay: running → in progress, integrated → review,
+ * conflicts / failed / spend limit → blocked). Best effort, never throws.
+ */
+export function notifyPlanOfStep(step: Pick<DelegatedStep, 'id' | 'conversationId' | 'planStep' | 'state'>, projectSlug: string, at: string = new Date().toISOString()): void {
+  if (!step.conversationId) return
+  try { delegatedStepChanged(step.conversationId, { id: step.id, step: step.planStep, state: step.state, at, ref: `step:${projectSlug}/${step.id}` }) } catch { /* the plan is advisory */ }
 }
 
 /** An Intent's open delegated steps, for a session handoff (they outlive the session). */
@@ -234,6 +245,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           parentKind: step.parent.kind, parentId: step.parent.kind === 'intent' ? step.parent.flowId : step.parent.runId,
           step: view, timestamp: new Date().toISOString(),
         } as unknown as WsMessage)
+        // The mission's plan follows the step (a separate, best-effort call).
+        notifyPlanOfStep(step, project.slug)
       },
       // Live work of the session settled from the renewal's point of view: re-check a pending renewal.
       settled: (step) => recheckRenewalOnSettled(step, getAgentChatManager()?.sessionRenewal()),

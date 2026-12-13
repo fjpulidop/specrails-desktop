@@ -141,6 +141,10 @@ export interface MissionAutonomySettings {
   autoContinue: boolean
   maxAutoContinuesPerDay: number
   backgroundMaxHours: number
+  /** Remind the agent when its plan drifts from the work in progress (every mission; on by default). Absent on an older server. */
+  planNudge?: boolean
+  /** Minutes without a plan change, while work goes on, before the plan counts as stale (default 10). */
+  planStaleMinutes?: number
 }
 
 export interface MissionAutonomyView {
@@ -313,6 +317,24 @@ export async function getMissionSubagents(conversationId: string): Promise<{ sub
 
 export async function getMissionSubagentEvents(conversationId: string, subagentId: string, after = 0, limit = 500): Promise<{ events: AgentSubagentEvent[]; hasMore: boolean }> {
   return requestJson(`${base}/conversations/${encodeURIComponent(conversationId)}/subagents/${encodeURIComponent(subagentId)}/events?after=${after}&limit=${limit}`)
+}
+
+export interface MissionFileMatch {
+  repositoryId: string
+  repositoryName: string
+  path: string
+  /** Found in the mission's Intent worktree (not in the main checkout). */
+  worktree: boolean
+}
+
+/**
+ * `@file`: fuzzy file names in the mission's working copy (its Intent
+ * worktrees while one is active, else the pinned project's repositories).
+ * `scope` says which; `unavailable` / `none` mean there is nothing to search.
+ */
+export async function findMissionFiles(conversationId: string, q: string, limit = 20, signal?: AbortSignal): Promise<{ scope: 'worktree' | 'project' | 'none' | 'unavailable'; matches: MissionFileMatch[]; truncated: boolean }> {
+  const params = new URLSearchParams({ q, limit: String(limit) })
+  return requestJson(`${base}/conversations/${encodeURIComponent(conversationId)}/files?${params.toString()}`, { signal })
 }
 
 export async function stopMissionSubagents(conversationId: string, subagentIds?: string[]): Promise<{ stopped: string[] }> {

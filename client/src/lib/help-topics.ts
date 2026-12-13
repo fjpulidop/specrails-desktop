@@ -42,6 +42,14 @@ export const HELP_TOPICS = {
   liveBoard: { category: 'getting-started', slug: 'search-inbox-and-live-board', anchor: 'live-board' },
   serverRecovery: { category: 'settings', slug: 'server-recovery-and-problem-reports', anchor: 'server-recovery' },
   retainedWorktrees: { category: 'settings', slug: 'where-your-data-lives', anchor: 'retained-worktrees' },
+  glossary: { category: 'getting-started', slug: 'glossary', anchor: 'glossary' },
+  glossaryMission: { category: 'getting-started', slug: 'glossary', anchor: 'mission' },
+  glossaryIntent: { category: 'getting-started', slug: 'glossary', anchor: 'intent' },
+  glossarySpec: { category: 'getting-started', slug: 'glossary', anchor: 'spec' },
+  glossaryRail: { category: 'getting-started', slug: 'glossary', anchor: 'rail' },
+  glossaryLoop: { category: 'getting-started', slug: 'glossary', anchor: 'loop' },
+  glossaryBoard: { category: 'getting-started', slug: 'glossary', anchor: 'board' },
+  interfaceLevel: { category: 'getting-started', slug: 'glossary', anchor: 'interface-level' },
 } as const satisfies Record<string, DocsTarget & { anchor: string }>
 
 export type HelpTopicId = keyof typeof HELP_TOPICS

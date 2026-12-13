@@ -23,6 +23,7 @@ import { cn } from '../../../lib/utils'
 import { useConversationFlow } from '../context/IntentContext'
 import { isOpenFlow } from '../lib/intent-api'
 import { IntentEntryCard, focusFlowBarWhenShown } from './IntentEntryCard'
+import { useInterfaceLevel } from '../../../context/InterfaceLevelContext'
 
 /** What Explore occupies on the intent card: its entry card, or the whole paths block once the mission is in Intent. */
 export type IntentExploreState = 'entry' | 'in-intent' | null
@@ -42,6 +43,9 @@ export function IntentExploreAction({ projectId, conversationId, intent, title, 
   const returnFocus = useRef(false)
 
   const inIntent = isOpenFlow(flow)
+  // The agent offered an Intent: from now on it is part of this person's interface.
+  const { reveal } = useInterfaceLevel()
+  useEffect(() => { reveal('intent') }, [reveal])
   useEffect(() => {
     onExploreState?.(inIntent ? 'in-intent' : entry ? 'entry' : null)
     return () => onExploreState?.(null)

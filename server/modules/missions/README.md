@@ -16,6 +16,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/agent-tier.ts](runtime/agent-tier.ts)
 - [runtime/flow-turn-context.ts](runtime/flow-turn-context.ts)
 - [runtime/mission-core-sessions.ts](runtime/mission-core-sessions.ts)
+- [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan (v2) and its overlay; `delegatedStepChanged` is the delegation composition's hook
 - [runtime/mission-run-notify.ts](runtime/mission-run-notify.ts)
 - [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
@@ -135,6 +136,20 @@ mission has its own tools up front, except `DEFERRED_IN_APP_V2_TOOLS`
 (`specrails_providers`), which stays deferred and keeps tool search on
 ([v2/index.ts](../../mcp/v2/index.ts)). External MCP clients never get the mark.
 
+## Prompt caching
+
+Every turn keeps what the provider caches byte-identical: the system prompt
+and addenda (static; per-turn facts ride the user turn), the session policy
+with its MCP servers in one order (`sessionPolicyFor`: Specrails first, then by
+name), and the user turn's header (changes only with the configuration).
+Desktop's part of the user turn runs from stable to volatile: header, project
+snapshot, briefing, open plan, telemetry, then the person's message. The
+snapshot is deterministic and is sent again only when the provider session may
+not hold it (`projectSnapshotForTurn`); otherwise the turn carries a one-line
+pointer. Findings, measurements and the harness
+([prompt-cache.test.ts](runtime/prompt-cache.test.ts),
+`PROMPT_CACHE_REPORT=1`): [prompt caching](../../../docs/internals/prompt-caching.md).
+
 ## Intent drafts and the commit_draft gate
 
 The operator writes the intent first (intent-mode): one fenced `intent-draft`
@@ -205,8 +220,8 @@ each step) that runs long-lived apps through `specrails_system(background, op:"s
 The per-turn Intent note and telemetry line are built by `intentTurnNote`
 ([flow-turn-context.ts](runtime/flow-turn-context.ts)) and `buildTurnTelemetryLine`
 (agent-sessions): the mission's billed cost (`missionBilled`, one indexed sum),
-the Intent session's own context and live sub-agents; the fixed pin sentence
-rides mission turns only. The connector plan carries the pinned project
+the Intent session's own context and live sub-agents, rounded, as the last line
+before the person's message (see [Prompt caching](#prompt-caching)). The connector plan carries the pinned project
 (`agentMcpServers`) on Intent and mission turns alike. Mid-turn input is delivered as
 `steer` (the running turn reads it at its next tool boundary; nothing is cut);
 only an input the person sent with Interrupt travels as `interrupt`
@@ -251,7 +266,7 @@ Nothing here needs configuring; it is how a mission behaves by default.
 - **Supervisor** ([mission-supervisor.ts](runtime/mission-supervisor.ts), pure
   rules; `superviseNow()` applies them every 15 s): heals a Desktop turn Core
   does not run for 60 s, delivers input nothing holds, steers waiting input into
-  the agent's own turn. A heal that changed something leaves one quiet
+  the agent's own turn, and reminds the agent of a stale plan (below). A heal that changed something leaves one quiet
   `mission-healed` system row; `supervisorState()` (mission route `supervisor`,
   MCP v2) reports the current hold and the last heal.
 - **Autonomy that survives limits** ([mission-autonomy.ts](runtime/mission-autonomy.ts)):
@@ -269,6 +284,45 @@ Nothing here needs configuring; it is how a mission behaves by default.
 
 Verify with `npx vitest run server/modules/missions` (the Dec 12 deadlock is
 reproduced in `mission-input-delivery.test.ts`).
+
+## The mission plan (v2): parallel work, kept accurate
+
+Nothing to configure. [mission-plan-model.ts](runtime/mission-plan-model.ts) is the pure model,
+[mission-plan.ts](runtime/mission-plan.ts) keeps the state per mission and publishes the silent
+`mission-plan` row (`v: 2`, rewritten in place; rows of the first format are still read).
+
+- **Model.** Every source (Claude's task list or `TodoWrite`, Codex `update_plan`, `specrails_mission plan`)
+  normalizes to steps with a stable `id` (the agent's, else `s<n>`, kept across rewordings by normalized
+  text plus position), several `in_progress` at once, `blocked` (agent or Specrails) and `review`
+  (Specrails). `source`: `todo-tool`, `agent` (the plan action; first-format rows said `specrails`) or
+  `specrails` (the overlay).
+- **Overlay.** The published status combines the agent's with its helpers: a live helper or running
+  delegated step → `in_progress`; every helper finished → `review` until the agent completes it; the
+  latest delegated attempt in `conflicts` / `failed` / `budget_exhausted` → `blocked`; the agent's
+  `completed` always wins. The row keeps `agentStatus` when it differs and the helpers per step (live
+  first, six at most). Overlay changes are debounced (1.2 s) and written with source `specrails`.
+- **Links.** Sub-agents (Core projection `subagent.upsert`, any provider) link at launch by the marker
+  that starts their description (`[step 3]`, `[paso 3]`, `[第3步]`, `[<id>]`; a bare number is the
+  position the turn note shows), else to the single step in progress, else to none; accounting's
+  `plan_step` follows the link. Delegated steps arrive from the delegation composition
+  (`notifyPlanOfStep` → `delegatedStepChanged`) and link by their `step` (marker, number, id or text).
+  A helper seen before the plan links when the plan names it. After a restart the open plan resumes
+  from its row (`AgentChatManager.latestPlanRow`): same row, same ids.
+- **Turn note** (`missionPlanNote`): the effective plan, numbered, with live helpers, review and
+  blocked per step (8 steps ≈ 340 characters, about the size of the previous note).
+- **Stale-plan reminder** ([mission-plan-nudge.ts](runtime/mission-plan-nudge.ts), pure rule
+  `decidePlanNudge` in [mission-supervisor.ts](runtime/mission-supervisor.ts)): on each supervisor pass,
+  a plan with unfinished steps and activity (tool calls since the agent's last change, or live
+  helpers) gets one short note when it has not changed for `planStaleMinutes` (10), a helper runs on
+  a step the agent still has as pending (2 min grace), or a step sits in `review` 5 min after its
+  helpers finished. Steered into the running turn (`sendDetached`, next tool boundary, never an
+  interrupt, never a user message), at most once per 15 min; held while no turn runs. Per mission
+  (mission menu ▸ Advanced, `PATCH /conversations/:id/autonomy`, MCP `update options.autonomy`):
+  `planNudge` (on), `planStaleMinutes` (2–240).
+- **Reads.** `GET /conversations/:id/plan` (effective plan plus `stale`); MCP v2 `specrails_missions`
+  `get` (open plan by default, every step with `fields: ["plan"]`; `supervisor.plan`: `stale`,
+  `reminderHeld`, `lastReminder`) and `intent_get` (open plan); `specrails_mission(plan)` accepts `id`
+  and `blocked`.
 
 **Mid-turn native updates** (Steer through the provider's input channel) keep the
 agent-side `specrails_mission(acknowledge_inputs)`: output streamed after the
@@ -414,15 +468,34 @@ runs on its own, no queued input, no live sub-agents). The manager re-checks
 it after a turn settles, when the session reports idle (`onSessionIdle`), on
 every supervisor pass; a delegated step that settles calls
 `recheck(id, 'step-settled')`. `renewSessionWithSummary(id, { target, seed,
-reason })` carries it out: an Intent posts a `session-handoff` row (the plan,
-the next step, the files changed and the agent's `.specrails/intent-handoff.md`;
-a written summary when there is no note), re-checks Core's `session.snapshot`
-and moves to a new Core session through `_renewFlowTurn` (same worktree and
-branch); a plain mission (forced only) uses the summary path. Then one
-automatic turn `session-renewal:<new session>` continues the work.
-`buildSessionSeedBlock(messages, { handoff: true })` seeds an Intent session
-from the newest handoff; mission seeds ignore handoff rows as markers.
-Routes: `GET/POST /conversations/:id/session/renewal`; WS
+reason })` carries it out: an Intent posts a `session-handoff` row (the plan v2
+with step ids, effective statuses (`[~]` review, `[!]` blocked) and helpers per
+step, the next step and the other open ones, the files changed and the agent's `.specrails/intent-handoff.md`;
+a written summary when there is no note; `coversThrough` = the newest message
+when it started) and renews the session. With Core 5.24
+(`sessionFreshProvider`) it renews in place: `MissionCoreSessions.freshProviderSession`
+sends `session.update { providerSession: 'fresh', freshSeed }` to the same Core
+session (the projection is settled first, `settleProjection`). Core applies it
+at its own safe point and prefixes the seed to the fresh session's first input,
+whatever starts it (`notice.seed`, recorded as `last.seed`). A `deferred` renewal
+is done at Core's terminal `session.updated` (`onFreshProvider` →
+`freshOutcome`: applied, superseded or dropped); the next Desktop turn adds only
+what the old session said after the seed (`buildSeedCatchUpBlock`).
+Older Cores: Core's `session.snapshot` is re-checked and the Intent moves to a
+new Core session through `_renewFlowTurn` (same worktree and branch). A plain
+mission (forced only) uses the summary path. Then one automatic turn
+continues the work. `buildSessionSeedBlock(messages, { handoff: true })` seeds an
+Intent session from the newest handoff and the messages after `coversThrough`;
+mission seeds ignore handoff rows as markers.
+
+A paused Intent resumes from a handoff too (`sessionRenewal.resumeWith`,
+default `handoff`): `postResumeHandoff` (the manager's `IntentAgentHost`
+method, called by the Intent module at pause and before a resume opens its
+session) posts a `session-handoff` row with reason `pause` / `resume`, built
+without an AI call (plan, files, note, open questions, last exchange), unless
+the note was never written, the newest handoff is still current or the setting
+is `history` (`resumeHandoff: false` then skips those rows as markers).
+Routes: `GET/POST /conversations/:id/session/renewal` (GET adds `resume`); WS
 `agent_session_renewal`. Guide: [Intent mode](../../../docs/internals/intent-mode.md#session-renewal).
 
 ## Resource history cleanup

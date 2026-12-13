@@ -378,6 +378,10 @@
           "label": "Riduci movimento",
           "keywords": "riduci movimento, animazione, accessibilità, vestibolare, calma, transizioni, motion"
         },
+        "interfaceLevel": {
+          "label": "Interfaccia",
+          "keywords": "interfaccia, mostra tutto, semplice, principiante, progressivo, concetti, suggerimenti, Claude Code, Codex, glossario"
+        },
         "retainedWorktrees": {
           "label": "Worktree delle esecuzioni conservati",
           "keywords": "archiviazione, disco, worktree, pulizia, spazio, conservati, branch, rimuovi"
@@ -416,11 +420,11 @@
         },
         "sessionRenewal": {
           "label": "Nuove sessioni ai passi del piano",
-          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate"
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, pausa, riprendere"
         },
         "projectSessionRenewal": {
           "label": "Nuove sessioni ai passi del piano (progetto)",
-          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, progetto"
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, progetto, pausa, riprendere"
         }
       }
     },
@@ -502,7 +506,13 @@
       "splitFocusPane": "Vai al riquadro missione successivo / precedente",
       "splitMaximize": "Massimizza o ripristina il riquadro missione attivo",
       "splitEqualize": "Uniforma i riquadri missione",
-      "splitClose": "Chiudi il riquadro missione attivo"
+      "splitClose": "Chiudi il riquadro missione attivo",
+      "composerSend": "Compositore della missione: invia, anche con un menu aperto",
+      "composerInterrupt": "Compositore della missione: interrompi il turno in corso (Annulla per un attimo; di nuovo Esc lo ferma subito)",
+      "composerEditQueued": "Compositore della missione: modifica l’ultimo messaggio in coda (cursore all’inizio)",
+      "composerFocus": "Vai al compositore della missione (di nuovo: tavolozza comandi)",
+      "composerCommands": "Compositore della missione: comandi (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Compositore della missione: menziona un file, una spec o un’esecuzione (@spec: @run: @file: restringono)"
     },
     "searchLabel": "Cerca scorciatoie e guide",
     "searchPlaceholder": "Cerca scorciatoie e guide…",

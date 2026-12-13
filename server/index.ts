@@ -60,6 +60,8 @@ import { projectConnectorAllowList } from './modules/missions/runtime/mission-co
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
 import { createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
 import { createAgentRolesRouter, createSessionRoleResolver, materializeSessionRoles } from './modules/agent-roles'
+import { UserEnvironmentCarrier, UserEnvironmentDetector, createUserEnvironmentRouter, readUserEnvironmentSetting, writeUserEnvironmentSetting } from './modules/user-environment'
+import { resolveProjectExecution } from './workspace-resolution'
 import { ensureBrowseTool } from './modules/browser/runtime/run-browse-tool'
 import { resolveBundledChromiumExecutable } from './chromium-resolver'
 import { createTurnContinuity, type TurnContinuity } from './modules/continuity'
@@ -67,7 +69,7 @@ import { createFileContinuityStore } from './modules/continuity/adapters/file-st
 import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
-import { createFlowTurnContext } from './modules/intent/adapters/bindings'
+import { createFlowTurnContext, intentOpenQuestions } from './modules/intent/adapters/bindings'
 import { getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
@@ -96,6 +98,8 @@ import { HEADROOM_RELAY_PATH, HeadroomManager } from './headroom-manager'
 import { createGlobalPluginsRouter } from './global-plugins-router'
 import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { runCompactionForAll } from './modules/accounting/runtime/telemetry-compactor'
+import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
+import { missionCostRebuildHooks } from './modules/missions/runtime/mission-session-projector'
 import { FrameworkManager } from './framework-manager'
 import { withFileLock } from './artifact-registry'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
@@ -787,6 +791,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     console.error('[telemetry-compactor] startup compaction error:', err)
   })
 
+  // Cost attribution of Core turns an older Desktop projected: rebuilt from the session journals, in the
+  // background (slices of a few ms, lowest priority) after the warm-up (server/modules/accounting).
+  void registry.whenWarm().then(() => { startCostBackfill(registry.desktopDb, missionCostRebuildHooks) }).catch(logRejection('cost attribution rebuild'))
+
   // ─── App-level provider detection (global-core-zero-friction) ───────────────
   // Providers are a machine property: one detection snapshot feeds
   // provider-selection (per-invocation validation) and desktop-db's project-row
@@ -889,6 +897,32 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
   })
   agentChatManager.setConnectors(missionConnectors)
+  // The person's own provider setup (server/modules/user-environment): carried into
+  // mission cwds and Intent worktrees when the provider's sessions start with
+  // the user scope off (Claude), inventoried read-only for Settings and MCP.
+  const userEnvironmentCarrier = new UserEnvironmentCarrier({
+    provider: (providerId) => getAdapter(providerId),
+    enabled: () => readUserEnvironmentSetting(registry.desktopDb).carry,
+    log: (message) => console.warn(message),
+  })
+  agentChatManager.setUserEnvironment((providerId, cwd) => { userEnvironmentCarrier.missionCwd(providerId, cwd) })
+  const userEnvironment = new UserEnvironmentDetector({
+    providers: () => listAdapters(),
+    carry: () => readUserEnvironmentSetting(registry.desktopDb).carry,
+    // Servers the person turned off for Specrails: the app-wide deny-list, narrowed by a project's own list.
+    offInSpecrails: (providerId, projectId) => {
+      const disabled = new Set((missionConnectors.settings().disabled as Record<string, string[] | undefined>)[providerId] ?? [])
+      const context = projectId ? registry.getContext(projectId) : undefined
+      const only = context ? projectConnectorAllowList(getProjectSettings(context.db).agentMcpServers) : null
+      return (name) => disabled.has(name) || (only !== null && !only.includes(name))
+    },
+    projectRoots: (projectId) => {
+      const context = registry.getContext(projectId)
+      if (!context) return null
+      const execution = resolveProjectExecution(context.project)
+      return [...new Set([context.project.path, ...(execution.relocated && execution.workspaceDir ? [execution.workspaceDir] : [])])]
+    },
+  })
   // Core agent sessions (core-agent-sessions-host): one supervised Core host per
   // project scope; missions use it when SPECRAILS_CORE_SESSIONS allows and the
   // selected Core advertises `sessions`. Otherwise missions keep legacy runners.
@@ -1043,9 +1077,14 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     availability: () => flowAvailability(),
     // A session handoff names the Intent's open delegated steps: they outlive the session.
     delegatedSteps: (projectId, flowId) => openDelegatedSteps(registry.getContext(projectId), flowId),
+    // ...and the open questions of its spec nobody answered yet.
+    openQuestions: (projectId, flowId) => intentOpenQuestions(registry.getContext(projectId), flowId),
     prepareTurn: ({ conversationId, turn }) => {
       const roles = sessionRoles(conversationId)
       const dirs = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.path) : [turn.cwd]
+      // The person's own setup, every turn (cheap, idempotent): a full overlay pass removes it.
+      const providerId = getAgentConversation(registry.desktopDb, conversationId)?.provider
+      if (providerId) for (const dir of dirs) userEnvironmentCarrier.worktree(providerId, dir)
       const key = JSON.stringify({ dirs, roles: roles?.resolved.roles ?? null })
       const last = preparedIntentTurns.get(conversationId)
       if (last && last.key === key && Date.now() - last.at < 60_000) return
@@ -1177,6 +1216,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   _power = power
   registerPowerRoutes(continuityRouter, { power: power.controller })
   app.use('/api', continuityRouter)
+  app.use('/api', createUserEnvironmentRouter({
+    view: (projectId) => userEnvironment.view(projectId),
+    knownProject: (projectId) => Boolean(registry.getContext(projectId)),
+    save: (patch) => writeUserEnvironmentSetting(registry.desktopDb, patch),
+  }))
   app.use('/api', createDesktopRouter(registry, broadcast, usageService, { missionConnectors, quotaStore }))
 
   // Per-project routes under /api/projects/:projectId/*

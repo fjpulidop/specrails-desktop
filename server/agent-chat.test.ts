@@ -975,7 +975,7 @@ describe('AgentChatManager', () => {
     setDesktopSetting(db, 'ui_language', 'fr')
     await manager.sendMessage(c.id, 'from the setting')
     await manager.sendMessage(c.id, 'unsupported', { language: 'xx' })
-    expect(prompts[0]).toContain('App language: Spanish (es)')
+    expect(prompts[0]).toContain("App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
     expect(prompts[1]).not.toContain('App language')
     expect(prompts[2]).toContain('App language: French (fr)')
     expect(prompts[3]).toContain('App language: French (fr)')

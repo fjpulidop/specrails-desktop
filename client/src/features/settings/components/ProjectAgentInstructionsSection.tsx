@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { LoadError } from '../../../components/ui/load-error'
 import { SegmentedControl } from '../../../components/ui/segmented-control'
 import { Skeleton } from '../../../components/ui/skeleton'
+import { UserEnvironmentSummary } from '../../user-environment/components/UserEnvironmentSummary'
 
 /** Mirror of AGENT_INSTRUCTIONS_MAX (server/modules/agent-instructions/domain.ts). */
 export const PROJECT_AGENT_INSTRUCTIONS_MAX = 8000
@@ -179,6 +180,7 @@ function ProjectInstructionsEditor({ projectId }: { projectId: string }) {
           {t('projectAgentInstructions.title')}
         </CardTitle>
         <CardDescription>{t('projectAgentInstructions.description')}</CardDescription>
+        <UserEnvironmentSummary projectId={projectId} />
       </CardHeader>
       {!view ? (
         <CardContent>

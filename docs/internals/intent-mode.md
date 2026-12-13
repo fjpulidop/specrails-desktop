@@ -369,7 +369,9 @@ shaped the persona and four platform capabilities. Everything is stack-neutral
 and zero-config: nothing changes for the person by default.
 
 **Persona** ([agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts)):
-13,178 → 9,524 characters (with the sub-agent addendum 13,854 → 10,767; a
+13,178 → 9,524 characters (9,790 → 9,980 with parallel plan steps, the helper
+marker and the App-language rule: every visible message, short progress notes
+too, in the App language the turn names) (with the sub-agent addendum 13,854 → 10,767; a
 test pins the budget and the bytes). The agent plans, delegates and judges
 (no long test/capture loops of its own, no redoing a verifier's work); never
 busy-waits (background runs and completion notices); runs heavy runtime
@@ -386,15 +388,19 @@ delegates by role and isolates parallel writers: disjoint files, or Claude's
 copy starts from the last commit, without the Intent's uncommitted work).
 
 **Turn note.** `intentTurnNote` (`flow-turn-context.ts`) carries only the
-dynamic facts and a short plan reminder (696 → 472 characters on a typical
-Intent prefix), and appends `buildTurnTelemetryLine` (agent-sessions public
-API): the mission's billed cost (one indexed sum over its `agent_invocations`
-rows, `missionBilled`), the Intent session's own context share (with "over
-half: delegate") and live sub-agents. A new turn has no elapsed time yet, so
-`turnStartedAt` is left out. The missions turn builder (`agent-chat-manager.ts`)
-puts it in the user-turn prefix; the fixed pin sentence ("changing the
-execution target requires changing the conversation pin") rides mission turns
-only.
+Intent's own facts and a short plan reminder (696 → 472 characters on a typical
+Intent prefix; the `App language` note of both surfaces adds that replies follow
+the language of the person's message, the App language only when unclear), so
+the header repeats the same bytes on every turn. The telemetry line,
+`buildTurnTelemetryLine` (agent-sessions public API), is separate: the
+mission's billed cost (one indexed sum over its `agent_invocations` rows,
+`missionBilled`), the Intent session's own context share (with "over half:
+delegate") and live sub-agents, rounded (cost to the cent below $1, a tenth
+below $10, else whole dollars; context down to a multiple of 5%). A new turn has
+no elapsed time yet, so `turnStartedAt` is left out. The missions turn builder
+(`agent-chat-manager.ts`) puts it last in Desktop's part of the user turn, right
+before the person's message; the project snapshot rides only when the session
+does not hold it already ([prompt caching](prompt-caching.md)).
 
 ### Helper roles
 
@@ -475,28 +481,64 @@ Intent, off for plain missions.
 | Boundary | `publishMissionPlan` emits `onStepCompleted` when a step moves to completed (the agent's task list or `specrails_mission plan`). |
 | Decide | `decideRenewal` (agent-sessions, pure): `none`, `pending` or `renew`. Requested at a boundary past `atPercent` of the window OR `atTokens`; a forced request ignores both. |
 | Safe point | `SessionRenewalCoordinator` (`missions/runtime/session-renewal.ts`) holds a pending renewal and re-checks it when a turn settles, when the session reports idle, on every supervisor pass and when a delegated step settles (`recheck(id, 'step-settled')`). It runs only with no live turn, no turn the agent runs on its own, no queued input and no live sub-agents. Meanwhile the `specrails_mission plan` reply tells the agent to update `.specrails/intent-handoff.md` and end its turn. |
-| Renew | `renewSessionWithSummary(id, { target: 'intent', seed, reason })` reserves the conversation, builds the `session-handoff` row (plan with statuses, next step, the files changed against the base from `IntentTurnContext.handoff`, and the agent's handoff note; a written session summary when the note was never written), checks the agent's own turn, live sub-agents and Core's `session.snapshot` once more, posts the row (dedupe `session-handoff:<old session>`) and moves the Intent to a new Core session through `_renewFlowTurn` (`IntentService.renewSession`). |
-| Continue | `buildSessionSeedBlock(..., { handoff: true })` treats the row as the summary marker: the new session receives the handoff and nothing before it. One automatic turn (`session-renewal:<new session>`, "Continued in a fresh session") picks up the next step. |
+| Renew | `renewSessionWithSummary(id, { target: 'intent', seed, reason })` reserves the conversation, notes the newest message (`coversThrough`), builds the `session-handoff` row (plan v2 with each step's id, effective status (`[x]` done, `[>]` in progress, `[~]` its helpers finished, verify it, `[!]` blocked, `[ ]` pending) and helpers; the next step and the other steps in progress, to verify or blocked; the files changed against the base from `IntentTurnContext.handoff`, and the agent's handoff note; a written session summary when the note was never written) and renews the session. **Core 5.24** (`sessionFreshProvider` in `initialize`): it posts the row (`providerSession: 'fresh'`, dedupe `session-handoff:<session>@<coversThrough>`) and sends `session.update { providerSession: 'fresh' }` to the SAME Core session (`MissionCoreSessions.freshProviderSession`); Core applies it at its own safe point (see Race). **Older Cores**: it checks the agent's own turn, live sub-agents and Core's `session.snapshot` once more (`SESSION_LIVE` keeps it pending), posts the row (dedupe `session-handoff:<old session>`) and moves the Intent to a new Core session through `_renewFlowTurn` (`IntentService.renewSession`). |
+| Continue | `buildSessionSeedBlock(..., { handoff: true })` treats the row as the summary marker: the session's next Desktop turn receives the handoff, then the messages after `coversThrough` (also those projected while the handoff was written), and nothing before it. One automatic turn ("Continued in a fresh session"; key `session-renewal:<new session>`, or `session-renewal:<row id>` in place) picks up the next step. |
 
 Settings: `sessionRenewal { mode: off|step-boundary, atPercent: 60, atTokens:
-200000 }`, app value (App settings ▸ Advanced, `PUT /api/settings`) with a
-per-project override (Project settings ▸ Sub-agents, collapsed;
-`config.session_renewal`). Visible: the WS event `agent_session_renewal`
-(`pending` with `waitsOn`, `renewing`, `renewed`, `cancelled`, `failed`), one
-quiet "Continued in a fresh session" line in the history (expands to the
-handoff, never unread), `GET/POST /api/agent/conversations/:id/session/renewal`.
+200000, resumeWith: handoff|history }`, app value (App settings ▸ Advanced,
+`PUT /api/settings`) with a per-project override (Project settings ▸
+Sub-agents, collapsed; `config.session_renewal`). Visible: the WS event
+`agent_session_renewal` (`pending` with `waitsOn`, `renewing`, `renewed` with
+`mode: fresh-provider|new-session`, `cancelled`, `failed`), one quiet
+"Continued in a fresh session" line in the history (expands to the handoff,
+never unread), `GET/POST /api/agent/conversations/:id/session/renewal` (GET
+also answers `resume`, see [Pause, resume, discard](#pause-resume-discard)).
 MCP v2: `intent_get` shows `session` (context, generation, pending renewal and
-what it waits on), `specrails_missions(session_renew)` forces one (now when
-safe, else at the next safe point), `specrails_settings(section: "sessions")`.
-"Start fresh with a summary" in Intent renews the Intent's session the same
-way (no automatic turn) instead of refusing.
+what it waits on, `resumeWith`, `last.inPlace`), `specrails_missions(session_renew)`
+forces one (now when safe, else at the next safe point),
+`specrails_settings(section: "sessions")`. "Start fresh with a summary" in
+Intent renews the Intent's session the same way (no automatic turn) instead of
+refusing.
 
-Race: between the last check and `session.close`, Core can still start a
-background turn (a sub-agent result arriving in that instant); the turn would
-be cut by the close and its input settles through the projection. The clean
-fix is a Core `session.update { providerSession: 'fresh' }` that swaps the
-provider session atomically inside Core; Desktop would then keep one Core
-session per Intent and drop the close.
+Generation: one per Core session of the Intent plus one per renewal in place
+(counted from the `providerSession: 'fresh'` rows). A renewal in place clears
+the session's context measurement (when Core answers `applied`, or when the
+projection sees `session.updated` applied for `providerSession`), so the next
+step boundary never reads the old provider session's context.
+
+Seed of a renewal in place. `sessionFreshProvider: 1` includes `freshSeed`:
+the same update carries the seed block (the handoff and the messages after
+`coversThrough`; the projection is settled from Core's journal first, so a turn
+that just ended is in it). Core prefixes it to the first input of the fresh
+provider session whatever starts it (a host input, or a turn Core starts with
+delegated sub-agent results), journals `notice.seed { inputId, chars }`
+(recorded on the renewal as `last.seed`, diagnostics only) and keeps it across a
+host restart, so Desktop's own turns carry no seed. Core holds every send while
+the request is pending and delivers them in order to the fresh session. When it
+applies, Core journals `session.updated` applied (Desktop clears that session's
+measured context; Desktop keeps no provider ref for Intent sessions, Core clears
+its own), retires the process with `fresh_session` (no automatic continuation)
+and the next turn reports a new `session.provider-ref` with usage from zero.
+
+The renewal waits for Core's terminal outcome. `applied` at once: renewed. `deferred`:
+the coordinator keeps it as renewing (no other renewal, `force` answers
+`renewal-applying`) until the terminal `session.updated` (`freshOutcome`):
+`applied` or `superseded` announce it renewed, `dropped` (the session closed
+first) failed (`FRESH_SESSION_DROPPED`). `last.outcome` records it.
+
+Race: a sub-agent result can make Core start a turn between Desktop's safe-point
+check and the renewal. With Core 5.24 nothing is cut or lost: the handoff row is
+posted first, Core answers `deferred` and lets that turn finish in the old
+provider session, then applies the fresh one. Desktop queues the automatic turn
+while the agent's own turn runs. What the old session said after the seed was
+written (up to the newest message when Core applied the request) rides the next
+Desktop turn once (`buildSeedCatchUpBlock`, `_freshCatchUp`); a request that
+never applies (`superseded`, `dropped`) falls back to Desktop seeding its next
+turn. With an older Core the close path keeps
+its last-moment check: a turn starting in that instant is cut by the close and
+its input settles through the projection. Desktop gates strictly on the
+capability (an older Core rejects the field); a failed update removes the row
+and changes nothing (`RENEWAL_FAILED`).
 
 ### Delegated steps
 
@@ -544,7 +586,8 @@ project run cap, `autoIntegrate` on) and needs no Core change: each step is a
 - **Visibility.** The step's result carries the summary, the verification
   outcome, files and diffstat, the cost per helper role, the slot wait and the
   integration outcome. The person sees it quietly on its plan step in the Plan
-  pill and its run in Activity; `specrails_runs` lists and steers the run
+  pill (linked by its `step`: a marker, a number, an id or the text; the plan
+  step moves to in progress, review or blocked with it) and its run in Activity; `specrails_runs` lists and steers the run
   (`delegatedStep`). The persona has one line: prefer delegated steps for edits
   that can run apart, especially on Codex, and keep the sub-agent tool for
   quick lookups.
@@ -609,9 +652,20 @@ an active Intent:
   background process and keep the Settings ▸ MCP tiers.
   Outside an active Intent, or without confirmation, the ladder applies as before.
 
-**The plan.** The persona's "Your plan" section has the agent keep its plan of
-work visible and moving step by step (`in_progress` right before a step starts,
-`completed` the moment it ends). The agent's own task list is mirrored live from
+**The plan.** The persona's "Your plan and handoff" section has the agent keep its
+plan of work visible and current while work runs in parallel: several steps may be
+`in_progress` at once, a step is `completed` only once verified, `blocked` is
+allowed, and every helper's description (a sub-agent, or a delegated step's
+`step`) starts with its step marker (`[step 3]`, any language, or `[<id>]`).
+Specrails overlays live facts on the agent's statuses (a linked helper running →
+in progress, its helpers done → `review`, a stuck delegated step → `blocked`; the
+agent's `completed` wins), publishes them as `source: specrails` and reminds a
+working agent whose plan went stale (10 min without a change, a helper on a
+pending step, a step left in review 5 min): one note at the next tool boundary,
+at most every 15 min, tunable per mission (Advanced; MCP `options.autonomy`
+`planNudge`, `planStaleMinutes`). Model, links and the reminder:
+[missions README](../../server/modules/missions/README.md#the-mission-plan-v2-parallel-work-kept-accurate).
+The agent's own task list is mirrored live from
 the turn's tool calls (`planFromTodoCall`): Claude's `TaskCreate`/`TaskUpdate`
 (one task per call, folded per mission; the create result names the task id the
 updates use; a create after a finished list starts a new plan), its older
@@ -620,15 +674,19 @@ the Desktop app-server session (`codex-live-session.ts`) report
 `turn/plan/updated` as an `update_plan` tool call; `codex exec --json` reports
 its `todo_list` item (started / updated / completed, done or not, the first
 unfinished step in progress). Other providers call `specrails_mission` action `plan`
-(its own mission only). A call seen on both the Core projector and the legacy
+(its own mission only; optional `id`, statuses `pending`, `in_progress`,
+`completed`, `blocked`). Codex's `update_plan` allows one step in progress; the
+overlay shows its parallel helpers anyway. A call seen on both the Core projector and the legacy
 event stream is applied once (keyed by tool-use id). Each turn's user message
-carries the still-open plan (`missionPlanNote`), so the agent resumes it as the
-person sees it. Outside Intent (no native task list: mission agents work
+carries the still-open effective plan (`missionPlanNote`: numbered steps, live
+helpers, review and blocked), so the agent resumes it as the person sees it. Outside Intent (no native task list: mission agents work
 through Specrails MCP tools) each turn asks for `specrails_mission(plan)` before
 the first step and again as each step starts and ends; the action's reply names
 the next step and says when one call closed several steps at once. The plan is a silent `mission-plan` system row
 (server/modules/missions/runtime/mission-plan.ts) shown in the composer's Plan
-pill (`MissionPlanPill`) and readable with `specrails_missions(get, fields:["plan"])`
+pill (`MissionPlanPill`: several steps in progress, review and blocked, a quiet chip per
+helper) and readable with `specrails_missions(get)` (the open plan; `fields:["plan"]`
+every step) and `intent_get`, both with `source`, the helpers per step and `stale`
 (OpenSpec changes `add-mission-plan`, `mirror-agent-task-lists-in-mission-plan`).
 
 **A mobile app on a device.** When the user asks to run the iOS or Android
@@ -666,9 +724,40 @@ is marked `interrupted`), so startup reconciliation needs no extra step.
 Pause stops the Intent's apps, closes the Core session (stopping a running
 Intent turn) and labels the spec `paused`. A closed Core session never takes
 another turn, so resume (also after Back to Intent and after a restart) opens a
-NEW session `flow:<flowId>:<generation>` lazily; its first turn carries the
-conversation history (and any pending return briefing), so the agent keeps the
-context. A turn also renews the session when the conversation switched provider
+NEW session `flow:<flowId>:<generation>` lazily, of the SAME Intent (flowId,
+worktree and branch unchanged). Its first turn carries (with any pending return
+briefing):
+
+- **the handoff** (`resumeWith: handoff`, the default). Right after the pause
+  closes the session, still inside the Intent's serialization (a resume cannot
+  start before it), `IntentConversation.postResumeHandoff` (`when: 'pause'`)
+  asks `SessionRenewalCoordinator.postResumeHandoff` for a `session-handoff`
+  row with reason `pause`, built without an AI call: the plan with statuses and
+  the next step, the files changed (git status + diffstat against the base,
+  every repository), the agent's `.specrails/intent-handoff.md`, the open
+  questions (the spec intent's unanswered ones, `intentOpenQuestions`, and a
+  decision the person has not answered yet) and the last exchange (the
+  person's message, the end of the agent's reply). `resumeSession` asks again
+  with `when: 'resume'` before opening the new session: nothing is posted when
+  the newest handoff still covers the conversation (no person or agent message
+  after it), otherwise one is built now (after a restart or Back to Intent no
+  pause posted one; mission turns while it was paused make it stale). The
+  seed is that handoff (marked as data) plus the messages after it, instead of
+  the conversation history. Measured on a realistic fixture (30 exchanges with
+  code, plan rows and boundaries; `session-resume-handoff.test.ts`): history
+  seed 16,387 characters (~4.1k tokens, the 12 newest messages capped at 17k),
+  handoff seed 3,072 (~0.8k tokens), 81% less, and it carries the plan, files
+  and decisions the 12 newest messages often miss.
+- **the conversation history**, as before, when there is no handoff: the agent
+  never wrote its note (a renewal would write a summary; a pause makes no AI
+  call), anything failed (best effort, it never blocks the pause or the
+  resume), or `resumeWith: history`. The setting also makes the seed ignore
+  pause and resume handoffs as markers; renewal handoffs still seed.
+
+The line in the history reads "Handoff saved for when the Intent resumes".
+`GET /conversations/:id/session/renewal` answers `resume { with, handoff }`;
+MCP v2 `intent_get` of a paused Intent shows `resume` (`with`, and the current
+`handoff`: when, why, size). A turn also renews the session when the conversation switched provider
 (a Core session is bound to the driver it was opened with) and, if Core still
 answers "session … is closed", reopens and retries once instead of failing
 (`IntentService.renewSession`, `MissionCoreSessions.flowSessionUsable`).

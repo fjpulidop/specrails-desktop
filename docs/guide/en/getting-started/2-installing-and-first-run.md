@@ -23,6 +23,8 @@ Install and sign in to at least one supported provider with its own CLI, such as
 
 There is no account to create. Specrails opens in Mission, and a short guided tour shows you around with small cards. Its first card lets you choose the language and a light or dark look; **Skip tour** ends it at any time. When you add a project, Desktop uses Core to prepare the workflow files for your project: there is no separate Core package to install or command to run, and Core does not include a model subscription.
 
+If you come from Claude Code or Codex, it starts the same way: a chat with your repository. The second card says what Specrails adds around it (isolated work in parallel, overnight runs, your phone, delivery as a pull request); **Next** moves on. The Board, specs, rails, Intent and loops appear when they become useful, each with a one-line note the first time you meet it. See the [glossary](9-glossary.md), or choose **Show everything** at the bottom of the sidebar to see them all now.
+
 If setup reports a missing runtime or a pending update, resolve that status in Desktop before launching implementations. **Settings ▸ Updates ▸ Specrails Core** shows the Core version in use and offers **Finish updating** after an interrupted update; don't try to install Core by hand. Keep the reported error: an empty view is not proof that your projects were deleted.
 
 Next: [try the sample project](3-try-the-sample-project.md) or [add your project](4-adding-your-first-project.md).

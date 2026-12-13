@@ -2476,6 +2476,15 @@ const MIGRATIONS: Migration[] = [
     `)
   },
 
+  // Migration 109 (versions follow array position):
+  // a run's last event time (`MAX(timestamp)` per job: the hold's `since` in readRunHolds, held time,
+  // the run ledger) becomes one index seek instead of a walk over every event of the run, which grew
+  // with the run (63k events: ~8,400 pages). Guarded: only where the events table has both columns.
+  (db) => {
+    const cols = new Set((db.prepare(`PRAGMA table_info(events)`).all() as { name: string }[]).map((row) => row.name))
+    if (cols.has('job_id') && cols.has('timestamp')) db.exec(`CREATE INDEX IF NOT EXISTS idx_events_job_timestamp ON events(job_id, timestamp)`)
+  },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {

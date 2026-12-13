@@ -378,6 +378,10 @@
           "label": "Bewegung reduzieren",
           "keywords": "bewegung reduzieren, animation, barrierefreiheit, vestibulär, ruhe, übergänge, motion"
         },
+        "interfaceLevel": {
+          "label": "Oberfläche",
+          "keywords": "oberfläche, alles anzeigen, einfach, einsteiger, schrittweise, begriffe, tipps, Claude Code, Codex, glossar"
+        },
         "retainedWorktrees": {
           "label": "Behaltene Run-Worktrees",
           "keywords": "speicher, festplatte, worktrees, aufräumen, platz, behalten, branches, entfernen"
@@ -416,11 +420,11 @@
         },
         "sessionRenewal": {
           "label": "Neue Sitzungen bei Planschritten",
-          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert"
+          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, pause, fortsetzen"
         },
         "projectSessionRenewal": {
           "label": "Neue Sitzungen bei Planschritten (Projekt)",
-          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, Projekt"
+          "keywords": "Sitzung, erneuern, neu, Kontext, Übergabe, Tokens, Intent, erweitert, Projekt, pause, fortsetzen"
         }
       }
     },
@@ -502,7 +506,13 @@
       "splitFocusPane": "Nächsten / vorherigen Missionsbereich fokussieren",
       "splitMaximize": "Aktiven Missionsbereich maximieren oder wiederherstellen",
       "splitEqualize": "Missionsbereiche angleichen",
-      "splitClose": "Aktiven Missionsbereich schließen"
+      "splitClose": "Aktiven Missionsbereich schließen",
+      "composerSend": "Missions-Eingabe: senden, auch bei offenem Menü",
+      "composerInterrupt": "Missions-Eingabe: laufenden Zug unterbrechen (kurz rückgängig machbar; erneut Esc stoppt sofort)",
+      "composerEditQueued": "Missions-Eingabe: letzte Nachricht in der Warteschlange bearbeiten (Cursor am Anfang)",
+      "composerFocus": "Zur Missions-Eingabe (erneut: Befehlspalette)",
+      "composerCommands": "Missions-Eingabe: Befehle (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Missions-Eingabe: Datei, Spec oder Lauf erwähnen (@spec: @run: @file: grenzen ein)"
     },
     "searchLabel": "Tastaturkürzel und Anleitungen durchsuchen",
     "searchPlaceholder": "Tastaturkürzel und Anleitungen durchsuchen…",

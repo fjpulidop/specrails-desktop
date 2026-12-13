@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "此任务中没有附件 {{id}}。",
-  "error.autonomy_invalid": "options.autonomy 接受 autoContinue（true 或 false）、maxAutoContinuesPerDay（0–24）、backgroundMaxHours（1–168）或 reset: true。",
+  "error.autonomy_invalid": "options.autonomy 接受 autoContinue（true 或 false）、maxAutoContinuesPerDay（0–24）、backgroundMaxHours（1–168）、planNudge（true 或 false）、planStaleMinutes（2–240）或 reset: true。",
   "error.card_decided": "卡片 {{card}} 并未在等待该决定。它接受：{{decisions}}。",
   "error.card_delivery": "交付卡片通过 specrails_deliveries 决定。",
   "error.card_unknown": "此任务中没有卡片 {{card}}。请读取任务的卡片以获取其 id。",
@@ -98,6 +98,9 @@
   "summary.intent_launch_order_set": "已记录 {{ref}} 的合并顺序：拉取请求不能先于其依赖的请求合并。",
   "summary.intent_cost": "Intent 在 {{turns}} 个计费回合中花费 {{usd}} USD。",
   "summary.mission_cost": "该任务在 {{turns}} 个计费回合中花费 {{usd}} USD；其中约 {{subagents}} USD 来自其子代理（估算分摊）。",
+  "summary.cost_rebuilding": "正在根据会话日志重建费用分摊（已检查 {{done}}/{{sessions}} 个会话）。",
+  "summary.cost_partial": "其中 {{usd}} USD 尚未分摊：这些回合记录于费用分摊功能之前（options.rebuild:true 可根据会话日志重建）。",
+  "summary.cost_partial_final": "其中 {{usd}} USD 无法分摊：这些回合没有会话日志。",
   "summary.intent_diff": "{{files}} 个文件已更改，+{{add}} −{{del}}。",
   "summary.intent_discarded": "已丢弃 {{ref}}。",
   "summary.intent_get": "{{ref}} 为 {{state}}。",
@@ -204,5 +207,6 @@
   "preview.session_renew": "根据交接在新的代理会话中继续“{{title}}”，随后一个自动轮次接着进行下一步。",
   "summary.session_renewed": "{{mission}} 根据交接在新会话中继续。",
   "summary.session_renewal_pending": "{{mission}} 的会话更新待定；以下结束后执行：{{waits}}。",
-  "summary.session_renewal_none": "{{mission}} 没有可更新的会话。"
+  "summary.session_renewal_none": "{{mission}} 没有可更新的会话。",
+  "summary.files": "找到 {{count}} 个与“{{query}}”匹配的文件。"
 }

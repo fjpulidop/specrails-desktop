@@ -378,6 +378,10 @@
           "label": "Réduire les animations",
           "keywords": "réduire les animations, mouvement, accessibilité, vestibulaire, calme, transitions, motion"
         },
+        "interfaceLevel": {
+          "label": "Interface",
+          "keywords": "interface, tout afficher, simple, débutant, progressif, notions, conseils, Claude Code, Codex, glossaire"
+        },
         "retainedWorktrees": {
           "label": "Worktrees d'exécution conservés",
           "keywords": "stockage, disque, worktrees, nettoyer, nettoyage, espace, conservés, branches, retirer"
@@ -416,11 +420,11 @@
         },
         "sessionRenewal": {
           "label": "Nouvelles sessions aux étapes du plan",
-          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé"
+          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé, pause, reprise"
         },
         "projectSessionRenewal": {
           "label": "Nouvelles sessions aux étapes du plan (projet)",
-          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé, projet"
+          "keywords": "session, renouveler, nouvelle, contexte, relais, tokens, intent, avancé, projet, pause, reprise"
         }
       }
     },
@@ -502,7 +506,13 @@
       "splitFocusPane": "Aller au panneau de mission suivant / précédent",
       "splitMaximize": "Agrandir ou restaurer le panneau de mission actif",
       "splitEqualize": "Égaliser les panneaux de mission",
-      "splitClose": "Fermer le panneau de mission actif"
+      "splitClose": "Fermer le panneau de mission actif",
+      "composerSend": "Saisie de mission : envoyer, même avec un menu ouvert",
+      "composerInterrupt": "Saisie de mission : interrompre le tour en cours (Annuler un instant ; Échap à nouveau l’arrête tout de suite)",
+      "composerEditQueued": "Saisie de mission : modifier le dernier message en file (curseur au début)",
+      "composerFocus": "Aller à la saisie de mission (à nouveau : palette de commandes)",
+      "composerCommands": "Saisie de mission : commandes (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Saisie de mission : mentionner un fichier, une spec ou une exécution (@spec: @run: @file: restreignent)"
     },
     "searchLabel": "Rechercher des raccourcis et des guides",
     "searchPlaceholder": "Rechercher des raccourcis et des guides…",

@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "Référence",
-        "hint": "@ projets, specs, missions"
+        "hint": "@ fichiers, specs, exécutions · @spec: @run: @file: restreignent"
       },
       "trace": {
         "title": "Trace",
@@ -190,6 +190,10 @@
       "action": {
         "title": "Action",
         "hint": "/ commandes pour ce contexte"
+      },
+      "command": {
+        "title": "Commande",
+        "hint": "Choisissez une valeur pour la commande"
       }
     },
     "plus": {
@@ -1826,6 +1830,8 @@
     "status": {
       "pending": "à faire",
       "in_progress": "en cours",
+      "review": "à vérifier",
+      "blocked": "bloquée",
       "completed": "fait"
     },
     "delegated": {
@@ -1844,6 +1850,25 @@
         "conflicts": "conflits",
         "failed": "échec",
         "budget_exhausted": "budget atteint",
+        "cancelled": "arrêté"
+      }
+    },
+    "stepNote": {
+      "review": "Ses assistants ont terminé : l'agent la vérifie ensuite.",
+      "blocked": "Bloquée : elle demande l'attention de l'agent."
+    },
+    "reviewCount_one": "{{count}} étape à vérifier",
+    "reviewCount_other": "{{count}} étapes à vérifier",
+    "blockedCount_one": "{{count}} bloquée",
+    "blockedCount_other": "{{count}} bloquées",
+    "helper": {
+      "unnamed": "Assistant",
+      "more": "+{{count}}",
+      "state": {
+        "running": "en cours",
+        "done": "terminé",
+        "failed": "échec",
+        "blocked": "bloqué",
         "cancelled": "arrêté"
       }
     }
@@ -2228,6 +2253,8 @@
     "subagents": "Sous-agents",
     "estimatedHint": "≈ Répartition estimée : le fournisseur facture l'agent et ses sous-agents ensemble ; la part de chaque sous-agent est estimée d'après les tokens utilisés. Ensemble, elles font le coût facturé.",
     "notSplit": "Non réparti (tours antérieurs)",
+    "estimating": "Estimation de la répartition…",
+    "partial": "Répartition partielle : certains tours antérieurs n'ont pas d'historique de session à répartir.",
     "bySubagent": "Par sous-agent",
     "byPlanStep": "Par étape du plan (sous-agents lancés pendant l'étape)",
     "noStep": "Aucune étape du plan",
@@ -2300,6 +2327,9 @@
     "hours": "Heures en arrière-plan",
     "used_one": "{{count}} sur {{max}} utilisée ces dernières 24 h",
     "used_other": "{{count}} sur {{max}} utilisées ces dernières 24 h",
+    "planNudge": "Garder le plan à jour",
+    "planNudgeHint": "Quand le plan ne reflète plus le travail en cours, Specrails le rappelle à l'agent à sa prochaine étape. Pour toutes les missions.",
+    "planStaleMinutes": "Plan périmé après (minutes)",
     "reset": "Rétablir les valeurs par défaut",
     "loadFailed": "Impossible de charger les réglages de la mission",
     "saveFailed": "Impossible d’enregistrer les réglages de la mission"
@@ -2309,6 +2339,120 @@
     "show": "Voir le relais",
     "hide": "Masquer le relais",
     "why": "Le contexte de l’agent avait grossi ; il a repris à partir de ce relais à une étape du plan.",
-    "whyPercent": "Le contexte de l’agent était rempli à {{percent}} % ; il a repris à partir de ce relais à une étape du plan."
+    "whyPercent": "Le contexte de l’agent était rempli à {{percent}} % ; il a repris à partir de ce relais à une étape du plan.",
+    "resumeMarker": "Relais enregistré pour la reprise de l’Intent",
+    "resumeWhy": "L’Intent a été mis en pause ; sa prochaine session repart de ce relais au lieu de relire la conversation."
+  },
+  "toolRow": {
+    "status": {
+      "running": "En cours",
+      "done": "Terminé",
+      "failed": "Échec",
+      "noResult": "Aucun résultat signalé"
+    },
+    "mcp": "MCP",
+    "input": "Entrée",
+    "output": "Sortie",
+    "error": "Erreur",
+    "noOutput": "Aucune sortie",
+    "waitingOutput": "En attente du résultat…",
+    "noOutputReported": "Ce fournisseur n’a signalé aucun résultat pour l’appel.",
+    "inputClipped": "Les valeurs longues sont raccourcies ici ; l’agent les a reçues en entier.",
+    "earlier_one": "{{count}} appel d’outil précédent",
+    "earlier_other": "{{count}} appels d’outil précédents",
+    "summary": {
+      "tools_one": "{{count}} outil utilisé",
+      "tools_other": "{{count}} outils utilisés",
+      "files_one": "{{count}} fichier modifié",
+      "files_other": "{{count}} fichiers modifiés",
+      "failed_one": "{{count}} en échec",
+      "failed_other": "{{count}} en échec"
+    },
+    "diff": {
+      "label": "Modifications de {{path}}",
+      "newContent": "Nouveau contenu",
+      "deleted": "Supprimé",
+      "added": "Ajouté :",
+      "removed": "Retiré :",
+      "showMore_one": "Afficher {{count}} ligne de plus",
+      "showMore_other": "Afficher {{count}} lignes de plus",
+      "showLess": "Afficher moins",
+      "partial": "Une partie de la modification (les valeurs longues ont été raccourcies)."
+    }
+  },
+  "slash": {
+    "group": "Commandes",
+    "current": "actuel",
+    "close": "Fermer",
+    "panelHint": "Échap pour fermer",
+    "needsMission": "Envoyez d’abord un message : cette commande agit sur une mission commencée.",
+    "arg": {
+      "model": "<modèle>",
+      "effort": "<niveau>",
+      "message": "<message>"
+    },
+    "model": {
+      "description": "Changer le modèle de la mission (sans nom : ouvre le sélecteur)",
+      "group": "Modèles",
+      "unknown": "Aucun modèle nommé « {{model}} » pour ce fournisseur.",
+      "done": "Modèle : {{model}}"
+    },
+    "effort": {
+      "description": "Régler l’effort de réflexion de l’agent (sans niveau : ouvre le sélecteur)",
+      "group": "Effort",
+      "unknown": "« {{effort}} » n’est pas un niveau ici. Niveaux : {{levels}}.",
+      "done": "Effort : {{effort}}",
+      "unsupported": "Ce modèle n’a pas de niveaux d’effort."
+    },
+    "plan": {
+      "description": "Afficher le plan de la mission",
+      "none": "Cette mission n’a pas encore de plan."
+    },
+    "compact": {
+      "description": "Démarrer une nouvelle session à partir d’un résumé de celle-ci",
+      "running": "Rédaction du résumé pour une nouvelle session…",
+      "done": "Nouvelle session prête : le prochain message la démarre.",
+      "failed": "Impossible de démarrer une nouvelle session"
+    },
+    "interrupt": {
+      "description": "Arrêter le tour en cours (avec un message : interrompre et le dire)",
+      "idle": "Rien n’est en cours."
+    },
+    "steer": {
+      "description": "Le dire maintenant au tour en cours ; il le lit à sa prochaine étape"
+    },
+    "queue": {
+      "description": "Envoyer quand le tour en cours se termine"
+    },
+    "cost": {
+      "description": "Ce que cette mission a coûté et qui l’a dépensé",
+      "title": "Coût de la mission",
+      "loading": "Chargement du coût…",
+      "turns_one": "{{count}} tour facturé",
+      "turns_other": "{{count}} tours facturés",
+      "unpriced_one": "{{count}} tour n’a pas encore de prix signalé.",
+      "unpriced_other": "{{count}} tours n’ont pas encore de prix signalé."
+    },
+    "help": {
+      "description": "Commandes, raccourcis et mentions",
+      "title": "Aide de la zone de saisie",
+      "commands": "Commandes",
+      "keys": "Touches",
+      "mentions": "Mentions",
+      "mentionsBody": "@ un fichier, une spec, une exécution ou un projet (@spec:, @run:, @file: restreignent ; les lettres dans l’ordre suffisent, p. ex. @agcomp). # une spec ou une exécution par ID.",
+      "passthrough": "Tout autre texte commençant par / est envoyé à l’agent tel que saisi."
+    }
+  },
+  "keys": {
+    "send": "Envoyer",
+    "sendChord": "Envoyer, même avec un menu ouvert",
+    "newLine": "Nouvelle ligne",
+    "interrupt": "Interrompre le tour en cours (Annuler un instant ; Échap à nouveau : tout de suite)",
+    "editQueued": "Modifier le dernier message en file (sinon : messages précédents)",
+    "focusComposer": "Aller à la zone de saisie (à nouveau : palette de commandes)",
+    "cycleTier": "Changer le niveau d’autonomie",
+    "pickReply": "Choisir une réponse suggérée",
+    "interrupting": "Interruption du tour…",
+    "interruptingHint": "Échap à nouveau l’arrête tout de suite."
   }
 }

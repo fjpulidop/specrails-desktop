@@ -79,5 +79,7 @@
   "summary.slots": "{{count}} classe(s) de créneaux d'exécution : {{held}} tenus, {{waiting}} en attente.",
   "summary.slots_unavailable": "Les créneaux d'exécution sont désactivés : le Core installé ne les prend pas en charge.",
   "summary.slots_release_force": "Créneau {{slot}} de {{class}} libéré.",
-  "summary.slots_release_stale": "{{count}} entrées de créneaux obsolètes supprimées."
+  "summary.slots_release_stale": "{{count}} entrées de créneaux obsolètes supprimées.",
+  "summary.environment_provider": "{{provider}} : {{servers}} serveur(s) MCP, {{skills}} compétence(s), {{hooks}} hook(s) ({{sessions}}).",
+  "summary.environment_none": "Aucune configuration Claude Code ou Codex sur cette machine."
 }

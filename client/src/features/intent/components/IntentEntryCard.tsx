@@ -22,6 +22,7 @@ import { flowErrorMessage } from '../lib/intent-failure'
 import { IntentRepositoryPicker } from './IntentRepositoryPicker'
 import { InitialCommitButton } from '../../../components/InitialCommitButton'
 import { HelpHint } from '../../../components/HelpHint'
+import { ConceptHint } from '../../../components/ConceptHint'
 import { PRIMARY_ACTION_SHAPE } from '../../missions/components/run-primary'
 import { prefersReducedMotion } from '../../../lib/a11y-prefs'
 import type { SpecIntent } from '../../specs/lib/spec-intent'
@@ -213,6 +214,8 @@ export function IntentEntryCard({ idea, title, repositoryId: suggestedRepository
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-success" aria-hidden />
           <span>{t('flow.entry.body')}</span>
         </p>
+        {/* First contact with Intent: its CLI equivalence, once. */}
+        <ConceptHint id="intent" />
         {ticketId ? (
           // An existing spec: the Intent works on it, so the card names the spec, not an idea.
           <div data-testid="flow-entry-spec" className="space-y-1 rounded-lg border border-border/40 bg-surface/40 px-3 py-2 text-body">

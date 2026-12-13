@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "Aucune pièce jointe {{id}} dans cette mission.",
-  "error.autonomy_invalid": "options.autonomy accepte autoContinue (true ou false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) ou reset: true.",
+  "error.autonomy_invalid": "options.autonomy accepte autoContinue (true ou false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (true ou false), planStaleMinutes (2–240) ou reset: true.",
   "error.card_decided": "La carte {{card}} n'attend pas cette décision. Elle accepte : {{decisions}}.",
   "error.card_delivery": "Les cartes de livraison se décident avec specrails_deliveries.",
   "error.card_unknown": "Aucune carte {{card}} dans cette mission. Lisez les cartes de la mission pour connaître leurs ids.",
@@ -98,6 +98,9 @@
   "summary.intent_launch_order_set": "Ordre de merge de {{ref}} enregistré : une pull request ne peut pas être mergée avant celles dont elle dépend.",
   "summary.intent_cost": "L'Intent a coûté {{usd}} USD sur {{turns}} tour(s) facturé(s).",
   "summary.mission_cost": "La mission a coûté {{usd}} USD sur {{turns}} tour(s) facturé(s) ; environ {{subagents}} USD venaient de ses sous-agents (répartition estimée).",
+  "summary.cost_rebuilding": "La répartition est en cours de reconstruction à partir des journaux de session ({{done}}/{{sessions}} sessions vérifiées).",
+  "summary.cost_partial": "{{usd}} USD ne sont pas encore répartis : des tours enregistrés avant la répartition des coûts (options.rebuild:true les reconstruit à partir des journaux de session).",
+  "summary.cost_partial_final": "{{usd}} USD ne peuvent pas être répartis : ces tours n'ont pas de journal de session.",
   "summary.intent_diff": "{{files}} fichier(s) modifié(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} abandonné.",
   "summary.intent_get": "{{ref}} est {{state}}.",
@@ -204,5 +207,6 @@
   "preview.session_renew": "Poursuit « {{title}} » dans une nouvelle session d’agent à partir d’un relais, puis un tour automatique reprend l’étape suivante.",
   "summary.session_renewed": "{{mission}} se poursuit dans une nouvelle session à partir de son relais.",
   "summary.session_renewal_pending": "Le renouvellement de {{mission}} est en attente ; il aura lieu une fois ceci terminé : {{waits}}.",
-  "summary.session_renewal_none": "Rien à renouveler dans {{mission}}."
+  "summary.session_renewal_none": "Rien à renouveler dans {{mission}}.",
+  "summary.files": "{{count}} fichier(s) correspondent à « {{query}} »."
 }

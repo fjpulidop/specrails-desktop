@@ -67,6 +67,9 @@ const coreDependencies: Record<string, string[]> = {
   'agent-sessions/domain/renewal-policy.ts': ['../../../shared/session-renewal-settings'],
   'agent-roles/domain.ts': ['../../shared/agent-role-settings'],
   'agent-roles/index.ts': ['./domain', './adapters/materialize', './adapters/http', './adapters/runtime'],
+  // The person's own provider setup: pure parsing, inventory and carried-settings rules.
+  'user-environment/domain.ts': [],
+  'user-environment/index.ts': ['./domain', './adapters/detect', './adapters/carry', './adapters/settings', './adapters/http'],
   'agent-sessions/ports.ts': ['./domain/projection', './domain/protocol'],
   'agent-sessions/application/session-event-pump.ts': ['../domain/projection', '../domain/protocol', '../ports'],
   'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/host-state', './application/session-event-pump', './ports', './domain/availability', './domain/turn-telemetry', './domain/renewal-policy'],
@@ -152,6 +155,11 @@ const coreDependencies: Record<string, string[]> = {
   'onboarding/domain.ts': [],
   'onboarding/ports.ts': ['./domain'],
   'onboarding/application.ts': ['./domain', './ports'],
+  // Progressive disclosure (interface level): pure visibility rules; the use cases depend only on their own ports.
+  'disclosure/domain.ts': [],
+  'disclosure/ports.ts': ['./domain'],
+  'disclosure/application.ts': ['./domain', './ports'],
+  'disclosure/index.ts': ['./domain', './application', './ports'],
   // Diagnostics: crash-marker, stall and problem-report rules; use cases depend only on their own ports.
   'diagnostics/domain.ts': [],
   'diagnostics/ports.ts': ['./domain'],

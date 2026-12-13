@@ -291,7 +291,15 @@
       "attention": "Notifiche",
       "liveBoard": "la bacheca live",
       "serverRecovery": "Se il server locale si arresta",
-      "retainedWorktrees": "i worktree delle esecuzioni conservati su disco"
+      "retainedWorktrees": "i worktree delle esecuzioni conservati su disco",
+      "glossary": "il glossario",
+      "glossaryMission": "le mission",
+      "glossaryIntent": "Intent",
+      "glossarySpec": "le spec",
+      "glossaryRail": "i rail",
+      "glossaryLoop": "i loop",
+      "glossaryBoard": "il Board",
+      "interfaceLevel": "cosa appare, e quando"
     }
   },
   "forecast": {

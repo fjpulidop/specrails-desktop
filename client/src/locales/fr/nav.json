@@ -64,7 +64,11 @@
       "tooltip": "Afficher uniquement les missions actives",
       "empty": "Aucune mission active"
     },
-    "liveBoard": "Tableau en direct"
+    "liveBoard": "Tableau en direct",
+    "showEverything": "Tout afficher",
+    "showEverythingHint": "Afficher dès maintenant le Tableau, les Loops, les specs et les jobs, même avant de les utiliser",
+    "showEverythingDone": "Tout est affiché. Paramètres ▸ Apparence ▸ Interface rétablit la vue adaptative.",
+    "showEverythingFailed": "Impossible de tout afficher. Réessayez."
   },
   "globalSurfaceModal": {
     "loopsDescription": "Loops est ouvert dans la fenêtre Mission.",

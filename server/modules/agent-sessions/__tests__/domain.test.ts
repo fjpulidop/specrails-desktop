@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_SUPERVISION, INITIAL_HOST_STATE, acceptsSessions, canTransition, onDemand, onFailure, onReady, onRestartDue, onRetry, onStop } from '../domain/host-state'
 import { PROJECTION_SNAPSHOT_VERSION, initialProjection, liveSubagentCount, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionState } from '../domain/projection'
-import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, hostSupportsFlowSessions, type SessionEvent, type Usage } from '../domain/protocol'
+import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, hostSupportsFlowSessions, hostSupportsFreshProvider, type SessionEvent, type Usage } from '../domain/protocol'
 import { resolveSubagentPolicy, resolveSubagentRuntime } from '../domain/subagent-policy'
 
 const usage = (costUsd: number | null): Usage => ({ inputTokens: null, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd, costEstimated: false, model: 'm' })
@@ -139,7 +139,7 @@ describe('session contract check', () => {
   const block = { version: 1, protocolVersions: [1], capability: 'sessions', cliOperation: 'host', eventTypes: [...KNOWN_EVENT_TYPES] }
 
   it('accepts the contract Core publishes and tolerates newer event types', () => {
-    expect(checkSessionContract(block)).toEqual({ compatible: true, protocolVersion: 1, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, reasons: [] })
+    expect(checkSessionContract(block)).toEqual({ compatible: true, protocolVersion: 1, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, freshProvider: false, reasons: [] })
     expect(checkSessionContract({ ...block, protocolVersions: [1, 2], eventTypes: [...KNOWN_EVENT_TYPES, 'session.new'] })).toMatchObject({ compatible: true, protocolVersion: 1, unknownEventTypes: ['session.new'] })
   })
 
@@ -170,6 +170,26 @@ describe('session contract check', () => {
     expect(hostSupportsFlowSessions({ capabilities: { sessions: 1, flowSessions: 1 } })).toBe(true)
     expect(hostSupportsFlowSessions({ capabilities: { sessions: 1 } })).toBe(false)
     expect(hostSupportsFlowSessions(undefined)).toBe(false)
+  })
+
+  it('detects the fresh provider session additively (contract 5.24: sessionFreshProvider), gated strictly on the capability', () => {
+    const fresh = { ...block, capabilities: ['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits', 'sessionFreshProvider'], deliveries: ['queue', 'steer', 'interrupt'] }
+    expect(checkSessionContract(fresh)).toMatchObject({ compatible: true, flowSessions: true, freshProvider: true })
+    // A 5.23 Core: compatible, no fresh provider sessions.
+    expect(checkSessionContract({ ...fresh, capabilities: ['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits'] })).toMatchObject({ compatible: true, freshProvider: false })
+    expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, sessionFreshProvider: 1 } })).toBe(true)
+    expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, flowSessions: 1, sessionBackgroundLimits: 1 } })).toBe(false)
+    expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, sessionFreshProvider: 0 } })).toBe(false)
+    expect(hostSupportsFreshProvider(null)).toBe(false)
+    // Core 5.24 declares `notice.seed` (its seed reached an input): known, never required.
+    expect(checkSessionContract({ ...fresh, eventTypes: [...KNOWN_EVENT_TYPES, 'notice.seed'] })).toMatchObject({ compatible: true, unknownEventTypes: [] })
+    expect(KNOWN_EVENT_TYPES).not.toContain('notice.seed')
+    expect(OPTIONAL_EVENT_TYPES).toContain('notice.seed')
+  })
+
+  it('projects a fresh provider session\'s seed delivery (notice.seed) for diagnostics', () => {
+    const { ops } = run([{ type: 'notice.seed', inputId: 'in-1', chars: 3072 }])
+    expect(ops).toEqual([{ kind: 'seed.delivered', inputId: 'in-1', chars: 3072, at: expect.any(String) }])
   })
 
   it('rejects missing blocks, protocol mismatches and dropped event types', () => {

@@ -13,6 +13,7 @@ import { getMissionAutonomy, patchMissionAutonomy, type MissionAutonomySettings,
 
 const PER_DAY: readonly [number, number] = [0, 24]
 const HOURS: readonly [number, number] = [1, 168]
+const STALE_MINUTES: readonly [number, number] = [2, 240]
 const clamp = (value: number, [min, max]: readonly [number, number]) => Math.min(max, Math.max(min, Math.round(value)))
 
 export function MissionAutonomyPanel({ conversationId, onBack }: { conversationId: string; onBack: () => void }) {
@@ -107,6 +108,43 @@ export function MissionAutonomyPanel({ conversationId, onBack }: { conversationI
         <p className="mt-2 px-1 text-caption text-muted-foreground" data-testid="mission-autonomy-used">
           {t('autonomy.used', { count: view.continues.length, max: view.settings.maxAutoContinuesPerDay })}
         </p>
+      )}
+      {/* The stale-plan reminder (every mission, on by default): only shown when the server knows it. */}
+      {settings?.planNudge !== undefined && (
+        <div className="mt-2 border-t border-border/60 pt-2" data-testid="mission-autonomy-plan">
+          <label className="flex items-start gap-2 px-1 py-1 text-xs text-foreground">
+            <input
+              type="checkbox"
+              data-testid="mission-autonomy-plan-nudge"
+              className="mt-0.5"
+              checked={settings.planNudge}
+              disabled={disabled}
+              onChange={(event) => void save({ planNudge: event.target.checked })}
+            />
+            <span className="min-w-0">
+              {t('autonomy.planNudge')}
+              <span className="block text-caption text-muted-foreground">{t('autonomy.planNudgeHint')}</span>
+            </span>
+          </label>
+          <div className="mt-1 grid grid-cols-[1fr_auto] items-center gap-x-2 px-1 text-xs">
+            <label htmlFor={`${id}-stale`} className="text-muted-foreground">{t('autonomy.planStaleMinutes')}</label>
+            <input
+              id={`${id}-stale`}
+              type="number"
+              data-testid="mission-autonomy-plan-stale"
+              min={STALE_MINUTES[0]} max={STALE_MINUTES[1]}
+              className="w-16 rounded-md border border-border/60 bg-transparent px-1.5 py-0.5 text-right"
+              disabled={disabled || !settings.planNudge}
+              defaultValue={settings.planStaleMinutes}
+              key={`s-${settings.planStaleMinutes ?? ''}`}
+              onBlur={(event) => {
+                const value = Number(event.target.value)
+                if (!Number.isFinite(value) || clamp(value, STALE_MINUTES) === settings.planStaleMinutes) return
+                void save({ planStaleMinutes: clamp(value, STALE_MINUTES) })
+              }}
+            />
+          </div>
+        </div>
       )}
       {changed && (
         <button type="button" data-testid="mission-autonomy-reset" disabled={saving} onClick={() => void save(null)}

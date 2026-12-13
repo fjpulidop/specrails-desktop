@@ -120,9 +120,20 @@ class SessionCwdMismatchError extends Error {
   constructor() { super('The Codex mission operator directory changed') }
 }
 
-/** The complete session policy sent to Core (`session.update` replaces policy as a whole). */
+/**
+ * The complete session policy sent to Core (`session.update` replaces policy as a whole).
+ * MCP servers go in one deterministic order (Specrails first, then by name) whatever
+ * order their sources listed them in (settings, plugins, the provider's own config):
+ * the same set is the same policy, so Core never restarts the provider for a reorder
+ * and the provider's tool definitions keep their place in its prompt cache.
+ */
 export function sessionPolicyFor(context: Pick<CoreSessionTurnContext, 'policy' | 'mcpServers'>): SessionPolicyInput {
-  return { ...context.policy, mcp: { servers: context.mcpServers, inheritUserScope: context.policy.mcp?.inheritUserScope ?? false } }
+  return { ...context.policy, mcp: { servers: inStableOrder(context.mcpServers), inheritUserScope: context.policy.mcp?.inheritUserScope ?? false } }
+}
+
+function inStableOrder(servers: readonly McpServerSpec[]): McpServerSpec[] {
+  const rank = (server: McpServerSpec) => server.name === 'specrails' ? 0 : 1
+  return [...servers].sort((a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
 /** InvocationResult plus Core's normalized per-turn usage (already a delta). */
@@ -302,7 +313,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           return
         case 'turn.tool':
           if (event.turnId !== turnId) return
-          if (event.phase === 'started') emit({ kind: 'tool-use', name: event.name, toolUseId: event.toolUseId, inputPreview: event.input === undefined ? '' : JSON.stringify(event.input).slice(0, 1000) })
+          // `input`: the whole input, for the transcript's tool row and diff (bounded at the broadcast).
+          if (event.phase === 'started') emit({ kind: 'tool-use', name: event.name, toolUseId: event.toolUseId, inputPreview: event.input === undefined ? '' : JSON.stringify(event.input).slice(0, 1000), ...(event.input !== undefined ? { input: event.input } : {}) })
           else emit({ kind: 'tool-result', toolUseId: event.toolUseId, outputPreview: (event.output ?? '').slice(0, 4000), ...(event.isError ? { isError: true } : {}) })
           return
         case 'turn.image':

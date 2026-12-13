@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "No attachment {{id}} in this mission.",
-  "error.autonomy_invalid": "options.autonomy takes autoContinue (true or false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) or reset: true.",
+  "error.autonomy_invalid": "options.autonomy takes autoContinue (true or false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (true or false), planStaleMinutes (2–240) or reset: true.",
   "error.card_decided": "Card {{card}} is not waiting for that decision. It takes: {{decisions}}.",
   "error.card_delivery": "Delivery cards are decided with specrails_deliveries.",
   "error.card_unknown": "No card {{card}} in this mission. Read the mission's cards for their ids.",
@@ -98,6 +98,9 @@
   "summary.intent_launch_order_set": "Recorded the merge order of {{ref}}: a pull request can't merge before the ones it depends on.",
   "summary.intent_cost": "The Intent cost {{usd}} USD over {{turns}} billed turn(s).",
   "summary.mission_cost": "The mission cost {{usd}} USD over {{turns}} billed turn(s); about {{subagents}} USD of it was its sub-agents (estimated split).",
+  "summary.cost_rebuilding": "Attribution is being rebuilt from the session journals ({{done}}/{{sessions}} sessions checked).",
+  "summary.cost_partial": "{{usd}} USD of it is not split yet: turns recorded before cost attribution (options.rebuild:true rebuilds them from the session journals).",
+  "summary.cost_partial_final": "{{usd}} USD of it cannot be split: those turns have no session journal.",
   "summary.intent_diff": "{{files}} file(s) changed, +{{add}} −{{del}}.",
   "summary.intent_discarded": "Discarded {{ref}}.",
   "summary.intent_get": "{{ref}} is {{state}}.",
@@ -204,5 +207,6 @@
   "preview.session_renew": "Continues “{{title}}” in a fresh agent session from a handoff, then one automatic turn picks up the next step.",
   "summary.session_renewed": "{{mission}} continues in a fresh session from its handoff.",
   "summary.session_renewal_pending": "Renewal of {{mission}} is pending; it runs once this settles: {{waits}}.",
-  "summary.session_renewal_none": "Nothing to renew in {{mission}}."
+  "summary.session_renewal_none": "Nothing to renew in {{mission}}.",
+  "summary.files": "Found {{count}} file(s) matching “{{query}}”."
 }

@@ -4,7 +4,7 @@ O Specrails tem dois modos para o mesmo projeto. A Missão, onde começa, é uma
 
 ## Missão ou Quadro
 
-Mude com **Missão** e **Quadro**, no topo da barra lateral esquerda. Nada se perde: uma spec criada numa missão está no Quadro e uma execução iniciada no Quadro está no painel lateral da missão.
+Mude com **Missão** e **Quadro**, no topo da barra lateral esquerda. Nada se perde: uma spec criada numa missão está no Quadro e uma execução iniciada no Quadro está no painel lateral da missão. Numa instalação nova, o seletor aparece com a sua primeira spec ou o seu primeiro rail; veja [o que aparece, e quando](9-glossary.md#interface-level).
 
 | | Missão | Quadro |
 | --- | --- | --- |

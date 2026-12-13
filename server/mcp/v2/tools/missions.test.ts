@@ -27,7 +27,7 @@ import type { AgentChatManager } from '../../../modules/missions/runtime/agent-c
 import { registerIntentHttp } from '../../../modules/intent/adapters/http'
 import { IntentTransitionError, transition, type IntentService, type IntentSession } from '../../../modules/intent'
 import { addAgentMessage, createAgentConversation, getAgentConversation, setMissionDefaultTierLevel } from '../../../modules/agents/runtime/agent-store'
-import { getRoleRouting, recordAgentInvocation, setRoleRouting } from '../../../desktop-db'
+import { addProject, getRoleRouting, recordAgentInvocation, setRoleRouting } from '../../../desktop-db'
 import { createAgentRolesRouter, createSessionRoleResolver } from '../../../modules/agent-roles'
 import { setAgentConversationRoleRouting } from '../../../modules/agents/runtime/agent-store'
 import { getAdapter } from '../../../providers/registry'
@@ -36,6 +36,11 @@ import { extractWorkspacePlanBlocks } from '../../../modules/workspace-setup/dom
 import type { WorkspaceSetup } from '../../../modules/workspace-setup/application'
 import { getAgentMessage, setAgentMessageIntent } from '../../../modules/agents/runtime/agent-store'
 import { coerceRailLaunch, openLimit, parseOptions, projectCards, projectIntentState } from '../projectors/mission-state'
+import { initialProjection, reduceEnvelope, type ProjectionState } from '../../../modules/agent-sessions'
+import { ensureSessionCursor } from '../../../modules/missions/runtime/agent-session-store'
+import { MissionSessionProjector } from '../../../modules/missions/runtime/mission-session-projector'
+import { stopCostBackfill } from '../../../modules/accounting/runtime/cost-backfill'
+import { FLOW, fixture, stamped, writeCoreJournal } from '../../../modules/accounting/runtime/__fixtures__/dunes-session'
 
 // End to end: the MCP tool → loopback HTTP → the real /api/agent router and the
 // real Intent HTTP adapter (with a fake manager / Intent service), plus stub
@@ -67,7 +72,7 @@ let autonomyContinues: Map<string, string[]>
 let railsState: Row[]
 let intentCalls: Array<{ op: string; input: Row }>
 /** Automatic session renewal: what the coordinator reports and the forces it received. */
-let renewalFake: { state: Row | null; outcome: Row; forces: Array<{ id: string; continueAfter: boolean | undefined }> }
+let renewalFake: { state: Row | null; resume?: Row | null; outcome: Row; forces: Array<{ id: string; continueAfter: boolean | undefined }> }
 
 function fakeManager(): AgentChatManager {
   return {
@@ -97,6 +102,7 @@ function fakeManager(): AgentChatManager {
     renewSessionWithSummary: async () => ({ messageId: 'sum1', row: { summary: 'So far: built the API.' } }),
     sessionRenewal: () => ({
       state: () => renewalFake.state,
+      resumeState: () => renewalFake.resume ?? null,
       force: async (id: string, options: Row) => { renewalFake.forces.push({ id, continueAfter: options.continueAfter }); return renewalFake.outcome },
     }),
     sendMessage: async (id: string, text: string, options: Row) => {
@@ -549,8 +555,119 @@ describe('specrails_missions: send and wait', () => {
     expect((await missions({ action: 'get', ref, fields: ['plan'] })).envelope.data.plan).toBeNull()
     say(id, 'system', JSON.stringify({ kind: 'mission-plan', title: 'Login', steps: [{ content: 'Form', status: 'completed' }, { content: 'Tests', status: 'in_progress' }], source: 'todo-tool', at: '2026-11-28T16:00:00Z' }))
     const got = await missions({ action: 'get', ref, fields: ['plan'] })
-    expect(got.envelope.data.plan).toEqual({ title: 'Login', done: 1, total: 2, steps: [{ step: 'Form', status: 'completed' }, { step: 'Tests', status: 'in_progress' }], at: '2026-11-28T16:00:00Z' })
-    expect(got.envelope.untrusted).toEqual(expect.arrayContaining(['/data/plan/steps/*/step']))
+    // A first-format row: ids derived from the position, the source read as written.
+    expect(got.envelope.data.plan).toEqual({ title: 'Login', done: 1, total: 2, source: 'todo-tool', steps: [{ id: 's1', n: 1, step: 'Form', status: 'completed' }, { id: 's2', n: 2, step: 'Tests', status: 'in_progress' }], at: '2026-11-28T16:00:00Z' })
+    expect(got.envelope.untrusted).toEqual(expect.arrayContaining(['/data/plan/steps/*/step', '/data/plan/steps/*/helpers/*/label']))
+  })
+
+  it('[spec:mission-plan/parallel] get, fields plan and intent_get show the effective plan: overlay statuses, helpers per step, source and the stale flag', async () => {
+    const id = mission()
+    const ref = `mission:${id}`
+    say(id, 'system', JSON.stringify({
+      kind: 'mission-plan', v: 2, title: 'La vagoneta', source: 'specrails', at: '2026-12-12T10:20:00.000Z', agentAt: '2026-12-12T10:00:00.000Z',
+      steps: [
+        { id: 's1', content: 'Postures', status: 'completed' },
+        { id: 's2', content: 'Minecart', status: 'in_progress', agentStatus: 'pending', helpers: [{ kind: 'subagent', id: 'a1', label: 'Build the cart', state: 'running' }] },
+        { id: 's3', content: 'Sounds', status: 'blocked', agentStatus: 'in_progress', helpers: [{ kind: 'step', id: 'd1', label: 'Sounds', state: 'blocked', at: '2026-12-12T10:15:00.000Z', ref: 'step:shop-api/d1' }] },
+        { id: 's4', content: 'Score', status: 'pending' },
+      ],
+    }))
+    supervisors.set(id, {
+      hold: null, lastHeal: null, autoContinue: { pending: false, reason: null },
+      plan: { stale: true, hold: { waitsOn: 'cap', reasons: ['stale', 'helper-on-pending'], steps: [2, 3], until: '2026-12-12T10:35:10.000Z' }, last: { at: '2026-12-12T10:20:10.000Z', reasons: ['stale'], steps: [2] } },
+    })
+    const get = await missions({ action: 'get', ref })
+    expect(get.envelope.data.plan).toMatchInlineSnapshot(`
+      {
+        "agentAt": "2026-12-12T10:00:00.000Z",
+        "at": "2026-12-12T10:20:00.000Z",
+        "done": 1,
+        "source": "specrails",
+        "stale": true,
+        "steps": [
+          {
+            "agentStatus": "pending",
+            "helpers": [
+              {
+                "id": "a1",
+                "kind": "subagent",
+                "label": "Build the cart",
+                "state": "running",
+              },
+            ],
+            "id": "s2",
+            "n": 2,
+            "status": "in_progress",
+            "step": "Minecart",
+          },
+          {
+            "agentStatus": "in_progress",
+            "helpers": [
+              {
+                "id": "d1",
+                "kind": "step",
+                "label": "Sounds",
+                "ref": "step:shop-api/d1",
+                "state": "blocked",
+              },
+            ],
+            "id": "s3",
+            "n": 3,
+            "status": "blocked",
+            "step": "Sounds",
+          },
+          {
+            "id": "s4",
+            "n": 4,
+            "status": "pending",
+            "step": "Score",
+          },
+        ],
+        "title": "La vagoneta",
+        "total": 4,
+      }
+    `)
+    expect(get.envelope.data.supervisor).toMatchInlineSnapshot(`
+      {
+        "plan": {
+          "lastReminder": {
+            "at": "2026-12-12T10:20Z",
+            "reasons": [
+              "stale",
+            ],
+            "steps": [
+              2,
+            ],
+          },
+          "reminderHeld": {
+            "reasons": [
+              "stale",
+              "helper-on-pending",
+            ],
+            "steps": [
+              2,
+              3,
+            ],
+            "until": "2026-12-12T10:35Z",
+            "waitsOn": "cap",
+          },
+          "stale": true,
+        },
+      }
+    `)
+    expectUntrusted(get.envelope, '/data/plan/steps/0/step')
+    expectUntrusted(get.envelope, '/data/plan/steps/0/helpers/0/label')
+    const full = await missions({ action: 'get', ref, fields: ['plan'] })
+    expect(full.envelope.data.plan.steps.map((step: Row) => `${step.n}:${step.status}`)).toEqual(['1:completed', '2:in_progress', '3:blocked', '4:pending'])
+    expect(full.envelope.data.plan.source).toBe('specrails')
+    flows.set('f1', flowSession({ conversationId: id }))
+    const intent = await missions({ action: 'intent_get', ref })
+    expect(intent.envelope.data.plan).toEqual(get.envelope.data.plan)
+    expectUntrusted(intent.envelope, '/data/plan/steps/0/step')
+    // A finished plan is not repeated on every get.
+    say(id, 'system', JSON.stringify({ kind: 'mission-plan', v: 2, title: null, source: 'agent', at: 't', steps: [{ id: 's1', content: 'Done', status: 'completed' }] }))
+    supervisors.delete(id)
+    expect((await missions({ action: 'get', ref })).envelope.data.plan).toBeUndefined()
   })
 
   it('edits, steers and removes queued messages', async () => {
@@ -731,6 +848,62 @@ describe('specrails_missions: get, cards and links', () => {
     expect(env.summary).toMatch(/10\.00 USD over 1 billed turn\(s\); about 7\.50 USD of it was its sub-agents/)
     expectUntrusted(env, '/data/breakdown/bySubagent/0/description')
     expectUntrusted(env, '/data/breakdown/byPlanStep/0/step')
+  })
+
+  it('rebuilds the cost split of turns recorded before cost attribution from the Core journal (options.rebuild)', async () => {
+    const id = mission()
+    // What an older Desktop projected: the sub-agents, the ledger and the cursor, no attribution.
+    ensureSessionCursor(h.db, id, FLOW, 'dunes')
+    const projector = new MissionSessionProjector(id, { db: h.db, broadcast: () => undefined, adapterFor: getAdapter }, { coreSessionId: FLOW, surface: 'flow' })
+    let state: ProjectionState = initialProjection(FLOW)
+    fixture.forEach((event, index) => {
+      const result = reduceEnvelope(state, { sessionId: FLOW, seq: index + 1, event: stamped(event, index + 1) })
+      if (result.status !== 'applied') throw new Error(result.status)
+      projector.apply(FLOW, index + 1, result.ops)
+      state = result.state
+    })
+    h.db.exec(`DELETE FROM agent_turn_costs; DELETE FROM agent_subagent_costs;
+      UPDATE agent_subagents SET metered_tokens = 0, metered_calls = 0, settled_tokens = 0, settled_calls = 0, meter_seq = NULL, plan_title = NULL, plan_step = NULL`)
+    writeCoreJournal(testHome, 'dunes', [{ sessionId: FLOW, conversationId: id, events: fixture }])
+    try {
+      const partial = (await missions({ action: 'cost', ref: `mission:${id}` })).envelope
+      expect(partial.data.attribution).toMatchObject({ status: 'partial', uncheckedSessions: 1 })
+      expect(partial.data.attribution.unattributedUsd).toBeGreaterThan(0)
+      expect(partial.summary).toContain('options.rebuild:true')
+
+      const rebuilt = (await missions({ action: 'cost', ref: `mission:${id}`, options: { rebuild: true }, view: 'detail' })).envelope
+      expect(rebuilt.isError ?? false).toBe(false)
+      expect(rebuilt.data.attribution).toMatchObject({ status: 'complete', rebuiltTurns: 5, rebuild: { state: 'idle', sessions: 1, done: 1, rebuiltTurns: 5 } })
+      expect(rebuilt.data.breakdown).toMatchObject({ attributedTurns: 5, subagents: { estimated: true }, own: { estimated: true } })
+      expect(rebuilt.data.breakdown.reportedUsd).toBeCloseTo(rebuilt.data.breakdown.own.usd + rebuilt.data.breakdown.subagents.usd, 3)
+      expect(rebuilt.data.breakdown.bySubagent.map((entry: Row) => entry.id).sort()).toEqual(['g-bat', 'g-bears', 'g-beetle', 'g-codex'])
+      expect(rebuilt.data.breakdown.turns.every((turn: Row) => turn.rebuilt === true)).toBe(true)
+      expect(rebuilt.data.metrics).toMatchObject({ apiCalls: 8, estimated: true, rebuiltTurns: 4 })
+      expect(rebuilt.summary).not.toContain('options.rebuild')
+
+      // Idempotent: asking again changes nothing and reports an empty pass.
+      const again = (await missions({ action: 'cost', ref: `mission:${id}`, options: { rebuild: true } })).envelope
+      expect(again.data.attribution).toMatchObject({ status: 'complete', rebuiltTurns: 5, rebuild: { state: 'idle', rebuiltTurns: 0 } })
+      expect(again.data.breakdown.reportedUsd).toBe(rebuilt.data.breakdown.reportedUsd)
+    } finally {
+      stopCostBackfill(h.db)
+    }
+  })
+
+  it('finds files by name in the mission\'s project, fuzzily (what @file offers)', async () => {
+    const dir = fs.mkdtempSync(path.join(testHome, 'files-'))
+    fs.mkdirSync(path.join(dir, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'src', 'AgentComposer.tsx'), 'x')
+    fs.writeFileSync(path.join(dir, 'README.md'), 'x')
+    addProject(h.db, { id: 'p-files', slug: 'files', name: 'Files', path: dir, db_path: ':memory:' } as never)
+    const id = mission({ pinnedProjectId: 'p-files' })
+    const env = (await missions({ action: 'files', ref: `mission:${id}`, query: 'agcomp' })).envelope
+    expect(env.data).toMatchObject({ scope: 'project', items: [{ path: 'src/AgentComposer.tsx', repository: 'Files', repositoryId: 'primary-p-files' }] })
+    expect(env.summary).toBe('Found 1 file(s) matching “agcomp”.')
+    expectUntrusted(env, '/data/items/0/path')
+    const home = (await missions({ action: 'files', ref: `mission:${mission({ pinnedProjectId: null })}`, query: 'x' })).envelope
+    expect(home.data).toMatchObject({ scope: 'none', items: [] })
+    expect((await missions({ action: 'files', ref: `mission:${id}` })).envelope.error?.code).toBe('invalid_input')
   })
 
   it('lists, stops and pages sub-agents; uploads, lists and deletes attachments', async () => {
@@ -1384,6 +1557,14 @@ describe('specrails_missions: input delivery, healing and autonomy', () => {
     expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { maxAutoContinuesPerDay: 'many' } } })).envelope.error.code).toBe('invalid_input')
     expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: {} } })).envelope.error.code).toBe('invalid_input')
   })
+
+  it('tunes or turns off the stale-plan reminder through options.autonomy (the person, never the mission\'s own agent)', async () => {
+    const id = mission()
+    autonomyPatches.length = 0
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { planNudge: false, planStaleMinutes: 20 } } })).envelope.ok).toBe(true)
+    expect(autonomyPatches).toEqual([{ planNudge: false, planStaleMinutes: 20 }])
+    expect((await missions({ action: 'update', ref: `mission:${id}`, options: { autonomy: { planStaleMinutes: 'soon' } } })).envelope.error.code).toBe('invalid_input')
+  })
 })
 
 describe('specrails_missions: automatic session renewal (MCP parity)', () => {
@@ -1406,10 +1587,34 @@ describe('specrails_missions: automatic session renewal (MCP parity)', () => {
     const pending = await confirmed({ action: 'session_renew', ref: `mission:${id}` })
     expect(pending.envelope.data).toMatchObject({ status: 'pending', waitsOn: ['sub-agents'], session: { generation: 2 } })
     expect(pending.envelope.summary).toContain('sub-agents')
-    renewalFake.outcome = { status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y', messageId: 'm1' }
+    renewalFake.outcome = { status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y', messageId: 'm1', mode: 'new-session' }
     const renewed = await confirmed({ action: 'session_renew', ref: 'intent:shop-api/f1', options: { continue: false } })
-    expect(renewed.envelope.data).toMatchObject({ ref: `mission:${id}`, status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y' })
+    expect(renewed.envelope.data).toMatchObject({ ref: `mission:${id}`, status: 'renewed', fromSession: 'flow:f1:x', toSession: 'flow:f1:y', inPlace: false })
     expect(renewalFake.forces).toEqual([{ id, continueAfter: true }, { id, continueAfter: false }])
+  })
+
+  it('a paused Intent shows how its next session starts (resumeWith, the handoff posted at pause); an active one shows the setting and how it last renewed', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id, state: 'paused', coreSessionId: null }))
+    renewalFake.resume = { with: 'handoff', handoff: { messageId: 'h1', reason: 'pause', at: '2026-12-12T10:05:42.000Z', chars: 4210 } }
+    const paused = await missions({ action: 'intent_get', ref: `mission:${id}` })
+    expect(paused.envelope.data.session).toBeUndefined()
+    expect(paused.envelope.data.resume).toEqual({ with: 'handoff', handoff: { at: '2026-12-12T10:05Z', reason: 'pause', chars: 4210 } })
+    renewalFake.resume = { with: 'history', handoff: null }
+    expect((await missions({ action: 'intent_get', ref: `mission:${id}` })).envelope.data.resume).toEqual({ with: 'history' })
+
+    flows.set('f1', flowSession({ conversationId: id }))
+    renewalFake.state = {
+      surface: 'intent', coreSessionId: 'flow:f1', generation: 3, context: null,
+      settings: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000, resumeWith: 'handoff' },
+      pending: null, renewing: false, last: { at: '2026-12-12T10:20:05.000Z', reason: 'step-boundary', source: 'note', mode: 'fresh-provider', outcome: 'applied', seed: { chars: 3072, at: '2026-12-12T10:20:09.000Z' }, fromSession: 'flow:f1', toSession: 'flow:f1' },
+    }
+    const active = await missions({ action: 'intent_get', ref: `mission:${id}` })
+    expect(active.envelope.data.resume).toBeUndefined()
+    expect(active.envelope.data.session).toMatchObject({ generation: 3, renewal: { resumeWith: 'handoff', last: { reason: 'step-boundary', source: 'note', inPlace: true, outcome: 'applied', seedChars: 3072 } } })
+    // Deferred by Core: renewed, still applying (no outcome yet).
+    renewalFake.state = { ...renewalFake.state, renewing: true, last: { ...(renewalFake.state.last as Record<string, unknown>), outcome: null, seed: undefined } }
+    expect((await missions({ action: 'intent_get', ref: `mission:${id}` })).envelope.data.session).toMatchObject({ renewal: { renewing: true, last: { inPlace: true, outcome: 'pending' } } })
   })
 
   it('a plain mission\'s state stays out of intent_get, and a server without renewal refuses session_renew', async () => {

@@ -10,6 +10,7 @@ export {
   checkSessionContract,
   hostSupportsBackgroundLimits,
   hostSupportsFlowSessions,
+  hostSupportsFreshProvider,
   type DriverDescriptor,
   type InitializeResult,
   type InputDelivery,

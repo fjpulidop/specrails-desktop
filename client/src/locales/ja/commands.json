@@ -378,6 +378,10 @@
           "label": "視覚効果を減らす",
           "keywords": "視覚効果を減らす, アニメーション, アクセシビリティ, 前庭, 落ち着き, トランジション, motion"
         },
+        "interfaceLevel": {
+          "label": "インターフェース",
+          "keywords": "インターフェース, すべて表示, シンプル, 初心者, 段階的, 概念, ヒント, Claude Code, Codex, 用語集"
+        },
         "retainedWorktrees": {
           "label": "ディスクに残っている実行用ワークツリー",
           "keywords": "ストレージ, ディスク, ワークツリー, worktree, クリーンアップ, 容量, ブランチ, 削除"
@@ -416,11 +420,11 @@
         },
         "sessionRenewal": {
           "label": "計画ステップで新しいセッション",
-          "keywords": "セッション, 更新, 新しい, コンテキスト, 引き継ぎ, トークン, intent, 詳細"
+          "keywords": "セッション, 更新, 新しい, コンテキスト, 引き継ぎ, トークン, intent, 詳細, 一時停止, 再開"
         },
         "projectSessionRenewal": {
           "label": "計画ステップで新しいセッション（プロジェクト）",
-          "keywords": "セッション, 更新, 新しい, コンテキスト, 引き継ぎ, トークン, intent, 詳細, プロジェクト"
+          "keywords": "セッション, 更新, 新しい, コンテキスト, 引き継ぎ, トークン, intent, 詳細, プロジェクト, 一時停止, 再開"
         }
       }
     },
@@ -502,7 +506,13 @@
       "splitFocusPane": "次 / 前のミッションペインへ移動",
       "splitMaximize": "選択中のミッションペインを最大化 / 元に戻す",
       "splitEqualize": "ミッションペインを均等にする",
-      "splitClose": "選択中のミッションペインを閉じる"
+      "splitClose": "選択中のミッションペインを閉じる",
+      "composerSend": "ミッション入力欄: メニューが開いていても送信",
+      "composerInterrupt": "ミッション入力欄: 実行中のターンを中断(少しの間は取り消し可能。もう一度 Esc で即時停止)",
+      "composerEditQueued": "ミッション入力欄: 最後にキューに入れたメッセージを編集(カーソルが先頭のとき)",
+      "composerFocus": "ミッション入力欄へ移動(もう一度: コマンドパレット)",
+      "composerCommands": "ミッション入力欄: コマンド(/model、/effort、/plan、/compact、/cost、/help…)",
+      "composerMentions": "ミッション入力欄: ファイル、spec、実行をメンション(@spec: @run: @file: で絞り込み)"
     },
     "searchLabel": "ショートカットとガイドを検索",
     "searchPlaceholder": "ショートカットとガイドを検索…",

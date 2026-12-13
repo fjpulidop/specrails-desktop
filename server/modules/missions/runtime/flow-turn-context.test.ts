@@ -9,11 +9,15 @@ function previousNote(cwd: string, branch: string): string {
 describe('intentTurnNote', () => {
   const cwd = '/Users/dev/.specrails/projects/app/worktrees/0f3c9a2e/ticket-12'
 
-  it('keeps the dynamic facts and a short plan reminder', () => {
+  it('keeps the dynamic facts and a short plan reminder for parallel steps', () => {
     const note = intentTurnNote({ cwd, branch: 'feat/12-idea' })
     expect(note).toBe(` | Intent: worktree=${JSON.stringify(cwd)} branch=feat/12-idea (write only inside it) | ${INTENT_PLAN_REMINDER}`)
     expect(note).toContain('in_progress')
-    expect(note).toContain('completed')
+    expect(note).toContain('completed once verified')
+    expect(note).toContain('parallel steps OK')
+    expect(note).toContain('[step N]')
+    // Shorter than the one-step-at-a-time reminder it replaces (153 characters): room for the language line.
+    expect(INTENT_PLAN_REMINDER.length).toBeLessThan(140)
   })
 
   it('is much shorter than the note it replaces', () => {
@@ -27,14 +31,15 @@ describe('intentTurnNote', () => {
     expect(note).toContain('worktrees=api:"/wt/a", web:"/wt/b" branch=feat/1 (all) (write only inside these; cwd is the first) | Launch order: api → web')
   })
 
-  it('appends the telemetry line when there is one', () => {
-    expect(intentTurnNote({ cwd, branch: null }, { telemetry: 'Telemetry: context 63%' }).endsWith(' | Telemetry: context 63%')).toBe(true)
-    expect(intentTurnNote({ cwd, branch: null }, { telemetry: null })).not.toContain('Telemetry')
+  it('lists the execution slot classes when the project declares some (zero characters otherwise)', () => {
+    const note = intentTurnNote({ cwd, branch: null }, { slots: 'Slots: heavy=any heavy command' })
+    expect(note.endsWith(' | Slots: heavy=any heavy command')).toBe(true)
+    expect(intentTurnNote({ cwd, branch: null }, { slots: null })).toBe(intentTurnNote({ cwd, branch: null }))
   })
 
-  it('lists the execution slot classes when the project declares some (zero characters otherwise)', () => {
-    const note = intentTurnNote({ cwd, branch: null }, { slots: 'Slots: heavy=any heavy command', telemetry: 'Telemetry: context 63%' })
-    expect(note).toContain(' | Slots: heavy=any heavy command | Telemetry: context 63%')
-    expect(intentTurnNote({ cwd, branch: null }, { slots: null })).toBe(intentTurnNote({ cwd, branch: null }))
+  it('holds only facts of the whole Intent: the same bytes on every turn (the telemetry goes last, apart)', () => {
+    const turn = { cwd, branch: 'feat/12-idea' }
+    expect(intentTurnNote(turn, { slots: 'Slots: heavy=any heavy command' })).toBe(intentTurnNote({ ...turn }, { slots: 'Slots: heavy=any heavy command' }))
+    expect(intentTurnNote(turn)).not.toContain('Telemetry')
   })
 })

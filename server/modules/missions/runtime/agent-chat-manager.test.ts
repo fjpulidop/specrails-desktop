@@ -751,6 +751,8 @@ describe('AgentChatManager AI title', () => {
     // Two billable rows: the main turn + the title spawn (LOW-1 accounting parity).
     await waitFor(() => rows().length === 2)
     expect(rows()).toHaveLength(2)
+    // The title call is billed under its own surface: not a turn awaiting cost attribution.
+    expect(rows().map((row) => (row as { surface: string }).surface).sort()).toEqual(['agent-chat', 'mission-title'])
     // The AI title reached the client over the same agent_title event.
     expect(broadcastsOfType(broadcast, 'agent_title').some((m) => m.title === 'Connect Four Mini-Game')).toBe(true)
   })

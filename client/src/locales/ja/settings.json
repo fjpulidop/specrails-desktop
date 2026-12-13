@@ -843,6 +843,83 @@
     "atTokens": "またはコンテキストのサイズ",
     "thousandTokens": "千トークン",
     "tokensHint": "先に達した方。コンテキストウィンドウが大きいほどリクエストごとのコストが上がるため、割合が低くてもサイズの上限が適用されます。",
-    "saveFailed": "新しいセッションの設定を保存できませんでした"
+    "saveFailed": "新しいセッションの設定を保存できませんでした",
+    "resumeLabel": "一時停止した Intent を再開するとき",
+    "resumeWith": {
+      "inherit": "アプリと同じ",
+      "handoff": "一時停止時に保存した引き継ぎから始める",
+      "history": "会話を読み直す"
+    },
+    "resumeHint": "引き継ぎには計画、変更されたファイル、エージェントのメモ、未解決の質問、最後のやり取りが含まれます。AI を呼び出さずに作成され、会話よりずっと小さくなります。メモが書かれていない場合は会話を読み直します。"
+  },
+  "interfaceLevel": {
+    "title": "インターフェース",
+    "description": "新しいインストールは、Claude Code や Codex と同じくチャットから始まります。ボード、スペック、レール、Intent、ループは役に立つときに表示され、一度使えば隠れません。",
+    "auto": "使い方に合わせる",
+    "autoHint": "概念は役に立つときに表示されます",
+    "full": "すべて表示",
+    "fullHint": "最初からすべての領域を表示",
+    "existing": "このインストールはすでに使われていたため、完全なインターフェースのままです。",
+    "tipsTitle": "Claude Code や Codex から来た方へのヒント",
+    "resetHints": "ヒントをもう一度表示",
+    "resetHintsDone": "次にそれぞれの概念に出会ったとき、ヒントがもう一度表示されます。",
+    "failed": "インターフェースの設定を保存できませんでした。",
+    "loadFailed": "インターフェースの設定を読み込めませんでした。"
+  },
+  "userEnvironment": {
+    "line": "使用中:{{parts}}",
+    "provider": "あなたの {{provider}} の設定:{{items}}",
+    "notCarried": "あなたの {{provider}} の設定は引き継がれません",
+    "details": "詳細",
+    "hide": "詳細を隠す",
+    "more": "ほか {{count}} 件",
+    "project": "このプロジェクト独自:{{items}}",
+    "conflictsTitle": "Specrails が意図的に設定するもの",
+    "carryLabel": "Claude Code の設定を Specrails のセッションに引き継ぐ",
+    "carryHint": "ミッションと Intent セッションには、あなたのフック(Specrails の安全フックと並行)、プラグイン、スキル、サブエージェント、コマンド、CLAUDE.md が引き継がれます。レールとループは Specrails 独自の設定のままです。",
+    "saveFailed": "設定を保存できませんでした",
+    "count": {
+      "mcpServers_one": "MCP サーバー {{count}} 件",
+      "mcpServers_other": "MCP サーバー {{count}} 件",
+      "skills_one": "スキル {{count}} 件",
+      "skills_other": "スキル {{count}} 件",
+      "commands_one": "コマンド {{count}} 件",
+      "commands_other": "コマンド {{count}} 件",
+      "agents_one": "サブエージェント {{count}} 件",
+      "agents_other": "サブエージェント {{count}} 件",
+      "plugins_one": "プラグイン {{count}} 件",
+      "plugins_other": "プラグイン {{count}} 件",
+      "hooks_one": "フック {{count}} 件",
+      "hooks_other": "フック {{count}} 件"
+    },
+    "kinds": {
+      "instructions": "指示",
+      "mcpServers": "MCP サーバー",
+      "skills": "スキル",
+      "commands": "コマンド",
+      "agents": "サブエージェント",
+      "plugins": "プラグイン",
+      "hooks": "フック"
+    },
+    "sessions": {
+      "carried": "ミッションと Intent セッションに引き継がれます。",
+      "native": "すべての Specrails セッションがそのまま読み込みます。",
+      "off": "引き継がれません:オフです。"
+    },
+    "conflict": {
+      "model": "モデル {{yours}}:セッションは Specrails で選んだモデルを使います。",
+      "effort": "推論の強さ {{yours}}:セッションは Specrails で選んだ強さを使います。",
+      "permission_mode": "権限モード {{yours}}:Specrails が場面ごとに独自に設定します(ミッションは読み取り専用、Intent と実行のワークツリー内はフルアクセス、その上に安全フック)。",
+      "permission_rules": "権限ルール {{yours}} 件は引き継がれません:確認が入ると無人のセッションが止まるためです。",
+      "output_style": "出力スタイル {{yours}}:セッションは Specrails 独自のシステムプロンプトを使います。",
+      "approval_policy": "承認ポリシー {{yours}}:セッションは never で動き、Specrails のチェックが判断します。",
+      "sandbox_mode": "サンドボックス {{yours}}:Specrails が場面ごとに選びます。",
+      "env_not_carried": "設定の env 変数 {{yours}} 件はセッションのフォルダーにコピーされません(値が秘密情報の場合があるため)。",
+      "hooks_disabled": "設定ですべてのフックがオフのため、引き継がれるフックはありません。",
+      "specrails_mcp_duplicate": "{{yours}} は Specrails 自身の MCP サーバーです:セッションは独自のものを使います。",
+      "mcp_off_in_specrails": "Specrails でオフ(コネクタまたはこのプロジェクトのサーバー):{{yours}}。",
+      "local_mcp_not_loaded": "このプロジェクトだけに追加したサーバー(claude mcp add)は読み込まれません:{{yours}}。",
+      "carry_off": "設定の引き継ぎはオフです。"
+    }
   }
 }

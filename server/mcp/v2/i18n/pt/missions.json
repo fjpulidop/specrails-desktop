@@ -1,6 +1,6 @@
 {
   "error.attachment_unknown": "Não existe o anexo {{id}} nesta missão.",
-  "error.autonomy_invalid": "options.autonomy aceita autoContinue (true ou false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168) ou reset: true.",
+  "error.autonomy_invalid": "options.autonomy aceita autoContinue (true ou false), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (true ou false), planStaleMinutes (2–240) ou reset: true.",
   "error.card_decided": "O cartão {{card}} não está à espera dessa decisão. Aceita: {{decisions}}.",
   "error.card_delivery": "Os cartões de entrega são decididos com specrails_deliveries.",
   "error.card_unknown": "Não existe o cartão {{card}} nesta missão. Leia os cartões da missão para ver os ids.",
@@ -98,6 +98,9 @@
   "summary.intent_launch_order_set": "Ordem de merge de {{ref}} registada: um pull request não pode ser integrado antes daqueles de que depende.",
   "summary.intent_cost": "O Intent custou {{usd}} USD em {{turns}} turno(s) cobrado(s).",
   "summary.mission_cost": "A missão custou {{usd}} USD em {{turns}} turno(s) cobrado(s); cerca de {{subagents}} USD foram dos seus subagentes (divisão estimada).",
+  "summary.cost_rebuilding": "A divisão está a ser reconstruída a partir dos diários de sessão ({{done}}/{{sessions}} sessões verificadas).",
+  "summary.cost_partial": "{{usd}} USD ainda não têm divisão: turnos registados antes da divisão de custos (options.rebuild:true reconstrói-os a partir dos diários de sessão).",
+  "summary.cost_partial_final": "{{usd}} USD não podem ser divididos: esses turnos não têm diário de sessão.",
   "summary.intent_diff": "{{files}} ficheiro(s) alterado(s), +{{add}} −{{del}}.",
   "summary.intent_discarded": "{{ref}} descartado.",
   "summary.intent_get": "{{ref}} está {{state}}.",
@@ -204,5 +207,6 @@
   "preview.session_renew": "Continua «{{title}}» numa nova sessão do agente a partir de uma passagem de contexto; depois um turno automático retoma o próximo passo.",
   "summary.session_renewed": "{{mission}} continua numa nova sessão a partir da sua passagem de contexto.",
   "summary.session_renewal_pending": "A renovação de {{mission}} está pendente; ocorre quando isto terminar: {{waits}}.",
-  "summary.session_renewal_none": "Nada a renovar em {{mission}}."
+  "summary.session_renewal_none": "Nada a renovar em {{mission}}.",
+  "summary.files": "{{count}} arquivo(s) correspondem a “{{query}}”."
 }
