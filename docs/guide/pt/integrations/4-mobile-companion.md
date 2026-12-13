@@ -10,13 +10,13 @@ O Specrails Companion é a app de telemóvel e tablet do seu Specrails Desktop. 
 
 ## Emparelhar o telemóvel
 
-O emparelhamento usa dois códigos QR, por isso não escreve nada:
+O emparelhamento usa um código de 6 dígitos:
 
-1. No Desktop, escolha **Companion** na barra de título (abre **Definições ▸ Móvel**). **Ligue** o acesso móvel e escolha **Emparelhar companion web**. Aparece um código QR.
-2. Na app do telemóvel, escolha **Ligar ao Desktop** e leia-o. O telemóvel mostra então um código QR próprio.
-3. No Desktop, prima **Ler código do telemóvel** e aponte o telemóvel à câmara do computador. O Desktop mostra **✓ Emparelhado**.
+1. No Desktop, escolha **Companion** na barra de título (abre **Definições ▸ Móvel**). **Ligue** o acesso móvel e escolha **Emparelhar companion web**. Aparece um código de 6 dígitos.
+2. Na app do telemóvel, escolha **Ligar ao Desktop**, depois **Ligar com um código**, e escreva o código.
+3. Os dois ecrãs mostram agora o mesmo número de 4 algarismos. Confirme que coincidem e prima **Emparelhar** no Desktop. O Desktop mostra **✓ Emparelhado**.
 
-Se a câmara do telemóvel não funcionar, prima **Copiar código** no Desktop, leve o código até ao telemóvel e cole-o em **Introduzir código manualmente**. No Windows, permita o Specrails em redes privadas se a firewall perguntar.
+O código vale três minutos e uma só vez. Se o número no Desktop não for o que o telemóvel mostra, prima **Recusar**: outra pessoa usou o código. Também pode emparelhar com códigos QR, sem escrever nada: escolha **Emparelhar com um código QR** no Desktop, leia-o com o telemóvel, depois prima **Ler código do telemóvel** e aponte o telemóvel para a câmara do computador. No Windows, permita o Specrails em redes privadas se a firewall perguntar.
 
 Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e outro de casa. **Definições ▸ Desktops emparelhados**, na app, lista-os, e o título do Início alterna entre eles.
 

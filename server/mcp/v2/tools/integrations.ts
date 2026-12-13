@@ -281,22 +281,39 @@ const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 
   enable: { tier: 'write', confirm: 'risky' },
   disable: { tier: 'write', confirm: null },
   revoke: { tier: 'destructive', confirm: 'irreversible' },
-  // A new certificate revokes every paired device (each must pair again by QR).
+  // A new certificate revokes every paired device (each must pair again).
   rotate: { tier: 'destructive', confirm: 'irreversible' },
   // Which projects a paired device reaches (narrowing or widening it); the phone follows at once.
   scope: { tier: 'write', confirm: 'risky' },
+  // Pairing with a 6-digit code: show it, then confirm the phone that typed it (it gets this Desktop's missions).
+  pair: { tier: 'write', confirm: null },
+  pair_approve: { tier: 'write', confirm: 'risky' },
+  pair_cancel: { tier: 'write', confirm: null },
 }
 
-async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: unknown[] }> {
-  const [status, devices] = await Promise.all([apiCall(ctx, 'GET', '/mobile/status'), apiCall(ctx, 'GET', '/mobile/devices').catch(() => ({ devices: [] }))])
-  return { status: asRecord(status), devices: asArray(asRecord(devices).devices ?? devices) }
+async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: unknown[]; pairing: Row }> {
+  const [status, devices, pairing] = await Promise.all([
+    apiCall(ctx, 'GET', '/mobile/status'),
+    apiCall(ctx, 'GET', '/mobile/devices').catch(() => ({ devices: [] })),
+    apiCall(ctx, 'GET', '/mobile/pair-code').catch(() => ({ status: 'idle' })),
+  ])
+  return { status: asRecord(status), devices: asArray(asRecord(devices).devices ?? devices), pairing: asRecord(pairing) }
 }
 
 async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
   const op = opOf(args, 'status')
-  const { status, devices } = await mobileFacts(ctx)
+  const { status, devices, pairing } = await mobileFacts(ctx)
   const id = str(args.id) ?? ''
   const device = asRecord(devices.map(asRecord).find((d) => String(d.id) === id))
+  if (op === 'pair_approve') {
+    const asking = asRecord(pairing.device)
+    if (pairing.status !== 'confirm') throw new V2ToolError('conflict', 'No phone is waiting to be confirmed. options.op:pair shows a code for it to type.')
+    return {
+      effect: ctx.v2.t('integrations.confirm.mobile_pair_approve', { device: neutralize(String(asking.name ?? '')).slice(0, 80), check: String(asking.check ?? '') }),
+      // Another phone, or another number, is another decision.
+      version: shortHash({ pair: asking.name, check: asking.check }),
+    }
+  }
   return {
     effect: op === 'scope' ? `${neutralize(String(device.name ?? id)).slice(0, 80)}: ${Array.isArray(optionsOf(args).projects) && (optionsOf(args).projects as unknown[]).length ? (optionsOf(args).projects as unknown[]).map(String).join(', ') : 'every project'}.`
       : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
@@ -1261,26 +1278,29 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing itself needs the QR in the window.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a 6-digit code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve only once the person says the numbers match; pair_cancel declines.',
       preview: mobilePreview,
       handler: async (ctx, args) => {
         const op = opOf(args, 'status')
         if (op !== 'status') {
-          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate or scope.')
+          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate, scope, pair, pair_approve or pair_cancel.')
           const id = str(args.id)
           if ((op === 'revoke' || op === 'scope') && !id) throw new V2ToolError('invalid_input', `options.op:${op} needs id (the device).`)
           if (op === 'scope') {
             const raw = optionsOf(args).projects
             const projects = Array.isArray(raw) && raw.length ? raw.map((p) => ctx.v2.project({ project: p }).id) : null
             await apiCall(ctx, 'PATCH', `/mobile/devices/${enc(id!)}`, { allowedProjects: projects })
-          } else if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
+          } else if (op === 'pair') await apiCall(ctx, 'POST', '/mobile/pair-code/start')
+          else if (op === 'pair_approve') await apiCall(ctx, 'POST', '/mobile/pair-code/approve')
+          else if (op === 'pair_cancel') await apiCall(ctx, 'POST', '/mobile/pair-code/cancel')
+          else if (op === 'revoke') await apiCall(ctx, 'DELETE', `/mobile/devices/${enc(id!)}`)
           else if (op === 'rotate') await apiCall(ctx, 'POST', '/mobile/cert/rotate')
           else await apiCall(ctx, 'POST', op === 'enable' ? '/mobile/enable' : '/mobile/disable')
         }
-        const { status: s, devices: list } = await mobileFacts(ctx)
+        const { status: s, devices: list, pairing } = await mobileFacts(ctx)
         const enabled = s.enabled === true || s.running === true || s.listening === true
         const summary = ctx.v2.t('integrations.summary.mobile', { state: enabled ? ctx.v2.t('integrations.word.enabled') : ctx.v2.t('integrations.word.disabled'), devices: list.length })
-        return result({ ...s, devices: list }, { ...(op === 'status' ? { summary } : writeMeta(summary)), untrusted: untrusted('/data/devices/*/name') })
+        return result({ ...s, devices: list, pairing }, { ...(op === 'status' ? { summary } : writeMeta(summary)), untrusted: untrusted('/data/devices/*/name', '/data/pairing/device/name') })
       },
     },
   },

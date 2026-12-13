@@ -2,6 +2,7 @@ import { RTCPeerConnection, type RTCDataChannel } from 'werift'
 import { safeEqual } from '../auth'
 import { DataChannelPeer, PROBE_EVERY_MS, VERIFY_ON_RECONNECT_MS, settleReplacedChannels, type ChannelLivenessOptions, type DataChannelLike, type DataChannelPeerDeps, type WelcomeResult } from './mobile-datachannel'
 import { logRejection } from '../util/log-rejection'
+import { CODE_KEY, verifiedPairCheck } from './mobile-pair-code'
 
 // werift runtime glue: the desktop is the WebRTC *offerer*. It creates a peer +
 // DataChannel, emits an offer SDP (for the first QR), then applies the scanned
@@ -20,6 +21,12 @@ export interface MobileWebrtcGatewayDeps {
   }) => Promise<WelcomeResult | { ok: false }>
   rpcDispatch: DataChannelPeerDeps['rpcDispatch']
   bridge: DataChannelPeerDeps['bridge']
+  /** Code pairing: asks the person on Desktop whether this phone, showing this number, is theirs. */
+  approvePairing?: (device: { name: string; platform: string; check: string }) => Promise<boolean>
+  /** Code pairing: the phone that connected with the code left before it was paired. */
+  pairingLeft?: () => void
+  /** Code pairing: the confirmed phone was paired (true), or was gone by then (false). */
+  pairingDone?: (paired: boolean) => void
   /** How a paired channel is checked for a phone that is gone (tests shorten it). */
   liveness?: ChannelLivenessOptions & { verifyWithinMs?: number }
 }
@@ -46,6 +53,8 @@ interface ActivePeer {
   lostAt: number | null
   /** The protocol on the channel (liveness checks). */
   channel: DataChannelPeer | null
+  /** The answer this connection was completed with (code pairing derives its check from it). */
+  answerSdp: string | null
 }
 
 interface PendingOffer {
@@ -55,6 +64,17 @@ interface PendingOffer {
   /** When the offer was made (epoch ms). */
   at: number
 }
+
+/** A newer offer was asked for the same room while this one was being made. */
+export class OfferSuperseded extends Error {
+  constructor() {
+    super('A newer offer replaced this one')
+    this.name = 'OfferSuperseded'
+  }
+}
+
+/** How long a phone refused in a pairing by code keeps its connection, so the refusal reaches it. */
+const REFUSAL_GRACE_MS = 1000
 
 /** Default slot for the QR-pairing flow (a single un-keyed offer at a time). */
 const QR_KEY = '__qr__'
@@ -69,6 +89,10 @@ export class MobileWebrtcGateway {
   /** Every connection made and not closed yet, with when it was made (orphan sweep). */
   private _open = new Map<RTCPeerConnection, number>()
   private _sweep: ReturnType<typeof setInterval> | null = null
+  /** The latest offer asked for per room (see createOffer). */
+  private _offerTurn = new Map<string, number>()
+  /** The connection of the pairing by code in course (dropped when the person declines). */
+  private _codePc: RTCPeerConnection | null = null
 
   constructor(private _deps: MobileWebrtcGatewayDeps) {}
 
@@ -79,6 +103,25 @@ export class MobileWebrtcGateway {
       this._pending.delete(key)
       this._close(p.pc)
     }
+  }
+
+  /**
+   * Ends a pairing by code that did not pair: its unanswered offer goes, and so
+   * does a phone that connected and was not accepted. A paired phone stays.
+   */
+  dropPairing(key: string = CODE_KEY): void {
+    const pc = this._codePc
+    this._codePc = null
+    this.clearOffer(key)
+    if (!pc || !this._open.has(pc) || this._active.get(pc)?.deviceId) return
+    // A refused phone is told so on its channel (`pair_denied`): leave that a
+    // moment to arrive, then close. The connection can no longer pair meanwhile.
+    const timer = setTimeout(() => {
+      if (!this._open.has(pc) || this._active.get(pc)?.deviceId) return
+      this._active.delete(pc)
+      this._close(pc)
+    }, REFUSAL_GRACE_MS)
+    timer.unref?.()
   }
 
   /** Create a fresh pairing offer (peer + DataChannel + gathered offer SDP).
@@ -92,13 +135,21 @@ export class MobileWebrtcGateway {
    *  existing device token (`requireExistingToken`). This blocks a mailbox reader
    *  from minting a device with the broadcast secret alone (BUG-AUTH-01). */
   async createOffer(secret: string, key: string = QR_KEY): Promise<{ sdp: string }> {
+    // A new code replaces the pairing in course: that is not its phone leaving.
+    if (key === CODE_KEY) this._codePc = null
     this.clearOffer(key)
-    const isReconnect = key !== QR_KEY
+    // Offers for one room may be asked for at once (a window opened twice):
+    // only the latest one may become the room's offer, whichever is ready first.
+    const turn = (this._offerTurn.get(key) ?? 0) + 1
+    this._offerTurn.set(key, turn)
+    const isCode = key === CODE_KEY
+    const isReconnect = key !== QR_KEY && !isCode
+    let offerSdp = ''
     const pc = new RTCPeerConnection({ iceServers: [] })
     this._open.set(pc, Date.now())
     this._startSweep()
     const dc = pc.createDataChannel('mobile')
-    const peer: ActivePeer = { lastHeard: Date.now(), owner: null, deviceId: null, recheck: null, lostAt: null, channel: null }
+    const peer: ActivePeer = { lastHeard: Date.now(), owner: null, deviceId: null, recheck: null, lostAt: null, channel: null, answerSdp: null }
 
     // The companion peer activates when the channel opens.
     //  - QR pairing: validate `hello.sec` against THIS connection's offer secret
@@ -108,6 +159,7 @@ export class MobileWebrtcGateway {
     //    require a valid existing device token instead, and never mint.
     peer.channel = new DataChannelPeer(toChannelLike(dc, { heard: () => { peer.lastHeard = Date.now() }, close: () => this._retire(pc, peer) }), {
       onWelcome: ({ deviceId, instance }) => this._claim(pc, peer, deviceId, instance ? `${deviceId}:${instance}` : null),
+      onPairingCancelled: () => this._codeLeft(pc),
       registerDevice: async (input) => {
         if (isReconnect) {
           return this._deps.registerDevice({
@@ -116,6 +168,21 @@ export class MobileWebrtcGateway {
             token: input.token,
             requireExistingToken: true,
           })
+        }
+        if (isCode) {
+          // The offer travelled the public mailbox under a guessable code, so
+          // nothing the phone sends authorizes it. The person does, on Desktop,
+          // seeing the number this very connection derives on both sides.
+          const check = verifiedPairCheck({ offerSdp, answerSdp: peer.answerSdp, proof: input.proof ?? null })
+          const name = (input.deviceName || 'Device').slice(0, 80)
+          if (!check || !this._deps.approvePairing || !(await this._deps.approvePairing({ name, platform: input.platform, check }))) return { ok: false }
+          // The phone may have left while the person decided (Desktop does not
+          // see that by itself for a while): ask it, and pair only one that answers.
+          const there = this._open.has(pc) && pc.connectionState !== 'closed' && pc.connectionState !== 'failed' && (await input.stillThere?.()) === true
+          const paired = there ? await this._deps.registerDevice({ deviceName: name, platform: input.platform }) : { ok: false as const }
+          if (paired.ok && this._codePc === pc) this._codePc = null
+          this._deps.pairingDone?.(paired.ok)
+          return paired
         }
         return input.secret && safeEqual(input.secret, secret)
           ? this._deps.registerDevice({ deviceName: input.deviceName, platform: input.platform, token: input.token })
@@ -142,7 +209,7 @@ export class MobileWebrtcGateway {
         if (this._pending.get(key)?.pc === pc) this._pending.delete(key)
         // A failed connection is closed for real: its channel would otherwise stay "open" for good.
         if (s === 'failed') this._close(pc)
-        else this._open.delete(pc)
+        else { this._open.delete(pc); this._codeLeft(pc) }
       }
     })
 
@@ -154,7 +221,13 @@ export class MobileWebrtcGateway {
       this._close(pc)
       throw new Error('no local description after ICE gathering')
     }
+    if (this._offerTurn.get(key) !== turn) {
+      this._close(pc)
+      throw new OfferSuperseded()
+    }
+    offerSdp = sdp
     console.log(`[webrtc] offer ready: ${(sdp.match(/a=candidate/g) ?? []).length} ICE candidates`)
+    if (isCode) this._codePc = pc
     this._pending.set(key, { pc, secret, peer, at: Date.now() })
     return { sdp }
   }
@@ -166,6 +239,7 @@ export class MobileWebrtcGateway {
     if (!p) return { ok: false }
     try {
       console.log(`[webrtc] applying answer: ${(sdp.match(/a=candidate/g) ?? []).length} ICE candidates`)
+      p.peer.answerSdp = sdp
       await p.pc.setRemoteDescription({ type: 'answer', sdp })
       this._active.set(p.pc, p.peer)
       this._pending.delete(key)
@@ -281,8 +355,16 @@ export class MobileWebrtcGateway {
     peer.lostAt = null
   }
 
+  /** The connection of the pairing by code ended before a device was paired on it: stop asking the person. */
+  private _codeLeft(pc: RTCPeerConnection): void {
+    if (pc !== this._codePc) return
+    this._codePc = null
+    this._deps.pairingLeft?.()
+  }
+
   private _close(pc: RTCPeerConnection): void {
     this._open.delete(pc)
+    this._codeLeft(pc)
     try {
       void pc.close().catch(logRejection('mobile WebRTC peer close'))
     } catch {

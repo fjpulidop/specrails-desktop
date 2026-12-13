@@ -1466,7 +1466,7 @@ export type WsMessage =
   | FileSummaryUpdatedMessage | FileSummaryFailedMessage | FileSummarySkippedMessage
   | FileStoryUpdatedMessage
   | MobilePairRequestedMessage | MobileDevicePairedMessage
-  | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage
+  | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage | MobilePairCodeMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
@@ -2300,6 +2300,13 @@ export interface MobileGatewayStateMessage {
   type: 'mobile.gateway_state'
   running: boolean
   port: number
+  timestamp: string
+}
+
+/** The pairing by 6-digit code moved on (Settings ▸ Mobile shows the code, then who asks to pair). */
+export interface MobilePairCodeMessage {
+  type: 'mobile.pair_code'
+  state: import('./mobile/mobile-pair-code').PairCodeState
   timestamp: string
 }
 

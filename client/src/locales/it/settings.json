@@ -223,6 +223,26 @@
     "codeCopied": "Codice copiato",
     "cancel": "Annulla"
   },
+  "pairCode": {
+    "description": "Apri Companion sul telefono, scegli «Abbina con un codice» e scrivi questo codice.",
+    "typeIt": "Scrivi questo codice in Companion",
+    "codeLabel": "Codice di associazione: {{code}}",
+    "expiresIn": "Valido per {{time}}",
+    "connecting": "Il telefono si sta connettendo…",
+    "confirmTitle": "«{{device}}» vuole associarsi",
+    "confirmCheck": "Controlla che il telefono mostri questo numero:",
+    "checkLabel": "Numero di controllo: {{check}}",
+    "confirmWarning": "Associa solo se è il tuo telefono e il numero è lo stesso.",
+    "approve": "Associa",
+    "decline": "Rifiuta",
+    "denied": "Associazione rifiutata. Non è stato associato nulla.",
+    "expired": "Il codice è scaduto. Chiedine uno nuovo per associare.",
+    "failed": "Il telefono non è riuscito a connettersi. Chiedi un nuovo codice e riprova.",
+    "newCode": "Nuovo codice",
+    "startFailed": "Impossibile avviare l'associazione: {{error}}",
+    "useQr": "Associa con un codice QR",
+    "useCode": "Associa con un codice di 6 cifre"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "Installato:",

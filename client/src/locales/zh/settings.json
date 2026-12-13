@@ -223,6 +223,26 @@
     "codeCopied": "配对码已复制",
     "cancel": "取消"
   },
+  "pairCode": {
+    "description": "在手机上打开 Companion，选择“用代码配对”，然后输入此代码。",
+    "typeIt": "在 Companion 中输入此代码",
+    "codeLabel": "配对代码：{{code}}",
+    "expiresIn": "有效时间：{{time}}",
+    "connecting": "手机正在连接…",
+    "confirmTitle": "“{{device}}”请求配对",
+    "confirmCheck": "请确认手机上显示的是这个数字：",
+    "checkLabel": "校验数字：{{check}}",
+    "confirmWarning": "只有确认是你的手机且数字相同时才配对。",
+    "approve": "配对",
+    "decline": "拒绝",
+    "denied": "已拒绝配对，未配对任何设备。",
+    "expired": "代码已过期。请获取新代码再配对。",
+    "failed": "手机无法连接。请获取新代码后重试。",
+    "newCode": "新代码",
+    "startFailed": "无法开始配对：{{error}}",
+    "useQr": "改用二维码配对",
+    "useCode": "改用 6 位代码配对"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "已安装：",

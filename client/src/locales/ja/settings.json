@@ -223,6 +223,26 @@
     "codeCopied": "コードをコピーしました",
     "cancel": "キャンセル"
   },
+  "pairCode": {
+    "description": "スマートフォンで Companion を開き、「コードでペアリング」を選んで、このコードを入力してください。",
+    "typeIt": "このコードを Companion に入力してください",
+    "codeLabel": "ペアリングコード：{{code}}",
+    "expiresIn": "有効時間：{{time}}",
+    "connecting": "スマートフォンが接続しています…",
+    "confirmTitle": "「{{device}}」がペアリングを求めています",
+    "confirmCheck": "スマートフォンにこの数字が表示されていることを確認してください：",
+    "checkLabel": "確認番号：{{check}}",
+    "confirmWarning": "自分のスマートフォンで、数字が同じ場合だけペアリングしてください。",
+    "approve": "ペアリング",
+    "decline": "拒否",
+    "denied": "ペアリングを拒否しました。何もペアリングされていません。",
+    "expired": "コードの有効期限が切れました。新しいコードを取得してください。",
+    "failed": "スマートフォンが接続できませんでした。新しいコードでもう一度お試しください。",
+    "newCode": "新しいコード",
+    "startFailed": "ペアリングを開始できませんでした：{{error}}",
+    "useQr": "QR コードでペアリングする",
+    "useCode": "6 桁のコードでペアリングする"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "インストール済み:",

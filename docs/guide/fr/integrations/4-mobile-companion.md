@@ -10,13 +10,13 @@ Specrails Companion est l'app pour téléphone et tablette de votre Specrails De
 
 ## Appairer votre téléphone
 
-L'appairage se fait avec deux QR codes, sans rien taper :
+L'appairage utilise un code à 6 chiffres :
 
-1. Sur Desktop, choisissez **Companion** dans la barre de titre (cela ouvre **Paramètres ▸ Mobile**). **Activez** l'accès mobile et choisissez **Appairer le compagnon web**. Un QR code s'affiche.
-2. Dans l'app sur votre téléphone, choisissez **Connecter à Desktop** et scannez-le. Le téléphone affiche alors son propre QR code.
-3. Sur Desktop, appuyez sur **Scanner le code du téléphone** et présentez le téléphone à la caméra de votre ordinateur. Desktop affiche **✓ Appairé**.
+1. Sur Desktop, choisissez **Companion** dans la barre de titre (cela ouvre **Paramètres ▸ Mobile**). **Activez** l'accès mobile et choisissez **Appairer le compagnon web**. Un code à 6 chiffres apparaît.
+2. Dans l'app sur votre téléphone, choisissez **Connecter à Desktop**, puis **Associer avec un code**, et saisissez le code.
+3. Les deux écrans affichent maintenant le même nombre à 4 chiffres. Vérifiez qu'ils correspondent et appuyez sur **Appairer** sur Desktop. Desktop affiche **✓ Appairé**.
 
-Si la caméra du téléphone ne fonctionne pas, appuyez sur **Copier le code** sur Desktop, faites parvenir le code à votre téléphone et collez-le sous **Saisir le code manuellement**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
+Le code est valable trois minutes et une seule fois. Si le nombre affiché sur Desktop n'est pas celui de votre téléphone, appuyez sur **Refuser** : quelqu'un d'autre a utilisé le code. Vous pouvez aussi appairer avec des QR codes, sans rien saisir : choisissez **Appairer avec un code QR** sur Desktop, scannez-le avec le téléphone, puis appuyez sur **Scanner le code du téléphone** et présentez le téléphone à la caméra de votre ordinateur. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
 
 Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le Mac du bureau et celui de la maison. Dans l'app, **Paramètres ▸ Desktops appairés** les liste, et le titre de l'accueil passe de l'un à l'autre.
 

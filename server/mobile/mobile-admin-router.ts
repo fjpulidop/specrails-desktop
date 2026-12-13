@@ -113,6 +113,42 @@ export function createMobileAdminRouter(deps: MobileAdminDeps): Router {
     }
   })
 
+  // —— Pairing with a 6-digit code ——
+  // Desktop shows the code, the person types it in Companion, then confirms
+  // here that the phone asking is theirs (it shows the same 4-digit number).
+  router.get('/pair-code', (_req: Request, res: Response) => {
+    res.json(gateway.pairCodeState())
+  })
+
+  router.post('/pair-code/start', async (_req: Request, res: Response) => {
+    if (!gateway.running || !gateway.webrtc) {
+      res.status(409).json({ error: 'Enable mobile access first' })
+      return
+    }
+    try {
+      const state = await gateway.startPairCode()
+      if (!state || state.status === 'failed') {
+        res.status(409).json({ error: 'WebRTC unavailable' })
+        return
+      }
+      res.json(state)
+    } catch {
+      res.status(500).json({ error: 'Failed to start pairing' })
+    }
+  })
+
+  router.post('/pair-code/approve', (_req: Request, res: Response) => {
+    if (!gateway.approvePairCode()) {
+      res.status(409).json({ error: 'No phone is waiting to be confirmed' })
+      return
+    }
+    res.json(gateway.pairCodeState())
+  })
+
+  router.post('/pair-code/cancel', (_req: Request, res: Response) => {
+    res.json(gateway.cancelPairCode())
+  })
+
   router.post('/webrtc/answer', async (req: Request, res: Response) => {
     const sdp = typeof (req.body as { sdp?: unknown })?.sdp === 'string' ? (req.body as { sdp: string }).sdp : ''
     if (!sdp) {

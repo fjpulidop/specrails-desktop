@@ -10,13 +10,13 @@ Specrails Companion is the phone and tablet app for your Specrails Desktop. From
 
 ## Pair your phone
 
-Pairing uses two QR codes, so you never type anything:
+Pairing uses a 6-digit code:
 
-1. On Desktop, choose **Companion** in the title bar (it opens **Settings ▸ Mobile**). **Turn on** mobile access and choose **Pair web companion**. A QR code appears.
-2. In the app on your phone, choose **Connect to Desktop** and scan it. The phone then shows a QR code of its own.
-3. On Desktop, press **Scan phone's code** and hold the phone up to your computer's camera. Desktop says **✓ Paired**.
+1. On Desktop, choose **Companion** in the title bar (it opens **Settings ▸ Mobile**). **Turn on** mobile access and choose **Pair web companion**. A 6-digit code appears.
+2. In the app on your phone, choose **Connect to Desktop**, then **Pair with a code**, and type the code.
+3. Both screens now show the same 4-digit number. Check that they match and press **Pair** on Desktop. Desktop says **✓ Paired**.
 
-If the phone's camera does not work, press **Copy code** on Desktop, get the code to your phone and paste it under **Enter code manually**. On Windows, allow Specrails on private networks if the firewall asks.
+The code works for three minutes and only once. If the number on Desktop is not the one your phone shows, press **Decline**: someone else used the code. You can also pair with QR codes and no code to type: choose **Pair with a QR code instead** on Desktop, scan it with the phone, then press **Scan phone's code** and hold the phone up to your computer's camera. On Windows, allow Specrails on private networks if the firewall asks.
 
 You can pair one phone with several Desktops, such as a work Mac and a home Mac. **Settings ▸ Paired Desktops** in the app lists them, and the title on Home switches between them.
 
