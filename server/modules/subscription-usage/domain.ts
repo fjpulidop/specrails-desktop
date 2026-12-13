@@ -68,10 +68,14 @@ export function normalizeClaude(payload: unknown): UsageWindow[] {
   }
   return windows
 }
+/**
+ * The Claude plan a subscription or rate-limit tier names (`claude_max`,
+ * `default_claude_ultra_…`). Higher tiers first: a value naming two plans is the higher one.
+ */
 export function claudePlan(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const words = value.trim().toLowerCase().split(/[^a-z0-9]+/)
-  return ['enterprise', 'team', 'max', 'pro', 'ultra', 'free'].find(plan => words.includes(plan)) ?? null
+  return ['enterprise', 'team', 'ultra', 'max', 'pro', 'free'].find(plan => words.includes(plan)) ?? null
 }
 export function hasClaudeWindows(windows: UsageWindow[]): boolean {
   return windows.some(window => window.usedPercent !== null || window.resetsAt !== null)

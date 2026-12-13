@@ -110,6 +110,12 @@ describe('AgentUsagePill', () => {
     expect(screen.getByTestId('agent-usage-kinds')).toHaveTextContent('Input 82 · cache written 34.5k · output 1.5k · cache read 206.9k')
   })
 
+  it('names the plan as people read it (Ultra)', () => {
+    render(<AgentUsagePill conversationId="c1" usage={usage({ billing: [{ provider: 'claude', billing: 'plan', plan: 'ultra' }] })} />)
+    open()
+    expect(screen.getByTestId('agent-usage-cost')).toHaveTextContent('List-price value $0.08, included in your Ultra plan')
+  })
+
   it('shows every sub-agent on request and folds them again', async () => {
     const folded = usage({ counts: { subagents: 40, running: 1, listed: 5 } })
     const all = usage({ counts: { subagents: 40, running: 1, listed: 40 }, measuredAt: '2026-12-13T10:00:01.000Z', agents: [...folded.agents, ...Array.from({ length: 3 }, (_, i) => agent({ id: `s${i}`, description: `Helper ${i}` }))] })

@@ -93,11 +93,16 @@ export function hasUsage(usage: MissionUsage | null | undefined): usage is Missi
   return isMissionUsage(usage) && ((usage.totals.processedTokens ?? 0) > 0 || (usage.totals.allTokens ?? 0) > 0 || usage.totals.costUsd > 0 || !!usage.mainContext)
 }
 
-/** The plan the work runs on, when every provider that did work is on one (`Max`, `Pro`…); null otherwise. */
+/** A plan id as people read it: `ultra` → `Ultra`, `max` → `Max`. */
+export function planName(plan: string): string {
+  return plan.charAt(0).toUpperCase() + plan.slice(1)
+}
+
+/** The plan the work runs on, when every provider that did work is on one (`Max`, `Ultra`…); null otherwise. */
 export function planOf(usage: MissionUsage): { plan: string | null } | null {
   if (usage.billing.length === 0 || !usage.billing.every((entry) => entry.billing === 'plan')) return null
   const plans = [...new Set(usage.billing.map((entry) => entry.plan).filter((plan): plan is string => !!plan))]
-  return { plan: plans.length === 1 ? plans[0]! : null }
+  return { plan: plans.length === 1 ? planName(plans[0]!) : null }
 }
 
 /** Share of the scope's processed tokens per agent, for the stacked bar (sums to ≤ 1). */
