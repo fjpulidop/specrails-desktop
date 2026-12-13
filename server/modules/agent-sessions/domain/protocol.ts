@@ -62,6 +62,23 @@ export interface Usage {
   costUsd: number | null
   costEstimated: boolean
   model: string | null
+  /**
+   * Every request of the provider process in the turn — main agent, native
+   * sub-agents, auxiliary calls (Core 5.26; Claude only). Absent when not reported.
+   */
+  allAgents?: TokenCounts
+}
+
+/**
+ * Tokens by kind in one meaning for every provider (Core 5.26): `inputTokens`
+ * is fresh input only (never cache reads or writes); output includes
+ * reasoning. `null` = not reported, never zero.
+ */
+export interface TokenCounts {
+  inputTokens: number | null
+  cacheReadTokens: number | null
+  cacheWriteTokens: number | null
+  outputTokens: number | null
 }
 
 /**
@@ -103,7 +120,8 @@ export type SessionEvent = { at: string } & (
   | { type: 'subagent.started'; subagentId: string; parentId: string | null; kind: 'foreground' | 'background'; agentType?: string; description: string; prompt?: string; delegated?: { driver: string; model: string } }
   | { type: 'subagent.phase'; subagentId: string; phase: SubagentPhase; reason?: string }
   | { type: 'subagent.output'; subagentId: string; channel: 'text' | 'tool'; delta?: string; tool?: ToolActivity }
-  | { type: 'subagent.usage'; subagentId: string; usage: Usage; toolUses?: number; durationMs?: number; billing?: 'included' | 'separate' }
+  /** `consumed` / `context` (Core 5.26): the sub-agent's own cumulative tokens by kind, and its own context window. */
+  | { type: 'subagent.usage'; subagentId: string; usage: Usage; toolUses?: number; durationMs?: number; billing?: 'included' | 'separate'; consumed?: TokenCounts; context?: ContextUsage }
   | { type: 'subagent.result'; subagentId: string; summary: string }
   | { type: 'subagents.settled'; settled: boolean; live: number }
   | { type: 'output.truncated'; scope: { turnId: string } | { subagentId: string }; droppedEvents: number; droppedBytes: number }

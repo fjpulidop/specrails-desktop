@@ -25,6 +25,8 @@ import { cn } from '../../../lib/utils'
 import { RUN_STRIP_PRIMARY } from '../../missions/components/AgentRunStrip'
 import { CostBreakdownDetails } from '../../missions/components/CostBreakdownDetails'
 import { hasCostDetails } from '../../missions/lib/mission-cost'
+import { AgentUsageList } from '../../missions/components/AgentUsagePill'
+import { hasUsage } from '../../missions/lib/mission-usage'
 import { useFlowContext } from '../context/IntentContext'
 import { useRegisterPaletteSurface, type PaletteFlowControl } from '../../../lib/palette-bridge'
 import { flowApi, type IntentSession, type IntentCost, type IntentDiff, type IntentRepositoryOption } from '../lib/intent-api'
@@ -347,7 +349,7 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
           </span>
         )}
         {/* Who spent it and how efficiently: only when asked for (zero clutter). */}
-        {hasCostDetails(cost?.breakdown, cost?.metrics) && (
+        {(hasCostDetails(cost?.breakdown, cost?.metrics) || hasUsage(cost?.usage)) && (
           <button
             type="button"
             data-agent-interactive
@@ -362,9 +364,10 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
           </button>
         )}
       </div>
-      {costOpen && hasCostDetails(cost?.breakdown, cost?.metrics) && (
-        <div id={`flow-bar-${flow.id}-cost-details`} className="pl-[5.5rem]">
-          <CostBreakdownDetails costUsd={cost?.costUsd ?? null} breakdown={cost?.breakdown} metrics={cost?.metrics} />
+      {costOpen && (hasCostDetails(cost?.breakdown, cost?.metrics) || hasUsage(cost?.usage)) && (
+        <div id={`flow-bar-${flow.id}-cost-details`} className="space-y-3 pl-[5.5rem]">
+          {hasUsage(cost?.usage) && <div data-testid="flow-bar-usage"><AgentUsageList usage={cost!.usage!} /></div>}
+          {hasCostDetails(cost?.breakdown, cost?.metrics) && <CostBreakdownDetails costUsd={cost?.costUsd ?? null} breakdown={cost?.breakdown} metrics={cost?.metrics} />}
         </div>
       )}
       {(paused || needsReview) && (

@@ -1698,20 +1698,51 @@
     "cpuShareHint": "De todo el Mac ({{cores}} núcleos): 100 % es todos los núcleos ocupados."
   },
   "contextUsage": {
-    "open": "Contexto usado: {{percent}}%",
-    "title": "Contexto",
-    "description": "Cuánto está lleno el contexto de la sesión del proveedor de esta misión, según lo informa el proveedor.",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}}%",
     "model": "Modelo",
     "sourceResponse": "Medido a partir de la última respuesta",
     "sourceSessionFile": "Leído de la sesión de {{provider}}",
     "compacted": "El proveedor compactó el contexto durante el último turno.",
     "highNote": "El proveedor compacta el contexto automáticamente cuando se llena. Empezar una sesión nueva con un resumen también puede ayudar.",
-    "openUnknown": "Contexto: proporción de la ventana desconocida",
     "tokensUsedOnly": "{{used}} tokens usados",
     "windowUnknown": "El proveedor no informó de la ventana de contexto, así que no se sabe qué proporción se usa.",
     "usageUnknown": "El uso del contexto es desconocido justo después de que el proveedor lo compactara."
+  },
+  "usage": {
+    "title": "Consumo",
+    "description": "Tokens y coste de esta misión, por agente: el agente principal, sus subagentes y sus Intents.",
+    "open": "Consumo: {{value}}",
+    "openWarning": "Consumo: {{value}}. La memoria del agente principal está al {{percent}} %",
+    "processed": "{{tokens}} tokens procesados",
+    "cached": "+{{tokens}} leídos de caché",
+    "cost": "Coste {{usd}}",
+    "costEstimated": "Coste ≈ {{usd}} (en parte estimado con tarifas)",
+    "planValue": "Valor a precio de lista {{usd}}, incluido en tu plan",
+    "planValueNamed": "Valor a precio de lista {{usd}}, incluido en tu plan {{plan}}",
+    "kinds": "Entrada {{input}} · caché escrita {{cacheWrite}} · salida {{output}} · caché leída {{cacheRead}}",
+    "agentsTitle": "Por agente",
+    "agent": {
+      "main": "Agente principal",
+      "intent": "Agente del Intent",
+      "subagent": "Subagente",
+      "others_one": "{{count}} subagente más",
+      "others_other": "{{count}} subagentes más",
+      "unitemized": "Sin desglosar"
+    },
+    "unitemizedHint": "El proveedor lo informa para todos los agentes juntos sin decir de cuál: la salida de los subagentes, respuestas que no transmitió y sus propias llamadas auxiliares (títulos, resúmenes).",
+    "running": "en marcha",
+    "delegatedTo": "en {{provider}}",
+    "showAll": "Ver los {{count}} subagentes",
+    "showFewer": "Ver menos",
+    "promptOnly": "Claude no desglosa la salida de cada subagente; se cuenta en «Sin desglosar».",
+    "coverage": {
+      "legacy-turns": "Los turnos anteriores a esta vista no tienen total por agente.",
+      "unreported-subagents": "Algunos subagentes no informaron de su consumo.",
+      "ledger-only": "Los tokens del agente principal salen del registro del proveedor."
+    },
+    "memoryTitle": "Memoria del agente principal",
+    "agentMemory": "Memoria al {{percent}} %",
+    "empty": "Todavía no hay consumo."
   },
   "sessionRenew": {
     "action": "Empezar de cero con un resumen",

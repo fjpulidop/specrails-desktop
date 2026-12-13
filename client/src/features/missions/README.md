@@ -36,6 +36,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/AgentRailLaunchCard.tsx](components/AgentRailLaunchCard.tsx)
 - [components/AgentRunStrip.tsx](components/AgentRunStrip.tsx)
 - [components/AgentToolbarSelector.tsx](components/AgentToolbarSelector.tsx)
+- [components/AgentUsagePill.tsx](components/AgentUsagePill.tsx)
 - [components/AgentWorkspaceSidebar.tsx](components/AgentWorkspaceSidebar.tsx)
 - [components/CostBreakdownDetails.tsx](components/CostBreakdownDetails.tsx)
 - [components/MissionConversationMenu.tsx](components/MissionConversationMenu.tsx)
@@ -68,6 +69,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/mission-cost.ts](lib/mission-cost.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
+- [lib/mission-usage.ts](lib/mission-usage.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
 - [lib/mobile-signing.ts](lib/mobile-signing.ts)
 - [lib/workspace-mission.ts](lib/workspace-mission.ts)
@@ -539,19 +541,36 @@ stay exact). `@file` asks the mission's own search (`GET /api/agent/conversation
 fuzzy, the Intent worktrees while one is active, else the project's repositories) and
 falls back to the code explorer's project discovery for a new mission or an older server.
 
+## Usage by agent
+
+The composer's usage pill ([`AgentUsagePill`](components/AgentUsagePill.tsx))
+replaces the old context ring: Specrails works through sub-agents, so the main
+agent's window alone said little about what a mission spent. The pill shows the
+tokens the agents processed (fresh input + cache writes + output), or the cost
+when a provider bills per token, with a bar of who processed them; it turns
+amber / red when the main agent's memory passes 75% / 90%. Its panel lists the
+main agent, each Intent's agent, every running sub-agent with its own memory
+bar, the top others ("Show all" reads every one), what the provider never
+itemized (Claude does not report each sub-agent's output) and what the view
+could not cover. Data: the server's `missionUsage`
+([`lib/mission-usage.ts`](lib/mission-usage.ts)), pushed as `agent_usage` and
+read once when a mission opens before any push. The Intent strip's cost
+details show the same list ([`AgentUsageList`](components/AgentUsagePill.tsx)).
+
 ## Start fresh with a summary
 
-The composer's context ring ([`AgentContextUsageRing`](components/AgentContextUsageRing.tsx))
-offers **Start fresh with a summary** in its popover once a snapshot exists,
-as the primary button from 75%. A snapshot without a reported window (or right
-after a compaction) shows a neutral, empty ring whose popover says what is
-unknown and still offers the action. It asks for confirmation inline, shows a running
-state, explains known refusals (`MISSION_BUSY`, `MISSION_IN_INTENT`, …) in the
-person's language and shows provider errors as sent, with Try again. It is
-disabled while a turn runs and while an extension mode (Intent) owns the session.
-The ring holds that state, so closing the popover mid-renewal keeps it. The
-server's `session-summary` row arrives as `agent_system_row` (never an unread
-mark) and renders as [`AgentSessionSummaryCard`](components/AgentSessionSummaryCard.tsx):
-a collapsed "Session renewed · summary" event line that expands to the summary
-the new session knows. The cleared snapshot hides the ring until the new
+The usage pill offers **Start fresh with a summary**
+([`AgentSessionRenewAction`](components/AgentSessionRenewAction.tsx)) at the
+foot of its panel, under the main agent's memory, as the primary button from
+75%. A snapshot without a reported window (or right after a compaction) says
+what is unknown and still offers the action. It asks for confirmation inline,
+shows a running state, explains known refusals (`MISSION_BUSY`,
+`MISSION_IN_INTENT`, …) in the person's language and shows provider errors as
+sent, with Try again. It is disabled while a turn runs and while an extension
+mode (Intent) owns the session. The pill holds that state, so closing the
+popover mid-renewal keeps it. The server's `session-summary` row arrives as
+`agent_system_row` (never an unread mark) and renders as
+[`AgentSessionSummaryCard`](components/AgentSessionSummaryCard.tsx): a
+collapsed "Session renewed · summary" event line that expands to the summary
+the new session knows. The main agent's memory reads unknown until the new
 session reports its context.

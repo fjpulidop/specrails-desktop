@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
 import { formatElapsed } from '../../../lib/format-duration'
 import { formatUsd } from '../../analytics/lib/format'
-import { formatCompactTokens } from './AgentContextUsageRing'
+import { formatCompactTokens } from '../lib/format-tokens'
 import type { CostBreakdown, CostMetrics } from '../lib/mission-cost'
 
 /** Rows listed before "N more". */

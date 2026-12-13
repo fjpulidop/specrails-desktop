@@ -21,6 +21,7 @@ import { useNow } from '../../../hooks/useNow'
 import { useMissionCost } from '../lib/mission-cost'
 import { pairSubagentToolEvents } from '../lib/tool-activity'
 import { AgentToolCallRow } from './AgentToolCalls'
+import { subagentWorkTokens } from '../lib/mission-usage'
 
 /** Live elapsed time while running; the final duration once it ended. */
 export function useElapsed(node: AgentSubagent): string {
@@ -115,7 +116,7 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
   const shell = node.agentType === 'shell'
   const phaseLabel = t(`subagents.phase.${node.phase}`)
   const reason = node.reason ? t(`subagents.reason.${node.reason}`, { defaultValue: node.reason }) : null
-  const tokens = node.usage?.totalTokens ?? ((node.usage?.inputTokens ?? 0) + (node.usage?.outputTokens ?? 0) || null)
+  const tokens = subagentWorkTokens(node)
   // Its share of the mission's cost (the provider bills it inside the agent's turns): read only once opened.
   const reportedCost = node.usage?.costUsd ?? null
   const missionCost = useMissionCost(conversationId, open && !live && !shell && reportedCost === null)
@@ -245,7 +246,7 @@ function groupElapsed(nodes: AgentSubagent[], now: number): number {
 }
 
 function nodeTokens(node: AgentSubagent): number | null {
-  return node.usage?.totalTokens ?? ((node.usage?.inputTokens ?? 0) + (node.usage?.outputTokens ?? 0) || null)
+  return subagentWorkTokens(node)
 }
 
 /**

@@ -1035,6 +1035,22 @@ function applyDesktopMigrations(db: DbInstance): void {
         );
       `)
     },
+    // 52: consumption by agent (Core contract 5.26; server/modules/accounting/runtime/mission-usage.ts).
+    // `agent_turn_costs.all_tokens_*`: every request of the provider process in the turn (main agent,
+    // native sub-agents, auxiliary calls), when the provider reports it — Claude only; NULL = not
+    // reported. `agent_subagents.consumed_json` / `context_json`: a sub-agent's own cumulative tokens by
+    // kind and its own context window (Core `TokenCounts` / `ContextUsage`), NULL until reported. Rebuilt
+    // with the projection and the cost rebuild like the rest. Column-guarded.
+    () => {
+      const turnColumns = (db.prepare('PRAGMA table_info(agent_turn_costs)').all() as { name: string }[]).map(column => column.name)
+      for (const name of ['all_tokens_in', 'all_tokens_out', 'all_tokens_cache_read', 'all_tokens_cache_create']) {
+        if (!turnColumns.includes(name)) db.exec(`ALTER TABLE agent_turn_costs ADD COLUMN ${name} INTEGER`)
+      }
+      const subagentColumns = (db.prepare('PRAGMA table_info(agent_subagents)').all() as { name: string }[]).map(column => column.name)
+      for (const name of ['consumed_json', 'context_json']) {
+        if (!subagentColumns.includes(name)) db.exec(`ALTER TABLE agent_subagents ADD COLUMN ${name} TEXT`)
+      }
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

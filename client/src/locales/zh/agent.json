@@ -1698,20 +1698,51 @@
     "cpuShareHint": "占整台 Mac 的比例（{{cores}} 核）：100 % 表示所有核心都在忙。"
   },
   "contextUsage": {
-    "open": "已用上下文：{{percent}}%",
-    "title": "上下文",
-    "description": "此任务的提供方会话上下文的占用情况（由提供方报告）。",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}}%",
     "model": "模型",
     "sourceResponse": "根据上一次响应测得",
     "sourceSessionFile": "从 {{provider}} 会话读取",
     "compacted": "提供方在上一轮中压缩了上下文。",
     "highNote": "上下文填满时，提供方会自动压缩。带着摘要开始新会话也会有帮助。",
-    "openUnknown": "上下文：窗口占用比例未知",
     "tokensUsedOnly": "已使用 {{used}} 个 token",
     "windowUnknown": "提供方未报告上下文窗口，因此占用比例未知。",
     "usageUnknown": "提供方刚压缩了上下文，当前用量未知。"
+  },
+  "usage": {
+    "title": "用量",
+    "description": "按代理显示此任务的 token 与成本:主代理、其子代理及其 Intent。",
+    "open": "用量:{{value}}",
+    "openWarning": "用量:{{value}}。主代理的内存已用 {{percent}}%",
+    "processed": "已处理 {{tokens}} 个 token",
+    "cached": "+{{tokens}} 从缓存读取",
+    "cost": "成本 {{usd}}",
+    "costEstimated": "成本 ≈ {{usd}}(部分按费率估算)",
+    "planValue": "按标价计 {{usd}},已包含在你的套餐中",
+    "planValueNamed": "按标价计 {{usd}},已包含在你的 {{plan}} 套餐中",
+    "kinds": "输入 {{input}} · 缓存写入 {{cacheWrite}} · 输出 {{output}} · 缓存读取 {{cacheRead}}",
+    "agentsTitle": "按代理",
+    "agent": {
+      "main": "主代理",
+      "intent": "Intent 代理",
+      "subagent": "子代理",
+      "others_one": "另外 {{count}} 个子代理",
+      "others_other": "另外 {{count}} 个子代理",
+      "unitemized": "未细分"
+    },
+    "unitemizedHint": "由提供方为所有代理合并报告,未说明属于哪个:子代理的输出、未流式传输的回答以及它自己的辅助调用(标题、摘要)。",
+    "running": "运行中",
+    "delegatedTo": "在 {{provider}} 上",
+    "showAll": "显示全部 {{count}} 个子代理",
+    "showFewer": "收起",
+    "promptOnly": "Claude 不会细分每个子代理的输出;它计入“未细分”。",
+    "coverage": {
+      "legacy-turns": "此视图之前的轮次没有按代理的合计。",
+      "unreported-subagents": "部分子代理未报告用量。",
+      "ledger-only": "主代理的 token 来自提供方的账本。"
+    },
+    "memoryTitle": "主代理内存",
+    "agentMemory": "内存已用 {{percent}}%",
+    "empty": "暂无用量。"
   },
   "sessionRenew": {
     "action": "用摘要重新开始",

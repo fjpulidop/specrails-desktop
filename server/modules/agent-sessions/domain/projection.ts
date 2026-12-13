@@ -1,4 +1,4 @@
-import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type LimitRetirement, type SessionEventEnvelope, type SessionPhase, type SessionUpdateOutcome, type SubagentPhase, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
+import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type LimitRetirement, type SessionEventEnvelope, type SessionPhase, type SessionUpdateOutcome, type SubagentPhase, type TokenCounts, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
 
 /**
  * Surface-neutral read model of one Core session. The reducer turns committed
@@ -19,6 +19,10 @@ export interface SubagentView {
   startedAt: string
   endedAt: string | null
   usage: Usage | null
+  /** Its own cumulative tokens by kind (Core 5.26); absent until reported. */
+  consumed?: TokenCounts
+  /** Its own context window (Core 5.26); absent until reported. */
+  context?: ContextUsage
   toolUses: number | null
   durationMs: number | null
   resultSummary: string | null
@@ -239,7 +243,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
     case 'subagent.usage': {
       const node = next.subagents[event.subagentId]
       if (!node) break
-      const updated: SubagentView = { ...node, usage: event.usage, toolUses: event.toolUses ?? node.toolUses, durationMs: event.durationMs ?? node.durationMs }
+      const updated: SubagentView = { ...node, usage: event.usage, ...(event.consumed ? { consumed: event.consumed } : {}), ...(event.context ? { context: event.context } : {}), toolUses: event.toolUses ?? node.toolUses, durationMs: event.durationMs ?? node.durationMs }
       putSubagent(next, updated, undo)
       ops.push({ kind: 'subagent.upsert', subagent: updated })
       if (event.billing === 'separate' && node.delegated) ops.push({ kind: 'subagent.billed', subagentId: node.subagentId, driver: node.delegated.driver, model: event.usage.model ?? node.delegated.model, usage: event.usage, seq: envelope.seq, at: event.at })

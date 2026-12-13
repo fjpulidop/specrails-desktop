@@ -1698,20 +1698,51 @@
     "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100 % はすべてのコアが使用中です。"
   },
   "contextUsage": {
-    "open": "使用中のコンテキスト: {{percent}}%",
-    "title": "コンテキスト",
-    "description": "このミッションのプロバイダーセッションのコンテキストの使用量(プロバイダーの報告値)。",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}}%",
     "model": "モデル",
     "sourceResponse": "最後の応答から計測",
     "sourceSessionFile": "{{provider}} セッションから読み取り",
     "compacted": "前回のターン中にプロバイダーがコンテキストを圧縮しました。",
     "highNote": "コンテキストがいっぱいになると、プロバイダーが自動的に圧縮します。要約を添えて新しいセッションを始めるのも効果的です。",
-    "openUnknown": "コンテキスト：ウィンドウの使用率は不明",
     "tokensUsedOnly": "{{used}} トークン使用",
     "windowUnknown": "プロバイダーがコンテキストウィンドウを報告していないため、使用率は不明です。",
     "usageUnknown": "プロバイダーが圧縮した直後のため、コンテキストの使用量は不明です。"
+  },
+  "usage": {
+    "title": "使用量",
+    "description": "このミッションのトークンとコストをエージェント別に表示します:メインエージェント、そのサブエージェント、Intent。",
+    "open": "使用量: {{value}}",
+    "openWarning": "使用量: {{value}}。メインエージェントのメモリは {{percent}}% 使用中です",
+    "processed": "{{tokens}} トークン処理",
+    "cached": "+キャッシュ読み取り {{tokens}}",
+    "cost": "コスト {{usd}}",
+    "costEstimated": "コスト ≈ {{usd}}(一部は料金表からの推定)",
+    "planValue": "定価換算 {{usd}}(プランに含まれます)",
+    "planValueNamed": "定価換算 {{usd}}({{plan}} プランに含まれます)",
+    "kinds": "入力 {{input}} · キャッシュ書き込み {{cacheWrite}} · 出力 {{output}} · キャッシュ読み取り {{cacheRead}}",
+    "agentsTitle": "エージェント別",
+    "agent": {
+      "main": "メインエージェント",
+      "intent": "Intent のエージェント",
+      "subagent": "サブエージェント",
+      "others_one": "ほか {{count}} 件のサブエージェント",
+      "others_other": "ほか {{count}} 件のサブエージェント",
+      "unitemized": "内訳なし"
+    },
+    "unitemizedHint": "プロバイダーが全エージェント分をまとめて報告したもので、どのエージェントかは不明です:サブエージェントの出力、ストリームされなかった応答、補助的な呼び出し(タイトル、要約)。",
+    "running": "実行中",
+    "delegatedTo": "{{provider}} 上",
+    "showAll": "{{count}} 件のサブエージェントをすべて表示",
+    "showFewer": "表示を減らす",
+    "promptOnly": "Claude はサブエージェントごとの出力を報告しないため、「内訳なし」に含まれます。",
+    "coverage": {
+      "legacy-turns": "この表示より前のターンにはエージェント別の合計がありません。",
+      "unreported-subagents": "使用量を報告していないサブエージェントがあります。",
+      "ledger-only": "メインエージェントのトークンはプロバイダーの台帳から取得しています。"
+    },
+    "memoryTitle": "メインエージェントのメモリ",
+    "agentMemory": "メモリ {{percent}}% 使用中",
+    "empty": "まだ使用量はありません。"
   },
   "sessionRenew": {
     "action": "要約して新しく始める",

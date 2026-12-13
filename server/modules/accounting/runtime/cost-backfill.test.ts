@@ -72,6 +72,7 @@ function attribution(m: Mission) {
   return {
     turns: m.db.prepare(`SELECT core_session_id, turn_id, seq, origin, status, outcome, provider, model, started_at, completed_at, reported_micros, cost_estimated, own_micros,
         subagent_micros, own_ceiling_micros, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create, api_calls, context_tokens, context_window, compacted,
+        all_tokens_in, all_tokens_out, all_tokens_cache_read, all_tokens_cache_create,
         CASE WHEN invocation_id IS NULL THEN NULL ELSE replace(invocation_id, conversation_id, '<c>') END AS invocation_id
       FROM agent_turn_costs ORDER BY seq`).all(),
     shares: m.db.prepare('SELECT core_session_id, subagent_id, source, micros, estimated, tokens, calls, provider, model, at FROM agent_subagent_costs ORDER BY source, subagent_id').all(),
@@ -107,6 +108,26 @@ describe('cost attribution rebuild from the Core journal', () => {
     expect(attribution(old)).toEqual(attribution(live))
     expect(attribution(old).turns.map((row) => (row as { outcome: string }).outcome)).toEqual(['no-subagents', 'carved', 'carved', 'unreported', 'carved'])
     expect(readBackfillMarker(old.db, old.conversationId, FLOW)).toMatchObject({ state: 'done', checkedSeq: fixture.length, rebuiltTurns: 5 })
+  })
+
+  it('rebuilds a Core 5.26 turn\'s all-agents tokens exactly as live projection records them', () => {
+    // The same session with each turn's all-agents total (Core 5.26), as Claude reports it.
+    let n = 0
+    const withAll: Ev[] = fixture.map((event) => event.type === 'turn.completed' && event.usage.inputTokens !== null
+      ? { ...event, usage: { ...event.usage, allAgents: { inputTokens: 100 + ++n, cacheReadTokens: 1_000 * n, cacheWriteTokens: 10 * n, outputTokens: 500 + n } } }
+      : event)
+    const live = mission()
+    project(live, withAll)
+    const old = mission()
+    project(old, withAll)
+    stripAttribution(old)
+    writeCoreJournal(home, SCOPE, [{ sessionId: FLOW, conversationId: old.conversationId, events: withAll }])
+    const run = manual(old)
+    run.service.start()
+    run.drain()
+    expect(attribution(old)).toEqual(attribution(live))
+    const all = old.db.prepare('SELECT all_tokens_in AS i, all_tokens_out AS o FROM agent_turn_costs WHERE all_tokens_in IS NOT NULL ORDER BY seq').all()
+    expect(all).toEqual([{ i: 101, o: 501 }, { i: 102, o: 502 }, { i: 103, o: 503 }, { i: 104, o: 504 }])
   })
 
   it('reconciles with the provider-billed ledger and flags what it rebuilt', () => {

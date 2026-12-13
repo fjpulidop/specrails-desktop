@@ -186,7 +186,10 @@ keeping the last measured window. `AgentChatManager` stores the snapshot on the
 conversation when `persistSession` keeps a session, clears it when the session
 resets, and broadcasts `agent_context_usage`. Codex reads are async and
 versioned per mission, so a late read never overwrites a newer value or a reset.
-Values are reported, never estimated; a missing window hides the percentage (the composer then shows a neutral ring only to offer "Start fresh with a summary").
+Values are reported, never estimated; a missing window hides the percentage (the composer's usage pill then says the main agent's memory is unknown and still offers "Start fresh with a summary").
+The composer leads with consumption, not this window: [runtime/mission-usage-push.ts](runtime/mission-usage-push.ts)
+pushes `agent_usage` (accounting `missionUsage`: tokens and cost by agent) when the projection reports a
+change (`onUsageChanged`) or this snapshot changes, at most once per mission per second.
 Each Core session also keeps its own measurement, per (conversation, Core
 session) in `agent_session_cursors.context_json` (desktop migration 50),
 written by the projection on `turn.closed` and by an Intent user turn: an

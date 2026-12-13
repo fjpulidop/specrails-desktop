@@ -1698,20 +1698,51 @@
     "cpuShareHint": "Vom ganzen Mac ({{cores}} Kerne): 100 % heißt alle Kerne ausgelastet."
   },
   "contextUsage": {
-    "open": "Kontext belegt: {{percent}} %",
-    "title": "Kontext",
-    "description": "Wie voll der Kontext der Anbietersitzung dieser Mission ist, laut Angabe des Anbieters.",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}} %",
     "model": "Modell",
     "sourceResponse": "Aus der letzten Antwort gemessen",
     "sourceSessionFile": "Aus der {{provider}}-Sitzung gelesen",
     "compacted": "Der Anbieter hat den Kontext im letzten Durchgang komprimiert.",
     "highNote": "Der Anbieter komprimiert den Kontext automatisch, wenn er voll ist. Eine neue Sitzung mit einer Zusammenfassung kann ebenfalls helfen.",
-    "openUnknown": "Kontext: Anteil am Fenster unbekannt",
     "tokensUsedOnly": "{{used}} Tokens verwendet",
     "windowUnknown": "Der Anbieter hat das Kontextfenster nicht gemeldet, daher ist der genutzte Anteil unbekannt.",
     "usageUnknown": "Die Kontextnutzung ist direkt nach einer Komprimierung durch den Anbieter unbekannt."
+  },
+  "usage": {
+    "title": "Verbrauch",
+    "description": "Tokens und Kosten dieser Mission nach Agent: der Haupt-Agent, seine Sub-Agenten und seine Intents.",
+    "open": "Verbrauch: {{value}}",
+    "openWarning": "Verbrauch: {{value}}. Der Speicher des Haupt-Agenten ist zu {{percent}} % gefüllt",
+    "processed": "{{tokens}} Tokens verarbeitet",
+    "cached": "+{{tokens}} aus dem Cache gelesen",
+    "cost": "Kosten {{usd}}",
+    "costEstimated": "Kosten ≈ {{usd}} (teils nach Preisliste geschätzt)",
+    "planValue": "Listenpreis-Wert {{usd}}, in deinem Plan enthalten",
+    "planValueNamed": "Listenpreis-Wert {{usd}}, in deinem {{plan}}-Plan enthalten",
+    "kinds": "Eingabe {{input}} · Cache geschrieben {{cacheWrite}} · Ausgabe {{output}} · Cache gelesen {{cacheRead}}",
+    "agentsTitle": "Nach Agent",
+    "agent": {
+      "main": "Haupt-Agent",
+      "intent": "Intent-Agent",
+      "subagent": "Sub-Agent",
+      "others_one": "{{count}} weiterer Sub-Agent",
+      "others_other": "{{count}} weitere Sub-Agenten",
+      "unitemized": "Nicht aufgeschlüsselt"
+    },
+    "unitemizedHint": "Vom Anbieter für alle Agenten zusammen gemeldet, ohne Zuordnung: die Ausgabe der Sub-Agenten, nicht gestreamte Antworten und eigene Hilfsaufrufe (Titel, Zusammenfassungen).",
+    "running": "läuft",
+    "delegatedTo": "auf {{provider}}",
+    "showAll": "Alle {{count}} Sub-Agenten zeigen",
+    "showFewer": "Weniger zeigen",
+    "promptOnly": "Claude schlüsselt die Ausgabe einzelner Sub-Agenten nicht auf; sie zählt unter „Nicht aufgeschlüsselt“.",
+    "coverage": {
+      "legacy-turns": "Turns aus der Zeit vor dieser Ansicht haben keine Summe pro Agent.",
+      "unreported-subagents": "Einige Sub-Agenten haben keinen Verbrauch gemeldet.",
+      "ledger-only": "Die Tokens des Haupt-Agenten stammen aus dem Ledger des Anbieters."
+    },
+    "memoryTitle": "Speicher des Haupt-Agenten",
+    "agentMemory": "Speicher zu {{percent}} % gefüllt",
+    "empty": "Noch kein Verbrauch."
   },
   "sessionRenew": {
     "action": "Neu beginnen mit Zusammenfassung",

@@ -99,6 +99,7 @@ import { createGlobalPluginsRouter } from './global-plugins-router'
 import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { runCompactionForAll } from './modules/accounting/runtime/telemetry-compactor'
 import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
+import { setUsageBillingLookup } from './modules/accounting/runtime/mission-usage'
 import { missionCostRebuildHooks } from './modules/missions/runtime/mission-session-projector'
 import { FrameworkManager } from './framework-manager'
 import { withFileLock } from './artifact-registry'
@@ -1182,6 +1183,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   quotaUsageService = usageService
   // Intent cost: subscription-plan turns have no marginal cost.
   registry.setProviderBilling((provider) => usageService.resolveBilling(provider))
+  setUsageBillingLookup((provider) => usageService.billing(provider))
   // Restart continuity (modules/continuity): resume offers and the update
   // restart's "is anything running?" check.
   const continuityRouter = express.Router()

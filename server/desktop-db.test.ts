@@ -77,10 +77,10 @@ describe('desktop-db', () => {
       expect(names).toContain('idx_projects_path')
     })
 
-    it('applies migrations 1 through 51 and records them', () => {
+    it('applies migrations 1 through 52 and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(51)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 51 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(52)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 52 }, (_, i) => i + 1))
       // 50: each Core session's context after its last turn (automatic session renewal).
       expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
@@ -216,7 +216,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(51)
+      expect(versions).toHaveLength(52)
     })
   })
 
@@ -949,7 +949,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 51 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 52 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -968,7 +968,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 51 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 52 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -1040,5 +1040,24 @@ it('migration 51 adds the cost rebuild marker and rebuilt-turn flags, table-guar
     expect(connection.prepare('SELECT state, checked_seq, rebuilt_turns FROM agent_cost_backfill').all()).toEqual([{ state: 'done', checked_seq: 120, rebuilt_turns: 4 }])
     connection.prepare("DELETE FROM agent_conversations WHERE id = 'm1'").run()
     expect(connection.prepare('SELECT (SELECT COUNT(*) FROM agent_cost_backfill) + (SELECT COUNT(*) FROM agent_turn_cost_rebuilds) AS n').get()).toEqual({ n: 0 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 52 adds the consumption-by-agent columns, column-guarded on replay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-usage-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    const columns = (table: string) => (connection.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((column) => column.name)
+    expect(columns('agent_turn_costs')).toEqual(expect.arrayContaining(['all_tokens_in', 'all_tokens_out', 'all_tokens_cache_read', 'all_tokens_cache_create']))
+    expect(columns('agent_subagents')).toEqual(expect.arrayContaining(['consumed_json', 'context_json']))
+    connection.prepare("INSERT INTO agent_conversations (id, title) VALUES ('m1', 'Mission')").run()
+    connection.prepare(`INSERT INTO agent_subagents (conversation_id, subagent_id, kind, description, phase, started_at, consumed_json) VALUES ('m1', 'a1', 'background', 'Helper', 'idle', '2026-12-13T00:00:00.000Z', '{"inputTokens":44}')`).run()
+    // Replaying the guarded migration keeps the columns and their values.
+    connection.exec('DELETE FROM schema_migrations WHERE version = 52')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 52').get()).toEqual({ version: 52 })
+    expect(connection.prepare('SELECT consumed_json FROM agent_subagents').get()).toEqual({ consumed_json: '{"inputTokens":44}' })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })

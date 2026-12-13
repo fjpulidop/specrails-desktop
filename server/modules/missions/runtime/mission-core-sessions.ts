@@ -65,6 +65,8 @@ export interface MissionSessionObserver {
   onFreshProvider?(conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped'): void
   /** Core prefixed a fresh provider session's seed to an input (`notice.seed`). */
   onSeedDelivered?(conversationId: string, coreSessionId: string, seed: { inputId: string; chars: number; at: string }): void
+  /** Something the conversation's consumption view reads changed. */
+  onUsageChanged?(conversationId: string): void
 }
 
 export const GLOBAL_SCOPE = 'global'
@@ -740,6 +742,7 @@ export class MissionCoreSessions {
       onSessionIdle: (owner, coreSessionId) => this.observer?.onSessionIdle?.(owner, coreSessionId),
       onFreshProvider: (owner, coreSessionId, outcome) => this.observer?.onFreshProvider?.(owner, coreSessionId, outcome),
       onSeedDelivered: (owner, coreSessionId, seed) => this.observer?.onSeedDelivered?.(owner, coreSessionId, seed),
+      onUsageChanged: (owner) => this.observer?.onUsageChanged?.(owner),
     }, sessionId === conversationId ? {} : isMissionCoreSessionId(conversationId, sessionId) ? { coreSessionId: sessionId, mission: true } : { coreSessionId: sessionId, surface: 'flow' })
     try {
       this.pumps.set(sessionId, await this.deps.registry.track(scope, sessionId, projector, () => {}))

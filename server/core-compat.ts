@@ -23,8 +23,15 @@ const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
  * network}) and an unreachable provider API classified provider_unavailable. A
  * 5.24 Core keeps working: Desktop reads the CLI's words with the same rule
  * (server/provider-outage.ts).
+ * 5.26 (additive): consumption by agent — `turn.completed.usage.allAgents`
+ * (every request of the provider process in the turn) and
+ * `subagent.usage.consumed` / `.context` (a sub-agent's own tokens by kind and
+ * its context window), in one token meaning for every provider. A 5.25 Core
+ * keeps working: the usage panel then shows what the older events carry (main
+ * turns, a Codex sub-agent's thread totals, delegated billing) and no
+ * not-itemized remainder.
  */
-export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.25'
+export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.26'
 
 // These must mirror KNOWN_VERBS in cli/specrails-desktop.ts
 const DESKTOP_KNOWN_COMMANDS = new Set([

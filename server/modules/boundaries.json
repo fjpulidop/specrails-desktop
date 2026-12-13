@@ -9,6 +9,7 @@
       "runtime/loop-economics.ts",
       "runtime/metrics.ts",
       "runtime/mission-cost.ts",
+      "runtime/mission-usage.ts",
       "runtime/pricing.ts",
       "runtime/result-event.ts",
       "runtime/session-cost.ts",
@@ -19,6 +20,7 @@
       "runtime/what-if.ts"
     ],
     "dependencies": {
+      "domain/agent-usage.ts": [],
       "domain/cost-attribution.ts": [
         "../../../util/distribute-int"
       ],
@@ -74,6 +76,13 @@
         "../domain/cost-attribution",
         "./cost-backfill-store",
         "./decision-times",
+        "./pricing"
+      ],
+      "runtime/mission-usage.ts": [
+        "../../../db",
+        "../domain/agent-usage",
+        "../domain/cost-attribution",
+        "./mission-cost",
         "./pricing"
       ],
       "runtime/pricing.ts": [
@@ -3119,6 +3128,7 @@
         "../../../worktree-node-modules",
         "../../../worktree-overlay",
         "../../accounting/runtime/mission-cost",
+        "../../accounting/runtime/mission-usage",
         "../../agent-policy",
         "../../agent-runtime/runtime/agent-runtime-controls-router",
         "../../agents/runtime/agent-store",
@@ -3995,6 +4005,7 @@
         "./mission-supervisor",
         "./mission-tool-detail",
         "./mission-tool-policy",
+        "./mission-usage-push",
         "./session-renewal",
         "child_process",
         "crypto",
@@ -4017,6 +4028,7 @@
         "../../../transient-children",
         "../../accounting/runtime/cost-backfill",
         "../../accounting/runtime/mission-cost",
+        "../../accounting/runtime/mission-usage",
         "../../agents/runtime/agent-store",
         "./agent-chat-manager",
         "./agent-input-store",
@@ -4234,6 +4246,10 @@
         "../../../providers/runtime",
         "../../../providers/types",
         "../../agent-sessions"
+      ],
+      "runtime/mission-usage-push.ts": [
+        "../../../db",
+        "../../accounting/runtime/mission-usage"
       ],
       "runtime/mobile-view.ts": [
         "../../../attachment-manager",

@@ -10,6 +10,7 @@ import { FEATURE_AGENT_CHAT } from '../../../../lib/feature-flags'
 import { notifyError } from '../../../../lib/notify-error'
 import { EMPTY_LIVE } from '../../lib/live-store'
 import { coercePrDecisionEnvelope, type AgentConversation, type AgentContextUsage, type AgentMessage, type AgentPrDecisionEnvelope } from '../../lib/agent-api'
+import { isMissionUsage, type MissionUsage } from '../../lib/mission-usage'
 import { upsertPrDecisionMessage } from '../../lib/agent-chat-pr-envelopes'
 import { latestReceipt, mergeTranscriptRows, patchCachedTitle, withIntents } from '../../lib/agent-chat-transcript'
 import { describeAgentError, describeAgentErrorToast, nextQueueSeq, nextToolSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
@@ -112,6 +113,16 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         setActive((a) => (a && a.id === msg.conversationId ? { ...a, contextUsage } : a))
         const cached = conversationCacheRef.current.get(msg.conversationId)
         if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, conversation: { ...cached.conversation, contextUsage } })
+        return
+      }
+      // Consumption by agent (coalesced by the server, at most one a second per mission).
+      if (msg.type === 'agent_usage' && msg.conversationId) {
+        const raw = (msg as { usage?: unknown }).usage
+        const usage: MissionUsage | null = isMissionUsage(raw) ? raw : null
+        setConversations((cs) => cs.map((c) => (c.id === msg.conversationId ? { ...c, usage } : c)))
+        setActive((a) => (a && a.id === msg.conversationId ? { ...a, usage } : a))
+        const cached = conversationCacheRef.current.get(msg.conversationId)
+        if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, conversation: { ...cached.conversation, usage } })
         return
       }
       // The phone follows a mission's turns by this; here the turn's own events already tell.

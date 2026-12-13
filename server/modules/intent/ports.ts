@@ -246,6 +246,8 @@ export interface IntentProviderCost {
 export interface IntentCostDetails {
   breakdown: Record<string, unknown>
   metrics: Record<string, unknown>
+  /** Consumption by agent of the Intent (accounting `MissionUsage`); absent when it could not be read. */
+  usage?: Record<string, unknown>
 }
 
 /** Real (provider-reported) usage of an Intent session's turns. Never estimates

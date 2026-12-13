@@ -2,6 +2,7 @@ import fs from 'fs'
 import { normalizeAppLanguage } from './agent-operator-prompt'
 import { listSubagents, pageSubagentEvents } from './agent-session-store'
 import { missionCost } from '../../accounting/runtime/mission-cost'
+import { missionUsage } from '../../accounting/runtime/mission-usage'
 import { costBackfillFor } from '../../accounting/runtime/cost-backfill'
 import { missionCostRebuildHooks } from './mission-session-projector'
 import multer from 'multer'
@@ -591,6 +592,18 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
     res.json(missionCost(desktopDb, conversation.id))
+  })
+
+  // Consumption by agent: tokens by kind and cost of the main agent, each Intent's agent, every sub-agent
+  // and what the provider never itemized. `detail=1` lists every sub-agent; otherwise the running ones and
+  // the top `limit` (default 5, at most 200) others, the rest folded into one row.
+  router.get('/conversations/:id/usage', (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    const detail = req.query.detail === '1' || req.query.detail === 'true'
+    const raw = Number.parseInt(String(req.query.limit ?? ''), 10)
+    const limit = detail ? null : Number.isSafeInteger(raw) && raw >= 0 ? Math.min(raw, 200) : undefined
+    res.json(missionUsage(desktopDb, { conversationId: conversation.id }, { limit }))
   })
 
   // Rebuild the attribution its turns lack from the Core journals (turns an older Desktop projected), first in line.
