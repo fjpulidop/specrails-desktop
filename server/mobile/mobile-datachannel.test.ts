@@ -223,7 +223,7 @@ describe('DataChannelPeer handshake extras', () => {
     new DataChannelPeer(ch, { ...deps(), onWelcome })
     ch.recv({ type: 'hello', sec: 'good', deviceName: 'iPhone', platform: 'web', instance: 'abcd1234' })
     await flush()
-    expect(ch.json().find((f) => f.type === 'welcome')?.features).toEqual(['ping', 'watch_missions', 'desktop_ping'])
+    expect(ch.json().find((f) => f.type === 'welcome')?.features).toEqual(['ping', 'watch_missions', 'desktop_ping', 'auth'])
     expect(onWelcome).toHaveBeenCalledWith({ deviceId: 'dev-1', instance: 'abcd1234' })
     ch.recv({ type: 'ping', t: 7 })
     await flush()

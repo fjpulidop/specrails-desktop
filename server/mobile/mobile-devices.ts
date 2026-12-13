@@ -104,6 +104,12 @@ export function getActiveDeviceByTokenHash(db: DbInstance, tokenHash: string): M
   return row
 }
 
+/** The hash of a paired device's token (the key Desktop proves itself with on a reconnect); null for an unknown or revoked device. */
+export function activeDeviceTokenHash(db: DbInstance, id: string): string | null {
+  const row = db.prepare('SELECT token_hash, revoked_at FROM mobile_devices WHERE id = ?').get(id) as { token_hash: string; revoked_at: string | null } | undefined
+  return row && !row.revoked_at ? row.token_hash : null
+}
+
 export function listDevices(db: DbInstance): MobileDevicePublic[] {
   const rows = db
     .prepare('SELECT * FROM mobile_devices ORDER BY created_at DESC')

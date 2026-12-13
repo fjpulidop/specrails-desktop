@@ -2,7 +2,7 @@ import { RTCPeerConnection, type RTCDataChannel } from 'werift'
 import { safeEqual } from '../auth'
 import { DataChannelPeer, PROBE_EVERY_MS, VERIFY_ON_RECONNECT_MS, settleReplacedChannels, type ChannelLivenessOptions, type DataChannelLike, type DataChannelPeerDeps, type WelcomeResult } from './mobile-datachannel'
 import { logRejection } from '../util/log-rejection'
-import { CODE_KEY, verifiedPairCheck } from './mobile-pair-code'
+import { CODE_KEY, proveReconnect, verifiedPairCheck } from './mobile-pair-code'
 
 // werift runtime glue: the desktop is the WebRTC *offerer*. It creates a peer +
 // DataChannel, emits an offer SDP (for the first QR), then applies the scanned
@@ -21,6 +21,8 @@ export interface MobileWebrtcGatewayDeps {
   }) => Promise<WelcomeResult | { ok: false }>
   rpcDispatch: DataChannelPeerDeps['rpcDispatch']
   bridge: DataChannelPeerDeps['bridge']
+  /** Reconnect: the key Desktop proves itself with to a paired device (the hash of its token); null for an unknown or revoked one. */
+  deviceKey?: (deviceId: string) => string | null
   /** Code pairing: asks the person on Desktop whether this phone, showing this number, is theirs. */
   approvePairing?: (device: { name: string; platform: string; check: string }) => Promise<boolean>
   /** Code pairing: the phone that connected with the code left before it was paired. */
@@ -160,6 +162,8 @@ export class MobileWebrtcGateway {
     peer.channel = new DataChannelPeer(toChannelLike(dc, { heard: () => { peer.lastHeard = Date.now() }, close: () => this._retire(pc, peer) }), {
       onWelcome: ({ deviceId, instance }) => this._claim(pc, peer, deviceId, instance ? `${deviceId}:${instance}` : null),
       onPairingCancelled: () => this._codeLeft(pc),
+      // Only a reconnect has a paired device to prove itself to (its room is the device's id).
+      proveIdentity: isReconnect ? (phoneNonce) => proveReconnect({ tokenHash: this._deps.deviceKey?.(key) ?? null, offerSdp, answerSdp: peer.answerSdp, phoneNonce }) : undefined,
       registerDevice: async (input) => {
         if (isReconnect) {
           return this._deps.registerDevice({

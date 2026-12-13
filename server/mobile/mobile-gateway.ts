@@ -10,7 +10,7 @@ import { loadOrCreateCert, rotateCert, mobileDir, type GatewayCert } from './mob
 import { createMobileRouter } from './mobile-router'
 import type { MobileMcpCall } from './mobile-mcp'
 import { MobileWsBridge } from './mobile-ws'
-import { listDevices, revokeAllDevices, sweepExpiredDevices, getAllowedProjects } from './mobile-devices'
+import { activeDeviceTokenHash, listDevices, revokeAllDevices, sweepExpiredDevices, getAllowedProjects } from './mobile-devices'
 import type { MobileWebrtcGateway } from './mobile-webrtc-peer'
 import { MobileSignalReconnect } from './mobile-signal-reconnect'
 import { CODE_KEY, MobileCodePairing, type PairCodeState } from './mobile-pair-code'
@@ -228,6 +228,7 @@ export class MobileGateway {
         gatewayBase: `https://127.0.0.1:${this._boundPort}`,
         doFetch: createLoopbackFetch(),
       }),
+      deviceKey: (deviceId) => activeDeviceTokenHash(this._db, deviceId),
       approvePairing: (device) => this._pairCode?.requestApproval(device) ?? Promise.resolve(false),
       pairingLeft: () => this._pairCode?.phoneLeft(),
       pairingDone: (paired) => this._pairCode?.finished(paired),

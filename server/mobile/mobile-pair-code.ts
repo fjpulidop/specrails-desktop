@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto'
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'crypto'
 import { logRejection } from '../util/log-rejection'
 import type { SignalFetchResult } from './mobile-signal-reconnect'
 
@@ -73,6 +73,38 @@ export function pairCheck(input: { offerFingerprint: string; answerFingerprint: 
 
 export function newPairNonce(): string {
   return randomBytes(16).toString('base64url')
+}
+
+// ── Reconnecting: Desktop proves who it is before the phone sends its token ──
+//
+// A paired phone reconnects through the public mailbox, then authenticates by
+// sending its device token on the new channel. Whoever controls the mailbox
+// could hand the phone an offer of their own and collect that token. So the
+// phone first asks Desktop to prove it holds the pairing's key, over this very
+// connection: an HMAC, keyed with the hash of the device token (what Desktop
+// stores), of the connection's two DTLS fingerprints and a nonce from each
+// side. Someone in the middle has neither the key nor Desktop's certificate,
+// so cannot produce it, and the phone keeps its token.
+
+/** Desktop's proof for one reconnect. FROZEN: Companion computes the same to check it. */
+export function reconnectProof(input: { tokenHash: string; offerFingerprint: string; answerFingerprint: string; phoneNonce: string; desktopNonce: string }): string {
+  return createHmac('sha256', input.tokenHash)
+    .update(`specrails-reconnect-v1\n${input.offerFingerprint}\n${input.answerFingerprint}\n${input.phoneNonce}\n${input.desktopNonce}`)
+    .digest('hex')
+}
+
+/**
+ * Desktop's answer to a phone that asks it to prove itself: its nonce and the
+ * proof, or null when it has nothing to prove with (no key for that device, an
+ * SDP without a fingerprint, a nonce that is not one).
+ */
+export function proveReconnect(input: { tokenHash: string | null; offerSdp: string; answerSdp: string | null; phoneNonce: string }): { nonce: string; proof: string } | null {
+  if (!input.tokenHash || !input.answerSdp || !/^[A-Za-z0-9_-]{16,64}$/.test(input.phoneNonce)) return null
+  const offerFingerprint = sdpFingerprint(input.offerSdp)
+  const answerFingerprint = sdpFingerprint(input.answerSdp)
+  if (!offerFingerprint || !answerFingerprint) return null
+  const nonce = newPairNonce()
+  return { nonce, proof: reconnectProof({ tokenHash: input.tokenHash, offerFingerprint, answerFingerprint, phoneNonce: input.phoneNonce, desktopNonce: nonce }) }
 }
 
 /** What the phone proved on the channel before saying hello. */

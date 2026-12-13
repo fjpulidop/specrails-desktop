@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RTCPeerConnection, type RTCDataChannel } from 'werift'
-import { CODE_KEY, MobileCodePairing, PAIR_CODE_ALPHABET, newPairCode, newPairNonce, pairCheck, pairCommit, pairRoom, sdpFingerprint, verifiedPairCheck, type PairCodeState } from './mobile-pair-code'
+import { CODE_KEY, MobileCodePairing, PAIR_CODE_ALPHABET, newPairCode, newPairNonce, pairCheck, pairCommit, pairRoom, proveReconnect, reconnectProof, sdpFingerprint, verifiedPairCheck, type PairCodeState } from './mobile-pair-code'
 import { MobileWebrtcGateway } from './mobile-webrtc-peer'
 import { MobileWsBridge } from './mobile-ws'
 
@@ -507,5 +507,115 @@ describe('pairing by code, on real peers', () => {
     // The same nonces over the phone's own connection (other certificates) give another number.
     const numbers = new Set([FP_A, FP_B, FP_A.replace('10:', 'AA:'), FP_B.replace('50:', 'BB:')].map((fingerprint) => pairCheck({ offerFingerprint: fingerprint, answerFingerprint: desktopLeg.answerFingerprint, desktopNonce, phoneNonce })))
     expect(numbers.size).toBeGreaterThan(1)
+  })
+})
+
+// ── Reconnecting: Desktop proves who it is ─────────────────────────────────
+
+const TOKEN_HASH = 'd95ff5c68705bb7d8290bb9a08765e88ab46ef657df0cf036a04c7418c776c52' // sha256('device-token-0001')
+
+describe('reconnect: Desktop proves who it is before the phone sends its token', () => {
+  // FROZEN vector: Companion's test (reconnect_proof_test.dart) pins the same value.
+  it('the proof matches the value Companion computes', () => {
+    expect(reconnectProof({ tokenHash: TOKEN_HASH, offerFingerprint: FP_A, answerFingerprint: FP_B, phoneNonce: 'cGhvbmUtbm9uY2UtMDAwMQ', desktopNonce: 'ZGVza3RvcC1ub25jZS0wMQ' }))
+      .toBe('5cae498cfefed461fcd018e19b27fb486cb7a81acbf4a6b0b759a8e18ef16d7e')
+  })
+
+  it('changes with the key, either fingerprint and either nonce', () => {
+    const base = { tokenHash: TOKEN_HASH, offerFingerprint: FP_A, answerFingerprint: FP_B, phoneNonce: 'phone-nonce-00000001', desktopNonce: 'desktop-nonce-000001' }
+    const proofs = new Set([
+      reconnectProof(base),
+      reconnectProof({ ...base, tokenHash: TOKEN_HASH.replace('d', 'e') }),
+      reconnectProof({ ...base, offerFingerprint: FP_B }),
+      reconnectProof({ ...base, answerFingerprint: FP_A }),
+      reconnectProof({ ...base, phoneNonce: 'phone-nonce-00000002' }),
+      reconnectProof({ ...base, desktopNonce: 'desktop-nonce-000002' }),
+    ])
+    expect(proofs.size).toBe(6)
+  })
+
+  it('proves with a fresh nonce each time, and has nothing to say without a key, a fingerprint or a real nonce', () => {
+    const input = { tokenHash: TOKEN_HASH, offerSdp: sdpWith(FP_A), answerSdp: sdpWith(FP_B), phoneNonce: newPairNonce() }
+    const first = proveReconnect(input)!
+    const second = proveReconnect(input)!
+    expect(first.nonce).not.toBe(second.nonce)
+    expect(first.proof).toBe(reconnectProof({ tokenHash: TOKEN_HASH, offerFingerprint: FP_A, answerFingerprint: FP_B, phoneNonce: input.phoneNonce, desktopNonce: first.nonce }))
+    expect(proveReconnect({ ...input, tokenHash: null })).toBeNull()
+    expect(proveReconnect({ ...input, answerSdp: null })).toBeNull()
+    expect(proveReconnect({ ...input, offerSdp: 'v=0' })).toBeNull()
+    expect(proveReconnect({ ...input, phoneNonce: 'short' })).toBeNull()
+  })
+
+  function reconnecting(keys: Record<string, string>) {
+    const bridge = new MobileWsBridge({ missionProjectFor: () => 'p1' })
+    const hellos: Array<Record<string, unknown>> = []
+    const gateway = new MobileWebrtcGateway({
+      bridge,
+      registerDevice: async (input) => { hellos.push(input); return input.token === 'device-token-0001' ? { ok: true, deviceId: 'dev-1', token: input.token, hubName: 'Mac', hubInstanceId: 'i' } : { ok: false } },
+      rpcDispatch: async () => ({ status: 200, json: {} }),
+      deviceKey: (deviceId) => keys[deviceId] ?? null,
+    })
+    cleanup.push(() => { gateway.stop(); bridge.stop() })
+    return { gateway, hellos }
+  }
+
+  /** A phone answering the offer of a room (a reconnect, or the QR slot when none is given). */
+  async function phoneIn(gateway: MobileWebrtcGateway, room?: string): Promise<Phone> {
+    const { sdp } = room === undefined ? await gateway.createOffer('secret') : await gateway.createOffer('unused', room)
+    const pc = new RTCPeerConnection({ iceServers: [] })
+    cleanup.push(() => pc.close())
+    let channel: RTCDataChannel | null = null
+    const phone: Phone = { pc, offerSdp: sdp, answerSdp: '', frames: [], closed: false, answers: true, send: (frame) => channel!.send(JSON.stringify(frame)) }
+    const opened = new Promise<void>((resolve) => {
+      pc.onDataChannel.subscribe((dc) => {
+        channel = dc
+        dc.onMessage.subscribe((data) => { if (typeof data === 'string') phone.frames.push(JSON.parse(data) as Record<string, unknown>) })
+        if (dc.readyState === 'open') resolve()
+        else dc.stateChanged.subscribe((state) => { if (state === 'open') resolve() })
+      })
+    })
+    await pc.setRemoteDescription({ type: 'offer', sdp })
+    await pc.setLocalDescription(await pc.createAnswer())
+    if (pc.iceGatheringState !== 'complete') await new Promise<void>((resolve) => pc.iceGatheringStateChange.subscribe((state) => { if (state === 'complete') resolve() }))
+    phone.answerSdp = pc.localDescription!.sdp
+    expect((await (room === undefined ? gateway.acceptAnswer(phone.answerSdp) : gateway.acceptAnswer(phone.answerSdp, room))).ok).toBe(true)
+    await opened
+    return phone
+  }
+
+  it('on real peers: Desktop proves itself over the connection, once, and the welcome says it can', async () => {
+    const { gateway, hellos } = reconnecting({ 'dev-1': TOKEN_HASH })
+    const phone = await phoneIn(gateway, 'dev-1')
+    const phoneNonce = newPairNonce()
+    phone.send({ type: 'auth_start', n: phoneNonce })
+    await until(() => phone.frames.some((f) => f.type === 'auth_proof'))
+    const answer = phone.frames.find((f) => f.type === 'auth_proof')!
+    // What the phone checks before it sends its token.
+    expect(answer.p).toBe(reconnectProof({ tokenHash: TOKEN_HASH, offerFingerprint: sdpFingerprint(phone.offerSdp)!, answerFingerprint: sdpFingerprint(phone.answerSdp)!, phoneNonce, desktopNonce: String(answer.n) }))
+    // Nothing reached device registration yet: the token was not asked for.
+    expect(hellos).toEqual([])
+    // A second ask gets no second proof.
+    phone.send({ type: 'auth_start', n: newPairNonce() })
+    phone.send({ type: 'hello', token: 'device-token-0001', deviceName: 'iPhone', platform: 'ios' })
+    await until(() => phone.frames.some((f) => f.type === 'welcome'))
+    expect(phone.frames.filter((f) => f.type === 'auth_proof' || f.type === 'auth_none')).toHaveLength(1)
+    expect(phone.frames.find((f) => f.type === 'welcome')!.features).toContain('auth')
+  })
+
+  it('on real peers: has no proof for a device it does not know, nor outside a reconnect', async () => {
+    const { gateway } = reconnecting({ 'dev-1': TOKEN_HASH })
+    const revoked = await phoneIn(gateway, 'dev-revoked')
+    revoked.send({ type: 'auth_start', n: newPairNonce() })
+    await until(() => revoked.frames.some((f) => f.type === 'auth_none'))
+    const pairingByQr = await phoneIn(gateway)
+    pairingByQr.send({ type: 'auth_start', n: newPairNonce() })
+    await until(() => pairingByQr.frames.some((f) => f.type === 'auth_none'))
+    const pairingByCode = await phoneIn(gateway, CODE_KEY)
+    pairingByCode.send({ type: 'auth_start', n: newPairNonce() })
+    await until(() => pairingByCode.frames.some((f) => f.type === 'auth_none'))
+    // An older phone that never asks is served as before.
+    const older = await phoneIn(gateway, 'dev-1')
+    older.send({ type: 'hello', token: 'device-token-0001', deviceName: 'iPhone', platform: 'ios' })
+    await until(() => older.frames.some((f) => f.type === 'welcome'))
   })
 })
