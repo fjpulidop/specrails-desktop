@@ -388,7 +388,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   const afterDerive = trace ? 'tag-gate' : 'tag'
   const afterTag = trace ? 'trace' : 'check'
   const afterCheckPass = trace ? 'trace-receipt' : 'review'
-  // With the trace, the check is entered through the question whether this candidate was checked already.
+  // A round in which the tag step did not run enters the check through the question whether this candidate was checked already.
   const checkEntry = trace ? 'check-unchanged' : 'check'
   const environmentEnd = FLOW_ENVIRONMENT_BLOCKED_END
   const checkRepairEntry = typedEnds ? 'check-repair-budget' : 'correction-budget'
@@ -422,7 +422,9 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     // rewrote the specs) leaves the candidate the checks already passed on: its hash leaves the change's
     // own directory out, and Core holds that passing receipt for exactly this candidate. Running the suite
     // again proves nothing new, so the round goes on to the review with that receipt. Any change to the
-    // code or its tests gives another hash, and a check that failed is never carried.
+    // code or its tests gives another hash, and a check that failed is never carried. Only this route asks:
+    // when the tag step ran, it may have edited test files after the deriver reported its candidate (a
+    // benchmark run reviewed, and then could not archive, a candidate no check had seen).
     condition('check-unchanged', 'Did the checks already pass on this exact candidate?', FLOW_CHECK_UNCHANGED_EXPR, afterCheckPass, 'check', 360)
   }
   // The requirement ids only exist once derive wrote the delta specs, so the Intent's tests cannot carry
@@ -462,7 +464,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   node('tag-report', 'Record the tag step report', 'assign', { set: { tagReport: '{{outputs.tag.structured}}' } }, { next: afterTag, failed: 'failed' }, 360)
   // The trace of the candidate the check and the reviewer will see: Core hands the reviewer the trace
   // whose candidate is the one under review. It reports; no outcome of it fails or repeats anything.
-  if (trace) node('trace', 'Trace requirements to tests', tracePiece, { change }, traceEnds(checkEntry), 360)
+  // After the tag step the candidate is whatever that step left (it edits test files), so the checks always run.
+  if (trace) node('trace', 'Trace requirements to tests', tracePiece, { change }, traceEnds('check'), 360)
   node('repair-guard', 'Repair the derivation once', 'condition', { expr: `$vars.derivationRepairs < ${FLOW_DERIVATION_REPAIRS}` }, { true: 'repair-count', false: 'failed' }, 360)
   node('repair-count', 'Count derivation repair', 'assign', { increment: { derivationRepairs: 1 } }, { next: 'derive', failed: 'failed' }, 360)
   // The configured setup runs first (a Python project's venv, for example): the Intent worktree is a

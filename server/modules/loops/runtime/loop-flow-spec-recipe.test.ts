@@ -439,16 +439,16 @@ describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
     it('never carries a check that failed, and asks nothing on the first round', () => {
       // A red check whose repair changed nothing must run again: its receipt is not a pass.
       const red1 = walk({ check: [red('npm test (repo): exit 1'), pass()], fix: [fixed('c1')] })
-      expect(red1.path.join(' ')).toContain('check-unchanged check')
+      expect(red1.path.join(' ')).toContain('tag-skipped check-unchanged check')
       expect(red1.visits('check')).toBe(2)
       const first = walk({})
-      expect(first.path.slice(0, 8)).toEqual(['init', 'derive', 'tag-gate', 'tag', 'tag-report', 'trace', 'check-unchanged', 'check'])
+      expect(first.path.slice(0, 7)).toEqual(['init', 'derive', 'tag-gate', 'tag', 'tag-report', 'trace', 'check'])
     })
 
-    it('also after the tag step ran and changed nothing', () => {
+    it('always runs the checks after the tag step ran: that step edits test files after the deriver reported its candidate', () => {
       const result = walk({ review: [rejected(), review()], fix: [fixed('c1')], 'trace-gate': [trace('gaps')] })
-      expect(result.path.join(' ')).toContain('trace-gate tag tag-report trace check-unchanged trace-receipt review')
-      expect(result.visits('check')).toBe(1)
+      expect(result.path.join(' ')).toContain('trace-gate tag tag-report trace check trace-receipt review')
+      expect(result.visits('check')).toBe(2)
     })
 
     it('a Core without the trace piece has no such question: the check runs every round', () => {
