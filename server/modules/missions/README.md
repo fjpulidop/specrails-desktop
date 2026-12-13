@@ -292,9 +292,11 @@ Nothing here needs configuring; it is how a mission behaves by default.
   turn once (it is work the person already asked for), and a second loss, or the end of the
   window, waits for the person. Resumes never count toward `maxAutoContinuesPerDay`: that
   cap bounds work an autonomous mission adds on its own, and a resume adds none. The wait is
-  stored in desktop_settings (`mission_network_wait:<id>`), restored at start, shown as one
-  `mission-network-wait` card (`lost`) plus quiet rows (`resumed`, `expired`, `cancelled`),
-  and controlled with `POST /conversations/:id/network-wait {action: resume | pause | wait |
+  stored in desktop_settings (`mission_network_wait:<id>`), restored at start (its held
+  messages stay pending through a shutdown too), shown as one `mission-network-wait` card
+  (`lost`) plus quiet rows (`resumed`, `expired`, `cancelled`); a resume that loses the
+  network again in the same outage leaves another `lost` row (`attempt`) after its turn, and
+  every client keeps the card live on the outage's last `lost` row only. It is controlled with `POST /conversations/:id/network-wait {action: resume | pause | wait |
   cancel}` or MCP v2 `specrails_missions(network_wait, options.op)`; `supervisorState()`
   reports it as `networkWait` and the MCP state as hold `network`. Stop also ends it.
   The phone (MCP `get` with `options.view: "mobile"`, [mobile-view.ts](runtime/mobile-view.ts))
@@ -302,7 +304,8 @@ Nothing here needs configuring; it is how a mission behaves by default.
   when it asks for every card, the live wait as `networkWait`, and the automatic turn tagged
   `network` (`continued` after a limit). A wait that stopped and needs the person
   (mode `manual`) is an inbox `mission` item with card `network-wait` (missions pinned to a
-  project; [inbox](../inbox/README.md)); every change nudges the phone's inbox topic.
+  project; [inbox](../inbox/README.md)); every change nudges the phone's inbox topic, and the
+  phone may call `network_wait` ([mobile-mcp.ts](../../mobile/mobile-mcp.ts)).
 - **Keep awake** (`keepAwakeMissions()`, [power](../power/README.md)): work in
   flight holds the machine awake; an autonomous mission that may still continue
   holds it like a scheduled resume (not on battery).

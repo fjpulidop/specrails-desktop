@@ -1413,7 +1413,7 @@
     "next": "Der Intent-Agent beginnt jetzt damit; du kannst ihn jederzeit lenken oder stoppen.",
     "automaticTurn": "Automatischer Zug · Zurück zum Intent",
     "openingTurn": "Automatischer Zug · Intent betreten",
-    "networkTurn": "Automatischer Zug · Verbindung zurück",
+    "networkTurn": "Automatischer Zug · Weiter nach dem Ausfall",
     "titleFailure": "Warum die Übergabe angehalten hat"
   },
   "turnErrors": {

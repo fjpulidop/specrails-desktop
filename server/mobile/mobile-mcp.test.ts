@@ -158,6 +158,8 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     for (const action of ['create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer']) expect(MOBILE_MCP_ACTIONS.specrails_missions.has(action)).toBe(true)
     // Branch a mission (a new one with the history so far, or empty) from the phone.
     expect(MOBILE_MCP_ACTIONS.specrails_missions.has('branch')).toBe(true)
+    // A mission waiting for its provider's network: continue now, pause, wait again or stop waiting from its card.
+    expect(MOBILE_MCP_ACTIONS.specrails_missions.has('network_wait')).toBe(true)
     expect([...MOBILE_MCP_ACTIONS.specrails_projects].sort()).toEqual(['get', 'list', 'repositories'])
     // A mission's processes only: no terminals, browser, updates or worktrees from the phone.
     expect([...MOBILE_MCP_ACTIONS.specrails_system]).toEqual(['background', 'continuity'])
