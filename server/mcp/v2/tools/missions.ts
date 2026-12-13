@@ -2314,6 +2314,10 @@ function usageView(usage: Row): Row {
  * kind of agent's share of the work for its bar, and the main agent's memory.
  * `plan` is the plan name when every provider that worked runs on one.
  */
+function planDisplay(plan: unknown): string | null {
+  return typeof plan === 'string' && plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : null
+}
+
 function phoneUsage(usage: Row): Row {
   const totals = record(usage.totals)
   const processed = Number(totals.processedTokens ?? 0)
@@ -2331,7 +2335,8 @@ function phoneUsage(usage: Row): Row {
     processedTokens: totals.processedTokens ?? null,
     costUsd: totals.costUsd ?? null,
     ...(totals.costEstimated ? { costEstimated: true } : {}),
-    ...(onPlan ? { plan: billing.map((entry) => entry.plan).find((plan) => typeof plan === 'string') ?? null } : {}),
+    // As the phone shows it (`Ultra`, `Max`): the phone prints it as sent.
+    ...(onPlan ? { plan: planDisplay(billing.map((entry) => entry.plan).find((plan) => typeof plan === 'string')) } : {}),
     shares,
     context: usage.mainContext ?? null,
     counts: usage.counts,

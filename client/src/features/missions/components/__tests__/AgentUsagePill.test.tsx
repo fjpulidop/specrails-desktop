@@ -110,6 +110,35 @@ describe('AgentUsagePill', () => {
     expect(screen.getByTestId('agent-usage-kinds')).toHaveTextContent('Input 82 · cache written 34.5k · output 1.5k · cache read 206.9k')
   })
 
+  it('names the plan as people read it (Ultra)', () => {
+    render(<AgentUsagePill conversationId="c1" usage={usage({ billing: [{ provider: 'claude', billing: 'plan', plan: 'ultra' }] })} />)
+    open()
+    expect(screen.getByTestId('agent-usage-cost')).toHaveTextContent('List-price value $0.08, included in your Ultra plan')
+  })
+
+  it('names each provider\'s row when an agent worked on several, and a sub-agent\'s provider when its model is unknown', () => {
+    render(<AgentUsagePill conversationId="c1" usage={usage({ agents: [
+      agent({ id: 'intent:f1', role: 'intent', flowId: 'f1', provider: 'codex', model: 'gpt-6.3-astra', processedTokens: 40_900, state: 'running' }),
+      agent({ id: 'intent:f1:claude', role: 'intent', flowId: 'f1', provider: 'claude', model: 'claude-opus-5-5', processedTokens: 11_997_604, costUsd: 270.82 }),
+      agent({ id: 'old', description: 'Rhino boss', provider: 'claude', model: null, processedTokens: null, costUsd: 38.43, costEstimated: true }),
+    ] })} />)
+    open()
+    const rows = screen.getAllByTestId('agent-usage-row')
+    expect(rows[0]).toHaveTextContent('Intent agent · Codex')
+    expect(rows[0]).toHaveTextContent('gpt-6.3-astra')
+    expect(rows[1]).toHaveTextContent('Intent agent · Claude')
+    expect(rows[1]).toHaveTextContent('claude-opus-5-5')
+    expect(rows[2]).toHaveTextContent('Rhino boss')
+    expect(rows[2]).toHaveTextContent('Claude · ≈ $38.43')
+  })
+
+  it('keeps the plain name when an agent worked on one provider only', () => {
+    render(<AgentUsagePill conversationId="c1" usage={usage()} />)
+    open()
+    expect(screen.getAllByTestId('agent-usage-row')[0]).toHaveTextContent(/^Main agent/)
+    expect(screen.getAllByTestId('agent-usage-row')[0]).not.toHaveTextContent('· Claude')
+  })
+
   it('shows every sub-agent on request and folds them again', async () => {
     const folded = usage({ counts: { subagents: 40, running: 1, listed: 5 } })
     const all = usage({ counts: { subagents: 40, running: 1, listed: 40 }, measuredAt: '2026-12-13T10:00:01.000Z', agents: [...folded.agents, ...Array.from({ length: 3 }, (_, i) => agent({ id: `s${i}`, description: `Helper ${i}` }))] })

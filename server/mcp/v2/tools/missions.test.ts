@@ -1,3 +1,4 @@
+import { setUsageBillingLookup } from '../../../modules/accounting/runtime/mission-usage'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The attachment manager resolves its home at import time: keep it in a temp dir.
@@ -1493,6 +1494,11 @@ describe('specrails_missions: the Companion\'s conversation screen (options.view
     expect(first.state.offers.length).toBeGreaterThan(0)
     // The header's usage pill: the figure and the main agent's memory, nothing listed (the sheet reads usage).
     expect(first.data.usage).toMatchObject({ headline: 'tokens', processedTokens: null, shares: {}, counts: { subagents: 0, running: 0, listed: 0 } })
+    // The phone prints the plan as sent: `Ultra`, never the id.
+    setUsageBillingLookup(() => ({ billing: 'plan', plan: 'ultra' }))
+    try {
+      expect((await read()).data.usage).toMatchObject({ plan: 'Ultra' })
+    } finally { setUsageBillingLookup(null) }
     say(id, 'assistant', 'And one more thing.')
     const second = await read(first.data.snapshotId)
     expect(second.data).toMatchObject({ base: first.data.snapshotId, drop: 0 })
