@@ -89,6 +89,8 @@ export interface IntentCost {
   /** Own turns vs sub-agents, by sub-agent and plan step (see `IntentUsage.details`). */
   breakdown?: IntentCostDetails['breakdown']
   metrics?: IntentCostDetails['metrics']
+  /** Consumption by agent: the Intent's agent, its sub-agents, what was not itemized. */
+  usage?: IntentCostDetails['usage']
 }
 
 /**

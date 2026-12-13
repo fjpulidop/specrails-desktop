@@ -43,7 +43,7 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
     'update', 'archive', 'unarchive', 'delete', 'restore', 'trash', 'branch',
     'attach', 'attachments', 'limit_continue', 'network_wait', 'ask', 'subagents', 'subagents_stop',
     'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
-    'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost', 'cost',
+    'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost', 'cost', 'usage',
     // Explore (a project chat that drafts a spec): start it, talk, stop a reply.
     'chat_create', 'chat_send', 'chat_abort',
   ]),

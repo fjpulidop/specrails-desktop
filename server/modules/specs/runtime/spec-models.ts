@@ -21,7 +21,7 @@ export const CLAUDE_MODELS: SpecModelOption[] = [
 export const CODEX_MODELS: SpecModelOption[] = [
   { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
   { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
-  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
   { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
   { value: 'gpt-6-luna', label: 'GPT-6 Luna' },
   { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
@@ -29,6 +29,7 @@ export const CODEX_MODELS: SpecModelOption[] = [
   { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' },
   { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
   { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
 ]
 
 // Mirrors GEMINI_MODELS in server/providers/gemini-adapter.ts.

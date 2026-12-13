@@ -65,13 +65,14 @@ describe('codexAdapter — identity', () => {
     expect(codexAdapter.defaultModel()).toBe('gpt-6.2-sol')
   })
 
-  it('catalogs gpt-6.2-sol first, then Terra, Astra, GPT-6 Sol/Luna and the legacy GPT-5.6 family and the replaced 6.1 Sol / 6 Astra', () => {
+  it('catalogs gpt-6.2-sol first, then Terra, Astra 6.3, GPT-6 Sol/Luna and the legacy GPT-5.6 family and the replaced 6.1 Sol / 6 Astra / 6.2 Astra', () => {
     const values = codexAdapter.modelCatalog().map((m) => m.value)
-    expect(values).toEqual(['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-astra'])
+    expect(values).toEqual(['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.3-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.2-astra'])
     expect(values).not.toEqual(expect.arrayContaining(['gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.3-codex']))
     // The newest Sol model is the default.
     expect(codexAdapter.defaultModel()).toBe('gpt-6.2-sol')
     expect(codexAdapter.modelCatalog().find((m) => m.value === 'gpt-6.2-astra')).toEqual({ value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' })
+    expect(codexAdapter.modelCatalog().find((m) => m.value === 'gpt-6.3-astra')).toEqual({ value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' })
   })
 
   it('maps the new 6.x efforts and the per-model Terra CLI floor', () => {

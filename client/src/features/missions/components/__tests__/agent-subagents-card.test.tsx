@@ -87,6 +87,19 @@ describe('AgentSubagentsCard', () => {
     expect(within(rows[3]).getByTestId('agent-subagent-meta')).toHaveTextContent('Interrupted · lost on restart')
   })
 
+  it('counts the work a sub-agent did like the usage panel once Core itemizes it (5.26), and the older total before', () => {
+    const usage = { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: 23_482, costUsd: null, costEstimated: false, model: null }
+    const props = { conversationId: 'c1', liveEvents: {}, onStop: vi.fn(), onRelaunch: vi.fn() }
+    const done = { phase: 'idle' as const, startedAt: '2026-10-07T10:00:00.000Z', endedAt: '2026-10-07T10:00:08.000Z' }
+    const { rerender } = render(<AgentSubagentsCard {...props} subagents={[node({ ...done, usage, consumed: { inputTokens: 44, cacheReadTokens: 88_370, cacheWriteTokens: 23_336, outputTokens: null } })]} />)
+    // Fresh input + cache writes (+ output when reported): cache reads repeat the context and are not work.
+    expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('23k tokens')
+    rerender(<AgentSubagentsCard {...props} subagents={[node({ ...done, usage, consumed: { inputTokens: 3_214, cacheReadTokens: 50_048, cacheWriteTokens: 0, outputTokens: 95 } })]} />)
+    expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('3.3k tokens')
+    rerender(<AgentSubagentsCard {...props} subagents={[node({ ...done, usage: { ...usage, totalTokens: 8_250 } })]} />)
+    expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('8.3k tokens')
+  })
+
   it('folds to one line once every agent finished, and remembers the user choice', async () => {
     const finished = [
       node({ phase: 'idle', startedAt: '2026-10-07T10:00:00.000Z', endedAt: '2026-10-07T10:00:57.000Z', usage: { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: 40_000, costUsd: null, costEstimated: false, model: null } }),

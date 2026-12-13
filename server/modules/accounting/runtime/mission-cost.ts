@@ -25,6 +25,8 @@ export interface SessionUsage {
   costUsd: number | null
   costEstimated: boolean
   model: string | null
+  /** Core 5.26: every request of the provider process in the turn, by kind (fresh input). */
+  allAgents?: { inputTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number | null; outputTokens: number | null }
 }
 
 export interface SessionRef {
@@ -63,6 +65,11 @@ export interface TurnCostRecord {
   contextWindow: number | null
   compacted: 0 | 1 | null
   invocationId: string | null
+  /** Every request of the provider process in the turn (Core 5.26 `usage.allAgents`); absent/null = not reported. */
+  allTokensIn?: number | null
+  allTokensOut?: number | null
+  allTokensCacheRead?: number | null
+  allTokensCacheCreate?: number | null
 }
 
 /** One `agent_subagent_costs` row of a session: a carved share (source = turn id) or billed usage (`billed:<seq>`). */
@@ -145,12 +152,13 @@ export function sqliteCostLedger(db: DbInstance, ref: SessionRef): CostLedger {
 export function insertTurnCostRow(db: DbInstance, ref: SessionRef, row: TurnCostRecord, verb: 'INSERT' | 'INSERT OR IGNORE' | 'INSERT OR REPLACE'): number {
   return db.prepare(`${verb} INTO agent_turn_costs (conversation_id, core_session_id, turn_id, seq, origin, status, outcome, provider, model, started_at, completed_at,
       reported_micros, cost_estimated, own_micros, subagent_micros, own_ceiling_micros, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create,
-      api_calls, context_tokens, context_window, compacted, invocation_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      api_calls, context_tokens, context_window, compacted, invocation_id, all_tokens_in, all_tokens_out, all_tokens_cache_read, all_tokens_cache_create)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     ref.conversationId, ref.coreSessionId, row.turnId, row.seq, row.origin, row.status, row.outcome, row.provider, row.model,
     row.startedAt, row.completedAt, row.reportedMicros, row.costEstimated, row.ownMicros, row.subagentMicros,
     row.ownCeilingMicros, row.tokensIn, row.tokensOut, row.tokensCacheRead, row.tokensCacheCreate,
     row.apiCalls, row.contextTokens, row.contextWindow, row.compacted, row.invocationId,
+    row.allTokensIn ?? null, row.allTokensOut ?? null, row.allTokensCacheRead ?? null, row.allTokensCacheCreate ?? null,
   ).changes
 }
 
@@ -228,6 +236,8 @@ export function recordTurnCostIn(ledger: CostLedger, turn: ClosedTurn): void {
     tokensIn: usage.inputTokens, tokensOut: usage.outputTokens, tokensCacheRead: usage.cacheReadTokens, tokensCacheCreate: usage.cacheWriteTokens,
     apiCalls: turn.apiCalls, contextTokens: turn.context?.usedTokens ?? null, contextWindow: turn.context?.windowTokens ?? null,
     compacted: turn.context?.compacted === undefined || turn.context === null ? null : turn.context.compacted ? 1 : 0, invocationId: turn.invocationId,
+    allTokensIn: usage.allAgents?.inputTokens ?? null, allTokensOut: usage.allAgents?.outputTokens ?? null,
+    allTokensCacheRead: usage.allAgents?.cacheReadTokens ?? null, allTokensCacheCreate: usage.allAgents?.cacheWriteTokens ?? null,
   })
   for (const entry of attribution.shares) {
     ledger.insertShare({ subagentId: entry.subagentId, source: turn.turnId, micros: entry.micros, estimated: 1, tokens: entry.tokens, calls: entry.calls, provider: turn.provider, model, at: turn.completedAt })

@@ -33,6 +33,8 @@ describe('reasoning effort — codex (native -c)', () => {
   it('rejects unavailable tiers for each current Codex model before launch', () => {
     expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.2-astra', 'minimal')).toBe(false)
     expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.2-astra', 'ultra')).toBe(true)
+    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.3-astra', 'ultra')).toBe(true)
+    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.3-astra', 'minimal')).toBe(false)
     expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-5.6-luna', 'ultra')).toBe(false)
     expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-5.6-luna', 'max')).toBe(true)
     expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-5.5', 'max')).toBe(false)

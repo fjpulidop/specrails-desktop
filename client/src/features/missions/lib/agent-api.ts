@@ -1,3 +1,4 @@
+import type { MissionUsage } from './mission-usage'
 import type { SpecDraft } from '../../specs/lib/spec-draft'
 import { getApiBase } from '../../../lib/api'
 import { API_ORIGIN } from '../../../lib/origin'
@@ -35,6 +36,8 @@ export interface AgentConversation {
   favorite?: boolean
   /** How full the mission's provider session context is (absent/null = not measured). */
   contextUsage?: AgentContextUsage | null
+  /** Consumption by agent, as last pushed (`agent_usage`); absent until a push or a read. */
+  usage?: MissionUsage | null
   /** Reasoning effort for spawns; null = no provider-specific override. */
   reasoning_effort: string | null
   /** `mcp`: created by an external MCP client (or its session log); absent = made in the app. */
@@ -278,6 +281,10 @@ export interface AgentSubagent {
   startedAt: string
   endedAt: string | null
   usage: AgentUsage | null
+  /** Its own tokens by kind (Core 5.26; fresh input only): what the usage panel counts. */
+  consumed?: { inputTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number | null; outputTokens: number | null }
+  /** Its own context window (Core 5.26). */
+  context?: { usedTokens: number | null; windowTokens: number | null; model: string | null; compacted?: boolean }
   toolUses: number | null
   durationMs: number | null
   resultSummary: string | null

@@ -10,6 +10,8 @@ import manifest from './boundaries.json'
 const coreDependencies: Record<string, string[]> = {
   // Cost attribution of Core turns: pure split rules on the shared integer allocation.
   'accounting/domain/cost-attribution.ts': ['../../../util/distribute-int'],
+  // Consumption by agent: tokens by kind in one meaning for every provider (pure).
+  'accounting/domain/agent-usage.ts': [],
   'subscription-usage/domain.ts': [],
   'subscription-usage/ports.ts': ['./domain'],
   'subscription-usage/application.ts': ['./domain'],

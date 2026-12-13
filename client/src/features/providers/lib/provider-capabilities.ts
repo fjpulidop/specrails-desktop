@@ -115,6 +115,7 @@ const CODEX_MODEL_EFFORTS: Record<string, readonly ProviderReasoningEffort[]> = 
   'gpt-6.2-sol': [...CODEX_BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6.1-sol': [...CODEX_BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6.1-terra': CODEX_BASE_EFFORTS,
+  'gpt-6.3-astra': [...CODEX_BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6.2-astra': [...CODEX_BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6-astra': [...CODEX_BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6-sol': CODEX_BASE_EFFORTS,

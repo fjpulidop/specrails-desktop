@@ -105,6 +105,7 @@ import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, 
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
 import { MISSION_NETWORK_WAIT_KIND, NETWORK_BLIND_RETRY_MS, NETWORK_WAIT_WINDOW_MS, listNetworkWaits, networkResumeNote, networkWaitMode, networkWaitView, nextProbeDelay, openNetworkWait, probeProviderApi, writeNetworkWait, type NetworkWaitState, type NetworkWaitView, type ProbeResult } from './mission-network-wait'
+import { createUsagePush, type UsagePush } from './mission-usage-push'
 import { currentMissionPlan, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
 import { MissionPlanNudger, type PlanNudgeState } from './mission-plan-nudge'
 import { STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
@@ -225,6 +226,8 @@ export class AgentChatManager {
   private _turnSnapshotVersion = 0
   /** Per-mission measurement generation: a late Codex rollout read never overwrites a newer snapshot or a reset. */
   private readonly _contextUsageVersion = new Map<string, number>()
+  /** The consumption-by-agent summary push (`agent_usage`), coalesced per mission. */
+  private readonly _usagePush: UsagePush
   private _codexRolloutReader: (sessionId: string) => Promise<string | null> = (sessionId) => readCodexRolloutTail(sessionId)
   /** "Connectors in missions" (app-wide); null = every provider connector is inherited. */
   private _connectors: Pick<MissionConnectors, 'planForCached'> | null = null
@@ -279,6 +282,7 @@ export class AgentChatManager {
     this._db = db
     this._port = port
     this._registry = registry ?? null
+    this._usagePush = createUsagePush({ db, broadcast: (message) => this._broadcast(message) })
     // A sidecar restart must retain unsent input without replaying operations.
     this._recoverUnheldInputs()
     // No Core host outlives the server that supervised it: a session still
@@ -335,6 +339,10 @@ export class AgentChatManager {
       onSeedDelivered: (conversationId, coreSessionId, seed) => {
         if (this._disposed) return
         try { this._renewal?.seedDelivered(conversationId, coreSessionId, seed) } catch { /* diagnostics only */ }
+      },
+      // A turn closed or a sub-agent reported: the consumption summary follows (coalesced).
+      onUsageChanged: (conversationId) => {
+        if (!this._disposed) this._usagePush.touch(conversationId)
       },
     })
   }
@@ -407,6 +415,7 @@ export class AgentChatManager {
     try {
       if (!setAgentConversationContextUsage(this._db, conversationId, snapshot)) return
       this._broadcast({ type: 'agent_context_usage', conversationId, contextUsage: snapshot, timestamp: new Date().toISOString() })
+      this._usagePush.touch(conversationId)
     } catch (err) {
       console.warn(`[agent-chat] context usage not saved (${conversationId}):`, err instanceof Error ? err.message : String(err))
     }
@@ -2952,6 +2961,7 @@ export class AgentChatManager {
     this._steeringCapabilities.clear()
     this._nativeInputNotifiers.clear()
     this._disposed = true
+    this._usagePush.dispose()
     for (const timer of this._limitContinues.values()) timer.cancel()
     this._limitContinues.clear()
     this._resolveDisposed()

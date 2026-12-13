@@ -13,6 +13,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/desktop-analytics.ts](runtime/desktop-analytics.ts)
 - [runtime/metrics.ts](runtime/metrics.ts)
 - [runtime/mission-cost.ts](runtime/mission-cost.ts)
+- [runtime/mission-usage.ts](runtime/mission-usage.ts)
 - [runtime/pricing.ts](runtime/pricing.ts)
 - [runtime/result-event.ts](runtime/result-event.ts)
 - [runtime/session-cost.ts](runtime/session-cost.ts)
@@ -183,6 +184,46 @@ and `unledgeredUsd` (Core-reported turn cost the ledger never recorded).
 
 The client shows them only on demand: the Intent panel's cost row ("Details")
 and a finished sub-agent's expanded row.
+
+## Consumption by agent
+
+[runtime/mission-usage.ts](runtime/mission-usage.ts) (`missionUsage`) answers
+"who processed how many tokens, and what did it cost" for a mission (every Core
+session) or one Intent (`scope.flowId`), in one token meaning for every
+provider ([domain/agent-usage.ts](domain/agent-usage.ts), pure): `inputTokens`
+is fresh input only (Codex counts cached input inside it, so the cached part
+is taken out by the rate card's `inputIncludesCacheReads`, else every provider
+but Claude); `null` is "not reported", never zero, and no token is estimated.
+
+| Agent | Tokens | Cost |
+| --- | --- | --- |
+| `main` (the mission's own sessions) / `intent:<id>` (each Intent's sessions) | `agent_turn_costs` main-thread sums | `own_micros` |
+| `subagent` (native) | `agent_subagents.consumed_json` (Core 5.26 `subagent.usage.consumed`); a Codex thread before 5.26: its `usage_json` totals | carved shares (estimated) |
+| `delegated` | its own provider's `usage_json`, normalized | its billed rows |
+| `unitemized` | per session whose turns all carry `all_tokens_*` (Core 5.26 `usage.allAgents`, Claude): the total minus main minus the itemized sub-agents, by kind, never negative | — |
+| `others` | the finished sub-agents past `limit`, folded | their sum |
+
+Claude streams each sub-agent request's prompt usage but only a partial output
+count, so its sub-agents are `prompt-only` and their output lands in
+`unitemized`, with the CLI's auxiliary calls and an unstreamed last answer: the
+totals equal Claude's own all-agents figure. A session with a turn recorded
+before 5.26 has no remainder (`coverage.notes: legacy-turns`). The main agent's
+`context` is the window the composer showed (the current Core session's
+`context_json`, else the conversation's snapshot); a running sub-agent's is its
+own (a missing window falls back to a main agent on the same model).
+`billing` asks subscription-usage how each provider that did work is paid
+(`setUsageBillingLookup`, registered at startup): `headline` is `cost` when one
+bills per token (an API key), else `tokens` (processed = fresh input + cache
+writes + output; cache reads repeat the same context on every request).
+
+Desktop migration 52 adds `agent_turn_costs.all_tokens_*` (written by
+`recordTurnCostIn`, so live projection and the journal rebuild derive the same
+rows) and `agent_subagents.consumed_json` / `context_json` (the projection's
+sub-agent view). Served by `GET /api/agent/conversations/:id/usage`
+(`detail=1`: every sub-agent; `limit`), the Intent cost's `usage`, the
+`agent_usage` push (missions' `mission-usage-push.ts`: on a projection change,
+at most one per mission per second, the last state always sent) and MCP v2
+`specrails_missions(usage)` for a mission or an Intent ref.
 
 ## Rebuilding attribution from the Core journals
 

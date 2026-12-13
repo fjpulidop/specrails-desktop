@@ -19,6 +19,7 @@ describe('spec-models', () => {
   })
 
   it('accepts Astra for spec generation without changing the Codex default', () => {
+    expect(isValidModelForProvider('gpt-6.3-astra', 'codex')).toBe(true)
     expect(isValidModelForProvider('gpt-6.2-astra', 'codex')).toBe(true)
     expect(getModelsForProvider('codex')[0]).toEqual({ value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' })
     expect(getProviderDefault('codex')).toBe('gpt-6.2-sol')

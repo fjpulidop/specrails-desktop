@@ -49,7 +49,12 @@ export interface MissionSessionProjectorDeps {
   onFreshProvider?: (conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped') => void
   /** Core prefixed a fresh provider session's seed to an input (`notice.seed`, after commit): diagnostics only. */
   onSeedDelivered?: (conversationId: string, coreSessionId: string, seed: { inputId: string; chars: number; at: string }) => void
+  /** Something the consumption view reads changed (a turn closed, a sub-agent reported or moved, after commit). */
+  onUsageChanged?: (conversationId: string) => void
 }
+
+/** Projection operations that change what `missionUsage` reads. */
+const USAGE_OPS = new Set<ProjectionOp['kind']>(['turn.closed', 'subagent.upsert', 'subagent.metered', 'subagent.billed', 'resident.phase', 'session.updated'])
 
 /** A `session.updated` that renewed the provider session (`changes.providerSession: 'fresh'`). */
 function isFreshProviderChange(changes: Record<string, unknown> | null | undefined): boolean {
@@ -238,6 +243,7 @@ export class MissionSessionProjector implements ProjectionSink {
     const retirements: ProcessRetirement[] = []
     let freshProvider: 'applied' | 'superseded' | 'dropped' | null = null
     const seeds: Array<{ inputId: string; chars: number; at: string }> = []
+    const usageChanged = ops.some((op) => USAGE_OPS.has(op.kind))
     const noteTool = (tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null; isError?: boolean }, role: string) => {
       if (tool.phase === 'started') {
         this.calls.set(tool.toolUseId, { name: tool.name, input: tool.input })
@@ -416,6 +422,9 @@ export class MissionSessionProjector implements ProjectionSink {
     }
     if (idle) {
       try { this.deps.onSessionIdle?.(conversationId, this.coreSessionId) } catch { /* observers never break the projection */ }
+    }
+    if (usageChanged) {
+      try { this.deps.onUsageChanged?.(conversationId) } catch { /* observers never break the projection */ }
     }
   }
 

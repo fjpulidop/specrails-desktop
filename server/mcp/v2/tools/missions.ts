@@ -1114,7 +1114,10 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     const flow = row ? await missionFlow(ctx, row, id) : null
     const flowRef = flow && row ? intentRef(row, flow.id) : null
     state = missionState(ctx, id, read, cards, flow && flowRef ? { ref: flowRef, state: flow.state, session: flow } : null)
-    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state } : null, limitContinueAt: read.limitContinueAt }
+    // The header's usage pill: the figure, who did the work and the main agent's memory (the sheet reads `usage`).
+    let usage: Row | null = null
+    try { usage = phoneUsage(usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage?limit=0`)))) } catch { usage = null }
+    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
     const session = ctx.sessionState as object
     const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
     sentSnapshots.set(session, sent)
@@ -1764,6 +1767,22 @@ export const missionsTool = defineTool({
         })
       },
     },
+    usage: {
+      ...read, required: ['ref'], doc: 'Consumption by agent of a mission (ref mission:) or one Intent (ref intent:): who processed how many tokens and what it cost. totals: processedTokens (fresh input + cache writes + output), allTokens (cache reads too), tokens by kind (input is fresh input for every provider; null = not reported, never estimated), costUsd (billed plus rate-card: costEstimated). agents: main (the agent, with its context window: percent, level normal|warning|danger), intent:<id> (an Intent\'s agent), running sub-agents with their own context, the top others, others (folded, count), unitemized (reported for every agent but not itemized: Claude sub-agents\' output, auxiliary calls). itemized: full | prompt-only | none. billing per provider (plan | api | unknown); headline: cost when one bills per token, else tokens. coverage partial names what is missing. view detail: every sub-agent of a mission.',
+      handler: async (ctx, args) => {
+        if (parseRef(args.ref)?.kind === 'intent') {
+          const target = await intentTarget(ctx, args)
+          const cost = record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`))
+          if (!cost.usage) throw new V2ToolError('not_found', 'This Intent has no consumption to show yet.')
+          const usage = usageView(record(cost.usage))
+          return result({ ref: target.ref, ...usage }, { summary: usageSummary(ctx, 'missions.summary.intent_usage', usage), refs: { intent: target.ref }, untrusted: untrusted(...USAGE_UNTRUSTED) })
+        }
+        const { id, ref } = await missionId(ctx, args)
+        const detail = ctx.v2.view === 'detail'
+        const usage = usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage${detail ? '?detail=1' : ''}`)))
+        return result({ ref, ...usage }, { summary: usageSummary(ctx, 'missions.summary.mission_usage', usage), refs: { mission: ref }, untrusted: untrusted(...USAGE_UNTRUSTED) })
+      },
+    },
     files: {
       ...read, maxTokens: 2_000,
       doc: 'query: a file name, or its letters in order (fuzzy, like @file in the composer). Searches the Intent worktrees while one is active, else the project\'s repositories (limit ≤ 50). Names only; read one with specrails_integrations(code_read) and the returned repositoryId and path.',
@@ -2236,6 +2255,110 @@ function costMetricsView(metrics: Row): Row {
     completedPlanSteps: metrics.completedPlanSteps ?? 0, costPerCompletedStepUsd: usd4(metrics.costPerCompletedStepUsd),
     replyLatency: { samples: latency.samples ?? 0, medianMs: latency.medianMs ?? null, p90Ms: latency.p90Ms ?? null },
   }
+}
+
+const USAGE_UNTRUSTED = ['/data/agents/*/description', '/data/agents/*/step']
+
+/** Tokens by kind, with unreported kinds left out. */
+function tokensView(tokens: unknown): Row {
+  const value = record(tokens)
+  const out: Row = {}
+  for (const [key, name] of [['inputTokens', 'input'], ['cacheReadTokens', 'cacheRead'], ['cacheWriteTokens', 'cacheWrite'], ['outputTokens', 'output']] as const) {
+    if (typeof value[key] === 'number') out[name] = value[key]
+  }
+  return out
+}
+
+function contextView(context: unknown): Row | null {
+  if (!context) return null
+  const value = record(context)
+  return { usedTokens: value.usedTokens ?? null, windowTokens: value.windowTokens ?? null, percent: value.percent ?? null, level: value.level ?? 'unknown', ...(value.compacted ? { compacted: true } : {}) }
+}
+
+/** The accounting's `MissionUsage`, compact: agent-written text neutralized, unreported kinds left out. */
+function usageView(usage: Row): Row {
+  const totals = record(usage.totals)
+  const coverage = record(usage.coverage)
+  const counts = record(usage.counts)
+  return {
+    headline: usage.headline ?? 'tokens',
+    totals: {
+      processedTokens: totals.processedTokens ?? null, allTokens: totals.allTokens ?? null, tokens: tokensView(totals.tokens),
+      costUsd: usd4(totals.costUsd), ...(totals.costEstimated ? { costEstimated: true } : {}), ...(Number(totals.unpricedTurns) > 0 ? { unpricedTurns: totals.unpricedTurns } : {}),
+    },
+    mainContext: contextView(usage.mainContext),
+    billing: rows(usage.billing).map((entry) => ({ provider: entry.provider, billing: entry.billing, ...(entry.plan ? { plan: entry.plan } : {}) })),
+    agents: rows(usage.agents).map((entry) => {
+      const context = contextView(entry.context)
+      return {
+        id: entry.id, role: entry.role, state: entry.state,
+        ...(entry.description ? { description: neutralize(clip(String(entry.description), 160)) } : {}),
+        ...(entry.agentType ? { type: entry.agentType } : {}),
+        ...(entry.planStep ? { step: neutralize(clip(String(entry.planStep), 160)) } : {}),
+        ...(entry.flowId ? { intent: formatRef('intent', String(entry.flowId)) } : {}),
+        ...(entry.parentId ? { parent: entry.parentId } : {}),
+        ...(entry.provider ? { provider: entry.provider } : {}), ...(entry.model ? { model: entry.model } : {}),
+        processedTokens: entry.processedTokens ?? null, tokens: tokensView(entry.tokens), itemized: entry.itemized,
+        ...(entry.costUsd !== null && entry.costUsd !== undefined ? { usd: usd4(entry.costUsd), ...(entry.costEstimated ? { estimated: true } : {}) } : {}),
+        ...(context ? { context } : {}),
+        ...(typeof entry.count === 'number' ? { count: entry.count } : {}),
+      }
+    }),
+    counts: { subagents: counts.subagents ?? 0, running: counts.running ?? 0, listed: counts.listed ?? 0 },
+    coverage: { tokens: coverage.tokens ?? 'partial', ...(Array.isArray(coverage.notes) && coverage.notes.length > 0 ? { notes: coverage.notes } : {}) },
+  }
+}
+
+/**
+ * The phone header's usage pill, from a usage view: the headline figure, each
+ * kind of agent's share of the work for its bar, and the main agent's memory.
+ * `plan` is the plan name when every provider that worked runs on one.
+ */
+function phoneUsage(usage: Row): Row {
+  const totals = record(usage.totals)
+  const processed = Number(totals.processedTokens ?? 0)
+  const shares: Record<string, number> = {}
+  if (processed > 0) {
+    for (const agent of rows(usage.agents)) {
+      const work = Number(agent.processedTokens ?? 0)
+      if (work > 0) shares[String(agent.role)] = Math.round(((shares[String(agent.role)] ?? 0) + work / processed) * 1000) / 1000
+    }
+  }
+  const billing = rows(usage.billing)
+  const onPlan = billing.length > 0 && billing.every((entry) => entry.billing === 'plan')
+  return {
+    headline: usage.headline ?? 'tokens',
+    processedTokens: totals.processedTokens ?? null,
+    costUsd: totals.costUsd ?? null,
+    ...(totals.costEstimated ? { costEstimated: true } : {}),
+    ...(onPlan ? { plan: billing.map((entry) => entry.plan).find((plan) => typeof plan === 'string') ?? null } : {}),
+    shares,
+    context: usage.mainContext ?? null,
+    counts: usage.counts,
+  }
+}
+
+function usageSummary(ctx: V2CallContext, key: string, usage: Row): string {
+  const totals = record(usage.totals)
+  const counts = record(usage.counts)
+  const main = usage.mainContext ? record(usage.mainContext) : null
+  const tokens = record(totals.tokens)
+  const base = ctx.v2.t(key, {
+    tokens: compactCount(Number(totals.processedTokens ?? 0)),
+    cached: compactCount(Number(tokens.cacheRead ?? 0)),
+    usd: Number(totals.costUsd ?? 0).toFixed(2),
+    subagents: Number(counts.subagents ?? 0),
+    running: Number(counts.running ?? 0),
+  })
+  return main && typeof main.percent === 'number' ? `${base} ${ctx.v2.t('missions.summary.usage_context', { percent: main.percent })}` : base
+}
+
+/** 1234567 → "1.2M", 18612 → "18.6k". */
+function compactCount(value: number): string {
+  const trim = (n: number) => (Math.round(n * 10) / 10).toString()
+  if (value >= 1_000_000) return `${trim(value / 1_000_000)}M`
+  if (value >= 1_000) return `${trim(value / 1_000)}k`
+  return String(Math.round(value))
 }
 
 const COST_UNTRUSTED = ['/data/breakdown/bySubagent/*/description', '/data/breakdown/bySubagent/*/step', '/data/breakdown/byPlanStep/*/plan', '/data/breakdown/byPlanStep/*/step']

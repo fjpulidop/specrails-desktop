@@ -308,6 +308,7 @@
       "components/AgentRailLaunchCard.tsx",
       "components/AgentRunStrip.tsx",
       "components/AgentToolbarSelector.tsx",
+      "components/AgentUsagePill.tsx",
       "components/AgentWorkspaceSidebar.tsx",
       "components/CostBreakdownDetails.tsx",
       "components/MissionConversationMenu.tsx",
@@ -340,6 +341,7 @@
       "lib/mission-cost.ts",
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
+      "lib/mission-usage.ts",
       "lib/mission-windows.ts",
       "lib/mobile-signing.ts",
       "lib/workspace-mission.ts"

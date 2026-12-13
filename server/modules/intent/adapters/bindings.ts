@@ -12,6 +12,7 @@ import type { ProjectContext } from '../../../project-registry'
 import { internalApiError, type InternalApi } from '../../../internal-api'
 import { getAutoContinueRuns, sumFlowInvocations } from '../../../desktop-db'
 import { costBreakdown } from '../../accounting/runtime/mission-cost'
+import { missionUsage } from '../../accounting/runtime/mission-usage'
 import { continuationHold } from '../../loops/runtime/continuation-intents'
 import { withRepoLock } from '../../../repo-lock'
 import {
@@ -862,8 +863,11 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
         return { ...totals, providers }
       },
       details: (input) => {
-        const { breakdown, metrics } = costBreakdown(ctx.desktopDb, { conversationId: input.conversationId, flowId: input.flowId, from: input.from, to: input.to }, input.billedUsd)
-        return { breakdown: breakdown as unknown as Record<string, unknown>, metrics: metrics as unknown as Record<string, unknown> }
+        const scope = { conversationId: input.conversationId, flowId: input.flowId, from: input.from, to: input.to }
+        const { breakdown, metrics } = costBreakdown(ctx.desktopDb, scope, input.billedUsd)
+        let usage: Record<string, unknown> | undefined
+        try { usage = missionUsage(ctx.desktopDb, scope, { billedUsd: input.billedUsd, limit: 20 }) as unknown as Record<string, unknown> } catch { usage = undefined }
+        return { breakdown: breakdown as unknown as Record<string, unknown>, metrics: metrics as unknown as Record<string, unknown>, ...(usage ? { usage } : {}) }
       },
       async billing(provider) {
         try { return (await deps.providerBilling?.(provider)) ?? { billing: 'unknown', plan: null } } catch { return { billing: 'unknown', plan: null } }

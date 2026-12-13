@@ -152,6 +152,7 @@ describe('ChatInput', () => {
     openSelect(screen.getByRole('combobox'))
     const options = screen.getAllByRole('option').map((o) => o.textContent)
     expect(options[0]).toBe('GPT-6.2 Sol')
+    expect(options).toContain('GPT-6.3 Astra')
     expect(options).toContain('GPT-6.2 Astra')
     expect(options.some((label) => /GPT-5\.(5|4|3)\b/.test(label ?? ''))).toBe(false)
   })

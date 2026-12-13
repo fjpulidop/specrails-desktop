@@ -1698,20 +1698,51 @@
     "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100 % is every core busy."
   },
   "contextUsage": {
-    "open": "Context used: {{percent}}%",
-    "title": "Context",
-    "description": "How full this mission's provider session context is, as reported by the provider.",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}}%",
     "model": "Model",
     "sourceResponse": "Measured from the last response",
     "sourceSessionFile": "Read from the {{provider}} session",
     "compacted": "The provider compacted the context during the last turn.",
     "highNote": "The provider compacts the context automatically when it fills up. Starting a new session with a summary can also help.",
-    "openUnknown": "Context: share of the window unknown",
     "tokensUsedOnly": "{{used}} tokens used",
     "windowUnknown": "The provider did not report the context window, so the share used is unknown.",
     "usageUnknown": "The context usage is unknown right after the provider compacted it."
+  },
+  "usage": {
+    "title": "Usage",
+    "description": "Tokens and cost of this mission, by agent: the main agent, its sub-agents and its Intents.",
+    "open": "Usage: {{value}}",
+    "openWarning": "Usage: {{value}}. The main agent's memory is {{percent}}% full",
+    "processed": "{{tokens}} tokens processed",
+    "cached": "+{{tokens}} read from cache",
+    "cost": "Cost {{usd}}",
+    "costEstimated": "Cost ≈ {{usd}} (partly estimated from rate cards)",
+    "planValue": "List-price value {{usd}}, included in your plan",
+    "planValueNamed": "List-price value {{usd}}, included in your {{plan}} plan",
+    "kinds": "Input {{input}} · cache written {{cacheWrite}} · output {{output}} · cache read {{cacheRead}}",
+    "agentsTitle": "By agent",
+    "agent": {
+      "main": "Main agent",
+      "intent": "Intent agent",
+      "subagent": "Sub-agent",
+      "others_one": "{{count}} more sub-agent",
+      "others_other": "{{count}} more sub-agents",
+      "unitemized": "Not itemized"
+    },
+    "unitemizedHint": "Reported by the provider for all agents together without saying which: sub-agents' output, answers it did not stream, and its own auxiliary calls (titles, summaries).",
+    "running": "running",
+    "delegatedTo": "on {{provider}}",
+    "showAll": "Show all {{count}} sub-agents",
+    "showFewer": "Show fewer",
+    "promptOnly": "Claude does not itemize each sub-agent's output; it is counted in “Not itemized”.",
+    "coverage": {
+      "legacy-turns": "Turns from before this view have no per-agent total.",
+      "unreported-subagents": "Some sub-agents reported no usage.",
+      "ledger-only": "The main agent's tokens come from the provider's ledger."
+    },
+    "memoryTitle": "Main agent's memory",
+    "agentMemory": "Memory {{percent}}% full",
+    "empty": "No usage yet."
   },
   "sessionRenew": {
     "action": "Start fresh with a summary",

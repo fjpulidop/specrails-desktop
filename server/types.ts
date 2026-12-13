@@ -13,6 +13,7 @@ import type { ProjectRow } from './desktop-db'
 import type { AttentionPrefs } from './modules/inbox/attention-prefs'
 import type { DisclosureBroadcast } from './modules/disclosure'
 import type { RunQuestion } from './shared/run-question'
+import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
 export type { ProjectRow }
 
 // ─── ProposalRow re-export ────────────────────────────────────────────────────
@@ -1470,7 +1471,7 @@ export type WsMessage =
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
   | AgentSessionRenewalMessage
-  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentAutonomyMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentAutonomyMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1755,6 +1756,18 @@ export interface AgentContextUsageMessage {
     measuredAt: string
     compacted?: boolean
   } | null
+  timestamp: string
+}
+
+/**
+ * A mission's consumption by agent changed (`missionUsage` summary: totals, the
+ * main agent's window, the running sub-agents and the top others). At most one
+ * per mission per second.
+ */
+export interface AgentUsageMessage {
+  type: 'agent_usage'
+  conversationId: string
+  usage: MissionUsage
   timestamp: string
 }
 

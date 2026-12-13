@@ -1,5 +1,5 @@
 import type { DbInstance } from '../../../db'
-import type { SessionPhase, SubagentView, ToolActivity } from '../../agent-sessions'
+import type { ContextUsage, SessionPhase, SubagentView, TokenCounts, ToolActivity } from '../../agent-sessions'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
 
 /**
@@ -156,11 +156,12 @@ export function isCoreTurnRecorded(db: DbInstance, conversationId: string, turnI
 }
 
 export function upsertSubagent(db: DbInstance, conversationId: string, view: SubagentView, coreSessionId: string = conversationId): void {
-  db.prepare(`INSERT INTO agent_subagents (conversation_id, subagent_id, parent_id, kind, agent_type, description, phase, reason, restarts, launched_turn_id, started_at, ended_at, usage_json, tool_uses, duration_ms, result_summary, delegated_driver, delegated_model, core_session_id, updated_at)
-    VALUES (@conversationId, @subagentId, @parentId, @kind, @agentType, @description, @phase, @reason, @restarts, @launchedInTurnId, @startedAt, @endedAt, @usage, @toolUses, @durationMs, @resultSummary, @delegatedDriver, @delegatedModel, @coreSessionId, datetime('now'))
+  db.prepare(`INSERT INTO agent_subagents (conversation_id, subagent_id, parent_id, kind, agent_type, description, phase, reason, restarts, launched_turn_id, started_at, ended_at, usage_json, consumed_json, context_json, tool_uses, duration_ms, result_summary, delegated_driver, delegated_model, core_session_id, updated_at)
+    VALUES (@conversationId, @subagentId, @parentId, @kind, @agentType, @description, @phase, @reason, @restarts, @launchedInTurnId, @startedAt, @endedAt, @usage, @consumed, @context, @toolUses, @durationMs, @resultSummary, @delegatedDriver, @delegatedModel, @coreSessionId, datetime('now'))
     ON CONFLICT(conversation_id, subagent_id) DO UPDATE SET
       phase = excluded.phase, reason = excluded.reason, restarts = excluded.restarts, ended_at = excluded.ended_at,
-      usage_json = excluded.usage_json, tool_uses = excluded.tool_uses, duration_ms = excluded.duration_ms,
+      usage_json = excluded.usage_json, consumed_json = COALESCE(excluded.consumed_json, consumed_json), context_json = COALESCE(excluded.context_json, context_json),
+      tool_uses = excluded.tool_uses, duration_ms = excluded.duration_ms,
       result_summary = excluded.result_summary, updated_at = excluded.updated_at`).run({
     conversationId,
     subagentId: view.subagentId,
@@ -175,6 +176,8 @@ export function upsertSubagent(db: DbInstance, conversationId: string, view: Sub
     startedAt: view.startedAt,
     endedAt: view.endedAt,
     usage: view.usage ? JSON.stringify(view.usage) : null,
+    consumed: view.consumed ? JSON.stringify(view.consumed) : null,
+    context: view.context ? JSON.stringify(view.context) : null,
     toolUses: view.toolUses,
     durationMs: view.durationMs,
     resultSummary: view.resultSummary,
@@ -204,6 +207,8 @@ function mapSubagent(row: Record<string, unknown>): SubagentRow {
     startedAt: String(row.started_at),
     endedAt: (row.ended_at as string | null) ?? null,
     usage: row.usage_json ? JSON.parse(String(row.usage_json)) : null,
+    ...(row.consumed_json ? { consumed: JSON.parse(String(row.consumed_json)) as TokenCounts } : {}),
+    ...(row.context_json ? { context: JSON.parse(String(row.context_json)) as ContextUsage } : {}),
     toolUses: row.tool_uses === null ? null : Number(row.tool_uses),
     durationMs: row.duration_ms === null ? null : Number(row.duration_ms),
     resultSummary: (row.result_summary as string | null) ?? null,

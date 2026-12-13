@@ -70,6 +70,7 @@ const MODEL_PRICE_PER_1K_INPUT_TOKENS: Record<string, number> = {
   'gpt-6.2-sol': 0.002,
   'gpt-6.1-sol': 0.002,
   'gpt-6.1-terra': 0.001,
+  'gpt-6.3-astra': 0.01,
   'gpt-6.2-astra': 0.01,
   'gpt-6-astra': 0.01,
   'gpt-6-sol': 0.002,
