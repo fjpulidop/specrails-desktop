@@ -13,14 +13,19 @@ import { replay, settle, type Settled } from '../../../util/event-loop-slices'
  *   mission, not in the inbox);
  * - a `pr-ci-offer` system card about one of the project's deliveries that is
  *   still `offered` (its own state machine settles it; the newest copy per
- *   delivery wins).
+ *   delivery wins);
+ * - a mission whose provider could not be reached and that stopped waiting for
+ *   the network on its own (`network-wait`, its wait in `desktop_settings`
+ *   `mission_network_wait:<id>` with mode `manual`: the window ran out or its one
+ *   retry was spent; missions/runtime/mission-network-wait.ts). A wait that still
+ *   continues by itself, or that the person paused, needs nobody.
  *
  * A PR decision card is not listed: its delivery is already a review item.
  * Archived and deleted missions, and cards older than {@link MISSION_CARD_WINDOW_MS},
  * never count. At most 100 candidate messages of each family per project.
  *
  * Bounded reads: {@link readMissionCards} serves every project of a request
- * with two queries (one per card family), each walking the live missions and,
+ * with three queries (one per card family), each walking the live missions and,
  * through `idx_agent_messages_conv (conversation_id, created_at)`, only their
  * messages inside the window. Each project still gets only its own cards.
  */
@@ -113,7 +118,7 @@ export function missionCardItems(handle: MissionCardHandle, nowMs: number): Inbo
 }
 
 /**
- * Every listed project's mission cards, in two reads of the app database
+ * Every listed project's mission cards, in three reads of the app database
  * however many projects there are; the map holds an entry (maybe empty) per
  * project, and a project's entry holds only its own cards. `CROSS JOIN` keeps
  * the live missions as the outer loop, so each mission's window is an index
@@ -207,6 +212,25 @@ export function readMissionCards(db: DbInstance, projects: readonly CardProject[
       const at = toIso(typeof data.at === 'string' ? data.at : row.created_at, nowIso)
       own.push(item(project, row, card, prNumber ? `PR #${prNumber}` : null, at, `pr-ci-offer:offered:${at}`))
     }
+  }
+
+  // Missions that stopped waiting for their provider's network: the person retries, or stops waiting.
+  const waits = db.prepare(`
+    SELECT s.value, c.id AS conversation_id, c.title, c.pinned_project_id AS project_id
+    FROM desktop_settings s
+    JOIN agent_conversations c ON c.id = substr(s.key, ${'mission_network_wait:'.length + 1})
+    WHERE s.key LIKE 'mission_network_wait:%' AND c.pinned_project_id IN (SELECT value FROM json_each(?))
+      AND c.deleted_at IS NULL AND c.archived_at IS NULL
+  `).all(JSON.stringify(projects.map((project) => project.id))) as Array<{ value: string; conversation_id: string; title: string | null; project_id: string }>
+  for (const row of waits) {
+    const project = byId.get(row.project_id)
+    let wait: Row
+    try { wait = record(JSON.parse(row.value)) } catch { continue }
+    if (!project || wait.mode !== 'manual' || typeof wait.key !== 'string' || typeof wait.since !== 'string') continue
+    const provider = typeof wait.provider === 'string' ? wait.provider : undefined
+    const card: InboxMissionCard = { id: `${wait.key}:network-wait:0`, kind: 'network-wait', ...(provider ? { provider } : {}) }
+    const resumes = typeof wait.resumes === 'number' ? wait.resumes : 0
+    out.get(project.id)!.push(item(project, row, card, oneLine(typeof wait.reason === 'string' ? wait.reason : null, 160), toIso(wait.since, nowIso), `network-wait:${wait.key}:${resumes}`))
   }
   return out
 }

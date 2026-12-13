@@ -1413,7 +1413,7 @@
     "next": "L’agent de l’Intent s’y met maintenant ; vous pouvez l’orienter ou l’arrêter à tout moment.",
     "automaticTurn": "Tour automatique · Retour à l’Intent",
     "openingTurn": "Tour automatique · Entrée en Intent",
-    "networkTurn": "Tour automatique · Connexion rétablie",
+    "networkTurn": "Tour automatique · Reprise après la coupure",
     "titleFailure": "Pourquoi la remise s’est arrêtée"
   },
   "turnErrors": {

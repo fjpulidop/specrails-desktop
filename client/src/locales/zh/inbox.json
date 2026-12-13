@@ -115,7 +115,8 @@
   "missionCard": {
     "railLaunch": "启动提议",
     "flowOffer": "Intent 还是直接实现？",
-    "prCiOffer": "修复失败的 CI？"
+    "prCiOffer": "修复失败的 CI？",
+    "networkWait": "连接已断开 · 等你处理"
   },
   "card": {
     "pr": "PR #{{number}}"

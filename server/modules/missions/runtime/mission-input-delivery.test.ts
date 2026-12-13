@@ -538,8 +538,14 @@ describe('mission input delivery', () => {
       expect(await manager.probeNetworkNow(conversation.id)).toBe('resumed')
       await waitFor(() => sends().length === 2 && manager.networkWait(conversation.id) !== null)
       expect(manager.networkWait(conversation.id)).toMatchObject({ mode: 'manual', nextProbeAt: null, resumes: 1 })
-      // The same outage: one card, no second "lost" row.
-      expect(rows(conversation.id, 'lost')).toHaveLength(1)
+      // The same outage, lost again after the resumed turn: a second "lost" row there (the
+      // card moves to it in every client), and no second when nothing was resumed.
+      const lost = rows(conversation.id, 'lost').map((row) => JSON.parse(row.content) as { key: string; attempt?: number })
+      expect(lost).toHaveLength(2)
+      expect(lost.map((row) => row.key)).toEqual([lost[0]!.key, lost[0]!.key])
+      expect(lost[1]!.attempt).toBe(1)
+      const order = findAgentSystemMessages(db, conversation.id, (content) => content.includes('"mission-network-wait"')).map((row) => (JSON.parse(row.content) as { status: string }).status)
+      expect(order).toEqual(['lost', 'resumed', 'lost'])
       expect(await manager.probeNetworkNow(conversation.id)).toBe('idle')
       const state = projectMissionState({ ref: { kind: 'mission', id: conversation.id } as never, conversationId: conversation.id, updatedAt: '', archived: false, busy: false, queued: 0, cards: [], limitContinueAt: null, limit: null, projectSlug: null, networkWait: manager.supervisorState(conversation.id).networkWait })
       expect(state).toMatchObject({ status: 'blocked', recommended: 'network.resume', hold: { kind: 'network', reasonKey: 'missions.hold.network_lost' } })
@@ -578,7 +584,10 @@ describe('mission input delivery', () => {
       await manager.sendMessage(conversation.id, 'ship it')
       await waitFor(() => manager.networkWait(conversation.id) !== null)
       await manager.sendMessage(conversation.id, 'and add a test', { queueId: 'q-held' })
-      // A restart marks unsent input as interrupted, except input a network wait holds: it never reached the provider.
+      // A restart (the app quits, then starts) marks unsent input as interrupted, except input
+      // a network wait holds: it never reached the provider. Quitting keeps it too.
+      await manager.shutdown()
+      expect(getAgentInput(db, conversation.id, 'q-held')).toMatchObject({ status: 'pending' })
       const restarted = new AgentChatManager(() => {}, db, 4200, null)
       try {
         expect(restarted.networkWait(conversation.id)).toMatchObject({ mode: 'auto', provider: 'claude', queued: 1 })

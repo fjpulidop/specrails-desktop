@@ -12,7 +12,7 @@ vi.mock('../../../../hooks/useSharedWebSocket', () => ({
 
 import { MissionNetworkWaitCard } from '../MissionNetworkWaitCard'
 import { AgentMissionHealthLine, parseMissionHealthRow } from '../AgentMissionHealthLine'
-import { parseNetworkWaitRow } from '../../lib/network-wait'
+import { latestLostRowIds, parseNetworkWaitRow } from '../../lib/network-wait'
 import { AgentSystemBriefing } from '../AgentRunFailureMarker'
 
 const ROW = parseNetworkWaitRow(JSON.stringify({ kind: 'mission-network-wait', status: 'lost', key: 'network:c1:1', provider: 'claude', reason: "API Error: Can't reach the API server", since: '2026-12-13T07:28:21.000Z', at: '2026-12-13T07:28:21.000Z' }))!
@@ -59,14 +59,29 @@ describe('MissionNetworkWaitCard', () => {
     expect(screen.getByTestId('mission-network-wait-wait')).toBeTruthy()
   })
 
+  it('is live on its outage\'s last "lost" row only: a failed resume moves it after that turn', async () => {
+    routeFetch({ ...WAIT, mode: 'manual', nextProbeAt: null, resumes: 1 })
+    const row = (id: string, content: Record<string, unknown>) => ({ id, role: 'system', content: JSON.stringify(content) })
+    const lost = { kind: 'mission-network-wait', status: 'lost', key: 'network:c1:1', provider: 'claude' }
+    const latest = latestLostRowIds([
+      row('a', lost), row('b', { kind: 'mission-network-wait', status: 'resumed', key: 'network:c1:1', by: 'person' }),
+      { id: 'c', role: 'assistant', content: "API Error: Can't reach the API server" }, row('d', { ...lost, attempt: 1 }),
+      row('e', { ...lost, key: 'network:c1:9' }), { id: 'f', role: 'user', content: '{"kind":"mission-network-wait","status":"lost","key":"x"}' },
+    ])
+    expect([...latest].sort()).toEqual(['d', 'e'])
+    render(<MissionNetworkWaitCard row={ROW} conversationId="c1" latest={false} />)
+    await waitFor(() => expect(screen.getByTestId('mission-network-wait').getAttribute('data-live')).toBe('false'))
+    expect(screen.queryByTestId('mission-network-wait-resume')).toBeNull()
+  })
+
   it('tells how the wait ended in the history', () => {
     const resumed = parseMissionHealthRow(JSON.stringify({ kind: 'mission-network-wait', status: 'resumed', key: 'k', provider: 'claude', by: 'network', attempt: 1, at: '2026-12-13T07:31:00.000Z' }))!
     render(<AgentMissionHealthLine row={resumed} />)
     expect(screen.getByText('Connection back · continued')).toBeTruthy()
     expect(parseMissionHealthRow(JSON.stringify({ kind: 'mission-network-wait', status: 'lost', key: 'k' }))).toBeNull()
   })
-  it('names the turn it continues with as the connection coming back', () => {
+  it('names the turn it continues with as resuming after the outage (true whoever continued it)', () => {
     render(<AgentSystemBriefing content="[Specrails] Your turn stopped…" contextRefs={[{ kind: 'failure-briefing', id: 'network:c1:1:resume:1', label: 'Continued after the connection came back', token: '', metadata: { automatic: true } } as never]} />)
-    expect(screen.getByText('Automatic turn · Connection back')).toBeTruthy()
+    expect(screen.getByText('Automatic turn · Resumes after the outage')).toBeTruthy()
   })
 })

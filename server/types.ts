@@ -1682,6 +1682,8 @@ export interface AgentLimitContinueMessage {
 export interface AgentNetworkWaitMessage {
   type: 'agent_network_wait'
   conversationId: string
+  /** The project the mission is pinned to (the inbox lists its wait when it needs the person). */
+  projectId: string | null
   wait: {
     key: string
     since: string

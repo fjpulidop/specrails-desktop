@@ -46,7 +46,7 @@ import { AgentSessionSummaryCard, parseSessionSummaryRow } from './AgentSessionS
 import { AgentFlowBoundaryLine, flowTurnMessageIds, parseFlowBoundaryRow } from './AgentFlowBoundaryLine'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
 import { MissionNetworkWaitCard } from './MissionNetworkWaitCard'
-import { parseNetworkWaitRow } from '../lib/network-wait'
+import { latestLostRowIds, parseNetworkWaitRow } from '../lib/network-wait'
 import { AgentSessionHandoffLine, parseSessionHandoffRow } from './AgentSessionHandoffLine'
 import { AgentRunFailureMarker, AgentSystemBriefing } from './AgentRunFailureMarker'
 import { AgentPrCiOfferCard, parsePrCiOfferRow } from './AgentPrCiOfferCard'
@@ -259,6 +259,8 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     return null
   }, [committedMessages])
   const latestSettledIntentId = useMemo(() => latestSettledIntentMessageId(messages), [messages])
+  // The network card is live on its outage's last `lost` row only.
+  const latestLostIds = useMemo(() => latestLostRowIds(messages), [messages])
   // provider-quota: only the newest usage-limit card, with nothing the person sent after it, offers actions.
   const latestUsageLimitId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -596,7 +598,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         if (flowBoundary) return <AgentFlowBoundaryLine key={m.id} row={flowBoundary} />
         // The provider could not be reached: the card while the mission waits for the network.
         const networkLost = parseNetworkWaitRow(m.content)
-        if (networkLost?.status === 'lost') return <MissionNetworkWaitCard key={m.id} row={networkLost} conversationId={m.conversation_id} />
+        if (networkLost?.status === 'lost') return <MissionNetworkWaitCard key={m.id} row={networkLost} conversationId={m.conversation_id} latest={latestLostIds.has(m.id)} />
         // Delivery healed / continued on its own: one quiet line, only when it happened.
         const health = parseMissionHealthRow(m.content)
         if (health) return <AgentMissionHealthLine key={m.id} row={health} />

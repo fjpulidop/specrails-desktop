@@ -19,7 +19,8 @@ const time = (iso: string | null, locale: string): string | null => {
   return new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 }
 
-export function MissionNetworkWaitCard({ row, conversationId }: { row: NetworkWaitRow; conversationId: string }) {
+/** `latest`: this is its outage's last `lost` row (a failed resume leaves another after its turn); only that one is live. */
+export function MissionNetworkWaitCard({ row, conversationId, latest = true }: { row: NetworkWaitRow; conversationId: string; latest?: boolean }) {
   const { t, i18n } = useTranslation('agent')
   const [wait, setWait] = useState<NetworkWait | null>(null)
   const [busy, setBusy] = useState(false)
@@ -44,7 +45,7 @@ export function MissionNetworkWaitCard({ row, conversationId }: { row: NetworkWa
   }, [conversationId, row.key, registerHandler, unregisterHandler])
 
   const provider = providerLabel(row.provider)
-  const live = wait && wait.key === row.key ? wait : null
+  const live = latest && wait && wait.key === row.key ? wait : null
   if (!live) {
     return (
       <p data-testid="mission-network-wait" data-live="false" className="my-1 flex items-center gap-2 px-1 text-caption text-muted-foreground">

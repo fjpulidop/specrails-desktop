@@ -279,13 +279,8 @@ export class AgentChatManager {
     this._db = db
     this._port = port
     this._registry = registry ?? null
-    // A sidecar restart must retain unsent input without replaying operations, except
-    // input held while its mission waits for the provider's network: it never reached
-    // the provider, and goes when the mission continues (mission-network-wait.ts).
-    let waits: ReturnType<typeof listNetworkWaits> = []
-    try { waits = listNetworkWaits(db) } catch { waits = [] }
-    const waiting = new Set(waits.map((wait) => wait.conversationId))
-    for (const conversationId of conversationsWithPendingInputs(db)) if (!waiting.has(conversationId)) recoverPendingAgentInputs(db, conversationId)
+    // A sidecar restart must retain unsent input without replaying operations.
+    this._recoverUnheldInputs()
     // No Core host outlives the server that supervised it: a session still
     // projected as running is stale and would block archiving its mission.
     settleOrphanedSessionCursors(db)
@@ -298,7 +293,7 @@ export class AgentChatManager {
       setImmediate(() => this._onAgentTurnEnded(conversationId))
     })
     // A wait that outlived the app resumes (its next probe runs soon), with the messages it held.
-    for (const { conversationId, state } of waits) {
+    for (const { conversationId, state } of this._storedNetworkWaits()) {
       this._networkWaits.set(conversationId, state)
       const held = listPendingAgentInputs(db, conversationId)
       if (held.length) this._queue.set(conversationId, held.map((input) => ({ queueId: input.queueId, text: input.text, options: { ...input.options, queueId: input.queueId }, timestamp: input.createdAt })))
@@ -2925,6 +2920,21 @@ export class AgentChatManager {
     return ids
   }
 
+  /** The network waits stored in the database (none when they cannot be read). */
+  private _storedNetworkWaits(): ReturnType<typeof listNetworkWaits> {
+    try { return listNetworkWaits(this._db) } catch { return [] }
+  }
+
+  /**
+   * Unsent input is settled as interrupted for review (never replayed), at start and at
+   * shutdown, except input held while its mission waits for the provider's network: it
+   * never reached the provider, and goes when the mission continues (mission-network-wait.ts).
+   */
+  private _recoverUnheldInputs(): void {
+    const waiting = new Set(this._storedNetworkWaits().map((wait) => wait.conversationId))
+    for (const conversationId of conversationsWithPendingInputs(this._db)) if (!waiting.has(conversationId)) recoverPendingAgentInputs(this._db, conversationId)
+  }
+
   /** Kills all active turns (graceful shutdown). */
   async shutdown(): Promise<void> {
     if (this._disposed) return
@@ -2937,7 +2947,7 @@ export class AgentChatManager {
     // Stored waits resume at the next start; only their timers end here.
     for (const timer of this._networkTimers.values()) clearTimeout(timer)
     this._networkTimers.clear()
-    recoverPendingAgentInputs(this._db)
+    this._recoverUnheldInputs()
     for (const capability of this._steeringCapabilities.values()) revokeAgentCapability(capability)
     this._steeringCapabilities.clear()
     this._nativeInputNotifiers.clear()
@@ -3257,7 +3267,8 @@ export class AgentChatManager {
     if (!conversation || conversation.deleted_at || conversation.archivedAt) return false
     const autonomy = readMissionAutonomy(this._db, conversationId)
     const now = this._now()
-    const previous = this._networkWaits.get(conversationId) ?? this._networkResumed.get(conversationId) ?? null
+    const resumed = this._networkResumed.get(conversationId) ?? null
+    const previous = this._networkWaits.get(conversationId) ?? resumed
     const state = openNetworkWait({
       previous, now, provider: conversation.provider, reason: failed.reason || 'the provider could not be reached',
       mode: networkWaitMode({ tierLevel: conversation.tier_level, autoContinue: autonomy.settings.autoContinue }),
@@ -3266,6 +3277,11 @@ export class AgentChatManager {
     this._networkResumed.delete(conversationId)
     if (!previous || previous.key !== state.key) {
       this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'lost', key: state.key, provider: state.provider, reason: state.reason, since: state.since, at: state.since }, `${MISSION_NETWORK_WAIT_KIND}:lost:${state.key}`)
+    } else if (previous === resumed) {
+      // A resume that failed the same way: the history says so after that turn, and the
+      // card (the outage's last `lost` row in every client) moves there with it.
+      const at = new Date(now).toISOString()
+      this.postSystemRow(conversationId, { kind: MISSION_NETWORK_WAIT_KIND, status: 'lost', key: state.key, provider: state.provider, reason: state.reason, since: state.since, attempt: state.resumes, at }, `${MISSION_NETWORK_WAIT_KIND}:lost:${state.key}:${state.resumes}`)
     }
     console.warn(`[agent-chat] mission ${conversationId}: ${state.provider} could not be reached (${state.reason}); waiting for the network (${state.mode})`)
     this._setNetworkWait(conversationId, state)
@@ -3282,7 +3298,9 @@ export class AgentChatManager {
       console.warn(`[agent-chat] network wait not saved (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
     }
     this._turnSnapshotVersion += 1
-    this._broadcast({ type: 'agent_network_wait', conversationId, wait: this.networkWait(conversationId), timestamp: new Date().toISOString() })
+    let projectId: string | null = null
+    try { projectId = getAgentConversation(this._db, conversationId)?.pinned_project_id ?? null } catch { projectId = null }
+    this._broadcast({ type: 'agent_network_wait', conversationId, projectId, wait: this.networkWait(conversationId), timestamp: new Date().toISOString() })
     if (state) this._scheduleNetworkProbe(conversationId)
   }
 

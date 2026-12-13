@@ -54,6 +54,8 @@ describe('inbox model: chains and mission cards', () => {
   it('words mission cards by what they propose, in the person\'s language', async () => {
     expect(text(missionItem())).toEqual({ title: 'Ship the checkout', kindLabel: 'Launch proposal', detail: '#12, #14', rawDetail: null })
     expect(text(missionItem({ card: { id: 'm:pr-ci-offer:0', kind: 'pr-ci-offer', prNumber: 41 }, detail: 'PR #41' }))).toMatchObject({ kindLabel: 'Fix the failing CI?', detail: 'PR #41' })
+    // A mission that stopped waiting for its provider's network: the CLI's words are the detail.
+    expect(text(missionItem({ card: { id: 'network:c1:1:network-wait:0', kind: 'network-wait', provider: 'claude' }, detail: "API Error: Can't reach the API server" }))).toMatchObject({ kindLabel: 'Connection lost · waiting for you', detail: "API Error: Can't reach the API server" })
     expect(primaryLabelKey(missionItem())).toBe('actions.openMission')
     expect(attentionCategoryOf(missionItem())).toBe('question')
     await loadLanguage('es')

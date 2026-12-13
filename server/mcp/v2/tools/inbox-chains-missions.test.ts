@@ -89,6 +89,7 @@ describe('specrails_inbox: chains and mission cards', () => {
       { ...base, card: { id: 'm:rail-launch:0', kind: 'rail-launch', ticketIds: [1, 2] } },
       { ...base, card: { id: 'm:flow-offer:0', kind: 'flow-offer' } },
       { ...base, card: { id: 'm:pr-ci-offer:0', kind: 'pr-ci-offer', prNumber: 4 } },
+      { ...base, card: { id: 'network:conv-1:1:network-wait:0', kind: 'network-wait', provider: 'claude' } },
       { ...base, kind: 'chain', action: 'resume-chain', subjectId: 'c1', conversationId: null, chain: { milestoneN: 2, status: 'awaiting_approval', pauseReason: null, autoAdvance: false, nextChunk: 1, totalChunks: 3, retryChunk: null } },
       { ...base, kind: 'chain', action: 'resume-chain', subjectId: 'c2', conversationId: null, chain: { milestoneN: 2, status: 'paused', pauseReason: 'integration_failed:conflict', autoAdvance: true, nextChunk: 1, totalChunks: 3, retryChunk: 0 } },
     ]
@@ -96,8 +97,14 @@ describe('specrails_inbox: chains and mission cards', () => {
     expect(states[0].offers.find((offer) => offer.id === 'launch')?.label).toBe('Launch #1, #2 on a rail')
     expect(states[1].offers.map((offer) => offer.id)).toEqual(['intent', 'implement', 'dismiss', 'open'])
     expect(states[2].offers.map((offer) => offer.call.args.decision ?? null)).toEqual(['start', 'dismiss', null])
-    expect(states[3]).toMatchObject({ status: 'needs_you', recommended: 'chain.resume', hold: { code: 'checkpoint' } })
-    expect(states[3].offers[0].label).toBe('Continue with the next rail')
-    expect(states[4]).toMatchObject({ status: 'paused', hold: { code: 'integration_failed' } })
+    // A mission that stopped waiting for its provider's network: continue now (recommended), wait again, or stop waiting.
+    expect(states[3].recommended).toBe('network.resume')
+    expect(states[3].offers.map((offer) => [offer.id, offer.call.args.action, offer.call.args.options?.op ?? null])).toEqual([
+      ['network.resume', 'network_wait', 'resume'], ['network.wait', 'network_wait', 'wait'], ['network.cancel', 'network_wait', 'cancel'], ['open', 'get', null],
+    ])
+    expect(states[3].offers[0].label).toBe('Continue now')
+    expect(states[4]).toMatchObject({ status: 'needs_you', recommended: 'chain.resume', hold: { code: 'checkpoint' } })
+    expect(states[4].offers[0].label).toBe('Continue with the next rail')
+    expect(states[5]).toMatchObject({ status: 'paused', hold: { code: 'integration_failed' } })
   })
 })

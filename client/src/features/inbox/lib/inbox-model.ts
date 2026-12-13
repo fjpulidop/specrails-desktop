@@ -24,7 +24,7 @@ export interface InboxChain {
   retryChunk: number | null
 }
 
-export type InboxCardKind = 'rail-launch' | 'flow-offer' | 'pr-ci-offer'
+export type InboxCardKind = 'rail-launch' | 'flow-offer' | 'pr-ci-offer' | 'network-wait'
 
 /** A mission card that waits for the person (`open-mission` items). */
 export interface InboxMissionCard {
@@ -77,7 +77,7 @@ export interface InboxSnapshot {
 
 const KINDS: readonly string[] = ['review', 'question', 'failed', 'blocked', 'budget', 'jira', 'chain', 'mission']
 const ACTIONS: readonly string[] = ['open-review', 'open-run', 'resume-run', 'retry-jira', 'raise-cap', 'resume-chain', 'open-mission']
-const CARD_KINDS: readonly string[] = ['rail-launch', 'flow-offer', 'pr-ci-offer']
+const CARD_KINDS: readonly string[] = ['rail-launch', 'flow-offer', 'pr-ci-offer', 'network-wait']
 
 const int = (value: unknown, min = 0): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= min ? value : null)
 

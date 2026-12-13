@@ -1413,7 +1413,7 @@
     "next": "L’agente dell’Intent inizia a lavorarci ora; puoi guidarlo o fermarlo in qualsiasi momento.",
     "automaticTurn": "Turno automatico · Di nuovo in Intent",
     "openingTurn": "Turno automatico · Ingresso in Intent",
-    "networkTurn": "Turno automatico · Connessione tornata",
+    "networkTurn": "Turno automatico · Riprende dopo l'interruzione",
     "titleFailure": "Perché l’affidamento si è fermato"
   },
   "turnErrors": {

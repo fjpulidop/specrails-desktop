@@ -70,7 +70,7 @@ function heldOf(item: InboxItem, t: Translate): { kindLabel: string; detail: str
 }
 
 const CHAIN_REASONS = ['chunk_failed', 'chunk_stalled', 'chunk_stopped', 'provider_limit', 'head_missing', 'head_discarded', 'run_lost', 'rail_limit_reached', 'launch_rejected', 'integration_failed']
-const CARD_KEYS = { 'rail-launch': 'railLaunch', 'flow-offer': 'flowOffer', 'pr-ci-offer': 'prCiOffer' } as const
+const CARD_KEYS = { 'rail-launch': 'railLaunch', 'flow-offer': 'flowOffer', 'pr-ci-offer': 'prCiOffer', 'network-wait': 'networkWait' } as const
 
 /** A milestone chain that stopped: named by its milestone, worded by why it stopped (or where it stands at a checkpoint). */
 function chainText(item: InboxItem, t: Translate): InboxItemText | null {
