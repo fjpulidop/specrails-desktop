@@ -76,7 +76,7 @@ function topicFor(type: string): TopicName | 'jobtail' | 'hub' | null {
     case 'agent_live':
     // Cards and lines Desktop writes into the conversation outside a turn (a plan, a created spec, a failed run…).
     case 'agent_message_updated':
-    case 'agent_system_row': case 'agent_run_failure': case 'agent_limit_continue':
+    case 'agent_system_row': case 'agent_run_failure': case 'agent_limit_continue': case 'agent_network_wait':
     // The mission's Intent moved (started, paused, handed off…): its line and its next steps change.
     case 'flow.state':
     case 'agent_subagent': case 'agent_context_usage': case 'agent_favorite': case 'agent_session_notice': return 'missions'

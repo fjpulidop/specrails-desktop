@@ -50,6 +50,7 @@
   "hold.pr_decision": "A entrega aguarda a sua decisão.",
   "hold.quota": "À espera de quota do fornecedor.",
   "hold.capacity": "À espera de capacidade livre nesta máquina.",
+  "hold.network": "Aguardando a rede do provedor.",
   "hold.chain": "A cadeia do marco está em pausa.",
   "hold.chain.chunk_failed": "A cadeia do marco foi colocada em pausa porque uma spec falhou; nunca volta a tentar sozinha.",
   "hold.chain.user_paused": "Colocou a cadeia do marco em pausa.",

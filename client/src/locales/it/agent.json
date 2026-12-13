@@ -1413,6 +1413,7 @@
     "next": "L’agente dell’Intent inizia a lavorarci ora; puoi guidarlo o fermarlo in qualsiasi momento.",
     "automaticTurn": "Turno automatico · Di nuovo in Intent",
     "openingTurn": "Turno automatico · Ingresso in Intent",
+    "networkTurn": "Turno automatico · Connessione tornata",
     "titleFailure": "Perché l’affidamento si è fermato"
   },
   "turnErrors": {
@@ -2315,7 +2316,36 @@
       "stalled": "La sua sessione non faceva più progressi; ha ripreso il piano aperto da dove si era fermata."
     },
     "show": "Mostra perché",
-    "hide": "Nascondi"
+    "hide": "Nascondi",
+    "network": {
+      "resumed": "Connessione tornata · ha ripreso",
+      "resumedByPerson": "Ripresa dopo la perdita di connessione",
+      "expired": "Attesa della rete interrotta dopo {{minutes}} min",
+      "cancelled": "Attesa della rete interrotta",
+      "stopped": "Fermata durante l'attesa della rete",
+      "why": {
+        "resumed": "Il provider era di nuovo raggiungibile, quindi la missione ha ripreso dove la connessione l'aveva interrotta, controllando prima cosa era già fatto. I messaggi inviati nel frattempo sono seguiti.",
+        "expired": "Il provider è rimasto irraggiungibile per tutta l'attesa. Riprova dalla scheda quando torna la rete.",
+        "cancelled": "L'attesa è stata annullata; i messaggi trattenuti sono stati consegnati."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Connessione a {{provider}} persa",
+    "lostAt": "Connessione a {{provider}} persa alle {{time}}",
+    "body": {
+      "auto": "La missione riprende da sola quando torna la rete. Prossimo controllo: {{time}}.",
+      "retryOnce": "Riprova una volta quando torna la rete. Prossimo controllo: {{time}}.",
+      "paused": "L'attesa è in pausa: nulla riprende finché non riprovi o attendi di nuovo.",
+      "manual": "L'attesa è finita. Riprova quando torna la rete."
+    },
+    "held_one": "{{count}} messaggio trattenuto finché non riprende",
+    "held_other": "{{count}} messaggi trattenuti finché non riprende",
+    "resume": "Riprova ora",
+    "pause": "Metti in pausa",
+    "waitAgain": "Attendi di nuovo",
+    "cancel": "Smetti di attendere",
+    "failed": "Impossibile modificare l'attesa"
   },
   "autonomy": {
     "menu": "Avanzate…",

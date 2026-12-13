@@ -50,6 +50,7 @@
   "hold.pr_decision": "Die Auslieferung wartet auf deine Entscheidung.",
   "hold.quota": "Wartet auf Anbieterkontingent.",
   "hold.capacity": "Wartet auf freie Kapazität auf diesem Rechner.",
+  "hold.network": "Wartet auf das Netz des Anbieters.",
   "hold.chain": "Die Meilenstein-Kette ist pausiert.",
   "hold.chain.chunk_failed": "Die Meilenstein-Kette wurde pausiert, weil eine Spec fehlgeschlagen ist; sie wiederholt nie von selbst.",
   "hold.chain.user_paused": "Du hast die Meilenstein-Kette pausiert.",

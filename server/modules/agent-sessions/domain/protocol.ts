@@ -98,7 +98,8 @@ export type SessionEvent = { at: string } & (
   | { type: 'turn.output'; turnId: string; channel: 'text' | 'thinking'; delta: string }
   | ({ type: 'turn.tool'; turnId: string } & ToolActivity)
   | { type: 'turn.image'; turnId: string; imageId: string; path: string; mimeType: string; prompt?: string }
-  | { type: 'turn.completed'; turnId: string; status: TurnStatus; text: string; error?: string; usage: Usage; context?: ContextUsage }
+  /** `failure` (contract 5.25; absent on older Cores): the provider CLI's own failure sentence named an outage of its service or of the network to it. */
+  | { type: 'turn.completed'; turnId: string; status: TurnStatus; text: string; error?: string; failure?: { kind: 'provider_unavailable'; network: boolean }; usage: Usage; context?: ContextUsage }
   | { type: 'subagent.started'; subagentId: string; parentId: string | null; kind: 'foreground' | 'background'; agentType?: string; description: string; prompt?: string; delegated?: { driver: string; model: string } }
   | { type: 'subagent.phase'; subagentId: string; phase: SubagentPhase; reason?: string }
   | { type: 'subagent.output'; subagentId: string; channel: 'text' | 'tool'; delta?: string; tool?: ToolActivity }

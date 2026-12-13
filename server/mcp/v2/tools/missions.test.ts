@@ -64,6 +64,9 @@ let openingReply: string | null = null
 let agentTurns: Set<string>
 /** The delivery supervisor's view per mission. */
 let supervisors: Map<string, Row>
+/** Missions waiting for their provider's network, and the moves the person made on them. */
+let networkWaits: Map<string, Row>
+let networkActions: Array<{ id: string; action: string }>
 /** Autonomy overrides per mission, and the PATCH bodies the route passed on. */
 let autonomies: Map<string, Row>
 let autonomyPatches: Array<Row | null>
@@ -88,6 +91,15 @@ function fakeManager(): AgentChatManager {
     },
     sessionState: () => ({ residentPhase: 'idle', subagents: [{ subagentId: 's1', description: 'review the diff', phase: 'done', resultSummary: 'All good', conversationId: 'x', coreSessionId: 'x' }] }),
     limitContinueAt: () => null,
+    networkWait: (id: string) => networkWaits.get(id) ?? null,
+    controlNetworkWait: (id: string, action: string) => {
+      const wait = networkWaits.get(id)
+      if (!wait) return { ok: false, wait: null }
+      networkActions.push({ id, action })
+      if (action === 'resume' || action === 'cancel') networkWaits.delete(id)
+      else networkWaits.set(id, { ...wait, paused: action === 'pause', nextProbeAt: action === 'pause' ? null : wait.nextProbeAt })
+      return { ok: true, wait: networkWaits.get(id) ?? null }
+    },
     scheduleLimitContinue: (_id: string, at: string | null) => ({ at }),
     activeTurns: () => ({ turns: [...busy].map((conversationId) => ({ conversationId })), sessions: [] }),
     notifyConversationCreated: () => {},
@@ -246,7 +258,7 @@ beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
   renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
   busy = new Set(); queue = new Map(); sent = []; openingReply = null; routeLog = []; flows = new Map(); replyMode = 'reply'; streaming = ''; intentCalls = []
-  agentTurns = new Set(); supervisors = new Map(); autonomies = new Map(); autonomyPatches = []; autonomyContinues = new Map()
+  agentTurns = new Set(); supervisors = new Map(); networkWaits = new Map(); networkActions = []; autonomies = new Map(); autonomyPatches = []; autonomyContinues = new Map()
   railsState = [{ railIndex: 0, availability: 'busy', ticketIds: [3] }, { railIndex: 1, availability: 'free', ticketIds: [] }]
   h = createHarness()
   const app = express()
@@ -829,6 +841,34 @@ describe('specrails_missions: get, cards and links', () => {
     expect(scheduled.envelope.data.at).toBe('2026-11-22T08:00:00.000Z')
     const cancelled = await missions({ action: 'limit_continue', ref: `mission:${id}`, options: { at: null } })
     expect(cancelled.envelope.data.at).toBeNull()
+  })
+
+  it('shows a mission waiting for its provider\'s network and lets the agent continue, pause or stop the wait', async () => {
+    const id = mission()
+    const wait = { key: `network:${id}:1`, since: '2026-12-13T07:28:21.000Z', deadline: '2026-12-13T07:58:21.000Z', provider: 'claude', reason: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)", mode: 'auto', paused: false, nextProbeAt: '2026-12-13T07:29:01.000Z', probes: 3, resumes: 0, queued: 1 }
+    networkWaits.set(id, wait)
+    supervisors.set(id, { hold: null, lastHeal: null, autoContinue: { pending: false, reason: null }, networkWait: wait })
+    const env = (await missions({ action: 'get', ref: `mission:${id}` })).envelope
+    expect(env.state.status).toBe('waiting')
+    expect(env.state.hold).toMatchObject({ kind: 'network', resumeAt: '2026-12-13T07:29:01.000Z' })
+    expect(env.state.offers.map((o: Row) => o.id)).toEqual(expect.arrayContaining(['network.resume', 'network.pause', 'network.cancel']))
+    expect(env.data.supervisor.networkWait).toMatchObject({ mode: 'auto', provider: 'claude', queued: 1 })
+
+    const paused = await missions({ action: 'network_wait', ref: `mission:${id}`, options: { op: 'pause' } })
+    expect(paused.envelope.ok, JSON.stringify(paused.envelope)).toBe(true)
+    expect(paused.envelope.data.wait).toMatchObject({ paused: true, nextProbeAt: null })
+    const resumed = await missions({ action: 'network_wait', ref: `mission:${id}`, options: { op: 'resume' } })
+    expect(resumed.envelope.data).toMatchObject({ op: 'resume', wait: null })
+    expect(networkActions).toEqual([{ id, action: 'pause' }, { id, action: 'resume' }])
+
+    expect((await missions({ action: 'network_wait', ref: `mission:${id}`, options: { op: 'resume' } })).envelope.error.code).toBe('invalid_input')
+    expect((await missions({ action: 'network_wait', ref: `mission:${id}`, options: { op: 'later' } })).envelope.error.code).toBe('invalid_input')
+
+    // A message sent while the mission waits is held, and the summary says why.
+    networkWaits.set(id, wait)
+    busy.add(id)
+    const held = await missions({ action: 'send', ref: `mission:${id}`, message: 'and add a test', options: { waitMs: 0 } })
+    expect(held.envelope.summary).toContain("while it waits for its provider's network")
   })
 
   it('reads what a mission cost and who spent it (own turns vs estimated sub-agent shares, by plan step, metrics)', async () => {

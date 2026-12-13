@@ -50,6 +50,7 @@
   "hold.pr_decision": "La livraison attend votre décision.",
   "hold.quota": "En attente du quota du fournisseur.",
   "hold.capacity": "En attente de capacité libre sur cette machine.",
+  "hold.network": "En attente du réseau du fournisseur.",
   "hold.chain": "La chaîne du jalon est en pause.",
   "hold.chain.chunk_failed": "La chaîne du jalon s'est mise en pause car une spec a échoué ; elle ne réessaie jamais d'elle-même.",
   "hold.chain.user_paused": "Vous avez mis la chaîne du jalon en pause.",

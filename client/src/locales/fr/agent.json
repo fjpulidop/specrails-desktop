@@ -1413,6 +1413,7 @@
     "next": "L’agent de l’Intent s’y met maintenant ; vous pouvez l’orienter ou l’arrêter à tout moment.",
     "automaticTurn": "Tour automatique · Retour à l’Intent",
     "openingTurn": "Tour automatique · Entrée en Intent",
+    "networkTurn": "Tour automatique · Connexion rétablie",
     "titleFailure": "Pourquoi la remise s’est arrêtée"
   },
   "turnErrors": {
@@ -2315,7 +2316,36 @@
       "stalled": "Sa session n’avançait plus ; elle a repris le plan ouvert là où elle s’était arrêtée."
     },
     "show": "Voir pourquoi",
-    "hide": "Masquer"
+    "hide": "Masquer",
+    "network": {
+      "resumed": "Connexion rétablie · a repris",
+      "resumedByPerson": "A repris après la perte de connexion",
+      "expired": "Attente du réseau arrêtée après {{minutes}} min",
+      "cancelled": "Attente du réseau arrêtée",
+      "stopped": "Arrêtée pendant l'attente du réseau",
+      "why": {
+        "resumed": "Le fournisseur était de nouveau joignable : la mission a repris là où la connexion l'avait coupée, en vérifiant d'abord ce qui était déjà fait. Les messages envoyés entre-temps ont suivi.",
+        "expired": "Le fournisseur est resté injoignable pendant toute l'attente. Réessayez depuis la carte quand le réseau revient.",
+        "cancelled": "L'attente a été annulée ; les messages retenus ont été envoyés."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Connexion à {{provider}} perdue",
+    "lostAt": "Connexion à {{provider}} perdue à {{time}}",
+    "body": {
+      "auto": "La mission reprend seule quand le réseau revient. Prochain test : {{time}}.",
+      "retryOnce": "Elle réessaie une fois quand le réseau revient. Prochain test : {{time}}.",
+      "paused": "L'attente est en pause : rien ne reprend tant que vous ne réessayez pas ou n'attendez pas à nouveau.",
+      "manual": "L'attente est terminée. Réessayez quand le réseau revient."
+    },
+    "held_one": "{{count}} message retenu jusqu'à la reprise",
+    "held_other": "{{count}} messages retenus jusqu'à la reprise",
+    "resume": "Réessayer maintenant",
+    "pause": "Mettre en pause",
+    "waitAgain": "Attendre à nouveau",
+    "cancel": "Arrêter d'attendre",
+    "failed": "Impossible de modifier l'attente"
   },
   "autonomy": {
     "menu": "Avancé…",

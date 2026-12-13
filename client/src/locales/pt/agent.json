@@ -1413,6 +1413,7 @@
     "next": "O agente do Intent começa agora; pode orientá-lo ou pará-lo a qualquer momento.",
     "automaticTurn": "Turno automático · De volta ao Intent",
     "openingTurn": "Turno automático · Entrou em Intent",
+    "networkTurn": "Turno automático · Conexão de volta",
     "titleFailure": "Porque é que a passagem a um rail parou"
   },
   "turnErrors": {
@@ -2315,7 +2316,36 @@
       "stalled": "A sessão deixou de avançar; retomou o plano aberto de onde parou."
     },
     "show": "Ver por quê",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "network": {
+      "resumed": "Conexão de volta · continuou",
+      "resumedByPerson": "Continuou após a perda de conexão",
+      "expired": "Parou de esperar a rede após {{minutes}} min",
+      "cancelled": "Parou de esperar a rede",
+      "stopped": "Parada enquanto esperava a rede",
+      "why": {
+        "resumed": "O provedor voltou a responder, então a missão continuou de onde a conexão a cortou, verificando antes o que já estava feito. As mensagens enviadas nesse meio-tempo vieram depois.",
+        "expired": "O provedor continuou inacessível durante toda a espera. Tente de novo pelo cartão quando a rede voltar.",
+        "cancelled": "A espera foi cancelada; as mensagens retidas foram entregues."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Conexão com {{provider}} perdida",
+    "lostAt": "Conexão com {{provider}} perdida às {{time}}",
+    "body": {
+      "auto": "A missão continua sozinha quando a rede voltar. Próxima verificação: {{time}}.",
+      "retryOnce": "Ela tenta de novo uma vez quando a rede voltar. Próxima verificação: {{time}}.",
+      "paused": "A espera está pausada: nada continua até você tentar de novo ou voltar a esperar.",
+      "manual": "A espera terminou. Tente de novo quando a rede voltar."
+    },
+    "held_one": "{{count}} mensagem retida até continuar",
+    "held_other": "{{count}} mensagens retidas até continuar",
+    "resume": "Tentar agora",
+    "pause": "Pausar",
+    "waitAgain": "Esperar de novo",
+    "cancel": "Parar de esperar",
+    "failed": "Não foi possível alterar a espera"
   },
   "autonomy": {
     "menu": "Avançado…",

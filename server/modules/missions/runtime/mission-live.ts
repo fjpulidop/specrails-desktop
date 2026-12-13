@@ -19,7 +19,7 @@ export interface BackgroundTurnLive {
 
 const MAX_TEXT = 40_000
 const turns = new Map<string, BackgroundTurnLive>()
-const endListeners = new Set<(conversationId: string) => void>()
+const endListeners = new Set<(conversationId: string, outcome?: BackgroundTurnOutcome) => void>()
 
 export function backgroundTurnStarted(conversationId: string, turnId: string, startedAt: string): void {
   turns.set(conversationId, { turnId, startedAt, text: '', tool: null })
@@ -36,12 +36,20 @@ export function backgroundTurnUsed(conversationId: string, turnId: string, tool:
   if (turn?.turnId === turnId) turn.tool = tool
 }
 
+/** How a background turn ended, when its session said (a gone session says nothing). */
+export interface BackgroundTurnOutcome {
+  status: string
+  error: string | null
+  /** Core's typed cause (contract 5.25): the provider's service or network failed. */
+  failure: { kind: 'provider_unavailable'; network: boolean } | null
+}
+
 /** The turn ended; without a `turnId`, whatever turn was open did (its session is gone). */
-export function backgroundTurnEnded(conversationId: string, turnId?: string): void {
+export function backgroundTurnEnded(conversationId: string, turnId?: string, outcome?: BackgroundTurnOutcome): void {
   if (turnId !== undefined && turns.get(conversationId)?.turnId !== turnId) return
   if (!turns.delete(conversationId)) return
   for (const listener of [...endListeners]) {
-    try { listener(conversationId) } catch { /* a listener never breaks the projection */ }
+    try { listener(conversationId, outcome) } catch { /* a listener never breaks the projection */ }
   }
 }
 
@@ -50,7 +58,7 @@ export function backgroundTurnOf(conversationId: string): BackgroundTurnLive | n
 }
 
 /** Called after a background turn of a mission ended (the queue it held can move). Returns the unsubscribe. */
-export function onBackgroundTurnEnded(listener: (conversationId: string) => void): () => void {
+export function onBackgroundTurnEnded(listener: (conversationId: string, outcome?: BackgroundTurnOutcome) => void): () => void {
   endListeners.add(listener)
   return () => { endListeners.delete(listener) }
 }

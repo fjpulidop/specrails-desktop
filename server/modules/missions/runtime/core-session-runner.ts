@@ -145,6 +145,8 @@ export interface CoreInvocationResult extends InvocationResult {
   errorCode?: string
   /** When Core started the turn (`turn.started` at), which may be later than the send when it queued the input. */
   coreTurnStartedAt?: string
+  /** Core's typed cause of a failed turn (contract 5.25): the provider's service or network failed. */
+  failure?: { kind: 'provider_unavailable'; network: boolean }
 }
 
 /** Sum per-turn usage deltas; null stays null only when every side is unknown. */
@@ -228,7 +230,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     const unsubscribers: Array<() => void> = []
     let resolveDone!: (value: CoreInvocationResult) => void
     const done = new Promise<CoreInvocationResult>((resolve) => { resolveDone = resolve })
-    const finish = (code: number | null, extra: { error?: string; errorCode?: string; usage?: Usage } = {}) => {
+    const finish = (code: number | null, extra: { error?: string; errorCode?: string; usage?: Usage; failure?: { kind: 'provider_unavailable'; network: boolean } } = {}) => {
       if (settled) return
       settled = true
       stage = 'settled'
@@ -240,7 +242,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       for (const unsubscribe of unsubscribers.splice(0)) unsubscribe()
       if (extra.error) emit({ kind: 'error', message: extra.error })
       const usage = toNormalised(addUsage(carriedUsage, extra.usage))
-      resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}) })
+      resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}), ...(extra.failure ? { failure: extra.failure } : {}) })
     }
     /** Core journaled the input: it can no longer be lost (receipt `received`). */
     const accepted = () => {
@@ -337,7 +339,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           if (event.text.startsWith(streamed) && event.text.length > streamed.length) emit({ kind: 'text-delta', text: event.text.slice(streamed.length) })
           if (event.status === 'completed') finish(0, { usage: event.usage })
           else if (event.status === 'stopped') finish(null, { usage: event.usage })
-          else finish(1, { usage: event.usage, error: event.error ?? `The agent turn ${event.status}.` })
+          else finish(1, { usage: event.usage, error: event.error ?? `The agent turn ${event.status}.`, ...(event.failure ? { failure: event.failure } : {}) })
           return
         }
         default:

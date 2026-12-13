@@ -540,6 +540,24 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json(manager.scheduleLimitContinue(conversation.id, at))
   })
 
+  // Waiting for the provider's network (mission-network-wait.ts): the wait as the
+  // card and the MCP see it, and the person's moves on it.
+  router.get('/conversations/:id/network-wait', (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    res.json({ wait: typeof manager.networkWait === 'function' ? manager.networkWait(conversation.id) : null })
+  })
+  router.post('/conversations/:id/network-wait', (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    const action = (req.body ?? {}).action
+    if (action !== 'resume' && action !== 'pause' && action !== 'wait' && action !== 'cancel') { res.status(400).json({ error: 'action must be resume, pause, wait or cancel', code: 'INVALID_ACTION' }); return }
+    if (typeof manager.controlNetworkWait !== 'function') { res.status(409).json({ error: 'This mission is not waiting for the network.', code: 'NOT_WAITING' }); return }
+    const outcome = manager.controlNetworkWait(conversation.id, action)
+    if (!outcome.ok) { res.status(409).json({ error: 'This mission is not waiting for the network.', code: 'NOT_WAITING' }); return }
+    res.json({ wait: outcome.wait })
+  })
+
   // ── Sub-agents of a mission's Core agent session (core-agent-sessions-host) ──
   // `@file` in the composer (and specrails_missions files): fuzzy file names in the
   // mission's working copy. Read-only; never file contents.
@@ -971,6 +989,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
         accepted: true, queued: stillQueued,
         ...(stillQueued ? { deliveryMode: body.deliveryMode === 'interrupt' ? 'interrupt' : pending?.deliveryMode ?? input?.options.deliveryMode ?? deliveryMode ?? 'queue' } : {}),
         ...(previous ? { duplicate: true } : {}),
+        // Held while the mission waits for its provider's network (mission-network-wait.ts).
+        ...(stillQueued && typeof manager.networkWait === 'function' && manager.networkWait(conversation.id) ? { heldForNetwork: true } : {}),
         ...(input?.status === 'cancelled' && !input.messageId ? { removed: true } : {}),
         ...(message ? { message } : {}),
       })

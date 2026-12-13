@@ -547,6 +547,7 @@ export const claudeAdapter = {
   // Auth (API key, OAuth token, gateway), config dir and CLI knobs. Bedrock /
   // Vertex credentials (AWS_*, GOOGLE_*) go through the project's passthrough.
   envAllowlist: ['ANTHROPIC_*', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_*', 'DISABLE_AUTOUPDATER'],
+  apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.ANTHROPIC_BASE_URL?.trim() || 'https://api.anthropic.com',
   minCliVersion: null,
   projectDirName: '.claude',
   instructionsFilename: 'CLAUDE.md',

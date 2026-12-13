@@ -1413,6 +1413,7 @@
     "next": "El agente del Intent empieza ahora con esto; puedes guiarlo o detenerlo en cualquier momento.",
     "automaticTurn": "Turno automático · Volver a Intent",
     "openingTurn": "Turno automático · Entraste en Intent",
+    "networkTurn": "Turno automático · Volvió la conexión",
     "titleFailure": "Por qué se detuvo el paso a un rail"
   },
   "turnErrors": {
@@ -2315,7 +2316,36 @@
       "stalled": "Su sesión dejó de avanzar; retomó el plan abierto donde se quedó."
     },
     "show": "Ver por qué",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "network": {
+      "resumed": "Volvió la conexión · siguió sola",
+      "resumedByPerson": "Continuó tras cortarse la conexión",
+      "expired": "Dejó de esperar la red tras {{minutes}} min",
+      "cancelled": "Se dejó de esperar la red",
+      "stopped": "Se detuvo mientras esperaba la red",
+      "why": {
+        "resumed": "Se pudo volver a conectar con el proveedor y la misión siguió donde la cortó la conexión, comprobando antes lo que ya estaba hecho. Los mensajes enviados entretanto fueron detrás.",
+        "expired": "El proveedor siguió sin responder durante toda la espera. Reintenta desde la tarjeta cuando vuelva la red.",
+        "cancelled": "Se canceló la espera; los mensajes retenidos se entregaron."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Se cortó la conexión con {{provider}}",
+    "lostAt": "Se cortó la conexión con {{provider}} a las {{time}}",
+    "body": {
+      "auto": "La misión seguirá sola cuando vuelva la red. Próxima comprobación: {{time}}.",
+      "retryOnce": "Reintentará una vez cuando vuelva la red. Próxima comprobación: {{time}}.",
+      "paused": "La espera está en pausa: nada continúa hasta que reintentes o vuelvas a esperar.",
+      "manual": "La espera terminó. Reintenta cuando vuelva la red."
+    },
+    "held_one": "{{count}} mensaje retenido hasta que continúe",
+    "held_other": "{{count}} mensajes retenidos hasta que continúe",
+    "resume": "Reintentar ahora",
+    "pause": "Pausar",
+    "waitAgain": "Volver a esperar",
+    "cancel": "Dejar de esperar",
+    "failed": "No se pudo cambiar la espera"
   },
   "autonomy": {
     "menu": "Avanzado…",

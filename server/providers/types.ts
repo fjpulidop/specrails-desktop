@@ -333,6 +333,15 @@ export interface ProviderAdapter {
   readonly envAllowlist?: readonly string[]
 
   /**
+   * The origin of the API the provider CLI talks to (`https://api.anthropic.com`),
+   * honoring the base-URL variable the CLI itself reads. A mission whose turn lost
+   * the network probes it (DNS and a TCP connect, nothing sent) to know when the
+   * provider is reachable again. Omitted or null: Desktop cannot tell and retries
+   * on a timer instead.
+   */
+  apiOrigin?(env: Readonly<Record<string, string | undefined>>): string | null
+
+  /**
    * Translate a Core workflow invocation into provider-native syntax/prompt.
    * `cwd` is the provider artifact root; adapters that materialize a headless
    * skill locally (Kimi) require it and fail closed when it is absent.

@@ -353,6 +353,12 @@ Intent turn:
   runner follows the correction's turn and records ONE invocation with the usage
   of both turns. An autonomous mission's Intent session gets a longer
   `backgroundMaxMs` (mission autonomy, default 8 h);
+- an Intent turn its provider CLI ended because it could not reach its API
+  (Core 5.25 `turn.completed.failure`, or the CLI's words for older Cores) does
+  not stop the Intent: the mission waits for the network, holds queued input and
+  continues in the same Intent session when the provider answers (an autonomous
+  mission by itself, others retry once; `mission-network-wait.ts`, see the
+  [missions module](../../server/modules/missions/README.md));
 - the provider session reference never overwrites the mission's
   `session_id`; usage is recorded with `surface: 'flow'`.
 

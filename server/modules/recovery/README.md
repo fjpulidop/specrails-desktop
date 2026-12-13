@@ -38,6 +38,13 @@ and [programmatic runtime](../../../docs/internals/programmatic-agent-runtime.md
   OpenSpec rejects (`spec_invalid`), host blockers (`environment`) and exhausted or unchanged
   corrections (`blocked`). A low-confidence Core record never hides them. Everything else is
   `unknown` with `confidence: 'low'`.
+- `provider_unavailable` (Core 5.17; an unreachable provider API since 5.25) is the provider's
+  service, or the network to it, failing for a moment: it waits `PROVIDER_OUTAGE_WAIT_MS` and
+  continues. An older Core calls it `crash`; Desktop reads the provider CLI's own sentence with
+  the same rule ([provider-outage.ts](../../provider-outage.ts), a mirror of Core's
+  `src/shared/provider-outage.ts`). Network codes (ENOTFOUND, ECONNREFUSED…) count only inside
+  the CLI's API error wording ("API Error: … ENOTFOUND", "Can't reach the API server"), so a
+  local test server or the package registry is never the provider being unreachable.
 - `workflow_protocol` (Core 5.16, or Core's fixed "Required OpenSpec role workflow was not executed"
   sentence from an older Core) is continuable; reads present it with `strongerModel`, the provider's
   default model when the provider catalog marks the model that ran `small` (`strongerModelFor`,

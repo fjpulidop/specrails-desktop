@@ -371,6 +371,8 @@ export interface MissionFacts {
   limitContinueAt: string | null
   /** The newest usage-limit row when nothing ran after it. */
   limit: { resumeAt: string | null; provider: string | null; at: string } | null
+  /** The mission waits for its provider's network (mission-network-wait.ts); null: it does not. */
+  networkWait?: { mode: 'auto' | 'retry_once' | 'manual'; paused: boolean; since: string; deadline: string; nextProbeAt: string | null; provider: string; queued: number } | null
   /** Project slug of the pin (refs of linked deliveries and runs). */
   projectSlug: string | null
   /** The mission's Intent; with `session`, its legal moves join the mission's offers (one read continues it). */
@@ -424,6 +426,16 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
         break
     }
   }
+  // Waiting for the network: continue now, pause or wait again, or stop waiting (held messages then go).
+  const network = !facts.busy && !facts.archived ? facts.networkWait ?? null : null
+  if (network) {
+    const asks = network.mode === 'manual' || network.paused
+    offers.push({ id: 'network.resume', labelKey: 'missions.offer.network_resume', call: self('network_wait', { options: { op: 'resume' } }) })
+    if (asks) offers.push({ id: 'network.wait', labelKey: 'missions.offer.network_wait', call: self('network_wait', { options: { op: 'wait' } }) })
+    else offers.push({ id: 'network.pause', labelKey: 'missions.offer.network_pause', call: self('network_wait', { options: { op: 'pause' } }) })
+    offers.push({ id: 'network.cancel', labelKey: 'missions.offer.network_cancel', call: self('network_wait', { options: { op: 'cancel' } }) })
+    if (asks && !recommended) recommended = 'network.resume'
+  }
   if (facts.limit && !facts.busy) {
     if (facts.limitContinueAt) offers.push({ id: 'limit.cancel', labelKey: 'missions.offer.limit_cancel', call: self('limit_continue', { options: { at: null } }) })
     else if (facts.limit.resumeAt) offers.push({ id: 'limit.continue', labelKey: 'missions.offer.limit_continue', labelParams: { at: facts.limit.resumeAt }, call: self('limit_continue', { options: { at: facts.limit.resumeAt } }) })
@@ -436,7 +448,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     // A running Intent takes new input into the running turn at its next tool boundary (nothing is cut),
     // as the app's composer does; elsewhere a busy mission queues it.
     if (facts.busy && inIntent) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: self('send', { options: { deliveryMode: 'steer' } }), needs: ['message'] })
-    else offers.push({ id: 'send', labelKey: facts.busy ? 'missions.offer.queue' : 'missions.offer.send', call: self('send'), needs: ['message'] })
+    else offers.push({ id: 'send', labelKey: facts.busy || network ? 'missions.offer.queue' : 'missions.offer.send', call: self('send'), needs: ['message'] })
   }
   // Cutting the running Intent turn stays available, only when the person asks for it.
   if (!facts.archived && facts.busy && inIntent) offers.push({ id: 'interrupt', labelKey: 'missions.offer.intent_interrupt', call: self('send', { options: { deliveryMode: 'interrupt' } }), needs: ['message'] })
@@ -447,9 +459,18 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
   }
 
   const needsYou = pending.length > 0 && !facts.busy
-  const status: CanonicalStatus = facts.busy ? 'running' : facts.limit && !facts.limitContinueAt ? 'blocked' : needsYou ? 'needs_you' : facts.limitContinueAt ? 'waiting' : 'succeeded'
+  const status: CanonicalStatus = facts.busy ? 'running'
+    : network ? (network.mode === 'manual' ? 'blocked' : network.paused ? 'paused' : 'waiting')
+      : facts.limit && !facts.limitContinueAt ? 'blocked' : needsYou ? 'needs_you' : facts.limitContinueAt ? 'waiting' : 'succeeded'
   let hold: HoldDraft | null = null
-  if (!facts.busy && facts.limit) hold = facts.limitContinueAt
+  if (network) hold = {
+    kind: 'network',
+    reasonKey: network.mode === 'manual' ? 'missions.hold.network_lost' : network.paused ? 'missions.hold.network_paused' : 'missions.hold.network_wait',
+    params: { provider: network.provider, at: network.nextProbeAt ?? '', until: network.deadline, count: network.queued },
+    since: network.since,
+    ...(network.mode !== 'manual' && !network.paused ? { resumeAt: network.nextProbeAt } : {}),
+  }
+  else if (!facts.busy && facts.limit) hold = facts.limitContinueAt
     ? { kind: 'provider_limit', reasonKey: 'missions.hold.limit_scheduled', params: { at: facts.limitContinueAt }, since: facts.limit.at, resumeAt: facts.limitContinueAt }
     : { kind: 'provider_limit', reasonKey: facts.limit.resumeAt ? 'core.hold.provider_limit_until' : 'core.hold.provider_limit', params: { at: facts.limit.resumeAt ?? '' }, since: facts.limit.at, resumeAt: facts.limit.resumeAt }
   else if (needsYou) hold = { kind: pending.some((card) => card.kind === 'pr_decision') ? 'pr_decision' : 'question', reasonKey: 'missions.hold.cards', params: { count: pending.length }, since: pending[0].at }
@@ -460,7 +481,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     hold,
     offers,
     recommended,
-    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt, a: input.agentTurn === true, h: facts.deliveryHold?.kind ?? null },
+    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt, a: input.agentTurn === true, h: facts.deliveryHold?.kind ?? null, n: network ? `${network.mode}:${network.paused}` : null },
   }
 }
 

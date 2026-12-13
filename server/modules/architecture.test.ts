@@ -81,8 +81,8 @@ const coreDependencies: Record<string, string[]> = {
   'terminals/domain/mission-resources.ts': [],
   'terminals/domain/run-ports.ts': ['./mission-resources'],
   'terminals/domain/worktree-leftovers.ts': ['./mission-resources'],
-  // Failure recovery: pure diagnosis vocabulary and rules (the provider-limit classifier is itself pure).
-  'recovery/domain.ts': ['../../provider-limit', './continuation'],
+  // Failure recovery: pure diagnosis vocabulary and rules (the provider-limit and provider-outage classifiers are themselves pure).
+  'recovery/domain.ts': ['../../provider-limit', '../../provider-outage', './continuation'],
   'recovery/index.ts': ['./domain', './continuation', './analysis', './verification-tests'],
   // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
   'scorecard/domain.ts': [],

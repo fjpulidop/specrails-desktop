@@ -111,6 +111,16 @@ overrides (Advanced, MCP v2 `update options.autonomy`). `limitGraceMs` /
 `backgroundBudgetUsd` are sent only to hosts that advertise
 `sessionBackgroundLimits` (`supportedLimits`).
 
+**A provider that cannot be reached** ([mission-network-wait.ts](../../server/modules/missions/runtime/mission-network-wait.ts)):
+Core 5.25 types a failed turn whose provider CLI could not reach its API
+(`turn.completed.failure` `{kind: 'provider_unavailable', network: true}`, carried by the
+projection's `turn.closed` and the runner's result); an older Core's turn is read by the
+CLI's words with the same rule ([provider-outage.ts](../../server/provider-outage.ts)). The
+mission waits for the network instead of ending the turn, holds queued input, and continues
+with an automatic note when the provider answers (autonomous missions by themselves, others
+retry once). Claude Code's own request retries appear in the journal as `provider.diagnostic`
+`provider.retrying`.
+
 MCP: each turn mints a capability and rewrites the conversation's capability
 file; the bridge re-reads it per request, so a resident provider always presents
 the current turn's capability. The capability outlives the turn while

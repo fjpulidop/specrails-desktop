@@ -3944,6 +3944,7 @@
         "../../../plugins/codex-spawn",
         "../../../project-env",
         "../../../provider-limit",
+        "../../../provider-outage",
         "../../../providers",
         "../../../providers/live-session",
         "../../../providers/live-session-types",
@@ -3986,6 +3987,7 @@
         "./mission-context-usage",
         "./mission-core-sessions",
         "./mission-live",
+        "./mission-network-wait",
         "./mission-plan",
         "./mission-plan-nudge",
         "./mission-session-projector",
@@ -4150,6 +4152,12 @@
         "node:path"
       ],
       "runtime/mission-live.ts": [],
+      "runtime/mission-network-wait.ts": [
+        "../../../db",
+        "../../../desktop-db",
+        "node:dns",
+        "node:net"
+      ],
       "runtime/mission-plan-model.ts": [],
       "runtime/mission-plan-nudge.ts": [
         "./mission-plan",
@@ -4475,6 +4483,7 @@
       ],
       "domain.ts": [
         "../../provider-limit",
+        "../../provider-outage",
         "./continuation"
       ],
       "index.ts": [

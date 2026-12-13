@@ -236,6 +236,7 @@ export const geminiAdapter = {
   binary: 'gemini',
   // API-key, Vertex and ADC auth plus CLI home/config.
   envAllowlist: ['GEMINI_*', 'GOOGLE_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS', 'GOOGLE_CLOUD_PROJECT', 'GOOGLE_CLOUD_LOCATION', 'GOOGLE_GENAI_USE_VERTEXAI', 'CLOUDSDK_CONFIG'],
+  apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.GOOGLE_GENAI_USE_VERTEXAI === 'true' ? 'https://aiplatform.googleapis.com' : 'https://generativelanguage.googleapis.com',
   minCliVersion: GEMINI_MIN_VERSION,
   projectDirName: '.gemini',
   instructionsFilename: 'GEMINI.md',

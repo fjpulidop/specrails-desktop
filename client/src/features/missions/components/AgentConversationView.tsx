@@ -45,6 +45,8 @@ import { AgentFlowDeliveredCard, parseFlowDeliveredRow } from './AgentFlowDelive
 import { AgentSessionSummaryCard, parseSessionSummaryRow } from './AgentSessionSummaryCard'
 import { AgentFlowBoundaryLine, flowTurnMessageIds, parseFlowBoundaryRow } from './AgentFlowBoundaryLine'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
+import { MissionNetworkWaitCard } from './MissionNetworkWaitCard'
+import { parseNetworkWaitRow } from '../lib/network-wait'
 import { AgentSessionHandoffLine, parseSessionHandoffRow } from './AgentSessionHandoffLine'
 import { AgentRunFailureMarker, AgentSystemBriefing } from './AgentRunFailureMarker'
 import { AgentPrCiOfferCard, parsePrCiOfferRow } from './AgentPrCiOfferCard'
@@ -592,6 +594,9 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         // Entered / left Intent: one event line at the boundary.
         const flowBoundary = parseFlowBoundaryRow(m.content)
         if (flowBoundary) return <AgentFlowBoundaryLine key={m.id} row={flowBoundary} />
+        // The provider could not be reached: the card while the mission waits for the network.
+        const networkLost = parseNetworkWaitRow(m.content)
+        if (networkLost?.status === 'lost') return <MissionNetworkWaitCard key={m.id} row={networkLost} conversationId={m.conversation_id} />
         // Delivery healed / continued on its own: one quiet line, only when it happened.
         const health = parseMissionHealthRow(m.content)
         if (health) return <AgentMissionHealthLine key={m.id} row={health} />
