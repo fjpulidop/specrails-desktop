@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2218 source/build files. Nearby tests are linked where names
+Includes 2220 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1121,6 +1121,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MobileFlowsSection.tsx](../../client/src/features/settings/components/MobileFlowsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileFlowsSection.test.tsx)
 - [MobileGradlePropertiesSection.tsx](../../client/src/features/settings/components/MobileGradlePropertiesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileGradlePropertiesSection.test.tsx)
 - [PairWebCompanionModal.tsx](../../client/src/features/settings/components/PairWebCompanionModal.tsx)
+- [PairWithCode.tsx](../../client/src/features/settings/components/PairWithCode.tsx) · [test](../../client/src/features/settings/components/__tests__/PairWithCode.test.tsx)
 - [ProjectAgentInstructionsSection.tsx](../../client/src/features/settings/components/ProjectAgentInstructionsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectAgentInstructionsSection.test.tsx)
 - [ProjectAnchoringSections.tsx](../../client/src/features/settings/components/ProjectAnchoringSections.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectAnchoringSections.test.tsx)
 - [ProjectRepositoriesSection.tsx](../../client/src/features/settings/components/ProjectRepositoriesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRepositoriesSection.test.tsx)
@@ -1916,6 +1917,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mobile-inbox.ts](../../server/mobile/mobile-inbox.ts) · [test](../../server/mobile/mobile-inbox.test.ts)
 - [mobile-mcp.ts](../../server/mobile/mobile-mcp.ts) · [test](../../server/mobile/mobile-mcp.test.ts)
 - [mobile-missions.ts](../../server/mobile/mobile-missions.ts) · [test](../../server/mobile/mobile-missions.test.ts)
+- [mobile-pair-code.ts](../../server/mobile/mobile-pair-code.ts) · [test](../../server/mobile/mobile-pair-code.test.ts)
 - [mobile-redact.ts](../../server/mobile/mobile-redact.ts) · [test](../../server/mobile/mobile-redact.test.ts)
 - [mobile-router.ts](../../server/mobile/mobile-router.ts) · [test](../../server/mobile/mobile-router.test.ts)
 - [mobile-signal-reconnect.ts](../../server/mobile/mobile-signal-reconnect.ts) · [test](../../server/mobile/mobile-signal-reconnect.test.ts)

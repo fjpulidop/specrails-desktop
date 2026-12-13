@@ -223,6 +223,26 @@
     "codeCopied": "Code copied",
     "cancel": "Cancel"
   },
+  "pairCode": {
+    "description": "Open Companion on your phone, choose “Pair with a code” and type this code.",
+    "typeIt": "Type this code in Companion",
+    "codeLabel": "Pairing code: {{code}}",
+    "expiresIn": "Valid for {{time}}",
+    "connecting": "Your phone is connecting…",
+    "confirmTitle": "“{{device}}” wants to pair",
+    "confirmCheck": "Check that your phone shows this number:",
+    "checkLabel": "Check number: {{check}}",
+    "confirmWarning": "Pair only if it is your phone and the number is the same.",
+    "approve": "Pair",
+    "decline": "Decline",
+    "denied": "Pairing declined. Nothing was paired.",
+    "expired": "The code expired. Get a new one to pair.",
+    "failed": "The phone could not connect. Get a new code and try again.",
+    "newCode": "New code",
+    "startFailed": "Could not start pairing: {{error}}",
+    "useQr": "Pair with a QR code instead",
+    "useCode": "Pair with a code instead"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "Installed:",

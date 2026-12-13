@@ -52,7 +52,7 @@ the current generation.
 
 ## Host files
 
-All in the host log folder (`~/Library/Logs/Specrails`, `Specrails Dev` for dev
+All in the host log folder (`~/Library/Logs/Specrails`, `Specrails Staging` for dev
 builds), passed to the server as `SPECRAILS_HOST_LOG_DIR`:
 
 | File | Writer | Contents |

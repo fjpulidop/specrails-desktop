@@ -223,6 +223,26 @@
     "codeCopied": "Código copiado",
     "cancel": "Cancelar"
   },
+  "pairCode": {
+    "description": "Abra o Companion no telemóvel, escolha «Ligar com um código» e escreva este código.",
+    "typeIt": "Escreva este código no Companion",
+    "codeLabel": "Código de emparelhamento: {{code}}",
+    "expiresIn": "Válido durante {{time}}",
+    "connecting": "O telefone está a ligar-se…",
+    "confirmTitle": "«{{device}}» quer emparelhar",
+    "confirmCheck": "Confirme que o telefone mostra este número:",
+    "checkLabel": "Número de verificação: {{check}}",
+    "confirmWarning": "Emparelhe apenas se for o seu telefone e o número for o mesmo.",
+    "approve": "Emparelhar",
+    "decline": "Recusar",
+    "denied": "Emparelhamento recusado. Nada foi emparelhado.",
+    "expired": "O código expirou. Peça um novo para emparelhar.",
+    "failed": "O telefone não conseguiu ligar-se. Peça um novo código e tente outra vez.",
+    "newCode": "Novo código",
+    "startFailed": "Não foi possível iniciar o emparelhamento: {{error}}",
+    "useQr": "Emparelhar com um código QR",
+    "useCode": "Emparelhar com um código"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "Instalado:",

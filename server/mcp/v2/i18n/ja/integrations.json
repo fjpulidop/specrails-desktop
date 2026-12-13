@@ -73,6 +73,7 @@
   "confirm.mobile_revoke": "ペアリング済みのデバイス {{device}} を取り消します。再度ペアリングが必要になります。",
   "confirm.webhooks_url": "今後、アプリのイベントを {{url}} に送ります。",
   "confirm.mobile_rotate": "ゲートウェイの証明書を更新し、ペアリング済みの {{devices}} 台をすべて取り消します。各端末は再ペアリングが必要です。",
+  "confirm.mobile_pair_approve": "スマートフォン「{{device}}」をペアリングします。この Desktop のミッションと決定を扱えるようになります。その画面に確認番号 {{check}} が表示されている場合のみ。",
   "summary.mobile_test_started": "{{platforms}} シミュレーター向けにビルドしてインストール中です。実行を待ってください。",
   "summary.mobile_options": "モバイルテスト: 作業コピーは {{platforms}} をビルドします。Tapflow デバイス {{devices}} 台が利用可能です。",
   "summary.mobile_status": "モバイルテスト {{state}}: {{detail}}",

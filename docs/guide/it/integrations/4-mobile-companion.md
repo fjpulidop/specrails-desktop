@@ -16,7 +16,7 @@ L’associazione usa due codici QR, quindi non devi digitare nulla:
 2. Nell’app sul telefono, scegli **Connect to Desktop** e inquadralo. Il telefono mostra poi un codice QR tutto suo.
 3. Su Desktop, premi **Scansiona il codice del telefono** e avvicina il telefono alla fotocamera del computer. Desktop dice **✓ Associato**.
 
-Se la fotocamera del telefono non funziona, premi **Copia codice** su Desktop, porta il codice sul telefono e incollalo sotto **Enter code manually**. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
+Se una fotocamera non funziona, associa con un codice. Su Desktop scegli **Associa con un codice**: appare un codice di 8 caratteri, valido tre minuti e una sola volta. Sul telefono scegli **Abbina con un codice** e scrivilo. I due schermi mostrano allora lo stesso numero di 4 cifre: controlla che coincidano e premi **Associa** su Desktop. Se il numero su Desktop non è quello mostrato dal telefono, premi **Rifiuta**. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
 
 Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di casa. **Settings ▸ Paired Desktops** nell’app li elenca, e il titolo nella Home passa dall’uno all’altro.
 

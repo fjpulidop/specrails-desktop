@@ -223,6 +223,26 @@
     "codeCopied": "Code kopiert",
     "cancel": "Abbrechen"
   },
+  "pairCode": {
+    "description": "Öffne Companion auf deinem Telefon, wähle „Mit einem Code koppeln“ und gib diesen Code ein.",
+    "typeIt": "Gib diesen Code in Companion ein",
+    "codeLabel": "Kopplungscode: {{code}}",
+    "expiresIn": "Gültig für {{time}}",
+    "connecting": "Dein Telefon verbindet sich…",
+    "confirmTitle": "„{{device}}“ möchte sich koppeln",
+    "confirmCheck": "Prüfe, dass dein Telefon diese Zahl anzeigt:",
+    "checkLabel": "Prüfzahl: {{check}}",
+    "confirmWarning": "Kopple nur, wenn es dein Telefon ist und die Zahl übereinstimmt.",
+    "approve": "Koppeln",
+    "decline": "Ablehnen",
+    "denied": "Kopplung abgelehnt. Es wurde nichts gekoppelt.",
+    "expired": "Der Code ist abgelaufen. Hol dir einen neuen, um zu koppeln.",
+    "failed": "Das Telefon konnte sich nicht verbinden. Hol dir einen neuen Code und versuche es erneut.",
+    "newCode": "Neuer Code",
+    "startFailed": "Kopplung konnte nicht gestartet werden: {{error}}",
+    "useQr": "Stattdessen mit QR-Code koppeln",
+    "useCode": "Stattdessen mit einem Code koppeln"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "Installiert:",

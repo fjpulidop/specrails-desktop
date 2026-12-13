@@ -63,7 +63,7 @@ npm run dev:client   # Vite dev client only
 
 The client (port 4201) proxies all `/api` and `/hooks` requests to the server (port 4200). Access the dashboard at `http://localhost:4201` in development.
 
-`npm run dev:desktop` starts the desktop shell as **Specrails Dev**, with its own
+`npm run dev:desktop` starts the desktop shell as **Specrails Staging**, with its own
 identifier, DEV icon and ports (server 4300, client 4301; override them with
 `SPECRAILS_DEV_SERVER_PORT` and `SPECRAILS_DEV_CLIENT_PORT`). By default it opens
 your projects from `~/.specrails`, so quit the installed Specrails first: only one

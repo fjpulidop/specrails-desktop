@@ -16,7 +16,7 @@ O emparelhamento usa dois códigos QR, por isso não escreve nada:
 2. Na app do telemóvel, escolha **Ligar ao Desktop** e leia-o. O telemóvel mostra então um código QR próprio.
 3. No Desktop, prima **Ler código do telemóvel** e aponte o telemóvel à câmara do computador. O Desktop mostra **✓ Emparelhado**.
 
-Se a câmara do telemóvel não funcionar, prima **Copiar código** no Desktop, leve o código até ao telemóvel e cole-o em **Introduzir código manualmente**. No Windows, permita o Specrails em redes privadas se a firewall perguntar.
+Se uma câmara não funcionar, emparelhe com um código. No Desktop escolha **Emparelhar com um código**: aparece um código de 8 caracteres, válido três minutos e uma só vez. No telemóvel escolha **Ligar com um código** e escreva-o. Os dois ecrãs mostram então o mesmo número de 4 algarismos: confirme que coincidem e prima **Emparelhar** no Desktop. Se o número no Desktop não for o que o telemóvel mostra, prima **Recusar**. No Windows, permita o Specrails em redes privadas se a firewall perguntar.
 
 Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e outro de casa. **Definições ▸ Desktops emparelhados**, na app, lista-os, e o título do Início alterna entre eles.
 

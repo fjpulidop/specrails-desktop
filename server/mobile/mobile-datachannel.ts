@@ -1,3 +1,4 @@
+import { newPairNonce, type PairProof } from './mobile-pair-code'
 import { logRejection } from '../util/log-rejection'
 import type { SocketLike } from './mobile-ws'
 
@@ -32,8 +33,11 @@ let _chunkGroup = 0
  * (live words only for the missions on screen) and `desktop_ping`: a phone whose
  * `hello.features` lists `pong` gets `{type:'ping',t}` on a quiet channel and
  * answers `{type:'pong',t}`. Phones that do not say so are never sent one.
+ * `auth`: on a reconnect this Desktop proves who it is before the phone sends
+ * its token (`auth_start` → `auth_proof`, see mobile-pair-code.ts). A phone that
+ * has seen it never again reconnects to a Desktop that cannot.
  */
-const CHANNEL_FEATURES = ['ping', 'watch_missions', 'desktop_ping'] as const
+const CHANNEL_FEATURES = ['ping', 'watch_missions', 'desktop_ping', 'auth'] as const
 
 /** A paired channel quiet for half of this gets a nudge (checks run every third of it). */
 export const PROBE_EVERY_MS = 15_000
@@ -308,7 +312,15 @@ export interface DataChannelPeerDeps {
     deviceName: string
     platform: string
     token?: string
+    /** Code pairing: what the phone committed to and revealed on this channel (see mobile-pair-code.ts). */
+    proof?: PairProof | null
+    /** Code pairing: asks the phone on this channel whether it is still there (it may have left while the person decided). */
+    stillThere?: () => Promise<boolean>
   }) => Promise<WelcomeResult | { ok: false }>
+  /** Reconnect: Desktop's proof of identity for this connection (null: nothing to prove with). */
+  proveIdentity?: (phoneNonce: string) => { nonce: string; proof: string } | null
+  /** Code pairing: the phone withdrew before it was paired (the person cancelled there). */
+  onPairingCancelled?: () => void
   /** A device said hello on this channel. `instance`: which running copy of the
    *  app it is (a phone and a browser tab may share one pairing). */
   onWelcome?: (input: { deviceId: string; instance: string | null }) => void
@@ -320,6 +332,9 @@ export interface DataChannelPeerDeps {
     token: string
   }) => Promise<{ status: number; json: unknown }>
 }
+
+/** How long a phone has to answer that it is still there, once the person confirmed a pairing by code. */
+export const PAIR_ACK_WAIT_MS = 5000
 
 /** What a same-device hello did to an older channel: kept, asked to show life, or closed. */
 export type ReplacementOutcome = 'kept' | 'verifying' | 'closed'
@@ -337,6 +352,12 @@ export type ReplacementOutcome = 'kept' | 'verifying' | 'closed'
 export class DataChannelPeer {
   private _sock: DataChannelSocket
   private _sender: FrameSender
+  /** Code pairing: the phone's commitment and the nonce Desktop answered with. */
+  private _pairing: { commit: string; desktopNonce: string } | null = null
+  private _registering = false
+  private _refused = false
+  private _proved = false
+  private _ack: ((there: boolean) => void) | null = null
   private _authed = false
   private _token = ''
   private _reasm = new ChunkReassembler()
@@ -568,6 +589,18 @@ export class DataChannelPeer {
     this._ch.close?.()
   }
 
+  /** One round trip on the channel: true when the phone answers in time. */
+  private _askStillThere(): Promise<boolean> {
+    if (this._refused || this._ch.readyState !== 'open') return Promise.resolve(false)
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => { if (this._ack === done) this._ack = null; resolve(false) }, PAIR_ACK_WAIT_MS)
+      timer.unref?.()
+      const done = (there: boolean): void => { clearTimeout(timer); resolve(there) }
+      this._ack = done
+      this._send({ type: 'pair_confirm' })
+    })
+  }
+
   private _send(obj: unknown): void {
     this._sender.send(JSON.stringify(obj))
   }
@@ -581,15 +614,57 @@ export class DataChannelPeer {
     }
 
     switch (msg.type) {
+      case 'pair_start': {
+        // Code pairing, before hello: the phone commits to its nonce, then gets
+        // Desktop's. Once only: a second commitment would let it choose again.
+        if (this._authed || this._pairing || this._refused || typeof msg.c !== 'string') return
+        this._pairing = { commit: msg.c, desktopNonce: newPairNonce() }
+        this._send({ type: 'pair_nonce', n: this._pairing.desktopNonce })
+        return
+      }
+      case 'auth_start': {
+        // Before its hello, a reconnecting phone asks Desktop to prove itself.
+        // Once per channel: a second ask would be a second proof to collect.
+        if (this._authed || this._proved || typeof msg.n !== 'string') return
+        this._proved = true
+        const proof = this._deps.proveIdentity?.(msg.n) ?? null
+        this._send(proof ? { type: 'auth_proof', n: proof.nonce, p: proof.proof } : { type: 'auth_none' })
+        return
+      }
+      case 'pair_ack': {
+        const acked = this._ack
+        this._ack = null
+        acked?.(true)
+        return
+      }
+      case 'pair_cancel': {
+        // The person cancelled on the phone while Desktop was asking: stop asking.
+        if (this._authed || !this._pairing || this._refused) return
+        this._refused = true
+        this._ack?.(false)
+        this._ack = null
+        this._deps.onPairingCancelled?.()
+        return
+      }
       case 'hello': {
-        if (this._authed) return
+        if (this._authed || this._registering || this._refused) return
         const secret = typeof msg.sec === 'string' ? msg.sec : ''
         const deviceName = typeof msg.deviceName === 'string' ? msg.deviceName : 'Device'
         const platform = typeof msg.platform === 'string' ? msg.platform : 'web'
         const token = typeof msg.token === 'string' ? msg.token : undefined
-        const r = await this._deps.registerDevice({ secret, deviceName, platform, token })
+        const proof = this._pairing && typeof msg.pairNonce === 'string' ? { ...this._pairing, phoneNonce: msg.pairNonce } : null
+        // A code pairing waits here for the person: a second hello meanwhile is not a second request.
+        this._registering = true
+        let r: WelcomeResult | { ok: false }
+        try {
+          r = await this._deps.registerDevice({ secret, deviceName, platform, token, proof, stillThere: () => this._askStillThere() })
+        } finally {
+          this._registering = false
+        }
         console.log('[webrtc] hello received; device registered:', r.ok)
         if (!r.ok) {
+          // A pairing by code gets one answer: the same connection cannot ask the person again.
+          if (this._pairing) this._refused = true
           this._send({ type: 'pair_denied' })
           return
         }

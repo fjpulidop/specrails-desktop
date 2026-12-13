@@ -16,7 +16,7 @@ El emparejamiento usa dos códigos QR, así que no tienes que teclear nada:
 2. En la app del móvil, elige **Conectar con Desktop** y escanéalo. El móvil muestra entonces su propio código QR.
 3. En Desktop, pulsa **Escanear código del teléfono** y pon el móvil delante de la cámara de tu ordenador. Desktop muestra **✓ Emparejado**.
 
-Si la cámara del móvil no funciona, pulsa **Copiar código** en Desktop, pasa el código al móvil y pégalo en **Introducir código manualmente**. En Windows, permite Specrails en las redes privadas si el cortafuegos lo pregunta.
+Si alguna cámara no funciona, empareja con un código. En Desktop elige **Emparejar con un código**: aparece un código de 8 caracteres, válido tres minutos y una sola vez. En el móvil elige **Vincular con un código** y escríbelo. Las dos pantallas muestran entonces el mismo número de 4 cifras: comprueba que coinciden y pulsa **Emparejar** en Desktop. Si el número de Desktop no es el que muestra tu móvil, pulsa **Rechazar**. En Windows, permite Specrails en las redes privadas si el cortafuegos lo pregunta.
 
 Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trabajo y el de casa. En la app, **Ajustes ▸ Desktops emparejados** los lista, y el título de Inicio cambia entre ellos.
 
