@@ -408,6 +408,16 @@ describe('MobileWsBridge inbox nudges', () => {
     expect(noTopic.sent).toEqual([])
   })
 
+  it('nudges the inbox when a pinned mission starts or stops waiting for its provider\'s network', () => {
+    const bridge = new MobileWsBridge()
+    const s = new StubSocket()
+    bridge.attach(s, 'dev-1')
+    sub(s, ['p1'], ['inbox'])
+    bridge.dispatch({ type: 'agent_network_wait', conversationId: 'c1', projectId: 'p1', wait: null, timestamp: 't' } as never)
+    bridge.dispatch({ type: 'agent_network_wait', conversationId: 'c2', projectId: null, wait: null, timestamp: 't' } as never)
+    expect(s.sent).toEqual([{ type: 'inbox.changed', projectId: 'p1', reason: 'agent_network_wait' }])
+  })
+
   it('never nudges a project the device was not granted', () => {
     const bridge = new MobileWsBridge({ allowedProjectsFor: () => new Set(['p1']) })
     const s = new StubSocket()

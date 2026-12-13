@@ -79,6 +79,39 @@ describe('the phone\'s whole mission screen', () => {
     expect(JSON.stringify(view)).not.toContain('private output')
   })
 
+  it('carries plan v2 as the pill shows it (parallel, review, blocked, helpers, stale), and the wait for the network', () => {
+    const view = missionSnapshot({
+      conversation: { id: 'c1' },
+      messages: [
+        system('p', { kind: 'mission-plan', v: 2, title: 'Ship it', source: 'specrails', at: 't', steps: [
+          { id: 's1', content: 'Build the API', status: 'review', agentStatus: 'in_progress', helpers: [{ kind: 'subagent', id: 'a1', label: 'Write the tests', state: 'done', at: 't', ref: 'private-ref' }] },
+          { id: 's2', content: 'Build the UI', status: 'in_progress' },
+          { id: 's3', content: 'Run the e2e suite', status: 'blocked', helpers: [{ kind: 'step', id: 'st1', label: 'e2e on the simulator', state: 'blocked' }] },
+          { id: 's4', content: 'Open the PR', status: 'pending' },
+        ] }),
+        system('n', { kind: 'mission-network-wait', status: 'lost', key: 'network:c1:1', provider: 'claude', reason: "API Error: Can't reach the API server", since: 't0', at: 't0', private: 'x' }),
+        system('r', { kind: 'mission-network-wait', status: 'resumed', key: 'network:c1:1', provider: 'claude', by: 'network', attempt: 1, at: 't1' }),
+        system('a', { kind: 'mission-auto-continue', status: 'continued', reason: 'limit', attempt: 1, max: 6, at: 't2' }),
+        system('h', { kind: 'mission-healed', action: 'released-input', detail: 'private detail', at: 't3' }),
+        { id: 'u', role: 'user', content: '[Specrails] Your turn stopped…', context_refs: [{ kind: 'system-briefing', id: 'network:c1:1:resume:1', metadata: { automatic: true } }] },
+        { id: 'u2', role: 'user', content: '[Specrails] Your session stopped…', context_refs: [{ kind: 'system-briefing', id: 'auto-continue:s:t:limit', metadata: { automatic: true } }] },
+      ],
+      supervisor: { plan: { stale: true }, networkWait: { key: 'network:c1:1', since: 't0', deadline: 't9', provider: 'claude', reason: 'API Error: Connection error.', mode: 'auto', paused: false, nextProbeAt: 't5', probes: 2, resumes: 0, queued: 2, message: 'private message' } },
+    }, () => null, { rich: true })
+    expect(view.plan).toEqual({ title: 'Ship it', at: 't', stale: true, steps: [
+      { id: 's1', content: 'Build the API', status: 'review', agentStatus: 'in_progress', helpers: [{ kind: 'subagent', label: 'Write the tests', state: 'done' }] },
+      { id: 's2', content: 'Build the UI', status: 'in_progress' },
+      { id: 's3', content: 'Run the e2e suite', status: 'blocked', helpers: [{ kind: 'step', label: 'e2e on the simulator', state: 'blocked' }] },
+      { id: 's4', content: 'Open the PR', status: 'pending' },
+    ] })
+    expect(view.networkWait).toEqual({ key: 'network:c1:1', since: 't0', deadline: 't9', provider: 'claude', reason: 'API Error: Connection error.', mode: 'auto', paused: false, nextProbeAt: 't5', probes: 2, resumes: 0, queued: 2 })
+    expect(view.messages.map((message) => (message.card as { kind?: string } | undefined)?.kind ?? message.automatic)).toEqual(['mission-network-wait', 'mission-network-wait', 'mission-auto-continue', 'mission-healed', 'network', 'continued'])
+    expect(view.messages[0]!.card).toEqual({ kind: 'mission-network-wait', status: 'lost', key: 'network:c1:1', provider: 'claude', reason: "API Error: Can't reach the API server", since: 't0', at: 't0' })
+    expect(JSON.stringify(view)).not.toMatch(/private/)
+    // A phone that does not say it knows the newer cards never gets these rows.
+    expect(missionSnapshot({ messages: [system('n', { kind: 'mission-network-wait', status: 'lost', key: 'k' })] }).messages).toEqual([])
+  })
+
   it('never shows a sub-agent as working once its session is gone', () => {
     const view = missionSnapshot({ messages: [], session: { processAlive: false, subagents: [{ subagentId: 'a', description: 'x', phase: 'running' }, { subagentId: 'b', description: 'y', phase: 'idle' }] } })
     expect(view.subagents.map((node) => node.phase)).toEqual(['interrupted', 'idle'])

@@ -1413,7 +1413,7 @@
     "next": "Intent エージェントがこれから着手します。いつでも指示や停止ができます。",
     "automaticTurn": "自動ターン · Intent に戻る",
     "openingTurn": "自動ターン · Intent に入りました",
-    "networkTurn": "自動ターン · 接続が回復",
+    "networkTurn": "自動ターン · 切断後に再開",
     "titleFailure": "引き渡しが停止した理由"
   },
   "turnErrors": {

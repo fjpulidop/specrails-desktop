@@ -115,7 +115,8 @@
   "missionCard": {
     "railLaunch": "Proposition de lancement",
     "flowOffer": "Intent ou implémenter ?",
-    "prCiOffer": "Corriger la CI en échec ?"
+    "prCiOffer": "Corriger la CI en échec ?",
+    "networkWait": "Connexion perdue · vous attend"
   },
   "card": {
     "pr": "PR n° {{number}}"

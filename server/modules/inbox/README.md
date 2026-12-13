@@ -41,7 +41,9 @@ every item is projected from state other capabilities already persist, one proje
   delivery) into the chain item, keeping that item's diagnosis; a question stays its own item.
 - A mission card that waits for a decision is a `mission` item (action `open-mission`, `card`, `conversationId`): an
   undecided ```rail-launch or ```flow-offer of a mission pinned to the project with no message from the person after it,
-  or a `pr-ci-offer` row about one of the project's deliveries still `offered` (newest copy per delivery). Archived and
+  or a `pr-ci-offer` row about one of the project's deliveries still `offered` (newest copy per delivery), or a
+  mission that stopped waiting for its provider's network (`network-wait`: its `mission_network_wait:<id>` wait in
+  mode `manual`; offers continue now, wait again, stop waiting; `agent_network_wait` nudges every inbox). Archived and
   deleted missions and cards older than 7 days never count; a PR decision card is left to its delivery's review item.
   Mission cards are read from the app database: `createInboxSources` makes ONE read for every project of the request
   (two statements, however many projects) and hands each source only its own project's cards.

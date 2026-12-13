@@ -35,13 +35,13 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // options.view "mobile"), start one, talk to it (send, stop the reply, edit,
   // steer or drop a queued message), decide their cards, organize them (rename,
   // favorite, archive, trash/restore), attach photos and files, continue after
-  // a usage limit, ask aside, watch subagents and drive their Intent. Never
-  // purge (permanent) from the phone.
+  // a usage limit or a lost connection (network_wait), ask aside, watch subagents
+  // and drive their Intent. Never purge (permanent) from the phone.
   specrails_missions: new Set([
     'list', 'search', 'get', 'card_decide',
     'create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer',
     'update', 'archive', 'unarchive', 'delete', 'restore', 'trash', 'branch',
-    'attach', 'attachments', 'limit_continue', 'ask', 'subagents', 'subagents_stop',
+    'attach', 'attachments', 'limit_continue', 'network_wait', 'ask', 'subagents', 'subagents_stop',
     'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
     'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost', 'cost', 'usage',
     // Explore (a project chat that drafts a spec): start it, talk, stop a reply.

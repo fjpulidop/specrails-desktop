@@ -1413,7 +1413,7 @@
     "next": "O agente do Intent começa agora; pode orientá-lo ou pará-lo a qualquer momento.",
     "automaticTurn": "Turno automático · De volta ao Intent",
     "openingTurn": "Turno automático · Entrou em Intent",
-    "networkTurn": "Turno automático · Conexão de volta",
+    "networkTurn": "Turno automático · Retoma após a queda",
     "titleFailure": "Porque é que a passagem a um rail parou"
   },
   "turnErrors": {

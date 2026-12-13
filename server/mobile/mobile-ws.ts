@@ -32,6 +32,8 @@ const LOG_BATCH_MAX = 60
 const INBOX_NUDGE_TYPES: ReadonlySet<string> = new Set([
   'rail.pr_state', 'rail.job_completed', 'rail.job_stopped', 'job.stuck', 'jira.outbox_changed',
   'loop.run_paused', 'loop.run_resumed', 'loop.run_stopped', 'loop.run_completed',
+  // A mission that stopped waiting for its provider's network (or stopped needing the person) moves the inbox.
+  'agent_network_wait',
 ])
 
 /** Minimal structural view of a ws.WebSocket (so tests can pass a stub). */

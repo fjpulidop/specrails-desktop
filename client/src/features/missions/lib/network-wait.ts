@@ -57,6 +57,21 @@ export function parseNetworkWaitRow(content: string): NetworkWaitRow | null {
   } catch { return null }
 }
 
+/**
+ * The ids of each outage's last `lost` row: a resume that failed the same way leaves
+ * another one after its turn, and the live card belongs there (the earlier ones are
+ * history lines).
+ */
+export function latestLostRowIds(messages: ReadonlyArray<{ id: string; role: string; content: string }>): Set<string> {
+  const latest = new Map<string, string>()
+  for (const message of messages) {
+    if (message.role !== 'system') continue
+    const row = parseNetworkWaitRow(message.content)
+    if (row?.status === 'lost') latest.set(row.key, message.id)
+  }
+  return new Set(latest.values())
+}
+
 export function parseNetworkWait(value: unknown): NetworkWait | null {
   if (!value || typeof value !== 'object') return null
   const wait = value as Record<string, unknown>
