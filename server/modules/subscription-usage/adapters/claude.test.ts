@@ -129,6 +129,40 @@ describe('Claude plan from the live profile', () => {
     expect(await f.reader.read(signal)).toMatchObject({ plan: 'ultra' })
   })
 
+  it('keeps Pro, Max, Team, Enterprise and Free as they were: the profile confirms them, or the stored plan stands', async () => {
+    const cases: Array<[stored: string, organization: Record<string, unknown>, expected: string]> = [
+      ['pro', { organization_type: 'claude_pro', rate_limit_tier: 'default_claude_ai' }, 'pro'],
+      ['max', { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_5x' }, 'max'],
+      ['max', { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x' }, 'max'],
+      ['team', { organization_type: 'claude_team' }, 'team'],
+      ['enterprise', { organization_type: 'claude_enterprise' }, 'enterprise'],
+      ['free', { organization_type: 'claude_free' }, 'free'],
+      // A profile that names no known plan (or none at all) leaves the stored one.
+      ['pro', { organization_type: 'personal', rate_limit_tier: 'default_claude_ai' }, 'pro'],
+      ['max', {}, 'max'],
+    ]
+    for (const [stored, organization, expected] of cases) {
+      const clock = { now: Date.parse('2026-12-13T15:00:00Z') }
+      const f = fixture(stored, clock)
+      f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(json({ organization }))
+      expect(await f.reader.read(signal), `${stored} / ${JSON.stringify(organization)}`).toMatchObject({ plan: expected, availability: 'available' })
+    }
+  })
+
+  it('reads the profile again for a new sign-in (another token), at once', async () => {
+    const clock = { now: Date.parse('2026-12-13T15:00:00Z') }
+    let token = 'token-a'
+    const request = vi.fn()
+    const readFile = vi.fn().mockImplementation(async () => JSON.stringify({ claudeAiOauth: { accessToken: token, subscriptionType: 'max' } }))
+    const reader = createClaudeReader({ configDir: '/test', platform: 'linux', readFile, request, now: () => clock.now })
+    request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(profile('claude_max', 'default_claude_max_20x'))
+    expect(await reader.read(signal)).toMatchObject({ plan: 'max' })
+    token = 'token-b'
+    request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(profile('claude_ultra', 'default_claude_ultra'))
+    expect(await reader.read(signal)).toMatchObject({ plan: 'ultra' })
+    expect(request).toHaveBeenCalledTimes(4)
+  })
+
   it('names the higher plan when a value names two', () => {
     expect(claudePlan('default_claude_ultra')).toBe('ultra')
     expect(claudePlan('claude_max_ultra')).toBe('ultra')

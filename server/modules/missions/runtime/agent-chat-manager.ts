@@ -327,6 +327,9 @@ export class AgentChatManager {
       },
       // A renewal in place that Core deferred has its terminal outcome (renewal waits for it).
       onFreshProvider: (conversationId, coreSessionId, outcome) => {
+        // The mission's own session renewed in place: its context is gone, so is the conversation's
+        // snapshot (as a renewal that opens a new session clears it). An Intent's session keeps its own.
+        if (outcome === 'applied' && !coreSessionId.startsWith('flow:') && !this._disposed) this._clearContextUsage(conversationId)
         const catchUp = this._freshCatchUp.get(coreSessionId)
         // Applied: what the old session said ends here (the fresh session's own turns follow).
         if (outcome === 'applied' && catchUp && catchUp.until === undefined) catchUp.until = this._lastMessageId(conversationId)

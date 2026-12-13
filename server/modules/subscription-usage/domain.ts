@@ -127,7 +127,7 @@ export interface ProviderBilling { billing: 'plan' | 'api' | 'unknown'; plan: st
  * How the turns of `providerId` are paid, from the machine's usage snapshot:
  * - an API key in the environment wins (Claude Code bills `ANTHROPIC_API_KEY`
  *   per token even when an OAuth login exists) → `api`;
- * - a signed-in subscription (Claude Pro/Max, ChatGPT Plus/Pro) → `plan`: no
+ * - a signed-in subscription (Claude Pro/Max/Ultra, ChatGPT Plus/Pro) → `plan`: no
  *   marginal cost per turn. Enterprise with a money spend limit is usage-billed
  *   to the organization → `api`;
  * - Codex signed in with an API key (`unsupported-auth`) → `api`;
