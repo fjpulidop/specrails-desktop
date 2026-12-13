@@ -974,7 +974,9 @@ export function buildFlowSummary(input: { idea: string | null; messages: readonl
   // outcome. It is never trimmed away; the transcript gives way first.
   const intent = input.intent?.trim() ? clip(input.intent, SUMMARY_INTENT_CAP) : null
   let turns = conversationTurns(input.messages)
-  let decisions = flowDecisions(input.messages)
+  // Each decision keeps the number of its place in the session (D-001, …) in every summary, also once the
+  // oldest ones are dropped to fit: Core checks them by that id, and an id must always name the same decision.
+  let decisions = flowDecisions(input.messages).map((decision, index) => ({ ...decision, id: `D-${String(index + 1).padStart(3, '0')}` }))
   const indent = (text: string) => text.replace(/\n/g, '\n   ')
   const stamp = (at: string | null) => { const time = provenanceTime(at); return time ? `[${time}] ` : '' }
   const render = (): string => [
@@ -994,7 +996,7 @@ export function buildFlowSummary(input: { idea: string | null; messages: readonl
     '',
     '## Decisions',
     '',
-    ...(decisions.length ? decisions.map((decision) => `- ${stamp(decision.at)}${decision.text}`) : ['(none recorded)']),
+    ...(decisions.length ? decisions.map((decision) => `- ${decision.id} ${stamp(decision.at)}${decision.text}`) : ['(none recorded)']),
     '',
   ].join('\n')
   let text = render()

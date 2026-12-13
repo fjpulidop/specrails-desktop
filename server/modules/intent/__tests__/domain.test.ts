@@ -380,7 +380,7 @@ describe('Accepted scope (what the person decided during the Intent)', () => {
     expect(summary).toContain('A later one supersedes an earlier one, and any constraint of the intent, that it contradicts')
     expect(summary).toContain('describe them as requirements, never as out-of-scope change')
     expect(summary).toContain('2. [2026-11-22 09:10 UTC] tienes acceso a las reglas de la generala')
-    expect(summary).toContain('- [2026-11-22 09:23 UTC] cada jugador tendrá doce casillas')
+    expect(summary).toContain('- D-002 [2026-11-22 09:23 UTC] cada jugador tendrá doce casillas')
     expect(buildFlowSummary({ idea: 'x', messages: [] })).not.toContain('## Accepted scope')
   })
 })
