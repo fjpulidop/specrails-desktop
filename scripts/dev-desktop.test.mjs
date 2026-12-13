@@ -21,7 +21,7 @@ test('the overlay is a separate app whose CSP allows only the development server
   const overlay = devDesktopConfig(baseConfig, { server: 4300, client: 4301 })
   assert.equal(overlay.identifier, `${baseConfig.identifier}.dev`)
   assert.notEqual(overlay.identifier, baseConfig.identifier)
-  assert.equal(overlay.productName, 'Specrails Dev')
+  assert.equal(overlay.productName, 'Specrails Staging')
   assert.equal(overlay.build.devUrl, 'http://localhost:4301')
   assert.match(overlay.app.security.csp, /http:\/\/127\.0\.0\.1:4300/)
   assert.match(overlay.app.security.csp, /ws:\/\/127\.0\.0\.1:4300/)

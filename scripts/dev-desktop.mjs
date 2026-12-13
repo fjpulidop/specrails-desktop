@@ -1,4 +1,4 @@
-// Runs the development desktop build (`tauri dev`) as "Specrails Dev": a
+// Runs the development desktop build (`tauri dev`) as "Specrails Staging": a
 // separate identifier (single-instance never focuses the installed window), its
 // own server and Vite ports, and a STAGING-marked icon.
 //
@@ -144,7 +144,8 @@ export function devDesktopConfig(baseConfig, ports, exists = () => true) {
   const resources = stagedResources(baseConfig.bundle.resources ?? [], exists)
   return {
     identifier: `${baseConfig.identifier}.dev`,
-    productName: `${baseConfig.productName} Dev`,
+    // Named as its icon says, and as the staging Companion it pairs with.
+    productName: `${baseConfig.productName} Staging`,
     build: { devUrl: `http://localhost:${ports.client}` },
     bundle: {
       // Same icon with a red STAGING band (icons/icon-dev.svg), so the Dock and
