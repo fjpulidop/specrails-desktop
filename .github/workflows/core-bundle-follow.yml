@@ -1,0 +1,59 @@
+# Keeps the Core bundled in the installer on the newest Core this Desktop can run.
+# Users do not wait for it: installed apps move to that Core by themselves
+# (server/core-update-manager.ts). The bundled Core is the one a first run and
+# an offline machine use, so it still moves through the reviewed, integrity-locked
+# lock (scripts/bump-bundled-core.mjs) in a pull request whose CI tests the pair.
+# A release never resolves Core on the fly: a tag rebuild must bundle the same
+# Core as the first build.
+name: Follow Core releases
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: core-bundle-follow
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: staging
+          # Pushed with a PAT so the pull request runs CI (GITHUB_TOKEN events start no workflow).
+          token: ${{ secrets.RELEASE_PAT || github.token }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 22.22.3
+      - name: Choose the newest Core this Desktop can run
+        id: core
+        run: node scripts/resolve-compatible-core.mjs --github-output
+      - name: Open the pull request that bundles it
+        if: steps.core.outputs.newer == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT || github.token }}
+          VERSION: ${{ steps.core.outputs.version }}
+          CURRENT: ${{ steps.core.outputs.current }}
+        run: |
+          branch="chore/bundle-core-${VERSION}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "A pull request for Core ${VERSION} is already open (${branch})."
+            exit 0
+          fi
+          node scripts/bump-bundled-core.mjs "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "chore(core): bundle Core ${VERSION}"
+          git push origin "$branch"
+          gh pr create --base staging --head "$branch" \
+            --title "chore(core): bundle Core ${VERSION}" \
+            --body "Moves the Core bundled in the installer from ${CURRENT} to ${VERSION}, the newest Core this Desktop can run (\`scripts/resolve-compatible-core.mjs\`). Installed apps already update to it on their own; this keeps first runs and offline machines on it too. Opened by \`.github/workflows/core-bundle-follow.yml\`."
