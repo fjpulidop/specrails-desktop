@@ -28,7 +28,7 @@ test('the overlay is a separate app whose CSP allows only the development server
   assert.doesNotMatch(overlay.app.security.csp, /:4200/)
 })
 
-test('the overlay swaps every app icon for its DEV-marked counterpart, and each exists', () => {
+test('the overlay swaps every app icon for its STAGING-marked counterpart, and each exists', () => {
   const overlay = devDesktopConfig(baseConfig, { server: 4300, client: 4301 })
   assert.equal(overlay.bundle.icon.length, baseConfig.bundle.icon.length)
   for (const icon of overlay.bundle.icon) {

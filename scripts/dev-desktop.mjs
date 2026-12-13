@@ -1,6 +1,6 @@
 // Runs the development desktop build (`tauri dev`) as "Specrails Dev": a
 // separate identifier (single-instance never focuses the installed window), its
-// own server and Vite ports, and a DEV-marked icon.
+// own server and Vite ports, and a STAGING-marked icon.
 //
 //   npm run dev:desktop                 your projects: the installed app's ~/.specrails
 //   npm run dev:desktop -- --isolated   an empty environment in ~/.specrails-dev
@@ -147,7 +147,7 @@ export function devDesktopConfig(baseConfig, ports, exists = () => true) {
     productName: `${baseConfig.productName} Dev`,
     build: { devUrl: `http://localhost:${ports.client}` },
     bundle: {
-      // Same icon with an amber DEV band (icons/icon-dev.svg), so the Dock and
+      // Same icon with a red STAGING band (icons/icon-dev.svg), so the Dock and
       // taskbar tell the development app from the installed one.
       icon: baseConfig.bundle.icon.map(icon => icon.replace(/^icons\//, 'icons/dev/')),
       ...(resources.missing.length > 0 ? { resources: resources.kept } : {}),
