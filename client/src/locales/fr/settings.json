@@ -241,7 +241,7 @@
     "newCode": "Nouveau code",
     "startFailed": "Impossible de démarrer l'appairage : {{error}}",
     "useQr": "Appairer avec un code QR",
-    "useCode": "Appairer avec un code à 6 chiffres"
+    "useCode": "Appairer avec un code"
   },
   "coreUpdate": {
     "heading": "Specrails Core",

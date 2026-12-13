@@ -7,7 +7,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 import { PairWebCompanionModal } from '../PairWebCompanionModal'
 import { PairWithCode, inHalves, type PairCodeState } from '../PairWithCode'
 
-const WAITING: PairCodeState = { status: 'waiting', code: '483921', expiresAt: new Date(Date.now() + 180_000).toISOString(), device: null }
+const WAITING: PairCodeState = { status: 'waiting', code: 'K7M29QXA', expiresAt: new Date(Date.now() + 180_000).toISOString(), device: null }
 const CONFIRM: PairCodeState = { status: 'confirm', code: null, expiresAt: new Date(Date.now() + 120_000).toISOString(), device: { name: 'iPhone de Javi', platform: 'ios', check: '4821' } }
 const ended = (status: PairCodeState['status']): PairCodeState => ({ status, code: null, expiresAt: null, device: null })
 
@@ -33,15 +33,15 @@ afterEach(() => { vi.useRealTimers() })
 
 describe('PairWithCode', () => {
   it('splits codes in two halves', () => {
-    expect(inHalves('483921')).toBe('483 921')
+    expect(inHalves('K7M29QXA')).toBe('K7M2 9QXA')
     expect(inHalves('4821')).toBe('48 21')
   })
 
   it('asks for a code on opening and shows it, readable digit by digit', async () => {
     const server = desktop(WAITING)
     render(<PairWithCode onPaired={vi.fn()} onDone={vi.fn()} />)
-    expect(await screen.findByText('483 921')).toBeTruthy()
-    expect(screen.getByLabelText('Pairing code: 4 8 3 9 2 1')).toBeTruthy()
+    expect(await screen.findByText('K7M2 9QXA')).toBeTruthy()
+    expect(screen.getByLabelText('Pairing code: K 7 M 2 9 Q X A')).toBeTruthy()
     expect(screen.getByText(/Valid for [23]:\d\d/)).toBeTruthy()
     expect(server.calls).toEqual(['/start'])
   })
@@ -51,13 +51,13 @@ describe('PairWithCode', () => {
     const onPaired = vi.fn()
     const onDone = vi.fn()
     render(<PairWithCode onPaired={onPaired} onDone={onDone} />)
-    await screen.findByText('483 921')
+    await screen.findByText('K7M2 9QXA')
     server.state = CONFIRM
     expect(await screen.findByText('“iPhone de Javi” wants to pair', {}, { timeout: 3000 })).toBeTruthy()
     expect(screen.getByText('48 21')).toBeTruthy()
     expect(screen.getByLabelText('Check number: 4 8 2 1')).toBeTruthy()
     // The code is spent: it is no longer on screen.
-    expect(screen.queryByText('483 921')).toBeNull()
+    expect(screen.queryByText('K7M2 9QXA')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Pair' }))
     expect(await screen.findByText('✓ Paired')).toBeTruthy()
@@ -92,13 +92,13 @@ describe('PairWithCode', () => {
 
   it('an expired code offers a new one', async () => {
     let n = 0
-    const server = desktop(WAITING, { start: () => (n++ === 0 ? WAITING : { ...WAITING, code: '000042' }) })
+    const server = desktop(WAITING, { start: () => (n++ === 0 ? WAITING : { ...WAITING, code: 'ZZZZ2222' }) })
     render(<PairWithCode onPaired={vi.fn()} onDone={vi.fn()} />)
-    await screen.findByText('483 921')
+    await screen.findByText('K7M2 9QXA')
     server.state = ended('expired')
     expect(await screen.findByText('The code expired. Get a new one to pair.', {}, { timeout: 3000 })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'New code' }))
-    expect(await screen.findByText('000 042')).toBeTruthy()
+    expect(await screen.findByText('ZZZZ 2222')).toBeTruthy()
   })
 
   it('says why pairing cannot start, and lets the person try again', async () => {
@@ -108,14 +108,14 @@ describe('PairWithCode', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Enable mobile access first')
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'New code' }))
-    expect(await screen.findByText('483 921')).toBeTruthy()
+    expect(await screen.findByText('K7M2 9QXA')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('closing withdraws a code in course, and leaves a finished pairing alone', async () => {
     const server = desktop(WAITING)
     const first = render(<PairWithCode onPaired={vi.fn()} onDone={vi.fn()} />)
-    await screen.findByText('483 921')
+    await screen.findByText('K7M2 9QXA')
     first.unmount()
     await waitFor(() => expect(server.calls).toEqual(['/start', '/cancel']))
 
@@ -129,7 +129,7 @@ describe('PairWithCode', () => {
 })
 
 describe('PairWebCompanionModal', () => {
-  it('opens on the 6-digit code, and the QR pairing is one tap away', async () => {
+  it('opens on the QR as before, and the short code is one tap away', async () => {
     const calls: string[] = []
     global.fetch = vi.fn(async (url: unknown, opts?: { method?: string }) => {
       const u = String(url)
@@ -138,15 +138,18 @@ describe('PairWebCompanionModal', () => {
       return { ok: true, status: 200, json: async () => ({ sdp: 'v=0', secret: 's', hubName: 'Mac', hubInstanceId: 'i' }) } as Response
     }) as never
     render(<PairWebCompanionModal open onClose={vi.fn()} onPaired={vi.fn()} />)
-    expect(await screen.findByText('483 921')).toBeTruthy()
-    expect(screen.getByText('Open Companion on your phone, choose “Pair with a code” and type this code.')).toBeTruthy()
-    // No QR offer is made until the person asks for the QR.
-    expect(calls).toEqual(['/api/mobile/pair-code/start'])
+    expect(await screen.findByRole('button', { name: "Scan phone's code" })).toBeTruthy()
+    expect(screen.getByText('Open specrails.dev/companion-app on your phone, then scan this code with it.')).toBeTruthy()
+    // No code is made, and nothing reaches the mailbox, until the person asks for one.
+    expect(calls).toEqual(['/api/mobile/webrtc/offer'])
+    // The long code to copy by hand is gone: the short one replaces it.
+    expect(screen.queryByText('Copy code')).toBeNull()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Pair with a code instead' }))
+    expect(await screen.findByText('K7M2 9QXA')).toBeTruthy()
+    expect(calls).toContain('/api/mobile/pair-code/start')
+    // Going back to the QR withdraws the code.
     fireEvent.click(screen.getByRole('button', { name: 'Pair with a QR code instead' }))
-    await waitFor(() => expect(calls).toContain('/api/mobile/webrtc/offer'))
-    // Leaving the code withdraws it.
-    expect(calls).toContain('/api/mobile/pair-code/cancel')
-    expect(await screen.findByRole('button', { name: 'Pair with a 6-digit code instead' })).toBeTruthy()
+    await waitFor(() => expect(calls).toContain('/api/mobile/pair-code/cancel'))
   })
 })

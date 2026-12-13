@@ -241,7 +241,7 @@
     "newCode": "New code",
     "startFailed": "Could not start pairing: {{error}}",
     "useQr": "Pair with a QR code instead",
-    "useCode": "Pair with a 6-digit code instead"
+    "useCode": "Pair with a code instead"
   },
   "coreUpdate": {
     "heading": "Specrails Core",

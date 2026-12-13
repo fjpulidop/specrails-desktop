@@ -18,14 +18,14 @@ function isPairCodeState(value: unknown): value is PairCodeState {
   return !!state && typeof state === 'object' && typeof state.status === 'string'
 }
 
-/** `483921` → `483 921`, `4821` → `48 21`: read aloud and typed in two halves. */
+/** `K7M29QXA` → `K7M2 9QXA`, `4821` → `48 21`: read aloud and typed in two halves. */
 export function inHalves(digits: string): string {
   const half = Math.ceil(digits.length / 2)
   return `${digits.slice(0, half)} ${digits.slice(half)}`
 }
 
 /**
- * Pairing with a 6-digit code: Desktop shows the code, the person types it in
+ * Pairing with a short code: Desktop shows the code, the person types it in
  * Companion, and confirms here that the phone asking shows the same number.
  */
 export function PairWithCode({ onPaired, onDone }: { onPaired: () => void; onDone: () => void }) {

@@ -10,13 +10,13 @@ Specrails Companion è l’app per telefono e tablet del tuo Specrails Desktop. 
 
 ## Associare il telefono
 
-L'associazione usa un codice di 6 cifre:
+L’associazione usa due codici QR, quindi non devi digitare nulla:
 
-1. Su Desktop, scegli **Companion** nella barra del titolo (apre **Impostazioni ▸ Mobile**). **Attiva** l’accesso mobile e scegli **Associa companion web**. Appare un codice di 6 cifre.
-2. Nell'app sul telefono, scegli **Connetti a Desktop**, poi **Abbina con un codice**, e scrivi il codice.
-3. I due schermi mostrano ora lo stesso numero di 4 cifre. Controlla che coincidano e premi **Associa** su Desktop. Desktop mostra **✓ Associato**.
+1. Su Desktop, scegli **Companion** nella barra del titolo (apre **Impostazioni ▸ Mobile**). **Attiva** l’accesso mobile e scegli **Associa companion web**. Compare un codice QR.
+2. Nell’app sul telefono, scegli **Connect to Desktop** e inquadralo. Il telefono mostra poi un codice QR tutto suo.
+3. Su Desktop, premi **Scansiona il codice del telefono** e avvicina il telefono alla fotocamera del computer. Desktop dice **✓ Associato**.
 
-Il codice vale tre minuti e una sola volta. Se il numero su Desktop non è quello mostrato dal telefono, premi **Rifiuta**: qualcun altro ha usato il codice. Puoi anche associare con i codici QR, senza scrivere nulla: scegli **Associa con un codice QR** su Desktop, scansionalo con il telefono, poi premi **Scansiona il codice del telefono** e avvicina il telefono alla fotocamera del computer. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
+Se una fotocamera non funziona, associa con un codice. Su Desktop scegli **Associa con un codice**: appare un codice di 8 caratteri, valido tre minuti e una sola volta. Sul telefono scegli **Abbina con un codice** e scrivilo. I due schermi mostrano allora lo stesso numero di 4 cifre: controlla che coincidano e premi **Associa** su Desktop. Se il numero su Desktop non è quello mostrato dal telefono, premi **Rifiuta**. Su Windows, consenti Specrails sulle reti private se il firewall lo chiede.
 
 Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di casa. **Settings ▸ Paired Desktops** nell’app li elenca, e il titolo nella Home passa dall’uno all’altro.
 

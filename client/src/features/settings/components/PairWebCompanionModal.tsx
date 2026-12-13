@@ -12,13 +12,13 @@ import { notifyError } from '../../../lib/notify-error'
 import { PairWithCode } from './PairWithCode'
 type Phase = 'loading' | 'offer' | 'scanning' | 'connecting' | 'paired'
 
-/** Pairing a phone's Companion. By default with a 6-digit code typed on the
- *  phone and confirmed here (see PairWithCode). The other way, with no server in
- *  the middle: show the desktop's offer QR, then scan the phone's answer QR back
- *  with the desktop camera — the SDP travels by QR. */
+/** Pairing a phone's Companion. By default with no server in the middle: show
+ *  the desktop's offer QR, then scan the phone's answer QR back with the desktop
+ *  camera — the SDP travels by QR. When a camera is not at hand, a short code
+ *  typed on the phone and confirmed here (see PairWithCode). */
 export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boolean; onClose: () => void; onPaired: () => void }) {
   const { t } = useTranslation('settings')
-  const [mode, setMode] = useState<'code' | 'qr'>('code')
+  const [mode, setMode] = useState<'code' | 'qr'>('qr')
   const [phase, setPhase] = useState<Phase>('loading')
   const [offerToken, setOfferToken] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -40,7 +40,7 @@ export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boole
     setPhase('loading')
     setOfferToken('')
     setError(null)
-    setMode('code')
+    setMode('qr')
     onClose()
   }, [onClose, stopCamera])
 
@@ -183,13 +183,6 @@ export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boole
               </div>
               <p className="text-xs text-muted-foreground text-center">{t('pairWeb.showThenScan')}</p>
               <Button onClick={() => void startScan()} className="gap-2">{t('pairWeb.scanAnswer')}</Button>
-              <button
-                type="button"
-                className="text-xs text-accent-info underline"
-                onClick={() => { void navigator.clipboard?.writeText(offerToken); toast.success(t('pairWeb.codeCopied')) }}
-              >
-                {t('pairWeb.copyCode')}
-              </button>
             </div>
           )}
 

@@ -241,7 +241,7 @@
     "newCode": "新しいコード",
     "startFailed": "ペアリングを開始できませんでした：{{error}}",
     "useQr": "QR コードでペアリングする",
-    "useCode": "6 桁のコードでペアリングする"
+    "useCode": "コードでペアリングする"
   },
   "coreUpdate": {
     "heading": "Specrails Core",

@@ -285,7 +285,7 @@ const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 
   rotate: { tier: 'destructive', confirm: 'irreversible' },
   // Which projects a paired device reaches (narrowing or widening it); the phone follows at once.
   scope: { tier: 'write', confirm: 'risky' },
-  // Pairing with a 6-digit code: show it, then confirm the phone that typed it (it gets this Desktop's missions).
+  // Pairing with a short code: show it, then confirm the phone that typed it (it gets this Desktop's missions).
   pair: { tier: 'write', confirm: null },
   pair_approve: { tier: 'write', confirm: 'risky' },
   pair_cancel: { tier: 'write', confirm: null },
@@ -1278,7 +1278,7 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a 6-digit code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve only once the person says the numbers match; pair_cancel declines.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a short code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve only once the person says the numbers match; pair_cancel declines.',
       preview: mobilePreview,
       handler: async (ctx, args) => {
         const op = opOf(args, 'status')

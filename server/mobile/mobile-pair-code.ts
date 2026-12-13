@@ -2,13 +2,14 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto'
 import { logRejection } from '../util/log-rejection'
 import type { SignalFetchResult } from './mobile-signal-reconnect'
 
-// Pairing with a 6-digit code. Desktop shows the code; the person types it in
+// Pairing with a short code (8 letters and digits). Desktop shows the code; the person types it in
 // Companion. The code only names a room in the public signaling mailbox, where
 // Desktop leaves its WebRTC offer and the phone leaves its answer, so nobody
 // has to scan or paste the offer itself.
 //
-// Six digits can be guessed, and the mailbox is public, so the code is never
-// what authorizes a device. Two things do:
+// Eight characters of a 31-symbol alphabet are about 850 billion codes: nobody
+// guesses one in the three minutes it lives. Even so the mailbox is public, so
+// the code is never what authorizes a device. Two things do:
 //  - a 4-digit check both sides derive from this very connection (its two DTLS
 //    fingerprints and a nonce each, the phone's committed before Desktop's is
 //    revealed): someone in the middle ends with a different number on each side;
@@ -31,9 +32,15 @@ const ANSWER_POLL_MS = 1000
 
 const sha256 = (text: string): Buffer => createHash('sha256').update(text).digest()
 
-/** A new 6-digit code, every value equally likely. */
+/** The symbols of a code: digits and capital letters, without the ones people confuse (0/O, 1/I/L). FROZEN: Companion accepts the same. */
+export const PAIR_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+export const PAIR_CODE_LENGTH = 8
+
+/** A new code, every value equally likely. */
 export function newPairCode(): string {
-  return String(randomInt(0, 1_000_000)).padStart(6, '0')
+  let code = ''
+  for (let i = 0; i < PAIR_CODE_LENGTH; i++) code += PAIR_CODE_ALPHABET[randomInt(0, PAIR_CODE_ALPHABET.length)]
+  return code
 }
 
 /** The mailbox room of a code. FROZEN: Companion derives the same room (pairing wire contract). */
@@ -98,7 +105,7 @@ export type PairCodeStatus = 'idle' | 'waiting' | 'connecting' | 'confirm' | 'pa
 /** What the Desktop UI (and an MCP client) sees of the pairing in course. */
 export interface PairCodeState {
   status: PairCodeStatus
-  /** The 6 digits to type on the phone (while waiting for it). */
+  /** The code to type on the phone (while waiting for it). */
   code: string | null
   /** When the code, or the wait for the person's confirmation, ends (ISO). */
   expiresAt: string | null

@@ -10,13 +10,13 @@ Specrails Companion ist die Smartphone- und Tablet-App zu deinem Specrails Deskt
 
 ## Das Smartphone koppeln
 
-Das Koppeln nutzt einen 6-stelligen Code:
+Das Koppeln läuft über zwei QR-Codes, du tippst also nichts ein:
 
-1. Wähle in Desktop in der Titelleiste **Companion** (es öffnet **Einstellungen ▸ Mobil**). Schalte den mobilen Zugriff mit **Einschalten** ein und wähle **Web-Companion koppeln**. Ein 6-stelliger Code erscheint.
-2. Wähle in der App auf deinem Smartphone **Mit Desktop verbinden**, dann **Mit einem Code koppeln**, und gib den Code ein.
-3. Beide Bildschirme zeigen jetzt dieselbe 4-stellige Zahl. Prüfe, dass sie übereinstimmen, und drücke auf Desktop **Koppeln**. Desktop zeigt **✓ Gekoppelt**.
+1. Wähle in Desktop in der Titelleiste **Companion** (es öffnet **Einstellungen ▸ Mobil**). Schalte den mobilen Zugriff mit **Einschalten** ein und wähle **Web-Companion koppeln**. Ein QR-Code erscheint.
+2. Wähle in der App auf deinem Smartphone **Mit Desktop verbinden** und scanne ihn. Danach zeigt das Smartphone einen eigenen QR-Code.
+3. Drücke in Desktop **Code des Smartphones scannen** und halte das Smartphone vor die Kamera deines Computers. Desktop zeigt **✓ Gekoppelt**.
 
-Der Code gilt drei Minuten und nur einmal. Wenn die Zahl auf Desktop nicht die deines Smartphones ist, drücke **Ablehnen**: Jemand anderes hat den Code benutzt. Du kannst auch mit QR-Codes koppeln, ohne etwas einzugeben: Wähle auf Desktop **Stattdessen mit QR-Code koppeln**, scanne ihn mit dem Smartphone, drücke dann **Code des Smartphones scannen** und halte das Smartphone vor die Kamera deines Computers. Erlaube unter Windows Specrails in privaten Netzwerken, wenn die Firewall fragt.
+Wenn eine Kamera nicht funktioniert, kopple stattdessen mit einem Code. Wähle auf Desktop **Stattdessen mit einem Code koppeln**: Ein 8-stelliger Code erscheint, drei Minuten und nur einmal gültig. Wähle auf dem Smartphone **Mit einem Code koppeln** und gib ihn ein. Beide Bildschirme zeigen dann dieselbe 4-stellige Zahl: Prüfe, dass sie übereinstimmen, und drücke auf Desktop **Koppeln**. Wenn die Zahl auf Desktop nicht die deines Smartphones ist, drücke **Ablehnen**. Erlaube unter Windows Specrails in privaten Netzwerken, wenn die Firewall fragt.
 
 Du kannst ein Smartphone mit mehreren Desktops koppeln, etwa dem Mac im Büro und dem zu Hause. In der App listet **Einstellungen ▸ Gekoppelte Desktops** sie auf, und über den Titel auf der Startseite wechselst du zwischen ihnen.
 

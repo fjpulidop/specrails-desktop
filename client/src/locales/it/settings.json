@@ -241,7 +241,7 @@
     "newCode": "Nuovo codice",
     "startFailed": "Impossibile avviare l'associazione: {{error}}",
     "useQr": "Associa con un codice QR",
-    "useCode": "Associa con un codice di 6 cifre"
+    "useCode": "Associa con un codice"
   },
   "coreUpdate": {
     "heading": "Specrails Core",

@@ -241,7 +241,7 @@
     "newCode": "Neuer Code",
     "startFailed": "Kopplung konnte nicht gestartet werden: {{error}}",
     "useQr": "Stattdessen mit QR-Code koppeln",
-    "useCode": "Stattdessen mit 6-stelligem Code koppeln"
+    "useCode": "Stattdessen mit einem Code koppeln"
   },
   "coreUpdate": {
     "heading": "Specrails Core",

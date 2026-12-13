@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RTCPeerConnection, type RTCDataChannel } from 'werift'
-import { CODE_KEY, MobileCodePairing, newPairCode, newPairNonce, pairCheck, pairCommit, pairRoom, sdpFingerprint, verifiedPairCheck, type PairCodeState } from './mobile-pair-code'
+import { CODE_KEY, MobileCodePairing, PAIR_CODE_ALPHABET, newPairCode, newPairNonce, pairCheck, pairCommit, pairRoom, sdpFingerprint, verifiedPairCheck, type PairCodeState } from './mobile-pair-code'
 import { MobileWebrtcGateway } from './mobile-webrtc-peer'
 import { MobileWsBridge } from './mobile-ws'
 
@@ -38,16 +38,26 @@ const cleanup: Array<() => unknown> = []
 afterEach(async () => { for (const undo of cleanup.splice(0)) await undo() })
 
 describe('pairing code: what both sides derive', () => {
-  it('a code is 6 digits and names an unguessable-looking room the mailbox accepts', () => {
-    for (let i = 0; i < 200; i++) expect(newPairCode()).toMatch(/^\d{6}$/)
-    expect(pairRoom('004821')).toMatch(/^pair-[A-Za-z0-9_-]{32}$/)
-    expect(pairRoom('004821')).toBe(pairRoom('004821'))
-    expect(pairRoom('004821')).not.toBe(pairRoom('004822'))
+  it('a code is 8 letters and digits nobody confuses, and names a room the mailbox accepts', () => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 500; i++) {
+      const code = newPairCode()
+      expect(code).toMatch(/^[2-9A-HJKMNP-Z]{8}$/)
+      seen.add(code)
+    }
+    // About 850 billion codes: 500 draws never repeat, and use the whole alphabet.
+    expect(seen.size).toBe(500)
+    expect(new Set([...seen].join('')).size).toBe(PAIR_CODE_ALPHABET.length)
+    expect(PAIR_CODE_ALPHABET).toHaveLength(31)
+    expect(PAIR_CODE_ALPHABET).not.toMatch(/[01ILO]/)
+    expect(pairRoom('K7M29QXA')).toMatch(/^pair-[A-Za-z0-9_-]{32}$/)
+    expect(pairRoom('K7M29QXA')).toBe(pairRoom('K7M29QXA'))
+    expect(pairRoom('K7M29QXA')).not.toBe(pairRoom('K7M29QXB'))
   })
 
   // FROZEN vectors: Companion's test (pair_code_test.dart) pins the same values.
   it('room, commitment and check match the values Companion computes', () => {
-    expect(pairRoom('483921')).toBe('pair-pZ6AIuN0fsyk5UypNhScRonTfJ6UNEhw')
+    expect(pairRoom('K7M29QXA')).toBe('pair-0Wb-fSm4gR3wZvyG_l_Thn_BpTkxIFUv')
     expect(pairCommit('cGhvbmUtbm9uY2UtMDAwMQ')).toBe('1d207f71f4190a6d8ab7eaf55a642638e1b082ec067bd9796bbaeeafcc6f87d9')
     expect(pairCheck({ offerFingerprint: FP_A, answerFingerprint: FP_B, desktopNonce: 'ZGVza3RvcC1ub25jZS0wMQ', phoneNonce: 'cGhvbmUtbm9uY2UtMDAwMQ' })).toBe('0109')
   })
@@ -97,7 +107,7 @@ function pairing(overrides: Partial<ConstructorParameters<typeof MobileCodePairi
     acceptAnswer: vi.fn(async () => true),
     dropOffer: vi.fn(),
     onChange: (state: PairCodeState) => { states.push(state) },
-    newCode: () => '483921',
+    newCode: () => 'K7M29QXA',
     pollMs: 5,
     ...overrides,
   }
@@ -110,13 +120,13 @@ describe('MobileCodePairing', () => {
   it('shows a code, leaves the offer in its room with no secret, and takes the phone\'s answer once', async () => {
     const { pair, deps, store, states } = pairing()
     const started = await pair.start()
-    expect(started).toMatchObject({ status: 'waiting', code: '483921', device: null })
+    expect(started).toMatchObject({ status: 'waiting', code: 'K7M29QXA', device: null })
     expect(Date.parse(started.expiresAt!)).toBeGreaterThan(Date.now() + 170_000)
-    const room = pairRoom('483921')
+    const room = pairRoom('K7M29QXA')
     await until(() => store.has(`${room}:offer`))
     expect(JSON.parse(store.get(`${room}:offer`)!)).toEqual({ v: 1, sdp: 'OFFER_SDP', hub: 'inst-1', name: 'Mac' })
     // The code itself never leaves Desktop.
-    expect([...store.keys(), ...store.values()].join(' ')).not.toContain('483921')
+    expect([...store.keys(), ...store.values()].join(' ')).not.toContain('K7M29QXA')
 
     store.set(`${room}:answer`, JSON.stringify({ sdp: 'ANSWER_SDP' }))
     await until(() => pair.state().status === 'connecting')
@@ -132,7 +142,7 @@ describe('MobileCodePairing', () => {
   it('pairs only when the person confirms on Desktop', async () => {
     const { pair, deps, store } = pairing()
     await pair.start()
-    store.set(`${pairRoom('483921')}:answer`, JSON.stringify({ sdp: 'A' }))
+    store.set(`${pairRoom('K7M29QXA')}:answer`, JSON.stringify({ sdp: 'A' }))
     await until(() => pair.state().status === 'connecting')
     expect(pair.approve()).toBe(false) // nobody asked yet
 
@@ -177,7 +187,7 @@ describe('MobileCodePairing', () => {
   it('declining refuses the phone and drops its connection', async () => {
     const { pair, deps, store } = pairing()
     await pair.start()
-    store.set(`${pairRoom('483921')}:answer`, JSON.stringify({ sdp: 'A' }))
+    store.set(`${pairRoom('K7M29QXA')}:answer`, JSON.stringify({ sdp: 'A' }))
     await until(() => pair.state().status === 'connecting')
     const decision = pair.requestApproval({ name: 'Someone', platform: 'web', check: '0007' })
     pair.cancel()
@@ -202,17 +212,17 @@ describe('MobileCodePairing', () => {
 
   it('a new code ends the one in course: its room is no longer read and a phone waiting on it is refused', async () => {
     let n = 0
-    const { pair, deps, store } = pairing({ newCode: () => ['111111', '222222'][n++] })
+    const { pair, deps, store } = pairing({ newCode: () => ['AAAA2222', 'BBBB3333'][n++] })
     await pair.start()
     const decision = pair.requestApproval({ name: 'Old', platform: 'web', check: '1111' })
     await pair.start()
     expect(await decision).toBe(false)
-    expect(pair.state()).toMatchObject({ status: 'waiting', code: '222222' })
-    store.set(`${pairRoom('111111')}:answer`, JSON.stringify({ sdp: 'OLD' }))
-    store.set(`${pairRoom('222222')}:answer`, JSON.stringify({ sdp: 'NEW' }))
+    expect(pair.state()).toMatchObject({ status: 'waiting', code: 'BBBB3333' })
+    store.set(`${pairRoom('AAAA2222')}:answer`, JSON.stringify({ sdp: 'OLD' }))
+    store.set(`${pairRoom('BBBB3333')}:answer`, JSON.stringify({ sdp: 'NEW' }))
     await until(() => pair.state().status === 'connecting')
     expect(deps.acceptAnswer).toHaveBeenCalledExactlyOnceWith('NEW')
-    expect(store.has(`${pairRoom('111111')}:answer`)).toBe(true)
+    expect(store.has(`${pairRoom('AAAA2222')}:answer`)).toBe(true)
   })
 
   it('a phone that leaves before it is paired ends the pairing; one that leaves while the code is only shown changes nothing', async () => {
@@ -220,7 +230,7 @@ describe('MobileCodePairing', () => {
     await pair.start()
     pair.phoneLeft()
     expect(pair.state().status).toBe('waiting')
-    store.set(`${pairRoom('483921')}:answer`, JSON.stringify({ sdp: 'A' }))
+    store.set(`${pairRoom('K7M29QXA')}:answer`, JSON.stringify({ sdp: 'A' }))
     await until(() => pair.state().status === 'connecting')
     const decision = pair.requestApproval({ name: 'iPhone', platform: 'ios', check: '4821' })
     pair.phoneLeft()
@@ -249,7 +259,7 @@ describe('MobileCodePairing', () => {
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(pair.state().status).toBe('waiting')
     down = false
-    const room = pairRoom('483921')
+    const room = pairRoom('K7M29QXA')
     await until(() => mailbox.store.has(`${room}:offer`))
     mailbox.store.delete(`${room}:offer`) // the mailbox's 60 s passed
     await until(() => mailbox.store.has(`${room}:offer`))
@@ -269,14 +279,14 @@ describe('MobileCodePairing', () => {
     ]
     let n = 0
     let codes = 0
-    const { pair, deps, store } = pairing({ makeOffer: vi.fn(() => offers[n++]), newCode: () => ['111111', '222222'][codes++] })
+    const { pair, deps, store } = pairing({ makeOffer: vi.fn(() => offers[n++]), newCode: () => ['AAAA2222', 'BBBB3333'][codes++] })
     const [first, second] = await Promise.all([pair.start(), pair.start()])
     // One code only, the later request's; the earlier request reports that same state.
-    expect(second).toMatchObject({ status: 'waiting', code: '111111' })
+    expect(second).toMatchObject({ status: 'waiting', code: 'AAAA2222' })
     expect(first).toEqual(pair.state())
     expect(codes).toBe(1)
-    await until(() => store.has(`${pairRoom('111111')}:offer`))
-    expect(JSON.parse(store.get(`${pairRoom('111111')}:offer`)!).sdp).toBe('SECOND')
+    await until(() => store.has(`${pairRoom('AAAA2222')}:offer`))
+    expect(JSON.parse(store.get(`${pairRoom('AAAA2222')}:offer`)!).sdp).toBe('SECOND')
     // The live offer was not dropped by the request it replaced.
     expect(deps.dropOffer).not.toHaveBeenCalled()
   })

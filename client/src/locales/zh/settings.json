@@ -241,7 +241,7 @@
     "newCode": "新代码",
     "startFailed": "无法开始配对：{{error}}",
     "useQr": "改用二维码配对",
-    "useCode": "改用 6 位代码配对"
+    "useCode": "改用代码配对"
   },
   "coreUpdate": {
     "heading": "Specrails Core",

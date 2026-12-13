@@ -248,7 +248,7 @@ export class MobileGateway {
     })
     this._signal.start()
 
-    // Pairing with a 6-digit code: the code names a mailbox room where the offer
+    // Pairing with a short code: the code names a mailbox room where the offer
     // and the phone's answer meet; the person confirms the phone on Desktop.
     this._pairCode = new MobileCodePairing({
       signalBase,
@@ -294,7 +294,7 @@ export class MobileGateway {
     return this._pairCode?.state() ?? { status: 'idle', code: null, expiresAt: null, device: null }
   }
 
-  /** Shows a new 6-digit code for a phone to type; null when mobile access is off. */
+  /** Shows a new code for a phone to type; null when mobile access is off. */
   async startPairCode(): Promise<PairCodeState | null> {
     return this._pairCode ? this._pairCode.start() : null
   }

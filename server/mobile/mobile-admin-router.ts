@@ -113,7 +113,7 @@ export function createMobileAdminRouter(deps: MobileAdminDeps): Router {
     }
   })
 
-  // —— Pairing with a 6-digit code ——
+  // —— Pairing with a short code ——
   // Desktop shows the code, the person types it in Companion, then confirms
   // here that the phone asking is theirs (it shows the same 4-digit number).
   router.get('/pair-code', (_req: Request, res: Response) => {

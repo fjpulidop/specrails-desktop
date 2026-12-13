@@ -66,7 +66,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Mobile companion on/off | Mobile | `settings(set, mobile, {enabled})` → `integrations(mobile, op enable/disable)` (enable: risky) | rw |
 | Revoke a paired device | Mobile | `settings(set, mobile, {revokeDevice})` → `integrations(mobile, op revoke)` (irreversible) | rw |
 | Rotate the gateway certificate | Mobile | `settings(set, mobile, {rotateCert: true})` → `integrations(mobile, op rotate)` (irreversible: every device pairs again) | **added** |
-| Pair the web companion | Mobile ▸ Pair | `specrails_integrations(mobile)` `options.op: pair`, `pair_approve`, `pair_cancel` | By 6-digit code. The QR pairing stays GUI-only: it scans a QR code between the two devices |
+| Pair the web companion | Mobile ▸ Pair | `specrails_integrations(mobile)` `options.op: pair`, `pair_approve`, `pair_cancel` | By a short code. The QR pairing stays GUI-only: it scans a QR code between the two devices |
 | Remove a registered project | Projects | `projects(unregister)` | action |
 | Retained worktrees, safety archives | Storage | `system(worktrees)` | action |
 | Daily budget (shown here) | Advanced ▸ Budget alerts | `settings(set, budget, {dailyBudgetUsd})` | rw |

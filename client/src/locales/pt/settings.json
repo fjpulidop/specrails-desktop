@@ -241,7 +241,7 @@
     "newCode": "Novo código",
     "startFailed": "Não foi possível iniciar o emparelhamento: {{error}}",
     "useQr": "Emparelhar com um código QR",
-    "useCode": "Emparelhar com um código de 6 dígitos"
+    "useCode": "Emparelhar com um código"
   },
   "coreUpdate": {
     "heading": "Specrails Core",

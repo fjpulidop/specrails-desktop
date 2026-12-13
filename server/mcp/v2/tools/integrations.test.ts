@@ -463,17 +463,17 @@ describe('webhooks and mobile', () => {
     expect(revoke.envelope.error.preview.effect).toContain('Phone')
   })
 
-  it('pairs a phone with a 6-digit code: shows the code, then confirms the phone by its check number', async () => {
+  it('pairs a phone with a short code: shows the code, then confirms the phone by its check number', async () => {
     route('GET /api/mobile/status', { body: { enabled: true } })
     route('GET /api/mobile/devices', { body: { devices: [] } })
-    route('POST /api/mobile/pair-code/start', { body: { status: 'waiting', code: '483921' } })
+    route('POST /api/mobile/pair-code/start', { body: { status: 'waiting', code: 'K7M29QXA' } })
     route('POST /api/mobile/pair-code/approve', { body: { status: 'paired' } })
     route('POST /api/mobile/pair-code/cancel', { body: { status: 'denied' } })
     // Showing a code changes nothing yet: no confirmation.
-    route('GET /api/mobile/pair-code', { body: { status: 'waiting', code: '483921', expiresAt: '2026-12-13T16:00:00.000Z', device: null } })
+    route('GET /api/mobile/pair-code', { body: { status: 'waiting', code: 'K7M29QXA', expiresAt: '2026-12-13T16:00:00.000Z', device: null } })
     const shown = await tool({ action: 'mobile', options: { op: 'pair' } })
     expect(shown.envelope.ok).toBe(true)
-    expect(shown.envelope.data.pairing).toMatchObject({ status: 'waiting', code: '483921' })
+    expect(shown.envelope.data.pairing).toMatchObject({ status: 'waiting', code: 'K7M29QXA' })
     expect(calls('POST /api/mobile/pair-code/start')).toHaveLength(1)
     // Nobody to confirm yet.
     expect((await tool({ action: 'mobile', options: { op: 'pair_approve' } })).envelope.error.code).toBe('conflict')

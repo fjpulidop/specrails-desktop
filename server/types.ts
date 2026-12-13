@@ -2303,7 +2303,7 @@ export interface MobileGatewayStateMessage {
   timestamp: string
 }
 
-/** The pairing by 6-digit code moved on (Settings ▸ Mobile shows the code, then who asks to pair). */
+/** The pairing by code moved on (Settings ▸ Mobile shows the code, then who asks to pair). */
 export interface MobilePairCodeMessage {
   type: 'mobile.pair_code'
   state: import('./mobile/mobile-pair-code').PairCodeState
