@@ -298,6 +298,9 @@ export function flowSpecFeatures(capabilities?: Record<string, number>, options:
     flakyConfirm: has('verificationFlakyConfirm'),
     requestedReverify: decisions && environmentBranch && has('verificationReverify'),
     archiveRetry: typedEnds,
+    // Core `deriveAdopt`: a change derived before (a relaunch after Back to Intent, a sync during the
+    // session) is read only where the code moved since, and not at all when nothing did.
+    adopt: has('deriveAdopt'),
     trace,
     carry: has('receiptCarry') && (options.carryReceipt ?? FLOW_CARRY_DEFAULT) !== 'off',
     readRetry: has('nodeRetryCodes'),
@@ -346,7 +349,7 @@ export const FLOW_DELIVER_GUARD_EXPR = [
 export function flowSpecGraph(capabilities?: Record<string, number>, options: FlowSpecOptions = {}): LoopGraph {
   const change = '{{run.changeId}}'
   const features = flowSpecFeatures(capabilities, options)
-  const { hostBlockers, testEvidence, typedEnds, decisions, environmentBranch, proposalDrop, fingerprint, flakyConfirm, requestedReverify, archiveRetry, trace, carry, readRetry, deliver } = features
+  const { hostBlockers, testEvidence, typedEnds, decisions, environmentBranch, proposalDrop, fingerprint, flakyConfirm, requestedReverify, archiveRetry, adopt, trace, carry, readRetry, deliver } = features
   // Speed experiments: only the ones this Core can serve, and only those travel with the graph.
   const servable: Record<LoopExperiment, boolean> = {
     // Advice is the review's own `followUps` list here, so the re-review rules need no capability.
@@ -407,7 +410,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     ...(compact ? { [REVIEW_EVIDENCE_VAR]: '' } : {}),
     ...(deliver ? { openFindings: 0 } : {}),
     ...(typedEnds && flakyConfirm ? { archiveReverified: '' } : {}) } }, { next: 'derive', failed: 'failed' })
-  node('derive', 'Derive OpenSpec change', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}' }, { pass: afterDerive, fail: 'repair-guard' })
+  node('derive', 'Derive OpenSpec change', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}', ...(adopt ? { adopt: true } : {}) }, { pass: afterDerive, fail: 'repair-guard' })
   if (trace) {
     // First round: the tag step always runs (the requirement ids only exist since derive wrote them).
     // Later rounds: it runs only when the host's own trace cannot show a tagged test for every

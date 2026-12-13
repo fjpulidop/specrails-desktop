@@ -81,14 +81,15 @@ describe('a Core released before loops phase 1', () => {
   })
 
   it('turns nothing of phase 1 on', () => {
-    expect(flowSpecFeatures(PINNED)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: false, decisions: false, environmentBranch: false, proposalDrop: false, fingerprint: false, flakyConfirm: false, requestedReverify: false, archiveRetry: false, trace: false, carry: false, readRetry: false, deliver: false })
+    expect(flowSpecFeatures(PINNED)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: false, decisions: false, environmentBranch: false, proposalDrop: false, fingerprint: false, flakyConfirm: false, requestedReverify: false, archiveRetry: false, adopt: false, trace: false, carry: false, readRetry: false, deliver: false })
     expect(flowSpecFeatures(PINNED, { openFindingsDelivery: true, carryReceipt: 'trusted' })).toEqual(flowSpecFeatures(PINNED))
   })
 })
 
 describe('what each capability turns on', () => {
   it('reads every feature from the capability that proves it', () => {
-    expect(flowSpecFeatures(PHASE1)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: true, decisions: true, environmentBranch: true, proposalDrop: true, fingerprint: true, flakyConfirm: true, requestedReverify: true, archiveRetry: true, trace: true, carry: true, readRetry: true, deliver: false })
+    expect(flowSpecFeatures(PHASE1)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: true, decisions: true, environmentBranch: true, proposalDrop: true, fingerprint: true, flakyConfirm: true, requestedReverify: true, archiveRetry: true, adopt: false, trace: true, carry: true, readRetry: true, deliver: false })
+    expect(flowSpecFeatures({ ...PHASE1, deriveAdopt: 1 }).adopt).toBe(true)
     expect(flowSpecFeatures(PHASE1, { openFindingsDelivery: true }).deliver).toBe(true)
     // The phase-1 routing as a whole waits for typed ends: the questions and budgets of a Core without them stay off.
     expect(flowSpecFeatures(without('endStopCode'))).toMatchObject({ typedEnds: false, decisions: false, environmentBranch: false, proposalDrop: false, fingerprint: false, flakyConfirm: true, trace: true, carry: true, readRetry: true })
@@ -401,6 +402,12 @@ describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
       expect(stopped.end).toBe('host-blocked')
       expect(stopped.completion).toMatchObject({ stopCode: 'host_blocker', blockerFrom: 'check' })
     })
+  })
+
+  it('asks Core to adopt a change derived before only when Core can', () => {
+    expect(run({}, { ...PHASE1, deriveAdopt: 1 }).params.derive![0]).toMatchObject({ adopt: true })
+    expect(run({}).params.derive![0]).not.toHaveProperty('adopt')
+    expect(run({}, PINNED).params.derive![0]).not.toHaveProperty('adopt')
   })
 
   describe('a correction round that changed no code', () => {
