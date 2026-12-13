@@ -5,6 +5,8 @@
   "issue.stalls": "{{count}} blocages de la boucle d'événements (le plus long {{ms}} ms)",
   "issue.event_loop": "le serveur n'a pas répondu pendant {{seconds}} s au cours de la dernière heure (latence p99 de {{p99}} ms)",
   "issue.core_update": "Core {{version}} est disponible",
+  "issue.core_needs_desktop": "Core {{version}} nécessite un Specrails Desktop plus récent",
+  "issue.core_auto_failed": "La mise à jour automatique de Core a échoué : {{error}}",
   "issue.desktop_update": "Desktop {{version}} est disponible",
   "issue.resume_offers": "{{count}} tours interrompus à reprendre",
   "issue.interrupted_runs": "{{count}} exécutions mises en pause par le redémarrage",

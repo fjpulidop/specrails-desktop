@@ -52,7 +52,12 @@ export function createDesktopRouter(
   registry: ProjectRegistry,
   broadcast: (msg: WsMessage) => void,
   usageService?: UsageService,
-  options: { missionConnectors?: MissionConnectors; quotaStore?: QuotaStore } = {},
+  options: {
+    missionConnectors?: MissionConnectors
+    quotaStore?: QuotaStore
+    /** What is running right now: automatic Core updates switch only when nothing is. */
+    coreAutoUpdate?: { busy: () => boolean }
+  } = {},
 ): Router {
   const router = Router()
   if (usageService) registerUsageRoutes(router, usageService)
@@ -113,7 +118,7 @@ export function createDesktopRouter(
   registerWebhookRoutes(router, { registry })
   registerRuntimeRolePromptRoutes(router)
   registerRuntimeProviderRoutes(router, { registry, broadcast })
-  registerCoreUpdateRoutes(router, { registry, broadcast })
+  registerCoreUpdateRoutes(router, { registry, broadcast, autoUpdate: options.coreAutoUpdate })
   // Desktop app updates over HTTP (MCP): manifest check + relay to the window's updater.
   registerDesktopUpdateRoutes(router, { desktopDb: registry.desktopDb, broadcast })
 

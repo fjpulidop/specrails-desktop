@@ -1373,6 +1373,17 @@ export function setUpdateChannel(db: DbInstance, channel: UpdateChannel): void {
   setDesktopSetting(db, UPDATE_CHANNEL_KEY, channel)
 }
 
+/** Keep Core on the newest compatible version automatically (default on). */
+export const CORE_AUTO_UPDATE_KEY = 'core_auto_update'
+
+export function getCoreAutoUpdate(db: DbInstance): boolean {
+  return getDesktopSetting(db, CORE_AUTO_UPDATE_KEY) !== 'false'
+}
+
+export function setCoreAutoUpdate(db: DbInstance, enabled: boolean): void {
+  setDesktopSetting(db, CORE_AUTO_UPDATE_KEY, enabled ? 'true' : 'false')
+}
+
 export function getDesktopSetting(db: DbInstance, key: string): string | undefined {
   const row = db.prepare('SELECT value FROM desktop_settings WHERE key = ?').get(key) as { value: string } | undefined
   return row?.value

@@ -209,12 +209,21 @@ function updateWord(ctx: V2CallContext, current: unknown, latest: unknown, avail
   return ctx.v2.t(checked ? 'system.summary.update_current' : 'system.summary.update_unknown', { version: String(current ?? '?') })
 }
 
+/** Automatic Core updates in one word: on, off, waiting_for_idle, or why they do not run (developer-core, not-packaged). */
+function coreAutoWord(core: Row): string | null {
+  const auto = asRecord(core.autoUpdate)
+  if (!core.autoUpdate) return null
+  if (auto.active !== true) return String(auto.inactiveReason ?? 'inactive')
+  if (auto.enabled === false) return 'off'
+  return auto.waitingForIdle === true ? 'waiting_for_idle' : 'on'
+}
+
 function updatesView(ctx: V2CallContext, facts: UpdateFacts) {
   const { core, desktop } = facts
   const latestDesktop = asRecord(desktop.latest)
   const data = {
     desktop: { current: desktop.currentVersion ?? null, latest: latestDesktop.version ?? null, available: desktop.available === true, channel: desktop.channel ?? null, checkedAt: desktop.checkedAt ?? null, checkError: desktop.checkError ?? desktop.error ?? null, window: desktop.window ?? null, ...(ctx.v2.view === 'detail' ? { notes: latestDesktop.notes ?? null } : {}) },
-    core: { current: core.currentVersion ?? null, latest: core.latestVersion ?? null, available: core.updateAvailable === true, updating: core.updating === true, bundled: core.bundledVersion ?? null, checkedAt: typeof core.lastCheckedAt === 'number' ? new Date(core.lastCheckedAt).toISOString() : null, error: core.error ?? core.lastError ?? null },
+    core: { current: core.currentVersion ?? null, latest: core.latestVersion ?? null, available: core.updateAvailable === true, updating: core.updating === true, bundled: core.bundledVersion ?? null, checkedAt: typeof core.lastCheckedAt === 'number' ? new Date(core.lastCheckedAt).toISOString() : null, error: core.error ?? core.lastError ?? asRecord(core.autoUpdate).lastError ?? null, auto: coreAutoWord(core), ...(core.needsNewerDesktop ? { needsNewerDesktop: core.needsNewerDesktop } : {}) },
   }
   return result(data, {
     summary: ctx.v2.t('system.summary.updates', {
@@ -388,7 +397,12 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
     issues.push(t('system.issue.stalls', { count: Number(stalls.total), ms: Math.round(Number(stalls.longestMs)) }))
   }
   const core = asRecord(facts.core?.data)
-  if (core.updateAvailable === true) issues.push(t('system.issue.core_update', { version: String(core.latestVersion) }))
+  // An update that installs itself (automatic updates on) is not something for the person to do.
+  const coreAuto = coreAutoWord(core)
+  if (core.updateAvailable === true && coreAuto !== 'on' && coreAuto !== 'waiting_for_idle') issues.push(t('system.issue.core_update', { version: String(core.latestVersion) }))
+  if (typeof core.needsNewerDesktop === 'string') issues.push(t('system.issue.core_needs_desktop', { version: core.needsNewerDesktop }))
+  const autoError = asRecord(core.autoUpdate).lastError
+  if (typeof autoError === 'string' && autoError && coreAuto !== 'off') issues.push(t('system.issue.core_auto_failed', { error: autoError }))
   const desktop = asRecord(facts.desktop?.data)
   if (desktop.available === true) issues.push(t('system.issue.desktop_update', { version: String(asRecord(desktop.latest).version) }))
   const continuity = asRecord(facts.continuity?.data)
@@ -576,6 +590,8 @@ export const systemTool = defineTool({
         if (target === 'core') {
           const version = str(optionsOf(args).version) ?? facts.core.latestVersion
           if (!version || (!str(optionsOf(args).version) && facts.core.updateAvailable !== true)) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.no_update', { target }))
+          // Known before asking anyone: this Desktop never activates that Core.
+          if (version === facts.core.needsNewerDesktop) throw new V2ToolError('invalid_input', ctx.v2.t('system.issue.core_needs_desktop', { version: String(version) }))
           return { effect: ctx.v2.t('system.confirm.updates_core', { current: String(facts.core.currentVersion ?? '?'), version: String(version) }), version: shortHash({ t: target, c: facts.core.currentVersion, v: version, u: facts.core.updating }) }
         }
         const latest = asRecord(facts.desktop.latest)

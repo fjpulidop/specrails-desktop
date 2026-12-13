@@ -5,6 +5,8 @@
   "issue.stalls": "イベントループの停滞 {{count}} 回（最長 {{ms}} ms）",
   "issue.event_loop": "直近1時間でサーバーが {{seconds}} 秒応答しませんでした（p99 遅延 {{p99}} ms）",
   "issue.core_update": "Core {{version}} が利用可能",
+  "issue.core_needs_desktop": "Core {{version}} には新しい Specrails Desktop が必要です",
+  "issue.core_auto_failed": "Core の自動更新に失敗しました: {{error}}",
   "issue.desktop_update": "Desktop {{version}} が利用可能",
   "issue.resume_offers": "再開できる中断されたターン {{count}} 件",
   "issue.interrupted_runs": "再起動で一時停止した実行 {{count}} 件",

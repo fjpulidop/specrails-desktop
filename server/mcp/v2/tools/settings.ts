@@ -373,14 +373,14 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   },
   app: {
     scope: 'app',
-    keys: { autoContinueRuns: bool, resumeOnDailyReset: bool, keepAwake: oneOf('runs', 'always', 'off'), resumeRunsAfterRestart: bool, allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), mobileFlowsOutsideIntent: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
+    keys: { autoContinueRuns: bool, resumeOnDailyReset: bool, keepAwake: oneOf('runs', 'always', 'off'), resumeRunsAfterRestart: bool, allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), coreAutoUpdate: bool, mobileFlowsOutsideIntent: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
     async read({ ctx }) {
       const [settings, capacity, power] = await Promise.all([get(ctx, '/settings'), get(ctx, '/capacity').catch(() => ({ enabled: false }) as Values), get(ctx, '/power').catch(() => null)])
-      const values = pick(settings, ['autoContinueRuns', 'resumeOnDailyReset', 'keepAwake', 'resumeRunsAfterRestart', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'mobileFlowsOutsideIntent', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
+      const values = pick(settings, ['autoContinueRuns', 'resumeOnDailyReset', 'keepAwake', 'resumeRunsAfterRestart', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'coreAutoUpdate', 'mobileFlowsOutsideIntent', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
       const fromEnv = ENV_LIMIT_KEYS.filter((key) => process.env[key] !== undefined && process.env[key] !== '')
       return {
         values,
-        source: bySame(values, { autoContinueRuns: true, resumeOnDailyReset: true, keepAwake: 'runs', resumeRunsAfterRestart: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', mobileFlowsOutsideIntent: false, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
+        source: bySame(values, { autoContinueRuns: true, resumeOnDailyReset: true, keepAwake: 'runs', resumeRunsAfterRestart: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', coreAutoUpdate: true, mobileFlowsOutsideIntent: false, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
         info: {
           version: settings.version ?? null,
           port: settings.runningPort ?? settings.port ?? null,

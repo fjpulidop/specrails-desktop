@@ -1185,23 +1185,25 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Restart continuity (modules/continuity): resume offers and the update
   // restart's "is anything running?" check.
   const continuityRouter = express.Router()
+  // What is running right now: the update restart asks it, and automatic Core updates wait for none.
+  const activeWork = () => {
+    const live = agentChatManager.activeTurns()
+    const turning = new Set(live.turns.map((turn) => turn.conversationId))
+    const background = live.sessions.filter((session) => session.liveSubagents > 0 && !turning.has(session.conversationId)).length
+    let runs = 0
+    for (const context of registry.listContexts()) {
+      try {
+        runs += (context.db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'running'").get() as { n: number }).n
+        runs += (context.db.prepare("SELECT COUNT(*) AS n FROM loop_runs WHERE status = 'running'").get() as { n: number }).n
+      } catch { /* a project without those tables runs nothing */ }
+    }
+    return { missions: turning.size + background, runs }
+  }
   registerContinuityRoutes(continuityRouter, {
     continuity,
     bootedAt: SERVER_BOOTED_AT,
     missionTitle: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.title ?? null,
-    activeWork: () => {
-      const live = agentChatManager.activeTurns()
-      const turning = new Set(live.turns.map((turn) => turn.conversationId))
-      const background = live.sessions.filter((session) => session.liveSubagents > 0 && !turning.has(session.conversationId)).length
-      let runs = 0
-      for (const context of registry.listContexts()) {
-        try {
-          runs += (context.db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'running'").get() as { n: number }).n
-          runs += (context.db.prepare("SELECT COUNT(*) AS n FROM loop_runs WHERE status = 'running'").get() as { n: number }).n
-        } catch { /* a project without those tables runs nothing */ }
-      }
-      return { missions: turning.size + background, runs }
-    },
+    activeWork,
   })
   // Keep the machine awake while work is active (modules/power): held by this process,
   // so it does not depend on a window being open.
@@ -1221,7 +1223,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     knownProject: (projectId) => Boolean(registry.getContext(projectId)),
     save: (patch) => writeUserEnvironmentSetting(registry.desktopDb, patch),
   }))
-  app.use('/api', createDesktopRouter(registry, broadcast, usageService, { missionConnectors, quotaStore }))
+  app.use('/api', createDesktopRouter(registry, broadcast, usageService, {
+    missionConnectors,
+    quotaStore,
+    coreAutoUpdate: { busy: () => { const work = activeWork(); return work.missions + work.runs > 0 } },
+  }))
 
   // Per-project routes under /api/projects/:projectId/*
   app.use('/api/projects', createProjectRouter(registry))

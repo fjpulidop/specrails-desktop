@@ -249,6 +249,41 @@ describe('updates', () => {
     expect(calls('POST /api/desktop-updates/apply')[0].body).toEqual({ version: '3.6.1', restart: 'never' })
   })
 
+  it('says when Core updates itself, names a Core that needs a newer Desktop and refuses to install it', async () => {
+    healthyRoutes()
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1, needsNewerDesktop: '6.12.0',
+      autoUpdate: { enabled: true, active: true, inactiveReason: null, waitingForIdle: true, lastError: null },
+    } })
+    const status = await sys({ action: 'updates' })
+    expect(status.envelope.data.core).toMatchObject({ auto: 'waiting_for_idle', needsNewerDesktop: '6.12.0' })
+    const health = await sys({ action: 'health' })
+    const issues: string[] = health.envelope.data.issues
+    // An update that installs itself is not the person's to do; the Desktop it needs is.
+    expect(issues.some((issue) => issue.includes('6.11.0'))).toBe(false)
+    expect(issues).toContain('Core 6.12.0 needs a newer Specrails Desktop')
+    const refused = await sys({ action: 'updates', op: 'apply', options: { target: 'core', version: '6.12.0' } })
+    expect(refused.envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('needs a newer Specrails Desktop') })
+    expect(calls('POST /api/core-update/update')).toHaveLength(0)
+  })
+
+  it('reports automatic updates that do not run, and a failed one', async () => {
+    healthyRoutes()
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1, lastError: null,
+      autoUpdate: { enabled: true, active: true, inactiveReason: null, waitingForIdle: false, lastError: 'Could not check for Core updates: offline' },
+    } })
+    expect((await sys({ action: 'updates' })).envelope.data.core).toMatchObject({ auto: 'on', error: 'Could not check for Core updates: offline' })
+    expect((await sys({ action: 'health' })).envelope.data.issues).toContain('Automatic Core update failed: Could not check for Core updates: offline')
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1,
+      autoUpdate: { enabled: true, active: false, inactiveReason: 'developer-core', waitingForIdle: false, lastError: null },
+    } })
+    expect((await sys({ action: 'updates' })).envelope.data.core.auto).toBe('developer-core')
+    // Nothing updates it by itself here, so the available update is the person's to apply.
+    expect((await sys({ action: 'health' })).envelope.data.issues).toContain('Core 6.11.0 is available')
+  })
+
   it('starts a confirmed Core update', async () => {
     healthyRoutes()
     route('GET /api/core-update/status', { body: { currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true } })

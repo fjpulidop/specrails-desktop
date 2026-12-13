@@ -251,7 +251,16 @@
     "stableFallback": "specrails-core 尚无稳定版本，因此 Core 暂时跟随最新。",
     "updateFailed": "Core 更新失败",
     "checkFailed": "检查更新失败",
-    "loadError": "无法刷新 Core 状态。"
+    "loadError": "无法刷新 Core 状态。",
+    "autoLabel": "自动更新 Core",
+    "autoOnHint": "在没有任务运行时，安装此 Desktop 支持的最新 Core。",
+    "autoOffHint": "在此处手动更新之前，Core 保持当前版本。",
+    "autoWaiting": "Core {{version}} 将在没有任务运行时安装。",
+    "autoDeveloperCore": "Desktop 使用开发版 Core 时，自动更新处于关闭状态。",
+    "needsNewerDesktop": "Core {{version}} 需要更新版本的 Specrails Desktop。更新 Desktop 即可获取。",
+    "autoOn": "Core 将自动更新",
+    "autoOff": "Core 自动更新已关闭",
+    "autoSaveFailed": "无法保存 Core 更新设置"
   },
   "updateChannel": {
     "heading": "更新通道",
