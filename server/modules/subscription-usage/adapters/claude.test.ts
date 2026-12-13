@@ -92,18 +92,39 @@ describe('Claude plan from the live profile', () => {
   const json = (body: unknown) => new Response(JSON.stringify(body))
   const profile = (organization_type: string, rate_limit_tier: string) => json({ organization: { organization_type, rate_limit_tier } })
 
-  it('shows an upgrade the stored login does not know yet (Max → Ultra)', async () => {
-    const clock = { now: Date.parse('2026-12-13T15:00:00Z') }
-    const f = fixture('max', clock)
-    f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(profile('claude_ultra', 'default_claude_ultra'))
-    expect(await f.reader.read(signal)).toMatchObject({ plan: 'ultra', availability: 'available' })
-    expect(f.request).toHaveBeenNthCalledWith(2, 'https://api.anthropic.com/api/oauth/profile', expect.anything())
+  // The real profile of an Ultra account (2026-12-13): Max 20x underneath, only the label says Ultra.
+  // Its stored login still said `max` / `default_claude_max_5x`.
+  const ultra = (where: 'organization' | 'account') => json({
+    organization: { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x', ...(where === 'organization' ? { plan_display_label: 'Ultra plan' } : {}) },
+    account: { has_claude_max: true, has_claude_pro: false, ...(where === 'account' ? { plan_display_label: 'Ultra plan' } : {}) },
+  })
+
+  it('reads Ultra from the plan\'s label, though the account is Max 20x underneath and its stored login says Max 5x', async () => {
+    for (const where of ['organization', 'account'] as const) {
+      const clock = { now: Date.parse('2026-12-13T15:00:00Z') }
+      const f = fixture('max', clock)
+      f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(ultra(where))
+      expect(await f.reader.read(signal), where).toMatchObject({ plan: 'ultra', availability: 'available' })
+      expect(f.request).toHaveBeenNthCalledWith(2, 'https://api.anthropic.com/api/oauth/profile', expect.anything())
+    }
+  })
+
+  it('keeps a Max 20x account labelled Max (or with no label) as Max', async () => {
+    for (const organization of [
+      { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x', plan_display_label: 'Max plan' },
+      { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x' },
+    ]) {
+      const clock = { now: Date.parse('2026-12-13T15:00:00Z') }
+      const f = fixture('max', clock)
+      f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(json({ organization }))
+      expect(await f.reader.read(signal), JSON.stringify(organization)).toMatchObject({ plan: 'max' })
+    }
   })
 
   it('reads the profile at most once an hour per sign-in', async () => {
     const clock = { now: Date.parse('2026-12-13T15:00:00Z') }
     const f = fixture('max', clock)
-    f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(profile('claude_ultra', 'default_claude_ultra'))
+    f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(ultra('organization'))
     await f.reader.read(signal)
     clock.now += CLAUDE_PROFILE_TTL_MS - 1
     f.request.mockResolvedValueOnce(json(usage))
@@ -125,7 +146,7 @@ describe('Claude plan from the live profile', () => {
     await f.reader.read(signal)
     expect(f.request).toHaveBeenCalledTimes(3)
     clock.now += 60_000
-    f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(profile('claude_ultra', 'default_claude_ultra'))
+    f.request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(ultra('organization'))
     expect(await f.reader.read(signal)).toMatchObject({ plan: 'ultra' })
   })
 
@@ -158,12 +179,14 @@ describe('Claude plan from the live profile', () => {
     request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(profile('claude_max', 'default_claude_max_20x'))
     expect(await reader.read(signal)).toMatchObject({ plan: 'max' })
     token = 'token-b'
-    request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(profile('claude_ultra', 'default_claude_ultra'))
+    request.mockResolvedValueOnce(json(usage)).mockResolvedValueOnce(ultra('organization'))
     expect(await reader.read(signal)).toMatchObject({ plan: 'ultra' })
     expect(request).toHaveBeenCalledTimes(4)
   })
 
   it('names the higher plan when a value names two', () => {
+    expect(claudePlan('Ultra plan')).toBe('ultra')
+    expect(claudePlan('Max plan')).toBe('max')
     expect(claudePlan('default_claude_ultra')).toBe('ultra')
     expect(claudePlan('claude_max_ultra')).toBe('ultra')
     expect(claudePlan('default_claude_max_20x')).toBe('max')

@@ -90,8 +90,11 @@ export function createClaudeReader(options: ClaudeOptions = {}): UsageReader {
       const key = fingerprint(oauth.accessToken as string)
       if (!profilePlan || profilePlan.key !== key || now - profilePlan.at >= CLAUDE_PROFILE_TTL_MS) {
         try {
-          const profile = record(await query('profile')), organization = record(profile.organization)
-          profilePlan = { key, plan: claudePlan(organization.organization_type) ?? claudePlan(organization.rate_limit_tier), at: now }
+          const profile = record(await query('profile')), organization = record(profile.organization), account = record(profile.account)
+          // The plan's own name first: Ultra is `claude_max` / `default_claude_max_20x` underneath, and only
+          // `plan_display_label` ("Ultra plan", the name Claude Code shows) tells it from Max.
+          const label = [organization.plan_display_label, account.plan_display_label, profile.plan_display_label].find((value) => typeof value === 'string')
+          profilePlan = { key, plan: claudePlan(label) ?? claudePlan(organization.organization_type) ?? claudePlan(organization.rate_limit_tier), at: now }
         } catch (error) {
           if (!stored && candidate) throw error
           // Retried in five minutes, not an hour: a passing failure must not hide an upgrade for long.
