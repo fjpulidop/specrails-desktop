@@ -64,6 +64,7 @@
     "host-blocked-preflight": "在任何改动前被阻塞",
     "trace": "将需求对应到测试",
     "trace-gate": "打标签前将需求对应到测试",
+    "check-unchanged": "确认检查是否已在这份代码上通过",
     "trace-gaps": "检查是否有需求缺少测试",
     "trace-budget": "检查剩余的追溯退回次数",
     "begin-trace-repair": "把缺失的测试退回给开发者",

@@ -323,7 +323,9 @@ const HAPPY: Script = {
 }
 
 describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
-  const run = (script: Script, capabilities: Record<string, number> = PHASE1, options?: FlowSpecOptions) => walkDefinition(compile(capabilities, options), { ...HAPPY, ...script }, (expr, state) => evaluator.evaluate(expr, state))
+  const walk = (script: Script, capabilities: Record<string, number> = PHASE1, options?: FlowSpecOptions) => walkDefinition(compile(capabilities, options), { ...HAPPY, ...script }, (expr, state) => evaluator.evaluate(expr, state))
+  /** The walk without the question in front of the check (`check-unchanged`), which has its own tests below: the routes read as the steps that do work. */
+  const run = (...args: Parameters<typeof walk>) => { const result = walk(...args); return { ...result, path: result.path.filter(node => node !== 'check-unchanged'), visits: result.visits } }
   const prompt = (result: ReturnType<typeof run>, node: string, visit = -1): string => String(result.params[node]!.at(visit)!.prompt ?? result.params[node]!.at(visit)!.feedback)
 
   it('a clean hand-off: tag, trace, check, trace with the receipt, review, archive, the second run of the checks', () => {
@@ -398,6 +400,49 @@ describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
       const stopped = run({ check: [blocked] })
       expect(stopped.end).toBe('host-blocked')
       expect(stopped.completion).toMatchObject({ stopCode: 'host_blocker', blockerFrom: 'check' })
+    })
+  })
+
+  describe('a correction round that changed no code', () => {
+    const fixed = (candidateHash: string): Step => ({ outcome: 'next', output: { candidateHash, structured: { summary: 'Nothing to change in the code.', incomplete: [] } } })
+
+    it('goes to the review on the receipt the checks already gave this candidate: the suite does not run again', () => {
+      // The finding was about the artifacts: the fixer touches no code, the deriver rewrites the specs.
+      const result = walk({ review: [rejected(), review()], fix: [fixed('c1')] })
+      expect(result.path.join(' ')).toContain('fix fix-progress derive tag-gate trace-gate tag-skipped check-unchanged trace-receipt review')
+      expect(result.visits('check')).toBe(1)
+      expect(result.visits('review')).toBe(2)
+      expect(result.end).toBe('done')
+    })
+
+    it('runs the checks whenever the fixer or the deriver left another candidate', () => {
+      const changed = walk({ review: [rejected(), review()] })
+      expect(changed.path.join(' ')).toContain('tag-skipped check-unchanged check trace-receipt review')
+      expect(changed.visits('check')).toBe(2)
+      // The fixer changed nothing, but the candidate the deriver left is not the one that was checked.
+      const drifted = walk({ review: [rejected(), review()], fix: [fixed('c1')], derive: [derived(), { ...derived(), output: { ...(derived().output as object), candidateHash: 'c9' } }] })
+      expect(drifted.visits('check')).toBe(2)
+    })
+
+    it('never carries a check that failed, and asks nothing on the first round', () => {
+      // A red check whose repair changed nothing must run again: its receipt is not a pass.
+      const red1 = walk({ check: [red('npm test (repo): exit 1'), pass()], fix: [fixed('c1')] })
+      expect(red1.path.join(' ')).toContain('check-unchanged check')
+      expect(red1.visits('check')).toBe(2)
+      const first = walk({})
+      expect(first.path.slice(0, 8)).toEqual(['init', 'derive', 'tag-gate', 'tag', 'tag-report', 'trace', 'check-unchanged', 'check'])
+    })
+
+    it('also after the tag step ran and changed nothing', () => {
+      const result = walk({ review: [rejected(), review()], fix: [fixed('c1')], 'trace-gate': [trace('gaps')] })
+      expect(result.path.join(' ')).toContain('trace-gate tag tag-report trace check-unchanged trace-receipt review')
+      expect(result.visits('check')).toBe(1)
+    })
+
+    it('a Core without the trace piece has no such question: the check runs every round', () => {
+      const result = walk({ review: [rejected(), review()], fix: [fixed('c1')] }, without('requirementTrace'))
+      expect(result.path).not.toContain('check-unchanged')
+      expect(result.visits('check')).toBe(2)
     })
   })
 

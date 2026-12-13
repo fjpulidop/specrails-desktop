@@ -234,6 +234,14 @@ export const FLOW_PROPOSAL_QUESTION_NO_ROUND = 'proposal-question-final'
  * the plain `counter < limit` nodes the lineage reader names.
  */
 export const FLOW_CHECK_ROUND_ROOM_EXPR = '$vars.checkRepairs < $vars.checkRepairLimit && $vars.correctionRounds < $vars.totalRoundLimit'
+/**
+ * The latest check passed on the very candidate the round is about to check: the fixer reported that
+ * candidate (it changed no code) and the deriver's turn left it as it was. False on the first round
+ * (no check, no fixer yet), after a failed check, and whenever either hash differs or is missing.
+ */
+export const FLOW_CHECK_UNCHANGED_EXPR = 'exists($outputs.check.valid) && $outputs.check.valid == true && exists($outputs.check.candidateHash)'
+  + ' && exists($outputs.fix.candidateHash) && $outputs.fix.candidateHash == $outputs.check.candidateHash'
+  + ' && exists($outputs.derive.candidateHash) && $outputs.derive.candidateHash == $outputs.check.candidateHash'
 export const FLOW_GRANT_ROOM_EXPR = `$vars.roundsGranted < ${FLOW_GRANTED_ROUNDS} && $vars.correctionRounds < $vars.totalRoundLimit`
 
 export interface FlowSpecOptions {
@@ -377,6 +385,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   const afterDerive = trace ? 'tag-gate' : 'tag'
   const afterTag = trace ? 'trace' : 'check'
   const afterCheckPass = trace ? 'trace-receipt' : 'review'
+  // With the trace, the check is entered through the question whether this candidate was checked already.
+  const checkEntry = trace ? 'check-unchanged' : 'check'
   const environmentEnd = FLOW_ENVIRONMENT_BLOCKED_END
   const checkRepairEntry = typedEnds ? 'check-repair-budget' : 'correction-budget'
   const reviewRoundEntry = typedEnds ? 'review-budget' : 'correction-budget'
@@ -404,7 +414,13 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     // requirement. A trace that could not be computed proves nothing, so the step runs as before.
     condition('tag-gate', 'Is this a later round?', '$vars.laterRound == 1', 'trace-gate', 'tag', 360)
     node('trace-gate', 'Trace requirements to tests (before tagging)', tracePiece, { change }, { clean: 'tag-skipped', attention: 'tag-skipped', gaps: 'tag', incomplete: 'tag', failed: 'tag' }, 360)
-    assign('tag-skipped', 'Record that the tag step was not needed', { set: { tagReport: 'The tag step did not run in this round: the host traced a tagged test to every requirement the change adds or modifies. {{outputs.trace-gate.summary}}' } }, 'check', 360)
+    assign('tag-skipped', 'Record that the tag step was not needed', { set: { tagReport: 'The tag step did not run in this round: the host traced a tagged test to every requirement the change adds or modifies. {{outputs.trace-gate.summary}}' } }, checkEntry, 360)
+    // A correction round that only changed the artifacts (the fixer rightly touched no code, the deriver
+    // rewrote the specs) leaves the candidate the checks already passed on: its hash leaves the change's
+    // own directory out, and Core holds that passing receipt for exactly this candidate. Running the suite
+    // again proves nothing new, so the round goes on to the review with that receipt. Any change to the
+    // code or its tests gives another hash, and a check that failed is never carried.
+    condition('check-unchanged', 'Did the checks already pass on this exact candidate?', FLOW_CHECK_UNCHANGED_EXPR, afterCheckPass, 'check', 360)
   }
   // The requirement ids only exist once derive wrote the delta specs, so the Intent's tests cannot carry
   // them yet: without this step every first review failed on missing tags alone and spent a whole
@@ -438,7 +454,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   node('tag-report', 'Record the tag step report', 'assign', { set: { tagReport: '{{outputs.tag.structured}}' } }, { next: afterTag, failed: 'failed' }, 360)
   // The trace of the candidate the check and the reviewer will see: Core hands the reviewer the trace
   // whose candidate is the one under review. It reports; no outcome of it fails or repeats anything.
-  if (trace) node('trace', 'Trace requirements to tests', tracePiece, { change }, traceEnds('check'), 360)
+  if (trace) node('trace', 'Trace requirements to tests', tracePiece, { change }, traceEnds(checkEntry), 360)
   node('repair-guard', 'Repair the derivation once', 'condition', { expr: `$vars.derivationRepairs < ${FLOW_DERIVATION_REPAIRS}` }, { true: 'repair-count', false: 'failed' }, 360)
   node('repair-count', 'Count derivation repair', 'assign', { increment: { derivationRepairs: 1 } }, { next: 'derive', failed: 'failed' }, 360)
   // The configured setup runs first (a Python project's venv, for example): the Intent worktree is a

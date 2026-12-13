@@ -958,9 +958,19 @@ Core that lacks any one still gets a valid definition:
 | Read retry | `nodeRetryCodes` | `review` retries a dropped provider turn. |
 
 ```
-derive ─pass→ tag-gate ─first round→ tag → trace ─────────────→ check ─pass→ trace-receipt → review
-                 └─later round→ trace-gate ─clean/attention→ tag-skipped ↗
+derive ─pass→ tag-gate ─first round→ tag → trace ─────────────→ check-unchanged ─no→ check ─pass→ trace-receipt → review
+                 └─later round→ trace-gate ─clean/attention→ tag-skipped ↗        └─yes──────────────────────↗
                                     └─gaps/incomplete/failed→ tag
+```
+
+`check-unchanged` is a condition in front of `check` (only with the trace). It is true when the latest
+`check` passed and both the fixer and the deriver report the candidate that check ran on: a correction
+round that only changed the artifacts (the fixer touched no code, the deriver rewrote the specs). The
+candidate hash leaves the change's own directory out, and Core holds that passing receipt for exactly
+this candidate, so the round goes to the review without running the suite again. Any change to code or
+tests, a failed check, or a missing hash runs the checks as before; the first round always does.
+
+```
 
 check ─fail→ check-environment ─environment→ proposal-gate ─proposals→ check-configured ─pass→ proposal-question
                   │                              │                              └─blocked (no configured plan)→ environment-question
