@@ -251,10 +251,34 @@ function nodeTokens(node: AgentSubagent): number | null {
 
 /**
  * The agents a turn launched, as one compact line under the reply: expanded
- * while they work, folded to a summary once they all finished (unless the
- * user chose otherwise). Each row expands to its result and activity. Status
- * comes from Core, never from the agent's prose.
+ * while a small launch works (at most SUBAGENTS_AUTO_OPEN_MAX agents), folded
+ * to a summary otherwise and once they all finished. The person's own choice
+ * wins and is remembered per launch, also when the card moves between the
+ * history and the live area. Each row expands to its result and activity.
+ * Status comes from Core, never from the agent's prose.
  */
+/** A group this large opens only when the person opens it: unfolded by itself it buries the conversation. */
+export const SUBAGENTS_AUTO_OPEN_MAX = 5
+
+/**
+ * The person's open/closed choice per launch, for the app's lifetime. The card
+ * moves between the history and the live area as the mission streams (sending a
+ * message brings an Intent's long turn back to the live area), which mounts it
+ * anew: the choice must not be lost with the component.
+ */
+const chosenByGroup = new Map<string, boolean>()
+
+/** One launch's identity: the turn that launched it, else its first agent. */
+function groupKey(conversationId: string, subagents: readonly AgentSubagent[]): string {
+  const first = subagents[0]
+  return `${conversationId}\u0000${first?.launchedInTurnId ?? first?.subagentId ?? ''}`
+}
+
+/** Test seam: forget every remembered choice. */
+export function _resetSubagentChoicesForTest(): void {
+  chosenByGroup.clear()
+}
+
 export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onStop, onRelaunch }: {
   conversationId: string
   subagents: AgentSubagent[]
@@ -265,13 +289,20 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
   const [stopError, setStopError] = useState(false)
-  const [chosen, setChosen] = useState<boolean | null>(null)
+  const key = groupKey(conversationId, subagents)
+  const [chosenState, setChosenState] = useState<{ key: string; open: boolean } | null>(null)
+  const chosen = chosenState?.key === key ? chosenState.open : chosenByGroup.get(key) ?? null
+  const setChosen = (value: boolean) => {
+    chosenByGroup.set(key, value)
+    setChosenState({ key, open: value })
+  }
   const working = subagents.filter(isLiveSubagent).length
   const now = useNow(1000, working > 0)
   if (subagents.length === 0) return null
   const done = subagents.filter((node) => node.phase === 'idle').length
   const ended = subagents.length - working - done
-  const open = chosen ?? working > 0
+  // Open by itself while a small launch works; a large one stays a summary line until opened.
+  const open = chosen ?? (working > 0 && subagents.length <= SUBAGENTS_AUTO_OPEN_MAX)
   const elapsed = formatElapsed(groupElapsed(subagents, now))
   const tokens = working === 0 ? subagents.reduce((sum, node) => sum + (nodeTokens(node) ?? 0), 0) : 0
   const status = working > 0

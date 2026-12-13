@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-import { AgentSubagentsCard } from '../AgentSubagentsCard'
+import { AgentSubagentsCard, SUBAGENTS_AUTO_OPEN_MAX, _resetSubagentChoicesForTest } from '../AgentSubagentsCard'
 import { AgentBackgroundTurn, AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from '../AgentSessionIndicators'
 import type { AgentSubagent } from '../../lib/agent-api'
 import { getAction } from './pr-card-actions'
@@ -23,6 +23,8 @@ function mockEvents(pages: Array<{ events: unknown[]; hasMore: boolean }>) {
 }
 
 describe('AgentSubagentsCard', () => {
+  beforeEach(() => _resetSubagentChoicesForTest())
+
   it('marks sub-agents Specrails launched on another provider', () => {
     render(<AgentSubagentsCard conversationId="c1" liveEvents={{}} onStop={vi.fn()} onRelaunch={vi.fn()} subagents={[
       node({ agentType: 'claude:sonnet', delegated: { driver: 'claude', model: 'sonnet' } }),
@@ -98,6 +100,46 @@ describe('AgentSubagentsCard', () => {
     expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('3.3k tokens')
     rerender(<AgentSubagentsCard {...props} subagents={[node({ ...done, usage: { ...usage, totalTokens: 8_250 } })]} />)
     expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('8.3k tokens')
+  })
+
+  it('opens by itself only for a small launch: thirty agents with three at work stay one summary line', () => {
+    const props = { conversationId: 'c1', liveEvents: {}, onStop: vi.fn(), onRelaunch: vi.fn() }
+    const launch = (total: number, working: number) => Array.from({ length: total }, (_, i) => node({
+      subagentId: `sa-${i}`, startedAt: new Date(Date.UTC(2026, 11, 13, 8, 0, i)).toISOString(),
+      ...(i < total - working ? { phase: 'idle' as const, endedAt: new Date(Date.UTC(2026, 11, 13, 9)).toISOString() } : {}),
+    }))
+    const { rerender } = render(<AgentSubagentsCard {...props} subagents={launch(30, 3)} />)
+    expect(screen.getByTestId('agent-subagents-card')).toHaveAttribute('data-open', 'false')
+    expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('30 agents')
+    expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('3 working')
+    expect(screen.queryAllByTestId('agent-subagent-row')).toHaveLength(0)
+    rerender(<AgentSubagentsCard {...props} conversationId="c2" subagents={launch(SUBAGENTS_AUTO_OPEN_MAX, 2)} />)
+    expect(screen.getByTestId('agent-subagents-card')).toHaveAttribute('data-open', 'true')
+  })
+
+  it('keeps the person\'s choice when sending a message moves the card to the live area (it mounts anew)', () => {
+    const props = { conversationId: 'c1', liveEvents: {}, onStop: vi.fn(), onRelaunch: vi.fn() }
+    const agents = [node({ subagentId: 'a', launchedInTurnId: 'long-turn' }), node({ subagentId: 'b', launchedInTurnId: 'long-turn' })]
+    const first = render(<AgentSubagentsCard key="subagents:m1:0" {...props} subagents={agents} />)
+    expect(screen.getByTestId('agent-subagents-card')).toHaveAttribute('data-open', 'true')
+    fireEvent.click(screen.getByTestId('agent-subagents-summary'))
+    expect(screen.getByTestId('agent-subagents-card')).toHaveAttribute('data-open', 'false')
+    first.unmount()
+    // The same launch, now in the live area, with one more agent at work.
+    render(<AgentSubagentsCard key="subagents:live" {...props} subagents={[...agents, node({ subagentId: 'c', launchedInTurnId: 'long-turn' })]} />)
+    expect(screen.getByTestId('agent-subagents-card')).toHaveAttribute('data-open', 'false')
+  })
+
+  it('remembers a choice per launch, never for another launch or mission', () => {
+    const props = { liveEvents: {}, onStop: vi.fn(), onRelaunch: vi.fn() }
+    const first = render(<AgentSubagentsCard {...props} conversationId="c1" subagents={[node({ launchedInTurnId: 't1' })]} />)
+    fireEvent.click(screen.getByTestId('agent-subagents-summary'))
+    first.unmount()
+    const other = render(<AgentSubagentsCard {...props} conversationId="c1" subagents={[node({ subagentId: 'x', launchedInTurnId: 't2' })]} />)
+    expect(screen.getByTestId('agent-subagents-card')).toHaveAttribute('data-open', 'true')
+    other.unmount()
+    render(<AgentSubagentsCard {...props} conversationId="c2" subagents={[node({ launchedInTurnId: 't1' })]} />)
+    expect(screen.getByTestId('agent-subagents-card')).toHaveAttribute('data-open', 'true')
   })
 
   it('folds to one line once every agent finished, and remembers the user choice', async () => {
