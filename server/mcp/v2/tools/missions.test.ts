@@ -530,7 +530,13 @@ describe('specrails_missions: send and wait', () => {
     expect((await missions({ action: 'get', ref })).envelope.data.helpers).toBeUndefined()
     const all = (await missions({ action: 'get', ref, fields: ['roles'] })).envelope.data.helpers
     expect(all).toMatchObject({ routing: 'inherit', differs: false, supported: true })
-    expect(all.roles.map((role: Row) => [role.role, role.model])).toEqual([['builder', 'mission'], ['verifier', 'mission'], ['runner', 'mission']])
+    expect(all.roles.map((role: Row) => [role.role, role.model])).toEqual([['builder', 'mission'], ['verifier', 'mission'], ['runner', 'mission'], ['scribe', 'mission']])
+    // The scribe is opt-in: listed, off, and turned on for one mission through the same option as any helper.
+    expect(all.roles.map((role: Row) => [role.role, role.enabled])).toEqual([['builder', true], ['verifier', true], ['runner', true], ['scribe', false]])
+    const scribed = await missions({ action: 'update', ref, options: { roles: { roles: { scribe: { enabled: true } } } } })
+    expect(scribed.envelope.ok, JSON.stringify(scribed.envelope)).toBe(true)
+    expect(scribed.envelope.data.helpers.roles.find((role: Row) => role.role === 'scribe')).toMatchObject({ name: 'custom-sr-scribe', enabled: true, source: 'mission' })
+    await missions({ action: 'update', ref, options: { roles: null } })
     // Tiered routing: cheaper tiers of the SAME provider, visible on get.
     setRoleRouting(h.db, 'tiered')
     try {
