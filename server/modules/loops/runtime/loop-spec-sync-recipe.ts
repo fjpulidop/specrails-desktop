@@ -279,7 +279,9 @@ export function preHandOffChecksOf(outcome: string | null | undefined, output: u
     if (!entry || typeof entry.command !== 'string') return []
     const args = Array.isArray(entry.args) ? entry.args.filter((arg): arg is string => typeof arg === 'string') : []
     const ok = entry.exitCode === 0
-    const failures = Array.isArray(entry.failureSummary) ? entry.failureSummary.filter((line): line is string => typeof line === 'string').slice(0, 8).map((line) => line.slice(0, 300)) : []
+    const named = Array.isArray(entry.failureSummary) ? entry.failureSummary.filter((line): line is string => typeof line === 'string').slice(0, 8).map((line) => line.slice(0, 300)) : []
+    // No failure Core could name (the suite never loaded, an unknown runner): the end of what the command printed says why.
+    const failures = named.length ? named : outputTail(entry.output)
     const repositoryId = typeof entry.repositoryId === 'string' ? entry.repositoryId : typeof entry.cwd === 'string' ? repositoryOf?.(entry.cwd) ?? null : null
     return [{ repositoryId, command: [entry.command, ...args].join(' ').slice(0, 200), ok, seconds: number(entry.durationMs) === null ? null : Math.round(number(entry.durationMs)! / 1000), failures: ok ? [] : failures }]
   }).slice(0, 20)
@@ -289,13 +291,31 @@ export function preHandOffChecksOf(outcome: string | null | undefined, output: u
   return { verdict, candidateHash: typeof check.candidateHash === 'string' ? check.candidateHash : null, summary: summary ? summary.slice(0, 600) : null, commands, uncovered }
 }
 
+const OUTPUT_TAIL_LINES = 6
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g
+/** The last distinct lines a command printed, oldest first: what stands in for failures nobody could name. */
+function outputTail(output: unknown): string[] {
+  if (typeof output !== 'string') return []
+  const seen = new Set<string>()
+  const tail: string[] = []
+  const lines = output.replace(ANSI, '').split(/\r?\n/)
+  for (let index = lines.length - 1; index >= 0 && tail.length < OUTPUT_TAIL_LINES; index -= 1) {
+    const line = lines[index]!.trim()
+    if (!line || seen.has(line)) continue
+    seen.add(line)
+    tail.unshift(line.slice(0, 300))
+  }
+  return tail
+}
+
 /** The checks in one short paragraph for the agent that will fix them. */
 export function preHandOffNote(checks: PreHandOffChecks): string {
   if (checks.verdict === 'passed') return `The hand-off checks pass (${checks.commands.length} command${checks.commands.length === 1 ? '' : 's'}).`
   const failing = checks.commands.filter((command) => !command.ok)
   // Several repositories: each failing command says where it ran.
   const several = new Set(checks.commands.map((command) => command.repositoryId).filter(Boolean)).size > 1
-  const lines = failing.map((command) => `\`${command.command}\`${several && command.repositoryId ? ` (repository ${command.repositoryId})` : ''} fails${command.failures.length ? `: ${command.failures.slice(0, 3).join(' | ')}` : ''}`)
+  const lines = failing.map((command) => `\`${command.command}\`${several && command.repositoryId ? ` (repository ${command.repositoryId})` : ''} fails${command.failures.length ? `: ${command.failures.slice(0, OUTPUT_TAIL_LINES).join(' | ')}` : ''}`)
   const head = checks.verdict === 'blocked' ? 'The hand-off checks could not run here' : 'The hand-off checks fail'
   return `${head}${lines.length ? `: ${lines.join('; ')}` : checks.summary ? `: ${checks.summary}` : ''}.`
 }

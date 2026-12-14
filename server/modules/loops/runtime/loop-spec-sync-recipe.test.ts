@@ -219,4 +219,26 @@ describe('factory:pre-hand-off', () => {
     expect(preHandOffChecksOf('blocked', { summary: 'No check covers docs.', uncoveredRepositories: ['r-docs', 7], blocker: { reason: 'docs has no check' } })).toMatchObject({ verdict: 'blocked', uncovered: ['r-docs'] })
     expect(preHandOffChecksOf('pass', null)).toBeNull()
   })
+
+  it('shows the end of what a command printed when it failed and no failure could be named', () => {
+    const printed = ['loading', '\u001b[31mERROR: Identifier "Hud" not declared\u001b[0m', '   at: suite:6660', '', 'ERROR: Identifier "Hud" not declared', '   at: suite:6660', 'ERROR: Identifier "Pad" not declared', '   at: suite:6662', ''].join('\n')
+    const checks = preHandOffChecksOf('fail', { commands: [
+      { command: 'tools/test.sh', args: [], exitCode: 1, durationMs: 1920, failureSummary: [], output: printed },
+      // A named failure wins over the output; a command that passed shows nothing of it.
+      { command: 'npm', args: ['test'], exitCode: 1, failureSummary: ['1 failed'], output: 'noise' },
+      { command: 'npm', args: ['run', 'lint'], exitCode: 0, output: 'all good' },
+      { command: 'make', exitCode: 2 },
+    ] })!
+    // Colour codes gone, blank and repeated lines dropped, oldest first.
+    expect(checks.commands.map((command) => command.failures)).toEqual([
+      ['loading', 'ERROR: Identifier "Hud" not declared', 'at: suite:6660', 'ERROR: Identifier "Pad" not declared', 'at: suite:6662'],
+      ['1 failed'], [], [],
+    ])
+    expect(preHandOffNote(checks)).toContain('`tools/test.sh` fails: loading | ERROR: Identifier "Hud" not declared | at: suite:6660 | ERROR: Identifier "Pad" not declared | at: suite:6662')
+    // Only the last lines of a long output, each cut to a readable length.
+    const long = preHandOffChecksOf('fail', { commands: [{ command: 'x', exitCode: 1, output: [...Array.from({ length: 40 }, (_, index) => `line ${index}`), 'y'.repeat(500)].join('\n') }] })!
+    expect(long.commands[0]!.failures).toHaveLength(6)
+    expect(long.commands[0]!.failures[0]).toBe('line 35')
+    expect(long.commands[0]!.failures[5]).toHaveLength(300)
+  })
 })

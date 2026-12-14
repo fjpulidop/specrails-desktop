@@ -38,7 +38,7 @@ export function IntentSpecPillView({ live, active }: { live: ReturnType<typeof u
     <li key={`${command.repositoryId ?? ''}:${command.command}`} data-testid="flow-spec-command" data-ok={command.ok}>
       <span className={cn('font-mono', command.ok ? 'text-muted-foreground' : 'text-foreground')}>{command.ok ? '✓' : '✗'} {command.command}</span>
       {command.seconds !== null && <span className="tabular-nums text-muted-foreground"> · {t('flow.spec.historySeconds', { count: command.seconds })}</span>}
-      {command.failures.slice(0, 3).map((failure) => <p key={failure} className="break-words pl-4 text-muted-foreground">{failure}</p>)}
+      {command.failures.slice(0, 6).map((failure) => <p key={failure} className="break-words pl-4 text-muted-foreground">{failure}</p>)}
     </li>
   )
   const entryLabel = (entry: IntentSpecEntry) => [
