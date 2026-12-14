@@ -66,7 +66,10 @@ export function createProjectIntent(deps: {
   const derivationInput = (session: IntentSession) => {
     const ticket = session.ticketId !== null ? readFlowTicket(session.ticketId) : undefined
     const intent = normalizeSpecIntent(ticket?.intent)
-    const window = { conversationId: session.conversationId, from: session.createdAt, to: null }
+    // The turn in flight, if any: what the agent wrote in it is not stored yet (it is when the turn ends).
+    let live: string | null = null
+    try { live = getAgentChatManager()?.conversationLive(session.conversationId).streamingText ?? null } catch { live = null }
+    const window = { conversationId: session.conversationId, from: session.createdAt, to: null, live }
     return {
       summary: flowConversationSummary(deps.desktopDb, { ...window, idea: ticket?.description ?? null, intent: renderIntentForAgents(intent) }),
       acceptedScope: flowAcceptedScope(deps.desktopDb, { ...window, constraints: intent?.constraints ?? [] }),
