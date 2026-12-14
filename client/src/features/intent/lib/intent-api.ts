@@ -146,7 +146,7 @@ export interface IntentSpecStatus {
   /** What the last finished pre-hand-off said; `current`: the files are still the ones it checked (null: not known). */
   checks: IntentPreHandOffChecks | null
   /** What the review of the last pre-hand-off found (null: it had none). */
-  review?: { approved: boolean; score: number | null; summary: string | null; issues: string[]; unrequested: string[]; step: string; at: string | null } | null
+  review?: { approved: boolean; score: number | null; summary: string | null; issues: string[]; unrequested: string[]; judged?: number; notDemonstrated?: string[]; step: string; at: string | null } | null
   history: IntentSpecEntry[]
   /** The Intent's repositories, its own first; more than one groups what the pill lists. */
   repositories?: Array<{ id: string; name: string }>

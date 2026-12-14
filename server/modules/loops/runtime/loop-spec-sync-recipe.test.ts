@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { REVIEW_SCHEMA } from './loop-flow-spec-recipe'
 import { compileLoopToDefinition } from './loop-definition'
 import { factoryLoopsForCapabilities, getFactoryLoop } from './loop-factory'
 import { CORE_NODE_KINDS, validateLoopGraph, type LoopGraph } from './loop-graph'
 import {
-  PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, PRE_REVIEW_GATE_EXPR, PRE_REVIEW_LIMIT, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph,
+  PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, PRE_REVIEW_GATE_EXPR, PRE_REVIEW_LIMIT, PRE_REVIEW_SCHEMA, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph,
   supportsPreHandOff, supportsSpecSync,
 } from './loop-spec-sync-recipe'
 
@@ -145,8 +146,14 @@ describe('factory:pre-hand-off', () => {
     expect(new Set(Object.values(targets(graph, 'review')))).toEqual(new Set([PRE_HAND_OFF_ENDS.ready]))
     const review = params(graph, 'review')
     expect(review.roleId).toBe('reviewer')
-    for (const text of ['BEFORE the hand-off', 'it must DEMONSTRATE the requirement', 'would still pass if the behaviour were removed or ignored', 'issues are BLOCKING only', 'Unrequested change:']) expect(String(review.prompt)).toContain(text)
-    expect((review.structuredOutput as { required: string[] }).required).toEqual(['approved', 'summary', 'issues', 'score', 'unrequested', 'followUps'])
+    for (const text of ['BEFORE the hand-off', 'the test must DEMONSTRATE the requirement', 'would still pass if the behaviour were removed or ignored', 'issues are BLOCKING only', 'Unrequested change:']) expect(String(review.prompt)).toContain(text)
+    // Complete by construction: a line for EVERY requirement, not a free list of what stands out.
+    expect(String(review.prompt)).toContain('Go through EVERY ADDED or MODIFIED requirement of the delta specs, one by one, none skipped')
+    expect(String(review.prompt)).toContain('<capability>/<requirement-slug> | DEMONSTRATED or NOT DEMONSTRATED | <test file and test name> | <one sentence why>')
+    expect((review.structuredOutput as { required: string[] }).required).toEqual(['approved', 'summary', 'issues', 'score', 'unrequested', 'followUps', 'requirements'])
+    expect(review.structuredOutput).toEqual(PRE_REVIEW_SCHEMA)
+    // The hand-off's own review schema is not touched.
+    expect(Object.keys(REVIEW_SCHEMA.properties)).not.toContain('requirements')
     // Not asked for (a checkpoint), no derivation, or a Core with no trace: no review node at all.
     for (const input of [{ derive: true, review: false }, { derive: false, review: true }]) {
       expect(preHandOffGraph({ engine: { provider: 'inherit' }, capabilities: ALL, ...input }).nodes.some((node) => node.id === 'review'), JSON.stringify(input)).toBe(false)
@@ -168,7 +175,15 @@ describe('factory:pre-hand-off', () => {
 
   it('reads what the review said and turns its blocking issues into the note the agent acts on', () => {
     const review = preHandOffReviewOf({ candidateHash: 'c', structured: { approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', '  ', 'tests/b.test.js: only matches text'], unrequested: [], followUps: ['more cases'] } })!
-    expect(review).toEqual({ approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', 'tests/b.test.js: only matches text'], unrequested: [] })
+    expect(review).toEqual({ approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', 'tests/b.test.js: only matches text'], unrequested: [], judged: 0, notDemonstrated: [] })
+    // One line per requirement: how many it judged and which it found not demonstrated.
+    const judged = preHandOffReviewOf({ structured: { approved: false, score: 70, summary: 's', issues: ['x'], unrequested: [], followUps: [], requirements: [
+      'audio/board-pulse | NOT DEMONSTRATED | tests/synth.test.js pulse | passes with the clock ignored',
+      'audio/energy-by-level | not demonstrated | tests/synth.test.js energy | only matches CSS text',
+      'menus/theme-option | DEMONSTRATED | tests/themes.test.js stepping | asserts the saved value',
+      '   ',
+    ] } })!
+    expect(judged).toMatchObject({ judged: 3, notDemonstrated: ['audio/board-pulse', 'audio/energy-by-level'] })
     expect(preHandOffReviewNote(review)).toBe("A review of the code and its tests found 2 things the hand-off's review would reject: (1) tests/a.test.js: passes even if the clock is ignored (2) tests/b.test.js: only matches text")
     // Approved with nothing to fix: nothing to tell.
     expect(preHandOffReviewNote(preHandOffReviewOf({ structured: { approved: true, score: 90, summary: 'ok', issues: [], unrequested: [], followUps: [] } })!)).toBeNull()

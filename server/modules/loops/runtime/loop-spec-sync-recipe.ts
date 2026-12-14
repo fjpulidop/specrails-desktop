@@ -123,6 +123,19 @@ export interface PreHandOffRecipeInput extends SpecSyncRecipeInput {
   previousIssues?: readonly string[]
 }
 
+/**
+ * What the review of a pre-hand-off returns: the hand-off review's verdict plus one line per requirement.
+ * A free list of issues stops at what stands out, so each new reviewer found a different handful; a line
+ * for EVERY requirement makes the pass complete by construction.
+ */
+export const PRE_REVIEW_SCHEMA = {
+  ...REVIEW_SCHEMA,
+  required: [...REVIEW_SCHEMA.required, 'requirements'],
+  properties: { ...REVIEW_SCHEMA.properties, requirements: { type: 'array', maxItems: 200, items: { type: 'string' } } },
+}
+/** How a line of `requirements` marks a requirement whose tagged test does not demonstrate it. */
+export const PRE_REVIEW_NOT_DEMONSTRATED = 'NOT DEMONSTRATED'
+
 /** Reviews a pre-hand-off may run for one Intent: a complete one, then one re-review of what it found. */
 export const PRE_REVIEW_LIMIT = 2
 
@@ -167,7 +180,8 @@ export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
         `Review OpenSpec change ${change}, derived from code that already exists in this worktree (an Intent session built it with the user).`,
         'This is the review BEFORE the hand-off: the session\'s own agent reads your findings and fixes them while it still has the context, and an independent review follows at the hand-off. Find what that review would reject.',
         'Judge the real code against the delta specs, the accepted scope that comes with the spec and the `Decision:` lines: requested behaviour that is broken or missing, and artifacts that misdescribe the code.',
-        'Judge every test tagged for an ADDED or MODIFIED requirement: it must DEMONSTRATE the requirement. A test that would still pass if the behaviour were removed or ignored (it only matches text, it drives a fake in lockstep with what it checks, or it asserts something the requirement does not state) is an issue: name the test, say why it proves nothing and what it must assert instead.',
+        `Go through EVERY ADDED or MODIFIED requirement of the delta specs, one by one, none skipped, and return one line for each in requirements, in this form: "<capability>/<requirement-slug> | DEMONSTRATED or ${PRE_REVIEW_NOT_DEMONSTRATED} | <test file and test name> | <one sentence why>". A requirement with several tagged tests is DEMONSTRATED when together they show it.`,
+        'For each one, open its tagged test and the code it exercises: the test must DEMONSTRATE the requirement. A test that would still pass if the behaviour were removed or ignored (it only matches text, it drives a fake in lockstep with what it checks, or it asserts something the requirement does not state) is NOT DEMONSTRATED, and each such line must also be an issue: name the test, say why it proves nothing and what it must assert instead.',
         'Derivation coverage measured by Core: {{outputs.derive.derivation}}. Host verification evidence: {{outputs.check}}.',
         'Scope: what the person asked for or decided during the Intent session IS requested, even where it departs from an earlier constraint: a later request supersedes it. Never ask to revert that behaviour.',
         `A change that no request or decision supports is not yours to revert: list it in unrequested AND as an issue starting with "${FLOW_UNREQUESTED_PREFIX}", naming the file and the behaviour. Tests, fixtures and the tooling needed to build or verify the change are never unrequested.`,
@@ -179,9 +193,9 @@ export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
             'Verify that each of them is resolved and that its fix broke nothing; approve when they are. Raise a new blocking issue only for a defect a fix introduced. Anything else you notice now is a followUp: the session already acted on your complete review, and a new list every time never ends.',
           ]
           : ['Review completely, once: list every blocking issue you can find now, because the next pass only verifies them.']),
-        'Return approved, summary, issues (empty when none), score (0-100), unrequested (empty when none) and followUps (empty when none).',
+        'Return approved, summary, requirements (one line per requirement, as above), issues (empty when none), score (0-100), unrequested (empty when none) and followUps (empty when none).',
       ].join(' '),
-      structuredOutput: REVIEW_SCHEMA,
+      structuredOutput: PRE_REVIEW_SCHEMA,
       // What it finds is a note for the session, never the verdict of the checks: every outcome ends `ready`.
     }, { next: E.ready, invalid: E.ready, failed: E.ready }, 360)
   }
@@ -212,6 +226,9 @@ export interface PreHandOffReview {
   issues: string[]
   /** Product behaviour no request or decision supports. */
   unrequested: string[]
+  /** How many requirements it gave a verdict on (it is asked for every one), and the ids it found not demonstrated. */
+  judged: number
+  notDemonstrated: string[]
 }
 
 export function preHandOffReviewOf(output: unknown): PreHandOffReview | null {
@@ -222,6 +239,10 @@ export function preHandOffReviewOf(output: unknown): PreHandOffReview | null {
     approved: structured.approved, score: number(structured.score),
     summary: typeof structured.summary === 'string' ? structured.summary.slice(0, 1500) : null,
     issues: list(structured.issues, 20), unrequested: list(structured.unrequested, 10),
+    ...(() => {
+      const lines = list(structured.requirements, 200)
+      return { judged: lines.length, notDemonstrated: lines.filter((line) => line.split('|')[1]?.toUpperCase().includes(PRE_REVIEW_NOT_DEMONSTRATED)).map((line) => line.split('|')[0]!.trim()).filter(Boolean).slice(0, 50) }
+    })(),
   }
 }
 

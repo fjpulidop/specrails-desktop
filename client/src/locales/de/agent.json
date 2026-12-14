@@ -1461,7 +1461,9 @@
       "sectionReview": "Review vor dem Hand-off",
       "reviewIssues_one": "Review: {{count}} Punkt, den das Hand-off-Review ablehnen würde",
       "reviewIssues_other": "Review: {{count}} Punkte, die das Hand-off-Review ablehnen würde",
-      "reviewClean": "Review: nichts zu korrigieren"
+      "reviewClean": "Review: nichts zu korrigieren",
+      "reviewJudged_one": "{{count}} Anforderung beurteilt, {{weak}} vom Test nicht belegt",
+      "reviewJudged_other": "{{count}} Anforderungen einzeln beurteilt, {{weak}} vom Test nicht belegt"
     }
   },
   "flowReturn": {

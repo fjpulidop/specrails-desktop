@@ -500,7 +500,12 @@ that wrote the code fixes what fails while it still has the context.
   demonstrate its requirement above all. What it finds is a note
   (`preHandOffReviewOf`, `status.review`, the pill's Review section, the agent's
   notes), never the verdict of the checks. The hand-off's review stays
-  independent and runs as always. It must converge: one complete review and
+  independent and runs as always. It is complete by construction: it returns
+  one line for EVERY added or modified requirement (`PRE_REVIEW_SCHEMA`,
+  `requirements`), demonstrated or not by its tagged test, instead of a free
+  list of what stood out, which gave each new reviewer a different handful. The
+  bar itself (a tagged test fails when the behaviour is removed) is stated to
+  the agent before it writes the tests (`FLOW_SCRIBE_ADDENDUM`). It must converge: one complete review and
   one re-review per Intent (`PRE_REVIEW_LIMIT`); the second is given the first
   one's issues and only verifies them, and later pre-hand-offs run none. A
   fresh complete review each time found a different list every time in a real

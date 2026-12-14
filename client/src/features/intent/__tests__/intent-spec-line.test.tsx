@@ -216,7 +216,7 @@ describe('IntentSpecPill (the Scribe pill on the Intent strip)', () => {
   })
 
   it('shows what the review before the hand-off found, counted with the rest; a clean review says so', async () => {
-    const review = { approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', 'tests/b.test.js: only matches text'], unrequested: [], step: 'step:game/p1', at: null }
+    const review = { approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', 'tests/b.test.js: only matches text'], unrequested: [], judged: 18, notDemonstrated: ['audio/board-pulse', 'audio/energy'], step: 'step:game/p1', at: null }
     answers = { spec: status({ health: clean, checks: passed, review }) }
     const { unmount } = render(<IntentSpecPill projectId="p1" flowId="f1" active />)
     expect(await screen.findByTestId('flow-spec-pill-count')).toHaveTextContent('2')
@@ -224,6 +224,8 @@ describe('IntentSpecPill (the Scribe pill on the Intent strip)', () => {
     const section = within(panel).getByTestId('flow-spec-panel-review')
     expect(section).toHaveTextContent("Review: 2 things the hand-off's review would reject · 74/100")
     expect(within(section).getAllByTestId('flow-spec-review-issue').map((item) => item.textContent)).toEqual(review.issues)
+    // It was asked for a verdict on every requirement: how many it judged is shown.
+    expect(within(section).getByTestId('flow-spec-review-coverage')).toHaveTextContent('18 requirements judged one by one, 2 not demonstrated by their test')
     unmount()
     answers = { spec: status({ health: clean, checks: passed, review: { ...review, approved: true, score: 90, issues: [] } }) }
     render(<IntentSpecPill projectId="p1" flowId="f1" active />)

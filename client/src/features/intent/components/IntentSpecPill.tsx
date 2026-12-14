@@ -141,6 +141,7 @@ export function IntentSpecPillView({ live, active }: { live: ReturnType<typeof u
               {status.review.issues.length ? t('flow.spec.reviewIssues', { count: status.review.issues.length }) : t('flow.spec.reviewClean')}
               {status.review.score !== null && <span className="tabular-nums text-muted-foreground"> · {status.review.score}/100</span>}
             </p>
+            {(status.review.judged ?? 0) > 0 && <p className="tabular-nums text-muted-foreground" data-testid="flow-spec-review-coverage">{t('flow.spec.reviewJudged', { count: status.review.judged, weak: status.review.notDemonstrated?.length ?? 0 })}</p>}
             {status.review.issues.length > 0 && (
               <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
                 {status.review.issues.slice(0, 8).map((issue) => <li key={issue} className="break-words" data-testid="flow-spec-review-issue">{issue}</li>)}

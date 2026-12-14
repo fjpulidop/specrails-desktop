@@ -1461,7 +1461,9 @@
       "sectionReview": "Review before the hand-off",
       "reviewIssues_one": "Review: {{count}} thing the hand-off's review would reject",
       "reviewIssues_other": "Review: {{count}} things the hand-off's review would reject",
-      "reviewClean": "Review: nothing to fix"
+      "reviewClean": "Review: nothing to fix",
+      "reviewJudged_one": "{{count}} requirement judged, {{weak}} not demonstrated by its test",
+      "reviewJudged_other": "{{count}} requirements judged one by one, {{weak}} not demonstrated by their test"
     }
   },
   "flowReturn": {

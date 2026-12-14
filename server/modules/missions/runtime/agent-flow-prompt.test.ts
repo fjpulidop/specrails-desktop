@@ -173,9 +173,12 @@ describe('intent-mode: ending the Intent', () => {
     expect(FLOW_SCRIBE_ADDENDUM).toContain('Never edit those files')
     expect(FLOW_SCRIBE_ADDENDUM).toContain('spec: <capability>/<requirement-slug>')
     expect(FLOW_SCRIBE_ADDENDUM).toContain('run the pre-hand-off again')
+    // The bar for a tagged test is stated before the tests are written, not discovered one review at a time.
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('it would fail if that behaviour were removed or ignored')
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('a fake that moves in lockstep with what it checks')
     for (const text of [FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM]) {
       expect(text).not.toMatch(/\{\{|\$\{/)
-      expect(text.length).toBeLessThan(2_200)
+      expect(text.length).toBeLessThan(2_400)
     }
   })
 })

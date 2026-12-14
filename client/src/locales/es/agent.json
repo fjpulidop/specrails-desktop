@@ -1461,7 +1461,9 @@
       "sectionReview": "Review previa al hand-off",
       "reviewIssues_one": "Review: {{count}} cosa que la review del hand-off rechazaría",
       "reviewIssues_other": "Review: {{count}} cosas que la review del hand-off rechazaría",
-      "reviewClean": "Review: nada que corregir"
+      "reviewClean": "Review: nada que corregir",
+      "reviewJudged_one": "{{count}} requisito juzgado, {{weak}} sin demostrar por su prueba",
+      "reviewJudged_other": "{{count}} requisitos juzgados uno a uno, {{weak}} sin demostrar por su prueba"
     }
   },
   "flowReturn": {

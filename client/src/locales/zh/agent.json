@@ -1461,7 +1461,9 @@
       "sectionReview": "hand-off 前的评审",
       "reviewIssues_one": "评审：hand-off 评审会驳回 {{count}} 项",
       "reviewIssues_other": "评审：hand-off 评审会驳回 {{count}} 项",
-      "reviewClean": "评审：无需修正"
+      "reviewClean": "评审：无需修正",
+      "reviewJudged_one": "已评判 {{count}} 项需求，其中 {{weak}} 项未被其测试证明",
+      "reviewJudged_other": "已逐项评判 {{count}} 项需求，其中 {{weak}} 项未被其测试证明"
     }
   },
   "flowReturn": {

@@ -1461,7 +1461,9 @@
       "sectionReview": "hand-off 前のレビュー",
       "reviewIssues_one": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
       "reviewIssues_other": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
-      "reviewClean": "レビュー: 修正点なし"
+      "reviewClean": "レビュー: 修正点なし",
+      "reviewJudged_one": "要件 {{count}} 件を判定、うち {{weak}} 件はテストが実証していません",
+      "reviewJudged_other": "要件 {{count}} 件を 1 件ずつ判定、うち {{weak}} 件はテストが実証していません"
     }
   },
   "flowReturn": {
