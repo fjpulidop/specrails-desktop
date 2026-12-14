@@ -153,12 +153,16 @@ describe('intent-mode: ending the Intent', () => {
       expect(text).not.toContain('pre-hand-off')
       expect(text).not.toContain('living spec')
     }
-    // The pre-hand-off: once, at the end, through the in-app tool; what it reports is fixed here.
+    // The pre-hand-off: through the in-app tool; what it reports is fixed here.
     expect(FLOW_PRE_HAND_OFF_ADDENDUM.startsWith('## Before you call the work ready')).toBe(true)
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('options.role: "preflight"')
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`specrails_wait`')
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`step_get`')
-    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('never after each change')
+    // Specrails owns the passes in between: the agent never runs one for a step or a part, only at the very end.
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('Specrails checks this work by itself along the way')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('never put one in your plan for an intermediate step')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('only once everything the user asked for in this Intent is done')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`step_stop`')
     // The living spec: the session never writes the change; it writes and tags the tests it still needs.
     expect(FLOW_SCRIBE_ADDENDUM.startsWith('## The living spec')).toBe(true)
     expect(FLOW_SCRIBE_ADDENDUM).toContain('Never edit those files')

@@ -484,8 +484,10 @@ that wrote the code fixes what fails while it still has the context.
   `verify`, same commands (`configured`), same setup. No model, no review, no
   delivery. Every end is a success of the run; the end reached is the verdict
   (`ready`, `checks-failed`, `checks-blocked`).
-- **When.** Never by itself and never per turn. The session's agent runs it
-  once, when it believes the work is complete and before it says so
+- **When.** Never per turn. The session's agent runs it once, when everything
+  the user asked for is done and before it says so; it is told not to run one
+  for an intermediate step, since the passes in between are Specrails' own
+  checkpoints (below) and the two must not pay for the same stretch of work
   (`FLOW_PRE_HAND_OFF_ADDENDUM`: `specrails_mission(step_delegate,
   options.role: "preflight")`, `specrails_wait`, then `step_get`, whose `notes`
   say which commands fail and why). The person runs it from the Scribe pill or

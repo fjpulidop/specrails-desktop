@@ -97,12 +97,15 @@ export const FLOW_SUBAGENTS_ADDENDUM = [
  * default) and delegated steps are available: before the session calls its work ready, Specrails
  * runs the checks the hand-off will run, on the work as it is, so what fails is fixed here by the
  * agent that wrote it and not one correction round later by one that did not.
+ * The agent runs it once, at the very end; the passes in between are Specrails' own checkpoints
+ * (`createSpecSync.checkpoint`), so the two never pay for the same stretch of work.
  */
 export const FLOW_PRE_HAND_OFF_ADDENDUM = [
   '## Before you call the work ready',
-  '- When you believe the work is complete, and before you tell the user it is ready to hand off, run the pre-hand-off: `specrails_mission` action `step_delegate` with `options.role: "preflight"` (no step or brief). It runs the checks the hand-off will run, on a copy of your work as it is now. Wait on the step it returns with `specrails_wait`, then read it with `step_get`: its `notes` say which commands fail and why.',
+  '- Specrails checks this work by itself along the way, apart from you: you are not told and you wait for nothing. Never run a pre-hand-off because a step, a part or a round of changes is done, and never put one in your plan for an intermediate step.',
+  '- Run it yourself only once everything the user asked for in this Intent is done, right before you tell them it is ready to hand off: `specrails_mission` action `step_delegate` with `options.role: "preflight"` (no step or brief). It runs the checks the hand-off will run, on a copy of your work as it is now. Wait on the step it returns with `specrails_wait`, then read it with `step_get`: its `notes` say which commands fail and why.',
   '- Fix what it reports and run it again until it passes; then tell the user it is ready and what the checks covered. If a check cannot pass for a reason outside this work, say so plainly instead of repeating it.',
-  '- Run it once, at the end: never after each change, and not while you are still building.',
+  '- If the user asks for more work while one of yours is running, stop it (`step_stop`) and run it again when that work is done.',
 ].join('\n')
 
 /**
