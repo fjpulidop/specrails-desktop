@@ -11,6 +11,7 @@ vi.mock('./modules/missions/runtime/mission-plan', async (load) => ({
 
 import { SPEC_SYNC_MIN_INTERVAL_MS, carryDerivationRecords, createSpecSync, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
 import type { DelegatedStep } from './modules/delegation'
+import { specHealthOf } from './modules/loops/runtime/loop-spec-sync-recipe'
 
 const activity = (live: { turn?: boolean; backgroundTurn?: boolean; liveSubagents?: number }, session: string | null = 'flow:f1:g2'): OrchestratorActivity => ({
   renewalSession: () => (session ? { coreSessionId: session } : null),
@@ -73,10 +74,10 @@ describe('the living spec of an Intent', () => {
   const sync = (id: string, state: DelegatedStep['state'], minutesAgo = 10, runId: string | null = `run-${id}`) =>
     ({ id, role: 'scribe', state, runId, createdAt: new Date(NOW - minutesAgo * 60_000).toISOString(), updatedAt: new Date(NOW).toISOString(), finishedAt: state === 'integrated' ? new Date(NOW - 60_000).toISOString() : null }) as DelegatedStep
   const derivation = { baseSha: 'b'.repeat(40), changeId: null, since: '2026-12-14T08:00:00Z' }
-  const OUTPUTS = {
-    derive: { output: { change: 'dunes', adopted: false, derivation: { files: 4, explained: 4, unexplainedFiles: [], decisions: 2, decisionsAccounted: 2, unaccountedDecisions: [], requirementsAdded: 2, requirementsModified: 0 } } },
-    trace: { output: { requirements: { touched: 2, tagged: 1, untested: [{ id: 'route/gates', name: 'Gates' }] }, counts: { unknownTagsChanged: 0 } } },
-  }
+  const HEALTH = specHealthOf({
+    derive: { change: 'dunes', adopted: false, derivation: { files: 4, explained: 4, unexplainedFiles: [], decisions: 2, decisionsAccounted: 2, unaccountedDecisions: [], requirementsAdded: 2, requirementsModified: 0 } },
+    trace: { requirements: { touched: 2, tagged: 1, untested: [{ id: 'route/gates', name: 'Gates' }] }, counts: { unknownTagsChanged: 0 } },
+  })!
   function make(over: Partial<SpecSyncDeps> & { list?: DelegatedStep[] } = {}) {
     const list = over.list ?? []
     const announced: Array<{ flowId: string; status: SpecSyncStatus }> = []
@@ -88,7 +89,7 @@ describe('the living spec of an Intent', () => {
       supported: async () => true,
       changedFiles: async () => 12,
       delegate: vi.fn(async () => { const step = sync('new', 'queued', 0, null); list.push(step); return step }),
-      outputs: vi.fn(async () => OUTPUTS),
+      health: vi.fn(async () => HEALTH),
       intentOf: (conversationId) => (conversationId === 'c1' ? 'f1' : null),
       announce: (flowId, _conversationId, status) => { announced.push({ flowId, status }) },
       now: () => NOW,
@@ -156,7 +157,7 @@ describe('the living spec of an Intent', () => {
     expect(status).toMatchObject({ state: 'current', step: { ref: 'step:game/a', state: 'integrated' }, health: { change: 'dunes', requirements: { touched: 2, tagged: 1, untested: [{ id: 'route/gates' }] } } })
     expect(status.syncedAt).toBe(new Date(NOW - 60_000).toISOString())
     await done.service.status('f1')
-    expect(done.deps.outputs).toHaveBeenCalledTimes(1)
+    expect(done.deps.health).toHaveBeenCalledTimes(1)
     // A new sync in flight: the health shown is still the last finished one's.
     done.list.push(sync('b', 'running', 0))
     expect(await done.service.status('f1')).toMatchObject({ state: 'syncing', step: { ref: 'step:game/b' }, health: { change: 'dunes' } })
@@ -166,10 +167,14 @@ describe('the living spec of an Intent', () => {
     expect((await make({ list: [sync('a', 'integrated', 20), sync('b', 'cancelled', 5)] }).service.status('f1')).state).toBe('current')
     expect((await make({ list: [sync('a', 'failed', 5)] }).service.status('f1')).state).toBe('failed')
     expect((await make({ list: [sync('a', 'cancelled', 5)] }).service.status('f1')).state).toBe('failed')
-    const outputs = vi.fn().mockRejectedValueOnce(new Error('starting')).mockResolvedValue(OUTPUTS)
-    const flaky = make({ list: [sync('a', 'integrated', 20)], outputs })
+    const health = vi.fn().mockRejectedValueOnce(new Error('starting')).mockResolvedValue(HEALTH)
+    const flaky = make({ list: [sync('a', 'integrated', 20)], health })
     expect((await flaky.service.status('f1')).health).toBeNull()
     expect((await flaky.service.status('f1')).health).not.toBeNull()
+    // One that never reads is given up after three tries, not asked on every read.
+    const dead = make({ list: [sync('a', 'integrated', 20)], health: vi.fn(async () => null) })
+    for (let n = 0; n < 6; n++) await dead.service.status('f1')
+    expect(dead.deps.health).toHaveBeenCalledTimes(3)
   })
 
   it('gives the agent\'s turn one line on what the spec still misses, never blocking a turn to read it', async () => {

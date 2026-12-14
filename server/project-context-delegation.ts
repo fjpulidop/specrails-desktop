@@ -177,8 +177,8 @@ export interface SpecSyncDeps {
   /** Files the Intent changed so far (null: unknown). */
   changedFiles(flowId: string): Promise<number | null>
   delegate(flowId: string): Promise<DelegatedStep>
-  /** The `derive` and `trace` outputs of a settled sync run. */
-  outputs(runId: string): Promise<{ derive?: unknown; trace?: unknown } | null>
+  /** What a finished sync run left (kept when the run settled: its own state goes with the step worktree). */
+  health(runId: string): Promise<SpecHealth | null>
   /** The open Intent of a conversation. */
   intentOf(conversationId: string): string | null
   announce?(flowId: string, conversationId: string | null, status: SpecSyncStatus): void
@@ -196,6 +196,7 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
   /** Health by sync step (a settled run does not change) and the last status of each Intent (for the turn note). */
   const healthByStep = new Map<string, SpecHealth>()
   const lastStatus = new Map<string, SpecSyncStatus>()
+  const healthTries = new Map<string, number>()
   /** The working tree each Intent had right after its last sync was integrated (this process only: unknown after a restart). */
   const syncedTree = new Map<string, { step: string; tree: string }>()
   const specSync: ProjectSpecSync = {
@@ -234,10 +235,11 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
       let health: SpecHealth | null = null
       if (done?.runId) {
         health = healthByStep.get(done.id) ?? null
-        if (!health) {
+        // A run that cannot be read is tried again a few times (the server just started), not on every read.
+        if (!health && (healthTries.get(done.id) ?? 0) < 3) {
+          healthTries.set(done.id, (healthTries.get(done.id) ?? 0) + 1)
           try {
-            const outputs = await deps.outputs(done.runId)
-            health = outputs ? specHealthOf({ derive: pieceOutput(outputs.derive), trace: pieceOutput(outputs.trace) }) : null
+            health = await deps.health(done.runId)
           } catch { health = null }
           // A run that cannot be read now may be readable later (the server just started): only a read is kept.
           if (health) healthByStep.set(done.id, health)
@@ -319,6 +321,23 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
 
   let service: DelegationService
   const stepGit = createStepGit({ excludes: freezeExcludes })
+  // What each spec sync left, by run: read from the run while its worktree exists, kept in the project database.
+  const healthKey = (runId: string) => `spec_sync_health:${runId}`
+  const readSpecHealth = (runId: string): SpecHealth | null => {
+    try {
+      const row = db.prepare('SELECT value FROM queue_state WHERE key = ?').get(healthKey(runId)) as { value?: string } | undefined
+      return row?.value ? JSON.parse(row.value) as SpecHealth : null
+    } catch { return null }
+  }
+  const keepSpecHealth = async (runId: string): Promise<SpecHealth | null> => {
+    const probe = await probeDefinitionRun({ db, cwd: project.path, env: process.env }, runId, true)
+    const output = (nodePath: string) => [...(probe.scopes ?? [])].reverse().find((scope) => scope.nodePath === nodePath && scope.output !== undefined)?.output
+    // A run that did not finish left a change nobody integrated: it says nothing about the spec.
+    const health = probe.status === 'succeeded' ? specHealthOf({ derive: pieceOutput(output('derive')), trace: pieceOutput(output('trace')) }) : null
+    if (!health && probe.status !== 'failed' && probe.status !== 'cancelled') console.warn(`[delegation] spec sync ${runId}: no health read (run ${probe.status}${probe.error ? `, ${probe.error.code}: ${probe.error.message}` : ''}; ${(probe.scopes ?? []).length} scope(s): ${(probe.scopes ?? []).map((scope) => `${scope.nodePath}${scope.output === undefined ? '' : '+'}`).join(' ')})`)
+    if (health) db.prepare('INSERT OR REPLACE INTO queue_state (key, value) VALUES (?, ?)').run(healthKey(runId), JSON.stringify(health))
+    return health
+  }
   service = createDelegationService({
     store,
     parents: { resolve: resolveParent },
@@ -337,6 +356,12 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         const repo = repository(repositoryId).path
         const root = stepRoot(step, repositoryId)
         const target = step.worktreePath
+        // A spec sync's run keeps its state in this worktree: what it left (Core's record of the change, the
+        // health it reported) is taken out before the worktree goes. Releasing it ends every process in it.
+        if (step.role === SPEC_SYNC_ROLE && target && fs.existsSync(target)) {
+          if (parent) carryDerivationRecords(target, parent.worktreePath)
+          if (step.runId && !readSpecHealth(step.runId)) await keepSpecHealth(step.runId).catch((error) => console.warn(`[delegation] spec sync ${step.runId} health: ${message(error)}`))
+        }
         // Never anything outside the step's own mount root.
         if (target && !isInside(target, root)) throw new Error(`Refusing to remove ${target}: it is not a step-owned worktree`)
         await withRepoLock(repo, async () => {
@@ -366,7 +391,6 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         const effort = parent.effort && isReasoningEffortValidForModel(adapter, model, parent.effort) ? parent.effort as ReasoningEffort : undefined
         const settled = (run: Promise<{ runId: string; outcome: string; stallReason?: string }>) => void run.then(
           (result) => {
-            if (step.role === SPEC_SYNC_ROLE && result.outcome === 'success') carryDerivationRecords(worktreePath, parent.worktreePath)
             try { ctx.onLoopRunFinished(result.runId, result.outcome as never, result.stallReason ? { stallReason: result.stallReason } : undefined) } catch (error) { console.warn(`[delegation] run ${result.runId} settlement: ${message(error)}`) }
             void service.onRunSettled(result.runId, result.outcome)
           },
@@ -374,6 +398,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         )
         if (step.role === SPEC_SYNC_ROLE) {
           // The living spec: Core's own derivation of the parent's work, on this snapshot of it.
+          // What the last sync described comes along (a snapshot never carries Specrails' own state), so only what moved since is read.
+          carryDerivationRecords(parent.worktreePath, worktreePath)
           if (!supportsSpecSync(probe.capabilities)) throw new Error('This Specrails Core cannot keep a spec in sync (it needs deriveAdopt); update Core.')
           if (!parent.derivation || parent.parent.kind !== 'intent') throw new Error('A spec sync needs an Intent session in one repository.')
           let session: IntentSession | null = null
@@ -471,10 +497,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
       return built ? built.totals.files : null
     },
     delegate: (flowId) => service.delegate({ kind: 'intent', flowId }, { step: SPEC_SYNC_STEP, brief: SPEC_SYNC_BRIEF, role: SPEC_SYNC_ROLE, integrate: 'auto' }),
-    async outputs(runId) {
-      const probe = await probeDefinitionRun({ db, cwd: project.path, env: process.env }, runId, true)
-      const output = (nodePath: string) => [...(probe.scopes ?? [])].reverse().find((scope) => scope.nodePath === nodePath && scope.output !== undefined)?.output
-      return { derive: output('derive'), trace: output('trace') }
+    async health(runId) {
+      return readSpecHealth(runId) ?? await keepSpecHealth(runId)
     },
     intentOf(conversationId) {
       try { return ctx.flow?.getByConversation(conversationId)?.id ?? null } catch { return null }

@@ -84,7 +84,11 @@ export async function probeDefinitionRun(ctx: DefinitionProbeContext, runId: str
       ...(includeOutputs ? { scopes: state.scopes as DefinitionRunProbe['scopes'] } : {}),
       coreRevision: result.revision, eventCursor: result.eventCursor, probedAt: new Date().toISOString(),
       ...(scopeError ? { error: { code: 'runtime_scope_unavailable', message: scopeError.slice(0, 2000) } } : {}) }
-  } catch (error) { return unavailable(error instanceof Error ? error.message : 'Retained runtime inspection failed') }
+  } catch (error) {
+    // The CLI reports a refusal on stdout; without it the message is only the command line.
+    const stdout = typeof (error as { stdout?: unknown } | null)?.stdout === 'string' ? (error as { stdout: string }).stdout.trim().slice(0, 600) : ''
+    return unavailable(`${error instanceof Error ? error.message.trim() : 'Retained runtime inspection failed'}${stdout ? ` | ${stdout}` : ''}`)
+  }
 }
 
 /** Bound subprocess fan-out independently of the number of historical runs. */
