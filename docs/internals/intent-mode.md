@@ -490,9 +490,22 @@ that wrote the code fixes what fails while it still has the context.
   options.role: "preflight")`, `specrails_wait`, then `step_get`, whose `notes`
   say which commands fail and why). The person runs it from the Scribe pill or
   the hand-off card. One at a time per Intent (`already_running`).
+- **Checkpoints.** A long session is not left unchecked until the agent calls
+  it finished. When a turn of an active Intent ends, Specrails starts a
+  pre-hand-off by itself (`checkpoint` in `createSpecSync`, step name
+  `Checkpoint`) if none is open, the last one started more than
+  `CHECKPOINT_MIN_INTERVAL_MS` (10 minutes) ago, and the Intent's diff moved by
+  `CHECKPOINT_MIN_LINES` (200) changed lines or `CHECKPOINT_MIN_FILES` (6)
+  changed files since the last one started. The agent is not told and waits for
+  nothing: the notes go to the Scribe pill. A pre-hand-off somebody asks for
+  supersedes a checkpoint still running, so the agent never reads the verdict
+  of an older state of its work.
 - **Setting.** `preHandOffCheck` in the app's delegation settings (on by
   default; MCP `specrails_settings` section `delegation`): off, the agent is
-  not told to run it; the person still can.
+  not told to run it and no checkpoint starts; the person still can.
+- **The hand-off card** always says where the checks stand, "not run on this
+  work yet" included, with a way to run them first. Handing off without one is
+  allowed: the hand-off then finds what fails itself.
 - **What it does not see.** Only the project's configured checks, unless the
   scribe is on: a check the deriver proposes for this change (an end-to-end
   suite the project never configured) exists only once the change is derived.
@@ -583,8 +596,8 @@ still works in the Intent's own working tree alone.
 
 A hand-off gives up a pre-hand-off or a sync still running (`stopSpecSync`); it
 never waits for one. Refusals (`reason`): `intent_not_active`,
-`not_an_intent`, `core_unsupported`,
-`already_running`.
+`not_an_intent`, `core_unsupported`, `already_running`, and for a checkpoint
+only `checkpoints_off`, `too_soon`, `not_enough_change`.
 
 ### Session renewal
 

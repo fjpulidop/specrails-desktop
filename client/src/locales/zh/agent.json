@@ -1453,7 +1453,9 @@
       },
       "repoNoChecks": "此仓库未配置检查",
       "repoNotRun": "此处未运行任何内容",
-      "repoOther": "其他"
+      "repoOther": "其他",
+      "historyCheckpoint": "检查点",
+      "checksNotRun": "检查：尚未在此工作上运行。hand-off 会自行发现失败，但每次需要一轮修正。"
     }
   },
   "flowReturn": {

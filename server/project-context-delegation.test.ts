@@ -9,7 +9,7 @@ vi.mock('./modules/missions/runtime/mission-plan', async (load) => ({
   delegatedStepChanged: (conversationId: string, step: unknown) => { planCalls.push({ conversationId, step }); if (conversationId === 'boom') throw new Error('plan') },
 }))
 
-import { carryDerivationRecords, createSpecSync, integrateAcrossRepositories, stepExecutionManifest, type StepCompanion, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
+import { CHECKPOINT_MIN_FILES, CHECKPOINT_MIN_INTERVAL_MS, CHECKPOINT_MIN_LINES, CHECKPOINT_STEP, carryDerivationRecords, createSpecSync, integrateAcrossRepositories, stepExecutionManifest, type StepCompanion, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
 import type { DelegatedStep } from './modules/delegation'
 import { preHandOffChecksOf, specHealthOf } from './modules/loops/runtime/loop-spec-sync-recipe'
 
@@ -93,7 +93,9 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
       scribeOn: () => true,
       steps: () => list,
       supported: async () => true,
-      delegate: vi.fn(async (_flowId, role) => { const started = step('new', role, 'queued', 0, { runId: null }); list.push(started); return started }),
+      delegate: vi.fn(async (_flowId, role, name) => { const started = step(`new${list.length}`, role, 'queued', 0, { runId: null, ...(name ? { planStep: name } : {}) }); list.push(started); return started }),
+      stop: vi.fn(async (id: string) => { const open = list.find((candidate) => candidate.id === id); if (open) open.state = 'cancelled' }),
+      now: () => NOW,
       health: vi.fn(async (runId: string) => (runId === 'run-nohealth' ? null : HEALTH)),
       checks: vi.fn(async () => FAILED),
       announce: (flowId, _conversationId, status) => { announced.push({ flowId, status }) },
@@ -105,12 +107,12 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
 
   it('starts a pre-hand-off or a spec sync on request, each as its own role, and tells the surfaces', async () => {
     const pre = make()
-    expect(await pre.service.check('f1')).toEqual({ started: true, step: 'step:game/new' })
-    expect(pre.deps.delegate).toHaveBeenCalledWith('f1', 'preflight')
+    expect(await pre.service.check('f1')).toEqual({ started: true, step: 'step:game/new0' })
+    expect(pre.deps.delegate).toHaveBeenCalledWith('f1', 'preflight', undefined)
     await vi.waitFor(() => expect(pre.announced.at(-1)?.status).toMatchObject({ checking: true, state: 'syncing' }))
     const only = make({ scribeOn: () => false })
     expect((await only.service.sync('f1')).started).toBe(true)
-    expect(only.deps.delegate).toHaveBeenCalledWith('f1', 'scribe')
+    expect(only.deps.delegate).toHaveBeenCalledWith('f1', 'scribe', undefined)
     // With the scribe off a pre-hand-off checks only: the spec is not being written.
     const plain = make({ scribeOn: () => false })
     await plain.service.check('f1')
@@ -128,6 +130,64 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
     expect((await make({ supported }).service.check('f1')).started).toBe(true)
   })
 
+  describe('checkpoints: Specrails checks a long session along the way', () => {
+    const size = (lines: number, files = 3) => async () => ({ lines, files })
+    const on = { checkpointsOn: () => true }
+
+    it('starts one when a turn ends and the work moved enough since the last, as a step named apart', async () => {
+      const first = make({ ...on, changed: size(CHECKPOINT_MIN_LINES) })
+      expect(await first.service.checkpoint('f1')).toEqual({ started: true, step: 'step:game/new0' })
+      expect(first.deps.delegate).toHaveBeenCalledWith('f1', 'preflight', CHECKPOINT_STEP)
+      expect((await first.service.status('f1')).history[0]).toMatchObject({ kind: 'pre-hand-off', automatic: true })
+      // Many files with few lines count as well.
+      expect((await make({ ...on, changed: size(10, CHECKPOINT_MIN_FILES) }).service.checkpoint('f1')).started).toBe(true)
+    })
+
+    it('does not start with the setting off, with little moved, too soon after the last one, with one open, or with the size unknown', async () => {
+      expect(await make({ changed: size(5000) }).service.checkpoint('f1')).toEqual({ started: false, reason: 'checkpoints_off' })
+      expect(await make({ ...on, checkpointsOn: () => false, changed: size(5000) }).service.checkpoint('f1')).toEqual({ started: false, reason: 'checkpoints_off' })
+      expect(await make({ ...on, changed: size(CHECKPOINT_MIN_LINES - 1, CHECKPOINT_MIN_FILES - 1) }).service.checkpoint('f1')).toEqual({ started: false, reason: 'not_enough_change' })
+      expect(await make({ ...on, changed: async () => null }).service.checkpoint('f1')).toEqual({ started: false, reason: 'not_enough_change' })
+      const recent = make({ ...on, changed: size(5000), list: [step('a', 'preflight', 'integrated', CHECKPOINT_MIN_INTERVAL_MS / 60_000 - 1)] })
+      expect(await recent.service.checkpoint('f1')).toEqual({ started: false, reason: 'too_soon', step: 'step:game/a' })
+      expect(await make({ ...on, changed: size(5000), list: [step('a', 'scribe', 'running', 30)] }).service.checkpoint('f1')).toEqual({ started: false, reason: 'already_running', step: 'step:game/a' })
+      expect(await make({ ...on, changed: size(5000), parent: () => ({ active: false, derivation, conversationId: 'c1' }) }).service.checkpoint('f1')).toEqual({ started: false, reason: 'intent_not_active' })
+    })
+
+    it('measures from the last step it saw start: the same work never checkpoints twice, more work does', async () => {
+      let lines = 400
+      const session = make({ ...on, changed: async () => ({ lines, files: 3 }) })
+      expect((await session.service.checkpoint('f1')).started).toBe(true)
+      // That one finished long ago; nothing moved since.
+      session.list[0]!.state = 'integrated'
+      session.list[0]!.createdAt = new Date(NOW - 60 * 60_000).toISOString()
+      expect(await session.service.checkpoint('f1')).toEqual({ started: false, reason: 'not_enough_change' })
+      lines = 400 + CHECKPOINT_MIN_LINES
+      expect((await session.service.checkpoint('f1')).started).toBe(true)
+      // A pre-hand-off somebody asked for moves the mark too.
+      session.list[1]!.state = 'integrated'
+      session.list[1]!.createdAt = new Date(NOW - 60 * 60_000).toISOString()
+      lines += 1000
+      await session.service.check('f1')
+      session.list[2]!.state = 'integrated'
+      session.list[2]!.createdAt = new Date(NOW - 60 * 60_000).toISOString()
+      expect(await session.service.checkpoint('f1')).toEqual({ started: false, reason: 'not_enough_change' })
+    })
+
+    it('a request supersedes a checkpoint still running (it checks an older state); another request does not', async () => {
+      const running = make({ ...on, changed: size(5000) })
+      await running.service.checkpoint('f1')
+      const asked = await running.service.check('f1')
+      expect(asked).toEqual({ started: true, step: 'step:game/new1' })
+      expect(running.deps.stop).toHaveBeenCalledWith('new0')
+      expect(running.list.map((entry) => [entry.planStep ?? null, entry.state])).toEqual([[CHECKPOINT_STEP, 'cancelled'], [null, 'queued']])
+      // The requested one stays: a second request, or a checkpoint, waits for it.
+      expect(await running.service.check('f1')).toEqual({ started: false, reason: 'already_running', step: 'step:game/new1' })
+      expect(await running.service.checkpoint('f1')).toMatchObject({ started: false, reason: 'already_running' })
+      expect(running.deps.stop).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('reports nothing before anything ran, then the checks of the last pre-hand-off and the spec of the last step that derived it', async () => {
     expect(await make().service.status('f1')).toEqual({ enabled: true, state: 'never', step: null, syncedAt: null, health: null, checking: false, checks: null, history: [], repositories: [] })
     // A multi-repository Intent names its repositories, its own first: what its commands and files are grouped by.
@@ -140,8 +200,8 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
       checks: { verdict: 'failed', step: 'step:game/b', current: null, commands: [{ command: 'npm test', ok: true, seconds: 1, failures: [], repositoryId: null }, { command: 'npm run test:e2e', ok: false, seconds: 85, failures: ['Error: element(s) not found', 'at smoke.spec.ts:512'], repositoryId: null }] },
     })
     expect(status.history).toEqual([
-      { ref: 'step:game/b', kind: 'pre-hand-off', state: 'integrated', at: new Date(NOW - 20 * 60_000).toISOString(), seconds: 90, costUsd: 0.4, checks: 'failed' },
-      { ref: 'step:game/a', kind: 'sync', state: 'integrated', at: new Date(NOW - 40 * 60_000).toISOString(), seconds: 90, costUsd: 0.4, checks: null },
+      { ref: 'step:game/b', kind: 'pre-hand-off', state: 'integrated', at: new Date(NOW - 20 * 60_000).toISOString(), seconds: 90, costUsd: 0.4, checks: 'failed', automatic: false },
+      { ref: 'step:game/a', kind: 'sync', state: 'integrated', at: new Date(NOW - 40 * 60_000).toISOString(), seconds: 90, costUsd: 0.4, checks: null, automatic: false },
     ])
     // A settled run is read once.
     await done.service.status('f1')

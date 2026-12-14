@@ -37,7 +37,7 @@ export function IntentSpecPill({ projectId, flowId, active }: { projectId: strin
     </li>
   )
   const entryLabel = (entry: IntentSpecEntry) => [
-    t(entry.kind === 'pre-hand-off' ? 'flow.spec.historyCheck' : 'flow.spec.historySync'),
+    t(entry.automatic ? 'flow.spec.historyCheckpoint' : entry.kind === 'pre-hand-off' ? 'flow.spec.historyCheck' : 'flow.spec.historySync'),
     entry.checks ? t(`flow.spec.verdict.${entry.checks}`) : entry.state === 'integrated' ? null : t('flow.spec.historyState', { state: entry.state.replace('_', ' ') }),
     entry.seconds === null ? null : t('flow.spec.historySeconds', { count: entry.seconds }),
     entry.costUsd ? `$${entry.costUsd.toFixed(2)}` : null,

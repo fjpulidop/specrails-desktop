@@ -169,6 +169,8 @@ export interface IntentSpecEntry {
   seconds: number | null
   costUsd: number | null
   checks: 'passed' | 'failed' | 'blocked' | null
+  /** Specrails started it by itself (a checkpoint). */
+  automatic?: boolean
 }
 
 /** What the pre-hand-off says in one line, as a message key (`flow.spec.*`); null when none ran and none runs. */

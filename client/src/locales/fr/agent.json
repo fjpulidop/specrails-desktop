@@ -1453,7 +1453,9 @@
       },
       "repoNoChecks": "Aucune vérification configurée pour ce dépôt",
       "repoNotRun": "Rien n'a été exécuté ici",
-      "repoOther": "Autres"
+      "repoOther": "Autres",
+      "historyCheckpoint": "Point de contrôle",
+      "checksNotRun": "Vérifications : pas encore exécutées sur ce travail. Le hand-off trouvera seul ce qui échoue, un tour de correction à la fois."
     }
   },
   "flowReturn": {

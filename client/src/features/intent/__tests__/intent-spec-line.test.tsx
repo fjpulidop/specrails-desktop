@@ -100,12 +100,15 @@ beforeEach(() => {
 const posts = () => calls.filter((call) => call.method === 'POST').map((call) => call.url.replace(/^.*\/api/, ''))
 
 describe('IntentSpecLine (the hand-off card)', () => {
-  it('renders nothing until a pre-hand-off ran or Specrails keeps the spec: the card is as it was', async () => {
-    answers = { spec: nothing }
-    const { container } = render(<IntentSpecLine projectId="p1" flowId="f1" />)
-    await waitFor(() => expect(calls).toHaveLength(1))
+  it('says so when nobody ran the checks on this work yet, and offers to run them before the hand-off', async () => {
+    answers = { spec: nothing, started: { ...nothing, checking: true } }
+    render(<IntentSpecLine projectId="p1" flowId="f1" />)
+    expect(await screen.findByTestId('flow-hand-off-checks')).toHaveTextContent('Checks: not run on this work yet')
     expect(calls[0]!.url).toContain('/flow/f1/spec?fresh=1')
-    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByTestId('flow-hand-off-spec-headline')).toBeNull()
+    fireEvent.click(screen.getByTestId('flow-hand-off-spec-sync'))
+    await waitFor(() => expect(screen.getByTestId('flow-hand-off-checks')).toHaveTextContent('Checks: running'))
+    expect(posts()).toEqual(['/projects/p1/flow/f1/pre-hand-off'])
   })
 
   it('says what the hand-off will find: the failing check by name, the spec and what it misses', async () => {
@@ -161,6 +164,7 @@ describe('IntentSpecPill (the Scribe pill on the Intent strip)', () => {
     answers = { spec: status({ checks: checks(), history: [
       { ref: 'step:game/p1', kind: 'pre-hand-off', state: 'integrated', at: '2026-12-14T10:00:00.000Z', seconds: 120, costUsd: 0.45, checks: 'failed' },
       { ref: 'step:game/a', kind: 'sync', state: 'integrated', at: '2026-12-14T09:40:00.000Z', seconds: 90, costUsd: 0.41, checks: null },
+      { ref: 'step:game/c', kind: 'pre-hand-off', state: 'integrated', at: '2026-12-14T09:10:00.000Z', seconds: 60, costUsd: 0.3, checks: 'passed', automatic: true },
     ] }) }
     render(<IntentSpecPill projectId="p1" flowId="f1" active />)
     expect(await screen.findByTestId('flow-spec-pill-count')).toHaveTextContent('7')
@@ -173,7 +177,9 @@ describe('IntentSpecPill (the Scribe pill on the Intent strip)', () => {
     const spec = within(panel).getByTestId('flow-spec-panel-spec')
     for (const text of ['route/gates', 'route/bats', 'cart/ride', 'D-004 gates do not save', 'docs/NOTES.md']) expect(spec).toHaveTextContent(text)
     const history = within(panel).getAllByTestId('flow-spec-history-entry')
-    expect(history).toHaveLength(2)
+    expect(history).toHaveLength(3)
+    // One Specrails started by itself is named apart.
+    expect(history[2]).toHaveTextContent('Checkpoint · passed · 60 s · $0.30')
     expect(history[0]).toHaveTextContent('Pre-hand-off · failed · 120 s · $0.45')
     expect(history[1]).toHaveTextContent('Spec sync · 90 s · $0.41')
   })

@@ -1453,7 +1453,9 @@
       },
       "repoNoChecks": "このリポジトリにはチェックが設定されていません",
       "repoNotRun": "ここでは何も実行されませんでした",
-      "repoOther": "その他"
+      "repoOther": "その他",
+      "historyCheckpoint": "チェックポイント",
+      "checksNotRun": "チェック: この作業ではまだ実行されていません。hand-off は失敗を自分で見つけますが、修正ラウンドを 1 回ずつ要します。"
     }
   },
   "flowReturn": {

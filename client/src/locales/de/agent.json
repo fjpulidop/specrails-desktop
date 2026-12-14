@@ -1453,7 +1453,9 @@
       },
       "repoNoChecks": "Für dieses Repository sind keine Prüfungen konfiguriert",
       "repoNotRun": "Hier lief nichts",
-      "repoOther": "Andere"
+      "repoOther": "Andere",
+      "historyCheckpoint": "Kontrollpunkt",
+      "checksNotRun": "Prüfungen: auf dieser Arbeit noch nicht ausgeführt. Der Hand-off findet Fehler selbst, eine Korrekturrunde nach der anderen."
     }
   },
   "flowReturn": {

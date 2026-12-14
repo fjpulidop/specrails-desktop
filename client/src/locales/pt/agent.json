@@ -1453,7 +1453,9 @@
       },
       "repoNoChecks": "Este repositório não tem verificações configuradas",
       "repoNotRun": "Nada foi executado aqui",
-      "repoOther": "Outros"
+      "repoOther": "Outros",
+      "historyCheckpoint": "Ponto de controlo",
+      "checksNotRun": "Verificações: ainda não executadas sobre este trabalho. O hand-off encontrará sozinho o que falha, uma ronda de correção de cada vez."
     }
   },
   "flowReturn": {

@@ -1453,7 +1453,9 @@
       },
       "repoNoChecks": "No checks configured for this repository",
       "repoNotRun": "Nothing ran here",
-      "repoOther": "Other"
+      "repoOther": "Other",
+      "historyCheckpoint": "Checkpoint",
+      "checksNotRun": "Checks: not run on this work yet. The hand-off will find what fails by itself, one correction round at a time."
     }
   },
   "flowReturn": {

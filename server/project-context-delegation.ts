@@ -121,6 +121,8 @@ export interface SpecSyncEntry {
   costUsd: number | null
   /** What its checks said (a pre-hand-off that finished). */
   checks: PreHandOffChecks['verdict'] | null
+  /** Specrails started it by itself (a checkpoint), nobody asked for it. */
+  automatic: boolean
 }
 
 /** Where the living spec of an Intent and its pre-hand-off checks stand. */
@@ -148,7 +150,15 @@ export interface SpecSyncStatus {
   repositories: Array<{ id: string; name: string }>
 }
 
-export type SpecSyncRefusal = 'intent_not_active' | 'not_an_intent' | 'core_unsupported' | 'already_running'
+export type SpecSyncRefusal = 'intent_not_active' | 'not_an_intent' | 'core_unsupported' | 'already_running' | 'checkpoints_off' | 'too_soon' | 'not_enough_change'
+
+/** A checkpoint never starts sooner than this after the last pre-hand-off or sync of the Intent. */
+export const CHECKPOINT_MIN_INTERVAL_MS = 10 * 60_000
+/** How much the Intent's work must have moved since that one: changed lines (added plus deleted) or changed files. */
+export const CHECKPOINT_MIN_LINES = 200
+export const CHECKPOINT_MIN_FILES = 6
+/** The plan-step name of a pre-hand-off Specrails started by itself: how one is told from a requested one. */
+export const CHECKPOINT_STEP = 'Checkpoint'
 export type SpecSyncStart = { started: true; step: string } | { started: false; reason: SpecSyncRefusal; step?: string }
 
 /** The living spec and the pre-hand-off of a project's Intents. */
@@ -159,6 +169,12 @@ export interface ProjectSpecSync {
   sync(flowId: string): Promise<SpecSyncStart>
   /** Run the checks the hand-off runs, on the work as it is (a pre-hand-off); with the scribe on it syncs the spec first. */
   check(flowId: string): Promise<SpecSyncStart>
+  /**
+   * A turn of the Intent just ended: start a pre-hand-off by itself when its work moved enough since the
+   * last one and enough time passed. This is what keeps a long session checked without the agent having
+   * to call its work finished; nothing of it reaches the agent.
+   */
+  checkpoint(flowId: string): Promise<SpecSyncStart>
   /** `announce`: also tell the Intent's surfaces. `settled`: a step of it settled this instant. `fresh`: compare the tree with the one last checked. */
   status(flowId: string, options?: { announce?: boolean; settled?: boolean; fresh?: boolean }): Promise<SpecSyncStatus>
   /** What the checks said and what the spec still misses, as the agent reads it (null: nothing to say). */
@@ -259,7 +275,9 @@ export interface SpecSyncDeps {
   steps(flowId: string): DelegatedStep[]
   /** The selected Core can keep a spec in sync / run a pre-hand-off. */
   supported(kind: 'sync' | 'pre-hand-off'): Promise<boolean>
-  delegate(flowId: string, role: typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE): Promise<DelegatedStep>
+  delegate(flowId: string, role: typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE, step?: string): Promise<DelegatedStep>
+  /** Stops an open step (a checkpoint a request supersedes). */
+  stop?(stepId: string): Promise<void>
   /** What a finished run left (kept when the run settled: its own state goes with the step worktree). */
   health(runId: string): Promise<SpecHealth | null>
   checks(runId: string): Promise<PreHandOffChecks | null>
@@ -267,6 +285,11 @@ export interface SpecSyncDeps {
   fingerprint?(flowId: string): Promise<string | null>
   /** The Intent's repositories, its own first. */
   repositories?(flowId: string): Array<{ id: string; name: string }>
+  /** Checkpoints are on (the app setting). */
+  checkpointsOn?(): boolean
+  /** How much the Intent changed against its base so far (null: unknown). */
+  changed?(flowId: string): Promise<{ files: number; lines: number } | null>
+  now?(): number
   /** Posts a message to the Intent's agent. */
   send?(conversationId: string, text: string): Promise<void>
   announce?(flowId: string, conversationId: string | null, status: SpecSyncStatus): void
@@ -282,6 +305,9 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
   const tries = new Map<string, number>()
   /** The working tree each Intent had right after a step of it was integrated (this process only). */
   const treeAfter = new Map<string, string>()
+  /** How much each Intent had changed when its last step started (this process only): what a checkpoint measures from. */
+  const sizeAt = new Map<string, { files: number; lines: number }>()
+  const now = deps.now ?? Date.now
   const once = async <T>(cache: Map<string, T>, step: DelegatedStep, kind: string, read: (runId: string) => Promise<T | null>): Promise<T | null> => {
     const known = cache.get(step.id)
     if (known || !step.runId) return known ?? null
@@ -294,15 +320,20 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
     if (value) cache.set(step.id, value)
     return value
   }
-  const start = async (flowId: string, role: typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE): Promise<SpecSyncStart> => {
+  const start = async (flowId: string, role: typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE, automatic = false): Promise<SpecSyncStart> => {
     const parent = deps.parent(flowId)
     if (!parent || !parent.active) return { started: false, reason: 'intent_not_active' }
     // Only an Intent session has work to check against a base and a change to keep.
     if (!parent.derivation) return { started: false, reason: 'not_an_intent' }
     const open = deps.steps(flowId).find((step) => OPEN_STEP_STATES.has(step.state))
-    if (open) return { started: false, reason: 'already_running', step: stepRef(open.id) }
+    // A request supersedes a checkpoint still running: that one checks an older state of the work, and whoever
+    // asks (the agent calling its work finished, the person) must get the answer for the work as it is now.
+    if (open && !automatic && open.planStep === CHECKPOINT_STEP && deps.stop) await deps.stop(open.id).catch(() => undefined)
+    else if (open) return { started: false, reason: 'already_running', step: stepRef(open.id) }
     if (!await deps.supported(role === SPEC_SYNC_ROLE ? 'sync' : 'pre-hand-off')) return { started: false, reason: 'core_unsupported' }
-    const step = await deps.delegate(flowId, role)
+    const step = await deps.delegate(flowId, role, automatic ? CHECKPOINT_STEP : undefined)
+    const size = await deps.changed?.(flowId).catch(() => null)
+    if (size) sizeAt.set(flowId, size)
     void specSync.status(flowId, { announce: true }).catch(() => undefined)
     return { started: true, step: stepRef(step.id) }
   }
@@ -310,6 +341,24 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
     enabled: (flowId) => deps.scribeOn(flowId),
     sync: (flowId) => start(flowId, SPEC_SYNC_ROLE),
     check: (flowId) => start(flowId, PRE_HAND_OFF_ROLE),
+    async checkpoint(flowId) {
+      if (deps.checkpointsOn?.() !== true) return { started: false, reason: 'checkpoints_off' }
+      const parent = deps.parent(flowId)
+      if (!parent || !parent.active) return { started: false, reason: 'intent_not_active' }
+      if (!parent.derivation) return { started: false, reason: 'not_an_intent' }
+      const steps = deps.steps(flowId)
+      const open = steps.find((step) => OPEN_STEP_STATES.has(step.state))
+      if (open) return { started: false, reason: 'already_running', step: stepRef(open.id) }
+      const latest = steps.at(-1)
+      if (latest && now() - Date.parse(latest.createdAt) < CHECKPOINT_MIN_INTERVAL_MS) return { started: false, reason: 'too_soon', step: stepRef(latest.id) }
+      // Unknown size (no diff yet, or it cannot be read): nothing is started on a guess.
+      const size = await deps.changed?.(flowId).catch(() => null)
+      if (!size) return { started: false, reason: 'not_enough_change' }
+      // Measured from the last step this process saw start; none (a fresh session, or the app restarted): from nothing.
+      const before = sizeAt.get(flowId) ?? { files: 0, lines: 0 }
+      if (Math.abs(size.lines - before.lines) < CHECKPOINT_MIN_LINES && Math.abs(size.files - before.files) < CHECKPOINT_MIN_FILES) return { started: false, reason: 'not_enough_change' }
+      return start(flowId, PRE_HAND_OFF_ROLE, true)
+    },
     async status(flowId, options = {}) {
       const steps = deps.steps(flowId)
       const newest = [...steps].reverse()
@@ -353,6 +402,7 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
           ref: stepRef(step.id), kind: step.role === PRE_HAND_OFF_ROLE ? 'pre-hand-off' as const : 'sync' as const, state: step.state, at: step.createdAt,
           seconds: step.finishedAt ? Math.max(0, Math.round((Date.parse(step.finishedAt) - Date.parse(step.createdAt)) / 1000)) : null,
           costUsd: step.costUsd,
+          automatic: step.planStep === CHECKPOINT_STEP,
           checks: step.role === PRE_HAND_OFF_ROLE ? checksByStep.get(step.id)?.verdict ?? (step.result?.verification === 'passed' ? 'passed' : step.result?.verification === 'failed' ? 'failed' : step.result?.verification === 'blocked' ? 'blocked' : null) : null,
         })),
         repositories: (() => { try { return deps.repositories?.(flowId) ?? [] } catch { return [] } })(),
@@ -724,7 +774,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
       const probe = await probeCoreCapabilities()
       return probe.known && (kind === 'sync' ? supportsSpecSync(probe.capabilities) : supportsPreHandOff(probe.capabilities))
     },
-    delegate: (flowId, role) => service.delegate({ kind: 'intent', flowId }, { step: undefined, brief: undefined, role, integrate: 'auto' }),
+    delegate: (flowId, role, step) => service.delegate({ kind: 'intent', flowId }, { step, brief: undefined, role, integrate: 'auto' }),
+    stop: async (stepId) => { await service.stop(stepId) },
     health: async (runId) => keptHealth.read(runId) ?? (await keepRunResults(runId)).health,
     checks: async (runId) => keptChecks.read(runId) ?? (await keepRunResults(runId)).checks,
     async send(conversationId, text) {
@@ -733,6 +784,11 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
       await manager.sendMessage(conversationId, text, {} as never)
     },
     repositories: (flowId) => repositoriesOfIntent(flowId),
+    checkpointsOn: () => readDelegationSettings(desktopDb).preHandOffCheck,
+    async changed(flowId) {
+      const built = await ctx.flow?.diffSummary?.(flowId).catch(() => null)
+      return built ? { files: built.totals.files, lines: built.totals.additions + built.totals.deletions } : null
+    },
     async fingerprint(flowId) {
       const parent = resolveParent({ kind: 'intent', flowId })
       if (!parent) return null
@@ -752,6 +808,11 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     // The orchestrator's turn ended with no sub-agent left: integrate what waited for it.
     if (record.type === 'agent_resident_state' && record.phase === 'idle' && !Number(record.liveSubagents) && typeof record.conversationId === 'string') {
       void service.onSafePoint(record.conversationId).catch(() => undefined)
+      // A long session is checked along the way: when the Intent's work moved enough since the last
+      // pre-hand-off, Specrails runs one by itself. The agent is not told; the notes go to the Scribe pill.
+      let session: IntentSession | null = null
+      try { session = ctx.flow?.getByConversation(record.conversationId) ?? null } catch { session = null }
+      if (session?.state === 'active') void specSync.checkpoint(session.id).catch(() => undefined)
     }
   })
   const offWaits = onOrchestratorWait((conversationId) => { void service.onSafePoint(conversationId).catch(() => undefined) })
