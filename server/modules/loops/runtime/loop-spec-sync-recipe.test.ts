@@ -3,7 +3,7 @@ import { compileLoopToDefinition } from './loop-definition'
 import { factoryLoopsForCapabilities, getFactoryLoop } from './loop-factory'
 import { CORE_NODE_KINDS, validateLoopGraph, type LoopGraph } from './loop-graph'
 import {
-  PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, specHealthNote, specHealthOf, specSyncGraph,
+  PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, PRE_REVIEW_GATE_EXPR, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph,
   supportsPreHandOff, supportsSpecSync,
 } from './loop-spec-sync-recipe'
 
@@ -132,6 +132,37 @@ describe('factory:pre-hand-off', () => {
     for (const end of Object.values(PRE_HAND_OFF_ENDS)) expect(graph.nodes.find((node) => node.id === end)!.data, end).toMatchObject({ outcome: 'success', requiresVerified: false })
     const definition = compileLoopToDefinition(graph, { id: PRE_HAND_OFF_LOOP_ID, title: 'Pre-hand-off check', constants: {}, provider: 'claude', roles: { deriver: { access: 'read' } } })
     expect(JSON.stringify(definition)).toContain('"verify"')
+  })
+
+  it('ends with a review only when asked, the change was derived, and only once every requirement has a tagged test and the checks pass', () => {
+    const graph = preHandOffGraph({ engine: { provider: 'inherit' }, derive: true, review: true, capabilities: ALL })
+    expect(validateLoopGraph(graph)).toMatchObject({ valid: true })
+    expect(targets(graph, 'check')).toMatchObject({ pass: 'review-gate', fail: PRE_HAND_OFF_ENDS.failed })
+    expect(params(graph, 'review-gate')).toEqual({ expr: PRE_REVIEW_GATE_EXPR })
+    // A requirement still untested: the agent has work to do first, and that state is not reviewed.
+    expect(targets(graph, 'review-gate')).toEqual({ true: 'review', false: PRE_HAND_OFF_ENDS.ready })
+    // What it finds is a note, never the verdict of the checks: every outcome ends ready.
+    expect(new Set(Object.values(targets(graph, 'review')))).toEqual(new Set([PRE_HAND_OFF_ENDS.ready]))
+    const review = params(graph, 'review')
+    expect(review.roleId).toBe('reviewer')
+    for (const text of ['BEFORE the hand-off', 'it must DEMONSTRATE the requirement', 'would still pass if the behaviour were removed or ignored', 'issues are BLOCKING only', 'Unrequested change:']) expect(String(review.prompt)).toContain(text)
+    expect((review.structuredOutput as { required: string[] }).required).toEqual(['approved', 'summary', 'issues', 'score', 'unrequested', 'followUps'])
+    // Not asked for (a checkpoint), no derivation, or a Core with no trace: no review node at all.
+    for (const input of [{ derive: true, review: false }, { derive: false, review: true }]) {
+      expect(preHandOffGraph({ engine: { provider: 'inherit' }, capabilities: ALL, ...input }).nodes.some((node) => node.id === 'review'), JSON.stringify(input)).toBe(false)
+    }
+    expect(preHandOffGraph({ engine: { provider: 'inherit' }, derive: true, review: true, capabilities: { ...ALL, requirementTrace: 0 } }).nodes.some((node) => node.id === 'review')).toBe(false)
+    expect(JSON.stringify(compileLoopToDefinition(graph, { id: PRE_HAND_OFF_LOOP_ID, title: 'Pre-hand-off check', constants: {}, provider: 'claude', roles: { deriver: { access: 'read' }, reviewer: { access: 'read' } } }))).toContain('"reviewer"')
+  })
+
+  it('reads what the review said and turns its blocking issues into the note the agent acts on', () => {
+    const review = preHandOffReviewOf({ candidateHash: 'c', structured: { approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', '  ', 'tests/b.test.js: only matches text'], unrequested: [], followUps: ['more cases'] } })!
+    expect(review).toEqual({ approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', 'tests/b.test.js: only matches text'], unrequested: [] })
+    expect(preHandOffReviewNote(review)).toBe("A review of the code and its tests found 2 things the hand-off's review would reject: (1) tests/a.test.js: passes even if the clock is ignored (2) tests/b.test.js: only matches text")
+    // Approved with nothing to fix: nothing to tell.
+    expect(preHandOffReviewNote(preHandOffReviewOf({ structured: { approved: true, score: 90, summary: 'ok', issues: [], unrequested: [], followUps: [] } })!)).toBeNull()
+    // No review ran, or it ended without a verdict: none.
+    for (const none of [undefined, null, {}, { structured: { summary: 'x' } }]) expect(preHandOffReviewOf(none)).toBeNull()
   })
 
   it('reads what the checks said: each command, whether it passed, and the lines that say why it did not', () => {

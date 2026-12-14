@@ -1455,7 +1455,11 @@
       "repoNotRun": "Aquí no se ejecutó nada",
       "repoOther": "Otros",
       "historyCheckpoint": "Punto de control",
-      "checksNotRun": "Verificaciones: aún no se han ejecutado sobre este trabajo. El hand-off encontrará lo que falle por su cuenta, una ronda de corrección cada vez."
+      "checksNotRun": "Verificaciones: aún no se han ejecutado sobre este trabajo. El hand-off encontrará lo que falle por su cuenta, una ronda de corrección cada vez.",
+      "sectionReview": "Review previa al hand-off",
+      "reviewIssues_one": "Review: {{count}} cosa que la review del hand-off rechazaría",
+      "reviewIssues_other": "Review: {{count}} cosas que la review del hand-off rechazaría",
+      "reviewClean": "Review: nada que corregir"
     }
   },
   "flowReturn": {

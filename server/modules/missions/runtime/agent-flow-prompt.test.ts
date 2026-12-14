@@ -163,6 +163,9 @@ describe('intent-mode: ending the Intent', () => {
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('never put one in your plan for an intermediate step')
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('only once everything the user asked for in this Intent is done')
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`step_stop`')
+    // Its notes also carry the review: a test that proves nothing is rewritten, never loosened.
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('what a review of your code and its tests would reject')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('not deleted or loosened')
     // The living spec: the session never writes the change; it writes and tags the tests it still needs.
     expect(FLOW_SCRIBE_ADDENDUM.startsWith('## The living spec')).toBe(true)
     expect(FLOW_SCRIBE_ADDENDUM).toContain('Never edit those files')
@@ -170,7 +173,7 @@ describe('intent-mode: ending the Intent', () => {
     expect(FLOW_SCRIBE_ADDENDUM).toContain('run the pre-hand-off again')
     for (const text of [FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM]) {
       expect(text).not.toMatch(/\{\{|\$\{/)
-      expect(text.length).toBeLessThan(1_700)
+      expect(text.length).toBeLessThan(2_000)
     }
   })
 })

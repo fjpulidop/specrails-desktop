@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ProjectSpecSync, SpecSyncStatus } from './project-context-delegation'
 import { registerSpecSyncHttp } from './project-spec-sync-http'
 
-const STATUS: SpecSyncStatus = { enabled: true, state: 'current', step: { ref: 'step:game/a', state: 'integrated', at: '2026-12-14T10:00:00.000Z' }, syncedAt: '2026-12-14T10:02:00.000Z', health: null, checking: false, checks: null, history: [], repositories: [] }
+const STATUS: SpecSyncStatus = { enabled: true, state: 'current', step: { ref: 'step:game/a', state: 'integrated', at: '2026-12-14T10:00:00.000Z' }, syncedAt: '2026-12-14T10:02:00.000Z', health: null, checking: false, checks: null, review: null, history: [], repositories: [] }
 
 function app(sync?: Partial<ProjectSpecSync>) {
   const service = sync ? { enabled: () => true, status: vi.fn(async () => STATUS), sync: vi.fn(async () => ({ started: true as const, step: 'step:game/b' })), check: vi.fn(async () => ({ started: true as const, step: 'step:game/c' })), notes: async () => null, tellAgent: vi.fn(async () => ({ sent: true })), ...sync } as ProjectSpecSync : undefined

@@ -1455,7 +1455,11 @@
       "repoNotRun": "ここでは何も実行されませんでした",
       "repoOther": "その他",
       "historyCheckpoint": "チェックポイント",
-      "checksNotRun": "チェック: この作業ではまだ実行されていません。hand-off は失敗を自分で見つけますが、修正ラウンドを 1 回ずつ要します。"
+      "checksNotRun": "チェック: この作業ではまだ実行されていません。hand-off は失敗を自分で見つけますが、修正ラウンドを 1 回ずつ要します。",
+      "sectionReview": "hand-off 前のレビュー",
+      "reviewIssues_one": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
+      "reviewIssues_other": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
+      "reviewClean": "レビュー: 修正点なし"
     }
   },
   "flowReturn": {

@@ -209,6 +209,22 @@ describe('IntentSpecPill (the Scribe pill on the Intent strip)', () => {
     expect(within(panel).getAllByTestId('flow-spec-command')).toHaveLength(2)
   })
 
+  it('shows what the review before the hand-off found, counted with the rest; a clean review says so', async () => {
+    const review = { approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored', 'tests/b.test.js: only matches text'], unrequested: [], step: 'step:game/p1', at: null }
+    answers = { spec: status({ health: clean, checks: passed, review }) }
+    const { unmount } = render(<IntentSpecPill projectId="p1" flowId="f1" active />)
+    expect(await screen.findByTestId('flow-spec-pill-count')).toHaveTextContent('2')
+    const panel = await open()
+    const section = within(panel).getByTestId('flow-spec-panel-review')
+    expect(section).toHaveTextContent("Review: 2 things the hand-off's review would reject · 74/100")
+    expect(within(section).getAllByTestId('flow-spec-review-issue').map((item) => item.textContent)).toEqual(review.issues)
+    unmount()
+    answers = { spec: status({ health: clean, checks: passed, review: { ...review, approved: true, score: 90, issues: [] } }) }
+    render(<IntentSpecPill projectId="p1" flowId="f1" active />)
+    expect(await screen.findByTestId('flow-spec-pill')).toHaveAttribute('data-tone', 'clean')
+    expect(within(await open()).getByTestId('flow-spec-panel-review')).toHaveTextContent('Review: nothing to fix · 90/100')
+  })
+
   it('hands the notes to the agent only when the person says so, and says what happened', async () => {
     answers = { spec: status({ health: clean, checks: checks() }), told: { sent: true } }
     render(<IntentSpecPill projectId="p1" flowId="f1" active />)

@@ -1455,7 +1455,11 @@
       "repoNotRun": "Hier lief nichts",
       "repoOther": "Andere",
       "historyCheckpoint": "Kontrollpunkt",
-      "checksNotRun": "Prüfungen: auf dieser Arbeit noch nicht ausgeführt. Der Hand-off findet Fehler selbst, eine Korrekturrunde nach der anderen."
+      "checksNotRun": "Prüfungen: auf dieser Arbeit noch nicht ausgeführt. Der Hand-off findet Fehler selbst, eine Korrekturrunde nach der anderen.",
+      "sectionReview": "Review vor dem Hand-off",
+      "reviewIssues_one": "Review: {{count}} Punkt, den das Hand-off-Review ablehnen würde",
+      "reviewIssues_other": "Review: {{count}} Punkte, die das Hand-off-Review ablehnen würde",
+      "reviewClean": "Review: nichts zu korrigieren"
     }
   },
   "flowReturn": {

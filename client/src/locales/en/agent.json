@@ -1455,7 +1455,11 @@
       "repoNotRun": "Nothing ran here",
       "repoOther": "Other",
       "historyCheckpoint": "Checkpoint",
-      "checksNotRun": "Checks: not run on this work yet. The hand-off will find what fails by itself, one correction round at a time."
+      "checksNotRun": "Checks: not run on this work yet. The hand-off will find what fails by itself, one correction round at a time.",
+      "sectionReview": "Review before the hand-off",
+      "reviewIssues_one": "Review: {{count}} thing the hand-off's review would reject",
+      "reviewIssues_other": "Review: {{count}} things the hand-off's review would reject",
+      "reviewClean": "Review: nothing to fix"
     }
   },
   "flowReturn": {

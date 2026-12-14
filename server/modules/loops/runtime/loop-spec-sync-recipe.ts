@@ -1,6 +1,6 @@
 import { defaultLoopAgents } from './loop-agents'
 import { CORE_NODE_KINDS, type CoreNodeKind, type LoopGraph, type LoopNode } from './loop-graph'
-import { FLOW_DERIVATION_REPAIRS, FLOW_SUMMARY_FILE } from './loop-flow-spec-recipe'
+import { FLOW_DERIVATION_REPAIRS, FLOW_SUMMARY_FILE, FLOW_UNREQUESTED_PREFIX, REVIEW_SCHEMA } from './loop-flow-spec-recipe'
 import type { DelegatedRoleEngine } from './loop-delegated-step-recipe'
 
 /**
@@ -88,6 +88,8 @@ export function specSyncGraph(input: SpecSyncRecipeInput): LoopGraph {
  *
  *   init → [derive (adopt) → trace]   only when Specrails keeps the spec (the scribe is on)
  *        → check (verify: the project's own checks, plus the ones the derivation proposed)
+ *        → [review]   only when asked for, the change was derived, every requirement has a tagged test
+ *                     and the checks pass: a reviewer reads the code and the tests before the hand-off's does
  *        → ready | checks-failed | checks-blocked
  *
  * `check` is the hand-off's own first verification, same commands and same setup, so a failure
@@ -106,6 +108,12 @@ export function supportsPreHandOff(capabilities?: Record<string, number>): boole
 export interface PreHandOffRecipeInput extends SpecSyncRecipeInput {
   /** Bring the OpenSpec change up to date first (the scribe is on and Core can keep it). */
   derive: boolean
+  /**
+   * End with a review of the code and its tests (a pre-hand-off somebody asked for, never a checkpoint).
+   * It runs only once the cheap findings are closed: the change was derived, the host traces a tagged
+   * test to every requirement, and the checks pass. What it finds never changes the verdict of the checks.
+   */
+  review?: boolean
 }
 
 export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
@@ -113,6 +121,7 @@ export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
   const derive = input.derive && supportsSpecSync(caps)
   const trace = derive && caps.requirementTrace === 1 && (CORE_NODE_KINDS as readonly string[]).includes(REQUIREMENT_TRACE_KIND)
   const hostBlockers = caps.hostBlockers === 1
+  const review = input.review === true && trace
   const change = '{{run.changeId}}'
   const agents = defaultLoopAgents()
   if (input.engine.provider !== 'inherit') {
@@ -137,7 +146,29 @@ export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
   node('check', 'Run the hand-off checks', 'verify', {
     commands: 'configured', setup: 'configured', ...(derive ? { additionalCommandsFrom: 'derive' } : {}),
     ...(hostBlockers ? { hostBlockers: true } : {}), ...(caps.verificationFlakyConfirm === 1 ? { flakyConfirm: 'auto' } : {}),
-  }, { pass: E.ready, fail: E.failed, failed: E.failed, ...(hostBlockers ? { blocked: E.blocked } : {}) })
+  }, { pass: review ? 'review-gate' : E.ready, fail: E.failed, failed: E.failed, ...(hostBlockers ? { blocked: E.blocked } : {}) })
+  if (review) {
+    // Only on a change with nothing cheap left to close: with a requirement still untested the agent has
+    // work to do first, and a review of that state would be paid for twice.
+    node('review-gate', 'Is every requirement already demonstrated by a tagged test?', 'condition', { expr: PRE_REVIEW_GATE_EXPR }, { true: 'review', false: E.ready }, 360)
+    node('review', 'Review before the hand-off', 'role-turn', {
+      roleId: 'reviewer',
+      prompt: [
+        `Review OpenSpec change ${change}, derived from code that already exists in this worktree (an Intent session built it with the user).`,
+        'This is the review BEFORE the hand-off: the session\'s own agent reads your findings and fixes them while it still has the context, and an independent review follows at the hand-off. Find what that review would reject.',
+        'Judge the real code against the delta specs, the accepted scope that comes with the spec and the `Decision:` lines: requested behaviour that is broken or missing, and artifacts that misdescribe the code.',
+        'Judge every test tagged for an ADDED or MODIFIED requirement: it must DEMONSTRATE the requirement. A test that would still pass if the behaviour were removed or ignored (it only matches text, it drives a fake in lockstep with what it checks, or it asserts something the requirement does not state) is an issue: name the test, say why it proves nothing and what it must assert instead.',
+        'Derivation coverage measured by Core: {{outputs.derive.derivation}}. Host verification evidence: {{outputs.check}}.',
+        'Scope: what the person asked for or decided during the Intent session IS requested, even where it departs from an earlier constraint: a later request supersedes it. Never ask to revert that behaviour.',
+        `A change that no request or decision supports is not yours to revert: list it in unrequested AND as an issue starting with "${FLOW_UNREQUESTED_PREFIX}", naming the file and the behaviour. Tests, fixtures and the tooling needed to build or verify the change are never unrequested.`,
+        'issues are BLOCKING only: a requirement the code does not meet, requested behaviour that is broken, artifacts that misdescribe the code, a decision the code contradicts, or a tagged test that does not demonstrate its requirement. Hardening beyond the requirements, extra edge cases and nicer or broader tests are followUps: they never block approval.',
+        'Every issue must be actionable: name the file and what must change. Review completely, once: list every blocking issue you can find now.',
+        'Return approved, summary, issues (empty when none), score (0-100), unrequested (empty when none) and followUps (empty when none).',
+      ].join(' '),
+      structuredOutput: REVIEW_SCHEMA,
+      // What it finds is a note for the session, never the verdict of the checks: every outcome ends `ready`.
+    }, { next: E.ready, invalid: E.ready, failed: E.ready }, 360)
+  }
   nodes.push(
     { id: E.ready, type: 'end', position: { x: 0, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: false, reason: 'The checks the hand-off runs pass on the session\'s work as it is.' } },
     { id: E.failed, type: 'end', position: { x: 360, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: false, reason: 'A check the hand-off runs fails on the session\'s work as it is.' } },
@@ -151,6 +182,37 @@ export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
       change: derive ? 'new' : 'none', journal: 'ledger-only', ticketScope: 'all', agents, deliveryRequiresVerified: false,
     },
   }
+}
+
+/** The host's trace before the checks found a tagged test for every requirement the change adds or modifies. */
+export const PRE_REVIEW_GATE_EXPR = 'exists($outputs.trace.clean) && $outputs.trace.clean == true'
+
+/** What the review of a pre-hand-off said: a note for the session's agent, never the verdict of the checks. */
+export interface PreHandOffReview {
+  approved: boolean
+  score: number | null
+  summary: string | null
+  /** Blocking issues, as the reviewer wrote them (each names the file and what must change). */
+  issues: string[]
+  /** Product behaviour no request or decision supports. */
+  unrequested: string[]
+}
+
+export function preHandOffReviewOf(output: unknown): PreHandOffReview | null {
+  const structured = record(record(output)?.structured)
+  if (!structured || typeof structured.approved !== 'boolean') return null
+  const list = (value: unknown, max: number): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '') : []).slice(0, max).map((item) => item.trim().slice(0, 1200))
+  return {
+    approved: structured.approved, score: number(structured.score),
+    summary: typeof structured.summary === 'string' ? structured.summary.slice(0, 1500) : null,
+    issues: list(structured.issues, 20), unrequested: list(structured.unrequested, 10),
+  }
+}
+
+/** The review in the words the agent acts on; null when it approved with nothing to fix. */
+export function preHandOffReviewNote(review: PreHandOffReview): string | null {
+  if (!review.issues.length) return null
+  return `A review of the code and its tests found ${review.issues.length} thing${review.issues.length === 1 ? '' : 's'} the hand-off's review would reject: ${review.issues.map((issue, index) => `(${index + 1}) ${issue}`).join(' ')}`
 }
 
 /** One command of a pre-hand-off: what ran and, when it failed, the lines that say why. */

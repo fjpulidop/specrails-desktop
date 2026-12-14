@@ -23,7 +23,7 @@ export function IntentSpecPill({ projectId, flowId, active }: { projectId: strin
   const open = specOpenCount(status)
   const checks = checksStatusLine(status)
   const spec = specStatusLines(status)
-  const ran = !!status.checks || !!status.health
+  const ran = !!status.checks || !!status.health || !!status.review
   const tone = running ? 'running' : open > 0 ? 'open' : ran ? 'clean' : 'idle'
   const Icon = running ? Loader2 : open > 0 ? CircleAlert : ran ? Check : ClipboardCheck
   const health = status.health
@@ -125,6 +125,21 @@ export function IntentSpecPill({ projectId, flowId, active }: { projectId: strin
                   ))
                   : <ul className="pl-4 font-mono text-muted-foreground">{health.files.unexplained.slice(0, 6).map((file) => <li key={file} className="truncate">{file}</li>)}</ul>}
               </div>
+            )}
+          </section>
+        )}
+
+        {status.review && !running && (
+          <section className="space-y-1" data-testid="flow-spec-panel-review">
+            <h4 className="font-medium text-foreground">{t('flow.spec.sectionReview')}</h4>
+            <p className={status.review.issues.length ? 'text-accent-warning' : 'text-muted-foreground'}>
+              {status.review.issues.length ? t('flow.spec.reviewIssues', { count: status.review.issues.length }) : t('flow.spec.reviewClean')}
+              {status.review.score !== null && <span className="tabular-nums text-muted-foreground"> · {status.review.score}/100</span>}
+            </p>
+            {status.review.issues.length > 0 && (
+              <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+                {status.review.issues.slice(0, 8).map((issue) => <li key={issue} className="break-words" data-testid="flow-spec-review-issue">{issue}</li>)}
+              </ol>
             )}
           </section>
         )}

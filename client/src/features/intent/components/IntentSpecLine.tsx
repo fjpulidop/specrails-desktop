@@ -31,6 +31,7 @@ export function IntentSpecLine({ projectId, flowId }: { projectId: string; flowI
           {lines.misses.map((miss) => t(`flow.spec.${miss.key}`, { count: miss.count })).join(' · ')}
         </p>
       )}
+      {status.review && status.review.issues.length > 0 && !running && <p data-testid="flow-hand-off-review" className="text-accent-warning">{t('flow.spec.reviewIssues', { count: status.review.issues.length })}</p>}
       {!running && (
         <button type="button" data-testid="flow-hand-off-spec-sync" className="underline underline-offset-2 hover:text-foreground disabled:opacity-60" onClick={check} disabled={busy}>
           {t('flow.spec.checkNow')}

@@ -492,6 +492,15 @@ that wrote the code fixes what fails while it still has the context.
   options.role: "preflight")`, `specrails_wait`, then `step_get`, whose `notes`
   say which commands fail and why). The person runs it from the Scribe pill or
   the hand-off card. One at a time per Intent (`already_running`).
+- **The review.** A pre-hand-off somebody asked for (never a checkpoint) ends
+  with a review by Core's `reviewer` role, once the change was derived, the
+  host traces a tagged test to every requirement and the checks pass
+  (`review-gate`, `PRE_REVIEW_GATE_EXPR`): it reads the code and its tests for
+  what the hand-off's own review would reject, a tagged test that does not
+  demonstrate its requirement above all. What it finds is a note
+  (`preHandOffReviewOf`, `status.review`, the pill's Review section, the agent's
+  notes), never the verdict of the checks. The hand-off's review stays
+  independent and runs as always. Cost: one review turn per such pre-hand-off.
 - **Checkpoints.** A long session is not left unchecked until the agent calls
   it finished. When a turn of an active Intent ends, Specrails starts a
   pre-hand-off by itself (`checkpoint` in `createSpecSync`, step name

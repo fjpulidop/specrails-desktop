@@ -114,7 +114,7 @@ export function flowChangeId(title: string | null | undefined, holder: (id: stri
   throw new Error(`No free OpenSpec change name for "${stem}"`)
 }
 
-const REVIEW_SCHEMA = {
+export const REVIEW_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['approved', 'summary', 'issues', 'score', 'unrequested', 'followUps'],

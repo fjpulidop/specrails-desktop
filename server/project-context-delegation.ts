@@ -31,8 +31,8 @@ import { loadConstantMap } from './modules/loops/runtime/loop-constants'
 import { DELEGATED_STEP_LOOP_ID, delegatedStepGraph, supportsDelegatedSteps, type DelegatedRoleEngine } from './modules/loops/runtime/loop-delegated-step-recipe'
 import { probeDefinitionRun } from './modules/loops/runtime/loop-definition-recovery'
 import {
-  PRE_HAND_OFF_LOOP_ID, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, specHealthNote, specHealthOf, specSyncGraph, supportsPreHandOff, supportsSpecSync,
-  type PreHandOffChecks, type SpecHealth,
+  PRE_HAND_OFF_LOOP_ID, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph, supportsPreHandOff, supportsSpecSync,
+  type PreHandOffChecks, type PreHandOffReview, type SpecHealth,
 } from './modules/loops/runtime/loop-spec-sync-recipe'
 import { getLoopRun } from './modules/loops/runtime/loop-runs-store'
 import { conversationSessionState } from './modules/missions/runtime/agent-session-store'
@@ -144,6 +144,11 @@ export interface SpecSyncStatus {
    * checked (null: not compared in this read, or unknown since the app restarted).
    */
   checks: (PreHandOffChecks & { step: string; at: string | null; current: boolean | null }) | null
+  /**
+   * What the review of the last finished pre-hand-off said, when it had one (a pre-hand-off somebody asked
+   * for, on a change with every requirement tested and the checks passing). Null: it had none.
+   */
+  review: (PreHandOffReview & { step: string; at: string | null }) | null
   /** The latest syncs and pre-hand-offs, newest first. */
   history: SpecSyncEntry[]
   /** The Intent's repositories, its own first (one entry, or none, for a single-repository Intent): what commands and files are grouped by. */
@@ -281,6 +286,7 @@ export interface SpecSyncDeps {
   /** What a finished run left (kept when the run settled: its own state goes with the step worktree). */
   health(runId: string): Promise<SpecHealth | null>
   checks(runId: string): Promise<PreHandOffChecks | null>
+  review?(runId: string): Promise<PreHandOffReview | null>
   /** The content identity of the Intent's working tree now (null: unknown). */
   fingerprint?(flowId: string): Promise<string | null>
   /** The Intent's repositories, its own first. */
@@ -302,6 +308,7 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
   /** What each finished step left (a settled run does not change), and how often an unreadable one was asked. */
   const healthByStep = new Map<string, SpecHealth>()
   const checksByStep = new Map<string, PreHandOffChecks>()
+  const reviewByStep = new Map<string, PreHandOffReview>()
   const tries = new Map<string, number>()
   /** The working tree each Intent had right after a step of it was integrated (this process only). */
   const treeAfter = new Map<string, string>()
@@ -379,6 +386,8 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
       // The checks: the newest finished pre-hand-off.
       const checked = finished.find((step) => step.role === PRE_HAND_OFF_ROLE) ?? null
       const verdict = checked ? await once(checksByStep, checked, 'checks', deps.checks) : null
+      // Its review, when that pre-hand-off had one (the same run: never an older one's, which judged other code).
+      const reviewed = checked && deps.review ? await once(reviewByStep, checked, 'review', deps.review) : null
       let current: boolean | null = null
       if (verdict && checked && options.fresh) {
         const then = treeAfter.get(checked.id)
@@ -398,6 +407,7 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
         health,
         checking: openStep?.role === PRE_HAND_OFF_ROLE,
         checks: verdict && checked ? { ...verdict, step: stepRef(checked.id), at: checked.finishedAt ?? checked.updatedAt, current } : null,
+        review: reviewed && checked ? { ...reviewed, step: stepRef(checked.id), at: checked.finishedAt ?? checked.updatedAt } : null,
         history: newest.slice(0, HISTORY_LIMIT).map((step) => ({
           ref: stepRef(step.id), kind: step.role === PRE_HAND_OFF_ROLE ? 'pre-hand-off' as const : 'sync' as const, state: step.state, at: step.createdAt,
           seconds: step.finishedAt ? Math.max(0, Math.round((Date.parse(step.finishedAt) - Date.parse(step.createdAt)) / 1000)) : null,
@@ -416,6 +426,8 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
       if (status.checks) parts.push(`${preHandOffNote(status.checks)}${status.checks.current === false ? ' (The files changed since those checks ran.)' : ''}`)
       const misses = status.health ? specHealthNote(status.health) : null
       if (misses) parts.push(`The spec still misses: ${misses}.`)
+      const reviewed = status.review ? preHandOffReviewNote(status.review) : null
+      if (reviewed) parts.push(reviewed)
       return parts.length ? parts.join(' ') : null
     },
     async tellAgent(flowId) {
@@ -494,7 +506,7 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     },
     write(runId: string, value: T): void { db.prepare('INSERT OR REPLACE INTO queue_state (key, value) VALUES (?, ?)').run(`${prefix}:${runId}`, JSON.stringify(value)) },
   })
-  const keptHealth = kept<SpecHealth>('spec_sync_health'), keptChecks = kept<PreHandOffChecks>('pre_hand_off_checks')
+  const keptHealth = kept<SpecHealth>('spec_sync_health'), keptChecks = kept<PreHandOffChecks>('pre_hand_off_checks'), keptReview = kept<PreHandOffReview>('pre_hand_off_review')
   /** Removes one step-owned worktree mount of a repository (never anything outside its mount root) and, when asked, its branch. */
   const removeMount = async (repositoryId: string | null, root: string, target: string | null, branch: string | null, deleteBranch: boolean): Promise<void> => {
     const repo = repository(repositoryId).path
@@ -552,13 +564,13 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
       return id ? [{ id, name: member?.name ?? id }] : []
     })
   }
-  const keepRunResults = async (runId: string): Promise<{ health: SpecHealth | null; checks: PreHandOffChecks | null }> => {
+  const keepRunResults = async (runId: string): Promise<{ health: SpecHealth | null; checks: PreHandOffChecks | null; review: PreHandOffReview | null }> => {
     const probe = await probeDefinitionRun({ db, cwd: project.path, env: process.env }, runId, true)
     const output = (nodePath: string) => piece([...(probe.scopes ?? [])].reverse().find((scope) => scope.nodePath === nodePath && scope.output !== undefined)?.output)
     // A run that did not finish left a change nobody integrated: it says nothing.
     if (probe.status !== 'succeeded') {
       if (probe.status !== 'failed' && probe.status !== 'cancelled') console.warn(`[delegation] run ${runId}: results not read (run ${probe.status}${probe.error ? `, ${probe.error.code}: ${probe.error.message}` : ''})`)
-      return { health: null, checks: null }
+      return { health: null, checks: null, review: null }
     }
     const health = specHealthOf({ derive: output('derive').output, trace: output('trace').output })
     const check = output('check')
@@ -570,7 +582,9 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     const checks = check.output === undefined ? null : preHandOffChecksOf(check.outcome ?? (valid === true ? 'pass' : 'fail'), check.output, repositoryOf)
     if (health) keptHealth.write(runId, health)
     if (checks) keptChecks.write(runId, checks)
-    return { health, checks }
+    const review = preHandOffReviewOf(output('review').output)
+    if (review) keptReview.write(runId, review)
+    return { health, checks, review }
   }
   service = createDelegationService({
     store,
@@ -690,7 +704,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           if (others.length && !executionManifest) throw new Error('The repositories of this Intent could not be resolved in the project.')
           settled(ctx.loopRunManager.run({
             runId, loopId: preflight ? PRE_HAND_OFF_LOOP_ID : SPEC_SYNC_LOOP_ID, loopName: preflight ? 'Pre-hand-off check' : 'Spec sync', projectId: project.id,
-            graph: preflight ? preHandOffGraph({ engine, derive, capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
+            // A pre-hand-off somebody asked for ends with a review; a checkpoint Specrails started by itself never does.
+            graph: preflight ? preHandOffGraph({ engine, derive, review: step.planStep !== CHECKPOINT_STEP, capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
             ...(executionManifest ? { repositoryId: executionManifest.selectedRepositoryIds[0]!, executionManifest } : parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
             cwd: worktreePath, repoDir: worktreePath, railIndex: null, ticketId: null,
             // The title names the change exactly as the hand-off will; no ticket id travels: neither settles a spec.
@@ -778,6 +793,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     stop: async (stepId) => { await service.stop(stepId) },
     health: async (runId) => keptHealth.read(runId) ?? (await keepRunResults(runId)).health,
     checks: async (runId) => keptChecks.read(runId) ?? (await keepRunResults(runId)).checks,
+    // A run with no review has none to read: only what was kept when it settled.
+    review: async (runId) => keptReview.read(runId),
     async send(conversationId, text) {
       const manager = getAgentChatManager()
       if (!manager) throw new Error('The mission manager is not available')

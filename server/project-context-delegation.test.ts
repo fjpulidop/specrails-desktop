@@ -189,7 +189,7 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
   })
 
   it('reports nothing before anything ran, then the checks of the last pre-hand-off and the spec of the last step that derived it', async () => {
-    expect(await make().service.status('f1')).toEqual({ enabled: true, state: 'never', step: null, syncedAt: null, health: null, checking: false, checks: null, history: [], repositories: [] })
+    expect(await make().service.status('f1')).toEqual({ enabled: true, state: 'never', step: null, syncedAt: null, health: null, checking: false, checks: null, review: null, history: [], repositories: [] })
     // A multi-repository Intent names its repositories, its own first: what its commands and files are grouped by.
     expect((await make({ repositories: () => [{ id: 'r-api', name: 'api' }, { id: 'r-web', name: 'web' }] }).service.status('f1')).repositories).toEqual([{ id: 'r-api', name: 'api' }, { id: 'r-web', name: 'web' }])
     expect((await make({ repositories: () => { throw new Error('gone') } }).service.status('f1')).repositories).toEqual([])
@@ -207,6 +207,20 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
     await done.service.status('f1')
     expect(done.deps.checks).toHaveBeenCalledTimes(1)
     expect(done.deps.health).toHaveBeenCalledTimes(1)
+  })
+
+  it('carries the review of the last pre-hand-off, of that very run, and hands its issues to the agent with the rest', async () => {
+    const REVIEW = { approved: false, score: 74, summary: 'Two tests prove nothing.', issues: ['tests/a.test.js: passes even if the clock is ignored'], unrequested: [] }
+    const review = vi.fn(async (runId: string) => (runId === 'run-b' ? REVIEW : null))
+    const done = make({ list: [step('a', 'preflight', 'integrated', 40), step('b', 'preflight', 'integrated', 20)], review, checks: vi.fn(async () => preHandOffChecksOf('pass', { commands: [{ command: 'npm', args: ['test'], exitCode: 0 }] })) })
+    expect((await done.service.status('f1')).review).toMatchObject({ approved: false, score: 74, issues: REVIEW.issues, step: 'step:game/b' })
+    expect(review).toHaveBeenCalledWith('run-b')
+    const notes = await done.service.notes('f1')
+    expect(notes).toContain('The hand-off checks pass (1 command).')
+    expect(notes).toContain("A review of the code and its tests found 1 thing the hand-off's review would reject: (1) tests/a.test.js: passes even if the clock is ignored")
+    // The newest pre-hand-off had no review (a checkpoint, or untested requirements): an older one's is not shown for it.
+    const none = make({ list: [step('b', 'preflight', 'integrated', 40), step('c', 'preflight', 'integrated', 20)], review })
+    expect((await none.service.status('f1')).review).toBeNull()
   })
 
   it('a pre-hand-off that derived nothing (the scribe was off) leaves the spec as the last sync left it', async () => {
