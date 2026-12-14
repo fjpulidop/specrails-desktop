@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { claudeAdapter } from '../../../providers/claude-adapter'
 import { codexAdapter } from '../../../providers/codex-adapter'
-import { AGENT_ROLES, decisionsDocument, handoffTemplate, renderRoleFiles, resolveAgentRoles, type SessionRoleSupport } from '../domain'
+import { AGENT_ROLES, handoffTemplate, renderRoleFiles, resolveAgentRoles, type SessionRoleSupport } from '../domain'
 import { parseAgentRolesSetting, parseMissionRoleRouting, RoleSettingsValidationError } from '../../../shared/agent-role-settings'
 
 const claude = claudeAdapter.sessionRoles as SessionRoleSupport
@@ -108,21 +108,14 @@ describe('renderRoleFiles', () => {
     expect(scribe(null, { roles: { scribe: { enabled: true } } })).toMatchObject({ enabled: true, source: 'mission' })
     // A setting that only picks its model does not turn it on.
     expect(scribe({ scribe: { model: 'fast' } }).enabled).toBe(false)
-    // Its file is written only while it is on, and removed otherwise; the other helpers are untouched by it.
-    const off = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project: null, override: null }))
-    expect(off.files.map((file) => file.rel)).toEqual(['.claude/agents/custom-sr-builder.md', '.claude/agents/custom-sr-verifier.md', '.claude/agents/custom-sr-runner.md'])
-    expect(off.remove).toEqual(['.claude/agents/custom-sr-scribe.md'])
-    const on = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project: { scribe: { enabled: true } }, override: null }))
-    const file = on.files.find((entry) => entry.rel === '.claude/agents/custom-sr-scribe.md')!.content
-    expect(file).toContain('.specrails/spec-sync.json')
-    expect(file).toContain('.specrails/intent-decisions.md')
-    expect(file).toContain('never edit code')
-    expect(file).not.toContain('disallowedTools')
-  })
-
-  it('writes the session decisions with their ids for the scribe', () => {
-    expect(decisionsDocument([{ id: 'D-001', text: 'gates do not save', at: '2026-01-01 10:00' }, { id: 'D-002', text: 'bats take turns' }])).toContain('- D-001 [2026-01-01 10:00] gates do not save\n- D-002 bats take turns\n')
-    expect(decisionsDocument([])).toContain('(none recorded yet)')
+    // Specrails runs it itself (a spec sync): it is never an agent the session can call, on or off.
+    for (const project of [null, { scribe: { enabled: true } }] as const) {
+      const rendered = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project, override: null }))
+      expect(rendered.files.map((file) => file.rel)).toEqual(['.claude/agents/custom-sr-builder.md', '.claude/agents/custom-sr-verifier.md', '.claude/agents/custom-sr-runner.md'])
+      expect(rendered.remove).toEqual(['.claude/agents/custom-sr-scribe.md'])
+    }
+    // Its engine follows the same layers as the other helpers.
+    expect(scribe({ scribe: { enabled: true, model: 'fast' } }, null, 'inherit')).toMatchObject({ enabled: true, model: 'haiku' })
   })
 
   it('keeps every role stack-neutral', () => {

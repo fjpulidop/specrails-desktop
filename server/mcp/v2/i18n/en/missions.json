@@ -114,6 +114,8 @@
   "summary.cost_partial": "{{usd}} USD of it is not split yet: turns recorded before cost attribution (options.rebuild:true rebuilds them from the session journals).",
   "summary.cost_partial_final": "{{usd}} USD of it cannot be split: those turns have no session journal.",
   "summary.intent_diff": "{{files}} file(s) changed, +{{add}} −{{del}}.",
+  "summary.intent_spec_sync_started": "Started a spec sync of {{ref}}; wait on its step.",
+  "summary.intent_spec_sync_not_started": "No spec sync of {{ref}} was started: {{reason}}.",
   "summary.intent_discarded": "Discarded {{ref}}.",
   "summary.intent_get": "{{ref}} is {{state}}.",
   "summary.intent_handed_off": "Handed {{ref}} to a rail; follow the run with specrails_wait.",

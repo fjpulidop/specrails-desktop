@@ -1401,6 +1401,26 @@
       },
       "openMission": "Intent のミッションを開く",
       "started": "スペック #{{id}} を {{branch}} で探索中"
+    },
+    "spec": {
+      "syncing": "Spec：最新化しています…",
+      "never": "Spec：まだ同期されていません",
+      "failed": "Spec：最後の同期が完了しなかったため、hand-off が導出します",
+      "currentUnknown": "Spec：同期済み",
+      "currentRequirements_one": "Spec：同期済み、要件 {{count}} 件",
+      "currentRequirements_other": "Spec：同期済み、要件 {{count}} 件",
+      "currentTested_one": "Spec：同期済み、要件 {{count}} 件中 {{tagged}} 件にタグ付きテストあり",
+      "currentTested_other": "Spec：同期済み、要件 {{count}} 件中 {{tagged}} 件にタグ付きテストあり",
+      "syncNow": "今すぐ同期",
+      "misses": "不足：",
+      "missUntested_one": "テストのない要件 {{count}} 件",
+      "missUntested_other": "テストのない要件 {{count}} 件",
+      "missTags_one": "どの要件も指さないテストタグ {{count}} 件",
+      "missTags_other": "どの要件も指さないテストタグ {{count}} 件",
+      "missDecisions_one": "記録されていない決定 {{count}} 件",
+      "missDecisions_other": "記録されていない決定 {{count}} 件",
+      "missFiles_one": "説明のない変更ファイル {{count}} 件",
+      "missFiles_other": "説明のない変更ファイル {{count}} 件"
     }
   },
   "flowReturn": {

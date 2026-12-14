@@ -830,7 +830,7 @@
       "scribe": "Escriba"
     },
     "hint": {
-      "scribe": "Apagado por defecto (experimental). Mantiene el change de OpenSpec al día mientras una sesión de Intent construye, para que Intent → Spec lo adopte en vez de derivarlo de todo el diff. Requiere permitir sub-agentes."
+      "scribe": "Apagado por defecto (experimental). Specrails mantiene al día el change de OpenSpec de un Intent mientras construyes: al terminar cada turno pone la spec al día en segundo plano, y el hand-off la adopta en vez de derivarla de todo el diff."
     },
     "enabled": "{{role}} activo",
     "modelLabel": "Modelo de {{role}}",

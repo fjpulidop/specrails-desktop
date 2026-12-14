@@ -37,6 +37,12 @@ describe('intentTurnNote', () => {
     expect(intentTurnNote({ cwd, branch: null }, { slots: null })).toBe(intentTurnNote({ cwd, branch: null }))
   })
 
+  it('says last what the living spec still misses, when Specrails keeps it and something is missing', () => {
+    const note = intentTurnNote({ cwd, branch: null }, { slots: 'Slots: heavy=any heavy command', spec: '2 requirements with no tagged test (a/b, a/c)' })
+    expect(note.endsWith(' | Slots: heavy=any heavy command | Spec still misses: 2 requirements with no tagged test (a/b, a/c)')).toBe(true)
+    expect(intentTurnNote({ cwd, branch: null }, { spec: null })).toBe(intentTurnNote({ cwd, branch: null }))
+  })
+
   it('holds only facts of the whole Intent: the same bytes on every turn (the telemetry goes last, apart)', () => {
     const turn = { cwd, branch: 'feat/12-idea' }
     expect(intentTurnNote(turn, { slots: 'Slots: heavy=any heavy command' })).toBe(intentTurnNote({ ...turn }, { slots: 'Slots: heavy=any heavy command' }))

@@ -15,11 +15,11 @@ type Handler = (args: Record<string, unknown>, extra?: ToolHandlerExtra) => Prom
 const databases: Array<ReturnType<typeof initDesktopDb>> = []
 afterEach(() => { _resetAgentCapabilitiesForTest(); closeHarnesses(); for (const db of databases.splice(0)) db.close() })
 
-function setup(options: { tierLevel?: 0 | 1 | 2 | 3; intent?: boolean; conversationId?: string } = {}) {
+function setup(options: { tierLevel?: 0 | 1 | 2 | 3; intent?: boolean; conversationId?: string; specSync?: (h: ReturnType<typeof delegationHarness>) => unknown } = {}) {
   const h = delegationHarness()
   // The harness's parent is Intent f1 of mission c1.
   const flow = { getByConversation: (conversationId: string) => options.intent === false || conversationId !== 'c1' ? null : { id: 'f1', state: 'active', step: null, worktreePath: '/intent' } }
-  const project = { project: { id: 'project-1', slug: 'shop' }, flow, delegation: h.service }
+  const project = { project: { id: 'project-1', slug: 'shop' }, flow, delegation: h.service, ...(options.specSync ? { specSync: options.specSync(h) } : {}) }
   const desktopDb = initDesktopDb(':memory:')
   databases.push(desktopDb)
   const token = mintAgentCapability({ conversationId: options.conversationId ?? 'c1', projectId: 'project-1', tierLevel: options.tierLevel ?? 3 })
@@ -40,6 +40,35 @@ function setup(options: { tierLevel?: 0 | 1 | 2 | 3; intent?: boolean; conversat
 }
 
 describe('specrails_mission delegated steps', () => {
+  it('role scribe is a spec sync: it goes through the living spec (one at a time), needs no step or brief, and answers the step to wait on', async () => {
+    const calls: string[] = []
+    const { h, run } = setup({ specSync: (harness) => ({
+      sync: async (flowId: string) => {
+        calls.push(flowId)
+        const open = harness.service.list({ conversationId: 'c1' }).find((step) => step.role === 'scribe' && !harness.service.view(step).settled)
+        if (open) return { started: false, reason: 'already_syncing', step: `step:shop/${open.id}` }
+        const step = await harness.service.delegate({ kind: 'intent', flowId }, { role: 'scribe' })
+        return { started: true, step: `step:shop/${step.id}` }
+      },
+    }) })
+    const first = await run({ action: 'step_delegate', options: { role: 'scribe' } })
+    expect(first.body).toMatchObject({ ok: true, data: { step: 'Spec sync', role: 'scribe' } })
+    const ref = String(first.body.data!.ref)
+    expect(ref).toMatch(/^step:shop\//)
+    // A second request while it runs answers the same step: nothing new starts.
+    const again = await run({ action: 'step_delegate', options: { role: 'scribe' } })
+    expect(again.body.data!.ref).toBe(ref)
+    expect(again.body.summary).toContain('already open')
+    expect(calls).toEqual(['f1', 'f1'])
+    expect(h.service.list({ conversationId: 'c1' })).toHaveLength(1)
+  })
+
+  it('a spec sync that cannot start says why; a project without the living spec refuses it', async () => {
+    const refused = setup({ specSync: () => ({ sync: async () => ({ started: false, reason: 'core_unsupported' }) }) })
+    expect((await refused.run({ action: 'step_delegate', options: { role: 'scribe' } })).body).toMatchObject({ ok: false, error: { message: expect.stringContaining('spec_sync_not_started: core_unsupported') } })
+    expect((await setup().run({ action: 'step_delegate', options: { role: 'scribe' } })).body).toMatchObject({ ok: false, error: { message: expect.stringContaining('feature_unavailable') } })
+  })
+
   it('delegates a step of its own Intent and answers its ref; get, integrate and stop act on it', async () => {
     const { h, run } = setup()
     const delegated = await run({ action: 'step_delegate', step: 'Add the export', brief: 'Add a CSV export to the report page.', options: { files: ['src/report.ts'], verify: ['npm test -- report'], budgetUsd: 2 } })

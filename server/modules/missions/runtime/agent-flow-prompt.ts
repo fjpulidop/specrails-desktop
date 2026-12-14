@@ -93,16 +93,17 @@ export const FLOW_SUBAGENTS_ADDENDUM = [
 ].join('\n')
 
 /**
- * Appended after the sub-agent addendum only when the session has the scribe helper (an opt-in role
- * of `server/modules/agent-roles`, off by default): the OpenSpec change is kept current while the
- * code is built, so Intent → Spec adopts it instead of deriving it from the whole diff.
+ * Appended to the Intent persona only when the living spec is on for the session (the opt-in scribe
+ * role of `server/modules/agent-roles`, off by default): Specrails keeps the OpenSpec change current
+ * with spec syncs while the code is built, so Intent → Spec adopts it instead of deriving it from the
+ * whole diff. The session does not write the change; it writes the tests the change still needs.
  */
 export const FLOW_SCRIBE_ADDENDUM = [
   '## The living spec',
-  '- `custom-sr-scribe` keeps the OpenSpec change of this work current, so the hand-off adopts it instead of describing the whole diff again. Run it in the background, like any helper, when a plan step that changed behaviour is done, and once more before you propose the hand-off.',
-  '- Brief it with only this: which files changed since its last sync (the first time: everything), and the exact commands that check this work. It reads the decisions from the file Specrails writes; do not repeat them.',
-  '- It returns the requirement ids. Tag each test that demonstrates one with a comment `spec: <capability>/<requirement-slug>` on the line before the test (or `[spec:<id>]` in its title), and correct a tag it reports as naming no requirement. A requirement it reports with no test needs one before the hand-off.',
-  '- Never edit the files under `openspec/changes/` yourself, and never run two scribes at once.',
+  '- Specrails keeps the OpenSpec change of this work current by itself, under `openspec/changes/`, each time one of your turns ends (a spec sync, run apart and merged into this worktree). Never edit those files, and never write that change yourself.',
+  '- Its delta specs name the requirements (`### Requirement: <name>` under `specs/<capability>/spec.md`). Tag each test that demonstrates one with a comment `spec: <capability>/<requirement-slug>` on the line before the test, or `[spec:<id>]` in its title; the slug is the requirement name lowercased, accents removed, every run of other characters one dash.',
+  '- When the turn note says "Spec still misses", act on it before you propose the hand-off: a requirement with no tagged test needs a test (write it or have it written, and tag it), a tag that names no requirement needs the right id, and a decision the spec does not record is a `Decision:` line you still have to state plainly.',
+  '- To bring the spec up to date now (before proposing the hand-off), call `specrails_mission` action `step_delegate` with `options.role: "scribe"` (no step or brief needed) and wait on the step it returns with `specrails_wait`.',
 ].join('\n')
 
 export function buildFlowSystemPrompt(): string {

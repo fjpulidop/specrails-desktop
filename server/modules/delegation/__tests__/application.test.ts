@@ -159,6 +159,35 @@ describe('delegated steps: failures', () => {
 })
 
 describe('delegated steps: parent lifecycle and restart', () => {
+  it('stops only the steps a filter names: a hand-off gives up its spec sync and keeps the rest', async () => {
+    const h = harness({ settings: { maxConcurrentSteps: 3 } })
+    const work = await delegate(h)
+    const sync = await h.service.delegate(PARENT, { role: 'scribe' })
+    await h.service.idle()
+    const scribe = (step: DelegatedStep) => step.role === 'scribe'
+    expect(h.service.hasOpenSteps(PARENT, scribe)).toBe(true)
+    expect(await h.service.stopForParent(PARENT, scribe)).toBe(1)
+    await h.service.idle()
+    expect(h.service.get(sync.id).state).toBe('cancelled')
+    expect(h.service.get(work.id).state).toBe('running')
+    expect(h.service.hasOpenSteps(PARENT, scribe)).toBe(false)
+    expect(h.service.hasOpenSteps(PARENT)).toBe(true)
+  })
+
+  it('a spec sync that ends synced integrates with no verification of its own; one that cannot derive fails', async () => {
+    const h = harness()
+    const sync = await h.service.delegate(PARENT, { role: 'scribe' })
+    await h.service.idle()
+    await h.finish(h.service.get(sync.id).runId!, 'success', { endNode: 'synced' })
+    await h.service.idle()
+    expect(h.service.get(sync.id)).toMatchObject({ state: 'integrated', planStep: 'Spec sync', result: { verification: 'not_run' } })
+    const failed = await h.service.delegate(PARENT, { role: 'scribe' })
+    await h.service.idle()
+    await h.finish(h.service.get(failed.id).runId!, 'failed', { endNode: 'sync-failed', summary: 'The change could not be derived.' })
+    await h.service.idle()
+    expect(h.service.get(failed.id)).toMatchObject({ state: 'failed', result: { verification: 'not_run' } })
+  })
+
   it('refuses steps of a parent that is not active and stops every open step with it', async () => {
     const h = harness({ settings: { maxConcurrentSteps: 1 } })
     const running = await delegate(h)

@@ -830,7 +830,7 @@
       "scribe": "Schreiber"
     },
     "hint": {
-      "scribe": "Standardmäßig aus (experimentell). Hält die OpenSpec-Änderung aktuell, während eine Intent-Sitzung baut, damit Intent → Spec sie übernimmt, statt sie aus dem ganzen Diff abzuleiten. Erfordert erlaubte Sub-Agenten."
+      "scribe": "Standardmäßig aus (experimentell). Specrails hält die OpenSpec-Änderung eines Intents aktuell, während du baust: nach jedem Zug wird die Spec im Hintergrund aktualisiert, und der Hand-off übernimmt sie, statt sie aus dem ganzen Diff abzuleiten."
     },
     "enabled": "{{role}} an",
     "modelLabel": "Modell für {{role}}",

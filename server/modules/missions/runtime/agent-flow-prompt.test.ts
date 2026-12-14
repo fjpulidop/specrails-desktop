@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, INTENT_HANDOFF_FILE, buildFlowSystemPrompt } from './agent-flow-prompt'
-import { SCRIBE_AGENT_NAME } from '../../agent-roles'
 
 describe('Intent persona prompt', () => {
   it('is static and byte-stable (no per-turn facts, same bytes on every build)', () => {
@@ -149,13 +148,16 @@ describe('intent-mode: ending the Intent', () => {
     expect(prompt).toContain('never a button')
   })
 
-  it('keeps the living-spec rules out of the persona and the sub-agent addendum: they ride only a session that has the scribe', () => {
-    expect(FLOW_SYSTEM_PROMPT).not.toContain(SCRIBE_AGENT_NAME)
-    expect(FLOW_SUBAGENTS_ADDENDUM).not.toContain(SCRIBE_AGENT_NAME)
+  it('keeps the living-spec rules out of the persona and the sub-agent addendum: they ride only a session whose spec Specrails keeps', () => {
+    expect(FLOW_SYSTEM_PROMPT).not.toContain('living spec')
+    expect(FLOW_SUBAGENTS_ADDENDUM).not.toContain('living spec')
     expect(FLOW_SCRIBE_ADDENDUM.startsWith('## The living spec')).toBe(true)
-    expect(FLOW_SCRIBE_ADDENDUM).toContain(SCRIBE_AGENT_NAME)
+    // The session never writes the change; it writes and tags the tests, and can ask for a sync.
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('Never edit those files')
     expect(FLOW_SCRIBE_ADDENDUM).toContain('spec: <capability>/<requirement-slug>')
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('options.role: "scribe"')
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('Spec still misses')
     expect(FLOW_SCRIBE_ADDENDUM).not.toMatch(/\{\{|\$\{/)
-    expect(FLOW_SCRIBE_ADDENDUM.length).toBeLessThan(1_400)
+    expect(FLOW_SCRIBE_ADDENDUM.length).toBeLessThan(1_700)
   })
 })

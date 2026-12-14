@@ -3,7 +3,7 @@ import type { McpToolContext } from '../../tools/types'
 import { requireProject } from '../../tools/types'
 import { McpToolError, toolResponse } from '../../tools/envelope'
 import { activeFlowWorkspace } from '../../tools/background'
-import { DelegationError, parseStrategy, type DelegatedStep, type DelegationService } from '../../../modules/delegation'
+import { DelegationError, SPEC_SYNC_ROLE, parseStrategy, type DelegatedStep, type DelegationService } from '../../../modules/delegation'
 import { formatRef, parseRef } from '../core/refs'
 
 /**
@@ -26,7 +26,7 @@ export const STEP_FIELDS = {
   brief: z.string().optional().describe('step_delegate: the complete, self-contained task: goal, constraints, the checks to run, what to return'),
   ref: z.string().optional().describe('step_get / step_integrate / step_retry / step_stop: the step ref (step:<project>/<id>); step_get without ref lists this mission\'s steps'),
   options: z.record(z.string(), z.unknown()).optional().describe(
-    'step_delegate: role (builder default | verifier | runner: never edit), files (relative paths it owns), verify ("verifier" default | "configured" | [commands]), budgetUsd (default: the project run cap), needs ([step refs] integrated first), integrate (auto default | manual). ' +
+    'step_delegate: role (builder default | verifier | runner: never edit | scribe: a spec sync, no step or brief), files (relative paths it owns), verify ("verifier" default | "configured" | [commands]), budgetUsd (default: the project run cap), needs ([step refs] integrated first), integrate (auto default | manual). ' +
     'step_integrate: strategy (auto default: clean only | theirs | markers). step_retry: budgetUsd (continues a step held on its budget).'),
 }
 
@@ -97,6 +97,17 @@ export async function stepAction(ctx: McpToolContext, raw: Record<string, unknow
       case 'step_delegate': {
         const workspace = activeFlowWorkspace(requireProject(ctx, undefined), s.conversationId)
         if (!workspace) throw new McpToolError('conflict', 'parent_not_active: delegated steps run from your active Intent session; this mission has none.')
+        // role "scribe": a spec sync. Specrails brings the Intent's OpenSpec change up to date; one at a time.
+        if (args.role === SPEC_SYNC_ROLE) {
+          const sync = requireProject(ctx, undefined).specSync
+          if (!sync) throw new McpToolError('conflict', 'feature_unavailable: this project cannot keep a spec in sync.')
+          const answer = await sync.sync(workspace.flowId)
+          const ref = answer.step ?? null
+          const id = ref ? ref.split('/').pop()! : null
+          const open = id ? s.service.list({ conversationId: s.conversationId }).find((candidate) => candidate.id === id) : undefined
+          if (!open) throw new McpToolError('conflict', `spec_sync_not_started: ${answer.started ? 'unknown' : answer.reason}`)
+          return toolResponse(shape(s, open), { summary: answer.started ? `${summaryOf(s, open)}` : `A spec sync is already open: ${summaryOf(s, open)}` })
+        }
         const step = await s.service.delegate({ kind: 'intent', flowId: workspace.flowId }, {
           step: args.step, brief: args.brief, role: args.role, files: args.files, verify: args.verify, budgetUsd: args.budgetUsd,
           needs: needIds(args.needs, s.slug), integrate: args.integrate,

@@ -168,6 +168,11 @@ export interface IntentDelegatedSteps {
   stop(input: { flowId: string }): Promise<void>
   /** Steps still open (queued, running, verifying, ready, integrating, on a budget hold). */
   open(input: { flowId: string }): boolean
+  /**
+   * Stop the Intent's open spec syncs (best effort). The hand-off derives the change itself, reading only
+   * what moved since the last sync that finished, so one still running is given up, never waited for.
+   */
+  stopSpecSync?(input: { flowId: string }): Promise<void>
 }
 
 export interface IntentLaunchOptions {

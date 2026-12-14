@@ -1401,6 +1401,26 @@
       },
       "openMission": "Apri la missione Intent",
       "started": "Esplorazione della spec #{{id}} su {{branch}}"
+    },
+    "spec": {
+      "syncing": "Spec: in aggiornamento…",
+      "never": "Spec: non ancora sincronizzata",
+      "failed": "Spec: l'ultima sincronizzazione non è terminata, quindi l'hand-off la deriverà",
+      "currentUnknown": "Spec: sincronizzata",
+      "currentRequirements_one": "Spec: sincronizzata, {{count}} requisito",
+      "currentRequirements_other": "Spec: sincronizzata, {{count}} requisiti",
+      "currentTested_one": "Spec: sincronizzata, {{tagged}} requisito su {{count}} ha un test etichettato",
+      "currentTested_other": "Spec: sincronizzata, {{tagged}} requisiti su {{count}} hanno un test etichettato",
+      "syncNow": "Sincronizza ora",
+      "misses": "Manca ancora:",
+      "missUntested_one": "{{count}} requisito senza test",
+      "missUntested_other": "{{count}} requisiti senza test",
+      "missTags_one": "{{count}} etichetta di test che non nomina alcun requisito",
+      "missTags_other": "{{count}} etichette di test che non nominano alcun requisito",
+      "missDecisions_one": "{{count}} decisione non registrata",
+      "missDecisions_other": "{{count}} decisioni non registrate",
+      "missFiles_one": "{{count}} file modificato non spiegato",
+      "missFiles_other": "{{count}} file modificati non spiegati"
     }
   },
   "flowReturn": {

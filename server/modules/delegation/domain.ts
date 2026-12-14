@@ -24,7 +24,11 @@ export const SLOT_STATES: ReadonlySet<DelegatedStepState> = new Set(['preparing'
 /** Work the parent would lose if it ended now (hand-off is refused while any is in one). */
 export const OPEN_STEP_STATES: ReadonlySet<DelegatedStepState> = new Set(['queued', 'preparing', 'running', 'verifying', 'ready', 'integrating', 'budget_exhausted'])
 
-export const DELEGATION_ROLES = ['builder', 'verifier', 'runner'] as const
+export const DELEGATION_ROLES = ['builder', 'verifier', 'runner', 'scribe'] as const
+/** The role of a spec sync: Specrails brings the parent's OpenSpec change up to date (its own recipe, no brief needed). */
+export const SPEC_SYNC_ROLE = 'scribe' as const
+export const SPEC_SYNC_STEP = 'Spec sync'
+export const SPEC_SYNC_BRIEF = 'Bring the OpenSpec change of this work up to date with the code and the decisions so far.'
 export type DelegationRole = (typeof DELEGATION_ROLES)[number]
 export const INTEGRATE_MODES = ['auto', 'manual'] as const
 export type IntegrateMode = (typeof INTEGRATE_MODES)[number]
@@ -199,12 +203,14 @@ function relativePath(value: unknown): string {
 }
 
 export function normalizeStepInput(input: DelegateStepInput, settings: DelegationSettings): NormalizedStepInput {
-  const planStep = typeof input.step === 'string' ? input.step.replace(/\s+/g, ' ').trim() : ''
-  if (!planStep || planStep.length > 400) throw invalid('step must name the plan step (1-400 characters)')
-  const brief = typeof input.brief === 'string' ? input.brief.trim() : ''
-  if (!brief || Buffer.byteLength(brief, 'utf8') > BRIEF_MAX) throw invalid('brief must be a self-contained task of up to 64 KB')
   const role = input.role === undefined || input.role === null ? 'builder' : input.role
   if (!DELEGATION_ROLES.includes(role as DelegationRole)) throw invalid(`role must be one of ${DELEGATION_ROLES.join(', ')}`)
+  // A spec sync carries no task of the orchestrator's: its step and brief have a fixed default.
+  const sync = role === SPEC_SYNC_ROLE
+  const planStep = (typeof input.step === 'string' ? input.step.replace(/\s+/g, ' ').trim() : '') || (sync ? SPEC_SYNC_STEP : '')
+  if (!planStep || planStep.length > 400) throw invalid('step must name the plan step (1-400 characters)')
+  const brief = (typeof input.brief === 'string' ? input.brief.trim() : '') || (sync ? SPEC_SYNC_BRIEF : '')
+  if (!brief || Buffer.byteLength(brief, 'utf8') > BRIEF_MAX) throw invalid('brief must be a self-contained task of up to 64 KB')
   if (input.files !== undefined && input.files !== null && !Array.isArray(input.files)) throw invalid('files must be a list of relative paths')
   const files = [...new Set(((input.files as unknown[] | undefined) ?? []).map(relativePath))]
   if (files.length > 200) throw invalid('files may name at most 200 paths')

@@ -226,8 +226,8 @@ function sessionKeptChanges(cwd: string, baseSha: string | null): string[] {
 export function flowDerivationChangeId(cwd: string, flow: { baseSha: string | null; changeId?: string | null }, title: string | null | undefined): string {
   const own = flow.changeId
   if (own && /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(own) && !own.includes('..') && own !== 'archive' && flowChangeHolder(cwd, flow.baseSha, own) === 'own') return own
-  // A change the session itself kept while it built the code (its scribe helper), under whatever name it
-  // chose: the one complete active change that is absent at the Intent base. Two of them, or none, say
+  // A change kept while the session built the code (a spec sync, or the session itself), under whatever
+  // name it has: the one complete active change that is absent at the Intent base. Two of them, or none, say
   // nothing, and the run names a new change after the spec title as before.
   const kept = sessionKeptChanges(cwd, flow.baseSha)
   if (kept.length === 1) return kept[0]!

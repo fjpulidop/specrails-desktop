@@ -830,7 +830,7 @@
       "scribe": "Scribe"
     },
     "hint": {
-      "scribe": "Désactivé par défaut (expérimental). Tient le changement OpenSpec à jour pendant qu'une session Intent construit, pour qu'Intent → Spec l'adopte au lieu de le dériver de tout le diff. Nécessite d'autoriser les sous-agents."
+      "scribe": "Désactivé par défaut (expérimental). Specrails tient à jour le changement OpenSpec d'un Intent pendant que vous construisez : à la fin de chaque tour il met la spec à jour en arrière-plan, et le hand-off l'adopte au lieu de la dériver de tout le diff."
     },
     "enabled": "{{role}} activé",
     "modelLabel": "Modèle de {{role}}",

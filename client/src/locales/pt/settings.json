@@ -830,7 +830,7 @@
       "scribe": "Escriba"
     },
     "hint": {
-      "scribe": "Desligado por omissão (experimental). Mantém a alteração OpenSpec atualizada enquanto uma sessão de Intent constrói, para que Intent → Spec a adote em vez de a derivar de todo o diff. Requer permitir subagentes."
+      "scribe": "Desligado por omissão (experimental). O Specrails mantém atualizada a alteração OpenSpec de um Intent enquanto constrói: no fim de cada turno atualiza a spec em segundo plano, e o hand-off adota-a em vez de a derivar de todo o diff."
     },
     "enabled": "{{role}} ativo",
     "modelLabel": "Modelo de {{role}}",

@@ -1401,6 +1401,26 @@
       },
       "openMission": "Open the Intent mission",
       "started": "Exploring spec #{{id}} on {{branch}}"
+    },
+    "spec": {
+      "syncing": "Spec: being brought up to date…",
+      "never": "Spec: not synced yet",
+      "failed": "Spec: the last sync did not finish, so the hand-off will derive it",
+      "currentUnknown": "Spec: synced",
+      "currentRequirements_one": "Spec: synced, {{count}} requirement",
+      "currentRequirements_other": "Spec: synced, {{count}} requirements",
+      "currentTested_one": "Spec: synced, {{tagged}} of {{count}} requirement has a tagged test",
+      "currentTested_other": "Spec: synced, {{tagged}} of {{count}} requirements have a tagged test",
+      "syncNow": "Sync now",
+      "misses": "Still missing:",
+      "missUntested_one": "{{count}} requirement with no test",
+      "missUntested_other": "{{count}} requirements with no test",
+      "missTags_one": "{{count}} test tag naming no requirement",
+      "missTags_other": "{{count}} test tags naming no requirement",
+      "missDecisions_one": "{{count}} decision not recorded",
+      "missDecisions_other": "{{count}} decisions not recorded",
+      "missFiles_one": "{{count}} changed file not explained",
+      "missFiles_other": "{{count}} changed files not explained"
     }
   },
   "flowReturn": {

@@ -55,6 +55,7 @@ terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
 | Composition (Intent parents, loop launch, safe point, bus listeners, teardown) | [server/project-context-delegation.ts](../../project-context-delegation.ts); reconcile after startup recovery in [project-registry.ts](../../project-registry.ts) |
 | The mission plan follows each step (`events.changed` → `notifyPlanOfStep` → missions' `delegatedStepChanged`: running → in progress, integrated → review, conflicts / failed / spend limit → blocked) | [server/project-context-delegation.ts](../../project-context-delegation.ts), overlay in [mission-plan.ts](../missions/runtime/mission-plan.ts) |
 | Intent: `stopDelegatedSteps` on pause/discard, `flow_steps_running` on hand-off | [intent](../intent/README.md) port `delegatedSteps` |
+| Spec sync (role `scribe`): default step and brief, its own loop, the living-spec rules, health and the carried derivation record | `SPEC_SYNC_*` in [domain.ts](domain.ts), [loop-spec-sync-recipe.ts](../loops/runtime/loop-spec-sync-recipe.ts), `createSpecSync` / `carryDerivationRecords` in [server/project-context-delegation.ts](../../project-context-delegation.ts), routes in [server/project-spec-sync-http.ts](../../project-spec-sync-http.ts); a hand-off stops it through the intent port `stopSpecSync` |
 
 ## Session renewal
 

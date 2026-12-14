@@ -3,7 +3,7 @@
  * session directory as overlay-owned files: commit-excluded, never part of the
  * delivery, removed with the worktree. Effectful; never throws.
  */
-import { GENERATED_DECISIONS_PATH, GENERATED_HANDOFF_PATH, GENERATED_SPEC_SYNC_PATH, writeGeneratedOverlayFiles, type GeneratedOverlayFile, type GeneratedOverlayResult } from '../../../worktree-overlay'
+import { GENERATED_HANDOFF_PATH, writeGeneratedOverlayFiles, type GeneratedOverlayFile, type GeneratedOverlayResult } from '../../../worktree-overlay'
 import { handoffTemplate, renderRoleFiles, type ResolvedAgentRoles, type SessionRoleSupport } from '../domain'
 
 export interface MaterializeInput {
@@ -14,12 +14,6 @@ export interface MaterializeInput {
   resolved: ResolvedAgentRoles | null
   /** Also seed the Intent handoff note (written once, kept by the agent). */
   handoff?: boolean
-  /**
-   * The scribe is on for this session: write the session's numbered decisions (rewritten whenever they
-   * change) and seed the record the scribe fills at each sync. Seeding makes that record overlay-owned,
-   * so what the scribe writes there never reaches a commit.
-   */
-  scribe?: { decisions: string }
 }
 
 export function materializeSessionRoles(input: MaterializeInput): GeneratedOverlayResult {
@@ -31,8 +25,6 @@ export function materializeSessionRoles(input: MaterializeInput): GeneratedOverl
     remove = rendered.remove
   }
   if (input.handoff) files.push({ rel: GENERATED_HANDOFF_PATH, content: handoffTemplate(), mode: 'create' })
-  if (input.scribe) files.push({ rel: GENERATED_DECISIONS_PATH, content: input.scribe.decisions }, { rel: GENERATED_SPEC_SYNC_PATH, content: '{}\n', mode: 'create' })
-  else remove = [...remove, GENERATED_DECISIONS_PATH]
   try {
     return writeGeneratedOverlayFiles(input.dir, files, remove)
   } catch (error) {

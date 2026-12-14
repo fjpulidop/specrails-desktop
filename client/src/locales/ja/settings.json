@@ -830,7 +830,7 @@
       "scribe": "書記役"
     },
     "hint": {
-      "scribe": "既定ではオフ（実験的）。Intent セッションの作業中に OpenSpec の変更を最新に保ち、Intent → Spec が差分全体から導出し直さずにそれを採用できるようにします。サブエージェントの許可が必要です。"
+      "scribe": "既定ではオフ（実験的）。作業中、Specrails が Intent の OpenSpec 変更を最新に保ちます。各ターンの終了時にバックグラウンドで spec を更新し、hand-off は差分全体から導出し直さずにそれを採用します。"
     },
     "enabled": "{{role}} を有効化",
     "modelLabel": "{{role}} のモデル",

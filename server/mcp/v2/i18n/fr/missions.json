@@ -114,6 +114,8 @@
   "summary.cost_partial": "{{usd}} USD ne sont pas encore répartis : des tours enregistrés avant la répartition des coûts (options.rebuild:true les reconstruit à partir des journaux de session).",
   "summary.cost_partial_final": "{{usd}} USD ne peuvent pas être répartis : ces tours n'ont pas de journal de session.",
   "summary.intent_diff": "{{files}} fichier(s) modifié(s), +{{add}} −{{del}}.",
+  "summary.intent_spec_sync_started": "Synchronisation de la spec de {{ref}} lancée ; attendez son étape.",
+  "summary.intent_spec_sync_not_started": "Aucune synchronisation de la spec de {{ref}} n'a été lancée : {{reason}}.",
   "summary.intent_discarded": "{{ref}} abandonné.",
   "summary.intent_get": "{{ref}} est {{state}}.",
   "summary.intent_handed_off": "{{ref}} confié à un rail ; suivez l'exécution avec specrails_wait.",

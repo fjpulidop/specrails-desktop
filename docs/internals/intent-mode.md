@@ -475,39 +475,68 @@ worktrees do not carry that file yet.
 Opt-in and experimental: nothing changes unless the scribe helper is turned on
 for a project (`agentRoles: { scribe: { enabled: true } }`, Project settings ▸
 Sub-agents ▸ Helpers; MCP `specrails_settings` section `agent_roles`) or a
-mission (`specrails_missions(update, options.roles)`), and the session may use
-sub-agents ("Allow sub-agents"). It has not been measured on real sessions yet.
+mission (`specrails_missions(update, options.roles)`). It needs no sub-agents
+and no provider feature: Specrails runs it. It has not been measured on real
+sessions yet.
 
 Intent → Spec normally derives the OpenSpec change after the fact, from the
-whole diff, with an agent that was not there. With the scribe the change is
-kept current while the code is built, and the hand-off adopts it:
+whole diff. With the scribe on, Specrails keeps that change current while the
+code is built, so the hand-off finds it already written and only checks it.
 
-- **Decisions.** Before each turn Desktop writes `.specrails/intent-decisions.md`
-  with the session's decisions and the id each has for the whole session
-  (`D-001`, …: its place among the recorded `Decision:` lines, the same ids the
-  hand-off summary carries; `flowNumberedDecisions`, `decisionId`).
-- **The helper.** `custom-sr-scribe` writes only under `openspec/changes/<change>/`:
-  proposal, design (Blast radius, a `## Decisions` bullet per id), delta specs
-  and checked tasks, in the shape Core's deriver produces. It first records
-  when it started and the commands that check the work in
-  `.specrails/spec-sync.json`, and returns the requirement ids.
-- **The agent.** `FLOW_SCRIBE_ADDENDUM` rides the session's system prompt after
-  the sub-agent addendum, only for a session that has the scribe: run it when a
-  plan step that changed behaviour is done and before proposing the hand-off;
-  tag tests with the requirement ids it returns; never edit the change itself.
-- **The hand-off.** `flowDerivationChangeId` takes the one complete active
-  change the Intent created itself, whatever its name. Core (`deriveAdopt`)
-  finds no content record of its own for it, reads the sync record, and tells
-  the deriver only which files were written since; when none were, the commands
-  are recorded and the artifacts pass Core's checks, no model is asked. The
-  independent review runs as always.
+- **A spec sync.** One delegated step with role `scribe`
+  ([delegation](../../server/modules/delegation/README.md)): a snapshot of the
+  Intent worktree, a run of the unlisted loop `factory:spec-sync`
+  (`loop-spec-sync-recipe.ts`: Core's own `derive-change` with `adopt`, one
+  repair round, then a static `requirement-trace`; no verification, no
+  review), and the resulting `openspec/changes/<change>/` integrated back at a
+  safe point like any step. The session's agent is never asked to write the
+  change and no turn waits for it.
+- **When.** Specrails starts one when a turn of an active Intent ends
+  (`agent_resident_state` idle), if the scribe is on, the Intent changed at
+  least one file, none is open, the last one started more than
+  `SPEC_SYNC_MIN_INTERVAL_MS` (3 minutes) ago and the working tree is not
+  exactly as that sync left it (its tree id, taken when it was integrated). On request (the card's "Sync
+  now", MCP) it starts whatever the switch and the interval say; never beside
+  an open one. Rules: `createSpecSync` in `project-context-delegation.ts`.
+- **Exact, not guessed.** Each sync leaves Core's content record of the
+  change (the digest of every changed file at that derivation). The next sync,
+  and the hand-off, compare against it: only files whose content moved are read
+  again, and when none moved and the artifacts pass Core's checks no model is
+  asked. The record lives beside the runs of the project's state root; for a
+  project whose state lives in its own checkout it is carried from the step
+  worktree to the Intent's (`carryDerivationRecords`).
+- **Health.** Each finished sync says what the change still misses
+  (`specHealthOf`): requirements with no tagged test, test tags that name no
+  requirement, decisions the design does not record, changed files it does not
+  explain. It shows on the hand-off card (`IntentSpecLine`, with "Sync now"),
+  on `GET /flow/:flowId/spec`, on MCP `intent_get` (`livingSpec`), on the
+  `flow.spec` WebSocket message, and, as one line, at the end of the agent's
+  turn note (`Spec still misses: …`).
+- **The agent.** `FLOW_SCRIBE_ADDENDUM` rides the session's system prompt only
+  while Specrails keeps the spec: never edit the change, tag tests with the
+  requirement ids (`spec: <capability>/<slug>`), act on "Spec still misses"
+  before proposing the hand-off, and how to ask for a sync
+  (`specrails_mission(step_delegate, options.role: "scribe")`, then
+  `specrails_wait`). Missing tests stay a delivery gate: they are written in
+  the session, not by the sync.
+- **The hand-off.** A sync still running is given up first
+  (`stopSpecSync`); it never holds a hand-off. `flowDerivationChangeId` takes
+  the one complete active change the Intent created, and the Intent → Spec run
+  derives it with `adopt`. Everything after that (trace, checks, the
+  independent review, archive) runs as always.
 
-Both files are overlay-owned (Desktop seeds the sync record), so neither
-reaches a commit. A sync record for another change, from the future, older
-than the design or malformed is ignored, and the change is derived in full.
-Limits: what moved since a session sync is told by file times, not by content
-(Core has its exact record only from the first run on), so a file edited while
-the scribe was reading can be missed; the review is the check on that.
+MCP: `specrails_missions(intent_get)` reads it; `specrails_missions(update,
+options.syncSpec: true)` starts a sync from outside the app and answers the
+step to wait on; in-app, `specrails_mission(step_delegate, options.role:
+"scribe")`. A sync is a delegated step, so `step_get`, `step_stop` and
+`specrails_wait` work on it. HTTP: `GET /api/projects/:id/flow/:flowId/spec`,
+`POST …/spec-sync` (`project-spec-sync-http.ts`).
+
+Refusals (`reason`): `intent_not_active`, `multi_repository` (an Intent across
+several repositories has no single change to keep), `core_unsupported` (Core
+without `deriveAdopt`), `already_syncing`, and for automatic syncs only
+`scribe_off`, `too_soon`, `nothing_built`, `unchanged`. A sync that fails changes nothing:
+the hand-off derives the change itself, as without the scribe.
 
 ### Session renewal
 

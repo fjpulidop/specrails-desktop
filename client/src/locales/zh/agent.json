@@ -1401,6 +1401,26 @@
       },
       "openMission": "打开 Intent 任务",
       "started": "正在 {{branch}} 上探索规格 #{{id}}"
+    },
+    "spec": {
+      "syncing": "Spec：正在更新…",
+      "never": "Spec：尚未同步",
+      "failed": "Spec：上次同步未完成，hand-off 将自行推导",
+      "currentUnknown": "Spec：已同步",
+      "currentRequirements_one": "Spec：已同步，{{count}} 条需求",
+      "currentRequirements_other": "Spec：已同步，{{count}} 条需求",
+      "currentTested_one": "Spec：已同步，{{count}} 条需求中有 {{tagged}} 条带标记测试",
+      "currentTested_other": "Spec：已同步，{{count}} 条需求中有 {{tagged}} 条带标记测试",
+      "syncNow": "立即同步",
+      "misses": "仍缺少：",
+      "missUntested_one": "{{count}} 条需求没有测试",
+      "missUntested_other": "{{count}} 条需求没有测试",
+      "missTags_one": "{{count}} 个测试标记未指向任何需求",
+      "missTags_other": "{{count}} 个测试标记未指向任何需求",
+      "missDecisions_one": "{{count}} 项决定未记录",
+      "missDecisions_other": "{{count}} 项决定未记录",
+      "missFiles_one": "{{count}} 个已更改文件未说明",
+      "missFiles_other": "{{count}} 个已更改文件未说明"
     }
   },
   "flowReturn": {

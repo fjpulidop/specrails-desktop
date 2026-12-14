@@ -35,7 +35,7 @@ export interface MissionCoreSessionsDeps {
   revokeCapability: (capability: string) => void
   /** Sub-agent policy for a conversation (project / app "Allow sub-agents"). */
   subagentPolicy?: (conversation: AgentConversation) => SessionPolicyInput['subagents']
-  /** Whether the conversation's Intent sessions have the scribe helper (an opt-in session role): they then get its instructions. */
+  /** Whether the living spec is on for the conversation (the opt-in scribe role): its Intent sessions then get the living-spec rules. */
   scribe?: (conversation: AgentConversation) => boolean
   /** "Run sub-agents with" for a conversation; null = the mission agent's own provider. */
   subagentRuntime?: (conversation: AgentConversation) => SubagentRuntimeChoice | null
@@ -325,10 +325,10 @@ export class MissionCoreSessions {
       : policy.subagentRuntime?.mode === 'delegated'
         ? `${FLOW_SUBAGENTS_ADDENDUM}\n\n${delegationGuidance(policy.subagentRuntime)}`
         : FLOW_SUBAGENTS_ADDENDUM
-    // The scribe is a helper: without sub-agents there is nobody to keep the change, and nothing is said about it.
+    // Specrails keeps the change itself (a spec sync is its own run), so the rules ride with or without sub-agents.
     let scribe = false
-    try { scribe = helpers !== null && this.deps.scribe?.(conversation) === true } catch { scribe = false }
-    const addendum = helpers && scribe ? `${helpers}\n\n${FLOW_SCRIBE_ADDENDUM}` : helpers
+    try { scribe = this.deps.scribe?.(conversation) === true } catch { scribe = false }
+    const addendum = [helpers, scribe ? FLOW_SCRIBE_ADDENDUM : null].filter(Boolean).join('\n\n') || null
     return {
       sessionId,
       client,

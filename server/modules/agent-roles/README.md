@@ -2,9 +2,7 @@
 
 Session helper roles: Desktop-owned agents an orchestrating session delegates
 to (`custom-sr-builder` implements, `custom-sr-verifier` checks without
-editing, `custom-sr-runner` runs given commands and summarises; and, opt-in,
-`custom-sr-scribe` keeps the OpenSpec change of an Intent current while the
-code is built, see [the living spec](../../../docs/internals/intent-mode.md#the-living-spec)). They are
+editing, `custom-sr-runner` runs given commands and summarises). They are
 rendered in the session provider's own agent format and materialised into the
 session directory (the Intent worktrees today) as overlay-owned files, so they
 never reach a delivery. Feature guide: [Intent mode](../../../docs/internals/intent-mode.md#helper-roles).
@@ -24,14 +22,18 @@ override > the project setting (`agentRoles`) > the app routing
   "Run sub-agents with" setting). An unknown model strength keeps the mission
   model. An explicit model id must belong to the mission's provider.
 
-## Opt-in roles
+## Opt-in and host-run roles
 
 A role with `optIn` in the catalog (`OPT_IN_AGENT_ROLE_IDS`: the scribe) is off
 until a project or a mission stores `{ enabled: true }` for it; a setting that
 only picks its model does not turn it on. Everything else (layers, tiers, "use
-the mission model for everything") resolves as for the other helpers. While it
-is off its file is removed from the session directory and nothing else of the
-session changes.
+the mission model for everything") resolves as for the other helpers.
+
+A role with `hostRun` (the scribe) is run by Specrails itself, never called by
+the session: no agent file is rendered for it on any provider (a file an older
+version wrote is removed), it needs no `sessionRoles` support, and its resolved
+engine is what its runs use. The scribe keeps the OpenSpec change of an Intent
+current, see [the living spec](../../../docs/internals/intent-mode.md#the-living-spec).
 
 ## Where to change behavior
 
@@ -56,8 +58,7 @@ only and the orchestrator briefs a general sub-agent the same way.
 ## Invariants
 
 - Only Desktop-reserved paths are written (`<provider>/agents/custom-sr-*`,
-  `.specrails/intent-handoff.md` and, with the scribe on,
-  `.specrails/intent-decisions.md` and the seed of `.specrails/spec-sync.json`); a file the checkout owns is never
+  `.specrails/intent-handoff.md`); a file the checkout owns is never
   overwritten. The path itself authenticates a generated file in every later
   overlay pass, so it stays commit-excluded whatever its content.
 - An overlay-owned whole-directory link on the way is turned into a real

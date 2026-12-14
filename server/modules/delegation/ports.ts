@@ -36,6 +36,12 @@ export interface ParentWorkspace {
   provider: string
   model: string | null
   effort: string | null
+  /**
+   * What a spec sync of this parent derives from (an Intent session): the commit its work is measured
+   * against, the change an earlier run derived for it, and when the session started. Absent: the parent
+   * has no OpenSpec change of its own to keep, and a spec sync is refused.
+   */
+  derivation?: { baseSha: string | null; changeId: string | null; since: string }
 }
 
 export interface StepParents {

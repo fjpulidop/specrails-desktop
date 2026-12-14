@@ -19,18 +19,21 @@ import { getMobileEventBus } from './mobile/mobile-event-bus'
 import { AGENT_ROLES, createSessionRoleResolver, type ResolvedAgentRole } from './modules/agent-roles'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import {
-  OPEN_STEP_STATES, createDelegationService, createSqliteDelegatedStepStore, createStepGit, isOrchestratorWaiting, onOrchestratorWait, readDelegationSettings, readStepRunStatus,
+  OPEN_STEP_STATES, SPEC_SYNC_BRIEF, SPEC_SYNC_ROLE, SPEC_SYNC_STEP, createDelegationService, createSqliteDelegatedStepStore, createStepGit, isOrchestratorWaiting, onOrchestratorWait, readDelegationSettings, readStepRunStatus,
   stepView, type DelegatedStep, type DelegationService, type ParentRef, type ParentWorkspace,
 } from './modules/delegation'
 import { isolatedRepositoryTarget, prepareIsolatedWorktree, resolveOverlaySources } from './modules/delivery/runtime/isolated-worktree'
 import { probeCoreCapabilities } from './modules/loops/runtime/builtin-loops'
 import { loadConstantMap } from './modules/loops/runtime/loop-constants'
 import { DELEGATED_STEP_LOOP_ID, delegatedStepGraph, supportsDelegatedSteps, type DelegatedRoleEngine } from './modules/loops/runtime/loop-delegated-step-recipe'
+import { probeDefinitionRun } from './modules/loops/runtime/loop-definition-recovery'
+import { SPEC_SYNC_LOOP_ID, specHealthNote, specHealthOf, specSyncGraph, supportsSpecSync, type SpecHealth } from './modules/loops/runtime/loop-spec-sync-recipe'
 import { getLoopRun } from './modules/loops/runtime/loop-runs-store'
 import { conversationSessionState } from './modules/missions/runtime/agent-session-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { delegatedStepChanged } from './modules/missions/runtime/mission-plan'
 import { reapWorktreeLeftovers } from './modules/terminals/runtime/worktree-process-reaper'
+import type { IntentSession } from './modules/intent'
 import type { ProjectContext } from './project-registry'
 import { getAdapter } from './providers'
 import { isReasoningEffortValidForModel } from './providers/runtime'
@@ -101,6 +104,168 @@ function engineOf(role: ResolvedAgentRole | undefined, provider: string): Delega
   return { provider, model: role.model, effort: role.effort }
 }
 
+/** A spec sync is not started again sooner than this after the previous one began (automatic syncs only). */
+export const SPEC_SYNC_MIN_INTERVAL_MS = 3 * 60_000
+
+/** Where the living spec of an Intent stands. */
+export interface SpecSyncStatus {
+  /** The scribe is on for the Intent's mission: syncs start by themselves when a turn ends. */
+  enabled: boolean
+  /** `never`: no sync yet; `syncing`: one is open; `current`: the last one finished and was integrated; `failed`: the last one did not. */
+  state: 'never' | 'syncing' | 'current' | 'failed'
+  /** The latest sync (its step ref, state and when it started). */
+  step: { ref: string; state: string; at: string } | null
+  /** When the last integrated sync finished. */
+  syncedAt: string | null
+  /** What that sync left; null when none finished or its run can no longer be read. */
+  health: SpecHealth | null
+}
+
+export type SpecSyncRefusal = 'intent_not_active' | 'multi_repository' | 'core_unsupported' | 'already_syncing' | 'too_soon' | 'nothing_built' | 'unchanged' | 'scribe_off'
+
+/** The living spec of a project's Intents: Specrails keeps their OpenSpec change current with spec syncs. */
+export interface ProjectSpecSync {
+  /** The scribe (an opt-in session role) is on for the Intent's mission. */
+  enabled(flowId: string): boolean
+  /**
+   * Start a sync now. `automatic` (a turn just ended): only with the scribe on, not sooner than the
+   * minimum interval, and only when the Intent built something. Without it (the person or the agent
+   * asked): whenever the Intent is active and no sync is open.
+   */
+  sync(flowId: string, options?: { automatic?: boolean }): Promise<{ started: true; step: string } | { started: false; reason: SpecSyncRefusal; step?: string }>
+  /** `announce`: also tell the Intent's surfaces (a sync just started or settled). `settled`: a sync of it settled this instant. */
+  status(flowId: string, options?: { announce?: boolean; settled?: boolean }): Promise<SpecSyncStatus>
+  /** What the spec still misses, for the agent's turn note (from the last status read; never blocks a turn). */
+  note(conversationId: string): string | null
+}
+
+/**
+ * Core keeps what a change described at its last derivation beside the runs of its state root. A project
+ * whose state lives in its own checkout gives every worktree its own root: the record a spec sync wrote
+ * in its step worktree is carried to the Intent's, where the hand-off reads it. A project with one shared
+ * state root has nothing here to carry. Never throws: without the record the hand-off derives in full.
+ */
+export function carryDerivationRecords(fromWorktree: string, toWorktree: string): number {
+  const relative = path.join('.specrails', 'pipeline', '_derivations')
+  const from = path.join(fromWorktree, relative), to = path.join(toWorktree, relative)
+  let carried = 0
+  try {
+    if (canonical(fromWorktree) === canonical(toWorktree)) return 0
+    for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      fs.mkdirSync(to, { recursive: true, mode: 0o700 })
+      const temp = path.join(to, `${entry.name}.${process.pid}.tmp`)
+      fs.copyFileSync(path.join(from, entry.name), temp)
+      fs.renameSync(temp, path.join(to, entry.name))
+      carried += 1
+    }
+  } catch { /* no record there (a shared state root), or one that could not be read */ }
+  return carried
+}
+
+/** What the living spec needs from its composition (the delegation service, the Intent, Core): injected so its rules are tested alone. */
+export interface SpecSyncDeps {
+  /** The project's slug (step refs). */
+  slug: string
+  parent(flowId: string): Pick<ParentWorkspace, 'active' | 'derivation' | 'conversationId'> | null
+  /** The scribe role is on for the Intent's mission. */
+  scribeOn(flowId: string): boolean
+  /** The Intent's spec syncs, oldest first. */
+  steps(flowId: string): DelegatedStep[]
+  /** The selected Core can keep a spec in sync. */
+  supported(): Promise<boolean>
+  /** Files the Intent changed so far (null: unknown). */
+  changedFiles(flowId: string): Promise<number | null>
+  delegate(flowId: string): Promise<DelegatedStep>
+  /** The `derive` and `trace` outputs of a settled sync run. */
+  outputs(runId: string): Promise<{ derive?: unknown; trace?: unknown } | null>
+  /** The open Intent of a conversation. */
+  intentOf(conversationId: string): string | null
+  announce?(flowId: string, conversationId: string | null, status: SpecSyncStatus): void
+  /** The content identity of the Intent's working tree now (null: unknown). */
+  fingerprint?(flowId: string): Promise<string | null>
+  now?(): number
+}
+
+/** A probe row carries the piece output under `output`; older Cores give it bare. */
+const pieceOutput = (value: unknown): unknown => value && typeof value === 'object' && !Array.isArray(value) && 'output' in (value as object) ? (value as { output: unknown }).output : value
+
+export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
+  const now = deps.now ?? Date.now
+  const stepRef = (id: string) => `step:${deps.slug}/${id}`
+  /** Health by sync step (a settled run does not change) and the last status of each Intent (for the turn note). */
+  const healthByStep = new Map<string, SpecHealth>()
+  const lastStatus = new Map<string, SpecSyncStatus>()
+  /** The working tree each Intent had right after its last sync was integrated (this process only: unknown after a restart). */
+  const syncedTree = new Map<string, { step: string; tree: string }>()
+  const specSync: ProjectSpecSync = {
+    enabled: (flowId) => deps.scribeOn(flowId),
+    async sync(flowId, options = {}) {
+      const parent = deps.parent(flowId)
+      if (!parent || !parent.active) return { started: false, reason: 'intent_not_active' }
+      if (!parent.derivation) return { started: false, reason: 'multi_repository' }
+      if (options.automatic && !deps.scribeOn(flowId)) return { started: false, reason: 'scribe_off' }
+      const steps = deps.steps(flowId)
+      const open = steps.find((step) => OPEN_STEP_STATES.has(step.state))
+      if (open) return { started: false, reason: 'already_syncing', step: stepRef(open.id) }
+      if (!await deps.supported()) return { started: false, reason: 'core_unsupported' }
+      if (options.automatic) {
+        const latest = steps.at(-1)
+        if (latest && now() - Date.parse(latest.createdAt) < SPEC_SYNC_MIN_INTERVAL_MS) return { started: false, reason: 'too_soon', step: stepRef(latest.id) }
+        // Nothing differs from the base yet: there is no change to describe.
+        if (await deps.changedFiles(flowId) === 0) return { started: false, reason: 'nothing_built' }
+        // The tree is exactly as the last sync left it: there is nothing new to describe.
+        const synced = syncedTree.get(flowId)
+        if (synced && latest && synced.step === latest.id && await deps.fingerprint?.(flowId).catch(() => null) === synced.tree) return { started: false, reason: 'unchanged', step: stepRef(latest.id) }
+      }
+      const step = await deps.delegate(flowId)
+      void specSync.status(flowId, { announce: true }).catch(() => undefined)
+      return { started: true, step: stepRef(step.id) }
+    },
+    async status(flowId, options = {}) {
+      const steps = deps.steps(flowId)
+      const latest = steps.at(-1) ?? null
+      const done = [...steps].reverse().find((step) => step.state === 'integrated') ?? null
+      // Integrated at a safe point (the agent is not writing): what the tree is now is what the sync described.
+      if (options.settled && latest?.state === 'integrated' && syncedTree.get(flowId)?.step !== latest.id) {
+        const tree = await deps.fingerprint?.(flowId).catch(() => null)
+        if (tree) syncedTree.set(flowId, { step: latest.id, tree })
+      }
+      let health: SpecHealth | null = null
+      if (done?.runId) {
+        health = healthByStep.get(done.id) ?? null
+        if (!health) {
+          try {
+            const outputs = await deps.outputs(done.runId)
+            health = outputs ? specHealthOf({ derive: pieceOutput(outputs.derive), trace: pieceOutput(outputs.trace) }) : null
+          } catch { health = null }
+          // A run that cannot be read now may be readable later (the server just started): only a read is kept.
+          if (health) healthByStep.set(done.id, health)
+        }
+      }
+      const status: SpecSyncStatus = {
+        enabled: deps.scribeOn(flowId),
+        // A sync given up for a hand-off (cancelled) leaves the spec as the last finished one left it.
+        state: !latest ? 'never' : OPEN_STEP_STATES.has(latest.state) ? 'syncing' : latest.state === 'integrated' || (done && latest.state === 'cancelled') ? 'current' : 'failed',
+        step: latest ? { ref: stepRef(latest.id), state: latest.state, at: latest.createdAt } : null,
+        syncedAt: done ? done.finishedAt ?? done.updatedAt : null,
+        health,
+      }
+      lastStatus.set(flowId, status)
+      if (options.announce) deps.announce?.(flowId, deps.parent(flowId)?.conversationId ?? null, status)
+      return status
+    },
+    note(conversationId) {
+      const flowId = deps.intentOf(conversationId)
+      const status = flowId ? lastStatus.get(flowId) : undefined
+      // Not read yet (the server just started): read it for the next turn, never for this one.
+      if (flowId && !status) void specSync.status(flowId).catch(() => undefined)
+      return status?.health ? specHealthNote(status.health) : null
+    },
+  }
+  return specSync
+}
+
 /** Creates the project's delegation service, attaches it to `ctx` and starts listening. */
 export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInstance; desktopDb: DbInstance }): DelegationService {
   const { ctx, db, desktopDb } = deps
@@ -126,6 +291,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         worktreePath: session.worktreePath, repositoryId: session.repositoryId ?? null, ticketId: session.ticketId ?? 0,
         conversationId: session.conversationId,
         provider: conversation?.provider ?? project.provider ?? 'claude', model: conversation?.model ?? null, effort: conversation?.reasoning_effort ?? null,
+        // A spec sync keeps one change in one repository: an Intent across several repositories has none to keep here.
+        ...(session.companions?.length ? {} : { derivation: { baseSha: session.baseSha, changeId: session.derivedChanges?.at(-1) ?? null, since: session.createdAt } }),
       }
     }
     const run = getLoopRun(db, parent.runId)
@@ -151,10 +318,11 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
   }
 
   let service: DelegationService
+  const stepGit = createStepGit({ excludes: freezeExcludes })
   service = createDelegationService({
     store,
     parents: { resolve: resolveParent },
-    git: createStepGit({ excludes: freezeExcludes }),
+    git: stepGit,
     worktrees: {
       async create({ step, parent, baseSha }) {
         const prepared = await prepareIsolatedWorktree({
@@ -193,16 +361,46 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         const probe = await probeCoreCapabilities()
         const roles = parent.conversationId ? rolesOf(parent.conversationId)?.resolved.roles ?? [] : []
         const role = (id: string) => roles.find((candidate) => candidate.id === id)
-        const workRole = step.role
+        const adapter = getAdapter(parent.provider)
+        const model = parent.model ?? adapter.defaultModel()
+        const effort = parent.effort && isReasoningEffortValidForModel(adapter, model, parent.effort) ? parent.effort as ReasoningEffort : undefined
+        const settled = (run: Promise<{ runId: string; outcome: string; stallReason?: string }>) => void run.then(
+          (result) => {
+            if (step.role === SPEC_SYNC_ROLE && result.outcome === 'success') carryDerivationRecords(worktreePath, parent.worktreePath)
+            try { ctx.onLoopRunFinished(result.runId, result.outcome as never, result.stallReason ? { stallReason: result.stallReason } : undefined) } catch (error) { console.warn(`[delegation] run ${result.runId} settlement: ${message(error)}`) }
+            void service.onRunSettled(result.runId, result.outcome)
+          },
+          (error) => { void service.onRunSettled(runId, 'failed', `The step's run could not start: ${message(error)}`) },
+        )
+        if (step.role === SPEC_SYNC_ROLE) {
+          // The living spec: Core's own derivation of the parent's work, on this snapshot of it.
+          if (!supportsSpecSync(probe.capabilities)) throw new Error('This Specrails Core cannot keep a spec in sync (it needs deriveAdopt); update Core.')
+          if (!parent.derivation || parent.parent.kind !== 'intent') throw new Error('A spec sync needs an Intent session in one repository.')
+          let session: IntentSession | null = null
+          try { session = ctx.flow?.getFlow(parent.parent.flowId) ?? null } catch { session = null }
+          const input = session && ctx.flowDerivationInput ? ctx.flowDerivationInput(session) : { summary: '', acceptedScope: '' }
+          const ticket = parent.ticketId ? ctx.getTicketSpec(parent.ticketId) : undefined
+          settled(ctx.loopRunManager.run({
+            runId, loopId: SPEC_SYNC_LOOP_ID, loopName: 'Spec sync', projectId: project.id,
+            graph: specSyncGraph({ engine: engineOf(role(SPEC_SYNC_ROLE), parent.provider), capabilities: probe.capabilities }),
+            ...(parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
+            cwd: worktreePath, repoDir: worktreePath, railIndex: null, ticketId: null,
+            // The title names the change exactly as the hand-off will; no ticket id travels: a sync never settles a spec.
+            spec: ticket ? { title: ticket.title, description: ticket.description } : undefined,
+            constants: loadConstantMap(desktopDb), provider: parent.provider, model, ...(effort ? { effort } : {}),
+            ...(step.budgetUsd !== null ? { runCapUsd: step.budgetUsd } : {}),
+            isolation: { branch, worktreePath },
+            flowDerivation: { baseSha: parent.derivation.baseSha, summary: input.summary, ...(input.acceptedScope ? { acceptedScope: input.acceptedScope } : {}), ...(parent.derivation.changeId ? { changeId: parent.derivation.changeId } : {}) },
+          }))
+          return
+        }
+        const workRole = step.role as Exclude<typeof step.role, typeof SPEC_SYNC_ROLE>
         const graph = delegatedStepGraph({
-          step: step.planStep, brief: step.brief, role: step.role, files: step.files, verify: step.verify,
+          step: step.planStep, brief: step.brief, role: workRole, files: step.files, verify: step.verify,
           instructions: { work: AGENT_ROLES.find((spec) => spec.id === workRole)!.instructions, check: AGENT_ROLES.find((spec) => spec.id === 'verifier')!.instructions },
           engines: { work: engineOf(role(workRole), parent.provider), check: engineOf(role('verifier'), parent.provider) },
           capabilities: probe.capabilities,
         })
-        const adapter = getAdapter(parent.provider)
-        const model = parent.model ?? adapter.defaultModel()
-        const effort = parent.effort && isReasoningEffortValidForModel(adapter, model, parent.effort) ? parent.effort as ReasoningEffort : undefined
         const request = {
           runId, loopId: DELEGATED_STEP_LOOP_ID, loopName: `Delegated step · ${step.planStep.slice(0, 120)}`, graph, projectId: project.id,
           ...(parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
@@ -211,13 +409,7 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           ...(step.budgetUsd !== null ? { runCapUsd: step.budgetUsd } : {}),
           isolation: { branch, worktreePath },
         }
-        void ctx.loopRunManager.run(request).then(
-          (result) => {
-            try { ctx.onLoopRunFinished(result.runId, result.outcome, result.stallReason ? { stallReason: result.stallReason } : undefined) } catch (error) { console.warn(`[delegation] run ${result.runId} settlement: ${message(error)}`) }
-            void service.onRunSettled(result.runId, result.outcome)
-          },
-          (error) => { void service.onRunSettled(runId, 'failed', `The step's run could not start: ${message(error)}`) },
-        )
+        settled(ctx.loopRunManager.run(request))
       },
       stop: (runId) => { ctx.loopRunManager.cancel(runId) },
       status: (runId) => readStepRunStatus(db, runId, { budgetHeld: (id) => ctx.loopRunManager.budgetPause(id) !== null, workRole: store.findByRun(runId)?.role }),
@@ -245,16 +437,60 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           parentKind: step.parent.kind, parentId: step.parent.kind === 'intent' ? step.parent.flowId : step.parent.runId,
           step: view, timestamp: new Date().toISOString(),
         } as unknown as WsMessage)
-        // The mission's plan follows the step (a separate, best-effort call).
-        notifyPlanOfStep(step, project.slug)
+        // The mission's plan follows the step (a separate, best-effort call). A spec sync is no step of the plan.
+        if (step.role !== SPEC_SYNC_ROLE) notifyPlanOfStep(step, project.slug)
       },
       // Live work of the session settled from the renewal's point of view: re-check a pending renewal.
-      settled: (step) => recheckRenewalOnSettled(step, getAgentChatManager()?.sessionRenewal()),
+      settled: (step) => {
+        recheckRenewalOnSettled(step, getAgentChatManager()?.sessionRenewal())
+        // A sync settled: read what it left, so the next turn note and the Intent card have it.
+        if (step.role === SPEC_SYNC_ROLE && step.parent.kind === 'intent') void specSync.status(step.parent.flowId, { announce: true, settled: true }).catch(() => undefined)
+      },
     },
     settings: () => readDelegationSettings(desktopDb),
     clock: { now: () => new Date().toISOString(), ms: () => Date.now() },
     ids: newId,
   })
+
+  const specSync = createSpecSync({
+    slug: project.slug,
+    parent: (flowId) => resolveParent({ kind: 'intent', flowId }),
+    scribeOn(flowId) {
+      try {
+        const session = ctx.flow?.getFlow(flowId)
+        return !!session && rolesOf(session.conversationId)?.resolved.roles.some((role) => role.id === SPEC_SYNC_ROLE && role.enabled) === true
+      } catch { return false }
+    },
+    steps: (flowId) => service.list({ parent: { kind: 'intent', flowId } }).filter((step) => step.role === SPEC_SYNC_ROLE).sort((left, right) => left.createdAt.localeCompare(right.createdAt)),
+    async supported() {
+      const probe = await probeCoreCapabilities()
+      return probe.known && supportsSpecSync(probe.capabilities)
+    },
+    async changedFiles(flowId) {
+      const built = await ctx.flow?.diffSummary?.(flowId).catch(() => null)
+      return built ? built.totals.files : null
+    },
+    delegate: (flowId) => service.delegate({ kind: 'intent', flowId }, { step: SPEC_SYNC_STEP, brief: SPEC_SYNC_BRIEF, role: SPEC_SYNC_ROLE, integrate: 'auto' }),
+    async outputs(runId) {
+      const probe = await probeDefinitionRun({ db, cwd: project.path, env: process.env }, runId, true)
+      const output = (nodePath: string) => [...(probe.scopes ?? [])].reverse().find((scope) => scope.nodePath === nodePath && scope.output !== undefined)?.output
+      return { derive: output('derive'), trace: output('trace') }
+    },
+    intentOf(conversationId) {
+      try { return ctx.flow?.getByConversation(conversationId)?.id ?? null } catch { return null }
+    },
+    async fingerprint(flowId) {
+      const parent = resolveParent({ kind: 'intent', flowId })
+      if (!parent) return null
+      const snapshot = await stepGit.snapshot({ worktreePath: parent.worktreePath, provider: parent.provider, repositoryId: parent.repositoryId })
+      const tree = await defaultGitRunner.run(['rev-parse', '--verify', '--quiet', `${snapshot.sha}^{tree}`], parent.worktreePath)
+      return tree.code === 0 && tree.stdout.trim() ? tree.stdout.trim() : null
+    },
+    announce(flowId, conversationId, status) {
+      try { ctx.broadcast({ type: 'flow.spec', projectId: project.id, flowId, conversationId, spec: status, timestamp: new Date().toISOString() } as unknown as WsMessage) } catch { /* advisory */ }
+    },
+  })
+  ctx.specSync = specSync
 
   const offBus = getMobileEventBus().onMessage((msg) => {
     const record = msg as unknown as Record<string, unknown>
@@ -262,6 +498,10 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     // The orchestrator's turn ended with no sub-agent left: integrate what waited for it.
     if (record.type === 'agent_resident_state' && record.phase === 'idle' && !Number(record.liveSubagents) && typeof record.conversationId === 'string') {
       void service.onSafePoint(record.conversationId).catch(() => undefined)
+      // The living spec: with the scribe on, the Intent's change is brought up to date while the person reads.
+      let session: IntentSession | null = null
+      try { session = ctx.flow?.getByConversation(record.conversationId) ?? null } catch { session = null }
+      if (session?.state === 'active') void specSync.sync(session.id, { automatic: true }).catch(() => undefined)
     }
   })
   const offWaits = onOrchestratorWait((conversationId) => { void service.onSafePoint(conversationId).catch(() => undefined) })

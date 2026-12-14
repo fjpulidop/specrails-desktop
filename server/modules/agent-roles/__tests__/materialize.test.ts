@@ -84,28 +84,4 @@ describe('materializeSessionRoles', () => {
     const result = materializeSessionRoles({ dir: worktree, support: null, resolved: null, handoff: true })
     expect(result.written).toEqual([GENERATED_HANDOFF_PATH])
   })
-
-  it('with the scribe on, writes the session decisions and seeds its sync record as overlay-owned files; removes the decisions when it is off', () => {
-    const on = resolve('inherit', { scribe: { enabled: true } })
-    const first = materializeSessionRoles({ dir: worktree, support, resolved: on, handoff: true, scribe: { decisions: '# Decisions of this session\n\n- D-001 keep it\n' } })
-    expect(first.warnings).toEqual([])
-    expect(fs.readFileSync(path.join(worktree, '.specrails/intent-decisions.md'), 'utf8')).toContain('- D-001 keep it')
-    expect(fs.readFileSync(path.join(worktree, '.specrails/spec-sync.json'), 'utf8')).toBe('{}\n')
-    expect(fs.existsSync(path.join(worktree, '.claude/agents/custom-sr-scribe.md'))).toBe(true)
-    const manifest = readOverlayManifest(path.join(worktree, OVERLAY_MANIFEST))!
-    for (const rel of ['.specrails/intent-decisions.md', '.specrails/spec-sync.json', '.claude/agents/custom-sr-scribe.md']) expect(manifest.paths, rel).toContain(rel)
-    for (const rel of ['.specrails/intent-decisions.md', '.specrails/spec-sync.json']) expect(isDesktopGeneratedPath(rel), rel).toBe(true)
-
-    // The scribe filled its record; a new decision arrived: the decisions are rewritten, the record is kept.
-    fs.writeFileSync(path.join(worktree, '.specrails/spec-sync.json'), '{"schemaVersion":1,"change":"c","startedAt":"2026-01-01T00:00:00Z"}')
-    materializeSessionRoles({ dir: worktree, support, resolved: on, handoff: true, scribe: { decisions: '# Decisions of this session\n\n- D-001 keep it\n- D-002 and this\n' } })
-    expect(fs.readFileSync(path.join(worktree, '.specrails/intent-decisions.md'), 'utf8')).toContain('- D-002 and this')
-    expect(fs.readFileSync(path.join(worktree, '.specrails/spec-sync.json'), 'utf8')).toContain('"change":"c"')
-
-    // Turned off: the role file and the decisions go; nothing else of the session is touched.
-    materializeSessionRoles({ dir: worktree, support, resolved: resolve('inherit'), handoff: true })
-    expect(fs.existsSync(path.join(worktree, '.claude/agents/custom-sr-scribe.md'))).toBe(false)
-    expect(fs.existsSync(path.join(worktree, '.specrails/intent-decisions.md'))).toBe(false)
-    expect(fs.existsSync(path.join(worktree, '.claude/agents/custom-sr-builder.md'))).toBe(true)
-  })
 })

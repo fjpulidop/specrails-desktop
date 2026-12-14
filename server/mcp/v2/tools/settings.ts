@@ -631,7 +631,8 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   // Session helper roles (advanced). App scope: the routing every mission starts from
   // (`inherit` = helpers run on the mission's own model, the default; `tiered` = cheaper tiers
   // of the mission's own provider for the verifier and the runner). Project scope: per-role
-  // choices ({ builder|verifier|runner: { enabled, model: inherit|balanced|fast|<model id>, effort } }).
+  // choices ({ builder|verifier|runner|scribe: { enabled, model: inherit|balanced|fast|<model id>, effort } };
+  // the scribe is off until enabled: with it on, Specrails keeps the OpenSpec change of an Intent current).
   // A mission's own override (specrails_missions update options.roles) wins over both.
   agent_roles: {
     scope: 'either',
@@ -642,7 +643,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       if (!io.base) return { values: { roleRouting }, source: { roleRouting: roleRouting === 'inherit' ? 'default' : 'app' } satisfies Record<string, Source> }
       const settings = await get(io.ctx, `${io.base}/settings`)
       const agentRoles = settings.agentRoles && typeof settings.agentRoles === 'object' ? settings.agentRoles : null
-      return { values: { agentRoles }, source: { agentRoles: agentRoles ? 'project' : 'default' }, info: { roleRouting, roles: ['builder', 'verifier', 'runner'] } }
+      return { values: { agentRoles }, source: { agentRoles: agentRoles ? 'project' : 'default' }, info: { roleRouting, roles: ['builder', 'verifier', 'runner', 'scribe'], optIn: ['scribe'] } }
     },
     async write(io, values) {
       if (io.base) await send(io.ctx, 'PATCH', `${io.base}/settings`, { agentRoles: values.agentRoles })

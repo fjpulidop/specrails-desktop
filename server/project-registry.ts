@@ -66,7 +66,7 @@ import {
   type ProjectRow,
   type CliProvider,
 } from './desktop-db'
-import type { IntentService } from './modules/intent'
+import type { IntentService, IntentSession } from './modules/intent'
 import type { SpecTriageService } from './modules/specs/runtime/triage'
 import { rulesInventoryRuns } from './modules/project-rules/runtime/rules-inventory-runs'
 import type { IntentHandOffAuthority } from './modules/delivery/runtime/flow-worktree-handoff'
@@ -78,7 +78,7 @@ import { createAutoContinuation } from './project-context-auto-continue'
 import { continueDefinitionRun } from './project-router-loop-runs'
 import { createProjectBudgetGates } from './project-context-budget'
 import { createProjectIntent } from './project-context-intent'
-import { createProjectDelegation } from './project-context-delegation'
+import { createProjectDelegation, type ProjectSpecSync } from './project-context-delegation'
 import type { DelegationService } from './modules/delegation'
 import { createLoopRunFinishedHandler, recoverOrphanLoopRuns } from './project-context-loop-outcome'
 import { createProjectLoopRuntime, createRunClarificationsPublisher } from './project-context-loops'
@@ -169,6 +169,10 @@ export interface ProjectContext {
   flow?: IntentService
   /** Intent -> rail hand-off authority the rails launch route consults for `flowId`. */
   flowHandOff?: IntentHandOffAuthority
+  /** What a derivation of an Intent's work reads: the bounded conversation summary and the accepted scope (the hand-off's, and a spec sync's). */
+  flowDerivationInput?: (session: IntentSession) => { summary: string; acceptedScope: string }
+  /** The living spec of this project's Intents (spec syncs and their health); absent in bare test contexts. */
+  specSync?: ProjectSpecSync
   /** Periodic retry of due Intent settlement effects (stopped on teardown). */
   flowSettlement?: { stop(): void }
   /** Samples working missions' resources into the project DB (see project-router-mission-resources). */

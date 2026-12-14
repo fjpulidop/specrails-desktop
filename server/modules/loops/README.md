@@ -24,6 +24,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/loop-constants.ts](runtime/loop-constants.ts)
 - [runtime/loop-definition-recovery.ts](runtime/loop-definition-recovery.ts)
 - [runtime/loop-delegated-step-recipe.ts](runtime/loop-delegated-step-recipe.ts): `factory:delegated-step`, one orchestrator's plan step built per step (work role-turn, the verify piece or a verifier role-turn, one fix round); never listed or launchable by hand, only [delegation](../delegation/README.md) starts it
+- [runtime/loop-spec-sync-recipe.ts](runtime/loop-spec-sync-recipe.ts): `factory:spec-sync`, the living spec of an Intent (Core's `derive-change` with `adopt`, one repair round, a static trace; never listed, launched as a delegated step with role `scribe`), plus the health read from its outputs (`specHealthOf`, `specHealthNote`).
 - [runtime/loop-effect.ts](runtime/loop-effect.ts)
 - [runtime/loop-executors.ts](runtime/loop-executors.ts)
 - [runtime/loop-factory.ts](runtime/loop-factory.ts)

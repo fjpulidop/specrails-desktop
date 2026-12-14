@@ -830,7 +830,7 @@
       "scribe": "Scriba"
     },
     "hint": {
-      "scribe": "Disattivato per impostazione predefinita (sperimentale). Tiene aggiornata la modifica OpenSpec mentre una sessione Intent costruisce, così Intent → Spec la adotta invece di derivarla dall'intero diff. Richiede i sub-agenti consentiti."
+      "scribe": "Disattivato per impostazione predefinita (sperimentale). Specrails tiene aggiornata la modifica OpenSpec di un Intent mentre costruisci: alla fine di ogni turno aggiorna la spec in background, e l'hand-off la adotta invece di derivarla dall'intero diff."
     },
     "enabled": "{{role}} attivo",
     "modelLabel": "Modello di {{role}}",

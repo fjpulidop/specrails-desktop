@@ -114,6 +114,8 @@
   "summary.cost_partial": "{{usd}} USD non sono ancora ripartiti: turni registrati prima della ripartizione dei costi (options.rebuild:true li ricostruisce dai diari di sessione).",
   "summary.cost_partial_final": "{{usd}} USD non si possono ripartire: quei turni non hanno un diario di sessione.",
   "summary.intent_diff": "{{files}} file modificati, +{{add}} −{{del}}.",
+  "summary.intent_spec_sync_started": "Sincronizzazione della spec di {{ref}} avviata; attendi il suo passo.",
+  "summary.intent_spec_sync_not_started": "Nessuna sincronizzazione della spec di {{ref}} è stata avviata: {{reason}}.",
   "summary.intent_discarded": "{{ref}} scartato.",
   "summary.intent_get": "{{ref}} è {{state}}.",
   "summary.intent_handed_off": "{{ref}} affidato a un rail; segui l'esecuzione con specrails_wait.",

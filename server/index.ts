@@ -59,7 +59,7 @@ import { MissionConnectors } from './modules/missions/runtime/mission-connectors
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
 import { createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
-import { createAgentRolesRouter, createSessionRoleResolver, decisionsDocument, materializeSessionRoles } from './modules/agent-roles'
+import { createAgentRolesRouter, createSessionRoleResolver, materializeSessionRoles } from './modules/agent-roles'
 import { UserEnvironmentCarrier, UserEnvironmentDetector, createUserEnvironmentRouter, readUserEnvironmentSetting, writeUserEnvironmentSetting } from './modules/user-environment'
 import { resolveProjectExecution } from './workspace-resolution'
 import { ensureBrowseTool } from './modules/browser/runtime/run-browse-tool'
@@ -69,7 +69,7 @@ import { createFileContinuityStore } from './modules/continuity/adapters/file-st
 import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
-import { createFlowTurnContext, flowNumberedDecisions, intentOpenQuestions } from './modules/intent/adapters/bindings'
+import { createFlowTurnContext, intentOpenQuestions } from './modules/intent/adapters/bindings'
 import { getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
@@ -1011,6 +1011,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   agentChatManager.setCoreSessions(missionCoreSessions)
   agentChatManager.setSlotTurnContext((projectId) => slotsService.turnContext(projectId))
+  // The living spec: what an Intent's OpenSpec change still misses rides its turns (one short line, absent when nothing).
+  agentChatManager.setSpecNote((conversationId) => {
+    const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id
+    return projectId ? registry.getContext(projectId)?.specSync?.note(conversationId) ?? null : null
+  })
   agentChatManager.setAgentAudit((projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null)
   // Restart continuity: turns the previous process left in flight become
   // resume offers (never replayed without the person); every new mission turn
@@ -1072,11 +1077,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return context ? getProjectSettings(context.db).agentRoles : null
     },
   })
-  /** The conversation's sessions have the scribe helper: the role is on and the provider loads helper agents. */
-  const scribeEnabled = (conversationId: string): boolean => {
-    const roles = sessionRoles(conversationId)
-    return roles?.resolved.supported === true && roles.resolved.roles.some((role) => role.id === 'scribe' && role.enabled)
-  }
+  /** The living spec is on for the conversation: Specrails keeps the OpenSpec change of its Intent current (the opt-in scribe role). */
+  const scribeEnabled = (conversationId: string): boolean => sessionRoles(conversationId)?.resolved.roles.some((role) => role.id === 'scribe' && role.enabled) === true
   const preparedIntentTurns = new Map<string, { key: string; at: number }>()
   const flowTurnContext = createFlowTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
@@ -1086,23 +1088,17 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     delegatedSteps: (projectId, flowId) => openDelegatedSteps(registry.getContext(projectId), flowId),
     // ...and the open questions of its spec nobody answered yet.
     openQuestions: (projectId, flowId) => intentOpenQuestions(registry.getContext(projectId), flowId),
-    prepareTurn: ({ conversationId, projectId, turn }) => {
+    prepareTurn: ({ conversationId, turn }) => {
       const roles = sessionRoles(conversationId)
-      // The scribe (opt-in) reads the session's decisions with the ids the hand-off will check them by.
-      let decisions: string | null = null
-      if (scribeEnabled(conversationId)) {
-        const session = registry.getContext(projectId)?.flow?.getByConversation(conversationId)
-        if (session) decisions = decisionsDocument(flowNumberedDecisions(registry.desktopDb, { conversationId, from: session.createdAt }))
-      }
       const dirs = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.path) : [turn.cwd]
       // The person's own setup, every turn (cheap, idempotent): a full overlay pass removes it.
       const providerId = getAgentConversation(registry.desktopDb, conversationId)?.provider
       if (providerId) for (const dir of dirs) userEnvironmentCarrier.worktree(providerId, dir)
-      const key = JSON.stringify({ dirs, roles: roles?.resolved.roles ?? null, decisions })
+      const key = JSON.stringify({ dirs, roles: roles?.resolved.roles ?? null })
       const last = preparedIntentTurns.get(conversationId)
       if (last && last.key === key && Date.now() - last.at < 60_000) return
       for (const dir of dirs) {
-        const result = materializeSessionRoles({ dir, support: roles?.support ?? null, resolved: roles?.resolved ?? null, handoff: dir === turn.cwd, ...(decisions !== null && dir === turn.cwd ? { scribe: { decisions } } : {}) })
+        const result = materializeSessionRoles({ dir, support: roles?.support ?? null, resolved: roles?.resolved ?? null, handoff: dir === turn.cwd })
         if (result.warnings.length) console.warn(`[agent-roles] ${dir}: ${result.warnings.join('; ')}`)
         // Intent sessions are interactive: the policy hook steers busy-waiting there (agent-facing only).
         markInteractiveRunDirectory(dir, true)

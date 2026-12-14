@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2220 source/build files. Nearby tests are linked where names
+Includes 2223 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -565,6 +565,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [IntentRepositoryPrompt.tsx](../../client/src/features/intent/components/IntentRepositoryPrompt.tsx)
 - [IntentRunCardActions.tsx](../../client/src/features/intent/components/IntentRunCardActions.tsx)
 - [IntentRunFailure.tsx](../../client/src/features/intent/components/IntentRunFailure.tsx)
+- [IntentSpecLine.tsx](../../client/src/features/intent/components/IntentSpecLine.tsx)
 - [IntentStripControls.tsx](../../client/src/features/intent/components/IntentStripControls.tsx)
 - [StartInIntent.tsx](../../client/src/features/intent/components/StartInIntent.tsx)
 
@@ -1740,6 +1741,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-trash.ts](../../server/project-router-tickets-trash.ts)
 - [project-router-tickets.ts](../../server/project-router-tickets.ts)
 - [project-router.ts](../../server/project-router.ts) · [test](../../server/project-router.test.ts)
+- [project-spec-sync-http.ts](../../server/project-spec-sync-http.ts) · [test](../../server/project-spec-sync-http.test.ts)
 
 ## server/db
 
@@ -2582,6 +2584,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-run-vars.ts](../../server/modules/loops/runtime/loop-run-vars.ts)
 - [loop-runs-store.ts](../../server/modules/loops/runtime/loop-runs-store.ts) · [test](../../server/modules/loops/runtime/loop-runs-store.test.ts)
 - [loop-shell-invocation.ts](../../server/modules/loops/runtime/loop-shell-invocation.ts)
+- [loop-spec-sync-recipe.ts](../../server/modules/loops/runtime/loop-spec-sync-recipe.ts) · [test](../../server/modules/loops/runtime/loop-spec-sync-recipe.test.ts)
 - [loop-step-accounting.ts](../../server/modules/loops/runtime/loop-step-accounting.ts)
 - [loop-step-idle.ts](../../server/modules/loops/runtime/loop-step-idle.ts) · [test](../../server/modules/loops/runtime/loop-step-idle.test.ts)
 - [loop-templates.ts](../../server/modules/loops/runtime/loop-templates.ts) · [test](../../server/modules/loops/runtime/loop-templates.test.ts)

@@ -1,4 +1,5 @@
 import { setUsageBillingLookup } from '../../../modules/accounting/runtime/mission-usage'
+import { registerSpecSyncHttp } from '../../../project-spec-sync-http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The attachment manager resolves its home at import time: keep it in a temp dir.
@@ -255,8 +256,12 @@ function stubProjectRoutes(): Router {
   return router
 }
 
+/** The project's living spec (project-spec-sync-http over a fake service); null: the project has none. */
+let specFake: { status: (flowId: string) => Promise<Row>; sync: (flowId: string) => Promise<Row> } | null = null
+
 beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
+  specFake = null
   renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
   busy = new Set(); queue = new Map(); sent = []; openingReply = null; routeLog = []; flows = new Map(); replyMode = 'reply'; streaming = ''; intentCalls = []
   agentTurns = new Set(); supervisors = new Map(); networkWaits = new Map(); networkActions = []; autonomies = new Map(); autonomyPatches = []; autonomyContinues = new Map()
@@ -281,6 +286,9 @@ beforeEach(async () => {
   const intent = Router()
   registerIntentHttp(intent, () => fakeIntent())
   app.use('/api/projects', intent)
+  const specRoutes = Router()
+  registerSpecSyncHttp(specRoutes, () => specFake as never)
+  app.use('/api/projects', specRoutes)
   app.use('/api/projects', stubProjectRoutes())
   await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()) })
   h.ctx.desktopPort = (server.address() as AddressInfo).port
@@ -1649,6 +1657,37 @@ describe('specrails_missions: input delivery, healing and autonomy', () => {
 })
 
 describe('specrails_missions: automatic session renewal (MCP parity)', () => {
+  it('intent_get shows the living spec when Specrails keeps it or it synced once; update options.syncSpec brings it up to date now', async () => {
+    const id = mission()
+    flows.set('f1', flowSession({ conversationId: id }))
+    // No living spec in the project, or one that is off and never synced: nothing new in the answer.
+    expect((await missions({ action: 'intent_get', ref: `mission:${id}` })).envelope.data.livingSpec).toBeUndefined()
+    let status: Row = { enabled: false, state: 'never', step: null, syncedAt: null, health: null }
+    const synced: string[] = []
+    specFake = { status: async () => status, sync: async (flowId) => { synced.push(flowId); return { started: true, step: 'step:shop-api/s1' } } }
+    expect((await missions({ action: 'intent_get', ref: `mission:${id}` })).envelope.data.livingSpec).toBeUndefined()
+    status = {
+      enabled: true, state: 'current', step: { ref: 'step:shop-api/s0', state: 'integrated', at: '2026-12-14T10:00:00.000Z' }, syncedAt: '2026-12-14T10:02:00.000Z',
+      health: { change: 'dunes', adopted: true, files: { changed: 4, explained: 4, unexplained: [] }, decisions: { total: 2, accounted: 2, missing: [] }, requirements: { added: 2, modified: 0, touched: 2, tagged: 1, untested: [{ id: 'route/gates', name: 'Gates' }], unknownTags: 0 } },
+    }
+    const got = await missions({ action: 'intent_get', ref: 'intent:shop-api/f1' })
+    expect(got.envelope.data.spec).toBe('spec:shop-api/7')
+    expect(got.envelope.data.livingSpec).toMatchObject({ enabled: true, state: 'current', health: { change: 'dunes', requirements: { tagged: 1, untested: [{ id: 'route/gates' }] } } })
+
+    const started = await missions({ action: 'update', ref: `mission:${id}`, options: { syncSpec: true } })
+    expect(started.envelope.ok).toBe(true)
+    expect(started.envelope.data.specSync).toMatchObject({ started: true, step: 'step:shop-api/s1', spec: { state: 'current' } })
+    expect(started.envelope.refs).toMatchObject({ step: 'step:shop-api/s1' })
+    expect(started.envelope.data.follow).toEqual({ tool: 'specrails_wait', args: { action: 'until', refs: ['step:shop-api/s1'], for: 'settled' } })
+    expect(synced).toEqual(['f1'])
+    specFake.sync = async () => ({ started: false, reason: 'already_syncing', step: 'step:shop-api/s1' })
+    const refused = await missions({ action: 'update', ref: `mission:${id}`, options: { syncSpec: true } })
+    expect(refused.envelope.data.specSync).toMatchObject({ started: false, reason: 'already_syncing', step: 'step:shop-api/s1' })
+    expect(refused.envelope.summary).toContain('already_syncing')
+    // The open sync is still the step to wait on.
+    expect(refused.envelope.data.follow.args.refs).toEqual(['step:shop-api/s1'])
+  })
+
   it('intent_get shows the session context, generation and what a pending renewal waits on; session_renew forces one', async () => {
     const id = mission()
     flows.set('f1', flowSession({ conversationId: id }))

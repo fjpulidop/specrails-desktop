@@ -43,12 +43,13 @@ export const INTENT_PLAN_REMINDER = 'Plan: several steps → show it first; para
  * the turn (docs/internals/prompt-caching.md), so this segment repeats the same
  * bytes on every turn of the Intent.
  */
-export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { slots?: string | null } = {}): string {
+export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees' | 'launchOrder'>, options: { slots?: string | null; spec?: string | null } = {}): string {
   const where = turn.worktrees?.length
     ? `worktrees=${turn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${turn.branch ? ` branch=${turn.branch} (all)` : ''} (write only inside these; cwd is the first) | Launch order: ${turn.launchOrder ?? 'not set'}`
     : `worktree=${JSON.stringify(turn.cwd)}${turn.branch ? ` branch=${turn.branch}` : ''} (write only inside it)`
   // `slots`: the project's execution slot classes (`Slots: …`), absent when none are declared.
-  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}`
+  // `spec`: what the living spec of this Intent still misses (absent when nothing, or when Specrails keeps none).
+  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}${options.spec ? ` | Spec still misses: ${options.spec}` : ''}`
 }
 
 export interface IntentTurnContext {

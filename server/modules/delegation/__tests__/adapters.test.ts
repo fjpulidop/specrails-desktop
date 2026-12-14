@@ -41,6 +41,11 @@ describe('step store and run status', () => {
     expect(delegatedStepOfRun(db, 'run-a')).toEqual({ id: 'a', planStep: 'Add export', state: 'conflicts' })
     expect(store.listOpen()).toEqual([])
     expect(store.listByConversation('c1')).toHaveLength(1)
+    // Every role reads back as stored; a value this version does not know reads as the builder.
+    for (const role of ['builder', 'verifier', 'runner', 'scribe'] as const) { store.insert(makeStep({ id: `r-${role}`, role })); expect(store.get(`r-${role}`)?.role).toBe(role) }
+    store.insert(makeStep({ id: 'r-old' }))
+    db.prepare('UPDATE delegated_steps SET role = ? WHERE id = ?').run('conductor', 'r-old')
+    expect(store.get('r-old')?.role).toBe('builder')
   })
 
   it('reads the run end, its summary and the cost of each role turn', () => {

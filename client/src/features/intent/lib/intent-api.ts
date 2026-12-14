@@ -125,6 +125,51 @@ export class IntentApiError extends Error {
   }
 }
 
+/** What a spec sync left (server: `SpecHealth`, loop-spec-sync-recipe). */
+export interface IntentSpecHealth {
+  change: string | null
+  adopted: boolean
+  files: { changed: number; explained: number; unexplained: string[] }
+  decisions: { total: number; accounted: number; missing: Array<{ id: string; text: string }> }
+  requirements: { added: number; modified: number; touched: number | null; tagged: number | null; untested: Array<{ id: string; name: string }>; unknownTags: number | null }
+}
+
+/** Where the living spec of an Intent stands (server: `SpecSyncStatus`). */
+export interface IntentSpecStatus {
+  enabled: boolean
+  state: 'never' | 'syncing' | 'current' | 'failed'
+  step: { ref: string; state: string; at: string } | null
+  syncedAt: string | null
+  health: IntentSpecHealth | null
+}
+
+/**
+ * What the hand-off card says about the living spec, as message keys (`flow.spec.*`). Nothing at all
+ * for an Intent whose spec Specrails does not keep and that never synced: the card is then as it was.
+ */
+export function specStatusLines(status: IntentSpecStatus | null): { headline: { key: string; values?: Record<string, number> } | null; misses: Array<{ key: string; count: number }>; canSync: boolean } {
+  if (!status || (!status.enabled && status.state === 'never')) return { headline: null, misses: [], canSync: false }
+  if (status.state === 'syncing') return { headline: { key: 'syncing' }, misses: [], canSync: false }
+  if (status.state === 'never') return { headline: { key: 'never' }, misses: [], canSync: true }
+  const health = status.health
+  if (!health) return { headline: { key: status.state === 'failed' ? 'failed' : 'currentUnknown' }, misses: [], canSync: true }
+  const touched = health.requirements.touched ?? health.requirements.added + health.requirements.modified
+  const tagged = health.requirements.tagged
+  const misses = [
+    { key: 'missUntested', count: health.requirements.untested.length },
+    { key: 'missTags', count: health.requirements.unknownTags ?? 0 },
+    { key: 'missDecisions', count: health.decisions.missing.length },
+    { key: 'missFiles', count: health.files.unexplained.length },
+  ].filter((miss) => miss.count > 0)
+  return {
+    headline: status.state === 'failed'
+      ? { key: 'failed' }
+      : tagged === null ? { key: 'currentRequirements', values: { count: touched } } : { key: 'currentTested', values: { tagged, count: touched } },
+    misses,
+    canSync: true,
+  }
+}
+
 export function flowBase(projectId: string): string {
   return `${API_ORIGIN}/api/projects/${encodeURIComponent(projectId)}/flow`
 }
@@ -162,6 +207,14 @@ export const flowApi = {
       }
       throw error
     }
+  },
+  /** The living spec of the Intent: whether Specrails keeps it, the last sync and what it still misses. */
+  async spec(projectId: string, flowId: string): Promise<IntentSpecStatus> {
+    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec`)).spec
+  },
+  /** Bring the spec up to date now; answers where it stands afterwards. */
+  async syncSpec(projectId: string, flowId: string): Promise<IntentSpecStatus> {
+    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec-sync`, post())).spec
   },
   async byConversation(projectId: string, conversationId: string): Promise<IntentSession | null> {
     return (await call<{ flow: IntentSession | null }>(`${flowBase(projectId)}/by-conversation/${encodeURIComponent(conversationId)}`)).flow
