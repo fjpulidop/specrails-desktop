@@ -826,7 +826,11 @@
     "role": {
       "builder": "Costruttore",
       "verifier": "Verificatore",
-      "runner": "Esecutore"
+      "runner": "Esecutore",
+      "scribe": "Scriba"
+    },
+    "hint": {
+      "scribe": "Disattivato per impostazione predefinita (sperimentale). Tiene aggiornata la modifica OpenSpec mentre una sessione Intent costruisce, così Intent → Spec la adotta invece di derivarla dall'intero diff. Richiede i sub-agenti consentiti."
     },
     "enabled": "{{role}} attivo",
     "modelLabel": "Modello di {{role}}",

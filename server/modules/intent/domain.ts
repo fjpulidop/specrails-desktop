@@ -765,6 +765,9 @@ export interface IntentDecision {
   at: string | null
 }
 
+/** The id of the decision at a place in the session (0-based): `D-001`, … It names that decision in every summary and for the scribe. */
+export function decisionId(index: number): string { return `D-${String(index + 1).padStart(3, '0')}` }
+
 /** "Decision:" lines the Intent persona records (deduplicated, in order), with their time. */
 export function flowDecisions(messages: readonly IntentTranscriptMessage[]): IntentDecision[] {
   const seen = new Set<string>()
@@ -976,7 +979,7 @@ export function buildFlowSummary(input: { idea: string | null; messages: readonl
   let turns = conversationTurns(input.messages)
   // Each decision keeps the number of its place in the session (D-001, …) in every summary, also once the
   // oldest ones are dropped to fit: Core checks them by that id, and an id must always name the same decision.
-  let decisions = flowDecisions(input.messages).map((decision, index) => ({ ...decision, id: `D-${String(index + 1).padStart(3, '0')}` }))
+  let decisions = flowDecisions(input.messages).map((decision, index) => ({ ...decision, id: decisionId(index) }))
   const indent = (text: string) => text.replace(/\n/g, '\n   ')
   const stamp = (at: string | null) => { const time = provenanceTime(at); return time ? `[${time}] ` : '' }
   const render = (): string => [

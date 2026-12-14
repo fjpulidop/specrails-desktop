@@ -324,4 +324,24 @@ describe('Intent change id', () => {
     expect(flowDerivationChangeId(repo, { baseSha: base, changeId: 'gone' }, 'Arkanoid power-ups')).toBe('arkanoid-power-ups')
     expect(flowDerivationChangeId(repo, { baseSha: base, changeId: '../base-change' }, 'Arkanoid power-ups')).toBe('arkanoid-power-ups')
   })
+
+  it('takes the one change the session kept itself, whatever it named it, and never guesses between two', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'flow-change-kept-'))
+    const git = (...args: string[]) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim()
+    const change = (name: string, files = ['.openspec.yaml', 'design.md', 'tasks.md']) => { mkdirSync(join(repo, 'openspec', 'changes', name), { recursive: true }); for (const file of files) writeFileSync(join(repo, 'openspec', 'changes', name, file), 'x') }
+    git('init', '-q')
+    change('base-change')
+    git('add', '-A'); git('commit', '-qm', 'base')
+    const base = git('rev-parse', 'HEAD')
+    // Someone else's change (at the base) and a half-written directory say nothing.
+    change('notes-only', ['proposal.md'])
+    expect(flowDerivationChangeId(repo, { baseSha: base, changeId: null }, 'Arkanoid power-ups')).toBe('arkanoid-power-ups')
+    change('power-ups-for-the-paddle')
+    expect(flowDerivationChangeId(repo, { baseSha: base, changeId: null }, 'Arkanoid power-ups')).toBe('power-ups-for-the-paddle')
+    // The change a run recorded for this Intent still wins.
+    change('ticket-8-addenda-3e1942024602')
+    expect(flowDerivationChangeId(repo, { baseSha: base, changeId: 'ticket-8-addenda-3e1942024602' }, 'Arkanoid power-ups')).toBe('ticket-8-addenda-3e1942024602')
+    // Two kept changes and no record: neither is taken.
+    expect(flowDerivationChangeId(repo, { baseSha: base, changeId: null }, 'Arkanoid power-ups')).toBe('arkanoid-power-ups')
+  })
 })

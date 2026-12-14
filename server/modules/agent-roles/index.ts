@@ -2,6 +2,10 @@
 export {
   AGENT_ROLES,
   AGENT_ROLE_IDS,
+  DECISIONS_PATH,
+  SCRIBE_AGENT_NAME,
+  SPEC_SYNC_PATH,
+  decisionsDocument,
   handoffTemplate,
   renderRoleFiles,
   resolveAgentRoles,

@@ -52,7 +52,7 @@ import { openAddenda, readSpecAddenda } from '../../specs/runtime/spec-addenda-c
 import { getRails } from '../../delivery/runtime/rails-store'
 import { getActivePrDeliveryByRail } from '../../delivery/runtime/rail-pr-store'
 import {
-  FLOW_SPEC_LOOP_ID, describeLaunchOrder, launchDependencies, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
+  FLOW_SPEC_LOOP_ID, describeLaunchOrder, launchDependencies, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, decisionId, flowDecisions, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
   type DerivedChangeText, type IntentRunFailure, type IntentSession, type IntentSpecSnapshot, type IntentTranscriptMessage,
 } from '../domain'
 import type { Clock, IntentDelegatedSteps, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
@@ -1113,6 +1113,11 @@ function flowTranscript(desktopDb: ProjectContext['desktopDb'], input: { convers
       at: message.created_at,
       ...(message.context_refs.some((ref) => ref.kind === FAILURE_BRIEFING_REF_KIND) ? { automated: true } : {}),
     }))
+}
+
+/** The decisions an Intent session recorded so far, each with the id its hand-off summary gives it (`D-001`, … by place in the session). */
+export function flowNumberedDecisions(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string }): Array<{ id: string; text: string; at: string | null }> {
+  return flowDecisions(flowTranscript(desktopDb, { ...input, to: null })).map((decision, index) => ({ id: decisionId(index), text: decision.text, at: decision.at }))
 }
 
 export function flowConversationSummary(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; idea: string | null; from: string; to: string | null; intent?: string | null }): string {

@@ -826,7 +826,11 @@
     "role": {
       "builder": "Constructor",
       "verifier": "Verificador",
-      "runner": "Ejecutor"
+      "runner": "Ejecutor",
+      "scribe": "Escriba"
+    },
+    "hint": {
+      "scribe": "Apagado por defecto (experimental). Mantiene el change de OpenSpec al día mientras una sesión de Intent construye, para que Intent → Spec lo adopte en vez de derivarlo de todo el diff. Requiere permitir sub-agentes."
     },
     "enabled": "{{role}} activo",
     "modelLabel": "Modelo de {{role}}",

@@ -826,7 +826,11 @@
     "role": {
       "builder": "Builder",
       "verifier": "Verifier",
-      "runner": "Runner"
+      "runner": "Runner",
+      "scribe": "Scribe"
+    },
+    "hint": {
+      "scribe": "Off by default (experimental). Keeps the OpenSpec change current while an Intent session builds, so Intent → Spec adopts it instead of deriving it from the whole diff. Needs sub-agents allowed."
     },
     "enabled": "{{role}} on",
     "modelLabel": "{{role}} model",

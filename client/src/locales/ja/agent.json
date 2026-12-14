@@ -2313,7 +2313,8 @@
     "role": {
       "builder": "ビルダー",
       "verifier": "検証役",
-      "runner": "実行役"
+      "runner": "実行役",
+      "scribe": "書記役"
     },
     "sameAsMission": "ミッションと同じ",
     "defaultModel": "既定のモデル",

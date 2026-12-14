@@ -40,8 +40,15 @@ export interface AgentRoleSpec {
   writes: boolean
   /** Tier under `tiered` routing. */
   tieredDefault: 'inherit' | 'balanced' | 'fast'
+  /** Off unless a setting turns it on (default: on). */
+  optIn?: boolean
   instructions: string
 }
+
+/** The scribe's agent name, the decisions it reads and the record it leaves (Desktop-reserved paths, never part of a delivery). */
+export const SCRIBE_AGENT_NAME = 'custom-sr-scribe'
+export const DECISIONS_PATH = '.specrails/intent-decisions.md'
+export const SPEC_SYNC_PATH = '.specrails/spec-sync.json'
 
 /** Stack-neutral on purpose: no engine, tool, path or project script is named. */
 export const AGENT_ROLES: readonly AgentRoleSpec[] = [
@@ -86,6 +93,28 @@ export const AGENT_ROLES: readonly AgentRoleSpec[] = [
       '- Save each command\'s full output to a file in a temporary directory.',
       '- Never busy-wait: start long commands in the background and continue; you are notified when they end.',
       '- Return per command: the exit code, the duration, one to three lines on the result (the first error when it failed) and the path of its full output.',
+    ].join('\n'),
+  },
+  {
+    // The living spec: the OpenSpec change is kept current while the code is built, so the hand-off
+    // adopts it instead of deriving it from the whole diff. Opt-in until real sessions have measured it.
+    id: 'scribe',
+    name: SCRIBE_AGENT_NAME,
+    description: 'Keeps the OpenSpec change of this work current: brings proposal, design, delta specs and tasks up to date with the code and the decisions made so far, and returns the requirement ids. Never edits code.',
+    writes: true,
+    tieredDefault: 'balanced',
+    optIn: true,
+    instructions: [
+      'You keep the OpenSpec change of this work current, so that it describes the code as it is now. You write only under `openspec/changes/<change>/` and the one record file named below; you never edit code, tests or any other document.',
+      `- First, before you read any code: write \`${SPEC_SYNC_PATH}\` as JSON \`{"schemaVersion":1,"change":"<change>","startedAt":"<now, UTC, ISO 8601>","verification":[{"command":"<executable>","args":["<argument>"]}]}\`. Take the time from the system clock (\`date -u +%Y-%m-%dT%H:%M:%SZ\`), never from memory. \`verification\` lists the commands the brief says check this work (the test command and the like), each as an executable and its arguments; leave it empty when the brief names none.`,
+      '- The change: the one active directory under `openspec/changes/` (not `archive/`) that this work created. When there is none, create one named after the goal in lowercase words joined by dashes (at most 64 characters), with the project\'s OpenSpec tooling when it is installed (it writes the change metadata), else by hand.',
+      `- Read \`${DECISIONS_PATH}\` (the decisions of this session, numbered by Specrails). The code to describe is the working tree against HEAD, untracked files included (this session never commits). On a later sync, read only what the brief says changed since the last one.`,
+      '- proposal.md: why the change is made and what changes, as the code shows it.',
+      '- design.md with these sections: `## Blast radius` (one bullet per changed file, its path in backticks, with the reason it changed; deleted files included; a whole directory of generated or media files may be one bullet, its path ending in `/`), `## Decisions` (one bullet per decision id, starting with the id, saying where the change records it: the requirement that states it as `<capability>/<requirement-slug>`, `design` for a choice with no observable behaviour, `superseded by D-nnn`, or `not in this change: <reason>`), `## Rejected alternatives`, `## Non-Goals`, `## Assumptions`.',
+      '- Delta specs under `specs/<capability>/spec.md`: `## ADDED Requirements` and `## MODIFIED Requirements`, each `### Requirement: <name>` with at least one `#### Scenario:` (WHEN / THEN). Describe what the code does, never what was only discussed. What the person asked for or decided is requested scope: a requirement, never a non-goal.',
+      '- tasks.md: the work that was done as checked `- [x]` tasks, each with one evidence line (the files and the tests that show it).',
+      '- Validate the change strictly with the project\'s OpenSpec tooling when it is installed and fix what it reports.',
+      '- Return a short report: the change name, every requirement id (`<capability>/<requirement-slug>`: the slug is the requirement name lowercased, accents removed, every run of other characters one dash) with the test that demonstrates it or "no test yet", and the decisions you could not place. No long text.',
     ].join('\n'),
   },
 ]
@@ -157,7 +186,7 @@ function resolveOne(input: {
   source: RoleSource
 }): ResolvedAgentRole {
   const { spec, mission, support, setting, source } = input
-  const enabled = setting?.enabled ?? true
+  const enabled = setting?.enabled ?? !spec.optIn
   const choice = setting?.model ?? (input.routing === 'tiered' ? spec.tieredDefault : 'inherit')
   const effortSetting = setting?.effort === 'inherit' ? undefined : setting?.effort
   if (choice === 'inherit') {
@@ -197,7 +226,7 @@ export function resolveAgentRoles(input: {
     const projectSetting = input.project?.[spec.id] ?? null
     const setting = missionSetting ?? projectSetting
     const source: RoleSource = missionSetting ? 'mission' : projectSetting ? 'project' : 'app'
-    if (useMissionModel) return inherit(spec, input.mission, setting?.enabled ?? true, 'mission')
+    if (useMissionModel) return inherit(spec, input.mission, setting?.enabled ?? !spec.optIn, 'mission')
     return resolveOne({ spec, mission: input.mission, support: input.support, catalog: input.catalog, routing: input.routing, setting, source })
   })
   return {
@@ -253,6 +282,18 @@ export function renderRoleFiles(support: SessionRoleSupport, resolved: ResolvedA
     files.push({ rel, content: support.format === 'claude-agent-md' ? renderClaude(spec, role) : renderCodex(spec, role) })
   }
   return { files, remove }
+}
+
+/** The decisions file the scribe reads: the session's decisions with the id Specrails gave each (the same ids the hand-off checks). */
+export function decisionsDocument(decisions: ReadonlyArray<{ id: string; text: string; at?: string | null }>): string {
+  return [
+    '# Decisions of this session',
+    '',
+    '<!-- Written by Specrails before each turn; never part of the delivery. Each id names the same decision for the whole session. -->',
+    '',
+    ...(decisions.length ? decisions.map((decision) => `- ${decision.id} ${decision.at ? `[${decision.at}] ` : ''}${decision.text}`) : ['(none recorded yet)']),
+    '',
+  ].join('\n')
 }
 
 /** Seed of the Intent handoff note (written once; the agent keeps it current). */

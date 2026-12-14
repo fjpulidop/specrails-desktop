@@ -470,6 +470,45 @@ detected names). Wiring: the turn's connector plan carries the mission's
 (`claude.ai …`) are denied through the mission cwd's deny file; Intent
 worktrees do not carry that file yet.
 
+### The living spec
+
+Opt-in and experimental: nothing changes unless the scribe helper is turned on
+for a project (`agentRoles: { scribe: { enabled: true } }`, Project settings ▸
+Sub-agents ▸ Helpers; MCP `specrails_settings` section `agent_roles`) or a
+mission (`specrails_missions(update, options.roles)`), and the session may use
+sub-agents ("Allow sub-agents"). It has not been measured on real sessions yet.
+
+Intent → Spec normally derives the OpenSpec change after the fact, from the
+whole diff, with an agent that was not there. With the scribe the change is
+kept current while the code is built, and the hand-off adopts it:
+
+- **Decisions.** Before each turn Desktop writes `.specrails/intent-decisions.md`
+  with the session's decisions and the id each has for the whole session
+  (`D-001`, …: its place among the recorded `Decision:` lines, the same ids the
+  hand-off summary carries; `flowNumberedDecisions`, `decisionId`).
+- **The helper.** `custom-sr-scribe` writes only under `openspec/changes/<change>/`:
+  proposal, design (Blast radius, a `## Decisions` bullet per id), delta specs
+  and checked tasks, in the shape Core's deriver produces. It first records
+  when it started and the commands that check the work in
+  `.specrails/spec-sync.json`, and returns the requirement ids.
+- **The agent.** `FLOW_SCRIBE_ADDENDUM` rides the session's system prompt after
+  the sub-agent addendum, only for a session that has the scribe: run it when a
+  plan step that changed behaviour is done and before proposing the hand-off;
+  tag tests with the requirement ids it returns; never edit the change itself.
+- **The hand-off.** `flowDerivationChangeId` takes the one complete active
+  change the Intent created itself, whatever its name. Core (`deriveAdopt`)
+  finds no content record of its own for it, reads the sync record, and tells
+  the deriver only which files were written since; when none were, the commands
+  are recorded and the artifacts pass Core's checks, no model is asked. The
+  independent review runs as always.
+
+Both files are overlay-owned (Desktop seeds the sync record), so neither
+reaches a commit. A sync record for another change, from the future, older
+than the design or malformed is ignored, and the change is derived in full.
+Limits: what moved since a session sync is told by file times, not by content
+(Core has its exact record only from the first run on), so a file edited while
+the scribe was reading can be missed; the review is the check on that.
+
 ### Session renewal
 
 Long Intent sessions re-read their whole context on every request, so cost

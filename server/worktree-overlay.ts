@@ -162,11 +162,14 @@ export const MANAGED_LOCAL_SETTINGS = '.claude/settings.local.json'
  */
 const GENERATED_PATH = /^\.(?:claude|codex|gemini|kimi-code)\/agents\/custom-sr-[a-z0-9-]+\.(?:md|toml)$/
 export const GENERATED_HANDOFF_PATH = '.specrails/intent-handoff.md'
+/** The session's numbered decisions (written by Desktop) and the record its scribe leaves at each sync (read by Core at the hand-off). */
+export const GENERATED_DECISIONS_PATH = '.specrails/intent-decisions.md'
+export const GENERATED_SPEC_SYNC_PATH = '.specrails/spec-sync.json'
 /** The person's own CLAUDE.md, carried into an interactive session as a project rule. */
 export const USER_INSTRUCTIONS_RULE_PATH = `.claude/rules/${USER_INSTRUCTIONS_RULE}`
 
 export function isDesktopGeneratedPath(rel: string): boolean {
-  return GENERATED_PATH.test(rel) || rel === GENERATED_HANDOFF_PATH || rel === USER_INSTRUCTIONS_RULE_PATH
+  return GENERATED_PATH.test(rel) || rel === GENERATED_HANDOFF_PATH || rel === GENERATED_DECISIONS_PATH || rel === GENERATED_SPEC_SYNC_PATH || rel === USER_INSTRUCTIONS_RULE_PATH
 }
 
 function readJsonObject(file: string): Record<string, unknown> | null {

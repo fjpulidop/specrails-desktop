@@ -7,7 +7,7 @@ import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-h
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
 import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
-import { FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
+import { FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProcessRetirement } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
@@ -35,6 +35,8 @@ export interface MissionCoreSessionsDeps {
   revokeCapability: (capability: string) => void
   /** Sub-agent policy for a conversation (project / app "Allow sub-agents"). */
   subagentPolicy?: (conversation: AgentConversation) => SessionPolicyInput['subagents']
+  /** Whether the conversation's Intent sessions have the scribe helper (an opt-in session role): they then get its instructions. */
+  scribe?: (conversation: AgentConversation) => boolean
   /** "Run sub-agents with" for a conversation; null = the mission agent's own provider. */
   subagentRuntime?: (conversation: AgentConversation) => SubagentRuntimeChoice | null
   /** Agent actions audit sink of a project (tool calls of its missions). */
@@ -318,11 +320,15 @@ export class MissionCoreSessions {
       ...(backgroundMaxMs ? { limits: supportedLimits({ backgroundMaxMs }, client.initialize) } : {}),
     }
     this.contexts.set(sessionId, { conversationId, policy, mcpServers, projectId: conversation.pinned_project_id ?? null, scope, provider: adapter.id, drivers, delegation, flow: true })
-    const addendum = subagents !== 'enabled'
+    const helpers = subagents !== 'enabled'
       ? null
       : policy.subagentRuntime?.mode === 'delegated'
         ? `${FLOW_SUBAGENTS_ADDENDUM}\n\n${delegationGuidance(policy.subagentRuntime)}`
         : FLOW_SUBAGENTS_ADDENDUM
+    // The scribe is a helper: without sub-agents there is nobody to keep the change, and nothing is said about it.
+    let scribe = false
+    try { scribe = helpers !== null && this.deps.scribe?.(conversation) === true } catch { scribe = false }
+    const addendum = helpers && scribe ? `${helpers}\n\n${FLOW_SCRIBE_ADDENDUM}` : helpers
     return {
       sessionId,
       client,

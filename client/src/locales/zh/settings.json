@@ -826,7 +826,11 @@
     "role": {
       "builder": "构建者",
       "verifier": "验证者",
-      "runner": "执行者"
+      "runner": "执行者",
+      "scribe": "记录者"
+    },
+    "hint": {
+      "scribe": "默认关闭（实验性）。在 Intent 会话构建期间保持 OpenSpec 变更为最新，使 Intent → Spec 直接采用它，而不是从整个差异重新推导。需要允许子代理。"
     },
     "enabled": "启用{{role}}",
     "modelLabel": "{{role}}模型",

@@ -2313,7 +2313,8 @@
     "role": {
       "builder": "Constructeur",
       "verifier": "Vérificateur",
-      "runner": "Exécutant"
+      "runner": "Exécutant",
+      "scribe": "Scribe"
     },
     "sameAsMission": "Celui de la mission",
     "defaultModel": "Modèle par défaut",

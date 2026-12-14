@@ -7,8 +7,10 @@
  * these settings only decide the helpers it delegates to.
  */
 
-export const AGENT_ROLE_IDS = ['builder', 'verifier', 'runner'] as const
+export const AGENT_ROLE_IDS = ['builder', 'verifier', 'runner', 'scribe'] as const
 export type AgentRoleId = (typeof AGENT_ROLE_IDS)[number]
+/** Roles that exist only when a setting turns them on (`enabled: true`); the others are on unless turned off. */
+export const OPT_IN_AGENT_ROLE_IDS: readonly AgentRoleId[] = ['scribe']
 
 /**
  * App-wide default for the helpers: `inherit` = every role runs on the
@@ -24,7 +26,7 @@ export type RoleModelChoice = 'inherit' | 'balanced' | 'fast' | (string & {})
 export const ROLE_MODEL_TIERS = ['inherit', 'balanced', 'fast'] as const
 
 export interface AgentRoleSetting {
-  /** false removes the role (the orchestrator falls back to a general sub-agent). Default true. */
+  /** false removes the role (the orchestrator falls back to a general sub-agent). Default true, except an opt-in role (`OPT_IN_AGENT_ROLE_IDS`), which needs true. */
   enabled?: boolean
   /** Default: the app routing's choice for the role. */
   model?: RoleModelChoice
@@ -85,12 +87,12 @@ function parseRole(id: string, value: unknown): AgentRoleSetting | null {
   return Object.keys(out).length ? out : null
 }
 
-/** Strict parse of a roles object (`{ builder?, verifier?, runner? }`); null clears it. */
+/** Strict parse of a roles object (`{ builder?, verifier?, runner?, scribe? }`); null clears it. */
 export function parseAgentRolesSetting(value: unknown): AgentRolesSetting | null {
   if (value === null) return null
   if (!isRecord(value)) throw new RoleSettingsValidationError('agentRoles must be an object or null')
   const unknownRoles = Object.keys(value).filter((key) => !(AGENT_ROLE_IDS as readonly string[]).includes(key))
-  if (unknownRoles.length) throw new RoleSettingsValidationError(`unknown roles: ${unknownRoles.join(', ')} (builder, verifier, runner)`)
+  if (unknownRoles.length) throw new RoleSettingsValidationError(`unknown roles: ${unknownRoles.join(', ')} (${AGENT_ROLE_IDS.join(', ')})`)
   const out: AgentRolesSetting = {}
   for (const id of AGENT_ROLE_IDS) {
     if (value[id] === undefined) continue

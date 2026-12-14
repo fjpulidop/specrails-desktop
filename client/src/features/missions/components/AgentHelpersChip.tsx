@@ -8,7 +8,7 @@ import { notifyError } from '../../../lib/notify-error'
 
 /** One helper role as the server resolves it (`GET /api/agent/conversations/:id/roles`). */
 export interface ResolvedHelperRole {
-  id: 'builder' | 'verifier' | 'runner'
+  id: 'builder' | 'verifier' | 'runner' | 'scribe'
   enabled: boolean
   model: string | null
   effort: string | null

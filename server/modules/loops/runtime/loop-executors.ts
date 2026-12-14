@@ -207,6 +207,16 @@ export function flowChangeHolder(cwd: string, baseSha: string | null, id: string
   }
 }
 
+/** Active OpenSpec changes in the worktree that the Intent itself created (absent at its base), with the metadata and artifacts a derived change has. */
+function sessionKeptChanges(cwd: string, baseSha: string | null): string[] {
+  const changes = join(cwd, 'openspec', 'changes')
+  let names: string[]
+  try { names = readdirSync(changes, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.isSymbolicLink()).map((entry) => entry.name) } catch { return [] }
+  return names.filter((name) => name !== 'archive' && name.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)
+    && ['.openspec.yaml', 'design.md', 'tasks.md'].every((file) => existsSync(join(changes, name, file)))
+    && flowChangeHolder(cwd, baseSha, name) === 'own').sort()
+}
+
 /**
  * The change an Intent session -> Spec run derives: the Intent's own earlier change when it
  * is still active in the worktree and absent at the Intent base (re-derived in
@@ -216,6 +226,11 @@ export function flowChangeHolder(cwd: string, baseSha: string | null, id: string
 export function flowDerivationChangeId(cwd: string, flow: { baseSha: string | null; changeId?: string | null }, title: string | null | undefined): string {
   const own = flow.changeId
   if (own && /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(own) && !own.includes('..') && own !== 'archive' && flowChangeHolder(cwd, flow.baseSha, own) === 'own') return own
+  // A change the session itself kept while it built the code (its scribe helper), under whatever name it
+  // chose: the one complete active change that is absent at the Intent base. Two of them, or none, say
+  // nothing, and the run names a new change after the spec title as before.
+  const kept = sessionKeptChanges(cwd, flow.baseSha)
+  if (kept.length === 1) return kept[0]!
   return flowChangeId(title, (id) => flowChangeHolder(cwd, flow.baseSha, id))
 }
 

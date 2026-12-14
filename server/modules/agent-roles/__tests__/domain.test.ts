@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { claudeAdapter } from '../../../providers/claude-adapter'
 import { codexAdapter } from '../../../providers/codex-adapter'
-import { AGENT_ROLES, handoffTemplate, renderRoleFiles, resolveAgentRoles, type SessionRoleSupport } from '../domain'
+import { AGENT_ROLES, decisionsDocument, handoffTemplate, renderRoleFiles, resolveAgentRoles, type SessionRoleSupport } from '../domain'
 import { parseAgentRolesSetting, parseMissionRoleRouting, RoleSettingsValidationError } from '../../../shared/agent-role-settings'
 
 const claude = claudeAdapter.sessionRoles as SessionRoleSupport
@@ -16,7 +16,8 @@ describe('resolveAgentRoles', () => {
   it('inherit routing (the default) keeps every helper on the mission model: nothing changes', () => {
     const resolved = resolveAgentRoles({ mission: opusXhigh, support: claude, catalog: claudeCatalog, routing: 'inherit', project: null, override: null })
     expect(resolved.differs).toBe(false)
-    for (const role of resolved.roles) expect(role).toMatchObject({ enabled: true, model: 'opus', effort: 'xhigh', inherits: true, source: 'app' })
+    // The opt-in scribe is resolved like the others and stays off.
+    for (const role of resolved.roles) expect(role).toMatchObject({ enabled: role.id !== 'scribe', model: 'opus', effort: 'xhigh', inherits: true, source: 'app' })
   })
 
   it('tiered routing: builder inherits, verifier and runner use cheaper tiers of the SAME provider', () => {
@@ -77,7 +78,7 @@ describe('renderRoleFiles', () => {
   it('renders Claude agents with model, effort and read-only tools for non-writers', () => {
     const { files, remove } = renderRoleFiles(claude, tiered)
     expect(files.map((file) => file.rel)).toEqual(['.claude/agents/custom-sr-builder.md', '.claude/agents/custom-sr-verifier.md'])
-    expect(remove).toEqual(['.claude/agents/custom-sr-runner.md'])
+    expect(remove).toEqual(['.claude/agents/custom-sr-runner.md', '.claude/agents/custom-sr-scribe.md'])
     const [builder, verifier] = files
     expect(builder!.content).toMatch(/^---\nname: custom-sr-builder\n/)
     expect(builder!.content).toContain('model: inherit')
@@ -95,6 +96,33 @@ describe('renderRoleFiles', () => {
     expect(byRel['.codex/agents/custom-sr-verifier.toml']).toContain('model_reasoning_effort = "medium"')
     expect(byRel['.codex/agents/custom-sr-runner.toml']).toContain('model = "gpt-6-luna"\nmodel_reasoning_effort = "low"')
     expect(byRel['.codex/agents/custom-sr-runner.toml']).toMatch(/developer_instructions = '''\n[\s\S]+\n'''\n$/)
+  })
+
+  it('the scribe is opt-in: absent until a project or a mission turns it on, whatever the routing', () => {
+    const scribe = (project: Parameters<typeof resolveAgentRoles>[0]['project'], override: Parameters<typeof resolveAgentRoles>[0]['override'] = null, routing: 'inherit' | 'tiered' = 'inherit') =>
+      resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing, project, override }).roles.find((role) => role.id === 'scribe')!
+    expect(scribe(null)).toMatchObject({ name: 'custom-sr-scribe', enabled: false })
+    expect(scribe(null, null, 'tiered').enabled).toBe(false)
+    expect(scribe(null, { useMissionModel: true }).enabled).toBe(false)
+    expect(scribe({ scribe: { enabled: true } })).toMatchObject({ enabled: true, source: 'project' })
+    expect(scribe(null, { roles: { scribe: { enabled: true } } })).toMatchObject({ enabled: true, source: 'mission' })
+    // A setting that only picks its model does not turn it on.
+    expect(scribe({ scribe: { model: 'fast' } }).enabled).toBe(false)
+    // Its file is written only while it is on, and removed otherwise; the other helpers are untouched by it.
+    const off = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project: null, override: null }))
+    expect(off.files.map((file) => file.rel)).toEqual(['.claude/agents/custom-sr-builder.md', '.claude/agents/custom-sr-verifier.md', '.claude/agents/custom-sr-runner.md'])
+    expect(off.remove).toEqual(['.claude/agents/custom-sr-scribe.md'])
+    const on = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project: { scribe: { enabled: true } }, override: null }))
+    const file = on.files.find((entry) => entry.rel === '.claude/agents/custom-sr-scribe.md')!.content
+    expect(file).toContain('.specrails/spec-sync.json')
+    expect(file).toContain('.specrails/intent-decisions.md')
+    expect(file).toContain('never edit code')
+    expect(file).not.toContain('disallowedTools')
+  })
+
+  it('writes the session decisions with their ids for the scribe', () => {
+    expect(decisionsDocument([{ id: 'D-001', text: 'gates do not save', at: '2026-01-01 10:00' }, { id: 'D-002', text: 'bats take turns' }])).toContain('- D-001 [2026-01-01 10:00] gates do not save\n- D-002 bats take turns\n')
+    expect(decisionsDocument([])).toContain('(none recorded yet)')
   })
 
   it('keeps every role stack-neutral', () => {

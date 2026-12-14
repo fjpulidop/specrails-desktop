@@ -2313,7 +2313,8 @@
     "role": {
       "builder": "构建者",
       "verifier": "验证者",
-      "runner": "执行者"
+      "runner": "执行者",
+      "scribe": "记录者"
     },
     "sameAsMission": "与任务相同",
     "defaultModel": "默认模型",
