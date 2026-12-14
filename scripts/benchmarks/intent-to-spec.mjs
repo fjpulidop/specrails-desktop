@@ -216,9 +216,9 @@ async function syncOnce(call, project, mission, flowId, label, what = 'syncSpec'
       decisions: `${health.decisions.accounted}/${health.decisions.total}`, requirements: health.requirements.added + health.requirements.modified,
       tagged: health.requirements.tagged, untested: health.requirements.untested.length, unknownTags: health.requirements.unknownTags,
     } : null,
-    checks: status.checks && String(status.checks.step).endsWith(stepId) ? { verdict: status.checks.verdict, commands: status.checks.commands.map((command) => `${command.ok ? 'ok' : 'FAIL'} ${command.command} (${command.seconds} s)${command.failures.length ? `: ${command.failures[0]}` : ''}`) } : null,
+    checks: status.checks && String(status.checks.step).endsWith(stepId) ? { verdict: status.checks.verdict, candidateHash: status.checks.candidateHash ?? null, commands: status.checks.commands.map((command) => `${command.ok ? 'ok' : 'FAIL'} ${command.command} (${command.seconds} s)${command.failures.length ? `: ${command.failures[0]}` : ''}`) } : null,
   }
-  if (result.checks) log(`checks ${label}: ${result.checks.verdict} · ${result.checks.commands.join(' ; ')}`)
+  if (result.checks) log(`checks ${label}: ${result.checks.verdict} · candidate ${String(result.checks.candidateHash).slice(0, 16)} · ${result.checks.commands.join(' ; ')}`)
   log(`sync ${label}: ${result.state} · ${result.seconds} s · $${result.costUsd} · ${result.aiTurns} turns · ${JSON.stringify(result.health)}`)
   return result
 }
@@ -374,6 +374,8 @@ async function main() {
       if (left.length) throw new Error(`staged tree differs from the case head in ${left.length} file(s): ${left.slice(0, 5).join(', ')}`)
       if (preHandOff) {
         living.syncs.push({ files: plan.flat().length, ...(await syncOnce(call, project, mission, flowId, 'pre-hand-off', 'preHandOff')) })
+        // --twice: the same tree checked again in another worktree (is Core's candidate identity the same there?).
+        if (process.argv.includes('--twice')) living.syncs.push({ files: 0, ...(await syncOnce(call, project, mission, flowId, 'pre-hand-off again', 'preHandOff')) })
         const told = await call('specrails_missions', { action: 'intent_get', ref: intent })
         living.livingSpec = told.data?.livingSpec ?? null
         if (noHandOff) { fs.writeFileSync(path.join(resultsDir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${spec.name}-pre-hand-off.json`), JSON.stringify({ case: spec.name, tag, intent, livingSpec: living }, null, 2)); log('stopped before the hand-off (--no-hand-off)'); return }
