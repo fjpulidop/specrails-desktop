@@ -140,9 +140,9 @@ describe('factory:pre-hand-off', () => {
       { command: 'npm', args: ['run', 'test:e2e'], exitCode: 1, durationMs: 85_774, failureSummary: ['Error: expect(locator).toBeVisible() failed', 'Error: element(s) not found'] },
     ] }
     const checks = preHandOffChecksOf('fail', output)!
-    expect(checks).toEqual({ verdict: 'failed', candidateHash: 'abc', summary: '1 of 2 commands failed', commands: [
-      { command: 'npm test', ok: true, seconds: 1, failures: [] },
-      { command: 'npm run test:e2e', ok: false, seconds: 86, failures: ['Error: expect(locator).toBeVisible() failed', 'Error: element(s) not found'] },
+    expect(checks).toEqual({ verdict: 'failed', candidateHash: 'abc', summary: '1 of 2 commands failed', uncovered: [], commands: [
+      { repositoryId: null, command: 'npm test', ok: true, seconds: 1, failures: [] },
+      { repositoryId: null, command: 'npm run test:e2e', ok: false, seconds: 86, failures: ['Error: expect(locator).toBeVisible() failed', 'Error: element(s) not found'] },
     ] })
     expect(preHandOffNote(checks)).toBe('The hand-off checks fail: `npm run test:e2e` fails: Error: expect(locator).toBeVisible() failed | Error: element(s) not found.')
     expect(preHandOffChecksOf('pass', { commands: [{ command: 'npm', args: ['test'], exitCode: 0 }] })).toMatchObject({ verdict: 'passed', commands: [{ ok: true, seconds: null }] })
@@ -151,6 +151,15 @@ describe('factory:pre-hand-off', () => {
     expect(preHandOffNote(blocked)).toBe('The hand-off checks could not run here: No verification command to run.')
     // A blocker in the output is a check that could not run, even when the outcome did not say so.
     expect(preHandOffChecksOf('fail', { valid: false, summary: 'No check covers web.', blocker: { reason: 'web has no check the run can execute' } })).toMatchObject({ verdict: 'blocked', summary: 'No check covers web.' })
+    // Several repositories: each command keeps where it ran (named by Core, or told from its working directory),
+    // the note for the agent says so, and a repository no check covers is listed.
+    const multi = preHandOffChecksOf('fail', { commands: [
+      { command: 'npm', args: ['test'], exitCode: 0, repositoryId: 'r-api' },
+      { command: 'npm', args: ['test'], exitCode: 1, cwd: '/steps/web/packages/app', failureSummary: ['1 failed'] },
+    ] }, (cwd) => (cwd.startsWith('/steps/web') ? 'r-web' : null))!
+    expect(multi.commands.map((command) => [command.repositoryId, command.ok])).toEqual([['r-api', true], ['r-web', false]])
+    expect(preHandOffNote(multi)).toBe('The hand-off checks fail: `npm test` (repository r-web) fails: 1 failed.')
+    expect(preHandOffChecksOf('blocked', { summary: 'No check covers docs.', uncoveredRepositories: ['r-docs', 7], blocker: { reason: 'docs has no check' } })).toMatchObject({ verdict: 'blocked', uncovered: ['r-docs'] })
     expect(preHandOffChecksOf('pass', null)).toBeNull()
   })
 })

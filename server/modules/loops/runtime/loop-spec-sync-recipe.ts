@@ -154,7 +154,11 @@ export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
 }
 
 /** One command of a pre-hand-off: what ran and, when it failed, the lines that say why. */
-export interface PreHandOffCommand { command: string; ok: boolean; seconds: number | null; failures: string[] }
+export interface PreHandOffCommand {
+  command: string; ok: boolean; seconds: number | null; failures: string[]
+  /** The repository it ran in (null: unknown, or the Intent has one repository). */
+  repositoryId: string | null
+}
 /** What the checks of a pre-hand-off said, read from its `check` output. */
 export interface PreHandOffChecks {
   verdict: 'passed' | 'failed' | 'blocked'
@@ -162,9 +166,11 @@ export interface PreHandOffChecks {
   candidateHash: string | null
   summary: string | null
   commands: PreHandOffCommand[]
+  /** Repositories no check covers (their ids): the checks could not run because of them. */
+  uncovered: string[]
 }
 
-export function preHandOffChecksOf(outcome: string | null | undefined, output: unknown): PreHandOffChecks | null {
+export function preHandOffChecksOf(outcome: string | null | undefined, output: unknown, repositoryOf?: (cwd: string) => string | null): PreHandOffChecks | null {
   const check = record(output)
   if (!check) return null
   // A check that could not run says so in its output (a host blocker), whatever name its outcome travelled under.
@@ -175,18 +181,22 @@ export function preHandOffChecksOf(outcome: string | null | undefined, output: u
     const args = Array.isArray(entry.args) ? entry.args.filter((arg): arg is string => typeof arg === 'string') : []
     const ok = entry.exitCode === 0
     const failures = Array.isArray(entry.failureSummary) ? entry.failureSummary.filter((line): line is string => typeof line === 'string').slice(0, 8).map((line) => line.slice(0, 300)) : []
-    return [{ command: [entry.command, ...args].join(' ').slice(0, 200), ok, seconds: number(entry.durationMs) === null ? null : Math.round(number(entry.durationMs)! / 1000), failures: ok ? [] : failures }]
+    const repositoryId = typeof entry.repositoryId === 'string' ? entry.repositoryId : typeof entry.cwd === 'string' ? repositoryOf?.(entry.cwd) ?? null : null
+    return [{ repositoryId, command: [entry.command, ...args].join(' ').slice(0, 200), ok, seconds: number(entry.durationMs) === null ? null : Math.round(number(entry.durationMs)! / 1000), failures: ok ? [] : failures }]
   }).slice(0, 20)
   const blocker = record(check.blocker)
   const summary = typeof check.summary === 'string' ? check.summary : typeof check.reason === 'string' ? check.reason : blocker && typeof blocker.reason === 'string' ? blocker.reason : null
-  return { verdict, candidateHash: typeof check.candidateHash === 'string' ? check.candidateHash : null, summary: summary ? summary.slice(0, 600) : null, commands }
+  const uncovered = Array.isArray(check.uncoveredRepositories) ? check.uncoveredRepositories.filter((id): id is string => typeof id === 'string').slice(0, 20) : []
+  return { verdict, candidateHash: typeof check.candidateHash === 'string' ? check.candidateHash : null, summary: summary ? summary.slice(0, 600) : null, commands, uncovered }
 }
 
 /** The checks in one short paragraph for the agent that will fix them. */
 export function preHandOffNote(checks: PreHandOffChecks): string {
   if (checks.verdict === 'passed') return `The hand-off checks pass (${checks.commands.length} command${checks.commands.length === 1 ? '' : 's'}).`
   const failing = checks.commands.filter((command) => !command.ok)
-  const lines = failing.map((command) => `\`${command.command}\` fails${command.failures.length ? `: ${command.failures.slice(0, 3).join(' | ')}` : ''}`)
+  // Several repositories: each failing command says where it ran.
+  const several = new Set(checks.commands.map((command) => command.repositoryId).filter(Boolean)).size > 1
+  const lines = failing.map((command) => `\`${command.command}\`${several && command.repositoryId ? ` (repository ${command.repositoryId})` : ''} fails${command.failures.length ? `: ${command.failures.slice(0, 3).join(' | ')}` : ''}`)
   const head = checks.verdict === 'blocked' ? 'The hand-off checks could not run here' : 'The hand-off checks fail'
   return `${head}${lines.length ? `: ${lines.join('; ')}` : checks.summary ? `: ${checks.summary}` : ''}.`
 }

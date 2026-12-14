@@ -1450,7 +1450,10 @@
         "passed": "通过",
         "failed": "失败",
         "blocked": "无法运行"
-      }
+      },
+      "repoNoChecks": "此仓库未配置检查",
+      "repoNotRun": "此处未运行任何内容",
+      "repoOther": "其他"
     }
   },
   "flowReturn": {

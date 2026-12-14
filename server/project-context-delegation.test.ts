@@ -129,12 +129,15 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
   })
 
   it('reports nothing before anything ran, then the checks of the last pre-hand-off and the spec of the last step that derived it', async () => {
-    expect(await make().service.status('f1')).toEqual({ enabled: true, state: 'never', step: null, syncedAt: null, health: null, checking: false, checks: null, history: [] })
+    expect(await make().service.status('f1')).toEqual({ enabled: true, state: 'never', step: null, syncedAt: null, health: null, checking: false, checks: null, history: [], repositories: [] })
+    // A multi-repository Intent names its repositories, its own first: what its commands and files are grouped by.
+    expect((await make({ repositories: () => [{ id: 'r-api', name: 'api' }, { id: 'r-web', name: 'web' }] }).service.status('f1')).repositories).toEqual([{ id: 'r-api', name: 'api' }, { id: 'r-web', name: 'web' }])
+    expect((await make({ repositories: () => { throw new Error('gone') } }).service.status('f1')).repositories).toEqual([])
     const done = make({ list: [step('a', 'scribe', 'integrated', 40), step('b', 'preflight', 'integrated', 20, { result: { verification: 'failed' } as never })] })
     const status = await done.service.status('f1')
     expect(status).toMatchObject({
       state: 'current', checking: false, step: { ref: 'step:game/b', state: 'integrated' }, health: { change: 'dunes' },
-      checks: { verdict: 'failed', step: 'step:game/b', current: null, commands: [{ command: 'npm test', ok: true, seconds: 1, failures: [] }, { command: 'npm run test:e2e', ok: false, seconds: 85, failures: ['Error: element(s) not found', 'at smoke.spec.ts:512'] }] },
+      checks: { verdict: 'failed', step: 'step:game/b', current: null, commands: [{ command: 'npm test', ok: true, seconds: 1, failures: [], repositoryId: null }, { command: 'npm run test:e2e', ok: false, seconds: 85, failures: ['Error: element(s) not found', 'at smoke.spec.ts:512'], repositoryId: null }] },
     })
     expect(status.history).toEqual([
       { ref: 'step:game/b', kind: 'pre-hand-off', state: 'integrated', at: new Date(NOW - 20 * 60_000).toISOString(), seconds: 90, costUsd: 0.4, checks: 'failed' },

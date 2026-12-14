@@ -1450,7 +1450,10 @@
         "passed": "en verde",
         "failed": "falla",
         "blocked": "no se pudo ejecutar"
-      }
+      },
+      "repoNoChecks": "Este repositorio no tiene verificaciones configuradas",
+      "repoNotRun": "Aquí no se ejecutó nada",
+      "repoOther": "Otros"
     }
   },
   "flowReturn": {

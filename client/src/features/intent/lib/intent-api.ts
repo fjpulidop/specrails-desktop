@@ -146,12 +146,16 @@ export interface IntentSpecStatus {
   /** What the last finished pre-hand-off said; `current`: the files are still the ones it checked (null: not known). */
   checks: IntentPreHandOffChecks | null
   history: IntentSpecEntry[]
+  /** The Intent's repositories, its own first; more than one groups what the pill lists. */
+  repositories?: Array<{ id: string; name: string }>
 }
 
 export interface IntentPreHandOffChecks {
   verdict: 'passed' | 'failed' | 'blocked'
   summary: string | null
-  commands: Array<{ command: string; ok: boolean; seconds: number | null; failures: string[] }>
+  commands: Array<{ command: string; ok: boolean; seconds: number | null; failures: string[]; repositoryId?: string | null }>
+  /** Repositories no check covers (ids). */
+  uncovered?: string[]
   step: string
   at: string | null
   current: boolean | null
@@ -177,6 +181,38 @@ export function checksStatusLine(status: IntentSpecStatus | null): { key: string
   const failing = checks.commands.filter((command) => !command.ok).length
   if (checks.verdict === 'failed') return { key: 'checksFailed', values: { count: Math.max(1, failing), total: checks.commands.length } }
   return { key: checks.current === false ? 'checksPassedStale' : 'checksPassed', values: { count: checks.commands.length } }
+}
+
+/** One repository's share of what the pill lists (a multi-repository Intent). */
+export interface IntentSpecRepositoryGroup {
+  id: string
+  name: string
+  commands: IntentPreHandOffChecks['commands']
+  /** No check covers this repository: the checks could not run because of it. */
+  uncovered: boolean
+  /** Changed files of this repository the spec does not explain. */
+  unexplained: string[]
+}
+
+/**
+ * What the checks and the spec say, by repository. Null for an Intent in one repository (nothing to
+ * tell apart). A command or a file whose repository is not one of the Intent's goes to a last group.
+ */
+export function specByRepository(status: IntentSpecStatus | null): IntentSpecRepositoryGroup[] | null {
+  const repositories = status?.repositories ?? []
+  if (!status || repositories.length < 2) return null
+  const groups: IntentSpecRepositoryGroup[] = repositories.map((repository) => ({ ...repository, commands: [], uncovered: status.checks?.uncovered?.includes(repository.id) === true, unexplained: [] }))
+  const other: IntentSpecRepositoryGroup = { id: '', name: '', commands: [], uncovered: false, unexplained: [] }
+  const groupOf = (id: string | null | undefined) => groups.find((group) => group.id === id) ?? other
+  for (const command of status.checks?.commands ?? []) groupOf(command.repositoryId).commands.push(command)
+  // Core labels a file of a multi-repository change `<repository id>:<path>`.
+  for (const file of status.health?.files.unexplained ?? []) {
+    const cut = file.indexOf(':')
+    const group = cut > 0 ? groups.find((candidate) => candidate.id === file.slice(0, cut)) : undefined
+    if (group) group.unexplained.push(file.slice(cut + 1))
+    else other.unexplained.push(file)
+  }
+  return other.commands.length || other.unexplained.length ? [...groups, other] : groups
 }
 
 /** How many things the pill counts as open: failing commands plus what the spec still misses. */

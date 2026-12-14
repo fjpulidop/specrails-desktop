@@ -1450,7 +1450,10 @@
         "passed": "bestanden",
         "failed": "fehlgeschlagen",
         "blocked": "nicht ausführbar"
-      }
+      },
+      "repoNoChecks": "Für dieses Repository sind keine Prüfungen konfiguriert",
+      "repoNotRun": "Hier lief nichts",
+      "repoOther": "Andere"
     }
   },
   "flowReturn": {

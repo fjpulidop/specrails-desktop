@@ -144,6 +144,8 @@ export interface SpecSyncStatus {
   checks: (PreHandOffChecks & { step: string; at: string | null; current: boolean | null }) | null
   /** The latest syncs and pre-hand-offs, newest first. */
   history: SpecSyncEntry[]
+  /** The Intent's repositories, its own first (one entry, or none, for a single-repository Intent): what commands and files are grouped by. */
+  repositories: Array<{ id: string; name: string }>
 }
 
 export type SpecSyncRefusal = 'intent_not_active' | 'not_an_intent' | 'core_unsupported' | 'already_running'
@@ -263,6 +265,8 @@ export interface SpecSyncDeps {
   checks(runId: string): Promise<PreHandOffChecks | null>
   /** The content identity of the Intent's working tree now (null: unknown). */
   fingerprint?(flowId: string): Promise<string | null>
+  /** The Intent's repositories, its own first. */
+  repositories?(flowId: string): Array<{ id: string; name: string }>
   /** Posts a message to the Intent's agent. */
   send?(conversationId: string, text: string): Promise<void>
   announce?(flowId: string, conversationId: string | null, status: SpecSyncStatus): void
@@ -351,6 +355,7 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
           costUsd: step.costUsd,
           checks: step.role === PRE_HAND_OFF_ROLE ? checksByStep.get(step.id)?.verdict ?? (step.result?.verification === 'passed' ? 'passed' : step.result?.verification === 'failed' ? 'failed' : step.result?.verification === 'blocked' ? 'blocked' : null) : null,
         })),
+        repositories: (() => { try { return deps.repositories?.(flowId) ?? [] } catch { return [] } })(),
       }
       if (options.announce) deps.announce?.(flowId, deps.parent(flowId)?.conversationId ?? null, status)
       return status
@@ -486,6 +491,17 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     const wrapper = value && typeof value === 'object' && !Array.isArray(value) && 'output' in (value as object) ? value as { outcome?: unknown; output: unknown } : null
     return wrapper ? { outcome: typeof wrapper.outcome === 'string' ? wrapper.outcome : null, output: wrapper.output } : { outcome: null, output: value }
   }
+  /** The repositories an Intent works in, its own first, with the names the project gives them. */
+  const repositoriesOfIntent = (flowId: string): Array<{ id: string; name: string }> => {
+    const parent = resolveParent({ kind: 'intent', flowId })
+    if (!parent) return []
+    const members = getProjectRepositories(project)
+    const anchorId = parent.repositoryId ?? members.find((member) => member.isPrimary)?.id ?? null
+    return [anchorId, ...(parent.companions ?? []).map((companion) => companion.repositoryId)].flatMap((id) => {
+      const member = id ? members.find((candidate) => candidate.id === id) : undefined
+      return id ? [{ id, name: member?.name ?? id }] : []
+    })
+  }
   const keepRunResults = async (runId: string): Promise<{ health: SpecHealth | null; checks: PreHandOffChecks | null }> => {
     const probe = await probeDefinitionRun({ db, cwd: project.path, env: process.env }, runId, true)
     const output = (nodePath: string) => piece([...(probe.scopes ?? [])].reverse().find((scope) => scope.nodePath === nodePath && scope.output !== undefined)?.output)
@@ -497,7 +513,11 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     const health = specHealthOf({ derive: output('derive').output, trace: output('trace').output })
     const check = output('check')
     const valid = (check.output as { valid?: unknown } | null | undefined)?.valid
-    const checks = check.output === undefined ? null : preHandOffChecksOf(check.outcome ?? (valid === true ? 'pass' : 'fail'), check.output)
+    // A command names the worktree it ran in: which repository that was, while the step's mounts are still known.
+    const owner = store.findByRun(runId)
+    const mounts = owner ? [{ repositoryId: owner.parent.kind === 'intent' ? repositoriesOfIntent(owner.parent.flowId)[0]?.id ?? null : null, worktreePath: owner.worktreePath }, ...(companionsOf.read(owner.id) ?? [])] : []
+    const repositoryOf = (cwd: string): string | null => mounts.find((mount) => mount.worktreePath && (canonical(cwd) === canonical(mount.worktreePath) || isInside(cwd, mount.worktreePath)))?.repositoryId ?? null
+    const checks = check.output === undefined ? null : preHandOffChecksOf(check.outcome ?? (valid === true ? 'pass' : 'fail'), check.output, repositoryOf)
     if (health) keptHealth.write(runId, health)
     if (checks) keptChecks.write(runId, checks)
     return { health, checks }
@@ -712,6 +732,7 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
       if (!manager) throw new Error('The mission manager is not available')
       await manager.sendMessage(conversationId, text, {} as never)
     },
+    repositories: (flowId) => repositoriesOfIntent(flowId),
     async fingerprint(flowId) {
       const parent = resolveParent({ kind: 'intent', flowId })
       if (!parent) return null

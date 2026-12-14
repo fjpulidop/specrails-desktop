@@ -1450,7 +1450,10 @@
         "passed": "réussi",
         "failed": "échec",
         "blocked": "non exécuté"
-      }
+      },
+      "repoNoChecks": "Aucune vérification configurée pour ce dépôt",
+      "repoNotRun": "Rien n'a été exécuté ici",
+      "repoOther": "Autres"
     }
   },
   "flowReturn": {

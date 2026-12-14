@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, CircleAlert, ClipboardCheck, Loader2 } from 'lucide-react'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { cn } from '../../../lib/utils'
-import { checksStatusLine, specOpenCount, specStatusLines, type IntentSpecEntry } from '../lib/intent-api'
+import { checksStatusLine, specByRepository, specOpenCount, specStatusLines, type IntentPreHandOffChecks, type IntentSpecEntry } from '../lib/intent-api'
 import { useIntentSpec } from '../lib/use-intent-spec'
 
 const clock = (iso: string) => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
@@ -27,6 +27,15 @@ export function IntentSpecPill({ projectId, flowId, active }: { projectId: strin
   const tone = running ? 'running' : open > 0 ? 'open' : ran ? 'clean' : 'idle'
   const Icon = running ? Loader2 : open > 0 ? CircleAlert : ran ? Check : ClipboardCheck
   const health = status.health
+  // A multi-repository Intent: commands and files are told apart by repository.
+  const byRepository = specByRepository(status)
+  const commandRow = (command: IntentPreHandOffChecks['commands'][number]) => (
+    <li key={`${command.repositoryId ?? ''}:${command.command}`} data-testid="flow-spec-command" data-ok={command.ok}>
+      <span className={cn('font-mono', command.ok ? 'text-muted-foreground' : 'text-foreground')}>{command.ok ? '✓' : '✗'} {command.command}</span>
+      {command.seconds !== null && <span className="tabular-nums text-muted-foreground"> · {t('flow.spec.historySeconds', { count: command.seconds })}</span>}
+      {command.failures.slice(0, 3).map((failure) => <p key={failure} className="break-words pl-4 text-muted-foreground">{failure}</p>)}
+    </li>
+  )
   const entryLabel = (entry: IntentSpecEntry) => [
     t(entry.kind === 'pre-hand-off' ? 'flow.spec.historyCheck' : 'flow.spec.historySync'),
     entry.checks ? t(`flow.spec.verdict.${entry.checks}`) : entry.state === 'integrated' ? null : t('flow.spec.historyState', { state: entry.state.replace('_', ' ') }),
@@ -66,15 +75,22 @@ export function IntentSpecPill({ projectId, flowId, active }: { projectId: strin
           <p className={status.checks?.verdict === 'failed' && !status.checking ? 'text-accent-warning' : 'text-muted-foreground'}>
             {checks ? t(`flow.spec.${checks.key}`, checks.values ?? {}) : t('flow.spec.checksNever')}
           </p>
-          {status.checks && !status.checking && (
-            <ul className="space-y-1">
-              {status.checks.commands.map((command) => (
-                <li key={command.command} data-testid="flow-spec-command" data-ok={command.ok}>
-                  <span className={cn('font-mono', command.ok ? 'text-muted-foreground' : 'text-foreground')}>{command.ok ? '✓' : '✗'} {command.command}</span>
-                  {command.seconds !== null && <span className="tabular-nums text-muted-foreground"> · {t('flow.spec.historySeconds', { count: command.seconds })}</span>}
-                  {command.failures.slice(0, 3).map((failure) => <p key={failure} className="break-words pl-4 text-muted-foreground">{failure}</p>)}
-                </li>
+          {status.checks && !status.checking && byRepository && (
+            <div className="space-y-1.5">
+              {byRepository.map((group) => (
+                <div key={group.id || 'other'} data-testid="flow-spec-repository" data-repository-id={group.id}>
+                  <p className="font-medium text-foreground" data-testid="flow-spec-repository-name">{group.name || t('flow.spec.repoOther')}</p>
+                  <ul className="space-y-1 pl-2">
+                    {group.commands.map(commandRow)}
+                    {group.commands.length === 0 && <li className={group.uncovered ? 'text-accent-warning' : 'text-muted-foreground'} data-testid="flow-spec-repository-empty">{t(group.uncovered ? 'flow.spec.repoNoChecks' : 'flow.spec.repoNotRun')}</li>}
+                  </ul>
+                </div>
               ))}
+            </div>
+          )}
+          {status.checks && !status.checking && !byRepository && (
+            <ul className="space-y-1">
+              {status.checks.commands.map(commandRow)}
               {status.checks.commands.length === 0 && status.checks.summary && <li className="text-muted-foreground">{status.checks.summary}</li>}
             </ul>
           )}
@@ -100,7 +116,14 @@ export function IntentSpecPill({ projectId, flowId, active }: { projectId: strin
             {health && health.files.unexplained.length > 0 && (
               <div>
                 <p className="text-accent-warning">{t('flow.spec.missFiles', { count: health.files.unexplained.length })}</p>
-                <ul className="pl-4 font-mono text-muted-foreground">{health.files.unexplained.slice(0, 6).map((file) => <li key={file} className="truncate">{file}</li>)}</ul>
+                {byRepository
+                  ? byRepository.filter((group) => group.unexplained.length > 0).map((group) => (
+                    <div key={group.id || 'other'} className="pl-2" data-testid="flow-spec-repository-files" data-repository-id={group.id}>
+                      <p className="text-foreground">{group.name || t('flow.spec.repoOther')}</p>
+                      <ul className="pl-2 font-mono text-muted-foreground">{group.unexplained.slice(0, 6).map((file) => <li key={file} className="truncate">{file}</li>)}</ul>
+                    </div>
+                  ))
+                  : <ul className="pl-4 font-mono text-muted-foreground">{health.files.unexplained.slice(0, 6).map((file) => <li key={file} className="truncate">{file}</li>)}</ul>}
               </div>
             )}
           </section>

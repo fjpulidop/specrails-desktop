@@ -545,6 +545,12 @@ the conversation, in the pill on the Intent strip (`IntentSpecPill`):
 - the history of pre-hand-offs and syncs with their duration and cost;
 - **Run the pre-hand-off** and **Pass the notes to the agent**.
 
+For a multi-repository Intent the panel is grouped by repository
+(`specByRepository`): each has its own block with its commands, a line when no
+check covers it, and its unexplained files. The status names the Intent's
+repositories (`repositories`), each command carries the repository it ran in and
+`checks.uncovered` lists the ones no check covers. One repository: no headings.
+
 Nothing of it enters the agent's context by itself: no turn note carries it.
 The agent reads it in the answer to its own pre-hand-off, or when the person
 passes it on (one message in the conversation, `tellAgent`). The hand-off card

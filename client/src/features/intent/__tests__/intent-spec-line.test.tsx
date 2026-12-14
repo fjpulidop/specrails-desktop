@@ -3,7 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import { SharedWebSocketContext } from '../../../hooks/useSharedWebSocket'
 import { IntentSpecLine } from '../components/IntentSpecLine'
 import { IntentSpecPill } from '../components/IntentSpecPill'
-import { checksStatusLine, specOpenCount, specStatusLines, type IntentPreHandOffChecks, type IntentSpecHealth, type IntentSpecStatus } from '../lib/intent-api'
+import { checksStatusLine, specByRepository, specOpenCount, specStatusLines, type IntentPreHandOffChecks, type IntentSpecHealth, type IntentSpecStatus } from '../lib/intent-api'
 
 const health = (over: Partial<IntentSpecHealth> = {}): IntentSpecHealth => ({
   change: 'dunes', adopted: false,
@@ -50,6 +50,36 @@ describe('what the card and the pill say', () => {
     expect(specOpenCount(status({ checks: checks() }))).toBe(1 + 6)
     expect(specOpenCount(status({ health: clean, checks: passed }))).toBe(0)
     expect(specOpenCount(nothing)).toBe(0)
+  })
+})
+
+const TWO = [{ id: 'r-api', name: 'api' }, { id: 'r-web', name: 'web' }]
+const multi = (): IntentSpecStatus => status({
+  repositories: TWO,
+  health: health({ files: { changed: 9, explained: 6, unexplained: ['r-api:docs/NOTES.md', 'r-web:src/legacy.ts', 'README.md'] } }),
+  checks: checks({ verdict: 'blocked', uncovered: ['r-web'], commands: [
+    { command: 'npm test', ok: true, seconds: 6, failures: [], repositoryId: 'r-api' },
+    { command: 'npm run test:e2e', ok: false, seconds: 85, failures: ['Error: element(s) not found'], repositoryId: 'r-api' },
+  ] }),
+})
+
+describe('specByRepository', () => {
+  it('tells nothing apart for an Intent in one repository', () => {
+    expect(specByRepository(null)).toBeNull()
+    expect(specByRepository(status({ checks: checks() }))).toBeNull()
+    expect(specByRepository(status({ repositories: [{ id: 'r-api', name: 'api' }], checks: checks() }))).toBeNull()
+  })
+
+  it('gives each repository its commands, whether no check covers it, and its unexplained files', () => {
+    expect(specByRepository(multi())).toEqual([
+      { id: 'r-api', name: 'api', uncovered: false, unexplained: ['docs/NOTES.md'], commands: [expect.objectContaining({ command: 'npm test' }), expect.objectContaining({ command: 'npm run test:e2e' })] },
+      { id: 'r-web', name: 'web', uncovered: true, unexplained: ['src/legacy.ts'], commands: [] },
+      // A file that names no repository of the Intent is not dropped.
+      { id: '', name: '', uncovered: false, unexplained: ['README.md'], commands: [] },
+    ])
+    // Nothing unattributed: no last group.
+    expect(specByRepository(status({ repositories: TWO, checks: passed }))!.map((group) => group.id)).toEqual(['r-api', 'r-web', ''])
+    expect(specByRepository(status({ repositories: TWO, health: clean, checks: null }))!.map((group) => group.id)).toEqual(['r-api', 'r-web'])
   })
 })
 
@@ -146,6 +176,31 @@ describe('IntentSpecPill (the Scribe pill on the Intent strip)', () => {
     expect(history).toHaveLength(2)
     expect(history[0]).toHaveTextContent('Pre-hand-off · failed · 120 s · $0.45')
     expect(history[1]).toHaveTextContent('Spec sync · 90 s · $0.41')
+  })
+
+  it('a multi-repository Intent: each repository is its own block, with its commands, its missing checks and its files', async () => {
+    answers = { spec: multi() }
+    render(<IntentSpecPill projectId="p1" flowId="f1" active />)
+    const panel = await open()
+    const blocks = within(panel).getAllByTestId('flow-spec-repository')
+    expect(blocks.map((block) => block.getAttribute('data-repository-id'))).toEqual(['r-api', 'r-web', ''])
+    expect(within(blocks[0]!).getByTestId('flow-spec-repository-name')).toHaveTextContent('api')
+    expect(within(blocks[0]!).getAllByTestId('flow-spec-command').map((command) => command.getAttribute('data-ok'))).toEqual(['true', 'false'])
+    expect(within(blocks[0]!).getAllByTestId('flow-spec-command')[1]).toHaveTextContent('Error: element(s) not found')
+    // The repository that stopped the checks says why, in place of a command list.
+    expect(within(blocks[1]!).getByTestId('flow-spec-repository-name')).toHaveTextContent('web')
+    expect(within(blocks[1]!).queryAllByTestId('flow-spec-command')).toHaveLength(0)
+    expect(within(blocks[1]!).getByTestId('flow-spec-repository-empty')).toHaveTextContent('No checks configured for this repository')
+    const files = within(panel).getAllByTestId('flow-spec-repository-files')
+    expect(files.map((group) => [group.getAttribute('data-repository-id'), group.textContent])).toEqual([['r-api', 'apidocs/NOTES.md'], ['r-web', 'websrc/legacy.ts'], ['', 'OtherREADME.md']])
+  })
+
+  it('one repository: no repository headings at all', async () => {
+    answers = { spec: status({ checks: checks(), repositories: [{ id: 'r-api', name: 'api' }] }) }
+    render(<IntentSpecPill projectId="p1" flowId="f1" active />)
+    const panel = await open()
+    expect(within(panel).queryByTestId('flow-spec-repository')).toBeNull()
+    expect(within(panel).getAllByTestId('flow-spec-command')).toHaveLength(2)
   })
 
   it('hands the notes to the agent only when the person says so, and says what happened', async () => {
