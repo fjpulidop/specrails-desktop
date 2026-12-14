@@ -994,7 +994,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     scribe: (conversation) => scribeEnabled(conversation.id),
     // The pre-hand-off: on by default (app setting), for a mission whose project can run delegated steps.
     preHandOff: (conversation) => readDelegationSettings(registry.desktopDb).preHandOffCheck && !!conversation.pinned_project_id && !!registry.getContext(conversation.pinned_project_id)?.specSync,
-    preHandOffReview: () => readDelegationSettings(registry.desktopDb).preHandOffReview,
+    preHandOffReview: (conversation) => sessionRoles(conversation.id)?.resolved.roles.some((role) => role.id === 'scribe' && role.enabled && role.review === true) === true,
     subagentPolicy: (conversation) => resolveSubagentPolicy({
       surface: 'mission',
       projectAllows: conversation.pinned_project_id ? projectAllowsSubagents(conversation.pinned_project_id) : null,

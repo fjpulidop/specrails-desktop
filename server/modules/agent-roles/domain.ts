@@ -130,6 +130,8 @@ export interface ResolvedAgentRole {
   source: RoleSource
   /** An explicit model the mission's provider does not offer (the role kept the mission model). */
   unavailableModel?: string
+  /** The scribe: its pre-hand-off ends with a review of the code and its tests (the setting's `review`). */
+  review?: boolean
 }
 
 export interface ResolvedAgentRoles {
@@ -214,8 +216,10 @@ export function resolveAgentRoles(input: {
     const projectSetting = input.project?.[spec.id] ?? null
     const setting = missionSetting ?? projectSetting
     const source: RoleSource = missionSetting ? 'mission' : projectSetting ? 'project' : 'app'
-    if (useMissionModel) return inherit(spec, input.mission, setting?.enabled ?? !spec.optIn, 'mission')
-    return resolveOne({ spec, mission: input.mission, support: input.support, catalog: input.catalog, routing: input.routing, setting, source })
+    // The scribe's review follows the same layers as the rest of its setting, whatever engine it resolves to.
+    const extra = spec.id === 'scribe' && setting?.review === true ? { review: true } : {}
+    if (useMissionModel) return { ...inherit(spec, input.mission, setting?.enabled ?? !spec.optIn, 'mission'), ...extra }
+    return { ...resolveOne({ spec, mission: input.mission, support: input.support, catalog: input.catalog, routing: input.routing, setting, source }), ...extra }
   })
   return {
     provider: input.mission.provider,

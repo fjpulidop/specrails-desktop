@@ -6,7 +6,6 @@
  * Every value lives in `desktop_settings` (desktop.sqlite); changes that
  * running agent sessions depend on notify the registry.
  */
-import { readDelegationSettings, writeDelegationSettings } from './modules/delegation'
 import { isRoleRouting } from './shared/agent-role-settings'
 import { SessionRenewalSettingsError, parseSessionRenewalSetting, resolveSessionRenewal, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import os from 'node:os'
@@ -170,8 +169,6 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       coreAutoUpdate: getCoreAutoUpdate(registry.desktopDb),
       // Helper roles of missions (agent-roles): `inherit` (default) or `tiered`.
       roleRouting: getRoleRouting(registry.desktopDb),
-      // The pre-hand-off of an Intent ends with a review of the code and its tests (off by default).
-      preHandOffReview: readDelegationSettings(registry.desktopDb).preHandOffReview,
       // Automatic session renewal of Intent sessions: what the person changed (null = defaults) and the result.
       ...(() => {
         const override = getSessionRenewal(registry.desktopDb)
@@ -227,11 +224,6 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     }
     if (resumeOnDailyReset !== undefined && typeof resumeOnDailyReset !== 'boolean') {
       res.status(400).json({ error: 'resumeOnDailyReset must be a boolean' })
-      return
-    }
-    const preHandOffReview = (req.body ?? {}).preHandOffReview as unknown
-    if (preHandOffReview !== undefined && typeof preHandOffReview !== 'boolean') {
-      res.status(400).json({ error: 'preHandOffReview must be true or false' })
       return
     }
     const roleRouting = (req.body ?? {}).roleRouting as unknown
@@ -292,7 +284,6 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     }
     if (sessionRenewal !== undefined) setSessionRenewal(registry.desktopDb, sessionRenewal)
     if (roleRouting !== undefined) setRoleRouting(registry.desktopDb, roleRouting as 'inherit' | 'tiered')
-    if (preHandOffReview !== undefined) writeDelegationSettings(registry.desktopDb, { preHandOffReview })
     if (subagentRuntime !== undefined) {
       const previous = JSON.stringify(getGlobalSubagentRuntime(registry.desktopDb))
       setGlobalSubagentRuntime(registry.desktopDb, subagentRuntime)

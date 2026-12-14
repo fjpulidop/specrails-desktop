@@ -27,7 +27,7 @@ export function delegationSettingsSources(db: DbInstance): Record<keyof Delegati
   const stored = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
   const effective = normalizeDelegationSettings(stored)
   const source = (key: keyof DelegationSettings) => key in stored && effective[key] === stored[key] ? 'app' as const : 'default' as const
-  return { maxConcurrentSteps: source('maxConcurrentSteps'), defaultBudgetUsd: source('defaultBudgetUsd'), autoIntegrate: source('autoIntegrate'), preHandOffCheck: source('preHandOffCheck'), preHandOffReview: source('preHandOffReview') }
+  return { maxConcurrentSteps: source('maxConcurrentSteps'), defaultBudgetUsd: source('defaultBudgetUsd'), autoIntegrate: source('autoIntegrate'), preHandOffCheck: source('preHandOffCheck') }
 }
 
 /** Validates the patch strictly and stores the merged value; answers the effective settings. */

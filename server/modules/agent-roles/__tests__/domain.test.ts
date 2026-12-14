@@ -108,6 +108,16 @@ describe('renderRoleFiles', () => {
     expect(scribe(null, { roles: { scribe: { enabled: false } } })).toMatchObject({ enabled: false, source: 'mission' })
     // A mission turns it back on over a project that turned it off.
     expect(scribe({ scribe: { enabled: false } }, { roles: { scribe: { enabled: true } } })).toMatchObject({ enabled: true, source: 'mission' })
+    // Its review at the end of the pre-hand-off: off unless a project or a mission asks for it, and its alone.
+    expect(scribe(null).review).toBeUndefined()
+    expect(scribe({ scribe: { review: true } })).toMatchObject({ enabled: true, review: true, source: 'project' })
+    expect(scribe({ scribe: { review: true } }, { roles: { scribe: { enabled: true } } }).review).toBeUndefined()
+    expect(scribe(null, { useMissionModel: true, roles: { scribe: { review: true } } })).toMatchObject({ review: true })
+    expect(parseAgentRolesSetting({ scribe: { review: true } })).toEqual({ scribe: { review: true } })
+    // Off is the default: it is not stored.
+    expect(parseAgentRolesSetting({ scribe: { review: false } })).toBeNull()
+    expect(() => parseAgentRolesSetting({ scribe: { review: 'yes' } })).toThrow(/scribe\.review/)
+    expect(() => parseAgentRolesSetting({ builder: { review: true } })).toThrow(/unknown fields: review/)
     // Specrails runs it itself (a spec sync): it is never an agent the session can call, on or off.
     for (const project of [null, { scribe: { enabled: false } }] as const) {
       const rendered = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project, override: null }))

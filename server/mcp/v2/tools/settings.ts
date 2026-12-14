@@ -602,11 +602,10 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   // Delegated plan steps (server/modules/delegation), app-wide and zero-config: how many steps of one
   // parent run at once (the machine and project limits still apply), the budget of a step that names
   // none (null = the project's run cap), whether a ready step integrates by itself at a safe point, and
-  // whether an Intent session runs the hand-off checks before it calls its work ready (the pre-hand-off),
-  // and whether that pre-hand-off ends with a review of the code and its tests (preHandOffReview, off by default).
+  // whether an Intent session runs the hand-off checks before it calls its work ready (the pre-hand-off).
   delegation: {
     scope: 'app',
-    keys: { maxConcurrentSteps: intIn(1, 8), defaultBudgetUsd: (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000) ? v : fail('a USD amount above 0 and at most 1000, or null'), autoIntegrate: bool, preHandOffCheck: bool, preHandOffReview: bool },
+    keys: { maxConcurrentSteps: intIn(1, 8), defaultBudgetUsd: (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000) ? v : fail('a USD amount above 0 and at most 1000, or null'), autoIntegrate: bool, preHandOffCheck: bool },
     caps: ['defaultBudgetUsd'],
     async read({ ctx }) {
       return { values: { ...readDelegationSettings(ctx.desktopDb) }, source: delegationSettingsSources(ctx.desktopDb) }
@@ -634,7 +633,8 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   // (`inherit` = helpers run on the mission's own model, the default; `tiered` = cheaper tiers
   // of the mission's own provider for the verifier and the runner). Project scope: per-role
   // choices ({ builder|verifier|runner|scribe: { enabled, model: inherit|balanced|fast|<model id>, effort } };
-  // the scribe is on by default: the pre-hand-off of an Intent also writes its OpenSpec change; `enabled: false` turns it off).
+  // the scribe is on by default: the pre-hand-off of an Intent also writes its OpenSpec change; `enabled: false` turns it off,
+  // and `scribe.review: true` ends that pre-hand-off with a review of the code and its tests, off by default).
   // A mission's own override (specrails_missions update options.roles) wins over both.
   agent_roles: {
     scope: 'either',

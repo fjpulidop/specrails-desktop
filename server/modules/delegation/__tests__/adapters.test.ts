@@ -19,9 +19,9 @@ describe('delegation settings (app-wide, zero-config)', () => {
   it('reads defaults, stores only what differs, and refuses bad values', () => {
     const db = initDesktopDb(':memory:')
     closers.push(() => db.close())
-    expect(readDelegationSettings(db)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true, preHandOffReview: false })
-    expect(writeDelegationSettings(db, { maxConcurrentSteps: 5, defaultBudgetUsd: 2.5 })).toEqual({ maxConcurrentSteps: 5, defaultBudgetUsd: 2.5, autoIntegrate: true, preHandOffCheck: true, preHandOffReview: false })
-    expect(delegationSettingsSources(db)).toEqual({ maxConcurrentSteps: 'app', defaultBudgetUsd: 'app', autoIntegrate: 'default', preHandOffCheck: 'default', preHandOffReview: 'default' })
+    expect(readDelegationSettings(db)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true })
+    expect(writeDelegationSettings(db, { maxConcurrentSteps: 5, defaultBudgetUsd: 2.5 })).toEqual({ maxConcurrentSteps: 5, defaultBudgetUsd: 2.5, autoIntegrate: true, preHandOffCheck: true })
+    expect(delegationSettingsSources(db)).toEqual({ maxConcurrentSteps: 'app', defaultBudgetUsd: 'app', autoIntegrate: 'default', preHandOffCheck: 'default' })
     writeDelegationSettings(db, { maxConcurrentSteps: 3 })
     expect(delegationSettingsSources(db).maxConcurrentSteps).toBe('default')
     expect(() => writeDelegationSettings(db, { maxConcurrentSteps: 50 })).toThrow(DelegationError)

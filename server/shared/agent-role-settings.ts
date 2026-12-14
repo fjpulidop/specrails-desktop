@@ -32,6 +32,11 @@ export interface AgentRoleSetting {
   model?: RoleModelChoice
   /** Reasoning effort; `inherit` = the mission's. Default: the tier's (or the mission's). */
   effort?: string
+  /**
+   * The scribe only: the pre-hand-off of an Intent ends with a review of the code and its tests. Off unless
+   * true (measured: it makes the tests better and costs a review or two, without always sparing a round).
+   */
+  review?: boolean
 }
 
 export type AgentRolesSetting = Partial<Record<AgentRoleId, AgentRoleSetting>>
@@ -69,12 +74,17 @@ export function readRoleRouting(raw: unknown): RoleRouting {
 function parseRole(id: string, value: unknown): AgentRoleSetting | null {
   if (value === null) return null
   if (!isRecord(value)) throw new RoleSettingsValidationError(`${id} must be an object or null`)
-  const unknownKeys = Object.keys(value).filter((key) => !['enabled', 'model', 'effort'].includes(key))
+  const unknownKeys = Object.keys(value).filter((key) => !['enabled', 'model', 'effort', ...(id === 'scribe' ? ['review'] : [])].includes(key))
   if (unknownKeys.length) throw new RoleSettingsValidationError(`${id} has unknown fields: ${unknownKeys.join(', ')}`)
   const out: AgentRoleSetting = {}
   if (value.enabled !== undefined) {
     if (typeof value.enabled !== 'boolean') throw new RoleSettingsValidationError(`${id}.enabled must be true or false`)
     out.enabled = value.enabled
+  }
+  if (value.review !== undefined && value.review !== null) {
+    if (typeof value.review !== 'boolean') throw new RoleSettingsValidationError(`${id}.review must be true or false`)
+    // Only what differs from the default is stored.
+    if (value.review) out.review = true
   }
   if (value.model !== undefined && value.model !== null) {
     if (typeof value.model !== 'string' || !MODEL_RE.test(value.model.trim())) throw new RoleSettingsValidationError(`${id}.model must be inherit, balanced, fast or a model id`)

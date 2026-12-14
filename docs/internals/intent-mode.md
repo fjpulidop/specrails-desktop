@@ -492,8 +492,10 @@ that wrote the code fixes what fails while it still has the context.
   options.role: "preflight")`, `specrails_wait`, then `step_get`, whose `notes`
   say which commands fail and why). The person runs it from the Scribe pill or
   the hand-off card. One at a time per Intent (`already_running`).
-- **The review (off by default).** With the app setting `preHandOffReview`
-  on (delegation settings; MCP `specrails_settings` section `delegation`), a
+- **The review (off by default).** A setting of the scribe itself:
+  `agentRoles: { scribe: { review: true } }` (Project settings ▸ Sub-agents ▸
+  Helpers, under the Scribe; MCP `specrails_settings` section `agent_roles`; a
+  mission with `specrails_missions(update, options.roles)`). With it on, a
   pre-hand-off somebody asked for (never a checkpoint) ends
   with a review by Core's `reviewer` role, once the change was derived, the
   host traces a tagged test to every requirement and the checks pass

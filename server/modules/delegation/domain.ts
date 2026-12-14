@@ -135,14 +135,9 @@ export interface DelegationSettings {
   autoIntegrate: boolean
   /** An Intent session runs the checks the hand-off runs before it calls its work ready (the pre-hand-off). */
   preHandOffCheck: boolean
-  /**
-   * A pre-hand-off somebody asked for ends with a review of the code and its tests (off by default: in the
-   * sessions measured it made the tests better and cost about two dollars, without sparing the hand-off a round).
-   */
-  preHandOffReview: boolean
 }
 
-export const DELEGATION_DEFAULTS: DelegationSettings = { maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true, preHandOffReview: false }
+export const DELEGATION_DEFAULTS: DelegationSettings = { maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true }
 export const MAX_CONCURRENT_STEPS_LIMIT = 8
 export const MAX_STEP_BUDGET_USD = 1000
 
@@ -156,7 +151,6 @@ export function normalizeDelegationSettings(raw: unknown): DelegationSettings {
     defaultBudgetUsd: typeof budget === 'number' && Number.isFinite(budget) && budget > 0 && budget <= MAX_STEP_BUDGET_USD ? budget : DELEGATION_DEFAULTS.defaultBudgetUsd,
     autoIntegrate: typeof value.autoIntegrate === 'boolean' ? value.autoIntegrate : DELEGATION_DEFAULTS.autoIntegrate,
     preHandOffCheck: typeof value.preHandOffCheck === 'boolean' ? value.preHandOffCheck : DELEGATION_DEFAULTS.preHandOffCheck,
-    preHandOffReview: typeof value.preHandOffReview === 'boolean' ? value.preHandOffReview : DELEGATION_DEFAULTS.preHandOffReview,
   }
 }
 
@@ -177,9 +171,6 @@ export function validateDelegationSettingsPatch(raw: unknown): Partial<Delegatio
     } else if (key === 'preHandOffCheck') {
       if (typeof value !== 'boolean') throw new DelegationError('invalid_input', 'preHandOffCheck must be true or false', 400)
       patch.preHandOffCheck = value
-    } else if (key === 'preHandOffReview') {
-      if (typeof value !== 'boolean') throw new DelegationError('invalid_input', 'preHandOffReview must be true or false', 400)
-      patch.preHandOffReview = value
     } else {
       throw new DelegationError('invalid_input', `Unknown delegation setting "${key}"`, 400)
     }

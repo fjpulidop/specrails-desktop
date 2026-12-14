@@ -125,11 +125,7 @@ describe('input and settings', () => {
   })
 
   it('reads stored settings tolerantly and validates a patch strictly', () => {
-    expect(normalizeDelegationSettings(null)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true, preHandOffReview: false })
-    // The review of a pre-hand-off is off until turned on.
-    expect(normalizeDelegationSettings({ preHandOffReview: true }).preHandOffReview).toBe(true)
-    expect(validateDelegationSettingsPatch({ preHandOffReview: true })).toEqual({ preHandOffReview: true })
-    expect(() => validateDelegationSettingsPatch({ preHandOffReview: 1 })).toThrow(/preHandOffReview/)
+    expect(normalizeDelegationSettings(null)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true })
     expect(normalizeDelegationSettings({ preHandOffCheck: false }).preHandOffCheck).toBe(false)
     expect(validateDelegationSettingsPatch({ preHandOffCheck: false })).toEqual({ preHandOffCheck: false })
     expect(() => validateDelegationSettingsPatch({ preHandOffCheck: 'no' })).toThrow(/preHandOffCheck/)

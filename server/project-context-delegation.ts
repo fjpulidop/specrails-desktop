@@ -707,9 +707,9 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           if (others.length && !executionManifest) throw new Error('The repositories of this Intent could not be resolved in the project.')
           settled(ctx.loopRunManager.run({
             runId, loopId: preflight ? PRE_HAND_OFF_LOOP_ID : SPEC_SYNC_LOOP_ID, loopName: preflight ? 'Pre-hand-off check' : 'Spec sync', projectId: project.id,
-            // With the review turned on (off by default), a pre-hand-off somebody asked for ends with one; a checkpoint never does.
+            // With the scribe's review turned on (off by default), a pre-hand-off somebody asked for ends with one; a checkpoint never does.
             // One complete review and one re-review of what it found per Intent, then none: it must converge.
-            graph: preflight ? preHandOffGraph({ engine, derive, review: readDelegationSettings(desktopDb).preHandOffReview && step.planStep !== CHECKPOINT_STEP && earlierReviews.length < PRE_REVIEW_LIMIT, ...(earlierReviews.length ? { previousIssues: earlierReviews.at(-1)!.issues } : {}), capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
+            graph: preflight ? preHandOffGraph({ engine, derive, review: scribe?.review === true && step.planStep !== CHECKPOINT_STEP && earlierReviews.length < PRE_REVIEW_LIMIT, ...(earlierReviews.length ? { previousIssues: earlierReviews.at(-1)!.issues } : {}), capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
             ...(executionManifest ? { repositoryId: executionManifest.selectedRepositoryIds[0]!, executionManifest } : parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
             cwd: worktreePath, repoDir: worktreePath, railIndex: null, ticketId: null,
             // The title names the change exactly as the hand-off will; no ticket id travels: neither settles a spec.

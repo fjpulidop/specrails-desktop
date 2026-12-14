@@ -24,7 +24,7 @@ const OPT_IN_ROLES: readonly string[] = []
 const HINTED_ROLES: readonly string[] = ['scribe']
 const roleEnabled = (role: string, setting: { enabled?: boolean }): boolean => setting.enabled ?? !OPT_IN_ROLES.includes(role)
 type HelperRole = (typeof HELPER_ROLES)[number]
-type RoleSetting = { enabled?: boolean; model?: string; effort?: string }
+type RoleSetting = { enabled?: boolean; model?: string; effort?: string; review?: boolean }
 type RolesSetting = Partial<Record<HelperRole, RoleSetting>>
 type McpSetting = { mode: 'app' } | { mode: 'only'; names: string[] }
 
@@ -37,6 +37,7 @@ function withRole(current: RolesSetting | null, role: HelperRole, patch: RoleSet
   for (const key of Object.keys(merged) as Array<keyof RoleSetting>) if (merged[key] === undefined) delete merged[key]
   // Only what differs from the role's default is stored.
   if (merged.enabled === !OPT_IN_ROLES.includes(role)) delete merged.enabled
+  if (merged.review !== true) delete merged.review
   const next: RolesSetting = { ...(current ?? {}) }
   if (Object.keys(merged).length) next[role] = merged
   else delete next[role]
@@ -171,6 +172,22 @@ export function ProjectAgentHelpersSection() {
                     </SelectContent>
                   </Select>
                   {HINTED_ROLES.includes(role) && <p className="basis-full pl-11 text-xs text-muted-foreground" data-testid={`agent-helper-hint-${role}`}>{t(`agentHelpers.hint.${role}`)}</p>}
+                  {/* The scribe's own extra: a review at the end of the pre-hand-off, off until turned on. */}
+                  {role === 'scribe' && (
+                    <div className="flex basis-full items-start gap-3 pl-11 pt-1" data-testid="pre-hand-off-review-setting">
+                      <Switch
+                        checked={setting.review === true}
+                        onCheckedChange={(next) => changeRole(role, { review: next ? true : undefined })}
+                        disabled={saving || !roleEnabled(role, setting)}
+                        aria-label={t('agentHelpers.preReviewLabel')}
+                        data-testid="pre-hand-off-review-switch"
+                      />
+                      <div className="space-y-0.5">
+                        <p className="text-xs">{t('agentHelpers.preReviewLabel')}</p>
+                        <p className="text-xs text-muted-foreground">{t('agentHelpers.preReviewHint')}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -219,7 +236,6 @@ export function ProjectAgentHelpersSection() {
 export function GlobalHelperRoutingSection() {
   const { t } = useTranslation('settings')
   const [routing, setRouting] = useState<'inherit' | 'tiered' | null>(null)
-  const [preReview, setPreReview] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -227,7 +243,7 @@ export function GlobalHelperRoutingSection() {
     Promise.resolve()
       .then(() => fetch(`${API_ORIGIN}/api/settings`))
       .then((res) => (res?.ok ? res.json() : null))
-      .then((data: { roleRouting?: string; preHandOffReview?: boolean } | null) => { if (!cancelled) { setPreReview(data?.preHandOffReview === true); setRouting(data?.roleRouting === 'tiered' ? 'tiered' : 'inherit') } })
+      .then((data: { roleRouting?: string } | null) => { if (!cancelled) setRouting(data?.roleRouting === 'tiered' ? 'tiered' : 'inherit') })
       .catch(() => { if (!cancelled) setRouting('inherit') })
     return () => { cancelled = true }
   }, [])
@@ -247,20 +263,6 @@ export function GlobalHelperRoutingSection() {
     }
   }
 
-  async function changePreReview(next: boolean) {
-    setPreReview(next)
-    setSaving(true)
-    try {
-      const res = await fetch(`${API_ORIGIN}/api/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preHandOffReview: next }) })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    } catch (error) {
-      setPreReview(!next)
-      notifyError(t('agentHelpers.saveFailed'), { detail: (error as Error).message, retry: () => void changePreReview(next) })
-    } finally {
-      setSaving(false)
-    }
-  }
-
   if (routing === null) return <Skeleton className="h-10 rounded-lg" />
   return (
     <div className="space-y-1.5" data-testid="helper-routing-settings">
@@ -275,14 +277,6 @@ export function GlobalHelperRoutingSection() {
           <SelectItem value="tiered" className="text-xs">{t('agentHelpers.routing.tiered')}</SelectItem>
         </SelectContent>
       </Select>
-      {/* The review at the end of an Intent's pre-hand-off: off until turned on (it costs a review per hand-off). */}
-      <div className="flex items-start justify-between gap-3 pt-2" data-testid="pre-hand-off-review-setting">
-        <div className="space-y-0.5">
-          <p className="text-label">{t('agentHelpers.preReviewLabel')}</p>
-          <p className="text-xs text-muted-foreground">{t('agentHelpers.preReviewHint')}</p>
-        </div>
-        <Switch checked={preReview} onCheckedChange={(next) => void changePreReview(next)} disabled={saving} aria-label={t('agentHelpers.preReviewLabel')} data-testid="pre-hand-off-review-switch" />
-      </div>
     </div>
   )
 }
