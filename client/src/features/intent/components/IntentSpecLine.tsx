@@ -1,74 +1,39 @@
-// ─── The living spec on the hand-off card ─────────────────────────────────────
-// One quiet line that says where the Intent's OpenSpec change stands right when
-// the person decides to hand off: how many requirements a tagged test claims,
-// what the spec still misses, and a way to bring it up to date first. It renders
-// nothing for an Intent whose spec Specrails does not keep (the scribe helper is
-// off) and that never synced, so by default the card is exactly as before.
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+// ─── The pre-hand-off and the living spec on the hand-off card ────────────────
+// Quiet lines that say, right when the person decides to hand off, what the
+// hand-off will find: whether its own checks pass on the work as it is, and
+// where the Intent's OpenSpec change stands. They render nothing until a
+// pre-hand-off ran or Specrails keeps the spec, so by default the card is as before.
 import { useTranslation } from 'react-i18next'
-import { SharedWebSocketContext } from '../../../hooks/useSharedWebSocket'
-import { flowApi, specStatusLines, type IntentSpecStatus } from '../lib/intent-api'
-
-const POLL_MS = 5000
+import { checksStatusLine, specStatusLines } from '../lib/intent-api'
+import { useIntentSpec } from '../lib/use-intent-spec'
 
 export function IntentSpecLine({ projectId, flowId }: { projectId: string; flowId: string }) {
   const { t } = useTranslation('agent')
-  const [status, setStatus] = useState<IntentSpecStatus | null>(null)
-  const [asking, setAsking] = useState(false)
-  const version = useRef(0)
-  const read = useCallback(() => {
-    const mine = ++version.current
-    void flowApi.spec(projectId, flowId).then((value) => { if (version.current === mine) setStatus(value) }, () => undefined)
-  }, [projectId, flowId])
-  useEffect(() => { setStatus(null); read() }, [read])
-  // A sync Specrails starts or settles by itself (a turn ended) reaches the card as it happens.
-  const socket = useContext(SharedWebSocketContext)
-  useEffect(() => {
-    if (!socket) return
-    const id = `flow-spec:${flowId}`
-    socket.registerHandler(id, (raw: unknown) => {
-      const message = raw as { type?: string; projectId?: string; flowId?: string; spec?: IntentSpecStatus } | null
-      if (message?.type !== 'flow.spec' || message.projectId !== projectId || message.flowId !== flowId || !message.spec) return
-      version.current += 1
-      setStatus(message.spec)
-    })
-    return () => socket.unregisterHandler(id)
-  }, [socket, projectId, flowId])
-  // A sync in flight settles by itself: follow it until it does (the socket may be down).
-  useEffect(() => {
-    if (status?.state !== 'syncing') return
-    const timer = window.setInterval(read, POLL_MS)
-    return () => window.clearInterval(timer)
-  }, [status?.state, read])
-
-  const sync = useCallback(() => {
-    setAsking(true)
-    const mine = ++version.current
-    void flowApi.syncSpec(projectId, flowId)
-      .then((value) => { if (version.current === mine) setStatus(value) }, () => undefined)
-      .finally(() => setAsking(false))
-  }, [projectId, flowId])
-
+  const { status, busy, check } = useIntentSpec(projectId, flowId, 'card')
+  const checks = checksStatusLine(status)
   const lines = specStatusLines(status)
-  if (!lines.headline) return null
+  if (!checks && !lines.headline) return null
+  const running = status?.checking === true || status?.state === 'syncing'
+  const failed = status?.checks?.verdict === 'failed' && !status.checking
   return (
     <div data-testid="flow-hand-off-spec" className="space-y-0.5 text-label leading-4 text-muted-foreground">
-      <p className="tabular-nums">
-        <span data-testid="flow-hand-off-spec-headline">{t(`flow.spec.${lines.headline.key}`, lines.headline.values ?? {})}</span>
-        {lines.canSync && (
-          <>
-            {' · '}
-            <button type="button" data-testid="flow-hand-off-spec-sync" className="underline underline-offset-2 hover:text-foreground disabled:opacity-60" onClick={sync} disabled={asking}>
-              {t('flow.spec.syncNow')}
-            </button>
-          </>
-        )}
-      </p>
+      {checks && (
+        <p className="tabular-nums">
+          <span data-testid="flow-hand-off-checks" className={failed ? 'text-accent-warning' : undefined}>{t(`flow.spec.${checks.key}`, checks.values ?? {})}</span>
+          {failed && status?.checks?.commands.find((command) => !command.ok) && <span data-testid="flow-hand-off-checks-failing"> · {status.checks.commands.find((command) => !command.ok)!.command}</span>}
+        </p>
+      )}
+      {lines.headline && <p className="tabular-nums" data-testid="flow-hand-off-spec-headline">{t(`flow.spec.${lines.headline.key}`, lines.headline.values ?? {})}</p>}
       {lines.misses.length > 0 && (
         <p data-testid="flow-hand-off-spec-misses" className="tabular-nums text-accent-warning">
           {t('flow.spec.misses')}{' '}
           {lines.misses.map((miss) => t(`flow.spec.${miss.key}`, { count: miss.count })).join(' · ')}
         </p>
+      )}
+      {!running && (
+        <button type="button" data-testid="flow-hand-off-spec-sync" className="underline underline-offset-2 hover:text-foreground disabled:opacity-60" onClick={check} disabled={busy}>
+          {t('flow.spec.checkNow')}
+        </button>
       )}
     </div>
   )

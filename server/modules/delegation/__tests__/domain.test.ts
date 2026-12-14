@@ -118,13 +118,17 @@ describe('input and settings', () => {
     // A spec sync carries no task of the orchestrator's: its step and brief default; any other role still needs both.
     expect(normalizeStepInput({ role: 'scribe' }, DELEGATION_DEFAULTS)).toMatchObject({ role: 'scribe', planStep: SPEC_SYNC_STEP, brief: SPEC_SYNC_BRIEF, integrate: 'auto' })
     expect(normalizeStepInput({ role: 'scribe', step: 'Spec now' }, DELEGATION_DEFAULTS).planStep).toBe('Spec now')
+    expect(normalizeStepInput({ role: 'preflight' }, DELEGATION_DEFAULTS)).toMatchObject({ role: 'preflight', planStep: 'Pre-hand-off check', integrate: 'auto' })
     expect(() => normalizeStepInput({ role: 'verifier' }, DELEGATION_DEFAULTS)).toThrow(DelegationError)
     expect(parseStrategy(undefined)).toBe('auto')
     expect(() => parseStrategy('force')).toThrow(/strategy/)
   })
 
   it('reads stored settings tolerantly and validates a patch strictly', () => {
-    expect(normalizeDelegationSettings(null)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true })
+    expect(normalizeDelegationSettings(null)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true })
+    expect(normalizeDelegationSettings({ preHandOffCheck: false }).preHandOffCheck).toBe(false)
+    expect(validateDelegationSettingsPatch({ preHandOffCheck: false })).toEqual({ preHandOffCheck: false })
+    expect(() => validateDelegationSettingsPatch({ preHandOffCheck: 'no' })).toThrow(/preHandOffCheck/)
     expect(normalizeDelegationSettings({ maxConcurrentSteps: 99, defaultBudgetUsd: -1, autoIntegrate: 'yes' })).toEqual(DELEGATION_DEFAULTS)
     expect(validateDelegationSettingsPatch({ maxConcurrentSteps: 2, defaultBudgetUsd: null })).toEqual({ maxConcurrentSteps: 2, defaultBudgetUsd: null })
     expect(() => validateDelegationSettingsPatch({ maxConcurrentSteps: 0 })).toThrow(/maxConcurrentSteps/)

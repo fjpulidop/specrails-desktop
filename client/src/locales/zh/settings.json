@@ -830,7 +830,7 @@
       "scribe": "记录者"
     },
     "hint": {
-      "scribe": "默认关闭（实验性）。在你构建期间，Specrails 会保持 Intent 的 OpenSpec 变更为最新：每轮结束时在后台更新 spec，hand-off 直接采用它，而不是从整个差异重新推导。"
+      "scribe": "默认关闭（实验性）。pre-hand-off 还会编写 Intent 的 OpenSpec 变更并指出其缺失，hand-off 直接采用它，而不是从整个差异重新推导。每次 pre-hand-off 花费一次推导。"
     },
     "enabled": "启用{{role}}",
     "modelLabel": "{{role}}模型",

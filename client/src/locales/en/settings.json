@@ -830,7 +830,7 @@
       "scribe": "Scribe"
     },
     "hint": {
-      "scribe": "Off by default (experimental). Specrails keeps the OpenSpec change of an Intent current while you build: when a turn ends it brings the spec up to date in the background, and the hand-off adopts it instead of deriving it from the whole diff."
+      "scribe": "Off by default (experimental). The pre-hand-off also writes the OpenSpec change of an Intent and says what it still misses, so the hand-off adopts it instead of deriving it from the whole diff. Costs one derivation per pre-hand-off."
     },
     "enabled": "{{role}} on",
     "modelLabel": "{{role}} model",

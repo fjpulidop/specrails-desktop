@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, INTENT_HANDOFF_FILE, buildFlowSystemPrompt } from './agent-flow-prompt'
+import { FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, INTENT_HANDOFF_FILE, buildFlowSystemPrompt } from './agent-flow-prompt'
 
 describe('Intent persona prompt', () => {
   it('is static and byte-stable (no per-turn facts, same bytes on every build)', () => {
@@ -148,16 +148,25 @@ describe('intent-mode: ending the Intent', () => {
     expect(prompt).toContain('never a button')
   })
 
-  it('keeps the living-spec rules out of the persona and the sub-agent addendum: they ride only a session whose spec Specrails keeps', () => {
-    expect(FLOW_SYSTEM_PROMPT).not.toContain('living spec')
-    expect(FLOW_SUBAGENTS_ADDENDUM).not.toContain('living spec')
+  it('keeps the pre-hand-off and living-spec rules out of the persona and the sub-agent addendum: each rides only the sessions that have it', () => {
+    for (const text of [FLOW_SYSTEM_PROMPT, FLOW_SUBAGENTS_ADDENDUM]) {
+      expect(text).not.toContain('pre-hand-off')
+      expect(text).not.toContain('living spec')
+    }
+    // The pre-hand-off: once, at the end, through the in-app tool; what it reports is fixed here.
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM.startsWith('## Before you call the work ready')).toBe(true)
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('options.role: "preflight"')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`specrails_wait`')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`step_get`')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('never after each change')
+    // The living spec: the session never writes the change; it writes and tags the tests it still needs.
     expect(FLOW_SCRIBE_ADDENDUM.startsWith('## The living spec')).toBe(true)
-    // The session never writes the change; it writes and tags the tests, and can ask for a sync.
     expect(FLOW_SCRIBE_ADDENDUM).toContain('Never edit those files')
     expect(FLOW_SCRIBE_ADDENDUM).toContain('spec: <capability>/<requirement-slug>')
-    expect(FLOW_SCRIBE_ADDENDUM).toContain('options.role: "scribe"')
-    expect(FLOW_SCRIBE_ADDENDUM).toContain('Spec still misses')
-    expect(FLOW_SCRIBE_ADDENDUM).not.toMatch(/\{\{|\$\{/)
-    expect(FLOW_SCRIBE_ADDENDUM.length).toBeLessThan(1_700)
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('run the pre-hand-off again')
+    for (const text of [FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM]) {
+      expect(text).not.toMatch(/\{\{|\$\{/)
+      expect(text.length).toBeLessThan(1_700)
+    }
   })
 })

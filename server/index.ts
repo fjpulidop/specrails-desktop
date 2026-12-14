@@ -1,4 +1,5 @@
 import { installAppWorktreeProcessReaper, sweepSettledRunWorktrees } from './worktree-process-reaper'
+import { readDelegationSettings } from './modules/delegation'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
 import { createDesktopQuotaStore } from './modules/provider-quota/runtime/composition'
@@ -991,6 +992,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     revokeCapability: revokeAgentCapability,
     // "Allow sub-agents": the project setting decides; missions without a project use the app setting.
     scribe: (conversation) => scribeEnabled(conversation.id),
+    // The pre-hand-off: on by default (app setting), for a mission whose project can run delegated steps.
+    preHandOff: (conversation) => readDelegationSettings(registry.desktopDb).preHandOffCheck && !!conversation.pinned_project_id && !!registry.getContext(conversation.pinned_project_id)?.specSync,
     subagentPolicy: (conversation) => resolveSubagentPolicy({
       surface: 'mission',
       projectAllows: conversation.pinned_project_id ? projectAllowsSubagents(conversation.pinned_project_id) : null,
@@ -1011,11 +1014,6 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   agentChatManager.setCoreSessions(missionCoreSessions)
   agentChatManager.setSlotTurnContext((projectId) => slotsService.turnContext(projectId))
-  // The living spec: what an Intent's OpenSpec change still misses rides its turns (one short line, absent when nothing).
-  agentChatManager.setSpecNote((conversationId) => {
-    const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id
-    return projectId ? registry.getContext(projectId)?.specSync?.note(conversationId) ?? null : null
-  })
   agentChatManager.setAgentAudit((projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null)
   // Restart continuity: turns the previous process left in flight become
   // resume offers (never replayed without the person); every new mission turn

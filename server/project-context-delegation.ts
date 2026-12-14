@@ -19,7 +19,7 @@ import { getMobileEventBus } from './mobile/mobile-event-bus'
 import { AGENT_ROLES, createSessionRoleResolver, type ResolvedAgentRole } from './modules/agent-roles'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import {
-  OPEN_STEP_STATES, SPEC_SYNC_BRIEF, SPEC_SYNC_ROLE, SPEC_SYNC_STEP, createDelegationService, createSqliteDelegatedStepStore, createStepGit, isOrchestratorWaiting, onOrchestratorWait, readDelegationSettings, readStepRunStatus,
+  HOST_STEP_ROLES, OPEN_STEP_STATES, PRE_HAND_OFF_ROLE, SPEC_SYNC_ROLE, createDelegationService, createSqliteDelegatedStepStore, createStepGit, isOrchestratorWaiting, onOrchestratorWait, readDelegationSettings, readStepRunStatus,
   stepView, type DelegatedStep, type DelegationService, type ParentRef, type ParentWorkspace,
 } from './modules/delegation'
 import { isolatedRepositoryTarget, prepareIsolatedWorktree, resolveOverlaySources } from './modules/delivery/runtime/isolated-worktree'
@@ -27,7 +27,10 @@ import { probeCoreCapabilities } from './modules/loops/runtime/builtin-loops'
 import { loadConstantMap } from './modules/loops/runtime/loop-constants'
 import { DELEGATED_STEP_LOOP_ID, delegatedStepGraph, supportsDelegatedSteps, type DelegatedRoleEngine } from './modules/loops/runtime/loop-delegated-step-recipe'
 import { probeDefinitionRun } from './modules/loops/runtime/loop-definition-recovery'
-import { SPEC_SYNC_LOOP_ID, specHealthNote, specHealthOf, specSyncGraph, supportsSpecSync, type SpecHealth } from './modules/loops/runtime/loop-spec-sync-recipe'
+import {
+  PRE_HAND_OFF_LOOP_ID, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, specHealthNote, specHealthOf, specSyncGraph, supportsPreHandOff, supportsSpecSync,
+  type PreHandOffChecks, type SpecHealth,
+} from './modules/loops/runtime/loop-spec-sync-recipe'
 import { getLoopRun } from './modules/loops/runtime/loop-runs-store'
 import { conversationSessionState } from './modules/missions/runtime/agent-session-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
@@ -105,38 +108,58 @@ function engineOf(role: ResolvedAgentRole | undefined, provider: string): Delega
 }
 
 /** A spec sync is not started again sooner than this after the previous one began (automatic syncs only). */
-export const SPEC_SYNC_MIN_INTERVAL_MS = 3 * 60_000
+/** One spec sync or pre-hand-off of an Intent, for its history. */
+export interface SpecSyncEntry {
+  ref: string
+  kind: 'sync' | 'pre-hand-off'
+  state: string
+  at: string
+  seconds: number | null
+  costUsd: number | null
+  /** What its checks said (a pre-hand-off that finished). */
+  checks: PreHandOffChecks['verdict'] | null
+}
 
-/** Where the living spec of an Intent stands. */
+/** Where the living spec of an Intent and its pre-hand-off checks stand. */
 export interface SpecSyncStatus {
-  /** The scribe is on for the Intent's mission: syncs start by themselves when a turn ends. */
+  /** The scribe is on for the Intent's mission: a pre-hand-off also brings the OpenSpec change up to date. */
   enabled: boolean
   /** `never`: no sync yet; `syncing`: one is open; `current`: the last one finished and was integrated; `failed`: the last one did not. */
   state: 'never' | 'syncing' | 'current' | 'failed'
-  /** The latest sync (its step ref, state and when it started). */
+  /** The latest sync or pre-hand-off (its step ref, state and when it started). */
   step: { ref: string; state: string; at: string } | null
-  /** When the last integrated sync finished. */
+  /** When the change was last brought up to date. */
   syncedAt: string | null
-  /** What that sync left; null when none finished or its run can no longer be read. */
+  /** What that left; null when none finished or its run can no longer be read. */
   health: SpecHealth | null
+  /** A pre-hand-off is running now. */
+  checking: boolean
+  /**
+   * What the last finished pre-hand-off said. `current`: the working tree is still exactly the one it
+   * checked (null: not compared in this read, or unknown since the app restarted).
+   */
+  checks: (PreHandOffChecks & { step: string; at: string | null; current: boolean | null }) | null
+  /** The latest syncs and pre-hand-offs, newest first. */
+  history: SpecSyncEntry[]
 }
 
-export type SpecSyncRefusal = 'intent_not_active' | 'multi_repository' | 'core_unsupported' | 'already_syncing' | 'too_soon' | 'nothing_built' | 'unchanged' | 'scribe_off'
+export type SpecSyncRefusal = 'intent_not_active' | 'multi_repository' | 'core_unsupported' | 'already_running'
+export type SpecSyncStart = { started: true; step: string } | { started: false; reason: SpecSyncRefusal; step?: string }
 
-/** The living spec of a project's Intents: Specrails keeps their OpenSpec change current with spec syncs. */
+/** The living spec and the pre-hand-off of a project's Intents. */
 export interface ProjectSpecSync {
   /** The scribe (an opt-in session role) is on for the Intent's mission. */
   enabled(flowId: string): boolean
-  /**
-   * Start a sync now. `automatic` (a turn just ended): only with the scribe on, not sooner than the
-   * minimum interval, and only when the Intent built something. Without it (the person or the agent
-   * asked): whenever the Intent is active and no sync is open.
-   */
-  sync(flowId: string, options?: { automatic?: boolean }): Promise<{ started: true; step: string } | { started: false; reason: SpecSyncRefusal; step?: string }>
-  /** `announce`: also tell the Intent's surfaces (a sync just started or settled). `settled`: a sync of it settled this instant. */
-  status(flowId: string, options?: { announce?: boolean; settled?: boolean }): Promise<SpecSyncStatus>
-  /** What the spec still misses, for the agent's turn note (from the last status read; never blocks a turn). */
-  note(conversationId: string): string | null
+  /** Bring the OpenSpec change up to date now (a spec sync). One host-run step at a time. */
+  sync(flowId: string): Promise<SpecSyncStart>
+  /** Run the checks the hand-off runs, on the work as it is (a pre-hand-off); with the scribe on it syncs the spec first. */
+  check(flowId: string): Promise<SpecSyncStart>
+  /** `announce`: also tell the Intent's surfaces. `settled`: a step of it settled this instant. `fresh`: compare the tree with the one last checked. */
+  status(flowId: string, options?: { announce?: boolean; settled?: boolean; fresh?: boolean }): Promise<SpecSyncStatus>
+  /** What the checks said and what the spec still misses, as the agent reads it (null: nothing to say). */
+  notes(flowId: string): Promise<string | null>
+  /** Hand those notes to the Intent's agent as a message of its conversation. */
+  tellAgent(flowId: string): Promise<{ sent: boolean; reason?: 'nothing_to_tell' | 'intent_not_active' }>
 }
 
 /**
@@ -170,99 +193,123 @@ export interface SpecSyncDeps {
   parent(flowId: string): Pick<ParentWorkspace, 'active' | 'derivation' | 'conversationId'> | null
   /** The scribe role is on for the Intent's mission. */
   scribeOn(flowId: string): boolean
-  /** The Intent's spec syncs, oldest first. */
+  /** The Intent's spec syncs and pre-hand-offs, oldest first. */
   steps(flowId: string): DelegatedStep[]
-  /** The selected Core can keep a spec in sync. */
-  supported(): Promise<boolean>
-  /** Files the Intent changed so far (null: unknown). */
-  changedFiles(flowId: string): Promise<number | null>
-  delegate(flowId: string): Promise<DelegatedStep>
-  /** What a finished sync run left (kept when the run settled: its own state goes with the step worktree). */
+  /** The selected Core can keep a spec in sync / run a pre-hand-off. */
+  supported(kind: 'sync' | 'pre-hand-off'): Promise<boolean>
+  delegate(flowId: string, role: typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE): Promise<DelegatedStep>
+  /** What a finished run left (kept when the run settled: its own state goes with the step worktree). */
   health(runId: string): Promise<SpecHealth | null>
-  /** The open Intent of a conversation. */
-  intentOf(conversationId: string): string | null
-  announce?(flowId: string, conversationId: string | null, status: SpecSyncStatus): void
+  checks(runId: string): Promise<PreHandOffChecks | null>
   /** The content identity of the Intent's working tree now (null: unknown). */
   fingerprint?(flowId: string): Promise<string | null>
-  now?(): number
+  /** Posts a message to the Intent's agent. */
+  send?(conversationId: string, text: string): Promise<void>
+  announce?(flowId: string, conversationId: string | null, status: SpecSyncStatus): void
 }
 
-/** A probe row carries the piece output under `output`; older Cores give it bare. */
-const pieceOutput = (value: unknown): unknown => value && typeof value === 'object' && !Array.isArray(value) && 'output' in (value as object) ? (value as { output: unknown }).output : value
+const HISTORY_LIMIT = 12
 
 export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
-  const now = deps.now ?? Date.now
   const stepRef = (id: string) => `step:${deps.slug}/${id}`
-  /** Health by sync step (a settled run does not change) and the last status of each Intent (for the turn note). */
+  /** What each finished step left (a settled run does not change), and how often an unreadable one was asked. */
   const healthByStep = new Map<string, SpecHealth>()
-  const lastStatus = new Map<string, SpecSyncStatus>()
-  const healthTries = new Map<string, number>()
-  /** The working tree each Intent had right after its last sync was integrated (this process only: unknown after a restart). */
-  const syncedTree = new Map<string, { step: string; tree: string }>()
+  const checksByStep = new Map<string, PreHandOffChecks>()
+  const tries = new Map<string, number>()
+  /** The working tree each Intent had right after a step of it was integrated (this process only). */
+  const treeAfter = new Map<string, string>()
+  const once = async <T>(cache: Map<string, T>, step: DelegatedStep, kind: string, read: (runId: string) => Promise<T | null>): Promise<T | null> => {
+    const known = cache.get(step.id)
+    if (known || !step.runId) return known ?? null
+    // A run that cannot be read is tried again a few times (the server just started), not on every read.
+    const key = `${kind}:${step.id}`
+    if ((tries.get(key) ?? 0) >= 3) return null
+    tries.set(key, (tries.get(key) ?? 0) + 1)
+    let value: T | null = null
+    try { value = await read(step.runId) } catch { value = null }
+    if (value) cache.set(step.id, value)
+    return value
+  }
+  const start = async (flowId: string, role: typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE): Promise<SpecSyncStart> => {
+    const parent = deps.parent(flowId)
+    if (!parent || !parent.active) return { started: false, reason: 'intent_not_active' }
+    // One working tree is snapshotted: an Intent across several repositories has no single one.
+    if (!parent.derivation) return { started: false, reason: 'multi_repository' }
+    const open = deps.steps(flowId).find((step) => OPEN_STEP_STATES.has(step.state))
+    if (open) return { started: false, reason: 'already_running', step: stepRef(open.id) }
+    if (!await deps.supported(role === SPEC_SYNC_ROLE ? 'sync' : 'pre-hand-off')) return { started: false, reason: 'core_unsupported' }
+    const step = await deps.delegate(flowId, role)
+    void specSync.status(flowId, { announce: true }).catch(() => undefined)
+    return { started: true, step: stepRef(step.id) }
+  }
   const specSync: ProjectSpecSync = {
     enabled: (flowId) => deps.scribeOn(flowId),
-    async sync(flowId, options = {}) {
-      const parent = deps.parent(flowId)
-      if (!parent || !parent.active) return { started: false, reason: 'intent_not_active' }
-      if (!parent.derivation) return { started: false, reason: 'multi_repository' }
-      if (options.automatic && !deps.scribeOn(flowId)) return { started: false, reason: 'scribe_off' }
-      const steps = deps.steps(flowId)
-      const open = steps.find((step) => OPEN_STEP_STATES.has(step.state))
-      if (open) return { started: false, reason: 'already_syncing', step: stepRef(open.id) }
-      if (!await deps.supported()) return { started: false, reason: 'core_unsupported' }
-      if (options.automatic) {
-        const latest = steps.at(-1)
-        if (latest && now() - Date.parse(latest.createdAt) < SPEC_SYNC_MIN_INTERVAL_MS) return { started: false, reason: 'too_soon', step: stepRef(latest.id) }
-        // Nothing differs from the base yet: there is no change to describe.
-        if (await deps.changedFiles(flowId) === 0) return { started: false, reason: 'nothing_built' }
-        // The tree is exactly as the last sync left it: there is nothing new to describe.
-        const synced = syncedTree.get(flowId)
-        if (synced && latest && synced.step === latest.id && await deps.fingerprint?.(flowId).catch(() => null) === synced.tree) return { started: false, reason: 'unchanged', step: stepRef(latest.id) }
-      }
-      const step = await deps.delegate(flowId)
-      void specSync.status(flowId, { announce: true }).catch(() => undefined)
-      return { started: true, step: stepRef(step.id) }
-    },
+    sync: (flowId) => start(flowId, SPEC_SYNC_ROLE),
+    check: (flowId) => start(flowId, PRE_HAND_OFF_ROLE),
     async status(flowId, options = {}) {
       const steps = deps.steps(flowId)
-      const latest = steps.at(-1) ?? null
-      const done = [...steps].reverse().find((step) => step.state === 'integrated') ?? null
-      // Integrated at a safe point (the agent is not writing): what the tree is now is what the sync described.
-      if (options.settled && latest?.state === 'integrated' && syncedTree.get(flowId)?.step !== latest.id) {
+      const newest = [...steps].reverse()
+      const latest = newest[0] ?? null
+      const finished = newest.filter((step) => step.state === 'integrated')
+      // Integrated at a safe point (the agent is not writing): the tree now is the one that step saw, plus what it wrote.
+      if (options.settled && latest?.state === 'integrated' && !treeAfter.has(latest.id)) {
         const tree = await deps.fingerprint?.(flowId).catch(() => null)
-        if (tree) syncedTree.set(flowId, { step: latest.id, tree })
+        if (tree) treeAfter.set(latest.id, tree)
       }
+      // The spec: what the newest finished step that derived the change left (a pre-hand-off derives only with the scribe on).
       let health: SpecHealth | null = null
-      if (done?.runId) {
-        health = healthByStep.get(done.id) ?? null
-        // A run that cannot be read is tried again a few times (the server just started), not on every read.
-        if (!health && (healthTries.get(done.id) ?? 0) < 3) {
-          healthTries.set(done.id, (healthTries.get(done.id) ?? 0) + 1)
-          try {
-            health = await deps.health(done.runId)
-          } catch { health = null }
-          // A run that cannot be read now may be readable later (the server just started): only a read is kept.
-          if (health) healthByStep.set(done.id, health)
-        }
+      let derived: DelegatedStep | null = null
+      for (const step of finished.slice(0, 4)) {
+        health = await once(healthByStep, step, 'health', deps.health)
+        if (health) { derived = step; break }
       }
+      // The checks: the newest finished pre-hand-off.
+      const checked = finished.find((step) => step.role === PRE_HAND_OFF_ROLE) ?? null
+      const verdict = checked ? await once(checksByStep, checked, 'checks', deps.checks) : null
+      let current: boolean | null = null
+      if (verdict && checked && options.fresh) {
+        const then = treeAfter.get(checked.id)
+        const now = then ? await deps.fingerprint?.(flowId).catch(() => null) : null
+        current = then && now ? then === now : null
+      }
+      const openStep = steps.find((step) => OPEN_STEP_STATES.has(step.state)) ?? null
+      const scribeOn = deps.scribeOn(flowId)
+      const syncing = !!openStep && (openStep.role === SPEC_SYNC_ROLE || scribeOn)
+      const lastSync = newest.find((step) => step.role === SPEC_SYNC_ROLE) ?? null
       const status: SpecSyncStatus = {
-        enabled: deps.scribeOn(flowId),
-        // A sync given up for a hand-off (cancelled) leaves the spec as the last finished one left it.
-        state: !latest ? 'never' : OPEN_STEP_STATES.has(latest.state) ? 'syncing' : latest.state === 'integrated' || (done && latest.state === 'cancelled') ? 'current' : 'failed',
+        enabled: scribeOn,
+        // A step given up for a hand-off (cancelled) leaves the spec as the last finished one left it.
+        state: syncing ? 'syncing' : derived ? 'current' : lastSync && !OPEN_STEP_STATES.has(lastSync.state) && lastSync.state !== 'integrated' ? 'failed' : 'never',
         step: latest ? { ref: stepRef(latest.id), state: latest.state, at: latest.createdAt } : null,
-        syncedAt: done ? done.finishedAt ?? done.updatedAt : null,
+        syncedAt: derived ? derived.finishedAt ?? derived.updatedAt : null,
         health,
+        checking: openStep?.role === PRE_HAND_OFF_ROLE,
+        checks: verdict && checked ? { ...verdict, step: stepRef(checked.id), at: checked.finishedAt ?? checked.updatedAt, current } : null,
+        history: newest.slice(0, HISTORY_LIMIT).map((step) => ({
+          ref: stepRef(step.id), kind: step.role === PRE_HAND_OFF_ROLE ? 'pre-hand-off' as const : 'sync' as const, state: step.state, at: step.createdAt,
+          seconds: step.finishedAt ? Math.max(0, Math.round((Date.parse(step.finishedAt) - Date.parse(step.createdAt)) / 1000)) : null,
+          costUsd: step.costUsd,
+          checks: step.role === PRE_HAND_OFF_ROLE ? checksByStep.get(step.id)?.verdict ?? (step.result?.verification === 'passed' ? 'passed' : step.result?.verification === 'failed' ? 'failed' : step.result?.verification === 'blocked' ? 'blocked' : null) : null,
+        })),
       }
-      lastStatus.set(flowId, status)
       if (options.announce) deps.announce?.(flowId, deps.parent(flowId)?.conversationId ?? null, status)
       return status
     },
-    note(conversationId) {
-      const flowId = deps.intentOf(conversationId)
-      const status = flowId ? lastStatus.get(flowId) : undefined
-      // Not read yet (the server just started): read it for the next turn, never for this one.
-      if (flowId && !status) void specSync.status(flowId).catch(() => undefined)
-      return status?.health ? specHealthNote(status.health) : null
+    async notes(flowId) {
+      const status = await specSync.status(flowId, { fresh: true })
+      const parts: string[] = []
+      if (status.checks) parts.push(`${preHandOffNote(status.checks)}${status.checks.current === false ? ' (The files changed since those checks ran.)' : ''}`)
+      const misses = status.health ? specHealthNote(status.health) : null
+      if (misses) parts.push(`The spec still misses: ${misses}.`)
+      return parts.length ? parts.join(' ') : null
+    },
+    async tellAgent(flowId) {
+      const parent = deps.parent(flowId)
+      if (!parent?.active || !parent.conversationId || !deps.send) return { sent: false, reason: 'intent_not_active' }
+      const notes = await specSync.notes(flowId)
+      if (!notes) return { sent: false, reason: 'nothing_to_tell' }
+      await deps.send(parent.conversationId, `Notes from Specrails on this Intent before the hand-off. ${notes} Fix what fails and close what is missing, then say when it is ready.`)
+      return { sent: true }
     },
   }
   return specSync
@@ -321,22 +368,37 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
 
   let service: DelegationService
   const stepGit = createStepGit({ excludes: freezeExcludes })
-  // What each spec sync left, by run: read from the run while its worktree exists, kept in the project database.
-  const healthKey = (runId: string) => `spec_sync_health:${runId}`
-  const readSpecHealth = (runId: string): SpecHealth | null => {
-    try {
-      const row = db.prepare('SELECT value FROM queue_state WHERE key = ?').get(healthKey(runId)) as { value?: string } | undefined
-      return row?.value ? JSON.parse(row.value) as SpecHealth : null
-    } catch { return null }
+  // What each spec sync or pre-hand-off left, by run: read from the run while its worktree exists, kept in the project database.
+  const kept = <T>(prefix: string) => ({
+    read(runId: string): T | null {
+      try {
+        const row = db.prepare('SELECT value FROM queue_state WHERE key = ?').get(`${prefix}:${runId}`) as { value?: string } | undefined
+        return row?.value ? JSON.parse(row.value) as T : null
+      } catch { return null }
+    },
+    write(runId: string, value: T): void { db.prepare('INSERT OR REPLACE INTO queue_state (key, value) VALUES (?, ?)').run(`${prefix}:${runId}`, JSON.stringify(value)) },
+  })
+  const keptHealth = kept<SpecHealth>('spec_sync_health'), keptChecks = kept<PreHandOffChecks>('pre_hand_off_checks')
+  /** A probe row carries the piece result (`outcome`, `output`); older Cores give the output bare. */
+  const piece = (value: unknown): { outcome: string | null; output: unknown } => {
+    const wrapper = value && typeof value === 'object' && !Array.isArray(value) && 'output' in (value as object) ? value as { outcome?: unknown; output: unknown } : null
+    return wrapper ? { outcome: typeof wrapper.outcome === 'string' ? wrapper.outcome : null, output: wrapper.output } : { outcome: null, output: value }
   }
-  const keepSpecHealth = async (runId: string): Promise<SpecHealth | null> => {
+  const keepRunResults = async (runId: string): Promise<{ health: SpecHealth | null; checks: PreHandOffChecks | null }> => {
     const probe = await probeDefinitionRun({ db, cwd: project.path, env: process.env }, runId, true)
-    const output = (nodePath: string) => [...(probe.scopes ?? [])].reverse().find((scope) => scope.nodePath === nodePath && scope.output !== undefined)?.output
-    // A run that did not finish left a change nobody integrated: it says nothing about the spec.
-    const health = probe.status === 'succeeded' ? specHealthOf({ derive: pieceOutput(output('derive')), trace: pieceOutput(output('trace')) }) : null
-    if (!health && probe.status !== 'failed' && probe.status !== 'cancelled') console.warn(`[delegation] spec sync ${runId}: no health read (run ${probe.status}${probe.error ? `, ${probe.error.code}: ${probe.error.message}` : ''}; ${(probe.scopes ?? []).length} scope(s): ${(probe.scopes ?? []).map((scope) => `${scope.nodePath}${scope.output === undefined ? '' : '+'}`).join(' ')})`)
-    if (health) db.prepare('INSERT OR REPLACE INTO queue_state (key, value) VALUES (?, ?)').run(healthKey(runId), JSON.stringify(health))
-    return health
+    const output = (nodePath: string) => piece([...(probe.scopes ?? [])].reverse().find((scope) => scope.nodePath === nodePath && scope.output !== undefined)?.output)
+    // A run that did not finish left a change nobody integrated: it says nothing.
+    if (probe.status !== 'succeeded') {
+      if (probe.status !== 'failed' && probe.status !== 'cancelled') console.warn(`[delegation] run ${runId}: results not read (run ${probe.status}${probe.error ? `, ${probe.error.code}: ${probe.error.message}` : ''})`)
+      return { health: null, checks: null }
+    }
+    const health = specHealthOf({ derive: output('derive').output, trace: output('trace').output })
+    const check = output('check')
+    const valid = (check.output as { valid?: unknown } | null | undefined)?.valid
+    const checks = check.output === undefined ? null : preHandOffChecksOf(check.outcome ?? (valid === true ? 'pass' : 'fail'), check.output)
+    if (health) keptHealth.write(runId, health)
+    if (checks) keptChecks.write(runId, checks)
+    return { health, checks }
   }
   service = createDelegationService({
     store,
@@ -358,9 +420,9 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         const target = step.worktreePath
         // A spec sync's run keeps its state in this worktree: what it left (Core's record of the change, the
         // health it reported) is taken out before the worktree goes. Releasing it ends every process in it.
-        if (step.role === SPEC_SYNC_ROLE && target && fs.existsSync(target)) {
+        if (HOST_STEP_ROLES.has(step.role) && target && fs.existsSync(target)) {
           if (parent) carryDerivationRecords(target, parent.worktreePath)
-          if (step.runId && !readSpecHealth(step.runId)) await keepSpecHealth(step.runId).catch((error) => console.warn(`[delegation] spec sync ${step.runId} health: ${message(error)}`))
+          if (step.runId && !keptHealth.read(step.runId) && !keptChecks.read(step.runId)) await keepRunResults(step.runId).catch((error) => console.warn(`[delegation] run ${step.runId} results: ${message(error)}`))
         }
         // Never anything outside the step's own mount root.
         if (target && !isInside(target, root)) throw new Error(`Refusing to remove ${target}: it is not a step-owned worktree`)
@@ -396,31 +458,36 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           },
           (error) => { void service.onRunSettled(runId, 'failed', `The step's run could not start: ${message(error)}`) },
         )
-        if (step.role === SPEC_SYNC_ROLE) {
-          // The living spec: Core's own derivation of the parent's work, on this snapshot of it.
+        if (step.role === SPEC_SYNC_ROLE || step.role === PRE_HAND_OFF_ROLE) {
+          const preflight = step.role === PRE_HAND_OFF_ROLE
+          if (!parent.derivation || parent.parent.kind !== 'intent') throw new Error('A spec sync or a pre-hand-off needs an Intent session in one repository.')
+          const scribe = role(SPEC_SYNC_ROLE)
+          // A pre-hand-off also brings the spec up to date when Specrails keeps it (the scribe is on) and Core can.
+          const derive = preflight ? scribe?.enabled === true && supportsSpecSync(probe.capabilities) : true
+          if (!preflight && !supportsSpecSync(probe.capabilities)) throw new Error('This Specrails Core cannot keep a spec in sync (it needs deriveAdopt); update Core.')
+          if (preflight && !supportsPreHandOff(probe.capabilities)) throw new Error('This Specrails Core cannot run a pre-hand-off (workflow definitions); update Core.')
           // What the last sync described comes along (a snapshot never carries Specrails' own state), so only what moved since is read.
-          carryDerivationRecords(parent.worktreePath, worktreePath)
-          if (!supportsSpecSync(probe.capabilities)) throw new Error('This Specrails Core cannot keep a spec in sync (it needs deriveAdopt); update Core.')
-          if (!parent.derivation || parent.parent.kind !== 'intent') throw new Error('A spec sync needs an Intent session in one repository.')
+          if (derive) carryDerivationRecords(parent.worktreePath, worktreePath)
           let session: IntentSession | null = null
           try { session = ctx.flow?.getFlow(parent.parent.flowId) ?? null } catch { session = null }
           const input = session && ctx.flowDerivationInput ? ctx.flowDerivationInput(session) : { summary: '', acceptedScope: '' }
           const ticket = parent.ticketId ? ctx.getTicketSpec(parent.ticketId) : undefined
+          const engine = engineOf(scribe, parent.provider)
           settled(ctx.loopRunManager.run({
-            runId, loopId: SPEC_SYNC_LOOP_ID, loopName: 'Spec sync', projectId: project.id,
-            graph: specSyncGraph({ engine: engineOf(role(SPEC_SYNC_ROLE), parent.provider), capabilities: probe.capabilities }),
+            runId, loopId: preflight ? PRE_HAND_OFF_LOOP_ID : SPEC_SYNC_LOOP_ID, loopName: preflight ? 'Pre-hand-off check' : 'Spec sync', projectId: project.id,
+            graph: preflight ? preHandOffGraph({ engine, derive, capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
             ...(parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
             cwd: worktreePath, repoDir: worktreePath, railIndex: null, ticketId: null,
-            // The title names the change exactly as the hand-off will; no ticket id travels: a sync never settles a spec.
+            // The title names the change exactly as the hand-off will; no ticket id travels: neither settles a spec.
             spec: ticket ? { title: ticket.title, description: ticket.description } : undefined,
             constants: loadConstantMap(desktopDb), provider: parent.provider, model, ...(effort ? { effort } : {}),
             ...(step.budgetUsd !== null ? { runCapUsd: step.budgetUsd } : {}),
             isolation: { branch, worktreePath },
-            flowDerivation: { baseSha: parent.derivation.baseSha, summary: input.summary, ...(input.acceptedScope ? { acceptedScope: input.acceptedScope } : {}), ...(parent.derivation.changeId ? { changeId: parent.derivation.changeId } : {}) },
+            ...(derive ? { flowDerivation: { baseSha: parent.derivation.baseSha, summary: input.summary, ...(input.acceptedScope ? { acceptedScope: input.acceptedScope } : {}), ...(parent.derivation.changeId ? { changeId: parent.derivation.changeId } : {}) } } : {}),
           }))
           return
         }
-        const workRole = step.role as Exclude<typeof step.role, typeof SPEC_SYNC_ROLE>
+        const workRole = step.role as Exclude<typeof step.role, typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE>
         const graph = delegatedStepGraph({
           step: step.planStep, brief: step.brief, role: workRole, files: step.files, verify: step.verify,
           instructions: { work: AGENT_ROLES.find((spec) => spec.id === workRole)!.instructions, check: AGENT_ROLES.find((spec) => spec.id === 'verifier')!.instructions },
@@ -463,14 +530,14 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           parentKind: step.parent.kind, parentId: step.parent.kind === 'intent' ? step.parent.flowId : step.parent.runId,
           step: view, timestamp: new Date().toISOString(),
         } as unknown as WsMessage)
-        // The mission's plan follows the step (a separate, best-effort call). A spec sync is no step of the plan.
-        if (step.role !== SPEC_SYNC_ROLE) notifyPlanOfStep(step, project.slug)
+        // The mission's plan follows the step (a separate, best-effort call). A spec sync or a pre-hand-off is no step of the plan.
+        if (!HOST_STEP_ROLES.has(step.role)) notifyPlanOfStep(step, project.slug)
       },
       // Live work of the session settled from the renewal's point of view: re-check a pending renewal.
       settled: (step) => {
         recheckRenewalOnSettled(step, getAgentChatManager()?.sessionRenewal())
-        // A sync settled: read what it left, so the next turn note and the Intent card have it.
-        if (step.role === SPEC_SYNC_ROLE && step.parent.kind === 'intent') void specSync.status(step.parent.flowId, { announce: true, settled: true }).catch(() => undefined)
+        // A sync or a pre-hand-off settled: read what it left, so the Intent's surfaces have it.
+        if (HOST_STEP_ROLES.has(step.role) && step.parent.kind === 'intent') void specSync.status(step.parent.flowId, { announce: true, settled: true }).catch(() => undefined)
       },
     },
     settings: () => readDelegationSettings(desktopDb),
@@ -487,21 +554,18 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         return !!session && rolesOf(session.conversationId)?.resolved.roles.some((role) => role.id === SPEC_SYNC_ROLE && role.enabled) === true
       } catch { return false }
     },
-    steps: (flowId) => service.list({ parent: { kind: 'intent', flowId } }).filter((step) => step.role === SPEC_SYNC_ROLE).sort((left, right) => left.createdAt.localeCompare(right.createdAt)),
-    async supported() {
+    steps: (flowId) => service.list({ parent: { kind: 'intent', flowId } }).filter((step) => HOST_STEP_ROLES.has(step.role)).sort((left, right) => left.createdAt.localeCompare(right.createdAt)),
+    async supported(kind) {
       const probe = await probeCoreCapabilities()
-      return probe.known && supportsSpecSync(probe.capabilities)
+      return probe.known && (kind === 'sync' ? supportsSpecSync(probe.capabilities) : supportsPreHandOff(probe.capabilities))
     },
-    async changedFiles(flowId) {
-      const built = await ctx.flow?.diffSummary?.(flowId).catch(() => null)
-      return built ? built.totals.files : null
-    },
-    delegate: (flowId) => service.delegate({ kind: 'intent', flowId }, { step: SPEC_SYNC_STEP, brief: SPEC_SYNC_BRIEF, role: SPEC_SYNC_ROLE, integrate: 'auto' }),
-    async health(runId) {
-      return readSpecHealth(runId) ?? await keepSpecHealth(runId)
-    },
-    intentOf(conversationId) {
-      try { return ctx.flow?.getByConversation(conversationId)?.id ?? null } catch { return null }
+    delegate: (flowId, role) => service.delegate({ kind: 'intent', flowId }, { step: undefined, brief: undefined, role, integrate: 'auto' }),
+    health: async (runId) => keptHealth.read(runId) ?? (await keepRunResults(runId)).health,
+    checks: async (runId) => keptChecks.read(runId) ?? (await keepRunResults(runId)).checks,
+    async send(conversationId, text) {
+      const manager = getAgentChatManager()
+      if (!manager) throw new Error('The mission manager is not available')
+      await manager.sendMessage(conversationId, text, {} as never)
     },
     async fingerprint(flowId) {
       const parent = resolveParent({ kind: 'intent', flowId })
@@ -522,10 +586,6 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     // The orchestrator's turn ended with no sub-agent left: integrate what waited for it.
     if (record.type === 'agent_resident_state' && record.phase === 'idle' && !Number(record.liveSubagents) && typeof record.conversationId === 'string') {
       void service.onSafePoint(record.conversationId).catch(() => undefined)
-      // The living spec: with the scribe on, the Intent's change is brought up to date while the person reads.
-      let session: IntentSession | null = null
-      try { session = ctx.flow?.getByConversation(record.conversationId) ?? null } catch { session = null }
-      if (session?.state === 'active') void specSync.sync(session.id, { automatic: true }).catch(() => undefined)
     }
   })
   const offWaits = onOrchestratorWait((conversationId) => { void service.onSafePoint(conversationId).catch(() => undefined) })

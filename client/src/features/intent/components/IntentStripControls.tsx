@@ -17,6 +17,7 @@
 // the strip has focus, P pauses or resumes and H hands off (the strip's
 // `data-strip-key`): never a global shortcut.
 
+import { IntentSpecPill } from './IntentSpecPill'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -217,6 +218,7 @@ export function IntentStripControls({ projectId, flow, inline }: { projectId: st
   if (needsReview) return null
   return (
     <div className="flex items-center gap-0.5" role="toolbar" aria-label={t('flow.bar.controls')}>
+      <IntentSpecPill projectId={projectId} flowId={flow.id} active={flow.state === 'active' && !settling} />
       {controls.map((control) => <ControlButton key={control.id} control={control} compact={!inline} flowId={flow.id} />)}
     </div>
   )

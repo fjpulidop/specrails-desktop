@@ -1569,7 +1569,7 @@ export const missionsTool = defineTool({
       },
     },
     update: {
-      ...write, doc: 'options.syncSpec true: brings the OpenSpec change of the mission\'s Intent up to date now (a spec sync; answers specSync with its step and follow, the wait call, or the reason none started). Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person\'s.',
+      ...write, doc: 'Its Intent, on request: options.preHandOff true runs the checks the hand-off runs on the work as it is (and syncs the OpenSpec change when Specrails keeps it), options.syncSpec true only the change; both answer specSync with its step and follow, the wait call, or the reason none started. options.tellAgent true hands the agent what they found (toldAgent). Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
@@ -1588,9 +1588,12 @@ export const missionsTool = defineTool({
         if (typeof options.favorite === 'boolean') body.favorite = options.favorite
         const rolesChange = 'roles' in options
         if (rolesChange && ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s helper models: ask the person to change them in the app.')
-        // options.syncSpec: bring the OpenSpec change of the mission's Intent up to date now (a spec sync).
-        const syncSpec = options.syncSpec === true
-        if (!Object.keys(body).length && !autonomy && !rolesChange && !syncSpec) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
+        // The mission's Intent, on request: options.preHandOff runs the checks the hand-off runs on its work as it is
+        // (and brings its OpenSpec change up to date when Specrails keeps it); options.syncSpec only the change;
+        // options.tellAgent hands the agent what they found.
+        const preHandOff = options.preHandOff === true, tellAgent = options.tellAgent === true
+        const syncSpec = preHandOff || options.syncSpec === true
+        if (!Object.keys(body).length && !autonomy && !rolesChange && !syncSpec && !tellAgent) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
         if (rolesChange) await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/roles`, { roleRouting: options.roles ?? null })
         const conversation = Object.keys(body).length
           ? record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
@@ -1603,12 +1606,17 @@ export const missionsTool = defineTool({
         let specSync: Row | null = null
         if (syncSpec) {
           const target = await intentTarget(ctx, { ...args, ref })
-          const answer = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/spec-sync`, {}))
+          const answer = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/${preHandOff ? 'pre-hand-off' : 'spec-sync'}`, {}))
           specSync = { started: answer.started === true, ...(answer.reason ? { reason: answer.reason } : {}), ...(typeof answer.step === 'string' ? { step: answer.step } : {}), spec: record(answer.spec) }
+        }
+        let told: Row | null = null
+        if (tellAgent) {
+          const target = await intentTarget(ctx, { ...args, ref })
+          told = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/spec/tell-agent`, {}))
         }
         const step = specSync && typeof specSync.step === 'string' ? specSync.step : null
         const follow = step ? { tool: 'specrails_wait', args: { action: 'until', refs: [step], for: 'settled' } } : null
-        return result({ ...item, ...(helpers ? { helpers } : {}), ...(autonomyData ? { autonomy: autonomyData } : {}), ...(specSync ? { specSync } : {}), ...(follow ? { follow } : {}) }, {
+        return result({ ...item, ...(helpers ? { helpers } : {}), ...(autonomyData ? { autonomy: autonomyData } : {}), ...(specSync ? { specSync } : {}), ...(told ? { toldAgent: told } : {}), ...(follow ? { follow } : {}) }, {
           summary: specSync ? ctx.v2.t(specSync.started ? 'missions.summary.intent_spec_sync_started' : 'missions.summary.intent_spec_sync_not_started', { ref, reason: String(specSync.reason ?? '') }) : ctx.v2.t('missions.summary.updated', { mission: ref }),
           refs: { mission: ref, ...(step ? { step } : {}) }, untrusted: untrusted('/data/title'),
         })
@@ -1941,7 +1949,7 @@ export const missionsTool = defineTool({
       },
     },
     intent_get: {
-      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards, preview apps (appUrls), its living spec (livingSpec: state never|syncing|current|failed and health: untested requirements, unrecorded decisions, unexplained files; present when Specrails keeps it or it synced once) and the open plan (steps in progress, in review or blocked with their helpers, source, stale). view detail adds diff totals and cost.',
+      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards, preview apps (appUrls), its pre-hand-off and living spec (livingSpec: checks with verdict passed|failed|blocked, its commands and whether the tree is still the one checked; state and health of the OpenSpec change; history. Present once one ran or Specrails keeps the spec) and the open plan (steps in progress, in review or blocked with their helpers, source, stale). view detail adds diff totals and cost.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
         const progress = target.flow.state === 'active' || target.flow.state === 'paused' ? await intentProgress(ctx, target) : null
@@ -1955,8 +1963,8 @@ export const missionsTool = defineTool({
         }
         // The living spec: where Specrails' own OpenSpec change of this Intent stands and what it still misses.
         if (target.flow.state === 'active' || target.flow.state === 'paused') {
-          const spec = record(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/spec`).catch(() => null)).spec)
-          if (spec.state && (spec.enabled === true || spec.state !== 'never')) extra.livingSpec = spec
+          const spec = record(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/spec?fresh=1`).catch(() => null)).spec)
+          if (spec.state && (spec.enabled === true || spec.state !== 'never' || spec.checks || spec.checking === true)) extra.livingSpec = spec
         }
         if (ctx.v2.view === 'detail') {
           const [diff, cost] = await Promise.all([

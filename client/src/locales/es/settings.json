@@ -830,7 +830,7 @@
       "scribe": "Escriba"
     },
     "hint": {
-      "scribe": "Apagado por defecto (experimental). Specrails mantiene al día el change de OpenSpec de un Intent mientras construyes: al terminar cada turno pone la spec al día en segundo plano, y el hand-off la adopta en vez de derivarla de todo el diff."
+      "scribe": "Apagado por defecto (experimental). El pre-hand-off escribe además el change de OpenSpec del Intent y dice qué le falta, de modo que el hand-off lo adopta en vez de derivarlo de todo el diff. Cuesta una derivación por pre-hand-off."
     },
     "enabled": "{{role}} activo",
     "modelLabel": "Modelo de {{role}}",

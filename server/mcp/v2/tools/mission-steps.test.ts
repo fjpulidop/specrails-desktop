@@ -40,33 +40,45 @@ function setup(options: { tierLevel?: 0 | 1 | 2 | 3; intent?: boolean; conversat
 }
 
 describe('specrails_mission delegated steps', () => {
-  it('role scribe is a spec sync: it goes through the living spec (one at a time), needs no step or brief, and answers the step to wait on', async () => {
+  it('role preflight is the pre-hand-off: it goes through the living spec (one at a time), needs no step or brief, and step_get hands back what it found', async () => {
     const calls: string[] = []
-    const { h, run } = setup({ specSync: (harness) => ({
-      sync: async (flowId: string) => {
-        calls.push(flowId)
-        const open = harness.service.list({ conversationId: 'c1' }).find((step) => step.role === 'scribe' && !harness.service.view(step).settled)
-        if (open) return { started: false, reason: 'already_syncing', step: `step:shop/${open.id}` }
-        const step = await harness.service.delegate({ kind: 'intent', flowId }, { role: 'scribe' })
+    const { h, run } = setup({ specSync: (harness) => {
+      const start = (role: 'preflight' | 'scribe') => async (flowId: string) => {
+        calls.push(`${role}:${flowId}`)
+        const open = harness.service.list({ conversationId: 'c1' }).find((step) => !harness.service.view(step).settled)
+        if (open) return { started: false, reason: 'already_running', step: `step:shop/${open.id}` }
+        const step = await harness.service.delegate({ kind: 'intent', flowId }, { role })
         return { started: true, step: `step:shop/${step.id}` }
-      },
-    }) })
-    const first = await run({ action: 'step_delegate', options: { role: 'scribe' } })
-    expect(first.body).toMatchObject({ ok: true, data: { step: 'Spec sync', role: 'scribe' } })
+      }
+      return { check: start('preflight'), sync: start('scribe'), notes: async () => 'The hand-off checks fail: `npm run test:e2e` fails: Error: element(s) not found.' }
+    } })
+    const first = await run({ action: 'step_delegate', options: { role: 'preflight' } })
+    expect(first.body).toMatchObject({ ok: true, data: { step: 'Pre-hand-off check', role: 'preflight' } })
     const ref = String(first.body.data!.ref)
     expect(ref).toMatch(/^step:shop\//)
-    // A second request while it runs answers the same step: nothing new starts.
-    const again = await run({ action: 'step_delegate', options: { role: 'scribe' } })
+    // A second request while it runs answers the same step: nothing new starts. Still open: no notes yet.
+    const again = await run({ action: 'step_delegate', options: { role: 'preflight' } })
     expect(again.body.data!.ref).toBe(ref)
     expect(again.body.summary).toContain('already open')
-    expect(calls).toEqual(['f1', 'f1'])
+    expect((await run({ action: 'step_get', ref })).body.data!.notes).toBeUndefined()
     expect(h.service.list({ conversationId: 'c1' })).toHaveLength(1)
+    // Settled: step_get carries the notes the agent acts on.
+    const id = ref.split('/').pop()!
+    await h.service.idle()
+    await h.finish(h.service.get(id).runId!, 'success', { endNode: 'checks-failed' })
+    await h.service.idle()
+    const got = await run({ action: 'step_get', ref })
+    expect(got.body.data).toMatchObject({ state: 'integrated', notes: expect.stringContaining('npm run test:e2e') })
+    expect(got.body.summary).toContain('The hand-off checks fail')
+    // A spec sync on its own goes the same way.
+    expect((await run({ action: 'step_delegate', options: { role: 'scribe' } })).body).toMatchObject({ ok: true, data: { step: 'Spec sync', role: 'scribe' } })
+    expect(calls).toEqual(['preflight:f1', 'preflight:f1', 'scribe:f1'])
   })
 
-  it('a spec sync that cannot start says why; a project without the living spec refuses it', async () => {
-    const refused = setup({ specSync: () => ({ sync: async () => ({ started: false, reason: 'core_unsupported' }) }) })
-    expect((await refused.run({ action: 'step_delegate', options: { role: 'scribe' } })).body).toMatchObject({ ok: false, error: { message: expect.stringContaining('spec_sync_not_started: core_unsupported') } })
-    expect((await setup().run({ action: 'step_delegate', options: { role: 'scribe' } })).body).toMatchObject({ ok: false, error: { message: expect.stringContaining('feature_unavailable') } })
+  it('one that cannot start says why; a project without the living spec refuses it', async () => {
+    const refused = setup({ specSync: () => ({ check: async () => ({ started: false, reason: 'core_unsupported' }) }) })
+    expect((await refused.run({ action: 'step_delegate', options: { role: 'preflight' } })).body).toMatchObject({ ok: false, error: { message: expect.stringContaining('not_started: core_unsupported') } })
+    expect((await setup().run({ action: 'step_delegate', options: { role: 'preflight' } })).body).toMatchObject({ ok: false, error: { message: expect.stringContaining('feature_unavailable') } })
   })
 
   it('delegates a step of its own Intent and answers its ref; get, integrate and stop act on it', async () => {

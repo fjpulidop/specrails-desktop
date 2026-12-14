@@ -7,7 +7,7 @@ import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-h
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
 import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
-import { FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
+import { FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProcessRetirement } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
@@ -37,6 +37,8 @@ export interface MissionCoreSessionsDeps {
   subagentPolicy?: (conversation: AgentConversation) => SessionPolicyInput['subagents']
   /** Whether the living spec is on for the conversation (the opt-in scribe role): its Intent sessions then get the living-spec rules. */
   scribe?: (conversation: AgentConversation) => boolean
+  /** Whether the session runs the pre-hand-off before it calls its work ready (the app setting, and delegated steps available). */
+  preHandOff?: (conversation: AgentConversation) => boolean
   /** "Run sub-agents with" for a conversation; null = the mission agent's own provider. */
   subagentRuntime?: (conversation: AgentConversation) => SubagentRuntimeChoice | null
   /** Agent actions audit sink of a project (tool calls of its missions). */
@@ -325,10 +327,12 @@ export class MissionCoreSessions {
       : policy.subagentRuntime?.mode === 'delegated'
         ? `${FLOW_SUBAGENTS_ADDENDUM}\n\n${delegationGuidance(policy.subagentRuntime)}`
         : FLOW_SUBAGENTS_ADDENDUM
-    // Specrails keeps the change itself (a spec sync is its own run), so the rules ride with or without sub-agents.
-    let scribe = false
-    try { scribe = this.deps.scribe?.(conversation) === true } catch { scribe = false }
-    const addendum = [helpers, scribe ? FLOW_SCRIBE_ADDENDUM : null].filter(Boolean).join('\n\n') || null
+    // Specrails runs the pre-hand-off itself (its own run), so its rules ride with or without sub-agents;
+    // the living-spec rules ride only with it, since the pre-hand-off is what writes the change.
+    let preHandOff = false, scribe = false
+    try { preHandOff = this.deps.preHandOff?.(conversation) === true } catch { preHandOff = false }
+    try { scribe = preHandOff && this.deps.scribe?.(conversation) === true } catch { scribe = false }
+    const addendum = [helpers, preHandOff ? FLOW_PRE_HAND_OFF_ADDENDUM : null, scribe ? FLOW_SCRIBE_ADDENDUM : null].filter(Boolean).join('\n\n') || null
     return {
       sessionId,
       client,

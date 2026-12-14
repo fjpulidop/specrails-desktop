@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2223 source/build files. Nearby tests are linked where names
+Includes 2225 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -566,6 +566,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [IntentRunCardActions.tsx](../../client/src/features/intent/components/IntentRunCardActions.tsx)
 - [IntentRunFailure.tsx](../../client/src/features/intent/components/IntentRunFailure.tsx)
 - [IntentSpecLine.tsx](../../client/src/features/intent/components/IntentSpecLine.tsx)
+- [IntentSpecPill.tsx](../../client/src/features/intent/components/IntentSpecPill.tsx)
 - [IntentStripControls.tsx](../../client/src/features/intent/components/IntentStripControls.tsx)
 - [StartInIntent.tsx](../../client/src/features/intent/components/StartInIntent.tsx)
 
@@ -581,6 +582,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-failure.ts](../../client/src/features/intent/lib/intent-failure.ts)
 - [intent-offer.ts](../../client/src/features/intent/lib/intent-offer.ts)
 - [intent-run-tone.ts](../../client/src/features/intent/lib/intent-run-tone.ts)
+- [use-intent-spec.ts](../../client/src/features/intent/lib/use-intent-spec.ts)
 
 ## client/src/features/jobs/components
 

@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { SharedWebSocketContext } from '../../../hooks/useSharedWebSocket'
 import { IntentSpecLine } from '../components/IntentSpecLine'
-import { specStatusLines, type IntentSpecHealth, type IntentSpecStatus } from '../lib/intent-api'
+import { IntentSpecPill } from '../components/IntentSpecPill'
+import { checksStatusLine, specOpenCount, specStatusLines, type IntentPreHandOffChecks, type IntentSpecHealth, type IntentSpecStatus } from '../lib/intent-api'
 
 const health = (over: Partial<IntentSpecHealth> = {}): IntentSpecHealth => ({
   change: 'dunes', adopted: false,
@@ -11,87 +12,91 @@ const health = (over: Partial<IntentSpecHealth> = {}): IntentSpecHealth => ({
   requirements: { added: 6, modified: 2, touched: 8, tagged: 5, untested: [{ id: 'route/gates', name: 'Gates' }, { id: 'route/bats', name: 'Bats' }, { id: 'cart/ride', name: 'Ride' }], unknownTags: 0 },
   ...over,
 })
-const status = (over: Partial<IntentSpecStatus> = {}): IntentSpecStatus => ({ enabled: true, state: 'current', step: { ref: 'step:game/a', state: 'integrated', at: '2026-12-14T10:00:00.000Z' }, syncedAt: '2026-12-14T10:02:00.000Z', health: health(), ...over })
 const clean = health({ files: { changed: 4, explained: 4, unexplained: [] }, decisions: { total: 2, accounted: 2, missing: [] }, requirements: { added: 2, modified: 0, touched: 2, tagged: 2, untested: [], unknownTags: 0 } })
+const checks = (over: Partial<IntentPreHandOffChecks> = {}): IntentPreHandOffChecks => ({
+  verdict: 'failed', summary: '1 of 2 commands failed', step: 'step:game/p1', at: '2026-12-14T10:02:00.000Z', current: true,
+  commands: [{ command: 'npm test', ok: true, seconds: 6, failures: [] }, { command: 'npm run test:e2e', ok: false, seconds: 85, failures: ['Error: element(s) not found', 'at smoke.spec.ts:512'] }],
+  ...over,
+})
+const passed = checks({ verdict: 'passed', summary: null, commands: [{ command: 'npm test', ok: true, seconds: 6, failures: [] }, { command: 'npm run typecheck', ok: true, seconds: 1, failures: [] }] })
+const status = (over: Partial<IntentSpecStatus> = {}): IntentSpecStatus => ({
+  enabled: true, state: 'current', step: { ref: 'step:game/a', state: 'integrated', at: '2026-12-14T10:00:00.000Z' }, syncedAt: '2026-12-14T10:02:00.000Z', health: health(),
+  checking: false, checks: null, history: [], ...over,
+})
+const nothing = status({ enabled: false, state: 'never', step: null, syncedAt: null, health: null })
 
-describe('specStatusLines', () => {
-  it('says nothing for an Intent whose spec Specrails does not keep and that never synced', () => {
+describe('what the card and the pill say', () => {
+  it('the spec: nothing while Specrails does not keep it; its state; what it still misses', () => {
     expect(specStatusLines(null)).toEqual({ headline: null, misses: [], canSync: false })
-    expect(specStatusLines(status({ enabled: false, state: 'never', step: null, syncedAt: null, health: null }))).toEqual({ headline: null, misses: [], canSync: false })
-  })
-
-  it('names the state: not synced yet, syncing (no second sync), failed, synced', () => {
+    expect(specStatusLines(nothing)).toEqual({ headline: null, misses: [], canSync: false })
     expect(specStatusLines(status({ state: 'never', step: null, health: null }))).toEqual({ headline: { key: 'never' }, misses: [], canSync: true })
     expect(specStatusLines(status({ state: 'syncing' }))).toEqual({ headline: { key: 'syncing' }, misses: [], canSync: false })
     expect(specStatusLines(status({ state: 'failed', health: null })).headline).toEqual({ key: 'failed' })
-    expect(specStatusLines(status({ health: null })).headline).toEqual({ key: 'currentUnknown' })
-    // A sync done with the helper off afterwards still shows what it left.
-    expect(specStatusLines(status({ enabled: false })).headline).toEqual({ key: 'currentTested', values: { tagged: 5, count: 8 } })
-  })
-
-  it('counts what the spec still misses, and only what is missing', () => {
     expect(specStatusLines(status()).misses).toEqual([{ key: 'missUntested', count: 3 }, { key: 'missDecisions', count: 2 }, { key: 'missFiles', count: 1 }])
     expect(specStatusLines(status({ health: clean }))).toEqual({ headline: { key: 'currentTested', values: { tagged: 2, count: 2 } }, misses: [], canSync: true })
-    // No trace on this Core: requirements are counted, never called tested.
     const untraced = health({ requirements: { added: 6, modified: 2, touched: null, tagged: null, untested: [], unknownTags: null } })
     expect(specStatusLines(status({ health: untraced })).headline).toEqual({ key: 'currentRequirements', values: { count: 8 } })
   })
+
+  it('the checks: none ran, running, failed, could not run, passed, passed on files that changed since', () => {
+    expect(checksStatusLine(null)).toBeNull()
+    expect(checksStatusLine(nothing)).toBeNull()
+    expect(checksStatusLine(status({ checking: true, checks: checks() }))).toEqual({ key: 'checksRunning' })
+    expect(checksStatusLine(status({ checks: checks() }))).toEqual({ key: 'checksFailed', values: { count: 1, total: 2 } })
+    expect(checksStatusLine(status({ checks: checks({ verdict: 'blocked', commands: [] }) }))).toEqual({ key: 'checksBlocked' })
+    expect(checksStatusLine(status({ checks: passed }))).toEqual({ key: 'checksPassed', values: { count: 2 } })
+    expect(checksStatusLine(status({ checks: { ...passed, current: false } }))).toEqual({ key: 'checksPassedStale', values: { count: 2 } })
+    // The pill counts failing commands and what the spec misses.
+    expect(specOpenCount(status({ checks: checks() }))).toBe(1 + 6)
+    expect(specOpenCount(status({ health: clean, checks: passed }))).toBe(0)
+    expect(specOpenCount(nothing)).toBe(0)
+  })
 })
 
-describe('IntentSpecLine', () => {
-  let answers: { spec: IntentSpecStatus; sync?: IntentSpecStatus }
-  let calls: Array<{ url: string; method: string }>
-  const respond = (body: unknown): Response => ({ ok: true, status: 200, json: async () => body, clone() { return this } }) as unknown as Response
-
-  beforeEach(() => {
-    calls = []
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
-      const url = String(input), method = init?.method ?? 'GET'
-      calls.push({ url, method })
-      if (url.endsWith('/flow/f1/spec-sync')) return respond({ started: true, step: 'step:game/b', spec: answers.sync })
-      if (url.endsWith('/flow/f1/spec')) return respond({ spec: answers.spec })
-      return respond({})
-    })
+let answers: { spec: IntentSpecStatus; started?: IntentSpecStatus; told?: { sent: boolean } }
+let calls: Array<{ url: string; method: string }>
+const respond = (body: unknown): Response => ({ ok: true, status: 200, json: async () => body, clone() { return this } }) as unknown as Response
+beforeEach(() => {
+  calls = []
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const url = String(input), method = init?.method ?? 'GET'
+    calls.push({ url, method })
+    if (url.endsWith('/flow/f1/pre-hand-off')) return respond({ started: true, step: 'step:game/p2', spec: answers.started })
+    if (url.endsWith('/flow/f1/spec/tell-agent')) return respond(answers.told ?? { sent: true })
+    if (url.includes('/flow/f1/spec')) return respond({ spec: answers.spec })
+    return respond({})
   })
+})
+const posts = () => calls.filter((call) => call.method === 'POST').map((call) => call.url.replace(/^.*\/api/, ''))
 
-  it('renders nothing while the spec is not kept: the card is as it was', async () => {
-    answers = { spec: status({ enabled: false, state: 'never', step: null, syncedAt: null, health: null }) }
+describe('IntentSpecLine (the hand-off card)', () => {
+  it('renders nothing until a pre-hand-off ran or Specrails keeps the spec: the card is as it was', async () => {
+    answers = { spec: nothing }
     const { container } = render(<IntentSpecLine projectId="p1" flowId="f1" />)
     await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]!.url).toContain('/flow/f1/spec?fresh=1')
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('shows how many requirements a tagged test claims and what is still missing', async () => {
-    answers = { spec: status() }
+  it('says what the hand-off will find: the failing check by name, the spec and what it misses', async () => {
+    answers = { spec: status({ checks: checks() }) }
     render(<IntentSpecLine projectId="p1" flowId="f1" />)
-    expect(await screen.findByTestId('flow-hand-off-spec-headline')).toHaveTextContent('Spec: synced, 5 of 8 requirements have a tagged test')
+    expect(await screen.findByTestId('flow-hand-off-checks')).toHaveTextContent('Checks: 1 command of 2 fails')
+    expect(screen.getByTestId('flow-hand-off-checks-failing')).toHaveTextContent('npm run test:e2e')
+    expect(screen.getByTestId('flow-hand-off-spec-headline')).toHaveTextContent('Spec: synced, 5 of 8 requirements have a tagged test')
     expect(screen.getByTestId('flow-hand-off-spec-misses')).toHaveTextContent('Still missing: 3 requirements with no test · 2 decisions not recorded · 1 changed file not explained')
   })
 
-  it('brings the spec up to date on request and follows the sync without offering a second one', async () => {
-    answers = { spec: status({ health: clean }), sync: status({ state: 'syncing', health: clean }) }
+  it('checks only, with the scribe off: one line, and running the pre-hand-off again from the card', async () => {
+    answers = { spec: { ...nothing, checks: { ...passed, current: false } }, started: { ...nothing, checking: true, checks: passed } }
     render(<IntentSpecLine projectId="p1" flowId="f1" />)
-    fireEvent.click(await screen.findByTestId('flow-hand-off-spec-sync'))
-    await waitFor(() => expect(screen.getByTestId('flow-hand-off-spec-headline')).toHaveTextContent('Spec: being brought up to date'))
-    expect(calls.filter((call) => call.method === 'POST').map((call) => call.url)).toEqual([expect.stringContaining('/api/projects/p1/flow/f1/spec-sync')])
+    expect(await screen.findByTestId('flow-hand-off-checks')).toHaveTextContent('Checks: 2 commands passed, files changed since')
+    expect(screen.queryByTestId('flow-hand-off-spec-headline')).toBeNull()
+    fireEvent.click(screen.getByTestId('flow-hand-off-spec-sync'))
+    await waitFor(() => expect(screen.getByTestId('flow-hand-off-checks')).toHaveTextContent('Checks: running'))
+    expect(posts()).toEqual(['/projects/p1/flow/f1/pre-hand-off'])
+    // While it runs no second one is offered.
     expect(screen.queryByTestId('flow-hand-off-spec-sync')).toBeNull()
-    expect(screen.queryByTestId('flow-hand-off-spec-misses')).toBeNull()
-  })
-
-  it('follows a sync Specrails started by itself: the socket message of this Intent replaces what the card shows', async () => {
-    answers = { spec: status({ health: clean }) }
-    const handlers = new Map<string, (message: unknown) => void>()
-    const socket = { registerHandler: (id: string, fn: (message: unknown) => void) => { handlers.set(id, fn) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' as const }
-    const { unmount } = render(<SharedWebSocketContext.Provider value={socket as never}><IntentSpecLine projectId="p1" flowId="f1" /></SharedWebSocketContext.Provider>)
-    expect(await screen.findByTestId('flow-hand-off-spec-headline')).toHaveTextContent('2 of 2 requirements')
-    const send = (message: unknown) => act(() => { for (const handler of handlers.values()) handler(message) })
-    send({ type: 'flow.spec', projectId: 'p1', flowId: 'other', spec: status({ state: 'syncing' }) })
-    send({ type: 'flow.spec', projectId: 'p2', flowId: 'f1', spec: status({ state: 'syncing' }) })
-    expect(screen.getByTestId('flow-hand-off-spec-headline')).toHaveTextContent('2 of 2 requirements')
-    send({ type: 'flow.spec', projectId: 'p1', flowId: 'f1', spec: status() })
-    expect(screen.getByTestId('flow-hand-off-spec-headline')).toHaveTextContent('5 of 8 requirements')
-    unmount()
-    expect(handlers.size).toBe(0)
   })
 
   it('a status that cannot be read leaves the card alone', async () => {
@@ -99,5 +104,81 @@ describe('IntentSpecLine', () => {
     const { container } = render(<IntentSpecLine projectId="p1" flowId="f1" />)
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('IntentSpecPill (the Scribe pill on the Intent strip)', () => {
+  const open = async () => { fireEvent.click(await screen.findByTestId('flow-spec-pill')); return screen.findByTestId('flow-spec-panel') }
+
+  it('is quiet before anything ran, and offers the pre-hand-off', async () => {
+    answers = { spec: nothing, started: { ...nothing, checking: true } }
+    render(<IntentSpecPill projectId="p1" flowId="f1" active />)
+    const pill = await screen.findByTestId('flow-spec-pill')
+    expect(pill).toHaveAttribute('data-tone', 'idle')
+    expect(screen.queryByTestId('flow-spec-pill-count')).toBeNull()
+    const panel = await open()
+    expect(within(panel).getByTestId('flow-spec-panel-checks')).toHaveTextContent('Not run yet on this work.')
+    expect(within(panel).queryByTestId('flow-spec-panel-spec')).toBeNull()
+    // Nothing to pass on yet.
+    expect(within(panel).getByTestId('flow-spec-tell-agent')).toBeDisabled()
+    fireEvent.click(within(panel).getByTestId('flow-spec-check'))
+    await waitFor(() => expect(screen.getByTestId('flow-spec-pill')).toHaveAttribute('data-tone', 'running'))
+    expect(posts()).toEqual(['/projects/p1/flow/f1/pre-hand-off'])
+    expect(screen.getByTestId('flow-spec-check')).toBeDisabled()
+  })
+
+  it('counts what is open and lists it: each command with why it fails, each missing piece of the spec by id, and the runs', async () => {
+    answers = { spec: status({ checks: checks(), history: [
+      { ref: 'step:game/p1', kind: 'pre-hand-off', state: 'integrated', at: '2026-12-14T10:00:00.000Z', seconds: 120, costUsd: 0.45, checks: 'failed' },
+      { ref: 'step:game/a', kind: 'sync', state: 'integrated', at: '2026-12-14T09:40:00.000Z', seconds: 90, costUsd: 0.41, checks: null },
+    ] }) }
+    render(<IntentSpecPill projectId="p1" flowId="f1" active />)
+    expect(await screen.findByTestId('flow-spec-pill-count')).toHaveTextContent('7')
+    expect(screen.getByTestId('flow-spec-pill')).toHaveAttribute('data-tone', 'open')
+    const panel = await open()
+    const commands = within(panel).getAllByTestId('flow-spec-command')
+    expect(commands.map((command) => command.getAttribute('data-ok'))).toEqual(['true', 'false'])
+    expect(commands[1]).toHaveTextContent('✗ npm run test:e2e · 85 s')
+    expect(commands[1]).toHaveTextContent('Error: element(s) not found')
+    const spec = within(panel).getByTestId('flow-spec-panel-spec')
+    for (const text of ['route/gates', 'route/bats', 'cart/ride', 'D-004 gates do not save', 'docs/NOTES.md']) expect(spec).toHaveTextContent(text)
+    const history = within(panel).getAllByTestId('flow-spec-history-entry')
+    expect(history).toHaveLength(2)
+    expect(history[0]).toHaveTextContent('Pre-hand-off · failed · 120 s · $0.45')
+    expect(history[1]).toHaveTextContent('Spec sync · 90 s · $0.41')
+  })
+
+  it('hands the notes to the agent only when the person says so, and says what happened', async () => {
+    answers = { spec: status({ health: clean, checks: checks() }), told: { sent: true } }
+    render(<IntentSpecPill projectId="p1" flowId="f1" active />)
+    const panel = await open()
+    fireEvent.click(within(panel).getByTestId('flow-spec-tell-agent'))
+    expect(await screen.findByTestId('flow-spec-told')).toHaveTextContent('Sent to the agent')
+    expect(posts()).toEqual(['/projects/p1/flow/f1/spec/tell-agent'])
+  })
+
+  it('all clear reads as clean; a paused Intent can still be read but nothing can be started', async () => {
+    answers = { spec: status({ health: clean, checks: passed }) }
+    render(<IntentSpecPill projectId="p1" flowId="f1" active={false} />)
+    expect(await screen.findByTestId('flow-spec-pill')).toHaveAttribute('data-tone', 'clean')
+    const panel = await open()
+    expect(within(panel).getByTestId('flow-spec-panel-checks')).toHaveTextContent('Checks: 2 commands pass')
+    expect(within(panel).getByTestId('flow-spec-check')).toBeDisabled()
+    expect(within(panel).getByTestId('flow-spec-tell-agent')).toBeDisabled()
+  })
+
+  it('follows what Specrails does by itself: the socket message of this Intent replaces what it shows', async () => {
+    answers = { spec: status({ health: clean, checks: passed }) }
+    const handlers = new Map<string, (message: unknown) => void>()
+    const socket = { registerHandler: (id: string, fn: (message: unknown) => void) => { handlers.set(id, fn) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' as const }
+    const { unmount } = render(<SharedWebSocketContext.Provider value={socket as never}><IntentSpecPill projectId="p1" flowId="f1" active /></SharedWebSocketContext.Provider>)
+    expect(await screen.findByTestId('flow-spec-pill')).toHaveAttribute('data-tone', 'clean')
+    const send = (message: unknown) => act(() => { for (const handler of handlers.values()) handler(message) })
+    send({ type: 'flow.spec', projectId: 'p1', flowId: 'other', spec: status({ checks: checks() }) })
+    expect(screen.getByTestId('flow-spec-pill')).toHaveAttribute('data-tone', 'clean')
+    send({ type: 'flow.spec', projectId: 'p1', flowId: 'f1', spec: status({ health: clean, checks: checks() }) })
+    expect(screen.getByTestId('flow-spec-pill')).toHaveAttribute('data-tone', 'open')
+    unmount()
+    expect(handlers.size).toBe(0)
   })
 })

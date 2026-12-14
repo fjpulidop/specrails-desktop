@@ -9,9 +9,9 @@ vi.mock('./modules/missions/runtime/mission-plan', async (load) => ({
   delegatedStepChanged: (conversationId: string, step: unknown) => { planCalls.push({ conversationId, step }); if (conversationId === 'boom') throw new Error('plan') },
 }))
 
-import { SPEC_SYNC_MIN_INTERVAL_MS, carryDerivationRecords, createSpecSync, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
+import { carryDerivationRecords, createSpecSync, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
 import type { DelegatedStep } from './modules/delegation'
-import { specHealthOf } from './modules/loops/runtime/loop-spec-sync-recipe'
+import { preHandOffChecksOf, specHealthOf } from './modules/loops/runtime/loop-spec-sync-recipe'
 
 const activity = (live: { turn?: boolean; backgroundTurn?: boolean; liveSubagents?: number }, session: string | null = 'flow:f1:g2'): OrchestratorActivity => ({
   renewalSession: () => (session ? { coreSessionId: session } : null),
@@ -69,120 +69,128 @@ describe('delegated steps and the orchestrator\'s session', () => {
   })
 })
 
-describe('the living spec of an Intent', () => {
+describe('the living spec and the pre-hand-off of an Intent', () => {
   const NOW = Date.parse('2026-12-14T10:00:00Z')
-  const sync = (id: string, state: DelegatedStep['state'], minutesAgo = 10, runId: string | null = `run-${id}`) =>
-    ({ id, role: 'scribe', state, runId, createdAt: new Date(NOW - minutesAgo * 60_000).toISOString(), updatedAt: new Date(NOW).toISOString(), finishedAt: state === 'integrated' ? new Date(NOW - 60_000).toISOString() : null }) as DelegatedStep
+  const step = (id: string, role: 'scribe' | 'preflight', state: DelegatedStep['state'], minutesAgo = 10, over: Partial<DelegatedStep> = {}) =>
+    ({ id, role, state, runId: `run-${id}`, costUsd: 0.4, result: null, createdAt: new Date(NOW - minutesAgo * 60_000).toISOString(), updatedAt: new Date(NOW).toISOString(),
+      finishedAt: state === 'integrated' ? new Date(NOW - minutesAgo * 60_000 + 90_000).toISOString() : null, ...over }) as DelegatedStep
   const derivation = { baseSha: 'b'.repeat(40), changeId: null, since: '2026-12-14T08:00:00Z' }
   const HEALTH = specHealthOf({
     derive: { change: 'dunes', adopted: false, derivation: { files: 4, explained: 4, unexplainedFiles: [], decisions: 2, decisionsAccounted: 2, unaccountedDecisions: [], requirementsAdded: 2, requirementsModified: 0 } },
     trace: { requirements: { touched: 2, tagged: 1, untested: [{ id: 'route/gates', name: 'Gates' }] }, counts: { unknownTagsChanged: 0 } },
   })!
+  const FAILED = preHandOffChecksOf('fail', { candidateHash: 'c1', summary: '1 of 2 commands failed', commands: [
+    { command: 'npm', args: ['test'], exitCode: 0, durationMs: 1300 },
+    { command: 'npm', args: ['run', 'test:e2e'], exitCode: 1, durationMs: 85_000, failureSummary: ['Error: element(s) not found', 'at smoke.spec.ts:512'] },
+  ] })!
   function make(over: Partial<SpecSyncDeps> & { list?: DelegatedStep[] } = {}) {
     const list = over.list ?? []
     const announced: Array<{ flowId: string; status: SpecSyncStatus }> = []
+    const sent: Array<{ conversationId: string; text: string }> = []
     const deps: SpecSyncDeps = {
       slug: 'game',
       parent: () => ({ active: true, derivation, conversationId: 'c1' }),
       scribeOn: () => true,
       steps: () => list,
       supported: async () => true,
-      changedFiles: async () => 12,
-      delegate: vi.fn(async () => { const step = sync('new', 'queued', 0, null); list.push(step); return step }),
-      health: vi.fn(async () => HEALTH),
-      intentOf: (conversationId) => (conversationId === 'c1' ? 'f1' : null),
+      delegate: vi.fn(async (_flowId, role) => { const started = step('new', role, 'queued', 0, { runId: null }); list.push(started); return started }),
+      health: vi.fn(async (runId: string) => (runId === 'run-nohealth' ? null : HEALTH)),
+      checks: vi.fn(async () => FAILED),
       announce: (flowId, _conversationId, status) => { announced.push({ flowId, status }) },
-      now: () => NOW,
+      send: async (conversationId, text) => { sent.push({ conversationId, text }) },
       ...over,
     }
-    return { service: createSpecSync(deps), deps, announced, list }
+    return { service: createSpecSync(deps), deps, announced, sent, list }
   }
 
-  it('starts a sync when a turn ends: the scribe is on, the Intent built something and none is open', async () => {
-    const { service, deps, announced } = make()
-    expect(await service.sync('f1', { automatic: true })).toEqual({ started: true, step: 'step:game/new' })
-    expect(deps.delegate).toHaveBeenCalledWith('f1')
-    await vi.waitFor(() => expect(announced.at(-1)?.status.state).toBe('syncing'))
+  it('starts a pre-hand-off or a spec sync on request, each as its own role, and tells the surfaces', async () => {
+    const pre = make()
+    expect(await pre.service.check('f1')).toEqual({ started: true, step: 'step:game/new' })
+    expect(pre.deps.delegate).toHaveBeenCalledWith('f1', 'preflight')
+    await vi.waitFor(() => expect(pre.announced.at(-1)?.status).toMatchObject({ checking: true, state: 'syncing' }))
+    const only = make({ scribeOn: () => false })
+    expect((await only.service.sync('f1')).started).toBe(true)
+    expect(only.deps.delegate).toHaveBeenCalledWith('f1', 'scribe')
+    // With the scribe off a pre-hand-off checks only: the spec is not being written.
+    const plain = make({ scribeOn: () => false })
+    await plain.service.check('f1')
+    expect(await plain.service.status('f1')).toMatchObject({ checking: true, state: 'never', enabled: false })
   })
 
-  it('an automatic sync never starts with the scribe off, too soon after the last one, with one open or with nothing built', async () => {
-    expect(await make({ scribeOn: () => false }).service.sync('f1', { automatic: true })).toEqual({ started: false, reason: 'scribe_off' })
-    const recent = make({ list: [sync('a', 'integrated', (SPEC_SYNC_MIN_INTERVAL_MS / 60_000) - 1)] })
-    expect(await recent.service.sync('f1', { automatic: true })).toEqual({ started: false, reason: 'too_soon', step: 'step:game/a' })
-    expect(recent.deps.delegate).not.toHaveBeenCalled()
-    expect(await make({ list: [sync('a', 'running', 1)] }).service.sync('f1', { automatic: true })).toEqual({ started: false, reason: 'already_syncing', step: 'step:game/a' })
-    expect(await make({ changedFiles: async () => 0 }).service.sync('f1', { automatic: true })).toEqual({ started: false, reason: 'nothing_built' })
-    // After the interval it starts again.
-    const later = make({ list: [sync('a', 'integrated', (SPEC_SYNC_MIN_INTERVAL_MS / 60_000) + 1)] })
-    expect((await later.service.sync('f1', { automatic: true })).started).toBe(true)
-  })
-
-  it('an automatic sync does not start while the tree is exactly as the last sync left it; a request still does', async () => {
-    let tree = 'tree-1'
-    const fingerprint = vi.fn(async () => tree)
-    const done = make({ list: [sync('a', 'integrated', 30)], fingerprint })
-    // Unknown until a sync settles in this process: it starts.
-    expect((await done.service.sync('f1', { automatic: true })).started).toBe(true)
-    done.list.splice(1)
-    await done.service.status('f1', { settled: true })
-    expect(await done.service.sync('f1', { automatic: true })).toEqual({ started: false, reason: 'unchanged', step: 'step:game/a' })
-    expect((await done.service.sync('f1')).started).toBe(true)
-    done.list.splice(1)
-    // The session wrote something: the next turn end syncs again.
-    tree = 'tree-2'
-    expect((await done.service.sync('f1', { automatic: true })).started).toBe(true)
-    // A tree that cannot be read never holds a sync back.
-    const blind = make({ list: [sync('a', 'integrated', 30)], fingerprint: vi.fn(async () => { throw new Error('git') }) })
-    await blind.service.status('f1', { settled: true })
-    expect((await blind.service.sync('f1', { automatic: true })).started).toBe(true)
-  })
-
-  it('a sync the person or the agent asks for starts with the scribe off and right after another, never beside an open one', async () => {
-    const asked = make({ scribeOn: () => false, changedFiles: async () => 0, list: [sync('a', 'integrated', 0)] })
-    expect((await asked.service.sync('f1')).started).toBe(true)
-    expect(await make({ list: [sync('a', 'verifying', 0)] }).service.sync('f1')).toMatchObject({ started: false, reason: 'already_syncing' })
-  })
-
-  it('refuses what it cannot keep: an Intent that is not active, one across several repositories, a Core without the record', async () => {
-    expect(await make({ parent: () => null }).service.sync('f1')).toEqual({ started: false, reason: 'intent_not_active' })
+  it('runs one at a time, and refuses what it cannot do: an Intent that is not active, one across several repositories, a Core without it', async () => {
+    expect(await make({ list: [step('a', 'scribe', 'running', 1)] }).service.check('f1')).toEqual({ started: false, reason: 'already_running', step: 'step:game/a' })
+    expect(await make({ list: [step('a', 'preflight', 'verifying', 1)] }).service.sync('f1')).toEqual({ started: false, reason: 'already_running', step: 'step:game/a' })
+    expect(await make({ parent: () => null }).service.check('f1')).toEqual({ started: false, reason: 'intent_not_active' })
     expect(await make({ parent: () => ({ active: false, derivation, conversationId: 'c1' }) }).service.sync('f1')).toEqual({ started: false, reason: 'intent_not_active' })
-    expect(await make({ parent: () => ({ active: true, conversationId: 'c1' }) }).service.sync('f1')).toEqual({ started: false, reason: 'multi_repository' })
-    expect(await make({ supported: async () => false }).service.sync('f1')).toEqual({ started: false, reason: 'core_unsupported' })
+    expect(await make({ parent: () => ({ active: true, conversationId: 'c1' }) }).service.check('f1')).toEqual({ started: false, reason: 'multi_repository' })
+    const supported = vi.fn(async (kind: 'sync' | 'pre-hand-off') => kind === 'pre-hand-off')
+    expect(await make({ supported }).service.sync('f1')).toEqual({ started: false, reason: 'core_unsupported' })
+    expect((await make({ supported }).service.check('f1')).started).toBe(true)
   })
 
-  it('reports where the spec stands and what the last finished sync left, reading a settled run once', async () => {
-    expect(await make().service.status('f1')).toEqual({ enabled: true, state: 'never', step: null, syncedAt: null, health: null })
-    const done = make({ list: [sync('a', 'integrated', 20)] })
+  it('reports nothing before anything ran, then the checks of the last pre-hand-off and the spec of the last step that derived it', async () => {
+    expect(await make().service.status('f1')).toEqual({ enabled: true, state: 'never', step: null, syncedAt: null, health: null, checking: false, checks: null, history: [] })
+    const done = make({ list: [step('a', 'scribe', 'integrated', 40), step('b', 'preflight', 'integrated', 20, { result: { verification: 'failed' } as never })] })
     const status = await done.service.status('f1')
-    expect(status).toMatchObject({ state: 'current', step: { ref: 'step:game/a', state: 'integrated' }, health: { change: 'dunes', requirements: { touched: 2, tagged: 1, untested: [{ id: 'route/gates' }] } } })
-    expect(status.syncedAt).toBe(new Date(NOW - 60_000).toISOString())
+    expect(status).toMatchObject({
+      state: 'current', checking: false, step: { ref: 'step:game/b', state: 'integrated' }, health: { change: 'dunes' },
+      checks: { verdict: 'failed', step: 'step:game/b', current: null, commands: [{ command: 'npm test', ok: true, seconds: 1, failures: [] }, { command: 'npm run test:e2e', ok: false, seconds: 85, failures: ['Error: element(s) not found', 'at smoke.spec.ts:512'] }] },
+    })
+    expect(status.history).toEqual([
+      { ref: 'step:game/b', kind: 'pre-hand-off', state: 'integrated', at: new Date(NOW - 20 * 60_000).toISOString(), seconds: 90, costUsd: 0.4, checks: 'failed' },
+      { ref: 'step:game/a', kind: 'sync', state: 'integrated', at: new Date(NOW - 40 * 60_000).toISOString(), seconds: 90, costUsd: 0.4, checks: null },
+    ])
+    // A settled run is read once.
     await done.service.status('f1')
+    expect(done.deps.checks).toHaveBeenCalledTimes(1)
     expect(done.deps.health).toHaveBeenCalledTimes(1)
-    // A new sync in flight: the health shown is still the last finished one's.
-    done.list.push(sync('b', 'running', 0))
-    expect(await done.service.status('f1')).toMatchObject({ state: 'syncing', step: { ref: 'step:game/b' }, health: { change: 'dunes' } })
   })
 
-  it('a sync given up for the hand-off leaves the spec current; one that failed says so; an unreadable run is read again later', async () => {
-    expect((await make({ list: [sync('a', 'integrated', 20), sync('b', 'cancelled', 5)] }).service.status('f1')).state).toBe('current')
-    expect((await make({ list: [sync('a', 'failed', 5)] }).service.status('f1')).state).toBe('failed')
-    expect((await make({ list: [sync('a', 'cancelled', 5)] }).service.status('f1')).state).toBe('failed')
+  it('a pre-hand-off that derived nothing (the scribe was off) leaves the spec as the last sync left it', async () => {
+    const mixed = make({ list: [step('a', 'scribe', 'integrated', 40), step('nohealth', 'preflight', 'integrated', 20)] })
+    expect(await mixed.service.status('f1')).toMatchObject({ state: 'current', health: { change: 'dunes' }, checks: { verdict: 'failed' } })
+    expect(await make({ list: [step('nohealth', 'preflight', 'integrated', 20)] }).service.status('f1')).toMatchObject({ state: 'never', health: null, checks: { verdict: 'failed' } })
+  })
+
+  it('a step given up for the hand-off leaves what the last finished one said; a failed sync says so; an unreadable run is asked three times, not on every read', async () => {
+    expect((await make({ list: [step('a', 'scribe', 'integrated', 20), step('b', 'scribe', 'cancelled', 5)] }).service.status('f1')).state).toBe('current')
+    expect((await make({ list: [step('a', 'scribe', 'failed', 5)] }).service.status('f1')).state).toBe('failed')
     const health = vi.fn().mockRejectedValueOnce(new Error('starting')).mockResolvedValue(HEALTH)
-    const flaky = make({ list: [sync('a', 'integrated', 20)], health })
+    const flaky = make({ list: [step('a', 'scribe', 'integrated', 20)], health })
     expect((await flaky.service.status('f1')).health).toBeNull()
     expect((await flaky.service.status('f1')).health).not.toBeNull()
-    // One that never reads is given up after three tries, not asked on every read.
-    const dead = make({ list: [sync('a', 'integrated', 20)], health: vi.fn(async () => null) })
+    const dead = make({ list: [step('a', 'scribe', 'integrated', 20)], health: vi.fn(async () => null) })
     for (let n = 0; n < 6; n++) await dead.service.status('f1')
     expect(dead.deps.health).toHaveBeenCalledTimes(3)
   })
 
-  it('gives the agent\'s turn one line on what the spec still misses, never blocking a turn to read it', async () => {
-    const { service } = make({ list: [sync('a', 'integrated', 20)] })
-    // Not read yet: this turn gets nothing, and the read starts for the next one.
-    expect(service.note('c1')).toBeNull()
-    await vi.waitFor(() => expect(service.note('c1')).toContain('1 requirement with no tagged test (route/gates)'))
-    expect(service.note('other-mission')).toBeNull()
+  it('says whether the tree is still the one checked, only when asked and only when it saw that tree', async () => {
+    let tree = 'tree-1'
+    const fingerprint = vi.fn(async () => tree)
+    const done = make({ list: [step('b', 'preflight', 'integrated', 20)], fingerprint })
+    // Unknown until a step settles in this process.
+    expect((await done.service.status('f1', { fresh: true })).checks?.current).toBeNull()
+    await done.service.status('f1', { settled: true })
+    expect((await done.service.status('f1')).checks?.current).toBeNull()
+    expect((await done.service.status('f1', { fresh: true })).checks?.current).toBe(true)
+    tree = 'tree-2'
+    expect((await done.service.status('f1', { fresh: true })).checks?.current).toBe(false)
+  })
+
+  it('hands the agent what was found, as one message; nothing to tell, nothing sent', async () => {
+    const found = make({ list: [step('b', 'preflight', 'integrated', 20)] })
+    const notes = await found.service.notes('f1')
+    expect(notes).toContain('The hand-off checks fail: `npm run test:e2e` fails: Error: element(s) not found | at smoke.spec.ts:512.')
+    expect(notes).toContain('The spec still misses: 1 requirement with no tagged test (route/gates).')
+    expect(await found.service.tellAgent('f1')).toEqual({ sent: true })
+    expect(found.sent).toEqual([{ conversationId: 'c1', text: expect.stringContaining(notes!) }])
+    const clean = make()
+    expect(await clean.service.notes('f1')).toBeNull()
+    expect(await clean.service.tellAgent('f1')).toEqual({ sent: false, reason: 'nothing_to_tell' })
+    expect(await make({ parent: () => ({ active: false, derivation, conversationId: 'c1' }) }).service.tellAgent('f1')).toEqual({ sent: false, reason: 'intent_not_active' })
+    // Passing checks and a complete spec still say so, briefly.
+    const passed = make({ list: [step('nohealth', 'preflight', 'integrated', 5)], checks: vi.fn(async () => preHandOffChecksOf('pass', { commands: [{ command: 'npm', args: ['test'], exitCode: 0 }] })) })
+    expect(await passed.service.notes('f1')).toBe('The hand-off checks pass (1 command).')
   })
 })
 

@@ -9,7 +9,7 @@
 import type { DbInstance } from './db'
 import type { InternalApi } from './internal-api'
 import { createFlowService, type IntentService, type IntentSession } from './modules/intent'
-import { SPEC_SYNC_ROLE } from './modules/delegation'
+import { HOST_STEP_ROLES } from './modules/delegation'
 import { createFlowHandOffAuthority, createFlowPorts, flowAcceptedScope, flowConversationSummary, systemClock } from './modules/intent/adapters/bindings'
 import { createSqliteFlowEffectsStore, createSqliteFlowRepository } from './modules/intent/adapters/sqlite'
 import { flowAvailability } from './modules/agent-sessions/runtime/core-sessions-availability'
@@ -52,7 +52,7 @@ export function createProjectIntent(deps: {
     delegatedSteps: {
       async stop({ flowId }) { await ctx.delegation?.stopForParent({ kind: 'intent', flowId }) },
       open: ({ flowId }) => ctx.delegation?.hasOpenSteps({ kind: 'intent', flowId }) ?? false,
-      async stopSpecSync({ flowId }) { await ctx.delegation?.stopForParent({ kind: 'intent', flowId }, (step) => step.role === SPEC_SYNC_ROLE) },
+      async stopSpecSync({ flowId }) { await ctx.delegation?.stopForParent({ kind: 'intent', flowId }, (step) => HOST_STEP_ROLES.has(step.role)) },
     },
   })
   // Order: the service is visible on the context (and to the broadcast tap)

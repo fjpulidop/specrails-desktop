@@ -49,13 +49,13 @@ terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
 | `delegated_steps` (project migration 108) | [adapters/sqlite.ts](adapters/sqlite.ts) |
 | Snapshot, result commit, merge-tree / apply integration | [adapters/git.ts](adapters/git.ts) |
 | Run status, end reason, cost per role (Core `role-context` events by node) | [adapters/run-status.ts](adapters/run-status.ts) |
-| App settings (`desktop_settings.delegation_settings`: `maxConcurrentSteps` 3, `defaultBudgetUsd` null, `autoIntegrate` true) | [adapters/settings.ts](adapters/settings.ts) |
+| App settings (`desktop_settings.delegation_settings`: `maxConcurrentSteps` 3, `defaultBudgetUsd` null, `autoIntegrate` true, `preHandOffCheck` true) | [adapters/settings.ts](adapters/settings.ts) |
 | Orchestrators blocked in `specrails_wait` (safe point) | [adapters/orchestrator-waits.ts](adapters/orchestrator-waits.ts), entered by [v2/tools/wait.ts](../../mcp/v2/tools/wait.ts) |
 | `GET /delegated-steps`, `GET /delegated-steps/:id`, `POST …/integrate | retry | stop` | [adapters/http.ts](adapters/http.ts) |
 | Composition (Intent parents, loop launch, safe point, bus listeners, teardown) | [server/project-context-delegation.ts](../../project-context-delegation.ts); reconcile after startup recovery in [project-registry.ts](../../project-registry.ts) |
 | The mission plan follows each step (`events.changed` → `notifyPlanOfStep` → missions' `delegatedStepChanged`: running → in progress, integrated → review, conflicts / failed / spend limit → blocked) | [server/project-context-delegation.ts](../../project-context-delegation.ts), overlay in [mission-plan.ts](../missions/runtime/mission-plan.ts) |
 | Intent: `stopDelegatedSteps` on pause/discard, `flow_steps_running` on hand-off | [intent](../intent/README.md) port `delegatedSteps` |
-| Spec sync (role `scribe`): default step and brief, its own loop, the living-spec rules, health and the carried derivation record | `SPEC_SYNC_*` in [domain.ts](domain.ts), [loop-spec-sync-recipe.ts](../loops/runtime/loop-spec-sync-recipe.ts), `createSpecSync` / `carryDerivationRecords` in [server/project-context-delegation.ts](../../project-context-delegation.ts), routes in [server/project-spec-sync-http.ts](../../project-spec-sync-http.ts); a hand-off stops it through the intent port `stopSpecSync` |
+| Host-run steps, no task of the orchestrator's and no step of its plan (`HOST_STEP_ROLES`): the pre-hand-off (role `preflight`, loop `factory:pre-hand-off`) and the spec sync (role `scribe`, loop `factory:spec-sync`). Default step and brief, their rules, what each run left (checks, spec health) and the carried derivation record | `SPEC_SYNC_*` in [domain.ts](domain.ts), [loop-spec-sync-recipe.ts](../loops/runtime/loop-spec-sync-recipe.ts), `createSpecSync` / `carryDerivationRecords` in [server/project-context-delegation.ts](../../project-context-delegation.ts), routes in [server/project-spec-sync-http.ts](../../project-spec-sync-http.ts); a hand-off stops it through the intent port `stopSpecSync` |
 
 ## Session renewal
 

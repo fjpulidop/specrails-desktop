@@ -22,6 +22,8 @@ const VERIFICATION_BY_END: Record<string, StepResult['verification']> = {
   done: 'passed', 'done-after-fix': 'passed_after_fix', 'verification-failed': 'failed', 'verification-blocked': 'blocked', reported: 'not_run', 'work-blocked': 'not_run',
   // A spec sync (`factory:spec-sync`) verifies nothing: the hand-off does.
   synced: 'not_run', 'sync-failed': 'not_run',
+  // A pre-hand-off (`factory:pre-hand-off`): its end is what the hand-off checks said.
+  ready: 'passed', 'checks-failed': 'failed', 'checks-blocked': 'blocked',
 }
 
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)

@@ -93,17 +93,29 @@ export const FLOW_SUBAGENTS_ADDENDUM = [
 ].join('\n')
 
 /**
- * Appended to the Intent persona only when the living spec is on for the session (the opt-in scribe
- * role of `server/modules/agent-roles`, off by default): Specrails keeps the OpenSpec change current
- * with spec syncs while the code is built, so Intent → Spec adopts it instead of deriving it from the
- * whole diff. The session does not write the change; it writes the tests the change still needs.
+ * Appended to the Intent persona when the pre-hand-off is on (app setting `preHandOffCheck`, on by
+ * default) and delegated steps are available: before the session calls its work ready, Specrails
+ * runs the checks the hand-off will run, on the work as it is, so what fails is fixed here by the
+ * agent that wrote it and not one correction round later by one that did not.
+ */
+export const FLOW_PRE_HAND_OFF_ADDENDUM = [
+  '## Before you call the work ready',
+  '- When you believe the work is complete, and before you tell the user it is ready to hand off, run the pre-hand-off: `specrails_mission` action `step_delegate` with `options.role: "preflight"` (no step or brief). It runs the checks the hand-off will run, on a copy of your work as it is now. Wait on the step it returns with `specrails_wait`, then read it with `step_get`: its `notes` say which commands fail and why.',
+  '- Fix what it reports and run it again until it passes; then tell the user it is ready and what the checks covered. If a check cannot pass for a reason outside this work, say so plainly instead of repeating it.',
+  '- Run it once, at the end: never after each change, and not while you are still building.',
+].join('\n')
+
+/**
+ * Appended as well when the living spec is on for the session (the opt-in scribe role of
+ * `server/modules/agent-roles`, off by default): the pre-hand-off also brings the OpenSpec change of
+ * the work up to date, so Intent → Spec adopts it instead of deriving it from the whole diff, and its
+ * notes say what that change still misses. The session never writes the change; it writes the tests.
  */
 export const FLOW_SCRIBE_ADDENDUM = [
   '## The living spec',
-  '- Specrails keeps the OpenSpec change of this work current by itself, under `openspec/changes/`, each time one of your turns ends (a spec sync, run apart and merged into this worktree). Never edit those files, and never write that change yourself.',
-  '- Its delta specs name the requirements (`### Requirement: <name>` under `specs/<capability>/spec.md`). Tag each test that demonstrates one with a comment `spec: <capability>/<requirement-slug>` on the line before the test, or `[spec:<id>]` in its title; the slug is the requirement name lowercased, accents removed, every run of other characters one dash.',
-  '- When the turn note says "Spec still misses", act on it before you propose the hand-off: a requirement with no tagged test needs a test (write it or have it written, and tag it), a tag that names no requirement needs the right id, and a decision the spec does not record is a `Decision:` line you still have to state plainly.',
-  '- To bring the spec up to date now (before proposing the hand-off), call `specrails_mission` action `step_delegate` with `options.role: "scribe"` (no step or brief needed) and wait on the step it returns with `specrails_wait`.',
+  '- The pre-hand-off also writes the OpenSpec change of this work, under `openspec/changes/`. Never edit those files, and never write that change yourself.',
+  '- Its delta specs name the requirements (`### Requirement: <name>` under `specs/<capability>/spec.md`). Tag each test that demonstrates one with a comment `spec: <capability>/<requirement-slug>` on the line before the test, or `[spec:<id>]` in its title; the slug is the requirement name lowercased, accents removed, every run of other characters turned into one hyphen.',
+  '- When the pre-hand-off notes say the spec still misses something, close it before you call the work ready: a requirement with no tagged test needs a test (write it or have it written, and tag it), a tag that names no requirement needs the right id, and a decision the spec does not record is a `Decision:` line you still have to state plainly. Then run the pre-hand-off again.',
 ].join('\n')
 
 export function buildFlowSystemPrompt(): string {

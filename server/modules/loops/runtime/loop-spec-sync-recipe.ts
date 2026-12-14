@@ -80,6 +80,116 @@ export function specSyncGraph(input: SpecSyncRecipeInput): LoopGraph {
   }
 }
 
+/**
+ * Pre-hand-off (`factory:pre-hand-off`): what the hand-off will check, run before it, while the
+ * session that wrote the code is still there to fix what fails.
+ *
+ * On a snapshot of the Intent worktree, with no review and no delivery:
+ *
+ *   init → [derive (adopt) → trace]   only when Specrails keeps the spec (the scribe is on)
+ *        → check (verify: the project's own checks, plus the ones the derivation proposed)
+ *        → ready | checks-failed | checks-blocked
+ *
+ * `check` is the hand-off's own first verification, same commands and same setup, so a failure
+ * here is the failure the hand-off would have found one correction round later. Every end is a
+ * success of the RUN (a failing check is its result, and the change it derived is still
+ * integrated); what the checks said is the end it reached. A derivation that cannot be completed
+ * does not stop the checks.
+ */
+export const PRE_HAND_OFF_LOOP_ID = 'factory:pre-hand-off'
+export const PRE_HAND_OFF_ENDS = { ready: 'ready', failed: 'checks-failed', blocked: 'checks-blocked' } as const
+
+export function supportsPreHandOff(capabilities?: Record<string, number>): boolean {
+  return capabilities?.engineV2 === 1 && capabilities.workflowDefinitions === 1
+}
+
+export interface PreHandOffRecipeInput extends SpecSyncRecipeInput {
+  /** Bring the OpenSpec change up to date first (the scribe is on and Core can keep it). */
+  derive: boolean
+}
+
+export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
+  const caps = input.capabilities ?? {}
+  const derive = input.derive && supportsSpecSync(caps)
+  const trace = derive && caps.requirementTrace === 1 && (CORE_NODE_KINDS as readonly string[]).includes(REQUIREMENT_TRACE_KIND)
+  const hostBlockers = caps.hostBlockers === 1
+  const change = '{{run.changeId}}'
+  const agents = defaultLoopAgents()
+  if (input.engine.provider !== 'inherit') {
+    agents.agents = { ...agents.agents, architect: { provider: input.engine.provider, ...(input.engine.model ? { model: input.engine.model } : {}), ...(input.engine.effort ? { effort: input.engine.effort } : {}) } as never }
+  }
+  const nodes: LoopNode[] = [{ id: 'start', type: 'start', position: { x: 0, y: 0 } }]
+  const edges: LoopGraph['edges'] = [{ id: 'e-start', source: 'start', target: 'init' }]
+  const node = (id: string, label: string, kind: CoreNodeKind, params: Record<string, unknown>, outcomes: Record<string, string>, x = 0) => {
+    nodes.push({ id, type: 'core', position: { x, y: nodes.length * 140 }, data: { kind, label, params } })
+    for (const [outcome, target] of Object.entries(outcomes)) edges.push({ id: `e-${id}-${outcome}`, source: id, target, label: outcome })
+  }
+  const E = PRE_HAND_OFF_ENDS
+  node('init', 'Initialize the pre-hand-off', 'assign', { set: { derivationRepairs: 0 } }, { next: derive ? 'derive' : 'check', failed: E.failed })
+  if (derive) {
+    node('derive', 'Bring the OpenSpec change up to date', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, adopt: true }, { pass: trace ? 'trace' : 'check', fail: 'repair-guard' })
+    // A derivation that still fails after its repair does not stop the checks: the hand-off derives the change itself.
+    node('repair-guard', 'Repair the derivation once', 'condition', { expr: `$vars.derivationRepairs < ${FLOW_DERIVATION_REPAIRS}` }, { true: 'repair-count', false: 'check' }, 360)
+    node('repair-count', 'Count the derivation repair', 'assign', { increment: { derivationRepairs: 1 } }, { next: 'derive', failed: 'check' }, 360)
+    if (trace) node('trace', 'Trace requirements to tests', REQUIREMENT_TRACE_KIND as CoreNodeKind, { change }, { clean: 'check', attention: 'check', gaps: 'check', incomplete: 'check', failed: 'check' })
+  }
+  // The hand-off's own first verification: the same commands, the same setup.
+  node('check', 'Run the hand-off checks', 'verify', {
+    commands: 'configured', setup: 'configured', ...(derive ? { additionalCommandsFrom: 'derive' } : {}),
+    ...(hostBlockers ? { hostBlockers: true } : {}), ...(caps.verificationFlakyConfirm === 1 ? { flakyConfirm: 'auto' } : {}),
+  }, { pass: E.ready, fail: E.failed, failed: E.failed, ...(hostBlockers ? { blocked: E.blocked } : {}) })
+  nodes.push(
+    { id: E.ready, type: 'end', position: { x: 0, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: false, reason: 'The checks the hand-off runs pass on the session\'s work as it is.' } },
+    { id: E.failed, type: 'end', position: { x: 360, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: false, reason: 'A check the hand-off runs fails on the session\'s work as it is.' } },
+    { id: E.blocked, type: 'end', position: { x: 720, y: nodes.length * 140 }, data: { outcome: 'success', requiresVerified: false, reason: 'The checks could not run here: the environment needs the person.' } },
+  )
+  return {
+    nodes,
+    edges,
+    config: {
+      maxIterations: 4, maxTransitions: 24, timeoutMinutes: 0, aiStepTimeoutMinutes: 0,
+      change: derive ? 'new' : 'none', journal: 'ledger-only', ticketScope: 'all', agents, deliveryRequiresVerified: false,
+    },
+  }
+}
+
+/** One command of a pre-hand-off: what ran and, when it failed, the lines that say why. */
+export interface PreHandOffCommand { command: string; ok: boolean; seconds: number | null; failures: string[] }
+/** What the checks of a pre-hand-off said, read from its `check` output. */
+export interface PreHandOffChecks {
+  verdict: 'passed' | 'failed' | 'blocked'
+  /** Core's identity of the tree the checks ran on. */
+  candidateHash: string | null
+  summary: string | null
+  commands: PreHandOffCommand[]
+}
+
+export function preHandOffChecksOf(outcome: string | null | undefined, output: unknown): PreHandOffChecks | null {
+  const check = record(output)
+  if (!check) return null
+  const verdict = outcome === 'pass' ? 'passed' : outcome === 'blocked' ? 'blocked' : 'failed'
+  const commands = (Array.isArray(check.commands) ? check.commands : []).flatMap((item): PreHandOffCommand[] => {
+    const entry = record(item)
+    if (!entry || typeof entry.command !== 'string') return []
+    const args = Array.isArray(entry.args) ? entry.args.filter((arg): arg is string => typeof arg === 'string') : []
+    const ok = entry.exitCode === 0
+    const failures = Array.isArray(entry.failureSummary) ? entry.failureSummary.filter((line): line is string => typeof line === 'string').slice(0, 8).map((line) => line.slice(0, 300)) : []
+    return [{ command: [entry.command, ...args].join(' ').slice(0, 200), ok, seconds: number(entry.durationMs) === null ? null : Math.round(number(entry.durationMs)! / 1000), failures: ok ? [] : failures }]
+  }).slice(0, 20)
+  const blocker = record(check.blocker)
+  const summary = typeof check.summary === 'string' ? check.summary : typeof check.reason === 'string' ? check.reason : blocker && typeof blocker.reason === 'string' ? blocker.reason : null
+  return { verdict, candidateHash: typeof check.candidateHash === 'string' ? check.candidateHash : null, summary: summary ? summary.slice(0, 600) : null, commands }
+}
+
+/** The checks in one short paragraph for the agent that will fix them. */
+export function preHandOffNote(checks: PreHandOffChecks): string {
+  if (checks.verdict === 'passed') return `The hand-off checks pass (${checks.commands.length} command${checks.commands.length === 1 ? '' : 's'}).`
+  const failing = checks.commands.filter((command) => !command.ok)
+  const lines = failing.map((command) => `\`${command.command}\` fails${command.failures.length ? `: ${command.failures.slice(0, 3).join(' | ')}` : ''}`)
+  const head = checks.verdict === 'blocked' ? 'The hand-off checks could not run here' : 'The hand-off checks fail'
+  return `${head}${lines.length ? `: ${lines.join('; ')}` : checks.summary ? `: ${checks.summary}` : ''}.`
+}
+
 /** What a spec sync left, read from the outputs of its run: the figures the session and the person see. */
 export interface SpecHealth {
   change: string | null

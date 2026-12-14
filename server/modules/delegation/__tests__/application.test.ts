@@ -186,6 +186,14 @@ describe('delegated steps: parent lifecycle and restart', () => {
     await h.finish(h.service.get(failed.id).runId!, 'failed', { endNode: 'sync-failed', summary: 'The change could not be derived.' })
     await h.service.idle()
     expect(h.service.get(failed.id)).toMatchObject({ state: 'failed', result: { verification: 'not_run' } })
+    // A pre-hand-off: its run succeeds whatever the checks said, and its end is their verdict.
+    for (const [endNode, verification] of [['ready', 'passed'], ['checks-failed', 'failed'], ['checks-blocked', 'blocked']] as const) {
+      const pre = await h.service.delegate(PARENT, { role: 'preflight' })
+      await h.service.idle()
+      await h.finish(h.service.get(pre.id).runId!, 'success', { endNode })
+      await h.service.idle()
+      expect(h.service.get(pre.id), endNode).toMatchObject({ state: 'integrated', planStep: 'Pre-hand-off check', result: { verification } })
+    }
   })
 
   it('refuses steps of a parent that is not active and stops every open step with it', async () => {

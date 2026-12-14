@@ -1,0 +1,138 @@
+// ─── The Scribe pill on the Intent strip ──────────────────────────────────────
+// Everything Specrails notes about the Intent before its hand-off lives here, out
+// of the conversation: what the hand-off's own checks say on the work as it is,
+// what the OpenSpec change still misses, and the runs that found it. The agent
+// reads none of it until its own pre-hand-off, or until the person hands it over.
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Check, CircleAlert, ClipboardCheck, Loader2 } from 'lucide-react'
+import { HoverPopover } from '../../../components/ui/hover-popover'
+import { cn } from '../../../lib/utils'
+import { checksStatusLine, specOpenCount, specStatusLines, type IntentSpecEntry } from '../lib/intent-api'
+import { useIntentSpec } from '../lib/use-intent-spec'
+
+const clock = (iso: string) => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
+const HISTORY_SHOWN = 5
+
+export function IntentSpecPill({ projectId, flowId, active }: { projectId: string; flowId: string; active: boolean }) {
+  const { t } = useTranslation('agent')
+  const { status, busy, check, tellAgent } = useIntentSpec(projectId, flowId, 'pill')
+  const [told, setTold] = useState<'sent' | 'nothing' | null>(null)
+  if (!status) return null
+  const running = status.checking || status.state === 'syncing'
+  const open = specOpenCount(status)
+  const checks = checksStatusLine(status)
+  const spec = specStatusLines(status)
+  const ran = !!status.checks || !!status.health
+  const tone = running ? 'running' : open > 0 ? 'open' : ran ? 'clean' : 'idle'
+  const Icon = running ? Loader2 : open > 0 ? CircleAlert : ran ? Check : ClipboardCheck
+  const health = status.health
+  const entryLabel = (entry: IntentSpecEntry) => [
+    t(entry.kind === 'pre-hand-off' ? 'flow.spec.historyCheck' : 'flow.spec.historySync'),
+    entry.checks ? t(`flow.spec.verdict.${entry.checks}`) : entry.state === 'integrated' ? null : t('flow.spec.historyState', { state: entry.state.replace('_', ' ') }),
+    entry.seconds === null ? null : t('flow.spec.historySeconds', { count: entry.seconds }),
+    entry.costUsd ? `$${entry.costUsd.toFixed(2)}` : null,
+  ].filter(Boolean).join(' · ')
+  return (
+    <HoverPopover
+      label={t('flow.spec.pillTitle')}
+      description={t('flow.spec.pillDescription')}
+      testId="flow-spec-popover"
+      width={360}
+      onOpenChange={(isOpen) => { if (!isOpen) setTold(null) }}
+      trigger={
+        <button
+          type="button"
+          aria-label={t('flow.spec.pillOpen')}
+          data-testid="flow-spec-pill"
+          data-tone={tone}
+          className={cn('inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary',
+            tone === 'open' ? 'text-accent-warning' : 'text-muted-foreground')}
+        >
+          <Icon className={cn('h-3.5 w-3.5', running && 'animate-spin motion-reduce:animate-none')} aria-hidden />
+          <span>{t('flow.spec.pill')}</span>
+          {!running && open > 0 && <span className="tabular-nums" data-testid="flow-spec-pill-count">{open}</span>}
+        </button>
+      }
+    >
+      <div className="space-y-2.5 text-xs" data-testid="flow-spec-panel">
+        <div>
+          <h3 className="text-label font-medium text-foreground">{t('flow.spec.pillTitle')}</h3>
+          <p className="text-caption text-muted-foreground">{t('flow.spec.pillDescription')}</p>
+        </div>
+
+        <section className="space-y-1" data-testid="flow-spec-panel-checks">
+          <h4 className="font-medium text-foreground">{t('flow.spec.sectionChecks')}</h4>
+          <p className={status.checks?.verdict === 'failed' && !status.checking ? 'text-accent-warning' : 'text-muted-foreground'}>
+            {checks ? t(`flow.spec.${checks.key}`, checks.values ?? {}) : t('flow.spec.checksNever')}
+          </p>
+          {status.checks && !status.checking && (
+            <ul className="space-y-1">
+              {status.checks.commands.map((command) => (
+                <li key={command.command} data-testid="flow-spec-command" data-ok={command.ok}>
+                  <span className={cn('font-mono', command.ok ? 'text-muted-foreground' : 'text-foreground')}>{command.ok ? '✓' : '✗'} {command.command}</span>
+                  {command.seconds !== null && <span className="tabular-nums text-muted-foreground"> · {t('flow.spec.historySeconds', { count: command.seconds })}</span>}
+                  {command.failures.slice(0, 3).map((failure) => <p key={failure} className="break-words pl-4 text-muted-foreground">{failure}</p>)}
+                </li>
+              ))}
+              {status.checks.commands.length === 0 && status.checks.summary && <li className="text-muted-foreground">{status.checks.summary}</li>}
+            </ul>
+          )}
+        </section>
+
+        {(spec.headline || health) && (
+          <section className="space-y-1" data-testid="flow-spec-panel-spec">
+            <h4 className="font-medium text-foreground">{t('flow.spec.sectionSpec')}</h4>
+            {spec.headline && <p className="text-muted-foreground">{t(`flow.spec.${spec.headline.key}`, spec.headline.values ?? {})}</p>}
+            {health && health.requirements.untested.length > 0 && (
+              <div>
+                <p className="text-accent-warning">{t('flow.spec.missUntested', { count: health.requirements.untested.length })}</p>
+                <ul className="pl-4 font-mono text-muted-foreground">{health.requirements.untested.slice(0, 8).map((item) => <li key={item.id}>{item.id}</li>)}</ul>
+              </div>
+            )}
+            {health && (health.requirements.unknownTags ?? 0) > 0 && <p className="text-accent-warning">{t('flow.spec.missTags', { count: health.requirements.unknownTags ?? 0 })}</p>}
+            {health && health.decisions.missing.length > 0 && (
+              <div>
+                <p className="text-accent-warning">{t('flow.spec.missDecisions', { count: health.decisions.missing.length })}</p>
+                <ul className="pl-4 text-muted-foreground">{health.decisions.missing.slice(0, 6).map((item) => <li key={item.id}><span className="font-mono">{item.id}</span> {item.text}</li>)}</ul>
+              </div>
+            )}
+            {health && health.files.unexplained.length > 0 && (
+              <div>
+                <p className="text-accent-warning">{t('flow.spec.missFiles', { count: health.files.unexplained.length })}</p>
+                <ul className="pl-4 font-mono text-muted-foreground">{health.files.unexplained.slice(0, 6).map((file) => <li key={file} className="truncate">{file}</li>)}</ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        {status.history.length > 0 && (
+          <section className="space-y-1" data-testid="flow-spec-panel-history">
+            <h4 className="font-medium text-foreground">{t('flow.spec.sectionHistory')}</h4>
+            <ul className="space-y-0.5 text-muted-foreground">
+              {status.history.slice(0, HISTORY_SHOWN).map((entry) => (
+                <li key={entry.ref} className="tabular-nums" data-testid="flow-spec-history-entry"><span>{clock(entry.at)}</span> · {entryLabel(entry)}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2">
+          <button type="button" data-testid="flow-spec-check" className="font-medium text-foreground underline underline-offset-2 disabled:opacity-60" onClick={check} disabled={busy || running || !active}>
+            {running ? t('flow.spec.checkRunning') : t('flow.spec.checkNow')}
+          </button>
+          <button
+            type="button"
+            data-testid="flow-spec-tell-agent"
+            className="text-foreground underline underline-offset-2 disabled:opacity-60"
+            disabled={busy || running || !active || !ran}
+            onClick={() => { void tellAgent().then((answer) => setTold(answer?.sent ? 'sent' : 'nothing')) }}
+          >
+            {t('flow.spec.tellAgent')}
+          </button>
+          {told && <span role="status" data-testid="flow-spec-told" className="text-muted-foreground">{t(told === 'sent' ? 'flow.spec.toldAgent' : 'flow.spec.nothingToTell')}</span>}
+        </div>
+      </div>
+    </HoverPopover>
+  )
+}

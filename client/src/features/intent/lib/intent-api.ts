@@ -141,6 +141,49 @@ export interface IntentSpecStatus {
   step: { ref: string; state: string; at: string } | null
   syncedAt: string | null
   health: IntentSpecHealth | null
+  /** A pre-hand-off (the hand-off checks, run on the work as it is) is running. */
+  checking: boolean
+  /** What the last finished pre-hand-off said; `current`: the files are still the ones it checked (null: not known). */
+  checks: IntentPreHandOffChecks | null
+  history: IntentSpecEntry[]
+}
+
+export interface IntentPreHandOffChecks {
+  verdict: 'passed' | 'failed' | 'blocked'
+  summary: string | null
+  commands: Array<{ command: string; ok: boolean; seconds: number | null; failures: string[] }>
+  step: string
+  at: string | null
+  current: boolean | null
+}
+
+export interface IntentSpecEntry {
+  ref: string
+  kind: 'sync' | 'pre-hand-off'
+  state: string
+  at: string
+  seconds: number | null
+  costUsd: number | null
+  checks: 'passed' | 'failed' | 'blocked' | null
+}
+
+/** What the pre-hand-off says in one line, as a message key (`flow.spec.*`); null when none ran and none runs. */
+export function checksStatusLine(status: IntentSpecStatus | null): { key: string; values?: Record<string, number> } | null {
+  if (!status) return null
+  if (status.checking) return { key: 'checksRunning' }
+  const checks = status.checks
+  if (!checks) return null
+  if (checks.verdict === 'blocked') return { key: 'checksBlocked' }
+  const failing = checks.commands.filter((command) => !command.ok).length
+  if (checks.verdict === 'failed') return { key: 'checksFailed', values: { count: Math.max(1, failing), total: checks.commands.length } }
+  return { key: checks.current === false ? 'checksPassedStale' : 'checksPassed', values: { count: checks.commands.length } }
+}
+
+/** How many things the pill counts as open: failing commands plus what the spec still misses. */
+export function specOpenCount(status: IntentSpecStatus | null): number {
+  if (!status) return 0
+  const failing = status.checks && status.checks.verdict !== 'passed' ? Math.max(1, status.checks.commands.filter((command) => !command.ok).length) : 0
+  return failing + specStatusLines(status).misses.reduce((sum, miss) => sum + miss.count, 0)
 }
 
 /**
@@ -150,6 +193,7 @@ export interface IntentSpecStatus {
 export function specStatusLines(status: IntentSpecStatus | null): { headline: { key: string; values?: Record<string, number> } | null; misses: Array<{ key: string; count: number }>; canSync: boolean } {
   if (!status || (!status.enabled && status.state === 'never')) return { headline: null, misses: [], canSync: false }
   if (status.state === 'syncing') return { headline: { key: 'syncing' }, misses: [], canSync: false }
+  if (status.checking) return { headline: status.health ? null : { key: 'never' }, misses: [], canSync: false }
   if (status.state === 'never') return { headline: { key: 'never' }, misses: [], canSync: true }
   const health = status.health
   if (!health) return { headline: { key: status.state === 'failed' ? 'failed' : 'currentUnknown' }, misses: [], canSync: true }
@@ -210,11 +254,15 @@ export const flowApi = {
   },
   /** The living spec of the Intent: whether Specrails keeps it, the last sync and what it still misses. */
   async spec(projectId: string, flowId: string): Promise<IntentSpecStatus> {
-    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec`)).spec
+    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec?fresh=1`)).spec
   },
-  /** Bring the spec up to date now; answers where it stands afterwards. */
-  async syncSpec(projectId: string, flowId: string): Promise<IntentSpecStatus> {
-    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec-sync`, post())).spec
+  /** Run the pre-hand-off now (the hand-off checks on the work as it is); answers where things stand. */
+  async preHandOff(projectId: string, flowId: string): Promise<IntentSpecStatus> {
+    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/pre-hand-off`, post())).spec
+  },
+  /** Hand the notes (failing checks, what the spec still misses) to the Intent's agent. */
+  async tellAgent(projectId: string, flowId: string): Promise<{ sent: boolean; reason?: string }> {
+    return call<{ sent: boolean; reason?: string }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec/tell-agent`, post())
   },
   async byConversation(projectId: string, conversationId: string): Promise<IntentSession | null> {
     return (await call<{ flow: IntentSession | null }>(`${flowBase(projectId)}/by-conversation/${encodeURIComponent(conversationId)}`)).flow

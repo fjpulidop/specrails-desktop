@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { compileLoopToDefinition } from './loop-definition'
 import { factoryLoopsForCapabilities, getFactoryLoop } from './loop-factory'
-import { CORE_NODE_KINDS, validateLoopGraph } from './loop-graph'
-import { SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, specHealthNote, specHealthOf, specSyncGraph, supportsSpecSync } from './loop-spec-sync-recipe'
+import { CORE_NODE_KINDS, validateLoopGraph, type LoopGraph } from './loop-graph'
+import {
+  PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, specHealthNote, specHealthOf, specSyncGraph,
+  supportsPreHandOff, supportsSpecSync,
+} from './loop-spec-sync-recipe'
 
 const CAPS = { engineV2: 1, workflowDefinitions: 1, deriveChange: 1, deriveAdopt: 1, requirementTrace: 1 }
 // The trace piece is gated on this Desktop's own node-kind list as well as on Core's capability.
 if (!(CORE_NODE_KINDS as readonly string[]).includes('requirement-trace')) (CORE_NODE_KINDS as unknown as string[]).push('requirement-trace')
 
-const targets = (graph: ReturnType<typeof specSyncGraph>, source: string) => Object.fromEntries(graph.edges.filter((edge) => edge.source === source).map((edge) => [edge.label, edge.target]))
+const targets = (graph: LoopGraph, source: string) => Object.fromEntries(graph.edges.filter((edge) => edge.source === source).map((edge) => [edge.label, edge.target]))
 
 describe('factory:spec-sync', () => {
   it('needs the Core that keeps a content record, and is never listed or launchable from the gallery', () => {
@@ -82,5 +85,70 @@ describe('spec health', () => {
     expect(note).toContain('2 decisions the spec does not record yet (D-004, D-009)')
     expect(note).toContain('1 changed file the spec does not explain')
     expect(note.split('\n')).toHaveLength(1)
+  })
+})
+
+describe('factory:pre-hand-off', () => {
+  const ALL = { ...CAPS, hostBlockers: 1, verificationFlakyConfirm: 1 }
+  const params = (graph: LoopGraph, id: string) => graph.nodes.find((node) => node.id === id)?.data?.params as Record<string, unknown>
+
+  it('needs only the workflow engine, and is never listed or launchable from the gallery', () => {
+    expect(supportsPreHandOff({ engineV2: 1, workflowDefinitions: 1 })).toBe(true)
+    expect(supportsPreHandOff({ engineV2: 1 })).toBe(false)
+    expect(factoryLoopsForCapabilities(ALL).some((loop) => loop.id === PRE_HAND_OFF_LOOP_ID)).toBe(false)
+    expect(getFactoryLoop(PRE_HAND_OFF_LOOP_ID, ALL)).toBeUndefined()
+  })
+
+  it('runs the hand-off\'s own first verification and nothing else when Specrails does not keep the spec', () => {
+    const graph = preHandOffGraph({ engine: { provider: 'inherit' }, derive: false, capabilities: ALL })
+    expect(validateLoopGraph(graph)).toMatchObject({ valid: true })
+    expect(graph.nodes.filter((node) => node.type === 'core').map((node) => node.id)).toEqual(['init', 'check'])
+    expect(params(graph, 'check')).toEqual({ commands: 'configured', setup: 'configured', hostBlockers: true, flakyConfirm: 'auto' })
+    expect(targets(graph, 'check')).toEqual({ pass: PRE_HAND_OFF_ENDS.ready, fail: PRE_HAND_OFF_ENDS.failed, failed: PRE_HAND_OFF_ENDS.failed, blocked: PRE_HAND_OFF_ENDS.blocked })
+    expect(graph.config).toMatchObject({ change: 'none', deliveryRequiresVerified: false })
+    // No model anywhere: only assign and verify.
+    expect(graph.nodes.filter((node) => node.type === 'core').map((node) => node.data?.kind)).toEqual(['assign', 'verify'])
+  })
+
+  it('with the scribe on it derives and traces first, runs the checks the derivation proposed too, and a derivation that fails never stops them', () => {
+    const graph = preHandOffGraph({ engine: { provider: 'claude', model: 'haiku' }, derive: true, capabilities: ALL })
+    expect(validateLoopGraph(graph)).toMatchObject({ valid: true })
+    expect(params(graph, 'derive')).toMatchObject({ adopt: true, change: '{{run.changeId}}' })
+    expect(targets(graph, 'derive')).toEqual({ pass: 'trace', fail: 'repair-guard' })
+    expect(targets(graph, 'repair-guard')).toEqual({ true: 'repair-count', false: 'check' })
+    expect(new Set(Object.values(targets(graph, 'trace')))).toEqual(new Set(['check']))
+    expect(params(graph, 'check')).toMatchObject({ commands: 'configured', setup: 'configured', additionalCommandsFrom: 'derive' })
+    expect(graph.config).toMatchObject({ change: 'new' })
+    expect(graph.config.agents?.agents.architect).toEqual({ provider: 'claude', model: 'haiku' })
+    // A Core that cannot keep the spec: the checks alone, whatever was asked.
+    const old = preHandOffGraph({ engine: { provider: 'inherit' }, derive: true, capabilities: { engineV2: 1, workflowDefinitions: 1 } })
+    expect(old.nodes.filter((node) => node.type === 'core').map((node) => node.id)).toEqual(['init', 'check'])
+    expect(params(old, 'check')).toEqual({ commands: 'configured', setup: 'configured' })
+    expect(targets(old, 'check')).toEqual({ pass: PRE_HAND_OFF_ENDS.ready, fail: PRE_HAND_OFF_ENDS.failed, failed: PRE_HAND_OFF_ENDS.failed })
+  })
+
+  it('every end is a success of the run: a failing check is its result, not a failed step', () => {
+    const graph = preHandOffGraph({ engine: { provider: 'inherit' }, derive: true, capabilities: ALL })
+    for (const end of Object.values(PRE_HAND_OFF_ENDS)) expect(graph.nodes.find((node) => node.id === end)!.data, end).toMatchObject({ outcome: 'success', requiresVerified: false })
+    const definition = compileLoopToDefinition(graph, { id: PRE_HAND_OFF_LOOP_ID, title: 'Pre-hand-off check', constants: {}, provider: 'claude', roles: { deriver: { access: 'read' } } })
+    expect(JSON.stringify(definition)).toContain('"verify"')
+  })
+
+  it('reads what the checks said: each command, whether it passed, and the lines that say why it did not', () => {
+    const output = { valid: false, candidateHash: 'abc', summary: '1 of 2 commands failed', commands: [
+      { command: 'npm', args: ['test'], exitCode: 0, durationMs: 1291, failureSummary: ['ignored'] },
+      { command: 'npm', args: ['run', 'test:e2e'], exitCode: 1, durationMs: 85_774, failureSummary: ['Error: expect(locator).toBeVisible() failed', 'Error: element(s) not found'] },
+    ] }
+    const checks = preHandOffChecksOf('fail', output)!
+    expect(checks).toEqual({ verdict: 'failed', candidateHash: 'abc', summary: '1 of 2 commands failed', commands: [
+      { command: 'npm test', ok: true, seconds: 1, failures: [] },
+      { command: 'npm run test:e2e', ok: false, seconds: 86, failures: ['Error: expect(locator).toBeVisible() failed', 'Error: element(s) not found'] },
+    ] })
+    expect(preHandOffNote(checks)).toBe('The hand-off checks fail: `npm run test:e2e` fails: Error: expect(locator).toBeVisible() failed | Error: element(s) not found.')
+    expect(preHandOffChecksOf('pass', { commands: [{ command: 'npm', args: ['test'], exitCode: 0 }] })).toMatchObject({ verdict: 'passed', commands: [{ ok: true, seconds: null }] })
+    const blocked = preHandOffChecksOf('blocked', { valid: false, reason: 'No verification command to run', blocker: { reason: 'no verification command is configured' } })!
+    expect(blocked).toMatchObject({ verdict: 'blocked', commands: [], summary: 'No verification command to run' })
+    expect(preHandOffNote(blocked)).toBe('The hand-off checks could not run here: No verification command to run.')
+    expect(preHandOffChecksOf('pass', null)).toBeNull()
   })
 })

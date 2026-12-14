@@ -52,6 +52,9 @@ const tag = flag('tag') ?? null
 const maxQuota = Number(flag('max-quota') ?? 70)
 const livingStages = flag('living-spec') ? Math.max(1, Math.min(12, Number(flag('living-spec')) || 1)) : 0
 const race = process.argv.includes('--race')
+// --pre-hand-off: after the stages, run the pre-hand-off (the hand-off checks on the work as it is). --scribe turns the
+// scribe on for the mission first, so it also derives the change. --no-hand-off stops there.
+const preHandOff = process.argv.includes('--pre-hand-off'), scribe = process.argv.includes('--scribe'), noHandOff = process.argv.includes('--no-hand-off')
 const home = process.env.SPECRAILS_REGISTRY_HOME || path.join(os.homedir(), '.specrails-dev')
 const port = Number(process.env.SPECRAILS_DEV_SERVER_PORT || 4300)
 const state = path.join(home, '.specrails')
@@ -189,16 +192,16 @@ function syncRow(project, stepId) {
 }
 
 /** Asks for one sync through the MCP, waits for it to settle and returns what it cost and left. */
-async function syncOnce(call, project, mission, flowId, label) {
+async function syncOnce(call, project, mission, flowId, label, what = 'syncSpec') {
   const began = Date.now()
-  const answer = await call('specrails_missions', { action: 'update', ref: mission, options: { syncSpec: true } })
+  const answer = await call('specrails_missions', { action: 'update', ref: mission, options: { [what]: true } })
   const sync = answer.data?.specSync ?? {}
   if (!sync.started) { log(`sync ${label}: not started (${sync.reason})`); return { label, started: false, reason: sync.reason ?? null } }
   const stepId = String(sync.step).split('/').pop()
   let status
   for (const deadline = Date.now() + 45 * 60_000; ;) {
     status = (await api('GET', `/projects/${project.id}/flow/${flowId}/spec`)).spec
-    if (status.state !== 'syncing') break
+    if (status.state !== 'syncing' && !status.checking) break
     if (Date.now() > deadline) throw new Error(`sync ${label} did not settle within 45 min`)
     await sleep(5_000)
   }
@@ -213,7 +216,9 @@ async function syncOnce(call, project, mission, flowId, label) {
       decisions: `${health.decisions.accounted}/${health.decisions.total}`, requirements: health.requirements.added + health.requirements.modified,
       tagged: health.requirements.tagged, untested: health.requirements.untested.length, unknownTags: health.requirements.unknownTags,
     } : null,
+    checks: status.checks && String(status.checks.step).endsWith(stepId) ? { verdict: status.checks.verdict, commands: status.checks.commands.map((command) => `${command.ok ? 'ok' : 'FAIL'} ${command.command} (${command.seconds} s)${command.failures.length ? `: ${command.failures[0]}` : ''}`) } : null,
   }
+  if (result.checks) log(`checks ${label}: ${result.checks.verdict} · ${result.checks.commands.join(' ; ')}`)
   log(`sync ${label}: ${result.state} · ${result.seconds} s · $${result.costUsd} · ${result.aiTurns} turns · ${JSON.stringify(result.health)}`)
   return result
 }
@@ -352,9 +357,11 @@ async function main() {
         git(['stash', 'push', '--include-untracked', '--quiet', '-m', 'bench: the opening turn'], flow.worktree_path)
         log('opening turn stopped; what it wrote is stashed')
       }
+      if (scribe) await call('specrails_missions', { action: 'update', ref: mission, options: { roles: { roles: { scribe: { enabled: true } } } } })
       const plan = stagePlan(livingStages)
       for (const [index, group] of plan.entries()) {
         applyStage(flow.worktree_path, group)
+        if (preHandOff) continue
         living.syncs.push({ files: group.length, ...(await syncOnce(call, project, mission, flowId, `${index + 1}/${plan.length}`)) })
       }
       // The tree must now be the case head, byte for byte (the change directory the syncs wrote aside).
@@ -365,8 +372,14 @@ async function main() {
         try { return git(['hash-object', '--', entry.file], flow.worktree_path) !== git(['rev-parse', `${spec.headSha}:${entry.file}`], flow.worktree_path) } catch { return true }
       }).map((entry) => entry.file)
       if (left.length) throw new Error(`staged tree differs from the case head in ${left.length} file(s): ${left.slice(0, 5).join(', ')}`)
+      if (preHandOff) {
+        living.syncs.push({ files: plan.flat().length, ...(await syncOnce(call, project, mission, flowId, 'pre-hand-off', 'preHandOff')) })
+        const told = await call('specrails_missions', { action: 'intent_get', ref: intent })
+        living.livingSpec = told.data?.livingSpec ?? null
+        if (noHandOff) { fs.writeFileSync(path.join(resultsDir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${spec.name}-pre-hand-off.json`), JSON.stringify({ case: spec.name, tag, intent, livingSpec: living }, null, 2)); log('stopped before the hand-off (--no-hand-off)'); return }
+      }
       // Nothing changed since the last sync: it must adopt the change and ask no model.
-      living.syncs.push({ files: 0, ...(await syncOnce(call, project, mission, flowId, 'unchanged')) })
+      if (!preHandOff) living.syncs.push({ files: 0, ...(await syncOnce(call, project, mission, flowId, 'unchanged')) })
       if (race) {
         const last = await call('specrails_missions', { action: 'update', ref: mission, options: { syncSpec: true } })
         living.raceStep = String(last.data?.specSync?.step ?? '').split('/').pop() || null

@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ProjectSpecSync, SpecSyncStatus } from './project-context-delegation'
 import { registerSpecSyncHttp } from './project-spec-sync-http'
 
-const STATUS: SpecSyncStatus = { enabled: true, state: 'current', step: { ref: 'step:game/a', state: 'integrated', at: '2026-12-14T10:00:00.000Z' }, syncedAt: '2026-12-14T10:02:00.000Z', health: null }
+const STATUS: SpecSyncStatus = { enabled: true, state: 'current', step: { ref: 'step:game/a', state: 'integrated', at: '2026-12-14T10:00:00.000Z' }, syncedAt: '2026-12-14T10:02:00.000Z', health: null, checking: false, checks: null, history: [] }
 
 function app(sync?: Partial<ProjectSpecSync>) {
-  const service = sync ? { enabled: () => true, status: vi.fn(async () => STATUS), sync: vi.fn(async () => ({ started: true as const, step: 'step:game/b' })), note: () => null, ...sync } as ProjectSpecSync : undefined
+  const service = sync ? { enabled: () => true, status: vi.fn(async () => STATUS), sync: vi.fn(async () => ({ started: true as const, step: 'step:game/b' })), check: vi.fn(async () => ({ started: true as const, step: 'step:game/c' })), notes: async () => null, tellAgent: vi.fn(async () => ({ sent: true })), ...sync } as ProjectSpecSync : undefined
   const server = express()
   server.use(express.json())
   const router = express.Router()
@@ -22,7 +22,18 @@ describe('the living spec over HTTP', () => {
     const res = await request(server).get('/api/projects/p1/flow/f1/spec')
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ spec: STATUS })
-    expect(service!.status).toHaveBeenCalledWith('f1')
+    expect(service!.status).toHaveBeenCalledWith('f1', { fresh: false })
+    await request(server).get('/api/projects/p1/flow/f1/spec?fresh=1')
+    expect(service!.status).toHaveBeenLastCalledWith('f1', { fresh: true })
+  })
+
+  it('starts a pre-hand-off and hands the notes to the agent', async () => {
+    const { server, service } = app({})
+    expect((await request(server).post('/api/projects/p1/flow/f1/pre-hand-off').send({})).body).toEqual({ started: true, step: 'step:game/c', spec: STATUS })
+    expect(service!.check).toHaveBeenCalledWith('f1')
+    expect(service!.sync).not.toHaveBeenCalled()
+    expect((await request(server).post('/api/projects/p1/flow/f1/spec/tell-agent').send({})).body).toEqual({ sent: true })
+    expect((await request(app().server).post('/api/projects/p1/flow/f1/spec/tell-agent').send({})).status).toBe(409)
   })
 
   it('starts a sync on request (never as an automatic one) and answers the step with the status', async () => {
@@ -30,8 +41,8 @@ describe('the living spec over HTTP', () => {
     const res = await request(server).post('/api/projects/p1/flow/f1/spec-sync').send({})
     expect(res.body).toEqual({ started: true, step: 'step:game/b', spec: STATUS })
     expect(service!.sync).toHaveBeenCalledWith('f1')
-    const refused = app({ sync: vi.fn(async () => ({ started: false as const, reason: 'already_syncing' as const, step: 'step:game/a' })) })
-    expect((await request(refused.server).post('/api/projects/p1/flow/f1/spec-sync').send({})).body).toMatchObject({ started: false, reason: 'already_syncing', step: 'step:game/a' })
+    const refused = app({ sync: vi.fn(async () => ({ started: false as const, reason: 'already_running' as const, step: 'step:game/a' })) })
+    expect((await request(refused.server).post('/api/projects/p1/flow/f1/spec-sync').send({})).body).toMatchObject({ started: false, reason: 'already_running', step: 'step:game/a' })
   })
 
   it('refuses a malformed Intent id, a project without the service, and reports a refused step as a conflict', async () => {

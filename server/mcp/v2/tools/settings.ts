@@ -601,10 +601,11 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   telemetry: projectSettingsSection({ pipelineTelemetryEnabled: bool, agentAuditRetentionDays: intIn(1, 3650) }),
   // Delegated plan steps (server/modules/delegation), app-wide and zero-config: how many steps of one
   // parent run at once (the machine and project limits still apply), the budget of a step that names
-  // none (null = the project's run cap) and whether a ready step integrates by itself at a safe point.
+  // none (null = the project's run cap), whether a ready step integrates by itself at a safe point, and
+  // whether an Intent session runs the hand-off checks before it calls its work ready (the pre-hand-off).
   delegation: {
     scope: 'app',
-    keys: { maxConcurrentSteps: intIn(1, 8), defaultBudgetUsd: (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000) ? v : fail('a USD amount above 0 and at most 1000, or null'), autoIntegrate: bool },
+    keys: { maxConcurrentSteps: intIn(1, 8), defaultBudgetUsd: (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000) ? v : fail('a USD amount above 0 and at most 1000, or null'), autoIntegrate: bool, preHandOffCheck: bool },
     caps: ['defaultBudgetUsd'],
     async read({ ctx }) {
       return { values: { ...readDelegationSettings(ctx.desktopDb) }, source: delegationSettingsSources(ctx.desktopDb) }

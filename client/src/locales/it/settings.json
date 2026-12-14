@@ -830,7 +830,7 @@
       "scribe": "Scriba"
     },
     "hint": {
-      "scribe": "Disattivato per impostazione predefinita (sperimentale). Specrails tiene aggiornata la modifica OpenSpec di un Intent mentre costruisci: alla fine di ogni turno aggiorna la spec in background, e l'hand-off la adotta invece di derivarla dall'intero diff."
+      "scribe": "Disattivato per impostazione predefinita (sperimentale). Il pre-hand-off scrive anche la modifica OpenSpec dell'Intent e dice cosa le manca: l'hand-off la adotta invece di derivarla dall'intero diff. Costa una derivazione per pre-hand-off."
     },
     "enabled": "{{role}} attivo",
     "modelLabel": "Modello di {{role}}",

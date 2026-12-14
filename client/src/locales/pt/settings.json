@@ -830,7 +830,7 @@
       "scribe": "Escriba"
     },
     "hint": {
-      "scribe": "Desligado por omissão (experimental). O Specrails mantém atualizada a alteração OpenSpec de um Intent enquanto constrói: no fim de cada turno atualiza a spec em segundo plano, e o hand-off adota-a em vez de a derivar de todo o diff."
+      "scribe": "Desligado por omissão (experimental). O pré-hand-off escreve também a alteração OpenSpec do Intent e diz o que lhe falta: o hand-off adota-a em vez de a derivar de todo o diff. Custa uma derivação por pré-hand-off."
     },
     "enabled": "{{role}} ativo",
     "modelLabel": "Modelo de {{role}}",

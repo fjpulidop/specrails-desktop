@@ -235,8 +235,6 @@ export class AgentChatManager {
   private _userEnvironment: ((providerId: string, cwd: string) => void) | null = null
   /** Execution slots of the pinned project (null: none declared, or a Core without slots). */
   private _slotTurnContext: ((projectId: string | null) => { note: string; persona: string } | null) | null = null
-  /** The living spec of the conversation's Intent: what it still misses (null: nothing, or no living spec). */
-  private _specNote: ((conversationId: string) => string | null) | null = null
   /** Claude transcript paths found per provider session (bounded by this manager's missions). */
   private readonly _claudeTranscriptPaths = new Map<string, string>()
   private _claudeTranscriptReader: (sessionId: string, cwd: string | null) => Promise<string | null> =
@@ -389,18 +387,9 @@ export class AgentChatManager {
     return []
   }
 
-  private specNoteOf(conversationId: string): string | null {
-    try { return this._specNote?.(conversationId) ?? null } catch { return null }
-  }
-
   /** Composition-time wiring of execution slots: the classes line of a turn and the persona line. */
   setSlotTurnContext(resolve: ((projectId: string | null) => { note: string; persona: string } | null) | null): void {
     this._slotTurnContext = resolve
-  }
-
-  /** Composition-time wiring of the living spec: the one line an Intent turn carries about what its spec still misses. */
-  setSpecNote(resolve: ((conversationId: string) => string | null) | null): void {
-    this._specNote = resolve
   }
 
   /** Composition-time wiring of the agent actions audit (per pinned project). */
@@ -1529,7 +1518,7 @@ export class AgentChatManager {
     const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
       // Only the Intent's own facts, the plan reminder and the slot classes (the rules live in the persona).
-      ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null, spec: this.specNoteOf(conversation.id) })
+      ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null })
       // Only await when Intent is wired: an unconditional await would put a
       // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
       : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
