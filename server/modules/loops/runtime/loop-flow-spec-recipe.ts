@@ -239,6 +239,8 @@ export const FLOW_CHECK_ROUND_ROOM_EXPR = '$vars.checkRepairs < $vars.checkRepai
  * candidate (it changed no code) and the deriver's turn left it as it was. False on the first round
  * (no check, no fixer yet), after a failed check, and whenever either hash differs or is missing.
  */
+/** The derivation adopted the change that already existed, reading nothing again (Core `deriveAdopt`). */
+export const FLOW_ADOPTED_EXPR = 'exists($outputs.derive.adopted) && $outputs.derive.adopted == true'
 export const FLOW_CHECK_UNCHANGED_EXPR = 'exists($outputs.check.valid) && $outputs.check.valid == true && exists($outputs.check.candidateHash)'
   + ' && exists($outputs.fix.candidateHash) && $outputs.fix.candidateHash == $outputs.check.candidateHash'
   + ' && exists($outputs.derive.candidateHash) && $outputs.derive.candidateHash == $outputs.check.candidateHash'
@@ -412,10 +414,13 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     ...(typedEnds && flakyConfirm ? { archiveReverified: '' } : {}) } }, { next: 'derive', failed: 'failed' })
   node('derive', 'Derive OpenSpec change', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}', ...(adopt ? { adopt: true } : {}) }, { pass: afterDerive, fail: 'repair-guard' })
   if (trace) {
-    // First round: the tag step always runs (the requirement ids only exist since derive wrote them).
-    // Later rounds: it runs only when the host's own trace cannot show a tagged test for every
-    // requirement. A trace that could not be computed proves nothing, so the step runs as before.
-    condition('tag-gate', 'Is this a later round?', '$vars.laterRound == 1', 'trace-gate', 'tag', 360)
+    // First round: the tag step runs (the requirement ids only exist since derive wrote them), unless the
+    // run ADOPTED a change that already existed (a pre-hand-off or an earlier run wrote it, so the session
+    // could tag its tests against those ids): then, as in later rounds, it runs only when the host's own
+    // trace cannot show a tagged test for every requirement. A trace that could not be computed proves
+    // nothing, so the step runs as before.
+    condition('tag-gate', 'Is this a later round?', '$vars.laterRound == 1', 'trace-gate', adopt ? 'tag-adopted' : 'tag', 360)
+    if (adopt) condition('tag-adopted', 'Was the change adopted as it already stood?', FLOW_ADOPTED_EXPR, 'trace-gate', 'tag', 360)
     node('trace-gate', 'Trace requirements to tests (before tagging)', tracePiece, { change }, { clean: 'tag-skipped', attention: 'tag-skipped', gaps: 'tag', incomplete: 'tag', failed: 'tag' }, 360)
     assign('tag-skipped', 'Record that the tag step was not needed', { set: { tagReport: 'The tag step did not run in this round: the host traced a tagged test to every requirement the change adds or modifies. {{outputs.trace-gate.summary}}' } }, checkEntry, 360)
     // A correction round that only changed the artifacts (the fixer rightly touched no code, the deriver

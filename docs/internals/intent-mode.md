@@ -526,6 +526,10 @@ adopts it instead of deriving it from the whole diff.
 - **Cost.** One derivation per pre-hand-off (measured at about $0.40–0.55 and
   65–100 s on small changes, whatever the increment). A sync per turn was built
   and measured first and cost more than it saved; nothing runs per turn now.
+- **In the hand-off.** A change the run adopts as it stood already has its ids, so
+  the session could tag its tests against them: the first round then asks the
+  host's trace before the tag step, and skips that step when every requirement
+  has a tagged test (`tag-adopted`, `FLOW_ADOPTED_EXPR`).
 - **A sync alone.** `specrails_missions(update, options.syncSpec: true)` and
   `step_delegate` role `scribe` still run `factory:spec-sync` (derive and trace,
   no checks) on request.

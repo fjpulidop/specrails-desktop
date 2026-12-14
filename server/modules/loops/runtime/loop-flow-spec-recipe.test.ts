@@ -409,6 +409,38 @@ describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
     expect(String(run({}).params.tag![0]!.prompt)).not.toContain('cites a requirement that does not exist')
   })
 
+  describe('the tag step on a change that was adopted as it stood', () => {
+    const ADOPT = { ...PHASE1, deriveAdopt: 1 }
+    const adopted: Step = { outcome: 'pass', output: { candidateHash: 'c1', adopted: true, movedFiles: 0, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }
+
+    it('does not run in the first round when the host traces a tagged test to every requirement: straight to the checks', () => {
+      const result = walk({ derive: [adopted] }, ADOPT)
+      expect(result.path.slice(0, 8)).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'trace-gate', 'tag-skipped', 'check-unchanged', 'check'])
+      expect(result.path).not.toContain('tag')
+      // No earlier receipt in this run: the checks run, and the hand-off ends verified as always.
+      expect(result.path.join(' ')).toContain('check trace-receipt review review-policy')
+      expect(result.completion).toEqual({ outcome: 'success', requiresVerified: true })
+      expect(result.visits.tag ?? 0).toBe(0)
+    })
+
+    it('still runs when the trace finds a requirement with no tagged test, or cannot be computed', () => {
+      for (const status of ['gaps', 'incomplete', 'failed']) {
+        const result = walk({ derive: [adopted], 'trace-gate': [trace(status)] }, ADOPT)
+        expect(result.path.slice(0, 8), status).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'trace-gate', 'tag', 'tag-report', 'trace'])
+      }
+    })
+
+    it('runs as before when the change was derived in this run (its ids are new), and on a Core that cannot adopt', () => {
+      const fresh = walk({}, ADOPT)
+      expect(fresh.path.slice(0, 6)).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'tag', 'tag-report'])
+      const moved = walk({ derive: [{ outcome: 'pass', output: { candidateHash: 'c1', adopted: false, movedFiles: 3, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }] }, ADOPT)
+      expect(moved.path.slice(3, 5)).toEqual(['tag-adopted', 'tag'])
+      const old = walk({ derive: [adopted] })
+      expect(old.path).not.toContain('tag-adopted')
+      expect(old.path.slice(0, 4)).toEqual(['init', 'derive', 'tag-gate', 'tag'])
+    })
+  })
+
   it('asks Core to adopt a change derived before only when Core can', () => {
     expect(run({}, { ...PHASE1, deriveAdopt: 1 }).params.derive![0]).toMatchObject({ adopt: true })
     expect(run({}).params.derive![0]).not.toHaveProperty('adopt')
