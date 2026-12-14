@@ -1240,12 +1240,14 @@
         "settling": "Intent が状態の保存を終えるまでお待ちください",
         "busy": "実行中の操作が終わるまでお待ちください",
         "noSpec": "Intent の spec はまだ準備できていません",
-        "noChanges": "まだ引き渡すものがありません: 変更されたファイルはありません"
+        "noChanges": "まだ引き渡すものがありません: 変更されたファイルはありません",
+        "checking": "エージェントが hand-off 前に作業を確認しています。完了をお待ちください"
       },
       "viewChangesStats": "変更を表示 · {{files}}、+{{additions}} −{{deletions}}",
       "handOff": "引き渡す",
       "close": "この Intent を閉じる",
-      "closed": "Intent を閉じました。ブランチは残っています。"
+      "closed": "Intent を閉じました。ブランチは残っています。",
+      "handOffAnyway": "それでも hand-off する"
     },
     "preview": {
       "open": "プレビュー",

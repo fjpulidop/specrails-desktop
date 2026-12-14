@@ -1240,12 +1240,14 @@
         "settling": "请等待 Intent 保存完状态",
         "busy": "请等待当前操作完成",
         "noSpec": "Intent 的 spec 尚未就绪",
-        "noChanges": "暂无可交接的内容：没有文件被更改"
+        "noChanges": "暂无可交接的内容：没有文件被更改",
+        "checking": "代理正在 hand-off 前检查工作；请等待其完成"
       },
       "viewChangesStats": "查看更改 · {{files}}，+{{additions}} −{{deletions}}",
       "handOff": "交给 Rail",
       "close": "关闭此 Intent",
-      "closed": "Intent 已关闭，分支已保留。"
+      "closed": "Intent 已关闭，分支已保留。",
+      "handOffAnyway": "仍然 hand-off"
     },
     "preview": {
       "open": "预览",

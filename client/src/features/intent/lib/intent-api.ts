@@ -219,6 +219,17 @@ export function specByRepository(status: IntentSpecStatus | null): IntentSpecRep
   return other.commands.length || other.unexplained.length ? [...groups, other] : groups
 }
 
+/**
+ * Somebody (the agent calling its work finished, or the person) is running a pre-hand-off right now: the
+ * agent is about to read what it finds and fix it, so handing off this instant hands off work its own
+ * author has not finished checking. A checkpoint Specrails started by itself is only watching: it never counts.
+ */
+export function requestedCheckRunning(status: IntentSpecStatus | null): boolean {
+  if (!status?.checking) return false
+  const running = status.history[0]
+  return !!running && running.kind === 'pre-hand-off' && running.automatic !== true
+}
+
 /** How many things the pill counts as open: failing commands plus what the spec still misses. */
 export function specOpenCount(status: IntentSpecStatus | null): number {
   if (!status) return 0

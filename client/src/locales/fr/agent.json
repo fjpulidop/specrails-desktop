@@ -1240,12 +1240,14 @@
         "settling": "Attendez que l’Intent ait fini d’enregistrer son état",
         "busy": "Attendez la fin de l’action en cours",
         "noSpec": "La spec de l’Intent n’est pas encore prête",
-        "noChanges": "Rien à transmettre pour l’instant : aucun fichier modifié"
+        "noChanges": "Rien à transmettre pour l’instant : aucun fichier modifié",
+        "checking": "L'agent vérifie le travail avant le hand-off ; attendez qu'il termine"
       },
       "viewChangesStats": "Voir les modifications · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Remettre",
       "close": "Fermer cet Intent",
-      "closed": "Intent fermé. La branche est conservée."
+      "closed": "Intent fermé. La branche est conservée.",
+      "handOffAnyway": "Remettre quand même"
     },
     "preview": {
       "open": "Aperçu",

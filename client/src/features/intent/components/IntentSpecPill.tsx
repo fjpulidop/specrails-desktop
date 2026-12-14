@@ -15,8 +15,13 @@ const clock = (iso: string) => { const date = new Date(iso); return Number.isNaN
 const HISTORY_SHOWN = 5
 
 export function IntentSpecPill({ projectId, flowId, active }: { projectId: string; flowId: string; active: boolean }) {
+  return <IntentSpecPillView live={useIntentSpec(projectId, flowId, 'pill')} active={active} />
+}
+
+/** The pill over a status somebody else already follows (the Intent strip reads it for its hand-off control too). */
+export function IntentSpecPillView({ live, active }: { live: ReturnType<typeof useIntentSpec>; active: boolean }) {
   const { t } = useTranslation('agent')
-  const { status, busy, check, tellAgent } = useIntentSpec(projectId, flowId, 'pill')
+  const { status, busy, check, tellAgent } = live
   const [told, setTold] = useState<'sent' | 'nothing' | null>(null)
   if (!status) return null
   const running = status.checking || status.state === 'syncing'

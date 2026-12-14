@@ -1240,12 +1240,14 @@
         "settling": "Wait until the Intent finishes saving its state",
         "busy": "Wait for the current action to finish",
         "noSpec": "The Intent’s spec isn’t ready yet",
-        "noChanges": "Nothing to hand off yet: no files changed"
+        "noChanges": "Nothing to hand off yet: no files changed",
+        "checking": "The agent is checking the work before the hand-off; wait for it to finish"
       },
       "viewChangesStats": "View changes · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Hand off",
       "close": "Close this Intent",
-      "closed": "Intent closed. The branch is kept."
+      "closed": "Intent closed. The branch is kept.",
+      "handOffAnyway": "Hand off anyway"
     },
     "preview": {
       "open": "Preview",

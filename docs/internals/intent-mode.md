@@ -514,6 +514,12 @@ that wrote the code fixes what fails while it still has the context.
 - **Setting.** `preHandOffCheck` in the app's delegation settings (on by
   default; MCP `specrails_settings` section `delegation`): off, the agent is
   not told to run it and no checkpoint starts; the person still can.
+- **The Hand off control** waits while a pre-hand-off somebody asked for is
+  running (`requestedCheckRunning`): the agent is about to read what it finds
+  and fix it, and a hand-off would cancel it and deliver work its author is
+  still checking. The control says why and offers "Hand off anyway". A
+  checkpoint never holds it. This is the app's own courtesy: the hand-off
+  itself (HTTP, MCP `intent_hand_off`) still gives up whatever is running.
 - **The hand-off card** always says where the checks stand, "not run on this
   work yet" included, with a way to run them first. Handing off without one is
   allowed: the hand-off then finds what fails itself.

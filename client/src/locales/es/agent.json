@@ -1240,12 +1240,14 @@
         "settling": "Espera a que el Intent termine de guardar su estado",
         "busy": "Espera a que termine la acción en curso",
         "noSpec": "La spec del Intent aún no está lista",
-        "noChanges": "Nada que entregar todavía: ningún archivo cambiado"
+        "noChanges": "Nada que entregar todavía: ningún archivo cambiado",
+        "checking": "El agente está comprobando el trabajo antes del hand-off; espera a que termine"
       },
       "viewChangesStats": "Ver cambios · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Entregar",
       "close": "Cerrar este Intent",
-      "closed": "Intent cerrado. La rama se conserva."
+      "closed": "Intent cerrado. La rama se conserva.",
+      "handOffAnyway": "Entregar de todos modos"
     },
     "preview": {
       "open": "Vista previa",

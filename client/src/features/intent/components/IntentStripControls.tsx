@@ -17,7 +17,9 @@
 // the strip has focus, P pauses or resumes and H hands off (the strip's
 // `data-strip-key`): never a global shortcut.
 
-import { IntentSpecPill } from './IntentSpecPill'
+import { IntentSpecPillView } from './IntentSpecPill'
+import { useIntentSpec } from '../lib/use-intent-spec'
+import { requestedCheckRunning } from '../lib/intent-api'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -197,18 +199,27 @@ export function IntentStripControls({ projectId, flow, inline }: { projectId: st
   // (`flow_nothing_to_hand_off`: Intent → Spec derives the spec from the built
   // diff, so a spec agreed only in chat is not enough).
   const waitReason = settling ? t('flow.bar.disabled.settling') : busy ? t('flow.bar.disabled.busy') : null
-  const handOffReason = waitReason ?? (flow.ticketId === null ? t('flow.bar.disabled.noSpec') : null)
+  // While the agent (or the person) is running a pre-hand-off, handing off would cancel it and deliver work
+  // its author is still checking: the control waits, says why, and offers the way through. A checkpoint
+  // Specrails started by itself never holds the hand-off.
+  const spec = useIntentSpec(projectId, flow.id, 'strip')
+  const checking = requestedCheckRunning(spec.status)
+  const handOffReason = waitReason ?? (flow.ticketId === null ? t('flow.bar.disabled.noSpec') : null) ?? (checking ? t('flow.bar.disabled.checking') : null)
   const controls: IntentBarControl[] = [
     paused
       ? { id: 'resume', label: t('flow.bar.resume'), shortLabel: t('backgroundProcess.resume'), icon: Play, onSelect: () => void run('resume'), busy: busy === 'resume', disabled: settling, disabledReason: waitReason, tone: 'primary', shortcut: 'p' }
       : { id: 'pause', label: t('flow.bar.pause'), shortLabel: t('backgroundProcess.pause'), icon: Pause, onSelect: () => void run('pause'), busy: busy === 'pause', disabled: settling, disabledReason: waitReason, shortcut: 'p' },
     // The primary only once there is something to hand off; secondary (and disabled) before.
     { id: 'hand-off', label: t('flow.bar.handOff'), icon: Check, onSelect: () => ctx?.setWrappingUp(flow.id, true), tone: paused || !totals || totals.files === 0 ? 'default' : 'primary', disabled: !!handOffReason, disabledReason: handOffReason, shortcut: 'h' },
+    // The way through while that check runs: the hand-off gives it up and finds what fails by itself.
+    ...(checking && !waitReason && flow.ticketId !== null
+      ? [{ id: 'hand-off-anyway', label: t('flow.bar.handOffAnyway'), icon: Check, onSelect: () => ctx?.setWrappingUp(flow.id, true) } satisfies IntentBarControl]
+      : []),
   ]
   // ⌘K "Pause / Resume / Hand off": the very controls below, one source of truth
   // (a disabled or busy control is not offered).
   useRegisterPaletteSurface('flow', needsReview ? null : {
-    controls: () => controls.map((c) => ({
+    controls: () => controls.filter((c) => c.id !== 'hand-off-anyway').map((c) => ({
       id: c.id as PaletteFlowControl['id'],
       label: c.label,
       disabled: !!c.disabled || !!c.busy,
@@ -218,7 +229,7 @@ export function IntentStripControls({ projectId, flow, inline }: { projectId: st
   if (needsReview) return null
   return (
     <div className="flex items-center gap-0.5" role="toolbar" aria-label={t('flow.bar.controls')}>
-      <IntentSpecPill projectId={projectId} flowId={flow.id} active={flow.state === 'active' && !settling} />
+      <IntentSpecPillView live={spec} active={flow.state === 'active' && !settling} />
       {controls.map((control) => <ControlButton key={control.id} control={control} compact={!inline} flowId={flow.id} />)}
     </div>
   )

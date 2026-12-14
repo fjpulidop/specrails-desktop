@@ -1240,12 +1240,14 @@
         "settling": "Warte, bis der Intent seinen Zustand gespeichert hat",
         "busy": "Warte, bis die laufende Aktion abgeschlossen ist",
         "noSpec": "Die Spec des Flows ist noch nicht bereit",
-        "noChanges": "Noch nichts zu übergeben: keine Dateien geändert"
+        "noChanges": "Noch nichts zu übergeben: keine Dateien geändert",
+        "checking": "Der Agent prüft die Arbeit vor dem Hand-off; warte, bis er fertig ist"
       },
       "viewChangesStats": "Änderungen ansehen · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Übergeben",
       "close": "Diesen Intent schließen",
-      "closed": "Intent geschlossen. Der Branch bleibt erhalten."
+      "closed": "Intent geschlossen. Der Branch bleibt erhalten.",
+      "handOffAnyway": "Trotzdem übergeben"
     },
     "preview": {
       "open": "Vorschau",

@@ -3,7 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import { SharedWebSocketContext } from '../../../hooks/useSharedWebSocket'
 import { IntentSpecLine } from '../components/IntentSpecLine'
 import { IntentSpecPill } from '../components/IntentSpecPill'
-import { checksStatusLine, specByRepository, specOpenCount, specStatusLines, type IntentPreHandOffChecks, type IntentSpecHealth, type IntentSpecStatus } from '../lib/intent-api'
+import { checksStatusLine, requestedCheckRunning, specByRepository, specOpenCount, specStatusLines, type IntentPreHandOffChecks, type IntentSpecHealth, type IntentSpecStatus } from '../lib/intent-api'
 
 const health = (over: Partial<IntentSpecHealth> = {}): IntentSpecHealth => ({
   change: 'dunes', adopted: false,
@@ -46,6 +46,12 @@ describe('what the card and the pill say', () => {
     expect(checksStatusLine(status({ checks: checks({ verdict: 'blocked', commands: [] }) }))).toEqual({ key: 'checksBlocked' })
     expect(checksStatusLine(status({ checks: passed }))).toEqual({ key: 'checksPassed', values: { count: 2 } })
     expect(checksStatusLine(status({ checks: { ...passed, current: false } }))).toEqual({ key: 'checksPassedStale', values: { count: 2 } })
+    // A pre-hand-off somebody asked for holds the hand-off while it runs; a checkpoint never does.
+    const entry = (automatic: boolean) => ({ ref: 'step:game/p9', kind: 'pre-hand-off' as const, state: 'running', at: '', seconds: null, costUsd: null, checks: null, automatic })
+    expect(requestedCheckRunning(status({ checking: true, history: [entry(false)] }))).toBe(true)
+    expect(requestedCheckRunning(status({ checking: true, history: [entry(true)] }))).toBe(false)
+    expect(requestedCheckRunning(status({ checking: false, history: [entry(false)] }))).toBe(false)
+    expect(requestedCheckRunning(null)).toBe(false)
     // The pill counts failing commands and what the spec misses.
     expect(specOpenCount(status({ checks: checks() }))).toBe(1 + 6)
     expect(specOpenCount(status({ health: clean, checks: passed }))).toBe(0)

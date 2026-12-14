@@ -1240,12 +1240,14 @@
         "settling": "Attendi che l’Intent finisca di salvare il suo stato",
         "busy": "Attendi che l’azione in corso finisca",
         "noSpec": "La spec dell’Intent non è ancora pronta",
-        "noChanges": "Ancora niente da consegnare: nessun file modificato"
+        "noChanges": "Ancora niente da consegnare: nessun file modificato",
+        "checking": "L'agente sta verificando il lavoro prima dell'hand-off; attendi che finisca"
       },
       "viewChangesStats": "Vedi modifiche · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Affida",
       "close": "Chiudi questo Intent",
-      "closed": "Intent chiuso. Il branch viene conservato."
+      "closed": "Intent chiuso. Il branch viene conservato.",
+      "handOffAnyway": "Consegna comunque"
     },
     "preview": {
       "open": "Anteprima",
