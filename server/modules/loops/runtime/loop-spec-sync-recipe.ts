@@ -368,7 +368,11 @@ export function specHealthOf(outputs: { derive?: unknown; trace?: unknown }): Sp
 export function specHealthNote(health: SpecHealth): string | null {
   const parts: string[] = []
   if (health.requirements.untested.length) parts.push(`${health.requirements.untested.length} requirement${health.requirements.untested.length === 1 ? '' : 's'} with no tagged test (${health.requirements.untested.slice(0, 6).map((item) => item.id).join(', ')}${health.requirements.untested.length > 6 ? ', …' : ''})`)
-  if (health.requirements.unknownTags) parts.push(`${health.requirements.unknownTags} test tag${health.requirements.unknownTags === 1 ? '' : 's'} naming no requirement`)
+  if (health.requirements.unknownTags) {
+    // Counted per file, not per line: a tag older than this change counts when the change touched its file.
+    const one = health.requirements.unknownTags === 1
+    parts.push(`${health.requirements.unknownTags} test tag${one ? '' : 's'} in the files this change touched cite${one ? 's' : ''} a requirement that does not exist (correct the ones this change wrote; leave older ones alone)`)
+  }
   if (health.decisions.missing.length) parts.push(`${health.decisions.missing.length} decision${health.decisions.missing.length === 1 ? '' : 's'} the spec does not record yet (${health.decisions.missing.slice(0, 6).map((item) => item.id).join(', ')})`)
   if (health.files.unexplained.length) parts.push(`${health.files.unexplained.length} changed file${health.files.unexplained.length === 1 ? '' : 's'} the spec does not explain`)
   return parts.length ? parts.join('; ') : null

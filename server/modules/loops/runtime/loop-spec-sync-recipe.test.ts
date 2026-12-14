@@ -82,7 +82,7 @@ describe('spec health', () => {
   it('says in one line what the spec still misses, naming the ids the agent must act on', () => {
     const note = specHealthNote(specHealthOf({ derive, trace })!)!
     expect(note).toContain('3 requirements with no tagged test (route/gates, route/bats, cart/ride)')
-    expect(note).toContain('2 test tags naming no requirement')
+    expect(note).toContain('2 test tags in the files this change touched cite a requirement that does not exist (correct the ones this change wrote; leave older ones alone)')
     expect(note).toContain('2 decisions the spec does not record yet (D-004, D-009)')
     expect(note).toContain('1 changed file the spec does not explain')
     expect(note.split('\n')).toHaveLength(1)
