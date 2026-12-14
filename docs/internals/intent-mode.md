@@ -500,7 +500,11 @@ that wrote the code fixes what fails while it still has the context.
   demonstrate its requirement above all. What it finds is a note
   (`preHandOffReviewOf`, `status.review`, the pill's Review section, the agent's
   notes), never the verdict of the checks. The hand-off's review stays
-  independent and runs as always. Cost: one review turn per such pre-hand-off.
+  independent and runs as always. It must converge: one complete review and
+  one re-review per Intent (`PRE_REVIEW_LIMIT`); the second is given the first
+  one's issues and only verifies them, and later pre-hand-offs run none. A
+  fresh complete review each time found a different list every time in a real
+  session (6, then 3 others, then 3 others) and the agent kept re-running.
 - **Checkpoints.** A long session is not left unchecked until the agent calls
   it finished. When a turn of an active Intent ends, Specrails starts a
   pre-hand-off by itself (`checkpoint` in `createSpecSync`, step name

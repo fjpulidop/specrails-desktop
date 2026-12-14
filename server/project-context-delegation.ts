@@ -31,7 +31,7 @@ import { loadConstantMap } from './modules/loops/runtime/loop-constants'
 import { DELEGATED_STEP_LOOP_ID, delegatedStepGraph, supportsDelegatedSteps, type DelegatedRoleEngine } from './modules/loops/runtime/loop-delegated-step-recipe'
 import { probeDefinitionRun } from './modules/loops/runtime/loop-definition-recovery'
 import {
-  PRE_HAND_OFF_LOOP_ID, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph, supportsPreHandOff, supportsSpecSync,
+  PRE_HAND_OFF_LOOP_ID, PRE_REVIEW_LIMIT, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph, supportsPreHandOff, supportsSpecSync,
   type PreHandOffChecks, type PreHandOffReview, type SpecHealth,
 } from './modules/loops/runtime/loop-spec-sync-recipe'
 import { getLoopRun } from './modules/loops/runtime/loop-runs-store'
@@ -694,6 +694,9 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           const input = session && ctx.flowDerivationInput ? ctx.flowDerivationInput(session) : { summary: '', acceptedScope: '' }
           const ticket = parent.ticketId ? ctx.getTicketSpec(parent.ticketId) : undefined
           const engine = engineOf(scribe, parent.provider)
+          // The reviews earlier pre-hand-offs of this Intent already ran, oldest first.
+          const earlierReviews = service.list({ parent: parent.parent }).filter((earlier) => earlier.id !== step.id && earlier.role === PRE_HAND_OFF_ROLE && earlier.runId)
+            .sort((left, right) => left.createdAt.localeCompare(right.createdAt)).flatMap((earlier) => { const kept = keptReview.read(earlier.runId!); return kept ? [kept] : [] })
           // A multi-repository Intent: the run covers every repository, each in its own step worktree, and
           // keeps one OpenSpec change per repository, exactly as its hand-off will.
           const others = companionsOf.read(step.id) ?? []
@@ -705,7 +708,8 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           settled(ctx.loopRunManager.run({
             runId, loopId: preflight ? PRE_HAND_OFF_LOOP_ID : SPEC_SYNC_LOOP_ID, loopName: preflight ? 'Pre-hand-off check' : 'Spec sync', projectId: project.id,
             // A pre-hand-off somebody asked for ends with a review; a checkpoint Specrails started by itself never does.
-            graph: preflight ? preHandOffGraph({ engine, derive, review: step.planStep !== CHECKPOINT_STEP, capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
+            // One complete review and one re-review of what it found per Intent, then none: it must converge.
+            graph: preflight ? preHandOffGraph({ engine, derive, review: step.planStep !== CHECKPOINT_STEP && earlierReviews.length < PRE_REVIEW_LIMIT, ...(earlierReviews.length ? { previousIssues: earlierReviews.at(-1)!.issues } : {}), capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
             ...(executionManifest ? { repositoryId: executionManifest.selectedRepositoryIds[0]!, executionManifest } : parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
             cwd: worktreePath, repoDir: worktreePath, railIndex: null, ticketId: null,
             // The title names the change exactly as the hand-off will; no ticket id travels: neither settles a spec.

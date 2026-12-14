@@ -3,7 +3,7 @@ import { compileLoopToDefinition } from './loop-definition'
 import { factoryLoopsForCapabilities, getFactoryLoop } from './loop-factory'
 import { CORE_NODE_KINDS, validateLoopGraph, type LoopGraph } from './loop-graph'
 import {
-  PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, PRE_REVIEW_GATE_EXPR, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph,
+  PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, PRE_REVIEW_GATE_EXPR, PRE_REVIEW_LIMIT, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph,
   supportsPreHandOff, supportsSpecSync,
 } from './loop-spec-sync-recipe'
 
@@ -153,6 +153,17 @@ describe('factory:pre-hand-off', () => {
     }
     expect(preHandOffGraph({ engine: { provider: 'inherit' }, derive: true, review: true, capabilities: { ...ALL, requirementTrace: 0 } }).nodes.some((node) => node.id === 'review')).toBe(false)
     expect(JSON.stringify(compileLoopToDefinition(graph, { id: PRE_HAND_OFF_LOOP_ID, title: 'Pre-hand-off check', constants: {}, provider: 'claude', roles: { deriver: { access: 'read' }, reviewer: { access: 'read' } } }))).toContain('"reviewer"')
+  })
+
+  it('a second review of the same Intent only verifies what the first one found: a complete review every time never approves', () => {
+    const first = String(params(preHandOffGraph({ engine: { provider: 'inherit' }, derive: true, review: true, capabilities: ALL }), 'review').prompt)
+    expect(first).toContain('Review completely, once')
+    expect(first).not.toContain('RE-REVIEW')
+    const again = String(params(preHandOffGraph({ engine: { provider: 'inherit' }, derive: true, review: true, previousIssues: ['tests/a.test.js: passes even if the clock is ignored', 'src/x.ts: keep {{run.secret}} literal'], capabilities: ALL }), 'review').prompt)
+    expect(again).toContain('This is a RE-REVIEW. Your previous blocking issues were: (1) tests/a.test.js: passes even if the clock is ignored (2) src/x.ts: keep { {run.secret} } literal')
+    expect(again).toContain('Raise a new blocking issue only for a defect a fix introduced')
+    expect(again).not.toContain('Review completely, once')
+    expect(PRE_REVIEW_LIMIT).toBe(2)
   })
 
   it('reads what the review said and turns its blocking issues into the note the agent acts on', () => {

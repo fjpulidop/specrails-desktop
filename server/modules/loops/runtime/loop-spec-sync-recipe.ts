@@ -1,7 +1,7 @@
 import { defaultLoopAgents } from './loop-agents'
 import { CORE_NODE_KINDS, type CoreNodeKind, type LoopGraph, type LoopNode } from './loop-graph'
 import { FLOW_DERIVATION_REPAIRS, FLOW_SUMMARY_FILE, FLOW_UNREQUESTED_PREFIX, REVIEW_SCHEMA } from './loop-flow-spec-recipe'
-import type { DelegatedRoleEngine } from './loop-delegated-step-recipe'
+import { inertTemplateText, type DelegatedRoleEngine } from './loop-delegated-step-recipe'
 
 /**
  * Spec sync (`factory:spec-sync`): the living spec of an Intent session.
@@ -114,7 +114,17 @@ export interface PreHandOffRecipeInput extends SpecSyncRecipeInput {
    * test to every requirement, and the checks pass. What it finds never changes the verdict of the checks.
    */
   review?: boolean
+  /**
+   * The blocking issues the review of an earlier pre-hand-off of this Intent listed: this one is then a
+   * RE-REVIEW that verifies those and nothing else. A fresh complete review every time never approves (seen
+   * in a real session: 6 issues, then 3 others, then 3 others), so the host asks for one review and one
+   * re-review per Intent (`PRE_REVIEW_LIMIT`); the hand-off's own review is the one that decides.
+   */
+  previousIssues?: readonly string[]
 }
+
+/** Reviews a pre-hand-off may run for one Intent: a complete one, then one re-review of what it found. */
+export const PRE_REVIEW_LIMIT = 2
 
 export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
   const caps = input.capabilities ?? {}
@@ -162,7 +172,13 @@ export function preHandOffGraph(input: PreHandOffRecipeInput): LoopGraph {
         'Scope: what the person asked for or decided during the Intent session IS requested, even where it departs from an earlier constraint: a later request supersedes it. Never ask to revert that behaviour.',
         `A change that no request or decision supports is not yours to revert: list it in unrequested AND as an issue starting with "${FLOW_UNREQUESTED_PREFIX}", naming the file and the behaviour. Tests, fixtures and the tooling needed to build or verify the change are never unrequested.`,
         'issues are BLOCKING only: a requirement the code does not meet, requested behaviour that is broken, artifacts that misdescribe the code, a decision the code contradicts, or a tagged test that does not demonstrate its requirement. Hardening beyond the requirements, extra edge cases and nicer or broader tests are followUps: they never block approval.',
-        'Every issue must be actionable: name the file and what must change. Review completely, once: list every blocking issue you can find now.',
+        'Every issue must be actionable: name the file and what must change.',
+        ...(input.previousIssues?.length
+          ? [
+            `This is a RE-REVIEW. Your previous blocking issues were: ${input.previousIssues.map((issue, index) => `(${index + 1}) ${inertTemplateText(issue)}`).join(' ')}`,
+            'Verify that each of them is resolved and that its fix broke nothing; approve when they are. Raise a new blocking issue only for a defect a fix introduced. Anything else you notice now is a followUp: the session already acted on your complete review, and a new list every time never ends.',
+          ]
+          : ['Review completely, once: list every blocking issue you can find now, because the next pass only verifies them.']),
         'Return approved, summary, issues (empty when none), score (0-100), unrequested (empty when none) and followUps (empty when none).',
       ].join(' '),
       structuredOutput: REVIEW_SCHEMA,

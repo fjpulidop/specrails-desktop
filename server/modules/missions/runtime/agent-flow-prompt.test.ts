@@ -166,6 +166,8 @@ describe('intent-mode: ending the Intent', () => {
     // Its notes also carry the review: a test that proves nothing is rewritten, never loosened.
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('what a review of your code and its tests would reject')
     expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('not deleted or loosened')
+    // The review is bounded, and the agent is told so it does not chase one that will not come.
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('That review runs twice at most')
     // The living spec: the session never writes the change; it writes and tags the tests it still needs.
     expect(FLOW_SCRIBE_ADDENDUM.startsWith('## The living spec')).toBe(true)
     expect(FLOW_SCRIBE_ADDENDUM).toContain('Never edit those files')
@@ -173,7 +175,7 @@ describe('intent-mode: ending the Intent', () => {
     expect(FLOW_SCRIBE_ADDENDUM).toContain('run the pre-hand-off again')
     for (const text of [FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM]) {
       expect(text).not.toMatch(/\{\{|\$\{/)
-      expect(text.length).toBeLessThan(2_000)
+      expect(text.length).toBeLessThan(2_200)
     }
   })
 })
