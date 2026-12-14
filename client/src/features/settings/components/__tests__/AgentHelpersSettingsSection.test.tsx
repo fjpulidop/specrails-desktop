@@ -43,23 +43,23 @@ describe('ProjectAgentHelpersSection', () => {
     await waitFor(() => expect(patches()).toEqual([{ agentRoles: { verifier: { model: 'balanced' }, runner: { enabled: false } } }]), { timeout: 10_000 })
   })
 
-  it('shows the scribe off until the project turns it on, and stores only that it is on', async () => {
+  it('shows the scribe on from the start, says what it costs, and stores only that the project turned it off', async () => {
     respond({ agentRoles: { verifier: { model: 'balanced' } }, agentMcpServers: { mode: 'app' } })
     render(<ProjectAgentHelpersSection />)
     await screen.findByTestId('agent-helpers-roles', { timeout: 10_000 })
     const scribe = screen.getByRole('switch', { name: 'Scribe on' })
-    expect(scribe).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByRole('switch', { name: 'Runner on' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('agent-helper-hint-scribe')).toHaveTextContent('Off by default')
+    expect(scribe).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('agent-helper-hint-scribe')).toHaveTextContent('On by default')
+    expect(screen.getByTestId('agent-helper-hint-scribe')).toHaveTextContent('one derivation per pre-hand-off')
     fireEvent.click(scribe)
-    await waitFor(() => expect(patches()).toEqual([{ agentRoles: { verifier: { model: 'balanced' }, scribe: { enabled: true } } }]), { timeout: 10_000 })
+    await waitFor(() => expect(patches()).toEqual([{ agentRoles: { verifier: { model: 'balanced' }, scribe: { enabled: false } } }]), { timeout: 10_000 })
   })
 
-  it('turning the scribe off again stores nothing for it', async () => {
-    respond({ agentRoles: { scribe: { enabled: true } }, agentMcpServers: { mode: 'app' } })
+  it('turning the scribe on again stores nothing for it', async () => {
+    respond({ agentRoles: { scribe: { enabled: false } }, agentMcpServers: { mode: 'app' } })
     render(<ProjectAgentHelpersSection />)
     const scribe = await screen.findByRole('switch', { name: 'Scribe on' }, { timeout: 10_000 })
-    expect(scribe).toHaveAttribute('aria-checked', 'true')
+    expect(scribe).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(scribe)
     await waitFor(() => expect(patches()).toEqual([{ agentRoles: null }]), { timeout: 10_000 })
   })

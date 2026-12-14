@@ -500,11 +500,12 @@ that wrote the code fixes what fails while it still has the context.
 
 ### The living spec (the scribe)
 
-Opt-in and experimental: the scribe helper is off until turned on for a project
-(`agentRoles: { scribe: { enabled: true } }`, Project settings ▸ Sub-agents ▸
-Helpers; MCP `specrails_settings` section `agent_roles`) or a mission
-(`specrails_missions(update, options.roles)`). It needs no sub-agents and no
-provider feature: Specrails runs it.
+On from the start of every Intent. A project turns it off with
+`agentRoles: { scribe: { enabled: false } }` (Project settings ▸ Sub-agents ▸
+Helpers; MCP `specrails_settings` section `agent_roles`), a mission with
+`specrails_missions(update, options.roles)`. It needs no sub-agents and no
+provider feature: Specrails runs it. On a Core without `deriveAdopt` it does
+nothing and the pre-hand-off runs the configured checks alone.
 
 With it on, the pre-hand-off first brings the Intent's OpenSpec change up to
 date (Core's own `derive-change` with `adopt`, one repair round, a static

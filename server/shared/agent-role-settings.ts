@@ -9,8 +9,8 @@
 
 export const AGENT_ROLE_IDS = ['builder', 'verifier', 'runner', 'scribe'] as const
 export type AgentRoleId = (typeof AGENT_ROLE_IDS)[number]
-/** Roles that exist only when a setting turns them on (`enabled: true`); the others are on unless turned off. */
-export const OPT_IN_AGENT_ROLE_IDS: readonly AgentRoleId[] = ['scribe']
+/** Roles that exist only when a setting turns them on (`enabled: true`); the others are on unless turned off. None today: the scribe is on from the start of every Intent. */
+export const OPT_IN_AGENT_ROLE_IDS: readonly AgentRoleId[] = []
 
 /**
  * App-wide default for the helpers: `inherit` = every role runs on the

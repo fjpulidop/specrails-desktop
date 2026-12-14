@@ -830,7 +830,7 @@
       "scribe": "Scriba"
     },
     "hint": {
-      "scribe": "Disattivato per impostazione predefinita (sperimentale). Il pre-hand-off scrive anche la modifica OpenSpec dell'Intent e dice cosa le manca: l'hand-off la adotta invece di derivarla dall'intero diff. Costa una derivazione per pre-hand-off."
+      "scribe": "Attivo per impostazione predefinita. Nel pre-hand-off di un Intent, Specrails scrive anche la sua modifica OpenSpec, esegue le verifiche che propone e dice cosa le manca: l'hand-off la adotta invece di derivarla dall'intero diff. Costa una derivazione per pre-hand-off; disattivalo per eseguire solo le verifiche configurate."
     },
     "enabled": "{{role}} attivo",
     "modelLabel": "Modello di {{role}}",

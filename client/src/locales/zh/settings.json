@@ -830,7 +830,7 @@
       "scribe": "记录者"
     },
     "hint": {
-      "scribe": "默认关闭（实验性）。pre-hand-off 还会编写 Intent 的 OpenSpec 变更并指出其缺失，hand-off 直接采用它，而不是从整个差异重新推导。每次 pre-hand-off 花费一次推导。"
+      "scribe": "默认开启。在 Intent 的 pre-hand-off 中，Specrails 还会编写其 OpenSpec 变更、运行该变更提出的检查并指出缺失，hand-off 直接采用它，而不是从整个差异重新推导。每次 pre-hand-off 花费一次推导；关闭后仅运行已配置的检查。"
     },
     "enabled": "启用{{role}}",
     "modelLabel": "{{role}}模型",

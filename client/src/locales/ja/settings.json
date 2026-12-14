@@ -830,7 +830,7 @@
       "scribe": "書記役"
     },
     "hint": {
-      "scribe": "既定ではオフ（実験的）。pre-hand-off が Intent の OpenSpec 変更も書き、不足を示します。hand-off は差分全体から導出し直さずにそれを採用します。pre-hand-off ごとに導出 1 回分のコストがかかります。"
+      "scribe": "既定でオン。Intent の pre-hand-off で、Specrails はその OpenSpec 変更も書き、変更が提案するチェックを実行し、不足を示します。hand-off は差分全体から導出し直さずにそれを採用します。pre-hand-off ごとに導出 1 回分のコストがかかります。設定済みのチェックだけを実行するにはオフにします。"
     },
     "enabled": "{{role}} を有効化",
     "modelLabel": "{{role}} のモデル",

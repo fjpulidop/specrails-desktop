@@ -19,7 +19,9 @@ import { notifyError } from '../../../lib/notify-error'
 
 export const HELPER_ROLES = ['builder', 'verifier', 'runner', 'scribe'] as const
 /** Helpers that are off until turned on (the server's `OPT_IN_AGENT_ROLE_IDS`); the others are on until turned off. */
-const OPT_IN_ROLES: readonly string[] = ['scribe']
+const OPT_IN_ROLES: readonly string[] = []
+/** Helpers whose switch needs a line saying what it does and costs. */
+const HINTED_ROLES: readonly string[] = ['scribe']
 const roleEnabled = (role: string, setting: { enabled?: boolean }): boolean => setting.enabled ?? !OPT_IN_ROLES.includes(role)
 type HelperRole = (typeof HELPER_ROLES)[number]
 type RoleSetting = { enabled?: boolean; model?: string; effort?: string }
@@ -168,7 +170,7 @@ export function ProjectAgentHelpersSection() {
                       {EFFORT_CHOICES.map((choice) => <SelectItem key={choice} value={choice} className="text-xs">{choice === 'inherit' ? t('agentHelpers.effort.inherit') : t(`agent:effort.${choice}`)}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  {OPT_IN_ROLES.includes(role) && <p className="basis-full pl-11 text-xs text-muted-foreground" data-testid={`agent-helper-hint-${role}`}>{t(`agentHelpers.hint.${role}`)}</p>}
+                  {HINTED_ROLES.includes(role) && <p className="basis-full pl-11 text-xs text-muted-foreground" data-testid={`agent-helper-hint-${role}`}>{t(`agentHelpers.hint.${role}`)}</p>}
                 </div>
               )
             })}

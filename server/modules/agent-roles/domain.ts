@@ -95,16 +95,15 @@ export const AGENT_ROLES: readonly AgentRoleSpec[] = [
   {
     // The living spec: Specrails itself keeps the OpenSpec change of an Intent current while the code is
     // built (a spec sync: Core's own derivation, run apart and integrated back), so the hand-off adopts it
-    // instead of deriving it from the whole diff. Opt-in until real sessions have measured it. The role is
+    // instead of deriving it from the whole diff. On from the start of every Intent; a project or a mission can turn it off. The role is
     // the switch and the engine choice; it is never a sub-agent of the session, so it has no agent file.
     id: 'scribe',
     name: 'custom-sr-scribe',
-    description: 'Keeps the OpenSpec change of an Intent current while the code is built. Run by Specrails between turns, never as a sub-agent.',
+    description: 'Writes the OpenSpec change of an Intent in its pre-hand-off and says what it still misses. Run by Specrails, never as a sub-agent.',
     writes: false,
     tieredDefault: 'balanced',
-    optIn: true,
     hostRun: true,
-    instructions: 'Run by Specrails as a spec sync (Core derives the OpenSpec change from the session\'s current work). It is not a sub-agent and has no instructions of its own.',
+    instructions: 'Run by Specrails in the pre-hand-off (Core derives the OpenSpec change from the session\'s current work). It is not a sub-agent and has no instructions of its own.',
   },
 ]
 

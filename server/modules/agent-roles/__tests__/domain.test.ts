@@ -16,8 +16,8 @@ describe('resolveAgentRoles', () => {
   it('inherit routing (the default) keeps every helper on the mission model: nothing changes', () => {
     const resolved = resolveAgentRoles({ mission: opusXhigh, support: claude, catalog: claudeCatalog, routing: 'inherit', project: null, override: null })
     expect(resolved.differs).toBe(false)
-    // The opt-in scribe is resolved like the others and stays off.
-    for (const role of resolved.roles) expect(role).toMatchObject({ enabled: role.id !== 'scribe', model: 'opus', effort: 'xhigh', inherits: true, source: 'app' })
+    // The scribe is resolved like the others, on.
+    for (const role of resolved.roles) expect(role).toMatchObject({ enabled: true, model: 'opus', effort: 'xhigh', inherits: true, source: 'app' })
   })
 
   it('tiered routing: builder inherits, verifier and runner use cheaper tiers of the SAME provider', () => {
@@ -98,18 +98,18 @@ describe('renderRoleFiles', () => {
     expect(byRel['.codex/agents/custom-sr-runner.toml']).toMatch(/developer_instructions = '''\n[\s\S]+\n'''\n$/)
   })
 
-  it('the scribe is opt-in: absent until a project or a mission turns it on, whatever the routing', () => {
+  it('the scribe is on from the start, whatever the routing, until a project or a mission turns it off', () => {
     const scribe = (project: Parameters<typeof resolveAgentRoles>[0]['project'], override: Parameters<typeof resolveAgentRoles>[0]['override'] = null, routing: 'inherit' | 'tiered' = 'inherit') =>
       resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing, project, override }).roles.find((role) => role.id === 'scribe')!
-    expect(scribe(null)).toMatchObject({ name: 'custom-sr-scribe', enabled: false })
-    expect(scribe(null, null, 'tiered').enabled).toBe(false)
-    expect(scribe(null, { useMissionModel: true }).enabled).toBe(false)
-    expect(scribe({ scribe: { enabled: true } })).toMatchObject({ enabled: true, source: 'project' })
-    expect(scribe(null, { roles: { scribe: { enabled: true } } })).toMatchObject({ enabled: true, source: 'mission' })
-    // A setting that only picks its model does not turn it on.
-    expect(scribe({ scribe: { model: 'fast' } }).enabled).toBe(false)
+    expect(scribe(null)).toMatchObject({ name: 'custom-sr-scribe', enabled: true })
+    expect(scribe(null, null, 'tiered').enabled).toBe(true)
+    expect(scribe(null, { useMissionModel: true }).enabled).toBe(true)
+    expect(scribe({ scribe: { enabled: false } })).toMatchObject({ enabled: false, source: 'project' })
+    expect(scribe(null, { roles: { scribe: { enabled: false } } })).toMatchObject({ enabled: false, source: 'mission' })
+    // A mission turns it back on over a project that turned it off.
+    expect(scribe({ scribe: { enabled: false } }, { roles: { scribe: { enabled: true } } })).toMatchObject({ enabled: true, source: 'mission' })
     // Specrails runs it itself (a spec sync): it is never an agent the session can call, on or off.
-    for (const project of [null, { scribe: { enabled: true } }] as const) {
+    for (const project of [null, { scribe: { enabled: false } }] as const) {
       const rendered = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project, override: null }))
       expect(rendered.files.map((file) => file.rel)).toEqual(['.claude/agents/custom-sr-builder.md', '.claude/agents/custom-sr-verifier.md', '.claude/agents/custom-sr-runner.md'])
       expect(rendered.remove).toEqual(['.claude/agents/custom-sr-scribe.md'])

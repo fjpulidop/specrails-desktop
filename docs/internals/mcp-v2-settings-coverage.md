@@ -97,7 +97,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Triage engine (and the verifier and decider loop roles) | Agent runtime ▸ Triage engine | `settings(set, loop_roles, {roles})` (route `validateLoopRoleEngines`) | rw, **source** added (`project` / `default` = inherit) |
 | Allow sub-agents (project) | Sub-agents | `settings(set, subagents, {allowSubagents})` (on: risky) | rw, **source** fixed: the default is on (it read as `project` when unset) |
 | Run sub-agents with (project) | Sub-agents | `settings(set, subagents, {subagentRuntime})` | rw |
-| Helpers (builder, verifier, runner: on, model tier or id, effort; scribe: off until `{scribe: {enabled: true}}`) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_roles, project, {agentRoles})`; a mission's own: `missions(update, options.roles)`, effective in `missions(get)` `helpers` | rw |
+| Helpers (builder, verifier, runner: on, model tier or id, effort; scribe: on, off with `{scribe: {enabled: false}}`) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_roles, project, {agentRoles})`; a mission's own: `missions(update, options.roles)`, effective in `missions(get)` `helpers` | rw |
 | MCP servers in missions (app list / only these) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_mcp, {agentMcpServers})`; `get` lists the detected names | rw |
 | Fresh sessions at plan steps (project override, `resumeWith` included) | Sub-agents ▸ Fresh sessions at plan steps | `settings(set, sessions, project, {sessionRenewal})` (`null` = the app's); `get` adds `effective` | rw |
 | Integration branch | Branch | `settings(set, branch, {integrationBranch})`; `get` adds the resolved branch | rw |

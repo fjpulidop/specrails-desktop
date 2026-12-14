@@ -830,7 +830,7 @@
       "scribe": "Scribe"
     },
     "hint": {
-      "scribe": "Off by default (experimental). The pre-hand-off also writes the OpenSpec change of an Intent and says what it still misses, so the hand-off adopts it instead of deriving it from the whole diff. Costs one derivation per pre-hand-off."
+      "scribe": "On by default. In the pre-hand-off of an Intent, Specrails also writes its OpenSpec change, runs the checks that change proposes and says what it still misses, so the hand-off adopts it instead of deriving it from the whole diff. Costs one derivation per pre-hand-off; turn it off to run the configured checks only."
     },
     "enabled": "{{role}} on",
     "modelLabel": "{{role}} model",

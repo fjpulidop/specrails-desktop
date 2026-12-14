@@ -830,7 +830,7 @@
       "scribe": "Escriba"
     },
     "hint": {
-      "scribe": "Desligado por omissão (experimental). O pré-hand-off escreve também a alteração OpenSpec do Intent e diz o que lhe falta: o hand-off adota-a em vez de a derivar de todo o diff. Custa uma derivação por pré-hand-off."
+      "scribe": "Ligado por omissão. No pré-hand-off de um Intent, o Specrails escreve também a sua alteração OpenSpec, executa as verificações que ela propõe e diz o que lhe falta: o hand-off adota-a em vez de a derivar de todo o diff. Custa uma derivação por pré-hand-off; desligue para executar só as verificações configuradas."
     },
     "enabled": "{{role}} ativo",
     "modelLabel": "Modelo de {{role}}",

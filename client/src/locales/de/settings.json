@@ -830,7 +830,7 @@
       "scribe": "Schreiber"
     },
     "hint": {
-      "scribe": "Standardmäßig aus (experimentell). Der Pre-Hand-off schreibt zusätzlich die OpenSpec-Änderung des Intents und sagt, was ihr noch fehlt; der Hand-off übernimmt sie, statt sie aus dem ganzen Diff abzuleiten. Kostet eine Ableitung pro Pre-Hand-off."
+      "scribe": "Standardmäßig an. Im Pre-Hand-off eines Intents schreibt Specrails zusätzlich dessen OpenSpec-Änderung, führt die von ihr vorgeschlagenen Prüfungen aus und sagt, was ihr noch fehlt; der Hand-off übernimmt sie, statt sie aus dem ganzen Diff abzuleiten. Kostet eine Ableitung pro Pre-Hand-off; ausschalten, um nur die konfigurierten Prüfungen auszuführen."
     },
     "enabled": "{{role}} an",
     "modelLabel": "Modell für {{role}}",
