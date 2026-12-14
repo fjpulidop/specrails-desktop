@@ -9,7 +9,7 @@ vi.mock('./modules/missions/runtime/mission-plan', async (load) => ({
   delegatedStepChanged: (conversationId: string, step: unknown) => { planCalls.push({ conversationId, step }); if (conversationId === 'boom') throw new Error('plan') },
 }))
 
-import { carryDerivationRecords, createSpecSync, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
+import { carryDerivationRecords, createSpecSync, integrateAcrossRepositories, stepExecutionManifest, type StepCompanion, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
 import type { DelegatedStep } from './modules/delegation'
 import { preHandOffChecksOf, specHealthOf } from './modules/loops/runtime/loop-spec-sync-recipe'
 
@@ -117,12 +117,12 @@ describe('the living spec and the pre-hand-off of an Intent', () => {
     expect(await plain.service.status('f1')).toMatchObject({ checking: true, state: 'never', enabled: false })
   })
 
-  it('runs one at a time, and refuses what it cannot do: an Intent that is not active, one across several repositories, a Core without it', async () => {
+  it('runs one at a time, and refuses what it cannot do: an Intent that is not active, a parent that is no Intent session, a Core without it', async () => {
     expect(await make({ list: [step('a', 'scribe', 'running', 1)] }).service.check('f1')).toEqual({ started: false, reason: 'already_running', step: 'step:game/a' })
     expect(await make({ list: [step('a', 'preflight', 'verifying', 1)] }).service.sync('f1')).toEqual({ started: false, reason: 'already_running', step: 'step:game/a' })
     expect(await make({ parent: () => null }).service.check('f1')).toEqual({ started: false, reason: 'intent_not_active' })
     expect(await make({ parent: () => ({ active: false, derivation, conversationId: 'c1' }) }).service.sync('f1')).toEqual({ started: false, reason: 'intent_not_active' })
-    expect(await make({ parent: () => ({ active: true, conversationId: 'c1' }) }).service.check('f1')).toEqual({ started: false, reason: 'multi_repository' })
+    expect(await make({ parent: () => ({ active: true, conversationId: 'c1' }) }).service.check('f1')).toEqual({ started: false, reason: 'not_an_intent' })
     const supported = vi.fn(async (kind: 'sync' | 'pre-hand-off') => kind === 'pre-hand-off')
     expect(await make({ supported }).service.sync('f1')).toEqual({ started: false, reason: 'core_unsupported' })
     expect((await make({ supported }).service.check('f1')).started).toBe(true)
@@ -217,5 +217,65 @@ describe('the derivation record of a spec sync', () => {
       expect(carryDerivationRecords(path.join(root, 'none'), intent)).toBe(0)
       expect(carryDerivationRecords(step, step)).toBe(0)
     } finally { fs.rmSync(root, { recursive: true, force: true }) }
+  })
+})
+
+describe('a host-run step of a multi-repository Intent', () => {
+  const members = [
+    { id: 'r-api', name: 'api', path: '/repos/api', isPrimary: true, integrationBranch: 'main' },
+    { id: 'r-web', name: 'web', path: '/repos/web', integrationBranch: null },
+    { id: 'r-docs', name: 'docs', path: '/repos/docs', integrationBranch: 'trunk' },
+  ]
+  const companion = (repositoryId: string, over: Partial<StepCompanion> = {}): StepCompanion => ({
+    repositoryId, parentWorktree: `/intent/${repositoryId}`, intentBaseSha: `intent-base-${repositoryId}`, baseSha: `snapshot-${repositoryId}`, anchorBaseSha: 'snapshot-anchor',
+    branch: 'sr/shop/step-s1', worktreePath: `/steps/${repositoryId}`, ...over,
+  })
+  const base = { runId: 'run-1', projectId: 'p1', projectPath: '/repos/api', stepId: 's1', branch: 'sr/shop/step-s1', members }
+
+  it('runs across every repository, each in its own step worktree, against the Intent\'s base there, one OpenSpec change each', () => {
+    const manifest = stepExecutionManifest({ ...base, anchor: { repositoryId: null, intentBaseSha: 'intent-base-api', worktreePath: '/steps/api' }, companions: [companion('r-web'), companion('r-docs')] })!
+    expect(manifest).toMatchObject({ version: 1, groupId: 'run-1', projectId: 'p1', primaryRepositoryId: 'r-api', artifactRepositoryId: 'r-api', selectedRepositoryIds: ['r-api', 'r-web', 'r-docs'], openSpecPerRepository: true })
+    expect(manifest.repositories.map((repository) => [repository.repositoryId, repository.name, repository.sourcePath, repository.worktreePath, repository.baseSha, repository.baseBranch, repository.branch])).toEqual([
+      // The anchor is the primary repository (its id is not stored on the Intent).
+      ['r-api', 'api', '/repos/api', '/steps/api', 'intent-base-api', 'main', 'sr/shop/step-s1'],
+      // Measured against the Intent's base in that repository, never against the snapshot the step started from.
+      ['r-web', 'web', '/repos/web', '/steps/r-web', 'intent-base-r-web', '', 'sr/shop/step-s1'],
+      ['r-docs', 'docs', '/repos/docs', '/steps/r-docs', 'intent-base-r-docs', 'trunk', 'sr/shop/step-s1'],
+    ])
+    expect(new Set(manifest.repositories.map((repository) => repository.worktreeId)).size).toBe(3)
+  })
+
+  it('an Intent that does not work in the primary repository keeps its artifacts in its own', () => {
+    const manifest = stepExecutionManifest({ ...base, anchor: { repositoryId: 'r-web', intentBaseSha: 'b', worktreePath: '/steps/web' }, companions: [companion('r-docs')] })!
+    expect(manifest).toMatchObject({ primaryRepositoryId: 'r-api', artifactRepositoryId: 'r-web', selectedRepositoryIds: ['r-web', 'r-docs'] })
+  })
+
+  it('one repository, or a companion that was never mounted, is an ordinary run; an unknown project layout is none', () => {
+    const anchor = { repositoryId: null, intentBaseSha: 'b', worktreePath: '/steps/api' }
+    expect(stepExecutionManifest({ ...base, anchor, companions: [] })).toBeNull()
+    expect(stepExecutionManifest({ ...base, anchor, companions: [companion('r-web', { worktreePath: null })] })).toBeNull()
+    expect(stepExecutionManifest({ ...base, members: [], anchor, companions: [companion('r-web')] })).toBeNull()
+  })
+
+  it('integrates each repository\'s result into its own working tree, after the step\'s own', async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const integrate = vi.fn(async (input: Record<string, unknown>) => { calls.push(input); return { outcome: 'clean' as const, files: ['openspec/changes/x/design.md'], method: 'merge-tree' as const } })
+    const input = { parentWorktree: '/intent/api', provider: 'claude', repositoryId: null, baseSha: 'snapshot-anchor', resultSha: 'result-anchor', strategy: 'auto' as const }
+    const out = await integrateAcrossRepositories({ integrate: integrate as never }, [companion('r-web', { resultSha: 'result-web' }), companion('r-docs')], input)
+    expect(calls).toEqual([
+      input,
+      { parentWorktree: '/intent/r-web', provider: 'claude', repositoryId: 'r-web', baseSha: 'snapshot-r-web', resultSha: 'result-web', strategy: 'auto' },
+    ])
+    // A repository with no committed result has nothing to integrate.
+    expect(out).toMatchObject({ outcome: 'clean', files: ['openspec/changes/x/design.md', 'r-web:openspec/changes/x/design.md'] })
+  })
+
+  it('a conflict in the step\'s own repository applies nothing else; one in another repository names it', async () => {
+    const own = vi.fn(async () => ({ outcome: 'conflicts' as const, files: [], conflicts: ['src/a.ts'] }))
+    expect(await integrateAcrossRepositories({ integrate: own as never }, [companion('r-web', { resultSha: 'r' })], { parentWorktree: '/intent/api', provider: 'claude', baseSha: 'b', resultSha: 'r', strategy: 'auto' })).toMatchObject({ outcome: 'conflicts', conflicts: ['src/a.ts'] })
+    expect(own).toHaveBeenCalledTimes(1)
+    const other = vi.fn().mockResolvedValueOnce({ outcome: 'clean', files: ['a.md'] }).mockResolvedValueOnce({ outcome: 'conflicts', files: [], conflicts: ['openspec/changes/x/design.md'] })
+    expect(await integrateAcrossRepositories({ integrate: other as never }, [companion('r-web', { resultSha: 'r' })], { parentWorktree: '/intent/api', provider: 'claude', baseSha: 'b', resultSha: 'r', strategy: 'auto' }))
+      .toMatchObject({ outcome: 'conflicts', conflicts: ['r-web:openspec/changes/x/design.md'] })
   })
 })

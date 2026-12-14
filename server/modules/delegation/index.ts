@@ -32,7 +32,7 @@ export {
   type StepView,
 } from './domain'
 export { createDelegationService, type DelegationService } from './application'
-export type { DelegationPorts, ParentWorkspace, StepRunStatus, StepRunner, StepWorktrees } from './ports'
+export type { DelegationPorts, ParentWorkspace, StepRunStatus, StepRunner, StepWorktrees, StepGit } from './ports'
 export { createSqliteDelegatedStepStore, delegatedStepOfRun } from './adapters/sqlite'
 export { createStepGit, execGit, type GitExec } from './adapters/git'
 export { readStepRunStatus } from './adapters/run-status'

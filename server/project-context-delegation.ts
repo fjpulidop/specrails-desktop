@@ -9,6 +9,9 @@
  * idle or blocked in `specrails_wait`). Run transitions and the orchestrators'
  * idle/wait moments arrive on the in-process broadcast bus.
  */
+import { getProjectRepositories } from './project-repositories'
+import { repositoryLockKey } from './repo-lock'
+import type { RunExecutionManifest } from './modules/delivery/runtime/multi-repo-execution'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { DbInstance } from './db'
@@ -20,7 +23,7 @@ import { AGENT_ROLES, createSessionRoleResolver, type ResolvedAgentRole } from '
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import {
   HOST_STEP_ROLES, OPEN_STEP_STATES, PRE_HAND_OFF_ROLE, SPEC_SYNC_ROLE, createDelegationService, createSqliteDelegatedStepStore, createStepGit, isOrchestratorWaiting, onOrchestratorWait, readDelegationSettings, readStepRunStatus,
-  stepView, type DelegatedStep, type DelegationService, type ParentRef, type ParentWorkspace,
+  stepView, type DelegatedStep, type DelegationService, type ParentRef, type ParentWorkspace, type StepGit,
 } from './modules/delegation'
 import { isolatedRepositoryTarget, prepareIsolatedWorktree, resolveOverlaySources } from './modules/delivery/runtime/isolated-worktree'
 import { probeCoreCapabilities } from './modules/loops/runtime/builtin-loops'
@@ -143,7 +146,7 @@ export interface SpecSyncStatus {
   history: SpecSyncEntry[]
 }
 
-export type SpecSyncRefusal = 'intent_not_active' | 'multi_repository' | 'core_unsupported' | 'already_running'
+export type SpecSyncRefusal = 'intent_not_active' | 'not_an_intent' | 'core_unsupported' | 'already_running'
 export type SpecSyncStart = { started: true; step: string } | { started: false; reason: SpecSyncRefusal; step?: string }
 
 /** The living spec and the pre-hand-off of a project's Intents. */
@@ -184,6 +187,63 @@ export function carryDerivationRecords(fromWorktree: string, toWorktree: string)
     }
   } catch { /* no record there (a shared state root), or one that could not be read */ }
   return carried
+}
+
+/**
+ * One more repository of a host-run step of a multi-repository Intent: the snapshot it started from, its
+ * step worktree and branch, and its committed result.
+ */
+export interface StepCompanion { repositoryId: string; parentWorktree: string; intentBaseSha: string | null; baseSha: string; anchorBaseSha: string; branch: string; worktreePath: string | null; resultSha?: string }
+
+/**
+ * The run of a host-run step across every repository of a multi-repository Intent: each in its own step
+ * worktree, measured against the Intent's own base there, one OpenSpec change per repository, exactly as
+ * the Intent's hand-off launches. Null when the Intent has one repository, or its repositories cannot
+ * be named in the project.
+ */
+export function stepExecutionManifest(input: {
+  runId: string; projectId: string; projectPath: string; stepId: string; branch: string
+  members: ReadonlyArray<{ id: string; name: string; path: string; isPrimary?: boolean; integrationBranch?: string | null }>
+  anchor: { repositoryId: string | null; intentBaseSha: string | null; worktreePath: string }
+  companions: readonly StepCompanion[]
+}): RunExecutionManifest | null {
+  const mounted = input.companions.filter((companion) => companion.worktreePath)
+  const primaryId = input.members.find((member) => member.isPrimary)?.id ?? null
+  const anchorId = input.anchor.repositoryId ?? primaryId
+  if (!mounted.length || !anchorId || !primaryId) return null
+  const snapshot = (repositoryId: string, base: string | null, worktreePath: string): RunExecutionManifest['repositories'][number] => {
+    const member = input.members.find((candidate) => candidate.id === repositoryId)
+    const sourcePath = member?.path ?? input.projectPath
+    return { repositoryId, name: member?.name ?? path.basename(sourcePath), sourcePath, gitCommonDir: repositoryLockKey(sourcePath), baseBranch: member?.integrationBranch ?? '', baseSha: base ?? '', worktreePath, branch: input.branch, worktreeId: `step-${input.stepId}-${repositoryId}` }
+  }
+  const selected = [anchorId, ...mounted.map((companion) => companion.repositoryId)]
+  return {
+    version: 1, groupId: input.runId, projectId: input.projectId, primaryRepositoryId: primaryId,
+    // The artifacts live where the hand-off keeps them: the primary repository when the Intent works in it.
+    artifactRepositoryId: selected.includes(primaryId) ? primaryId : anchorId,
+    selectedRepositoryIds: selected,
+    repositories: [snapshot(anchorId, input.anchor.intentBaseSha, input.anchor.worktreePath), ...mounted.map((companion) => snapshot(companion.repositoryId, companion.intentBaseSha, companion.worktreePath!))],
+    openSpecPerRepository: true,
+  }
+}
+
+type StepIntegration = Awaited<ReturnType<StepGit['integrate']>>
+/**
+ * Integrates a step's result into the parent's working tree and then each other repository's result into
+ * its own. A conflict in the step's own repository stops there (nothing else is applied); one in another
+ * repository is reported with its repository, so the whole step shows as conflicting.
+ */
+export async function integrateAcrossRepositories(git: Pick<StepGit, 'integrate'>, companions: readonly StepCompanion[], input: Parameters<StepGit['integrate']>[0]): Promise<StepIntegration> {
+  const own = await git.integrate(input)
+  if (own.outcome === 'conflicts') return own
+  const files = [...(own.files ?? [])], conflicts: string[] = []
+  for (const companion of companions) {
+    if (!companion.resultSha) continue
+    const out = await git.integrate({ parentWorktree: companion.parentWorktree, provider: input.provider, repositoryId: companion.repositoryId, baseSha: companion.baseSha, resultSha: companion.resultSha, strategy: input.strategy })
+    files.push(...(out.files ?? []).map((file) => `${companion.repositoryId}:${file}`))
+    if (out.outcome === 'conflicts') conflicts.push(...(out.conflicts ?? []).map((file) => `${companion.repositoryId}:${file}`))
+  }
+  return conflicts.length ? { ...own, outcome: 'conflicts' as const, files, conflicts } : { ...own, files }
 }
 
 /** What the living spec needs from its composition (the delegation service, the Intent, Core): injected so its rules are tested alone. */
@@ -233,8 +293,8 @@ export function createSpecSync(deps: SpecSyncDeps): ProjectSpecSync {
   const start = async (flowId: string, role: typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE): Promise<SpecSyncStart> => {
     const parent = deps.parent(flowId)
     if (!parent || !parent.active) return { started: false, reason: 'intent_not_active' }
-    // One working tree is snapshotted: an Intent across several repositories has no single one.
-    if (!parent.derivation) return { started: false, reason: 'multi_repository' }
+    // Only an Intent session has work to check against a base and a change to keep.
+    if (!parent.derivation) return { started: false, reason: 'not_an_intent' }
     const open = deps.steps(flowId).find((step) => OPEN_STEP_STATES.has(step.state))
     if (open) return { started: false, reason: 'already_running', step: stepRef(open.id) }
     if (!await deps.supported(role === SPEC_SYNC_ROLE ? 'sync' : 'pre-hand-off')) return { started: false, reason: 'core_unsupported' }
@@ -340,8 +400,9 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         worktreePath: session.worktreePath, repositoryId: session.repositoryId ?? null, ticketId: session.ticketId ?? 0,
         conversationId: session.conversationId,
         provider: conversation?.provider ?? project.provider ?? 'claude', model: conversation?.model ?? null, effort: conversation?.reasoning_effort ?? null,
-        // A spec sync keeps one change in one repository: an Intent across several repositories has none to keep here.
-        ...(session.companions?.length ? {} : { derivation: { baseSha: session.baseSha, changeId: session.derivedChanges?.at(-1) ?? null, since: session.createdAt } }),
+        derivation: { baseSha: session.baseSha, changeId: session.derivedChanges?.at(-1) ?? null, since: session.createdAt },
+        // A multi-repository Intent: its other working trees, which a pre-hand-off and a spec sync cover too.
+        ...(session.companions?.length ? { companions: session.companions.map((companion) => ({ repositoryId: companion.repositoryId, worktreePath: companion.worktreePath, baseSha: companion.baseSha })) } : {}),
       }
     }
     const run = getLoopRun(db, parent.runId)
@@ -379,6 +440,47 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     write(runId: string, value: T): void { db.prepare('INSERT OR REPLACE INTO queue_state (key, value) VALUES (?, ?)').run(`${prefix}:${runId}`, JSON.stringify(value)) },
   })
   const keptHealth = kept<SpecHealth>('spec_sync_health'), keptChecks = kept<PreHandOffChecks>('pre_hand_off_checks')
+  /** Removes one step-owned worktree mount of a repository (never anything outside its mount root) and, when asked, its branch. */
+  const removeMount = async (repositoryId: string | null, root: string, target: string | null, branch: string | null, deleteBranch: boolean): Promise<void> => {
+    const repo = repository(repositoryId).path
+    if (target && !isInside(target, root)) throw new Error(`Refusing to remove ${target}: it is not a step-owned worktree`)
+    await withRepoLock(repo, async () => {
+      const mounted = target ? (await listWorktrees(defaultGitRunner, repo)).some((entry) => canonical(entry) === canonical(target)) : false
+      if (mounted && target) {
+        await reapWorktreeLeftovers({ worktreePaths: [target], reason: 'delegated-step-worktree-removed' })
+        await removeWorktree(defaultGitRunner, { repoDir: repo, worktreePath: target, branch: branch ?? '', deleteBranch: deleteBranch && !!branch, force: true })
+      } else if (deleteBranch && branch) {
+        await defaultGitRunner.run(['branch', '-D', branch], repo)
+      }
+      try { fs.rmSync(root, { recursive: true, force: true }) } catch { /* an empty mount root */ }
+    })
+  }
+  /**
+   * The other repositories of a host-run step of a multi-repository Intent: the snapshot each started
+   * from, its step worktree and branch, and its committed result. Kept in the project database, by step.
+   */
+  const companionsOf = {
+    read(stepId: string): StepCompanion[] | null {
+      try {
+        const row = db.prepare('SELECT value FROM queue_state WHERE key = ?').get(`step_companions:${stepId}`) as { value?: string } | undefined
+        return row?.value ? JSON.parse(row.value) as StepCompanion[] : null
+      } catch { return null }
+    },
+    write(stepId: string, companions: StepCompanion[]): void {
+      if (companions.length) db.prepare('INSERT OR REPLACE INTO queue_state (key, value) VALUES (?, ?)').run(`step_companions:${stepId}`, JSON.stringify(companions))
+      else db.prepare('DELETE FROM queue_state WHERE key = ?').run(`step_companions:${stepId}`)
+    },
+    /** The companions of the step whose own snapshot is `anchorBaseSha` (the integration is told only that). */
+    ofSnapshot(anchorBaseSha: string): { stepId: string; companions: StepCompanion[] } | null {
+      try {
+        for (const row of db.prepare("SELECT key, value FROM queue_state WHERE key LIKE 'step_companions:%'").all() as Array<{ key: string; value: string }>) {
+          const companions = JSON.parse(row.value) as StepCompanion[]
+          if (companions.some((companion) => companion.anchorBaseSha === anchorBaseSha)) return { stepId: row.key.slice('step_companions:'.length), companions }
+        }
+      } catch { /* unreadable: no companions */ }
+      return null
+    },
+  }
   /** A probe row carries the piece result (`outcome`, `output`); older Cores give the output bare. */
   const piece = (value: unknown): { outcome: string | null; output: unknown } => {
     const wrapper = value && typeof value === 'object' && !Array.isArray(value) && 'output' in (value as object) ? value as { outcome?: unknown; output: unknown } : null
@@ -403,7 +505,12 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
   service = createDelegationService({
     store,
     parents: { resolve: resolveParent },
-    git: stepGit,
+    git: {
+      snapshot: (input) => stepGit.snapshot(input),
+      commitResult: (input) => stepGit.commitResult(input),
+      // The other repositories of a multi-repository Intent are integrated with the step's own, each into its own working tree.
+      integrate: (input) => integrateAcrossRepositories(stepGit, companionsOf.ofSnapshot(input.baseSha)?.companions ?? [], input),
+    },
     worktrees: {
       async create({ step, parent, baseSha }) {
         const prepared = await prepareIsolatedWorktree({
@@ -411,11 +518,33 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           runId: `step-${step.id}-${step.attempt}`, baseCommit: baseSha, branch: `sr/${project.slug}/step-${step.id}${step.attempt > 1 ? `-${step.attempt}` : ''}`,
           onDegraded: (warnings) => console.warn(`[delegation] step ${step.id} worktree degraded: ${warnings.join('; ')}`),
         })
+        // A step Specrails runs itself covers every repository of a multi-repository Intent: each of the
+        // others is snapshotted now and gets its own step worktree on the same branch name.
+        if (HOST_STEP_ROLES.has(step.role) && parent.companions?.length) {
+          const companions: StepCompanion[] = []
+          try {
+            for (const companion of parent.companions) {
+              const snapshot = await stepGit.snapshot({ worktreePath: companion.worktreePath, provider: parent.provider, repositoryId: companion.repositoryId })
+              const mounted = await prepareIsolatedWorktree({
+                ctx, ticketId: parent.ticketId, repositoryId: companion.repositoryId, provider: parent.provider,
+                runId: `step-${step.id}-${step.attempt}`, baseCommit: snapshot.sha, branch: prepared.branch,
+                onDegraded: (warnings) => console.warn(`[delegation] step ${step.id} worktree degraded (${companion.repositoryId}): ${warnings.join('; ')}`),
+              })
+              companions.push({ repositoryId: companion.repositoryId, parentWorktree: companion.worktreePath, intentBaseSha: companion.baseSha, baseSha: snapshot.sha, anchorBaseSha: baseSha, branch: mounted.branch, worktreePath: mounted.worktreePath })
+              companionsOf.write(step.id, companions)
+            }
+          } catch (error) {
+            // A repository that cannot be mounted: nothing half-covered runs. What was mounted goes with the step.
+            for (const companion of companions) await removeMount(companion.repositoryId, path.join(repository(companion.repositoryId).worktreesRoot, `step-${step.id}-${step.attempt}`), companion.worktreePath, companion.branch, true).catch(() => undefined)
+            companionsOf.write(step.id, [])
+            await removeMount(parent.repositoryId, stepRoot(step, parent.repositoryId), prepared.worktreePath, prepared.branch, true).catch(() => undefined)
+            throw error
+          }
+        }
         return { worktreePath: prepared.worktreePath, branch: prepared.branch }
       },
       async release({ step, parent, deleteBranch }) {
         const repositoryId = parent?.repositoryId ?? null
-        const repo = repository(repositoryId).path
         const root = stepRoot(step, repositoryId)
         const target = step.worktreePath
         // A spec sync's run keeps its state in this worktree: what it left (Core's record of the change, the
@@ -424,18 +553,26 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           if (parent) carryDerivationRecords(target, parent.worktreePath)
           if (step.runId && !keptHealth.read(step.runId) && !keptChecks.read(step.runId)) await keepRunResults(step.runId).catch((error) => console.warn(`[delegation] run ${step.runId} results: ${message(error)}`))
         }
-        // Never anything outside the step's own mount root.
-        if (target && !isInside(target, root)) throw new Error(`Refusing to remove ${target}: it is not a step-owned worktree`)
-        await withRepoLock(repo, async () => {
-          const mounted = target ? (await listWorktrees(defaultGitRunner, repo)).some((entry) => canonical(entry) === canonical(target)) : false
-          if (mounted && target) {
-            await reapWorktreeLeftovers({ worktreePaths: [target], reason: 'delegated-step-worktree-removed' })
-            await removeWorktree(defaultGitRunner, { repoDir: repo, worktreePath: target, branch: step.branch ?? '', deleteBranch: deleteBranch && !!step.branch, force: true })
-          } else if (deleteBranch && step.branch) {
-            await defaultGitRunner.run(['branch', '-D', step.branch], repo)
+        // The other repositories of a multi-repository Intent: each keeps its result on its own branch before its
+        // worktree goes (a run that finished), and loses the branch with the step's own.
+        const others = companionsOf.read(step.id)
+        if (others?.length) {
+          const kept: StepCompanion[] = []
+          for (const companion of others) {
+            let next = companion
+            try {
+              if (!deleteBranch && step.resultSha && companion.worktreePath && !companion.resultSha && fs.existsSync(companion.worktreePath)) {
+                const committed = await stepGit.commitResult({ worktreePath: companion.worktreePath, branch: companion.branch, baseSha: companion.baseSha, provider: parent?.provider ?? 'claude', repositoryId: companion.repositoryId, message: `Specrails ${step.planStep}` })
+                next = { ...companion, resultSha: committed.sha }
+              }
+              await removeMount(companion.repositoryId, path.join(repository(companion.repositoryId).worktreesRoot, `step-${step.id}-${step.attempt}`), companion.worktreePath, companion.branch, deleteBranch)
+              next = { ...next, worktreePath: null }
+            } catch (error) { console.warn(`[delegation] step ${step.id} repository ${companion.repositoryId}: ${message(error)}`) }
+            if (!deleteBranch) kept.push(next)
           }
-          try { fs.rmSync(root, { recursive: true, force: true }) } catch { /* an empty mount root */ }
-        })
+          companionsOf.write(step.id, kept)
+        }
+        await removeMount(repositoryId, root, target, step.branch, deleteBranch)
       },
     },
     runner: {
@@ -473,10 +610,18 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           const input = session && ctx.flowDerivationInput ? ctx.flowDerivationInput(session) : { summary: '', acceptedScope: '' }
           const ticket = parent.ticketId ? ctx.getTicketSpec(parent.ticketId) : undefined
           const engine = engineOf(scribe, parent.provider)
+          // A multi-repository Intent: the run covers every repository, each in its own step worktree, and
+          // keeps one OpenSpec change per repository, exactly as its hand-off will.
+          const others = companionsOf.read(step.id) ?? []
+          const executionManifest = stepExecutionManifest({
+            runId, projectId: project.id, projectPath: project.path, stepId: step.id, branch, members: getProjectRepositories(project),
+            anchor: { repositoryId: parent.repositoryId, intentBaseSha: parent.derivation.baseSha, worktreePath }, companions: others,
+          })
+          if (others.length && !executionManifest) throw new Error('The repositories of this Intent could not be resolved in the project.')
           settled(ctx.loopRunManager.run({
             runId, loopId: preflight ? PRE_HAND_OFF_LOOP_ID : SPEC_SYNC_LOOP_ID, loopName: preflight ? 'Pre-hand-off check' : 'Spec sync', projectId: project.id,
             graph: preflight ? preHandOffGraph({ engine, derive, capabilities: probe.capabilities }) : specSyncGraph({ engine, capabilities: probe.capabilities }),
-            ...(parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
+            ...(executionManifest ? { repositoryId: executionManifest.selectedRepositoryIds[0]!, executionManifest } : parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
             cwd: worktreePath, repoDir: worktreePath, railIndex: null, ticketId: null,
             // The title names the change exactly as the hand-off will; no ticket id travels: neither settles a spec.
             spec: ticket ? { title: ticket.title, description: ticket.description } : undefined,

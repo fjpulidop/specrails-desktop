@@ -560,9 +560,20 @@ Both kinds of run are delegated steps, so `step_get`, `step_stop` and
 `project-context-delegation.ts`; results are read from the run when its
 worktree is released and kept in the project database (`queue_state`).
 
+**Several repositories.** A multi-repository Intent is covered whole: each of
+its other repositories is snapshotted with the Intent's own, gets its own step
+worktree on the same branch name, and the run is launched across all of them
+with the execution manifest its hand-off uses (`stepExecutionManifest`), each
+measured against the Intent's base there. Each repository's result is committed
+on its own branch and integrated into its own working tree
+(`integrateAcrossRepositories`). A repository with no check the run can execute
+ends the pre-hand-off `blocked`, as it would the hand-off. Only the steps
+Specrails runs itself span repositories; an orchestrator's own delegated step
+still works in the Intent's own working tree alone.
+
 A hand-off gives up a pre-hand-off or a sync still running (`stopSpecSync`); it
 never waits for one. Refusals (`reason`): `intent_not_active`,
-`multi_repository` (one working tree is snapshotted), `core_unsupported`,
+`not_an_intent`, `core_unsupported`,
 `already_running`.
 
 ### Session renewal

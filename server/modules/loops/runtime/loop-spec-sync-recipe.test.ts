@@ -149,6 +149,8 @@ describe('factory:pre-hand-off', () => {
     const blocked = preHandOffChecksOf('blocked', { valid: false, reason: 'No verification command to run', blocker: { reason: 'no verification command is configured' } })!
     expect(blocked).toMatchObject({ verdict: 'blocked', commands: [], summary: 'No verification command to run' })
     expect(preHandOffNote(blocked)).toBe('The hand-off checks could not run here: No verification command to run.')
+    // A blocker in the output is a check that could not run, even when the outcome did not say so.
+    expect(preHandOffChecksOf('fail', { valid: false, summary: 'No check covers web.', blocker: { reason: 'web has no check the run can execute' } })).toMatchObject({ verdict: 'blocked', summary: 'No check covers web.' })
     expect(preHandOffChecksOf('pass', null)).toBeNull()
   })
 })

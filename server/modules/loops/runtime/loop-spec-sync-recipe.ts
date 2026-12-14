@@ -167,7 +167,8 @@ export interface PreHandOffChecks {
 export function preHandOffChecksOf(outcome: string | null | undefined, output: unknown): PreHandOffChecks | null {
   const check = record(output)
   if (!check) return null
-  const verdict = outcome === 'pass' ? 'passed' : outcome === 'blocked' ? 'blocked' : 'failed'
+  // A check that could not run says so in its output (a host blocker), whatever name its outcome travelled under.
+  const verdict = outcome === 'pass' ? 'passed' : outcome === 'blocked' || record(check.blocker) ? 'blocked' : 'failed'
   const commands = (Array.isArray(check.commands) ? check.commands : []).flatMap((item): PreHandOffCommand[] => {
     const entry = record(item)
     if (!entry || typeof entry.command !== 'string') return []

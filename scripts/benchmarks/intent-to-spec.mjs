@@ -54,6 +54,9 @@ const livingStages = flag('living-spec') ? Math.max(1, Math.min(12, Number(flag(
 const race = process.argv.includes('--race')
 // --pre-hand-off: after the stages, run the pre-hand-off (the hand-off checks on the work as it is). --scribe turns the
 // scribe on for the mission first, so it also derives the change. --no-hand-off stops there.
+// --companion <repo path>: a second repository joins the project and the Intent (a clone under the bench fixtures), with one
+// uncommitted change of its own, so the pre-hand-off covers a multi-repository Intent.
+const companionSource = flag('companion') ?? null
 const preHandOff = process.argv.includes('--pre-hand-off'), scribe = process.argv.includes('--scribe'), noHandOff = process.argv.includes('--no-hand-off')
 const home = process.env.SPECRAILS_REGISTRY_HOME || path.join(os.homedir(), '.specrails-dev')
 const port = Number(process.env.SPECRAILS_DEV_SERVER_PORT || 4300)
@@ -357,6 +360,22 @@ async function main() {
         git(['stash', 'push', '--include-untracked', '--quiet', '-m', 'bench: the opening turn'], flow.worktree_path)
         log('opening turn stopped; what it wrote is stashed')
       }
+      if (companionSource) {
+        const clone = path.join(benchDir, 'fixtures', `${spec.name}-companion`)
+        if (!fs.existsSync(path.join(clone, '.git'))) git(['clone', '--no-hardlinks', '--quiet', companionSource, clone], benchDir)
+        if (git(['remote'], clone).split('\n').includes('origin')) git(['remote', 'remove', 'origin'], clone)
+        const listed = (await api('GET', `/projects/${project.id}/repositories`)).repositories ?? []
+        const repository = listed.find((item) => path.resolve(item.path) === path.resolve(clone)) ?? (await api('POST', `/projects/${project.id}/repositories`, { path: clone, name: `${spec.name}-companion` })).repository
+        const joined = await call('specrails_missions', { action: 'intent_add_repository', ref: intent, options: { repository: repository.id } })
+        const check = projectDb(project)
+        const row = check.prepare('SELECT companions FROM flow_sessions WHERE id = ?').get(flowId)
+        check.close()
+        const companion = JSON.parse(row?.companions ?? '[]').find((item) => item.repositoryId === repository.id)
+        if (!companion) throw new Error(`the Intent did not take the companion repository: ${JSON.stringify(joined.data).slice(0, 200)}`)
+        fs.appendFileSync(path.join(companion.worktreePath, 'README.md'), '\n\nA note the session wrote in the second repository.\n')
+        living.companion = { repositoryId: repository.id, worktreePath: companion.worktreePath }
+        log(`companion ${repository.id} at ${companion.worktreePath}`)
+      }
       if (scribe) await call('specrails_missions', { action: 'update', ref: mission, options: { roles: { roles: { scribe: { enabled: true } } } } })
       const plan = stagePlan(livingStages)
       for (const [index, group] of plan.entries()) {
@@ -377,6 +396,10 @@ async function main() {
         // --twice: the same tree checked again in another worktree (is Core's candidate identity the same there?).
         if (process.argv.includes('--twice')) living.syncs.push({ files: 0, ...(await syncOnce(call, project, mission, flowId, 'pre-hand-off again', 'preHandOff')) })
         const told = await call('specrails_missions', { action: 'intent_get', ref: intent })
+        if (living.companion) {
+          const changes = (dir) => { try { return fs.readdirSync(path.join(dir, 'openspec', 'changes')).filter((name) => name !== 'archive') } catch { return [] } }
+          log(`after the pre-hand-off: changes in the Intent's repository ${JSON.stringify(changes(flow.worktree_path))}, in the companion ${JSON.stringify(changes(living.companion.worktreePath))}; companion status: ${git(['status', '--porcelain'], living.companion.worktreePath).split('\n').join(' | ')}`)
+        }
         living.livingSpec = told.data?.livingSpec ?? null
         if (noHandOff) { fs.writeFileSync(path.join(resultsDir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${spec.name}-pre-hand-off.json`), JSON.stringify({ case: spec.name, tag, intent, livingSpec: living }, null, 2)); log('stopped before the hand-off (--no-hand-off)'); return }
       }

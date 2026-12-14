@@ -42,6 +42,12 @@ export interface ParentWorkspace {
    * has no OpenSpec change of its own to keep, and a spec sync is refused.
    */
   derivation?: { baseSha: string | null; changeId: string | null; since: string }
+  /**
+   * The other repositories a multi-repository Intent works in, each with its own working tree. Only the
+   * steps Specrails runs itself (a pre-hand-off, a spec sync) cover them: an orchestrator's own step
+   * works in the parent's working tree alone.
+   */
+  companions?: Array<{ repositoryId: string; worktreePath: string; baseSha: string | null }>
 }
 
 export interface StepParents {
