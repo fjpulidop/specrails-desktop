@@ -430,11 +430,21 @@ describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
       }
     })
 
+    it('asks the trace too when the change was only brought up to date and no file moved (a decision stated after the last pre-hand-off)', () => {
+      const updated: Step = { outcome: 'pass', output: { candidateHash: 'c1', adopted: false, movedFiles: 0, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }
+      expect(walk({ derive: [updated] }, ADOPT).path.slice(0, 6)).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'trace-gate', 'tag-skipped'])
+      // A requirement that update added has no test yet: the trace sends the round to the tag step.
+      expect(walk({ derive: [updated], 'trace-gate': [trace('gaps')] }, ADOPT).path.slice(3, 6)).toEqual(['tag-adopted', 'trace-gate', 'tag'])
+    })
+
     it('runs as before when the change was derived in this run (its ids are new), and on a Core that cannot adopt', () => {
       const fresh = walk({}, ADOPT)
       expect(fresh.path.slice(0, 6)).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'tag', 'tag-report'])
       const moved = walk({ derive: [{ outcome: 'pass', output: { candidateHash: 'c1', adopted: false, movedFiles: 3, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }] }, ADOPT)
       expect(moved.path.slice(3, 5)).toEqual(['tag-adopted', 'tag'])
+      // Derived in this run for the first time: Core reports no moved-file count at all.
+      const first = walk({ derive: [{ outcome: 'pass', output: { candidateHash: 'c1', adopted: false, movedFiles: null, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }] }, ADOPT)
+      expect(first.path.slice(3, 5)).toEqual(['tag-adopted', 'tag'])
       const old = walk({ derive: [adopted] })
       expect(old.path).not.toContain('tag-adopted')
       expect(old.path.slice(0, 4)).toEqual(['init', 'derive', 'tag-gate', 'tag'])

@@ -241,6 +241,12 @@ export const FLOW_CHECK_ROUND_ROOM_EXPR = '$vars.checkRepairs < $vars.checkRepai
  */
 /** The derivation adopted the change that already existed, reading nothing again (Core `deriveAdopt`). */
 export const FLOW_ADOPTED_EXPR = 'exists($outputs.derive.adopted) && $outputs.derive.adopted == true'
+/**
+ * The change already existed and no changed file moved since it was last derived: its requirement ids are
+ * the ones the session could tag its tests against, whether the change was adopted whole or only brought
+ * up to date (a decision stated after the last pre-hand-off). The host's trace then says whether a tag step is needed.
+ */
+export const FLOW_TAGS_MAY_STAND_EXPR = `(${FLOW_ADOPTED_EXPR}) || (exists($outputs.derive.movedFiles) && $outputs.derive.movedFiles == 0)`
 export const FLOW_CHECK_UNCHANGED_EXPR = 'exists($outputs.check.valid) && $outputs.check.valid == true && exists($outputs.check.candidateHash)'
   + ' && exists($outputs.fix.candidateHash) && $outputs.fix.candidateHash == $outputs.check.candidateHash'
   + ' && exists($outputs.derive.candidateHash) && $outputs.derive.candidateHash == $outputs.check.candidateHash'
@@ -420,7 +426,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     // trace cannot show a tagged test for every requirement. A trace that could not be computed proves
     // nothing, so the step runs as before.
     condition('tag-gate', 'Is this a later round?', '$vars.laterRound == 1', 'trace-gate', adopt ? 'tag-adopted' : 'tag', 360)
-    if (adopt) condition('tag-adopted', 'Was the change adopted as it already stood?', FLOW_ADOPTED_EXPR, 'trace-gate', 'tag', 360)
+    if (adopt) condition('tag-adopted', 'Did the change already stand, with no file moved since?', FLOW_TAGS_MAY_STAND_EXPR, 'trace-gate', 'tag', 360)
     node('trace-gate', 'Trace requirements to tests (before tagging)', tracePiece, { change }, { clean: 'tag-skipped', attention: 'tag-skipped', gaps: 'tag', incomplete: 'tag', failed: 'tag' }, 360)
     assign('tag-skipped', 'Record that the tag step was not needed', { set: { tagReport: 'The tag step did not run in this round: the host traced a tagged test to every requirement the change adds or modifies. {{outputs.trace-gate.summary}}' } }, checkEntry, 360)
     // A correction round that only changed the artifacts (the fixer rightly touched no code, the deriver

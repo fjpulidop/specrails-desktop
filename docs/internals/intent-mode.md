@@ -577,7 +577,11 @@ adopts it instead of deriving it from the whole diff.
 - **In the hand-off.** A change the run adopts as it stood already has its ids, so
   the session could tag its tests against them: the first round then asks the
   host's trace before the tag step, and skips that step when every requirement
-  has a tagged test (`tag-adopted`, `FLOW_ADOPTED_EXPR`).
+  has a tagged test (`tag-adopted`, `FLOW_TAGS_MAY_STAND_EXPR`). The same holds
+  when the change was only brought up to date and no changed file moved since
+  (the agent stated a decision after its last pre-hand-off): the ids the tests
+  cite are still there, and the trace sends the round to the tag step if that
+  update added a requirement with no test.
 - **A sync alone.** `specrails_missions(update, options.syncSpec: true)` and
   `step_delegate` role `scribe` still run `factory:spec-sync` (derive and trace,
   no checks) on request.
