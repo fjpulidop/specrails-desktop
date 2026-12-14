@@ -341,13 +341,29 @@ async function main() {
 
     // 3c. The living spec: each stage of the change lands and is synced, as during a session.
     if (livingStages) {
+      // The Intent's own agent starts building the idea in its opening turn. Here the case's code is
+      // the session's work: that turn is stopped and whatever it wrote is set aside (a stash, kept).
+      for (let tries = 0; tries < 10; tries++) {
+        const stopped = await call('specrails_missions', { action: 'abort', ref: mission })
+        if (!stopped.data?.aborted) break
+        await sleep(2_000)
+      }
+      if (git(['status', '--porcelain', '--untracked-files=all'], flow.worktree_path)) {
+        git(['stash', 'push', '--include-untracked', '--quiet', '-m', 'bench: the opening turn'], flow.worktree_path)
+        log('opening turn stopped; what it wrote is stashed')
+      }
       const plan = stagePlan(livingStages)
       for (const [index, group] of plan.entries()) {
         applyStage(flow.worktree_path, group)
         living.syncs.push({ files: group.length, ...(await syncOnce(call, project, mission, flowId, `${index + 1}/${plan.length}`)) })
       }
       // The tree must now be the case head, byte for byte (the change directory the syncs wrote aside).
-      const left = git(['diff', '--name-only', spec.headSha, '--', '.', ':(exclude)openspec/changes'], flow.worktree_path).split('\n').filter(Boolean)
+      // Content, file by file: a new file of the case is untracked here, and a diff against a commit does not see it.
+      const left = plan.flat().filter((entry) => {
+        const file = path.join(flow.worktree_path, entry.file)
+        if (entry.status === 'D') return fs.existsSync(file)
+        try { return git(['hash-object', '--', entry.file], flow.worktree_path) !== git(['rev-parse', `${spec.headSha}:${entry.file}`], flow.worktree_path) } catch { return true }
+      }).map((entry) => entry.file)
       if (left.length) throw new Error(`staged tree differs from the case head in ${left.length} file(s): ${left.slice(0, 5).join(', ')}`)
       // Nothing changed since the last sync: it must adopt the change and ask no model.
       living.syncs.push({ files: 0, ...(await syncOnce(call, project, mission, flowId, 'unchanged')) })
