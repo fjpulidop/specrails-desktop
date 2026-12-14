@@ -859,7 +859,9 @@
     "routing": {
       "inherit": "ミッションと同じ（既定）",
       "tiered": "同じプロバイダーの安価なティア"
-    }
+    },
+    "preReviewLabel": "hand-off 前のレビュー",
+    "preReviewHint": "既定ではオフ。Intent のエージェントが pre-hand-off を実行すると、レビュアーがコードとテストも読み、hand-off のレビューが却下する点を伝えます。テストは良くなりますが、hand-off ごとにレビューが 1〜2 回増え、修正ラウンドを必ず省けるわけではありません。"
   },
   "sessionRenewal": {
     "title": "計画ステップで新しいセッション",

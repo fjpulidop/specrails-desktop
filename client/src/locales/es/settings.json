@@ -859,7 +859,9 @@
     "routing": {
       "inherit": "El de la misión (por defecto)",
       "tiered": "Niveles más baratos del mismo proveedor"
-    }
+    },
+    "preReviewLabel": "Review antes del hand-off",
+    "preReviewHint": "Apagado por defecto. Cuando el agente de un Intent ejecuta su pre-hand-off, un revisor lee además el código y sus pruebas y le dice qué rechazaría la review del hand-off. Mejora las pruebas; cuesta una o dos reviews más por hand-off y no siempre evita una ronda de corrección."
   },
   "sessionRenewal": {
     "title": "Sesiones nuevas en pasos del plan",

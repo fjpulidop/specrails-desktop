@@ -492,7 +492,9 @@ that wrote the code fixes what fails while it still has the context.
   options.role: "preflight")`, `specrails_wait`, then `step_get`, whose `notes`
   say which commands fail and why). The person runs it from the Scribe pill or
   the hand-off card. One at a time per Intent (`already_running`).
-- **The review.** A pre-hand-off somebody asked for (never a checkpoint) ends
+- **The review (off by default).** With the app setting `preHandOffReview`
+  on (delegation settings; MCP `specrails_settings` section `delegation`), a
+  pre-hand-off somebody asked for (never a checkpoint) ends
   with a review by Core's `reviewer` role, once the change was derived, the
   host traces a tagged test to every requirement and the checks pass
   (`review-gate`, `PRE_REVIEW_GATE_EXPR`): it reads the code and its tests for
@@ -509,7 +511,12 @@ that wrote the code fixes what fails while it still has the context.
   one re-review per Intent (`PRE_REVIEW_LIMIT`); the second is given the first
   one's issues and only verifies them, and later pre-hand-offs run none. A
   fresh complete review each time found a different list every time in a real
-  session (6, then 3 others, then 3 others) and the agent kept re-running.
+  session (6, then 3 others, then 3 others) and the agent kept re-running. It is
+  off by default because of what was measured: it made the tests better (8 weak
+  ones rewritten in one session) and cost about two dollars, and the hand-off
+  after it still needed two rounds for defects in the code no test covered. The
+  agent's instructions for it (`FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM`) ride only
+  when it is on.
 - **Checkpoints.** A long session is not left unchecked until the agent calls
   it finished. When a turn of an active Intent ends, Specrails starts a
   pre-hand-off by itself (`checkpoint` in `createSpecSync`, step name

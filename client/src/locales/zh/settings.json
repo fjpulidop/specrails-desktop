@@ -859,7 +859,9 @@
     "routing": {
       "inherit": "与任务相同（默认）",
       "tiered": "同一提供商的更便宜档位"
-    }
+    },
+    "preReviewLabel": "hand-off 前的评审",
+    "preReviewHint": "默认关闭。当 Intent 的代理运行 pre-hand-off 时，评审者还会阅读代码及其测试，并告知 hand-off 评审会驳回的内容。能改进测试；每次 hand-off 多花一到两次评审，且不一定能省去一轮修正。"
   },
   "sessionRenewal": {
     "title": "在计划步骤时开启新会话",

@@ -859,7 +859,9 @@
     "routing": {
       "inherit": "Same as the mission (default)",
       "tiered": "Cheaper tiers of the same provider"
-    }
+    },
+    "preReviewLabel": "Review before the hand-off",
+    "preReviewHint": "Off by default. When an Intent's agent runs its pre-hand-off, a reviewer also reads the code and its tests and tells it what the hand-off's review would reject. Makes the tests better; costs one or two extra reviews per hand-off and does not always spare a correction round."
   },
   "sessionRenewal": {
     "title": "Fresh sessions at plan steps",

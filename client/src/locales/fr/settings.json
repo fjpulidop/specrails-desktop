@@ -859,7 +859,9 @@
     "routing": {
       "inherit": "Celui de la mission (par défaut)",
       "tiered": "Niveaux moins chers du même fournisseur"
-    }
+    },
+    "preReviewLabel": "Revue avant le hand-off",
+    "preReviewHint": "Désactivé par défaut. Quand l'agent d'un Intent lance son pré-hand-off, un relecteur lit aussi le code et ses tests et lui dit ce que la revue du hand-off rejetterait. Améliore les tests ; coûte une ou deux revues de plus par hand-off et n'évite pas toujours un tour de correction."
   },
   "sessionRenewal": {
     "title": "Nouvelles sessions aux étapes du plan",

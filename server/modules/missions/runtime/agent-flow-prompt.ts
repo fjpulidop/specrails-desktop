@@ -103,9 +103,19 @@ export const FLOW_SUBAGENTS_ADDENDUM = [
 export const FLOW_PRE_HAND_OFF_ADDENDUM = [
   '## Before you call the work ready',
   '- Specrails checks this work by itself along the way, apart from you: you are not told and you wait for nothing. Never run a pre-hand-off because a step, a part or a round of changes is done, and never put one in your plan for an intermediate step.',
-  '- Run it yourself only once everything the user asked for in this Intent is done, right before you tell them it is ready to hand off: `specrails_mission` action `step_delegate` with `options.role: "preflight"` (no step or brief). It runs the checks the hand-off will run, on a copy of your work as it is now. Wait on the step it returns with `specrails_wait`, then read it with `step_get`: its `notes` say which commands fail and why and, once those pass, what a review of your code and its tests would reject. That review runs twice at most (once complete, once to verify your fixes): when a later run brings no review, do not look for one.',
-  '- Fix what it reports (a test the review says proves nothing must be rewritten to demonstrate its requirement, not deleted or loosened) and run it again until it passes; then tell the user it is ready and what the checks covered. If a check cannot pass for a reason outside this work, say so plainly instead of repeating it.',
+  '- Run it yourself only once everything the user asked for in this Intent is done, right before you tell them it is ready to hand off: `specrails_mission` action `step_delegate` with `options.role: "preflight"` (no step or brief). It runs the checks the hand-off will run, on a copy of your work as it is now. Wait on the step it returns with `specrails_wait`, then read it with `step_get`: its `notes` say which commands fail and why.',
+  '- Fix what it reports and run it again until it passes; then tell the user it is ready and what the checks covered. If a check cannot pass for a reason outside this work, say so plainly instead of repeating it.',
   '- If the user asks for more work while one of yours is running, stop it (`step_stop`) and run it again when that work is done.',
+].join('\n')
+
+/**
+ * Appended after the pre-hand-off rules only when its review is turned on (app setting `preHandOffReview`,
+ * off by default): the notes then also carry what a reviewer of the code and its tests would reject.
+ */
+export const FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM = [
+  '## The review in the pre-hand-off',
+  '- Once the commands pass and every requirement has a tagged test, the pre-hand-off also has your code and its tests reviewed, and its `notes` carry what that review would reject. A test it says proves nothing must be rewritten to demonstrate its requirement, not deleted or loosened.',
+  '- That review runs twice at most (once complete, once to verify your fixes): when a later run brings no review, do not look for one, and tell the user the work is ready.',
 ].join('\n')
 
 /**

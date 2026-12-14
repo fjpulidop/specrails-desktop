@@ -7,7 +7,7 @@ import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-h
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
 import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
-import { FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
+import { FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM, FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProcessRetirement } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
@@ -39,6 +39,8 @@ export interface MissionCoreSessionsDeps {
   scribe?: (conversation: AgentConversation) => boolean
   /** Whether the session runs the pre-hand-off before it calls its work ready (the app setting, and delegated steps available). */
   preHandOff?: (conversation: AgentConversation) => boolean
+  /** Whether that pre-hand-off ends with a review (the app setting, off by default; it needs the living spec). */
+  preHandOffReview?: (conversation: AgentConversation) => boolean
   /** "Run sub-agents with" for a conversation; null = the mission agent's own provider. */
   subagentRuntime?: (conversation: AgentConversation) => SubagentRuntimeChoice | null
   /** Agent actions audit sink of a project (tool calls of its missions). */
@@ -332,7 +334,9 @@ export class MissionCoreSessions {
     let preHandOff = false, scribe = false
     try { preHandOff = this.deps.preHandOff?.(conversation) === true } catch { preHandOff = false }
     try { scribe = preHandOff && this.deps.scribe?.(conversation) === true } catch { scribe = false }
-    const addendum = [helpers, preHandOff ? FLOW_PRE_HAND_OFF_ADDENDUM : null, scribe ? FLOW_SCRIBE_ADDENDUM : null].filter(Boolean).join('\n\n') || null
+    let review = false
+    try { review = scribe && this.deps.preHandOffReview?.(conversation) === true } catch { review = false }
+    const addendum = [helpers, preHandOff ? FLOW_PRE_HAND_OFF_ADDENDUM : null, scribe ? FLOW_SCRIBE_ADDENDUM : null, review ? FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM : null].filter(Boolean).join('\n\n') || null
     return {
       sessionId,
       client,
